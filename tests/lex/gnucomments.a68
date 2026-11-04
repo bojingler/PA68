@@ -1,0 +1,5 @@
+# UPPER stropping with the GNU nestable comments #
+BEGIN NOTE outer NOTE inner ETON still comment ETON
+      INT x := 1; { brace { nested "}" } comment }
+      CHAR c = "'(  u0041 , U00000042  )"
+END

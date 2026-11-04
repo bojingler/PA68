@@ -1,0 +1,10 @@
+{ SUPPER stropping as used by ga68: reserved words in lower case, bold tags capitalised. }
+begin mode Tree_Node = struct (int value, ref Tree_Node next);
+      int foo_bar_ = 10; int i to n := foo bar + 1;
+      { nested { comment "}" } here }
+      for i to 10 do skip od;
+      Tree_Node t := (1, nil);
+      PR include "x" PR
+      INT shouting := 1;
+      string s = "x"; bits b = 2r1; compl z = 1 I 2; Compl zz = z
+end

@@ -1,0 +1,184 @@
+2:1 BEGIN |BEGIN|
+3:3 INT |INT|
+3:7 tag |n| =n
+3:9 = |=|
+3:11 int |1 000| =1000
+3:16 , |,|
+3:18 tag |m| =m
+3:20 := |:=|
+3:23 int |2| =2
+3:24 ; |;|
+4:3 REAL |REAL|
+4:8 tag |x| =x
+4:10 = |=|
+4:12 real |.5| =.5
+4:14 , |,|
+4:16 tag |y| =y
+4:18 = |=|
+4:20 real |1 e 5| =1e5
+4:25 , |,|
+4:27 tag |z| =z
+4:29 = |=|
+4:31 real |1.5E-3| =1.5e-3
+4:37 , |,|
+4:39 tag |w| =w
+4:41 = |=|
+4:43 real |3\2| =3e2
+4:46 ; |;|
+5:3 boldtag |BITS| =BITS
+5:8 tag |b| =b
+5:10 = |=|
+5:12 bits |2r1010| =2r1010
+5:18 , |,|
+5:20 tag |c| =c
+5:22 = |=|
+5:24 bits |16r ff| =16rff
+5:30 ; |;|
+6:3 CHAR |CHAR|
+6:8 tag |ch| =ch
+6:11 = |=|
+6:13 char |"a"| =a
+6:16 , |,|
+6:18 tag |q| =q
+6:20 = |=|
+6:22 char |""""| ="
+6:26 ; |;|
+7:3 boldtag |STRING| =STRING
+7:10 tag |s| =s
+7:12 = |=|
+7:14 string |"it''s ""quoted"" 'n"| =it's "quoted" 
+
+7:35 , |,|
+7:37 tag |t| =t
+7:39 = |=|
+7:41 string |""| =
+7:43 ; |;|
+8:3 [ |[|
+8:4 ] |]|
+8:6 INT |INT|
+8:10 tag |a| =a
+8:12 = |=|
+8:14 ( |(|
+8:15 int |1| =1
+8:16 , |,|
+8:18 int |2| =2
+8:19 , |,|
+8:21 int |3| =3
+8:22 ) |)|
+8:23 ; |;|
+9:3 tag |rec db query| =recdbquery
+9:16 := |:=|
+9:19 tag |a| =a
+9:20 [ |[|
+9:21 int |2| =2
+9:23 : |:|
+9:25 ] |]|
+9:27 operator |+| =+
+9:29 tag |m| =m
+9:31 operator |-:=| =-:=
+9:35 int |1| =1
+9:37 operator |+:=| =+:=
+9:41 int |2| =2
+9:43 operator |+=:| =+=:
+9:47 tag |n| =n
+9:49 operator |**| =**
+9:52 int |2| =2
+9:54 operator |%*| =%*
+9:57 int |3| =3
+9:59 operator |%| =%
+9:61 int |4| =4
+9:62 ; |;|
+10:3 BOOL |BOOL|
+10:8 tag |p| =p
+10:10 = |=|
+10:12 tag |a| =a
+10:14 IS |:=:|
+10:18 tag |a| =a
+10:19 , |,|
+10:21 tag |u| =u
+10:23 = |=|
+10:25 tag |a| =a
+10:27 ISNT |ISNT|
+10:32 tag |a| =a
+10:33 , |,|
+10:35 tag |v| =v
+10:37 = |=|
+10:39 tag |n| =n
+10:41 operator |/=| =/=
+10:44 tag |m| =m
+10:45 , |,|
+10:47 tag |k| =k
+10:49 = |=|
+10:51 tag |n| =n
+10:53 operator |<=| =<=
+10:56 tag |m| =m
+10:58 boldtag |AND| =AND
+10:62 tag |m| =m
+10:64 operator |>=| =>=
+10:67 tag |n| =n
+10:68 ; |;|
+11:3 REF |REF|
+11:7 INT |INT|
+11:11 tag |r| =r
+11:13 = |=|
+11:15 NIL |NIL|
+11:18 ; |;|
+11:20 LOC |LOC|
+11:24 INT |INT|
+11:28 tag |g| =g
+11:29 ; |;|
+11:31 HEAP |HEAP|
+11:36 INT |INT|
+11:40 tag |h| =h
+11:42 := |:=|
+11:45 SKIP |SKIP|
+11:49 ; |;|
+12:3 OP |OP|
+12:6 operator |?*| =?*
+12:9 = |=|
+12:11 ( |(|
+12:12 INT |INT|
+12:16 tag |i| =i
+12:17 ) |)|
+12:19 INT |INT|
+12:22 : |:|
+12:24 operator |-| =-
+12:25 tag |i| =i
+12:26 ; |;|
+12:28 PRIO |PRIO|
+12:33 operator |?*| =?*
+12:36 = |=|
+12:38 int |7| =7
+12:39 ; |;|
+12:41 INT |INT|
+12:45 tag |pt| =pt
+12:48 = |=|
+12:50 tag |n| =n
+12:52 operator |+=:| =+=:
+12:56 tag |m| =m
+12:57 ; |;|
+13:3 ( |(|
+13:4 TRUE |TRUE|
+13:9 | |||
+13:11 SKIP |SKIP|
+13:16 |: ||:|
+13:19 FALSE |FALSE|
+13:25 | |||
+13:27 SKIP |SKIP|
+13:32 | |||
+13:34 SKIP |SKIP|
+13:38 ) |)|
+13:39 ; |;|
+14:3 pragmat |PR profile report PR| =profile report
+15:3 GO |GO|
+15:6 TO |TO|
+15:9 tag |l| =l
+15:10 ; |;|
+15:12 GOTO |GOTO|
+15:17 tag |l| =l
+15:18 ; |;|
+16:3 tag |l| =l
+16:4 : |:|
+16:6 EXIT |EXIT|
+17:1 END |END|
+18:1 eof

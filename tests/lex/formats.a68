@@ -1,0 +1,4 @@
+BEGIN
+  FORMAT f = $ 3d x "txt" l 2(zd., 3z) n(k + 1)(d) g(5, 2) c("yes", "no") +d.3de+2d $;
+  printf (f, 1)
+END

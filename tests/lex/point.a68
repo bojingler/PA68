@@ -1,0 +1,3 @@
+.BEGIN .INT N = 1; .REAL X = 1.5;
+       PRINT TABLE := N + 1 .CO point stropping .CO
+.END

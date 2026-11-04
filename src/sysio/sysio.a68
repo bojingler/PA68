@@ -1,0 +1,38 @@
+# SYSIO - minimal system interface for the PA/68 toolchain (ga68 bootstrap variant).
+  This variant is built on the ga68 POSIX prelude.  The PA/68 variant has the same
+  interface and is built on the foreign interface of the Foundation.
+  Rules: no Report transput here; everything returns values, errors are union constituents. #
+
+MODULE SYSIO =
+DEF
+
+  PUB MODE IOERROR = STRUCT (INT code, STRING message);
+  PUB MODE TEXTRESULT = UNION (STRING, IOERROR);
+
+  PUB CHAR newline char = REPR 10, tab char = REPR 9, null char = REPR 0;
+
+  # Read a whole text file.  Yields the text (decoded to CHAR code points by the
+    prelude) or an IOERROR. #
+  PUB PROC read text file = (STRING path) TEXTRESULT:
+    BEGIN INT fd = fopen (path, file o rdonly);
+          IF fd < 0 THEN IOERROR (errno, "cannot open " + path + ": " + strerror (errno))
+          ELSE INT size = SHORTEN SHORTEN fsize (fd);   # bytes; the text has at most that many characters #
+               STRING text = (size > 0 | fgets (fd, size) | "");
+               fclose (fd);
+               text
+          FI
+    END;
+
+  PUB PROC write stdout = (STRING s) VOID: puts (s);
+  PUB PROC write stderr = (STRING s) VOID: VOID (fputs (stderr, s));
+
+  # Command line: element 1 is the program name. #
+  PUB PROC arguments = [] STRING:
+    BEGIN [1 : argc] STRING a; FOR i TO argc DO a[i] := argv (i) OD; a END;
+
+  PUB PROC environment = (STRING name) STRING: getenv (name);
+
+  PUB PROC terminate = (INT code) VOID: posix exit (code);
+
+  SKIP
+FED

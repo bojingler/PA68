@@ -1,0 +1,7 @@
+BEGIN
+  STRING s = "unterminated
+  BITS b = 3r12;
+  CHAR c = `;
+  STRING t = "bad 'z break";
+  INT x = 1 CO not closed
+END

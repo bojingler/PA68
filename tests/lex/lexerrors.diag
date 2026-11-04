@@ -1,0 +1,5 @@
+lexerrors.a68:2:14: error E-LEX-101: string denotation is not closed on its line
+lexerrors.a68:3:12: error E-LEX-104: radix of a bits denotation must be 2, 4, 8 or 16
+lexerrors.a68:4:12: error E-LEX-100: unworthy character (code 96)
+lexerrors.a68:5:19: error E-LEX-105: unknown string break
+lexerrors.a68:6:13: error E-LEX-102: bold comment is not closed

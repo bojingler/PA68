@@ -1,0 +1,17 @@
+# Corpus files that contain deliberate lexical errors; the sweep expects diagnostics here.
+# GCC testsuite (gcc/testsuite/algol68/compile)
+error-bits-denotation-1.a68
+error-nestable-comments-1.a68
+error-radix-5.a68
+error-radix-6.a68
+error-radix-7.a68
+error-selector-1.a68
+error-string-break-1.a68
+error-string-break-2.a68
+error-string-break-3.a68
+error-string-break-4.a68
+error-string-break-5.a68
+error-string-break-6.a68
+error-string-break-7.a68
+error-string-break-8.a68
+error-supper-3.a68

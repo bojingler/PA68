@@ -1,0 +1,52 @@
+# Bootstrapping PA/68
+
+PA/68 is written in PA/68. The first compiler is obtained through GNU Algol 68 (`ga68`),
+which implements the Revised Report language plus a module facility and a C interface, but
+not the PA/68 extensions, Report transput, formats or `PAR`.
+
+## Stage ladder
+
+```
+ga68 + neutralized sources ─────────────▶ pa68-stage0  (extensions run sequentially)
+pa68-stage0 + full sources + C backend ─▶ pa68-stage1  (extensions run in parallel, checked)
+pa68-stage1 + full sources ─────────────▶ pa68-stage2  ; dump(stage1) must equal dump(stage2)
+```
+
+A one-worker inline elaboration is a conforming schedule for every deterministic extension
+(Foundation §5.5, §5.13), so neutralizing the extensions does not change the meaning of the
+compiler, and the stage-1/stage-2 fixpoint is at the same time a determinism test.
+
+## Bootstrap-safe dialect (BS)
+
+Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) stays within:
+
+* UPPER stropping, ASCII source text, one statement per line where practical.
+* Only the Report language, the module facility (`MODULE … DEF … FED`, `PUB`, `ACCESS`),
+  formal holes (`NEST C "symbol"`) and the PA/68 extensions. No other dialect features:
+  no underscores in bold words, no `'` selection, no `{ }` comments, no digits in bold words,
+  no comments inside tags, no string denotation spanning lines.
+* No Report transput in the compiler or runtime core; they use the `SYSIO` module, which
+  exists in a ga68 variant (POSIX prelude) and a PA/68 variant (foreign interface).
+* No `PAR` or `SEMA` inside the compiler itself.
+* Every future created is awaited; nothing relies on cancellation.
+* `DPAR FOR` appears only directly under an explicit declarer (identity or variable
+  declaration, or cast), so a mode-blind rewriter can find the element mode.
+* Target-width arithmetic goes through platform modes (`TINT`, `TBITS`) because ga68's
+  `INT` is 32 bits and PA/68's is 64.
+
+## Neutralizer rewrites (token level, line preserving)
+
+| PA/68 construct | Report-profile text handed to ga68 |
+|---|---|
+| `DPAR (u1, …, un)` | `(u1, …, un)` |
+| `DPAR FOR i … DO body OD` under declarer `[] M` | closed clause: compute the iteration count, declare `[1 : n] M`, fill it with a serial loop, yield it |
+| `ASYNC clause` | `clause` |
+| `AWAIT e`, `SNAPSHOT e` | `e` |
+| `FUT M` | `M` |
+| `PURE PROC`, `PURE OP` | `PROC`, `OP` |
+| PA/68 pragmats | comments |
+| `ACCESS SYSIO` | the ga68 variant of the module |
+
+Once the front end computes modes, the same lowering becomes `pa68 --lower=report`, which
+turns an extended-profile program into Report ALGOL 68 runnable on any conforming
+implementation and doubles as a differential oracle for the extensions.

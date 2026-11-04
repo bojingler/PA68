@@ -1,0 +1,617 @@
+# LEXER - lexical analysis for PA/68.
+  Input: the source text as a row of characters.
+  Output: a shareable value - rows of tokens, interned symbols and diagnostics.
+  Follows the Revised Report, section 9.4 (hardware representation), UPPER stropping
+  by default; POINT stropping optionally.  Format texts are tokenized item by item
+  (Foundation section 1.3) so nothing needed for their later elaboration is lost. #
+
+MODULE LEXER =
+DEF
+
+  # ---------------------------------------------------------------- modes ---- #
+
+  PUB MODE TOKEN = STRUCT (INT kind,      # token class, see tk constants #
+                           INT sym,       # symbol table index or 0 #
+                           INT start,     # first character in the source #
+                           INT length,    # number of characters #
+                           INT line, INT column);
+
+  PUB MODE DIAGNOSTIC = STRUCT (INT severity, INT line, INT column, STRING code, STRING message);
+
+  PUB MODE LEXOPTIONS = STRUCT (INT regime,      # regime upper, regime point or regime supper #
+                                BOOL extended,   # extended profile: reserve DPAR etc. #
+                                BOOL modules,    # reserve MODULE, DEF, FED, PUB, ACCESS, NEST #
+                                BOOL gnu);       # accept ga68 conveniences: brace comments, taggles #
+
+  PUB MODE LEXRESULT = STRUCT (FLEX [1 : 0] TOKEN tokens, FLEX [1 : 0] STRING symbols,
+                               FLEX [1 : 0] DIAGNOSTIC diagnostics);
+
+  PUB INT regime upper = 1, regime point = 2, regime supper = 3;
+  PUB INT severity warning = 1, severity error = 2;
+  PUB LEXOPTIONS default lex options = (regime upper, FALSE, TRUE, FALSE);
+
+  # ---------------------------------------------------------- token kinds ---- #
+
+  PUB INT tk eof = 0, tk tag = 1, tk bold tag = 2,
+          tk int denotation = 3, tk real denotation = 4, tk bits denotation = 5,
+          tk char denotation = 6, tk string denotation = 7,
+          tk operator = 8, tk pragmat = 9, tk bad = 10,
+          tk open = 11, tk close = 12, tk sub = 13, tk bus = 14, tk comma = 15,
+          tk semicolon = 16, tk colon = 17, tk becomes = 18, tk equals = 19,
+          tk is = 20, tk isnt = 21, tk at = 22, tk bar = 23, tk bar colon = 24,
+          tk fmt open = 25, tk fmt close = 26, tk fmt letter = 27, tk fmt digits = 28,
+          tk fmt string = 29, tk fmt sign = 30, tk fmt point = 31, tk fmt comma = 32,
+          tk fmt paren open = 33, tk fmt paren close = 34, tk fmt unit open = 35,
+          tk fmt unit close = 36,
+          tk begin = 40, tk end = 41, tk if = 42, tk then = 43, tk elif = 44, tk else = 45,
+          tk fi = 46, tk case = 47, tk in = 48, tk ouse = 49, tk out = 50, tk esac = 51,
+          tk for = 52, tk from = 53, tk by = 54, tk to = 55, tk while = 56, tk do = 57,
+          tk od = 58, tk par = 59, tk go = 60, tk goto = 61, tk skip = 62, tk nil = 63,
+          tk true = 64, tk false = 65, tk empty = 66, tk exit = 67, tk mode = 68,
+          tk proc = 69, tk op = 70, tk prio = 71, tk ref = 72, tk struct = 73,
+          tk union = 74, tk flex = 75, tk int = 76, tk real = 77, tk bool = 78,
+          tk char = 79, tk void = 80, tk long = 81, tk short = 82, tk heap = 83,
+          tk loc = 84, tk of = 85,
+          tk module = 90, tk def = 91, tk fed = 92, tk pub = 93, tk access = 94,
+          tk nest = 95, tk postlude = 96,
+          tk dpar = 100, tk async = 101, tk await = 102, tk snapshot = 103, tk fut = 104,
+          tk pure = 105,
+          tk count = 106,
+          # internal kinds for comment and pragmat delimiters; never emitted #
+          kw co = 110, kw comment = 111, kw note = 112, kw eton = 113, kw pr = 114, kw pragmat = 115;
+
+  PUB [0 : tk count] STRING kind name;
+  FOR k FROM 0 TO tk count DO kind name[k] := "?" OD;
+  kind name[tk eof] := "eof"; kind name[tk tag] := "tag"; kind name[tk bold tag] := "boldtag";
+  kind name[tk int denotation] := "int"; kind name[tk real denotation] := "real";
+  kind name[tk bits denotation] := "bits"; kind name[tk char denotation] := "char";
+  kind name[tk string denotation] := "string"; kind name[tk operator] := "operator";
+  kind name[tk pragmat] := "pragmat"; kind name[tk bad] := "bad";
+  kind name[tk open] := "("; kind name[tk close] := ")"; kind name[tk sub] := "[";
+  kind name[tk bus] := "]"; kind name[tk comma] := ","; kind name[tk semicolon] := ";";
+  kind name[tk colon] := ":"; kind name[tk becomes] := ":="; kind name[tk equals] := "=";
+  kind name[tk is] := ":=:"; kind name[tk isnt] := ":/=:"; kind name[tk at] := "@";
+  kind name[tk bar] := "|"; kind name[tk bar colon] := "|:";
+  kind name[tk fmt open] := "$open"; kind name[tk fmt close] := "$close";
+  kind name[tk fmt letter] := "$letter"; kind name[tk fmt digits] := "$digits";
+  kind name[tk fmt string] := "$string"; kind name[tk fmt sign] := "$sign";
+  kind name[tk fmt point] := "$point"; kind name[tk fmt comma] := "$comma";
+  kind name[tk fmt paren open] := "$("; kind name[tk fmt paren close] := "$)";
+  kind name[tk fmt unit open] := "$unit("; kind name[tk fmt unit close] := "$unit)";
+
+  # Reserved bold words: the Report's symbols (9.4.1), the module facility, the
+    extension words and the comment and pragmat delimiters.  A decision table: word,
+    kind, and the option gating it (0 always, 1 modules, 2 extended profile, 3 gnu). #
+  MODE RESERVED = STRUCT (STRING word, INT kind, INT gate);
+  [] RESERVED reserved table =
+    (("AT", tk at, 0), ("BEGIN", tk begin, 0), ("BOOL", tk bool, 0), ("BY", tk by, 0),
+     ("CASE", tk case, 0), ("CHAR", tk char, 0), ("DO", tk do, 0), ("ELIF", tk elif, 0),
+     ("ELSE", tk else, 0), ("EMPTY", tk empty, 0), ("END", tk end, 0), ("ESAC", tk esac, 0),
+     ("EXIT", tk exit, 0), ("FALSE", tk false, 0), ("FI", tk fi, 0), ("FLEX", tk flex, 0),
+     ("FOR", tk for, 0), ("FROM", tk from, 0), ("GO", tk go, 0), ("GOTO", tk goto, 0),
+     ("HEAP", tk heap, 0), ("IF", tk if, 0), ("IN", tk in, 0), ("INT", tk int, 0),
+     ("IS", tk is, 0), ("ISNT", tk isnt, 0), ("LOC", tk loc, 0), ("LONG", tk long, 0),
+     ("MODE", tk mode, 0), ("NIL", tk nil, 0), ("OD", tk od, 0), ("OF", tk of, 0),
+     ("OP", tk op, 0), ("OUSE", tk ouse, 0), ("OUT", tk out, 0), ("PAR", tk par, 0),
+     ("PRIO", tk prio, 0), ("PROC", tk proc, 0), ("REAL", tk real, 0), ("REF", tk ref, 0),
+     ("SHORT", tk short, 0), ("SKIP", tk skip, 0), ("STRUCT", tk struct, 0),
+     ("THEN", tk then, 0), ("TO", tk to, 0), ("TRUE", tk true, 0), ("UNION", tk union, 0),
+     ("VOID", tk void, 0), ("WHILE", tk while, 0),
+     ("MODULE", tk module, 1), ("DEF", tk def, 1), ("FED", tk fed, 1), ("PUB", tk pub, 1),
+     ("ACCESS", tk access, 1), ("NEST", tk nest, 1), ("POSTLUDE", tk postlude, 1),
+     ("DPAR", tk dpar, 2), ("ASYNC", tk async, 2), ("AWAIT", tk await, 2),
+     ("SNAPSHOT", tk snapshot, 2), ("FUT", tk fut, 2), ("PURE", tk pure, 2),
+     ("CO", kw co, 0), ("COMMENT", kw comment, 0), ("NOTE", kw note, 3), ("ETON", kw eton, 3),
+     ("PR", kw pr, 0), ("PRAGMAT", kw pragmat, 0));
+  FOR k TO UPB reserved table DO
+    IF kind OF reserved table[k] <= tk count THEN kind name[kind OF reserved table[k]] := word OF reserved table[k] FI
+  OD;
+
+  # ------------------------------------------------------ character classes ---- #
+
+  PROC is digit = (CHAR c) BOOL: c >= "0" AND c <= "9";
+  PROC is lower = (CHAR c) BOOL: c >= "a" AND c <= "z";
+  PROC is upper = (CHAR c) BOOL: c >= "A" AND c <= "Z";
+  PROC is letter = (CHAR c) BOOL: is lower (c) OR is upper (c);
+  PROC is blank = (CHAR c) BOOL: c = " " OR c = REPR 9 OR c = REPR 13;
+  PROC is hex digit = (CHAR c) BOOL: is digit (c) OR (c >= "a" AND c <= "f");
+  PROC is monad = (CHAR c) BOOL:
+    c = "+" OR c = "-" OR c = "~" OR c = "!" OR c = "?" OR c = "%" OR c = "^" OR c = "&";
+  PROC is nomad = (CHAR c) BOOL: c = "<" OR c = ">" OR c = "/" OR c = "=" OR c = "*";
+  CHAR newline = REPR 10, quote = REPR 34, apostrophe = REPR 39, cent = REPR 162;
+
+  # ------------------------------------------------------------- the lexer ---- #
+
+  PUB PROC lex = ([] CHAR source, LEXOPTIONS options) LEXRESULT:
+  BEGIN
+    [] CHAR src = source[@1];
+    INT n = UPB src;
+    INT i := 1;                       # next character to consume #
+    INT line := 1, line start := 1;   # current line and index of its first character #
+
+    # ---- growable rows (task-private builders) ---- #
+    FLEX [1 : 0] TOKEN tokens; INT ntok := 0;
+    FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0;
+    FLEX [1 : 0] STRING symbols; INT nsym := 0;
+    FLEX [1 : 0] INT slots; INT nslots := 0;   # open-addressing hash table over symbols #
+
+    PROC push token = (TOKEN t) VOID:
+      BEGIN IF ntok = UPB tokens THEN
+              [1 : 2 * UPB tokens + 256] TOKEN bigger;
+              bigger[1 : ntok] := tokens[1 : ntok];
+              tokens := bigger
+            FI;
+            tokens[ntok +:= 1] := t
+      END;
+
+    PROC push diagnostic = (INT severity, INT at, STRING code, STRING message) VOID:
+      BEGIN IF ndiag = UPB diags THEN
+              [1 : 2 * UPB diags + 16] DIAGNOSTIC bigger;
+              bigger[1 : ndiag] := diags[1 : ndiag];
+              diags := bigger
+            FI;
+            diags[ndiag +:= 1] := (severity, line, at - line start + 1, code, message)
+      END;
+
+    PROC hash = (STRING s) INT:
+      BEGIN INT h := 0;
+            FOR k FROM LWB s TO UPB s DO h := (h * 31 + ABS s[k]) MOD 16777216 OD;
+            h
+      END;
+
+    PROC rehash = VOID:
+      BEGIN INT newsize = (nslots = 0 | 1024 | 2 * nslots);
+            [1 : newsize] INT fresh; FOR k TO newsize DO fresh[k] := 0 OD;
+            FOR k TO nsym DO
+              INT h := hash (symbols[k]) MOD newsize + 1;
+              WHILE fresh[h] /= 0 DO h := h MOD newsize + 1 OD;
+              fresh[h] := k
+            OD;
+            slots := fresh; nslots := newsize
+      END;
+
+    PROC intern = (STRING s) INT:
+      BEGIN IF 2 * (nsym + 1) > nslots THEN rehash FI;
+            INT h := hash (s) MOD nslots + 1;
+            INT found := 0;
+            WHILE found = 0 AND slots[h] /= 0 DO
+              IF symbols[slots[h]] = s THEN found := slots[h] ELSE h := h MOD nslots + 1 FI
+            OD;
+            IF found = 0 THEN
+              IF nsym = UPB symbols THEN
+                [1 : 2 * UPB symbols + 256] STRING bigger;
+                bigger[1 : nsym] := symbols[1 : nsym];
+                symbols := bigger
+              FI;
+              symbols[nsym +:= 1] := s; slots[h] := nsym; found := nsym
+            FI;
+            found
+      END;
+
+    # ---- source access ---- #
+    PROC at = (INT j) CHAR: (j >= 1 AND j <= n | src[j] | REPR 0);
+
+    # account for newlines in src[from : to - 1] #
+    PROC bump = (INT from, INT to) VOID:
+      FOR j FROM from TO to - 1 DO IF src[j] = newline THEN line +:= 1; line start := j + 1 FI OD;
+
+    PROC emit = (INT kind, INT sym, INT start, INT stop) VOID:   # stop = one past the last char #
+      BEGIN push token ((kind, sym, start, stop - start, line, start - line start + 1));
+            bump (start, stop); i := stop
+      END;
+
+    PROC error at = (INT at, STRING code, STRING message) VOID: push diagnostic (severity error, at, code, message);
+
+    # skip blanks (not newlines) from j; yield the index of the next non-blank #
+    PROC skip blanks = (INT j) INT: BEGIN INT k := j; WHILE is blank (at (k)) DO k +:= 1 OD; k END;
+
+    # ---- format text state ---- #
+    # 0 = normal text, 1 = inside a format text, 2 = inside a unit embedded in a format #
+    [1 : 64] INT state stack; [1 : 64] INT depth stack; INT sp := 0;
+    PROC state = INT: (sp = 0 | 0 | state stack[sp]);
+    PROC push state = (INT s) VOID: (sp < 64 | state stack[sp +:= 1] := s; depth stack[sp] := 0);
+    PROC pop state = VOID: (sp > 0 | sp -:= 1);
+    CHAR prev fmt letter := " ";
+
+    # ---- scanners for the token classes ---- #
+
+    # ---- scratch buffer: token texts are built here and copied out exactly once ---- #
+    # (ga68 copies a whole row for every trimmer and every STRING +:=, so hot paths
+       use index loops and this buffer instead) #
+    REF [] CHAR scratch := HEAP [1 : 256] CHAR; INT sn := 0;
+    PROC put = (CHAR c) VOID:
+      BEGIN IF sn = UPB scratch THEN
+              REF [] CHAR bigger = HEAP [1 : 2 * sn] CHAR;
+              FOR q TO sn DO bigger[q] := scratch[q] OD;
+              scratch := bigger
+            FI;
+            scratch[sn +:= 1] := c
+      END;
+    PROC take = STRING:
+      BEGIN [1 : sn] CHAR t; FOR q TO sn DO t[q] := scratch[q] OD; sn := 0; t END;
+
+    PROC fold upper = (CHAR c) CHAR: (is lower (c) | REPR (ABS c - 32) | c);
+    PROC fold lower = (CHAR c) CHAR: (is upper (c) | REPR (ABS c + 32) | c);
+
+    # a run of letters, digits and underscores from j; yields the index after it #
+    PROC word run = (INT j, BOOL allow upper, BOOL allow lower) INT:
+      BEGIN INT k := j;
+            WHILE CHAR c = at (k);
+                  (allow lower AND is lower (c)) OR (allow upper AND is upper (c)) OR is digit (c) OR c = "_"
+            DO k +:= 1 OD;
+            k
+      END;
+
+    # does src[from : to - 1], underscores dropped and folded to upper case, spell the
+      word of reserved table[k] (table = 1) or supper indicants[k] (table = 2)?
+      (rows are indexed in place: passing them as parameters would copy them) #
+    PROC range is = (INT from, INT to, INT table, INT k) BOOL:
+      BEGIN INT len = (table = 1 | UPB word OF reserved table[k] | UPB supper indicants[k]);
+            INT q := 1; BOOL ok := TRUE; INT j := from;
+            WHILE ok AND j < to DO
+              CHAR c = src[j];
+              IF c /= "_" THEN
+                IF q > len THEN ok := FALSE
+                ELSE ok := fold upper (c) = (table = 1 | (word OF reserved table[k])[q] | supper indicants[k][q]); q +:= 1
+                FI
+              FI;
+              j +:= 1
+            OD;
+            ok AND q = len + 1
+      END;
+
+    # exact copy of src[from : to - 1] with underscores dropped and letters folded #
+    PROC canonical = (INT from, INT to, BOOL upper) STRING:
+      BEGIN INT m := 0;
+            FOR j FROM from TO to - 1 DO IF src[j] /= "_" THEN m +:= 1 FI OD;
+            [1 : m] CHAR t; INT q := 0;
+            FOR j FROM from TO to - 1 DO
+              CHAR c = src[j];
+              IF c /= "_" THEN t[q +:= 1] := (upper | fold upper (c) | fold lower (c)) FI
+            OD;
+            t
+      END;
+
+    # exact copy of src[a : b] #
+    PROC copy range = (INT a, INT b) STRING:
+      BEGIN [1 : b - a + 1] CHAR t; FOR j FROM a TO b DO t[j - a + 1] := src[j] OD; t END;
+
+    PROC classify range = (INT from, INT to) INT:   # reserved kind, or tk bold tag #
+      BEGIN INT kind := tk bold tag;
+            FOR k TO UPB reserved table WHILE kind = tk bold tag DO
+              IF range is (from, to, 1, k) THEN
+                INT gate = gate OF reserved table[k];
+                IF gate = 0 OR (gate = 1 AND modules OF options) OR (gate = 2 AND extended OF options)
+                   OR (gate = 3 AND gnu OF options)
+                THEN kind := kind OF reserved table[k] FI
+              FI
+            OD;
+            kind
+      END;
+
+    BOOL supper = regime OF options = regime supper, point = regime OF options = regime point;
+    BOOL gnuish = gnu OF options OR supper;   # ga68 conveniences #
+
+    # SUPPER stropping also reserves the standard environment's mode indications #
+    [] STRING supper indicants = ("STRING", "COMPL", "BITS", "BYTES", "SEMA", "FILE", "CHANNEL", "FORMAT");
+    PROC range is supper indicant = (INT from, INT to) BOOL:
+      BEGIN BOOL found := FALSE;
+            FOR k TO UPB supper indicants WHILE NOT found DO found := range is (from, to, 2, k) OD;
+            found
+      END;
+
+    # in SUPPER stropping a lowercase word may be a reserved word; yields its kind, or 0 #
+    PROC reserved lower = (INT from, INT to) INT:
+      IF supper THEN
+        INT kind = classify range (from, to);
+        (kind > tk count | 0 |: kind /= tk bold tag | kind |: range is supper indicant (from, to) | tk bold tag | 0)
+      ELSE 0
+      FI;
+
+    PROC scan tag = VOID:   # at a lowercase letter, or any letter in POINT stropping #
+      BEGIN INT start = i; INT j := i;
+            BOOL more := TRUE, done := FALSE, first := TRUE;
+            WHILE more DO
+              INT k = word run (j, point, TRUE);
+              IF first AND supper THEN
+                INT kind = reserved lower (j, k);
+                IF kind = tk bold tag THEN emit (kind, intern (canonical (j, k, TRUE)), start, k); done := TRUE; more := FALSE
+                ELIF kind /= 0 THEN emit (kind, 0, start, k); done := TRUE; more := FALSE
+                FI
+              FI;
+              IF NOT done THEN
+                FOR q FROM j TO k - 1 DO IF src[q] /= "_" THEN put (fold lower (src[q])) FI OD;
+                j := k; first := FALSE;
+                # a typographical display feature continues the tag when a letter or digit follows #
+                INT m := j; WHILE is blank (at (m)) OR at (m) = newline DO m +:= 1 OD;
+                CHAR c = at (m);
+                IF is digit (c) OR is lower (c) OR (point AND is upper (c)) THEN
+                  IF reserved lower (m, word run (m, FALSE, TRUE)) /= 0 THEN more := FALSE ELSE j := m FI
+                ELSE more := FALSE
+                FI
+              FI
+            OD;
+            IF NOT done THEN emit (tk tag, intern (take), start, j) FI
+      END;
+
+    PROC scan bold = (INT from) VOID:   # from: first letter (after the point in POINT stropping) #
+      BEGIN INT start = i;
+            INT k = word run (from, TRUE, regime OF options /= regime upper);
+            INT kind = classify range (from, k);
+            IF (kind = kw co OR kind = kw comment) AND NOT supper THEN scan bold comment (kind, start, k)
+            ELIF kind = kw note AND NOT supper THEN scan note comment (start, k)
+            ELIF kind = kw pr OR kind = kw pragmat THEN scan pragmat (kind, start, k)
+            ELIF kind > tk count THEN emit (tk bold tag, intern (canonical (from, k, TRUE)), start, k)
+            ELSE emit (kind, (kind = tk bold tag | intern (canonical (from, k, TRUE)) | 0), start, k)
+            FI
+      END;
+
+    # find the next whole word classified as kind k1 or k2 from index from; yields the
+      index after it, sets its start and which (1 or 2); yields 0 when absent #
+    PROC find kind = (INT k1, INT k2, INT from, REF INT found start, REF INT which) INT:
+      BEGIN INT j := from; INT found := 0;
+            WHILE found = 0 AND j <= n DO
+              CHAR c = at (j);
+              IF is letter (c) AND NOT (is letter (at (j - 1)) OR is digit (at (j - 1))) AND
+                 (NOT point OR at (j - 1) = ".") THEN
+                INT k = word run (j, TRUE, TRUE);
+                INT kind = classify range (j, k);
+                IF kind = k1 THEN found := k; found start := j; which := 1
+                ELIF kind = k2 THEN found := k; found start := j; which := 2
+                ELSE j := k
+                FI
+              ELSE j +:= 1
+              FI
+            OD;
+            found
+      END;
+
+    PROC scan bold comment = (INT kind, INT start, INT after) VOID:
+      BEGIN INT found start, which; INT stop = find kind (kind, kind, after, found start, which);
+            IF stop = 0 THEN error at (start, "E-LEX-102", "bold comment is not closed");
+                             bump (start, n + 1); i := n + 1
+            ELSE bump (start, stop); i := stop
+            FI
+      END;
+
+    # NOTE ... ETON comments nest #
+    PROC scan note comment = (INT start, INT after) VOID:
+      BEGIN INT depth := 1; INT j := after; INT found start, which;
+            WHILE depth > 0 AND j /= 0 DO
+              j := find kind (kw note, kw eton, j, found start, which);
+              IF j /= 0 THEN depth +:= (which = 1 | 1 | -1) FI
+            OD;
+            IF j = 0 THEN error at (start, "E-LEX-102", "comment opened with NOTE is not closed"); bump (start, n + 1); i := n + 1
+            ELSE bump (start, j); i := j
+            FI
+      END;
+
+    PROC scan pragmat = (INT kind, INT start, INT after) VOID:
+      BEGIN INT found start, which; INT stop = find kind (kind, kind, after, found start, which);
+            IF stop = 0 THEN error at (start, "E-LEX-103", "pragmat is not closed");
+                             bump (start, n + 1); i := n + 1
+            ELSE INT a := after, b := found start - 1;
+                 WHILE (a <= b | is blank (src[a]) OR src[a] = newline | FALSE) DO a +:= 1 OD;
+                 WHILE (b >= a | is blank (src[b]) OR src[b] = newline | FALSE) DO b -:= 1 OD;
+                 emit (tk pragmat, intern (copy range (a, b)), start, stop)
+            FI
+      END;
+
+    PROC scan brief comment = (CHAR closer) VOID:   # brief comments: hash, cent sign or braces #
+      BEGIN INT start = i; INT j := i + 1;
+            WHILE (j <= n | src[j] /= closer | FALSE) DO j +:= 1 OD;
+            IF j > n THEN error at (start, "E-LEX-102", "comment is not closed"); bump (start, n + 1); i := n + 1
+            ELSE bump (start, j + 1); i := j + 1
+            FI
+      END;
+
+    # { ... } comments nest; string denotations inside them are skipped #
+    PROC scan brace comment = VOID:
+      BEGIN INT start = i; INT j := i + 1; INT depth := 1;
+            WHILE depth > 0 AND j <= n DO
+              CHAR c = src[j];
+              IF c = "{" THEN depth +:= 1; j +:= 1
+              ELIF c = "}" THEN depth -:= 1; j +:= 1
+              ELIF c = quote THEN
+                j +:= 1;
+                WHILE (j <= n | src[j] /= quote OR at (j + 1) = quote | FALSE) DO j +:= (src[j] = quote | 2 | 1) OD;
+                j +:= 1
+              ELSE j +:= 1
+              FI
+            OD;
+            IF depth > 0 THEN error at (start, "E-LEX-102", "comment is not closed"); bump (start, n + 1); i := n + 1
+            ELSE bump (start, j); i := j
+            FI
+      END;
+
+    # digits possibly separated by blanks; yields index after the last digit, puts the digits #
+    PROC scan digits = (INT from) INT:
+      BEGIN INT j := from; INT last := from;
+            WHILE CHAR c = at (j); is digit (c) OR (is blank (c) AND is digit (at (skip blanks (j))))
+            DO IF is digit (c) THEN put (c); last := j + 1 FI; j +:= 1 OD;
+            last
+      END;
+
+    PROC scan numeral = VOID:
+      BEGIN INT start = i; INT kind := tk int denotation;
+            INT j := scan digits (i);
+            INT k := skip blanks (j);
+            IF at (k) = "r" THEN
+              # bits denotation: radix r digits #
+              INT radix = (sn = 1 AND scratch[1] = "2" | 2 |: sn = 1 AND scratch[1] = "4" | 4
+                           |: sn = 1 AND scratch[1] = "8" | 8
+                           |: sn = 2 AND scratch[1] = "1" AND scratch[2] = "6" | 16
+                           |: sn = 2 AND scratch[1] = "1" AND scratch[2] = "0" AND gnuish | 10 | 0);
+              INT m := skip blanks (k + 1);
+              IF radix = 0 THEN error at (start, "E-LEX-104", "radix of a bits denotation must be 2, 4, 8 or 16") FI;
+              put ("r"); kind := tk bits denotation;
+              WHILE CHAR c = at (m); is hex digit (c) OR (is blank (c) AND is hex digit (at (skip blanks (m))))
+              DO IF NOT is blank (c) THEN put (c); j := m + 1 FI; m +:= 1 OD;
+              IF j <= k THEN error at (start, "E-LEX-104", "bits denotation without digits") FI
+            ELSE
+              IF at (k) = "." AND is digit (at (skip blanks (k + 1))) THEN
+                put ("."); kind := tk real denotation;
+                j := scan digits (skip blanks (k + 1)); k := skip blanks (j)
+              FI;
+              CHAR e = at (k);
+              IF e = "e" OR e = "E" OR e = "\" OR e = REPR 9192 THEN
+                INT m := skip blanks (k + 1); CHAR sign := " ";
+                IF at (m) = "+" OR at (m) = "-" THEN sign := at (m); m := skip blanks (m + 1) FI;
+                IF is digit (at (m)) THEN
+                  put ("e"); IF sign /= " " THEN put (sign) FI;
+                  kind := tk real denotation; j := scan digits (m)
+                FI
+              FI
+            FI;
+            emit (kind, intern (take), start, j)
+      END;
+
+    PROC hex value = (CHAR c) INT: (is digit (c) | ABS c - ABS "0" |: c >= "a" AND c <= "f" | ABS c - ABS "a" + 10 |: c >= "A" AND c <= "F" | ABS c - ABS "A" + 10 | -1);
+
+    # string or character denotation; also used for insertions in formats #
+    PROC scan string = (INT kind if long) VOID:
+      BEGIN INT start = i; INT j := i + 1; BOOL done := FALSE;
+            WHILE NOT done DO
+              CHAR c = at (j);
+              IF j > n OR c = newline THEN
+                error at (start, "E-LEX-101", "string denotation is not closed on its line"); done := TRUE
+              ELIF c = "\" AND at (j + 1) = newline AND gnuish THEN j +:= 2
+              ELIF c = quote THEN
+                IF at (j + 1) = quote THEN put (quote); j +:= 2 ELSE j +:= 1; done := TRUE FI
+              ELIF c = apostrophe THEN
+                # string break (Standard Hardware Representation escape) #
+                CHAR d = at (j + 1);
+                IF d = apostrophe THEN put (apostrophe); j +:= 2
+                ELIF d = "n" THEN put (newline); j +:= 2
+                ELIF d = "t" THEN put (REPR 9); j +:= 2
+                ELIF d = "r" THEN put (REPR 13); j +:= 2
+                ELIF d = "f" THEN put (REPR 12); j +:= 2
+                ELIF d = "(" THEN
+                  INT m := skip blanks (j + 2); BOOL ok := TRUE;
+                  WHILE ok AND at (m) /= ")" DO
+                    IF at (m) = "u" OR at (m) = "U" THEN
+                      INT digits = (at (m) = "u" | 4 | 8); INT code := 0; m +:= 1;
+                      FOR q TO digits WHILE ok DO
+                        INT v = hex value (at (m));
+                        IF v < 0 OR code > 1114111 THEN ok := FALSE ELSE code := code * 16 + v; m +:= 1 FI
+                      OD;
+                      IF ok AND (code > 1114111 OR (code >= 55296 AND code <= 57343)) THEN
+                        error at (j, "E-LEX-105", "string break denotes no character"); ok := FALSE
+                      FI;
+                      IF ok THEN put (REPR code) FI;
+                      m := skip blanks (m);
+                      IF at (m) = "," THEN m := skip blanks (m + 1) FI
+                    ELSE ok := FALSE
+                    FI
+                  OD;
+                  IF ok THEN j := m + 1
+                  ELSE error at (j, "E-LEX-105", "malformed string break"); j := m
+                  FI
+                ELSE error at (j, "E-LEX-105", "unknown string break"); j +:= 2
+                FI
+              ELSE put (c); j +:= 1
+              FI
+            OD;
+            INT kind = (kind if long = tk string denotation AND sn = 1 | tk char denotation | kind if long);
+            emit (kind, intern (take), start, j)
+      END;
+
+    PROC scan operator = VOID:
+      BEGIN INT start = i; INT j := i;
+            # RR 9.4.2.1: a dyad (monad or nomad), optionally one nomad, optionally := or =: #
+            PROC suffix = BOOL:
+              IF (at (j) = ":" AND at (j + 1) = "=") OR (at (j) = "=" AND at (j + 1) = ":")
+              THEN put (at (j)); put (at (j + 1)); j +:= 2; TRUE
+              ELSE FALSE
+              FI;
+            put (src[j]); j +:= 1;
+            IF NOT suffix THEN
+              IF is nomad (at (j)) THEN put (at (j)); j +:= 1; VOID (suffix) FI
+            FI;
+            IF sn = 1 AND scratch[1] = "=" THEN sn := 0; emit (tk equals, 0, start, j)
+            ELSE emit (tk operator, intern (take), start, j)
+            FI
+      END;
+
+    PROC scan colon = VOID:
+      BEGIN INT start = i;
+            IF at (i + 1) = "=" AND at (i + 2) = ":" THEN emit (tk is, 0, start, i + 3)
+            ELIF at (i + 1) = "/" AND at (i + 2) = "=" AND at (i + 3) = ":" THEN emit (tk isnt, 0, start, i + 4)
+            ELIF at (i + 1) = "=" THEN emit (tk becomes, 0, start, i + 2)
+            ELSE emit (tk colon, 0, start, i + 1)
+            FI
+      END;
+
+    # ---- format text items ---- #
+    PROC scan format item = VOID:
+      BEGIN CHAR c = at (i); INT start = i;
+            IF is blank (c) THEN i +:= 1
+            ELIF c = newline THEN bump (i, i + 1); i +:= 1
+            ELIF c = "#" THEN scan brief comment ("#")
+            ELIF c = "$" THEN pop state; emit (tk fmt close, 0, start, i + 1); prev fmt letter := " "
+            ELIF c = quote THEN scan string (tk fmt string); prev fmt letter := " "
+            ELIF is digit (c) THEN INT j = scan digits (i);
+                                   emit (tk fmt digits, intern (take), start, j); prev fmt letter := " "
+            ELIF is lower (c) THEN emit (tk fmt letter, intern (STRING (c)), start, i + 1); prev fmt letter := c
+            ELIF c = "+" OR c = "-" THEN emit (tk fmt sign, intern (STRING (c)), start, i + 1); prev fmt letter := " "
+            ELIF c = "." THEN emit (tk fmt point, 0, start, i + 1); prev fmt letter := " "
+            ELIF c = "," THEN emit (tk fmt comma, 0, start, i + 1); prev fmt letter := " "
+            ELIF c = "(" THEN
+              IF prev fmt letter = "n" OR prev fmt letter = "g" OR prev fmt letter = "c" OR prev fmt letter = "f"
+              THEN emit (tk fmt unit open, 0, start, i + 1); push state (2)
+              ELSE emit (tk fmt paren open, 0, start, i + 1)
+              FI;
+              prev fmt letter := " "
+            ELIF c = ")" THEN emit (tk fmt paren close, 0, start, i + 1); prev fmt letter := " "
+            ELSE error at (i, "E-LEX-107", "character not allowed in a format text"); emit (tk bad, 0, start, i + 1)
+            FI
+      END;
+
+    # ---- main loop ---- #
+    WHILE i <= n DO
+      IF state = 1 THEN scan format item
+      ELSE
+        CHAR c = src[i];
+        IF is blank (c) THEN i +:= 1
+        ELIF c = newline THEN bump (i, i + 1); i +:= 1
+        ELIF is digit (c) THEN scan numeral
+        ELIF is lower (c) THEN scan tag
+        ELIF is upper (c) THEN (point | scan tag | scan bold (i))
+        ELIF c = "." THEN
+          IF point AND is letter (at (i + 1)) THEN scan bold (i + 1)
+          ELIF is digit (at (skip blanks (i + 1))) THEN scan numeral
+          ELSE error at (i, "E-LEX-100", "unexpected point"); emit (tk bad, 0, i, i + 1)
+          FI
+        ELIF c = "#" THEN scan brief comment ("#")
+        ELIF c = cent THEN scan brief comment (cent)
+        ELIF c = "{" AND gnuish THEN scan brace comment
+        ELIF c = quote THEN scan string (tk string denotation)
+        ELIF c = "$" THEN emit (tk fmt open, 0, i, i + 1); push state (1); prev fmt letter := " "
+        ELIF c = "(" THEN
+          IF state = 2 THEN depth stack[sp] +:= 1 FI;
+          emit (tk open, 0, i, i + 1)
+        ELIF c = ")" THEN
+          IF state /= 2 THEN emit (tk close, 0, i, i + 1)
+          ELIF depth stack[sp] = 0 THEN pop state; emit (tk fmt unit close, 0, i, i + 1)
+          ELSE depth stack[sp] -:= 1; emit (tk close, 0, i, i + 1)
+          FI
+        ELIF c = "[" THEN emit (tk sub, 0, i, i + 1)
+        ELIF c = "]" THEN emit (tk bus, 0, i, i + 1)
+        ELIF c = "," THEN emit (tk comma, 0, i, i + 1)
+        ELIF c = ";" THEN emit (tk semicolon, 0, i, i + 1)
+        ELIF c = "@" THEN emit (tk at, 0, i, i + 1)
+        ELIF c = ":" THEN scan colon
+        ELIF c = "|" THEN (at (i + 1) = ":" | emit (tk bar colon, 0, i, i + 2) | emit (tk bar, 0, i, i + 1))
+        ELIF c = apostrophe AND gnuish THEN emit (tk of, 0, i, i + 1)
+        ELIF is monad (c) OR is nomad (c) THEN scan operator
+        ELSE error at (i, "E-LEX-100", "unworthy character (code " + whole (ABS c, 0) + ")"); emit (tk bad, 0, i, i + 1)
+        FI
+      FI
+    OD;
+    IF state /= 0 THEN error at (n + 1, "E-LEX-106", "format text is not closed") FI;
+    push token ((tk eof, 0, n + 1, 0, line, n + 1 - line start + 1));
+    (tokens[1 : ntok], symbols[1 : nsym], diags[1 : ndiag])
+  END;
+
+  SKIP
+FED

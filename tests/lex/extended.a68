@@ -1,0 +1,6 @@
+BEGIN
+  PURE PROC (INT) INT f = (INT i) INT: i;
+  FUT INT g = ASYNC (f (1));
+  [] INT r = DPAR (f (1), AWAIT g);
+  INT s = SNAPSHOT r[1]
+END
