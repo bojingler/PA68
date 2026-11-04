@@ -257,7 +257,8 @@ DEF
            mode of node[n] := result; result
       FI;
 
-    FOR d TO ndecl DO first OF (modes OF t)[decl mode[d]] := mode of (first OF nodes[decl node[d]]) OD;
+    # (the source first: mode of may grow the table, and the destination must name the new row) #
+    FOR d TO ndecl DO INT m = mode of (first OF nodes[decl node[d]]); first OF (modes OF t)[decl mode[d]] := m OD;
     FOR q TO nn DO
       INT k = kind OF nodes[q];
       IF k >= nk d int AND k <= nk d fut AND mode of node[q] = 0 THEN VOID (mode of (q)) FI

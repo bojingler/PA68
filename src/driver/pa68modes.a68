@@ -27,7 +27,7 @@ BEGIN
           IF with prelude THEN names[1] := prelude; texts[1] := read or die (prelude); names[2] := name; texts[2] := text
           ELSE names[1] := name; texts[1] := text
           FI;
-          PROGRAM p = link (names, texts, options, with prelude);
+          PROGRAM p = link (names, texts, options);
           MODETABLE t = build modes (p);
           [] STRING symbols = symbols OF p; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           INT user base = (with prelude | node base OF (units OF p)[2] | 0);

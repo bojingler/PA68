@@ -25,7 +25,7 @@ BEGIN
           [1 : np + 1] STRING names, texts;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
           names[np + 1] := name; texts[np + 1] := read or die (name);
-          PROGRAM p = link (names, texts, options, np > 0);
+          PROGRAM p = link (names, texts, options);
           MODETABLE t = build modes (p);
           IDENTRESULT id = identify (p, t);
           COERCERESULT c = analyse (p, t, id);

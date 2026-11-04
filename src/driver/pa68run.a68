@@ -1,12 +1,13 @@
 # pa68run - the reference engine: analyses a program, lowers it to the typed IR, verifies it
   and interprets it.  Exit status per observability O-3.4.
-  Usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file #
+  Usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]...
+  Arguments after the program file are the program's own (argv (1) is the file). #
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, VALUES, INTERP
 BEGIN
   [] STRING args = arguments; BOOL trace := FALSE;
   LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
-  FLEX [1 : 0] STRING preludes; STRING program := "";
+  FLEX [1 : 0] STRING preludes, program args; STRING program := "";
   PROC read or die = (STRING name) STRING:
     CASE read text file (name) IN
       (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (2); "" END,
@@ -14,7 +15,9 @@ BEGIN
     ESAC;
   INT k := 2;
   WHILE k <= UPB args DO
-    IF args[k] = "--gnu" THEN gnu OF options := TRUE
+    IF program /= "" THEN
+      [1 : UPB program args + 1] STRING more; more[1 : UPB program args] := program args; more[UPB program args + 1] := args[k]; program args := more
+    ELIF args[k] = "--gnu" THEN gnu OF options := TRUE
     ELIF args[k] = "--supper" THEN regime OF options := regime supper
     ELIF args[k] = "--trace" THEN trace := TRUE
     ELIF args[k] = "--prelude" AND k < UPB args THEN
@@ -23,12 +26,12 @@ BEGIN
     FI;
     k +:= 1
   OD;
-  IF program = "" THEN write stderr ("usage: pa68run [--prelude F]... file" + newline char); terminate (2) FI;
+  IF program = "" THEN write stderr ("usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]..." + newline char); terminate (2) FI;
   INT np = UPB preludes;
   [1 : np + 1] STRING names, texts;
   FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
   names[np + 1] := program; texts[np + 1] := read or die (program);
-  PROGRAM p = link (names, texts, options, np > 0);
+  PROGRAM p = link (names, texts, options);
   MODETABLE t = build modes (p);
   IDENTRESULT id = identify (p, t);
   COERCERESULT c = analyse (p, t, id);
@@ -46,5 +49,6 @@ BEGIN
   FOR q TO UPB diagnostics OF u DO write stderr (format diagnostic (p, (diagnostics OF u)[q]) + newline char) OD;
   FOR q TO UPB faults DO write stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline char) OD;
   IF errors > 0 THEN terminate (3) FI;
-  terminate (run program (p, t, u, trace))
+  [1 : UPB program args + 1] STRING command line; command line[1] := program; command line[2 : UPB program args + 1] := program args;
+  terminate (run program (p, t, u, trace, command line))
 END

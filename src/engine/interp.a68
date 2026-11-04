@@ -6,7 +6,8 @@
 MODULE INTERP =
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, VALUES
 DEF
-  PUB PROC run program = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL trace) INT:   # the exit status #
+  PUB PROC run program = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL trace, [] STRING program args) INT:   # the exit status #
+  # program args: the command line of the interpreted program, element 1 its name #
   BEGIN
     [] INSTR instrs = instrs OF u; [] ROUTINE routines = routines OF u; [] INT extra = extra OF u;
     [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
@@ -18,7 +19,8 @@ DEF
     PROC is flex = (INT m) BOOL: BEGIN INT cm = canonical (t, m); kind OF modes[cm] = mk row AND flags OF modes[cm] = 1 END;
     PROC dims of mode = (INT m) INT: BEGIN INT cm = canonical (t, m); (kind OF modes[cm] = mk row | count OF modes[cm] | 0) END;
     INT int width = 19, real width = 15, exp width = 3;
-    LONG INT max long = LENG max int * LENG 2 * LENG max int + LENG 2 * LENG max int + LENG 1;   # 2^63 - 1 #
+    # 2^63 - 1, built without assuming the host's INT size (the engine also runs on itself, where INT is 64-bit) #
+    LONG INT max long = BEGIN LONG INT p := LENG 1; TO 62 DO p := p * LENG 2 OD; p - LENG 1 + p END;
 
     # ---- labels ---- #
     INT nlabels := 0; FOR i TO UPB instrs DO IF op OF instrs[i] = io label THEN IF a OF instrs[i] > nlabels THEN nlabels := a OF instrs[i] FI FI OD;
@@ -34,6 +36,56 @@ DEF
             FOR q FROM LWB s TO UPB s DO IF s[q] = newline char THEN column := 0 ELSE column +:= 1 FI OD
       END;
     INT status := 0; BOOL finished := FALSE;
+
+    # ---- the POSIX layer of the GNU prelude: virtual descriptors over whole texts (SYSIO reads and
+         writes files as wholes; a reader holds the text, a writer gathers it until fclose) ---- #
+    MODE OPENFILE = STRUCT (STRING path, REF [] CHAR data, INT size, INT pos, BOOL writing, BOOL open);
+    REF [] OPENFILE files := HEAP [1 : 8] OPENFILE; INT nfiles := 0;
+    INT posix errno := 0;   # set by failing operations only, as in ga68 #
+    CHAR eof char = REPR 65535;
+    PROC file of = (VALUE fd) INT:   # the table index of an open descriptor, else 0 (0, 1, 2 are the standard streams) #
+      BEGIN INT k = SHORTEN int of (fd) - 2; (k >= 1 AND k <= nfiles | (open OF files[k] | k | 0) | 0) END;
+    PROC open file = (STRING path, REF [] CHAR data, INT size, BOOL writing) INT:
+      BEGIN IF nfiles = UPB files THEN REF [] OPENFILE bigger = HEAP [1 : 2 * nfiles] OPENFILE; FOR q TO nfiles DO bigger[q] := files[q] OD; files := bigger FI;
+            files[nfiles +:= 1] := (path, data, size, 0, writing, TRUE); nfiles + 2
+      END;
+    PROC error text = (INT e) STRING:
+      (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
+       |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" | "Unknown error " + whole (e, 0));
+    PROC open for reading = (STRING path) INT:
+      CASE read text file (path) IN
+        (IOERROR e): BEGIN posix errno := code OF e; -1 END,
+        (STRING text): BEGIN INT n = UPB text - LWB text + 1; REF [] CHAR d = HEAP [1 : n] CHAR;
+                             FOR q TO n DO d[q] := text[LWB text + q - 1] OD; open file (path, d, n, FALSE)
+                       END
+      ESAC;
+    PROC create for writing = (STRING path) INT: open file (path, HEAP [1 : 256] CHAR, 0, TRUE);
+    PROC file write = (INT k, STRING s) VOID:   # append to a writer's text #
+      BEGIN REF OPENFILE f = files[k]; INT n = UPB s - LWB s + 1;
+            IF size OF f + n > UPB data OF f THEN
+              REF [] CHAR bigger = HEAP [1 : 2 * (size OF f + n)] CHAR; FOR q TO size OF f DO bigger[q] := (data OF f)[q] OD; data OF f := bigger
+            FI;
+            FOR q TO n DO (data OF f)[size OF f + q] := s[LWB s + q - 1] OD; size OF f +:= n
+      END;
+    PROC file close = (INT k) INT:
+      BEGIN REF OPENFILE f = files[k]; open OF f := FALSE;
+            IF writing OF f THEN
+              REF [] CHAR text = HEAP [1 : size OF f] CHAR; FOR q TO size OF f DO text[q] := (data OF f)[q] OD;
+              (write text file (path OF f, text) | 0 | BEGIN posix errno := 13; -1 END)
+            ELSE 0
+            FI
+      END;
+    PROC file gets = (INT k, INT n) STRING:   # up to n characters; n <= 0: through the next newline #
+      BEGIN REF OPENFILE f = files[k]; INT start = pos OF f; INT stop := start;
+            IF n > 0 THEN stop := (start + n > size OF f | size OF f | start + n)
+            ELSE BOOL more := TRUE;
+                 WHILE more DO IF stop >= size OF f THEN more := FALSE ELSE stop +:= 1; IF (data OF f)[stop] = newline char THEN more := FALSE FI FI OD
+            FI;
+            REF [] CHAR s = HEAP [1 : stop - start] CHAR; FOR q TO stop - start DO s[q] := (data OF f)[start + q] OD;
+            pos OF f := stop; s
+      END;
+    PROC file getc = (INT k) CHAR:
+      BEGIN REF OPENFILE f = files[k]; (pos OF f >= size OF f | eof char | (data OF f)[pos OF f +:= 1]) END;
 
     # ---- failures ---- #
     PROC position = (INT node) STRING:
@@ -617,6 +669,7 @@ DEF
                             "stand in", "stand out", "stand back", "read", "get", "assert", "puts", "putchar", "stop", "posix exit", "argc", "argv", "getenv", "errno",
                             "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real",
                             "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
+                            "fopen", "fcreate", "fclose", "fsize", "lseek", "eof char",
                             "compl real plus", "compl real minus", "compl real times", "compl real div", "real compl plus", "real compl minus", "real compl times", "real compl div",
                             "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
                             "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
@@ -834,8 +887,8 @@ DEF
                  ELIF name = "pi" THEN r := long pi
                  ELIF name = "random" THEN r := next random
                  # environment enquiries #
-                 ELIF name = "max int" THEN r := LENG max int * LENG 2 * LENG max int + LENG 2 * LENG max int + LENG 1   # 2^63 - 1 from 2^31 - 1 #
-                 ELIF name = "min int" THEN r := -(LENG max int * LENG 2 * LENG max int + LENG 2 * LENG max int + LENG 1) - LENG 1
+                 ELIF name = "max int" THEN r := max long
+                 ELIF name = "min int" THEN r := -max long - LENG 1
                  ELIF name = "max real" THEN r := long max real ELIF name = "min real" THEN r := -long max real ELIF name = "small real" THEN r := long small real
                  ELIF name = "int width" THEN r := LENG int width ELIF name = "real width" THEN r := LENG real width ELIF name = "exp width" THEN r := LENG exp width
                  ELIF name = "bits width" THEN r := LENG 64 ELIF name = "bytes width" THEN r := LENG 32
@@ -877,16 +930,48 @@ DEF
                  ELIF name = "stop" THEN state OF task := ts done; depth OF task := 0; finished := TRUE; set := FALSE
                  ELIF name = "posix exit" THEN status := SHORTEN int of (a1); state OF task := ts done; depth OF task := 0; finished := TRUE; set := FALSE
                  ELIF name = "stdin" THEN r := LENG 0 ELIF name = "stdout" THEN r := LENG 1 ELIF name = "stderr" THEN r := LENG 2
+                 ELIF name = "eof char" THEN r := eof char
+                 ELIF name = "fopen" THEN r := LENG open for reading (string of (a1))
+                 ELIF name = "fcreate" THEN r := LENG create for writing (string of (a1))
+                 ELIF name = "fclose" THEN INT k = file of (a1); IF k = 0 THEN posix errno := 9; r := LENG (-1) ELSE r := LENG file close (k) FI
+                 ELIF name = "fsize" THEN INT k = file of (a1); IF k = 0 THEN posix errno := 9; r := LENG (-1) ELSE r := LENG size OF files[k] FI
+                 ELIF name = "lseek" THEN
+                   INT k = file of (a1); INT off = SHORTEN int of (a2); INT whence = (na >= 3 | SHORTEN int of (args[3]) | 0);
+                   IF k = 0 THEN posix errno := 9; r := LENG (-1)
+                   ELSE INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | size OF files[k] + off);
+                        IF target < 0 THEN posix errno := 22; r := LENG (-1) ELSE pos OF files[k] := target; r := LENG target FI
+                   FI
                  ELIF name = "fputs" THEN
-                   STRING s = string of (a2); IF int of (a1) = LENG 2 THEN write stderr (s) ELSE out (s) FI; r := LENG (UPB s - LWB s + 1)
-                 ELIF name = "fputc" THEN IF int of (a1) = LENG 2 THEN write stderr (STRING (char of (a2))) ELSE out (STRING (char of (a2))) FI; r := a2
-                 ELIF name = "perror" THEN write stderr (string of (a1) + newline char); r := EMPTY
-                 ELIF name = "strerror" THEN r := mk string (act, "error")
-                 ELIF name = "fgets" OR name = "gets" OR name = "getchar" OR name = "fgetc" THEN fail (task, "implementation", node, "input is not implemented by the reference engine yet"); set := FALSE
-                 ELIF name = "argc" THEN r := LENG 1
-                 ELIF name = "argv" THEN r := mk string (act, (int of (a1) = LENG 1 | "pa68run" | ""))
+                   STRING s = string of (a2); INT k = file of (a1); INT n = UPB s - LWB s + 1;
+                   IF int of (a1) = LENG 2 THEN write stderr (s); r := LENG n
+                   ELIF int of (a1) = LENG 1 THEN out (s); r := LENG n
+                   ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix errno := 9; r := LENG 0
+                   ELSE file write (k, s); r := LENG n
+                   FI
+                 ELIF name = "fputc" THEN
+                   CHAR c = char of (a2); INT k = file of (a1);
+                   IF int of (a1) = LENG 2 THEN write stderr (STRING (c)); r := a2
+                   ELIF int of (a1) = LENG 1 THEN out (STRING (c)); r := a2
+                   ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix errno := 9; r := eof char
+                   ELSE file write (k, STRING (c)); r := a2
+                   FI
+                 ELIF name = "fgets" THEN
+                   INT k = file of (a1);
+                   IF int of (a1) = LENG 0 THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE
+                   ELSE STRING text = (k = 0 | "" | file gets (k, SHORTEN int of (a2))); r := new cell (string value (text, char mode, 0), 0)
+                   FI
+                 ELIF name = "fgetc" THEN
+                   INT k = file of (a1);
+                   IF int of (a1) = LENG 0 THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE
+                   ELSE r := (k = 0 | eof char | file getc (k))
+                   FI
+                 ELIF name = "gets" OR name = "getchar" THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE
+                 ELIF name = "perror" THEN write stderr (string of (a1) + ": " + error text (posix errno) + newline char); r := EMPTY
+                 ELIF name = "strerror" THEN r := mk string (act, error text (SHORTEN int of (a1)))
+                 ELIF name = "argc" THEN r := LENG UPB program args
+                 ELIF name = "argv" THEN INT i = SHORTEN int of (a1); r := mk string (act, (i >= 1 AND i <= UPB program args | program args[i] | ""))
                  ELIF name = "getenv" THEN r := mk string (act, environment (string of (a1)))
-                 ELIF name = "errno" THEN r := LENG 0
+                 ELIF name = "errno" THEN r := LENG posix errno
                  # semaphores (RR 10.2.4) #
                  ELIF name = "sema level" THEN
                    REF [] REF CELL fs = new cells (1, 0); v OF fs[1] := new cell (int of (a1), 0); r := HEAP STRUCTVAL := (fs, 0)

@@ -2,6 +2,7 @@
 #
 #   make              build stage 0 into $(O) (default ../build)
 #   make check        run the test suites against stage 0
+#   make check-self-run   the interpreted compiler against the compiled one (minutes)
 #   make O=/dir       choose another build directory
 #
 .RECIPEPREFIX := >
@@ -21,7 +22,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/driver
 
-.PHONY: all stage0 check check-lex clean
+.PHONY: all stage0 check check-lex check-self check-self-run clean
 all: stage0
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -88,7 +89,14 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scop
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/interp.o $(S0)/values.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run
+check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self
+
+# self-application: the compiler's own sources through its front end, the interpreted parser
+check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
+> python3 tests/tools/self-check.py --build $(S0)
+# the interpreted compiler and engine against the compiled tools (minutes)
+check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
+> python3 tests/tools/self-check.py --build $(S0) --run
 
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \

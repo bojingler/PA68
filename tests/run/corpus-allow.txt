@@ -42,12 +42,8 @@ word-bits-shift-1.a68
 bits-clear-1.a68
 bits-set-1.a68
 bits-test-1.a68
-# files and the POSIX layer are not in the reference engine yet
-fsize-1.a68
-posix-fopen-1.a68
+# opens ../../ga68, a path relative to the gcc build tree
 posix-lseek.a68
-posix-perror-1.a68
-posix-strerror-1.a68
 # 10^8 iterations allocating rows: a stack-leak test, too slow for the interpreter
 serial-dsa-3.a68
 # assigning through an empty trim of a flexible name with different bounds (Report-undefined, transient names)
@@ -57,6 +53,7 @@ simp04.a68
 loop-overflow-underflow.a68
 # writes to stderr by design (perror)
 posix-stride-1.a68
+posix-perror-1.a68
 # a variable applied before its declaration: the name does not exist yet (RR 4.4.2.b); ga68 creates all variables at range entry
 serial-clause-5.a68
 assignation-int-2.a68

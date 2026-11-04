@@ -18,7 +18,7 @@ DEF
            getenv = (STRING name) STRING: NEST PA68 "getenv";
   PUB PROC log = (REAL x) REAL: NEST PA68 "log", long log = (LONG REAL x) LONG REAL: NEST PA68 "long log",
            long long log = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "long long log";
-  PUB CHAR replacement char = NEST PA68 "replacement char";
+  PUB CHAR replacement char = NEST PA68 "replacement char", eof char = NEST PA68 "eof char";
   PUB SHORT SHORT INT short short min int = NEST PA68 "shortshortmin int"; PUB SHORT SHORT REAL short short min real = NEST PA68 "shortshortmin real", short short infinity = NEST PA68 "shortshortinfinity", short short minus infinity = NEST PA68 "shortshortminus infinity";
   PUB SHORT SHORT BITS short short max bits = NEST PA68 "shortshortmax bits";
   PUB SHORT INT short min int = NEST PA68 "shortmin int"; PUB SHORT REAL short min real = NEST PA68 "shortmin real", short infinity = NEST PA68 "shortinfinity", short minus infinity = NEST PA68 "shortminus infinity";

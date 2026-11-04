@@ -24,7 +24,7 @@ BEGIN
           [1 : np + 1] STRING names, texts;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
           names[np + 1] := name; texts[np + 1] := read or die (name);
-          PROGRAM p = link (names, texts, options, np > 0);
+          PROGRAM p = link (names, texts, options);
           MODETABLE t = build modes (p);
           IDENTRESULT r = identify (p, t);
           [] STRING symbols = symbols OF p; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p;
