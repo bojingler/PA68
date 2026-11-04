@@ -47,6 +47,15 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
 | PA/68 pragmats | comments |
 | `ACCESS SYSIO` | the ga68 variant of the module |
 
+The neutralizer is `pa68neutralize input.a68 [-o output.a68]` (module `NEUTRALIZE`,
+`src/boot/neutralize.a68`). It is column preserving: deleted tokens become blanks of the same
+length, pragmats become comments of the same length, and a `DPAR FOR` expansion keeps every
+newline of the original header and body, so ga68 diagnostics point into the PA/68 source.
+The Makefile compiles the bootstrap base (`SYSIO`, `LEXER`, `NEUTRALIZE`, the two drivers)
+directly and lowers every other source into `$(O)/stage0/gen/` first. `make check-boot`
+verifies that the base sources pass through the neutralizer unchanged and that the programs
+in `tests/boot/` lower, compile with ga68 and produce their expected output.
+
 Once the front end computes modes, the same lowering becomes `pa68 --lower=report`, which
 turns an extended-profile program into Report ALGOL 68 runnable on any conforming
 implementation and doubles as a differential oracle for the extensions.

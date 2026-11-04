@@ -1,0 +1,179 @@
+# NEUTRALIZE - lowers PA/68 extended-profile text to the Report profile that ga68 accepts.
+  Token level and column preserving: a deleted token becomes blanks of the same length, a
+  pragmat becomes a comment of the same length, and a DPAR FOR loop expands into a serial
+  loop filling a row, with its units and body copied verbatim.  Lines are never added or
+  removed, so ga68 diagnostics point into the PA/68 source.  A one-worker inline schedule
+  is a conforming elaboration of every deterministic extension (Foundation 5.5, 5.13), so
+  the lowered program has the meaning of the original. #
+
+MODULE NEUTRALIZE =
+ACCESS LEXER
+DEF
+
+  PUB MODE NEUTRALIZED = STRUCT (STRING text, FLEX [1 : 0] DIAGNOSTIC diagnostics);
+
+  PUB PROC neutralize = ([] CHAR source) NEUTRALIZED:
+  BEGIN
+    [] CHAR src = source[@1]; INT n = UPB src;
+    LEXRESULT r = lex (src, (regime upper, TRUE, TRUE, FALSE));
+    [] TOKEN toks = tokens OF r;
+    INT ntok = UPB toks;                       # the last token is eof #
+    CHAR newline = REPR 10;
+
+    # ---- output buffer ---- #
+    REF [] CHAR out := HEAP [1 : n + 4096] CHAR; INT on := 0;
+    PROC put = (CHAR c) VOID:
+      BEGIN IF on = UPB out THEN
+              REF [] CHAR bigger = HEAP [1 : 2 * on] CHAR;
+              FOR q TO on DO bigger[q] := out[q] OD;
+              out := bigger
+            FI;
+            out[on +:= 1] := c
+      END;
+    PROC put range = (INT a, INT b) VOID: FOR q FROM a TO b DO put (src[q]) OD;
+    PROC put blanks = (INT a, INT b) VOID: FOR q FROM a TO b DO put ((src[q] = newline | newline | " ")) OD;
+    PROC put text = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put (s[q]) OD;
+
+    # ---- diagnostics ---- #
+    FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
+    PROC error = (INT k, STRING message) VOID:
+      BEGIN IF nd = UPB diags THEN
+              [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger
+            FI;
+            diags[nd +:= 1] := (severity error, line OF toks[k], column OF toks[k], "E-BOOT-1", message)
+      END;
+    FOR q TO UPB diagnostics OF r DO
+      IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
+      diags[nd +:= 1] := (diagnostics OF r)[q]
+    OD;
+
+    PROC tok start = (INT k) INT: start OF toks[k];
+    PROC tok end = (INT k) INT: start OF toks[k] + length OF toks[k] - 1;
+    PROC opens = (INT kind) BOOL:
+      kind = tk open OR kind = tk sub OR kind = tk begin OR kind = tk if OR kind = tk case OR kind = tk do;
+    PROC closes = (INT kind) BOOL:
+      kind = tk close OR kind = tk bus OR kind = tk end OR kind = tk fi OR kind = tk esac OR kind = tk od;
+
+    # Emit tokens a .. b with the source text between them, applying the rewrites. #
+    PROC rewrite span = (INT from char, INT to char, INT a, INT b) VOID:
+      BEGIN INT cursor := from char; INT k := a;
+            WHILE k <= b DO
+              TOKEN t = toks[k];
+              INT s = start OF t, e = start OF t + length OF t - 1, kind = kind OF t;
+              put range (cursor, s - 1);
+              IF kind = tk dpar AND kind OF toks[k + 1] = tk for THEN
+                INT last = expand dpar for (k);
+                cursor := tok end (last) + 1; k := last + 1
+              ELIF kind = tk pure OR kind = tk dpar OR kind = tk async OR kind = tk await OR
+                   kind = tk snapshot OR kind = tk fut THEN
+                put blanks (s, e); cursor := e + 1; k +:= 1
+              ELIF kind = tk pragmat THEN
+                put ("#"); put blanks (s + 1, e - 1); put ("#"); cursor := e + 1; k +:= 1
+              ELSE
+                put range (s, e); cursor := e + 1; k +:= 1
+              FI
+            OD;
+            put range (cursor, to char)
+      END;
+
+    # DPAR FOR id [FROM u1] [BY u2] TO u3 DO body OD, directly under a declarer [] M id = or :=
+      Yields the index of the closing OD, or k when the construct could not be expanded. #
+    PROC expand dpar for = (INT k) INT:
+      BEGIN BOOL ok := TRUE; INT result := k;
+            # the declaration: ... [ ] M id = DPAR FOR ... #
+            INT first := 0;                   # first token of the declaration #
+            IF k < 5 THEN ok := FALSE
+            ELIF NOT (kind OF toks[k - 1] = tk becomes OR kind OF toks[k - 1] = tk equals) OR kind OF toks[k - 2] /= tk tag
+            THEN ok := FALSE
+            ELSE INT depth := 0; INT j := k - 3; INT dstart := -1;
+                 WHILE dstart < 0 DO
+                   IF j < 1 THEN dstart := 0
+                   ELSE INT kj = kind OF toks[j];
+                        IF closes (kj) THEN depth +:= 1; j -:= 1
+                        ELIF opens (kj) THEN (depth = 0 | dstart := j | depth -:= 1; j -:= 1)
+                        ELIF depth = 0 AND (kj = tk semicolon OR kj = tk comma OR kj = tk def OR kj = tk then OR
+                                            kj = tk else OR kj = tk elif OR kj = tk in OR kj = tk out OR
+                                            kj = tk ouse OR kj = tk exit OR kj = tk colon OR kj = tk pub)
+                        THEN dstart := j
+                        ELSE j -:= 1
+                        FI
+                   FI
+                 OD;
+                 first := dstart + 1;
+                 IF first + 2 > k - 3 THEN ok := FALSE
+                 ELIF kind OF toks[first] /= tk sub OR kind OF toks[first + 1] /= tk bus THEN ok := FALSE
+                 FI
+            FI;
+            IF NOT ok THEN
+              error (k, "bootstrap style: DPAR FOR must appear directly under a declarer, as in [] M xs = DPAR FOR ...");
+              put range (tok start (k), tok end (k))
+            ELSE
+              INT decl a = first + 2, decl b = k - 3;       # the element declarer M #
+              INT id tok = k + 2;
+              IF kind OF toks[id tok] /= tk tag THEN ok := FALSE FI;
+              # kw[1..4]: token indices of FROM, BY, TO and DO (0 when absent) #
+              [1 : 4] INT kw; FOR q TO 4 DO kw[q] := 0 OD;
+              INT od tok := 0, depth := 0, j := k + 3;
+              WHILE ok AND kw[4] = 0 AND j < ntok DO
+                INT kj = kind OF toks[j];
+                IF depth = 0 AND (kj = tk from OR kj = tk by OR kj = tk to OR kj = tk do) THEN
+                  kw[(kj = tk from | 1 |: kj = tk by | 2 |: kj = tk to | 3 | 4)] := j
+                ELIF opens (kj) THEN depth +:= 1
+                ELIF closes (kj) THEN depth -:= 1
+                FI;
+                j +:= 1
+              OD;
+              IF kw[4] /= 0 THEN
+                # the body: up to the OD matching our DO #
+                INT bdepth := 0; INT m := kw[4] + 1;
+                WHILE od tok = 0 AND m < ntok DO
+                  INT km = kind OF toks[m];
+                  IF opens (km) THEN bdepth +:= 1
+                  ELIF closes (km) THEN (bdepth = 0 AND km = tk od | od tok := m | bdepth -:= 1)
+                  FI;
+                  m +:= 1
+                OD
+              FI;
+              IF ok AND (od tok = 0 OR kw[3] = 0 OR od tok = kw[4] + 1) THEN ok := FALSE FI;
+              IF NOT ok THEN
+                error (k, "bootstrap style: malformed DPAR FOR (needs FOR id [FROM u] [BY u] TO u DO body OD)");
+                put range (tok start (k), tok end (k))
+              ELSE
+                # the text of part p runs from the end of its keyword to the start of the next one #
+                PROC next kw = (INT p) INT: BEGIN INT q := p + 1; WHILE kw[q] = 0 DO q +:= 1 OD; kw[q] END;
+                PROC emit part = (INT p, STRING default) VOID:
+                  IF kw[p] = 0 THEN put text (default)
+                  ELSE INT nk = next kw (p);
+                       rewrite span (tok end (kw[p]) + 1, tok start (nk) - 1, kw[p] + 1, nk - 1)
+                  FI;
+                INT first kw = (kw[1] /= 0 | kw[1] |: kw[2] /= 0 | kw[2] | kw[3]);
+                put text ("BEGIN");
+                # display features between DPAR, FOR, the identifier and the first keyword #
+                put range (tok end (k) + 1, tok start (k + 1) - 1);
+                put range (tok end (k + 1) + 1, tok start (id tok) - 1);
+                put range (tok end (id tok) + 1, tok start (first kw) - 1);
+                put text (" INT pa68 dpar from = ("); emit part (1, "1");
+                put text ("), pa68 dpar by = ("); emit part (2, "1");
+                put text ("), pa68 dpar to = ("); emit part (3, "0");
+                put text ("); INT pa68 dpar raw = (pa68 dpar by > 0 | (pa68 dpar to - pa68 dpar from) % pa68 dpar by + 1");
+                put text (" |: pa68 dpar by < 0 | (pa68 dpar from - pa68 dpar to) % (- pa68 dpar by) + 1 | 0);");
+                put text (" INT pa68 dpar n = (pa68 dpar raw > 0 | pa68 dpar raw | 0); [1 : pa68 dpar n] ");
+                rewrite span (tok start (decl a), tok end (decl b), decl a, decl b);
+                put text (" pa68 dpar r; FOR pa68 dpar k TO pa68 dpar n DO INT ");
+                put range (tok start (id tok), tok end (id tok));
+                put text (" = pa68 dpar from + (pa68 dpar k - 1) * pa68 dpar by; pa68 dpar r[pa68 dpar k] := (");
+                rewrite span (tok end (kw[4]) + 1, tok start (od tok) - 1, kw[4] + 1, od tok - 1);
+                put text (") OD; pa68 dpar r END");
+                result := od tok
+              FI
+            FI;
+            result
+      END;
+
+    IF ntok > 1 THEN rewrite span (1, n, 1, ntok - 1) ELSE put range (1, n) FI;
+    [1 : on] CHAR text; FOR q TO on DO text[q] := out[q] OD;
+    (text, diags[1 : nd])
+  END;
+
+  SKIP
+FED

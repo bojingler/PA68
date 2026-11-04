@@ -1,0 +1,33 @@
+# pa68neutralize - lowers a PA/68 source file to the Report profile for the ga68 bootstrap.
+  Usage: pa68neutralize input.a68 [-o output.a68]     (default: standard output) #
+
+ACCESS SYSIO, LEXER, NEUTRALIZE
+BEGIN
+  [] STRING args = arguments;
+  STRING input := "", output := "";
+  INT k := 2;
+  WHILE k <= UPB args DO
+    IF args[k] = "-o" AND k < UPB args THEN output := args[k + 1]; k +:= 2
+    ELSE input := args[k]; k +:= 1
+    FI
+  OD;
+  IF input = "" THEN write stderr ("usage: pa68neutralize input.a68 [-o output.a68]" + newline char); terminate (2) FI;
+  CASE read text file (input) IN
+    (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1) END,
+    (STRING source):
+      BEGIN NEUTRALIZED z = neutralize (source);
+            INT status := 0;
+            FOR q TO UPB diagnostics OF z DO
+              DIAGNOSTIC d = (diagnostics OF z)[q];
+              write stderr (input + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error "
+                            + code OF d + ": " + message OF d + newline char);
+              status := 1
+            OD;
+            IF output = "" THEN write stdout (text OF z)
+            ELIF NOT write text file (output, text OF z) THEN
+              write stderr ("cannot write " + output + newline char); status := 1
+            FI;
+            terminate (status)
+      END
+  ESAC
+END

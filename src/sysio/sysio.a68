@@ -23,6 +23,14 @@ DEF
           FI
     END;
 
+  # Write (create or truncate) a whole text file; yields success. #
+  PUB PROC write text file = (STRING path, STRING text) BOOL:
+    BEGIN INT fd = fcreate (path, 8r644);
+          IF fd < 0 THEN FALSE
+          ELSE INT written = fputs (fd, text); fclose (fd); written >= 0
+          FI
+    END;
+
   PUB PROC write stdout = (STRING s) VOID: puts (s);
   PUB PROC write stderr = (STRING s) VOID: VOID (fputs (stderr, s));
 

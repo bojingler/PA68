@@ -13,11 +13,12 @@ O         ?= $(abspath $(CURDIR)/../build)
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
 S0        := $(O)/stage0
 
-# Modules (packets) in dependency order. A module indicant maps to its lowercase basename.
-MODULES  := sysio lexer
-PROGRAMS := pa68lex
+# Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
+# constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
+BASE_MODULES := sysio lexer neutralize
+PROGRAMS     := pa68lex pa68neutralize
 
-vpath %.a68 src/sysio src/lex src/driver
+vpath %.a68 src/sysio src/lex src/boot src/driver
 
 .PHONY: all stage0 check check-lex clean
 all: stage0
@@ -29,17 +30,31 @@ $(S0):
 $(S0)/%.o: %.a68 | $(S0)
 > $(GA68) $(GA68FLAGS) -I$(S0) -c $< -o $@
 
+# Sources that use extension constructs are lowered into $(S0)/gen before ga68 sees them.
+$(S0)/gen/%.a68: %.a68 $(S0)/pa68neutralize | $(S0)/gen
+> $(S0)/pa68neutralize $< -o $@
+$(S0)/gen:
+> mkdir -p $@
+
 # module interface dependencies
 $(S0)/lexer.o: $(S0)/sysio.o
+$(S0)/neutralize.o: $(S0)/lexer.o
 $(S0)/pa68lex.o: $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68neutralize.o: $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68neutralize: $(S0)/pa68neutralize.o $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex
+check: check-lex check-boot
 
 check-lex: $(S0)/pa68lex
 > python3 tests/tools/lex-check.py --lexer $(S0)/pa68lex --prereq $(PREREQ) tests/lex
+
+check-boot: $(S0)/pa68neutralize
+> python3 tests/tools/boot-check.py --neutralizer $(S0)/pa68neutralize \
+>   --identity src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 -- tests/boot
 
 clean:
 > rm -rf $(S0)
