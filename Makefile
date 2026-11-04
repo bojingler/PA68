@@ -15,11 +15,11 @@ S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
-BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope effects ir lower
-PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir
+BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope effects ir lower values interp
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
-vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/driver
+vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/driver
 
 .PHONY: all stage0 check check-lex clean
 all: stage0
@@ -60,6 +60,10 @@ $(S0)/pa68effects.o: $(S0)/effects.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $
 $(S0)/ir.o: $(SEMA_DEPS)
 $(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68ir.o: $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o
+$(S0)/interp.o: $(S0)/values.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
+FRONT_OBJS := $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/pa68run.o: $(S0)/interp.o $(S0)/values.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -81,8 +85,14 @@ $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/coerce.o $(S0)/iden
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68run: $(S0)/pa68run.o $(S0)/interp.o $(S0)/values.o $(FRONT_OBJS) $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir
+check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run
+
+check-run: $(S0)/pa68run
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68
 
 check-ir: $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68" tests/ir

@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Run the reference engine over the execute corpora: every program must exit 0 with nothing
+on stderr unless allowlisted; a FILE.out beside a program fixes its standard output.
+Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.
+Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N]"""
+import argparse, os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", required=True); ap.add_argument("--prereq", required=True)
+    ap.add_argument("--flags", default=""); ap.add_argument("--allow", default=None)
+    ap.add_argument("--gnu-prelude", default=None); ap.add_argument("--own", nargs="*", default=[])
+    ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=60)
+    a = ap.parse_args()
+    allow = set(); prefixes = []
+    if a.allow and os.path.exists(a.allow):
+        for l in open(a.allow):
+            if l.strip() and not l.startswith("#"):
+                w = l.split()[0]
+                (prefixes.append(w[:-1]) if w.endswith("*") else allow.add(w))
+    def allowed(name): return name in allow or any(name.startswith(p) for p in prefixes)
+    files = list(a.own)
+    for root in (os.path.join(a.prereq, "gcc-testsuite", "algol68", "execute"), os.path.join(a.prereq, "a68-mcts", "execute")):
+        for dirpath, _, names in os.walk(root):
+            files += [os.path.join(dirpath, n) for n in names if n.endswith(".a68")]
+    files = sorted(files)
+    def one(path):
+        head = open(path, errors="replace").read(400)
+        flags = a.flags.split() + ["--gnu"]   # own programs may use the GNU prelude too #
+        if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
+        if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
+        try:
+            p = subprocess.run([a.engine] + flags + [path], capture_output=True, text=True, timeout=a.timeout)
+            rc, out, err = p.returncode, p.stdout, p.stderr
+        except subprocess.TimeoutExpired:
+            rc, out, err = "timeout", "", ""
+        expected = None
+        if os.path.exists(path[:-4] + ".out"): expected = open(path[:-4] + ".out").read()
+        failed = rc != 0 or any(": warning " not in l for l in err.splitlines()) or (expected is not None and out != expected)
+        return path, failed, rc, err, out, expected
+    bad = 0
+    with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        for path, failed, rc, err, out, expected in ex.map(one, files):
+            if failed and not allowed(os.path.basename(path)):
+                bad += 1
+                lines = [l for l in err.splitlines() if ": warning " not in l][:3]
+                extra = f"   status {rc}" if rc != 0 else ""
+                if expected is not None and out != expected: lines.append("   output differs from the .out file")
+                print(f"RUN FAIL {path}\n" + "\n".join("   " + l for l in lines) + ("\n" + extra if extra else ""))
+    print(f"run: {len(files)} programs, {bad} unexpected failures")
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__":
+    main()

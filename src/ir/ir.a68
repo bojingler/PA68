@@ -68,13 +68,14 @@ DEF
           io assert = 42,      # a: condition #
           io fail = 43,        # a: failure class #
           io format = 44,      # mode; a: node of the format text #
-          io enter = 45,       # a new environ for a local clause #
+          io enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
           io leave = 46,
           io loop test = 47,   # BOOL; a: control value, b: by, c: to (RR 3.5.2) #
           io loop step = 48,   # INT; a: control value, b: by #
           io conforms = 49,    # BOOL; a: united value; mode: the alternative's mode #
           io unwrap = 50,      # mode; a: united value, the constituent of that mode #
-          io count = 51;
+          io loop more = 51,   # BOOL; a: control value, b: by, c: to (0 when absent): another iteration follows (no overflow, within to) #
+          io count = 52;
   PUB [0 : io count] STRING op name;
   op name[io nop] := "nop"; op name[io const] := "const"; op name[io nil] := "nil"; op name[io skip] := "skip";
   op name[io ld] := "ld"; op name[io st] := "st"; op name[io loc] := "loc"; op name[io heap] := "heap";
@@ -88,7 +89,7 @@ DEF
   op name[io dpar] := "dpar"; op name[io dpar for] := "dpar-for"; op name[io async] := "async"; op name[io await] := "await";
   op name[io snapshot] := "snapshot"; op name[io par] := "par"; op name[io assert] := "assert"; op name[io fail] := "fail";
   op name[io format] := "format"; op name[io enter] := "enter"; op name[io leave] := "leave"; op name[io loop test] := "loop-test";
-  op name[io loop step] := "loop-step"; op name[io conforms] := "conforms"; op name[io unwrap] := "unwrap"; op name[io count] := "?";
+  op name[io loop step] := "loop-step"; op name[io conforms] := "conforms"; op name[io unwrap] := "unwrap"; op name[io loop more] := "loop-more"; op name[io count] := "?";
   PUB [1 : 7] STRING routine kind name;
   routine kind name[rk program] := "program"; routine kind name[rk module] := "module"; routine kind name[rk routine] := "routine";
   routine kind name[rk dpar unit] := "dpar-unit"; routine kind name[rk dpar for body] := "dpar-for-body"; routine kind name[rk async] := "async";
@@ -144,7 +145,7 @@ DEF
                 ELSE INT q := b OF in; INT stop = b OF in + c OF in;
                      WHILE q < stop DO
                        IF extra[q] = 1 THEN IF q + 1 < stop THEN IF extra[q + 1] /= 0 THEN operand (extra[q + 1], "subscript") FI FI; q +:= 2
-                       ELIF extra[q] = 2 THEN FOR j FROM q + 1 TO q + 3 DO IF j < stop THEN IF extra[j] /= 0 THEN operand (extra[j], "trimmer bound") FI FI OD; q +:= 4
+                       ELIF extra[q] = 2 OR extra[q] = 3 THEN FOR j FROM q + 1 TO q + 3 DO IF j < stop THEN IF extra[j] /= 0 THEN operand (extra[j], "trimmer bound") FI FI OD; q +:= 4
                        ELSE fault (i, "slice: malformed indexer list"); q := stop
                        FI
                      OD
@@ -162,6 +163,7 @@ DEF
               ELIF op = io lwb OR op = io upb OR op = io elems THEN operand (a OF in, "row"); IF b OF in /= 0 THEN operand (b OF in, "dimension") FI
               ELIF op = io check scope THEN operand (a OF in, "value"); operand (b OF in, "name")
               ELIF op = io loop test THEN operand (a OF in, "control"); operand (b OF in, "by"); operand (c OF in, "to")
+              ELIF op = io loop more THEN operand (a OF in, "control"); operand (b OF in, "by"); IF c OF in /= 0 THEN operand (c OF in, "to") FI
               ELIF op = io loop step THEN operand (a OF in, "control"); operand (b OF in, "by")
               ELIF op = io brcase THEN operand (a OF in, "value")
               FI;
@@ -209,7 +211,7 @@ DEF
           ELIF op = io brfalse THEN s +:= " %" + whole (a OF in, 0) + " L" + whole (b OF in, 0)
           ELIF op = io brcase THEN s +:= " %" + whole (a OF in, 0) + " (" + label list text (u, b OF in, c OF in) + ")"
           ELIF op = io jump THEN s +:= " up " + whole (a OF in, 0) + " L" + whole (b OF in, 0)
-          ELIF op = io loop test THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
+          ELIF op = io loop test OR op = io loop more THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
           ELIF op = io lwb OR op = io upb OR op = io elems THEN s +:= " %" + whole (a OF in, 0) + (b OF in /= 0 | " dim %" + whole (b OF in, 0) | "")
           ELIF op = io fail THEN s +:= " class " + whole (a OF in, 0)
           ELIF op = io format THEN s +:= " node " + whole (a OF in, 0)

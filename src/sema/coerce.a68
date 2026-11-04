@@ -168,9 +168,14 @@ DEF
       ELIF a < 1 OR m < 1 THEN 0
       ELIF same (a, m) THEN m
       ELSE INT ka = kind (a); INT result := 0; INT mark = sn;
-           # voiding (RR 6.7): the coercend as it stands, a parameterless routine deprocedured first #
+           # voiding (RR 6.7.1): a MORF (identifier, selection, slice, call, formula, routine text) that is a
+             parameterless routine is deprocedured first; a COMORF (assignation, identity relation,
+             generator, cast, denotation, format) is voided as it stands #
            IF s >= strong AND kind (m) = mk void THEN
-             IF ka = mk proc THEN IF proc params (a) = 0 THEN put (cs deproc) FI FI;
+             IF NOT voiding comorf THEN
+               INT x := a; BOOL more := TRUE;
+               WHILE more DO IF kind (x) = mk proc THEN IF proc params (x) = 0 THEN put (cs deproc); x := proc result (x) ELSE more := FALSE FI ELSE more := FALSE FI OD
+             FI;
              put (cs void); result := m
            FI;
            # deproceduring: parameterless routine, any strength #
@@ -191,14 +196,18 @@ DEF
              INT relaxed = intern proc (t, (INT n = proc params (a); [1 : n] INT ps; FOR i TO n DO ps[i] := proc param (a, i) OD; ps), proc result (a), FALSE);
              IF same (relaxed, m) THEN put (cs relax); result := m FI
            FI;
-           # uniting: firm and up #
-           IF result = 0 AND s >= firm AND is union (m) THEN
+           # uniting: firm and up, and never after a widening #
+           IF result = 0 AND s >= firm AND is union (m) AND NOT after widening THEN
              IF union has (m, a) OR (is union (a) AND union subset (a, m)) THEN put (cs unite); put (m); result := m FI
            FI;
            IF result = 0 AND s >= strong THEN
              # widening, then whatever follows #
              INT w = widened (a);
-             IF w /= 0 THEN put (cs widen); put (w); result := derive (w, m, s, depth + 1); IF result = 0 THEN sn := mark FI FI
+             IF w /= 0 THEN
+               put (cs widen); put (w);
+               BOOL saved = after widening; after widening := TRUE; result := derive (w, m, s, depth + 1); after widening := saved;
+               IF result = 0 THEN sn := mark FI
+             FI
            FI;
            IF result = 0 AND s >= strong AND kind (m) = mk row THEN
              # rowing (RR 6.6): the coercend yields the element, or a row of one dimension less;
@@ -220,6 +229,13 @@ DEF
            FI;
            result
       FI;
+    BOOL voiding comorf := FALSE;   # set by coerce to for the node being coerced #
+    BOOL after widening := FALSE;   # set while deriving what follows a widening #
+    PROC is comorf = (INT n) BOOL:
+      BEGIN INT k = kind OF nodes[n];
+            k = nk assign OR k = nk identity relation OR k = nk generator OR k = nk cast OR k = nk format OR k = nk int den OR k = nk real den
+            OR k = nk bits den OR k = nk char den OR k = nk string den OR k = nk true OR k = nk false OR k = nk empty
+      END;
     PROC coercible = (INT a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = derive (a, m, s, 0) /= 0; sn := saved; ok END;
     # record the derivation at node n (its a priori mode is apriori[n]); yields the mode #
     PROC coerce to = (INT n, INT m, INT s) INT:
@@ -227,7 +243,7 @@ DEF
             IF a = error mode OR m = error mode THEN result mode[n] := error mode; error mode
             ELIF is balance (a) THEN coerce balance (n, a, m, s)
             ELIF is tentative (a) THEN unit (n, strong, m)   # the hip or display, now with its required mode #
-            ELSE INT r = derive (a, m, s, 0);
+            ELSE voiding comorf := is comorf (n); INT r = derive (a, m, s, 0); voiding comorf := FALSE;
                  IF r = 0 THEN
                    error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength name[s] + " position");
                    result mode[n] := error mode; sn := mark; error mode

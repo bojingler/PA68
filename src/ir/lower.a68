@@ -135,6 +135,7 @@ DEF
       IF (checks[n] OVER chk yield) MOD 2 = 1 AND v /= 0 THEN VOID (emit (io check yield, 0, v, 0, 0, n)) FI;
 
     # ---- bounds of an actual declarer, elaborated once per declarer node ---- #
+    [1 : nn] BOOL bounds busy; FOR q TO nn DO bounds busy[q] := FALSE OD;   # mode declarations whose bounds are being collected #
     PROC bounds of = (INT declarer, REF INT first, REF INT count) VOID:
       IF declarer = 0 THEN first := 0; count := 0
       ELIF bounds count[declarer] > 0 THEN first := bounds first[declarer]; count := bounds count[declarer]
@@ -155,6 +156,16 @@ DEF
                    ch := next OF nodes[ch]
                  OD
                ELIF k = nk d ref OR k = nk d fut OR k = nk d proc OR k = nk d union THEN SKIP   # virtual: no bounds #
+               ELIF k = nk d indicant THEN
+                 INT m = mode of node[dn];
+                 IF m > 0 THEN
+                   INT md = decl OF modes[m];
+                   IF md > 0 THEN
+                     IF kind OF nodes[md] = nk mode decl AND NOT bounds busy[md] THEN
+                       bounds busy[md] := TRUE; collect (first OF nodes[md]); bounds busy[md] := FALSE
+                     FI
+                   FI
+                 FI
                ELIF k = nk d struct THEN
                  INT f := first OF nodes[dn]; WHILE f /= 0 DO collect ((kind OF nodes[f] = nk d field | first OF nodes[f] | f)); f := next OF nodes[f] OD
                FI
@@ -178,11 +189,11 @@ DEF
             ELIF k = nk vacuum THEN emit (io display, mode of unit[n], nx + 1, 0, 0, n)
             ELIF k = nk hole THEN hole call (n, hole name (n), 0, 0)
             ELIF k = nk format THEN emit (io format, m, n, 0, 0, n)
-            ELIF k = nk jump THEN jump to (n, binding[n]); 0
+            ELIF k = nk jump THEN jump unit (n, binding[n])
             ELIF k = nk identifier THEN
               INT d = binding[n];
               IF d = 0 THEN emit (io skip, m, 0, 0, 0, n)
-              ELIF kind OF decls[d] = dk label THEN jump to (n, d); 0
+              ELIF kind OF decls[d] = dk label THEN jump unit (n, d)
               ELSE load decl (n, d, m)
               FI
             ELIF k = nk generator THEN
@@ -231,6 +242,13 @@ DEF
             FI
       END;
 
+    PROC jump unit = (INT n, INT d) INT:
+      IF kind (mode of unit[n]) = mk proc THEN
+        # the routine whose unit is the jump #
+        INT r = (routine of node[n] /= 0 | routine of node[n] | define routine (rk routine, 0, n, mode of unit[n]));
+        emit (io closure, mode of unit[n], r, 0, 0, n)
+      ELSE jump to (n, d); 0
+      FI;
     PROC jump to = (INT n, INT d) VOID:
       IF d = 0 THEN VOID (emit (io stop, 0, 0, 0, 0, n))
       ELIF node OF decls[d] = 0 THEN VOID (emit (io stop, 0, 0, 0, 0, n))   # the standard label stop #
@@ -296,11 +314,16 @@ DEF
                      INT lo = first OF nodes[c]; INT hi = next OF nodes[lo]; INT at = next OF nodes[hi];
                      INT lv = (kind OF nodes[lo] = nk omitted | 0 | unit (lo)); INT hv = (kind OF nodes[hi] = nk omitted | 0 | unit (hi));
                      INT av = (kind OF nodes[at] = nk omitted | 0 | unit (at));
-                     IF ne < 124 THEN ent[ne +:= 1] := 2; ent[ne +:= 1] := lv; ent[ne +:= 1] := hv; ent[ne +:= 1] := av FI
+                     INT tk = (has bit (aux OF nodes[c], 8) OR has bit (aux OF nodes[c], 4) | 2 | 3);
+                     IF ne < 124 THEN ent[ne +:= 1] := tk; ent[ne +:= 1] := lv; ent[ne +:= 1] := hv; ent[ne +:= 1] := av FI
                    ELSE INT iv = unit (c); IF ne < 126 THEN ent[ne +:= 1] := 1; ent[ne +:= 1] := iv FI
                    FI;
                    c := next OF nodes[c]
                  OD;
+                 IF ne = 0 THEN
+                   INT pm = mode of unit[prim]; INT rowm = (kind (pm) = mk ref | referent (pm) | pm); INT dims = count OF modes[canonical (t, rowm)];
+                   FOR d TO dims DO IF ne < 124 THEN ent[ne +:= 1] := 3; ent[ne +:= 1] := 0; ent[ne +:= 1] := 0; ent[ne +:= 1] := 0 FI OD
+                 FI;
                  INT f = nx + 1; FOR q TO ne DO VOID (push extra (ent[q])) OD;
                  emit (io slice, m, rv, f, ne, n)
             FI
@@ -344,7 +367,7 @@ DEF
             INT nyields := 0; BOOL completers := FALSE; INT e := first OF nd;
             WHILE e /= 0 DO IF is yield (e) THEN nyields +:= 1 FI; IF kind OF nodes[e] = nk completer THEN completers := TRUE FI; e := next OF nodes[e] OD;
             BOOL multi = nyields > 1 OR completers; INT tmp = (multi AND yields value | new slot | 0); INT lend = (multi | new label | 0);
-            IF local THEN VOID (emit (io enter, 0, 0, 0, 0, n)); env depth +:= 1 FI;
+            IF local THEN VOID (emit (io enter, 0, (slot range first[n] > 0 | slot range first[n] | 0), slot range count[n], 0, n)); env depth +:= 1 FI;
             INT result := 0; e := first OF nd;
             WHILE e /= 0 DO
               INT k = kind OF nodes[e];
@@ -498,6 +521,8 @@ DEF
               IF kind OF nodes[wh] /= nk omitted THEN INT wv = serial (wh); IF wv /= 0 THEN VOID (emit (io brfalse, 0, wv, lend, 0, wh)) FI FI;
               VOID (serial (body));
               INT iv2 = emit (io ld, int mode, 0, islot, 0, n); INT bv2 = emit (io ld, int mode, 0, bslot, 0, n);
+              INT tv2 = (tv /= 0 | emit (io ld, int mode, 0, tslot, 0, n) | 0);
+              INT more = emit (io loop more, bool mode, iv2, bv2, tv2, n); VOID (emit (io brfalse, 0, more, lend, 0, n));
               VOID (emit (io st, 0, 0, islot, emit (io loop step, int mode, iv2, bv2, 0, n), n));
               VOID (emit (io br, 0, ltop, 0, 0, n)); VOID (emit (io label, 0, lend, env depth, 0, n)); 0
             FI
@@ -538,10 +563,16 @@ DEF
 
     # the declarations of a routine get their slots before its code: an applied occurrence may
       precede the declaration in its range (RR 7.2.2); nested routines and bodies keep their own #
+    [1 : nn] INT slot range first, slot range count;   # per serial clause: the slots its declarations (and nested ones) take #
+    FOR q TO nn DO slot range first[q] := 0; slot range count[q] := 0 OD;
     PROC prepare slots = (INT n) VOID:
       IF n /= 0 THEN
         NODE nd = nodes[n]; INT k = kind OF nd;
-        IF k = nk routine text OR k = nk async THEN SKIP
+        IF k = nk serial THEN
+          INT before = nslots;
+          INT ch := first OF nd; WHILE ch /= 0 DO prepare slots (ch); ch := next OF nodes[ch] OD;
+          slot range first[n] := before + 1; slot range count[n] := nslots - before
+        ELIF k = nk routine text OR k = nk async THEN SKIP
         ELIF k = nk collateral AND (aux OF nd = coll dpar OR aux OF nd = coll par) THEN SKIP
         ELIF k = nk loop AND aux OF nd = 1 THEN
           INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to];
@@ -561,7 +592,10 @@ DEF
             INT saved cur = cur, saved slots = nslots, saved env = env depth, saved body = cur body;
             cur := r; nslots := 0; env depth := 0;
             INT first = ni + 1; INT np := 0;
-            IF k = rk routine THEN
+            IF k = rk routine AND (kind OF nodes[n] = nk jump OR kind OF nodes[n] = nk identifier) THEN
+              # a routine made from a jump: it performs the jump out of its own frame #
+              nparams OF routines[r] := 0; jump to (n, binding[n]); VOID (emit (io ret, 0, 0, 0, 0, n))
+            ELIF k = rk routine THEN
               # parameters, the result declarer, the body #
               INT ch := first OF nodes[n];
               FOR i TO aux OF nodes[n] DO INT d = decl of node[ch]; IF d > 0 THEN VOID (declare slot (d)) FI; np +:= 1; ch := next OF nodes[ch] OD;

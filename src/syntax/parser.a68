@@ -651,7 +651,7 @@ DEF
                 INT tr = new node (nk trimmer, tok, 0, 0); INT tl := 0; INT flags := (lower /= 0 | 1 | 0);
                 add child (tr, tl, (lower = 0 | omitted | lower));
                 IF kind = tk colon THEN
-                  advance;
+                  advance; set bit (flags, 8);   # a colon: the bounds are renumbered from 1 unless @ says otherwise #
                   IF kind /= tk comma AND kind /= closer AND kind /= tk at THEN add child (tr, tl, parse unit); set bit (flags, 2) ELSE add child (tr, tl, omitted) FI
                 ELSE add child (tr, tl, omitted)
                 FI;

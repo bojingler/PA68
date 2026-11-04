@@ -1,0 +1,940 @@
+# INTERP - the reference interpreter (Foundation 7.2): executes the typed IR with explicit
+  coercions, names and rows, dynamic scope checks, logical tasks as explicit activation
+  stacks (no host recursion between calls, so tasks can be switched at any instruction) and a
+  controllable scheduler.  Stage 0 runs one worker: deterministic bodies run inline in index
+  order, futures run when first awaited, PAR constituents are interleaved at blocking points. #
+MODULE INTERP =
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, VALUES
+DEF
+  PUB PROC run program = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL trace) INT:   # the exit status #
+  BEGIN
+    [] INSTR instrs = instrs OF u; [] ROUTINE routines = routines OF u; [] INT extra = extra OF u;
+    [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
+    REF FLEX [] MODEENTRY modes = modes OF t;
+    INT int mode = int mode OF t, real mode = real mode OF t, bool mode = bool mode OF t, char mode = char mode OF t;
+    INT bits mode = bits mode OF t, void mode = void mode OF t, string mode = string mode OF t, compl mode = compl mode OF t;
+    PROC kind = (INT m) INT: (m < 1 | mk error | kind of mode (t, canonical (t, m)));
+    PROC referent = (INT m) INT: BEGIN INT cm = canonical (t, m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
+    PROC is flex = (INT m) BOOL: BEGIN INT cm = canonical (t, m); kind OF modes[cm] = mk row AND flags OF modes[cm] = 1 END;
+    PROC dims of mode = (INT m) INT: BEGIN INT cm = canonical (t, m); (kind OF modes[cm] = mk row | count OF modes[cm] | 0) END;
+    INT int width = 19, real width = 15, exp width = 3;
+    LONG INT max long = LENG max int * LENG 2 * LENG max int + LENG 2 * LENG max int + LENG 1;   # 2^63 - 1 #
+
+    # ---- labels ---- #
+    INT nlabels := 0; FOR i TO UPB instrs DO IF op OF instrs[i] = io label THEN IF a OF instrs[i] > nlabels THEN nlabels := a OF instrs[i] FI FI OD;
+    [1 : nlabels + 1] INT label pc, label depth; FOR q TO nlabels + 1 DO label pc[q] := 0; label depth[q] := 0 OD;
+    FOR i TO UPB instrs DO IF op OF instrs[i] = io label THEN label pc[a OF instrs[i]] := i; label depth[a OF instrs[i]] := b OF instrs[i] FI OD;
+
+    # ---- environs, output position, the clock of scheduling ---- #
+    INT next env := 0;
+    PROC new env = INT: (next env +:= 1);
+    INT column := 0;   # of the standard output #
+    PROC out = (STRING s) VOID:
+      BEGIN write stdout (s);
+            FOR q FROM LWB s TO UPB s DO IF s[q] = newline char THEN column := 0 ELSE column +:= 1 FI OD
+      END;
+    INT status := 0; BOOL finished := FALSE;
+
+    # ---- failures ---- #
+    PROC position = (INT node) STRING:
+      IF node <= 0 THEN "?"
+      ELSE INT tk = tok OF nodes[node]; TOKEN tt = toks[tk]; INT un = unit of token (p, tk);
+           (un > 0 | name OF (units OF p)[un] | "?") + ":" + whole (line OF tt, 0) + ":" + whole (column OF tt, 0)
+      FI;
+    PROC hyphenated = (STRING s) STRING: BEGIN STRING r := s; FOR q FROM LWB r TO UPB r DO IF r[q] = " " THEN r[q] := "-" FI OD; r END;
+    PROC fail = (REF TASK task, STRING class, INT node, STRING message) VOID:
+      IF state OF task /= ts failed THEN
+        failure OF task := HEAP FAILURE := (class, node, path OF task, message, HEAP [1 : 0] INT);
+        state OF task := ts failed
+      FI;
+    PROC report = (REF FAILURE f) VOID:
+      BEGIN write stderr (position (node OF f) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline char);
+            FOR q TO UPB trace OF f DO write stderr (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + newline char) OD
+      END;
+    PROC status of class = (STRING class) INT: (class = "deadlock" | 72 |: class = "resource exhaustion" | 71 |: class = "implementation" | 70 | 1);
+
+    # ---- frames, activations and tasks ---- #
+    PROC new frame = (INT r, REF FRAME link) REF FRAME:
+      BEGIN INT n = nslots OF routines[r]; REF [] VALUE slots = HEAP [1 : (n > 0 | n | 0)] VALUE;
+            FOR i TO n DO slots[i] := undefined OD;
+            HEAP FRAME := (r, link, slots, new env)
+      END;
+    PROC push act = (REF TASK task, INT r, REF FRAME frame, INT caller instr) VOID:
+      BEGIN IF depth OF task = UPB stack OF task THEN
+              REF [] ACT bigger = HEAP [1 : 2 * depth OF task + 8] ACT; FOR i TO depth OF task DO bigger[i] := (stack OF task)[i] OD; stack OF task := bigger
+            FI;
+            INT n = count OF routines[r]; REF [] VALUE regs = HEAP [1 : (n > 0 | n | 1)] VALUE; FOR i TO n DO regs[i] := undefined OD;
+            (stack OF task)[depth OF task +:= 1] := (r, frame, first OF routines[r], regs, HEAP [1 : 16] INT, 0, caller instr)
+      END;
+    PROC new task = (INT r, REF FRAME link, REF [] VALUE args, REF TASK parent, STRING path) REF TASK:
+      BEGIN REF TASK task = HEAP TASK := (HEAP [1 : 8] ACT, 0, ts new, nil cell, NIL, path, parent, r, args, 0, 0, nil cell, 0);
+            REF FRAME frame = new frame (r, link);
+            FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
+            push act (task, r, frame, 0); scope OF task := env OF frame; task
+      END;
+    PROC current env = (REF ACT act) INT: (nenvs OF act > 0 | (envs OF act)[nenvs OF act] | env OF frame OF act);
+    PROC push env = (REF ACT act) VOID:
+      BEGIN IF nenvs OF act = UPB envs OF act THEN REF [] INT bigger = HEAP [1 : 2 * nenvs OF act + 16] INT; FOR i TO nenvs OF act DO bigger[i] := (envs OF act)[i] OD; envs OF act := bigger FI;
+            (envs OF act)[nenvs OF act +:= 1] := new env
+      END;
+
+    # ---- values ---- #
+    PROC reg = (REF ACT act, INT i) VALUE: (regs OF act)[i - first OF routines[routine OF act] + 1];
+    PROC set reg = (REF ACT act, INT i, VALUE v) VOID: (regs OF act)[i - first OF routines[routine OF act] + 1] := v;
+    PROC frame up = (REF ACT act, INT depth) REF FRAME:
+      BEGIN REF FRAME f := frame OF act; TO depth DO IF f ISNT REF FRAME (NIL) THEN f := link OF f FI OD; f END;
+    PROC int of = (VALUE v) LONG INT: CASE v IN (LONG INT i): i, (BOOL b): LENG (b | 1 | 0), (CHAR c): LENG ABS c OUT LENG 0 ESAC;
+    PROC real of = (VALUE v) LONG REAL: CASE v IN (LONG REAL r): r, (LONG INT i): i OUT LONG 0.0 ESAC;
+    PROC bool of = (VALUE v) BOOL: CASE v IN (BOOL b): b OUT FALSE ESAC;
+    PROC char of = (VALUE v) CHAR: CASE v IN (CHAR c): c OUT REPR 0 ESAC;
+    PROC bits of = (VALUE v) LONG BITS: CASE v IN (LONG BITS b): b OUT LENG 2r0 ESAC;
+    PROC cell of = (VALUE v) REF CELL: CASE v IN (REF CELL c): c OUT nil cell ESAC;
+    PROC row of = (VALUE v) REF ROWVAL: CASE v IN (REF ROWVAL r): r, (REF CELL c): CASE v OF c IN (REF ROWVAL r): r OUT NIL ESAC OUT NIL ESAC;
+    PROC struct of = (VALUE v) REF STRUCTVAL: CASE v IN (REF STRUCTVAL s): s, (REF CELL c): CASE v OF c IN (REF STRUCTVAL s): s OUT NIL ESAC OUT NIL ESAC;
+    PROC is undefined = (VALUE v) BOOL: CASE v IN (UNDEF x): TRUE OUT FALSE ESAC;
+    PROC is nil = (VALUE v) BOOL: CASE v IN (REF CELL c): c IS nil cell OUT FALSE ESAC;
+    # the environ a value belongs to: 0 primal; names their cell, stowed values their newest element #
+    PROC scope of = (VALUE v) INT:
+      CASE v IN
+        (REF CELL c): (c IS nil cell | 0 | env OF c),
+        (REF ROWVAL r): BEGIN INT s := 0; INT n = row elements (r); FOR k TO n DO INT e = scope of (v OF nth cell (r, k)); IF e > s THEN s := e FI OD; s END,
+        (REF STRUCTVAL st): BEGIN INT s := 0; FOR i TO UPB fields OF st DO INT e = scope of (v OF (fields OF st)[i]); IF e > s THEN s := e FI OD; s END,
+        (REF CLOSURE cl): scope OF cl,
+        (REF UNITED un): scope of (v OF payload OF un),
+        (REF FUTURE f): scope OF f
+      OUT 0
+      ESAC;
+
+    # ---- scheduling ---- #
+    # run a task until it is not running: done, failed, blocked or jumped out #
+    PROC run = (REF TASK task) VOID:
+      BEGIN state OF task := ts running;
+            WHILE state OF task = ts running DO step (task) OD
+      END;
+    # the children of a parallel clause, interleaved at blocking points; a jump out of a constituent
+      terminates its siblings (RR 2.1.4.3); a failure is a program failure #
+    PROC run par = (REF TASK parent, REF [] REF TASK children) VOID:
+      BEGIN BOOL progress := TRUE; BOOL done := FALSE;
+            WHILE NOT done DO
+              done := TRUE; progress := FALSE;
+              FOR i TO UPB children DO
+                REF TASK ch = children[i];
+                IF state OF ch = ts new OR state OF ch = ts running OR state OF ch = ts blocked THEN
+                  INT before = state OF ch; run (ch);
+                  IF state OF ch = ts failed THEN
+                    fail (parent, class OF failure OF ch, node OF failure OF ch, message OF failure OF ch); failure OF parent := failure OF ch;
+                    FOR j TO UPB children DO IF j /= i THEN state OF children[j] := ts cancelled FI OD; done := TRUE; progress := TRUE
+                  ELIF state OF ch = ts jumped THEN
+                    FOR j TO UPB children DO IF j /= i THEN state OF children[j] := ts cancelled FI OD;
+                    jump up OF parent := jump up OF ch - 1; jump label OF parent := jump label OF ch; state OF parent := ts jumped; done := TRUE; progress := TRUE
+                  ELIF state OF ch = ts blocked THEN
+                    IF before /= ts blocked THEN progress := TRUE FI; IF state OF parent = ts running THEN done := FALSE FI
+                  ELSE progress := TRUE
+                  FI
+                FI
+              OD;
+              IF state OF parent /= ts running THEN done := TRUE FI;
+              IF NOT done AND NOT progress THEN
+                # every constituent is blocked: try once more, then deadlock #
+                BOOL any := FALSE;
+                FOR i TO UPB children DO IF state OF children[i] = ts blocked THEN run (children[i]); IF state OF children[i] /= ts blocked THEN any := TRUE FI FI OD;
+                IF NOT any THEN fail (parent, "deadlock", 0, "every constituent of the parallel clause is halted at DOWN"); done := TRUE FI
+              FI
+            OD
+      END;
+
+    # ---- one instruction ---- #
+    PROC step = (REF TASK task) VOID:
+      BEGIN REF ACT act = (stack OF task)[depth OF task];
+            INT pc = pc OF act; INSTR in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            pc OF act := pc + 1;
+            IF trace THEN write stderr (whole (pc, 0) + " " + op name[op] + newline char) FI;
+            IF op = io nop OR op = io label THEN SKIP
+            ELIF op = io const THEN
+              INT k = kind (m);
+              set reg (act, pc,
+                (k = mk int | (a > 0 | VALUE (int of text (symbols[a])) | VALUE (LENG c)) |: k = mk real | VALUE (real of text (symbols[a]))
+                 |: k = mk bool | VALUE (a = 1) |: k = mk char | VALUE (char of text (symbols[a]))
+                 |: k = mk bits | VALUE (LENG BIN SHORTEN int of text (symbols[a]))
+                 |: k = mk row | VALUE (string value (symbols[a], char mode, 0))
+                 |: k = mk void | VALUE (EMPTY) | VALUE (undefined)))
+            ELIF op = io nil THEN set reg (act, pc, nil cell)
+            ELIF op = io skip THEN set reg (act, pc, skip value (m))
+            ELIF op = io ld THEN
+              REF FRAME f = frame up (act, a);
+              VALUE v = (f ISNT REF FRAME (NIL) | (slots OF f)[b] | VALUE (undefined));
+              set reg (act, pc, (is undefined (v) | skip value (m) | v))   # storage starts as the zero pattern of its mode #
+            ELIF op = io st THEN
+              REF FRAME f = frame up (act, a); IF f ISNT REF FRAME (NIL) THEN (slots OF f)[b] := reg (act, c) FI
+            ELIF op = io loc OR op = io heap THEN
+              INT env = (op = io heap | 0 | current env (act));
+              set reg (act, pc, new cell (initial value (act, referent (m), a, b, env), env))
+            ELIF op = io deref THEN
+              VALUE v = reg (act, a);
+              CASE v IN
+                (REF CELL cell): IF cell IS nil cell THEN fail (task, "nil dereference", node OF in, "dereferencing NIL")
+                                 ELIF is undefined (v OF cell) THEN set reg (act, pc, skip value (m))
+                                 ELSE set reg (act, pc, copy value (v OF cell, current env (act))) FI
+              OUT fail (task, "implementation", node OF in, "dereferencing a value that is not a name")
+              ESAC
+            ELIF op = io deproc THEN call value (task, act, pc, reg (act, a), HEAP [1 : 0] VALUE, node OF in)
+            ELIF op = io widen THEN set reg (act, pc, widened (act, reg (act, a), m))
+            ELIF op = io unite THEN
+              INT am = mode OF instrs[a]; VALUE v = reg (act, a);
+              set reg (act, pc, (kind (am) = mk union | v | VALUE (HEAP UNITED := (deflex (t, am), new cell (v, current env (act))))))
+            ELIF op = io rowed THEN set reg (act, pc, rowed (act, reg (act, a), m))
+            ELIF op = io void THEN SKIP
+            ELIF op = io relax THEN set reg (act, pc, reg (act, a))
+            ELIF op = io select THEN
+              VALUE v = reg (act, a);
+              CASE v IN
+                (REF STRUCTVAL s): BEGIN VALUE fv = v OF (fields OF s)[b]; set reg (act, pc, (is undefined (fv) | skip value (m) | fv)) END,
+                (REF CELL cell): IF cell IS nil cell THEN fail (task, "nil dereference", node OF in, "selection from NIL")
+                                 ELSE CASE v OF cell IN
+                                        (REF STRUCTVAL s): set reg (act, pc, (fields OF s)[b]),
+                                        (REF ROWVAL r): set reg (act, pc, select from row (act, r, b, TRUE))
+                                      OUT fail (task, "implementation", node OF in, "selection from a name of a value that is not a structure")
+                                      ESAC
+                                 FI,
+                (REF ROWVAL r): set reg (act, pc, select from row (act, r, b, FALSE))
+              OUT fail (task, "implementation", node OF in, "selection from a value that is not a structure")
+              ESAC
+            ELIF op = io slice THEN slice (task, act, pc, in)
+            ELIF op = io assign THEN assign (task, act, pc, in)
+            ELIF op = io identity THEN
+              VALUE l = reg (act, a), r = reg (act, b); BOOL same = cell of (l) IS cell of (r);
+              set reg (act, pc, (c = 2 | NOT same | same))
+            ELIF op = io display THEN set reg (act, pc, display (act, m, a, b))
+            ELIF op = io closure THEN
+              INT sc = (c < 0 | 0 |: c = 0 | env OF frame up (act, b) | closure scope (act, b, c));
+              set reg (act, pc, HEAP CLOSURE := (a, frame OF act, sc))
+            ELIF op = io call THEN call value (task, act, pc, reg (act, a), arguments (act, b, c), node OF in)
+            ELIF op = io hole THEN hole (task, act, pc, a, arguments (act, b, c), m, node OF in)
+            ELIF op = io ret THEN
+              VALUE v = (a = 0 | VALUE (EMPTY) | reg (act, a));
+              INT caller = caller instr OF act;
+              depth OF task -:= 1;
+              IF depth OF task = 0 THEN result OF task := new cell (v, 0); state OF task := ts done
+              ELIF caller > 0 THEN set reg ((stack OF task)[depth OF task], caller, v)
+              FI
+            ELIF op = io br THEN branch (act, a)
+            ELIF op = io brfalse THEN IF NOT bool of (reg (act, a)) THEN branch (act, b) FI
+            ELIF op = io brcase THEN
+              LONG INT v = int of (reg (act, a));
+              IF v >= LENG 1 AND v <= LENG c THEN branch (act, extra[b + SHORTEN v - 1]) FI
+            ELIF op = io jump THEN
+              IF a >= depth OF task THEN jump up OF task := a - depth OF task + 1; jump label OF task := b; state OF task := ts jumped; depth OF task := 0
+              ELSE depth OF task -:= a; branch ((stack OF task)[depth OF task], b)
+              FI
+            ELIF op = io stop THEN state OF task := ts done; depth OF task := 0; finished := TRUE
+            ELIF op = io lwb OR op = io upb OR op = io elems THEN
+              REF ROWVAL r = row of (reg (act, a)); INT d = (b = 0 | 1 | SHORTEN int of (reg (act, b)));
+              IF r IS REF ROWVAL (NIL) THEN fail (task, "nil dereference", node OF in, "bounds of NIL")
+              ELIF d < 1 OR d > dims OF r THEN fail (task, "bounds", node OF in, "dimension " + whole (d, 0) + " of a row of " + whole (dims OF r, 0))
+              ELSE INT lw = (lwb OF r)[d], up = (upb OF r)[d];
+                   set reg (act, pc, LENG (op = io lwb | lw |: op = io upb | up | (up >= lw | up - lw + 1 | 0)))
+              FI
+            ELIF op = io check scope THEN
+              INT vs = scope of (reg (act, a)); INT ns = scope of (reg (act, b));
+              IF vs > ns THEN fail (task, "scope", node OF in, "a value is assigned to a name of an older scope") FI
+            ELIF op = io check yield THEN
+              IF scope of (reg (act, a)) > current env (act) THEN fail (task, "scope", node OF in, "a yield is newer than the environ it leaves") FI
+            ELIF op = io spawn THEN
+              set reg (act, pc, new task (a, frame OF act, arguments (act, b, c), task, path OF task + "/DPAR@" + position (node OF in)))
+            ELIF op = io dpar THEN dpar (task, act, pc, in)
+            ELIF op = io dpar for THEN dpar for (task, act, pc, in)
+            ELIF op = io async THEN
+              REF TASK child = new task (a, frame OF act, arguments (act, b, c), task, path OF task + "/ASYNC@" + position (node OF in));
+              set reg (act, pc, HEAP FUTURE := (fs pending, nil cell, NIL, child, current env (act)))
+            ELIF op = io await THEN await (task, act, pc, reg (act, a), node OF in)
+            ELIF op = io snapshot THEN
+              REF CELL cell = cell of (reg (act, a));
+              IF cell IS nil cell THEN fail (task, "nil dereference", node OF in, "SNAPSHOT of NIL") ELSE set reg (act, pc, copy value (v OF cell, current env (act))) FI
+            ELIF op = io par THEN
+              REF [] REF TASK children = HEAP [1 : b] REF TASK;
+              FOR i TO b DO children[i] := new task (extra[a + i - 1], frame OF act, HEAP [1 : 0] VALUE, task, path OF task + "/PAR@" + position (node OF in) + "[" + whole (i, 0) + "]") OD;
+              run par (task, children)
+            ELIF op = io assert THEN
+              IF NOT bool of (reg (act, a)) THEN fail (task, "assertion", node OF in, "assertion failed") FI
+            ELIF op = io fail THEN fail (task, "implementation", node OF in, "fail")
+            ELIF op = io format THEN set reg (act, pc, undefined)
+            ELIF op = io enter THEN
+              push env (act);
+              FOR s FROM a TO a + b - 1 DO IF s >= 1 AND s <= UPB slots OF frame OF act THEN (slots OF frame OF act)[s] := undefined FI OD
+            ELIF op = io leave THEN IF nenvs OF act > 0 THEN nenvs OF act -:= 1 FI
+            ELIF op = io loop test THEN
+              LONG INT i = int of (reg (act, a)), by = int of (reg (act, b)), to = int of (reg (act, c));
+              set reg (act, pc, (by > LENG 0 | i <= to |: by < LENG 0 | i >= to | TRUE))
+            ELIF op = io loop step THEN
+              LONG INT i = int of (reg (act, a)), by = int of (reg (act, b));
+              set reg (act, pc, (by > LENG 0 AND i > max long - by | i |: by < LENG 0 AND i < -max long - LENG 1 - by | i | i + by))
+            ELIF op = io loop more THEN
+              LONG INT i = int of (reg (act, a)), by = int of (reg (act, b));
+              BOOL fits = (by > LENG 0 | i <= max long - by |: by < LENG 0 | i >= -max long - LENG 1 - by | TRUE);
+              IF c = 0 THEN set reg (act, pc, fits)
+              ELSE LONG INT to = int of (reg (act, c));
+                   set reg (act, pc, fits AND (by > LENG 0 | i <= to - by |: by < LENG 0 | i >= to - by | TRUE))
+              FI
+            ELIF op = io conforms THEN
+              VALUE v = reg (act, a);
+              CASE v IN
+                (REF UNITED un): set reg (act, pc, (kind (m) = mk union | union has (m, mode OF un) | equivalent (t, deflex (t, m), deflex (t, mode OF un))))
+              OUT set reg (act, pc, FALSE)
+              ESAC
+            ELIF op = io unwrap THEN
+              VALUE v = reg (act, a);
+              CASE v IN (REF UNITED un): set reg (act, pc, (kind (m) = mk union | v | v OF payload OF un)) OUT set reg (act, pc, v) ESAC
+            ELSE fail (task, "implementation", node OF in, "unknown instruction " + op name[op])
+            FI
+      END;
+    PROC union has = (INT um, INT cm) BOOL:
+      BEGIN INT cu = canonical (t, um); BOOL found := FALSE;
+            FOR i TO arity (t, cu) WHILE NOT found DO found := equivalent (t, deflex (t, child (t, cu, i)), deflex (t, cm)) OD; found
+      END;
+    PROC branch = (REF ACT act, INT label) VOID:
+      BEGIN pc OF act := label pc[label]; IF nenvs OF act > label depth[label] THEN nenvs OF act := label depth[label] FI END;
+    PROC arguments = (REF ACT act, INT f, INT n) REF [] VALUE:
+      BEGIN REF [] VALUE args = HEAP [1 : n] VALUE; FOR i TO n DO args[i] := reg (act, extra[f + i - 1]) OD; args END;
+    PROC closure scope = (REF ACT act, INT up, INT depth) INT:
+      BEGIN # the environ at enter depth 'depth' of the activation 'up' frames above: found on the task's stack #
+            REF FRAME f = frame up (act, up);
+            (f ISNT REF FRAME (NIL) | env OF f | 0)
+      END;
+    PROC char of text = (STRING s) CHAR: (UPB s >= LWB s | s[LWB s] | REPR 0);
+    PROC skip value = (INT m) VALUE:
+      BEGIN INT k = kind (m);
+            IF k = mk struct THEN
+              INT cm = canonical (t, m); INT nf = arity (t, cm); REF [] REF CELL fs = new cells (nf, 0);
+              FOR i TO nf DO v OF fs[i] := skip value (child (t, cm, i)) OD; HEAP STRUCTVAL := (fs, cm)
+            ELIF k = mk row THEN
+              INT cm = canonical (t, m); INT dims = count OF modes[cm]; [1 : 2 * dims] INT b;
+              FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 0 OD; new row (dims, b, child (t, cm, 1), 0)
+            ELSE (k = mk int | VALUE (LENG 0) |: k = mk real | VALUE (LONG 0.0) |: k = mk bool | VALUE (FALSE) |: k = mk char | VALUE (" ")
+                  |: k = mk bits | VALUE (LENG 2r0) |: k = mk ref | VALUE (nil cell) |: k = mk void | VALUE (EMPTY) | VALUE (undefined))
+            FI
+      END;
+    # the value a generator's new location starts with: rows get their bounds, structures their fields #
+    PROC initial value = (REF ACT act, INT m, INT f, INT n, INT env) VALUE:
+      BEGIN INT k = kind (m);
+            IF k = mk row THEN
+              INT cm = canonical (t, m); INT dims = count OF modes[cm];
+              [1 : 2 * dims] INT bounds; INT used := 0;
+              FOR d TO dims DO
+                INT lo = (2 * d - 1 <= n | extra[f + 2 * d - 2] | 0); INT hi = (2 * d <= n | extra[f + 2 * d - 1] | 0);
+                bounds[2 * d - 1] := (lo = 0 | 1 | SHORTEN int of (reg (act, lo))); bounds[2 * d] := (hi = 0 | 0 | SHORTEN int of (reg (act, hi))); used := 2 * d
+              OD;
+              REF ROWVAL r = new row (dims, bounds, child (t, cm, 1), env);
+              INT elem = child (t, cm, 1);
+              IF kind (elem) = mk row OR kind (elem) = mk struct THEN
+                FOR q TO row elements (r) DO v OF nth cell (r, q) := initial value (act, elem, f + used, n - used, env) OD
+              FI;
+              r
+            ELIF k = mk struct THEN
+              INT cm = canonical (t, m); INT nf = arity (t, cm); REF [] REF CELL fs = new cells (nf, env);
+              INT pos := f; INT left := n;
+              FOR i TO nf DO
+                INT fm = child (t, cm, i); v OF fs[i] := initial value (act, fm, pos, left, env);
+                INT used = 2 * dims of mode (fm); pos +:= used; left -:= used
+              OD;
+              HEAP STRUCTVAL := (fs, cm)
+            ELSE undefined
+            FI
+      END;
+    PROC widened = (REF ACT act, VALUE v, INT m) VALUE:
+      BEGIN INT k = kind (m);
+            IF k = mk real THEN VALUE (real of (v))
+            ELIF k = mk struct THEN   # REAL to COMPL #
+              REF [] REF CELL fs = new cells (2, current env (act)); v OF fs[1] := real of (v); v OF fs[2] := LONG 0.0;
+              HEAP STRUCTVAL := (fs, canonical (t, m))
+            ELIF k = mk row THEN   # BITS to [] BOOL, BYTES to [] CHAR #
+              CASE v IN
+                (LONG BITS bb): BEGIN [1 : 2] INT b; b[1] := 1; b[2] := 64; REF ROWVAL r = new row (1, b, bool mode, current env (act));
+                                      FOR i TO 64 DO v OF (cells OF r)[i] := (i ELEM bb) OD; r END
+              OUT v
+              ESAC
+            ELSE v
+            FI
+      END;
+    # rowing (RR 6.6.2): a value becomes the one element of a [1 : 1] row, a row of n dimensions the
+      element (1) of a row of n + 1 dimensions sharing its cells; a name yields a name whose subnames
+      are the original name or its subnames #
+    PROC add dimension = (REF ROWVAL inner, INT elem) REF ROWVAL:
+      BEGIN INT nd = dims OF inner + 1; REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
+            lw[1] := 1; up[1] := 1; st[1] := row elements (inner);
+            FOR d TO dims OF inner DO lw[d + 1] := (lwb OF inner)[d]; up[d + 1] := (upb OF inner)[d]; st[d + 1] := (stride OF inner)[d] OD;
+            HEAP ROWVAL := (nd, lw, up, st, offset OF inner, cells OF inner, elem)
+      END;
+    PROC rowed = (REF ACT act, VALUE v, INT m) VALUE:
+      BEGIN INT k = kind (m); INT env = current env (act);
+            IF k = mk ref THEN
+              INT rm = referent (m); INT dims = dims of mode (rm); INT elem = child (t, canonical (t, rm), 1);
+              CASE v IN
+                (REF CELL cell):
+                  IF cell IS nil cell THEN VALUE (nil cell)
+                  ELSE REF ROWVAL inner = row of (v OF cell);
+                       IF (dims > 1 | inner ISNT REF ROWVAL (NIL) | FALSE) THEN new cell (add dimension (inner, elem), env OF cell)
+                       ELSE [1 : 2] INT b; b[1] := 1; b[2] := 1; REF ROWVAL r = new row (1, b, elem, env);
+                            (cells OF r)[1] := cell; new cell (r, env OF cell)
+                       FI
+                  FI
+              OUT VALUE (nil cell)
+              ESAC
+            ELSE INT dims = dims of mode (m); INT elem = child (t, canonical (t, m), 1);
+                 CASE v IN
+                   (REF ROWVAL inner): IF dims > 1 THEN VALUE (add dimension (inner, elem))
+                                       ELSE [1 : 2] INT b; b[1] := 1; b[2] := 1; REF ROWVAL r = new row (1, b, elem, env); v OF (cells OF r)[1] := v; VALUE (r) FI
+                 OUT [1 : 2 * dims] INT b; FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 1 OD;
+                     REF ROWVAL r = new row (dims, b, elem, env); v OF (cells OF r)[1] := v; VALUE (r)
+                 ESAC
+            FI
+      END;
+    PROC display = (REF ACT act, INT m, INT f, INT n) VALUE:
+      BEGIN INT k = kind (m); INT env = current env (act); INT cm = canonical (t, m);
+            IF k = mk struct THEN
+              REF [] REF CELL fs = new cells (n, env); FOR i TO n DO v OF fs[i] := reg (act, extra[f + i - 1]) OD; HEAP STRUCTVAL := (fs, cm)
+            ELSE INT dims = count OF modes[cm];
+                 IF dims = 1 THEN
+                   [1 : 2] INT b; b[1] := 1; b[2] := n; REF ROWVAL r = new row (1, b, child (t, cm, 1), env);
+                   FOR i TO n DO v OF (cells OF r)[i] := reg (act, extra[f + i - 1]) OD; r
+                 ELIF n = 0 THEN [1 : 2 * dims] INT b; FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 0 OD; new row (dims, b, child (t, cm, 1), env)
+                ELSE # the elements are rows of one dimension less, all with the same bounds #
+                   REF ROWVAL first = row of (reg (act, extra[f])); INT sub = (first IS REF ROWVAL (NIL) | 0 | dims OF first);
+                   [1 : 2 * dims] INT b; b[1] := 1; b[2] := n;
+                   FOR d TO sub DO b[2 * d + 1] := (lwb OF first)[d]; b[2 * d + 2] := (upb OF first)[d] OD;
+                   REF ROWVAL r = new row (dims, b, child (t, cm, 1), env);
+                   INT per = (first IS REF ROWVAL (NIL) | 0 | row elements (first)); INT pos := 0;
+                   FOR i TO n DO
+                     REF ROWVAL e = row of (reg (act, extra[f + i - 1]));
+                     FOR q TO per DO pos +:= 1; v OF (cells OF r)[pos] := (e IS REF ROWVAL (NIL) | VALUE (undefined) | v OF nth cell (e, q)) OD
+                   OD;
+                   r
+                 FI
+            FI
+      END;
+    # a selection from a row of structures (RR 5.3.1.1.b): a row of the fields, sharing cells for names #
+    PROC select from row = (REF ACT act, REF ROWVAL r, INT field, BOOL named) VALUE:
+      BEGIN INT n = row elements (r); [1 : 2 * dims OF r] INT b;
+            FOR d TO dims OF r DO b[2 * d - 1] := (lwb OF r)[d]; b[2 * d] := (upb OF r)[d] OD;
+            REF ROWVAL out = new row (dims OF r, b, 0, current env (act));
+            FOR k TO n DO
+              REF STRUCTVAL s = struct of (v OF nth cell (r, k));
+              IF s ISNT REF STRUCTVAL (NIL) THEN
+                IF named THEN (cells OF out)[k] := (fields OF s)[field] ELSE v OF (cells OF out)[k] := v OF (fields OF s)[field] FI
+              FI
+            OD;
+            (named | VALUE (new cell (out, scope of (r))) | VALUE (out))
+      END;
+    PROC slice = (REF TASK task, REF ACT act, INT pc, INSTR in) VOID:
+      BEGIN VALUE pv = reg (act, a OF in); BOOL named = CASE pv IN (REF CELL c): TRUE OUT FALSE ESAC;
+            REF ROWVAL r = row of (pv);
+            IF r IS REF ROWVAL (NIL) THEN fail (task, "nil dereference", node OF in, "slicing NIL")
+            ELSE # read the indexers #
+                 INT f = b OF in; INT stop = f + c OF in; INT q := f; INT d := 0; BOOL trims := FALSE;
+                 [1 : dims OF r] INT sub; [1 : dims OF r] INT lo, hi, at, kindof;
+                 WHILE q < stop AND d < dims OF r DO
+                   d +:= 1;
+                   IF extra[q] = 1 THEN kindof[d] := 1; sub[d] := SHORTEN int of (reg (act, extra[q + 1])); q +:= 2
+                   ELSE kindof[d] := 2; trims := TRUE;
+                        lo[d] := (extra[q + 1] = 0 | (lwb OF r)[d] | SHORTEN int of (reg (act, extra[q + 1])));
+                        hi[d] := (extra[q + 2] = 0 | (upb OF r)[d] | SHORTEN int of (reg (act, extra[q + 2])));
+                        at[d] := (extra[q + 3] /= 0 | SHORTEN int of (reg (act, extra[q + 3])) |: extra[q] = 3 | (lwb OF r)[d] | 1);
+                        q +:= 4
+                   FI
+                 OD;
+                 BOOL ok := d = dims OF r;
+                 FOR i TO d WHILE ok DO
+                   IF kindof[i] = 1 THEN ok := sub[i] >= (lwb OF r)[i] AND sub[i] <= (upb OF r)[i]
+                   ELIF lo[i] > hi[i] THEN SKIP   # an empty trim is always allowed #
+                   ELSE ok := lo[i] >= (lwb OF r)[i] AND hi[i] <= (upb OF r)[i]
+                   FI
+                 OD;
+                 IF NOT ok THEN fail (task, "bounds", node OF in, "index outside the bounds of the row")
+                 ELIF NOT trims THEN
+                   REF CELL cell = element cell (r, sub);
+                   set reg (act, pc, (named | VALUE (cell) |: is undefined (v OF cell) | skip value (mode OF in) | v OF cell))
+                 ELSE # a new descriptor over the same cells #
+                   INT nd := 0; FOR i TO d DO IF kindof[i] = 2 THEN nd +:= 1 FI OD;
+                   REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
+                   INT off := offset OF r; INT j := 0;
+                   FOR i TO d DO
+                     IF kindof[i] = 1 THEN off +:= (sub[i] - (lwb OF r)[i]) * (stride OF r)[i]
+                     ELSE j +:= 1; lw[j] := at[i]; up[j] := at[i] + hi[i] - lo[i]; st[j] := (stride OF r)[i]; off +:= (lo[i] - (lwb OF r)[i]) * (stride OF r)[i]
+                     FI
+                   OD;
+                   REF ROWVAL sr = HEAP ROWVAL := (nd, lw, up, st, off, cells OF r, elem OF r);
+                   set reg (act, pc, (named | VALUE (new cell (sr, scope of (pv))) | VALUE (sr)))
+                 FI
+            FI
+      END;
+    # assignation (RR 5.2.1.2.b): rows copy element by element into the existing cells (bounds must
+      agree) unless the name is flexible, structures field by field, plain values replace #
+    PROC assign = (REF TASK task, REF ACT act, INT pc, INSTR in) VOID:
+      BEGIN VALUE nv = reg (act, a OF in); VALUE v = reg (act, b OF in); REF CELL cell = cell of (nv);
+            IF cell IS nil cell THEN fail (task, "nil dereference", node OF in, "assignment to NIL")
+            ELSE assign to (task, cell, v, referent (mode OF in), node OF in); set reg (act, pc, nv)
+            FI
+      END;
+    PROC assign to = (REF TASK task, REF CELL cell, VALUE v, INT m, INT node) VOID:
+      BEGIN INT k = kind (m);
+            IF k = mk row AND NOT is flex (m) THEN
+              REF ROWVAL dst = row of (v OF cell); REF ROWVAL src = row of (v);
+              IF src IS REF ROWVAL (NIL) THEN v OF cell := v
+              ELIF dst IS REF ROWVAL (NIL) THEN v OF cell := copy value (v, env OF cell)
+              ELSE BOOL same := dims OF dst = dims OF src;
+                   FOR d TO dims OF dst WHILE same DO same := (lwb OF dst)[d] = (lwb OF src)[d] AND (upb OF dst)[d] = (upb OF src)[d] OD;
+                   IF NOT same THEN fail (task, "bounds", node, "the bounds of the assigned row differ from those of the name")
+                   ELSE INT n = row elements (dst); INT em = child (t, canonical (t, m), 1);
+                        # copy through a temporary when source and destination overlap #
+                        [1 : n] VALUE tmp; FOR q TO n DO tmp[q] := v OF nth cell (src, q) OD;
+                        FOR q TO n DO assign to (task, nth cell (dst, q), tmp[q], em, node) OD
+                   FI
+              FI
+            ELIF k = mk struct THEN
+              REF STRUCTVAL dst = struct of (v OF cell); REF STRUCTVAL src = struct of (v);
+              IF (src IS REF STRUCTVAL (NIL)) OR (dst IS REF STRUCTVAL (NIL)) THEN v OF cell := copy value (v, env OF cell)
+              ELSE INT cm = canonical (t, m);
+                   FOR i TO UPB fields OF dst DO assign to (task, (fields OF dst)[i], v OF (fields OF src)[i], child (t, cm, i), node) OD
+              FI
+            ELSE v OF cell := copy value (v, env OF cell)
+            FI
+      END;
+
+    # ---- calls ---- #
+    PROC call value = (REF TASK task, REF ACT act, INT pc, VALUE f, REF [] VALUE args, INT node) VOID:
+      CASE f IN
+        (REF CLOSURE cl): BEGIN INT r = routine OF cl; REF FRAME frame = new frame (r, env OF cl);
+                                FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
+                                push act (task, r, frame, pc)
+                          END
+      OUT fail (task, "implementation", node, "calling a value that is not a routine")
+      ESAC;
+
+    # ---- tasks of the extension ---- #
+    PROC run child = (REF TASK child) VOID: run (child);
+    PROC dpar = (REF TASK task, REF ACT act, INT pc, INSTR in) VOID:
+      BEGIN INT n = b OF in; INT f = a OF in; INT m = mode OF in;
+            [1 : n] VALUE results; BOOL failed := FALSE; INT first fail := 0;
+            FOR i TO n DO
+              VALUE tv = reg (act, extra[f + i - 1]);
+              CASE tv IN
+                (REF TASK child): IF NOT failed THEN
+                                    path OF child := path OF child + "[" + whole (i, 0) + "]"; run child (child);
+                                    IF state OF child = ts failed THEN failed := TRUE; first fail := i; failure OF task := failure OF child; state OF task := ts failed
+                                    ELIF state OF child = ts jumped THEN fail (task, "implementation", node OF in, "a jump out of a deterministic body")
+                                    ELSE results[i] := v OF result OF child
+                                    FI
+                                  FI
+              OUT fail (task, "implementation", node OF in, "a DPAR unit is not a task")
+              ESAC
+            OD;
+            IF NOT failed AND state OF task = ts running THEN set reg (act, pc, gathered (act, m, results)) FI
+      END;
+    PROC gathered = (REF ACT act, INT m, [] VALUE results) VALUE:
+      BEGIN INT n = UPB results; INT env = current env (act); INT cm = canonical (t, m);
+            IF kind (m) = mk struct THEN REF [] REF CELL fs = new cells (n, env); FOR i TO n DO v OF fs[i] := results[i] OD; HEAP STRUCTVAL := (fs, cm)
+            ELSE [1 : 2] INT b; b[1] := 1; b[2] := n; REF ROWVAL r = new row (1, b, child (t, cm, 1), env);
+                 FOR i TO n DO v OF (cells OF r)[i] := results[i] OD; r
+            FI
+      END;
+    PROC dpar for = (REF TASK task, REF ACT act, INT pc, INSTR in) VOID:
+      BEGIN INT f = b OF in; INT n = c OF in; INT r = a OF in;
+            LONG INT from = int of (reg (act, extra[f])), by = int of (reg (act, extra[f + 1])), to = int of (reg (act, extra[f + 2]));
+            INT ncap = n - 3; REF [] VALUE caps = HEAP [1 : ncap] VALUE; FOR i TO ncap DO caps[i] := reg (act, extra[f + 2 + i]) OD;
+            IF by = LENG 0 THEN fail (task, "loop step", node OF in, "DPAR FOR with a zero step")
+            ELSE INT count = (by > LENG 0 | (to >= from | SHORTEN ((to - from) OVER by) + 1 | 0) | (to <= from | SHORTEN ((from - to) OVER (-by)) + 1 | 0));
+                 [1 : count] VALUE results; BOOL failed := FALSE; LONG INT control := from;
+                 FOR k TO count WHILE NOT failed DO
+                   REF [] VALUE args = HEAP [1 : ncap + 1] VALUE; args[1] := control; FOR i TO ncap DO args[i + 1] := caps[i] OD;
+                   REF TASK child = new task (r, frame OF act, args, task, path OF task + "/DPAR FOR@" + position (node OF in) + "[" + whole (k, 0) + "]");
+                   run child (child);
+                   IF state OF child = ts failed THEN failed := TRUE; failure OF task := failure OF child; state OF task := ts failed
+                   ELSE results[k] := v OF result OF child
+                   FI;
+                   control +:= by
+                 OD;
+                 IF NOT failed THEN set reg (act, pc, gathered (act, mode OF in, results)) FI
+            FI
+      END;
+    PROC await = (REF TASK task, REF ACT act, INT pc, VALUE fv, INT node) VOID:
+      CASE fv IN
+        (REF FUTURE fut): BEGIN
+          IF state OF fut = fs pending THEN
+            state OF fut := fs running; REF TASK child = task OF fut; run child (child);
+            IF state OF child = ts failed THEN state OF fut := fs failed; failure OF fut := failure OF child
+            ELSE state OF fut := fs value; result OF fut := result OF child
+            FI
+          FI;
+          IF state OF fut = fs value THEN set reg (act, pc, copy value (v OF result OF fut, current env (act)))
+          ELIF state OF fut = fs failed THEN
+            REF FAILURE f = failure OF fut;
+            REF [] INT tr = HEAP [1 : UPB trace OF f + 1] INT; FOR q TO UPB trace OF f DO tr[q] := (trace OF f)[q] OD; tr[UPB tr] := node;
+            failure OF task := HEAP FAILURE := (class OF f, node OF f, path OF f, message OF f, tr); state OF task := ts failed
+          ELSE fail (task, "implementation", node, "awaiting a running future")
+          FI
+        END
+      OUT fail (task, "implementation", node, "AWAIT of a value that is not a future")
+      ESAC;
+
+    # ---- holes: the standard environment ---- #
+    INT nsym = UPB symbols; [1 : nsym + 1] INT hole code; FOR q TO nsym + 1 DO hole code[q] := -1 OD;
+    PROC strip sizes = (STRING s) STRING:
+      BEGIN STRING r := s; BOOL more := TRUE;
+            WHILE more DO
+              IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
+              ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
+              ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
+              ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
+              ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
+              ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
+              ELSE more := FALSE
+              FI
+            OD;
+            r
+      END;
+    [] STRING hole names = ("int plus", "int minus", "int times", "int over", "int mod", "int div", "int pow", "int eq", "int ne", "int lt", "int le", "int gt", "int ge",
+                            "int neg", "int id", "int abs", "int sign", "int odd", "int bin", "int plusab", "int minusab", "int timesab", "int overab", "int modab",
+                            "int leng", "int shorten", "real plus", "real minus", "real times", "real div", "real pow", "real pow real", "real eq", "real ne", "real lt",
+                            "real le", "real gt", "real ge", "real neg", "real id", "real abs", "real sign", "real entier", "real round", "real plusab", "real minusab",
+                            "real timesab", "real divab", "real leng", "real shorten", "real floor",
+                            "int real plus", "int real minus", "int real times", "int real div", "int real eq", "int real ne", "int real lt", "int real le", "int real gt", "int real ge",
+                            "real int plus", "real int minus", "real int times", "real int div", "real int eq", "real int ne", "real int lt", "real int le", "real int gt", "real int ge",
+                            "real int plusab", "real int minusab", "real int timesab", "real int divab",
+                            "bool or", "bool and", "bool not", "bool eq", "bool ne", "bool abs", "bool xor", "bool andth", "bool orel",
+                            "char abs", "char repr", "char eq", "char ne", "char lt", "char le", "char gt", "char ge",
+                            "string eq", "string ne", "string lt", "string le", "string gt", "string ge", "string plus", "string plus char", "char plus string", "char plus char",
+                            "string times", "int times string", "char times", "int times char", "string plusab", "string plusab char", "string timesab", "string plusto", "char plusto",
+                            "string eq char", "string ne char", "string lt char", "string le char", "string gt char", "string ge char",
+                            "char eq string", "char ne string", "char lt string", "char le string", "char gt string", "char ge string",
+                            "bits and", "bits or", "bits xor", "bits not", "bits eq", "bits ne", "bits le", "bits ge", "bits abs", "bits shl", "bits shr", "bits elem",
+                            "bits leng", "bits shorten", "bits pack", "bits set", "bits clear", "bits test",
+                            "compl plus", "compl minus", "compl times", "compl div", "compl eq", "compl ne", "compl neg", "compl id", "compl abs", "compl arg", "compl conj",
+                            "compl re", "compl im", "compl i", "compl pow", "compl plusab", "compl minusab", "compl timesab", "compl divab",
+                            "sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "pi", "random",
+                            "max int", "min int", "max real", "min real", "small real", "int width", "real width", "exp width", "bits width", "bytes width",
+                            "int lengths", "int shorths", "real lengths", "real shorths", "bits lengths", "bits shorths", "bytes lengths", "bytes shorths",
+                            "max abs char", "null character", "flip", "flop", "errorchar", "blank", "max bits", "infinity", "minus infinity", "replacement char",
+                            "whole", "fixed", "float", "char in string", "string in string", "print", "put", "newline", "newpage", "space", "backspace",
+                            "stand in", "stand out", "stand back", "read", "get", "assert", "puts", "putchar", "stop", "posix exit", "argc", "argv", "getenv", "errno",
+                            "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real",
+                            "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
+                            "compl real plus", "compl real minus", "compl real times", "compl real div", "real compl plus", "real compl minus", "real compl times", "real compl div",
+                            "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
+                            "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
+                            "compl real plusab", "compl real minusab", "compl real timesab", "compl real divab", "compl int plusab", "compl int minusab", "compl int timesab", "compl int divab");
+    PROC code of hole = (INT sym) INT:
+      BEGIN IF hole code[sym] < 0 THEN
+              STRING base = strip sizes (symbols[sym]); INT found := 0;
+              FOR i TO UPB hole names WHILE found = 0 DO IF hole names[i] = base THEN found := i FI OD;
+              hole code[sym] := found
+            FI;
+            hole code[sym]
+      END;
+    PROC same text = (STRING a, STRING b) BOOL: a = b;
+    PROC mk string = (REF ACT act, STRING s) VALUE: string value (s, char mode, current env (act));
+    PROC compl parts = (VALUE v, REF LONG REAL re, REF LONG REAL im) VOID:
+      BEGIN REF STRUCTVAL s = struct of (v); IF s ISNT REF STRUCTVAL (NIL) THEN re := real of (v OF (fields OF s)[1]); im := real of (v OF (fields OF s)[2]) ELSE re := real of (v); im := LONG 0.0 FI END;
+    PROC mk compl = (REF ACT act, LONG REAL re, LONG REAL im) VALUE:
+      BEGIN REF [] REF CELL fs = new cells (2, current env (act)); v OF fs[1] := re; v OF fs[2] := im; HEAP STRUCTVAL := (fs, canonical (t, compl mode)) END;
+    PROC compare strings = (VALUE a, VALUE b) INT:   # -1, 0, 1 #
+      BEGIN STRING sa = string of (a), sb = string of (b); (sa < sb | -1 |: sa = sb | 0 | 1) END;
+    # formatless output of one straightened item (RR 10.3.3.1) #
+    PROC put item = (REF TASK task, VALUE item, INT node) VOID:
+      CASE item IN
+        (REF UNITED un): put value (task, v OF payload OF un, mode OF un, node),
+        (REF ROWVAL r): FOR q TO row elements (r) DO put item (task, v OF nth cell (r, q), node) OD
+      OUT put value (task, item, 0, node)
+      ESAC;
+    PROC put value = (REF TASK task, VALUE v, INT m, INT node) VOID:
+      CASE v IN
+        (LONG INT i): out ((column > 0 | " " | "") + whole int (i, int width + 1)),
+        (LONG REAL r): out ((column > 0 | " " | "") + float real (r, real width + exp width + 4, real width - 1, exp width + 1)),
+        (BOOL b): out ((b | "T" | "F")),
+        (CHAR c): out (STRING (c)),
+        (LONG BITS b): BEGIN STRING s := ""; FOR i TO 64 DO s +:= ((i ELEM b) | "T" | "F") OD; out (s) END,
+        (REF ROWVAL r): IF kind (m) = mk row AND kind (child (t, canonical (t, m), 1)) = mk char THEN out (string of (r)) ELSE FOR q TO row elements (r) DO put item (task, v OF nth cell (r, q), node) OD FI,
+        (REF STRUCTVAL s): BEGIN LONG REAL re := LONG 0.0, im := LONG 0.0; compl parts (v, re, im);
+                                 out ((column > 0 | " " | "") + float real (re, real width + exp width + 4, real width - 1, exp width + 1) + "I" + float real (im, real width + exp width + 4, real width - 1, exp width + 1)) END,
+        (REF CLOSURE cl): BEGIN # a layout routine: newline, space ... #
+                                INT r = routine OF cl; INT body = first OF routines[r]; BOOL done := FALSE;
+                                FOR i FROM body TO body + count OF routines[r] - 1 WHILE NOT done DO
+                                  IF op OF instrs[i] = io hole THEN
+                                    INT code = code of hole (a OF instrs[i]);
+                                    STRING name = hole names[code];
+                                    IF name = "newline" THEN out (STRING (newline char)) ELIF name = "space" THEN out (" ") ELIF name = "newpage" THEN out (STRING (REPR 12)) FI;
+                                    done := TRUE
+                                  FI
+                                OD
+                          END,
+        (REF UNITED un): put value (task, v OF payload OF un, mode OF un, node),
+        (UNDEF x): fail (task, "undefined value", node, "printing an undefined value")
+      OUT SKIP
+      ESAC;
+    PROC hole = (REF TASK task, REF ACT act, INT pc, INT sym, REF [] VALUE args, INT m, INT node) VOID:
+      BEGIN INT code = code of hole (sym); STRING name = (code > 0 | hole names[code] | "");
+            INT na = UPB args; VALUE a1 = (na >= 1 | args[1] | VALUE (undefined)); VALUE a2 = (na >= 2 | args[2] | VALUE (undefined));
+            BOOL undefined arg := FALSE;
+            FOR i TO na DO IF is undefined (args[i]) THEN undefined arg := TRUE FI OD;
+            IF code = 0 AND kind OF routines[routine OF act] = rk module THEN set reg (act, pc, undefined)   # a prelude value nobody may use #
+            ELIF code = 0 THEN fail (task, "implementation", node, "hole " + symbols[sym] + " is not implemented by the reference engine")
+            ELIF undefined arg AND name /= "assert" THEN fail (task, "undefined value", node, "an undefined value is used by " + name)
+            ELSE VALUE r := undefined; BOOL set := TRUE;
+                 # integral #
+                 IF name = "int plus" THEN r := int of (a1) + int of (a2)
+                 ELIF name = "int minus" THEN r := int of (a1) - int of (a2)
+                 ELIF name = "int times" THEN r := int of (a1) * int of (a2)
+                 ELIF name = "int over" THEN IF int of (a2) = LENG 0 THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE ELSE r := int of (a1) OVER int of (a2) FI
+                 ELIF name = "int mod" THEN IF int of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := int of (a1) MOD int of (a2) FI
+                 ELIF name = "int div" THEN IF int of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := real of (a1) / real of (a2) FI
+                 ELIF name = "int pow" THEN
+                   IF int of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
+                   ELSE LONG INT p := LENG 1; TO SHORTEN int of (a2) DO p := p * int of (a1) OD; r := p FI
+                 ELIF name = "int eq" THEN r := int of (a1) = int of (a2) ELIF name = "int ne" THEN r := int of (a1) /= int of (a2)
+                 ELIF name = "int lt" THEN r := int of (a1) < int of (a2) ELIF name = "int le" THEN r := int of (a1) <= int of (a2)
+                 ELIF name = "int gt" THEN r := int of (a1) > int of (a2) ELIF name = "int ge" THEN r := int of (a1) >= int of (a2)
+                 ELIF name = "int neg" THEN r := -int of (a1) ELIF name = "int id" THEN r := int of (a1) ELIF name = "int abs" THEN r := ABS int of (a1)
+                 ELIF name = "int sign" THEN r := LENG SIGN int of (a1) ELIF name = "int odd" THEN r := ODD int of (a1)
+                 ELIF name = "int bin" THEN r := LENG BIN SHORTEN int of (a1)
+                 ELIF name = "int leng" OR name = "int shorten" THEN r := int of (a1)
+                 ELIF name = "int plusab" OR name = "int minusab" OR name = "int timesab" OR name = "int overab" OR name = "int modab" THEN
+                   REF CELL cell = cell of (a1);
+                   IF cell IS nil cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+                   ELSE LONG INT x = int of (v OF cell), y = int of (a2);
+                        IF (name = "int overab" OR name = "int modab") AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE
+                        ELSE v OF cell := (name = "int plusab" | x + y |: name = "int minusab" | x - y |: name = "int timesab" | x * y |: name = "int overab" | x OVER y | x MOD y); r := a1
+                        FI
+                   FI
+                 # real #
+                 ELIF name = "real plus" OR name = "int real plus" OR name = "real int plus" THEN r := real of (a1) + real of (a2)
+                 ELIF name = "real minus" OR name = "int real minus" OR name = "real int minus" THEN r := real of (a1) - real of (a2)
+                 ELIF name = "real times" OR name = "int real times" OR name = "real int times" THEN r := real of (a1) * real of (a2)
+                 ELIF name = "real div" OR name = "int real div" OR name = "real int div" THEN
+                   IF real of (a2) = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := real of (a1) / real of (a2) FI
+                 ELIF name = "real pow" THEN IF int of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int of (a2) DO q *:= real of (a1) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int of (a2)) DO q *:= real of (a1) OD; r := LONG 1.0 / q FI
+                 ELIF name = "real pow real" THEN r := long exp (real of (a2) * long ln (real of (a1)))
+                 ELIF name = "real eq" OR name = "int real eq" OR name = "real int eq" THEN r := real of (a1) = real of (a2)
+                 ELIF name = "real ne" OR name = "int real ne" OR name = "real int ne" THEN r := real of (a1) /= real of (a2)
+                 ELIF name = "real lt" OR name = "int real lt" OR name = "real int lt" THEN r := real of (a1) < real of (a2)
+                 ELIF name = "real le" OR name = "int real le" OR name = "real int le" THEN r := real of (a1) <= real of (a2)
+                 ELIF name = "real gt" OR name = "int real gt" OR name = "real int gt" THEN r := real of (a1) > real of (a2)
+                 ELIF name = "real ge" OR name = "int real ge" OR name = "real int ge" THEN r := real of (a1) >= real of (a2)
+                 ELIF name = "real neg" THEN r := -real of (a1) ELIF name = "real id" THEN r := real of (a1) ELIF name = "real abs" THEN r := ABS real of (a1)
+                 ELIF name = "real sign" THEN r := LENG SIGN real of (a1)
+                 ELIF name = "real entier" OR name = "real floor" THEN r := ENTIER real of (a1)
+                 ELIF name = "real round" THEN r := ROUND real of (a1)
+                 ELIF name = "real leng" OR name = "real shorten" THEN r := real of (a1)
+                 ELIF name = "real plusab" OR name = "real minusab" OR name = "real timesab" OR name = "real divab"
+                      OR name = "real int plusab" OR name = "real int minusab" OR name = "real int timesab" OR name = "real int divab" THEN
+                   REF CELL cell = cell of (a1);
+                   IF cell IS nil cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+                   ELSE LONG REAL x = real of (v OF cell), y = real of (a2); STRING opn = (UPB name >= 8 | name[UPB name - 5 : UPB name] | "");
+                        IF opn = "plusab" THEN v OF cell := x + y ELIF opn = "inusab" THEN v OF cell := x - y ELIF opn = "imesab" THEN v OF cell := x * y
+                        ELIF y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE v OF cell := x / y FI;
+                        r := a1
+                   FI
+                 # boolean, character #
+                 ELIF name = "bool or" OR name = "bool orel" THEN r := bool of (a1) OR bool of (a2)
+                 ELIF name = "bool and" OR name = "bool andth" THEN r := bool of (a1) AND bool of (a2)
+                 ELIF name = "bool xor" THEN r := bool of (a1) /= bool of (a2)
+                 ELIF name = "bool not" THEN r := NOT bool of (a1)
+                 ELIF name = "bool eq" THEN r := bool of (a1) = bool of (a2) ELIF name = "bool ne" THEN r := bool of (a1) /= bool of (a2)
+                 ELIF name = "bool abs" THEN r := LENG (bool of (a1) | 1 | 0)
+                 ELIF name = "char abs" THEN r := LENG ABS char of (a1)
+                 ELIF name = "char repr" THEN r := REPR SHORTEN int of (a1)
+                 ELIF name = "char eq" THEN r := char of (a1) = char of (a2) ELIF name = "char ne" THEN r := char of (a1) /= char of (a2)
+                 ELIF name = "char lt" THEN r := char of (a1) < char of (a2) ELIF name = "char le" THEN r := char of (a1) <= char of (a2)
+                 ELIF name = "char gt" THEN r := char of (a1) > char of (a2) ELIF name = "char ge" THEN r := char of (a1) >= char of (a2)
+                 # strings #
+                 ELIF name = "string eq" OR name = "string eq char" OR name = "char eq string" THEN r := compare strings (a1, a2) = 0
+                 ELIF name = "string ne" OR name = "string ne char" OR name = "char ne string" THEN r := compare strings (a1, a2) /= 0
+                 ELIF name = "string lt" OR name = "string lt char" OR name = "char lt string" THEN r := compare strings (a1, a2) < 0
+                 ELIF name = "string le" OR name = "string le char" OR name = "char le string" THEN r := compare strings (a1, a2) <= 0
+                 ELIF name = "string gt" OR name = "string gt char" OR name = "char gt string" THEN r := compare strings (a1, a2) > 0
+                 ELIF name = "string ge" OR name = "string ge char" OR name = "char ge string" THEN r := compare strings (a1, a2) >= 0
+                 ELIF name = "string plus" OR name = "string plus char" OR name = "char plus string" OR name = "char plus char" THEN r := mk string (act, string of (a1) + string of (a2))
+                 ELIF name = "string times" OR name = "char times" THEN BEGIN STRING s := ""; TO SHORTEN int of (a2) DO s +:= string of (a1) OD; r := mk string (act, s) END
+                 ELIF name = "int times string" OR name = "int times char" THEN BEGIN STRING s := ""; TO SHORTEN int of (a1) DO s +:= string of (a2) OD; r := mk string (act, s) END
+                 ELIF name = "string plusab" OR name = "string plusab char" OR name = "string timesab" THEN
+                   REF CELL cell = cell of (a1);
+                   IF cell IS nil cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+                   ELSE STRING old = string of (v OF cell);
+                        IF name = "string timesab" THEN STRING s := ""; TO SHORTEN int of (a2) DO s +:= old OD; v OF cell := string value (s, char mode, env OF cell)
+                        ELSE v OF cell := string value (old + string of (a2), char mode, env OF cell) FI;
+                        r := a1
+                   FI
+                 ELIF name = "string plusto" OR name = "char plusto" THEN
+                   REF CELL cell = cell of (a2);
+                   IF cell IS nil cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+                   ELSE v OF cell := string value (string of (a1) + string of (v OF cell), char mode, env OF cell); r := a2 FI
+                 # bits #
+                 ELIF name = "bits and" THEN r := bits of (a1) AND bits of (a2) ELIF name = "bits or" THEN r := bits of (a1) OR bits of (a2)
+                 ELIF name = "bits xor" THEN r := (bits of (a1) OR bits of (a2)) AND NOT (bits of (a1) AND bits of (a2))
+                 ELIF name = "bits not" THEN r := NOT bits of (a1)
+                 ELIF name = "bits eq" THEN r := bits of (a1) = bits of (a2) ELIF name = "bits ne" THEN r := bits of (a1) /= bits of (a2)
+                 ELIF name = "bits le" THEN r := bits of (a1) <= bits of (a2) ELIF name = "bits ge" THEN r := bits of (a1) >= bits of (a2)
+                 ELIF name = "bits abs" THEN r := LONG INT (ABS bits of (a1))
+                 ELIF name = "bits shl" THEN r := bits of (a1) SHL SHORTEN int of (a2) ELIF name = "bits shr" THEN r := bits of (a1) SHR SHORTEN int of (a2)
+                 ELIF name = "bits elem" THEN r := SHORTEN int of (a1) ELEM bits of (a2)
+                 ELIF name = "bits leng" OR name = "bits shorten" THEN r := bits of (a1)
+                 ELIF name = "bits set" OR name = "bits clear" OR name = "bits test" THEN
+                   INT i = SHORTEN int of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
+                   r := (name = "bits set" | VALUE (bits of (a1) OR one) |: name = "bits clear" | VALUE (bits of (a1) AND NOT one) | VALUE ((bits of (a1) AND one) /= LENG 2r0))
+                 ELIF name = "bits pack" THEN
+                   REF ROWVAL row = row of (a1); LONG BITS b := LENG 2r0;
+                   IF row ISNT REF ROWVAL (NIL) THEN INT n = row elements (row); FOR q TO n DO b := (b SHL 1) OR (bool of (v OF nth cell (row, q)) | LENG 2r1 | LENG 2r0) OD FI;
+                   r := b
+                 # complex #
+                 ELIF name = "compl plus" OR name = "compl real plus" OR name = "real compl plus" OR name = "compl int plus" OR name = "int compl plus" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (a1, ar, ai); compl parts (a2, br, bi); r := mk compl (act, ar + br, ai + bi)
+                 ELIF name = "compl minus" OR name = "compl real minus" OR name = "real compl minus" OR name = "compl int minus" OR name = "int compl minus" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (a1, ar, ai); compl parts (a2, br, bi); r := mk compl (act, ar - br, ai - bi)
+                 ELIF name = "compl times" OR name = "compl real times" OR name = "real compl times" OR name = "compl int times" OR name = "int compl times" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (a1, ar, ai); compl parts (a2, br, bi); r := mk compl (act, ar * br - ai * bi, ar * bi + ai * br)
+                 ELIF name = "compl div" OR name = "compl real div" OR name = "real compl div" OR name = "compl int div" OR name = "int compl div" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (a1, ar, ai); compl parts (a2, br, bi); LONG REAL d = br * br + bi * bi;
+                   IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := mk compl (act, (ar * br + ai * bi) / d, (ai * br - ar * bi) / d) FI
+                 ELIF name = "compl eq" OR name = "compl real eq" OR name = "real compl eq" OR name = "compl int eq" OR name = "int compl eq" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (a1, ar, ai); compl parts (a2, br, bi); r := ar = br AND ai = bi
+                 ELIF name = "compl ne" OR name = "compl real ne" OR name = "real compl ne" OR name = "compl int ne" OR name = "int compl ne" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (a1, ar, ai); compl parts (a2, br, bi); r := ar /= br OR ai /= bi
+                 ELIF name = "compl neg" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); r := mk compl (act, -ar, -ai)
+                 ELIF name = "compl id" THEN r := a1
+                 ELIF name = "compl conj" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); r := mk compl (act, ar, -ai)
+                 ELIF name = "compl abs" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); r := long sqrt (ar * ar + ai * ai)
+                 ELIF name = "compl arg" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); r := (ar = LONG 0.0 AND ai = LONG 0.0 | LONG 0.0 | arctan2 (ai, ar))
+                 ELIF name = "compl re" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); r := ar
+                 ELIF name = "compl im" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); r := ai
+                 ELIF name = "compl i" THEN r := mk compl (act, real of (a1), real of (a2))
+                 ELIF name = "compl pow" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
+                   TO SHORTEN ABS int of (a2) DO LONG REAL nr = xr * ar - xi * ai; xi := xr * ai + xi * ar; xr := nr OD;
+                   IF int of (a2) < LENG 0 THEN LONG REAL d = xr * xr + xi * xi; r := mk compl (act, xr / d, -xi / d) ELSE r := mk compl (act, xr, xi) FI
+                 ELIF name = "compl parts" THEN
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl parts (a1, ar, ai); [1 : 2] INT b; b[1] := 1; b[2] := 2;
+                   REF ROWVAL row = new row (1, b, real mode, current env (act)); v OF (cells OF row)[1] := ar; v OF (cells OF row)[2] := ai; r := row
+                 ELIF name = "compl plusab" OR name = "compl minusab" OR name = "compl timesab" OR name = "compl divab"
+                      OR name = "compl real plusab" OR name = "compl real minusab" OR name = "compl real timesab" OR name = "compl real divab"
+                      OR name = "compl int plusab" OR name = "compl int minusab" OR name = "compl int timesab" OR name = "compl int divab" THEN
+                   REF CELL cell = cell of (a1);
+                   IF cell IS nil cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+                   ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl parts (v OF cell, ar, ai); compl parts (a2, br, bi);
+                        STRING opn = name[UPB name - 5 : UPB name];
+                        IF opn = "plusab" THEN v OF cell := mk compl (act, ar + br, ai + bi)
+                        ELIF opn = "inusab" THEN v OF cell := mk compl (act, ar - br, ai - bi)
+                        ELIF opn = "imesab" THEN v OF cell := mk compl (act, ar * br - ai * bi, ar * bi + ai * br)
+                        ELSE LONG REAL d = br * br + bi * bi; IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk compl (act, (ar * br + ai * bi) / d, (ai * br - ar * bi) / d) FI
+                        FI;
+                        r := a1
+                   FI
+                 # mathematical #
+                 ELIF name = "sqrt" THEN IF real of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := long sqrt (real of (a1)) FI
+                 ELIF name = "exp" THEN r := long exp (real of (a1))
+                 ELIF name = "ln" OR name = "log" THEN IF real of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := (name = "ln" | long ln (real of (a1)) | long ln (real of (a1)) / long ln (LONG 10.0)) FI
+                 ELIF name = "cos" THEN r := long cos (real of (a1)) ELIF name = "sin" THEN r := long sin (real of (a1)) ELIF name = "tan" THEN r := long tan (real of (a1))
+                 ELIF name = "arccos" THEN r := long arccos (real of (a1)) ELIF name = "arcsin" THEN r := long arcsin (real of (a1)) ELIF name = "arctan" THEN r := long arctan (real of (a1))
+                 ELIF name = "pi" THEN r := long pi
+                 ELIF name = "random" THEN r := next random
+                 # environment enquiries #
+                 ELIF name = "max int" THEN r := LENG max int * LENG 2 * LENG max int + LENG 2 * LENG max int + LENG 1   # 2^63 - 1 from 2^31 - 1 #
+                 ELIF name = "min int" THEN r := -(LENG max int * LENG 2 * LENG max int + LENG 2 * LENG max int + LENG 1) - LENG 1
+                 ELIF name = "max real" THEN r := long max real ELIF name = "min real" THEN r := -long max real ELIF name = "small real" THEN r := long small real
+                 ELIF name = "int width" THEN r := LENG int width ELIF name = "real width" THEN r := LENG real width ELIF name = "exp width" THEN r := LENG exp width
+                 ELIF name = "bits width" THEN r := LENG 64 ELIF name = "bytes width" THEN r := LENG 32
+                 ELIF name = "int lengths" OR name = "real lengths" OR name = "bits lengths" OR name = "bytes lengths" THEN r := LENG 3
+                 ELIF name = "int shorths" OR name = "real shorths" OR name = "bits shorths" OR name = "bytes shorths" THEN r := LENG 3
+                 ELIF name = "max abs char" THEN r := LENG 1114111 ELIF name = "null character" THEN r := REPR 0
+                 ELIF name = "flip" THEN r := "T" ELIF name = "flop" THEN r := "F" ELIF name = "errorchar" THEN r := "*" ELIF name = "blank" THEN r := " "
+                 ELIF name = "replacement char" THEN r := REPR 65533
+                 ELIF name = "max bits" THEN r := NOT LENG 2r0
+                 ELIF name = "infinity" THEN r := long max real ELIF name = "minus infinity" THEN r := -long max real
+                 ELIF name = "stand in" OR name = "stand out" OR name = "stand back" THEN r := nil cell
+                 # conversions #
+                 ELIF name = "whole" THEN r := mk string (act, CASE unwrapped (a1) IN (LONG INT i): whole int (i, SHORTEN int of (a2)), (LONG REAL x): fixed real (x, SHORTEN int of (a2), 0) OUT "?" ESAC)
+                 ELIF name = "fixed" THEN r := mk string (act, fixed real (real of (unwrapped (a1)), SHORTEN int of (a2), SHORTEN int of (args[3])))
+                 ELIF name = "float" THEN r := mk string (act, float real (real of (unwrapped (a1)), SHORTEN int of (a2), SHORTEN int of (args[3]), SHORTEN int of (args[4])))
+                 ELIF name = "string to int" THEN r := int of text (string of (a1))
+                 ELIF name = "string to real" THEN r := real of text (string of (a1))
+                 ELIF name = "char in string" THEN
+                   STRING s = string of (args[3]); CHAR ch = char of (a1); INT found := 0;
+                   FOR q FROM LWB s TO UPB s WHILE found = 0 DO IF s[q] = ch THEN found := q FI OD;
+                   IF found > 0 THEN REF CELL cell = cell of (a2); IF cell ISNT nil cell THEN v OF cell := LENG found FI FI;
+                   r := found > 0
+                 ELIF name = "string in string" THEN
+                   STRING s = string of (args[3]); STRING sub = string of (a1); INT found := 0; INT n = UPB sub - LWB sub + 1;
+                   FOR q FROM LWB s TO UPB s - n + 1 WHILE found = 0 DO IF s[q : q + n - 1] = sub THEN found := q FI OD;
+                   IF found > 0 THEN REF CELL cell = cell of (a2); IF cell ISNT nil cell THEN v OF cell := LENG found FI FI;
+                   r := found > 0
+                 # transput #
+                 ELIF name = "print" THEN put item (task, a1, node); r := EMPTY
+                 ELIF name = "put" THEN put item (task, a2, node); r := EMPTY
+                 ELIF name = "newline" THEN out (STRING (newline char)); r := EMPTY
+                 ELIF name = "newpage" THEN out (STRING (REPR 12)); r := EMPTY
+                 ELIF name = "space" THEN out (" "); r := EMPTY
+                 ELIF name = "backspace" THEN r := EMPTY
+                 ELIF name = "puts" THEN out (string of (a1)); r := EMPTY
+                 ELIF name = "putchar" THEN out (STRING (char of (a1))); r := a1
+                 ELIF name = "read" OR name = "get" THEN fail (task, "implementation", node, "input is not implemented by the reference engine yet"); set := FALSE
+                 ELIF name = "assert" THEN IF NOT bool of (a1) THEN fail (task, "assertion", node, "assertion failed"); set := FALSE ELSE r := EMPTY FI
+                 ELIF name = "stop" THEN state OF task := ts done; depth OF task := 0; finished := TRUE; set := FALSE
+                 ELIF name = "posix exit" THEN status := SHORTEN int of (a1); state OF task := ts done; depth OF task := 0; finished := TRUE; set := FALSE
+                 ELIF name = "stdin" THEN r := LENG 0 ELIF name = "stdout" THEN r := LENG 1 ELIF name = "stderr" THEN r := LENG 2
+                 ELIF name = "fputs" THEN
+                   STRING s = string of (a2); IF int of (a1) = LENG 2 THEN write stderr (s) ELSE out (s) FI; r := LENG (UPB s - LWB s + 1)
+                 ELIF name = "fputc" THEN IF int of (a1) = LENG 2 THEN write stderr (STRING (char of (a2))) ELSE out (STRING (char of (a2))) FI; r := a2
+                 ELIF name = "perror" THEN write stderr (string of (a1) + newline char); r := EMPTY
+                 ELIF name = "strerror" THEN r := mk string (act, "error")
+                 ELIF name = "fgets" OR name = "gets" OR name = "getchar" OR name = "fgetc" THEN fail (task, "implementation", node, "input is not implemented by the reference engine yet"); set := FALSE
+                 ELIF name = "argc" THEN r := LENG 1
+                 ELIF name = "argv" THEN r := mk string (act, (int of (a1) = LENG 1 | "pa68run" | ""))
+                 ELIF name = "getenv" THEN r := mk string (act, environment (string of (a1)))
+                 ELIF name = "errno" THEN r := LENG 0
+                 # semaphores (RR 10.2.4) #
+                 ELIF name = "sema level" THEN
+                   REF [] REF CELL fs = new cells (1, 0); v OF fs[1] := new cell (int of (a1), 0); r := HEAP STRUCTVAL := (fs, 0)
+                 ELIF name = "sema value" THEN REF STRUCTVAL s = struct of (a1); r := (s IS REF STRUCTVAL (NIL) | VALUE (LENG 0) | v OF cell of (v OF (fields OF s)[1]))
+                 ELIF name = "sema up" THEN
+                   REF STRUCTVAL s = struct of (a1);
+                   IF s ISNT REF STRUCTVAL (NIL) THEN REF CELL f = cell of (v OF (fields OF s)[1]); v OF f := int of (v OF f) + LENG 1 FI; r := EMPTY
+                 ELIF name = "sema down" THEN
+                   REF STRUCTVAL s = struct of (a1);
+                   IF s ISNT REF STRUCTVAL (NIL) THEN
+                     REF CELL f = cell of (v OF (fields OF s)[1]);
+                     IF int of (v OF f) > LENG 0 THEN v OF f := int of (v OF f) - LENG 1; r := EMPTY
+                     ELSE # halt: retry this instruction when the task runs again #
+                          pc OF act := pc; blocked on OF task := f; state OF task := ts blocked; set := FALSE
+                     FI
+                   ELSE r := EMPTY
+                   FI
+                 ELSE fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
+                 FI;
+                 IF set AND state OF task = ts running THEN set reg (act, pc, r) FI
+            FI
+      END;
+    PROC unwrapped = (VALUE v) VALUE: CASE v IN (REF UNITED un): v OF payload OF un OUT v ESAC;
+    PROC arctan2 = (LONG REAL y, LONG REAL x) LONG REAL:
+      IF x > LONG 0.0 THEN long arctan (y / x) ELIF x < LONG 0.0 THEN (y >= LONG 0.0 | long arctan (y / x) + long pi | long arctan (y / x) - long pi) ELSE (y > LONG 0.0 | long pi / LONG 2.0 | -long pi / LONG 2.0) FI;
+    LONG REAL random state := LONG 0.5;
+    PROC next random = LONG REAL: BEGIN random state := (random state * LONG 9821.0 + LONG 0.211327); random state := random state - ENTIER random state; random state END;
+
+    # ---- the program: prelude modules first, their frames stay as the globals ---- #
+    REF FRAME outer := NIL; REF TASK main task := NIL;
+    main task := new task (main OF u, NIL, HEAP [1 : 0] VALUE, NIL, "main");
+    # modules run in the main task, each framed on the previous one #
+    FOR r TO UPB routines DO
+      IF kind OF routines[r] = rk module THEN
+        REF FRAME f = new frame (r, outer); depth OF main task := 0; push act (main task, r, f, 0);
+        run (main task); outer := f;
+        IF state OF main task = ts failed THEN report (failure OF main task); status := status of class (class OF failure OF main task); finished := TRUE FI
+      FI
+    OD;
+    IF NOT finished THEN
+      REF FRAME f = new frame (main OF u, outer); depth OF main task := 0; push act (main task, main OF u, f, 0);
+      run (main task);
+      IF state OF main task = ts failed THEN report (failure OF main task); status := status of class (class OF failure OF main task)
+      ELIF state OF main task = ts blocked THEN write stderr ("?: error F-deadlock: the user task is halted at DOWN in task main" + newline char); status := 72
+      ELIF state OF main task = ts jumped THEN write stderr ("?: error F-implementation: a jump left the program in task main" + newline char); status := 70
+      FI
+    FI;
+    status
+  END;
+  SKIP
+FED

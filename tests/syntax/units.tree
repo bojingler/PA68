@@ -117,7 +117,7 @@ packet @1:1
                     apply #1 @7:49
                       apply #1 @7:42
                         id r @7:41
-                        trimmer #3 @7:45
+                        trimmer #11 @7:45
                           int 2 @7:43
                           int 3 @7:47
                           - @7:48
@@ -133,7 +133,7 @@ packet @1:1
                 apply #1 @7:73
                   apply #1 @7:67
                     id r @7:66
-                    trimmer #1 @7:70
+                    trimmer #9 @7:70
                       int 2 @7:68
                       - @7:72
                       - @7:72
@@ -141,7 +141,7 @@ packet @1:1
               apply #1 @7:86
                 apply #1 @7:80
                   id r @7:79
-                  trimmer #2 @7:82
+                  trimmer #10 @7:82
                     - @7:82
                     int 2 @7:84
                     - @7:85

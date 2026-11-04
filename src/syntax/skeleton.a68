@@ -112,7 +112,8 @@ DEF
     FOR k TO ntok DO
       INT kind = kind OF toks[k];
       range of[k] := current;
-      IF closer for (kind) /= 0 OR kind = tk do THEN
+      IF closer for (kind) /= 0 OR kind = tk do OR kind = tk while THEN
+        # a WHILE opens a range that the DO ... OD lies in; the OD closes both #
         IF sp < 1024 THEN
           sp +:= 1; stack tok[sp] := k; stack range[sp] := current;
           current := new range (k, current); stack inner[sp] := current
@@ -127,7 +128,8 @@ DEF
                                     + " at line " + whole (line OF toks[opener], 0))
              FI;
              match[k] := opener; match[opener] := k;
-             current := stack range[sp]; sp -:= 1
+             current := stack range[sp]; sp -:= 1;
+             IF kind = tk od AND sp > 0 THEN IF kind OF toks[stack tok[sp]] = tk while THEN current := stack range[sp]; sp -:= 1 FI FI
         FI
       ELIF is part (kind) AND sp > 0 THEN
         # a new part of the enclosing bracket: a range inside the bracket's own range, so that
