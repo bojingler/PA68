@@ -356,8 +356,8 @@ DEF
           walk children (n);
           INT d = operator of[n]; depend (d);
           IF d < 0 THEN
-            STRING op = symbols[sym OF nd]; INT l = first OF nd;
-            IF op = "AWAIT" OR op = "SNAPSHOT" THEN copy (n, l); weaken (n) ELSE set (n, sc primal, 0) FI
+            INT tkind = kind OF toks[tok OF nd]; INT l = first OF nd;
+            IF tkind = tk await OR tkind = tk snapshot THEN copy (n, l); weaken (n) ELSE set (n, sc primal, 0) FI
           ELSE called (n, routine of decl (d), first OF nd)
           FI;
           coerced (n)

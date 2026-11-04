@@ -125,7 +125,12 @@ DEF
             (k = body dpar | "DPAR" |: k = body dpar for | "DPAR FOR" |: k = body async | "ASYNC" | "a pure routine text")
       END;
     PROC declared outside = (INT b, INT d) BOOL:   # declaration d is outside body b #
-      BEGIN INT dn = decl node of (d); (dn = 0 | TRUE | NOT inside (b, dn)) END;
+      BEGIN INT dn = decl node of (d);
+            IF dn = 0 THEN TRUE
+            ELIF body kind[b] = body dpar for AND dn = parent[b] THEN FALSE   # the loop identifier is the body's own control value #
+            ELSE NOT inside (b, dn)
+            FI
+      END;
     # the declaration group of an identity declaration, 0 when the unit is not directly its source #
     PROC group of = (INT dn) INT: (dn > 0 | (kind OF nodes[dn] = nk identity decl OR kind OF nodes[dn] = nk op decl | parent[dn] | 0) | 0);
     # a pure routine text's own declaration: the identity or operation declaration it is the unit of #
@@ -283,7 +288,9 @@ DEF
     PROC walk children = (INT n) VOID:
       BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO walk (ch); ch := next OF nodes[ch] OD END;
     PROC enter body = (INT n, INT k) VOID:
-      BEGIN body kind[n] := k; IF nbodies < 64 THEN body stack[nbodies +:= 1] := n FI END;
+      BEGIN body kind[n] := k; body of node[n] := body top;   # a body lies in the body enclosing it, not in itself #
+            IF nbodies < 64 THEN body stack[nbodies +:= 1] := n FI
+      END;
     PROC leave body = VOID: IF nbodies > 0 THEN nbodies -:= 1 FI;
     # checks on every node inside a body or pure text #
     PROC inside checks = (INT n) VOID:
@@ -319,7 +326,7 @@ DEF
     PROC walk = (INT n) VOID:
       IF n /= 0 THEN
         NODE nd = nodes[n]; INT k = kind OF nd;
-        body of node[n] := body top;
+        IF body kind[n] = 0 THEN body of node[n] := body top FI;
         IF k = nk collateral AND aux OF nd = coll dpar THEN
           IF kind (mode of unit[n]) /= mk void AND NOT shareable mode (mode of unit[n]) THEN
             error (n, "E-EFF-6", "the result of DPAR, " + sp (mode of unit[n]) + ", is not shareable")

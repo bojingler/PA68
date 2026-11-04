@@ -4,7 +4,7 @@
 10:60 DPAR unit: captures integrate (C1 value) g (C1 value)
 11:34 DPAR unit: captures integrate (C1 value) g (C1 value)
 11:61 DPAR unit: captures integrate (C1 value) g (C1 value)
-13:52 DPAR FOR body: captures g (C1 value) xs (C1 value) i (C1 value)
+13:52 DPAR FOR body: captures g (C1 value) xs (C1 value)
 15:25 ASYNC clause: captures scale (C2 dereferenced) integrate (C1 value) g (C1 value) n (C2 dereferenced)
 17:73 ASYNC clause: captures window (C1 value) kk (C1 value)
 18:31 pure routine text: captures odd (C1 value)

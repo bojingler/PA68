@@ -1,0 +1,23 @@
+BEGIN
+  INT i := 1; REAL x := 2.5; [] INT row = (1, 2, 3); [1 : 2, 1 : 2] REAL m;
+  MODE PT = STRUCT (REAL x, y); PT p := (1.0, 2.0);
+  PROC f = (INT a, REAL b) REAL: a + b;
+  PROC g = INT: 7;
+  UNION (INT, REAL) u := 1;
+  x := f (i, i) + g * 2.0;                         # calls, holes for the standard operators #
+  REAL y = row[2] + m[1, 2] + x OF p;              # slices and selections #
+  u := x;
+  CASE u IN (INT n): i := n, (REAL r): x := r ESAC;
+  i := CASE i IN 10, 20 OUT 30 ESAC;
+  REAL z = IF i > 1 THEN 1 ELSE x FI;
+  FOR k FROM 2 BY 2 TO 8 WHILE k < i DO i +:= k OD;
+  REF INT ri = (INT t = 1; i);                     # a local clause with a declaration #
+  l: IF i < 3 THEN i +:= 1; GOTO l FI;
+  INT c = (i > 0 | 1 | 2); (c > 0 | GOTO done | SKIP); i := 4 EXIT done: i := 5;   # completers #
+  PURE PROC sq = (INT v) INT: v * v;
+  [] INT squares = DPAR FOR k TO 3 DO sq (k) OD;
+  FUT INT total = ASYNC (squares[1] + i);
+  [] INT pair = DPAR (AWAIT total, i);
+  PAR (i := 1, x := 2.0);
+  print ((i, x, pair[1], newline))
+END

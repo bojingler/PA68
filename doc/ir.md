@@ -1,0 +1,100 @@
+# The PA/68 typed intermediate representation
+
+The front end (lexer, parser, modes, identification, mode analysis, scope analysis, effects)
+ends in a typed IR (Foundation §7.3). Every engine consumes it: the reference interpreter
+(E1), the C backend (E2) and the native backend (E3). This document is the normative reference
+for the representation; `src/ir/ir.a68` holds the definitions, the verifier and the dump,
+`src/ir/lower.a68` produces it, `pa68ir` prints it.
+
+## Shape
+
+An IR unit is three rows: instructions, routines and the *extra* row of operand lists.
+
+```
+INSTR   = (op, mode, a, b, c, node)
+ROUTINE = (kind, sym, node, first, count, nparams, nslots, mode, parent)
+```
+
+An instruction that defines a value has a mode (an index into the mode table); operands
+`a`, `b`, `c` are indices of earlier instructions of the same routine, slot numbers, label
+ids or offsets into the extra row, depending on the operation. `node` is the source node
+the instruction was lowered from (every instruction keeps its source attribution, §7.1).
+
+A **routine** is the program (`rk program`), a prelude module body (`rk module`), a routine
+text (`rk routine`), a deterministic body — `DPAR` unit, `DPAR FOR` body or `ASYNC` clause
+(`rk dpar unit`, `rk dpar for body`, `rk async`) — or a `PAR` unit (`rk par unit`). Its
+instructions are `first .. first + count - 1`; the last one is `ret`, `br`, `jump` or `stop`.
+
+## Frames, slots and environs
+
+Each activation of a routine has a **frame** of `nslots` slots: the parameters first
+(`1 .. nparams`), then the identifiers declared in the routine's clauses (identity and
+variable declarations, operators, loop and conformity identifiers), then temporaries. A
+variable's slot holds its name (the location created by `loc` or `heap` at the declaration);
+an identity's slot holds the ascribed value. `ld depth slot` and `st depth slot value` reach
+the frame `depth` static links up: `parent` of a routine is the routine whose frame the
+static link points to (the frame in which the closure was created).
+
+Deterministic bodies take their captured values as parameters, in the order the effects
+pass recorded them (C1 the value, C2 the name dereferenced once at initiation, which the
+creating task performs before `spawn`, `async` or `dpar for`). Inside the body the
+captured identifier is that parameter. `DPAR FOR` bodies take the control value first.
+
+**Environs are explicit.** A serial clause with declarations (a *local* clause, RR 3.2.2.b)
+is bracketed by `enter` and `leave`; frames start an environ too. `loc` tags the new name
+with the current environ; `heap` names are primal. The dynamic checks compare environ ages:
+`check scope value name` (RR 5.2.1.2.b, inserted where the scope analysis could not prove
+the condition) and `check yield value` (the value may not be newer than the current
+environ: clause yields, RR 3.2.2.a, and yields of calls, RR 5.4.3.2). A label records the
+environ depth at its position so that a jump restores it.
+
+## Operations
+
+| op | defines | operands |
+|---|---|---|
+| `const` | a plain value | `a` symbol of the denotation text, `b` size (number of LONGs, negative for SHORTs); BOOL: `a` = 1 for TRUE |
+| `nil`, `skip` | the nil name / an undefined value of the mode | |
+| `ld`, `st` | the slot value / — | `a` depth, `b` slot, `c` value (st) |
+| `loc`, `heap` | a new name of the mode | `a` extra first, `b` count: the bound values (lower, upper per dimension, 0 = default) |
+| `deref`, `deproc`, `widen`, `unite`, `rowed`, `relax` | the coerced value | `a` |
+| `void` | — | `a` (elaborated, discarded) |
+| `select` | field value or subname | `a` structure or name, `b` field index |
+| `slice` | element/subrow value or subname | `a` row or name, `b` extra first, `c` count; each indexer is `1 value` (subscript) or `2 lower upper at` (trimmer, 0 = omitted) |
+| `assign` | the name | `a` name, `b` value (RR 5.2.1.2.b with flexibility and bounds checks) |
+| `identity` | BOOL | `a`, `b` names, `c` 1 is / 2 is not |
+| `display` | a row or structure | `a` extra first, `b` count |
+| `closure` | a routine value | `a` routine (static link = the current frame) |
+| `call` | the yield | `a` routine value, `b` extra first (arguments), `c` count |
+| `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, `NEST C "…"`), `b`, `c` arguments |
+| `ret` | — | `a` value (0 for void) |
+| `label`, `br`, `brfalse`, `brcase` | — | label ids; `brcase a b c`: branch to the `a`-th label of the list, fall through otherwise |
+| `jump` | — | `a` number of routine frames to unwind, `b` label id in that routine |
+| `stop` | — | the standard postlude's label |
+| `lwb`, `upb`, `elems` | INT | `a` row or name, `b` dimension value or 0 |
+| `check scope`, `check yield` | — | see above |
+| `spawn` | a logical child task, not started | `a` routine, arguments `b`, `c` |
+| `dpar` | the row or structure of the children's results | `a` extra first (tasks), `b` count; selection and cancellation per Foundation 5.11.2 |
+| `dpar for` | a row | `a` routine, `b` extra first: from, by, to, then the captured arguments; `c` count |
+| `async` | a future | `a` routine, arguments |
+| `await` | the memoised value, or the propagated failure | `a` future |
+| `snapshot` | the value referred to | `a` name |
+| `par` | — | `a` extra first (routines of the constituents), `b` count |
+| `assert` | — | `a` BOOL |
+| `fail` | — | `a` failure class |
+| `format` | a format value | `a` node (compiled by the engine, Milestone B) |
+| `enter`, `leave` | — | environ brackets of a local clause |
+| `loop test` | BOOL | `a` control, `b` by, `c` to (RR 3.5.2: by > 0 → control ≤ to; by < 0 → control ≥ to; by = 0 → TRUE) |
+| `loop step` | INT | `a` control + `b` by |
+| `conforms` | BOOL | `a` united value, mode: the alternative's mode (a constituent, or a union of constituents) |
+| `unwrap` | the constituent | `a` united value, mode: the alternative's mode |
+
+Standard-prelude routines whose body is a hole are called through `hole` directly when
+the callee is statically known; their routine values (`closure`) exist for first-class use.
+
+## Verifier
+
+`verify` checks: operand indices are earlier value-defining instructions of the same
+routine, slots lie within the frame, `deref` and `assign` act on names, lists lie inside
+the extra row, branches target labels of the routine, closures name routines, every
+value-defining instruction has a mode, and a routine ends in a transfer. Engines may
+assume these invariants; transformations must preserve them (§7.3).
