@@ -391,8 +391,10 @@ DEF
                   IF k = nk variable decl THEN bounds in declarer (declarer) FI;   # an actual declarer #
                   decl mode[d] := (k = nk variable decl | intern ref (t, declared) | declared)
                 ELSE
-                  # PROC f = unit / OP x = unit without declarer: the unit's a priori mode #
-                  INT a = unit (u, strong, 0);
+                  # PROC f = unit / OP x = unit without declarer: the unit's a priori mode; a PURE OP
+                    without a plan qualifies its routine text (Foundation 6.2) #
+                  pure next := (k = nk op decl OR k = nk identity decl) AND aux OF dn = 1;
+                  INT a = unit (u, strong, 0); pure next := FALSE;
                   decl mode[d] := (k = nk variable decl | intern ref (t, a) | a)
                 FI
               ELIF k = nk mode decl THEN bounds in declarer (first OF dn)
@@ -536,7 +538,9 @@ DEF
                 FI
               FI;
               a := bool mode
-            ELIF k = nk routine text THEN a := routine text (n)
+            ELIF k = nk routine text THEN
+              BOOL pure = (m /= 0 AND s = strong | is pure proc (m) | pure next); pure next := FALSE;
+              a := routine text (n, pure)
             ELIF k = nk dyadic OR k = nk monadic THEN a := formula (n)
             ELIF k = nk closed THEN
               # an empty closed clause in a strong row position is a vacuum (RR 3.1.1.e) #
@@ -548,7 +552,7 @@ DEF
             ELIF k = nk vacuum THEN
               IF m = 0 OR s < strong OR kind (m) /= mk row THEN error (n, "E-MODE-118", "an empty display needs a strong row position"); a := error mode ELSE a := m FI
             ELIF k = nk choice THEN a := choice (n, s, m)
-            ELIF k = nk loop THEN a := loop (n)
+            ELIF k = nk loop THEN a := loop (n, s, m)
             ELIF k = nk async THEN
               IF m = 0 OR s < strong OR kind (m) /= mk fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nd, strong, 0)); a := error mode
               ELSE VOID (unit (first OF nd, strong, referent (m))); a := m
@@ -573,12 +577,13 @@ DEF
             OD
       END;
 
-    PROC routine text = (INT n) INT:
+    BOOL pure next := FALSE;   # set for the routine text of a PURE OP declared without a plan #
+    PROC routine text = (INT n, BOOL pure) INT:
       BEGIN NODE nd = nodes[n]; INT np = aux OF nd; [1 : np] INT ps; INT c := first OF nd;
             FOR i TO np DO ps[i] := mode of node[first OF nodes[c]]; bounds in declarer (first OF nodes[c]); c := next OF nodes[c] OD;
             INT result = mode of node[c]; INT body = next OF nodes[c];
             VOID (unit (body, strong, result));
-            intern proc (t, ps, result, FALSE)
+            intern proc (t, ps, result, pure)
       END;
 
     # weak coercion of a secondary or primary: dereference down to the last name #
@@ -672,7 +677,8 @@ DEF
       END;
 
     PROC formula = (INT n) INT:
-      BEGIN NODE nd = nodes[n]; INT sym = sym OF nd; STRING op = symbols[sym];
+      BEGIN NODE nd = nodes[n]; INT sym = sym OF nd; INT tkind = kind OF toks[tok OF nd];
+            STRING op = (sym > 0 | symbols[sym] |: tkind = tk await | "AWAIT" |: tkind = tk snapshot | "SNAPSHOT" | "");
             INT l = first OF nd; INT r = next OF nodes[l]; BOOL dyadic = kind OF nd = nk dyadic;
             INT al = apriori of (l, firm, 0); INT ar = (dyadic | apriori of (r, firm, 0) | 0);
             IF al = error mode OR (dyadic AND ar = error mode) THEN error mode
@@ -683,8 +689,21 @@ DEF
                    proc result (rm)
                  # the generic built-in operators: LWB, UPB, ELEMS on rows, AWAIT and SNAPSHOT #
                  ELIF NOT dyadic AND (op = "AWAIT" OR op = "SNAPSHOT") THEN
-                   INT alc = settle (l, al, firm); INT want = (op = "AWAIT" | mk fut | mk ref);
-                   IF kind (alc) = want THEN operator of[n] := -1; VOID (coerce to (l, alc, firm)); referent (alc)
+                   # firm operands: AWAIT reaches the future through names and parameterless routines,
+                     SNAPSHOT the last name (a REF REF M operand is dereferenced to REF M, Foundation 5.3.2) #
+                   INT alc = settle (l, al, firm); INT target := alc; BOOL more := TRUE;
+                   WHILE more DO
+                     INT k = kind (target);
+                     IF k = mk proc AND proc params (target) = 0 THEN target := proc result (target)
+                     ELIF k = mk ref AND op = "AWAIT" THEN target := referent (target)
+                     ELIF k = mk ref AND kind (referent (target)) = mk ref THEN target := referent (target)
+                     ELSE more := FALSE
+                     FI
+                   OD;
+                   INT want = (op = "AWAIT" | mk fut | mk ref);
+                   IF kind (target) = want AND op = "SNAPSHOT" AND NOT (shareable OF t)[canonical (t, referent (target))] THEN
+                     error (n, "E-CAP-2", "SNAPSHOT of a name whose referent " + sp (referent (target)) + " is not shareable"); error mode
+                   ELIF kind (target) = want THEN operator of[n] := -1; VOID (coerce to (l, target, firm)); referent (target)
                    ELIF op = "AWAIT" THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error mode
                    ELSE error (n, "E-CAP-2", "SNAPSHOT of " + sp (alc) + ", which is not a name"); error mode
                    FI
@@ -718,6 +737,7 @@ DEF
             IF coll = coll par THEN
               c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, void mode)); c := next OF nodes[c] OD; void mode
             ELIF m /= 0 AND s = strong AND kind (m) = mk void THEN
+              IF coll = coll dpar THEN error (n, "E-EFF-7", "DPAR in a void position has no language-visible effect") FI;
               c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, void mode)); c := next OF nodes[c] OD; void mode
             ELIF m = 0 OR s < strong THEN
               error (n, "E-MODE-128", "a collateral clause needs a strong position with a required mode");
@@ -805,7 +825,7 @@ DEF
             mm
       END;
 
-    PROC loop = (INT n) INT:
+    PROC loop = (INT n, INT s, INT m) INT:
       BEGIN NODE nd = nodes[n];
             INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by];
             INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
@@ -813,8 +833,13 @@ DEF
             IF kind OF nodes[by] /= nk omitted THEN VOID (unit (by, meek, int mode)) FI;
             IF kind OF nodes[to] /= nk omitted THEN VOID (unit (to, meek, int mode)) FI;
             IF kind OF nodes[wh] /= nk omitted THEN VOID (serial (wh, meek, bool mode)) FI;
-            IF aux OF nd = 1 THEN VOID (settle (body, serial (body, strong, 0), strong)) ELSE VOID (serial (body, strong, void mode)) FI;
-            void mode
+            IF aux OF nd /= 1 THEN VOID (serial (body, strong, void mode)); void mode
+            ELIF m = 0 OR s < strong OR kind (m) /= mk row THEN
+              error (n, "E-EFF-7", "DPAR FOR needs a strong position of a row mode");
+              VOID (settle (body, serial (body, strong, 0), strong)); error mode
+            ELSE INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
+                 VOID (serial (body, strong, (dims = 1 | elem | intern row (t, elem, dims - 1, FALSE)))); m
+            FI
       END;
 
     # ---- the units: preludes' declarations, then the program ---- #

@@ -341,6 +341,7 @@ DEF
       BEGIN INT k = kind;
             IF k = tk mode OR k = tk prio OR k = tk op OR k = tk pub THEN 1
             ELIF k = tk pure AND kind at (pos + 1) = tk op THEN 1
+            ELIF k = tk pure AND kind at (pos + 1) = tk proc AND kind at (pos + 2) = tk tag THEN 1
             ELIF k = tk proc AND kind at (pos + 1) = tk tag THEN 1
             ELIF k = tk loc OR k = tk heap THEN
               IF kind at (pos + 1) = tk proc AND kind at (pos + 2) = tk tag THEN 1
@@ -409,7 +410,9 @@ DEF
                 add child (d, dl, parse unit); add child (d, dl, (plan = 0 | omitted | plan)); add child (g, last, d);
                 IF kind = tk comma AND is operator token at (pos + 1) THEN advance ELSE more := FALSE FI
               OD
-            ELIF k = tk proc AND kind at (pos + 1) = tk tag THEN   # PROC f = ..., g := ... #
+            ELIF (k = tk proc AND kind at (pos + 1) = tk tag) OR (k = tk pure AND kind at (pos + 1) = tk proc AND kind at (pos + 2) = tk tag) THEN
+              # PROC f = ..., g := ...; PURE PROC f = ... qualifies its routine text (aux 1 of the identity declaration) #
+              BOOL pure = k = tk pure; IF pure THEN advance FI;
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT t = tok; INT s = sym;
@@ -418,7 +421,7 @@ DEF
                   advance; INT d = new node (nk variable decl, t, s, gen); INT dl := 0;
                   add child (d, dl, parse unit); add child (d, dl, omitted); add child (g, last, d)
                 ELSE
-                  VOID (expect (tk equals, "=")); INT d = new node (nk identity decl, t, s, 0); INT dl := 0;
+                  VOID (expect (tk equals, "=")); INT d = new node (nk identity decl, t, s, (pure | 1 | 0)); INT dl := 0;
                   add child (d, dl, parse unit); add child (d, dl, omitted); add child (g, last, d)
                 FI;
                 IF kind = tk comma AND kind at (pos + 1) = tk tag THEN advance ELSE more := FALSE FI

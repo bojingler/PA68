@@ -81,17 +81,17 @@ DEF
       END;
 
     # ---- modes of declarations ---- #
-    PROC routine mode = (INT r) INT:   # the PROC mode of a routine text node #
+    PROC routine mode = (INT r, BOOL pure) INT:   # the PROC mode of a routine text node; PURE when its declaration says so #
       BEGIN INT n = aux OF nodes[r]; [1 : n] INT params; INT c := first OF nodes[r];
             FOR i TO n DO params[i] := mode of node[first OF nodes[c]]; c := next OF nodes[c] OD;
             INT result = mode of node[c];
-            intern proc (t, params, result, FALSE)
+            intern proc (t, params, result, pure)
       END;
     PROC declarer or routine mode = (INT decl node) INT:
       BEGIN NODE d = nodes[decl node];
             INT unit = first OF d; INT declarer = next OF nodes[unit];
             IF kind OF nodes[declarer] /= nk omitted THEN mode of node[declarer]
-            ELIF kind OF nodes[unit] = nk routine text THEN routine mode (unit)
+            ELIF kind OF nodes[unit] = nk routine text THEN routine mode (unit, aux OF d = 1)
             ELSE 0   # to be supplied by mode analysis #
             FI
       END;
@@ -112,7 +112,7 @@ DEF
                     VOID (declare (dk variable, sym OF dn, d, (m = 0 | 0 | intern ref (t, m))))
                   ELIF dk = nk op decl THEN
                     INT unit = first OF dn; INT plan = next OF nodes[unit];
-                    INT m = (kind OF nodes[plan] /= nk omitted | mode of node[plan] |: kind OF nodes[unit] = nk routine text | routine mode (unit) | 0);
+                    INT m = (kind OF nodes[plan] /= nk omitted | mode of node[plan] |: kind OF nodes[unit] = nk routine text | routine mode (unit, aux OF dn = 1) | 0);
                     VOID (declare (dk operator, sym OF dn, d, m))
                   FI;
                   d := next OF dn

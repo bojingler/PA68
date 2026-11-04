@@ -15,8 +15,8 @@ S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
-BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope
-PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope
+BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope effects
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/driver
@@ -55,6 +55,8 @@ $(S0)/coerce.o: $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68coerce.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/scope.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68scope.o: $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/effects.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/pa68effects.o: $(S0)/effects.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -72,8 +74,15 @@ $(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope
+check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects
+
+check-effects: $(S0)/pa68effects
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68effects --ext .effects --flags "--prelude rt/prelude/standard.a68" tests/effects
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68effects --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/effects/corpus-allow.txt
 
 check-scope: $(S0)/pa68scope
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68scope --ext .scope --flags "--prelude rt/prelude/standard.a68" tests/scope

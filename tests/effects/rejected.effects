@@ -1,0 +1,32 @@
+5:29 DPAR unit: captures total (C2 dereferenced)
+5:35 DPAR unit
+6:25 DPAR unit
+6:30 DPAR unit
+7:23 DPAR unit: captures total (C2 dereferenced)
+7:41 DPAR unit
+8:26 DPAR unit
+8:39 DPAR unit
+10:23 DPAR unit
+10:32 DPAR unit
+11:24 ASYNC clause: captures later (C1 value)
+13:23 DPAR unit
+13:39 DPAR unit
+14:23 DPAR unit
+14:36 DPAR unit
+15:23 DPAR unit
+15:46 DPAR unit
+16:27 DPAR unit
+16:36 DPAR unit
+17:9 DPAR unit
+17:15 DPAR unit
+18:21 pure routine text
+19:21 pure routine text: captures fut (C1 value)
+20:23 ASYNC clause: captures pure2 (C1 value)
+21:21 pure routine text: captures pure3 (C1 value)
+22:22 pure routine text: captures pure3b (C1 value)
+22:46 pure routine text: captures pure3b (C1 value)
+23:27 pure routine text
+24:28 pure routine text: captures p3b (C1 value)
+27:16 pure routine text
+29:34 DPAR unit: captures one (C1 value) += (C1 value)
+29:39 DPAR unit

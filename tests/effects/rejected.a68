@@ -1,0 +1,31 @@
+# Negative tests: one construct per diagnostic code of Foundation 5.3.4 and 6.2. #
+BEGIN
+  INT total := 0; REAL x := 1.0; PROC q = (INT i) INT: i + 1; FORMAT f = $d$;
+  REF INT ref ref := total; REF REF INT rr = ref ref; SEMA sem = LEVEL 1;
+  [] INT eff1 = DPAR (total := 1, 2);                        # E-EFF-1: total is captured by value, E-EFF-7 is not raised (row position) #
+  [] INT cap1 = DPAR (q (1), 2);                             # E-CAP-1 (q unqualified) and E-EFF-4 #
+  [] INT cap2 = DPAR ((rr := total; 1), 2);                  # E-CAP-2: REF REF INT refers to a name, not shareable #
+  l: [] INT cap3 = DPAR ((GOTO l; 1), 2);                    # E-CAP-3: jump to an outer label #
+  OP TWICE = (INT i) INT: 2 * i;
+  [] INT cap4 = DPAR (TWICE 1, 2);                           # E-CAP-4: TWICE is neither PURE OP nor primitive #
+  FUT INT cap5 = ASYNC (later);                              # E-CAP-5: later is declared after the task starts #
+  INT later = 7;
+  [] INT eff2 = DPAR ((print (1); 1), 2);                    # E-EFF-2: transput #
+  [] INT eff3 = DPAR ((UP sem; 1), 2);                       # E-EFF-3: a semaphore operation #
+  [] INT eff5 = DPAR ((PAR (SKIP, SKIP); 1), 2);             # E-EFF-5: PAR inside the body #
+  [] REF INT eff6 = DPAR (LOC INT, LOC INT);                 # E-EFF-6: the result is not shareable #
+  DPAR (SKIP, SKIP);                                         # E-EFF-7: void position #
+  PURE PROC pure1 = INT: total;                              # E-PURE-1: free name in a pure routine text #
+  PURE PROC pure2 = INT: AWAIT fut;                          # E-PURE-2: fut is not ready #
+  FUT INT fut = ASYNC (pure2);
+  PURE PROC pure3 = INT: pure3;                              # a singleton recursive group: allowed #
+  PURE PROC pure3b = INT: (PURE PROC inner = INT: pure3b; inner);   # allowed: inner is created only when pure3b runs, its group frozen #
+  PURE PROC (INT) INT h = (INT i) INT: i;
+  PURE PROC (INT) INT p3 = (INT i) INT: p3b (i), p3b = h;    # E-PURE-3: p3b is not initialized by a routine text, so there is no group #
+  PRIO += = 1;
+  OP += = (REF [] INT a, INT b) REF [] INT: a;
+  PURE OP += = ([] INT a, INT b) [] INT: a;
+  [] INT one = (1, 2);
+  [] INT pure4 = DPAR ((one += 1)[1], 2);                    # E-PURE-4: reference-distinguished family of += #
+  SKIP
+END

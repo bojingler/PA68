@@ -1,0 +1,28 @@
+# Positive tests: deterministic bodies and pure routine texts that are eligible. #
+BEGIN
+  MODE PAIR = STRUCT (REAL left, REAL right);
+  PURE PROC g = (REAL x) REAL: exp (- x * x);
+  PURE PROC integrate = (PURE PROC (REAL) REAL f, REAL a, b, INT n) REAL:
+    BEGIN REAL h = (b - a) / n; REAL s := 0;           # s is a private name #
+          FOR i TO n DO s +:= f (a + (i - 0.5) * h) OD;
+          s * h
+    END;
+  PAIR halves = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
+  [] REAL same = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
+  [] REAL xs = (1.0, 2.0, 3.0);
+  [] REAL ys = DPAR FOR i FROM LWB xs TO UPB xs DO g (xs[i]) OD;    # xs captured under C1 #
+  INT n := 1000; REAL scale := 2.5;
+  FUT REAL area = ASYNC (scale * integrate (g, 0, 1, n));           # n, scale captured under C2 #
+  REF [] REAL buf = HEAP [1 : n] REAL; INT k := 10;
+  FUT REAL s = ([] REAL window = SNAPSHOT buf[1 : k]; INT kk = k; ASYNC (window[1] / kk));
+  PURE PROC (INT) BOOL even = (INT m) BOOL: IF m = 0 THEN TRUE ELSE odd (m - 1) FI,
+                      odd = (INT m) BOOL: IF m = 0 THEN FALSE ELSE even (m - 1) FI;
+  PURE OP SUM = ([] INT a) INT: BEGIN INT t := 0; FOR i FROM LWB a TO UPB a DO t +:= a[i] OD; t END;
+  [] INT one = (1, 2), two = (3, 4); [] INT parts = DPAR (SUM one, SUM two);
+  PURE PROC fib = (INT m) INT: IF m < 2 THEN m ELSE [] INT two = DPAR (fib (m - 1), fib (m - 2)); two[1] + two[2] FI;
+  INT counter := 0; INT saved = SNAPSHOT counter;
+  PURE PROC peek = INT: saved;
+  FUT INT later = ASYNC (INT local := 3; local +:= (AWAIT area > 0 | 1 | 0); local);   # private names may be assigned #
+  REAL r = AWAIT area + AWAIT s + (even (4) | 1 | 0) + peek + ys[1] + left OF halves + same[1] + parts[1] + fib (5) + AWAIT later;
+  SKIP
+END
