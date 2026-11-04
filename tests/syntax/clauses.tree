@@ -1,0 +1,247 @@
+packet @1:1
+  serial @1:1
+    closed @1:1
+      serial #2 @2:3
+        declarations @2:3
+          variable-decl i @2:7
+            int 0 @2:12
+            INT @2:3
+        declarations @2:15
+          variable-decl b @2:20
+            TRUE @2:25
+            BOOL @2:15
+        choice #1 @3:3
+          serial @3:6
+            id b @3:6
+          serial @3:13
+            assign @3:15
+              id i @3:13
+              int 1 @3:18
+          choice #1 @3:20
+            serial @3:25
+              dyadic = #4 @3:27
+                id i @3:25
+                int 0 @3:29
+            serial @3:36
+              assign @3:38
+                id i @3:36
+                int 2 @3:41
+            serial @3:48
+              assign @3:50
+                id i @3:48
+                int 3 @3:53
+        choice @4:3
+          serial @4:4
+            id b @4:4
+          serial @4:8
+            assign @4:10
+              id i @4:8
+              int 4 @4:13
+          choice @4:24
+            serial @4:18
+              dyadic > #5 @4:20
+                id i @4:18
+                int 0 @4:22
+            serial @4:26
+              assign @4:28
+                id i @4:26
+                int 5 @4:31
+            serial @4:35
+              assign @4:37
+                id i @4:35
+                int 6 @4:40
+        choice #2 @5:3
+          serial @5:8
+            id i @5:8
+          serial #1 @5:13
+            assign @5:15
+              id i @5:13
+              int 7 @5:18
+            assign @5:23
+              id i @5:21
+              int 8 @5:26
+          choice #2 @5:28
+            serial @5:33
+              dyadic + #6 @5:35
+                id i @5:33
+                int 1 @5:37
+            serial @5:42
+              assign @5:44
+                id i @5:42
+                int 9 @5:47
+            serial @5:53
+              assign @5:55
+                id i @5:53
+                int 10 @5:58
+        choice #2 @6:3
+          serial @6:4
+            id i @6:4
+          serial #1 @6:8
+            assign @6:10
+              id i @6:8
+              int 11 @6:13
+            assign @6:19
+              id i @6:17
+              int 12 @6:22
+          serial @6:27
+            assign @6:29
+              id i @6:27
+              int 13 @6:32
+        declarations @7:3
+          mode-decl U @7:8
+            UNION @7:12
+              INT @7:19
+              REAL @7:24
+              VOID @7:30
+        declarations @7:37
+          variable-decl u @7:39
+            int 1 @7:44
+            indicant U @7:37
+        choice #3 @8:3
+          serial @8:8
+            id u @8:8
+          serial #1 @8:13
+            conformity-alt n @8:13
+              INT @8:14
+              assign @8:24
+                id i @8:22
+                id n @8:27
+            conformity-alt @8:30
+              REAL @8:31
+              assign @8:40
+                id i @8:38
+                int 0 @8:43
+            conformity-alt @8:46
+              VOID @8:47
+              SKIP @8:54
+          serial @8:63
+            SKIP @8:63
+        choice #3 @9:3
+          serial @9:4
+            id u @9:4
+          serial #1 @9:8
+            conformity-alt n @9:8
+              INT @9:9
+              assign @9:19
+                id i @9:17
+                id n @9:22
+          serial @9:26
+            assign @9:28
+              id i @9:26
+              monadic - @9:31
+                int 1 @9:32
+        loop k @10:3
+          int 1 @10:14
+          int 2 @10:19
+          int 9 @10:24
+          serial @10:32
+            dyadic < #5 @10:34
+              id k @10:32
+              int 7 @10:36
+          serial @10:41
+            dyadic +:= #1 @10:43
+              id i @10:41
+              id k @10:47
+        loop @11:3
+          - @11:3
+          - @11:3
+          - @11:3
+          serial @11:9
+            dyadic > #5 @11:11
+              id i @11:9
+              int 0 @11:13
+          serial @11:18
+            dyadic -:= #1 @11:20
+              id i @11:18
+              int 1 @11:24
+        loop @12:3
+          - @12:3
+          - @12:3
+          int 3 @12:6
+          - @12:8
+          serial @12:11
+            dyadic +:= #1 @12:13
+              id i @12:11
+              int 1 @12:17
+        loop @13:3
+          - @13:3
+          - @13:3
+          - @13:3
+          - @13:3
+          serial #2 @13:6
+            dyadic +:= #1 @13:8
+              id i @13:6
+              int 1 @13:12
+            choice #1 @13:15
+              serial @13:18
+                dyadic > #5 @13:20
+                  id i @13:18
+                  int 5 @13:22
+              serial @13:29
+                jump out @13:29
+        label out @14:3
+        closed @14:8
+          serial #2 @14:9
+            id i @14:9
+            dyadic + #6 @14:14
+              id i @14:12
+              int 1 @14:16
+            EXIT @14:23
+            label again @14:23
+            dyadic - #6 @14:32
+              id i @14:30
+              int 1 @14:34
+        declarations @15:3
+          identity-decl row @15:10
+            collateral @15:17
+              int 1 @15:17
+              int 2 @15:20
+              int 3 @15:23
+            ROW #1 @15:3
+              bound @15:4
+                - @15:4
+                - @15:4
+              INT @15:6
+        collateral @15:28
+          assign @15:30
+            id i @15:28
+            int 1 @15:33
+          assign @15:38
+            id i @15:36
+            int 2 @15:41
+        collateral @15:51
+          assign @15:53
+            id i @15:51
+            int 1 @15:56
+          assign @15:61
+            id i @15:59
+            int 2 @15:64
+        collateral #1 @16:8
+          assign @16:10
+            id i @16:8
+            int 1 @16:13
+          assign @16:18
+            id i @16:16
+            int 2 @16:21
+        collateral #1 @16:35
+          assign @16:37
+            id i @16:35
+            int 1 @16:40
+          assign @16:45
+            id i @16:43
+            int 2 @16:48
+        declarations @17:3
+          identity-decl e @17:10
+            vacuum @17:14
+            ROW #1 @17:3
+              bound @17:4
+                - @17:4
+                - @17:4
+              INT @17:6
+        closed @18:3
+          serial #2 @18:9
+            declarations @18:9
+              identity-decl local @18:13
+                int 1 @18:21
+                INT @18:9
+            id local @18:24

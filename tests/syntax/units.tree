@@ -1,0 +1,280 @@
+packet @1:1
+  serial @1:1
+    closed @1:1
+      serial #2 @2:3
+        declarations @2:3
+          variable-decl a @2:7
+            int 1 @2:12
+            INT @2:3
+          variable-decl b @2:15
+            int 2 @2:20
+            INT @2:3
+        declarations @2:23
+          identity-decl r @2:30
+            collateral @2:35
+              int 1 @2:35
+              int 2 @2:38
+              int 3 @2:41
+            ROW #1 @2:23
+              bound @2:24
+                - @2:24
+                - @2:24
+              INT @2:26
+        declarations @2:45
+          variable-decl m @2:64
+            - @2:65
+            ROW #2 @2:45
+              bound #3 @2:46
+                int 1 @2:46
+                int 2 @2:50
+              bound #3 @2:53
+                int 1 @2:53
+                int 2 @2:57
+              INT @2:60
+        declarations @3:3
+          mode-decl PT @3:8
+            STRUCT @3:13
+              field x @3:26
+                REAL @3:21
+              field y @3:29
+                REAL @3:21
+        declarations @3:33
+          variable-decl p @3:36
+            collateral @3:42
+              real 1.0 @3:42
+              real 2.0 @3:47
+            indicant PT @3:33
+        assign @4:5
+          id a @4:3
+          assign @4:10
+            id b @4:8
+            dyadic - #6 @4:28
+              dyadic + #6 @4:15
+                id a @4:13
+                dyadic * #7 @4:19
+                  id b @4:17
+                  dyadic ** #8 @4:23
+                    int 2 @4:21
+                    int 3 @4:26
+              dyadic %* #7 @4:37
+                dyadic % #7 @4:33
+                  monadic - @4:30
+                    id a @4:31
+                  int 2 @4:35
+                int 3 @4:40
+        declarations @5:3
+          identity-decl c @5:8
+            dyadic OR #2 @5:44
+              dyadic OR #2 @5:29
+                dyadic AND #3 @5:18
+                  dyadic < #5 @5:14
+                    id a @5:12
+                    id b @5:16
+                  dyadic >= #5 @5:24
+                    id b @5:22
+                    id a @5:27
+                monadic NOT @5:32
+                  closed @5:36
+                    serial @5:37
+                      dyadic = #4 @5:39
+                        id a @5:37
+                        id b @5:41
+              dyadic /= #4 @5:49
+                id a @5:47
+                id b @5:52
+            BOOL @5:3
+        assign @6:10
+          selection x @6:3
+            id p @6:8
+          dyadic + #6 @6:20
+            selection y @6:13
+              id p @6:18
+            real 1.5 @6:22
+        declarations @7:3
+          identity-decl s @7:8
+            dyadic + #6 @7:77
+              dyadic + #6 @7:64
+                dyadic + #6 @7:53
+                  dyadic + #6 @7:39
+                    dyadic + #6 @7:27
+                      dyadic + #6 @7:17
+                        apply #1 @7:13
+                          id r @7:12
+                          int 2 @7:14
+                        apply #2 @7:20
+                          id m @7:19
+                          int 1 @7:21
+                          int 2 @7:24
+                      apply #1 @7:35
+                        apply #2 @7:30
+                          id m @7:29
+                          int 1 @7:31
+                          trimmer @7:34
+                            - @7:34
+                            - @7:34
+                            - @7:34
+                        int 2 @7:36
+                    apply #1 @7:49
+                      apply #1 @7:42
+                        id r @7:41
+                        trimmer #3 @7:45
+                          int 2 @7:43
+                          int 3 @7:47
+                          - @7:48
+                      int 1 @7:50
+                  apply #1 @7:60
+                    apply #1 @7:56
+                      id r @7:55
+                      trimmer #4 @7:57
+                        - @7:57
+                        - @7:57
+                        int 0 @7:58
+                    int 0 @7:61
+                apply #1 @7:73
+                  apply #1 @7:67
+                    id r @7:66
+                    trimmer #1 @7:70
+                      int 2 @7:68
+                      - @7:72
+                      - @7:72
+                  int 1 @7:74
+              apply #1 @7:86
+                apply #1 @7:80
+                  id r @7:79
+                  trimmer #2 @7:82
+                    - @7:82
+                    int 2 @7:84
+                    - @7:85
+                int 1 @7:87
+            REAL @7:3
+        declarations @8:3
+          identity-decl sq @8:18
+            routine #1 @8:23
+              param v @8:28
+                INT @8:24
+              INT @8:31
+              dyadic * #7 @8:38
+                id v @8:36
+                id v @8:40
+            PROC #1 @8:3
+              INT @8:9
+              INT @8:14
+        declarations @9:3
+          identity-decl t @9:7
+            dyadic + #6 @9:41
+              dyadic + #6 @9:32
+                dyadic + #6 @9:18
+                  apply #1 @9:14
+                    id sq @9:11
+                    int 3 @9:15
+                  choice @9:20
+                    serial @9:21
+                      id a @9:21
+                    serial @9:25
+                      int 1 @9:25
+                    serial @9:29
+                      int 2 @9:29
+                monadic ABS @9:34
+                  monadic - @9:38
+                    int 3 @9:39
+              dyadic ELEM #7 @9:50
+                monadic SIGN @9:43
+                  id a @9:48
+                bits 2r1010 @9:55
+            INT @9:3
+        declarations @10:3
+          identity-decl ra @10:11
+            id a @10:16
+            REF @10:3
+              INT @10:7
+        declarations @10:19
+          variable-decl rb @10:27
+            id a @10:33
+            REF @10:19
+              INT @10:23
+        assign @10:39
+          id rb @10:36
+          int 7 @10:42
+        declarations @11:3
+          identity-decl same @11:8
+            identity-relation #1 @11:18
+              id ra @11:15
+              id a @11:21
+            BOOL @11:3
+          identity-decl other @11:24
+            identity-relation #2 @11:35
+              id ra @11:32
+              id rb @11:40
+            BOOL @11:3
+        declarations @12:3
+          identity-decl z @12:8
+            dyadic + #6 @12:32
+              dyadic + #6 @12:27
+                dyadic + #6 @12:21
+                  cast @12:12
+                    REAL @12:12
+                    closed @12:17
+                      serial @12:18
+                        id a @12:18
+                  real 1e3 @12:23
+                real .5 @12:29
+              dyadic ELEM #7 @12:43
+                real 2.5 #1 @12:34
+                int 1 @12:48
+            REAL @12:3
+        declarations @13:3
+          identity-decl str @13:11
+            string abc @13:17
+            ROW #1 @13:3
+              bound @13:4
+                - @13:4
+                - @13:4
+              CHAR @13:6
+        declarations @13:24
+          identity-decl ch @13:29
+            char x @13:34
+            CHAR @13:24
+        declarations @13:39
+          identity-decl q @13:46
+            string  @13:50
+            indicant STRING @13:39
+        declarations @13:54
+          identity-decl bits @13:59
+            bits 16rff @13:66
+            indicant BITS @13:54
+        assign @14:5
+          id a @14:3
+          dyadic + #6 @14:17
+            closed @14:8
+              serial @14:9
+                assign @14:11
+                  id b @14:9
+                  int 3 @14:14
+            closed @14:19
+              serial #2 @14:20
+                declarations @14:20
+                  identity-decl u @14:24
+                    int 4 @14:28
+                    INT @14:20
+                id u @14:31
+        jump done @15:3
+        jump done @15:14
+        label done @15:26
+        SKIP @15:32
+        NIL @16:3
+        SKIP @16:8
+        SKIP @16:14
+        EMPTY @16:17
+        assign @17:12
+          generator #2 @17:3
+            INT @17:8
+          int 5 @17:15
+        generator #1 @17:18
+          REAL @17:22
+        routine #1 @18:3
+          param v @18:8
+            INT @18:4
+          INT @18:11
+          dyadic + #6 @18:18
+            id v @18:16
+            int 1 @18:20

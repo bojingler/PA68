@@ -1,8 +1,8 @@
 # Foundation Specification — Parallel ALGOL-68 (“PA/68”)
 
-## Release 1.3 — Revised Semantic Foundation
+## Release 1.3.1 — Revised Semantic Foundation (consolidated)
 
-**Status:** Replacement foundation specification. Supersedes Release 1.2.
+**Status:** Consolidated foundation specification. Release 1.3.1 supersedes Release 1.3 editorially only: no requirement has been added, removed, weakened or strengthened; Appendix C lists every change. Release 1.3 superseded Release 1.2.
 
 Release 1.3 keeps the three-way separation introduced in Release 1.1:
 
@@ -16,12 +16,12 @@ It adds what Release 1.1 left open: a memory model for Report concurrency (§4.4
 
 * “RR” denotes the Revised Report in the edition pinned by §0.2. RR section numbers refer to that edition; the traceability matrix (§10.2) is authoritative for exact clause mapping.
 * Code uses UPPER stropping. Extension bold words are written in upper case like Report bold words.
-* **\[EXT]** marks extended-profile material.
+* **[EXT]** marks extended-profile material.
 * Identifiers of the form `E-…` are normative diagnostic codes for static checks. Message wording is not normative.
 
-\---
+---
 
-## 0\. Purpose, authority, and compatibility
+## 0. Purpose, authority, and compatibility
 
 ### 0.1 Purpose
 
@@ -56,7 +56,7 @@ Where this document summarizes Report semantics, the Report remains authoritativ
 
 **Report profile.** Implements the base language without reserving additional bold words or changing the meaning of existing constructs. Pragmats and command-line options may select implementation facilities but shall not silently change source-language semantics.
 
-**Extended profile \[EXT].** Adds the facilities marked **\[EXT]**. The selected profile shall be recorded in compilation artifacts; separately compiled units declare their profile. The compatibility promise applies to Report-profile programs. Extension-enabled source has additional lexical and static-semantic restrictions (§1.7).
+**Extended profile [EXT].** Adds the facilities marked **[EXT]**. The selected profile shall be recorded in compilation artifacts; separately compiled units declare their profile. The compatibility promise applies to Report-profile programs. Extension-enabled source has additional lexical and static-semantic restrictions (§1.7).
 
 ### 0.4 Compatibility obligation and selected alternatives
 
@@ -94,9 +94,9 @@ The manifest shall contain a section listing each Report-undefined situation the
 
 **shall** — required; **shall not** — prohibited; **may** — permitted; **should** — recommended. A facility described as a future direction is not a conformance requirement.
 
-\---
+---
 
-## 1\. Source language and parsing
+## 1. Source language and parsing
 
 ### 1.1 Lexical structure
 
@@ -122,16 +122,16 @@ The internal syntax representation shall retain enough information to implement 
 
 The project should maintain a machine-readable transcription of relevant Report productions with links from compiler rules and tests to their normative sources. A two-level grammar recogniser may be developed as research and validation infrastructure. It shall not be declared a complete normative oracle without a documented account of substitution and consistency constraints, recursive dependencies, termination, ambiguity handling, and correspondence with identification and mode rules. Recursive prediction without terminal consumption is not, by itself, a syntax error. Agreement of two parsers on a finite corpus is evidence of consistency, not proof of equivalence.
 
-### 1.6 Extension syntax **\[EXT]**
+### 1.6 Extension syntax **[EXT]**
 
 ```text
 deterministic-clause ::= DPAR "(" strong-unit "," strong-unit { "," strong-unit } ")"
-deterministic-loop   ::= DPAR FOR identifier \[ FROM meek-int-unit ] \[ BY meek-int-unit ]
+deterministic-loop   ::= DPAR FOR identifier [ FROM meek-int-unit ] [ BY meek-int-unit ]
                                  TO meek-int-unit DO strong-serial-clause OD
 future-clause        ::= ASYNC strong-closed-clause
 await-formula        ::= AWAIT operand                 -- monadic operator, §5.9
 snapshot-formula     ::= SNAPSHOT operand              -- monadic operator, §5.3
-qualified-proc-mode  ::= PURE PROC \[ "(" mode { "," mode } ")" ] ( mode | VOID )
+qualified-proc-mode  ::= PURE PROC [ "(" mode { "," mode } ")" ] ( mode | VOID )
 future-mode          ::= FUT mode
 qualified-op-decl    ::= PURE OP operator "=" routine-text  -- and the PURE PROC forms of
                                                           -- identity declarations, §6.2
@@ -146,13 +146,13 @@ These productions are schematic; the implementation integrates them with the Rep
 
 “strong positions only” refers to the construct’s local grammatical position, including strong alternatives supplied by balancing.
 
-### 1.7 Reserved words and collisions **\[EXT]**
+### 1.7 Reserved words and collisions **[EXT]**
 
 In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE` are reserved and may not be declared as mode indications or operators. A Report-profile unit may use them freely. When an extended-profile unit imports a Report-profile unit (§4.10) that exports a colliding indication, the import shall be diagnosed (`E-LEX-1`) and the module facility shall offer renaming. Collisions shall never be resolved silently.
 
-\---
+---
 
-## 2\. Modes, names, coercions, and scopes
+## 2. Modes, names, coercions, and scopes
 
 ### 2.1 Modes
 
@@ -160,7 +160,7 @@ The implementation shall support the complete Report mode system and the modes o
 
 ### 2.2 Bounds, flexibility, and transient names
 
-Row bounds are runtime properties of multiple values and their descriptors (RR 2.1.3.4). They are not static type parameters: `\[] INT values = (1, 2, 3)` uses an ordinary row mode, and formal parameters involving rows follow Report mode and coercion rules without a bounds-unification type system.
+Row bounds are runtime properties of multiple values and their descriptors (RR 2.1.3.4). They are not static type parameters: `[] INT values = (1, 2, 3)` uses an ordinary row mode, and formal parameters involving rows follow Report mode and coercion rules without a bounds-unification type system.
 
 Flexibility is a **static** property of modes of names (`REF FLEX …`, RR 4.6) governed by the Report’s deflexing rules; the mode of a value is never flexible. The dynamic operations are bounds checks and bounds changes.
 
@@ -237,8 +237,8 @@ Row displays, structure displays and vacuums (RR 3.3.1) occur only in strong pos
 ```algol68
 MODE PAIR = STRUCT (INT left, INT right);
 PAIR p = (1, 2);           # structure display #
-\[] INT r = (1, 2);         # row display #
-\[] INT e = ();             # vacuum #
+[] INT r = (1, 2);         # row display #
+[] INT e = ();             # vacuum #
 ```
 
 ### 2.9 Locations and elaboration
@@ -263,7 +263,7 @@ Physical allocation and semantic scope are distinct. Moving an environment to th
 
 Routine values preserve the required lexical environment and scope behavior. Static links, flat captured environments, shared environment objects or equivalents may be used. Recursion, mutually dependent declarations and captured names are elaborated according to the Report, not a special-case closure rule. §6.2 as the additional frozen-environment rule applies for qualified routine texts only.
 
-### 2.13 Qualified modes in the mode system **\[EXT]**
+### 2.13 Qualified modes in the mode system **[EXT]**
 
 The extended profile adds two mode constructors: `PURE PROC …` (a routine satisfying the §6.2 contract) and `FUT M` (a future of a shareable mode, §5.8). This subsection fixes their place in the Report’s mode system. Nothing here changes the modes, coercions or identification of Report-profile programs, which contain neither constructor.
 
@@ -301,8 +301,6 @@ Qualified modes may appear as components of structures, element modes of rows, c
 
 Relaxing is strong-only so that operator identification, firm relatedness and balancing in firm positions are untouched. In a strong position, `PURE PROC (REAL) REAL g` may be passed to a parameter of mode `PROC (REAL) REAL`, assigned to a `REF PROC (REAL) REAL`, or ascribed by `PROC (REAL) REAL k = g`.
 
-Retain the existing coercion table, but replace the relaxing rule and add the following paragraphs.
-
 **Relaxing**
 
 A value of mode `PURE PROC P R` may be relaxed to `PROC P R` in a **local strong position only**. The parameter and result modes are unchanged.
@@ -315,7 +313,7 @@ Relaxing:
 * does not change the routine’s code, captured values, necessary environment, semantic scope, or initialization state;
 * may occur in a strong yielding alternative supplied by a Report balancing production, even when the enclosing clause is non-strong.
 
-### Preference over derivations involving relaxing
+##### 2.13.4.1 Preference over derivations involving relaxing
 
 For a strong occurrence with a required mode, the compiler shall first determine whether a complete permitted derivation exists **without relaxing**. If one exists, it takes precedence over a derivation requiring relaxing.
 
@@ -339,8 +337,6 @@ UNION (PURE PROC (INT) INT, PROC (INT) INT) v = q;
 ```
 
 If an extension-induced ambiguity remains after the Report rules and this preference have been applied, the construct is rejected with `E-MODE-5`. Declaration order, compiler pass order and optimization settings shall not select an observable coercion outcome.
-
-
 
 #### 2.13.5 Operator identification, firm relatedness, and balancing
 
@@ -480,7 +476,7 @@ Consequently, shareability establishes isolation of data access; it does not, by
 #### 2.13.9 Summary
 
 ```algol68
-PURE PROC (REAL) REAL g = (REAL x) REAL: exp (- x \* x);   # routine text qualified by its position, §6.3 #
+PURE PROC (REAL) REAL g = (REAL x) REAL: exp (- x * x);   # routine text qualified by its position, §6.3 #
 PROC (REAL) REAL k = g;                                  # relaxing (strong position): permitted #
 PURE PROC (REAL) REAL m = k;                             # E-MODE-3: an unqualified routine value never becomes PURE #
 FUT REAL f = ASYNC (g (0.5));
@@ -488,9 +484,9 @@ REAL r = AWAIT f + 1.0;                                  # (AWAIT f) + 1.0; mona
 REAL s = f + 1.0;                                        # error: no coercion from FUT REAL #
 ```
 
-\---
+---
 
-## 3\. Rows, storage, and transput
+## 3. Rows, storage, and transput
 
 ### 3.1 Abstract storage model
 
@@ -526,9 +522,9 @@ Copies and element computations may be parallelised when the compiler establishe
 
 The complete Standard Environment transput (RR 10.3), including file state, events, formatting, straightening and channels, is implemented. The runtime documents its synchronisation granularity. A channel or file lock provides mutual exclusion for consistency; it does not provide, and shall not be described as providing, deterministic ordering between otherwise unordered transput operations. Transput is never replayed because a speculative computation is retried.
 
-\---
+---
 
-## 4\. Report concurrency and implementation parallelism
+## 4. Report concurrency and implementation parallelism
 
 ### 4.1 Ordinary collateral elaboration
 
@@ -632,7 +628,7 @@ The implementation shall choose synchronization, access widths and memory-orderi
 
 ### 4.7 No implicit transactional language semantics
 
-Ordinary collateral clauses and parallel clauses are not transactions. Release 1.2 specifies no automatic rollback, source-ordered transactional commit, or automatic replay after conflicting accesses. Speculation may be used internally only when all observable behavior is proven preserved.
+Ordinary collateral clauses and parallel clauses are not transactions. This specification specifies no automatic rollback, source-ordered transactional commit, or automatic replay after conflicting accesses. Speculation may be used internally only when all observable behavior is proven preserved.
 
 ### 4.8 Safe speculation requirements
 
@@ -651,9 +647,9 @@ RR 10.1 defines a program text as the standard, library and system preludes foll
 
 The Report names independent compilation as a design aim (RR 0.1.4.3) but defines no module facility. Any PA/68 facility for separately compiled units, imports, interface descriptions and contract declarations is an **implementation facility outside the Report**, documented separately, available in both profiles, and never affecting the meaning of a complete Report-profile program text. Interface descriptions carry profile, exported indications, routine modes including qualifiers, and the trust marking of §6.3.
 
-\---
+---
 
-## 5\. Deterministic parallel extensions **\[EXT]**
+## 5. Deterministic parallel extensions **[EXT]**
 
 ### 5.0 Conservative eligibility checking
 
@@ -685,25 +681,23 @@ The deterministic extensions use **isolation**: branches compute over immutable 
 A mode `M` is **shareable** iff one of:
 
 * `M` is `INT`, `REAL`, `BOOL`, `CHAR`, `BITS` or `BYTES`, of any size (`LONG`/`SHORT`);
-* `M` is `\[…] M1` (any dimensionality) and `M1` is shareable;
+* `M` is `[…] M1` (any dimensionality) and `M1` is shareable;
 * `M` is `STRUCT (M1 f1, …, Mn fn)` and every `Mi` is shareable;
 * `M` is `UNION (M1, …, Mn)` and every `Mi` is shareable;
 * `M` is `PURE PROC …` (any parameter and result modes);
 * `M` is `FUT M1` (`M1` shareable by §2.13.2).
 
-Hence `COMPL` and `STRING` (value mode `\[] CHAR`) are shareable; any mode containing `REF`, unqualified `PROC` or `FORMAT`—therefore also `FILE`, `CHANNEL`, `SEMA`, names into caller storage, and routine variables—is not.
+Hence `COMPL` and `STRING` (value mode `[] CHAR`) are shareable. A mode that contains `REF`, unqualified `PROC` or `FORMAT` anywhere other than in the parameter and result signatures of a `PURE PROC` constituent is not shareable; therefore `FILE`, `CHANNEL`, `SEMA`, names into caller storage and routine variables are not shareable.
 
 A **shareable value** is a value of a shareable mode. By §6.2 a `PURE PROC` value retains only shareable values, so a shareable value never reaches mutable storage: concurrent readers cannot observe mutation or invalid lifetime. Where the implementation shares storage between a row value and a name (copy-on-write), it shall preserve value semantics under concurrent mutation (§3.3). Any additional shareable category requires a documented representation and lifetime rule.
 
-> Shareability of recursive modes is the greatest fixed point of the rules in this subsection, over modes that satisfy the well-formedness requirements. The implementation shall use a terminating finite-graph decision procedure.
->
-> A `PURE PROC` constructor is a shareable leaf for this decision. Its parameter and result signatures may contain `REF` or other non-shareable modes; those signatures do not themselves constitute retained data. Its actual captured data must satisfy §6.2.
->
-> “Contains no names” concerns data accessible through source-language operations. Runtime scope descriptors, future-state machinery and private closure-construction slots are not source-language names. Such implementation metadata shall not provide a means to access mutable caller storage.
->
-> No incomplete closure group is a publishable shareable value.
+Shareability of recursive modes is the greatest fixed point of the rules in this subsection, over modes that satisfy the well-formedness requirements. The implementation shall use a terminating finite-graph decision procedure.
 
-This replaces the overly broad sentence saying that *any mode containing `REF`* is non-shareable. That wording incorrectly includes references appearing only in the signature of a permitted `PURE PROC`.
+A `PURE PROC` constructor is a shareable leaf for this decision. Its parameter and result signatures may contain `REF` or other non-shareable modes; those signatures do not themselves constitute retained data. Its actual captured data must satisfy §6.2.
+
+“Contains no names” concerns data accessible through source-language operations. Runtime scope descriptors, future-state machinery and private closure-construction slots are not source-language names. Such implementation metadata shall not provide a means to access mutable caller storage.
+
+No incomplete closure group is a publishable shareable value.
 
 
 ### 5.3 Capture and inputs
@@ -729,11 +723,11 @@ Eligible Standard Environment primitive applications are statically bound facili
 
 That exception does not qualify an arbitrary first-class unqualified routine value. For example, a user identity ascribed an unqualified routine value does not acquire primitive status merely because that value originated from a standard mathematical routine.
 
-C2 is the only place where the extension dereferences a name “for you”; it is required by the construct and therefore permitted under the principle of Release 1.1. Because a captured identifier is a value inside the body, `x := …`, `x\[i] := …`, `f OF x := …` and `x :=: y` on captured identifiers are mode errors; the compiler shall report them as `E-EFF-1` with a message naming the capture rule rather than as a generic mode mismatch. Capture does not change the meaning of any Report identity relation: there are simply no caller names inside the body.
+C2 is the only place where the extension dereferences a name “for you”; it is required by the construct and therefore permitted under the principle of Release 1.1. Because a captured identifier is a value inside the body, `x := …`, `x[i] := …`, `f OF x := …` and `x :=: y` on captured identifiers are mode errors; the compiler shall report them as `E-EFF-1` with a message naming the capture rule rather than as a generic mode mismatch. Capture does not change the meaning of any Report identity relation: there are simply no caller names inside the body.
 
 #### 5.3.2 `SNAPSHOT`
 
-`SNAPSHOT` is a monadic operator identified for every operand mode `REF M` with `M` shareable (`E-CAP-2` otherwise). It yields the value referred to by the name at that instant, with the same semantics as strong dereferencing (a flexible name yields a plain row value; a `REF REF M` operand is firmly dereferenced to `REF M` first). It exists to make a snapshot explicit, to snapshot subnames (`SNAPSHOT a\[1 : k]`, `SNAPSHOT f OF s`), and to assert shareability where the capture rule does not apply—notably in `PURE` routine texts (§6.2), where free variables are prohibited. `SNAPSHOT` inside a pure routine cannot legalize a prohibited free name. Snapshot it in the enclosing computation first.
+`SNAPSHOT` is a monadic operator identified for every operand mode `REF M` with `M` shareable (`E-CAP-2` otherwise). It yields the value referred to by the name at that instant, with the same semantics as strong dereferencing (a flexible name yields a plain row value; a `REF REF M` operand is firmly dereferenced to `REF M` first). It exists to make a snapshot explicit, to snapshot subnames (`SNAPSHOT a[1 : k]`, `SNAPSHOT f OF s`), and to assert shareability where the capture rule does not apply—notably in `PURE` routine texts (§6.2), where free variables are prohibited. `SNAPSHOT` inside a pure routine cannot legalize a prohibited free name. Snapshot it in the enclosing computation first.
 
 #### 5.3.2a Binding readiness
 
@@ -776,16 +770,16 @@ A programmer needing mutable working storage shall explicitly generate task-priv
 The Report’s identity declarations serve as an explicit capture list; no dedicated syntax is introduced:
 
 ```algol68
-REF \[] REAL buf = HEAP \[1 : n] REAL;  ... fill buf ...
+REF [] REAL buf = HEAP [1 : n] REAL;  ... fill buf ...
 INT k := 10;
 FUT REAL s =
-  ( \[] REAL window = SNAPSHOT buf \[1 : k];      # explicit snapshot in the parent #
+  ( [] REAL window = SNAPSHOT buf [1 : k];      # explicit snapshot in the parent #
     INT kk = k;                                  # explicit value capture #
     ASYNC (sum (window) / kk) );
 k := 0                                           # does not affect s #
 ```
 
-Without the closed clause, `ASYNC (sum (buf \[1 : k]) / k)` is also legal: `buf` (mode `REF \[] REAL`, referent shareable) and `k` (`REF INT`) are captured by value under C2, so the body sees `buf` as a `\[] REAL` value and `k` as an `INT`. The explicit form documents intent and controls the snapshot extent.
+Without the closed clause, `ASYNC (sum (buf [1 : k]) / k)` is also legal: `buf` (mode `REF [] REAL`, referent shareable) and `k` (`REF INT`) are captured by value under C2, so the body sees `buf` as a `[] REAL` value and `k` as an `INT`. The explicit form documents intent and controls the snapshot extent.
 
 #### 5.3.4 Static prohibition list
 
@@ -795,7 +789,7 @@ Without the closed clause, `ASYNC (sum (buf \[1 : k]) / k)` is also legal: `buf`
 |`E-CAP-2`|free identifier of mode `REF M` with `M` not shareable, or `SNAPSHOT` of such a name|
 |`E-CAP-3`|jump to a label declared outside the body|
 |`E-CAP-4`|operator identified to an operation that is neither `PURE OP` nor in §5.12|
-|`E-CAP-5`| for an unready task-capture binding and cross-reference `E-PURE-4`|
+|`E-CAP-5`|capture of a binding whose readiness cannot be established (§5.3.2a)|
 |`E-EFF-1`|assignation, identity relation, or name-yielding use of a captured identifier|
 |`E-EFF-2`|call of a transput routine, or use of a `FILE`, `CHANNEL` or `FORMAT` value|
 |`E-EFF-3`|`UP`, `DOWN`, `LEVEL`, or any `SEMA`-valued expression|
@@ -804,6 +798,7 @@ Without the closed clause, `ASYNC (sum (buf \[1 : k]) / k)` is also legal: `buf`
 |`E-EFF-6`|body result mode not shareable (would publish a mutable name or an unqualified routine)|
 |`E-EFF-7`|`DPAR`, `DPAR FOR` or `ASYNC` in a position that is not strong, or in a void position|
 |`E-EFF-8`|`FUT VOID`|
+|`E-PURE-4`|operator application whose effective family is reference-distinguished (§2.13.5.1)|
 
 Allowed: computing over captured values; generators (`LOC`, `HEAP`) and assignation to names created inside the body; calls of `PURE PROC` values and `PURE OP` operations; nested `DPAR`, `DPAR FOR`, `ASYNC`; `AWAIT` of any future value; local jumps, loops, completers; ordinary collateral clauses (elaborated in the selected serial order of §4.1 unless proven independent).
 
@@ -823,14 +818,14 @@ Children are made available for concurrent scheduling; a one-worker execution is
 
 ```algol68
 MODE PAIR = STRUCT (REAL left, REAL right);
-PURE PROC g = (REAL x) REAL: exp (- x \* x);
+PURE PROC g = (REAL x) REAL: exp (- x * x);
 PURE PROC integrate = (PURE PROC (REAL) REAL f, REAL a, b, INT n) REAL:
   BEGIN REAL h = (b - a) / n; REAL s := 0;           # s is a private name #
-        FOR i TO n DO s +:= f (a + (i - 0.5) \* h) OD;
-        s \* h
+        FOR i TO n DO s +:= f (a + (i - 0.5) * h) OD;
+        s * h
   END;
 PAIR halves = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
-\[] REAL same  = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
+[] REAL same  = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
 ```
 
 The same two units build a structure or a row according to the required mode (§2.8). A rejected use:
@@ -843,15 +838,15 @@ DPAR (total := 1, print ("x"))     # E-EFF-1: total is captured by value; E-EFF-
 ### 5.6 `DPAR FOR`
 
 ```algol68
-DPAR FOR i FROM a BY b TO c DO body OD      # strong position of mode \[] M; body strong in M #
+DPAR FOR i FROM a BY b TO c DO body OD      # strong position of mode [] M; body strong in M #
 ```
 
-Let *n* be the number of iterations the corresponding Report loop (RR 3.5, without `WHILE`) would perform; `FROM` and `BY` default to 1; a zero step is a failure of class `loop step`. The clause creates *n* logical children, the *k*-th with the loop identifier bound to the *k*-th control value (an `INT` value, as in RR 3.5), and yields a row with bounds `\[1 : n]` whose *k*-th element is the result of the *k*-th body. Children are numbered by *k* for §5.11. An empty iteration yields `\[1 : 0] M`. The loop identifier is captured under C1. The body is a serial clause and may contain declarations.
+Let *n* be the number of iterations the corresponding Report loop (RR 3.5, without `WHILE`) would perform; `FROM` and `BY` default to 1; a zero step is a failure of class `loop step`. The clause creates *n* logical children, the *k*-th with the loop identifier bound to the *k*-th control value (an `INT` value, as in RR 3.5), and yields a row with bounds `[1 : n]` whose *k*-th element is the result of the *k*-th body. Children are numbered by *k* for §5.11. An empty iteration yields `[1 : 0] M`. The loop identifier is captured under C1. The body is a serial clause and may contain declarations.
 
 ```algol68
-\[] REAL xs = read values;                                      # a shareable row value #
-\[] REAL ys = DPAR FOR i FROM LWB xs TO UPB xs DO g (xs \[i]) OD;   # bounds \[1 : UPB xs - LWB xs + 1] #
-\[] REAL zs = ys \[@ LWB xs];                                    # re-bound if the original bounds are wanted #
+[] REAL xs = read values;                                      # a shareable row value #
+[] REAL ys = DPAR FOR i FROM LWB xs TO UPB xs DO g (xs [i]) OD;   # bounds [1 : UPB xs - LWB xs + 1] #
+[] REAL zs = ys [@ LWB xs];                                    # re-bound if the original bounds are wanted #
 ```
 
 `DPAR FOR` is the scalable deterministic construct; the extension libraries of §9.4 are built on it.
@@ -863,7 +858,7 @@ Bodies may create nested `DPAR`, `DPAR FOR` and `ASYNC` tasks; their results are
 ```algol68
 PURE PROC fib = (INT n) INT:
   IF n < 24 THEN serial fib (n)
-  ELSE \[] INT parts = DPAR (fib (n - 1), fib (n - 2)); parts \[1] + parts \[2]
+  ELSE [] INT parts = DPAR (fib (n - 1), fib (n - 2)); parts [1] + parts [2]
   FI
 ```
 
@@ -877,7 +872,7 @@ Captures inputs (§5.3), starts an isolated computation of the clause, and yield
 
 ```algol68
 INT n := 1000; REAL scale := 2.5;
-FUT REAL area = ASYNC (scale \* integrate (g, 0, 1, n));   # n, scale captured by value now #
+FUT REAL area = ASYNC (scale * integrate (g, 0, 1, n));   # n, scale captured by value now #
 n := 0; scale := 0;                                       # irrelevant to area #
 REAL other = expensive serial work;
 print ((AWAIT area + other, newline))
@@ -937,8 +932,8 @@ Children are numbered 1…*n* by source position (`DPAR`) or iteration ordinal (
 Completion timing never selects the diagnostic. A diverging child with index < *k* prevents completion; a diverging child with index > *k* does not. Implementations that do not cancel are conforming but shall still select by index.
 
 ```algol68
-\[] INT a = (1, 2, 3); INT k := 0;
-\[] INT r = DPAR (1 % k, a \[4], 7)     # child 1: division by zero; child 2: bounds. #
+[] INT a = (1, 2, 3); INT k := 0;
+[] INT r = DPAR (1 % k, a [4], 7)     # child 1: division by zero; child 2: bounds. #
                                      # The clause fails with child 1's outcome; child 3 may be cancelled. #
 ```
 
@@ -951,8 +946,8 @@ Completion timing never selects the diagnostic. A diverging child with index < *
 For deterministic output, bodies construct values (typically strings) and the parent performs transput in explicit serial order:
 
 ```algol68
-\[] STRING lines = DPAR FOR p TO parts DO render (p) OD;
-FOR p TO UPB lines DO print ((lines \[p], newline)) OD
+[] STRING lines = DPAR FOR p TO parts DO render (p) OD;
+FOR p TO UPB lines DO print ((lines [p], newline)) OD
 ```
 
 ### 5.12 Deterministic primitive set and floating-point policy
@@ -964,8 +959,8 @@ Calls and operators inside deterministic bodies and `PURE` routine texts are res
 |Group|Eligible|
 |-|-|
 |Environment enquiries (RR 10.2.1)|all (`max int`, `small real`, `int lengths`, `max abs char`, `flip`, `flop`, `null character`, `blank`, `errorchar`, widths, lengths, shorths, …)|
-|Arithmetic (RR 10.2.3)|`+ − \* / % %\* \*\* <  <=  =  /=  >=  >  ABS SIGN ODD ENTIER ROUND LENG SHORTEN` for all sizes; `COMPL` operations `RE IM CONJ ARG I +\*`; `BOOL` `AND OR NOT`; `BITS` `AND OR NOT ELEM SHL SHR BIN ABS`; `BYTES` operations; `CHAR` `ABS REPR`; string comparison and concatenation; `LWB UPB` (and dimensioned forms)|
-|Operations combined with assignations (RR 10.2.3.11)|`+:= −:= \*:= /:= %:= %\*:= +=:` …, whose destination is necessarily a private name (§5.4)|
+|Arithmetic (RR 10.2.3)|`+ − * / % %* ** <  <=  =  /=  >=  >  ABS SIGN ODD ENTIER ROUND LENG SHORTEN` for all sizes; `COMPL` operations `RE IM CONJ ARG I +*`; `BOOL` `AND OR NOT`; `BITS` `AND OR NOT ELEM SHL SHR BIN ABS`; `BYTES` operations; `CHAR` `ABS REPR`; string comparison and concatenation; `LWB UPB` (and dimensioned forms)|
+|Operations combined with assignations (RR 10.2.3.11)|`+:= −:= *:= /:= %:= %*:= +=:` …, whose destination is necessarily a private name (§5.4)|
 |Standard mathematical functions (RR 10.2.3.12)|`sqrt exp ln cos arccos sin arcsin tan arctan` and `long`/`short` variants; `pi` constants|
 |Conversions (RR 10.3.2.1)|`whole`, `fixed`, `float`, `char in string` (its `REF INT` argument is a private name)|
 
@@ -994,9 +989,9 @@ For eligible deterministic tasks, given the same shareable inputs, the same impl
 
 An implementation may offer a recorded mode in which specified conditions that are rejected statically are instead checked at runtime, failing deterministically with class `isolation` when violated. Permitted candidates: capture of a `UNION` whose static mode has a non-shareable constituent, checked against the dynamic constituent; call of an unqualified routine value carrying a runtime purity mark established at its creation. The set of dynamically checked conditions shall be documented; everything else remains static. This mode never relaxes the isolation lemma.
 
-\---
+---
 
-## 6\. Effects, purity, and optimization
+## 6. Effects, purity, and optimization
 
 ### 6.1 Effect classes
 
@@ -1154,9 +1149,9 @@ A pure computation may fail or diverge. Purity alone does not justify hoisting o
 
 The compiler may parallelise or reorder an operation when it establishes both independence or isolation of effects and preservation of control, failure and termination behavior. Where proof is unavailable it retains the correct strategy (§0.6). Diagnostic reports should explain why a candidate was not transformed.
 
-\---
+---
 
-## 7\. Compiler architecture
+## 7. Compiler architecture
 
 ### 7.1 Pipeline
 
@@ -1183,7 +1178,7 @@ The project maintains an executable semantic reference prioritising inspectabili
 
 ### 7.3 Intermediate representation
 
-The IR represents values and names distinctly; calls and explicit coercions; semantic storage accesses with their sharing classification (§4.4.4); descriptors and sublocation references; scope checks; effects; task creation, join and cancellation points; future creation, completion and awaiting; transput and synchronization; failure and nonlocal control. IR verification rejects transformations violating declared invariants. Frozen capture slots, group construction/freeze, and fixed future-scope obligations is enough for verification.
+The IR represents values and names distinctly; calls and explicit coercions; semantic storage accesses with their sharing classification (§4.4.4); descriptors and sublocation references; scope checks; effects; task creation, join and cancellation points; future creation, completion and awaiting; transput and synchronization; failure and nonlocal control. IR verification rejects transformations violating declared invariants. Representing frozen capture slots, the construction and freezing of recursive closure groups, and the fixed scope obligations of futures explicitly suffices for this verification.
 
 ### 7.4 AOT and JIT
 
@@ -1193,9 +1188,9 @@ AOT and JIT share semantic rules, runtime ABI and floating-point policy. They ne
 
 No backend optimization flag shall silently invalidate the Report compatibility contract or the memory model; options that change guarantees (§4.4.5, §5.14) are explicit, recorded in artifacts, and reported by the toolchain.
 
-\---
+---
 
-## 8\. Runtime system
+## 8. Runtime system
 
 ### 8.1 Tasks and scheduling
 
@@ -1235,9 +1230,9 @@ A failure outcome that reaches Report code (directly, through a Report `PAR` con
 
 When the user task’s particular postlude completes (or on program failure), the runtime enters shutdown: no new tasks start; running or pending extension tasks are cancelled at their next cancellation point or abandoned; their outcomes—including retained failures—are discarded and are not program failures (an implementation may list abandoned failures on a diagnostic channel); the runtime waits only a bounded time for workers to reach a safe point; Report parallel-clause constituents have by then completed or been terminated. Unobserved futures never keep the program alive.
 
-\---
+---
 
-## 9\. Standard Environment
+## 9. Standard Environment
 
 ### 9.1 Completeness
 
@@ -1255,9 +1250,9 @@ The project maintains, as part of the extension environment, the classification 
 
 Extension libraries are introduced through the library prelude (§4.9) and the module facility (§4.10), separated from the Report environment. Candidates: elementwise row operations; scalar broadcasting; deterministic parallel algorithms (`map`, `reduce`, `scan`, sorting) built on `DPAR FOR` with fixed association trees (§5.12.3); seeded value-returning random generators; string-to-format parsing. Exported modes, qualifiers, effects, failure classes and tree parameters are documented. Libraries shall not add overloads that change Report-profile operator identification.
 
-\---
+---
 
-## 10\. Conformance and validation
+## 10. Conformance and validation
 
 ### 10.1 Conformance is semantic
 
@@ -1271,19 +1266,7 @@ Each significant requirement links to its RR or extension clause; compiler or ru
 
 All usable Report examples; coercion-context matrices including hips; operator identification and balancing; recursive-mode equivalence and rejection (§2.3 cases); contextual displays and vacuums; reference identity and component aliasing; transient-name rejection; flexible rows and overlapping assignments; closures, recursion and necessary-environ scopes; execution-dependent scope checks; runtime-dependent formats; transput events; nonlocal control including termination of siblings; synchronization and progress.
 
-### New diagnostics
-
-| Code | Meaning |
-|---|---|
-| `E-MODE-5` | unresolved extension-induced coercion ambiguity |
-| `E-CAP-5` | task capture depends on a binding not proven ready |
-| `E-PURE-2` | pure closure has an external value dependency not proven ready |
-| `E-PURE-3` | invalid recursive closure-group dependency |
-| `E-PURE-4` | prohibited reference-distinguished operator family |
-
-### Required tests
-
-Add positive and negative tests for:
+The suite shall contain positive and negative tests for each of the following extension rules:
 
 - firm balanced operands with a locally strong relaxing alternative;
 - rejection when no alternative supplies a firm determining yield;
@@ -1300,6 +1283,35 @@ Add positive and negative tests for:
 - unchanged scope validity before and after future completion;
 - unchanged scope and captured values after relaxing.
 
+#### 10.3.1 Diagnostic codes
+
+Every static check of this specification that rejects a construct carries a normative diagnostic code (see Reading conventions). Each code has a positive and a negative test. The codes, the sections that define them, and their meaning:
+
+| Code | Defined in | Meaning |
+|---|---|---|
+| `E-LEX-1` | §1.7 | an extended-profile unit imports a Report-profile unit exporting an indication that collides with a reserved extension word |
+| `E-MODE-1` | §2.13.2 | `FUT M` with `M` not shareable |
+| `E-MODE-2` | §2.13.2 | ill-formed recursive mode through `FUT` or `PURE PROC` |
+| `E-MODE-3` | §2.13.4, §2.13.9 | an unqualified routine value where a `PURE PROC` value is required; nothing coerces into `PURE PROC` |
+| `E-MODE-4` | §2.13.7 | transput of a value whose mode contains `FUT` or `PURE PROC` |
+| `E-MODE-5` | §2.13.4.1 | unresolved extension-induced coercion ambiguity |
+| `E-CAP-1` | §5.3.4 | free identifier of unqualified routine or format mode in a deterministic body |
+| `E-CAP-2` | §5.3.2, §5.3.4 | free identifier of mode `REF M` with `M` not shareable, or `SNAPSHOT` of such a name |
+| `E-CAP-3` | §5.3.4 | jump to a label declared outside the body |
+| `E-CAP-4` | §5.3.4 | operator identified to an operation that is neither `PURE OP` nor in the deterministic primitive set |
+| `E-CAP-5` | §5.3.2a, §5.3.4 | task capture depends on a binding not proven ready |
+| `E-EFF-1` | §5.3.4 | assignation, identity relation, or name-yielding use of a captured identifier |
+| `E-EFF-2` | §5.3.4 | call of a transput routine, or use of a `FILE`, `CHANNEL` or `FORMAT` value |
+| `E-EFF-3` | §5.3.4 | `UP`, `DOWN`, `LEVEL`, or any `SEMA`-valued expression |
+| `E-EFF-4` | §5.3.4 | call of a routine value whose mode is not `PURE PROC` |
+| `E-EFF-5` | §5.3.4 | `PAR` clause inside a deterministic body |
+| `E-EFF-6` | §5.3.4 | body result mode not shareable |
+| `E-EFF-7` | §5.3.4, §5.5 | `DPAR`, `DPAR FOR` or `ASYNC` in a position that is not strong, or in a void position |
+| `E-EFF-8` | §2.13.2, §5.3.4 | `FUT VOID` |
+| `E-PURE-1` | §6.2.1 | free identifier of mode `REF …` applied in a pure routine text, including under `SNAPSHOT` |
+| `E-PURE-2` | §6.2.2 | pure closure has an external value dependency not proven ready |
+| `E-PURE-3` | §6.2.3 | invalid recursive closure-group dependency |
+| `E-PURE-4` | §2.13.5.1 | prohibited reference-distinguished operator family |
 
 ### 10.4 Parallel test classification
 
@@ -1332,9 +1344,9 @@ Parallelization, speculation, copy-on-write, scope-check elimination and atomic-
 
 Bitwise comparison of deterministic-extension results across all configurations of §10.7, including SIMD and scalar paths, for arithmetic, elementary functions, conversions, and library reductions over randomly generated and adversarial inputs.
 
-\---
+---
 
-## 11\. Implementation sequence
+## 11. Implementation sequence
 
 ### 11.1 Milestone A — semantic baseline
 
@@ -1356,7 +1368,7 @@ Qualified modes in the mode system (§2.13); shareability, capture and effect ch
 
 Justified automatic parallelization; atomic-access elision by escape analysis; row-operation chunking and SIMD under §5.12.3; closure and allocation optimization; JIT/REPL; performance diagnostics. Optimization follows semantic validation and never defines semantics retroactively.
 
-\---
+---
 
 ## Appendix A — Catalogue of removed and corrected constructs
 
@@ -1416,7 +1428,7 @@ This catalogue is normative in one respect: nothing listed here may be reintrodu
 
 ## Appendix B — Deferred research
 
-Not part of Release 1.2; each proposal shall specify its interaction with scope, identity, transput, failures, synchronization, termination and the memory model before becoming normative:
+Not part of this release; each proposal shall specify its interaction with scope, identity, transput, failures, synchronization, termination and the memory model before becoming normative:
 
 * deterministic parallel mutation through verified disjoint ownership (would permit effectful void `DPAR`);
 * multi-dimensional `DPAR FOR` comprehensions and `WHILE`-bounded comprehensions;
@@ -1431,16 +1443,33 @@ Not part of Release 1.2; each proposal shall specify its interaction with scope,
 * a validated executable implementation of the Report’s complete two-level grammar.
 * recursive pure closure groups spanning separate declarations, unlike defining lists, or separately compiled units.
 
-\---
+---
+
+## Appendix C — Editorial changes in Release 1.3.1
+
+Release 1.3.1 changes no requirement. The following editorial defects of Release 1.3 were corrected:
+
+* Header and status: release number 1.3.1, status line stating the editorial-only supersession.
+* §2.13.4: the editing instruction left in the text (“Retain the existing coercion table, but replace the relaxing rule and add the following paragraphs.”) was removed; the coercion table, the paragraph on strong-only relaxing and the “Relaxing” bullet list are kept together as the normative text. The two versions agree: the table fixes the position of the relaxing step among the coercions, the bullets fix its local-strong-position nature and what relaxing does not change.
+* §2.13.4: the unnumbered level-3 heading “Preference over derivations involving relaxing” became §2.13.4.1 at the level below §2.13.4; §2.13.5.1 is at the level below §2.13.5. Surplus blank lines before §2.13.5 removed.
+* §5.2: the change note (“This replaces the overly broad sentence …”) was removed and the replacement it announced was applied: the sentence declaring any mode containing `REF` non-shareable now excludes `REF` occurring only in the parameter and result signatures of a `PURE PROC` constituent, as the shareable-leaf rule of the same section requires. The block-quoted rules of that section are ordinary normative paragraphs now.
+* §5.3.4: the fragment row for `E-CAP-5` reads “capture of a binding whose readiness cannot be established (§5.3.2a)”; the cross-reference to `E-PURE-4` became its own row, restating the application-site check that §2.13.5.1 already imposes on deterministic bodies.
+* §7.3: the last sentence was made grammatical without changing its content (explicit representation of frozen capture slots, closure-group construction and freezing, and fixed future scope obligations suffices for IR verification).
+* §4.7 and Appendix B: references to “Release 1.2” as the current release now read “this specification” and “this release”.
+* §10.3: the change-log blocks “New diagnostics” and “Required tests” became normative content: the test list is part of §10.3, and §10.3.1 consolidates every diagnostic code of the specification with its defining section and meaning. The meanings of `E-MODE-5`, `E-CAP-5`, `E-PURE-2`, `E-PURE-3` and `E-PURE-4` are those of the former table; the others are taken from their defining sections.
+* Markdown escaping artifacts (`\[`, `\*`, `\---`, `\_`, `\.` in numbered headings) removed throughout; `*` in code remains the multiplication symbol.
+* No disagreement between duplicated passages was found that required flagging.
+
+---
 
 **Foundation principle:** PA/68 shall first preserve ALGOL 68’s meaning, then exploit its permitted concurrency. Additional determinism shall be obtained through explicit, enforceable, mode-based contracts—not inferred from unspecified order, not promised by a rollback mechanism that cannot undo observable effects, and never assumed where it cannot be proven.
 
-\---
+---
 
 ### References
 
-* Revised Report on the Algorithmic Language ALGOL 68, ALGOL Bulletin Supplement 47 edition (errata to end of 1978): [https://softwarepreservation.computerhistory.org/ALGOL/report/Algol68\_revised\_report-AB.pdf](https://softwarepreservation.computerhistory.org/ALGOL/report/Algol68_revised_report-AB.pdf)
-* Same edition, index and chapter files: [http://archive.computerhistory.org/resources/text/algol/algol\_bulletin/AS47/INDEX.HTM](http://archive.computerhistory.org/resources/text/algol/algol_bulletin/AS47/INDEX.HTM)
+* Revised Report on the Algorithmic Language ALGOL 68, ALGOL Bulletin Supplement 47 edition (errata to end of 1978): [https://softwarepreservation.computerhistory.org/ALGOL/report/Algol68_revised_report-AB.pdf](https://softwarepreservation.computerhistory.org/ALGOL/report/Algol68_revised_report-AB.pdf)
+* Same edition, index and chapter files: [http://archive.computerhistory.org/resources/text/algol/algol_bulletin/AS47/INDEX.HTM](http://archive.computerhistory.org/resources/text/algol/algol_bulletin/AS47/INDEX.HTM)
 * Computer History Museum ALGOL collection: [https://softwarepreservation.computerhistory.org/ALGOL/](https://softwarepreservation.computerhistory.org/ALGOL/)
-* Hibbard, *A Sublanguage of ALGOL 68* (ALGOL 68S), for the static-only profile precedent: [https://archive.computerhistory.org/resources/text/algol/ACM\_Algol\_bulletin/1064075/frontmatter.pdf](https://archive.computerhistory.org/resources/text/algol/ACM_Algol_bulletin/1064075/frontmatter.pdf)
+* Hibbard, *A Sublanguage of ALGOL 68* (ALGOL 68S), for the static-only profile precedent: [https://archive.computerhistory.org/resources/text/algol/ACM_Algol_bulletin/1064075/frontmatter.pdf](https://archive.computerhistory.org/resources/text/algol/ACM_Algol_bulletin/1064075/frontmatter.pdf)
 

@@ -1,0 +1,19 @@
+BEGIN
+  INT i := 0; BOOL b := TRUE;
+  IF b THEN i := 1 ELIF i = 0 THEN i := 2 ELSE i := 3 FI;
+  (b | i := 4 |: i > 0 | i := 5 | i := 6);
+  CASE i IN i := 7, i := 8 OUSE i + 1 IN i := 9 OUT i := 10 ESAC;
+  (i | i := 11, i := 12 | i := 13);
+  MODE U = UNION (INT, REAL, VOID); U u := 1;
+  CASE u IN (INT n): i := n, (REAL): i := 0, (VOID): SKIP OUT SKIP ESAC;
+  (u | (INT n): i := n | i := -1);
+  FOR k FROM 1 BY 2 TO 9 WHILE k < 7 DO i +:= k OD;
+  WHILE i > 0 DO i -:= 1 OD;
+  TO 3 DO i +:= 1 OD;
+  DO i +:= 1; IF i > 5 THEN GOTO out FI OD;
+  out: (i; i + 1 EXIT again: i - 1);
+  [] INT row = (1, 2, 3); (i := 1, i := 2); BEGIN i := 1, i := 2 END;
+  PAR (i := 1, i := 2); PAR BEGIN i := 1, i := 2 END;
+  [] INT e = ();
+  BEGIN INT local = 1; local END
+END

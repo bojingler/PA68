@@ -1,0 +1,13 @@
+MODULE COUNTER =
+ACCESS SYSIO
+DEF
+  INT count := 0;
+  PUB PROC next = INT: count +:= 1;
+  PUB MODE TICK = STRUCT (INT n);
+  PUB OP TICKS = (TICK t) INT: n OF t;
+  PROC (LONG INT) LONG INT twice = NEST C "twice";
+  REF LONG INT counter = NEST C "&counter";
+  SKIP
+POSTLUDE
+  puts ("done")
+FED

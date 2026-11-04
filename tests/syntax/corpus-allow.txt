@@ -1,0 +1,41 @@
+# Corpus files with deliberate syntax errors or unsupported ga68 features (basename, reason)
+error-def-1.a68            unmatched DEF
+error-fbrackets-1.a68      brackets as parentheses are an option we do not support
+error-loop-1.a68           deliberate loop syntax error
+error-mode-stropping-5.a68 deliberate
+error-mode-stropping-6.a68 deliberate
+error-module-definition-1.a68 deliberate
+error-module-definition-2.a68 deliberate
+error-module-nested-access-1.a68 deliberate
+error-nest-2.a68           deliberate hole syntax errors
+error-nest-3.a68           deliberate
+error-nest-4.a68           deliberate
+error-nestable-comments-1.a68 deliberate (lexical)
+error-no-bounds-allowed-1.a68 deliberate
+error-pragmat-1.a68        deliberate
+error-pragmat-access-1.a68 deliberate
+error-pragmat-access-2.a68 deliberate
+error-pub-out-of-def-1.a68 deliberate
+error-radix-4.a68          deliberate (lexical)
+error-radix-5.a68          deliberate (lexical)
+error-radix-6.a68          deliberate (lexical)
+error-string-break-1.a68   deliberate (lexical)
+error-string-break-2.a68   deliberate (lexical)
+error-string-break-3.a68   deliberate (lexical)
+error-string-break-4.a68   deliberate (lexical)
+error-string-break-6.a68   deliberate (lexical)
+error-string-break-7.a68   deliberate (lexical)
+error-string-break-8.a68   deliberate (lexical)
+error-stropping-keyword-1.a68 deliberate
+error-stropping-keyword-2.a68 deliberate
+error-supper-1.a68         deliberate
+error-supper-3.a68         deliberate (lexical)
+error-supper-6.a68         deliberate
+error-underscore-in-tag-1.a68 deliberate (lexical)
+error-upper-1.a68          deliberate
+program-error-no-prio-1.a68 deliberate: dyadic operator without priority
+include-supper.a68         the include pragmat is not implemented
+floor-1.a68                deliberate: undeclared indicant
+program-5.a68              priority imported from a module (interfaces are not read yet)
+program-7.a68              operator imported from a module (interfaces are not read yet)
+oper12.a68                 the second operator line is the deliberately bad version

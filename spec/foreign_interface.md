@@ -1,0 +1,255 @@
+# Foreign Interface and System Integration — Parallel ALGOL-68 (“PA/68”)
+
+## Companion document F, Draft 1 (2026-11-04) — candidate chapter for Foundation Release 1.4
+
+**Status:** Draft. Specifies how PA/68 programs call, and are called by, code outside the language, and how the runtime reaches the operating system. The user's mission statement gives this facility priority because the runtime written in PA/68 is its first client.
+
+### Reading conventions
+
+As in companion document M. `E-FFI-n` are normative diagnostic codes. The **manifest** is the baseline manifest of Foundation §0.2 with the numeric and character decisions D4 and D5 (`INT` 64 bits, `LONG INT` 128, `SHORT INT` 32, `SHORT SHORT INT` 16, `BITS` 64, `REAL` binary64, `SHORT REAL` binary32, `LONG REAL` binary128, `CHAR` a Unicode scalar value).
+
+---
+
+## 1. Principles
+
+1. **Foreign code is outside the language.** The memory model (Foundation §4.4), the determinism theorem (§5.13), scope rules (§2.10) and failure outcomes (§5.11) describe PA/68 code only. A foreign call is an action whose effects the language cannot see; everything it may do must be **declared** at the interface, and the declaration is checked where it can be and recorded where it cannot.
+2. **Nothing crosses the boundary implicitly.** No PA/68 value acquires a foreign representation, and no foreign value becomes a PA/68 value, except through the mode mapping of §3 at a declared hole.
+3. **Conservative by default.** An undeclared property is the unsafe one: a foreign call is a shared, blocking, possibly failing effect unless its declaration says otherwise (§5).
+4. **Bootstrap neutrality.** The surface syntax is that of the formal hole of the Lindsey–Boom modules proposal as GNU Algol 68 implements it, so stage-0 sources use the final syntax (§9).
+
+---
+
+## 2. Formal holes
+
+### 2.1 Syntax
+
+```text
+formal-hole        ::= NEST [ hole-mark ] language-indicant "row-of-character denotation"
+hole-mark          ::= PURE | BLOCKING                          -- §5.2, §5.3
+language-indicant  ::= C | PA68                                  -- contextual bold words
+```
+
+A formal hole is a **unit** and may occur in a **strong position only**; its mode is the mode required by that position (`E-FFI-1` elsewhere). `C` and `PA68` are contextual bold words (companion document M §2): they are language indicants only directly after `NEST` or a hole mark and remain ordinary indicants elsewhere. `BLOCKING` is likewise contextual. `PURE` is the reserved extension word; a `PURE` hole is extended-profile material.
+
+The denotation names the foreign entity:
+
+| Language | Denotation | Meaning |
+|---|---|---|
+| `C` | `"symbol"` | the C object or function `symbol`, accessed as a **value**: for an object, its current value is yielded at each elaboration; for a function, a routine value that calls it |
+| `C` | `"&symbol"` | the C object `symbol` accessed as a **name** (the required mode shall be `REF M` with `M` mappable) |
+| `PA68` | `"intrinsic name"` | a runtime intrinsic of §6 |
+
+The programmer is responsible for the correspondence between the required mode and the foreign entity's type; the compiler checks only that the required mode is mappable (§3). A mismatch is undefined behaviour outside the language, and the manifest records that such programs have no compatibility guarantee.
+
+```algol68
+PROC (INT, REF [] CHAR, INT) INT c write = NEST C "write";    # the required mode is the hole's mode #
+REF INT c errno = NEST C "&errno";                              # a name onto a C object #
+INT c stdin fileno = NEST C "stdin_fileno";                      # the value of a C object #
+```
+
+A hole in an identity declaration is elaborated **once**, when the declaration is; `c stdin fileno` above is the value of the C object at that moment. A hole in a routine text is elaborated at every call of the routine.
+
+### 2.2 Routine holes
+
+When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC …`, §5.2), the hole yields a routine value whose call passes the actual parameters by the mapping of §3 and yields the mapped result. Parameter and result modes shall all be mappable (`E-FFI-2`). A hole of a parameterless routine mode `PROC R` maps a C function of no arguments.
+
+---
+
+## 3. Mode mapping
+
+### 3.1 Mappable modes
+
+| PA/68 mode | C type (LP64 platform ABI) | Notes |
+|---|---|---|
+| `VOID` (result only) | `void` | |
+| `BOOL` | `bool` | `TRUE`/`FALSE` ↔ nonzero/zero on input, 1/0 on output |
+| `CHAR` | `uint32_t` | Unicode scalar value (D5); not a byte |
+| `SHORT SHORT INT` | `int16_t` | |
+| `SHORT INT` | `int32_t` | |
+| `INT` | `int64_t` | |
+| `LONG INT` | `__int128` | two's complement, platform alignment |
+| `SHORT SHORT BITS` | `uint16_t` | |
+| `SHORT BITS` | `uint32_t` | |
+| `BITS` | `uint64_t` | |
+| `LONG BITS` | `unsigned __int128` | |
+| `SHORT REAL` | `float` | binary32 |
+| `REAL` | `double` | binary64 |
+| `LONG REAL` | `__float128` | binary128; software format on the host |
+| `FOREIGN` (§4.3) | `void *` | opaque handle |
+| `STRUCT (f1, …, fn)` of mappable fields | `struct` with the platform's layout and padding | passed and returned by value as the ABI prescribes |
+| `REF M`, `M` mappable scalar or structure | `M *` | borrowed for the call (§4.1) |
+| `[] M`, `M` mappable scalar, as a **parameter** | three parameters `M *elements, size_t length, ptrdiff_t stride` | stride in elements; the row is borrowed (§4.1); `STRING`/`[] CHAR` therefore pass as `uint32_t *, size_t, ptrdiff_t` |
+| `REF [] M`, `M` mappable scalar, as a parameter | the same triple | the foreign code may write the elements |
+| `PROC (P…) R` with mappable `P…`, `R`, as a parameter | `R (*)(P…)` | a callback trampoline (§4.4) |
+
+The `LONG LONG` family (arbitrary precision, D4) and every other mode are **not mappable**. In particular these never map and are rejected with `E-FFI-2`: `REF FLEX …` (its descriptor may be replaced), unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`, `PURE PROC` and `PROC` *values* (as opposed to callback parameters), multi-dimensional rows, rows as results, routines with non-mappable signatures, `REF REF …`.
+
+### 3.2 Direction
+
+Scalars and structures are copied in both directions. A row or name parameter is **borrowed**: the foreign code receives the address of the element storage or location and may read it, and write it when the parameter mode is a name; the PA/68 program observes the writes after the call returns (the call is a sequence point; §5.1). No mapping yields a PA/68 row or name created by foreign code: foreign memory enters the language only as a `FOREIGN` handle or by copying through intrinsics.
+
+### 3.3 Platform modes
+
+Programs that must compile for more than one mapping (today: the ga68 bootstrap of §9 and PA/68 itself) use **platform modes** declared in one place, as in the bootstrap sources: `MODE TINT = INT` where the C `int64_t` is wanted, with a per-host definition of `TINT`. The manifest lists the platform modes.
+
+---
+
+## 4. Ownership, lifetime and re-entrancy
+
+### 4.1 Borrowing
+
+The storage behind a borrowed parameter is valid from the moment the call begins to the moment it returns. The foreign code shall not retain its address (`E-FFI-3` cannot be checked; the manifest classifies retention as undefined). PA/68's collector is **nonmoving** for all storage that can be borrowed (Foundation §8.3 permits either; this document requires nonmoving for mappable rows and locations). Should a moving collector ever be adopted, borrowed storage shall be pinned for the duration of the call and the pinning recorded in the runtime ABI.
+
+A borrowed name obtained from a transient name (Foundation §2.2) is permitted: the restriction that transient names cannot be retained is exactly what makes borrowing safe.
+
+### 4.2 Memory the foreign side owns
+
+Memory allocated by foreign code is never managed by the collector and is never a PA/68 name. It is referred to through `FOREIGN` handles and released by the foreign code (or by an intrinsic that frees it, §6).
+
+### 4.3 The `FOREIGN` mode
+
+```algol68
+MODE FOREIGN = STRUCT (BITS address);
+```
+
+A `FOREIGN` value is an opaque handle: a C pointer or token as a bit pattern. It is a structure, not a plain `BITS`, so that it is a distinct mode for identification and overloading and cannot be confused with, added to or shifted like a bit pattern; it is **shareable** (Foundation §5.2) because it contains no name, which is harmless: nothing in the deterministic subset can follow a handle, since every foreign call is ineligible there (§5). `NIL` has no `FOREIGN` form; the null handle is `FOREIGN (16r0)` and is provided as `null foreign`.
+
+### 4.4 Callbacks
+
+A routine value passed where a mappable `PROC` parameter is required is exposed to the foreign code as a C function pointer through a **trampoline** that the runtime generates for the routine value's code and environment. The trampoline is valid for the duration of the call that passed it; retaining it is undefined. A program that must hand a callback to foreign code for longer (an event loop, a comparison function kept in a table) creates a durable trampoline with the intrinsic `callback` (§6), which yields a `FOREIGN` handle whose lifetime the program ends explicitly with `release callback`. A durable trampoline keeps its routine value and environment alive.
+
+A callback runs on the logical task that made the foreign call, inside the foreign call's cancellation-free region (§5.4). It may use the full language; it shall not await a future whose completion depends on the current foreign call returning (such a program deadlocks, and the deadlock policy of Foundation §4.3 reports it).
+
+### 4.5 Re-entrancy
+
+Foreign code may call PA/68 only through trampolines. Foreign code may run on threads the runtime does not know; a trampoline invoked from such a thread is **attached** by the runtime to a fresh logical task for the duration of the callback (Foundation §8.1 permits this), with the memory-model obligations of §4.4.4 applying to every access the callback performs.
+
+---
+
+## 5. Effects, eligibility and scheduling
+
+### 5.1 Default effect class
+
+A foreign call has, by default, the effect classes **shared read/write**, **transput**, **blocking** and **failure** (Foundation §6.1). Consequently it is not an eligible primitive (§5.12), it may not be called inside a deterministic body or a `PURE` routine text (`E-EFF-4`), and the optimiser treats it as a full barrier: no PA/68 access to a potentially shared location may be moved across it, and every potentially shared location is considered written by it. A call is a sequence point for borrowed storage (§3.2).
+
+### 5.2 Trusted pure holes
+
+```algol68
+PURE PROC (REAL) REAL c sin = NEST PURE C "sin";
+```
+
+A hole marked `PURE` in a strong position of a `PURE PROC` mode yields a routine value with a **trusted** purity contract (Foundation §6.3): the programmer asserts that the foreign function reads only its arguments, writes only storage reachable from them, has no other effect, and is deterministic for equal arguments. The compiler cannot verify this; it records the contract as `trusted pure` in the interface (companion document M §5.3) and in every artifact of a program using it.
+
+Restrictions: the mark is required — a plain hole in a `PURE PROC` position is rejected (`E-FFI-4`), so that qualification is never accidental; a `PURE` hole in a position that is not a `PURE PROC` mode is rejected (`E-FFI-5`); `BLOCKING` and `PURE` exclude each other (`E-FFI-6`).
+
+### 5.3 Blocking calls
+
+A hole marked `BLOCKING` declares that the call may wait for an external event (file, device, network, sleep). The scheduler shall not let such a call occupy a worker when that could prevent runnable logical tasks from progressing (Foundation §8.2): it may execute the call on a helper thread and suspend the logical task until it returns. A blocking call's parameters are borrowed for the whole wait. A call not marked `BLOCKING` is assumed to return promptly; a program that lies loses only progress guarantees, never memory safety.
+
+### 5.4 Cancellation
+
+A foreign call is a **cancellation-free region**: a logical task inside one is not cancelled (Foundation §8.6) until the call returns; the cancellation point is the return. Termination by jump of a parallel-clause constituent blocked in a `BLOCKING` call (Foundation §4.3) interrupts the call where the operating system permits (the runtime documents the mechanism) and otherwise waits for its return.
+
+### 5.5 Failures inside foreign code
+
+Foreign code has no failure outcomes. A trap in foreign code (invalid access, arithmetic fault) is not a PA/68 failure of class `implementation`: the runtime's handlers report the position of the enclosing hole if they can and terminate the process with a diagnostic; no postlude runs (companion document M §3.4). Error reporting by convention (return values, `errno`) is the program's business; `errno` is available as the intrinsic `errno`, read on the calling logical task immediately after the call, before any scheduling point.
+
+---
+
+## 6. Runtime intrinsics (`NEST PA68 "…"`)
+
+Intrinsics are the fixed-name, fixed-semantics operations through which the PA/68-written runtime reaches the hardware layer (plan §3.8). They are eligible primitives only where this table says so. Names are case-insensitive bold-free strings; the catalogue is versioned with the runtime ABI.
+
+| Intrinsic | Mode | Semantics | Eligible |
+|---|---|---|---|
+| `atomic load int`, `atomic load bits` | `PROC (REF INT) INT`, `PROC (REF BITS) BITS` | sequentially consistent load | no |
+| `atomic store int`, `atomic store bits` | `PROC (REF INT, INT) VOID` … | sequentially consistent store | no |
+| `atomic cas int`, `atomic cas bits` | `PROC (REF INT, INT, INT) BOOL` | compare-and-swap, yields success | no |
+| `atomic add int` | `PROC (REF INT, INT) INT` | fetch-and-add | no |
+| `fence` | `PROC VOID` | full memory fence | no |
+| `thread start` | `PROC (PROC VOID) FOREIGN` | start an operating-system worker thread running the routine (a durable trampoline); runtime use only | no |
+| `thread park`, `thread unpark` | `PROC VOID`, `PROC (FOREIGN) VOID` | futex-style wait and wake | no |
+| `fiber new` | `PROC (PROC VOID, INT) FOREIGN` | allocate a stack of the given size and a context for a logical task | no |
+| `fiber switch` | `PROC (FOREIGN) VOID` | transfer control to the fiber; returns when switched back | no |
+| `fiber free` | `PROC (FOREIGN) VOID` | release a finished fiber | no |
+| `raw alloc`, `raw free` | `PROC (INT) FOREIGN`, `PROC (FOREIGN) VOID` | unmanaged memory for the hardware layer; never a PA/68 name | no |
+| `gc alloc` | `PROC (INT, INT) FOREIGN` | managed allocation of size and layout descriptor (runtime ABI); used by generated code only | no |
+| `clock monotonic`, `clock real` | `PROC LONG INT` | nanoseconds | no |
+| `stdin`, `stdout`, `stderr` | `INT` | descriptors | — |
+| `read bytes`, `write bytes` | `PROC (INT, REF [] SHORT SHORT BITS) INT` | descriptor transfer of bytes, `BLOCKING` | no |
+| `open file`, `close file`, `seek file` | per the runtime ABI | `BLOCKING` | no |
+| `environment` | `PROC (STRING) STRING` | variable lookup | no |
+| `arguments` | `PROC [] STRING` | command line, element 1 the program | no |
+| `spawn` | `PROC ([] STRING, INT, INT, INT) INT` | start a process with descriptors; yields a handle | no |
+| `wait process` | `PROC (INT) INT` | exit status, `BLOCKING` | no |
+| `errno` | `PROC INT` | last error of the calling task | no |
+| `exit` | `PROC (INT) VOID` | terminate the program after Foundation §8.9 shutdown | no |
+| `callback`, `release callback` | `PROC (PROC VOID) FOREIGN`-shaped per signature, `PROC (FOREIGN) VOID` | durable trampolines (§4.4) | no |
+| `utf8 of`, `string of utf8` | `PROC (STRING) [] SHORT SHORT BITS`, `PROC ([] SHORT SHORT BITS) STRING` | conversions between the UCS-4 internal representation and UTF-8 bytes; pure functions | yes |
+
+No intrinsic is in the Report's standard environment; they are reached through the library prelude (Foundation §9.4) by the runtime and by the `SYSIO` module, and user programs use the standard environment instead.
+
+---
+
+## 7. Linking and libraries
+
+A packet declares the foreign libraries it needs with the pragmat `PR link "name" PR` (one library name per pragmat, as the host linker resolves it). The requirement is recorded in the packet's interface description (companion document M §5.2) and propagated to every program accessing the module, so that the toolchain links the library without user intervention. Holes resolve symbols at link time; an unresolved symbol is a link error, not a PA/68 failure.
+
+---
+
+## 8. Determinism hazards
+
+Foundation §5.12.3 requires that an eligible elementary function yields identical bits in every engine. A `trusted pure` hole onto the C library's `sin` breaks this promise unless every engine calls the same library code: a C backend must therefore compile calls to foreign functions **without builtin folding** (`-fno-builtin` or per-function equivalent), since gcc folds `sin (1.0)` at compile time with correctly rounded arithmetic while the library's runtime `sin` is not correctly rounded. The roadmap replaces the C library's elementary functions by PA/68 implementations with documented, correctly rounded results (plan WP L); until then, the manifest lists the library and version whose results define `sin`, `exp` and the others.
+
+---
+
+## 9. Worked examples
+
+```algol68
+# a system call through the C library; the buffer is passed as a name onto its first
+  element, because write expects a plain pointer, not the (pointer, length, stride) triple a
+  row parameter would produce #
+PROC (INT, REF SHORT SHORT BITS, INT) INT c write = NEST BLOCKING C "write";
+[] SHORT SHORT BITS bytes = utf8 of ("hello" + REPR 10);
+REF [] SHORT SHORT BITS buffer = HEAP [1 : UPB bytes] SHORT SHORT BITS := bytes;
+INT written = c write (1, buffer[1], UPB bytes);     # the foreign code reads past the first element: the programmer's responsibility #
+
+# wrapping qsort with a callback; the comparison routine is a trampoline for the call #
+MODE CMP = PROC (REF INT, REF INT) INT;
+PROC (REF INT, INT, INT, CMP) VOID c qsort = NEST C "qsort";
+PROC ascending = (REF INT a, REF INT b) INT: SIGN (a - b);
+REF [] INT data = HEAP [1 : 1000] INT;  # ... fill data ... #
+c qsort (data[1], UPB data, 8, ascending);
+
+# an intrinsic used by the runtime's scheduler #
+PROC (REF INT, INT, INT) BOOL cas = NEST PA68 "atomic cas int";
+INT level := 0;
+WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
+```
+
+---
+
+## 10. Diagnostics
+
+| Code | Meaning |
+|---|---|
+| `E-FFI-1` | formal hole in a position that is not strong, or whose required mode cannot be determined |
+| `E-FFI-2` | required mode, parameter or result mode not mappable |
+| `E-FFI-3` | (documented, not checkable) foreign retention of borrowed storage |
+| `E-FFI-4` | unmarked hole in a `PURE PROC` position |
+| `E-FFI-5` | `PURE` hole in a position that is not a `PURE PROC` mode |
+| `E-FFI-6` | `PURE` and `BLOCKING` on the same hole |
+| `E-FFI-7` | unknown language indicant or unknown intrinsic name |
+| `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
+
+---
+
+## 11. Bootstrap subset
+
+GNU Algol 68 implements the formal hole `NEST C "symbol"` and `NEST C "&symbol"` with its own mapping: `INT` ↔ `int` (32 bits), `LONG INT` ↔ `long`, `LONG LONG INT` ↔ `long long`, `BITS` ↔ `unsigned int`, `REAL` ↔ `float`, `LONG REAL` ↔ `double`, `CHAR` ↔ 32-bit integer, `BOOL` ↔ `bool`, string parameters ↔ `(uint32_t *, size_t, size_t)`, structures of mappable fields, and routines of mappable signature. It has no hole marks, no `PA68` indicant, no `FOREIGN` mode and no `link` pragmat (libraries are given on the command line).
+
+Stage-0 sources therefore (plan §4.1, `doc/bootstrap.md`):
+
+* use `NEST C` holes only inside the `SYSIO` module and the hardware-layer bindings, written once with **platform modes** (`TINT`, `TBITS`, `TREAL` …) whose definitions differ between the ga68 variant and the PA/68 variant of the module;
+* use no hole marks; the ga68 variant of `SYSIO` relies on ga68's POSIX prelude where a C signature would need `size_t` or pointers that ga68 cannot express;
+* keep the final syntax everywhere else, so nothing is rewritten when stage 1 compiles the same sources with this document's mapping.

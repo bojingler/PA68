@@ -15,10 +15,10 @@ S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
-BASE_MODULES := sysio lexer neutralize
-PROGRAMS     := pa68lex pa68neutralize
+BASE_MODULES := sysio lexer neutralize skeleton parser
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse
 
-vpath %.a68 src/sysio src/lex src/boot src/driver
+vpath %.a68 src/sysio src/lex src/boot src/syntax src/driver
 
 .PHONY: all stage0 check check-lex clean
 all: stage0
@@ -41,13 +41,25 @@ $(S0)/lexer.o: $(S0)/sysio.o
 $(S0)/neutralize.o: $(S0)/lexer.o
 $(S0)/pa68lex.o: $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/pa68neutralize.o: $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/skeleton.o: $(S0)/lexer.o
+$(S0)/pa68skel.o: $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/parser.o: $(S0)/skeleton.o $(S0)/lexer.o
+$(S0)/pa68parse.o: $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68neutralize: $(S0)/pa68neutralize.o $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68skel: $(S0)/pa68skel.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68parse: $(S0)/pa68parse.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex check-boot
+check: check-lex check-boot check-syntax
+
+check-syntax: $(S0)/pa68parse
+> python3 tests/tools/parse-check.py --parser $(S0)/pa68parse --prereq $(PREREQ) \
+>   --own src/*/*.a68 tests/boot/*.a68 -- tests/syntax
 
 check-lex: $(S0)/pa68lex
 > python3 tests/tools/lex-check.py --lexer $(S0)/pa68lex --prereq $(PREREQ) tests/lex

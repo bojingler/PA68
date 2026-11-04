@@ -1,0 +1,49 @@
+packet @1:1
+  module COUNTER @1:1
+    access @2:1
+      module-name SYSIO @2:8
+    serial #2 @4:3
+      declarations @4:3
+        variable-decl count @4:7
+          int 0 @4:16
+          INT @4:3
+      declarations #1 @5:3
+        identity-decl next @5:12
+          routine @5:19
+            INT @5:19
+            dyadic +:= #1 @5:30
+              id count @5:24
+              int 1 @5:34
+          - @5:35
+      declarations #1 @6:3
+        mode-decl TICK @6:12
+          STRUCT @6:19
+            field n @6:31
+              INT @6:27
+      declarations #1 @7:3
+        op-decl TICKS @7:10
+          routine #1 @7:18
+            param t @7:24
+              indicant TICK @7:19
+            INT @7:27
+            selection n @7:32
+              id t @7:37
+          - @7:38
+      declarations @8:3
+        identity-decl twice @8:28
+          hole C @8:36
+            string twice @8:43
+          PROC #1 @8:3
+            INT #1 @8:14
+            INT #1 @8:24
+      declarations @9:3
+        identity-decl counter @9:16
+          hole C @9:26
+            string &counter @9:33
+          REF @9:3
+            INT #1 @9:12
+      SKIP @10:3
+    serial @12:3
+      apply #1 @12:8
+        id puts @12:3
+        string done @12:9

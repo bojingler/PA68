@@ -1,7 +1,7 @@
 2:1 BEGIN |begin|
 2:7 MODE |mode|
 2:12 boldtag |Tree_Node| =TREENODE
-2:22 = |=|
+2:22 = |=| ==
 2:24 STRUCT |struct|
 2:31 ( |(|
 2:32 INT |int|
@@ -14,7 +14,7 @@
 2:62 ; |;|
 3:7 INT |int|
 3:11 tag |foo_bar_| =foobar
-3:20 = |=|
+3:20 = |=| ==
 3:22 int |10| =10
 3:24 ; |;|
 3:26 INT |int|
@@ -43,32 +43,35 @@
 6:26 NIL |nil|
 6:29 ) |)|
 6:30 ; |;|
-7:7 pragmat |PR include "x" PR| =include "x"
-8:7 INT |INT|
+7:7 boldtag |PR| =PR
+7:10 tag |include| =include
+7:18 char |"x"| =x
+7:22 boldtag |PR| =PR
+8:7 boldtag |INT| =INT
 8:11 tag |shouting| =shouting
 8:20 := |:=|
 8:23 int |1| =1
 8:24 ; |;|
 9:7 boldtag |string| =STRING
 9:14 tag |s| =s
-9:16 = |=|
+9:16 = |=| ==
 9:18 char |"x"| =x
 9:21 ; |;|
 9:23 boldtag |bits| =BITS
 9:28 tag |b| =b
-9:30 = |=|
+9:30 = |=| ==
 9:32 bits |2r1| =2r1
 9:35 ; |;|
 9:37 boldtag |compl| =COMPL
 9:43 tag |z| =z
-9:45 = |=|
+9:45 = |=| ==
 9:47 int |1| =1
 9:49 boldtag |I| =I
 9:51 int |2| =2
 9:52 ; |;|
 9:54 boldtag |Compl| =COMPL
 9:60 tag |zz| =zz
-9:63 = |=|
+9:63 = |=| ==
 9:65 tag |z| =z
 10:1 END |end|
 11:1 eof

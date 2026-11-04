@@ -195,8 +195,17 @@ DEF
     PROC bump = (INT from, INT to) VOID:
       FOR j FROM from TO to - 1 DO IF src[j] = newline THEN line +:= 1; line start := j + 1 FI OD;
 
+    # bracket depth and the depth of the last OP or PRIO keyword, for the equals split below #
+    INT depth := 0, kw depth := -1;
     PROC emit = (INT kind, INT sym, INT start, INT stop) VOID:   # stop = one past the last char #
       BEGIN push token ((kind, sym, start, stop - start, line, start - line start + 1));
+            IF kind = tk open OR kind = tk sub OR kind = tk begin OR kind = tk if OR kind = tk case OR kind = tk do OR kind = tk def
+            THEN depth +:= 1
+            ELIF kind = tk close OR kind = tk bus OR kind = tk end OR kind = tk fi OR kind = tk esac OR kind = tk od OR kind = tk fed
+            THEN depth -:= 1; IF kw depth > depth THEN kw depth := -1 FI
+            ELIF kind = tk op OR kind = tk prio THEN kw depth := depth
+            ELIF kind = tk semicolon OR kind = tk exit THEN IF kw depth = depth THEN kw depth := -1 FI
+            FI;
             bump (start, stop); i := stop
       END;
 
@@ -236,8 +245,11 @@ DEF
     # a run of letters, digits and underscores from j; yields the index after it #
     PROC word run = (INT j, BOOL allow upper, BOOL allow lower) INT:
       BEGIN INT k := j;
+            # digits are bold digits in a bold word (RR 9.4.2.1 A), except in gnu mode, where
+              a bold word is letters only (ga68 writes 4I5 for 4 I 5) #
+            BOOL digits = allow lower OR NOT gnuish;
             WHILE CHAR c = at (k);
-                  (allow lower AND is lower (c)) OR (allow upper AND is upper (c)) OR is digit (c) OR c = "_"
+                  (allow lower AND is lower (c)) OR (allow upper AND is upper (c)) OR (digits AND is digit (c)) OR c = "_"
             DO k +:= 1 OD;
             k
       END;
@@ -293,7 +305,8 @@ DEF
     BOOL gnuish = gnu OF options OR supper;   # ga68 conveniences #
 
     # SUPPER stropping also reserves the standard environment's mode indications #
-    [] STRING supper indicants = ("STRING", "COMPL", "BITS", "BYTES", "SEMA", "FILE", "CHANNEL", "FORMAT");
+    [] STRING supper indicants = ("STRING", "COMPL", "BITS", "BYTES", "SEMA", "FILE", "CHANNEL", "FORMAT",
+                                  "ANDTH", "OREL", "ANDF", "ORF", "THEF", "ELSF", "WORD");   # ga68 reserves these too #
     PROC range is supper indicant = (INT from, INT to) BOOL:
       BEGIN BOOL found := FALSE;
             FOR k TO UPB supper indicants WHILE NOT found DO found := range is (from, to, 2, k) OD;
@@ -303,7 +316,8 @@ DEF
     # in SUPPER stropping a lowercase word may be a reserved word; yields its kind, or 0 #
     PROC reserved lower = (INT from, INT to) INT:
       IF supper THEN
-        INT kind = classify range (from, to);
+        BOOL underscored := FALSE; FOR q FROM from TO to - 1 DO IF src[q] = "_" THEN underscored := TRUE FI OD;
+        INT kind = (underscored | tk bold tag | classify range (from, to));
         (kind > tk count | 0 |: kind /= tk bold tag | kind |: range is supper indicant (from, to) | tk bold tag | 0)
       ELSE 0
       FI;
@@ -337,7 +351,8 @@ DEF
     PROC scan bold = (INT from) VOID:   # from: first letter (after the point in POINT stropping) #
       BEGIN INT start = i;
             INT k = word run (from, TRUE, regime OF options /= regime upper);
-            INT kind = classify range (from, k);
+            # in SUPPER stropping reserved words are lower case; a capitalised word is always an indicant #
+            INT kind = (supper | tk bold tag | classify range (from, k));
             IF (kind = kw co OR kind = kw comment) AND NOT supper THEN scan bold comment (kind, start, k)
             ELIF kind = kw note AND NOT supper THEN scan note comment (start, k)
             ELIF kind = kw pr OR kind = kw pragmat THEN scan pragmat (kind, start, k)
@@ -445,7 +460,10 @@ DEF
               INT m := skip blanks (k + 1);
               IF radix = 0 THEN error at (start, "E-LEX-104", "radix of a bits denotation must be 2, 4, 8 or 16") FI;
               put ("r"); kind := tk bits denotation;
-              WHILE CHAR c = at (m); is hex digit (c) OR (is blank (c) AND is hex digit (at (skip blanks (m))))
+              # blanks may separate the digits, except in SUPPER stropping between hexadecimal
+                digits (16r ab do would swallow the d of do) #
+              WHILE CHAR c = at (m);
+                    is hex digit (c) OR (is blank (c) AND (radix /= 16 OR NOT supper) AND is hex digit (at (skip blanks (m))))
               DO IF NOT is blank (c) THEN put (c); j := m + 1 FI; m +:= 1 OD;
               IF j <= k THEN error at (start, "E-LEX-104", "bits denotation without digits") FI
             ELSE
@@ -518,17 +536,26 @@ DEF
 
     PROC scan operator = VOID:
       BEGIN INT start = i; INT j := i;
-            # RR 9.4.2.1: a dyad (monad or nomad), optionally one nomad, optionally := or =: #
-            PROC suffix = BOOL:
-              IF (at (j) = ":" AND at (j + 1) = "=") OR (at (j) = "=" AND at (j + 1) = ":")
-              THEN put (at (j)); put (at (j + 1)); j +:= 2; TRUE
-              ELSE FALSE
-              FI;
-            put (src[j]); j +:= 1;
-            IF NOT suffix THEN
-              IF is nomad (at (j)) THEN put (at (j)); j +:= 1; VOID (suffix) FI
+            # RR 9.4.2.1 F, K: a dyad (monad or nomad), optionally one nomad, optionally := or =:
+              The longest reading wins: +=:== is the operator +=:= followed by =, +=: is +=: #
+            PROC suffix at = (INT q) INT:   # length of a becomes suffix at q: 2 or 0 #
+              ((at (q) = ":" AND at (q + 1) = "=") OR (at (q) = "=" AND at (q + 1) = ":") | 2 | 0);
+            INT with nomad = (is nomad (at (j + 1)) | 2 + suffix at (j + 2) | 0);
+            INT without = 1 + suffix at (j + 1);
+            INT len = (with nomad > without | with nomad | without);
+            FOR q FROM j TO j + len - 1 DO put (src[q]) OD;
+            j +:= len;
+            # OP += (INT a) INT: ... declares +, OP +=:= (INT a) ... declares +=:, PRIO += 5 gives
+              + priority 5: directly after OP or PRIO a trailing = belongs to the declaration unless
+              a further = follows (OP += = ... declares +=) #
+            IF sn >= 2 AND scratch[sn] = "=" AND ntok > 0 THEN
+              INT prev = kind OF tokens[ntok];
+              INT m := skip blanks (j);
+              WHILE at (m) = "#" DO m +:= 1; WHILE at (m) /= "#" AND m <= n DO m +:= 1 OD; m := skip blanks (m + 1) OD;
+              BOOL declaring = prev = tk op OR prev = tk prio OR (prev = tk comma AND kw depth = depth);
+              IF declaring AND at (m) /= "=" THEN sn -:= 1; j -:= 1 FI
             FI;
-            IF sn = 1 AND scratch[1] = "=" THEN sn := 0; emit (tk equals, 0, start, j)
+            IF sn = 1 AND scratch[1] = "=" THEN emit (tk equals, intern (take), start, j)
             ELSE emit (tk operator, intern (take), start, j)
             FI
       END;

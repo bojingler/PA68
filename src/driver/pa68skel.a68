@@ -1,0 +1,57 @@
+# pa68skel - dumps the skeleton pre-pass: bracket matches, ranges and collected indicants.
+  Usage: pa68skel [--count] file ... #
+
+ACCESS SYSIO, LEXER, SKELETON
+BEGIN
+  [] STRING args = arguments;
+  BOOL counts only := FALSE; INT status := 0;
+  REF [] CHAR buf := HEAP [1 : 65536] CHAR; INT bn := 0;
+  PROC put char = (CHAR c) VOID:
+    BEGIN IF bn = UPB buf THEN REF [] CHAR bigger = HEAP [1 : 2 * bn] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
+          buf[bn +:= 1] := c
+    END;
+  PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
+  PROC flush = STRING: BEGIN [1 : bn] CHAR t; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;
+
+  PROC process = (STRING name) VOID:
+    CASE read text file (name) IN
+      (IOERROR e): BEGIN write stderr (message OF e + newline char); status := 1 END,
+      (STRING text):
+        BEGIN LEXRESULT r = lex (text, (regime upper, TRUE, TRUE, TRUE));
+              SKELETONRESULT s = skeleton (tokens OF r, symbols OF r);
+              [] STRING symbols = symbols OF r;
+              IF counts only THEN
+                put string (name + ": " + whole (UPB ranges OF s, 0) + " ranges, " + whole (UPB indicants OF s, 0)
+                            + " indicants, " + whole (UPB diagnostics OF s, 0) + " diagnostics" + newline char)
+              ELSE
+                FOR q TO UPB indicants OF s DO
+                  INDICANT d = (indicants OF s)[q];
+                  IF range OF d /= 0 THEN
+                    TOKEN t = (tokens OF r)[tok OF d];
+                    put string (whole (line OF t, 0) + ":" + whole (column OF t, 0) + " " + (role OF d = role mode | "mode " | "operator ")
+                                + symbols[sym OF d] + (prio OF d > 0 | " prio " + whole (prio OF d, 0) | "")
+                                + " range " + whole (range OF d, 0) + newline char)
+                  FI
+                OD;
+                FOR q TO UPB ranges OF s DO
+                  RANGE g = (ranges OF s)[q];
+                  put string ("range " + whole (q, 0) + " parent " + whole (parent OF g, 0)
+                              + (opener OF g = 0 | " top" | " opened by " + kind name[kind OF (tokens OF r)[opener OF g]]
+                                 + " at " + whole (line OF (tokens OF r)[opener OF g], 0) + ":" + whole (column OF (tokens OF r)[opener OF g], 0))
+                              + newline char)
+                OD
+              FI;
+              write stdout (flush);
+              FOR q TO UPB diagnostics OF s DO
+                DIAGNOSTIC d = (diagnostics OF s)[q];
+                write stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error " + code OF d + ": " + message OF d + newline char);
+                status := 1
+              OD
+        END
+    ESAC;
+
+  FOR k FROM 2 TO UPB args DO
+    IF args[k] = "--count" THEN counts only := TRUE ELSE process (args[k]) FI
+  OD;
+  terminate (status)
+END

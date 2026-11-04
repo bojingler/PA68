@@ -1,0 +1,12 @@
+PR profile extended PR
+BEGIN
+  PURE PROC (INT) INT sq = (INT x) INT: x * x;
+  PURE OP SUM = ([] INT a) INT: 0;
+  FUT INT f = ASYNC (sq (2));
+  [] INT squares = DPAR FOR i FROM 1 BY 1 TO 10 DO sq (i) OD;
+  [] INT pair = DPAR (AWAIT f, SNAPSHOT squares[1]);
+  REF FUT REAL fr = HEAP FUT REAL;
+  STRUCT (INT v, FUT INT rest) t = (1, ASYNC (2));
+  PROC (INT) INT relaxed = sq;
+  INT total = SUM squares + AWAIT f
+END

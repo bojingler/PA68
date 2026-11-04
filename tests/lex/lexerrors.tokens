@@ -1,25 +1,25 @@
 1:1 BEGIN |BEGIN|
 2:3 boldtag |STRING| =STRING
 2:10 tag |s| =s
-2:12 = |=|
+2:12 = |=| ==
 2:14 string |"unterminated| =unterminated
 3:3 boldtag |BITS| =BITS
 3:8 tag |b| =b
-3:10 = |=|
+3:10 = |=| ==
 3:12 bits |3r12| =3r12
 3:16 ; |;|
 4:3 CHAR |CHAR|
 4:8 tag |c| =c
-4:10 = |=|
+4:10 = |=| ==
 4:12 bad |`|
 4:13 ; |;|
 5:3 boldtag |STRING| =STRING
 5:10 tag |t| =t
-5:12 = |=|
+5:12 = |=| ==
 5:14 string |"bad 'z break"| =bad  break
 5:28 ; |;|
 6:3 INT |INT|
 6:7 tag |x| =x
-6:9 = |=|
+6:9 = |=| ==
 6:11 int |1| =1
 8:1 eof

@@ -1,0 +1,63 @@
+# pa68parse - dumps the parse tree.  Usage: pa68parse [--count] [--gnu] [--supper] file ... #
+
+ACCESS SYSIO, LEXER, SKELETON, PARSER
+BEGIN
+  [] STRING args = arguments;
+  BOOL counts only := FALSE; INT status := 0;
+  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
+  REF [] CHAR buf := HEAP [1 : 65536] CHAR; INT bn := 0;
+  PROC put char = (CHAR c) VOID:
+    BEGIN IF bn = UPB buf THEN REF [] CHAR bigger = HEAP [1 : 2 * bn] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
+          buf[bn +:= 1] := c
+    END;
+  PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
+  PROC flush = STRING: BEGIN [1 : bn] CHAR t; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;
+
+  PROC process = (STRING name) VOID:
+    CASE read text file (name) IN
+      (IOERROR e): BEGIN write stderr (message OF e + newline char); status := 1 END,
+      (STRING text):
+        BEGIN LEXRESULT r = lex (text, options);
+              SKELETONRESULT s = skeleton (tokens OF r, symbols OF r);
+              PARSERESULT p = parse (tokens OF r, symbols OF r, s, gnu OF options);
+              [] STRING symbols = symbols OF r;
+              [] NODE nodes = nodes OF p;
+              [] TOKEN toks = tokens OF r;
+              INT errors = UPB diagnostics OF r + UPB diagnostics OF s + UPB diagnostics OF p;
+              IF counts only THEN
+                put string (name + ": " + whole (UPB nodes, 0) + " nodes, " + whole (errors, 0) + " diagnostics" + newline char)
+              ELSE
+                PROC dump = (INT n, INT depth) VOID:
+                  IF n /= 0 THEN
+                    NODE nd = nodes[n];
+                    FOR q TO depth DO put string ("  ") OD;
+                    put string (node name[kind OF nd]);
+                    IF sym OF nd > 0 AND has symbol[kind OF nd] THEN put string (" " + symbols[sym OF nd]) FI;
+                    IF aux OF nd /= 0 THEN put string (" #" + whole (aux OF nd, 0)) FI;
+                    IF tok OF nd > 0 THEN TOKEN t = toks[tok OF nd]; put string (" @" + whole (line OF t, 0) + ":" + whole (column OF t, 0)) FI;
+                    put char (newline char);
+                    INT c := first OF nd;
+                    WHILE c /= 0 DO dump (c, depth + 1); c := next OF nodes[c] OD
+                  FI;
+                dump (root OF p, 0)
+              FI;
+              write stdout (flush);
+              PROC report = ([] DIAGNOSTIC ds) VOID:
+                FOR q TO UPB ds DO
+                  DIAGNOSTIC d = ds[q];
+                  write stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error " + code OF d + ": " + message OF d + newline char)
+                OD;
+              report (diagnostics OF r); report (diagnostics OF s); report (diagnostics OF p);
+              IF errors > 0 THEN status := 1 FI
+        END
+    ESAC;
+
+  FOR k FROM 2 TO UPB args DO
+    IF args[k] = "--count" THEN counts only := TRUE
+    ELIF args[k] = "--gnu" THEN gnu OF options := TRUE
+    ELIF args[k] = "--supper" THEN regime OF options := regime supper
+    ELSE process (args[k])
+    FI
+  OD;
+  terminate (status)
+END

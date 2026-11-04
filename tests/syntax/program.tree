@@ -1,0 +1,25 @@
+packet @1:1
+  serial @1:1
+    access @1:1
+      module-name COUNTER @1:8
+      module-name SYSIO @1:17
+      closed @2:1
+        serial #2 @3:3
+          declarations @3:3
+            identity-decl t @3:8
+              closed @3:12
+                serial @3:13
+                  id next @3:13
+              indicant TICK @3:3
+          apply #1 @4:8
+            id puts @4:3
+            apply #2 @4:15
+              id whole @4:9
+              selection n @4:16
+                id t @4:21
+              int 0 @4:24
+          access @5:3
+            module-name COUNTER @5:10
+            closed @5:18
+              serial @5:19
+                id next @5:19

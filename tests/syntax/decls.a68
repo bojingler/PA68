@@ -1,0 +1,18 @@
+BEGIN
+  MODE NODE = STRUCT (INT v, REF NODE next), LIST = REF NODE;
+  MODE VEC = [1 : 3] REAL, MAT = FLEX [1 : 0, 1 : 0] INT, FN = PROC (REAL) REAL;
+  MODE U = UNION (INT, [] CHAR, VOID);
+  PRIO MAX = 8, +* = 9;
+  OP MAX = (INT a, b) INT: (a > b | a | b), ** = (REAL x, INT n) REAL: 1.0;
+  OP (INT) INT TWICE = (INT a) INT: 2 * a;
+  OP += (INT a) INT: a + 1, +=:= (REF INT a, INT b) REF INT: a;
+  INT i = 1, j := 2, k;
+  REAL x, y := 3.5;
+  LOC INT l := 0; HEAP [1 : 5] INT h;
+  PROC f = (INT a) INT: a, g := (INT a) INT: a + 1, h2 = VOID: SKIP;
+  PROC (INT, [] REAL) VOID p = (INT n, [] REAL r) VOID: SKIP;
+  HEAP PROC foo := INT: 666;
+  INT a, REAL b, OP MIN = (INT a, b) INT: (a < b | a | b);
+  LONG LONG INT big = LONG LONG 1, SHORT INT small = SHORT 2;
+  SKIP
+END
