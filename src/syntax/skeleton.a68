@@ -73,7 +73,7 @@ DEF
       BEGIN IF ndiag = UPB diags THEN
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : ndiag] := diags[1 : ndiag]; diags := bigger
             FI;
-            diags[ndiag +:= 1] := (severity error, line OF toks[k], column OF toks[k], code, message)
+            diags[ndiag +:= 1] := (severity error, line OF toks[k], column OF toks[k], code, message, k)
       END;
     PROC new range = (INT opener, INT parent) INT:
       BEGIN IF nranges = UPB ranges THEN

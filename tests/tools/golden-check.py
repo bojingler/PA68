@@ -7,13 +7,15 @@ import argparse, difflib, glob, os, subprocess, sys
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=True); ap.add_argument("--ext", required=True)
-    ap.add_argument("--update", action="store_true"); ap.add_argument("testdir")
+    ap.add_argument("--update", action="store_true"); ap.add_argument("--flags", default=""); ap.add_argument("testdir")
     a = ap.parse_args(); failures = 0
     for src in sorted(glob.glob(os.path.join(a.testdir, "*.a68"))):
         base = os.path.splitext(src)[0]
         flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []
-        p = subprocess.run([a.tool] + flags + [src], capture_output=True, text=True, timeout=120)
+        p = subprocess.run([a.tool] + a.flags.split() + flags + [src], capture_output=True, text=True, timeout=120)
         out, err = p.stdout, p.stderr.replace(src, os.path.basename(src))
+        if p.returncode < 0 or p.returncode >= 128:
+            print(f"FAIL {os.path.basename(src)}: the tool crashed (status {p.returncode})"); failures += 1; continue
         if a.update:
             open(base + a.ext, "w").write(out)
             if err: open(base + ".diag", "w").write(err)

@@ -1,10 +1,12 @@
-# pa68modes - dumps the mode table: every declared mode indication with its canonical spelling,
-  equivalence class, well-formedness and shareability.  Usage: pa68modes [--gnu] [--supper] file ... #
+# pa68modes - dumps the mode table of a packet linked with the standard prelude: every declared
+  mode indication with its canonical spelling, equivalence class, well-formedness and shareability.
+  Usage: pa68modes [--prelude FILE] [--gnu] [--supper] file ... #
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, MODES
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES
 BEGIN
   [] STRING args = arguments; INT status := 0;
   LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
+  STRING prelude := "";
   REF [] CHAR buf := HEAP [1 : 65536] CHAR; INT bn := 0;
   PROC put char = (CHAR c) VOID:
     BEGIN IF bn = UPB buf THEN REF [] CHAR bigger = HEAP [1 : 2 * bn] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
@@ -12,40 +14,43 @@ BEGIN
     END;
   PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
   PROC flush = STRING: BEGIN [1 : bn] CHAR t; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;
+  PROC read or die = (STRING name) STRING:
+    CASE read text file (name) IN
+      (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1); "" END,
+      (STRING text): text
+    ESAC;
 
   PROC process = (STRING name) VOID:
-    CASE read text file (name) IN
-      (IOERROR e): BEGIN write stderr (message OF e + newline char); status := 1 END,
-      (STRING text):
-        BEGIN LEXRESULT r = lex (text, options);
-              SKELETONRESULT s = skeleton (tokens OF r, symbols OF r);
-              PARSERESULT p = parse (tokens OF r, symbols OF r, s, gnu OF options);
-              MODERESULT m = build modes (tokens OF r, symbols OF r, s, p);
-              [] STRING symbols = symbols OF r; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF r;
-              FOR q TO UPB nodes DO
-                IF kind OF nodes[q] = nk mode decl THEN
-                  INT mode = (mode of node OF m)[q]; TOKEN t = toks[tok OF nodes[q]];
-                  put string (whole (line OF t, 0) + ":" + whole (column OF t, 0) + " MODE " + symbols[sym OF nodes[q]] + " = "
-                              + spell (m, symbols, mode) + "  class " + whole (canon OF (modes OF m)[mode], 0)
-                              + ((well formed OF m)[mode] | "" | "  ILL-FORMED")
-                              + ((shareable OF m)[mode] | "  shareable" | "") + newline char)
-                FI
-              OD;
-              write stdout (flush);
-              PROC report = ([] DIAGNOSTIC ds) VOID:
-                FOR q TO UPB ds DO
-                  DIAGNOSTIC d = ds[q];
-                  write stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error " + code OF d + ": " + message OF d + newline char);
-                  status := 1
-                OD;
-              report (diagnostics OF r); report (diagnostics OF s); report (diagnostics OF p); report (diagnostics OF m)
-        END
-    ESAC;
-  FOR k FROM 2 TO UPB args DO
+    BEGIN STRING text = read or die (name);
+          BOOL with prelude = prelude /= "";
+          [1 : (with prelude | 2 | 1)] STRING names, texts;
+          IF with prelude THEN names[1] := prelude; texts[1] := read or die (prelude); names[2] := name; texts[2] := text
+          ELSE names[1] := name; texts[1] := text
+          FI;
+          PROGRAM p = link (names, texts, options, with prelude);
+          MODETABLE t = build modes (p);
+          [] STRING symbols = symbols OF p; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+          INT user base = (with prelude | node base OF (units OF p)[2] | 0);
+          FOR q FROM user base + 1 TO UPB nodes DO
+            IF kind OF nodes[q] = nk mode decl THEN
+              INT mode = (mode of node OF t)[q]; TOKEN tt = toks[tok OF nodes[q]];
+              put string (whole (line OF tt, 0) + ":" + whole (column OF tt, 0) + " MODE " + symbols[sym OF nodes[q]] + " = "
+                          + spell (t, symbols, mode) + "  class " + whole (canonical (t, mode), 0)
+                          + ((well formed OF t)[mode] | "" | "  ILL-FORMED") + ((shareable OF t)[mode] | "  shareable" | "") + newline char)
+            FI
+          OD;
+          write stdout (flush);
+          FOR q TO UPB diagnostics OF p DO write stderr (format diagnostic (p, (diagnostics OF p)[q]) + newline char); status := 1 OD;
+          FOR q TO nd OF t DO write stderr (format diagnostic (p, (diags OF t)[q]) + newline char); status := 1 OD
+    END;
+  INT k := 2;
+  WHILE k <= UPB args DO
     IF args[k] = "--gnu" THEN gnu OF options := TRUE
     ELIF args[k] = "--supper" THEN regime OF options := regime supper
+    ELIF args[k] = "--prelude" AND k < UPB args THEN prelude := args[k + 1]; k +:= 1
     ELSE process (args[k])
-    FI
+    FI;
+    k +:= 1
   OD;
   terminate (status)
 END

@@ -1,0 +1,111 @@
+# COMPILATION - several units (the standard prelude, accessed modules, the packet being
+  compiled) lexed with one symbol table, skeletoned and parsed separately, and linked into
+  one set of rows with offsets, so that every later phase sees one program.  Unit 1 is the
+  standard prelude when present: its DEF range encloses the top range of every other unit. #
+
+MODULE COMPILATION =
+ACCESS LEXER, SKELETON, PARSER
+DEF
+
+  PUB MODE UNIT = STRUCT (STRING name, INT token base, INT token count, INT node base, INT node count,
+                          INT range base, INT range count, INT root);   # root: global node index #
+  PUB MODE PROGRAM = STRUCT (FLEX [1 : 0] UNIT units,
+                             FLEX [1 : 0] STRING symbols,
+                             FLEX [1 : 0] TOKEN tokens,
+                             FLEX [1 : 0] INT match, FLEX [1 : 0] INT range of,
+                             FLEX [1 : 0] RANGE ranges, FLEX [1 : 0] INDICANT indicants,
+                             FLEX [1 : 0] NODE nodes,
+                             FLEX [1 : 0] DIAGNOSTIC diagnostics);
+
+  # the unit a (global) token belongs to #
+  PUB PROC unit of token = (PROGRAM p, INT tok) INT:
+    BEGIN INT found := 0;
+          FOR u TO UPB units OF p WHILE found = 0 DO
+            UNIT un = (units OF p)[u];
+            IF tok > token base OF un AND tok <= token base OF un + token count OF un THEN found := u FI
+          OD;
+          found
+    END;
+
+  PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options, BOOL first is prelude) PROGRAM:
+  BEGIN
+    INT n = UPB names;
+    [1 : n] UNIT units;
+    FLEX [1 : 0] STRING symbols;
+    FLEX [1 : 0] TOKEN tokens; INT ntok := 0;
+    FLEX [1 : 0] INT match, range of; FLEX [1 : 0] RANGE ranges; INT nrange := 0;
+    FLEX [1 : 0] INDICANT inds; INT nind := 0;
+    FLEX [1 : 0] NODE nodes; INT nnode := 0;
+    FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
+    INT prelude def range := 0;
+
+    FOR u TO n DO
+      LEXRESULT r = lex more (texts[u], options, symbols);
+      symbols := symbols OF r;
+      SKELETONRESULT s = skeleton (tokens OF r, symbols);
+      PARSERESULT p = parse (tokens OF r, symbols, s, gnu OF options);
+      INT tb = ntok, nb = nnode, rb = nrange;
+      INT tc = UPB tokens OF r, nc = UPB nodes OF p, rc = UPB ranges OF s;
+      # tokens, match, range of #
+      [1 : ntok + tc] TOKEN t2; t2[1 : ntok] := tokens[1 : ntok]; FOR k TO tc DO t2[tb + k] := (tokens OF r)[k] OD; tokens := t2;
+      [1 : ntok + tc] INT m2, ro2; m2[1 : ntok] := match[1 : ntok]; ro2[1 : ntok] := range of[1 : ntok];
+      FOR k TO tc DO
+        INT m = (match OF s)[k]; m2[tb + k] := (m = 0 | 0 | m + tb);
+        ro2[tb + k] := (range of OF s)[k] + rb
+      OD;
+      match := m2; range of := ro2; ntok +:= tc;
+      # ranges: the unit's top range (local 1) is enclosed by the prelude's DEF range #
+      [1 : nrange + rc] RANGE r2; r2[1 : nrange] := ranges[1 : nrange];
+      FOR k TO rc DO
+        RANGE g = (ranges OF s)[k];
+        INT parent = (parent OF g = 0 | (k = 1 AND u > 1 | prelude def range | 0) | parent OF g + rb);
+        r2[rb + k] := ((opener OF g = 0 | 0 | opener OF g + tb), parent)
+      OD;
+      ranges := r2; nrange +:= rc;
+      IF u = 1 AND first is prelude THEN
+        # the DEF range: the range opened by the first DEF token of the prelude #
+        FOR k TO tc WHILE prelude def range = 0 DO
+          IF kind OF (tokens OF r)[k] = tk def THEN
+            # the range opened by DEF is the range of the token after it #
+            prelude def range := (range of OF s)[k + 1] + rb
+          FI
+        OD
+      FI;
+      # indicants #
+      INT ic = UPB indicants OF s;
+      [1 : nind + ic] INDICANT i2; i2[1 : nind] := inds[1 : nind];
+      FOR k TO ic DO
+        INDICANT d = (indicants OF s)[k];
+        i2[nind + k] := (sym OF d, role OF d, prio OF d, (range OF d = 0 | 0 | range OF d + rb), (tok OF d = 0 | 0 | tok OF d + tb))
+      OD;
+      inds := i2; nind +:= ic;
+      # nodes #
+      [1 : nnode + nc] NODE n2; n2[1 : nnode] := nodes[1 : nnode];
+      FOR k TO nc DO
+        NODE d = (nodes OF p)[k];
+        n2[nb + k] := (kind OF d, (tok OF d = 0 | 0 | tok OF d + tb), sym OF d,
+                       (first OF d = 0 | 0 | first OF d + nb), (next OF d = 0 | 0 | next OF d + nb), aux OF d)
+      OD;
+      nodes := n2; nnode +:= nc;
+      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF p + nb);
+      # diagnostics, with global token indices #
+      PROC take = ([] DIAGNOSTIC ds) VOID:
+        FOR k FROM LWB ds TO UPB ds DO
+          IF nd = UPB diags THEN [1 : 2 * UPB diags + 16] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
+          DIAGNOSTIC d = ds[k];
+          diags[nd +:= 1] := (severity OF d, line OF d, column OF d, code OF d, message OF d, (tok OF d = 0 | tb + 1 | tok OF d + tb))
+        OD;
+      take (diagnostics OF r); take (diagnostics OF s); take (diagnostics OF p)
+    OD;
+    (units, symbols, tokens, match, range of, ranges, inds, nodes, diags[1 : nd])
+  END;
+
+  # write diagnostics in the observability form, naming the unit's file #
+  PUB PROC format diagnostic = (PROGRAM p, DIAGNOSTIC d) STRING:
+    BEGIN INT u = unit of token (p, tok OF d);
+          (u > 0 | name OF (units OF p)[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
+          + (severity OF d = severity error | "error " | "warning ") + code OF d + ": " + message OF d
+    END;
+
+  SKIP
+FED

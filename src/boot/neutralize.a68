@@ -40,7 +40,7 @@ DEF
       BEGIN IF nd = UPB diags THEN
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger
             FI;
-            diags[nd +:= 1] := (severity error, line OF toks[k], column OF toks[k], "E-BOOT-1", message)
+            diags[nd +:= 1] := (severity error, line OF toks[k], column OF toks[k], "E-BOOT-1", message, k)
       END;
     FOR q TO UPB diagnostics OF r DO
       IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;

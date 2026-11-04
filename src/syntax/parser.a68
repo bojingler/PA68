@@ -128,7 +128,7 @@ DEF
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : ndiag] := diags[1 : ndiag]; diags := bigger
             FI;
             TOKEN t = toks[tok at (p)];
-            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity error, line OF t, column OF t, code, message) FI
+            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity error, line OF t, column OF t, code, message, tok at (p)) FI
       END;
     PROC expect = (INT k, STRING what) BOOL:
       IF kind = k THEN advance; TRUE

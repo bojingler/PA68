@@ -16,7 +16,8 @@ DEF
                            INT length,    # number of characters #
                            INT line, INT column);
 
-  PUB MODE DIAGNOSTIC = STRUCT (INT severity, INT line, INT column, STRING code, STRING message);
+  PUB MODE DIAGNOSTIC = STRUCT (INT severity, INT line, INT column, STRING code, STRING message,
+                                INT tok);   # token index of the construct, 0 when unknown #
 
   PUB MODE LEXOPTIONS = STRUCT (INT regime,      # regime upper, regime point or regime supper #
                                 BOOL extended,   # extended profile: reserve DPAR etc. #
@@ -123,6 +124,10 @@ DEF
   # ------------------------------------------------------------- the lexer ---- #
 
   PUB PROC lex = ([] CHAR source, LEXOPTIONS options) LEXRESULT:
+    BEGIN [1 : 0] STRING no symbols; lex more (source, options, no symbols) END;
+
+  # lex continuing a symbol table: the result's symbols start with the given ones #
+  PUB PROC lex more = ([] CHAR source, LEXOPTIONS options, [] STRING initial) LEXRESULT:
   BEGIN
     [] CHAR src = source[@1];
     INT n = UPB src;
@@ -134,6 +139,7 @@ DEF
     FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0;
     FLEX [1 : 0] STRING symbols; INT nsym := 0;
     FLEX [1 : 0] INT slots; INT nslots := 0;   # open-addressing hash table over symbols #
+    BOOL seeding := UPB initial > 0;
 
     PROC push token = (TOKEN t) VOID:
       BEGIN IF ntok = UPB tokens THEN
@@ -150,7 +156,7 @@ DEF
               bigger[1 : ndiag] := diags[1 : ndiag];
               diags := bigger
             FI;
-            diags[ndiag +:= 1] := (severity, line, at - line start + 1, code, message)
+            diags[ndiag +:= 1] := (severity, line, at - line start + 1, code, message, 0)
       END;
 
     PROC hash = (STRING s) INT:
@@ -187,6 +193,8 @@ DEF
             FI;
             found
       END;
+
+    IF seeding THEN FOR q FROM LWB initial TO UPB initial DO VOID (intern (initial[q])) OD FI;
 
     # ---- source access ---- #
     PROC at = (INT j) CHAR: (j >= 1 AND j <= n | src[j] | REPR 0);
