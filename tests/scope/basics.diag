@@ -1,0 +1,4 @@
+basics.a68:6:10: warning W-scope: the clause yields a value of scope = clause@6:10, local to it (RR 3.2.2.a)
+basics.a68:9:19: warning W-scope: a value of scope = clause@7:9 is assigned to a name of scope = clause@2:3 (RR 5.2.1.2.b)
+basics.a68:11:41: warning W-scope: the clause yields a value of scope = clause@11:41, local to it (RR 3.2.2.a)
+basics.a68:18:11: warning W-scope: a value of scope = clause@17:9 is assigned to a name of scope = clause@2:3 (RR 5.2.1.2.b)

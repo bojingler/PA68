@@ -1,0 +1,55 @@
+2:29 id i: = clause@2:3
+3:21 generator: primal
+3:30 assign: primal
+4:3 id ri: = clause@2:3
+4:9 id i: = clause@2:3
+5:3 id ri: = clause@2:3
+5:10 serial: = clause@2:3
+5:10 generator: = clause@2:3
+5:18 assign: = clause@2:3
+5:9 closed: = clause@2:3
+6:3 id ri: = clause@2:3
+6:10 serial: <= clause@2:3 [check clause yield]
+6:17 id x: = clause@6:10
+6:19 assign: = clause@6:10
+6:9 closed: <= clause@2:3
+7:26 id i: = clause@2:3
+8:9 id ri: = clause@2:3
+8:12 assign: primal [check assignation]
+8:15 id inner: <= clause@7:9
+9:16 id ri: = clause@2:3
+9:19 assign: primal [check assignation]
+9:22 id j: = clause@7:9
+11:19 routine: primal
+11:41 serial: <= routine@11:19 [check clause yield]
+11:53 id k: = clause@11:41
+11:40 closed: <= routine@11:19
+12:15 routine: primal
+12:36 id a: <= routine@12:15
+13:16 routine: = clause@2:3
+13:25 id i: = clause@2:3
+14:3 id ri: = clause@2:3
+14:9 id same: primal
+14:14 apply: <= clause@2:3 [check yield]
+14:15 id i: = clause@2:3
+15:3 id ri: = clause@2:3
+15:9 id outer: = clause@2:3
+16:18 routine: primal
+18:9 id p: = clause@2:3
+18:11 assign: primal [check assignation]
+18:14 routine: = clause@17:9
+20:21 collateral: = clause@2:3
+20:21 id i: = clause@2:3
+20:24 id ri: <= clause@2:3
+21:35 collateral: = clause@2:3
+21:35 id i: = clause@2:3
+22:3 id ri: = clause@2:3
+22:9 selection f: <= clause@2:3
+22:14 id s: = clause@2:3
+23:8 serial: <= clause@2:3
+23:33 id i: <= clause@2:3
+23:36 id u: <= clause@2:3
+23:54 id ri: = clause@2:3
+23:60 id r: <= clause@2:3
+24:17 id ri: = clause@2:3
+24:23 id i: = clause@2:3

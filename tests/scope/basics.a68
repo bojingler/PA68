@@ -1,0 +1,26 @@
+BEGIN
+  INT i := 1; REF INT ri := i;                      # names local to this clause #
+  REF INT heaped := HEAP INT := 2;                  # a heap name is primal #
+  ri := i;                                          # same environ: no check #
+  ri := (LOC INT := 3);                             # a clause without declarations is nonlocal: the LOC is ours #
+  ri := (INT x; x := 4);                            # W-scope: the clause yields its own local (RR 3.2.2.a) #
+  BEGIN REF INT inner := i;                         # outer name into an inner name: fine #
+        ri := inner;                                # dereferenced inner name: not newer than its own clause, check #
+        INT j; ri := j                              # W-scope: j is newer than ri (RR 5.2.1.2.b) #
+  END;
+  PROC increase = (REF INT a) REF INT: (INT k := a; k);   # W-scope: yields a local (RR 5.4.3.2) #
+  PROC same = (REF INT a) REF INT: a;               # yields its argument: checked at each call #
+  PROC outer = REF INT: i;                          # yields an outer name: known at calls, no check #
+  ri := same (i);                                   # dynamic check of the yield #
+  ri := outer;                                      # deproceduring of a routine with a known yield #
+  PROC REAL p := REAL: 1.0;                         # a routine text with a primal necessary environ #
+  BEGIN REAL x := 2.0;
+        p := REAL: x * 2                            # W-scope: the routine's necessary environ is this clause #
+  END;
+  [] REF INT row = (i, ri);                         # a display: the newest of its elements #
+  STRUCT (REF INT f, INT g) s := (i, 1);
+  ri := f OF s;                                     # a subname of a local structure #
+  CASE UNION (INT, REF INT) u = i; u IN (REF INT r): ri := r, (INT n): SKIP ESAC;
+  FOR k TO 2 DO ri := i OD;
+  SKIP
+END

@@ -1,0 +1,407 @@
+# SCOPE - static scope analysis (RR 2.1.1.3, 2.1.3.2.c, 3.2.2, 5.2.1.2.b, 5.2.3.2, 5.4.1.2,
+  5.4.2.2, 5.4.3.2, 7.2.2.c; Foundation 2.10).
+
+  Every construct that establishes an environ at run time (serial clause, routine text with its
+  parameters, loop, conformity alternative, ASYNC body) is a static environ; the dynamic environs
+  of one activation chain are ordered like the static tree, so the scopes of all values that
+  can meet in one construct compare by ancestry.  Every unit gets a static scope for its yield:
+  primal (plain values, HEAP names, NIL), exactly the environ of a construct (a LOC generator,
+  a variable, a routine text through its necessary environ), not newer than such an environ
+  (a dereferenced name, a checked call, a parameter), or dynamic.  A scope condition that holds
+  statically needs no check; a certain violation is reported as W-scope (the Report leaves the
+  elaboration undefined, Foundation 0.7, so a program is not rejected for it); whatever cannot
+  be proved becomes a dynamic check recorded on the node (Foundation 2.10.3 and 0.6). #
+MODULE SCOPE =
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE
+DEF
+  PUB INT sc primal = 0, sc exact = 1, sc atleast = 2, sc dynamic = 3,
+          sc args = 4;   # (a routine whose body is a hole yields nothing newer than its arguments) #
+  PUB INT chk assign = 1, chk yield = 2, chk clause = 4, chk publish = 8;   # bits in checks #
+  PUB MODE SCOPERESULT = STRUCT (FLEX [1 : 0] INT scope kind, FLEX [1 : 0] INT scope env,   # per node: the static scope of its yield #
+                                 FLEX [1 : 0] INT env of node,       # per node: the innermost environ containing it #
+                                 FLEX [1 : 0] INT env parent, FLEX [1 : 0] INT env depth, FLEX [1 : 0] BOOL env local,   # per environ node #
+                                 FLEX [1 : 0] BOOL is env,
+                                 FLEX [1 : 0] INT checks,            # per node: the dynamic checks it needs (chk bits) #
+                                 FLEX [1 : 0] DIAGNOSTIC diagnostics);
+
+  # an environ is named after the construct establishing it, a scope after its environ #
+  PUB PROC env name = (PROGRAM p, INT e) STRING:
+    IF e = 0 THEN "primal"
+    ELSE INT k = kind OF (nodes OF p)[e]; TOKEN tt = (tokens OF p)[tok OF (nodes OF p)[e]];
+         (k = nk serial | "clause" |: k = nk routine text | "routine" |: k = nk loop | "loop" |: k = nk conf alt | "alternative" |: k = nk async | "task" | node name[k])
+         + "@" + whole (line OF tt, 0) + ":" + whole (column OF tt, 0)
+    FI;
+  PUB PROC spell scope = (PROGRAM p, INT k, INT e) STRING:
+    (k = sc primal | "primal" |: k = sc exact | "= " + env name (p, e) |: k = sc atleast | "<= " + env name (p, e) |: k = sc args | "arguments" | "dynamic");
+
+  PUB PROC analyse scopes = (PROGRAM p, MODETABLE t, IDENTRESULT id, COERCERESULT c) SCOPERESULT:
+  BEGIN
+    [] NODE nodes = nodes OF p; INT nn = UPB nodes;
+    [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
+    [] DECL decls = decls OF id; INT ndecls = UPB decls; [] INT binding = binding of node OF id;
+    [] INT mode of unit = mode of unit OF c, step first = step first OF c, step count = step count OF c, steps = steps OF c;
+    [] INT operator of = operator of OF c, apply kind = apply kind OF c;
+    REF FLEX [] MODEENTRY modes = modes OF t; REF FLEX [] INT kids = kids OF t;
+    PROC kind = (INT m) INT: (m < 1 | mk error | kind of mode (t, canonical (t, m)));
+
+    # ---- results ---- #
+    [1 : nn] INT skind, senv, env of node, env parent, env depth, checks;
+    [1 : nn] BOOL env local, is env;
+    FOR q TO nn DO
+      skind[q] := sc primal; senv[q] := 0; env of node[q] := 0; env parent[q] := 0; env depth[q] := 0; checks[q] := 0;
+      env local[q] := FALSE; is env[q] := FALSE
+    OD;
+    FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
+    PROC warn = (INT node, STRING code, STRING message) VOID:
+      BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
+            INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
+            IF nd < 200 THEN diags[nd +:= 1] := (severity warning, line OF tt, column OF tt, code, message, tk) FI
+      END;
+
+    # ---- modes whose values carry a scope: names, routines, futures and what contains them ---- #
+    [1 : nm OF t + 1] INT scoped memo; FOR q TO nm OF t + 1 DO scoped memo[q] := 0 OD;
+    PROC scoped = (INT m) BOOL:
+      IF m < 1 OR m > nm OF t THEN FALSE
+      ELSE INT cm = canonical (t, m);
+           IF scoped memo[cm] = 0 THEN
+             INT k = kind OF modes[cm]; scoped memo[cm] := 1;   # (in progress: a cycle without REF or PROC is impossible) #
+             BOOL yes := k = mk ref OR k = mk proc OR k = mk fut;
+             IF NOT yes AND (k = mk struct OR k = mk row OR k = mk union) THEN
+               FOR i TO arity (t, cm) DO IF scoped (child (t, cm, i)) THEN yes := TRUE FI OD
+             FI;
+             scoped memo[cm] := (yes | 2 | 1)
+           FI;
+           scoped memo[cm] = 2
+      FI;
+
+    # ---- environs ---- #
+    PROC establish = (INT n, INT parent, BOOL local) VOID:
+      BEGIN is env[n] := TRUE; env parent[n] := parent; env depth[n] := (parent = 0 | 1 | env depth[parent] + 1); env local[n] := local END;
+    PROC is ancestor = (INT a, INT b) BOOL:   # a is b or an ancestor of b (0 is the primal environ) #
+      BEGIN INT e := b; WHILE e /= 0 AND e /= a DO e := env parent[e] OD; e = a END;
+    PROC local env = (INT e) INT:   # the local environ accessible from e (RR 5.2.3.2.b) #
+      BEGIN INT x := e; WHILE (x /= 0 | NOT env local[x] | FALSE) DO x := env parent[x] OD; x END;
+    PROC sp scope = (INT k, INT e) STRING: spell scope (p, k, e);
+
+    # the newer of two static scopes (the scope of a stowed value is the newest of its elements) #
+    PROC newest = (INT ka, INT ea, INT kb, INT eb, REF INT rk, REF INT re) VOID:
+      IF ka = sc dynamic OR kb = sc dynamic THEN rk := sc dynamic; re := 0
+      ELIF ka = sc primal THEN rk := kb; re := eb
+      ELIF kb = sc primal THEN rk := ka; re := ea
+      ELIF ea = eb THEN rk := (ka = sc exact OR kb = sc exact | sc exact | sc atleast); re := ea
+      ELIF is ancestor (ea, eb) THEN rk := kb; re := eb
+      ELIF is ancestor (eb, ea) THEN rk := ka; re := ea
+      ELSE rk := sc dynamic; re := 0
+      FI;
+
+    # ---- pass 1: place every node in its environ ---- #
+    PROC place children = (INT n, INT env) VOID:
+      BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO place (ch, env); ch := next OF nodes[ch] OD END;
+    PROC place = (INT n, INT env) VOID:
+      IF n /= 0 THEN
+        NODE nd = nodes[n]; INT k = kind OF nd; env of node[n] := env;
+        IF k = nk serial THEN
+          # local when it declares something (RR 3.2.2.b): priorities and labels do not count #
+          BOOL local := FALSE; INT ch := first OF nd;
+          WHILE ch /= 0 DO IF kind OF nodes[ch] = nk declaration group THEN local := TRUE FI; ch := next OF nodes[ch] OD;
+          establish (n, env, local); place children (n, n)
+        ELIF k = nk routine text OR k = nk async THEN establish (n, env, TRUE); place children (n, n)
+        ELIF k = nk conf alt THEN establish (n, env, FALSE); place children (n, n)
+        ELIF k = nk loop THEN
+          INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
+          place (from, env); place (by, env); place (to, env);
+          establish (n, env, FALSE); place (wh, n); place (body, n)
+        ELIF k = nk choice THEN
+          # the parts are elaborated in the environ the enquiry establishes (RR 3.4.2) #
+          INT enquiry = first OF nd; place (enquiry, env);
+          INT inner = (kind OF nodes[enquiry] = nk serial | enquiry | env);
+          INT part := next OF nodes[enquiry]; WHILE part /= 0 DO place (part, inner); part := next OF nodes[part] OD
+        ELSE place children (n, env)
+        FI
+      FI;
+    PROC decl env = (INT d) INT:   # (the standard label stop has no declaring node: primal) #
+      BEGIN INT dn = node OF decls[d];
+            IF dn = 0 THEN 0
+            ELSE INT k = kind OF nodes[dn]; (k = nk loop OR k = nk routine text OR k = nk conf alt | dn | env of node[dn])
+            FI
+      END;
+
+    # ---- pass 2: scopes ---- #
+    [1 : ndecls + 1] INT dsk, dse, dstate;   # identity declarations: the scope of the ascribed value; 0 pending, 1 in progress, 2 done #
+    FOR q TO ndecls + 1 DO dsk[q] := sc primal; dse[q] := 0; dstate[q] := 0 OD;
+    [1 : nn] INT decl of node; FOR q TO nn DO decl of node[q] := 0 OD;   # the declaration a declaring node makes #
+    FOR d TO ndecls DO INT dn = node OF decls[d]; IF dn > 0 THEN decl of node[dn] := d FI OD;
+    [1 : nn] INT rt yield kind, rt yield env, rt state;   # routine texts: the scope of their yield #
+    FOR q TO nn DO rt yield kind[q] := sc dynamic; rt yield env[q] := 0; rt state[q] := 0 OD;
+    [1 : 128] INT rt stack; INT rtn := 0;   # the routine texts (and tasks) being walked, for their necessary environs #
+
+    # an applied identifier or operator declared outside an enclosing routine text makes that
+      environ necessary for the routine (RR 7.2.2.c) #
+    PROC depend = (INT d) VOID:
+      IF d > 0 THEN
+        INT de = decl env (d);   # (0: primal, nothing to depend on) #
+        FOR i FROM rtn BY -1 TO 1 WHILE de /= 0 AND NOT is ancestor (rt stack[i], de) DO
+          INT rt = rt stack[i]; INT nk := 0, ne := 0;
+          newest (skind[rt], senv[rt], sc exact, de, nk, ne); skind[rt] := nk; senv[rt] := ne
+        OD
+      FI;
+
+    PROC need = (INT n, INT bit) VOID: IF (checks[n] OVER bit) MOD 2 = 0 THEN checks[n] +:= bit FI;   # (OR is not defined on INT) #
+    PROC set = (INT n, INT k, INT e) VOID: (skind[n] := k; senv[n] := e);
+    PROC copy = (INT n, INT from) VOID: (skind[n] := skind[from]; senv[n] := senv[from]);
+    PROC weaken = (INT n) VOID: IF skind[n] = sc exact THEN skind[n] := sc atleast FI;   # a value drawn out of a name or stowed value #
+
+    # the routine text an identifier denotes, 0 when unknown #
+    PROC routine of decl = (INT d) INT:
+      IF d <= 0 THEN 0
+      ELSE INT dn = node OF decls[d]; INT k = (dn = 0 | nk omitted | kind OF nodes[dn]);
+           IF k = nk identity decl OR k = nk op decl THEN
+             INT u = first OF nodes[dn]; (kind OF nodes[u] = nk routine text | u | 0)
+           ELSE 0
+           FI
+      FI;
+    PROC routine of primary = (INT prim) INT:
+      IF kind OF nodes[prim] = nk identifier THEN routine of decl (binding[prim]) ELSE 0 FI;
+    # the yield of calling a routine (RR 5.4.3.2, 5.4.2.2, 6.3.2): the routine's yield scope when
+      known, otherwise a dynamic check that the yield is not newer than the environ of the call #
+    PROC called = (INT n, INT rt, INT first arg) VOID:
+      IF NOT scoped (mode of unit[n]) THEN set (n, sc primal, 0)
+      ELIF (rt /= 0 | rt state[rt] = 2 AND rt yield kind[rt] = sc args | FALSE) THEN
+        INT k := sc primal, e := 0; INT a := first arg;
+        WHILE a /= 0 DO INT nk := 0, ne := 0; newest (k, e, skind[a], senv[a], nk, ne); k := nk; e := ne; a := next OF nodes[a] OD;
+        set (n, k, e)
+      ELIF (rt /= 0 | rt state[rt] = 2 AND rt yield kind[rt] /= sc dynamic | FALSE) THEN set (n, rt yield kind[rt], rt yield env[rt])
+      ELSE need (n, chk yield); set (n, sc atleast, env of node[n])
+      FI;
+
+    # apply the coercions inserted at n to its scope #
+    PROC coerced = (INT n) VOID:
+      BEGIN INT i := step first[n]; INT stop = step first[n] + step count[n];
+            WHILE i < stop DO
+              INT s = steps[i];
+              IF s = cs deproc THEN called (n, routine of primary (n), 0)
+              ELIF s = cs deref THEN weaken (n)
+              ELIF s = cs void OR s = cs hip THEN set (n, sc primal, 0)
+              FI;
+              IF s = cs unite OR s = cs widen OR s = cs row THEN i +:= 1 FI;
+              i +:= 1
+            OD
+      END;
+
+    # the scope condition of an assignation (RR 5.2.1.2.b): the value not newer than the name #
+    PROC check assign = (INT at, INT nk, INT ne, INT vk, INT ve, INT value mode) VOID:
+      IF NOT scoped (value mode) OR vk = sc primal THEN SKIP
+      ELIF nk = sc dynamic OR vk = sc dynamic THEN need (at, chk assign)
+      ELIF nk = sc primal THEN   # a primal name: the value must be primal too #
+        IF vk = sc exact THEN warn (at, "W-scope", "a value of scope " + sp scope (vk, ve) + " is assigned to a name of primal scope (RR 5.2.1.2.b)") FI;
+        need (at, chk assign)
+      ELIF vk = sc exact AND NOT is ancestor (ve, ne) AND is ancestor (ne, ve) THEN
+        warn (at, "W-scope", "a value of scope " + sp scope (vk, ve) + " is assigned to a name of scope " + sp scope (nk, ne) + " (RR 5.2.1.2.b)");
+        need (at, chk assign)
+      ELIF nk = sc exact AND is ancestor (ve, ne) THEN SKIP   # the value is not newer, whether exact or at least #
+      ELSE need (at, chk assign)
+      FI;
+
+    PROC walk children = (INT n) VOID:
+      BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO walk (ch); ch := next OF nodes[ch] OD END;
+    PROC newest of children = (INT n, REF INT rk, REF INT re) VOID:
+      BEGIN rk := sc primal; re := 0; INT ch := first OF nodes[n];
+            WHILE ch /= 0 DO INT nk := 0, ne := 0; newest (rk, re, skind[ch], senv[ch], nk, ne); rk := nk; re := ne; ch := next OF nodes[ch] OD
+      END;
+
+    PROC declarations = (INT g) VOID:
+      BEGIN INT d := first OF nodes[g];
+            WHILE d /= 0 DO
+              NODE dn = nodes[d]; INT k = kind OF dn;
+              IF k = nk identity decl OR k = nk variable decl OR k = nk op decl THEN
+                INT u = first OF dn; INT declarer = next OF nodes[u];
+                INT di = decl of node[d];   # the declaration's own entry #
+                IF di > 0 THEN IF dstate[di] = 0 THEN dstate[di] := 1 FI FI;
+                IF kind OF nodes[u] /= nk omitted THEN walk (u) FI;
+                IF kind OF nodes[declarer] /= nk omitted THEN walk (declarer) FI;
+                IF k = nk variable decl THEN
+                  # the sample generator's name is local here (primal for HEAP); the initial value is assigned (RR 4.4.2.b) #
+                  BOOL heap = aux OF dn = gen heap;
+                  INT nk = (heap | sc primal | sc exact); INT ne = (heap | 0 | local env (env of node[d]));
+                  IF kind OF nodes[u] /= nk omitted THEN check assign (d, nk, ne, skind[u], senv[u], mode of unit[u]) FI;
+                  set (d, nk, ne);
+                  IF di > 0 THEN dsk[di] := nk; dse[di] := ne; dstate[di] := 2 FI
+                ELSE
+                  copy (d, u);
+                  IF di > 0 THEN dsk[di] := skind[u]; dse[di] := senv[u]; dstate[di] := 2 FI
+                FI
+              ELIF k = nk mode decl THEN walk children (d)
+              FI;
+              d := next OF dn
+            OD
+      END;
+
+    # the yields of a serial clause: the last unit and every unit before a completer #
+    PROC serial = (INT n) VOID:
+      BEGIN INT e := first OF nodes[n]; INT yk := sc primal, ye := 0; BOOL any := FALSE;
+            WHILE e /= 0 DO
+              INT k = kind OF nodes[e]; INT nx = next OF nodes[e];
+              IF k = nk declaration group THEN declarations (e)
+              ELIF k = nk label OR k = nk completer THEN SKIP
+              ELSE walk (e);
+                   IF (nx = 0 | TRUE | kind OF nodes[nx] = nk completer) THEN
+                     INT nk := 0, ne := 0; newest (yk, ye, skind[e], senv[e], nk, ne); yk := nk; ye := ne; any := TRUE
+                   FI
+              FI;
+              e := nx
+            OD;
+            IF NOT any THEN yk := sc primal FI;
+            # RR 3.2.2.a: the yield may not be newer than the environ the clause is elaborated in #
+            IF yk = sc exact AND is ancestor (n, ye) THEN
+              IF scoped (mode of unit[n]) THEN
+                warn (n, "W-scope", "the clause yields a value of scope " + sp scope (yk, ye) + ", local to it (RR 3.2.2.a)");
+                need (n, chk clause)
+              FI;
+              set (n, sc atleast, env parent[n])
+            ELIF (yk = sc atleast | is ancestor (n, ye) | yk = sc dynamic) THEN
+              IF scoped (mode of unit[n]) THEN need (n, chk clause) FI;
+              set (n, sc atleast, env parent[n])
+            ELSE set (n, yk, ye)
+            FI
+      END;
+
+    PROC routine text = (INT n) VOID:
+      BEGIN NODE nd = nodes[n]; INT np = aux OF nd; INT ch := first OF nd;
+            rt state[n] := 1; set (n, sc primal, 0);
+            IF rtn < 128 THEN rt stack[rtn +:= 1] := n FI;
+            FOR i TO np DO walk (first OF nodes[ch]); ch := next OF nodes[ch] OD;   # formal declarers #
+            INT result = ch; INT body = next OF nodes[ch]; walk (result); walk (body);
+            IF rtn > 0 THEN rtn -:= 1 FI;
+            # the yield: known when it is not local to the routine (RR 5.4.3.2 is then provable at every call) #
+            IF kind OF nodes[body] = nk hole THEN rt yield kind[n] := sc args; rt yield env[n] := 0
+            ELIF NOT scoped (mode of unit[body]) THEN rt yield kind[n] := sc primal; rt yield env[n] := 0
+            ELIF skind[body] = sc exact AND is ancestor (n, senv[body]) THEN
+              warn (n, "W-scope", "the routine yields a value of scope " + sp scope (skind[body], senv[body]) + ", local to it (RR 5.4.3.2)");
+              rt yield kind[n] := sc dynamic; rt yield env[n] := 0
+            ELIF (skind[body] = sc atleast | is ancestor (n, senv[body]) | skind[body] = sc dynamic) THEN
+              rt yield kind[n] := sc dynamic; rt yield env[n] := 0
+            ELSE rt yield kind[n] := skind[body]; rt yield env[n] := senv[body]
+            FI;
+            rt state[n] := 2
+            # the routine's own scope, its necessary environ, was accumulated by depend #
+      END;
+
+    PROC walk = (INT n) VOID:
+      IF n /= 0 THEN
+        NODE nd = nodes[n]; INT k = kind OF nd;
+        IF k = nk identifier THEN
+          INT d = binding[n]; depend (d);
+          IF d = 0 THEN set (n, sc primal, 0)
+          ELSE DECL dc = decls[d]; INT dn = node OF dc; INT dk = (dn = 0 | nk omitted | kind OF nodes[dn]);
+               IF kind OF dc = dk variable THEN
+                 IF (dk = nk variable decl | aux OF nodes[dn] = gen heap | FALSE) THEN set (n, sc primal, 0)
+                 ELSE set (n, sc exact, local env (decl env (d)))
+                 FI
+               ELIF kind OF dc = dk identity THEN
+                 IF dk = nk identity decl OR dk = nk op decl THEN
+                   IF dstate[d] = 2 THEN set (n, dsk[d], dse[d]) ELSE set (n, sc atleast, decl env (d)) FI
+                 ELIF dk = nk param THEN set (n, sc atleast, env of node[dn])
+                 ELIF dk = nk omitted THEN set (n, sc primal, 0)
+                 ELIF dk = nk conf alt THEN copy (n, dn)
+                 ELSE set (n, sc primal, 0)
+                 FI
+               ELSE set (n, sc primal, 0)
+               FI
+          FI;
+          coerced (n)
+        ELIF k = nk generator THEN
+          walk children (n);
+          set (n, (aux OF nd = gen heap | sc primal | sc exact), (aux OF nd = gen heap | 0 | local env (env of node[n])));
+          coerced (n)
+        ELIF k = nk routine text THEN routine text (n); coerced (n)
+        ELIF k = nk apply THEN
+          INT prim = first OF nd; walk children (n);
+          IF apply kind[n] = 1 THEN called (n, routine of primary (prim), next OF nodes[prim])
+          ELSE copy (n, prim); IF kind (mode of unit[prim]) /= mk ref THEN weaken (n) FI
+          FI;
+          coerced (n)
+        ELIF k = nk selection THEN
+          INT sec = first OF nd; walk (sec); copy (n, sec);
+          IF kind (mode of unit[sec]) /= mk ref THEN weaken (n) FI;
+          coerced (n)
+        ELIF k = nk cast THEN walk children (n); copy (n, next OF nodes[first OF nd]); coerced (n)
+        ELIF k = nk closed THEN walk (first OF nd); copy (n, first OF nd); coerced (n)
+        ELIF k = nk serial THEN serial (n); coerced (n)
+        ELIF k = nk choice THEN
+          INT enquiry = first OF nd; walk (enquiry);
+          INT part := next OF nodes[enquiry]; INT yk := sc primal, ye := 0;
+          WHILE part /= 0 DO
+            IF kind OF nodes[part] = nk serial THEN
+              # conformity alternatives take the united value of the enquiry #
+              INT alt := first OF nodes[part];
+              WHILE alt /= 0 DO IF kind OF nodes[alt] = nk conf alt THEN copy (alt, enquiry); weaken (alt) FI; alt := next OF nodes[alt] OD
+            FI;
+            walk (part);
+            INT nk := 0, ne := 0; newest (yk, ye, skind[part], senv[part], nk, ne); yk := nk; ye := ne;
+            part := next OF nodes[part]
+          OD;
+          set (n, yk, ye); coerced (n)
+        ELIF k = nk conf alt THEN
+          INT declarer = first OF nd; INT u = next OF nodes[declarer]; walk (u); copy (n, u)
+        ELIF k = nk collateral THEN
+          walk children (n);
+          IF aux OF nd = coll par THEN set (n, sc primal, 0)
+          ELSE INT yk := 0, ye := 0; newest of children (n, yk, ye); set (n, yk, ye) FI;
+          coerced (n)
+        ELIF k = nk assign THEN
+          INT dest = first OF nd; INT src = next OF nodes[dest]; walk (dest); walk (src);
+          check assign (n, skind[dest], senv[dest], skind[src], senv[src], mode of unit[src]);
+          copy (n, dest); coerced (n)
+        ELIF k = nk dyadic OR k = nk monadic THEN
+          walk children (n);
+          INT d = operator of[n]; depend (d);
+          IF d < 0 THEN
+            STRING op = symbols[sym OF nd]; INT l = first OF nd;
+            IF op = "AWAIT" OR op = "SNAPSHOT" THEN copy (n, l); weaken (n) ELSE set (n, sc primal, 0) FI
+          ELSE called (n, routine of decl (d), first OF nd)
+          FI;
+          coerced (n)
+        ELIF k = nk loop THEN walk children (n); set (n, sc primal, 0)
+        ELIF k = nk async THEN
+          set (n, sc primal, 0); IF rtn < 128 THEN rt stack[rtn +:= 1] := n FI;
+          walk children (n);
+          IF rtn > 0 THEN rtn -:= 1 FI;
+          IF scoped (mode of unit[first OF nd]) THEN need (n, chk publish) FI;   # Foundation 2.13.8 #
+          coerced (n)
+        ELIF k = nk access THEN
+          walk children (n); INT ch := first OF nd; INT last := 0;
+          WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk module name THEN last := ch FI; ch := next OF nodes[ch] OD;
+          IF last /= 0 THEN copy (n, last) FI; coerced (n)
+        ELIF k = nk declaration group THEN declarations (n)
+        ELIF k = nk module def THEN walk children (n)
+        ELIF k = nk jump THEN depend (binding[n]); set (n, sc primal, 0); coerced (n)
+        ELSE walk children (n); set (n, sc primal, 0); coerced (n)
+        FI
+      FI;
+
+    # ---- the units: a prelude's DEF range is older than the heap environ (RR 5.2.3.2.b), so its
+      declarations are primal for the program; the last unit is the program ---- #
+    [] UNIT units = units OF p;
+    FOR u TO UPB units DO
+      INT root = root OF units[u];
+      IF u = UPB units THEN place (root, 0)
+      ELSE env of node[root] := 0;
+           INT c := first OF nodes[root];
+           WHILE c /= 0 DO
+             IF kind OF nodes[c] = nk module def THEN
+               env of node[c] := 0; INT ch := first OF nodes[c];
+               WHILE ch /= 0 DO
+                 IF kind OF nodes[ch] = nk serial THEN env of node[ch] := 0; place children (ch, 0) ELSE place (ch, 0) FI;
+                 ch := next OF nodes[ch]
+               OD
+             ELSE place (c, 0)
+             FI;
+             c := next OF nodes[c]
+           OD
+      FI
+    OD;
+    FOR u TO UPB units DO walk (root OF units[u]) OD;
+    (skind, senv, env of node, env parent, env depth, env local, is env, checks, diags[1 : nd])
+  END;
+  SKIP
+FED

@@ -32,7 +32,7 @@ def main():
             if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
             if "fstropping=upper" not in head: flags.append("--supper")
         p = subprocess.run([a.tool] + flags + [path], capture_output=True, text=True, timeout=120)
-        failed = p.returncode != 0 or bool(p.stderr)
+        failed = p.returncode != 0 or any(": warning " not in l for l in p.stderr.splitlines())   # warnings are not failures #
         if "dg-error" in open(path, errors="replace").read():
             failed = p.returncode < 0 or p.returncode >= 128   # expected to be rejected; only a crash counts #
         if failed and not allowed(os.path.basename(path)):
