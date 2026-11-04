@@ -686,6 +686,9 @@ DEF
               IF kind = tk string denotation OR kind = tk char denotation THEN add child (result, hl, new node (nk string den, tok, sym, 0)); advance
               ELSE error (pos, "E-SYN-26", "symbol name expected in hole")
               FI
+            ELIF (k = tk bold tag AND gnu | symbols[sym] = "ASSERT" | FALSE) THEN
+              # ga68's ASSERT contract, accepted for the corpora #
+              advance; result := new node (nk assert, t, 0, 0); INT al := 0; add child (result, al, parse enclosed)
             ELIF is sizety (pos) THEN
               # sized denotation or a cast with a sized declarer #
               INT q = skip sizety (pos); INT kq = kind at (q);
@@ -698,9 +701,6 @@ DEF
             ELIF starts declarer (pos) THEN result := parse cast
             ELIF k = tk open OR k = tk begin OR k = tk if OR k = tk case OR k = tk par OR k = tk dpar OR k = tk for OR
                  k = tk from OR k = tk by OR k = tk to OR k = tk while OR k = tk do OR k = tk access THEN result := parse enclosed
-            ELIF (k = tk bold tag AND gnu | symbols[sym] = "ASSERT" | FALSE) THEN
-              # ga68's ASSERT contract, accepted for the corpora #
-              advance; result := new node (nk assert, t, 0, 0); INT al := 0; add child (result, al, parse enclosed)
             ELIF k = tk bold tag THEN
               error (pos, "E-SYN-27", "indicant " + symbols[sym] + " is not declared as a mode or an operator here");
               advance; result := new node (nk d indicant, t, sym at (pos - 1), 0);

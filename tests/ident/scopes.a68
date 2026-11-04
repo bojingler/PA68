@@ -1,0 +1,15 @@
+BEGIN
+  INT a := 1; REAL b = 2.0;
+  PROC f = (INT a, b) INT: a + b + outer;          # parameters hide a, b; outer is declared later #
+  INT outer = 10;
+  IF INT n = a; n > 0 THEN n ELSE outer FI;
+  FOR i FROM a TO 3 WHILE i < outer DO a := i OD;
+  MODE U = UNION (INT, REAL); U u := 1;
+  CASE u IN (INT k): a := k, (REAL r): b OUT SKIP ESAC;
+  (INT a = 5; a) + a;
+  OP + = (INT x, y) INT: x; INT c = 1 + 2 - a;
+  GOTO l; l: SKIP;
+  here; here: SKIP;
+  f (1, 2); g;                                       # g is undeclared #
+  BEGIN INT a = 7; INT a := 8 END                    # declared twice #
+END

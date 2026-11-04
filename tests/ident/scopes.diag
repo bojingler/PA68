@@ -1,0 +1,2 @@
+scopes.a68:13:13: error E-ID-2: identifier g is not declared
+scopes.a68:14:24: error E-ID-3: a is declared twice in the same range

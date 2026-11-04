@@ -15,8 +15,9 @@ S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
-BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes
-PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes
+BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident
+SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/driver
 
@@ -48,6 +49,8 @@ $(S0)/pa68parse.o: $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/compilation.o: $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 $(S0)/modes.o: $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 $(S0)/pa68modes.o: $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/ident.o: $(SEMA_DEPS)
+$(S0)/pa68ident.o: $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -59,8 +62,15 @@ $(S0)/pa68parse: $(S0)/pa68parse.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68modes: $(S0)/pa68modes.o $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68ident: $(S0)/pa68ident.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex check-boot check-syntax check-modes
+check: check-lex check-boot check-syntax check-modes check-ident
+
+check-ident: $(S0)/pa68ident
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68ident --ext .ident --flags "--prelude rt/prelude/standard.a68" tests/ident
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68ident --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ident/corpus-allow.txt
 
 check-modes: $(S0)/pa68modes
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68modes --ext .modes --flags "--prelude rt/prelude/standard.a68" tests/modes

@@ -1,0 +1,41 @@
+# GA68 - names of GNU Algol 68's POSIX and extended preludes, so that its test corpus
+  identifies; not part of PA/68 (gnu compatibility only). #
+MODULE GA68 =
+DEF
+  PUB INT stdin = NEST PA68 "stdin", stdout = NEST PA68 "stdout", stderr = NEST PA68 "stderr";
+  PUB BITS file o default = 2r0, file o rdwr = 2r1, file o rdonly = 2r10, file o wronly = 2r100, file o trunc = 2r1000;
+  PUB INT seekcur = 1, seekend = 2, seekset = 0;
+  PUB PROC errno = INT: NEST PA68 "errno", argc = INT: NEST PA68 "argc", argv = (INT i) STRING: NEST PA68 "argv",
+           strerror = (INT e) STRING: NEST PA68 "strerror", fopen = (STRING path, BITS mode) INT: NEST PA68 "fopen",
+           fcreate = (STRING path, BITS mode) INT: NEST PA68 "fcreate", fconnect = (STRING host, INT port) INT: NEST PA68 "fconnect",
+           fclose = (INT fd) INT: NEST PA68 "fclose", fsize = (INT fd) LONG LONG INT: NEST PA68 "fsize",
+           lseek = (INT fd, LONG LONG INT offset, INT whence) LONG LONG INT: NEST PA68 "lseek",
+           getchar = CHAR: NEST PA68 "getchar", putchar = (CHAR c) CHAR: NEST PA68 "putchar",
+           fgetc = (INT fd) CHAR: NEST PA68 "fgetc", fputc = (INT fd, CHAR c) CHAR: NEST PA68 "fputc",
+           gets = (INT n) REF STRING: NEST PA68 "gets", puts = (STRING s) VOID: NEST PA68 "puts",
+           fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets", fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
+           posix exit = (INT code) VOID: NEST PA68 "posix exit", perror = (STRING s) VOID: NEST PA68 "perror",
+           getenv = (STRING name) STRING: NEST PA68 "getenv";
+  PUB PROC log = (REAL x) REAL: NEST PA68 "log", long log = (LONG REAL x) LONG REAL: NEST PA68 "long log",
+           long long log = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "long long log";
+  PUB CHAR replacement char = NEST PA68 "replacement char";
+  PUB SHORT SHORT INT short short min int = NEST PA68 "shortshortmin int"; PUB SHORT SHORT REAL short short min real = NEST PA68 "shortshortmin real", short short infinity = NEST PA68 "shortshortinfinity", short short minus infinity = NEST PA68 "shortshortminus infinity";
+  PUB SHORT SHORT BITS short short max bits = NEST PA68 "shortshortmax bits";
+  PUB SHORT INT short min int = NEST PA68 "shortmin int"; PUB SHORT REAL short min real = NEST PA68 "shortmin real", short infinity = NEST PA68 "shortinfinity", short minus infinity = NEST PA68 "shortminus infinity";
+  PUB SHORT BITS short max bits = NEST PA68 "shortmax bits";
+  PUB INT min int = NEST PA68 "min int"; PUB REAL min real = NEST PA68 "min real", infinity = NEST PA68 "infinity", minus infinity = NEST PA68 "minus infinity";
+  PUB BITS max bits = NEST PA68 "max bits";
+  PUB LONG INT long min int = NEST PA68 "longmin int"; PUB LONG REAL long min real = NEST PA68 "longmin real", long infinity = NEST PA68 "longinfinity", long minus infinity = NEST PA68 "longminus infinity";
+  PUB LONG BITS long max bits = NEST PA68 "longmax bits";
+  PUB LONG LONG INT long long min int = NEST PA68 "longlongmin int"; PUB LONG LONG REAL long long min real = NEST PA68 "longlongmin real", long long infinity = NEST PA68 "longlonginfinity", long long minus infinity = NEST PA68 "longlongminus infinity";
+  PUB LONG LONG BITS long long max bits = NEST PA68 "longlongmax bits";
+  PUB INT word bits width = NEST PA68 "word bits width"; PUB LONG BITS word max bits = NEST PA68 "word max bits";
+  PUB PROC word log = (LONG REAL x) LONG REAL: NEST PA68 "word log";
+  PUB PROC word sin = (LONG REAL x) LONG REAL: NEST PA68 "word sin", word cos = (LONG REAL x) LONG REAL: NEST PA68 "word cos",
+           word tan = (LONG REAL x) LONG REAL: NEST PA68 "word tan", word ln = (LONG REAL x) LONG REAL: NEST PA68 "word ln",
+           word arcsin = (LONG REAL x) LONG REAL: NEST PA68 "word arcsin", word arccos = (LONG REAL x) LONG REAL: NEST PA68 "word arccos",
+           word arctan = (LONG REAL x) LONG REAL: NEST PA68 "word arctan", word sqrt = (LONG REAL x) LONG REAL: NEST PA68 "word sqrt",
+           word exp = (LONG REAL x) LONG REAL: NEST PA68 "word exp";
+  PUB PROC string to int = (STRING s) INT: NEST PA68 "string to int", string to real = (STRING s) REAL: NEST PA68 "string to real";
+  SKIP
+FED

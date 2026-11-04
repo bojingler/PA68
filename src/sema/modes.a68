@@ -67,8 +67,8 @@ DEF
   PUB PROC arity = (MODETABLE t, INT m) INT: count OF (modes OF t)[m];
   PUB PROC resolve = (MODETABLE t, INT m) INT:   # follow aliases #
     BEGIN INT r := m; INT steps := 0;
-          WHILE r /= 0 AND kind OF (modes OF t)[r] = mk alias AND steps < nm OF t DO r := first OF (modes OF t)[r]; steps +:= 1 OD;
-          (r = 0 OR kind OF (modes OF t)[r] = mk alias | error mode OF t | r)
+          WHILE (r /= 0 | kind OF (modes OF t)[r] = mk alias AND steps < nm OF t | FALSE) DO r := first OF (modes OF t)[r]; steps +:= 1 OD;
+          (r = 0 | error mode OF t |: kind OF (modes OF t)[r] = mk alias | error mode OF t | r)
     END;
   PUB PROC canonical = (MODETABLE t, INT m) INT: canon OF (modes OF t)[resolve (t, m)];
   PUB PROC equivalent = (MODETABLE t, INT a, INT b) BOOL: canonical (t, a) = canonical (t, b);

@@ -1,0 +1,50 @@
+# Identification sweep allowlist. Prefix patterns end with *.
+# Module tests import names from other modules; interface reading is not implemented yet.
+module*
+program-*
+include*
+snobol.a68   uses modules
+# deliberate syntax or lexical errors
+error-attr-format-token-1.a68
+error-compile-unknown-tag-1.a68
+error-def-1.a68
+error-loop-1.a68
+error-module-definition-1.a68
+error-module-definition-2.a68
+error-module-nested-access-1.a68
+error-module-ranges-1.a68
+error-nest-2.a68
+error-nest-3.a68
+error-nestable-comments-1.a68
+error-pragmat-1.a68
+error-pragmat-access-1.a68
+error-pragmat-access-2.a68
+error-radix-4.a68
+error-radix-5.a68
+error-radix-6.a68
+error-selector-1.a68
+error-string-break-1.a68
+error-string-break-2.a68
+error-string-break-3.a68
+error-string-break-4.a68
+error-string-break-6.a68
+error-string-break-7.a68
+error-string-break-8.a68
+error-stropping-keyword-1.a68
+error-stropping-keyword-2.a68
+error-supper-1.a68
+error-supper-3.a68
+error-supper-6.a68
+error-underscore-in-tag-1.a68
+error-upper-1.a68
+program-error-multiple-delaration-module-1.a68
+program-error-no-prio-1.a68
+program-error-outside-access-1.a68
+oper12.a68   the second operator line is the deliberately bad version
+# expected rejections (dg-error) that identification or modes correctly report
+idef10.a68           loop identifier is not visible in its own BY part
+mdeq01.a68           union of equivalent constituents
+mdeq03.a68           union of equivalent constituents
+mdeq06.a68           union of equivalent constituents
+malformed-mode-1.a68 ill-formed modes (RR 7.4)
+malformed-mode-2.a68 ill-formed mode (RR 7.4)

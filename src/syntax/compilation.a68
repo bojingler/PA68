@@ -40,10 +40,12 @@ DEF
     INT prelude def range := 0;
 
     FOR u TO n DO
-      LEXRESULT r = lex more (texts[u], options, symbols);
+      # preludes and modules are PA/68 text; only the last unit takes the given dialect options #
+      LEXOPTIONS unit options = (u < n | LEXOPTIONS (regime upper, TRUE, TRUE, FALSE) | options);
+      LEXRESULT r = lex more (texts[u], unit options, symbols);
       symbols := symbols OF r;
       SKELETONRESULT s = skeleton (tokens OF r, symbols);
-      PARSERESULT p = parse (tokens OF r, symbols, s, gnu OF options);
+      PARSERESULT p = parse (tokens OF r, symbols, s, gnu OF unit options);
       INT tb = ntok, nb = nnode, rb = nrange;
       INT tc = UPB tokens OF r, nc = UPB nodes OF p, rc = UPB ranges OF s;
       # tokens, match, range of #
