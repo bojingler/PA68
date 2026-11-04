@@ -1,0 +1,404 @@
+# MODES - the mode table: building modes from declarers, RR 7.3 equivalence by partition
+  refinement (the coarsest bisimulation, with unions as sets), RR 7.4 well-formedness
+  (every cycle through a yin head - REF, PROC, FUT - and a yang head - STRUCT, PROC with
+  parameters), the qualified modes of Foundation 2.13 and shareability (5.2) as a fixed
+  point.  All results are rows; modes are referred to by index. #
+
+MODULE MODES =
+ACCESS LEXER, SKELETON, PARSER
+DEF
+
+  # ---- mode entries ---- #
+  PUB MODE MODEENTRY = STRUCT (INT kind,      # mk ... #
+                               INT size,      # sizety: LONG +n, SHORT -n, 100 = ga68 WORD #
+                               INT first,     # first child in kids, or the alias target #
+                               INT count,     # number of children #
+                               INT flags,     # bit 1: FLEX row or PURE proc #
+                               INT canon,     # representative of the equivalence class #
+                               INT decl);     # declaring node of an indicant placeholder, else 0 #
+  PUB INT mk int = 1, mk real = 2, mk bool = 3, mk char = 4, mk bits = 5, mk bytes = 6, mk void = 7,
+          mk format = 8, mk file = 9, mk channel = 10,
+          mk ref = 11, mk row = 12, mk struct = 13, mk union = 14, mk proc = 15, mk fut = 16,
+          mk alias = 17,      # an indicant: first is the mode it stands for (0 while unresolved) #
+          mk error = 18;      # the mode of an erroneous declarer #
+  PUB MODE MODERESULT = STRUCT (FLEX [1 : 0] MODEENTRY modes,
+                                FLEX [1 : 0] INT kids, FLEX [1 : 0] INT kid syms,
+                                FLEX [1 : 0] INT mode of node,     # per parse node (declarers, mode declarations) #
+                                FLEX [1 : 0] BOOL well formed,     # per mode entry #
+                                FLEX [1 : 0] BOOL shareable,       # per mode entry #
+                                FLEX [1 : 0] DIAGNOSTIC diagnostics,
+                                INT int mode, INT real mode, INT bool mode, INT char mode, INT bits mode,
+                                INT void mode, INT string mode, INT compl mode);
+
+  PUB PROC build modes = ([] TOKEN toks, [] STRING symbols, SKELETONRESULT skel, PARSERESULT parsed) MODERESULT:
+  BEGIN
+    [] NODE nodes = nodes OF parsed; INT nn = UPB nodes;
+    [] INT range of = range of OF skel; [] RANGE ranges = ranges OF skel;
+
+    # ---- tables ---- #
+    FLEX [1 : 0] MODEENTRY modes; INT nm := 0;
+    FLEX [1 : 0] INT kids; FLEX [1 : 0] INT kid syms; INT nk := 0;
+    [1 : nn] INT mode of node; FOR q TO nn DO mode of node[q] := 0 OD;
+    FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
+
+    PROC new mode = (INT kind, INT size, INT first, INT count, INT flags) INT:
+      BEGIN IF nm = UPB modes THEN
+              [1 : 2 * UPB modes + 128] MODEENTRY bigger; bigger[1 : nm] := modes[1 : nm]; modes := bigger
+            FI;
+            modes[nm +:= 1] := (kind, size, first, count, flags, 0, 0); nm
+      END;
+    PROC add kid = (INT m, INT sym) VOID:
+      BEGIN IF nk = UPB kids THEN
+              [1 : 2 * UPB kids + 256] INT bigger; bigger[1 : nk] := kids[1 : nk]; kids := bigger;
+              [1 : 2 * UPB kid syms + 256] INT bigger2; bigger2[1 : nk] := kid syms[1 : nk]; kid syms := bigger2
+            FI;
+            nk +:= 1; kids[nk] := m; kid syms[nk] := sym
+      END;
+    PROC error = (INT node, STRING code, STRING message) VOID:
+      BEGIN IF nd = UPB diags THEN
+              [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger
+            FI;
+            TOKEN t = toks[(node > 0 | tok OF nodes[node] | 1)];
+            diags[nd +:= 1] := (severity error, line OF t, column OF t, code, message)
+      END;
+
+    # ---- standard modes ---- #
+    INT error mode = new mode (mk error, 0, 0, 0, 0);
+    INT int mode = new mode (mk int, 0, 0, 0, 0), real mode = new mode (mk real, 0, 0, 0, 0);
+    INT bool mode = new mode (mk bool, 0, 0, 0, 0), char mode = new mode (mk char, 0, 0, 0, 0);
+    INT bits mode = new mode (mk bits, 0, 0, 0, 0), bytes mode = new mode (mk bytes, 0, 0, 0, 0);
+    INT void mode = new mode (mk void, 0, 0, 0, 0);
+    INT format mode = new mode (mk format, 0, 0, 0, 0), file mode = new mode (mk file, 0, 0, 0, 0);
+    INT channel mode = new mode (mk channel, 0, 0, 0, 0);
+    # STRING = FLEX [] CHAR; COMPL = STRUCT (REAL re, im); SEMA = STRUCT (REF INT F) #
+    INT string mode = new mode (mk row, 0, nk + 1, 1, 1); add kid (char mode, 0);
+    PROC symbol = (STRING word) INT:   # index of a symbol, 0 when the program never spells it #
+      BEGIN INT found := 0; FOR s TO UPB symbols WHILE found = 0 DO IF symbols[s] = word THEN found := s FI OD; found END;
+    INT compl mode = new mode (mk struct, 0, nk + 1, 2, 0); add kid (real mode, symbol ("re")); add kid (real mode, symbol ("im"));
+    INT ref int = new mode (mk ref, 0, nk + 1, 1, 0); add kid (int mode, 0);
+    INT sema mode = new mode (mk struct, 0, nk + 1, 1, 0); add kid (ref int, symbol ("F"));
+    # sized primitives are created on demand and shared #
+    PROC sized = (INT base kind, INT size) INT:
+      BEGIN INT found := 0;
+            FOR m TO nm WHILE found = 0 DO
+              IF kind OF modes[m] = base kind AND size OF modes[m] = size THEN found := m FI
+            OD;
+            (found /= 0 | found | new mode (base kind, size, 0, 0, 0))
+      END;
+
+    # ---- declared mode indicants ---- #
+    # every MODE declaration gets a placeholder (an alias entry) found by (symbol, range) #
+    FLEX [1 : 0] INT decl sym, decl range, decl mode, decl node; INT ndecl := 0;
+    FOR q TO nn DO
+      IF kind OF nodes[q] = nk mode decl THEN
+        IF ndecl = UPB decl sym THEN
+          [1 : 2 * UPB decl sym + 64] INT b1, b2, b3, b4;
+          b1[1 : ndecl] := decl sym[1 : ndecl]; b2[1 : ndecl] := decl range[1 : ndecl];
+          b3[1 : ndecl] := decl mode[1 : ndecl]; b4[1 : ndecl] := decl node[1 : ndecl];
+          decl sym := b1; decl range := b2; decl mode := b3; decl node := b4
+        FI;
+        ndecl +:= 1;
+        INT m = new mode (mk alias, 0, 0, 0, 0); decl OF modes[m] := q;
+        decl sym[ndecl] := sym OF nodes[q]; decl range[ndecl] := range of[tok OF nodes[q]];
+        decl mode[ndecl] := m; decl node[ndecl] := q;
+        mode of node[q] := m
+      FI
+    OD;
+    PROC find declared = (INT sym, INT at tok) INT:   # mode index or 0 #
+      BEGIN INT found := 0; INT r := range of[at tok];
+            WHILE found = 0 AND r /= 0 DO
+              FOR d TO ndecl WHILE found = 0 DO
+                IF decl sym[d] = sym AND decl range[d] = r THEN found := decl mode[d] FI
+              OD;
+              r := parent OF ranges[r]
+            OD;
+            found
+      END;
+    PROC standard indicant = (STRING word) INT:
+      (word = "STRING" | string mode |: word = "COMPL" | compl mode |: word = "BITS" | bits mode
+       |: word = "BYTES" | bytes mode |: word = "SEMA" | sema mode |: word = "FILE" | file mode
+       |: word = "CHANNEL" | channel mode |: word = "FORMAT" | format mode | 0);
+
+    # ---- modes of declarer nodes ---- #
+    PROC mode of = (INT n) INT:
+      IF n = 0 THEN error mode
+      ELIF mode of node[n] /= 0 THEN mode of node[n]
+      ELSE NODE nd = nodes[n]; INT k = kind OF nd; INT result := error mode;
+           IF k = nk d int THEN result := sized (mk int, aux OF nd)
+           ELIF k = nk d real THEN result := sized (mk real, aux OF nd)
+           ELIF k = nk d bool THEN result := bool mode
+           ELIF k = nk d char THEN result := char mode
+           ELIF k = nk d void THEN result := void mode
+           ELIF k = nk d indicant THEN
+             INT m = find declared (sym OF nd, tok OF nd);
+             IF m /= 0 THEN
+               IF aux OF nd /= 0 THEN error (n, "E-MODE-101", "LONG or SHORT applies to no declared mode") FI;
+               result := m
+             ELSE INT s = standard indicant (symbols[sym OF nd]);
+                  IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared")
+                  ELIF aux OF nd = 0 THEN result := s
+                  ELIF s = bits mode THEN result := sized (mk bits, aux OF nd)
+                  ELIF s = bytes mode THEN result := sized (mk bytes, aux OF nd)
+                  ELIF s = compl mode THEN
+                    INT r = sized (mk real, aux OF nd);
+                    result := new mode (mk struct, 0, nk + 1, 2, 0); add kid (r, symbol ("re")); add kid (r, symbol ("im"))
+                  ELSE error (n, "E-MODE-101", "LONG or SHORT applies to no such mode")
+                  FI
+             FI
+           ELIF k = nk d ref THEN
+             INT c = mode of (first OF nd);
+             result := new mode (mk ref, 0, nk + 1, 1, 0); add kid (c, 0)
+           ELIF k = nk d fut THEN
+             INT c = mode of (first OF nd);
+             result := new mode (mk fut, 0, nk + 1, 1, 0); add kid (c, 0)
+           ELIF k = nk d row THEN
+             # children: bounds..., element declarer (last) #
+             INT last := first OF nd; WHILE next OF nodes[last] /= 0 DO last := next OF nodes[last] OD;
+             INT c = mode of (last);
+             result := new mode (mk row, 0, nk + 1, aux OF nd, sym OF nd); add kid (c, 0)
+           ELIF k = nk d struct THEN
+             # compute field modes first (they may allocate entries), then the struct #
+             INT count := 0; INT f := first OF nd;
+             WHILE f /= 0 DO VOID (mode of (first OF nodes[f])); count +:= 1; f := next OF nodes[f] OD;
+             result := new mode (mk struct, 0, nk + 1, count, 0);
+             f := first OF nd;
+             WHILE f /= 0 DO add kid (mode of node[first OF nodes[f]], sym OF nodes[f]); f := next OF nodes[f] OD
+           ELIF k = nk d union THEN
+             INT count := 0; INT c := first OF nd;
+             WHILE c /= 0 DO VOID (mode of (c)); count +:= 1; c := next OF nodes[c] OD;
+             result := new mode (mk union, 0, nk + 1, count, 0);
+             c := first OF nd;
+             WHILE c /= 0 DO add kid (mode of node[c], 0); c := next OF nodes[c] OD
+           ELIF k = nk d proc THEN
+             INT count := 0; INT c := first OF nd;
+             WHILE c /= 0 DO VOID (mode of (c)); count +:= 1; c := next OF nodes[c] OD;
+             result := new mode (mk proc, 0, nk + 1, count, sym OF nd);   # count includes the result #
+             c := first OF nd;
+             WHILE c /= 0 DO add kid (mode of node[c], 0); c := next OF nodes[c] OD
+           ELIF k = nk omitted THEN result := 0
+           FI;
+           mode of node[n] := result; result
+      FI;
+
+    # resolve every MODE declaration and every other declarer in the tree #
+    FOR d TO ndecl DO first OF modes[decl mode[d]] := mode of (first OF nodes[decl node[d]]) OD;
+    FOR q TO nn DO
+      INT k = kind OF nodes[q];
+      IF k >= nk d int AND k <= nk d fut AND mode of node[q] = 0 THEN VOID (mode of (q)) FI
+    OD;
+
+    # ---- aliases ---- #
+    PROC resolve = (INT m) INT:
+      BEGIN INT r := m; INT steps := 0;
+            WHILE kind OF modes[r] = mk alias AND steps < nm DO r := first OF modes[r]; steps +:= 1 OD;
+            (kind OF modes[r] = mk alias OR r = 0 | error mode | r)
+      END;
+    FOR d TO ndecl DO
+      IF resolve (decl mode[d]) = error mode AND first OF modes[decl mode[d]] /= error mode THEN
+        error (decl node[d], "E-MODE-102", "mode indication " + symbols[decl sym[d]] + " is defined only by itself")
+      FI
+    OD;
+    # flatten unions of unions and record the real children #
+    FOR m TO nm DO FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO kids[c] := resolve (kids[c]) OD OD;
+    [1 : nm] BOOL flattening; FOR m TO nm DO flattening[m] := FALSE OD;
+    PROC flatten union = (INT m) VOID:
+      IF flattening[m] THEN SKIP   # a union containing itself is ill formed; leave it #
+      ELSE flattening[m] := TRUE; BOOL nested := FALSE;
+            FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF kind OF modes[kids[c]] = mk union THEN nested := TRUE FI OD;
+            IF nested THEN
+              INT start = nk + 1; INT n := 0;
+              FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO
+                INT child = kids[c];
+                IF kind OF modes[child] = mk union AND NOT flattening[child] THEN
+                  flatten union (child);
+                  FOR cc FROM first OF modes[child] TO first OF modes[child] + count OF modes[child] - 1 DO add kid (kids[cc], 0); n +:= 1 OD
+                ELSE add kid (child, 0); n +:= 1
+                FI
+              OD;
+              first OF modes[m] := start; count OF modes[m] := n
+            FI;
+            flattening[m] := FALSE
+      FI;
+    FOR m TO nm DO IF kind OF modes[m] = mk union THEN flatten union (m) FI OD;
+
+    # ---- equivalence: partition refinement (RR 7.3) ---- #
+    [1 : nm] INT class; FOR m TO nm DO class[m] := (kind OF modes[m] = mk alias | 0 | m) OD;
+    # initial partition by head: kind, size, flags, count and selectors #
+    PROC head key = (INT m) STRING:
+      BEGIN STRING s := whole (kind OF modes[m], 0) + "/" + whole (size OF modes[m], 0) + "/" + whole (flags OF modes[m], 0)
+                        + "/" + whole (count OF modes[m], 0);
+            IF kind OF modes[m] = mk struct THEN
+              FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO s +:= "." + whole (kid syms[c], 0) OD
+            FI;
+            s
+      END;
+    # keys are interned per round; two entries with equal keys share a class #
+    PROC refine = (BOOL with children) INT:   # yields the number of classes #
+      BEGIN FLEX [1 : 0] STRING keys; INT nkeys := 0; [1 : nm] INT newclass;
+            FOR m TO nm DO
+              IF class[m] = 0 THEN newclass[m] := 0
+              ELSE STRING key := head key (m);
+                   IF with children THEN
+                     key +:= "/" + whole (class[m], 0);   # keep earlier splits #
+                     IF kind OF modes[m] = mk union THEN
+                       # children as a sorted set of classes #
+                       INT n = count OF modes[m]; [1 : (n > 0 | n | 1)] INT cs;
+                       FOR c TO n DO cs[c] := class[kids[first OF modes[m] + c - 1]] OD;
+                       FOR a TO n DO FOR b FROM a + 1 TO n DO IF cs[b] < cs[a] THEN INT t = cs[a]; cs[a] := cs[b]; cs[b] := t FI OD OD;
+                       INT prev := -1;
+                       FOR c TO n DO IF cs[c] /= prev THEN key +:= ":" + whole (cs[c], 0); prev := cs[c] FI OD
+                     ELSE
+                       FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO key +:= ":" + whole (class[kids[c]], 0) OD
+                     FI
+                   FI;
+                   INT found := 0;
+                   FOR q TO nkeys WHILE found = 0 DO IF keys[q] = key THEN found := q FI OD;
+                   IF found = 0 THEN
+                     IF nkeys = UPB keys THEN [1 : 2 * UPB keys + 64] STRING bigger; bigger[1 : nkeys] := keys[1 : nkeys]; keys := bigger FI;
+                     keys[nkeys +:= 1] := key; found := nkeys
+                   FI;
+                   newclass[m] := found
+              FI
+            OD;
+            FOR m TO nm DO class[m] := newclass[m] OD;
+            nkeys
+      END;
+    INT classes := refine (FALSE); BOOL stable := FALSE;
+    WHILE NOT stable DO INT c = refine (TRUE); stable := c = classes; classes := c OD;
+    # canonical representative: the lowest entry of each class #
+    [1 : classes + 1] INT representative; FOR c TO classes + 1 DO representative[c] := 0 OD;
+    FOR m TO nm DO IF class[m] /= 0 THEN IF representative[class[m]] = 0 THEN representative[class[m]] := m FI FI OD;
+    FOR m TO nm DO canon OF modes[m] := (class[m] = 0 | resolve (m) | representative[class[m]]) OD;
+    FOR m TO nm DO IF kind OF modes[m] = mk alias THEN canon OF modes[m] := canon OF modes[resolve (m)] FI OD;
+
+    # a union whose constituents are equivalent is no mode (RR 4.7) #
+    FOR m TO nm DO
+      IF kind OF modes[m] = mk union THEN
+        FOR a FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO
+          FOR b FROM a + 1 TO first OF modes[m] + count OF modes[m] - 1 DO
+            IF canon OF modes[kids[a]] = canon OF modes[kids[b]] AND kids[a] /= error mode THEN
+              error (0, "E-MODE-103", "a union has two equivalent constituents")
+            FI
+          OD
+        OD
+      FI
+    OD;
+
+    # ---- well-formedness (RR 7.4) ---- #
+    # yin: REF, PROC, FUT.  yang: STRUCT, PROC with parameters.  A cycle without a yin
+      head or without a yang head makes every mode on it ill formed. #
+    PROC yin = (INT m) BOOL: BEGIN INT k = kind OF modes[m]; k = mk ref OR k = mk proc OR k = mk fut END;
+    PROC yang = (INT m) BOOL: BEGIN INT k = kind OF modes[m]; k = mk struct OR (k = mk proc AND count OF modes[m] > 1) END;
+    [1 : nm] BOOL well formed; FOR m TO nm DO well formed[m] := TRUE OD;
+    # for each mode, search for a cycle back to it avoiding the excluded heads #
+    [1 : nm] INT mark;
+    PROC cycle avoiding = (INT start, BOOL avoid yin) BOOL:
+      BEGIN FOR m TO nm DO mark[m] := 0 OD;
+            PROC visit = (INT m) BOOL:   # yields true when start is reachable again #
+              IF m = start AND mark[m] = 1 THEN TRUE
+              ELIF mark[m] /= 0 THEN FALSE
+              ELIF (avoid yin | yin (m) | yang (m)) AND m /= start THEN mark[m] := 2; FALSE
+              ELSE mark[m] := 1; BOOL found := FALSE;
+                   FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 WHILE NOT found DO
+                     found := visit (kids[c])
+                   OD;
+                   found
+              FI;
+            IF (avoid yin | yin (start) | yang (start)) THEN FALSE ELSE visit (start) FI
+      END;
+    FOR m TO nm DO
+      IF kind OF modes[m] /= mk alias AND kind OF modes[m] /= mk error AND count OF modes[m] > 0 THEN
+        IF cycle avoiding (m, TRUE) OR cycle avoiding (m, FALSE) THEN well formed[m] := FALSE FI
+      FI
+    OD;
+    FOR d TO ndecl DO
+      INT m = resolve (decl mode[d]);
+      IF NOT well formed[m] THEN
+        error (decl node[d], "E-MODE-2", "mode " + symbols[decl sym[d]] + " is not well formed (RR 7.4)")
+      FI
+    OD;
+    FOR m TO nm DO IF kind OF modes[m] = mk alias THEN well formed[m] := well formed[resolve (m)] FI OD;
+
+    # ---- shareability (Foundation 5.2): the greatest fixed point ---- #
+    [1 : nm] BOOL shareable;
+    FOR m TO nm DO
+      INT k = kind OF modes[m];
+      shareable[m] := NOT (k = mk ref OR k = mk format OR k = mk file OR k = mk channel OR k = mk error OR
+                           (k = mk proc AND flags OF modes[m] = 0))
+    OD;
+    BOOL changed := TRUE;
+    WHILE changed DO
+      changed := FALSE;
+      FOR m TO nm DO
+        INT k = kind OF modes[m];
+        IF shareable[m] AND (k = mk struct OR k = mk row OR k = mk union OR k = mk fut) THEN
+          FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO
+            IF NOT shareable[kids[c]] THEN shareable[m] := FALSE; changed := TRUE FI
+          OD
+        FI
+      OD
+    OD;
+    FOR m TO nm DO
+      IF kind OF modes[m] = mk fut THEN
+        IF NOT shareable[kids[first OF modes[m]]] THEN error (0, "E-MODE-1", "FUT of a mode that is not shareable") FI;
+        IF kind OF modes[kids[first OF modes[m]]] = mk void THEN error (0, "E-EFF-8", "FUT VOID is prohibited") FI
+      FI
+    OD;
+    FOR m TO nm DO IF kind OF modes[m] = mk alias THEN shareable[m] := shareable[resolve (m)] FI OD;
+
+    (modes[1 : nm], kids[1 : nk], kid syms[1 : nk], mode of node, well formed, shareable, diags[1 : nd],
+     int mode, real mode, bool mode, char mode, bits mode, void mode, string mode, compl mode)
+  END;
+
+  # ---- canonical spelling: declaration independent; a back reference is a hash sign and the class number ---- #
+  PUB PROC spell = (MODERESULT r, [] STRING symbols, INT mode) STRING:
+  BEGIN [] MODEENTRY modes = modes OF r; [] INT kids = kids OF r, kid syms = kid syms OF r;
+        [1 : 64] INT path; INT depth := 0;
+        PROC sizety = (INT size) STRING:
+          (size = 100 | "WORD " |: size > 0 | "LONG " * size |: size < 0 | "SHORT " * (- size) | "");
+        PROC sp = (INT m0) STRING:
+          BEGIN INT m = canon OF modes[m0]; INT k = kind OF modes[m]; STRING s := "";
+                BOOL on path := FALSE; FOR q TO depth DO IF path[q] = m THEN on path := TRUE FI OD;
+                IF on path THEN s := "#" + whole (m, 0)
+                ELIF k = mk int THEN s := sizety (size OF modes[m]) + "INT"
+                ELIF k = mk real THEN s := sizety (size OF modes[m]) + "REAL"
+                ELIF k = mk bool THEN s := "BOOL" ELIF k = mk char THEN s := "CHAR"
+                ELIF k = mk bits THEN s := sizety (size OF modes[m]) + "BITS"
+                ELIF k = mk bytes THEN s := sizety (size OF modes[m]) + "BYTES"
+                ELIF k = mk void THEN s := "VOID" ELIF k = mk format THEN s := "FORMAT"
+                ELIF k = mk file THEN s := "FILE" ELIF k = mk channel THEN s := "CHANNEL"
+                ELIF k = mk error THEN s := "?"
+                ELSE
+                  IF depth < 64 THEN path[depth +:= 1] := m FI;
+                  INT f = first OF modes[m], n = count OF modes[m];
+                  IF k = mk ref THEN s := "REF " + sp (kids[f])
+                  ELIF k = mk fut THEN s := "FUT " + sp (kids[f])
+                  ELIF k = mk row THEN s := (flags OF modes[m] = 1 | "FLEX " | "") + "[" + "," * (n - 1) + "] " + sp (kids[f])
+                  ELIF k = mk struct THEN
+                    s := "STRUCT (";
+                    FOR c FROM f TO f + n - 1 DO
+                      s +:= (c > f | ", " | "") + sp (kids[c]) + " " + (kid syms[c] > 0 | symbols[kid syms[c]] | "?")
+                    OD;
+                    s +:= ")"
+                  ELIF k = mk union THEN
+                    s := "UNION (";
+                    FOR c FROM f TO f + n - 1 DO s +:= (c > f | ", " | "") + sp (kids[c]) OD;
+                    s +:= ")"
+                  ELIF k = mk proc THEN
+                    s := (flags OF modes[m] = 1 | "PURE PROC" | "PROC");
+                    IF n > 1 THEN
+                      s +:= " (";
+                      FOR c FROM f TO f + n - 2 DO s +:= (c > f | ", " | "") + sp (kids[c]) OD;
+                      s +:= ")"
+                    FI;
+                    s +:= " " + sp (kids[f + n - 1])
+                  FI;
+                  depth -:= 1
+                FI;
+                (depth >= 0 AND NOT on path AND k >= mk ref AND k <= mk fut | "" | "") + s
+          END;
+        sp (mode)
+  END;
+
+  SKIP
+FED

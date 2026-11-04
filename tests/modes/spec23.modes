@@ -1,0 +1,11 @@
+4:8 MODE A = REF #27  class 27  ILL-FORMED
+5:8 MODE P = PROC #28  class 28  ILL-FORMED
+6:8 MODE L = STRUCT (INT v, REF #30 next)  class 30
+7:8 MODE Q = PROC (REF #33) REF #33  class 33
+8:8 MODE F = FUT #34  class 34  ILL-FORMED  shareable
+9:8 MODE G = PURE PROC #35  class 35  ILL-FORMED  shareable
+10:8 MODE T = STRUCT (INT v, FUT #37 rest)  class 37  shareable
+11:8 MODE B = STRUCT (PROC #39 next)  class 39
+11:34 MODE C = PROC (#40) #40  class 40
+12:8 MODE D = [] #41  class 41  ILL-FORMED  shareable
+12:24 MODE E = UNION (INT, #42)  class 42  ILL-FORMED  shareable

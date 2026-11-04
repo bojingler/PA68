@@ -1,0 +1,14 @@
+# Traceability tests of Foundation 2.3 and 2.13.2 #
+PR profile extended PR
+BEGIN
+  MODE A = REF A;                        # ill-formed (RR 7.4) #
+  MODE P = PROC P;                       # ill-formed (RR 7.4) #
+  MODE L = STRUCT (INT v, REF L next);   # well-formed #
+  MODE Q = PROC (REF Q) REF Q;           # well-formed, although every cycle passes only through REF and PROC #
+  MODE F = FUT F;                        # ill-formed: E-MODE-2 #
+  MODE G = PURE PROC G;                  # ill-formed: E-MODE-2 #
+  MODE T = STRUCT (INT v, FUT T rest);   # well-formed #
+  MODE B = STRUCT (PROC B next), C = PROC (C) C;      # Report examples, well-formed #
+  MODE D = [1 : 10] D, E = UNION (INT, E);           # Report examples, not mode declarations #
+  SKIP
+END

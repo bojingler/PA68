@@ -1,0 +1,6 @@
+spec23.a68:4:8: error E-MODE-2: mode A is not well formed (RR 7.4)
+spec23.a68:5:8: error E-MODE-2: mode P is not well formed (RR 7.4)
+spec23.a68:8:8: error E-MODE-2: mode F is not well formed (RR 7.4)
+spec23.a68:9:8: error E-MODE-2: mode G is not well formed (RR 7.4)
+spec23.a68:12:8: error E-MODE-2: mode D is not well formed (RR 7.4)
+spec23.a68:12:24: error E-MODE-2: mode E is not well formed (RR 7.4)
