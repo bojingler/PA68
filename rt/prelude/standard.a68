@@ -3,7 +3,7 @@ MODULE STANDARD =
 DEF
   # ---- standard modes (RR 10.2.2); STRING, COMPL, BITS, BYTES, SEMA, FILE, CHANNEL, FORMAT are built in ---- #
   PUB MODE NUMBER = UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL);
-  PUB MODE SIMPLOUT = UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, COMPL, LONG COMPL, BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);
+  PUB MODE SIMPLOUT = UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, SHORT SHORT COMPL, SHORT COMPL, COMPL, LONG COMPL, LONG LONG COMPL, BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);
   PUB MODE SIMPLIN = UNION (REF SHORT SHORT INT, REF SHORT INT, REF INT, REF LONG INT, REF LONG LONG INT, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL, REF LONG REAL, REF LONG LONG REAL, REF SHORT SHORT BITS, REF SHORT BITS, REF BITS, REF LONG BITS, REF LONG LONG BITS, REF COMPL, REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);
 
   # ---- priorities (RR 10.2.3.0 and following) ---- #
@@ -38,31 +38,37 @@ DEF
   # SHORT SHORT INT #
   PUB OP + = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint plus", - = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint minus", * = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint times",
          / = (SHORT SHORT INT a, b) SHORT SHORT REAL: NEST PA68 "shortshortint div", % = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint over", %* = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint mod",
-         OVER = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint over", MOD = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint mod", ** = (SHORT SHORT INT a, INT b) SHORT SHORT INT: NEST PA68 "shortshortint pow",
+         ** = (SHORT SHORT INT a, INT b) SHORT SHORT INT: NEST PA68 "shortshortint pow", ^ = (SHORT SHORT INT a, INT b) SHORT SHORT INT: NEST PA68 "shortshortint pow",
          = = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint eq", /= = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint ne", < = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint lt",
          <= = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint le", > = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint gt", >= = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint ge",
-         EQ = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint eq", NE = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint ne", LT = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint lt",
-         LE = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint le", GT = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint gt", GE = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint ge",
          - = (SHORT SHORT INT a) SHORT SHORT INT: NEST PA68 "shortshortint neg", + = (SHORT SHORT INT a) SHORT SHORT INT: NEST PA68 "shortshortint id", ABS = (SHORT SHORT INT a) SHORT SHORT INT: NEST PA68 "shortshortint abs",
          SIGN = (SHORT SHORT INT a) INT: NEST PA68 "shortshortint sign", ODD = (SHORT SHORT INT a) BOOL: NEST PA68 "shortshortint odd", BIN = (SHORT SHORT INT a) SHORT SHORT BITS: NEST PA68 "shortshortint bin",
          +:= = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint plusab", -:= = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint minusab",
          *:= = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint timesab", %:= = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint overab",
-         %*:= = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint modab", PLUSAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint plusab",
-         MINUSAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint minusab", TIMESAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint timesab",
-         OVERAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint overab", MODAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint modab";
+         %*:= = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint modab";
   # SHORT SHORT REAL #
   PUB OP + = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal plus", - = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal minus", * = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal times",
-         / = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal div", ** = (SHORT SHORT REAL a, INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal pow",
+         / = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal div", ** = (SHORT SHORT REAL a, INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal pow", ^ = (SHORT SHORT REAL a, INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal pow",
+         ** = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal pow real", ^ = (SHORT SHORT REAL a, b) SHORT SHORT REAL: NEST PA68 "shortshortreal pow real",
          = = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal eq", /= = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal ne", < = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal lt",
          <= = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal le", > = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal gt", >= = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal ge",
-         EQ = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal eq", NE = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal ne", LT = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal lt",
-         LE = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal le", GT = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal gt", GE = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal ge",
          - = (SHORT SHORT REAL a) SHORT SHORT REAL: NEST PA68 "shortshortreal neg", + = (SHORT SHORT REAL a) SHORT SHORT REAL: NEST PA68 "shortshortreal id", ABS = (SHORT SHORT REAL a) SHORT SHORT REAL: NEST PA68 "shortshortreal abs",
          SIGN = (SHORT SHORT REAL a) INT: NEST PA68 "shortshortreal sign", ENTIER = (SHORT SHORT REAL a) SHORT SHORT INT: NEST PA68 "shortshortreal entier", ROUND = (SHORT SHORT REAL a) SHORT SHORT INT: NEST PA68 "shortshortreal round",
          +:= = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal plusab", -:= = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal minusab",
-         *:= = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal timesab", /:= = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal divab",
-         PLUSAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal plusab", MINUSAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal minusab",
-         TIMESAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal timesab", DIVAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal divab";
+         *:= = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal timesab", /:= = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal divab";
+  # mixed SHORT SHORT INT and SHORT SHORT REAL (RR 10.2.3.4) #
+  PUB OP + = (SHORT SHORT INT a, SHORT SHORT REAL b) SHORT SHORT REAL: NEST PA68 "shortshortint real plus", + = (SHORT SHORT REAL a, SHORT SHORT INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal int plus",
+         - = (SHORT SHORT INT a, SHORT SHORT REAL b) SHORT SHORT REAL: NEST PA68 "shortshortint real minus", - = (SHORT SHORT REAL a, SHORT SHORT INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal int minus",
+         * = (SHORT SHORT INT a, SHORT SHORT REAL b) SHORT SHORT REAL: NEST PA68 "shortshortint real times", * = (SHORT SHORT REAL a, SHORT SHORT INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal int times",
+         / = (SHORT SHORT INT a, SHORT SHORT REAL b) SHORT SHORT REAL: NEST PA68 "shortshortint real div", / = (SHORT SHORT REAL a, SHORT SHORT INT b) SHORT SHORT REAL: NEST PA68 "shortshortreal int div",
+         = = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real eq", = = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int eq",
+         /= = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real ne", /= = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int ne",
+         < = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real lt", < = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int lt",
+         <= = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real le", <= = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int le",
+         > = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real gt", > = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int gt",
+         >= = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real ge", >= = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int ge",
+         +:= = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int plusab", -:= = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int minusab",
+         *:= = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int timesab", /:= = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int divab";
   # SHORT SHORT BITS #
   PUB OP AND = (SHORT SHORT BITS a, b) SHORT SHORT BITS: NEST PA68 "shortshortbits and", OR = (SHORT SHORT BITS a, b) SHORT SHORT BITS: NEST PA68 "shortshortbits or", XOR = (SHORT SHORT BITS a, b) SHORT SHORT BITS: NEST PA68 "shortshortbits xor",
          NOT = (SHORT SHORT BITS a) SHORT SHORT BITS: NEST PA68 "shortshortbits not", = = (SHORT SHORT BITS a, b) BOOL: NEST PA68 "shortshortbits eq", /= = (SHORT SHORT BITS a, b) BOOL: NEST PA68 "shortshortbits ne",
@@ -70,9 +76,6 @@ DEF
          SHL = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits shl", SHR = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits shr", UP = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits shl",
          DOWN = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits shr", ELEM = (INT n, SHORT SHORT BITS a) BOOL: NEST PA68 "shortshortbits elem";
   PUB PROC short short bits pack = ([] BOOL a) SHORT SHORT BITS: NEST PA68 "shortshortbits pack";
-  PUB OP LENG = (LONG LONG INT a) SHORT SHORT INT: NEST PA68 "shortshortint leng", SHORTEN = (SHORT SHORT INT a) LONG LONG INT: NEST PA68 "shortshortint shorten",
-         LENG = (LONG LONG REAL a) SHORT SHORT REAL: NEST PA68 "shortshortreal leng", SHORTEN = (SHORT SHORT REAL a) LONG LONG REAL: NEST PA68 "shortshortreal shorten",
-         LENG = (LONG LONG BITS a) SHORT SHORT BITS: NEST PA68 "shortshortbits leng", SHORTEN = (SHORT SHORT BITS a) LONG LONG BITS: NEST PA68 "shortshortbits shorten";
   PUB PROC short short sqrt = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortsqrt", short short exp = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortexp", short short ln = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortln",
            short short cos = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortcos", short short arccos = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortarccos", short short sin = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortsin",
            short short arcsin = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortarcsin", short short tan = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshorttan", short short arctan = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortarctan";
@@ -80,31 +83,37 @@ DEF
   # SHORT INT #
   PUB OP + = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint plus", - = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint minus", * = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint times",
          / = (SHORT INT a, b) SHORT REAL: NEST PA68 "shortint div", % = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint over", %* = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint mod",
-         OVER = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint over", MOD = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint mod", ** = (SHORT INT a, INT b) SHORT INT: NEST PA68 "shortint pow",
+         ** = (SHORT INT a, INT b) SHORT INT: NEST PA68 "shortint pow", ^ = (SHORT INT a, INT b) SHORT INT: NEST PA68 "shortint pow",
          = = (SHORT INT a, b) BOOL: NEST PA68 "shortint eq", /= = (SHORT INT a, b) BOOL: NEST PA68 "shortint ne", < = (SHORT INT a, b) BOOL: NEST PA68 "shortint lt",
          <= = (SHORT INT a, b) BOOL: NEST PA68 "shortint le", > = (SHORT INT a, b) BOOL: NEST PA68 "shortint gt", >= = (SHORT INT a, b) BOOL: NEST PA68 "shortint ge",
-         EQ = (SHORT INT a, b) BOOL: NEST PA68 "shortint eq", NE = (SHORT INT a, b) BOOL: NEST PA68 "shortint ne", LT = (SHORT INT a, b) BOOL: NEST PA68 "shortint lt",
-         LE = (SHORT INT a, b) BOOL: NEST PA68 "shortint le", GT = (SHORT INT a, b) BOOL: NEST PA68 "shortint gt", GE = (SHORT INT a, b) BOOL: NEST PA68 "shortint ge",
          - = (SHORT INT a) SHORT INT: NEST PA68 "shortint neg", + = (SHORT INT a) SHORT INT: NEST PA68 "shortint id", ABS = (SHORT INT a) SHORT INT: NEST PA68 "shortint abs",
          SIGN = (SHORT INT a) INT: NEST PA68 "shortint sign", ODD = (SHORT INT a) BOOL: NEST PA68 "shortint odd", BIN = (SHORT INT a) SHORT BITS: NEST PA68 "shortint bin",
          +:= = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint plusab", -:= = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint minusab",
          *:= = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint timesab", %:= = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint overab",
-         %*:= = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint modab", PLUSAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint plusab",
-         MINUSAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint minusab", TIMESAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint timesab",
-         OVERAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint overab", MODAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint modab";
+         %*:= = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint modab";
   # SHORT REAL #
   PUB OP + = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal plus", - = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal minus", * = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal times",
-         / = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal div", ** = (SHORT REAL a, INT b) SHORT REAL: NEST PA68 "shortreal pow",
+         / = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal div", ** = (SHORT REAL a, INT b) SHORT REAL: NEST PA68 "shortreal pow", ^ = (SHORT REAL a, INT b) SHORT REAL: NEST PA68 "shortreal pow",
+         ** = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal pow real", ^ = (SHORT REAL a, b) SHORT REAL: NEST PA68 "shortreal pow real",
          = = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal eq", /= = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal ne", < = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal lt",
          <= = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal le", > = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal gt", >= = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal ge",
-         EQ = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal eq", NE = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal ne", LT = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal lt",
-         LE = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal le", GT = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal gt", GE = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal ge",
          - = (SHORT REAL a) SHORT REAL: NEST PA68 "shortreal neg", + = (SHORT REAL a) SHORT REAL: NEST PA68 "shortreal id", ABS = (SHORT REAL a) SHORT REAL: NEST PA68 "shortreal abs",
          SIGN = (SHORT REAL a) INT: NEST PA68 "shortreal sign", ENTIER = (SHORT REAL a) SHORT INT: NEST PA68 "shortreal entier", ROUND = (SHORT REAL a) SHORT INT: NEST PA68 "shortreal round",
          +:= = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal plusab", -:= = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal minusab",
-         *:= = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal timesab", /:= = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal divab",
-         PLUSAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal plusab", MINUSAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal minusab",
-         TIMESAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal timesab", DIVAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal divab";
+         *:= = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal timesab", /:= = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal divab";
+  # mixed SHORT INT and SHORT REAL (RR 10.2.3.4) #
+  PUB OP + = (SHORT INT a, SHORT REAL b) SHORT REAL: NEST PA68 "shortint real plus", + = (SHORT REAL a, SHORT INT b) SHORT REAL: NEST PA68 "shortreal int plus",
+         - = (SHORT INT a, SHORT REAL b) SHORT REAL: NEST PA68 "shortint real minus", - = (SHORT REAL a, SHORT INT b) SHORT REAL: NEST PA68 "shortreal int minus",
+         * = (SHORT INT a, SHORT REAL b) SHORT REAL: NEST PA68 "shortint real times", * = (SHORT REAL a, SHORT INT b) SHORT REAL: NEST PA68 "shortreal int times",
+         / = (SHORT INT a, SHORT REAL b) SHORT REAL: NEST PA68 "shortint real div", / = (SHORT REAL a, SHORT INT b) SHORT REAL: NEST PA68 "shortreal int div",
+         = = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real eq", = = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int eq",
+         /= = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real ne", /= = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int ne",
+         < = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real lt", < = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int lt",
+         <= = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real le", <= = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int le",
+         > = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real gt", > = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int gt",
+         >= = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real ge", >= = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int ge",
+         +:= = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int plusab", -:= = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int minusab",
+         *:= = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int timesab", /:= = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int divab";
   # SHORT BITS #
   PUB OP AND = (SHORT BITS a, b) SHORT BITS: NEST PA68 "shortbits and", OR = (SHORT BITS a, b) SHORT BITS: NEST PA68 "shortbits or", XOR = (SHORT BITS a, b) SHORT BITS: NEST PA68 "shortbits xor",
          NOT = (SHORT BITS a) SHORT BITS: NEST PA68 "shortbits not", = = (SHORT BITS a, b) BOOL: NEST PA68 "shortbits eq", /= = (SHORT BITS a, b) BOOL: NEST PA68 "shortbits ne",
@@ -122,31 +131,37 @@ DEF
   # INT #
   PUB OP + = (INT a, b) INT: NEST PA68 "int plus", - = (INT a, b) INT: NEST PA68 "int minus", * = (INT a, b) INT: NEST PA68 "int times",
          / = (INT a, b) REAL: NEST PA68 "int div", % = (INT a, b) INT: NEST PA68 "int over", %* = (INT a, b) INT: NEST PA68 "int mod",
-         OVER = (INT a, b) INT: NEST PA68 "int over", MOD = (INT a, b) INT: NEST PA68 "int mod", ** = (INT a, INT b) INT: NEST PA68 "int pow",
+         ** = (INT a, INT b) INT: NEST PA68 "int pow", ^ = (INT a, INT b) INT: NEST PA68 "int pow",
          = = (INT a, b) BOOL: NEST PA68 "int eq", /= = (INT a, b) BOOL: NEST PA68 "int ne", < = (INT a, b) BOOL: NEST PA68 "int lt",
          <= = (INT a, b) BOOL: NEST PA68 "int le", > = (INT a, b) BOOL: NEST PA68 "int gt", >= = (INT a, b) BOOL: NEST PA68 "int ge",
-         EQ = (INT a, b) BOOL: NEST PA68 "int eq", NE = (INT a, b) BOOL: NEST PA68 "int ne", LT = (INT a, b) BOOL: NEST PA68 "int lt",
-         LE = (INT a, b) BOOL: NEST PA68 "int le", GT = (INT a, b) BOOL: NEST PA68 "int gt", GE = (INT a, b) BOOL: NEST PA68 "int ge",
          - = (INT a) INT: NEST PA68 "int neg", + = (INT a) INT: NEST PA68 "int id", ABS = (INT a) INT: NEST PA68 "int abs",
          SIGN = (INT a) INT: NEST PA68 "int sign", ODD = (INT a) BOOL: NEST PA68 "int odd", BIN = (INT a) BITS: NEST PA68 "int bin",
          +:= = (REF INT a, INT b) REF INT: NEST PA68 "int plusab", -:= = (REF INT a, INT b) REF INT: NEST PA68 "int minusab",
          *:= = (REF INT a, INT b) REF INT: NEST PA68 "int timesab", %:= = (REF INT a, INT b) REF INT: NEST PA68 "int overab",
-         %*:= = (REF INT a, INT b) REF INT: NEST PA68 "int modab", PLUSAB = (REF INT a, INT b) REF INT: NEST PA68 "int plusab",
-         MINUSAB = (REF INT a, INT b) REF INT: NEST PA68 "int minusab", TIMESAB = (REF INT a, INT b) REF INT: NEST PA68 "int timesab",
-         OVERAB = (REF INT a, INT b) REF INT: NEST PA68 "int overab", MODAB = (REF INT a, INT b) REF INT: NEST PA68 "int modab";
+         %*:= = (REF INT a, INT b) REF INT: NEST PA68 "int modab";
   # REAL #
   PUB OP + = (REAL a, b) REAL: NEST PA68 "real plus", - = (REAL a, b) REAL: NEST PA68 "real minus", * = (REAL a, b) REAL: NEST PA68 "real times",
-         / = (REAL a, b) REAL: NEST PA68 "real div", ** = (REAL a, INT b) REAL: NEST PA68 "real pow",
+         / = (REAL a, b) REAL: NEST PA68 "real div", ** = (REAL a, INT b) REAL: NEST PA68 "real pow", ^ = (REAL a, INT b) REAL: NEST PA68 "real pow",
+         ** = (REAL a, b) REAL: NEST PA68 "real pow real", ^ = (REAL a, b) REAL: NEST PA68 "real pow real",
          = = (REAL a, b) BOOL: NEST PA68 "real eq", /= = (REAL a, b) BOOL: NEST PA68 "real ne", < = (REAL a, b) BOOL: NEST PA68 "real lt",
          <= = (REAL a, b) BOOL: NEST PA68 "real le", > = (REAL a, b) BOOL: NEST PA68 "real gt", >= = (REAL a, b) BOOL: NEST PA68 "real ge",
-         EQ = (REAL a, b) BOOL: NEST PA68 "real eq", NE = (REAL a, b) BOOL: NEST PA68 "real ne", LT = (REAL a, b) BOOL: NEST PA68 "real lt",
-         LE = (REAL a, b) BOOL: NEST PA68 "real le", GT = (REAL a, b) BOOL: NEST PA68 "real gt", GE = (REAL a, b) BOOL: NEST PA68 "real ge",
          - = (REAL a) REAL: NEST PA68 "real neg", + = (REAL a) REAL: NEST PA68 "real id", ABS = (REAL a) REAL: NEST PA68 "real abs",
          SIGN = (REAL a) INT: NEST PA68 "real sign", ENTIER = (REAL a) INT: NEST PA68 "real entier", ROUND = (REAL a) INT: NEST PA68 "real round",
          +:= = (REF REAL a, REAL b) REF REAL: NEST PA68 "real plusab", -:= = (REF REAL a, REAL b) REF REAL: NEST PA68 "real minusab",
-         *:= = (REF REAL a, REAL b) REF REAL: NEST PA68 "real timesab", /:= = (REF REAL a, REAL b) REF REAL: NEST PA68 "real divab",
-         PLUSAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real plusab", MINUSAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real minusab",
-         TIMESAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real timesab", DIVAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real divab";
+         *:= = (REF REAL a, REAL b) REF REAL: NEST PA68 "real timesab", /:= = (REF REAL a, REAL b) REF REAL: NEST PA68 "real divab";
+  # mixed INT and REAL (RR 10.2.3.4) #
+  PUB OP + = (INT a, REAL b) REAL: NEST PA68 "int real plus", + = (REAL a, INT b) REAL: NEST PA68 "real int plus",
+         - = (INT a, REAL b) REAL: NEST PA68 "int real minus", - = (REAL a, INT b) REAL: NEST PA68 "real int minus",
+         * = (INT a, REAL b) REAL: NEST PA68 "int real times", * = (REAL a, INT b) REAL: NEST PA68 "real int times",
+         / = (INT a, REAL b) REAL: NEST PA68 "int real div", / = (REAL a, INT b) REAL: NEST PA68 "real int div",
+         = = (INT a, REAL b) BOOL: NEST PA68 "int real eq", = = (REAL a, INT b) BOOL: NEST PA68 "real int eq",
+         /= = (INT a, REAL b) BOOL: NEST PA68 "int real ne", /= = (REAL a, INT b) BOOL: NEST PA68 "real int ne",
+         < = (INT a, REAL b) BOOL: NEST PA68 "int real lt", < = (REAL a, INT b) BOOL: NEST PA68 "real int lt",
+         <= = (INT a, REAL b) BOOL: NEST PA68 "int real le", <= = (REAL a, INT b) BOOL: NEST PA68 "real int le",
+         > = (INT a, REAL b) BOOL: NEST PA68 "int real gt", > = (REAL a, INT b) BOOL: NEST PA68 "real int gt",
+         >= = (INT a, REAL b) BOOL: NEST PA68 "int real ge", >= = (REAL a, INT b) BOOL: NEST PA68 "real int ge",
+         +:= = (REF REAL a, INT b) REF REAL: NEST PA68 "real int plusab", -:= = (REF REAL a, INT b) REF REAL: NEST PA68 "real int minusab",
+         *:= = (REF REAL a, INT b) REF REAL: NEST PA68 "real int timesab", /:= = (REF REAL a, INT b) REF REAL: NEST PA68 "real int divab";
   # BITS #
   PUB OP AND = (BITS a, b) BITS: NEST PA68 "bits and", OR = (BITS a, b) BITS: NEST PA68 "bits or", XOR = (BITS a, b) BITS: NEST PA68 "bits xor",
          NOT = (BITS a) BITS: NEST PA68 "bits not", = = (BITS a, b) BOOL: NEST PA68 "bits eq", /= = (BITS a, b) BOOL: NEST PA68 "bits ne",
@@ -154,6 +169,9 @@ DEF
          SHL = (BITS a, INT n) BITS: NEST PA68 "bits shl", SHR = (BITS a, INT n) BITS: NEST PA68 "bits shr", UP = (BITS a, INT n) BITS: NEST PA68 "bits shl",
          DOWN = (BITS a, INT n) BITS: NEST PA68 "bits shr", ELEM = (INT n, BITS a) BOOL: NEST PA68 "bits elem";
   PUB PROC bits pack = ([] BOOL a) BITS: NEST PA68 "bits pack";
+  PUB OP LENG = (SHORT INT a) INT: NEST PA68 "int leng", SHORTEN = (INT a) SHORT INT: NEST PA68 "int shorten",
+         LENG = (SHORT REAL a) REAL: NEST PA68 "real leng", SHORTEN = (REAL a) SHORT REAL: NEST PA68 "real shorten",
+         LENG = (SHORT BITS a) BITS: NEST PA68 "bits leng", SHORTEN = (BITS a) SHORT BITS: NEST PA68 "bits shorten";
   PUB PROC sqrt = (REAL x) REAL: NEST PA68 "sqrt", exp = (REAL x) REAL: NEST PA68 "exp", ln = (REAL x) REAL: NEST PA68 "ln",
            cos = (REAL x) REAL: NEST PA68 "cos", arccos = (REAL x) REAL: NEST PA68 "arccos", sin = (REAL x) REAL: NEST PA68 "sin",
            arcsin = (REAL x) REAL: NEST PA68 "arcsin", tan = (REAL x) REAL: NEST PA68 "tan", arctan = (REAL x) REAL: NEST PA68 "arctan";
@@ -161,31 +179,37 @@ DEF
   # LONG INT #
   PUB OP + = (LONG INT a, b) LONG INT: NEST PA68 "longint plus", - = (LONG INT a, b) LONG INT: NEST PA68 "longint minus", * = (LONG INT a, b) LONG INT: NEST PA68 "longint times",
          / = (LONG INT a, b) LONG REAL: NEST PA68 "longint div", % = (LONG INT a, b) LONG INT: NEST PA68 "longint over", %* = (LONG INT a, b) LONG INT: NEST PA68 "longint mod",
-         OVER = (LONG INT a, b) LONG INT: NEST PA68 "longint over", MOD = (LONG INT a, b) LONG INT: NEST PA68 "longint mod", ** = (LONG INT a, INT b) LONG INT: NEST PA68 "longint pow",
+         ** = (LONG INT a, INT b) LONG INT: NEST PA68 "longint pow", ^ = (LONG INT a, INT b) LONG INT: NEST PA68 "longint pow",
          = = (LONG INT a, b) BOOL: NEST PA68 "longint eq", /= = (LONG INT a, b) BOOL: NEST PA68 "longint ne", < = (LONG INT a, b) BOOL: NEST PA68 "longint lt",
          <= = (LONG INT a, b) BOOL: NEST PA68 "longint le", > = (LONG INT a, b) BOOL: NEST PA68 "longint gt", >= = (LONG INT a, b) BOOL: NEST PA68 "longint ge",
-         EQ = (LONG INT a, b) BOOL: NEST PA68 "longint eq", NE = (LONG INT a, b) BOOL: NEST PA68 "longint ne", LT = (LONG INT a, b) BOOL: NEST PA68 "longint lt",
-         LE = (LONG INT a, b) BOOL: NEST PA68 "longint le", GT = (LONG INT a, b) BOOL: NEST PA68 "longint gt", GE = (LONG INT a, b) BOOL: NEST PA68 "longint ge",
          - = (LONG INT a) LONG INT: NEST PA68 "longint neg", + = (LONG INT a) LONG INT: NEST PA68 "longint id", ABS = (LONG INT a) LONG INT: NEST PA68 "longint abs",
          SIGN = (LONG INT a) INT: NEST PA68 "longint sign", ODD = (LONG INT a) BOOL: NEST PA68 "longint odd", BIN = (LONG INT a) LONG BITS: NEST PA68 "longint bin",
          +:= = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint plusab", -:= = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint minusab",
          *:= = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint timesab", %:= = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint overab",
-         %*:= = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint modab", PLUSAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint plusab",
-         MINUSAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint minusab", TIMESAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint timesab",
-         OVERAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint overab", MODAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint modab";
+         %*:= = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint modab";
   # LONG REAL #
   PUB OP + = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal plus", - = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal minus", * = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal times",
-         / = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal div", ** = (LONG REAL a, INT b) LONG REAL: NEST PA68 "longreal pow",
+         / = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal div", ** = (LONG REAL a, INT b) LONG REAL: NEST PA68 "longreal pow", ^ = (LONG REAL a, INT b) LONG REAL: NEST PA68 "longreal pow",
+         ** = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal pow real", ^ = (LONG REAL a, b) LONG REAL: NEST PA68 "longreal pow real",
          = = (LONG REAL a, b) BOOL: NEST PA68 "longreal eq", /= = (LONG REAL a, b) BOOL: NEST PA68 "longreal ne", < = (LONG REAL a, b) BOOL: NEST PA68 "longreal lt",
          <= = (LONG REAL a, b) BOOL: NEST PA68 "longreal le", > = (LONG REAL a, b) BOOL: NEST PA68 "longreal gt", >= = (LONG REAL a, b) BOOL: NEST PA68 "longreal ge",
-         EQ = (LONG REAL a, b) BOOL: NEST PA68 "longreal eq", NE = (LONG REAL a, b) BOOL: NEST PA68 "longreal ne", LT = (LONG REAL a, b) BOOL: NEST PA68 "longreal lt",
-         LE = (LONG REAL a, b) BOOL: NEST PA68 "longreal le", GT = (LONG REAL a, b) BOOL: NEST PA68 "longreal gt", GE = (LONG REAL a, b) BOOL: NEST PA68 "longreal ge",
          - = (LONG REAL a) LONG REAL: NEST PA68 "longreal neg", + = (LONG REAL a) LONG REAL: NEST PA68 "longreal id", ABS = (LONG REAL a) LONG REAL: NEST PA68 "longreal abs",
          SIGN = (LONG REAL a) INT: NEST PA68 "longreal sign", ENTIER = (LONG REAL a) LONG INT: NEST PA68 "longreal entier", ROUND = (LONG REAL a) LONG INT: NEST PA68 "longreal round",
          +:= = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal plusab", -:= = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal minusab",
-         *:= = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal timesab", /:= = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal divab",
-         PLUSAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal plusab", MINUSAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal minusab",
-         TIMESAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal timesab", DIVAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal divab";
+         *:= = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal timesab", /:= = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal divab";
+  # mixed LONG INT and LONG REAL (RR 10.2.3.4) #
+  PUB OP + = (LONG INT a, LONG REAL b) LONG REAL: NEST PA68 "longint real plus", + = (LONG REAL a, LONG INT b) LONG REAL: NEST PA68 "longreal int plus",
+         - = (LONG INT a, LONG REAL b) LONG REAL: NEST PA68 "longint real minus", - = (LONG REAL a, LONG INT b) LONG REAL: NEST PA68 "longreal int minus",
+         * = (LONG INT a, LONG REAL b) LONG REAL: NEST PA68 "longint real times", * = (LONG REAL a, LONG INT b) LONG REAL: NEST PA68 "longreal int times",
+         / = (LONG INT a, LONG REAL b) LONG REAL: NEST PA68 "longint real div", / = (LONG REAL a, LONG INT b) LONG REAL: NEST PA68 "longreal int div",
+         = = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real eq", = = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int eq",
+         /= = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real ne", /= = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int ne",
+         < = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real lt", < = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int lt",
+         <= = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real le", <= = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int le",
+         > = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real gt", > = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int gt",
+         >= = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real ge", >= = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int ge",
+         +:= = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int plusab", -:= = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int minusab",
+         *:= = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int timesab", /:= = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int divab";
   # LONG BITS #
   PUB OP AND = (LONG BITS a, b) LONG BITS: NEST PA68 "longbits and", OR = (LONG BITS a, b) LONG BITS: NEST PA68 "longbits or", XOR = (LONG BITS a, b) LONG BITS: NEST PA68 "longbits xor",
          NOT = (LONG BITS a) LONG BITS: NEST PA68 "longbits not", = = (LONG BITS a, b) BOOL: NEST PA68 "longbits eq", /= = (LONG BITS a, b) BOOL: NEST PA68 "longbits ne",
@@ -203,31 +227,37 @@ DEF
   # LONG LONG INT #
   PUB OP + = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint plus", - = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint minus", * = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint times",
          / = (LONG LONG INT a, b) LONG LONG REAL: NEST PA68 "longlongint div", % = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint over", %* = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint mod",
-         OVER = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint over", MOD = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint mod", ** = (LONG LONG INT a, INT b) LONG LONG INT: NEST PA68 "longlongint pow",
+         ** = (LONG LONG INT a, INT b) LONG LONG INT: NEST PA68 "longlongint pow", ^ = (LONG LONG INT a, INT b) LONG LONG INT: NEST PA68 "longlongint pow",
          = = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint eq", /= = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint ne", < = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint lt",
          <= = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint le", > = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint gt", >= = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint ge",
-         EQ = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint eq", NE = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint ne", LT = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint lt",
-         LE = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint le", GT = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint gt", GE = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint ge",
          - = (LONG LONG INT a) LONG LONG INT: NEST PA68 "longlongint neg", + = (LONG LONG INT a) LONG LONG INT: NEST PA68 "longlongint id", ABS = (LONG LONG INT a) LONG LONG INT: NEST PA68 "longlongint abs",
          SIGN = (LONG LONG INT a) INT: NEST PA68 "longlongint sign", ODD = (LONG LONG INT a) BOOL: NEST PA68 "longlongint odd", BIN = (LONG LONG INT a) LONG LONG BITS: NEST PA68 "longlongint bin",
          +:= = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint plusab", -:= = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint minusab",
          *:= = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint timesab", %:= = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint overab",
-         %*:= = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint modab", PLUSAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint plusab",
-         MINUSAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint minusab", TIMESAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint timesab",
-         OVERAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint overab", MODAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint modab";
+         %*:= = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint modab";
   # LONG LONG REAL #
   PUB OP + = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal plus", - = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal minus", * = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal times",
-         / = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal div", ** = (LONG LONG REAL a, INT b) LONG LONG REAL: NEST PA68 "longlongreal pow",
+         / = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal div", ** = (LONG LONG REAL a, INT b) LONG LONG REAL: NEST PA68 "longlongreal pow", ^ = (LONG LONG REAL a, INT b) LONG LONG REAL: NEST PA68 "longlongreal pow",
+         ** = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal pow real", ^ = (LONG LONG REAL a, b) LONG LONG REAL: NEST PA68 "longlongreal pow real",
          = = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal eq", /= = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal ne", < = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal lt",
          <= = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal le", > = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal gt", >= = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal ge",
-         EQ = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal eq", NE = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal ne", LT = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal lt",
-         LE = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal le", GT = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal gt", GE = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal ge",
          - = (LONG LONG REAL a) LONG LONG REAL: NEST PA68 "longlongreal neg", + = (LONG LONG REAL a) LONG LONG REAL: NEST PA68 "longlongreal id", ABS = (LONG LONG REAL a) LONG LONG REAL: NEST PA68 "longlongreal abs",
          SIGN = (LONG LONG REAL a) INT: NEST PA68 "longlongreal sign", ENTIER = (LONG LONG REAL a) LONG LONG INT: NEST PA68 "longlongreal entier", ROUND = (LONG LONG REAL a) LONG LONG INT: NEST PA68 "longlongreal round",
          +:= = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal plusab", -:= = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal minusab",
-         *:= = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal timesab", /:= = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal divab",
-         PLUSAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal plusab", MINUSAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal minusab",
-         TIMESAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal timesab", DIVAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal divab";
+         *:= = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal timesab", /:= = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal divab";
+  # mixed LONG LONG INT and LONG LONG REAL (RR 10.2.3.4) #
+  PUB OP + = (LONG LONG INT a, LONG LONG REAL b) LONG LONG REAL: NEST PA68 "longlongint real plus", + = (LONG LONG REAL a, LONG LONG INT b) LONG LONG REAL: NEST PA68 "longlongreal int plus",
+         - = (LONG LONG INT a, LONG LONG REAL b) LONG LONG REAL: NEST PA68 "longlongint real minus", - = (LONG LONG REAL a, LONG LONG INT b) LONG LONG REAL: NEST PA68 "longlongreal int minus",
+         * = (LONG LONG INT a, LONG LONG REAL b) LONG LONG REAL: NEST PA68 "longlongint real times", * = (LONG LONG REAL a, LONG LONG INT b) LONG LONG REAL: NEST PA68 "longlongreal int times",
+         / = (LONG LONG INT a, LONG LONG REAL b) LONG LONG REAL: NEST PA68 "longlongint real div", / = (LONG LONG REAL a, LONG LONG INT b) LONG LONG REAL: NEST PA68 "longlongreal int div",
+         = = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real eq", = = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int eq",
+         /= = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real ne", /= = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int ne",
+         < = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real lt", < = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int lt",
+         <= = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real le", <= = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int le",
+         > = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real gt", > = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int gt",
+         >= = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real ge", >= = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int ge",
+         +:= = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int plusab", -:= = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int minusab",
+         *:= = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int timesab", /:= = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int divab";
   # LONG LONG BITS #
   PUB OP AND = (LONG LONG BITS a, b) LONG LONG BITS: NEST PA68 "longlongbits and", OR = (LONG LONG BITS a, b) LONG LONG BITS: NEST PA68 "longlongbits or", XOR = (LONG LONG BITS a, b) LONG LONG BITS: NEST PA68 "longlongbits xor",
          NOT = (LONG LONG BITS a) LONG LONG BITS: NEST PA68 "longlongbits not", = = (LONG LONG BITS a, b) BOOL: NEST PA68 "longlongbits eq", /= = (LONG LONG BITS a, b) BOOL: NEST PA68 "longlongbits ne",
@@ -243,13 +273,77 @@ DEF
            long long arcsin = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarcsin", long long tan = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongtan", long long arctan = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarctan";
   PUB PROC long long random = LONG LONG REAL: NEST PA68 "longlongrandom";
   # COMPL (RR 10.2.3.7) #
+  PUB OP + = (SHORT SHORT COMPL a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl plus", - = (SHORT SHORT COMPL a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl minus", * = (SHORT SHORT COMPL a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl times",
+         / = (SHORT SHORT COMPL a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl div", = = (SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortcompl eq", /= = (SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortcompl ne",
+         - = (SHORT SHORT COMPL a) SHORT SHORT COMPL: NEST PA68 "shortshortcompl neg", + = (SHORT SHORT COMPL a) SHORT SHORT COMPL: NEST PA68 "shortshortcompl id", ABS = (SHORT SHORT COMPL a) SHORT SHORT REAL: NEST PA68 "shortshortcompl abs",
+         RE = (SHORT SHORT COMPL a) SHORT SHORT REAL: NEST PA68 "shortshortcompl re", IM = (SHORT SHORT COMPL a) SHORT SHORT REAL: NEST PA68 "shortshortcompl im", CONJ = (SHORT SHORT COMPL a) SHORT SHORT COMPL: NEST PA68 "shortshortcompl conj",
+         ARG = (SHORT SHORT COMPL a) SHORT SHORT REAL: NEST PA68 "shortshortcompl arg", I = (SHORT SHORT REAL a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl i", +* = (SHORT SHORT REAL a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl i",
+         I = (SHORT SHORT INT a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl i", +* = (SHORT SHORT INT a, b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl i", ** = (SHORT SHORT COMPL a, INT b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl pow",
+  PUB OP + = (SHORT SHORT COMPL a, SHORT SHORT REAL b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl real plus", + = (SHORT SHORT REAL a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortreal compl plus",
+         + = (SHORT SHORT COMPL a, SHORT SHORT INT b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl int plus", + = (SHORT SHORT INT a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortint compl plus";
+  PUB OP - = (SHORT SHORT COMPL a, SHORT SHORT REAL b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl real minus", - = (SHORT SHORT REAL a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortreal compl minus",
+         - = (SHORT SHORT COMPL a, SHORT SHORT INT b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl int minus", - = (SHORT SHORT INT a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortint compl minus";
+  PUB OP * = (SHORT SHORT COMPL a, SHORT SHORT REAL b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl real times", * = (SHORT SHORT REAL a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortreal compl times",
+         * = (SHORT SHORT COMPL a, SHORT SHORT INT b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl int times", * = (SHORT SHORT INT a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortint compl times";
+  PUB OP / = (SHORT SHORT COMPL a, SHORT SHORT REAL b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl real div", / = (SHORT SHORT REAL a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortreal compl div",
+         / = (SHORT SHORT COMPL a, SHORT SHORT INT b) SHORT SHORT COMPL: NEST PA68 "shortshortcompl int div", / = (SHORT SHORT INT a, SHORT SHORT COMPL b) SHORT SHORT COMPL: NEST PA68 "shortshortint compl div";
+  PUB OP = = (SHORT SHORT COMPL a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortcompl real eq", = = (SHORT SHORT REAL a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortreal compl eq",
+         = = (SHORT SHORT COMPL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortcompl int eq", = = (SHORT SHORT INT a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortint compl eq",
+         /= = (SHORT SHORT COMPL a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortcompl real ne", /= = (SHORT SHORT REAL a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortreal compl ne",
+         /= = (SHORT SHORT COMPL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortcompl int ne", /= = (SHORT SHORT INT a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortint compl ne",
+         +:= = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real plusab", +:= = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int plusab",
+         -:= = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real minusab", -:= = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int minusab",
+         *:= = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real timesab", *:= = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int timesab",
+         /:= = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real divab", /:= = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int divab";
+  PUB OP +:= = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl plusab", -:= = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl minusab",
+         *:= = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl timesab", /:= = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl divab";
+  PUB OP + = (SHORT COMPL a, b) SHORT COMPL: NEST PA68 "shortcompl plus", - = (SHORT COMPL a, b) SHORT COMPL: NEST PA68 "shortcompl minus", * = (SHORT COMPL a, b) SHORT COMPL: NEST PA68 "shortcompl times",
+         / = (SHORT COMPL a, b) SHORT COMPL: NEST PA68 "shortcompl div", = = (SHORT COMPL a, b) BOOL: NEST PA68 "shortcompl eq", /= = (SHORT COMPL a, b) BOOL: NEST PA68 "shortcompl ne",
+         - = (SHORT COMPL a) SHORT COMPL: NEST PA68 "shortcompl neg", + = (SHORT COMPL a) SHORT COMPL: NEST PA68 "shortcompl id", ABS = (SHORT COMPL a) SHORT REAL: NEST PA68 "shortcompl abs",
+         RE = (SHORT COMPL a) SHORT REAL: NEST PA68 "shortcompl re", IM = (SHORT COMPL a) SHORT REAL: NEST PA68 "shortcompl im", CONJ = (SHORT COMPL a) SHORT COMPL: NEST PA68 "shortcompl conj",
+         ARG = (SHORT COMPL a) SHORT REAL: NEST PA68 "shortcompl arg", I = (SHORT REAL a, b) SHORT COMPL: NEST PA68 "shortcompl i", +* = (SHORT REAL a, b) SHORT COMPL: NEST PA68 "shortcompl i",
+         I = (SHORT INT a, b) SHORT COMPL: NEST PA68 "shortcompl i", +* = (SHORT INT a, b) SHORT COMPL: NEST PA68 "shortcompl i", ** = (SHORT COMPL a, INT b) SHORT COMPL: NEST PA68 "shortcompl pow",
+  PUB OP + = (SHORT COMPL a, SHORT REAL b) SHORT COMPL: NEST PA68 "shortcompl real plus", + = (SHORT REAL a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortreal compl plus",
+         + = (SHORT COMPL a, SHORT INT b) SHORT COMPL: NEST PA68 "shortcompl int plus", + = (SHORT INT a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortint compl plus";
+  PUB OP - = (SHORT COMPL a, SHORT REAL b) SHORT COMPL: NEST PA68 "shortcompl real minus", - = (SHORT REAL a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortreal compl minus",
+         - = (SHORT COMPL a, SHORT INT b) SHORT COMPL: NEST PA68 "shortcompl int minus", - = (SHORT INT a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortint compl minus";
+  PUB OP * = (SHORT COMPL a, SHORT REAL b) SHORT COMPL: NEST PA68 "shortcompl real times", * = (SHORT REAL a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortreal compl times",
+         * = (SHORT COMPL a, SHORT INT b) SHORT COMPL: NEST PA68 "shortcompl int times", * = (SHORT INT a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortint compl times";
+  PUB OP / = (SHORT COMPL a, SHORT REAL b) SHORT COMPL: NEST PA68 "shortcompl real div", / = (SHORT REAL a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortreal compl div",
+         / = (SHORT COMPL a, SHORT INT b) SHORT COMPL: NEST PA68 "shortcompl int div", / = (SHORT INT a, SHORT COMPL b) SHORT COMPL: NEST PA68 "shortint compl div";
+  PUB OP = = (SHORT COMPL a, SHORT REAL b) BOOL: NEST PA68 "shortcompl real eq", = = (SHORT REAL a, SHORT COMPL b) BOOL: NEST PA68 "shortreal compl eq",
+         = = (SHORT COMPL a, SHORT INT b) BOOL: NEST PA68 "shortcompl int eq", = = (SHORT INT a, SHORT COMPL b) BOOL: NEST PA68 "shortint compl eq",
+         /= = (SHORT COMPL a, SHORT REAL b) BOOL: NEST PA68 "shortcompl real ne", /= = (SHORT REAL a, SHORT COMPL b) BOOL: NEST PA68 "shortreal compl ne",
+         /= = (SHORT COMPL a, SHORT INT b) BOOL: NEST PA68 "shortcompl int ne", /= = (SHORT INT a, SHORT COMPL b) BOOL: NEST PA68 "shortint compl ne",
+         +:= = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real plusab", +:= = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int plusab",
+         -:= = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real minusab", -:= = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int minusab",
+         *:= = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real timesab", *:= = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int timesab",
+         /:= = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real divab", /:= = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int divab";
+  PUB OP +:= = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl plusab", -:= = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl minusab",
+         *:= = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl timesab", /:= = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl divab";
   PUB OP + = (COMPL a, b) COMPL: NEST PA68 "compl plus", - = (COMPL a, b) COMPL: NEST PA68 "compl minus", * = (COMPL a, b) COMPL: NEST PA68 "compl times",
          / = (COMPL a, b) COMPL: NEST PA68 "compl div", = = (COMPL a, b) BOOL: NEST PA68 "compl eq", /= = (COMPL a, b) BOOL: NEST PA68 "compl ne",
          - = (COMPL a) COMPL: NEST PA68 "compl neg", + = (COMPL a) COMPL: NEST PA68 "compl id", ABS = (COMPL a) REAL: NEST PA68 "compl abs",
          RE = (COMPL a) REAL: NEST PA68 "compl re", IM = (COMPL a) REAL: NEST PA68 "compl im", CONJ = (COMPL a) COMPL: NEST PA68 "compl conj",
          ARG = (COMPL a) REAL: NEST PA68 "compl arg", I = (REAL a, b) COMPL: NEST PA68 "compl i", +* = (REAL a, b) COMPL: NEST PA68 "compl i",
          I = (INT a, b) COMPL: NEST PA68 "compl i", +* = (INT a, b) COMPL: NEST PA68 "compl i", ** = (COMPL a, INT b) COMPL: NEST PA68 "compl pow",
-         +:= = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl plusab", -:= = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl minusab",
+  PUB OP + = (COMPL a, REAL b) COMPL: NEST PA68 "compl real plus", + = (REAL a, COMPL b) COMPL: NEST PA68 "real compl plus",
+         + = (COMPL a, INT b) COMPL: NEST PA68 "compl int plus", + = (INT a, COMPL b) COMPL: NEST PA68 "int compl plus";
+  PUB OP - = (COMPL a, REAL b) COMPL: NEST PA68 "compl real minus", - = (REAL a, COMPL b) COMPL: NEST PA68 "real compl minus",
+         - = (COMPL a, INT b) COMPL: NEST PA68 "compl int minus", - = (INT a, COMPL b) COMPL: NEST PA68 "int compl minus";
+  PUB OP * = (COMPL a, REAL b) COMPL: NEST PA68 "compl real times", * = (REAL a, COMPL b) COMPL: NEST PA68 "real compl times",
+         * = (COMPL a, INT b) COMPL: NEST PA68 "compl int times", * = (INT a, COMPL b) COMPL: NEST PA68 "int compl times";
+  PUB OP / = (COMPL a, REAL b) COMPL: NEST PA68 "compl real div", / = (REAL a, COMPL b) COMPL: NEST PA68 "real compl div",
+         / = (COMPL a, INT b) COMPL: NEST PA68 "compl int div", / = (INT a, COMPL b) COMPL: NEST PA68 "int compl div";
+  PUB OP = = (COMPL a, REAL b) BOOL: NEST PA68 "compl real eq", = = (REAL a, COMPL b) BOOL: NEST PA68 "real compl eq",
+         = = (COMPL a, INT b) BOOL: NEST PA68 "compl int eq", = = (INT a, COMPL b) BOOL: NEST PA68 "int compl eq",
+         /= = (COMPL a, REAL b) BOOL: NEST PA68 "compl real ne", /= = (REAL a, COMPL b) BOOL: NEST PA68 "real compl ne",
+         /= = (COMPL a, INT b) BOOL: NEST PA68 "compl int ne", /= = (INT a, COMPL b) BOOL: NEST PA68 "int compl ne",
+         +:= = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real plusab", +:= = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int plusab",
+         -:= = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real minusab", -:= = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int minusab",
+         *:= = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real timesab", *:= = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int timesab",
+         /:= = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real divab", /:= = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int divab";
+  PUB OP +:= = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl plusab", -:= = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl minusab",
          *:= = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl timesab", /:= = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl divab";
   PUB OP + = (LONG COMPL a, b) LONG COMPL: NEST PA68 "longcompl plus", - = (LONG COMPL a, b) LONG COMPL: NEST PA68 "longcompl minus", * = (LONG COMPL a, b) LONG COMPL: NEST PA68 "longcompl times",
          / = (LONG COMPL a, b) LONG COMPL: NEST PA68 "longcompl div", = = (LONG COMPL a, b) BOOL: NEST PA68 "longcompl eq", /= = (LONG COMPL a, b) BOOL: NEST PA68 "longcompl ne",
@@ -257,8 +351,48 @@ DEF
          RE = (LONG COMPL a) LONG REAL: NEST PA68 "longcompl re", IM = (LONG COMPL a) LONG REAL: NEST PA68 "longcompl im", CONJ = (LONG COMPL a) LONG COMPL: NEST PA68 "longcompl conj",
          ARG = (LONG COMPL a) LONG REAL: NEST PA68 "longcompl arg", I = (LONG REAL a, b) LONG COMPL: NEST PA68 "longcompl i", +* = (LONG REAL a, b) LONG COMPL: NEST PA68 "longcompl i",
          I = (LONG INT a, b) LONG COMPL: NEST PA68 "longcompl i", +* = (LONG INT a, b) LONG COMPL: NEST PA68 "longcompl i", ** = (LONG COMPL a, INT b) LONG COMPL: NEST PA68 "longcompl pow",
-         +:= = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl plusab", -:= = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl minusab",
+  PUB OP + = (LONG COMPL a, LONG REAL b) LONG COMPL: NEST PA68 "longcompl real plus", + = (LONG REAL a, LONG COMPL b) LONG COMPL: NEST PA68 "longreal compl plus",
+         + = (LONG COMPL a, LONG INT b) LONG COMPL: NEST PA68 "longcompl int plus", + = (LONG INT a, LONG COMPL b) LONG COMPL: NEST PA68 "longint compl plus";
+  PUB OP - = (LONG COMPL a, LONG REAL b) LONG COMPL: NEST PA68 "longcompl real minus", - = (LONG REAL a, LONG COMPL b) LONG COMPL: NEST PA68 "longreal compl minus",
+         - = (LONG COMPL a, LONG INT b) LONG COMPL: NEST PA68 "longcompl int minus", - = (LONG INT a, LONG COMPL b) LONG COMPL: NEST PA68 "longint compl minus";
+  PUB OP * = (LONG COMPL a, LONG REAL b) LONG COMPL: NEST PA68 "longcompl real times", * = (LONG REAL a, LONG COMPL b) LONG COMPL: NEST PA68 "longreal compl times",
+         * = (LONG COMPL a, LONG INT b) LONG COMPL: NEST PA68 "longcompl int times", * = (LONG INT a, LONG COMPL b) LONG COMPL: NEST PA68 "longint compl times";
+  PUB OP / = (LONG COMPL a, LONG REAL b) LONG COMPL: NEST PA68 "longcompl real div", / = (LONG REAL a, LONG COMPL b) LONG COMPL: NEST PA68 "longreal compl div",
+         / = (LONG COMPL a, LONG INT b) LONG COMPL: NEST PA68 "longcompl int div", / = (LONG INT a, LONG COMPL b) LONG COMPL: NEST PA68 "longint compl div";
+  PUB OP = = (LONG COMPL a, LONG REAL b) BOOL: NEST PA68 "longcompl real eq", = = (LONG REAL a, LONG COMPL b) BOOL: NEST PA68 "longreal compl eq",
+         = = (LONG COMPL a, LONG INT b) BOOL: NEST PA68 "longcompl int eq", = = (LONG INT a, LONG COMPL b) BOOL: NEST PA68 "longint compl eq",
+         /= = (LONG COMPL a, LONG REAL b) BOOL: NEST PA68 "longcompl real ne", /= = (LONG REAL a, LONG COMPL b) BOOL: NEST PA68 "longreal compl ne",
+         /= = (LONG COMPL a, LONG INT b) BOOL: NEST PA68 "longcompl int ne", /= = (LONG INT a, LONG COMPL b) BOOL: NEST PA68 "longint compl ne",
+         +:= = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real plusab", +:= = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int plusab",
+         -:= = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real minusab", -:= = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int minusab",
+         *:= = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real timesab", *:= = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int timesab",
+         /:= = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real divab", /:= = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int divab";
+  PUB OP +:= = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl plusab", -:= = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl minusab",
          *:= = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl timesab", /:= = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl divab";
+  PUB OP + = (LONG LONG COMPL a, b) LONG LONG COMPL: NEST PA68 "longlongcompl plus", - = (LONG LONG COMPL a, b) LONG LONG COMPL: NEST PA68 "longlongcompl minus", * = (LONG LONG COMPL a, b) LONG LONG COMPL: NEST PA68 "longlongcompl times",
+         / = (LONG LONG COMPL a, b) LONG LONG COMPL: NEST PA68 "longlongcompl div", = = (LONG LONG COMPL a, b) BOOL: NEST PA68 "longlongcompl eq", /= = (LONG LONG COMPL a, b) BOOL: NEST PA68 "longlongcompl ne",
+         - = (LONG LONG COMPL a) LONG LONG COMPL: NEST PA68 "longlongcompl neg", + = (LONG LONG COMPL a) LONG LONG COMPL: NEST PA68 "longlongcompl id", ABS = (LONG LONG COMPL a) LONG LONG REAL: NEST PA68 "longlongcompl abs",
+         RE = (LONG LONG COMPL a) LONG LONG REAL: NEST PA68 "longlongcompl re", IM = (LONG LONG COMPL a) LONG LONG REAL: NEST PA68 "longlongcompl im", CONJ = (LONG LONG COMPL a) LONG LONG COMPL: NEST PA68 "longlongcompl conj",
+         ARG = (LONG LONG COMPL a) LONG LONG REAL: NEST PA68 "longlongcompl arg", I = (LONG LONG REAL a, b) LONG LONG COMPL: NEST PA68 "longlongcompl i", +* = (LONG LONG REAL a, b) LONG LONG COMPL: NEST PA68 "longlongcompl i",
+         I = (LONG LONG INT a, b) LONG LONG COMPL: NEST PA68 "longlongcompl i", +* = (LONG LONG INT a, b) LONG LONG COMPL: NEST PA68 "longlongcompl i", ** = (LONG LONG COMPL a, INT b) LONG LONG COMPL: NEST PA68 "longlongcompl pow",
+  PUB OP + = (LONG LONG COMPL a, LONG LONG REAL b) LONG LONG COMPL: NEST PA68 "longlongcompl real plus", + = (LONG LONG REAL a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongreal compl plus",
+         + = (LONG LONG COMPL a, LONG LONG INT b) LONG LONG COMPL: NEST PA68 "longlongcompl int plus", + = (LONG LONG INT a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongint compl plus";
+  PUB OP - = (LONG LONG COMPL a, LONG LONG REAL b) LONG LONG COMPL: NEST PA68 "longlongcompl real minus", - = (LONG LONG REAL a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongreal compl minus",
+         - = (LONG LONG COMPL a, LONG LONG INT b) LONG LONG COMPL: NEST PA68 "longlongcompl int minus", - = (LONG LONG INT a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongint compl minus";
+  PUB OP * = (LONG LONG COMPL a, LONG LONG REAL b) LONG LONG COMPL: NEST PA68 "longlongcompl real times", * = (LONG LONG REAL a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongreal compl times",
+         * = (LONG LONG COMPL a, LONG LONG INT b) LONG LONG COMPL: NEST PA68 "longlongcompl int times", * = (LONG LONG INT a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongint compl times";
+  PUB OP / = (LONG LONG COMPL a, LONG LONG REAL b) LONG LONG COMPL: NEST PA68 "longlongcompl real div", / = (LONG LONG REAL a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongreal compl div",
+         / = (LONG LONG COMPL a, LONG LONG INT b) LONG LONG COMPL: NEST PA68 "longlongcompl int div", / = (LONG LONG INT a, LONG LONG COMPL b) LONG LONG COMPL: NEST PA68 "longlongint compl div";
+  PUB OP = = (LONG LONG COMPL a, LONG LONG REAL b) BOOL: NEST PA68 "longlongcompl real eq", = = (LONG LONG REAL a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongreal compl eq",
+         = = (LONG LONG COMPL a, LONG LONG INT b) BOOL: NEST PA68 "longlongcompl int eq", = = (LONG LONG INT a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongint compl eq",
+         /= = (LONG LONG COMPL a, LONG LONG REAL b) BOOL: NEST PA68 "longlongcompl real ne", /= = (LONG LONG REAL a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongreal compl ne",
+         /= = (LONG LONG COMPL a, LONG LONG INT b) BOOL: NEST PA68 "longlongcompl int ne", /= = (LONG LONG INT a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongint compl ne",
+         +:= = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real plusab", +:= = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int plusab",
+         -:= = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real minusab", -:= = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int minusab",
+         *:= = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real timesab", *:= = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int timesab",
+         /:= = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real divab", /:= = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int divab";
+  PUB OP +:= = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl plusab", -:= = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl minusab",
+         *:= = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl timesab", /:= = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl divab";
   # BOOL, CHAR, STRING (RR 10.2.3.2, 10.2.3.9, 10.2.3.10) #
   PUB OP OR = (BOOL a, b) BOOL: NEST PA68 "bool or", AND = (BOOL a, b) BOOL: NEST PA68 "bool and", NOT = (BOOL a) BOOL: NEST PA68 "bool not",
          = = (BOOL a, b) BOOL: NEST PA68 "bool eq", /= = (BOOL a, b) BOOL: NEST PA68 "bool ne", ABS = (BOOL a) INT: NEST PA68 "bool abs";
@@ -273,8 +407,14 @@ DEF
          * = (CHAR a, INT n) STRING: NEST PA68 "char times", * = (INT n, CHAR a) STRING: NEST PA68 "int times char",
          +:= = (REF STRING a, STRING b) REF STRING: NEST PA68 "string plusab", +:= = (REF STRING a, CHAR b) REF STRING: NEST PA68 "string plusab char",
          *:= = (REF STRING a, INT n) REF STRING: NEST PA68 "string timesab", +=: = (STRING a, REF STRING b) REF STRING: NEST PA68 "string plusto",
-         +=: = (CHAR a, REF STRING b) REF STRING: NEST PA68 "char plusto", PLUSAB = (REF STRING a, STRING b) REF STRING: NEST PA68 "string plusab",
-         PLUSTO = (STRING a, REF STRING b) REF STRING: NEST PA68 "string plusto";
+         +=: = (CHAR a, REF STRING b) REF STRING: NEST PA68 "char plusto";
+  PUB OP = = (STRING a, CHAR b) BOOL: NEST PA68 "string eq char", /= = (STRING a, CHAR b) BOOL: NEST PA68 "string ne char",
+         < = (STRING a, CHAR b) BOOL: NEST PA68 "string lt char", <= = (STRING a, CHAR b) BOOL: NEST PA68 "string le char",
+         > = (STRING a, CHAR b) BOOL: NEST PA68 "string gt char", >= = (STRING a, CHAR b) BOOL: NEST PA68 "string ge char",
+         = = (CHAR a, STRING b) BOOL: NEST PA68 "char eq string", /= = (CHAR a, STRING b) BOOL: NEST PA68 "char ne string",
+         < = (CHAR a, STRING b) BOOL: NEST PA68 "char lt string", <= = (CHAR a, STRING b) BOOL: NEST PA68 "char le string",
+         > = (CHAR a, STRING b) BOOL: NEST PA68 "char gt string", >= = (CHAR a, STRING b) BOOL: NEST PA68 "char ge string";
+  PUB PROC compl parts = (COMPL z) [] REAL: (re OF z, im OF z);   # also makes the selectors re and im known #
   # semaphores (RR 10.2.4) #
   PUB OP LEVEL = (INT a) SEMA: NEST PA68 "sema level", LEVEL = (SEMA s) INT: NEST PA68 "sema value", UP = (SEMA s) VOID: NEST PA68 "sema up", DOWN = (SEMA s) VOID: NEST PA68 "sema down";
   # conversions and strings (RR 10.3.2.1) #
@@ -291,6 +431,368 @@ DEF
            space = (REF FILE f) VOID: NEST PA68 "space", backspace = (REF FILE f) VOID: NEST PA68 "backspace";
   # PA/68 library prelude additions #
   PUB PROC assert = (BOOL condition) VOID: NEST PA68 "assert";
-  PUB PROC stop = VOID: NEST PA68 "stop";
+  # bold-TAG versions of the operators above (RR 10.1.3 Step 3) #
+  PUB OP OVER = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint over";
+  PUB OP MOD = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint mod";
+  PUB OP EQ = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint eq";
+  PUB OP NE = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint ne";
+  PUB OP LT = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint lt";
+  PUB OP LE = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint le";
+  PUB OP GT = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint gt";
+  PUB OP GE = (SHORT SHORT INT a, b) BOOL: NEST PA68 "shortshortint ge";
+  PUB OP PLUSAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint plusab";
+  PUB OP MINUSAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint minusab";
+  PUB OP TIMESAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint timesab";
+  PUB OP OVERAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint overab";
+  PUB OP MODAB = (REF SHORT SHORT INT a, SHORT SHORT INT b) REF SHORT SHORT INT: NEST PA68 "shortshortint modab";
+  PUB OP EQ = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal eq";
+  PUB OP NE = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal ne";
+  PUB OP LT = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal lt";
+  PUB OP LE = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal le";
+  PUB OP GT = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal gt";
+  PUB OP GE = (SHORT SHORT REAL a, b) BOOL: NEST PA68 "shortshortreal ge";
+  PUB OP PLUSAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal plusab";
+  PUB OP MINUSAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal minusab";
+  PUB OP TIMESAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal timesab";
+  PUB OP DIVAB = (REF SHORT SHORT REAL a, SHORT SHORT REAL b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal divab";
+  PUB OP EQ = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real eq";
+  PUB OP EQ = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int eq";
+  PUB OP NE = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real ne";
+  PUB OP NE = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int ne";
+  PUB OP LT = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real lt";
+  PUB OP LT = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int lt";
+  PUB OP LE = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real le";
+  PUB OP LE = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int le";
+  PUB OP GT = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real gt";
+  PUB OP GT = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int gt";
+  PUB OP GE = (SHORT SHORT INT a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortint real ge";
+  PUB OP GE = (SHORT SHORT REAL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortreal int ge";
+  PUB OP PLUSAB = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int plusab";
+  PUB OP MINUSAB = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int minusab";
+  PUB OP TIMESAB = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int timesab";
+  PUB OP DIVAB = (REF SHORT SHORT REAL a, SHORT SHORT INT b) REF SHORT SHORT REAL: NEST PA68 "shortshortreal int divab";
+  PUB OP ~ = (SHORT SHORT BITS a) SHORT SHORT BITS: NEST PA68 "shortshortbits not";
+  PUB OP EQ = (SHORT SHORT BITS a, b) BOOL: NEST PA68 "shortshortbits eq";
+  PUB OP NE = (SHORT SHORT BITS a, b) BOOL: NEST PA68 "shortshortbits ne";
+  PUB OP LE = (SHORT SHORT BITS a, b) BOOL: NEST PA68 "shortshortbits le";
+  PUB OP GE = (SHORT SHORT BITS a, b) BOOL: NEST PA68 "shortshortbits ge";
+  PUB OP OVER = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint over";
+  PUB OP MOD = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint mod";
+  PUB OP EQ = (SHORT INT a, b) BOOL: NEST PA68 "shortint eq";
+  PUB OP NE = (SHORT INT a, b) BOOL: NEST PA68 "shortint ne";
+  PUB OP LT = (SHORT INT a, b) BOOL: NEST PA68 "shortint lt";
+  PUB OP LE = (SHORT INT a, b) BOOL: NEST PA68 "shortint le";
+  PUB OP GT = (SHORT INT a, b) BOOL: NEST PA68 "shortint gt";
+  PUB OP GE = (SHORT INT a, b) BOOL: NEST PA68 "shortint ge";
+  PUB OP PLUSAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint plusab";
+  PUB OP MINUSAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint minusab";
+  PUB OP TIMESAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint timesab";
+  PUB OP OVERAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint overab";
+  PUB OP MODAB = (REF SHORT INT a, SHORT INT b) REF SHORT INT: NEST PA68 "shortint modab";
+  PUB OP EQ = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal eq";
+  PUB OP NE = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal ne";
+  PUB OP LT = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal lt";
+  PUB OP LE = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal le";
+  PUB OP GT = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal gt";
+  PUB OP GE = (SHORT REAL a, b) BOOL: NEST PA68 "shortreal ge";
+  PUB OP PLUSAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal plusab";
+  PUB OP MINUSAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal minusab";
+  PUB OP TIMESAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal timesab";
+  PUB OP DIVAB = (REF SHORT REAL a, SHORT REAL b) REF SHORT REAL: NEST PA68 "shortreal divab";
+  PUB OP EQ = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real eq";
+  PUB OP EQ = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int eq";
+  PUB OP NE = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real ne";
+  PUB OP NE = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int ne";
+  PUB OP LT = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real lt";
+  PUB OP LT = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int lt";
+  PUB OP LE = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real le";
+  PUB OP LE = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int le";
+  PUB OP GT = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real gt";
+  PUB OP GT = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int gt";
+  PUB OP GE = (SHORT INT a, SHORT REAL b) BOOL: NEST PA68 "shortint real ge";
+  PUB OP GE = (SHORT REAL a, SHORT INT b) BOOL: NEST PA68 "shortreal int ge";
+  PUB OP PLUSAB = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int plusab";
+  PUB OP MINUSAB = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int minusab";
+  PUB OP TIMESAB = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int timesab";
+  PUB OP DIVAB = (REF SHORT REAL a, SHORT INT b) REF SHORT REAL: NEST PA68 "shortreal int divab";
+  PUB OP ~ = (SHORT BITS a) SHORT BITS: NEST PA68 "shortbits not";
+  PUB OP EQ = (SHORT BITS a, b) BOOL: NEST PA68 "shortbits eq";
+  PUB OP NE = (SHORT BITS a, b) BOOL: NEST PA68 "shortbits ne";
+  PUB OP LE = (SHORT BITS a, b) BOOL: NEST PA68 "shortbits le";
+  PUB OP GE = (SHORT BITS a, b) BOOL: NEST PA68 "shortbits ge";
+  PUB OP OVER = (INT a, b) INT: NEST PA68 "int over";
+  PUB OP MOD = (INT a, b) INT: NEST PA68 "int mod";
+  PUB OP EQ = (INT a, b) BOOL: NEST PA68 "int eq";
+  PUB OP NE = (INT a, b) BOOL: NEST PA68 "int ne";
+  PUB OP LT = (INT a, b) BOOL: NEST PA68 "int lt";
+  PUB OP LE = (INT a, b) BOOL: NEST PA68 "int le";
+  PUB OP GT = (INT a, b) BOOL: NEST PA68 "int gt";
+  PUB OP GE = (INT a, b) BOOL: NEST PA68 "int ge";
+  PUB OP PLUSAB = (REF INT a, INT b) REF INT: NEST PA68 "int plusab";
+  PUB OP MINUSAB = (REF INT a, INT b) REF INT: NEST PA68 "int minusab";
+  PUB OP TIMESAB = (REF INT a, INT b) REF INT: NEST PA68 "int timesab";
+  PUB OP OVERAB = (REF INT a, INT b) REF INT: NEST PA68 "int overab";
+  PUB OP MODAB = (REF INT a, INT b) REF INT: NEST PA68 "int modab";
+  PUB OP EQ = (REAL a, b) BOOL: NEST PA68 "real eq";
+  PUB OP NE = (REAL a, b) BOOL: NEST PA68 "real ne";
+  PUB OP LT = (REAL a, b) BOOL: NEST PA68 "real lt";
+  PUB OP LE = (REAL a, b) BOOL: NEST PA68 "real le";
+  PUB OP GT = (REAL a, b) BOOL: NEST PA68 "real gt";
+  PUB OP GE = (REAL a, b) BOOL: NEST PA68 "real ge";
+  PUB OP PLUSAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real plusab";
+  PUB OP MINUSAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real minusab";
+  PUB OP TIMESAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real timesab";
+  PUB OP DIVAB = (REF REAL a, REAL b) REF REAL: NEST PA68 "real divab";
+  PUB OP EQ = (INT a, REAL b) BOOL: NEST PA68 "int real eq";
+  PUB OP EQ = (REAL a, INT b) BOOL: NEST PA68 "real int eq";
+  PUB OP NE = (INT a, REAL b) BOOL: NEST PA68 "int real ne";
+  PUB OP NE = (REAL a, INT b) BOOL: NEST PA68 "real int ne";
+  PUB OP LT = (INT a, REAL b) BOOL: NEST PA68 "int real lt";
+  PUB OP LT = (REAL a, INT b) BOOL: NEST PA68 "real int lt";
+  PUB OP LE = (INT a, REAL b) BOOL: NEST PA68 "int real le";
+  PUB OP LE = (REAL a, INT b) BOOL: NEST PA68 "real int le";
+  PUB OP GT = (INT a, REAL b) BOOL: NEST PA68 "int real gt";
+  PUB OP GT = (REAL a, INT b) BOOL: NEST PA68 "real int gt";
+  PUB OP GE = (INT a, REAL b) BOOL: NEST PA68 "int real ge";
+  PUB OP GE = (REAL a, INT b) BOOL: NEST PA68 "real int ge";
+  PUB OP PLUSAB = (REF REAL a, INT b) REF REAL: NEST PA68 "real int plusab";
+  PUB OP MINUSAB = (REF REAL a, INT b) REF REAL: NEST PA68 "real int minusab";
+  PUB OP TIMESAB = (REF REAL a, INT b) REF REAL: NEST PA68 "real int timesab";
+  PUB OP DIVAB = (REF REAL a, INT b) REF REAL: NEST PA68 "real int divab";
+  PUB OP ~ = (BITS a) BITS: NEST PA68 "bits not";
+  PUB OP EQ = (BITS a, b) BOOL: NEST PA68 "bits eq";
+  PUB OP NE = (BITS a, b) BOOL: NEST PA68 "bits ne";
+  PUB OP LE = (BITS a, b) BOOL: NEST PA68 "bits le";
+  PUB OP GE = (BITS a, b) BOOL: NEST PA68 "bits ge";
+  PUB OP OVER = (LONG INT a, b) LONG INT: NEST PA68 "longint over";
+  PUB OP MOD = (LONG INT a, b) LONG INT: NEST PA68 "longint mod";
+  PUB OP EQ = (LONG INT a, b) BOOL: NEST PA68 "longint eq";
+  PUB OP NE = (LONG INT a, b) BOOL: NEST PA68 "longint ne";
+  PUB OP LT = (LONG INT a, b) BOOL: NEST PA68 "longint lt";
+  PUB OP LE = (LONG INT a, b) BOOL: NEST PA68 "longint le";
+  PUB OP GT = (LONG INT a, b) BOOL: NEST PA68 "longint gt";
+  PUB OP GE = (LONG INT a, b) BOOL: NEST PA68 "longint ge";
+  PUB OP PLUSAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint plusab";
+  PUB OP MINUSAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint minusab";
+  PUB OP TIMESAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint timesab";
+  PUB OP OVERAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint overab";
+  PUB OP MODAB = (REF LONG INT a, LONG INT b) REF LONG INT: NEST PA68 "longint modab";
+  PUB OP EQ = (LONG REAL a, b) BOOL: NEST PA68 "longreal eq";
+  PUB OP NE = (LONG REAL a, b) BOOL: NEST PA68 "longreal ne";
+  PUB OP LT = (LONG REAL a, b) BOOL: NEST PA68 "longreal lt";
+  PUB OP LE = (LONG REAL a, b) BOOL: NEST PA68 "longreal le";
+  PUB OP GT = (LONG REAL a, b) BOOL: NEST PA68 "longreal gt";
+  PUB OP GE = (LONG REAL a, b) BOOL: NEST PA68 "longreal ge";
+  PUB OP PLUSAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal plusab";
+  PUB OP MINUSAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal minusab";
+  PUB OP TIMESAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal timesab";
+  PUB OP DIVAB = (REF LONG REAL a, LONG REAL b) REF LONG REAL: NEST PA68 "longreal divab";
+  PUB OP EQ = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real eq";
+  PUB OP EQ = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int eq";
+  PUB OP NE = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real ne";
+  PUB OP NE = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int ne";
+  PUB OP LT = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real lt";
+  PUB OP LT = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int lt";
+  PUB OP LE = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real le";
+  PUB OP LE = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int le";
+  PUB OP GT = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real gt";
+  PUB OP GT = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int gt";
+  PUB OP GE = (LONG INT a, LONG REAL b) BOOL: NEST PA68 "longint real ge";
+  PUB OP GE = (LONG REAL a, LONG INT b) BOOL: NEST PA68 "longreal int ge";
+  PUB OP PLUSAB = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int plusab";
+  PUB OP MINUSAB = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int minusab";
+  PUB OP TIMESAB = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int timesab";
+  PUB OP DIVAB = (REF LONG REAL a, LONG INT b) REF LONG REAL: NEST PA68 "longreal int divab";
+  PUB OP ~ = (LONG BITS a) LONG BITS: NEST PA68 "longbits not";
+  PUB OP EQ = (LONG BITS a, b) BOOL: NEST PA68 "longbits eq";
+  PUB OP NE = (LONG BITS a, b) BOOL: NEST PA68 "longbits ne";
+  PUB OP LE = (LONG BITS a, b) BOOL: NEST PA68 "longbits le";
+  PUB OP GE = (LONG BITS a, b) BOOL: NEST PA68 "longbits ge";
+  PUB OP OVER = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint over";
+  PUB OP MOD = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint mod";
+  PUB OP EQ = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint eq";
+  PUB OP NE = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint ne";
+  PUB OP LT = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint lt";
+  PUB OP LE = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint le";
+  PUB OP GT = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint gt";
+  PUB OP GE = (LONG LONG INT a, b) BOOL: NEST PA68 "longlongint ge";
+  PUB OP PLUSAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint plusab";
+  PUB OP MINUSAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint minusab";
+  PUB OP TIMESAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint timesab";
+  PUB OP OVERAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint overab";
+  PUB OP MODAB = (REF LONG LONG INT a, LONG LONG INT b) REF LONG LONG INT: NEST PA68 "longlongint modab";
+  PUB OP EQ = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal eq";
+  PUB OP NE = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal ne";
+  PUB OP LT = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal lt";
+  PUB OP LE = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal le";
+  PUB OP GT = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal gt";
+  PUB OP GE = (LONG LONG REAL a, b) BOOL: NEST PA68 "longlongreal ge";
+  PUB OP PLUSAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal plusab";
+  PUB OP MINUSAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal minusab";
+  PUB OP TIMESAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal timesab";
+  PUB OP DIVAB = (REF LONG LONG REAL a, LONG LONG REAL b) REF LONG LONG REAL: NEST PA68 "longlongreal divab";
+  PUB OP EQ = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real eq";
+  PUB OP EQ = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int eq";
+  PUB OP NE = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real ne";
+  PUB OP NE = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int ne";
+  PUB OP LT = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real lt";
+  PUB OP LT = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int lt";
+  PUB OP LE = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real le";
+  PUB OP LE = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int le";
+  PUB OP GT = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real gt";
+  PUB OP GT = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int gt";
+  PUB OP GE = (LONG LONG INT a, LONG LONG REAL b) BOOL: NEST PA68 "longlongint real ge";
+  PUB OP GE = (LONG LONG REAL a, LONG LONG INT b) BOOL: NEST PA68 "longlongreal int ge";
+  PUB OP PLUSAB = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int plusab";
+  PUB OP MINUSAB = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int minusab";
+  PUB OP TIMESAB = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int timesab";
+  PUB OP DIVAB = (REF LONG LONG REAL a, LONG LONG INT b) REF LONG LONG REAL: NEST PA68 "longlongreal int divab";
+  PUB OP ~ = (LONG LONG BITS a) LONG LONG BITS: NEST PA68 "longlongbits not";
+  PUB OP EQ = (LONG LONG BITS a, b) BOOL: NEST PA68 "longlongbits eq";
+  PUB OP NE = (LONG LONG BITS a, b) BOOL: NEST PA68 "longlongbits ne";
+  PUB OP LE = (LONG LONG BITS a, b) BOOL: NEST PA68 "longlongbits le";
+  PUB OP GE = (LONG LONG BITS a, b) BOOL: NEST PA68 "longlongbits ge";
+  PUB OP EQ = (SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortcompl eq";
+  PUB OP NE = (SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortcompl ne";
+  PUB OP EQ = (SHORT SHORT COMPL a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortcompl real eq";
+  PUB OP EQ = (SHORT SHORT REAL a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortreal compl eq";
+  PUB OP EQ = (SHORT SHORT COMPL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortcompl int eq";
+  PUB OP EQ = (SHORT SHORT INT a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortint compl eq";
+  PUB OP NE = (SHORT SHORT COMPL a, SHORT SHORT REAL b) BOOL: NEST PA68 "shortshortcompl real ne";
+  PUB OP NE = (SHORT SHORT REAL a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortreal compl ne";
+  PUB OP NE = (SHORT SHORT COMPL a, SHORT SHORT INT b) BOOL: NEST PA68 "shortshortcompl int ne";
+  PUB OP NE = (SHORT SHORT INT a, SHORT SHORT COMPL b) BOOL: NEST PA68 "shortshortint compl ne";
+  PUB OP PLUSAB = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real plusab";
+  PUB OP PLUSAB = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int plusab";
+  PUB OP MINUSAB = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real minusab";
+  PUB OP MINUSAB = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int minusab";
+  PUB OP TIMESAB = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real timesab";
+  PUB OP TIMESAB = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int timesab";
+  PUB OP DIVAB = (REF SHORT SHORT COMPL a, SHORT SHORT REAL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl real divab";
+  PUB OP DIVAB = (REF SHORT SHORT COMPL a, SHORT SHORT INT b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl int divab";
+  PUB OP PLUSAB = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl plusab";
+  PUB OP MINUSAB = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl minusab";
+  PUB OP TIMESAB = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl timesab";
+  PUB OP DIVAB = (REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL: NEST PA68 "shortshortcompl divab";
+  PUB OP EQ = (SHORT COMPL a, b) BOOL: NEST PA68 "shortcompl eq";
+  PUB OP NE = (SHORT COMPL a, b) BOOL: NEST PA68 "shortcompl ne";
+  PUB OP EQ = (SHORT COMPL a, SHORT REAL b) BOOL: NEST PA68 "shortcompl real eq";
+  PUB OP EQ = (SHORT REAL a, SHORT COMPL b) BOOL: NEST PA68 "shortreal compl eq";
+  PUB OP EQ = (SHORT COMPL a, SHORT INT b) BOOL: NEST PA68 "shortcompl int eq";
+  PUB OP EQ = (SHORT INT a, SHORT COMPL b) BOOL: NEST PA68 "shortint compl eq";
+  PUB OP NE = (SHORT COMPL a, SHORT REAL b) BOOL: NEST PA68 "shortcompl real ne";
+  PUB OP NE = (SHORT REAL a, SHORT COMPL b) BOOL: NEST PA68 "shortreal compl ne";
+  PUB OP NE = (SHORT COMPL a, SHORT INT b) BOOL: NEST PA68 "shortcompl int ne";
+  PUB OP NE = (SHORT INT a, SHORT COMPL b) BOOL: NEST PA68 "shortint compl ne";
+  PUB OP PLUSAB = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real plusab";
+  PUB OP PLUSAB = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int plusab";
+  PUB OP MINUSAB = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real minusab";
+  PUB OP MINUSAB = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int minusab";
+  PUB OP TIMESAB = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real timesab";
+  PUB OP TIMESAB = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int timesab";
+  PUB OP DIVAB = (REF SHORT COMPL a, SHORT REAL b) REF SHORT COMPL: NEST PA68 "shortcompl real divab";
+  PUB OP DIVAB = (REF SHORT COMPL a, SHORT INT b) REF SHORT COMPL: NEST PA68 "shortcompl int divab";
+  PUB OP PLUSAB = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl plusab";
+  PUB OP MINUSAB = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl minusab";
+  PUB OP TIMESAB = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl timesab";
+  PUB OP DIVAB = (REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL: NEST PA68 "shortcompl divab";
+  PUB OP EQ = (COMPL a, b) BOOL: NEST PA68 "compl eq";
+  PUB OP NE = (COMPL a, b) BOOL: NEST PA68 "compl ne";
+  PUB OP EQ = (COMPL a, REAL b) BOOL: NEST PA68 "compl real eq";
+  PUB OP EQ = (REAL a, COMPL b) BOOL: NEST PA68 "real compl eq";
+  PUB OP EQ = (COMPL a, INT b) BOOL: NEST PA68 "compl int eq";
+  PUB OP EQ = (INT a, COMPL b) BOOL: NEST PA68 "int compl eq";
+  PUB OP NE = (COMPL a, REAL b) BOOL: NEST PA68 "compl real ne";
+  PUB OP NE = (REAL a, COMPL b) BOOL: NEST PA68 "real compl ne";
+  PUB OP NE = (COMPL a, INT b) BOOL: NEST PA68 "compl int ne";
+  PUB OP NE = (INT a, COMPL b) BOOL: NEST PA68 "int compl ne";
+  PUB OP PLUSAB = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real plusab";
+  PUB OP PLUSAB = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int plusab";
+  PUB OP MINUSAB = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real minusab";
+  PUB OP MINUSAB = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int minusab";
+  PUB OP TIMESAB = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real timesab";
+  PUB OP TIMESAB = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int timesab";
+  PUB OP DIVAB = (REF COMPL a, REAL b) REF COMPL: NEST PA68 "compl real divab";
+  PUB OP DIVAB = (REF COMPL a, INT b) REF COMPL: NEST PA68 "compl int divab";
+  PUB OP PLUSAB = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl plusab";
+  PUB OP MINUSAB = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl minusab";
+  PUB OP TIMESAB = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl timesab";
+  PUB OP DIVAB = (REF COMPL a, COMPL b) REF COMPL: NEST PA68 "compl divab";
+  PUB OP EQ = (LONG COMPL a, b) BOOL: NEST PA68 "longcompl eq";
+  PUB OP NE = (LONG COMPL a, b) BOOL: NEST PA68 "longcompl ne";
+  PUB OP EQ = (LONG COMPL a, LONG REAL b) BOOL: NEST PA68 "longcompl real eq";
+  PUB OP EQ = (LONG REAL a, LONG COMPL b) BOOL: NEST PA68 "longreal compl eq";
+  PUB OP EQ = (LONG COMPL a, LONG INT b) BOOL: NEST PA68 "longcompl int eq";
+  PUB OP EQ = (LONG INT a, LONG COMPL b) BOOL: NEST PA68 "longint compl eq";
+  PUB OP NE = (LONG COMPL a, LONG REAL b) BOOL: NEST PA68 "longcompl real ne";
+  PUB OP NE = (LONG REAL a, LONG COMPL b) BOOL: NEST PA68 "longreal compl ne";
+  PUB OP NE = (LONG COMPL a, LONG INT b) BOOL: NEST PA68 "longcompl int ne";
+  PUB OP NE = (LONG INT a, LONG COMPL b) BOOL: NEST PA68 "longint compl ne";
+  PUB OP PLUSAB = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real plusab";
+  PUB OP PLUSAB = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int plusab";
+  PUB OP MINUSAB = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real minusab";
+  PUB OP MINUSAB = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int minusab";
+  PUB OP TIMESAB = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real timesab";
+  PUB OP TIMESAB = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int timesab";
+  PUB OP DIVAB = (REF LONG COMPL a, LONG REAL b) REF LONG COMPL: NEST PA68 "longcompl real divab";
+  PUB OP DIVAB = (REF LONG COMPL a, LONG INT b) REF LONG COMPL: NEST PA68 "longcompl int divab";
+  PUB OP PLUSAB = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl plusab";
+  PUB OP MINUSAB = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl minusab";
+  PUB OP TIMESAB = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl timesab";
+  PUB OP DIVAB = (REF LONG COMPL a, LONG COMPL b) REF LONG COMPL: NEST PA68 "longcompl divab";
+  PUB OP EQ = (LONG LONG COMPL a, b) BOOL: NEST PA68 "longlongcompl eq";
+  PUB OP NE = (LONG LONG COMPL a, b) BOOL: NEST PA68 "longlongcompl ne";
+  PUB OP EQ = (LONG LONG COMPL a, LONG LONG REAL b) BOOL: NEST PA68 "longlongcompl real eq";
+  PUB OP EQ = (LONG LONG REAL a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongreal compl eq";
+  PUB OP EQ = (LONG LONG COMPL a, LONG LONG INT b) BOOL: NEST PA68 "longlongcompl int eq";
+  PUB OP EQ = (LONG LONG INT a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongint compl eq";
+  PUB OP NE = (LONG LONG COMPL a, LONG LONG REAL b) BOOL: NEST PA68 "longlongcompl real ne";
+  PUB OP NE = (LONG LONG REAL a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongreal compl ne";
+  PUB OP NE = (LONG LONG COMPL a, LONG LONG INT b) BOOL: NEST PA68 "longlongcompl int ne";
+  PUB OP NE = (LONG LONG INT a, LONG LONG COMPL b) BOOL: NEST PA68 "longlongint compl ne";
+  PUB OP PLUSAB = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real plusab";
+  PUB OP PLUSAB = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int plusab";
+  PUB OP MINUSAB = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real minusab";
+  PUB OP MINUSAB = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int minusab";
+  PUB OP TIMESAB = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real timesab";
+  PUB OP TIMESAB = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int timesab";
+  PUB OP DIVAB = (REF LONG LONG COMPL a, LONG LONG REAL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl real divab";
+  PUB OP DIVAB = (REF LONG LONG COMPL a, LONG LONG INT b) REF LONG LONG COMPL: NEST PA68 "longlongcompl int divab";
+  PUB OP PLUSAB = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl plusab";
+  PUB OP MINUSAB = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl minusab";
+  PUB OP TIMESAB = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl timesab";
+  PUB OP DIVAB = (REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL: NEST PA68 "longlongcompl divab";
+  PUB OP ~ = (BOOL a) BOOL: NEST PA68 "bool not";
+  PUB OP EQ = (BOOL a, b) BOOL: NEST PA68 "bool eq";
+  PUB OP NE = (BOOL a, b) BOOL: NEST PA68 "bool ne";
+  PUB OP EQ = (CHAR a, b) BOOL: NEST PA68 "char eq";
+  PUB OP NE = (CHAR a, b) BOOL: NEST PA68 "char ne";
+  PUB OP LT = (CHAR a, b) BOOL: NEST PA68 "char lt";
+  PUB OP LE = (CHAR a, b) BOOL: NEST PA68 "char le";
+  PUB OP GT = (CHAR a, b) BOOL: NEST PA68 "char gt";
+  PUB OP GE = (CHAR a, b) BOOL: NEST PA68 "char ge";
+  PUB OP EQ = (STRING a, b) BOOL: NEST PA68 "string eq";
+  PUB OP NE = (STRING a, b) BOOL: NEST PA68 "string ne";
+  PUB OP LT = (STRING a, b) BOOL: NEST PA68 "string lt";
+  PUB OP LE = (STRING a, b) BOOL: NEST PA68 "string le";
+  PUB OP GT = (STRING a, b) BOOL: NEST PA68 "string gt";
+  PUB OP GE = (STRING a, b) BOOL: NEST PA68 "string ge";
+  PUB OP PLUSAB = (REF STRING a, STRING b) REF STRING: NEST PA68 "string plusab";
+  PUB OP PLUSAB = (REF STRING a, CHAR b) REF STRING: NEST PA68 "string plusab char";
+  PUB OP TIMESAB = (REF STRING a, INT n) REF STRING: NEST PA68 "string timesab";
+  PUB OP PLUSTO = (STRING a, REF STRING b) REF STRING: NEST PA68 "string plusto";
+  PUB OP PLUSTO = (CHAR a, REF STRING b) REF STRING: NEST PA68 "char plusto";
+  PUB OP EQ = (STRING a, CHAR b) BOOL: NEST PA68 "string eq char";
+  PUB OP NE = (STRING a, CHAR b) BOOL: NEST PA68 "string ne char";
+  PUB OP LT = (STRING a, CHAR b) BOOL: NEST PA68 "string lt char";
+  PUB OP LE = (STRING a, CHAR b) BOOL: NEST PA68 "string le char";
+  PUB OP GT = (STRING a, CHAR b) BOOL: NEST PA68 "string gt char";
+  PUB OP GE = (STRING a, CHAR b) BOOL: NEST PA68 "string ge char";
+  PUB OP EQ = (CHAR a, STRING b) BOOL: NEST PA68 "char eq string";
+  PUB OP NE = (CHAR a, STRING b) BOOL: NEST PA68 "char ne string";
+  PUB OP LT = (CHAR a, STRING b) BOOL: NEST PA68 "char lt string";
+  PUB OP LE = (CHAR a, STRING b) BOOL: NEST PA68 "char le string";
+  PUB OP GT = (CHAR a, STRING b) BOOL: NEST PA68 "char gt string";
+  PUB OP GE = (CHAR a, STRING b) BOOL: NEST PA68 "char ge string";
   SKIP
 FED

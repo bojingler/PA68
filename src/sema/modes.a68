@@ -64,7 +64,8 @@ DEF
   PUB PROC kind of mode = (MODETABLE t, INT m) INT: kind OF (modes OF t)[m];
   PUB PROC child = (MODETABLE t, INT m, INT i) INT: (kids OF t)[first OF (modes OF t)[m] + i - 1];
   PUB PROC child sym = (MODETABLE t, INT m, INT i) INT: (kid syms OF t)[first OF (modes OF t)[m] + i - 1];
-  PUB PROC arity = (MODETABLE t, INT m) INT: count OF (modes OF t)[m];
+  # the number of kid slots of an entry: a row keeps its dimension count in count and has one kid #
+  PUB PROC arity = (MODETABLE t, INT m) INT: (kind OF (modes OF t)[m] = mk row | 1 | count OF (modes OF t)[m]);
   PUB PROC resolve = (MODETABLE t, INT m) INT:   # follow aliases #
     BEGIN INT r := m; INT steps := 0;
           WHILE (r /= 0 | kind OF (modes OF t)[r] = mk alias AND steps < nm OF t | FALSE) DO r := first OF (modes OF t)[r]; steps +:= 1 OD;
@@ -103,7 +104,20 @@ DEF
   PUB PROC intern ref = (MODETABLE t, INT m) INT: BEGIN [1 : 1] INT c, s; c[1] := m; s[1] := 0; find or add (t, mk ref, 0, 0, c, s) END;
   PUB PROC intern fut = (MODETABLE t, INT m) INT: BEGIN [1 : 1] INT c, s; c[1] := m; s[1] := 0; find or add (t, mk fut, 0, 0, c, s) END;
   PUB PROC intern row = (MODETABLE t, INT m, INT dims, BOOL flex) INT:
-    BEGIN [1 : 1] INT c, s; c[1] := m; s[1] := 0; INT r = find or add (t, mk row, 0, (flex | 1 | 0), c, s); count OF (modes OF t)[r] := dims; r END;
+    BEGIN INT cm = canonical (t, m); INT fl = (flex | 1 | 0); INT found := 0;
+          FOR q TO nm OF t WHILE found = 0 DO
+            MODEENTRY e = (modes OF t)[q];
+            IF kind OF e = mk row AND flags OF e = fl AND count OF e = dims AND canon OF e = q THEN
+              IF canonical (t, (kids OF t)[first OF e]) = cm THEN found := q FI
+            FI
+          OD;
+          IF found = 0 THEN
+            INT first = nk OF t + 1; add kid (t, cm, 0);
+            found := new mode (t, mk row, 0, first, dims, fl);
+            (shareable OF t)[found] := (shareable OF t)[cm]
+          FI;
+          found
+    END;
   PUB PROC intern proc = (MODETABLE t, [] INT params, INT result, BOOL pure) INT:
     BEGIN INT n = UPB params; [1 : n + 1] INT c; [1 : n + 1] INT s;
           FOR i TO n DO c[i] := params[i]; s[i] := 0 OD; c[n + 1] := result; s[n + 1] := 0;
@@ -251,6 +265,7 @@ DEF
 
     REF FLEX [] MODEENTRY modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid syms = kid syms OF t;
     INT nm = nm OF t;
+    PROC nkids = (INT m) INT: (kind OF modes[m] = mk row | 1 | count OF modes[m]);
 
     # ---- aliases ---- #
     FOR d TO ndecl DO
@@ -258,19 +273,21 @@ DEF
         error (decl node[d], "E-MODE-102", "mode indication " + symbols[decl sym[d]] + " is defined only by itself")
       FI
     OD;
-    FOR m TO nm DO FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO kids[c] := resolve (t, kids[c]) OD OD;
+    FOR m TO nm DO FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO kids[c] := resolve (t, kids[c]) OD OD;
     [1 : nm] BOOL flattening; FOR m TO nm DO flattening[m] := FALSE OD;
+    [1 : nm] INT written first, written count;   # the constituents as written, before flattening #
+    FOR m TO nm DO written first[m] := first OF modes[m]; written count[m] := count OF modes[m] OD;
     PROC flatten union = (INT m) VOID:
       IF flattening[m] THEN SKIP
       ELSE flattening[m] := TRUE; BOOL nested := FALSE;
-           FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF kind OF modes[kids[c]] = mk union THEN nested := TRUE FI OD;
+           FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO IF kind OF modes[kids[c]] = mk union THEN nested := TRUE FI OD;
            IF nested THEN
              INT start = nk OF t + 1; INT n := 0;
-             FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO
+             FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO
                INT ch = kids[c];
                IF kind OF modes[ch] = mk union AND NOT flattening[ch] THEN
                  flatten union (ch);
-                 FOR cc FROM first OF modes[ch] TO first OF modes[ch] + count OF modes[ch] - 1 DO add kid (t, kids[cc], 0); n +:= 1 OD
+                 FOR cc FROM first OF modes[ch] TO first OF modes[ch] + nkids (ch) - 1 DO add kid (t, kids[cc], 0); n +:= 1 OD
                ELSE add kid (t, ch, 0); n +:= 1
                FI
              OD;
@@ -283,10 +300,11 @@ DEF
     # ---- equivalence: partition refinement (RR 7.3) ---- #
     [1 : nm] INT class; FOR m TO nm DO class[m] := (kind OF modes[m] = mk alias | 0 | m) OD;
     PROC head key = (INT m) STRING:
-      BEGIN STRING s := whole (kind OF modes[m], 0) + "/" + whole (size OF modes[m], 0) + "/" + whole (flags OF modes[m], 0)
-                        + "/" + whole (count OF modes[m], 0);
+      BEGIN # a union is a set of constituents: its count takes no part (RR 7.3.1 and 4.6.1) #
+            STRING s := whole (kind OF modes[m], 0) + "/" + whole (size OF modes[m], 0) + "/" + whole (flags OF modes[m], 0)
+                        + "/" + (kind OF modes[m] = mk union | "u" | whole (count OF modes[m], 0));
             IF kind OF modes[m] = mk struct THEN
-              FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO s +:= "." + whole (kid syms[c], 0) OD
+              FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO s +:= "." + whole (kid syms[c], 0) OD
             FI;
             s
       END;
@@ -304,7 +322,7 @@ DEF
                        INT prev := -1;
                        FOR c TO n DO IF cs[c] /= prev THEN key +:= ":" + whole (cs[c], 0); prev := cs[c] FI OD
                      ELSE
-                       FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO key +:= ":" + whole (class[kids[c]], 0) OD
+                       FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO key +:= ":" + whole (class[kids[c]], 0) OD
                      FI
                    FI;
                    INT found := 0;
@@ -328,13 +346,23 @@ DEF
 
     FOR m TO nm DO
       IF kind OF modes[m] = mk union THEN
-        FOR a FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO
-          FOR b FROM a + 1 TO first OF modes[m] + count OF modes[m] - 1 DO
+        # two constituents as written may not be equivalent (RR 4.6.1); constituents a nested
+          union brings in are a set and may coincide with others (MCTS mdeq04) #
+        FOR a FROM written first[m] TO written first[m] + written count[m] - 1 DO
+          FOR b FROM a + 1 TO written first[m] + written count[m] - 1 DO
             IF canon OF modes[kids[a]] = canon OF modes[kids[b]] AND kids[a] /= error mode THEN
               error (0, "E-MODE-103", "a union has two equivalent constituents")
             FI
           OD
-        OD
+        OD;
+        # deduplicate the flattened constituents #
+        INT n = count OF modes[m]; INT start = nk OF t + 1; INT kept := 0;
+        FOR a FROM first OF modes[m] TO first OF modes[m] + n - 1 DO
+          BOOL dup := FALSE;
+          FOR b FROM first OF modes[m] TO a - 1 DO IF canon OF modes[kids[a]] = canon OF modes[kids[b]] THEN dup := TRUE FI OD;
+          IF NOT dup THEN add kid (t, kids[a], 0); kept +:= 1 FI
+        OD;
+        IF kept < n THEN first OF modes[m] := start; count OF modes[m] := kept FI
       FI
     OD;
 
@@ -350,7 +378,7 @@ DEF
               ELIF mark[m] /= 0 THEN FALSE
               ELIF (avoid yin | yin (m) | yang (m)) AND m /= start THEN mark[m] := 2; FALSE
               ELSE mark[m] := 1; BOOL found := FALSE;
-                   FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 WHILE NOT found DO found := visit (kids[c]) OD;
+                   FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 WHILE NOT found DO found := visit (kids[c]) OD;
                    found
               FI;
             IF (avoid yin | yin (start) | yang (start)) THEN FALSE ELSE visit (start) FI
@@ -378,7 +406,7 @@ DEF
       FOR m TO nm DO
         INT k = kind OF modes[m];
         IF shareable[m] AND (k = mk struct OR k = mk row OR k = mk union OR k = mk fut) THEN
-          FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO
+          FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO
             IF NOT shareable[kids[c]] THEN shareable[m] := FALSE; changed := TRUE FI
           OD
         FI

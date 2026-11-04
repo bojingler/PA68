@@ -37,5 +37,20 @@ DEF
            word arctan = (LONG REAL x) LONG REAL: NEST PA68 "word arctan", word sqrt = (LONG REAL x) LONG REAL: NEST PA68 "word sqrt",
            word exp = (LONG REAL x) LONG REAL: NEST PA68 "word exp";
   PUB PROC string to int = (STRING s) INT: NEST PA68 "string to int", string to real = (STRING s) REAL: NEST PA68 "string to real";
+  # ga68's extended operators (not in the Report) #
+  PUB OP XOR = (BOOL a, b) BOOL: NEST PA68 "bool xor";
+  PUB OP ANDTH = (BOOL a, b) BOOL: NEST PA68 "bool andth", OREL = (BOOL a, b) BOOL: NEST PA68 "bool orel",
+         ANDF = (BOOL a, b) BOOL: NEST PA68 "bool andth", ORF = (BOOL a, b) BOOL: NEST PA68 "bool orel",
+         THEF = (BOOL a, b) BOOL: NEST PA68 "bool andth", ELSF = (BOOL a, b) BOOL: NEST PA68 "bool orel";
+  PUB OP FLOOR = (SHORT SHORT REAL a) SHORT SHORT INT: NEST PA68 "shortshortreal floor", SET = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits set",
+         CLEAR = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits clear", TEST = (SHORT SHORT BITS a, INT n) BOOL: NEST PA68 "shortshortbits test";
+  PUB OP FLOOR = (SHORT REAL a) SHORT INT: NEST PA68 "shortreal floor", SET = (SHORT BITS a, INT n) SHORT BITS: NEST PA68 "shortbits set",
+         CLEAR = (SHORT BITS a, INT n) SHORT BITS: NEST PA68 "shortbits clear", TEST = (SHORT BITS a, INT n) BOOL: NEST PA68 "shortbits test";
+  PUB OP FLOOR = (REAL a) INT: NEST PA68 "real floor", SET = (BITS a, INT n) BITS: NEST PA68 "bits set",
+         CLEAR = (BITS a, INT n) BITS: NEST PA68 "bits clear", TEST = (BITS a, INT n) BOOL: NEST PA68 "bits test";
+  PUB OP FLOOR = (LONG REAL a) LONG INT: NEST PA68 "longreal floor", SET = (LONG BITS a, INT n) LONG BITS: NEST PA68 "longbits set",
+         CLEAR = (LONG BITS a, INT n) LONG BITS: NEST PA68 "longbits clear", TEST = (LONG BITS a, INT n) BOOL: NEST PA68 "longbits test";
+  PUB OP FLOOR = (LONG LONG REAL a) LONG LONG INT: NEST PA68 "longlongreal floor", SET = (LONG LONG BITS a, INT n) LONG LONG BITS: NEST PA68 "longlongbits set",
+         CLEAR = (LONG LONG BITS a, INT n) LONG LONG BITS: NEST PA68 "longlongbits clear", TEST = (LONG LONG BITS a, INT n) BOOL: NEST PA68 "longlongbits test";
   SKIP
 FED

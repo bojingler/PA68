@@ -250,7 +250,7 @@ DEF
             ELIF k = tk proc THEN result := parse proc declarer
             ELIF is sizety (pos) THEN
               INT size := 0;
-              WHILE is sizety (pos) DO size +:= (kind = tk long | 1 |: kind = tk short | -1 | 100); advance OD;
+              WHILE is sizety (pos) DO size +:= (kind = tk long | 1 |: kind = tk short | -1 | 1); advance OD;   # ga68's WORD is the machine word: LONG #
               result := parse declarer; aux OF nodes[result] := size
             ELIF k = tk int THEN advance; result := new node (nk d int, t, 0, 0)
             ELIF k = tk real THEN advance; result := new node (nk d real, t, 0, 0)
@@ -694,7 +694,7 @@ DEF
               INT q = skip sizety (pos); INT kq = kind at (q);
               IF kq = tk int denotation OR kq = tk real denotation OR kq = tk bits denotation THEN
                 INT size := 0;
-                WHILE is sizety (pos) DO size +:= (kind = tk long | 1 |: kind = tk short | -1 | 100); advance OD;
+                WHILE is sizety (pos) DO size +:= (kind = tk long | 1 |: kind = tk short | -1 | 1); advance OD;
                 result := new node ((kq = tk int denotation | nk int den |: kq = tk real denotation | nk real den | nk bits den), t, sym, size); advance
               ELSE result := parse cast
               FI

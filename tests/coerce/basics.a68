@@ -1,0 +1,27 @@
+BEGIN
+  INT i := 1; REAL x := 2.5; REF INT ri = i; [] INT row = (1, 2, 3); [1 : 2, 1 : 2] REAL m;
+  MODE PT = STRUCT (REAL x, y); PT p := (1.0, 2.0); REF PT rp = p;
+  PROC f = (INT a, REAL b) REAL: a + b;
+  PROC g = INT: 7;
+  UNION (INT, REAL, [] CHAR) u := 1;
+  x := i;                                     # dereferencing and widening #
+  i := g;                                     # deproceduring #
+  x := f (i, i) + g * 2.0;                    # call, widening of arguments, mixed operators #
+  REAL y = row[2] + m[1, 2] + x OF p + x OF rp;   # slices and selections yield values or names #
+  REF REAL rx = x OF rp;
+  ri := ri + 1;
+  u := "abc"; u := x;                         # uniting #
+  [] INT one = 5; [] UNION (INT, REAL) mixed = (1, 2.0, i);   # rowing, uniting in a display #
+  BOOL b := (i > 0 | TRUE | i = 0);
+  INT c = (b | 1 | 2) + 3;
+  REAL z = IF b THEN 1 ELSE x FI;             # balancing: INT widened to the REAL alternative #
+  CASE u IN (INT n): i := n, (REAL r): x := r, ([] CHAR s): SKIP ESAC;
+  i := CASE i IN 10, 20 OUT 30 ESAC;
+  STRING s := "a"; s +:= "b"; s := s + "c" + "d";
+  REF INT nothing = NIL; INT k := SKIP;
+  PROC (INT) INT sq = (INT v) INT: v * v;
+  i := sq (3); i := -i; b := NOT b AND i < 2 OR x >= 1;
+  FOR j TO 3 WHILE j < i DO i +:= j OD;
+  LONG INT li = LENG i; LONG REAL lr = li; COMPL cz := 1 I 2; cz := i + cz; cz := x;
+  print ((i, x, "text", newline))
+END

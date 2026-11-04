@@ -365,7 +365,11 @@ DEF
             ELIF kind = kw note AND NOT supper THEN scan note comment (start, k)
             ELIF kind = kw pr OR kind = kw pragmat THEN scan pragmat (kind, start, k)
             ELIF kind > tk count THEN emit (tk bold tag, intern (canonical (from, k, TRUE)), start, k)
-            ELSE emit (kind, (kind = tk bold tag | intern (canonical (from, k, TRUE)) | 0), start, k)
+            ELIF kind = tk bold tag THEN
+              # RR 10.1.3 Step 3: EQ, NE, LT, OVER, MOD, PLUSAB ... are bold-TAG operators of their own,
+                declared in the standard prelude beside the symbols; they are not spellings of symbols #
+              emit (tk bold tag, intern (canonical (from, k, TRUE)), start, k)
+            ELSE emit (kind, 0, start, k)
             FI
       END;
 

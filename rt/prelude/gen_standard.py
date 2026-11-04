@@ -3,6 +3,7 @@
 declaration text, bodies as runtime holes (NEST PA68 "name").  The compiler parses this
 text as the enclosing range of every program, so standard operators and procedures are
 identified like user-declared ones.  Run: python3 gen_standard.py > standard.a68"""
+import re
 SIZES = [("SHORT SHORT ", "short short "), ("SHORT ", "short "), ("", ""), ("LONG ", "long "), ("LONG LONG ", "long long ")]
 out = []
 def p(s=""): out.append(s)
@@ -13,7 +14,8 @@ p("  # ---- standard modes (RR 10.2.2); STRING, COMPL, BITS, BYTES, SEMA, FILE, 
 ints = [f"{L}INT" for L, _ in SIZES]; reals = [f"{L}REAL" for L, _ in SIZES]
 bitss = [f"{L}BITS" for L, _ in SIZES]
 p("  PUB MODE NUMBER = UNION (" + ", ".join(ints + reals) + ");")
-p("  PUB MODE SIMPLOUT = UNION (" + ", ".join(ints + reals + bitss) + ", COMPL, LONG COMPL, BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);")
+compls = [f"{L}COMPL" for L, _ in SIZES]
+p("  PUB MODE SIMPLOUT = UNION (" + ", ".join(ints + reals + bitss + compls) + ", BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);")
 p("  PUB MODE SIMPLIN = UNION (" + ", ".join("REF " + m for m in ints + reals + bitss) + ", REF COMPL, REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);")
 p()
 p("  # ---- priorities (RR 10.2.3.0 and following) ---- #")
@@ -40,31 +42,37 @@ for L, l in SIZES:
     p(f"  # {I} #")
     p(f'  PUB OP + = ({I} a, b) {I}: NEST PA68 "{h}int plus", - = ({I} a, b) {I}: NEST PA68 "{h}int minus", * = ({I} a, b) {I}: NEST PA68 "{h}int times",')
     p(f'         / = ({I} a, b) {Rr}: NEST PA68 "{h}int div", % = ({I} a, b) {I}: NEST PA68 "{h}int over", %* = ({I} a, b) {I}: NEST PA68 "{h}int mod",')
-    p(f'         OVER = ({I} a, b) {I}: NEST PA68 "{h}int over", MOD = ({I} a, b) {I}: NEST PA68 "{h}int mod", ** = ({I} a, INT b) {I}: NEST PA68 "{h}int pow",')
+    p(f'         ** = ({I} a, INT b) {I}: NEST PA68 "{h}int pow", ^ = ({I} a, INT b) {I}: NEST PA68 "{h}int pow",')
     p(f'         = = ({I} a, b) BOOL: NEST PA68 "{h}int eq", /= = ({I} a, b) BOOL: NEST PA68 "{h}int ne", < = ({I} a, b) BOOL: NEST PA68 "{h}int lt",')
     p(f'         <= = ({I} a, b) BOOL: NEST PA68 "{h}int le", > = ({I} a, b) BOOL: NEST PA68 "{h}int gt", >= = ({I} a, b) BOOL: NEST PA68 "{h}int ge",')
-    p(f'         EQ = ({I} a, b) BOOL: NEST PA68 "{h}int eq", NE = ({I} a, b) BOOL: NEST PA68 "{h}int ne", LT = ({I} a, b) BOOL: NEST PA68 "{h}int lt",')
-    p(f'         LE = ({I} a, b) BOOL: NEST PA68 "{h}int le", GT = ({I} a, b) BOOL: NEST PA68 "{h}int gt", GE = ({I} a, b) BOOL: NEST PA68 "{h}int ge",')
     p(f'         - = ({I} a) {I}: NEST PA68 "{h}int neg", + = ({I} a) {I}: NEST PA68 "{h}int id", ABS = ({I} a) {I}: NEST PA68 "{h}int abs",')
     p(f'         SIGN = ({I} a) INT: NEST PA68 "{h}int sign", ODD = ({I} a) BOOL: NEST PA68 "{h}int odd", BIN = ({I} a) {B}: NEST PA68 "{h}int bin",')
     p(f'         +:= = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int plusab", -:= = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int minusab",')
     p(f'         *:= = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int timesab", %:= = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int overab",')
-    p(f'         %*:= = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int modab", PLUSAB = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int plusab",')
-    p(f'         MINUSAB = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int minusab", TIMESAB = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int timesab",')
-    p(f'         OVERAB = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int overab", MODAB = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int modab";')
+    p(f'         %*:= = (REF {I} a, {I} b) REF {I}: NEST PA68 "{h}int modab";')
     p(f"  # {Rr} #")
     p(f'  PUB OP + = ({Rr} a, b) {Rr}: NEST PA68 "{h}real plus", - = ({Rr} a, b) {Rr}: NEST PA68 "{h}real minus", * = ({Rr} a, b) {Rr}: NEST PA68 "{h}real times",')
-    p(f'         / = ({Rr} a, b) {Rr}: NEST PA68 "{h}real div", ** = ({Rr} a, INT b) {Rr}: NEST PA68 "{h}real pow",')
+    p(f'         / = ({Rr} a, b) {Rr}: NEST PA68 "{h}real div", ** = ({Rr} a, INT b) {Rr}: NEST PA68 "{h}real pow", ^ = ({Rr} a, INT b) {Rr}: NEST PA68 "{h}real pow",')
+    p(f'         ** = ({Rr} a, b) {Rr}: NEST PA68 "{h}real pow real", ^ = ({Rr} a, b) {Rr}: NEST PA68 "{h}real pow real",')
     p(f'         = = ({Rr} a, b) BOOL: NEST PA68 "{h}real eq", /= = ({Rr} a, b) BOOL: NEST PA68 "{h}real ne", < = ({Rr} a, b) BOOL: NEST PA68 "{h}real lt",')
     p(f'         <= = ({Rr} a, b) BOOL: NEST PA68 "{h}real le", > = ({Rr} a, b) BOOL: NEST PA68 "{h}real gt", >= = ({Rr} a, b) BOOL: NEST PA68 "{h}real ge",')
-    p(f'         EQ = ({Rr} a, b) BOOL: NEST PA68 "{h}real eq", NE = ({Rr} a, b) BOOL: NEST PA68 "{h}real ne", LT = ({Rr} a, b) BOOL: NEST PA68 "{h}real lt",')
-    p(f'         LE = ({Rr} a, b) BOOL: NEST PA68 "{h}real le", GT = ({Rr} a, b) BOOL: NEST PA68 "{h}real gt", GE = ({Rr} a, b) BOOL: NEST PA68 "{h}real ge",')
     p(f'         - = ({Rr} a) {Rr}: NEST PA68 "{h}real neg", + = ({Rr} a) {Rr}: NEST PA68 "{h}real id", ABS = ({Rr} a) {Rr}: NEST PA68 "{h}real abs",')
     p(f'         SIGN = ({Rr} a) INT: NEST PA68 "{h}real sign", ENTIER = ({Rr} a) {I}: NEST PA68 "{h}real entier", ROUND = ({Rr} a) {I}: NEST PA68 "{h}real round",')
     p(f'         +:= = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real plusab", -:= = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real minusab",')
-    p(f'         *:= = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real timesab", /:= = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real divab",')
-    p(f'         PLUSAB = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real plusab", MINUSAB = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real minusab",')
-    p(f'         TIMESAB = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real timesab", DIVAB = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real divab";')
+    p(f'         *:= = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real timesab", /:= = (REF {Rr} a, {Rr} b) REF {Rr}: NEST PA68 "{h}real divab";')
+    p(f"  # mixed {I} and {Rr} (RR 10.2.3.4) #")
+    p(f'  PUB OP + = ({I} a, {Rr} b) {Rr}: NEST PA68 "{h}int real plus", + = ({Rr} a, {I} b) {Rr}: NEST PA68 "{h}real int plus",')
+    p(f'         - = ({I} a, {Rr} b) {Rr}: NEST PA68 "{h}int real minus", - = ({Rr} a, {I} b) {Rr}: NEST PA68 "{h}real int minus",')
+    p(f'         * = ({I} a, {Rr} b) {Rr}: NEST PA68 "{h}int real times", * = ({Rr} a, {I} b) {Rr}: NEST PA68 "{h}real int times",')
+    p(f'         / = ({I} a, {Rr} b) {Rr}: NEST PA68 "{h}int real div", / = ({Rr} a, {I} b) {Rr}: NEST PA68 "{h}real int div",')
+    p(f'         = = ({I} a, {Rr} b) BOOL: NEST PA68 "{h}int real eq", = = ({Rr} a, {I} b) BOOL: NEST PA68 "{h}real int eq",')
+    p(f'         /= = ({I} a, {Rr} b) BOOL: NEST PA68 "{h}int real ne", /= = ({Rr} a, {I} b) BOOL: NEST PA68 "{h}real int ne",')
+    p(f'         < = ({I} a, {Rr} b) BOOL: NEST PA68 "{h}int real lt", < = ({Rr} a, {I} b) BOOL: NEST PA68 "{h}real int lt",')
+    p(f'         <= = ({I} a, {Rr} b) BOOL: NEST PA68 "{h}int real le", <= = ({Rr} a, {I} b) BOOL: NEST PA68 "{h}real int le",')
+    p(f'         > = ({I} a, {Rr} b) BOOL: NEST PA68 "{h}int real gt", > = ({Rr} a, {I} b) BOOL: NEST PA68 "{h}real int gt",')
+    p(f'         >= = ({I} a, {Rr} b) BOOL: NEST PA68 "{h}int real ge", >= = ({Rr} a, {I} b) BOOL: NEST PA68 "{h}real int ge",')
+    p(f'         +:= = (REF {Rr} a, {I} b) REF {Rr}: NEST PA68 "{h}real int plusab", -:= = (REF {Rr} a, {I} b) REF {Rr}: NEST PA68 "{h}real int minusab",')
+    p(f'         *:= = (REF {Rr} a, {I} b) REF {Rr}: NEST PA68 "{h}real int timesab", /:= = (REF {Rr} a, {I} b) REF {Rr}: NEST PA68 "{h}real int divab";')
     p(f"  # {B} #")
     p(f'  PUB OP AND = ({B} a, b) {B}: NEST PA68 "{h}bits and", OR = ({B} a, b) {B}: NEST PA68 "{h}bits or", XOR = ({B} a, b) {B}: NEST PA68 "{h}bits xor",')
     p(f'         NOT = ({B} a) {B}: NEST PA68 "{h}bits not", = = ({B} a, b) BOOL: NEST PA68 "{h}bits eq", /= = ({B} a, b) BOOL: NEST PA68 "{h}bits ne",')
@@ -72,7 +80,7 @@ for L, l in SIZES:
     p(f'         SHL = ({B} a, INT n) {B}: NEST PA68 "{h}bits shl", SHR = ({B} a, INT n) {B}: NEST PA68 "{h}bits shr", UP = ({B} a, INT n) {B}: NEST PA68 "{h}bits shl",')
     p(f'         DOWN = ({B} a, INT n) {B}: NEST PA68 "{h}bits shr", ELEM = (INT n, {B} a) BOOL: NEST PA68 "{h}bits elem";')
     p(f'  PUB PROC {l}bits pack = ([] BOOL a) {B}: NEST PA68 "{h}bits pack";')
-    if L:
+    if [s[0] for s in SIZES].index(L) > 0:
         prev = SIZES[[s[0] for s in SIZES].index(L) - 1][0]
         p(f'  PUB OP LENG = ({prev}INT a) {I}: NEST PA68 "{h}int leng", SHORTEN = ({I} a) {prev}INT: NEST PA68 "{h}int shorten",')
         p(f'         LENG = ({prev}REAL a) {Rr}: NEST PA68 "{h}real leng", SHORTEN = ({Rr} a) {prev}REAL: NEST PA68 "{h}real shorten",')
@@ -82,7 +90,7 @@ for L, l in SIZES:
     p(f'           {l}arcsin = ({Rr} x) {Rr}: NEST PA68 "{h}arcsin", {l}tan = ({Rr} x) {Rr}: NEST PA68 "{h}tan", {l}arctan = ({Rr} x) {Rr}: NEST PA68 "{h}arctan";')
     p(f'  PUB PROC {l}random = {Rr}: NEST PA68 "{h}random";')
 p("  # COMPL (RR 10.2.3.7) #")
-for L, l in [("", ""), ("LONG ", "long ")]:
+for L, l in SIZES:
     C, Rr, h = f"{L}COMPL", f"{L}REAL", l.replace(" ", "")
     p(f'  PUB OP + = ({C} a, b) {C}: NEST PA68 "{h}compl plus", - = ({C} a, b) {C}: NEST PA68 "{h}compl minus", * = ({C} a, b) {C}: NEST PA68 "{h}compl times",')
     p(f'         / = ({C} a, b) {C}: NEST PA68 "{h}compl div", = = ({C} a, b) BOOL: NEST PA68 "{h}compl eq", /= = ({C} a, b) BOOL: NEST PA68 "{h}compl ne",')
@@ -90,7 +98,18 @@ for L, l in [("", ""), ("LONG ", "long ")]:
     p(f'         RE = ({C} a) {Rr}: NEST PA68 "{h}compl re", IM = ({C} a) {Rr}: NEST PA68 "{h}compl im", CONJ = ({C} a) {C}: NEST PA68 "{h}compl conj",')
     p(f'         ARG = ({C} a) {Rr}: NEST PA68 "{h}compl arg", I = ({Rr} a, b) {C}: NEST PA68 "{h}compl i", +* = ({Rr} a, b) {C}: NEST PA68 "{h}compl i",')
     p(f'         I = ({L}INT a, b) {C}: NEST PA68 "{h}compl i", +* = ({L}INT a, b) {C}: NEST PA68 "{h}compl i", ** = ({C} a, INT b) {C}: NEST PA68 "{h}compl pow",')
-    p(f'         +:= = (REF {C} a, {C} b) REF {C}: NEST PA68 "{h}compl plusab", -:= = (REF {C} a, {C} b) REF {C}: NEST PA68 "{h}compl minusab",')
+    for O, o in (("+", "plus"), ("-", "minus"), ("*", "times"), ("/", "div")):
+        p(f'  PUB OP {O} = ({C} a, {Rr} b) {C}: NEST PA68 "{h}compl real {o}", {O} = ({Rr} a, {C} b) {C}: NEST PA68 "{h}real compl {o}",')
+        p(f'         {O} = ({C} a, {L}INT b) {C}: NEST PA68 "{h}compl int {o}", {O} = ({L}INT a, {C} b) {C}: NEST PA68 "{h}int compl {o}";')
+    p(f'  PUB OP = = ({C} a, {Rr} b) BOOL: NEST PA68 "{h}compl real eq", = = ({Rr} a, {C} b) BOOL: NEST PA68 "{h}real compl eq",')
+    p(f'         = = ({C} a, {L}INT b) BOOL: NEST PA68 "{h}compl int eq", = = ({L}INT a, {C} b) BOOL: NEST PA68 "{h}int compl eq",')
+    p(f'         /= = ({C} a, {Rr} b) BOOL: NEST PA68 "{h}compl real ne", /= = ({Rr} a, {C} b) BOOL: NEST PA68 "{h}real compl ne",')
+    p(f'         /= = ({C} a, {L}INT b) BOOL: NEST PA68 "{h}compl int ne", /= = ({L}INT a, {C} b) BOOL: NEST PA68 "{h}int compl ne",')
+    p(f'         +:= = (REF {C} a, {Rr} b) REF {C}: NEST PA68 "{h}compl real plusab", +:= = (REF {C} a, {L}INT b) REF {C}: NEST PA68 "{h}compl int plusab",')
+    p(f'         -:= = (REF {C} a, {Rr} b) REF {C}: NEST PA68 "{h}compl real minusab", -:= = (REF {C} a, {L}INT b) REF {C}: NEST PA68 "{h}compl int minusab",')
+    p(f'         *:= = (REF {C} a, {Rr} b) REF {C}: NEST PA68 "{h}compl real timesab", *:= = (REF {C} a, {L}INT b) REF {C}: NEST PA68 "{h}compl int timesab",')
+    p(f'         /:= = (REF {C} a, {Rr} b) REF {C}: NEST PA68 "{h}compl real divab", /:= = (REF {C} a, {L}INT b) REF {C}: NEST PA68 "{h}compl int divab";')
+    p(f'  PUB OP +:= = (REF {C} a, {C} b) REF {C}: NEST PA68 "{h}compl plusab", -:= = (REF {C} a, {C} b) REF {C}: NEST PA68 "{h}compl minusab",')
     p(f'         *:= = (REF {C} a, {C} b) REF {C}: NEST PA68 "{h}compl timesab", /:= = (REF {C} a, {C} b) REF {C}: NEST PA68 "{h}compl divab";')
 p("  # BOOL, CHAR, STRING (RR 10.2.3.2, 10.2.3.9, 10.2.3.10) #")
 p('  PUB OP OR = (BOOL a, b) BOOL: NEST PA68 "bool or", AND = (BOOL a, b) BOOL: NEST PA68 "bool and", NOT = (BOOL a) BOOL: NEST PA68 "bool not",')
@@ -106,8 +125,14 @@ p('         * = (STRING a, INT n) STRING: NEST PA68 "string times", * = (INT n, 
 p('         * = (CHAR a, INT n) STRING: NEST PA68 "char times", * = (INT n, CHAR a) STRING: NEST PA68 "int times char",')
 p('         +:= = (REF STRING a, STRING b) REF STRING: NEST PA68 "string plusab", +:= = (REF STRING a, CHAR b) REF STRING: NEST PA68 "string plusab char",')
 p('         *:= = (REF STRING a, INT n) REF STRING: NEST PA68 "string timesab", +=: = (STRING a, REF STRING b) REF STRING: NEST PA68 "string plusto",')
-p('         +=: = (CHAR a, REF STRING b) REF STRING: NEST PA68 "char plusto", PLUSAB = (REF STRING a, STRING b) REF STRING: NEST PA68 "string plusab",')
-p('         PLUSTO = (STRING a, REF STRING b) REF STRING: NEST PA68 "string plusto";')
+p('         +=: = (CHAR a, REF STRING b) REF STRING: NEST PA68 "char plusto";')
+p('  PUB OP = = (STRING a, CHAR b) BOOL: NEST PA68 "string eq char", /= = (STRING a, CHAR b) BOOL: NEST PA68 "string ne char",')
+p('         < = (STRING a, CHAR b) BOOL: NEST PA68 "string lt char", <= = (STRING a, CHAR b) BOOL: NEST PA68 "string le char",')
+p('         > = (STRING a, CHAR b) BOOL: NEST PA68 "string gt char", >= = (STRING a, CHAR b) BOOL: NEST PA68 "string ge char",')
+p('         = = (CHAR a, STRING b) BOOL: NEST PA68 "char eq string", /= = (CHAR a, STRING b) BOOL: NEST PA68 "char ne string",')
+p('         < = (CHAR a, STRING b) BOOL: NEST PA68 "char lt string", <= = (CHAR a, STRING b) BOOL: NEST PA68 "char le string",')
+p('         > = (CHAR a, STRING b) BOOL: NEST PA68 "char gt string", >= = (CHAR a, STRING b) BOOL: NEST PA68 "char ge string";')
+p('  PUB PROC compl parts = (COMPL z) [] REAL: (re OF z, im OF z);   # also makes the selectors re and im known #')
 p("  # semaphores (RR 10.2.4) #")
 p('  PUB OP LEVEL = (INT a) SEMA: NEST PA68 "sema level", LEVEL = (SEMA s) INT: NEST PA68 "sema value", UP = (SEMA s) VOID: NEST PA68 "sema up", DOWN = (SEMA s) VOID: NEST PA68 "sema down";')
 p("  # conversions and strings (RR 10.3.2.1) #")
@@ -124,7 +149,30 @@ p('           newline = (REF FILE f) VOID: NEST PA68 "newline", newpage = (REF F
 p('           space = (REF FILE f) VOID: NEST PA68 "space", backspace = (REF FILE f) VOID: NEST PA68 "backspace";')
 p("  # PA/68 library prelude additions #")
 p('  PUB PROC assert = (BOOL condition) VOID: NEST PA68 "assert";')
-p('  PUB PROC stop = VOID: NEST PA68 "stop";')
 p("  SKIP")
 p("FED")
-print("\n".join(out))
+
+# RR 10.1.3 Steps 1 and 3: each operator declared with a chain of TAO-symbols {=, eq} and the like
+# exists once per symbol; the generator writes the symbolic version and adds the bold-TAG versions here.
+ALIASES = {"=": "EQ", "/=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE", "%": "OVER", "%*": "MOD",
+           "+:=": "PLUSAB", "-:=": "MINUSAB", "*:=": "TIMESAB", "/:=": "DIVAB", "%:=": "OVERAB", "%*:=": "MODAB",
+           "+=:": "PLUSTO", "NOT": "~"}
+def split_top(s):
+    parts, depth, cur, quote = [], 0, "", False
+    for ch in s:
+        if ch == '"': quote = not quote
+        if not quote:
+            if ch == "(": depth += 1
+            elif ch == ")": depth -= 1
+            elif ch == "," and depth == 0: parts.append(cur); cur = ""; continue
+        cur += ch
+    parts.append(cur); return parts
+text = "\n".join(out)
+extra = []
+for stmt in re.findall(r"PUB OP (.*?);", text, re.S):
+    for d in split_top(stmt):
+        d = " ".join(d.split()); i = d.index(" = (")
+        sym = d[:i]
+        if sym in ALIASES: extra.append("  PUB OP " + ALIASES[sym] + d[i:] + ";")
+text = text.replace("  SKIP\nFED", "  # bold-TAG versions of the operators above (RR 10.1.3 Step 3) #\n" + "\n".join(extra) + "\n  SKIP\nFED")
+print(text)

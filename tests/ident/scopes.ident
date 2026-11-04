@@ -1,16 +1,16 @@
 3:28 a -> 3:17 value INT
-3:30 + candidates 29
+3:30 + candidates 65
 3:32 b -> 3:20 value INT
-3:34 + candidates 29
+3:34 + candidates 65
 3:36 outer -> 4:7 value INT
 5:14 a -> 2:7 name REF INT
 5:17 n -> 5:10 value INT
-5:19 > candidates 12
+5:19 > candidates 24
 5:28 n -> 5:10 value INT
 5:35 outer -> 4:7 value INT
 6:14 a -> 2:7 name REF INT
 6:27 i -> 6:3 value INT
-6:29 < candidates 12
+6:29 < candidates 24
 6:31 outer -> 4:7 value INT
 6:40 a -> 2:7 name REF INT
 6:45 i -> 6:3 value INT
@@ -19,11 +19,11 @@
 8:27 k -> 8:13 value INT
 8:40 b -> 2:20 value REAL
 9:15 a -> 9:8 value INT
-9:18 + candidates 29
+9:18 + candidates 65
 9:20 a -> 2:7 name REF INT
 10:26 x -> 10:15 value INT
-10:39 + candidates 29
-10:43 - candidates 24
+10:39 + candidates 65
+10:43 - candidates 60
 10:45 a -> 2:7 name REF INT
 11:3 l -> 11:11 label
 12:3 here -> 12:9 label

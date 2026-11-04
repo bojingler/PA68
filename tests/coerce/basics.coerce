@@ -1,0 +1,188 @@
+1:1 serial: VOID
+2:3 serial: VOID
+2:12 int 1: INT
+2:25 real 2.5: REAL
+2:43 id i: REF INT
+2:60 collateral: [] INT
+2:60 int 1: INT
+2:63 int 2: INT
+2:66 int 3: INT
+2:71 int 1: INT
+2:75 int 2: INT
+2:78 int 1: INT
+2:82 int 2: INT
+3:42 collateral: STRUCT (REAL x, REAL y)
+3:42 real 1.0: REAL
+3:47 real 2.0: REAL
+3:65 id p: REF STRUCT (REAL x, REAL y)
+4:12 routine: PROC (INT, REAL) REAL
+4:34 id a: INT
+4:36 dyadic +: REAL [prelude PROC (INT, REAL) REAL]
+4:38 id b: REAL
+5:12 routine: PROC INT
+5:17 int 7: INT
+6:35 int 1: INT -> unite UNION (INT, REAL, [] CHAR)
+7:3 id x: REF REAL
+7:5 assign: REF REAL -> void VOID
+7:8 id i: REF INT -> deref widen REAL
+8:3 id i: REF INT
+8:5 assign: REF INT -> void VOID
+8:8 id g: PROC INT -> deproc INT
+9:3 id x: REF REAL
+9:5 assign: REF REAL -> void VOID
+9:8 id f: PROC (INT, REAL) REAL
+9:10 apply: REAL [call]
+9:11 id i: REF INT -> deref INT
+9:14 id i: REF INT -> deref widen REAL
+9:17 dyadic +: REAL [prelude PROC (REAL, REAL) REAL]
+9:19 id g: PROC INT -> deproc INT
+9:21 dyadic *: REAL [prelude PROC (INT, REAL) REAL]
+9:23 real 2.0: REAL
+10:12 id row: [] INT
+10:15 apply: INT [slice]
+10:16 int 2: INT
+10:19 dyadic +: REAL [prelude PROC (INT, REAL) REAL]
+10:21 id m: REF [,] REAL
+10:22 apply: REF REAL -> deref REAL [slice]
+10:23 int 1: INT
+10:26 int 2: INT
+10:29 dyadic +: REAL [prelude PROC (REAL, REAL) REAL]
+10:31 selection x: REF REAL -> deref REAL
+10:36 id p: REF STRUCT (REAL x, REAL y)
+10:38 dyadic +: REAL [prelude PROC (REAL, REAL) REAL]
+10:40 selection x: REF REAL -> deref REAL
+10:45 id rp: REF STRUCT (REAL x, REAL y)
+11:17 selection x: REF REAL
+11:22 id rp: REF STRUCT (REAL x, REAL y)
+12:3 id ri: REF INT
+12:6 assign: REF INT -> void VOID
+12:9 id ri: REF INT -> deref INT
+12:12 dyadic +: INT [prelude PROC (INT, INT) INT]
+12:14 int 1: INT
+13:3 id u: REF UNION (INT, REAL, [] CHAR)
+13:5 assign: REF UNION (INT, REAL, [] CHAR) -> void VOID
+13:8 string abc: [] CHAR -> unite UNION (INT, REAL, [] CHAR)
+13:15 id u: REF UNION (INT, REAL, [] CHAR)
+13:17 assign: REF UNION (INT, REAL, [] CHAR) -> void VOID
+13:20 id x: REF REAL -> deref unite UNION (INT, REAL, [] CHAR)
+14:16 int 5: INT -> row [] INT
+14:49 collateral: [] UNION (INT, REAL)
+14:49 int 1: INT -> unite UNION (INT, REAL)
+14:52 real 2.0: REAL -> unite UNION (INT, REAL)
+14:57 id i: REF INT -> deref unite UNION (INT, REAL)
+15:14 serial: BOOL
+15:14 id i: REF INT -> deref INT
+15:16 dyadic >: BOOL [prelude PROC (INT, INT) BOOL]
+15:18 int 0: INT
+15:13 choice: BOOL
+15:22 serial: BOOL
+15:22 TRUE: BOOL
+15:29 serial: BOOL
+15:29 id i: REF INT -> deref INT
+15:31 dyadic =: BOOL [prelude PROC (INT, INT) BOOL]
+15:33 int 0: INT
+16:12 serial: REF BOOL -> deref BOOL
+16:12 id b: REF BOOL
+16:11 choice: INT
+16:16 serial: INT
+16:16 int 1: INT
+16:20 serial: INT
+16:20 int 2: INT
+16:23 dyadic +: INT [prelude PROC (INT, INT) INT]
+16:25 int 3: INT
+17:12 choice: REAL
+17:15 serial: BOOL
+17:15 id b: REF BOOL -> deref BOOL
+17:22 serial: REAL
+17:22 int 1: INT -> widen REAL
+17:29 serial: REAL
+17:29 id x: REF REAL -> deref REAL
+18:3 choice: VOID
+18:8 serial: REF UNION (INT, REAL, [] CHAR) -> deref UNION (INT, REAL, [] CHAR)
+18:8 id u: REF UNION (INT, REAL, [] CHAR)
+18:22 id i: REF INT
+18:24 assign: REF INT -> void VOID
+18:27 id n: INT
+18:40 id x: REF REAL
+18:42 assign: REF REAL -> void VOID
+18:45 id r: REAL
+18:61 SKIP: VOID -> hip VOID
+19:3 id i: REF INT
+19:5 assign: REF INT -> void VOID
+19:8 choice: INT
+19:13 serial: INT
+19:13 id i: REF INT -> deref INT
+19:18 int 10: INT
+19:22 int 20: INT
+19:29 serial: INT
+19:29 int 30: INT
+20:15 char a: CHAR -> row FLEX [] CHAR
+20:20 id s: REF FLEX [] CHAR
+20:22 dyadic +:=: REF FLEX [] CHAR -> void VOID [prelude PROC (REF FLEX [] CHAR, CHAR) REF FLEX [] CHAR]
+20:26 char b: CHAR
+20:31 id s: REF FLEX [] CHAR
+20:33 assign: REF FLEX [] CHAR -> void VOID
+20:36 id s: REF FLEX [] CHAR -> deref FLEX [] CHAR
+20:38 dyadic +: FLEX [] CHAR [prelude PROC (FLEX [] CHAR, CHAR) FLEX [] CHAR]
+20:40 char c: CHAR
+20:44 dyadic +: FLEX [] CHAR [prelude PROC (FLEX [] CHAR, CHAR) FLEX [] CHAR]
+20:46 char d: CHAR
+21:21 NIL: REF INT -> hip REF INT
+21:35 SKIP: INT -> hip INT
+22:23 routine: PROC (INT) INT
+22:36 id v: INT
+22:38 dyadic *: INT [prelude PROC (INT, INT) INT]
+22:40 id v: INT
+23:3 id i: REF INT
+23:5 assign: REF INT -> void VOID
+23:8 id sq: PROC (INT) INT
+23:11 apply: INT [call]
+23:12 int 3: INT
+23:16 id i: REF INT
+23:18 assign: REF INT -> void VOID
+23:21 monadic -: INT [prelude PROC (INT) INT]
+23:22 id i: REF INT -> deref INT
+23:25 id b: REF BOOL
+23:27 assign: REF BOOL -> void VOID
+23:30 monadic NOT: BOOL [prelude PROC (BOOL) BOOL]
+23:34 id b: REF BOOL -> deref BOOL
+23:36 dyadic AND: BOOL [prelude PROC (BOOL, BOOL) BOOL]
+23:40 id i: REF INT -> deref INT
+23:42 dyadic <: BOOL [prelude PROC (INT, INT) BOOL]
+23:44 int 2: INT
+23:46 dyadic OR: BOOL [prelude PROC (BOOL, BOOL) BOOL]
+23:49 id x: REF REAL -> deref REAL
+23:51 dyadic >=: BOOL [prelude PROC (REAL, INT) BOOL]
+23:54 int 1: INT
+24:3 loop j: VOID
+24:12 int 3: INT
+24:20 serial: BOOL
+24:20 id j: INT
+24:22 dyadic <: BOOL [prelude PROC (INT, INT) BOOL]
+24:24 id i: REF INT -> deref INT
+24:29 serial: VOID
+24:29 id i: REF INT
+24:31 dyadic +:=: REF INT -> void VOID [prelude PROC (REF INT, INT) REF INT]
+24:35 id j: INT
+25:17 monadic LENG: LONG INT [prelude PROC (INT) LONG INT]
+25:22 id i: REF INT -> deref INT
+25:40 id li: LONG INT -> widen LONG REAL
+25:56 int 1: INT
+25:58 dyadic I: STRUCT (REAL re, REAL im) [prelude PROC (INT, INT) STRUCT (REAL re, REAL im)]
+25:60 int 2: INT
+25:63 id cz: REF STRUCT (REAL re, REAL im)
+25:66 assign: REF STRUCT (REAL re, REAL im) -> void VOID
+25:69 id i: REF INT -> deref INT
+25:71 dyadic +: STRUCT (REAL re, REAL im) [prelude PROC (INT, STRUCT (REAL re, REAL im)) STRUCT (REAL re, REAL im)]
+25:73 id cz: REF STRUCT (REAL re, REAL im) -> deref STRUCT (REAL re, REAL im)
+25:77 id cz: REF STRUCT (REAL re, REAL im)
+25:80 assign: REF STRUCT (REAL re, REAL im) -> void VOID
+25:83 id x: REF REAL -> deref widen STRUCT (REAL re, REAL im)
+26:3 id print: PROC ([] UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)) VOID
+26:9 apply: VOID [call]
+26:11 collateral: [] UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)
+26:11 id i: REF INT -> deref unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)
+26:14 id x: REF REAL -> deref unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)
+26:17 string text: [] CHAR -> unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)
+26:25 id newline: PROC (REF FILE) VOID -> unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)
+1:1 closed: VOID
