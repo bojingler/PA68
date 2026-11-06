@@ -13,8 +13,9 @@ Pre-alpha. The compiler is written in PA/68 and bootstrapped through GNU Algol 6
 part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0 through the C
 backend, and stage 1 reproduces itself (`make stage1 check-fixpoint`). Two engines run the
 same typed IR, the reference interpreter (`pa68run`) and the C backend (`pa68c`, `pa68cc`);
-the Report's transput, formats and binary transput are PA/68 text of the prelude. The native
-backend, the collector and the parallel runtime are not there yet (`doc/`, `spec/`).
+the Report's transput, formats and binary transput are PA/68 text of the prelude. A third engine,
+the native x86-64 backend (`pa68c --native`, `pa68nc`, `pa68nrun`, `doc/native.md`), runs the same
+programs without a C compiler; the collector and the parallel runtime are not there yet (`doc/`, `spec/`).
 
 ## Building the bootstrap stage
 

@@ -1,0 +1,15 @@
+#!/bin/bash
+# pa68nc - compiles a PA/68 program to x86-64 assembly with pa68c --native, assembles it and links it with the runtime.
+# Usage: pa68nc [pa68c options] file -o executable        (make instantiates @S0@, @RT@, @CC@, @CFLAGS@)
+set -e
+ulimit -s unlimited 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
+out=a.out; args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift 2;;
+    *) args+=("$1"); shift;;
+  esac
+done
+"@S0@/pa68c" --native "${args[@]}" -o "$out.s"
+@CC@ -c "$out.s" -o "$out.o"
+@CC@ "$out.o" "@RT@/pa68main.o" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" -lm -lpthread -ldl -o "$out"

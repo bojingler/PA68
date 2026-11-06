@@ -509,7 +509,7 @@ DEF
             ELIF name = "compl neg" THEN mk_compl ("-" + ar, "-" + ai) ELIF name = "compl id" THEN a1
             ELIF name = "compl conj" THEN mk_compl (ar, "-" + ai)
             ELIF name = "compl abs" THEN "sqrt" + fl + "(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"
-            ELIF name = "compl arg" THEN "((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : pa_arctan2(" + ai + ", " + ar + "))"
+            ELIF name = "compl arg" THEN "((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : " + rp + "arctan2(" + ai + ", " + ar + "))"   # the x87 form for LONG COMPL #
             ELIF name = "compl re" THEN ar ELIF name = "compl im" THEN ai
             ELIF name = "compl i" THEN mk_compl (r1, r2)
             ELIF name = "compl pow" THEN
@@ -1283,7 +1283,7 @@ DEF
       OD
     ELSE
       line ("int main(void) {");
-      line ("  pa_init(); pa68rt_init();");
+      line ("  pa_init(); pa_pos_hook = pa_pos; pa68rt_init();");
       line ("  if (setjmp(pa_stop_jb) == 0) {");
       STRING link := "NULL";
       FOR r TO nr DO IF kind OF routines[r] = rk_module THEN line ("    " + rname (r) + "(" + link + ");"); link := "(pa_frame *)&g" + w (r) FI OD;

@@ -2,7 +2,7 @@
 """Run the reference engine over the execute corpora: every program must exit 0 with nothing
 on stderr unless allowlisted; a FILE.out beside a program fixes its standard output.
 Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.
-Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N]"""
+Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus]"""
 import argparse, os, signal, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -12,6 +12,7 @@ def main():
     ap.add_argument("--flags", default=""); ap.add_argument("--allow", default=None)
     ap.add_argument("--gnu-prelude", default=None); ap.add_argument("--own", nargs="*", default=[])
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=60)
+    ap.add_argument("--no-corpus", action="store_true", help="only the --own programs, not the corpora under --prereq")
     a = ap.parse_args()
     allow = set(); prefixes = []
     if a.allow and os.path.exists(a.allow):
@@ -21,7 +22,7 @@ def main():
                 (prefixes.append(w[:-1]) if w.endswith("*") else allow.add(w))
     def allowed(name): return name in allow or any(name.startswith(p) for p in prefixes)
     files = list(a.own)
-    for root in (os.path.join(a.prereq, "gcc-testsuite", "algol68", "execute"), os.path.join(a.prereq, "a68-mcts", "execute")):
+    for root in ([] if a.no_corpus else [os.path.join(a.prereq, "gcc-testsuite", "algol68", "execute"), os.path.join(a.prereq, "a68-mcts", "execute")]):
         for dirpath, _, names in os.walk(root):
             files += [os.path.join(dirpath, n) for n in names if n.endswith(".a68")]
     files = sorted(files)

@@ -70,6 +70,7 @@ DEF
     "PA_STATE(char *pa_ds_base, ) PA_STATE(char *pa_ds_top, ) PA_STATE(char *pa_ds_limit, )   /* the data stack: storage of LOC generators */",
     "PA_STATE(jmp_buf pa_stop_jb, )",
     "PA_STATE(int pa_status, = 0)",
+    "PA_STATE(const char *(*pa_pos_hook)(int64_t), = NULL)   /* the program''s pa_pos, for the failures the runtime library (E3) raises */",
     "PA_STATE(int64_t pa_column, = 0)                  /* of standard output, for formatless transput */",
     "PA_STATE(char pa_task_path[4096], = ""main"")",
     "PA_STATE(int pa_task_path_len, = 4)",
