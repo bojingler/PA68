@@ -1,50 +1,50 @@
-# VALUES - the value model of the reference interpreter (Foundation 3.1, 7.2): locations are
+COMMENT VALUES - the value model of the reference interpreter (Foundation 3.1, 7.2): locations are
   cells tagged with the environ they were created in; stowed values are rows of cells, so
   that subnames (elements, fields) are names of their own; row descriptors share cells for
   trims and slices; united values carry their constituent mode; routines are closures over
   frames; futures and tasks are runtime objects.  Numbers of every size share the host's
   widest representation at stage 0 (INT is 64 bits here, the manifest's LONG sizes come
-  with the native runtime).  Also here: denotation parsing and the Report's whole/fixed/float. #
+  with the native runtime).  Also here: denotation parsing and the Report's whole/fixed/float. COMMENT
 MODULE VALUES =
 ACCESS LEXER, MODES, NUMTEXT
 DEF
-  PUB MODE UNDEF = STRUCT (INT why);
-  PUB MODE CELL = STRUCT (VALUE v, INT env);
-  PUB MODE ROWVAL = STRUCT (INT dims, REF [] INT lwb, REF [] INT upb, REF [] INT stride, INT offset, REF [] REF CELL cells, INT elem);   # cells may be shared: a rowed name, a selected field #
-  PUB MODE STRUCTVAL = STRUCT (REF [] REF CELL fields, INT mode);
-  PUB MODE CLOSURE = STRUCT (INT routine, REF FRAME env, INT scope);
-  PUB MODE UNITED = STRUCT (INT mode, REF CELL payload);
-  PUB MODE FUTURE = STRUCT (INT state, REF CELL result, REF FAILURE failure, REF TASK task, INT scope);
-  PUB MODE FAILURE = STRUCT (STRING class, INT node, STRING path, STRING message, REF [] INT trace);
-  PUB MODE FRAME = STRUCT (INT routine, REF FRAME link, REF [] VALUE slots, INT env);
-  PUB MODE ACT = STRUCT (INT routine, REF FRAME frame, INT pc, REF [] VALUE regs, REF [] INT envs, INT nenvs, INT caller instr);
-  PUB MODE TASK = STRUCT (REF [] ACT stack, INT depth, INT state, REF CELL result, REF FAILURE failure, STRING path,
-                          REF TASK parent, INT routine, REF [] VALUE args, INT jump up, INT jump label, REF CELL blocked on, INT scope);
-  PUB MODE VALUE = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, REF CELL, REF ROWVAL, REF STRUCTVAL, REF CLOSURE, REF UNITED,
-                          REF FUTURE, REF TASK, UNDEF);
-  PUB INT ts new = 0, ts running = 1, ts blocked = 2, ts done = 3, ts failed = 4, ts jumped = 5, ts cancelled = 6;
-  PUB INT fs pending = 0, fs running = 1, fs value = 2, fs failed = 3, fs cancelled = 4;
-  PUB UNDEF undefined = SKIP;
-  PUB REF CELL nil cell = NIL;
+  PUB MODE Undef = STRUCT (INT why);
+  PUB MODE Cell = STRUCT (Value v, INT env);
+  PUB MODE RowVal = STRUCT (INT dims, REF [] INT lwb, REF [] INT upb, REF [] INT stride, INT offset, REF [] REF Cell cells, INT elem);   # cells may be shared: a rowed name, a selected field #
+  PUB MODE StructVal = STRUCT (REF [] REF Cell fields, INT mode);
+  PUB MODE Closure = STRUCT (INT routine, REF Frame env, INT scope);
+  PUB MODE United = STRUCT (INT mode, REF Cell payload);
+  PUB MODE Future = STRUCT (INT state, REF Cell result, REF Failure failure, REF Task task, INT scope);
+  PUB MODE Failure = STRUCT (STRING class, INT node, STRING path, STRING message, REF [] INT trace);
+  PUB MODE Frame = STRUCT (INT routine, REF Frame link, REF [] Value slots, INT env);
+  PUB MODE Act = STRUCT (INT routine, REF Frame frame, INT pc, REF [] Value regs, REF [] INT envs, INT nenvs, INT caller_instr);
+  PUB MODE Task = STRUCT (REF [] Act stack, INT depth, INT state, REF Cell result, REF Failure failure, STRING path,
+                          REF Task parent, INT routine, REF [] Value args, INT jump_up, INT jump_label, REF Cell blocked_on, INT scope);
+  PUB MODE Value = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, REF Cell, REF RowVal, REF StructVal, REF Closure, REF United,
+                          REF Future, REF Task, Undef);
+  PUB INT ts_new = 0, ts_running = 1, ts_blocked = 2, ts_done = 3, ts_failed = 4, ts_jumped = 5, ts_cancelled = 6;
+  PUB INT fs_pending = 0, fs_running = 1, fs_value = 2, fs_failed = 3, fs_cancelled = 4;
+  PUB Undef undefined = SKIP;
+  PUB REF Cell nil_cell = NIL;
 
   # ---- cells and rows ---- #
-  PUB PROC new cell = (VALUE v, INT env) REF CELL: HEAP CELL := (v, env);
-  PUB PROC new cells = (INT n, INT env) REF [] REF CELL:
-    BEGIN REF [] REF CELL cs = HEAP [1 : (n > 0 | n | 0)] REF CELL; FOR i TO n DO cs[i] := HEAP CELL := (undefined, env) OD; cs END;
+  PUB PROC new_cell = (Value v, INT env) REF Cell: HEAP Cell := (v, env);
+  PUB PROC new_cells = (INT n, INT env) REF [] REF Cell:
+    BEGIN REF [] REF Cell cs = HEAP [1 : (n > 0 | n | 0)] REF Cell; FOR i TO n DO cs[i] := HEAP Cell := (undefined, env) OD; cs END;
   # a fresh row with the given bounds (lwb, upb pairs), cells undefined #
-  PUB PROC new row = (INT dims, [] INT bounds, INT elem, INT env) REF ROWVAL:
+  PUB PROC new_row = (INT dims, [] INT bounds, INT elem, INT env) REF RowVal:
     BEGIN REF [] INT lw = HEAP [1 : dims] INT, up = HEAP [1 : dims] INT, st = HEAP [1 : dims] INT;
           INT n := 1;
           FOR d FROM dims BY -1 TO 1 DO
             lw[d] := bounds[2 * d - 1]; up[d] := bounds[2 * d]; st[d] := n;
             INT size = up[d] - lw[d] + 1; n := n * (size > 0 | size | 0)
           OD;
-          HEAP ROWVAL := (dims, lw, up, st, 0, new cells (n, env), elem)
+          HEAP RowVal := (dims, lw, up, st, 0, new_cells (n, env), elem)
     END;
-  PUB PROC row elements = (REF ROWVAL r) INT:
+  PUB PROC row_elements = (REF RowVal r) INT:
     BEGIN INT n := 1; FOR d TO dims OF r DO INT size = (upb OF r)[d] - (lwb OF r)[d] + 1; n := n * (size > 0 | size | 0) OD; n END;
   # the cell of an element, or NIL outside the bounds #
-  PUB PROC element cell = (REF ROWVAL r, [] INT index) REF CELL:
+  PUB PROC element_cell = (REF RowVal r, [] INT index) REF Cell:
     BEGIN INT pos := offset OF r; BOOL ok := TRUE;
           FOR d TO dims OF r DO
             INT i = index[d];
@@ -53,7 +53,7 @@ DEF
           (ok | (cells OF r)[pos + 1] | NIL)
     END;
   # the k-th element in row-major order (1-based), for copying and straightening #
-  PUB PROC nth cell = (REF ROWVAL r, INT k) REF CELL:
+  PUB PROC nth_cell = (REF RowVal r, INT k) REF Cell:
     BEGIN INT rest := k - 1; INT pos := offset OF r;
           FOR d FROM dims OF r BY -1 TO 1 DO
             INT size = (upb OF r)[d] - (lwb OF r)[d] + 1;
@@ -63,32 +63,32 @@ DEF
           (cells OF r)[pos + 1]
     END;
   # a value copy: stowed values get fresh cells (a dereferenced row is a value at that instant) #
-  PUB PROC copy value = (VALUE v, INT env) VALUE:
+  PUB PROC copy_value = (Value v, INT env) Value:
     CASE v IN
-      (REF ROWVAL r): BEGIN INT n = row elements (r); [1 : 2 * dims OF r] INT b;
+      (REF RowVal r): BEGIN INT n = row_elements (r); [1 : 2 * dims OF r] INT b;
                             FOR d TO dims OF r DO b[2 * d - 1] := (lwb OF r)[d]; b[2 * d] := (upb OF r)[d] OD;
-                            REF ROWVAL c = new row (dims OF r, b, elem OF r, env);
-                            FOR k TO n DO v OF nth cell (c, k) := copy value (v OF nth cell (r, k), env) OD;
+                            REF RowVal c = new_row (dims OF r, b, elem OF r, env);
+                            FOR k TO n DO v OF nth_cell (c, k) := copy_value (v OF nth_cell (r, k), env) OD;
                             c
                       END,
-      (REF STRUCTVAL s): BEGIN INT n = UPB fields OF s; REF [] REF CELL fs = new cells (n, env);
-                               FOR i TO n DO v OF fs[i] := copy value (v OF (fields OF s)[i], env) OD;
-                               HEAP STRUCTVAL := (fs, mode OF s)
+      (REF StructVal s): BEGIN INT n = UPB fields OF s; REF [] REF Cell fs = new_cells (n, env);
+                               FOR i TO n DO v OF fs[i] := copy_value (v OF (fields OF s)[i], env) OD;
+                               HEAP StructVal := (fs, mode OF s)
                          END,
-      (REF UNITED u): HEAP UNITED := (mode OF u, new cell (copy value (v OF payload OF u, env), env))
+      (REF United u): HEAP United := (mode OF u, new_cell (copy_value (v OF payload OF u, env), env))
     OUT v
     ESAC;
   # a character row for a string #
-  PUB PROC string value = (STRING s, INT char mode, INT env) REF ROWVAL:
+  PUB PROC string_value = (STRING s, INT char_mode, INT env) REF RowVal:
     BEGIN INT n = UPB s - LWB s + 1; [1 : 2] INT b; b[1] := 1; b[2] := n;
-          REF ROWVAL r = new row (1, b, char mode, env);
+          REF RowVal r = new_row (1, b, char_mode, env);
           FOR i TO n DO v OF (cells OF r)[i] := s[LWB s + i - 1] OD; r
     END;
-  PUB PROC string of = (VALUE v) STRING:   # the text of a character row, or of a character #
+  PUB PROC string_of = (Value v) STRING:   # the text of a character row, or of a character #
     CASE v IN
       (CHAR c): STRING (c),
-      (REF ROWVAL r): BEGIN INT n = row elements (r); [1 : n] CHAR s;
-                            FOR k TO n DO s[k] := CASE v OF nth cell (r, k) IN (CHAR c): c OUT "?" ESAC OD; s
+      (REF RowVal r): BEGIN INT n = row_elements (r); [1 : n] CHAR s;
+                            FOR k TO n DO s[k] := CASE v OF nth_cell (r, k) IN (CHAR c): c OUT "?" ESAC OD; s
                       END
     OUT ""
     ESAC;

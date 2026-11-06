@@ -1,13 +1,13 @@
 # Positive tests: deterministic bodies and pure routine texts that are eligible. #
 BEGIN
-  MODE PAIR = STRUCT (REAL left, REAL right);
+  MODE Pair = STRUCT (REAL left, REAL right);
   PURE PROC g = (REAL x) REAL: exp (- x * x);
   PURE PROC integrate = (PURE PROC (REAL) REAL f, REAL a, b, INT n) REAL:
     BEGIN REAL h = (b - a) / n; REAL s := 0;           # s is a private name #
           FOR i TO n DO s +:= f (a + (i - 0.5) * h) OD;
           s * h
     END;
-  PAIR halves = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
+  Pair halves = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
   [] REAL same = DPAR (integrate (g, 0, 1, 1000), integrate (g, 1, 2, 1000));
   [] REAL xs = (1.0, 2.0, 3.0);
   [] REAL ys = DPAR FOR i FROM LWB xs TO UPB xs DO g (xs[i]) OD;    # xs captured under C1 #
@@ -24,14 +24,14 @@ BEGIN
   PURE PROC peek = INT: saved;
   FUT INT later = ASYNC (INT local := 3; local +:= (AWAIT area > 0 | 1 | 0); local);   # private names may be assigned #
   # a pure routine may factor its work into inner routines over its own private storage (D21) #
-  PURE PROC count blanks = ([] CHAR s) INT:
+  PURE PROC count_blanks = ([] CHAR s) INT:
     BEGIN INT n := 0; INT i := LWB s;
           PROC advance = VOID: i +:= 1;
-          PROC at blank = BOOL: (i <= UPB s | s[i] = " " | FALSE);
-          WHILE i <= UPB s DO IF at blank THEN n +:= 1 FI; advance OD;
+          PROC at_blank = BOOL: (i <= UPB s | s[i] = " " | FALSE);
+          WHILE i <= UPB s DO IF at_blank THEN n +:= 1 FI; advance OD;
           n
     END;
-  [] INT blanks = DPAR (count blanks ("a b c"), count blanks ("xyz"));
+  [] INT blanks = DPAR (count_blanks ("a b c"), count_blanks ("xyz"));
   REAL r = AWAIT area + AWAIT s + (even (4) | 1 | 0) + peek + ys[1] + left OF halves + same[1] + parts[1] + fib (5) + AWAIT later + blanks[1];
   SKIP
 END

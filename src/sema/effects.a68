@@ -1,4 +1,4 @@
-# EFFECTS - eligibility of deterministic bodies and pure routine texts (Foundation 5.0, 5.3,
+COMMENT EFFECTS - eligibility of deterministic bodies and pure routine texts (Foundation 5.0, 5.3,
   5.12, 6.2, 6.3, 2.13.5.1).
 
   A deterministic body is a DPAR unit, a DPAR FOR body or an ASYNC clause; a pure routine
@@ -9,97 +9,97 @@
   (C6), calls must be of PURE PROC values or eligible standard routines (E-EFF-4), transput,
   semaphores and PAR are excluded (E-EFF-2, 3, 5), captured identifiers are values (E-EFF-1),
   results must be shareable (E-EFF-6), and reference-distinguished operator families are
-  rejected (E-PURE-4).  The pass records the captures of every body for lowering. #
+  rejected (E-PURE-4).  The pass records the captures of every body for lowering. COMMENT
 MODULE EFFECTS =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE
 DEF
-  PUB INT body dpar = 1, body dpar for = 2, body async = 3, body pure = 4;
-  PUB INT cap value = 1, cap deref = 2;   # C1: the value as ascribed; C2: the name dereferenced once at initiation #
-  PUB MODE EFFECTSRESULT = STRUCT (FLEX [1 : 0] INT body kind,          # per node: body dpar .. body pure for the construct, else 0 #
-                                   FLEX [1 : 0] INT cap first, FLEX [1 : 0] INT cap count,   # per body node: its captures #
-                                   FLEX [1 : 0] INT cap decl, FLEX [1 : 0] INT cap rule,     # the captures: declaration, rule #
-                                   FLEX [1 : 0] INT captured of node,   # per identifier node: the capture it applies, else 0 #
-                                   FLEX [1 : 0] INT body of node,       # per node: the innermost body containing it, else 0 #
+  PUB INT body_dpar = 1, body_dpar_for = 2, body_async = 3, body_pure = 4;
+  PUB INT cap_value = 1, cap_deref = 2;   # C1: the value as ascribed; C2: the name dereferenced once at initiation #
+  PUB MODE EffectsResult = STRUCT (FLEX [1 : 0] INT body_kind,          # per node: body dpar .. body pure for the construct, else 0 #
+                                   FLEX [1 : 0] INT cap_first, FLEX [1 : 0] INT cap_count,   # per body node: its captures #
+                                   FLEX [1 : 0] INT cap_decl, FLEX [1 : 0] INT cap_rule,     # the captures: declaration, rule #
+                                   FLEX [1 : 0] INT captured_of_node,   # per identifier node: the capture it applies, else 0 #
+                                   FLEX [1 : 0] INT body_of_node,       # per node: the innermost body containing it, else 0 #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
-  PUB PROC analyse effects = (PROGRAM p, MODETABLE t, IDENTRESULT id, COERCERESULT c) EFFECTSRESULT:
+  PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
   BEGIN
-    [] NODE nodes = nodes OF p; INT nn = UPB nodes;
+    [] Node nodes = nodes OF p; INT nn = UPB nodes;
     [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
-    [] DECL decls = decls OF id; INT ndecls = UPB decls; [] INT binding = binding of node OF id;
-    [] INT cand first = cand first OF id, cand count = cand count OF id, cands = candidates OF id;
-    [] INT apriori = apriori OF c, mode of unit = mode of unit OF c, step first = step first OF c, step count = step count OF c, steps = steps OF c;
-    [] INT operator of = operator of OF c, apply kind = apply kind OF c;
-    REF FLEX [] MODEENTRY modes = modes OF t; REF FLEX [] INT kids = kids OF t;
-    [] UNIT units = units OF p; INT prelude last = node base OF units[UPB units];   # nodes of the preludes come first #
+    [] Decl decls = decls OF id; INT ndecls = UPB decls; [] INT binding = binding_of_node OF id;
+    [] INT cand_first = cand_first OF id, cand_count = cand_count OF id, cands = candidates OF id;
+    [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
+    [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
+    REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
+    [] Unit units = units OF p; INT prelude_last = node_base OF units[UPB units];   # nodes of the preludes come first #
 
     # ---- results ---- #
-    [1 : nn] INT body kind, cap first, cap count, captured of node, body of node, parent, dfs in, dfs out;
-    FOR q TO nn DO body kind[q] := 0; cap first[q] := 0; cap count[q] := 0; captured of node[q] := 0; body of node[q] := 0; parent[q] := 0; dfs in[q] := 0; dfs out[q] := 0 OD;
-    FLEX [1 : 0] INT cap decl, cap rule; INT ncaps := 0;
-    PROC push capture = (INT d, INT rule) INT:
-      BEGIN IF ncaps = UPB cap decl THEN
-              [1 : 2 * ncaps + 32] INT b1, b2; b1[1 : ncaps] := cap decl[1 : ncaps]; b2[1 : ncaps] := cap rule[1 : ncaps]; cap decl := b1; cap rule := b2
+    [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
+    FOR q TO nn DO body_kind[q] := 0; cap_first[q] := 0; cap_count[q] := 0; captured_of_node[q] := 0; body_of_node[q] := 0; parent[q] := 0; dfs_in[q] := 0; dfs_out[q] := 0 OD;
+    FLEX [1 : 0] INT cap_decl, cap_rule; INT ncaps := 0;
+    PROC push_capture = (INT d, INT rule) INT:
+      BEGIN IF ncaps = UPB cap_decl THEN
+              [1 : 2 * ncaps + 32] INT b1, b2; b1[1 : ncaps] := cap_decl[1 : ncaps]; b2[1 : ncaps] := cap_rule[1 : ncaps]; cap_decl := b1; cap_rule := b2
             FI;
-            ncaps +:= 1; cap decl[ncaps] := d; cap rule[ncaps] := rule; ncaps
+            ncaps +:= 1; cap_decl[ncaps] := d; cap_rule[ncaps] := rule; ncaps
       END;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC error = (INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
             INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
-            IF nd < 200 THEN diags[nd +:= 1] := (severity error, line OF tt, column OF tt, code, message, tk) FI
+            IF nd < 200 THEN diags[nd +:= 1] := (severity_error, line OF tt, column OF tt, code, message, tk) FI
       END;
     PROC sp = (INT m) STRING: spell (t, symbols, m);
-    PROC kind = (INT m) INT: (m < 1 | mk error | kind of mode (t, canonical (t, m)));
-    PROC shareable mode = (INT m) BOOL: (m < 1 | FALSE | (shareable OF t)[canonical (t, m)]);
-    PROC is pure = (INT m) BOOL: (kind (m) = mk proc | flags OF modes[canonical (t, m)] = 1 | FALSE);
+    PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
+    PROC shareable_mode = (INT m) BOOL: (m < 1 | FALSE | (shareable OF t)[canonical (t, m)]);
+    PROC is_pure = (INT m) BOOL: (kind (m) = mk_proc | flags OF modes[canonical (t, m)] = 1 | FALSE);
     PROC referent = (INT m) INT: BEGIN INT cm = canonical (t, m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
-    PROC is sema = (INT m) BOOL: (m > 0 | canonical (t, m) = canonical (t, sema mode OF t) | FALSE);   # SEMA = STRUCT (REF INT F), RR 10.2.4 #
+    PROC is_sema = (INT m) BOOL: (m > 0 | canonical (t, m) = canonical (t, sema_mode OF t) | FALSE);   # SEMA = STRUCT (REF INT F), RR 10.2.4 #
 
     # modes that reach transput: FILE, CHANNEL, FORMAT and what contains them #
-    [1 : nm OF t + 1] INT transput memo; FOR q TO nm OF t + 1 DO transput memo[q] := 0 OD;
-    PROC transput mode = (INT m) BOOL:
+    [1 : nm OF t + 1] INT transput_memo; FOR q TO nm OF t + 1 DO transput_memo[q] := 0 OD;
+    PROC transput_mode = (INT m) BOOL:
       IF m < 1 OR m > nm OF t THEN FALSE
       ELSE INT cm = canonical (t, m);
-           IF transput memo[cm] = 0 THEN
-             INT k = kind OF modes[cm]; transput memo[cm] := 1;
-             BOOL yes := k = mk file OR k = mk channel OR cm = canonical (t, format mode OF t);
-             IF NOT yes AND (k = mk struct OR k = mk row OR k = mk union OR k = mk ref OR k = mk proc OR k = mk fut) THEN
-               FOR i TO arity (t, cm) DO IF transput mode (child (t, cm, i)) THEN yes := TRUE FI OD
+           IF transput_memo[cm] = 0 THEN
+             INT k = kind OF modes[cm]; transput_memo[cm] := 1;
+             BOOL yes := k = mk_file OR k = mk_channel OR cm = canonical (t, format_mode OF t);
+             IF NOT yes AND (k = mk_struct OR k = mk_row OR k = mk_union OR k = mk_ref OR k = mk_proc OR k = mk_fut) THEN
+               FOR i TO arity (t, cm) DO IF transput_mode (child (t, cm, i)) THEN yes := TRUE FI OD
              FI;
-             transput memo[cm] := (yes | 2 | 1)
+             transput_memo[cm] := (yes | 2 | 1)
            FI;
-           transput memo[cm] = 2
+           transput_memo[cm] = 2
       FI;
 
     # ---- pass 1: parents and a depth-first numbering, for containment and textual order ---- #
     INT counter := 0;
     PROC number = (INT n) VOID:
       IF n /= 0 THEN
-        dfs in[n] := (counter +:= 1);
+        dfs_in[n] := (counter +:= 1);
         INT ch := first OF nodes[n]; WHILE ch /= 0 DO parent[ch] := n; number (ch); ch := next OF nodes[ch] OD;
-        dfs out[n] := counter
+        dfs_out[n] := counter
       FI;
     FOR u TO UPB units DO number (root OF units[u]) OD;
-    PROC inside = (INT outer, INT n) BOOL: (outer > 0 AND n > 0 | dfs in[outer] <= dfs in[n] AND dfs in[n] <= dfs out[outer] | FALSE);
-    PROC decl node of = (INT d) INT: node OF decls[d];
-    PROC in prelude = (INT d) BOOL: decl node of (d) <= prelude last;
-    PROC decl name = (INT d) STRING: symbols[sym OF decls[d]];
+    PROC inside = (INT outer, INT n) BOOL: (outer > 0 AND n > 0 | dfs_in[outer] <= dfs_in[n] AND dfs_in[n] <= dfs_out[outer] | FALSE);
+    PROC decl_node_of = (INT d) INT: node OF decls[d];
+    PROC in_prelude = (INT d) BOOL: decl_node_of (d) <= prelude_last;
+    PROC decl_name = (INT d) STRING: symbols[sym OF decls[d]];
     # the mode of a declared identifier or operator: a routine text's own, qualified mode when it is one #
-    PROC declared mode = (INT d, INT at) INT:
-      BEGIN INT dn = decl node of (d); INT m := mode OF decls[d];
+    PROC declared_mode = (INT d, INT at) INT:
+      BEGIN INT dn = decl_node_of (d); INT m := mode OF decls[d];
             IF dn > 0 THEN
               INT k = kind OF nodes[dn];
-              IF k = nk identity decl OR k = nk op decl THEN
+              IF k = nk_identity_decl OR k = nk_op_decl THEN
                 INT u = first OF nodes[dn];
-                IF kind OF nodes[u] = nk routine text THEN IF mode of unit[u] > 0 THEN m := mode of unit[u] FI FI
+                IF kind OF nodes[u] = nk_routine_text THEN IF mode_of_unit[u] > 0 THEN m := mode_of_unit[u] FI FI
               FI
             FI;
             (m > 0 | m | apriori[at])
       END;
 
     # the eligible standard routines (Foundation 5.12.1), the rest of the preludes is transput or stateful #
-    PROC eligible standard = (STRING name) BOOL:
+    PROC eligible_standard = (STRING name) BOOL:
       BEGIN STRING base := name;
             # strip the size prefixes of the mathematical functions #
             BOOL more := TRUE;
@@ -117,51 +117,51 @@ DEF
       END;
 
     # ---- bodies ---- #
-    [1 : 64] INT body stack; [1 : 64] INT body decl;   # the declaration whose unit a pure text is, for group links #
+    [1 : 64] INT body_stack; [1 : 64] INT body_decl;   # the declaration whose unit a pure text is, for group links #
     INT nbodies := 0;
-    PROC body top = INT: (nbodies > 0 | body stack[nbodies] | 0);
-    PROC body name = (INT b) STRING:
-      BEGIN INT k = body kind[b];
-            (k = body dpar | "DPAR" |: k = body dpar for | "DPAR FOR" |: k = body async | "ASYNC" | "a pure routine text")
+    PROC body_top = INT: (nbodies > 0 | body_stack[nbodies] | 0);
+    PROC body_name = (INT b) STRING:
+      BEGIN INT k = body_kind[b];
+            (k = body_dpar | "DPAR" |: k = body_dpar_for | "DPAR FOR" |: k = body_async | "ASYNC" | "a pure routine text")
       END;
-    PROC declared outside = (INT b, INT d) BOOL:   # declaration d is outside body b #
-      BEGIN INT dn = decl node of (d);
+    PROC declared_outside = (INT b, INT d) BOOL:   # declaration d is outside body b #
+      BEGIN INT dn = decl_node_of (d);
             IF dn = 0 THEN TRUE
-            ELIF body kind[b] = body dpar for AND dn = parent[b] THEN FALSE   # the loop identifier is the body's own control value #
+            ELIF body_kind[b] = body_dpar_for AND dn = parent[b] THEN FALSE   # the loop identifier is the body's own control value #
             ELSE NOT inside (b, dn)
             FI
       END;
     # the declaration group of an identity declaration, 0 when the unit is not directly its source #
-    PROC group of = (INT dn) INT: (dn > 0 | (kind OF nodes[dn] = nk identity decl OR kind OF nodes[dn] = nk op decl | parent[dn] | 0) | 0);
+    PROC group_of = (INT dn) INT: (dn > 0 | (kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl | parent[dn] | 0) | 0);
     # a pure routine text's own declaration: the identity or operation declaration it is the unit of #
-    PROC own decl of = (INT rt) INT:
+    PROC own_decl_of = (INT rt) INT:
       BEGIN INT pn = parent[rt];
             IF pn = 0 THEN 0
-            ELIF (kind OF nodes[pn] = nk identity decl OR kind OF nodes[pn] = nk op decl) AND first OF nodes[pn] = rt THEN pn
+            ELIF (kind OF nodes[pn] = nk_identity_decl OR kind OF nodes[pn] = nk_op_decl) AND first OF nodes[pn] = rt THEN pn
             ELSE 0
             FI
       END;
     # readiness (5.3.2a): parameters, loop and conformity identifiers are ascribed before any body
       inside them; a declaration is ready when it is textually complete before the body #
     PROC ready = (INT d, INT b) BOOL:
-      BEGIN INT dn = decl node of (d);
+      BEGIN INT dn = decl_node_of (d);
             IF dn = 0 THEN TRUE
             ELSE INT k = kind OF nodes[dn];
-                 IF k = nk param OR k = nk loop OR k = nk conf alt OR k = nk label THEN TRUE
-                 ELSE dfs in[dn] < dfs in[b] AND NOT inside (dn, b)
+                 IF k = nk_param OR k = nk_loop OR k = nk_conf_alt OR k = nk_label THEN TRUE
+                 ELSE dfs_in[dn] < dfs_in[b] AND NOT inside (dn, b)
                  FI
             FI
       END;
     # a recursive group link (6.2.3): the declaration is in the same defining list as the pure text's own #
-    PROC group link = (INT d, INT b) BOOL:
-      BEGIN INT own = own decl of (b); INT dn = decl node of (d);
+    PROC group_link = (INT d, INT b) BOOL:
+      BEGIN INT own = own_decl_of (b); INT dn = decl_node_of (d);
             IF own = 0 OR dn = 0 THEN FALSE
-            ELIF group of (own) /= group of (dn) OR group of (own) = 0 THEN FALSE
+            ELIF group_of (own) /= group_of (dn) OR group_of (own) = 0 THEN FALSE
             ELSE # every member of the group must be a pure routine text #
-                 BOOL ok := TRUE; INT m := first OF nodes[group of (own)];
+                 BOOL ok := TRUE; INT m := first OF nodes[group_of (own)];
                  WHILE m /= 0 DO
                    INT u = first OF nodes[m];
-                   IF kind OF nodes[u] /= nk routine text THEN ok := FALSE ELIF NOT is pure (mode of unit[u]) THEN ok := FALSE FI;
+                   IF kind OF nodes[u] /= nk_routine_text THEN ok := FALSE ELIF NOT is_pure (mode_of_unit[u]) THEN ok := FALSE FI;
                    m := next OF nodes[m]
                  OD;
                  ok
@@ -170,13 +170,13 @@ DEF
 
     # does a use of a name at node n need the name itself (an assignation, identity relation,
       a reference parameter, ...) rather than its value?  Subnames of it are followed. #
-    PROC name needed = (INT n) BOOL:
-      BEGIN INT s1 = (step count[n] > 0 | steps[step first[n]] | 0);
-      IF s1 = cs deref OR s1 = cs void THEN FALSE
+    PROC name_needed = (INT n) BOOL:
+      BEGIN INT s1 = (step_count[n] > 0 | steps[step_first[n]] | 0);
+      IF s1 = cs_deref OR s1 = cs_void THEN FALSE
       ELSE INT pn = parent[n];
            IF pn = 0 THEN FALSE
-           ELIF kind OF nodes[pn] = nk selection THEN (kind (mode of unit[pn]) = mk ref | name needed (pn) | FALSE)
-           ELIF kind OF nodes[pn] = nk apply AND first OF nodes[pn] = n AND apply kind[pn] = 2 THEN (kind (mode of unit[pn]) = mk ref | name needed (pn) | FALSE)
+           ELIF kind OF nodes[pn] = nk_selection THEN (kind (mode_of_unit[pn]) = mk_ref | name_needed (pn) | FALSE)
+           ELIF kind OF nodes[pn] = nk_apply AND first OF nodes[pn] = n AND apply_kind[pn] = 2 THEN (kind (mode_of_unit[pn]) = mk_ref | name_needed (pn) | FALSE)
            ELSE TRUE
            FI
       FI
@@ -185,99 +185,99 @@ DEF
     # a free identifier d applied at node n: every enclosing body it is declared outside of
       captures it, the outermost from the real binding under C1-C6, the inner ones as the value
       the enclosing body holds; a pure text freezes the dependency instead #
-    PROC free use = (INT n, INT d) VOID:
+    PROC free_use = (INT n, INT d) VOID:
       BEGIN INT outer := 0; INT i := nbodies;
-            WHILE i >= 1 DO IF declared outside (body stack[i], d) THEN outer := i FI; i -:= 1 OD;
-            IF outer = 0 OR in prelude (d) THEN SKIP   # standard facilities are bound statically (5.12); calls are checked #
-            ELIF is sema (declared mode (d, n)) THEN SKIP   # E-EFF-3 is reported for the value #
+            WHILE i >= 1 DO IF declared_outside (body_stack[i], d) THEN outer := i FI; i -:= 1 OD;
+            IF outer = 0 OR in_prelude (d) THEN SKIP   # standard facilities are bound statically (5.12); calls are checked #
+            ELIF is_sema (declared_mode (d, n)) THEN SKIP   # E-EFF-3 is reported for the value #
             ELSE
-              INT b0 = body stack[outer]; INT bk = body kind[b0];
-              INT dm = declared mode (d, n); INT k = kind (dm); INT dn = decl node of (d);
+              INT b0 = body_stack[outer]; INT bk = body_kind[b0];
+              INT dm = declared_mode (d, n); INT k = kind (dm); INT dn = decl_node_of (d);
               INT rule := 0;
-              IF kind OF decls[d] = dk label THEN
-                error (n, "E-CAP-3", "jump to label " + decl name (d) + " declared outside " + body name (b0))
-              ELIF bk = body pure THEN
-                IF k = mk ref THEN error (n, "E-PURE-1", "free identifier " + decl name (d) + " of mode " + sp (dm) + " applied in a pure routine text")
-                ELIF k = mk proc AND NOT is pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " is an unqualified routine")
-                ELIF NOT shareable mode (dm) THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " of mode " + sp (dm) + " is not a shareable value")
-                ELSE rule := cap value
+              IF kind OF decls[d] = dk_label THEN
+                error (n, "E-CAP-3", "jump to label " + decl_name (d) + " declared outside " + body_name (b0))
+              ELIF bk = body_pure THEN
+                IF k = mk_ref THEN error (n, "E-PURE-1", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " applied in a pure routine text")
+                ELIF k = mk_proc AND NOT is_pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " is an unqualified routine")
+                ELIF NOT shareable_mode (dm) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " is not a shareable value")
+                ELSE rule := cap_value
                 FI
-              ELIF k = mk ref THEN
-                IF shareable mode (referent (dm)) THEN rule := cap deref
-                ELSE error (n, "E-CAP-2", "free identifier " + decl name (d) + " of mode " + sp (dm) + " refers to a value that is not shareable")
+              ELIF k = mk_ref THEN
+                IF shareable_mode (referent (dm)) THEN rule := cap_deref
+                ELSE error (n, "E-CAP-2", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " refers to a value that is not shareable")
                 FI
-              ELIF k = mk proc AND NOT is pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " is an unqualified routine")
-              ELIF canonical (t, dm) = canonical (t, format mode OF t) THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " is a format")
-              ELIF shareable mode (dm) THEN rule := cap value
-              ELSE error (n, "E-CAP-1", "free identifier " + decl name (d) + " of mode " + sp (dm) + " is not a shareable value")
+              ELIF k = mk_proc AND NOT is_pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " is an unqualified routine")
+              ELIF canonical (t, dm) = canonical (t, format_mode OF t) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " is a format")
+              ELIF shareable_mode (dm) THEN rule := cap_value
+              ELSE error (n, "E-CAP-1", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " is not a shareable value")
               FI;
               IF rule /= 0 THEN
                 BOOL reported := FALSE; INT last := 0;
                 FOR i FROM outer TO nbodies DO
-                  INT b = body stack[i];
+                  INT b = body_stack[i];
                   # readiness (5.3.2a, 6.2.2): textually complete, or a member of a recursive group this
                     text belongs to; a body inside a pure text runs only when the frozen group is complete #
                   IF NOT reported AND NOT ready (d, b) THEN
-                    BOOL in group := FALSE;
-                    FOR j FROM i BY -1 TO 1 WHILE NOT in group DO
-                      IF body kind[body stack[j]] = body pure THEN in group := group link (d, body stack[j]) FI
+                    BOOL in_group := FALSE;
+                    FOR j FROM i BY -1 TO 1 WHILE NOT in_group DO
+                      IF body_kind[body_stack[j]] = body_pure THEN in_group := group_link (d, body_stack[j]) FI
                     OD;
-                    IF in group THEN SKIP
-                    ELIF body kind[b] /= body pure THEN
-                      error (n, "E-CAP-5", "capture of " + decl name (d) + ", whose declaration is not complete when " + body name (b) + " starts")
-                    ELIF (dn > 0 | (group of (dn) > 0 | inside (group of (dn), n) | inside (dn, n)) | FALSE) THEN
-                      error (n, "E-PURE-3", "recursive dependency on " + decl name (d) + " outside a permitted closure group")
-                    ELSE error (n, "E-PURE-2", "dependency " + decl name (d) + " is not ready when the pure routine is created")
+                    IF in_group THEN SKIP
+                    ELIF body_kind[b] /= body_pure THEN
+                      error (n, "E-CAP-5", "capture of " + decl_name (d) + ", whose declaration is not complete when " + body_name (b) + " starts")
+                    ELIF (dn > 0 | (group_of (dn) > 0 | inside (group_of (dn), n) | inside (dn, n)) | FALSE) THEN
+                      error (n, "E-PURE-3", "recursive dependency on " + decl_name (d) + " outside a permitted closure group")
+                    ELSE error (n, "E-PURE-2", "dependency " + decl_name (d) + " is not ready when the pure routine is created")
                     FI;
                     reported := TRUE
                   FI;
                   # record the capture once per body #
                   INT found := 0;
-                  FOR q FROM cap first[b] TO cap first[b] + cap count[b] - 1 WHILE found = 0 DO IF cap decl[q] = d THEN found := q FI OD;
+                  FOR q FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 WHILE found = 0 DO IF cap_decl[q] = d THEN found := q FI OD;
                   IF found = 0 THEN
-                    found := push capture (d, (i = outer | rule | cap value));
-                    IF cap count[b] = 0 THEN cap first[b] := found FI;
-                    cap count[b] +:= 1
+                    found := push_capture (d, (i = outer | rule | cap_value));
+                    IF cap_count[b] = 0 THEN cap_first[b] := found FI;
+                    cap_count[b] +:= 1
                   FI;
                   last := found
                 OD;
-                captured of node[n] := last;
-                IF rule = cap deref AND name needed (n) THEN
-                  error (n, "E-EFF-1", decl name (d) + " is captured by value (rule C2): inside " + body name (b0) + " it is not a name")
+                captured_of_node[n] := last;
+                IF rule = cap_deref AND name_needed (n) THEN
+                  error (n, "E-EFF-1", decl_name (d) + " is captured by value (rule C2): inside " + body_name (b0) + " it is not a name")
                 FI
               FI
             FI
       END;
 
     # ---- reference-distinguished operator families (2.13.5.1) ---- #
-    PROC ref layers = (INT m, REF INT core) INT:
-      BEGIN INT x := m; INT n := 0; WHILE kind (x) = mk ref DO x := referent (x); n +:= 1 OD; core := deflex (t, x); n END;
-    PROC reference variants = (INT a, INT b) BOOL:
-      BEGIN INT ca := 0, cb := 0; INT la = ref layers (a, ca); INT lb = ref layers (b, cb);
-            la /= lb AND equivalent (t, ca, cb) AND shareable mode (ca)
+    PROC ref_layers = (INT m, REF INT core) INT:
+      BEGIN INT x := m; INT n := 0; WHILE kind (x) = mk_ref DO x := referent (x); n +:= 1 OD; core := deflex (t, x); n END;
+    PROC reference_variants = (INT a, INT b) BOOL:
+      BEGIN INT ca := 0, cb := 0; INT la = ref_layers (a, ca); INT lb = ref_layers (b, cb);
+            la /= lb AND equivalent (t, ca, cb) AND shareable_mode (ca)
       END;
-    PROC reference distinguished = (INT ma, INT mb) BOOL:
+    PROC reference_distinguished = (INT ma, INT mb) BOOL:
       BEGIN INT a = canonical (t, ma), b = canonical (t, mb);
-            IF kind (a) /= mk proc OR kind (b) /= mk proc OR arity (t, a) /= arity (t, b) THEN FALSE
+            IF kind (a) /= mk_proc OR kind (b) /= mk_proc OR arity (t, a) /= arity (t, b) THEN FALSE
             ELSE BOOL ok := TRUE; BOOL changed := FALSE;
                  FOR i TO arity (t, a) - 1 WHILE ok DO   # (the last kid is the result) #
                    INT pa = child (t, a, i), pb = child (t, b, i);
                    IF equivalent (t, pa, pb) THEN SKIP
-                   ELIF reference variants (pa, pb) THEN changed := TRUE
+                   ELIF reference_variants (pa, pb) THEN changed := TRUE
                    ELSE ok := FALSE
                    FI
                  OD;
                  ok AND changed
             FI
       END;
-    PROC check family = (INT n) VOID:   # at an operator application inside a body or pure text #
-      BEGIN INT lo = cand first[n]; INT hi = lo + cand count[n] - 1;
+    PROC check_family = (INT n) VOID:   # at an operator application inside a body or pure text #
+      BEGIN INT lo = cand_first[n]; INT hi = lo + cand_count[n] - 1;
             FOR i FROM lo TO hi DO
               FOR j FROM i + 1 TO hi DO
                 INT di = cands[i], dj = cands[j];
-                INT mi = (mode OF decls[di] > 0 | mode OF decls[di] | mode of unit[first OF nodes[decl node of (di)]]);
-                INT mj = (mode OF decls[dj] > 0 | mode OF decls[dj] | mode of unit[first OF nodes[decl node of (dj)]]);
-                IF reference distinguished (mi, mj) THEN
+                INT mi = (mode OF decls[di] > 0 | mode OF decls[di] | mode_of_unit[first OF nodes[decl_node_of (di)]]);
+                INT mj = (mode OF decls[dj] > 0 | mode OF decls[dj] | mode_of_unit[first OF nodes[decl_node_of (dj)]]);
+                IF reference_distinguished (mi, mj) THEN
                   error (n, "E-PURE-4", "operator " + symbols[sym OF nodes[n]] + " has reference-distinguished declarations " + sp (mi) + " and " + sp (mj))
                 FI
               OD
@@ -285,112 +285,112 @@ DEF
       END;
 
     # ---- the walk ---- #
-    PROC walk children = (INT n) VOID:
+    PROC walk_children = (INT n) VOID:
       BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO walk (ch); ch := next OF nodes[ch] OD END;
-    PROC enter body = (INT n, INT k) VOID:
-      BEGIN body kind[n] := k; body of node[n] := body top;   # a body lies in the body enclosing it, not in itself #
-            IF nbodies < 64 THEN body stack[nbodies +:= 1] := n FI
+    PROC enter_body = (INT n, INT k) VOID:
+      BEGIN body_kind[n] := k; body_of_node[n] := body_top;   # a body lies in the body enclosing it, not in itself #
+            IF nbodies < 64 THEN body_stack[nbodies +:= 1] := n FI
       END;
-    PROC leave body = VOID: IF nbodies > 0 THEN nbodies -:= 1 FI;
+    PROC leave_body = VOID: IF nbodies > 0 THEN nbodies -:= 1 FI;
     # checks on every node inside a body or pure text #
-    PROC inside checks = (INT n) VOID:
-      BEGIN INT b = body top; INT m = mode of unit[n]; INT k = kind OF nodes[n];
+    PROC inside_checks = (INT n) VOID:
+      BEGIN INT b = body_top; INT m = mode_of_unit[n]; INT k = kind OF nodes[n];
             IF b = 0 THEN SKIP
-            ELIF k = nk collateral AND aux OF nodes[n] = coll par THEN error (n, "E-EFF-5", "PAR inside " + body name (b))
-            ELIF is sema (m) THEN error (n, "E-EFF-3", "a SEMA value inside " + body name (b))
-            ELIF k = nk format THEN error (n, "E-EFF-2", "a format inside " + body name (b))
-            ELIF k = nk identifier AND transput mode (m) AND kind (m) /= mk proc THEN
+            ELIF k = nk_collateral AND aux OF nodes[n] = coll_par THEN error (n, "E-EFF-5", "PAR inside " + body_name (b))
+            ELIF is_sema (m) THEN error (n, "E-EFF-3", "a SEMA value inside " + body_name (b))
+            ELIF k = nk_format THEN error (n, "E-EFF-2", "a format inside " + body_name (b))
+            ELIF k = nk_identifier AND transput_mode (m) AND kind (m) /= mk_proc THEN
               # (routines are checked where they are called; other transput values cannot arise from user code without capture) #
-              error (n, "E-EFF-2", "a value of mode " + sp (m) + " (transput) inside " + body name (b))
+              error (n, "E-EFF-2", "a value of mode " + sp (m) + " (transput) inside " + body_name (b))
             FI
       END;
     # a call or deproceduring of the routine value at node prim, inside a body #
-    PROC call check = (INT n, INT prim, INT rm) VOID:
-      BEGIN INT b = body top;
-            IF b = 0 OR kind (rm) /= mk proc THEN SKIP
-            ELIF is pure (rm) THEN SKIP
-            ELSE INT d = (kind OF nodes[prim] = nk identifier | binding[prim] | 0);
+    PROC call_check = (INT n, INT prim, INT rm) VOID:
+      BEGIN INT b = body_top;
+            IF b = 0 OR kind (rm) /= mk_proc THEN SKIP
+            ELIF is_pure (rm) THEN SKIP
+            ELSE INT d = (kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
                  # a routine declared inside the body is part of the body: its text is checked with the body's
                    boundary, so calling it adds no effect (Foundation 6.2.1 item 5, revision candidate: D21) #
-                 IF (d > 0 | inside (b, decl node of (d)) | FALSE) THEN SKIP
-                 ELIF (d > 0 | in prelude (d) | FALSE) THEN
-                   IF transput mode (rm) THEN error (n, "E-EFF-2", "call of the transput routine " + decl name (d) + " inside " + body name (b))
-                   ELIF NOT eligible standard (decl name (d)) THEN error (n, "E-EFF-4", "call of " + decl name (d) + ", which is not in the deterministic primitive set, inside " + body name (b))
+                 IF (d > 0 | inside (b, decl_node_of (d)) | FALSE) THEN SKIP
+                 ELIF (d > 0 | in_prelude (d) | FALSE) THEN
+                   IF transput_mode (rm) THEN error (n, "E-EFF-2", "call of the transput routine " + decl_name (d) + " inside " + body_name (b))
+                   ELIF NOT eligible_standard (decl_name (d)) THEN error (n, "E-EFF-4", "call of " + decl_name (d) + ", which is not in the deterministic primitive set, inside " + body_name (b))
                    FI
-                 ELSE error (n, "E-EFF-4", "call of a routine of mode " + sp (rm) + ", not PURE PROC, inside " + body name (b))
+                 ELSE error (n, "E-EFF-4", "call of a routine of mode " + sp (rm) + ", not PURE PROC, inside " + body_name (b))
                  FI
             FI
       END;
     # the unit a serial clause yields (the enquiry of a brief conditional is such a clause) #
-    PROC yield unit = (INT n0) INT:
+    PROC yield_unit = (INT n0) INT:
       BEGIN INT n := n0; INT guard := 0;
-            WHILE (n /= 0 | kind OF nodes[n] = nk serial | FALSE) AND guard < 16 DO
+            WHILE (n /= 0 | kind OF nodes[n] = nk_serial | FALSE) AND guard < 16 DO
               guard +:= 1; INT ch := first OF nodes[n]; INT last := 0;
-              WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk declaration group AND kind OF nodes[ch] /= nk label THEN last := ch FI; ch := next OF nodes[ch] OD;
+              WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_declaration_group AND kind OF nodes[ch] /= nk_label THEN last := ch FI; ch := next OF nodes[ch] OD;
               n := last
             OD;
             n
       END;
-    PROC deproc check = (INT n) VOID:   # a deproceduring step on n calls the routine n yields #
-      IF body top /= 0 THEN
-        IF (step count[n] > 0 | steps[step first[n]] = cs deproc | FALSE) THEN call check (n, yield unit (n), apriori[n]) FI
+    PROC deproc_check = (INT n) VOID:   # a deproceduring step on n calls the routine n yields #
+      IF body_top /= 0 THEN
+        IF (step_count[n] > 0 | steps[step_first[n]] = cs_deproc | FALSE) THEN call_check (n, yield_unit (n), apriori[n]) FI
       FI;
 
     PROC walk = (INT n) VOID:
       IF n /= 0 THEN
-        NODE nd = nodes[n]; INT k = kind OF nd;
-        IF body kind[n] = 0 THEN body of node[n] := body top FI;
-        IF k = nk collateral AND aux OF nd = coll dpar THEN
-          IF kind (mode of unit[n]) /= mk void AND NOT shareable mode (mode of unit[n]) THEN
-            error (n, "E-EFF-6", "the result of DPAR, " + sp (mode of unit[n]) + ", is not shareable")
+        Node nd = nodes[n]; INT k = kind OF nd;
+        IF body_kind[n] = 0 THEN body_of_node[n] := body_top FI;
+        IF k = nk_collateral AND aux OF nd = coll_dpar THEN
+          IF kind (mode_of_unit[n]) /= mk_void AND NOT shareable_mode (mode_of_unit[n]) THEN
+            error (n, "E-EFF-6", "the result of DPAR, " + sp (mode_of_unit[n]) + ", is not shareable")
           FI;
           INT ch := first OF nd;
-          WHILE ch /= 0 DO enter body (ch, body dpar); walk (ch); leave body; ch := next OF nodes[ch] OD
-        ELIF k = nk loop AND aux OF nd = 1 THEN
+          WHILE ch /= 0 DO enter_body (ch, body_dpar); walk (ch); leave_body; ch := next OF nodes[ch] OD
+        ELIF k = nk_loop AND aux OF nd = 1 THEN
           INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
           walk (from); walk (by); walk (to); walk (wh);
-          IF kind (mode of unit[n]) = mk row AND NOT shareable mode (mode of unit[n]) THEN
-            error (n, "E-EFF-6", "the result of DPAR FOR, " + sp (mode of unit[n]) + ", is not shareable")
+          IF kind (mode_of_unit[n]) = mk_row AND NOT shareable_mode (mode_of_unit[n]) THEN
+            error (n, "E-EFF-6", "the result of DPAR FOR, " + sp (mode_of_unit[n]) + ", is not shareable")
           FI;
-          enter body (body, body dpar for); walk (body); leave body
-        ELIF k = nk async THEN
+          enter_body (body, body_dpar_for); walk (body); leave_body
+        ELIF k = nk_async THEN
           INT clause = first OF nd;
-          IF kind (mode of unit[n]) = mk fut AND NOT shareable mode (referent (mode of unit[n])) THEN
-            error (n, "E-EFF-6", "the result of ASYNC, " + sp (referent (mode of unit[n])) + ", is not shareable")
+          IF kind (mode_of_unit[n]) = mk_fut AND NOT shareable_mode (referent (mode_of_unit[n])) THEN
+            error (n, "E-EFF-6", "the result of ASYNC, " + sp (referent (mode_of_unit[n])) + ", is not shareable")
           FI;
-          enter body (clause, body async); walk (clause); leave body
-        ELIF k = nk routine text AND is pure (mode of unit[n]) THEN
-          inside checks (n); enter body (n, body pure); walk children (n); leave body
-        ELIF k = nk identifier THEN
-          inside checks (n);
+          enter_body (clause, body_async); walk (clause); leave_body
+        ELIF k = nk_routine_text AND is_pure (mode_of_unit[n]) THEN
+          inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body
+        ELIF k = nk_identifier THEN
+          inside_checks (n);
           INT d = binding[n];
-          IF d > 0 AND body top /= 0 THEN free use (n, d) FI;
-          deproc check (n)
-        ELIF k = nk jump THEN
-          INT d = binding[n]; IF d > 0 AND body top /= 0 THEN free use (n, d) FI
-        ELIF k = nk dyadic OR k = nk monadic THEN
-          inside checks (n); walk children (n);
-          INT d = operator of[n];
-          IF body top /= 0 AND d > 0 THEN
-            check family (n);
-            INT dn = decl node of (d); INT rm = (mode OF decls[d] > 0 | mode OF decls[d] | mode of unit[first OF nodes[dn]]);
-            IF in prelude (d) THEN
-              IF is sema (mode of unit[n]) THEN error (n, "E-EFF-3", "a SEMA operation inside " + body name (body top)) FI
-            ELIF NOT is pure (mode of unit[first OF nodes[dn]]) THEN
+          IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI;
+          deproc_check (n)
+        ELIF k = nk_jump THEN
+          INT d = binding[n]; IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI
+        ELIF k = nk_dyadic OR k = nk_monadic THEN
+          inside_checks (n); walk_children (n);
+          INT d = operator_of[n];
+          IF body_top /= 0 AND d > 0 THEN
+            check_family (n);
+            INT dn = decl_node_of (d); INT rm = (mode OF decls[d] > 0 | mode OF decls[d] | mode_of_unit[first OF nodes[dn]]);
+            IF in_prelude (d) THEN
+              IF is_sema (mode_of_unit[n]) THEN error (n, "E-EFF-3", "a SEMA operation inside " + body_name (body_top)) FI
+            ELIF NOT is_pure (mode_of_unit[first OF nodes[dn]]) THEN
               error (n, "E-CAP-4", "operator " + symbols[sym OF nd] + " is neither PURE OP nor a deterministic primitive")
-            ELSE free use (n, d)   # a PURE OP is a closure dependency too #
+            ELSE free_use (n, d)   # a PURE OP is a closure dependency too #
             FI
           FI;
-          deproc check (n)
-        ELIF k = nk apply THEN
-          inside checks (n); walk children (n);
-          IF apply kind[n] = 1 THEN call check (n, first OF nd, mode of unit[first OF nd]) FI;
-          deproc check (n)
-        ELSE inside checks (n); walk children (n); deproc check (n)
+          deproc_check (n)
+        ELIF k = nk_apply THEN
+          inside_checks (n); walk_children (n);
+          IF apply_kind[n] = 1 THEN call_check (n, first OF nd, mode_of_unit[first OF nd]) FI;
+          deproc_check (n)
+        ELSE inside_checks (n); walk_children (n); deproc_check (n)
         FI
       FI;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
-    (body kind, cap first, cap count, cap decl[1 : ncaps], cap rule[1 : ncaps], captured of node, body of node, diags[1 : nd])
+    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
   END;
   SKIP
 FED

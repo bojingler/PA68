@@ -1,17 +1,17 @@
-# RTCORE - the runtime core of PA/68 programs compiled by the C backend: the standard-environment
+COMMENT RTCORE - the runtime core of PA/68 programs compiled by the C backend: the standard-environment
   operations with ALGOL 68 semantics that are not single machine operations.  Written in PA/68,
   compiled by pa68c --runtime into one C translation unit whose top-level routines are exported as
   pa68rt_<identifier>; the backend calls them for the holes of the standard prelude that it does
   not expand inline (strings and the Report's conversions; transput is PA/68 text of the prelude
   itself, rt/prelude/transput.a68).  Every routine here is named after the hole it implements, and
-  none uses the operation it implements (string plus is built by index loops). #
+  none uses the operation it implements (string plus is built by index loops). COMMENT
 
 MODULE RTCORE =
 ACCESS NUMTEXT
 DEF
 
   # ---- strings ---- #
-  PUB PROC string compare = ([] CHAR a, [] CHAR b) INT:   # -1, 0, 1: lexicographic on code points #
+  PUB PROC string_compare = ([] CHAR a, [] CHAR b) INT:   # -1, 0, 1: lexicographic on code points #
     BEGIN INT na = UPB a - LWB a + 1, nb = UPB b - LWB b + 1; INT n = (na < nb | na | nb); INT r := 0;
           FOR i TO n WHILE r = 0 DO
             CHAR x = a[LWB a + i - 1], y = b[LWB b + i - 1];
@@ -19,24 +19,24 @@ DEF
           OD;
           (r /= 0 | r |: na < nb | -1 |: na > nb | 1 | 0)
     END;
-  PUB PROC string plus = ([] CHAR a, [] CHAR b) [] CHAR:
+  PUB PROC string_plus = ([] CHAR a, [] CHAR b) [] CHAR:
     BEGIN INT na = UPB a - LWB a + 1, nb = UPB b - LWB b + 1; [1 : na + nb] CHAR r;
           FOR i TO na DO r[i] := a[LWB a + i - 1] OD;
           FOR i TO nb DO r[na + i] := b[LWB b + i - 1] OD;
           r
     END;
-  PUB PROC string times = ([] CHAR a, INT n) [] CHAR:
+  PUB PROC string_times = ([] CHAR a, INT n) [] CHAR:
     BEGIN INT na = UPB a - LWB a + 1; INT k = (n > 0 | n | 0); [1 : na * k] CHAR r;
           FOR j TO k DO FOR i TO na DO r[(j - 1) * na + i] := a[LWB a + i - 1] OD OD;
           r
     END;
-  PUB PROC char in string = (CHAR c, REF INT i, [] CHAR s) BOOL:
+  PUB PROC char_in_string = (CHAR c, REF INT i, [] CHAR s) BOOL:
     BEGIN INT found := 0;
           FOR q FROM LWB s TO UPB s WHILE found = 0 DO IF s[q] = c THEN found := q FI OD;
           IF found > 0 THEN IF i ISNT REF INT (NIL) THEN i := found FI FI;
           found > 0
     END;
-  PUB PROC string in string = ([] CHAR sub, REF INT i, [] CHAR s) BOOL:
+  PUB PROC string_in_string = ([] CHAR sub, REF INT i, [] CHAR s) BOOL:
     BEGIN INT n = UPB sub - LWB sub + 1; INT found := 0;
           FOR q FROM LWB s TO UPB s - n + 1 WHILE found = 0 DO
             BOOL same := TRUE;
@@ -48,22 +48,22 @@ DEF
     END;
 
   # ---- the Report's conversions (RR 10.3.2.1) over every size: all sizes share the host's words ---- #
-  PROC int value = (NUMBER v) LONG INT:
+  PROC int_value = (NUMBER v) LONG INT:
     CASE v IN
       (SHORT SHORT INT i): LENG LENG LENG i, (SHORT INT i): LENG LENG i, (INT i): LENG i, (LONG INT i): i, (LONG LONG INT i): SHORTEN i,
       (SHORT SHORT REAL x): ROUND (LENG LENG LENG x), (SHORT REAL x): ROUND (LENG LENG x), (REAL x): ROUND (LENG x), (LONG REAL x): ROUND x, (LONG LONG REAL x): ROUND (SHORTEN x)
     ESAC;
-  PROC real value = (NUMBER v) LONG REAL:
+  PROC real_value = (NUMBER v) LONG REAL:
     CASE v IN
       (SHORT SHORT INT i): LENG LENG LENG i, (SHORT INT i): LENG LENG i, (INT i): LENG i, (LONG INT i): i, (LONG LONG INT i): SHORTEN i,
       (SHORT SHORT REAL x): LENG LENG LENG x, (SHORT REAL x): LENG LENG x, (REAL x): LENG x, (LONG REAL x): x, (LONG LONG REAL x): SHORTEN x
     ESAC;
-  PROC is integral = (NUMBER v) BOOL:
+  PROC is_integral = (NUMBER v) BOOL:
     CASE v IN (SHORT SHORT INT i): TRUE, (SHORT INT i): TRUE, (INT i): TRUE, (LONG INT i): TRUE, (LONG LONG INT i): TRUE OUT FALSE ESAC;
   PUB PROC whole = (NUMBER v, INT width) STRING:
-    (is integral (v) | whole int (int value (v), width) | fixed real (real value (v), width, 0));
-  PUB PROC fixed = (NUMBER v, INT width, INT after) STRING: fixed real (real value (v), width, after);
-  PUB PROC float = (NUMBER v, INT width, INT after, INT exp) STRING: float real (real value (v), width, after, exp);
+    (is_integral (v) | whole_int (int_value (v), width) | fixed_real (real_value (v), width, 0));
+  PUB PROC fixed = (NUMBER v, INT width, INT after) STRING: fixed_real (real_value (v), width, after);
+  PUB PROC float = (NUMBER v, INT width, INT after, INT exp) STRING: float_real (real_value (v), width, after, exp);
 
   SKIP
 FED

@@ -1,9 +1,9 @@
-# GA68 - names of GNU Algol 68's POSIX and extended preludes, so that its test corpus
-  identifies; not part of PA/68 (gnu compatibility only). #
+COMMENT GA68 - names of GNU Algol 68's POSIX and extended preludes, so that its test corpus
+  identifies; not part of PA/68 (gnu compatibility only). COMMENT
 MODULE GA68 =
 DEF
   PUB INT stdin = NEST PA68 "stdin", stdout = NEST PA68 "stdout", stderr = NEST PA68 "stderr";
-  PUB BITS file o default = 2r0, file o rdwr = 2r1, file o rdonly = 2r10, file o wronly = 2r100, file o trunc = 2r1000;
+  PUB BITS file_o_default = 2r0, file_o_rdwr = 2r1, file_o_rdonly = 2r10, file_o_wronly = 2r100, file_o_trunc = 2r1000;
   PUB INT seekcur = 1, seekend = 2, seekset = 0;
   PUB PROC errno = INT: NEST PA68 "errno", argc = INT: NEST PA68 "argc", argv = (INT i) STRING: NEST PA68 "argv",
            strerror = (INT e) STRING: NEST PA68 "strerror", fopen = (STRING path, BITS mode) INT: NEST PA68 "fopen",
@@ -14,29 +14,29 @@ DEF
            fgetc = (INT fd) CHAR: NEST PA68 "fgetc", fputc = (INT fd, CHAR c) CHAR: NEST PA68 "fputc",
            gets = (INT n) REF STRING: NEST PA68 "gets", puts = (STRING s) VOID: NEST PA68 "puts",
            fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets", fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
-           posix exit = (INT code) VOID: NEST PA68 "posix exit", perror = (STRING s) VOID: NEST PA68 "perror",
+           posix_exit = (INT code) VOID: NEST PA68 "posix exit", perror = (STRING s) VOID: NEST PA68 "perror",
            getenv = (STRING name) STRING: NEST PA68 "getenv";
-  PUB PROC log = (REAL x) REAL: NEST PA68 "log", long log = (LONG REAL x) LONG REAL: NEST PA68 "long log",
-           long long log = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "long long log";
-  PUB CHAR replacement char = NEST PA68 "replacement char", eof char = NEST PA68 "eof char";
-  PUB SHORT SHORT INT short short min int = NEST PA68 "shortshortmin int"; PUB SHORT SHORT REAL short short min real = NEST PA68 "shortshortmin real", short short infinity = NEST PA68 "shortshortinfinity", short short minus infinity = NEST PA68 "shortshortminus infinity";
-  PUB SHORT SHORT BITS short short max bits = NEST PA68 "shortshortmax bits";
-  PUB SHORT INT short min int = NEST PA68 "shortmin int"; PUB SHORT REAL short min real = NEST PA68 "shortmin real", short infinity = NEST PA68 "shortinfinity", short minus infinity = NEST PA68 "shortminus infinity";
-  PUB SHORT BITS short max bits = NEST PA68 "shortmax bits";
-  PUB INT min int = NEST PA68 "min int"; PUB REAL min real = NEST PA68 "min real", infinity = NEST PA68 "infinity", minus infinity = NEST PA68 "minus infinity";
-  PUB BITS max bits = NEST PA68 "max bits";
-  PUB LONG INT long min int = NEST PA68 "longmin int"; PUB LONG REAL long min real = NEST PA68 "longmin real", long infinity = NEST PA68 "longinfinity", long minus infinity = NEST PA68 "longminus infinity";
-  PUB LONG BITS long max bits = NEST PA68 "longmax bits";
-  PUB LONG LONG INT long long min int = NEST PA68 "longlongmin int"; PUB LONG LONG REAL long long min real = NEST PA68 "longlongmin real", long long infinity = NEST PA68 "longlonginfinity", long long minus infinity = NEST PA68 "longlongminus infinity";
-  PUB LONG LONG BITS long long max bits = NEST PA68 "longlongmax bits";
-  PUB INT word bits width = NEST PA68 "word bits width"; PUB LONG BITS word max bits = NEST PA68 "word max bits";
-  PUB PROC word log = (LONG REAL x) LONG REAL: NEST PA68 "word log";
-  PUB PROC word sin = (LONG REAL x) LONG REAL: NEST PA68 "word sin", word cos = (LONG REAL x) LONG REAL: NEST PA68 "word cos",
-           word tan = (LONG REAL x) LONG REAL: NEST PA68 "word tan", word ln = (LONG REAL x) LONG REAL: NEST PA68 "word ln",
-           word arcsin = (LONG REAL x) LONG REAL: NEST PA68 "word arcsin", word arccos = (LONG REAL x) LONG REAL: NEST PA68 "word arccos",
-           word arctan = (LONG REAL x) LONG REAL: NEST PA68 "word arctan", word sqrt = (LONG REAL x) LONG REAL: NEST PA68 "word sqrt",
-           word exp = (LONG REAL x) LONG REAL: NEST PA68 "word exp";
-  PUB PROC string to int = (STRING s) INT: NEST PA68 "string to int", string to real = (STRING s) REAL: NEST PA68 "string to real";
+  PUB PROC log = (REAL x) REAL: NEST PA68 "log", long_log = (LONG REAL x) LONG REAL: NEST PA68 "long log",
+           long_long_log = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "long long log";
+  PUB CHAR replacement_char = NEST PA68 "replacement char", eof_char = NEST PA68 "eof char";
+  PUB SHORT SHORT INT short_short_min_int = NEST PA68 "shortshortmin int"; PUB SHORT SHORT REAL short_short_min_real = NEST PA68 "shortshortmin real", short_short_infinity = NEST PA68 "shortshortinfinity", short_short_minus_infinity = NEST PA68 "shortshortminus infinity";
+  PUB SHORT SHORT BITS short_short_max_bits = NEST PA68 "shortshortmax bits";
+  PUB SHORT INT short_min_int = NEST PA68 "shortmin int"; PUB SHORT REAL short_min_real = NEST PA68 "shortmin real", short_infinity = NEST PA68 "shortinfinity", short_minus_infinity = NEST PA68 "shortminus infinity";
+  PUB SHORT BITS short_max_bits = NEST PA68 "shortmax bits";
+  PUB INT min_int = NEST PA68 "min int"; PUB REAL min_real = NEST PA68 "min real", infinity = NEST PA68 "infinity", minus_infinity = NEST PA68 "minus infinity";
+  PUB BITS max_bits = NEST PA68 "max bits";
+  PUB LONG INT long_min_int = NEST PA68 "longmin int"; PUB LONG REAL long_min_real = NEST PA68 "longmin real", long_infinity = NEST PA68 "longinfinity", long_minus_infinity = NEST PA68 "longminus infinity";
+  PUB LONG BITS long_max_bits = NEST PA68 "longmax bits";
+  PUB LONG LONG INT long_long_min_int = NEST PA68 "longlongmin int"; PUB LONG LONG REAL long_long_min_real = NEST PA68 "longlongmin real", long_long_infinity = NEST PA68 "longlonginfinity", long_long_minus_infinity = NEST PA68 "longlongminus infinity";
+  PUB LONG LONG BITS long_long_max_bits = NEST PA68 "longlongmax bits";
+  PUB INT word_bits_width = NEST PA68 "word bits width"; PUB LONG BITS word_max_bits = NEST PA68 "word max bits";
+  PUB PROC word_log = (LONG REAL x) LONG REAL: NEST PA68 "word log";
+  PUB PROC word_sin = (LONG REAL x) LONG REAL: NEST PA68 "word sin", word_cos = (LONG REAL x) LONG REAL: NEST PA68 "word cos",
+           word_tan = (LONG REAL x) LONG REAL: NEST PA68 "word tan", word_ln = (LONG REAL x) LONG REAL: NEST PA68 "word ln",
+           word_arcsin = (LONG REAL x) LONG REAL: NEST PA68 "word arcsin", word_arccos = (LONG REAL x) LONG REAL: NEST PA68 "word arccos",
+           word_arctan = (LONG REAL x) LONG REAL: NEST PA68 "word arctan", word_sqrt = (LONG REAL x) LONG REAL: NEST PA68 "word sqrt",
+           word_exp = (LONG REAL x) LONG REAL: NEST PA68 "word exp";
+  PUB PROC string_to_int = (STRING s) INT: NEST PA68 "string to int", string_to_real = (STRING s) REAL: NEST PA68 "string to real";
   # ga68's extended operators (not in the Report) #
   PUB OP XOR = (BOOL a, b) BOOL: NEST PA68 "bool xor";
   PUB OP ANDTH = (BOOL a, b) BOOL: NEST PA68 "bool andth", OREL = (BOOL a, b) BOOL: NEST PA68 "bool orel",

@@ -1,6 +1,6 @@
 # ROUND rounds halfway cases away from zero (D26); ENTIER is the floor #
 BEGIN
   [] REAL xs = (2.5, -2.5, 0.5, -0.5, 1.5, -1.5, 2.4999, -2.4999, 3.7, -3.7, 0.0);
-  FOR i TO UPB xs DO print ((whole (ROUND xs[i], 0), " ", whole (ENTIER xs[i], 0), new line)) OD;
-  print ((whole (ROUND 1e15, 0), new line))
+  FOR i TO UPB xs DO print ((whole (ROUND xs[i], 0), " ", whole (ENTIER xs[i], 0), new_line)) OD;
+  print ((whole (ROUND 1e15, 0), new_line))
 END

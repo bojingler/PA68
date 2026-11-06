@@ -1,6 +1,6 @@
 BEGIN
-  MODE NODE = STRUCT (INT v, REF NODE next), LIST = REF NODE;
-  MODE VEC = [1 : 3] REAL, MAT = FLEX [1 : 0, 1 : 0] INT, FN = PROC (REAL) REAL;
+  MODE Node = STRUCT (INT v, REF Node next), List = REF Node;
+  MODE Vec = [1 : 3] REAL, MAT = FLEX [1 : 0, 1 : 0] INT, FN = PROC (REAL) REAL;
   MODE U = UNION (INT, [] CHAR, VOID);
   PRIO MAX = 8, +* = 9;
   OP MAX = (INT a, b) INT: (a > b | a | b), ** = (REAL x, INT n) REAL: 1.0;

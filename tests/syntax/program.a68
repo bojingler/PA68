@@ -1,6 +1,6 @@
 ACCESS COUNTER, SYSIO
 BEGIN
-  TICK t = (next);
+  Tick t = (next);
   puts (whole (n OF t, 0));
   ACCESS COUNTER (next)
 END

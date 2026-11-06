@@ -1,52 +1,52 @@
-# pa68modes - dumps the mode table of a packet linked with the standard prelude: every declared
+COMMENT pa68modes - dumps the mode table of a packet linked with the standard prelude: every declared
   mode indication with its canonical spelling, equivalence class, well-formedness and shareability.
-  Usage: pa68modes [--prelude FILE] [--gnu] [--supper] file ... #
+  Usage: pa68modes [--prelude FILE] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES
 BEGIN
   [] STRING args = arguments; INT status := 0;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   STRING prelude := "";
   INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put char = (CHAR c) VOID:
+  PROC put_char = (CHAR c) VOID:
     BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
           buf[bn +:= 1] := c
     END;
-  PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
+  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
   PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
-  PROC read or die = (STRING name) STRING:
-    CASE read text file (name) IN
-      (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1); "" END,
+  PROC read_or_die = (STRING name) STRING:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1); "" END,
       (STRING text): text
     ESAC;
 
   PROC process = (STRING name) VOID:
-    BEGIN STRING text = read or die (name);
-          BOOL with prelude = prelude /= "";
-          [1 : (with prelude | 2 | 1)] STRING names, texts;
-          IF with prelude THEN names[1] := prelude; texts[1] := read or die (prelude); names[2] := name; texts[2] := text
+    BEGIN STRING text = read_or_die (name);
+          BOOL with_prelude = prelude /= "";
+          [1 : (with_prelude | 2 | 1)] STRING names, texts;
+          IF with_prelude THEN names[1] := prelude; texts[1] := read_or_die (prelude); names[2] := name; texts[2] := text
           ELSE names[1] := name; texts[1] := text
           FI;
-          PROGRAM p = link (names, texts, options);
-          MODETABLE t = build modes (p);
-          [] STRING symbols = symbols OF p; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p;
-          INT user base = (with prelude | node base OF (units OF p)[2] | 0);
-          FOR q FROM user base + 1 TO UPB nodes DO
-            IF kind OF nodes[q] = nk mode decl THEN
-              INT mode = (mode of node OF t)[q]; TOKEN tt = toks[tok OF nodes[q]];
-              put string (whole (line OF tt, 0) + ":" + whole (column OF tt, 0) + " MODE " + symbols[sym OF nodes[q]] + " = "
+          Program p = link (names, texts, options);
+          ModeTable t = build_modes (p);
+          [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+          INT user_base = (with_prelude | node_base OF (units OF p)[2] | 0);
+          FOR q FROM user_base + 1 TO UPB nodes DO
+            IF kind OF nodes[q] = nk_mode_decl THEN
+              INT mode = (mode_of_node OF t)[q]; TOKEN tt = toks[tok OF nodes[q]];
+              put_string (whole (line OF tt, 0) + ":" + whole (column OF tt, 0) + " MODE " + symbols[sym OF nodes[q]] + " = "
                           + spell (t, symbols, mode) + "  class " + whole (canonical (t, mode), 0)
-                          + ((well formed OF t)[mode] | "" | "  ILL-FORMED") + ((shareable OF t)[mode] | "  shareable" | "") + newline char)
+                          + ((well_formed OF t)[mode] | "" | "  ILL-FORMED") + ((shareable OF t)[mode] | "  shareable" | "") + newline_char)
             FI
           OD;
-          write stdout (flush);
-          FOR q TO UPB diagnostics OF p DO write stderr (format diagnostic (p, (diagnostics OF p)[q]) + newline char); status := 1 OD;
-          FOR q TO nd OF t DO write stderr (format diagnostic (p, (diags OF t)[q]) + newline char); status := 1 OD
+          write_stdout (flush);
+          FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char); status := 1 OD;
+          FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char); status := 1 OD
     END;
   INT k := 2;
   WHILE k <= UPB args DO
     IF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime supper
+    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF args[k] = "--prelude" AND k < UPB args THEN prelude := args[k + 1]; k +:= 1
     ELSE process (args[k])
     FI;

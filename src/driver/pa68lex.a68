@@ -1,111 +1,111 @@
-# pa68lex - lexer driver: dumps the token stream of ALGOL 68 source files.
+COMMENT pa68lex - lexer driver: dumps the token stream of ALGOL 68 source files.
   Usage: pa68lex [--count] [--roundtrip] [--gnu] [--extended] [--point] file ...
-  Output per token: line:column kind |source slice| =symbol #
+  Output per token: line:column kind |source slice| =symbol COMMENT
 
 ACCESS SYSIO, LEXER
 BEGIN
   [] STRING args = arguments;
-  BOOL counts only := FALSE, roundtrip := FALSE;
-  LEXOPTIONS options := default lex options;
+  BOOL counts_only := FALSE, roundtrip := FALSE;
+  LEXOPTIONS options := default_lex_options;
   INT status := 0;
 
   # text builder (ga68 copies whole rows on STRING +:= and on trimmers, so build by character) #
   INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put char = (CHAR c) VOID:
+  PROC put_char = (CHAR c) VOID:
     BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
           buf[bn +:= 1] := c
     END;
-  PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
+  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
   # (no procedure takes the source as a parameter per token: ga68 would copy it each time) #
   PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
 
   PROC show = (STRING name, [] CHAR src, LEXRESULT r) VOID:
-    BEGIN IF counts only THEN
-            put string (name + ": " + whole (UPB tokens OF r - 1, 0) + " tokens, " + whole (UPB symbols OF r, 0)
-                        + " symbols, " + whole (UPB diagnostics OF r, 0) + " diagnostics" + newline char)
+    BEGIN IF counts_only THEN
+            put_string (name + ": " + whole (UPB tokens OF r - 1, 0) + " tokens, " + whole (UPB symbols OF r, 0)
+                        + " symbols, " + whole (UPB diagnostics OF r, 0) + " diagnostics" + newline_char)
           ELSE
             FOR k TO UPB tokens OF r DO
               TOKEN t = (tokens OF r)[k];
-              put string (whole (line OF t, 0) + ":" + whole (column OF t, 0) + " " + kind name[kind OF t]);
+              put_string (whole (line OF t, 0) + ":" + whole (column OF t, 0) + " " + kind_name[kind OF t]);
               IF length OF t > 0 THEN
-                put string (" |"); FOR q FROM start OF t TO start OF t + length OF t - 1 DO put char (src[q]) OD; put char ("|")
+                put_string (" |"); FOR q FROM start OF t TO start OF t + length OF t - 1 DO put_char (src[q]) OD; put_char ("|")
               FI;
-              IF sym OF t > 0 THEN put string (" ="); put string ((symbols OF r)[sym OF t]) FI;
-              put char (newline char)
+              IF sym OF t > 0 THEN put_string (" ="); put_string ((symbols OF r)[sym OF t]) FI;
+              put_char (newline_char)
             OD
           FI;
-          write stdout (flush)
+          write_stdout (flush)
     END;
 
   PROC report = (STRING name, LEXRESULT r) VOID:
     FOR k TO UPB diagnostics OF r DO
       DIAGNOSTIC d = (diagnostics OF r)[k];
-      write stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
-                    + (severity OF d = severity error | "error" | "warning") + " " + code OF d + ": "
-                    + message OF d + newline char);
-      IF severity OF d = severity error THEN status := 1 FI
+      write_stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
+                    + (severity OF d = severity_error | "error" | "warning") + " " + code OF d + ": "
+                    + message OF d + newline_char);
+      IF severity OF d = severity_error THEN status := 1 FI
     OD;
 
   # Re-lex the token slices joined by empty comments (a comment separates tags that a blank
     would merge); kinds and symbols must agree. #
-  PROC check roundtrip = (STRING name, [] CHAR src, LEXRESULT r, LEXOPTIONS options) VOID:
-    BEGIN IF markdown OF options THEN put string ("```" + newline char) FI;   # (the rejoined text is one code block) #
+  PROC check_roundtrip = (STRING name, [] CHAR src, LEXRESULT r, LEXOPTIONS options) VOID:
+    BEGIN IF markdown OF options THEN put_string ("```" + newline_char) FI;   # (the rejoined text is one code block) #
           FOR k TO UPB tokens OF r DO
             TOKEN t = (tokens OF r)[k];
             IF length OF t > 0 THEN
-              FOR q FROM start OF t TO start OF t + length OF t - 1 DO put char (src[q]) OD; put string (" # # ")
+              FOR q FROM start OF t TO start OF t + length OF t - 1 DO put_char (src[q]) OD; put_string (" # # ")
             FI
           OD;
-          IF markdown OF options THEN put string (newline char + "```" + newline char) FI;
+          IF markdown OF options THEN put_string (newline_char + "```" + newline_char) FI;
           STRING again = flush;
           LEXRESULT r2 = lex (again, options);
           INT common = (UPB tokens OF r < UPB tokens OF r2 | UPB tokens OF r | UPB tokens OF r2);
-          INT first bad := 0;
-          FOR k TO common WHILE first bad = 0 DO
+          INT first_bad := 0;
+          FOR k TO common WHILE first_bad = 0 DO
             TOKEN a = (tokens OF r)[k], b = (tokens OF r2)[k];
             BOOL same = kind OF a = kind OF b AND
                         (sym OF a = 0 | sym OF b = 0
                          |: sym OF b = 0 | FALSE
                          | (symbols OF r)[sym OF a] = (symbols OF r2)[sym OF b]);
-            IF NOT same THEN first bad := k FI
+            IF NOT same THEN first_bad := k FI
           OD;
-          IF first bad = 0 AND UPB tokens OF r /= UPB tokens OF r2 THEN first bad := common + 1 FI;
-          IF first bad /= 0 THEN
-            TOKEN a = (tokens OF r)[(first bad > UPB tokens OF r | UPB tokens OF r | first bad)];
-            TOKEN b = (tokens OF r2)[(first bad > UPB tokens OF r2 | UPB tokens OF r2 | first bad)];
-            write stderr (name + ":" + whole (line OF a, 0) + ":" + whole (column OF a, 0)
-                          + ": roundtrip mismatch at token " + whole (first bad, 0) + ": "
-                          + kind name[kind OF a] + (sym OF a > 0 | " " + (symbols OF r)[sym OF a] | "")
-                          + " versus " + kind name[kind OF b] + (sym OF b > 0 | " " + (symbols OF r2)[sym OF b] | "")
-                          + newline char);
+          IF first_bad = 0 AND UPB tokens OF r /= UPB tokens OF r2 THEN first_bad := common + 1 FI;
+          IF first_bad /= 0 THEN
+            TOKEN a = (tokens OF r)[(first_bad > UPB tokens OF r | UPB tokens OF r | first_bad)];
+            TOKEN b = (tokens OF r2)[(first_bad > UPB tokens OF r2 | UPB tokens OF r2 | first_bad)];
+            write_stderr (name + ":" + whole (line OF a, 0) + ":" + whole (column OF a, 0)
+                          + ": roundtrip mismatch at token " + whole (first_bad, 0) + ": "
+                          + kind_name[kind OF a] + (sym OF a > 0 | " " + (symbols OF r)[sym OF a] | "")
+                          + " versus " + kind_name[kind OF b] + (sym OF b > 0 | " " + (symbols OF r2)[sym OF b] | "")
+                          + newline_char);
             INT lo = (start OF b > 30 | start OF b - 30 | 1);
             INT hi = (start OF b + 40 < UPB again | start OF b + 40 | UPB again);
-            write stderr ("  rejoined text there: |" + again[lo : hi] + "|" + newline char);
+            write_stderr ("  rejoined text there: |" + again[lo : hi] + "|" + newline_char);
             status := 1
           FI
     END;
 
   PROC process = (STRING name) VOID:
-    CASE read text file (name) IN
-      (IOERROR e): BEGIN write stderr (message OF e + newline char); status := 1 END,
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 1 END,
       (STRING text):
-        BEGIN LEXOPTIONS file options := options; markdown OF file options := markdown source (name, text);
-              LEXRESULT r = lex (text, file options);
+        BEGIN LEXOPTIONS file_options := options; markdown OF file_options := markdown_source (name, text);
+              LEXRESULT r = lex (text, file_options);
               show (name, text, r);
               report (name, r);
-              IF roundtrip THEN check roundtrip (name, text, r, file options) FI
+              IF roundtrip THEN check_roundtrip (name, text, r, file_options) FI
         END
     ESAC;
 
   FOR k FROM 2 TO UPB args DO
     STRING a = args[k];
-    IF a = "--count" THEN counts only := TRUE
+    IF a = "--count" THEN counts_only := TRUE
     ELIF a = "--roundtrip" THEN roundtrip := TRUE
     ELIF a = "--gnu" THEN gnu OF options := TRUE
     ELIF a = "--extended" THEN extended OF options := TRUE
     ELIF a = "--no-modules" THEN modules OF options := FALSE
-    ELIF a = "--point" THEN regime OF options := regime point
-    ELIF a = "--supper" THEN regime OF options := regime supper
+    ELIF a = "--point" THEN regime OF options := regime_point
+    ELIF a = "--supper" THEN regime OF options := regime_supper
     ELSE process (a)
     FI
   OD;

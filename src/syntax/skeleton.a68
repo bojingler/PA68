@@ -1,55 +1,55 @@
-# SKELETON - the mode-independent pre-pass over a token row (RR 0.1.4.2).
+COMMENT SKELETON - the mode-independent pre-pass over a token row (RR 0.1.4.2).
   It matches brackets, assigns every token to its range (a bracket or a clause part),
   and collects the indicants declared in each range: mode indications (MODE), operators
   (OP) and priorities (PRIO), together with the standard environment's.  The parser then
   knows, at every token, whether a bold tag is a mode or an operator and what priority a
   dyadic operator has, which ALGOL 68 syntax requires before a formula can be parsed.
-  All results are rows (shareable values). #
+  All results are rows (shareable values). COMMENT
 
 MODULE SKELETON =
 ACCESS LEXER
 DEF
 
   # ---- results ---- #
-  PUB MODE RANGE = STRUCT (INT opener,     # token index that opens this range (bracket or part keyword) #
+  PUB MODE Range = STRUCT (INT opener,     # token index that opens this range (bracket or part keyword) #
                            INT parent);    # enclosing range, 0 for the top level #
-  PUB MODE INDICANT = STRUCT (INT sym,     # symbol index of the bold tag or operator #
+  PUB MODE Indicant = STRUCT (INT sym,     # symbol index of the bold tag or operator #
                               INT role,    # role mode or role operator #
                               INT prio,    # priority 1..9 for dyadic operators, 0 otherwise #
                               INT range,   # range (index into ranges) of the declaration; 0 = standard environment #
                               INT tok);    # declaring token, 0 for the standard environment #
-  PUB MODE SKELETONRESULT = STRUCT (FLEX [1 : 0] INT match,        # per token: matching bracket token or 0 #
-                                    FLEX [1 : 0] INT range of,     # per token: range index #
-                                    FLEX [1 : 0] RANGE ranges,     # 1 = top level #
-                                    FLEX [1 : 0] INDICANT indicants,
+  PUB MODE SkeletonResult = STRUCT (FLEX [1 : 0] INT match,        # per token: matching bracket token or 0 #
+                                    FLEX [1 : 0] INT range_of,     # per token: range index #
+                                    FLEX [1 : 0] Range ranges,     # 1 = top level #
+                                    FLEX [1 : 0] Indicant indicants,
                                     FLEX [1 : 0] DIAGNOSTIC diagnostics);
-  PUB INT role mode = 1, role operator = 2;
+  PUB INT role_mode = 1, role_operator = 2;
 
   # ---- the standard environment's indicants (RR 10.2) ---- #
-  MODE STD = STRUCT (STRING word, INT role, INT prio);
-  [] STD standard indicants =
-    (("STRING", role mode, 0), ("COMPL", role mode, 0), ("BITS", role mode, 0), ("BYTES", role mode, 0),
-     ("SEMA", role mode, 0), ("FILE", role mode, 0), ("CHANNEL", role mode, 0), ("FORMAT", role mode, 0),
-     ("OR", role operator, 2), ("AND", role operator, 3),
-     ("ELEM", role operator, 7), ("OVER", role operator, 7), ("MOD", role operator, 7),
-     ("SHL", role operator, 8), ("SHR", role operator, 8), ("UP", role operator, 8), ("DOWN", role operator, 8),
-     ("LWB", role operator, 8), ("UPB", role operator, 8), ("I", role operator, 9),
-     ("PLUSAB", role operator, 1), ("MINUSAB", role operator, 1), ("TIMESAB", role operator, 1),
-     ("DIVAB", role operator, 1), ("OVERAB", role operator, 1), ("MODAB", role operator, 1), ("PLUSTO", role operator, 1),
-     ("EQ", role operator, 4), ("NE", role operator, 4),
-     ("LT", role operator, 5), ("LE", role operator, 5), ("GE", role operator, 5), ("GT", role operator, 5),
-     ("ABS", role operator, 0), ("SIGN", role operator, 0), ("ODD", role operator, 0), ("ENTIER", role operator, 0),
-     ("ROUND", role operator, 0), ("LENG", role operator, 0), ("SHORTEN", role operator, 0), ("REPR", role operator, 0),
-     ("BIN", role operator, 0), ("NOT", role operator, 0), ("RE", role operator, 0), ("IM", role operator, 0),
-     ("CONJ", role operator, 0), ("ARG", role operator, 0), ("LEVEL", role operator, 0),
+  MODE Std = STRUCT (STRING word, INT role, INT prio);
+  [] Std standard_indicants =
+    (("STRING", role_mode, 0), ("COMPL", role_mode, 0), ("BITS", role_mode, 0), ("BYTES", role_mode, 0),
+     ("SEMA", role_mode, 0), ("FILE", role_mode, 0), ("CHANNEL", role_mode, 0), ("FORMAT", role_mode, 0),
+     ("OR", role_operator, 2), ("AND", role_operator, 3),
+     ("ELEM", role_operator, 7), ("OVER", role_operator, 7), ("MOD", role_operator, 7),
+     ("SHL", role_operator, 8), ("SHR", role_operator, 8), ("UP", role_operator, 8), ("DOWN", role_operator, 8),
+     ("LWB", role_operator, 8), ("UPB", role_operator, 8), ("I", role_operator, 9),
+     ("PLUSAB", role_operator, 1), ("MINUSAB", role_operator, 1), ("TIMESAB", role_operator, 1),
+     ("DIVAB", role_operator, 1), ("OVERAB", role_operator, 1), ("MODAB", role_operator, 1), ("PLUSTO", role_operator, 1),
+     ("EQ", role_operator, 4), ("NE", role_operator, 4),
+     ("LT", role_operator, 5), ("LE", role_operator, 5), ("GE", role_operator, 5), ("GT", role_operator, 5),
+     ("ABS", role_operator, 0), ("SIGN", role_operator, 0), ("ODD", role_operator, 0), ("ENTIER", role_operator, 0),
+     ("ROUND", role_operator, 0), ("LENG", role_operator, 0), ("SHORTEN", role_operator, 0), ("REPR", role_operator, 0),
+     ("BIN", role_operator, 0), ("NOT", role_operator, 0), ("RE", role_operator, 0), ("IM", role_operator, 0),
+     ("CONJ", role_operator, 0), ("ARG", role_operator, 0), ("LEVEL", role_operator, 0),
      # ga68 extended prelude #
-     ("ELEMS", role operator, 8), ("XOR", role operator, 3), ("FLOOR", role operator, 0),
-     ("CLEAR", role operator, 8), ("SET", role operator, 8), ("TEST", role operator, 8),
+     ("ELEMS", role_operator, 8), ("XOR", role_operator, 3), ("FLOOR", role_operator, 0),
+     ("CLEAR", role_operator, 8), ("SET", role_operator, 8), ("TEST", role_operator, 8),
      # ga68 and Genie short-circuit operators, accepted for the corpora #
-     ("ANDF", role operator, 3), ("ORF", role operator, 2), ("ANDTH", role operator, 3), ("OREL", role operator, 2),
-     ("THEF", role operator, 3), ("ELSF", role operator, 2));
+     ("ANDF", role_operator, 3), ("ORF", role_operator, 2), ("ANDTH", role_operator, 3), ("OREL", role_operator, 2),
+     ("THEF", role_operator, 3), ("ELSF", role_operator, 2));
   # symbolic operators of the standard environment: priority by spelling (RR 10.2.3.0) #
-  PUB PURE PROC standard priority = (STRING op) INT:
+  PUB PURE PROC standard_priority = (STRING op) INT:
     IF op = "+:=" OR op = "-:=" OR op = "*:=" OR op = "/:=" OR op = "%:=" OR op = "%*:=" OR op = "+=:" THEN 1
     ELIF op = "=" OR op = "/=" THEN 4
     ELIF op = "<" OR op = "<=" OR op = ">=" OR op = ">" THEN 5
@@ -60,30 +60,30 @@ DEF
     ELSE 0
     FI;
 
-  PUB PURE PROC skeleton = ([] TOKEN toks, [] STRING symbols) SKELETONRESULT:
+  PUB PURE PROC skeleton = ([] TOKEN toks, [] STRING symbols) SkeletonResult:
   BEGIN
     INT ntok = UPB toks;
     [1 : ntok] INT match; FOR k TO ntok DO match[k] := 0 OD;
-    [1 : ntok] INT range of;
-    FLEX [1 : 0] RANGE ranges; INT nranges := 0;
-    FLEX [1 : 0] INDICANT inds; INT ninds := 0;
+    [1 : ntok] INT range_of;
+    FLEX [1 : 0] Range ranges; INT nranges := 0;
+    FLEX [1 : 0] Indicant inds; INT ninds := 0;
     FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0;
 
     PROC error = (INT k, STRING code, STRING message) VOID:
       BEGIN IF ndiag = UPB diags THEN
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : ndiag] := diags[1 : ndiag]; diags := bigger
             FI;
-            diags[ndiag +:= 1] := (severity error, line OF toks[k], column OF toks[k], code, message, k)
+            diags[ndiag +:= 1] := (severity_error, line OF toks[k], column OF toks[k], code, message, k)
       END;
-    PROC new range = (INT opener, INT parent) INT:
+    PROC new_range = (INT opener, INT parent) INT:
       BEGIN IF nranges = UPB ranges THEN
-              [1 : 2 * UPB ranges + 64] RANGE bigger; bigger[1 : nranges] := ranges[1 : nranges]; ranges := bigger
+              [1 : 2 * UPB ranges + 64] Range bigger; bigger[1 : nranges] := ranges[1 : nranges]; ranges := bigger
             FI;
             ranges[nranges +:= 1] := (opener, parent); nranges
       END;
-    PROC add indicant = (INT sym, INT role, INT prio, INT range, INT tok) VOID:
+    PROC add_indicant = (INT sym, INT role, INT prio, INT range, INT tok) VOID:
       BEGIN IF ninds = UPB inds THEN
-              [1 : 2 * UPB inds + 64] INDICANT bigger; bigger[1 : ninds] := inds[1 : ninds]; inds := bigger
+              [1 : 2 * UPB inds + 64] Indicant bigger; bigger[1 : ninds] := inds[1 : ninds]; inds := bigger
             FI;
             inds[ninds +:= 1] := (sym, role, prio, range, tok)
       END;
@@ -92,113 +92,113 @@ DEF
     # A stack of open brackets: token index and the range they opened.  Part keywords
       (THEN, ELSE, ELIF, IN, OUSE, OUT, |, |:, DO inside a loop) start a new range that
       replaces the current part's range within the same bracket. #
-    [1 : 1024] INT stack tok, stack range, stack inner; INT sp := 0;   # inner: the range the bracket itself opened #
-    INT top = new range (0, 0);          # range 1: the top level #
+    [1 : 1024] INT stack_tok, stack_range, stack_inner; INT sp := 0;   # inner: the range the bracket itself opened #
+    INT top = new_range (0, 0);          # range 1: the top level #
     INT current := top;
 
-    PROC closer for = (INT kind) INT:
-      (kind = tk open | tk close |: kind = tk sub | tk bus |: kind = tk begin | tk end |: kind = tk if | tk fi
-       |: kind = tk case | tk esac |: kind = tk def | tk fed |: kind = tk fmt open | tk fmt close
-       |: kind = tk fmt paren open | tk fmt paren close |: kind = tk fmt unit open | tk fmt unit close | 0);
-    PROC is closer = (INT kind) BOOL:
-      kind = tk close OR kind = tk bus OR kind = tk end OR kind = tk fi OR kind = tk esac OR kind = tk fed OR
-      kind = tk od OR kind = tk fmt close OR kind = tk fmt paren close OR kind = tk fmt unit close;
-    PROC is part = (INT kind) BOOL:
-      kind = tk then OR kind = tk else OR kind = tk elif OR kind = tk in OR kind = tk ouse OR kind = tk out OR
-      kind = tk bar OR kind = tk bar colon OR kind = tk postlude;
+    PROC closer_for = (INT kind) INT:
+      (kind = tk_open | tk_close |: kind = tk_sub | tk_bus |: kind = tk_begin | tk_end |: kind = tk_if | tk_fi
+       |: kind = tk_case | tk_esac |: kind = tk_def | tk_fed |: kind = tk_fmt_open | tk_fmt_close
+       |: kind = tk_fmt_paren_open | tk_fmt_paren_close |: kind = tk_fmt_unit_open | tk_fmt_unit_close | 0);
+    PROC is_closer = (INT kind) BOOL:
+      kind = tk_close OR kind = tk_bus OR kind = tk_end OR kind = tk_fi OR kind = tk_esac OR kind = tk_fed OR
+      kind = tk_od OR kind = tk_fmt_close OR kind = tk_fmt_paren_close OR kind = tk_fmt_unit_close;
+    PROC is_part = (INT kind) BOOL:
+      kind = tk_then OR kind = tk_else OR kind = tk_elif OR kind = tk_in OR kind = tk_ouse OR kind = tk_out OR
+      kind = tk_bar OR kind = tk_bar_colon OR kind = tk_postlude;
 
     # loops: DO ... OD is a bracket too, but FOR/FROM/BY/TO/WHILE open no bracket; the DO
       is matched with its OD.  #
     FOR k TO ntok DO
       INT kind = kind OF toks[k];
-      range of[k] := current;
-      IF closer for (kind) /= 0 OR kind = tk do OR kind = tk while THEN
+      range_of[k] := current;
+      IF closer_for (kind) /= 0 OR kind = tk_do OR kind = tk_while THEN
         # a WHILE opens a range that the DO ... OD lies in; the OD closes both #
         IF sp < 1024 THEN
-          sp +:= 1; stack tok[sp] := k; stack range[sp] := current;
-          current := new range (k, current); stack inner[sp] := current
+          sp +:= 1; stack_tok[sp] := k; stack_range[sp] := current;
+          current := new_range (k, current); stack_inner[sp] := current
         ELSE error (k, "E-SYN-1", "brackets nested too deeply")
         FI
-      ELIF is closer (kind) THEN
+      ELIF is_closer (kind) THEN
         IF sp = 0 THEN error (k, "E-SYN-2", "closing bracket without opener")
-        ELSE INT opener = stack tok[sp];
-             INT wanted = (kind OF toks[opener] = tk do | tk od | closer for (kind OF toks[opener]));
+        ELSE INT opener = stack_tok[sp];
+             INT wanted = (kind OF toks[opener] = tk_do | tk_od | closer_for (kind OF toks[opener]));
              IF wanted /= kind THEN
-               error (k, "E-SYN-3", "bracket " + kind name[kind] + " does not match the " + kind name[kind OF toks[opener]]
+               error (k, "E-SYN-3", "bracket " + kind_name[kind] + " does not match the " + kind_name[kind OF toks[opener]]
                                     + " at line " + whole (line OF toks[opener], 0))
              FI;
              match[k] := opener; match[opener] := k;
-             current := stack range[sp]; sp -:= 1;
-             IF kind = tk od AND sp > 0 THEN IF kind OF toks[stack tok[sp]] = tk while THEN current := stack range[sp]; sp -:= 1 FI FI
+             current := stack_range[sp]; sp -:= 1;
+             IF kind = tk_od AND sp > 0 THEN IF kind OF toks[stack_tok[sp]] = tk_while THEN current := stack_range[sp]; sp -:= 1 FI FI
         FI
-      ELIF is part (kind) AND sp > 0 THEN
+      ELIF is_part (kind) AND sp > 0 THEN
         # a new part of the enclosing bracket: a range inside the bracket's own range, so that
           declarations of the enquiry clause remain visible in the parts (RR 3.4.1) #
-        current := new range (k, stack inner[sp]); range of[k] := current
+        current := new_range (k, stack_inner[sp]); range_of[k] := current
       FI
     OD;
     IF sp > 0 THEN
-      FOR q TO sp DO error (stack tok[q], "E-SYN-4", "bracket " + kind name[kind OF toks[stack tok[q]]] + " is not closed") OD
+      FOR q TO sp DO error (stack_tok[q], "E-SYN-4", "bracket " + kind_name[kind OF toks[stack_tok[q]]] + " is not closed") OD
     FI;
 
     # ---- standard environment ---- #
-    PROC find symbol = (STRING word) INT:
+    PROC find_symbol = (STRING word) INT:
       BEGIN INT found := 0;
             FOR s TO UPB symbols WHILE found = 0 DO IF symbols[s] = word THEN found := s FI OD;
             found
       END;
-    FOR q TO UPB standard indicants DO
-      INT sym = find symbol (word OF standard indicants[q]);
-      IF sym > 0 THEN add indicant (sym, role OF standard indicants[q], prio OF standard indicants[q], 0, 0) FI
+    FOR q TO UPB standard_indicants DO
+      INT sym = find_symbol (word OF standard_indicants[q]);
+      IF sym > 0 THEN add_indicant (sym, role OF standard_indicants[q], prio OF standard_indicants[q], 0, 0) FI
     OD;
 
     # ---- declared indicants: MODE, OP and PRIO declarations ---- #
     # After the keyword: indicant = ...  { , indicant = ... } ; the right hand side is
       skipped to the next comma or semicolon at the same bracket depth. #
-    PROC skip definition = (INT from) INT:   # yields the index of the terminating , or ; or closer #
+    PROC skip_definition = (INT from) INT:   # yields the index of the terminating , or ; or closer #
       BEGIN INT j := from; INT depth := 0; BOOL stop := FALSE;
             WHILE NOT stop AND j <= ntok DO
               INT kj = kind OF toks[j];
-              IF closer for (kj) /= 0 OR kj = tk do THEN depth +:= 1; j +:= 1
-              ELIF is closer (kj) THEN (depth = 0 | stop := TRUE | depth -:= 1; j +:= 1)
-              ELIF depth = 0 AND (kj = tk comma OR kj = tk semicolon OR kj = tk eof OR is part (kj) OR kj = tk exit) THEN stop := TRUE
+              IF closer_for (kj) /= 0 OR kj = tk_do THEN depth +:= 1; j +:= 1
+              ELIF is_closer (kj) THEN (depth = 0 | stop := TRUE | depth -:= 1; j +:= 1)
+              ELIF depth = 0 AND (kj = tk_comma OR kj = tk_semicolon OR kj = tk_eof OR is_part (kj) OR kj = tk_exit) THEN stop := TRUE
               ELSE j +:= 1
               FI
             OD;
             j
       END;
-    PROC is operator token = (INT kind) BOOL: kind = tk operator OR kind = tk bold tag OR kind = tk equals;
+    PROC is_operator_token = (INT kind) BOOL: kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals;
 
     FOR k TO ntok DO
       INT kind = kind OF toks[k];
-      IF kind = tk mode OR kind = tk prio OR kind = tk op THEN
+      IF kind = tk_mode OR kind = tk_prio OR kind = tk_op THEN
         INT j := k + 1; BOOL more := TRUE;
         # an operation declaration with a plan, OP (modes) moid op = ..., declares the first
           operator token that is followed by = #
-        IF kind = tk op AND kind OF toks[j] = tk open THEN
+        IF kind = tk_op AND kind OF toks[j] = tk_open THEN
           INT m = match[j];
           IF m /= 0 THEN
             j := m + 1;
-            WHILE j < ntok AND NOT (is operator token (kind OF toks[j]) AND kind OF toks[j + 1] = tk equals) DO j +:= 1 OD
+            WHILE j < ntok AND NOT (is_operator_token (kind OF toks[j]) AND kind OF toks[j + 1] = tk_equals) DO j +:= 1 OD
           FI
         FI;
         WHILE more DO
           more := FALSE;
           IF j + 1 <= ntok THEN
             TOKEN t = toks[j];
-            BOOL indicant ok = (kind = tk mode | kind OF t = tk bold tag | is operator token (kind OF t));
-            IF indicant ok AND kind OF toks[j + 1] = tk equals THEN
+            BOOL indicant_ok = (kind = tk_mode | kind OF t = tk_bold_tag | is_operator_token (kind OF t));
+            IF indicant_ok AND kind OF toks[j + 1] = tk_equals THEN
               INT sym = sym OF t;
-              IF kind = tk mode THEN add indicant (sym, role mode, 0, range of[k], j)
-              ELIF kind = tk prio THEN
-                INT prio = (kind OF toks[j + 2] = tk int denotation | ABS symbols[sym OF toks[j + 2]][1] - ABS "0" | 0);
-                IF sym > 0 THEN add indicant (sym, role operator, prio, range of[k], j) FI
+              IF kind = tk_mode THEN add_indicant (sym, role_mode, 0, range_of[k], j)
+              ELIF kind = tk_prio THEN
+                INT prio = (kind OF toks[j + 2] = tk_int_denotation | ABS symbols[sym OF toks[j + 2]][1] - ABS "0" | 0);
+                IF sym > 0 THEN add_indicant (sym, role_operator, prio, range_of[k], j) FI
               ELSE   # OP #
-                IF sym > 0 THEN add indicant (sym, role operator, 0, range of[k], j) FI
+                IF sym > 0 THEN add_indicant (sym, role_operator, 0, range_of[k], j) FI
               FI;
-              INT stop = skip definition (j + 2);
+              INT stop = skip_definition (j + 2);
               IF stop <= ntok THEN
-                IF kind OF toks[stop] = tk comma THEN j := stop + 1; more := TRUE FI
+                IF kind OF toks[stop] = tk_comma THEN j := stop + 1; more := TRUE FI
               FI
             FI
           FI
@@ -206,25 +206,25 @@ DEF
       FI
     OD;
 
-    (match, range of, ranges[1 : nranges], inds[1 : ninds], diags[1 : ndiag])
+    (match, range_of, ranges[1 : nranges], inds[1 : ninds], diags[1 : ndiag])
   END;
 
   # ---- lookups used by the parser ---- #
   # The role of a bold tag at a token position: searched from the innermost range outwards,
     nearest declaration first; the standard environment last. #
-  PUB PROC indicant role = (SKELETONRESULT s, INT sym, INT at) INT:
+  PUB PROC indicant_role = (SkeletonResult s, INT sym, INT at) INT:
     BEGIN INT found := 0;
-          INT r := (range of OF s)[at];
+          INT r := (range_of OF s)[at];
           WHILE found = 0 AND r /= 0 DO
             FOR q TO UPB indicants OF s WHILE found = 0 DO
-              INDICANT d = (indicants OF s)[q];
+              Indicant d = (indicants OF s)[q];
               IF sym OF d = sym AND range OF d = r THEN found := role OF d FI
             OD;
             r := parent OF (ranges OF s)[r]
           OD;
           IF found = 0 THEN
             FOR q TO UPB indicants OF s WHILE found = 0 DO
-              INDICANT d = (indicants OF s)[q];
+              Indicant d = (indicants OF s)[q];
               IF sym OF d = sym AND range OF d = 0 THEN found := role OF d FI
             OD
           FI;
@@ -233,23 +233,23 @@ DEF
 
   # The priority of a dyadic operator spelled sym at a token position: declared PRIO,
     else the standard priority, else 0. #
-  PUB PROC operator priority = (SKELETONRESULT s, [] STRING symbols, INT sym, INT at) INT:
+  PUB PROC operator_priority = (SkeletonResult s, [] STRING symbols, INT sym, INT at) INT:
     BEGIN INT found := 0;
-          INT r := (range of OF s)[at];
+          INT r := (range_of OF s)[at];
           WHILE found = 0 AND r /= 0 DO
             FOR q TO UPB indicants OF s WHILE found = 0 DO
-              INDICANT d = (indicants OF s)[q];
-              IF sym OF d = sym AND range OF d = r AND role OF d = role operator AND prio OF d > 0 THEN found := prio OF d FI
+              Indicant d = (indicants OF s)[q];
+              IF sym OF d = sym AND range OF d = r AND role OF d = role_operator AND prio OF d > 0 THEN found := prio OF d FI
             OD;
             r := parent OF (ranges OF s)[r]
           OD;
           IF found = 0 THEN
             FOR q TO UPB indicants OF s WHILE found = 0 DO
-              INDICANT d = (indicants OF s)[q];
+              Indicant d = (indicants OF s)[q];
               IF sym OF d = sym AND range OF d = 0 AND prio OF d > 0 THEN found := prio OF d FI
             OD
           FI;
-          IF found = 0 THEN found := standard priority (symbols[sym]) FI;
+          IF found = 0 THEN found := standard_priority (symbols[sym]) FI;
           found
     END;
 

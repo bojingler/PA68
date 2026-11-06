@@ -17,6 +17,6 @@ BEGIN
   getf (f, ($4z-d$, i)); print (("i", i, newline));
   # a choice literal that is absent calls on value error #
   STRING t2 := "fri"; FILE g; associate (g, t2);
-  on value error (g, (REF FILE ff) BOOL: (print ("no such day"); TRUE));
+  on_value_error (g, (REF FILE ff) BOOL: (print ("no such day"); TRUE));
   day := 0; getf (g, ($c("mon", "tues")$, day)); print ((" day", day, newline))
 END

@@ -1,6 +1,6 @@
 BEGIN
   INT a := 1, b := 2; [] INT r = (1, 2, 3); [1 : 2, 1 : 2] INT m;
-  MODE PT = STRUCT (REAL x, y); PT p := (1.0, 2.0);
+  MODE Pt = STRUCT (REAL x, y); Pt p := (1.0, 2.0);
   a := b := a + b * 2 ** 3 - -a % 2 %* 3;
   BOOL c = a < b AND b >= a OR NOT (a = b) OR a /= b;
   x OF p := y OF p + 1.5;

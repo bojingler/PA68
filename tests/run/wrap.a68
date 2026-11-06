@@ -1,11 +1,11 @@
 # integral arithmetic wraps around (D27); ABS of a bits value with its first bit set is negative #
 BEGIN
-  INT min int = -max int - 1;
-  print (((max int + 1 = min int), " ", (min int - 1 = max int), new line));
-  print (((-min int = min int), " ", (ABS min int = min int), " ", (min int OVER -1 = min int), new line));
-  print ((whole (max int * 2, 0), new line));
-  INT x := max int; x +:= 1; print (((x = min int), new line));
-  BITS top = BIN 1 SHL (bits width - 1);
-  print ((whole (ABS top, 0), " ", (ABS top = min int), new line));
-  print ((whole (ABS (BIN 1 SHL 30), 0), new line))
+  INT min_int = -max_int - 1;
+  print (((max_int + 1 = min_int), " ", (min_int - 1 = max_int), new_line));
+  print (((-min_int = min_int), " ", (ABS min_int = min_int), " ", (min_int OVER -1 = min_int), new_line));
+  print ((whole (max_int * 2, 0), new_line));
+  INT x := max_int; x +:= 1; print (((x = min_int), new_line));
+  BITS top = BIN 1 SHL (bits_width - 1);
+  print ((whole (ABS top, 0), " ", (ABS top = min_int), new_line));
+  print ((whole (ABS (BIN 1 SHL 30), 0), new_line))
 END

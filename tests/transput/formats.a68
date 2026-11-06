@@ -39,15 +39,15 @@ BEGIN
   printf (($g(10, 3) l$, 3.14159));
   printf (($g(12, 3, 2) l$, 3.14159));
   printf (($f($3d$) "/" l$, 7));
-  FORMAT real or int = $5d$;
-  printf (($"{" f(real or int) "}" l$, 9));
+  FORMAT real_or_int = $5d$;
+  printf (($"{" f(real_or_int) "}" l$, 9));
   FORMAT f = $"x = "5d, " y = "5d l$;
   printf ((f, 1, 2));
   printf (($3d l$, 1, 2));
   # the format is repeated when exhausted; on format end may provide another #
   printf (($2d" "$, 1, 2, 3)); printf (($l$));
   FILE out; STRING book; associate (out, book);
-  on format end (out, (REF FILE ff) BOOL: (putf (ff, $"<"d">"$); TRUE));
+  on_format_end (out, (REF FILE ff) BOOL: (putf (ff, $"<"d">"$); TRUE));
   putf (out, ($d l$, 1, 2, 3)); close (out);
   print ((book, newline));
   # backspace on a memory book #
@@ -56,7 +56,7 @@ BEGIN
   print ((page, newline));
   # a value that does not fit calls on value error #
   FILE o2; STRING s2; associate (o2, s2);
-  on value error (o2, (REF FILE ff) BOOL: (put (ff, "?"); TRUE));
+  on_value_error (o2, (REF FILE ff) BOOL: (put (ff, "?"); TRUE));
   putf (o2, ($2d x$, 12345, 12)); close (o2);
   print ((s2, newline))
 END

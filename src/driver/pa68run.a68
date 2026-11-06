@@ -1,57 +1,57 @@
-# pa68run - the reference engine: analyses a program, lowers it to the typed IR, verifies it
+COMMENT pa68run - the reference engine: analyses a program, lowers it to the typed IR, verifies it
   and interprets it.  Exit status per observability O-3.4.
   Usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] [--check=LIST] file [argument]...
   Arguments after the program file are the program's own (argv (1) is the file).
-  --check=LIST selects the check set (observability O-4.1); the reference engine checks everything by default. #
+  --check=LIST selects the check set (observability O-4.1); the reference engine checks everything by default. COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, VALUES, INTERP
 BEGIN
-  [] STRING args = arguments; BOOL trace := FALSE; CHECKSET checks := all checks;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
-  FLEX [1 : 0] STRING preludes, program args; STRING program := "";
-  PROC read or die = (STRING name) STRING:
-    CASE read text file (name) IN
-      (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (2); "" END,
+  [] STRING args = arguments; BOOL trace := FALSE; CheckSet checks := all_checks;
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  FLEX [1 : 0] STRING preludes, program_args; STRING program := "";
+  PROC read_or_die = (STRING name) STRING:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2); "" END,
       (STRING text): text
     ESAC;
   INT k := 2;
   WHILE k <= UPB args DO
     IF program /= "" THEN
-      [1 : UPB program args + 1] STRING more; more[1 : UPB program args] := program args; more[UPB program args + 1] := args[k]; program args := more
+      [1 : UPB program_args + 1] STRING more; more[1 : UPB program_args] := program_args; more[UPB program_args + 1] := args[k]; program_args := more
     ELIF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime supper
+    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF args[k] = "--trace" THEN trace := TRUE
     ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
-      IF NOT parse checks (args[k][9 : UPB args[k]], checks) THEN write stderr ("pa68run: unknown check in " + args[k] + newline char); terminate (2) FI
+      IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68run: unknown check in " + args[k] + newline_char); terminate (2) FI
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
     ELSE program := args[k]
     FI;
     k +:= 1
   OD;
-  IF program = "" THEN write stderr ("usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]..." + newline char); terminate (2) FI;
+  IF program = "" THEN write_stderr ("usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]..." + newline_char); terminate (2) FI;
   INT np = UPB preludes;
   [1 : np + 1] STRING names, texts;
-  FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
-  names[np + 1] := program; texts[np + 1] := read or die (program);
-  PROGRAM p = link (names, texts, options);
-  MODETABLE t = build modes (p);
-  IDENTRESULT id = identify (p, t);
-  COERCERESULT c = analyse (p, t, id);
-  SCOPERESULT sc = analyse scopes (p, t, id, c);
-  EFFECTSRESULT e = analyse effects (p, t, id, c);
-  IRUNIT u = lower (p, t, id, c, sc, e);
+  FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
+  names[np + 1] := program; texts[np + 1] := read_or_die (program);
+  Program p = link (names, texts, options);
+  ModeTable t = build_modes (p);
+  IdentResult id = identify (p, t);
+  CoerceResult c = analyse (p, t, id);
+  ScopeResult sc = analyse_scopes (p, t, id, c);
+  EffectsResult e = analyse_effects (p, t, id, c);
+  IrUnit u = lower (p, t, id, c, sc, e);
   [] DIAGNOSTIC faults = verify (u, t);
   INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
-  FOR q TO UPB diagnostics OF p DO write stderr (format diagnostic (p, (diagnostics OF p)[q]) + newline char) OD;
-  FOR q TO nd OF t DO write stderr (format diagnostic (p, (diags OF t)[q]) + newline char) OD;
-  FOR q TO UPB diagnostics OF id DO write stderr (format diagnostic (p, (diagnostics OF id)[q]) + newline char) OD;
-  FOR q TO UPB diagnostics OF c DO write stderr (format diagnostic (p, (diagnostics OF c)[q]) + newline char) OD;
-  FOR q TO UPB diagnostics OF e DO write stderr (format diagnostic (p, (diagnostics OF e)[q]) + newline char) OD;
-  FOR q TO UPB diagnostics OF sc DO write stderr (format diagnostic (p, (diagnostics OF sc)[q]) + newline char) OD;
-  FOR q TO UPB diagnostics OF u DO write stderr (format diagnostic (p, (diagnostics OF u)[q]) + newline char) OD;
-  FOR q TO UPB faults DO write stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline char) OD;
+  FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
+  FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
+  FOR q TO UPB diagnostics OF id DO write_stderr (format_diagnostic (p, (diagnostics OF id)[q]) + newline_char) OD;
+  FOR q TO UPB diagnostics OF c DO write_stderr (format_diagnostic (p, (diagnostics OF c)[q]) + newline_char) OD;
+  FOR q TO UPB diagnostics OF e DO write_stderr (format_diagnostic (p, (diagnostics OF e)[q]) + newline_char) OD;
+  FOR q TO UPB diagnostics OF sc DO write_stderr (format_diagnostic (p, (diagnostics OF sc)[q]) + newline_char) OD;
+  FOR q TO UPB diagnostics OF u DO write_stderr (format_diagnostic (p, (diagnostics OF u)[q]) + newline_char) OD;
+  FOR q TO UPB faults DO write_stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
   IF errors > 0 THEN terminate (3) FI;
-  [1 : UPB program args + 1] STRING command line; command line[1] := program; command line[2 : UPB program args + 1] := program args;
-  terminate (run program (p, t, u, trace, overflow OF checks, command line))
+  [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
+  terminate (run_program (p, t, u, trace, overflow OF checks, command_line))
 END

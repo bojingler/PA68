@@ -1,83 +1,83 @@
-# pa68scope - dumps the static scope analysis: for every unit of the last unit's packet whose
+COMMENT pa68scope - dumps the static scope analysis: for every unit of the last unit's packet whose
   value carries a scope (names, routines, futures, stowed values of those) its static scope and
   the dynamic checks it needs; certain violations are reported as W-scope warnings.
-  Usage: pa68scope [--prelude F]... [--count] [--gnu] [--supper] file ... #
+  Usage: pa68scope [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE
 BEGIN
-  [] STRING args = arguments; INT status := 0; BOOL counts only := FALSE;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
+  [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE;
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes;
   INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put char = (CHAR c) VOID:
+  PROC put_char = (CHAR c) VOID:
     BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
           buf[bn +:= 1] := c
     END;
-  PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
+  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
   PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
-  PROC read or die = (STRING name) STRING:
-    CASE read text file (name) IN
-      (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1); "" END,
+  PROC read_or_die = (STRING name) STRING:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1); "" END,
       (STRING text): text
     ESAC;
 
   PROC process = (STRING name) VOID:
     BEGIN INT np = UPB preludes;
           [1 : np + 1] STRING names, texts;
-          FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
-          names[np + 1] := name; texts[np + 1] := read or die (name);
-          PROGRAM p = link (names, texts, options);
-          MODETABLE t = build modes (p);
-          IDENTRESULT id = identify (p, t);
-          COERCERESULT c = analyse (p, t, id);
-          SCOPERESULT sc = analyse scopes (p, t, id, c);
-          [] STRING symbols = symbols OF p; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p;
-          [] INT result = mode of unit OF c, skind = scope kind OF sc, senv = scope env OF sc, checks = checks OF sc;
-          [] BOOL is env = is env OF sc; [] BOOL env local = env local OF sc;
-          INT user base = node base OF (units OF p)[np + 1]; INT analysed := 0; INT nchecks := 0;
+          FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
+          names[np + 1] := name; texts[np + 1] := read_or_die (name);
+          Program p = link (names, texts, options);
+          ModeTable t = build_modes (p);
+          IdentResult id = identify (p, t);
+          CoerceResult c = analyse (p, t, id);
+          ScopeResult sc = analyse_scopes (p, t, id, c);
+          [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+          [] INT result = mode_of_unit OF c, skind = scope_kind OF sc, senv = scope_env OF sc, checks = checks OF sc;
+          [] BOOL is_env = is_env OF sc; [] BOOL env_local = env_local OF sc;
+          INT user_base = node_base OF (units OF p)[np + 1]; INT analysed := 0; INT nchecks := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
-          PROC carries scope = (INT m) BOOL:   # names, routines, futures and what contains them #
+          PROC carries_scope = (INT m) BOOL:   # names, routines, futures and what contains them #
             IF m < 1 THEN FALSE
-            ELSE INT cm = canonical (t, m); INT k = kind of mode (t, cm);
-                 IF k = mk ref OR k = mk proc OR k = mk fut THEN TRUE
-                 ELIF k = mk struct OR k = mk row OR k = mk union THEN
+            ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm);
+                 IF k = mk_ref OR k = mk_proc OR k = mk_fut THEN TRUE
+                 ELIF k = mk_struct OR k = mk_row OR k = mk_union THEN
                    BOOL yes := FALSE;
-                   FOR i TO arity (t, cm) WHILE NOT yes DO INT ch = child (t, cm, i); IF canonical (t, ch) /= cm THEN yes := carries scope (ch) FI OD;
+                   FOR i TO arity (t, cm) WHILE NOT yes DO INT ch = child (t, cm, i); IF canonical (t, ch) /= cm THEN yes := carries_scope (ch) FI OD;
                    yes
                  ELSE FALSE
                  FI
             FI;
-          FOR q FROM user base + 1 TO UPB nodes DO
+          FOR q FROM user_base + 1 TO UPB nodes DO
             INT k = kind OF nodes[q];
-            IF result[q] /= 0 AND (carries scope (result[q]) OR checks[q] /= 0 OR k = nk routine text) THEN
+            IF result[q] /= 0 AND (carries_scope (result[q]) OR checks[q] /= 0 OR k = nk_routine_text) THEN
               analysed +:= 1; IF checks[q] /= 0 THEN nchecks +:= 1 FI;
-              IF NOT counts only THEN
-                put string (pos (q) + " " + node name[k] + (has symbol[k] AND sym OF nodes[q] > 0 | " " + symbols[sym OF nodes[q]] | "") + ": "
-                            + spell scope (p, skind[q], senv[q]));
-                IF (checks[q] OVER chk assign) MOD 2 = 1 THEN put string (" [check assignation]") FI;
-                IF (checks[q] OVER chk yield) MOD 2 = 1 THEN put string (" [check yield]") FI;
-                IF (checks[q] OVER chk clause) MOD 2 = 1 THEN put string (" [check clause yield]") FI;
-                IF (checks[q] OVER chk publish) MOD 2 = 1 THEN put string (" [check publication]") FI;
-                put char (newline char)
+              IF NOT counts_only THEN
+                put_string (pos (q) + " " + node_name[k] + (has_symbol[k] AND sym OF nodes[q] > 0 | " " + symbols[sym OF nodes[q]] | "") + ": "
+                            + spell_scope (p, skind[q], senv[q]));
+                IF (checks[q] OVER chk_assign) MOD 2 = 1 THEN put_string (" [check assignation]") FI;
+                IF (checks[q] OVER chk_yield) MOD 2 = 1 THEN put_string (" [check yield]") FI;
+                IF (checks[q] OVER chk_clause) MOD 2 = 1 THEN put_string (" [check clause yield]") FI;
+                IF (checks[q] OVER chk_publish) MOD 2 = 1 THEN put_string (" [check publication]") FI;
+                put_char (newline_char)
               FI
             FI
           OD;
           INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c;
-          IF counts only THEN put string (name + ": " + whole (analysed, 0) + " scoped units, " + whole (nchecks, 0) + " checks, " + whole (errors, 0) + " errors, "
-                                          + whole (UPB diagnostics OF sc, 0) + " warnings" + newline char) FI;
-          write stdout (flush);
-          FOR q TO UPB diagnostics OF p DO write stderr (format diagnostic (p, (diagnostics OF p)[q]) + newline char) OD;
-          FOR q TO nd OF t DO write stderr (format diagnostic (p, (diags OF t)[q]) + newline char) OD;
-          FOR q TO UPB diagnostics OF id DO write stderr (format diagnostic (p, (diagnostics OF id)[q]) + newline char) OD;
-          FOR q TO UPB diagnostics OF c DO write stderr (format diagnostic (p, (diagnostics OF c)[q]) + newline char) OD;
-          FOR q TO UPB diagnostics OF sc DO write stderr (format diagnostic (p, (diagnostics OF sc)[q]) + newline char) OD;
+          IF counts_only THEN put_string (name + ": " + whole (analysed, 0) + " scoped units, " + whole (nchecks, 0) + " checks, " + whole (errors, 0) + " errors, "
+                                          + whole (UPB diagnostics OF sc, 0) + " warnings" + newline_char) FI;
+          write_stdout (flush);
+          FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
+          FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
+          FOR q TO UPB diagnostics OF id DO write_stderr (format_diagnostic (p, (diagnostics OF id)[q]) + newline_char) OD;
+          FOR q TO UPB diagnostics OF c DO write_stderr (format_diagnostic (p, (diagnostics OF c)[q]) + newline_char) OD;
+          FOR q TO UPB diagnostics OF sc DO write_stderr (format_diagnostic (p, (diagnostics OF sc)[q]) + newline_char) OD;
           IF errors > 0 THEN status := 1 FI
     END;
   INT k := 2;
   WHILE k <= UPB args DO
     IF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime supper
-    ELIF args[k] = "--count" THEN counts only := TRUE
+    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
+    ELIF args[k] = "--count" THEN counts_only := TRUE
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
     ELSE process (args[k])

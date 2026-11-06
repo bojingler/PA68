@@ -1,10 +1,10 @@
-# COERCE - mode analysis: the a priori mode of every unit, the coercions inserted at every
+COMMENT COERCE - mode analysis: the a priori mode of every unit, the coercions inserted at every
   position according to its strength (RR 6: deproceduring, dereferencing, uniting, widening,
   rowing, voiding; Foundation 2.13.4: relaxing), balancing of serial and choice clauses
   (RR 3.2.1.e, Foundation 2.6), the reading of applications as calls or slices (RR 5.3.2,
   5.4.3), selections (RR 5.3.1), and operator identification by firm matching of the
   operand modes against the visible declarations, nearest range first (RR 7.2.1).
-  Every result is a row indexed by node; coercion steps are recorded explicitly. #
+  Every result is a row indexed by node; coercion steps are recorded explicitly. COMMENT
 
 MODULE COERCE =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT
@@ -13,134 +13,134 @@ DEF
   # strengths (RR 6.1) #
   PUB INT soft = 1, weak = 2, meek = 3, firm = 4, strong = 5;
   # coercion steps #
-  PUB INT cs deproc = 1, cs deref = 2, cs unite = 3, cs widen = 4, cs row = 5, cs void = 6, cs relax = 7, cs hip = 8,
-          cs straighten = 9;   # (followed by the row mode it yields) RR 10.3.2.3 #
-  PUB MODE COERCERESULT = STRUCT (FLEX [1 : 0] INT apriori,        # per node: a priori mode #
-                                  FLEX [1 : 0] INT mode of unit,   # per node: mode after coercion #
-                                  FLEX [1 : 0] INT step first, FLEX [1 : 0] INT step count,   # per node #
+  PUB INT cs_deproc = 1, cs_deref = 2, cs_unite = 3, cs_widen = 4, cs_row = 5, cs_void = 6, cs_relax = 7, cs_hip = 8,
+          cs_straighten = 9;   # (followed by the row mode it yields) RR 10.3.2.3 #
+  PUB MODE CoerceResult = STRUCT (FLEX [1 : 0] INT apriori,        # per node: a priori mode #
+                                  FLEX [1 : 0] INT mode_of_unit,   # per node: mode after coercion #
+                                  FLEX [1 : 0] INT step_first, FLEX [1 : 0] INT step_count,   # per node #
                                   FLEX [1 : 0] INT steps,          # cs codes, then for widen/unite/row the target mode #
-                                  FLEX [1 : 0] INT operator of,    # per formula node: decl index, or -1 for a built-in #
-                                  FLEX [1 : 0] INT apply kind,     # per apply node: 1 call, 2 slice #
+                                  FLEX [1 : 0] INT operator_of,    # per formula node: decl index, or -1 for a built-in #
+                                  FLEX [1 : 0] INT apply_kind,     # per apply node: 1 call, 2 slice #
                                   FLEX [1 : 0] DIAGNOSTIC diagnostics);
-  PUB [1 : 5] STRING strength name; strength name[1] := "soft"; strength name[2] := "weak";
-  strength name[3] := "meek"; strength name[4] := "firm"; strength name[5] := "strong";
+  PUB [1 : 5] STRING strength_name; strength_name[1] := "soft"; strength_name[2] := "weak";
+  strength_name[3] := "meek"; strength_name[4] := "firm"; strength_name[5] := "strong";
 
-  PUB PROC analyse = (PROGRAM p, MODETABLE t, IDENTRESULT id) COERCERESULT:
+  PUB PROC analyse = (Program p, ModeTable t, IdentResult id) CoerceResult:
   BEGIN
-    [] NODE nodes = nodes OF p; INT nn = UPB nodes;
+    [] Node nodes = nodes OF p; INT nn = UPB nodes;
     [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
-    [] DECL decls = decls OF id; [] INT binding = binding of node OF id;
-    [] INT cand first = cand first OF id, cand count = cand count OF id, cands = candidates OF id;
-    REF FLEX [] INT mode of node = mode of node OF t;
-    REF FLEX [] MODEENTRY modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid syms = kid syms OF t;
-    INT error mode = error mode OF t, int mode = int mode OF t, real mode = real mode OF t, bool mode = bool mode OF t;
-    INT char mode = char mode OF t, bits mode = bits mode OF t, bytes mode = bytes mode OF t, void mode = void mode OF t;
-    INT string mode = string mode OF t, compl mode = compl mode OF t, format mode = format mode OF t;
+    [] Decl decls = decls OF id; [] INT binding = binding_of_node OF id;
+    [] INT cand_first = cand_first OF id, cand_count = cand_count OF id, cands = candidates OF id;
+    REF FLEX [] INT mode_of_node = mode_of_node OF t;
+    REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
+    INT error_mode = error_mode OF t, int_mode = int_mode OF t, real_mode = real_mode OF t, bool_mode = bool_mode OF t;
+    INT char_mode = char_mode OF t, bits_mode = bits_mode OF t, bytes_mode = bytes_mode OF t, void_mode = void_mode OF t;
+    INT string_mode = string_mode OF t, compl_mode = compl_mode OF t, format_mode = format_mode OF t;
 
     # ---- results ---- #
-    [1 : nn] INT apriori, result mode, step first, step count, operator of, apply kind;
-    FOR q TO nn DO apriori[q] := 0; result mode[q] := 0; step first[q] := 0; step count[q] := 0; operator of[q] := 0; apply kind[q] := 0 OD;
+    [1 : nn] INT apriori, result_mode, step_first, step_count, operator_of, apply_kind;
+    FOR q TO nn DO apriori[q] := 0; result_mode[q] := 0; step_first[q] := 0; step_count[q] := 0; operator_of[q] := 0; apply_kind[q] := 0 OD;
     FLEX [1 : 0] INT steps; INT nsteps := 0;
-    [1 : nn] INT decl mode; FOR q TO nn DO decl mode[q] := 0 OD;   # modes of declarations supplied here #
-    [1 : nn] BOOL bounds done; FOR q TO nn DO bounds done[q] := FALSE OD;   # (a declarer is shared by joined declarations) #
+    [1 : nn] INT decl_mode; FOR q TO nn DO decl_mode[q] := 0 OD;   # modes of declarations supplied here #
+    [1 : nn] BOOL bounds_done; FOR q TO nn DO bounds_done[q] := FALSE OD;   # (a declarer is shared by joined declarations) #
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC error = (INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
             INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
-            IF nd < 200 THEN diags[nd +:= 1] := (severity error, line OF tt, column OF tt, code, message, tk) FI
+            IF nd < 200 THEN diags[nd +:= 1] := (severity_error, line OF tt, column OF tt, code, message, tk) FI
       END;
-    PROC push step = (INT s) VOID:
+    PROC push_step = (INT s) VOID:
       BEGIN IF nsteps = UPB steps THEN [1 : 2 * UPB steps + 512] INT bigger; bigger[1 : nsteps] := steps[1 : nsteps]; steps := bigger FI;
             steps[nsteps +:= 1] := s
       END;
     # ---- balances (RR 3.2.1.e): a choice clause or a serial clause with several yields, met in a
       position without a required mode, is recorded with its alternatives and resolved once the mode
       is known (an operand: by the operator identified; otherwise by the balancing rule) ---- #
-    FLEX [1 : 0] INT bal alts; INT nbal alts := 0;
-    FLEX [1 : 0] INT bal first, bal count; INT nbals := 0;
-    FLEX [1 : 0] INT car node, car bal; INT ncars := 0;   # the nodes whose a priori mode is a balance #
-    INT any mode = -1;   # the tentative mode of a display or hip: it takes the mode required of it #
-    INT nil mode = -2;   # the tentative mode of NIL: any name #
-    PROC is tentative = (INT a) BOOL: a = any mode OR a = nil mode;
-    PROC is balance = (INT a) BOOL: a < -2;
-    PROC bal of = (INT a) INT: -a - 2;
-    PROC new balance = ([] INT alts) INT:
+    FLEX [1 : 0] INT bal_alts; INT nbal_alts := 0;
+    FLEX [1 : 0] INT bal_first, bal_count; INT nbals := 0;
+    FLEX [1 : 0] INT car_node, car_bal; INT ncars := 0;   # the nodes whose a priori mode is a balance #
+    INT any_mode = -1;   # the tentative mode of a display or hip: it takes the mode required of it #
+    INT nil_mode = -2;   # the tentative mode of NIL: any name #
+    PROC is_tentative = (INT a) BOOL: a = any_mode OR a = nil_mode;
+    PROC is_balance = (INT a) BOOL: a < -2;
+    PROC bal_of = (INT a) INT: -a - 2;
+    PROC new_balance = ([] INT alts) INT:
       BEGIN INT n = UPB alts;
-            IF nbal alts + n > UPB bal alts THEN [1 : 2 * UPB bal alts + n + 64] INT bigger; bigger[1 : nbal alts] := bal alts[1 : nbal alts]; bal alts := bigger FI;
-            IF nbals = UPB bal first THEN
-              [1 : 2 * nbals + 32] INT b1, b2; b1[1 : nbals] := bal first[1 : nbals]; b2[1 : nbals] := bal count[1 : nbals];
-              bal first := b1; bal count := b2
+            IF nbal_alts + n > UPB bal_alts THEN [1 : 2 * UPB bal_alts + n + 64] INT bigger; bigger[1 : nbal_alts] := bal_alts[1 : nbal_alts]; bal_alts := bigger FI;
+            IF nbals = UPB bal_first THEN
+              [1 : 2 * nbals + 32] INT b1, b2; b1[1 : nbals] := bal_first[1 : nbals]; b2[1 : nbals] := bal_count[1 : nbals];
+              bal_first := b1; bal_count := b2
             FI;
-            nbals +:= 1; bal first[nbals] := nbal alts + 1; bal count[nbals] := n;
-            FOR i TO n DO bal alts[nbal alts +:= 1] := alts[i] OD;
+            nbals +:= 1; bal_first[nbals] := nbal_alts + 1; bal_count[nbals] := n;
+            FOR i TO n DO bal_alts[nbal_alts +:= 1] := alts[i] OD;
             -(nbals + 2)
       END;
-    PROC add carrier = (INT a, INT n) VOID:
-      BEGIN IF ncars = UPB car node THEN
-              [1 : 2 * ncars + 64] INT c1, c2; c1[1 : ncars] := car node[1 : ncars]; c2[1 : ncars] := car bal[1 : ncars];
-              car node := c1; car bal := c2
+    PROC add_carrier = (INT a, INT n) VOID:
+      BEGIN IF ncars = UPB car_node THEN
+              [1 : 2 * ncars + 64] INT c1, c2; c1[1 : ncars] := car_node[1 : ncars]; c2[1 : ncars] := car_bal[1 : ncars];
+              car_node := c1; car_bal := c2
             FI;
-            ncars +:= 1; car node[ncars] := n; car bal[ncars] := a
+            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := a
       END;
-    PROC settle carriers = (INT a, INT m) VOID:
-      FOR q TO ncars DO IF car bal[q] = a THEN result mode[car node[q]] := m; apriori[car node[q]] := m FI OD;
+    PROC settle_carriers = (INT a, INT m) VOID:
+      FOR q TO ncars DO IF car_bal[q] = a THEN result_mode[car_node[q]] := m; apriori[car_node[q]] := m FI OD;
     PROC sp = (INT m) STRING:
-      IF m = any mode THEN "a display or hip"
-      ELIF m = nil mode THEN "NIL"
-      ELIF is balance (m) THEN
-        INT d = bal of (m); STRING s := "a balance of ";
-        FOR q FROM bal first[d] TO bal first[d] + bal count[d] - 1 DO s +:= (q > bal first[d] | ", " | "") + sp (apriori[bal alts[q]]) OD;
+      IF m = any_mode THEN "a display or hip"
+      ELIF m = nil_mode THEN "NIL"
+      ELIF is_balance (m) THEN
+        INT d = bal_of (m); STRING s := "a balance of ";
+        FOR q FROM bal_first[d] TO bal_first[d] + bal_count[d] - 1 DO s +:= (q > bal_first[d] | ", " | "") + sp (apriori[bal_alts[q]]) OD;
         s
       ELSE spell (t, symbols, m)
       FI;
 
     # ---- mode helpers ---- #
-    PROC kind = (INT m) INT: (m < 1 | mk error | kind OF modes[canonical (t, m)]);
+    PROC kind = (INT m) INT: (m < 1 | mk_error | kind OF modes[canonical (t, m)]);
     # (safe on childless modes: AND and OR elaborate both operands) #
     PROC referent = (INT m) INT:   # of REF, FUT, row #
-      BEGIN INT c = canonical (t, m); (arity (t, c) > 0 | child (t, c, 1) | error mode) END;
+      BEGIN INT c = canonical (t, m); (arity (t, c) > 0 | child (t, c, 1) | error_mode) END;
     PROC same = (INT a, INT b) BOOL:   # equivalent as values: flexible rows deflexed #
       IF a < 1 OR b < 1 THEN FALSE ELSE
       BEGIN INT ca = canonical (t, a), cb = canonical (t, b);
-            ca = cb OR (kind OF modes[ca] = mk row AND kind OF modes[cb] = mk row AND deflex (t, ca) = deflex (t, cb))
+            ca = cb OR (kind OF modes[ca] = mk_row AND kind OF modes[cb] = mk_row AND deflex (t, ca) = deflex (t, cb))
       END FI;
-    PROC is proc = (INT m) BOOL: kind (m) = mk proc;
-    PROC proc params = (INT m) INT: arity (t, canonical (t, m)) - 1;
-    PROC proc result = (INT m) INT:
-      BEGIN INT c = canonical (t, m); (arity (t, c) > 0 | child (t, c, arity (t, c)) | error mode) END;
-    PROC proc param = (INT m, INT i) INT: child (t, canonical (t, m), i);
-    PROC is pure proc = (INT m) BOOL: kind (m) = mk proc AND flags OF modes[canonical (t, m)] = 1;
-    PROC is union = (INT m) BOOL: kind (m) = mk union;
-    PROC union has = (INT u, INT m) BOOL:   # m equivalent to a constituent of u #
+    PROC is_proc = (INT m) BOOL: kind (m) = mk_proc;
+    PROC proc_params = (INT m) INT: arity (t, canonical (t, m)) - 1;
+    PROC proc_result = (INT m) INT:
+      BEGIN INT c = canonical (t, m); (arity (t, c) > 0 | child (t, c, arity (t, c)) | error_mode) END;
+    PROC proc_param = (INT m, INT i) INT: child (t, canonical (t, m), i);
+    PROC is_pure_proc = (INT m) BOOL: kind (m) = mk_proc AND flags OF modes[canonical (t, m)] = 1;
+    PROC is_union = (INT m) BOOL: kind (m) = mk_union;
+    PROC union_has = (INT u, INT m) BOOL:   # m equivalent to a constituent of u #
       BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
             FOR i TO arity (t, cu) WHILE NOT found DO found := same (child (t, cu, i), m) OD;
             found
       END;
-    PROC union subset = (INT a, INT b) BOOL:   # every constituent of a is one of b #
+    PROC union_subset = (INT a, INT b) BOOL:   # every constituent of a is one of b #
       BEGIN INT ca = canonical (t, a); BOOL ok := TRUE;
-            FOR i TO arity (t, ca) WHILE ok DO ok := union has (b, child (t, ca, i)) OD;
+            FOR i TO arity (t, ca) WHILE ok DO ok := union_has (b, child (t, ca, i)) OD;
             ok
       END;
     PROC widened = (INT m) INT:   # the result of one widening, or 0 #
       BEGIN INT c = canonical (t, m); INT k = kind OF modes[c]; INT size = size OF modes[c];
-            IF k = mk int THEN intern sized (t, mk real, size)
-            ELIF k = mk real THEN
-              IF size = 0 THEN compl mode ELSE
+            IF k = mk_int THEN intern_sized (t, mk_real, size)
+            ELIF k = mk_real THEN
+              IF size = 0 THEN compl_mode ELSE
                 [1 : 2] INT fs; [1 : 2] INT ss; fs[1] := c; fs[2] := c;
-                ss[1] := child sym (t, compl mode, 1); ss[2] := child sym (t, compl mode, 2);
+                ss[1] := child_sym (t, compl_mode, 1); ss[2] := child_sym (t, compl_mode, 2);
                 # LONG COMPL and the like: structures of sized reals, interned #
                 INT found := 0;
                 FOR q TO nm OF t WHILE found = 0 DO
-                  MODEENTRY e = modes[q];
-                  IF kind OF e = mk struct AND count OF e = 2 AND canon OF e = q THEN
+                  ModeEntry e = modes[q];
+                  IF kind OF e = mk_struct AND count OF e = 2 AND canon OF e = q THEN
                     IF canonical (t, kids[first OF e]) = c AND canonical (t, kids[first OF e + 1]) = c AND
-                       kid syms[first OF e] = ss[1] AND kid syms[first OF e + 1] = ss[2] THEN found := q FI
+                       kid_syms[first OF e] = ss[1] AND kid_syms[first OF e + 1] = ss[2] THEN found := q FI
                   FI
                 OD;
                 (found /= 0 | found | 0)
               FI
-            ELIF k = mk bits THEN intern row (t, bool mode, 1, FALSE)
-            ELIF k = mk bytes THEN intern row (t, char mode, 1, FALSE)
+            ELIF k = mk_bits THEN intern_row (t, bool_mode, 1, FALSE)
+            ELIF k = mk_bytes THEN intern_row (t, char_mode, 1, FALSE)
             ELSE 0
             FI
       END;
@@ -152,16 +152,16 @@ DEF
     PROC put = (INT s) VOID: (sn < 64 | scratch[sn +:= 1] := s);
     PROC derive = (INT a, INT m, INT s, INT depth) INT:
       IF depth > 40 THEN 0
-      ELIF a = any mode THEN (s = strong AND m > 0 | m | 0)   # a hip or display takes the mode required of it #
-      ELIF a = nil mode THEN (s = strong AND kind (m) = mk ref | m | 0)
-      ELIF is balance (a) THEN
+      ELIF a = any_mode THEN (s = strong AND m > 0 | m | 0)   # a hip or display takes the mode required of it #
+      ELIF a = nil_mode THEN (s = strong AND kind (m) = mk_ref | m | 0)
+      ELIF is_balance (a) THEN
         # every alternative strongly, at least one with the strength of the position (the pivot) #
-        INT d = bal of (a); BOOL ok := TRUE; BOOL pivot := FALSE; INT mark = sn;
-        FOR q FROM bal first[d] TO bal first[d] + bal count[d] - 1 WHILE ok DO
-          INT am = apriori[bal alts[q]];
-          IF am = error mode THEN SKIP
+        INT d = bal_of (a); BOOL ok := TRUE; BOOL pivot := FALSE; INT mark = sn;
+        FOR q FROM bal_first[d] TO bal_first[d] + bal_count[d] - 1 WHILE ok DO
+          INT am = apriori[bal_alts[q]];
+          IF am = error_mode THEN SKIP
           ELIF derive (am, m, strong, depth + 1) = 0 THEN ok := FALSE
-          ELIF NOT is tentative (am) THEN IF derive (am, m, s, depth + 1) /= 0 THEN pivot := TRUE FI
+          ELIF NOT is_tentative (am) THEN IF derive (am, m, s, depth + 1) /= 0 THEN pivot := TRUE FI
           FI;
           sn := mark
         OD;
@@ -172,82 +172,82 @@ DEF
            # voiding (RR 6.7.1): a MORF (identifier, selection, slice, call, formula, routine text) that is a
              parameterless routine is deprocedured first; a COMORF (assignation, identity relation,
              generator, cast, denotation, format) is voided as it stands #
-           IF s >= strong AND kind (m) = mk void THEN
-             IF NOT voiding comorf THEN
+           IF s >= strong AND kind (m) = mk_void THEN
+             IF NOT voiding_comorf THEN
                INT x := a; BOOL more := TRUE;
-               WHILE more DO IF kind (x) = mk proc THEN IF proc params (x) = 0 THEN put (cs deproc); x := proc result (x) ELSE more := FALSE FI ELSE more := FALSE FI OD
+               WHILE more DO IF kind (x) = mk_proc THEN IF proc_params (x) = 0 THEN put (cs_deproc); x := proc_result (x) ELSE more := FALSE FI ELSE more := FALSE FI OD
              FI;
-             put (cs void); result := m
+             put (cs_void); result := m
            FI;
            # deproceduring: parameterless routine, any strength #
-           IF result = 0 AND ka = mk proc THEN
-             IF proc params (a) = 0 THEN put (cs deproc); result := derive (proc result (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI FI
+           IF result = 0 AND ka = mk_proc THEN
+             IF proc_params (a) = 0 THEN put (cs_deproc); result := derive (proc_result (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI FI
            FI;
            # dereferencing: meek and up; weakly only while a name remains (RR 6.2.1.b) #
-           IF result = 0 AND ka = mk ref AND s >= meek THEN
-             put (cs deref); result := derive (referent (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI
-           ELIF result = 0 AND ka = mk ref AND s = weak THEN
+           IF result = 0 AND ka = mk_ref AND s >= meek THEN
+             put (cs_deref); result := derive (referent (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI
+           ELIF result = 0 AND ka = mk_ref AND s = weak THEN
              INT ra = referent (a);
-             IF kind (ra) = mk ref OR (kind (ra) = mk proc AND proc params (ra) = 0) THEN
-               put (cs deref); result := derive (ra, m, s, depth + 1); IF result = 0 THEN sn := mark FI
+             IF kind (ra) = mk_ref OR (kind (ra) = mk_proc AND proc_params (ra) = 0) THEN
+               put (cs_deref); result := derive (ra, m, s, depth + 1); IF result = 0 THEN sn := mark FI
              FI
            FI;
            # relaxing (Foundation 2.13.4): strong only, after dereferencing, before uniting and rowing #
-           IF result = 0 AND s >= strong AND is pure proc (a) AND kind (m) = mk proc THEN
-             INT relaxed = intern proc (t, (INT n = proc params (a); [1 : n] INT ps; FOR i TO n DO ps[i] := proc param (a, i) OD; ps), proc result (a), FALSE);
-             IF same (relaxed, m) THEN put (cs relax); result := m FI
+           IF result = 0 AND s >= strong AND is_pure_proc (a) AND kind (m) = mk_proc THEN
+             INT relaxed = intern_proc (t, (INT n = proc_params (a); [1 : n] INT ps; FOR i TO n DO ps[i] := proc_param (a, i) OD; ps), proc_result (a), FALSE);
+             IF same (relaxed, m) THEN put (cs_relax); result := m FI
            FI;
            # uniting: firm and up, and never after a widening #
-           IF result = 0 AND s >= firm AND is union (m) AND NOT after widening THEN
-             IF union has (m, a) OR (is union (a) AND union subset (a, m)) THEN put (cs unite); put (m); result := m FI
+           IF result = 0 AND s >= firm AND is_union (m) AND NOT after_widening THEN
+             IF union_has (m, a) OR (is_union (a) AND union_subset (a, m)) THEN put (cs_unite); put (m); result := m FI
            FI;
            IF result = 0 AND s >= strong THEN
              # widening, then whatever follows #
              INT w = widened (a);
              IF w /= 0 THEN
-               put (cs widen); put (w);
-               BOOL saved = after widening; after widening := TRUE; result := derive (w, m, s, depth + 1); after widening := saved;
+               put (cs_widen); put (w);
+               BOOL saved = after_widening; after_widening := TRUE; result := derive (w, m, s, depth + 1); after_widening := saved;
                IF result = 0 THEN sn := mark FI
              FI
            FI;
-           IF result = 0 AND s >= strong AND kind (m) = mk row THEN
+           IF result = 0 AND s >= strong AND kind (m) = mk_row THEN
              # rowing (RR 6.6): the coercend yields the element, or a row of one dimension less;
                rowing applies again to what it yields #
              INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
-             INT target = (dims = 1 | elem | intern row (t, elem, dims - 1, FALSE));
+             INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
              result := derive (a, target, s, depth + 1);
-             IF result = 0 THEN sn := mark ELSE put (cs row); put (m); result := m FI
+             IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
            FI;
-           IF result = 0 AND s >= strong AND ka = mk ref AND kind (m) = mk ref THEN
+           IF result = 0 AND s >= strong AND ka = mk_ref AND kind (m) = mk_ref THEN
              # rowing a name: REF M yields REF [] M, a name of a row one of one dimension more #
              INT rm = referent (m);
-             IF kind (rm) = mk row THEN
+             IF kind (rm) = mk_row THEN
                INT crm = canonical (t, rm); INT dims = count OF modes[crm]; INT elem = child (t, crm, 1);
-               INT target = (dims = 1 | elem | intern row (t, elem, dims - 1, FALSE));
-               result := derive (a, intern ref (t, target), s, depth + 1);
-               IF result = 0 THEN sn := mark ELSE put (cs row); put (m); result := m FI
+               INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
+               result := derive (a, intern_ref (t, target), s, depth + 1);
+               IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
              FI
            FI;
            # straightening (RR 10.3.2.3): a stowed value, or a name of one, whose leaves unite into a transput
              union, in a strong position requiring a row of that union (a transput list or an element to splice) #
-           IF result = 0 AND s >= strong AND kind (m) = mk row THEN
+           IF result = 0 AND s >= strong AND kind (m) = mk_row THEN
              INT cm = canonical (t, m);
              IF count OF modes[cm] = 1 THEN
                INT u = child (t, cm, 1);
-               IF is transput union (u) THEN IF straightenable (a, u, 0) THEN put (cs straighten); put (m); result := m FI FI
+               IF is_transput_union (u) THEN IF straightenable (a, u, 0) THEN put (cs_straighten); put (m); result := m FI FI
              FI
            FI;
            result
       FI;
     # a transput union: one with a layout routine PROC (REF FILE) VOID among its constituents #
-    PROC is transput union = (INT u) BOOL:
-      IF kind (u) /= mk union THEN FALSE
+    PROC is_transput_union = (INT u) BOOL:
+      IF kind (u) /= mk_union THEN FALSE
       ELSE BOOL found := FALSE; INT cu = canonical (t, u);
            FOR i TO arity (t, cu) WHILE NOT found DO
              INT c = child (t, cu, i);
-             IF kind (c) = mk proc THEN
-               IF proc params (c) = 1 THEN
-                 IF kind (proc result (c)) = mk void AND kind (proc param (c, 1)) = mk ref THEN found := kind (referent (proc param (c, 1))) = mk file FI
+             IF kind (c) = mk_proc THEN
+               IF proc_params (c) = 1 THEN
+                 IF kind (proc_result (c)) = mk_void AND kind (proc_param (c, 1)) = mk_ref THEN found := kind (referent (proc_param (c, 1))) = mk_file FI
                FI
              FI
            OD;
@@ -258,81 +258,81 @@ DEF
     PROC straightenable = (INT a, INT u, INT depth) BOOL:
       IF depth > 20 OR a < 1 THEN FALSE
       ELSE INT k = kind (a); INT ca = canonical (t, a);
-           IF k = mk row THEN
+           IF k = mk_row THEN
              INT e = child (t, ca, 1);
-             (union has (u, deflex (t, e)) | TRUE | straightenable (e, u, depth + 1))
-           ELIF k = mk struct THEN
+             (union_has (u, deflex (t, e)) | TRUE | straightenable (e, u, depth + 1))
+           ELIF k = mk_struct THEN
              BOOL ok := TRUE;
-             FOR i TO arity (t, ca) WHILE ok DO INT f = child (t, ca, i); ok := (union has (u, deflex (t, f)) | TRUE | straightenable (f, u, depth + 1)) OD;
+             FOR i TO arity (t, ca) WHILE ok DO INT f = child (t, ca, i); ok := (union_has (u, deflex (t, f)) | TRUE | straightenable (f, u, depth + 1)) OD;
              ok
-           ELIF k = mk ref THEN
+           ELIF k = mk_ref THEN
              INT r = referent (a); INT rk = kind (r); INT cr = canonical (t, r);
-             IF rk = mk row THEN
-               INT re = intern ref (t, child (t, cr, 1));
-               (union has (u, re) | TRUE | straightenable (re, u, depth + 1))
-             ELIF rk = mk struct THEN
+             IF rk = mk_row THEN
+               INT re = intern_ref (t, child (t, cr, 1));
+               (union_has (u, re) | TRUE | straightenable (re, u, depth + 1))
+             ELIF rk = mk_struct THEN
                BOOL ok := TRUE;
-               FOR i TO arity (t, cr) WHILE ok DO INT rf = intern ref (t, child (t, cr, i)); ok := (union has (u, rf) | TRUE | straightenable (rf, u, depth + 1)) OD;
+               FOR i TO arity (t, cr) WHILE ok DO INT rf = intern_ref (t, child (t, cr, i)); ok := (union_has (u, rf) | TRUE | straightenable (rf, u, depth + 1)) OD;
                ok
              ELSE FALSE
              FI
            ELSE FALSE
            FI
       FI;
-    BOOL voiding comorf := FALSE;   # set by coerce to for the node being coerced #
-    BOOL after widening := FALSE;   # set while deriving what follows a widening #
-    PROC is comorf = (INT n) BOOL:
+    BOOL voiding_comorf := FALSE;   # set by coerce to for the node being coerced #
+    BOOL after_widening := FALSE;   # set while deriving what follows a widening #
+    PROC is_comorf = (INT n) BOOL:
       BEGIN INT k = kind OF nodes[n];
-            k = nk assign OR k = nk identity relation OR k = nk generator OR k = nk cast OR k = nk format OR k = nk int den OR k = nk real den
-            OR k = nk bits den OR k = nk char den OR k = nk string den OR k = nk true OR k = nk false OR k = nk empty
+            k = nk_assign OR k = nk_identity_relation OR k = nk_generator OR k = nk_cast OR k = nk_format OR k = nk_int_den OR k = nk_real_den
+            OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den OR k = nk_true OR k = nk_false OR k = nk_empty
       END;
     PROC coercible = (INT a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = derive (a, m, s, 0) /= 0; sn := saved; ok END;
     # record the derivation at node n (its a priori mode is apriori[n]); yields the mode #
-    PROC coerce to = (INT n, INT m, INT s) INT:
+    PROC coerce_to = (INT n, INT m, INT s) INT:
       BEGIN INT a = apriori[n]; INT mark = sn;
-            IF a = error mode OR m = error mode THEN result mode[n] := error mode; error mode
-            ELIF is balance (a) THEN coerce balance (n, a, m, s)
-            ELIF is tentative (a) THEN unit (n, strong, m)   # the hip or display, now with its required mode #
-            ELSE voiding comorf := is comorf (n); INT r = derive (a, m, s, 0); voiding comorf := FALSE;
+            IF a = error_mode OR m = error_mode THEN result_mode[n] := error_mode; error_mode
+            ELIF is_balance (a) THEN coerce_balance (n, a, m, s)
+            ELIF is_tentative (a) THEN unit (n, strong, m)   # the hip or display, now with its required mode #
+            ELSE voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
                  IF r = 0 THEN
-                   error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength name[s] + " position");
-                   result mode[n] := error mode; sn := mark; error mode
-                 ELSE IF sn > mark OR step count[n] = 0 THEN   # (a hip keeps its step) #
-                        step first[n] := nsteps + 1;
-                        FOR q FROM mark + 1 TO sn DO push step (scratch[q]) OD;
-                        step count[n] := sn - mark
+                   error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position");
+                   result_mode[n] := error_mode; sn := mark; error_mode
+                 ELSE IF sn > mark OR step_count[n] = 0 THEN   # (a hip keeps its step) #
+                        step_first[n] := nsteps + 1;
+                        FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD;
+                        step_count[n] := sn - mark
                       FI;
-                      sn := mark; result mode[n] := r; r
+                      sn := mark; result_mode[n] := r; r
                  FI
             FI
       END;
     # a balance coerced to a required mode: the pivot with the strength of the position, the rest strongly #
-    PROC coerce balance = (INT n, INT a, INT m, INT s) INT:
-      BEGIN INT d = bal of (a); INT lo = bal first[d]; INT hi = lo + bal count[d] - 1;
-            INT pivot := 0; BOOL any error := FALSE;
+    PROC coerce_balance = (INT n, INT a, INT m, INT s) INT:
+      BEGIN INT d = bal_of (a); INT lo = bal_first[d]; INT hi = lo + bal_count[d] - 1;
+            INT pivot := 0; BOOL any_error := FALSE;
             IF s < strong THEN
               FOR q FROM lo TO hi WHILE pivot = 0 DO
-                INT am = apriori[bal alts[q]];
-                IF am = error mode THEN any error := TRUE
-                ELIF NOT is tentative (am) THEN IF coercible (am, m, s) THEN pivot := q FI
+                INT am = apriori[bal_alts[q]];
+                IF am = error_mode THEN any_error := TRUE
+                ELIF NOT is_tentative (am) THEN IF coercible (am, m, s) THEN pivot := q FI
                 FI
               OD;
-              IF pivot = 0 AND NOT any error THEN
-                error (n, "E-MODE-113", "no alternative can be coerced to " + sp (m) + " in a " + strength name[s] + " position")
+              IF pivot = 0 AND NOT any_error THEN
+                error (n, "E-MODE-113", "no alternative can be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               FI
             FI;
-            FOR q FROM lo TO hi DO VOID (coerce to (bal alts[q], m, (q = pivot | s | strong))) OD;
-            settle carriers (a, m); result mode[n] := m; apriori[n] := m; m
+            FOR q FROM lo TO hi DO VOID (coerce_to (bal_alts[q], m, (q = pivot | s | strong))) OD;
+            settle_carriers (a, m); result_mode[n] := m; apriori[n] := m; m
       END;
     # a balance in a position without a required mode (RR 3.2.1.e): the mode is one that some alternative
       reaches with the strength of the position and every other alternative reaches strongly #
-    PROC resolve balance = (INT n, INT a, INT s) INT:
+    PROC resolve_balance = (INT n, INT a, INT s) INT:
       BEGIN REF [] INT leaves := HEAP [1 : 64] INT; INT nl := 0;   # (growing: displays may have any number of elements) #
             PROC collect = (INT b) VOID:
-              BEGIN INT d = bal of (b);
-                    FOR q FROM bal first[d] TO bal first[d] + bal count[d] - 1 DO
-                      INT alt = bal alts[q]; INT am = apriori[alt];
-                      IF is balance (am) THEN collect (am)
+              BEGIN INT d = bal_of (b);
+                    FOR q FROM bal_first[d] TO bal_first[d] + bal_count[d] - 1 DO
+                      INT alt = bal_alts[q]; INT am = apriori[alt];
+                      IF is_balance (am) THEN collect (am)
                       ELSE IF nl = UPB leaves THEN REF [] INT bigger = HEAP [1 : 2 * nl] INT; FOR i TO nl DO bigger[i] := leaves[i] OD; leaves := bigger FI;
                            leaves[nl +:= 1] := alt
                       FI
@@ -347,9 +347,9 @@ DEF
                 IF nc = UPB cands THEN REF [] INT bigger = HEAP [1 : 2 * nc] INT; FOR i TO nc DO bigger[i] := cands[i] OD; cands := bigger FI;
                 cands[nc +:= 1] := am;
                 INT k = kind (am);
-                IF k = mk proc AND proc params (am) = 0 THEN am := proc result (am)
-                ELIF k = mk ref AND s >= meek THEN am := referent (am)
-                ELIF k = mk ref AND s = weak AND (kind (referent (am)) = mk ref | TRUE | kind (referent (am)) = mk proc AND proc params (referent (am)) = 0) THEN am := referent (am)
+                IF k = mk_proc AND proc_params (am) = 0 THEN am := proc_result (am)
+                ELIF k = mk_ref AND s >= meek THEN am := referent (am)
+                ELIF k = mk_ref AND s = weak AND (kind (referent (am)) = mk_ref | TRUE | kind (referent (am)) = mk_proc AND proc_params (referent (am)) = 0) THEN am := referent (am)
                 ELSE more := FALSE
                 FI
               OD
@@ -359,70 +359,70 @@ DEF
               INT target = cands[c]; BOOL ok := TRUE; BOOL pivot := FALSE;
               FOR i TO nl WHILE ok DO
                 INT am = apriori[leaves[i]];
-                IF am = error mode THEN SKIP
+                IF am = error_mode THEN SKIP
                 ELIF NOT coercible (am, target, strong) THEN ok := FALSE
-                ELIF NOT is tentative (am) THEN IF coercible (am, target, s) THEN pivot := TRUE FI
+                ELIF NOT is_tentative (am) THEN IF coercible (am, target, s) THEN pivot := TRUE FI
                 FI
               OD;
               IF ok AND pivot THEN chosen := target FI
             OD;
             IF chosen = 0 THEN
-              BOOL any error := FALSE; FOR i TO nl DO IF apriori[leaves[i]] = error mode THEN any error := TRUE FI OD;
-              IF NOT any error THEN
+              BOOL any_error := FALSE; FOR i TO nl DO IF apriori[leaves[i]] = error_mode THEN any_error := TRUE FI OD;
+              IF NOT any_error THEN
                 STRING ms := ""; FOR i TO nl DO ms +:= (i > 1 | ", " | "") + sp (apriori[leaves[i]]) OD;
                 error (n, "E-MODE-112", "the alternatives cannot be balanced: " + ms)
               FI;
-              FOR i TO nl DO IF is tentative (apriori[leaves[i]]) THEN result mode[leaves[i]] := error mode FI OD;
-              settle carriers (a, error mode); result mode[n] := error mode; apriori[n] := error mode; error mode
-            ELSE coerce balance (n, a, chosen, s)
+              FOR i TO nl DO IF is_tentative (apriori[leaves[i]]) THEN result_mode[leaves[i]] := error_mode FI OD;
+              settle_carriers (a, error_mode); result_mode[n] := error_mode; apriori[n] := error_mode; error_mode
+            ELSE coerce_balance (n, a, chosen, s)
             FI
       END;
-    PROC settle = (INT n, INT a, INT s) INT: (is balance (a) | resolve balance (n, a, s) | a);
+    PROC settle = (INT n, INT a, INT s) INT: (is_balance (a) | resolve_balance (n, a, s) | a);
     # a unit in a position with strength s and required mode m (0: none); yields the mode #
     PROC unit = (INT n, INT s, INT m) INT:
-      IF n = 0 THEN error mode
-      ELSE INT a = apriori of (n, s, m);
-           IF a = 0 THEN result mode[n] := a; a
-           ELIF m = 0 THEN result mode[n] := settle (n, a, s); result mode[n]
-           ELSE coerce to (n, m, s)
+      IF n = 0 THEN error_mode
+      ELSE INT a = apriori_of (n, s, m);
+           IF a = 0 THEN result_mode[n] := a; a
+           ELIF m = 0 THEN result_mode[n] := settle (n, a, s); result_mode[n]
+           ELSE coerce_to (n, m, s)
            FI
       FI;
     # hips: skip, nil, jumps take the required mode of a strong position #
     PROC hip = (INT n, INT s, INT m, STRING what) INT:
-      IF s < strong OR m = 0 THEN error (n, "E-MODE-111", what + " is only allowed in a strong position with a required mode"); error mode
-      ELSE step first[n] := nsteps + 1; push step (cs hip); step count[n] := 1; m
+      IF s < strong OR m = 0 THEN error (n, "E-MODE-111", what + " is only allowed in a strong position with a required mode"); error_mode
+      ELSE step_first[n] := nsteps + 1; push_step (cs_hip); step_count[n] := 1; m
       FI;
-    PROC is hip = (INT n) BOOL:
+    PROC is_hip = (INT n) BOOL:
       BEGIN INT k = kind OF nodes[n];
-            k = nk nil OR k = nk skip OR k = nk jump OR (k = nk identifier | (binding[n] /= 0 | kind OF decls[binding[n]] = dk label | FALSE) | FALSE)
+            k = nk_nil OR k = nk_skip OR k = nk_jump OR (k = nk_identifier | (binding[n] /= 0 | kind OF decls[binding[n]] = dk_label | FALSE) | FALSE)
       END;
 
     # ---- balancing (RR 3.2.1.e, Foundation 2.6) ---- #
     BOOL tentative := FALSE;   # set while an alternative's a priori mode is taken: hips and displays yield any mode #
     PROC balance = ([] INT alts, INT s, INT m, INT at) INT:
       BEGIN INT n = UPB alts;
-            IF n = 0 THEN void mode
-            ELSE FOR i TO n DO tentative := TRUE; VOID (apriori of (alts[i], s, 0)); tentative := FALSE OD;
-                 INT b = new balance (alts);
-                 IF m /= 0 THEN coerce balance (at, b, m, s) ELSE b FI
+            IF n = 0 THEN void_mode
+            ELSE FOR i TO n DO tentative := TRUE; VOID (apriori_of (alts[i], s, 0)); tentative := FALSE OD;
+                 INT b = new_balance (alts);
+                 IF m /= 0 THEN coerce_balance (at, b, m, s) ELSE b FI
             FI
       END;
 
     # yields of a serial clause: the last unit and every unit before a completer #
-    PROC yields of serial = (INT serial) [] INT:
+    PROC yields_of_serial = (INT serial) [] INT:
       BEGIN INT count := 0; INT e := first OF nodes[serial];
             WHILE e /= 0 DO
               INT k = kind OF nodes[e]; INT nx = next OF nodes[e];
-              IF k /= nk declaration group AND k /= nk label AND k /= nk completer THEN
-                IF (nx = 0 | TRUE | kind OF nodes[nx] = nk completer) THEN count +:= 1 FI
+              IF k /= nk_declaration_group AND k /= nk_label AND k /= nk_completer THEN
+                IF (nx = 0 | TRUE | kind OF nodes[nx] = nk_completer) THEN count +:= 1 FI
               FI;
               e := nx
             OD;
             [1 : count] INT ys; INT i := 0; e := first OF nodes[serial];
             WHILE e /= 0 DO
               INT k = kind OF nodes[e]; INT nx = next OF nodes[e];
-              IF k /= nk declaration group AND k /= nk label AND k /= nk completer THEN
-                IF (nx = 0 | TRUE | kind OF nodes[nx] = nk completer) THEN ys[i +:= 1] := e FI
+              IF k /= nk_declaration_group AND k /= nk_label AND k /= nk_completer THEN
+                IF (nx = 0 | TRUE | kind OF nodes[nx] = nk_completer) THEN ys[i +:= 1] := e FI
               FI;
               e := nx
             OD;
@@ -433,97 +433,97 @@ DEF
       voided; the yielding units are balanced #
     PROC serial = (INT n, INT s, INT m) INT:
       BEGIN INT e := first OF nodes[n];
-            [] INT ys = yields of serial (n);
+            [] INT ys = yields_of_serial (n);
             WHILE e /= 0 DO
               INT k = kind OF nodes[e];
-              IF k = nk declaration group THEN declarations (e)
-              ELIF k = nk label OR k = nk completer THEN SKIP
+              IF k = nk_declaration_group THEN declarations (e)
+              ELIF k = nk_label OR k = nk_completer THEN SKIP
               ELSE BOOL yielding := FALSE; FOR i TO UPB ys DO IF ys[i] = e THEN yielding := TRUE FI OD;
-                   IF NOT yielding THEN VOID (unit (e, strong, void mode)) FI
+                   IF NOT yielding THEN VOID (unit (e, strong, void_mode)) FI
               FI;
               e := next OF nodes[e]
             OD;
-            INT r = (UPB ys = 0 | void mode | balance (ys, s, m, n));
-            result mode[n] := r; apriori[n] := r; IF is balance (r) THEN add carrier (r, n) FI; r
+            INT r = (UPB ys = 0 | void_mode | balance (ys, s, m, n));
+            result_mode[n] := r; apriori[n] := r; IF is_balance (r) THEN add_carrier (r, n) FI; r
       END;
 
     # ---- declarations ---- #
     PROC declarations = (INT g) VOID:
       BEGIN INT d := first OF nodes[g];
             WHILE d /= 0 DO
-              NODE dn = nodes[d]; INT k = kind OF dn;
-              IF k = nk identity decl OR k = nk variable decl OR k = nk op decl THEN
+              Node dn = nodes[d]; INT k = kind OF dn;
+              IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl THEN
                 INT u = first OF dn; INT declarer = next OF nodes[u];
-                INT declared = (kind OF nodes[declarer] /= nk omitted | mode of node[declarer] | 0);
+                INT declared = (kind OF nodes[declarer] /= nk_omitted | mode_of_node[declarer] | 0);
                 IF declared /= 0 THEN
                   # the unit is strong in the declared mode (the referent for a variable with initialization) #
-                  IF kind OF nodes[u] /= nk omitted THEN VOID (unit (u, strong, declared)) FI;
-                  IF k = nk variable decl THEN bounds in declarer (declarer) FI;   # an actual declarer #
-                  decl mode[d] := (k = nk variable decl | intern ref (t, declared) | declared)
+                  IF kind OF nodes[u] /= nk_omitted THEN VOID (unit (u, strong, declared)) FI;
+                  IF k = nk_variable_decl THEN bounds_in_declarer (declarer) FI;   # an actual declarer #
+                  decl_mode[d] := (k = nk_variable_decl | intern_ref (t, declared) | declared)
                 ELSE
                   # PROC f = unit / OP x = unit without declarer: the unit's a priori mode; a PURE OP
                     without a plan qualifies its routine text (Foundation 6.2) #
-                  pure next := (k = nk op decl OR k = nk identity decl) AND aux OF dn = 1;
-                  INT a = unit (u, strong, 0); pure next := FALSE;
-                  decl mode[d] := (k = nk variable decl | intern ref (t, a) | a)
+                  pure_next := (k = nk_op_decl OR k = nk_identity_decl) AND aux OF dn = 1;
+                  INT a = unit (u, strong, 0); pure_next := FALSE;
+                  decl_mode[d] := (k = nk_variable_decl | intern_ref (t, a) | a)
                 FI
-              ELIF k = nk mode decl THEN bounds in declarer (first OF dn)
+              ELIF k = nk_mode_decl THEN bounds_in_declarer (first OF dn)
               FI;
               d := next OF dn
             OD
       END;
     # the bounds inside an actual declarer are meek integral units #
-    PROC bounds in declarer = (INT n) VOID:
+    PROC bounds_in_declarer = (INT n) VOID:
       IF n /= 0 THEN
-        NODE dn = nodes[n]; INT k = kind OF dn;
-        IF bounds done[n] THEN SKIP
-        ELIF k = nk d row THEN
-          bounds done[n] := TRUE;
+        Node dn = nodes[n]; INT k = kind OF dn;
+        IF bounds_done[n] THEN SKIP
+        ELIF k = nk_d_row THEN
+          bounds_done[n] := TRUE;
           INT c := first OF dn;
           WHILE c /= 0 DO
-            IF kind OF nodes[c] = nk d bound THEN
+            IF kind OF nodes[c] = nk_d_bound THEN
               INT lo = first OF nodes[c]; INT hi = next OF nodes[lo];
-              IF kind OF nodes[lo] /= nk omitted THEN VOID (unit (lo, meek, int mode)) FI;
-              IF kind OF nodes[hi] /= nk omitted THEN VOID (unit (hi, meek, int mode)) FI
-            ELSE bounds in declarer (c)
+              IF kind OF nodes[lo] /= nk_omitted THEN VOID (unit (lo, meek, int_mode)) FI;
+              IF kind OF nodes[hi] /= nk_omitted THEN VOID (unit (hi, meek, int_mode)) FI
+            ELSE bounds_in_declarer (c)
             FI;
             c := next OF nodes[c]
           OD
-        ELIF k = nk d ref OR k = nk d fut OR k = nk d struct OR k = nk d union OR k = nk d proc THEN
-          INT c := first OF dn; WHILE c /= 0 DO bounds in declarer ((kind OF nodes[c] = nk d field | first OF nodes[c] | c)); c := next OF nodes[c] OD
+        ELIF k = nk_d_ref OR k = nk_d_fut OR k = nk_d_struct OR k = nk_d_union OR k = nk_d_proc THEN
+          INT c := first OF dn; WHILE c /= 0 DO bounds_in_declarer ((kind OF nodes[c] = nk_d_field | first OF nodes[c] | c)); c := next OF nodes[c] OD
         FI
       FI;
     # the mode of a declaration found by identification, computing it on demand #
-    [1 : nn] BOOL in progress; FOR q TO nn DO in progress[q] := FALSE OD;
-    PROC mode of decl = (INT d) INT:
-      BEGIN DECL dc = decls[d]; INT node = node OF dc;
+    [1 : nn] BOOL in_progress; FOR q TO nn DO in_progress[q] := FALSE OD;
+    PROC mode_of_decl = (INT d) INT:
+      BEGIN Decl dc = decls[d]; INT node = node OF dc;
             IF mode OF dc /= 0 THEN mode OF dc
-            ELIF node = 0 THEN error mode
-            ELIF decl mode[node] /= 0 THEN decl mode[node]
-            ELIF in progress[node] THEN error (node, "E-MODE-113", "the mode of " + symbols[sym OF dc] + " depends on itself"); error mode
-            ELSE in progress[node] := TRUE;
+            ELIF node = 0 THEN error_mode
+            ELIF decl_mode[node] /= 0 THEN decl_mode[node]
+            ELIF in_progress[node] THEN error (node, "E-MODE-113", "the mode of " + symbols[sym OF dc] + " depends on itself"); error_mode
+            ELSE in_progress[node] := TRUE;
                  INT k = kind OF nodes[node];
-                 IF k = nk identity decl OR k = nk variable decl OR k = nk op decl THEN
+                 IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl THEN
                    INT u = first OF nodes[node]; INT a = unit (u, strong, 0);
-                   decl mode[node] := (k = nk variable decl | intern ref (t, a) | a)
-                 ELSE decl mode[node] := error mode
+                   decl_mode[node] := (k = nk_variable_decl | intern_ref (t, a) | a)
+                 ELSE decl_mode[node] := error_mode
                  FI;
-                 in progress[node] := FALSE; decl mode[node]
+                 in_progress[node] := FALSE; decl_mode[node]
             FI
       END;
 
     # ---- operator identification (RR 7.2.1): nearest range with a firmly applicable declaration ---- #
-    PROC identify operator = (INT n, INT nops, INT a1, INT a2) INT:   # yields the routine mode, 0 if none #
-      BEGIN INT found := 0; INT found mode := 0; INT found depth := -1; BOOL ambiguous := FALSE;
-            FOR q FROM cand first[n] TO cand first[n] + cand count[n] - 1 DO
-              INT d = cands[q]; DECL dc = decls[d];
-              IF found = 0 OR depth OF dc = found depth THEN
-                INT rm = mode of decl (d);
-                IF rm /= error mode AND is proc (rm) AND proc params (rm) = nops THEN
-                  BOOL ok := coercible (a1, proc param (rm, 1), firm);
-                  IF ok AND nops = 2 THEN ok := coercible (a2, proc param (rm, 2), firm) FI;
+    PROC identify_operator = (INT n, INT nops, INT a1, INT a2) INT:   # yields the routine mode, 0 if none #
+      BEGIN INT found := 0; INT found_mode := 0; INT found_depth := -1; BOOL ambiguous := FALSE;
+            FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
+              INT d = cands[q]; Decl dc = decls[d];
+              IF found = 0 OR depth OF dc = found_depth THEN
+                INT rm = mode_of_decl (d);
+                IF rm /= error_mode AND is_proc (rm) AND proc_params (rm) = nops THEN
+                  BOOL ok := coercible (a1, proc_param (rm, 1), firm);
+                  IF ok AND nops = 2 THEN ok := coercible (a2, proc_param (rm, 2), firm) FI;
                   IF ok THEN
-                    IF found = 0 THEN found := d; found mode := rm; found depth := depth OF dc
+                    IF found = 0 THEN found := d; found_mode := rm; found_depth := depth OF dc
                     ELSE ambiguous := TRUE
                     FI
                   FI
@@ -531,235 +531,235 @@ DEF
               FI
             OD;
             IF ambiguous THEN error (n, "E-MODE-114", "operator " + symbols[sym OF nodes[n]] + " is ambiguous for these operands") FI;
-            operator of[n] := found;
-            found mode
+            operator_of[n] := found;
+            found_mode
       END;
 
     # ---- the a priori mode of a unit, analysing its constituents in their own positions ---- #
-    PROC apriori of = (INT n, INT s, INT m) INT:
-      BEGIN NODE nd = nodes[n]; INT k = kind OF nd; INT a := error mode;
+    PROC apriori_of = (INT n, INT s, INT m) INT:
+      BEGIN Node nd = nodes[n]; INT k = kind OF nd; INT a := error_mode;
             BOOL tent = tentative; tentative := FALSE;   # only the alternative itself is tentative #
-            IF k = nk int den THEN a := intern sized (t, mk int, aux OF nd)
-            ELIF k = nk real den THEN a := intern sized (t, mk real, aux OF nd)
-            ELIF k = nk bits den THEN a := intern sized (t, mk bits, aux OF nd)
-            ELIF k = nk char den THEN a := char mode
-            ELIF k = nk string den THEN a := intern row (t, char mode, 1, FALSE)
-            ELIF k = nk true OR k = nk false THEN a := bool mode
-            ELIF k = nk empty THEN a := void mode
-            ELIF tent AND m = 0 AND k = nk nil THEN a := nil mode
-            ELIF tent AND m = 0 AND (k = nk skip OR k = nk jump OR k = nk vacuum OR k = nk async OR k = nk hole OR
-                                      (k = nk collateral AND aux OF nd /= coll par)) THEN a := any mode
-            ELIF k = nk identifier AND tent AND m = 0 AND (binding[n] /= 0 | kind OF decls[binding[n]] = dk label | FALSE) THEN a := any mode
-            ELIF k = nk skip THEN a := hip (n, s, m, "SKIP")
-            ELIF k = nk nil THEN
+            IF k = nk_int_den THEN a := intern_sized (t, mk_int, aux OF nd)
+            ELIF k = nk_real_den THEN a := intern_sized (t, mk_real, aux OF nd)
+            ELIF k = nk_bits_den THEN a := intern_sized (t, mk_bits, aux OF nd)
+            ELIF k = nk_char_den THEN a := char_mode
+            ELIF k = nk_string_den THEN a := intern_row (t, char_mode, 1, FALSE)
+            ELIF k = nk_true OR k = nk_false THEN a := bool_mode
+            ELIF k = nk_empty THEN a := void_mode
+            ELIF tent AND m = 0 AND k = nk_nil THEN a := nil_mode
+            ELIF tent AND m = 0 AND (k = nk_skip OR k = nk_jump OR k = nk_vacuum OR k = nk_async OR k = nk_hole OR
+                                      (k = nk_collateral AND aux OF nd /= coll_par)) THEN a := any_mode
+            ELIF k = nk_identifier AND tent AND m = 0 AND (binding[n] /= 0 | kind OF decls[binding[n]] = dk_label | FALSE) THEN a := any_mode
+            ELIF k = nk_skip THEN a := hip (n, s, m, "SKIP")
+            ELIF k = nk_nil THEN
               a := hip (n, s, m, "NIL");
-              IF a /= error mode AND kind (a) /= mk ref AND kind (a) /= mk void THEN error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); a := error mode FI
-            ELIF k = nk jump THEN a := hip (n, s, m, "a jump")
-            ELIF k = nk identifier THEN
+              IF a /= error_mode AND kind (a) /= mk_ref AND kind (a) /= mk_void THEN error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); a := error_mode FI
+            ELIF k = nk_jump THEN a := hip (n, s, m, "a jump")
+            ELIF k = nk_identifier THEN
               INT d = binding[n];
-              IF d = 0 THEN a := error mode
-              ELIF kind OF decls[d] = dk label THEN a := hip (n, s, m, "a jump")
-              ELSE a := mode of decl (d)
+              IF d = 0 THEN a := error_mode
+              ELIF kind OF decls[d] = dk_label THEN a := hip (n, s, m, "a jump")
+              ELSE a := mode_of_decl (d)
               FI
-            ELIF k = nk format THEN a := format mode; fmt units (n)
-            ELIF k = nk hole THEN
-              IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); a := error mode
+            ELIF k = nk_format THEN a := format_mode; fmt_units (n)
+            ELIF k = nk_hole THEN
+              IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); a := error_mode
               ELSE a := m
               FI
-            ELIF k = nk assert THEN VOID (unit (first OF nd, strong, bool mode)); a := void mode
-            ELIF k = nk generator THEN a := intern ref (t, mode of node[first OF nd]); bounds in declarer (first OF nd)
-            ELIF k = nk cast THEN
+            ELIF k = nk_assert THEN VOID (unit (first OF nd, strong, bool_mode)); a := void_mode
+            ELIF k = nk_generator THEN a := intern_ref (t, mode_of_node[first OF nd]); bounds_in_declarer (first OF nd)
+            ELIF k = nk_cast THEN
               INT declarer = first OF nd; INT enclosed = next OF nodes[declarer];
-              INT target = mode of node[declarer]; bounds in declarer (declarer);
+              INT target = mode_of_node[declarer]; bounds_in_declarer (declarer);
               VOID (unit (enclosed, strong, target)); a := target
-            ELIF k = nk selection THEN a := selection (n)
-            ELIF k = nk apply THEN a := application (n)
-            ELIF k = nk assign THEN
+            ELIF k = nk_selection THEN a := selection (n)
+            ELIF k = nk_apply THEN a := application (n)
+            ELIF k = nk_assign THEN
               INT dest = first OF nd; INT src = next OF nodes[dest];
               INT dm = unit (dest, soft, 0);
-              IF dm = error mode THEN VOID (unit (src, strong, 0)); a := error mode
-              ELIF kind (dm) = mk proc AND proc params (dm) = 0 AND kind (proc result (dm)) = mk ref THEN
+              IF dm = error_mode THEN VOID (unit (src, strong, 0)); a := error_mode
+              ELIF kind (dm) = mk_proc AND proc_params (dm) = 0 AND kind (proc_result (dm)) = mk_ref THEN
                 # soft deproceduring of the destination #
-                INT rm = proc result (dm); VOID (coerce to (dest, rm, soft)); VOID (unit (src, strong, referent (rm))); a := rm
-              ELIF kind (dm) /= mk ref THEN error (dest, "E-MODE-116", "the destination of an assignation must be a name, not " + sp (dm)); VOID (unit (src, strong, 0)); a := error mode
+                INT rm = proc_result (dm); VOID (coerce_to (dest, rm, soft)); VOID (unit (src, strong, referent (rm))); a := rm
+              ELIF kind (dm) /= mk_ref THEN error (dest, "E-MODE-116", "the destination of an assignation must be a name, not " + sp (dm)); VOID (unit (src, strong, 0)); a := error_mode
               ELSE VOID (unit (src, strong, referent (dm))); a := dm
               FI
-            ELIF k = nk identity relation THEN
+            ELIF k = nk_identity_relation THEN
               # RR 5.2.2: one side soft, the other strong with the soft side's mode; a hip takes the other side's mode #
               INT l = first OF nd; INT r = next OF nodes[l];
-              BOOL lh = is hip (l), rh = is hip (r);
+              BOOL lh = is_hip (l), rh = is_hip (r);
               IF lh AND rh THEN error (n, "E-MODE-117", "an identity relation needs a name on at least one side")
               ELIF lh OR rh THEN
                 INT name = (rh | l | r); INT other = (rh | r | l);
                 INT nm = unit (name, soft, 0);
-                IF nm = error mode THEN SKIP
-                ELIF kind (nm) /= mk ref THEN error (n, "E-MODE-117", "identity relation on " + sp (nm) + ", which is not a name")
+                IF nm = error_mode THEN SKIP
+                ELIF kind (nm) /= mk_ref THEN error (n, "E-MODE-117", "identity relation on " + sp (nm) + ", which is not a name")
                 ELSE VOID (unit (other, strong, nm))
                 FI
               ELSE
-                INT lm = unit (l, soft, 0); INT ra = apriori of (r, soft, 0);
-                IF lm = error mode OR ra = error mode THEN VOID (settle (r, ra, soft))
-                ELIF (kind (lm) = mk ref | coercible (ra, lm, strong) | FALSE) THEN VOID (coerce to (r, lm, strong))
+                INT lm = unit (l, soft, 0); INT ra = apriori_of (r, soft, 0);
+                IF lm = error_mode OR ra = error_mode THEN VOID (settle (r, ra, soft))
+                ELIF (kind (lm) = mk_ref | coercible (ra, lm, strong) | FALSE) THEN VOID (coerce_to (r, lm, strong))
                 ELSE INT rm = settle (r, ra, soft);
-                     IF rm = error mode THEN SKIP
-                     ELIF (kind (rm) = mk ref | coercible (lm, rm, strong) | FALSE) THEN VOID (coerce to (l, rm, strong))
+                     IF rm = error_mode THEN SKIP
+                     ELIF (kind (rm) = mk_ref | coercible (lm, rm, strong) | FALSE) THEN VOID (coerce_to (l, rm, strong))
                      ELSE error (n, "E-MODE-117", "identity relation between " + sp (lm) + " and " + sp (rm))
                      FI
                 FI
               FI;
-              a := bool mode
-            ELIF k = nk routine text THEN
-              BOOL pure = (m /= 0 AND s = strong | is pure proc (m) | pure next); pure next := FALSE;
-              a := routine text (n, pure)
-            ELIF k = nk dyadic OR k = nk monadic THEN a := formula (n)
-            ELIF k = nk closed THEN
+              a := bool_mode
+            ELIF k = nk_routine_text THEN
+              BOOL pure = (m /= 0 AND s = strong | is_pure_proc (m) | pure_next); pure_next := FALSE;
+              a := routine_text (n, pure)
+            ELIF k = nk_dyadic OR k = nk_monadic THEN a := formula (n)
+            ELIF k = nk_closed THEN
               # an empty closed clause in a strong row position is a vacuum (RR 3.1.1.e) #
-              IF (first OF nodes[first OF nd] = 0 AND m /= 0 AND s = strong | kind (m) = mk row | FALSE) THEN a := m
+              IF (first OF nodes[first OF nd] = 0 AND m /= 0 AND s = strong | kind (m) = mk_row | FALSE) THEN a := m
               ELSE a := serial (first OF nd, s, m)
               FI
-            ELIF k = nk serial THEN a := serial (n, s, m)
-            ELIF k = nk collateral THEN a := collateral (n, s, m)
-            ELIF k = nk vacuum THEN
-              IF m = 0 OR s < strong OR kind (m) /= mk row THEN error (n, "E-MODE-118", "an empty display needs a strong row position"); a := error mode ELSE a := m FI
-            ELIF k = nk choice THEN a := choice (n, s, m)
-            ELIF k = nk loop THEN a := loop (n, s, m)
-            ELIF k = nk async THEN
-              IF m = 0 OR s < strong OR kind (m) /= mk fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nd, strong, 0)); a := error mode
+            ELIF k = nk_serial THEN a := serial (n, s, m)
+            ELIF k = nk_collateral THEN a := collateral (n, s, m)
+            ELIF k = nk_vacuum THEN
+              IF m = 0 OR s < strong OR kind (m) /= mk_row THEN error (n, "E-MODE-118", "an empty display needs a strong row position"); a := error_mode ELSE a := m FI
+            ELIF k = nk_choice THEN a := choice (n, s, m)
+            ELIF k = nk_loop THEN a := loop (n, s, m)
+            ELIF k = nk_async THEN
+              IF m = 0 OR s < strong OR kind (m) /= mk_fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nd, strong, 0)); a := error_mode
               ELSE VOID (unit (first OF nd, strong, referent (m))); a := m
               FI
-            ELIF k = nk access THEN
+            ELIF k = nk_access THEN
               INT c := first OF nd; INT last := 0;
-              WHILE c /= 0 DO IF kind OF nodes[c] /= nk module name THEN last := c FI; c := next OF nodes[c] OD;
-              a := (last = 0 | void mode | unit (last, s, m))
-            ELIF k = nk omitted THEN a := error mode
-            ELSE error (n, "E-MODE-119", "unexpected construct " + node name[k]); a := error mode
+              WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
+              a := (last = 0 | void_mode | unit (last, s, m))
+            ELIF k = nk_omitted THEN a := error_mode
+            ELSE error (n, "E-MODE-119", "unexpected construct " + node_name[k]); a := error_mode
             FI;
-            apriori[n] := a; IF is balance (a) THEN add carrier (a, n) FI; a
+            apriori[n] := a; IF is_balance (a) THEN add_carrier (a, n) FI; a
       END;
 
-    PROC fmt units = (INT f) VOID:
+    PROC fmt_units = (INT f) VOID:
       BEGIN INT c := first OF nodes[f];
             WHILE c /= 0 DO
-              IF kind OF nodes[c] = nk fmt unit THEN
+              IF kind OF nodes[c] = nk_fmt_unit THEN
                 # dynamic replicators and width specifications are meek integral units, the unit of a format
                   pattern is a meek FORMAT clause (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) #
-                INT m = (aux OF nodes[c] = 3 | format mode | int mode);
+                INT m = (aux OF nodes[c] = 3 | format_mode | int_mode);
                 INT u := first OF nodes[c]; WHILE u /= 0 DO VOID (unit (u, meek, m)); u := next OF nodes[u] OD
               FI;
               c := next OF nodes[c]
             OD
       END;
 
-    BOOL pure next := FALSE;   # set for the routine text of a PURE OP declared without a plan #
-    PROC routine text = (INT n, BOOL pure) INT:
-      BEGIN NODE nd = nodes[n]; INT np = aux OF nd; [1 : np] INT ps; INT c := first OF nd;
-            FOR i TO np DO ps[i] := mode of node[first OF nodes[c]]; bounds in declarer (first OF nodes[c]); c := next OF nodes[c] OD;
-            INT result = mode of node[c]; INT body = next OF nodes[c];
+    BOOL pure_next := FALSE;   # set for the routine text of a PURE OP declared without a plan #
+    PROC routine_text = (INT n, BOOL pure) INT:
+      BEGIN Node nd = nodes[n]; INT np = aux OF nd; [1 : np] INT ps; INT c := first OF nd;
+            FOR i TO np DO ps[i] := mode_of_node[first OF nodes[c]]; bounds_in_declarer (first OF nodes[c]); c := next OF nodes[c] OD;
+            INT result = mode_of_node[c]; INT body = next OF nodes[c];
             VOID (unit (body, strong, result));
-            intern proc (t, ps, result, pure)
+            intern_proc (t, ps, result, pure)
       END;
 
     # weak coercion of a secondary or primary: dereference down to the last name #
     PROC weakly = (INT n) INT:
-      BEGIN INT a = settle (n, apriori of (n, weak, 0), weak); INT mark = sn; INT m := a;
+      BEGIN INT a = settle (n, apriori_of (n, weak, 0), weak); INT mark = sn; INT m := a;
             BOOL more := TRUE;
             WHILE more DO
               INT k = kind (m);
-              IF k = mk proc AND proc params (m) = 0 THEN put (cs deproc); m := proc result (m)
-              ELIF k = mk ref AND (kind (referent (m)) = mk ref OR (kind (referent (m)) = mk proc AND proc params (referent (m)) = 0)) THEN put (cs deref); m := referent (m)
+              IF k = mk_proc AND proc_params (m) = 0 THEN put (cs_deproc); m := proc_result (m)
+              ELIF k = mk_ref AND (kind (referent (m)) = mk_ref OR (kind (referent (m)) = mk_proc AND proc_params (referent (m)) = 0)) THEN put (cs_deref); m := referent (m)
               ELSE more := FALSE
               FI
             OD;
-            step first[n] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push step (scratch[q]) OD; step count[n] := sn - mark; sn := mark;
-            result mode[n] := m; m
+            step_first[n] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD; step_count[n] := sn - mark; sn := mark;
+            result_mode[n] := m; m
       END;
 
     PROC selection = (INT n) INT:
-      BEGIN NODE nd = nodes[n]; INT sec = first OF nd;
+      BEGIN Node nd = nodes[n]; INT sec = first OF nd;
             INT m = weakly (sec);
-            IF m = error mode THEN error mode
-            ELSE BOOL named = kind (m) = mk ref; INT st := (named | referent (m) | m);
+            IF m = error_mode THEN error_mode
+            ELSE BOOL named = kind (m) = mk_ref; INT st := (named | referent (m) | m);
                  # RR 5.3.1.1.b: the secondary may be a row of structures, selecting a row of fields
                    (from a flexible name a transient name without the flexibility) #
                  INT dims := 0;
-                 IF kind (st) = mk row THEN INT cr = canonical (t, st); dims := count OF modes[cr]; st := child (t, cr, 1) FI;
-                 IF kind (st) /= mk struct THEN error (n, "E-MODE-120", "selection from " + sp (m) + ", which is not a structure"); error mode
+                 IF kind (st) = mk_row THEN INT cr = canonical (t, st); dims := count OF modes[cr]; st := child (t, cr, 1) FI;
+                 IF kind (st) /= mk_struct THEN error (n, "E-MODE-120", "selection from " + sp (m) + ", which is not a structure"); error_mode
                  ELSE INT cs = canonical (t, st); INT found := 0;
-                      FOR i TO arity (t, cs) WHILE found = 0 DO IF child sym (t, cs, i) = sym OF nd THEN found := child (t, cs, i) FI OD;
-                      IF found = 0 THEN error (n, "E-MODE-121", "no field " + symbols[sym OF nd] + " in " + sp (st)); error mode
-                      ELSE INT value = (dims = 0 | found | intern row (t, found, dims, FALSE));
-                           (named | intern ref (t, value) | value)
+                      FOR i TO arity (t, cs) WHILE found = 0 DO IF child_sym (t, cs, i) = sym OF nd THEN found := child (t, cs, i) FI OD;
+                      IF found = 0 THEN error (n, "E-MODE-121", "no field " + symbols[sym OF nd] + " in " + sp (st)); error_mode
+                      ELSE INT value = (dims = 0 | found | intern_row (t, found, dims, FALSE));
+                           (named | intern_ref (t, value) | value)
                       FI
                  FI
             FI
       END;
 
     PROC application = (INT n) INT:
-      BEGIN NODE nd = nodes[n]; INT prim = first OF nd; INT nargs = aux OF nd;
-            INT a = settle (prim, apriori of (prim, weak, 0), weak);
+      BEGIN Node nd = nodes[n]; INT prim = first OF nd; INT nargs = aux OF nd;
+            INT a = settle (prim, apriori_of (prim, weak, 0), weak);
             # decide: a call if the primary (after deproceduring) is a routine with parameters, else a slice #
             INT m := a; BOOL decided := FALSE; INT what := 0; INT mark = sn;
             WHILE NOT decided DO
               INT k = kind (m);
-              IF k = mk proc AND proc params (m) > 0 THEN what := 1; decided := TRUE
-              ELIF k = mk row THEN what := 2; decided := TRUE
-              ELIF k = mk ref AND kind (referent (m)) = mk row THEN what := 2; decided := TRUE
-              ELIF k = mk proc AND proc params (m) = 0 THEN put (cs deproc); m := proc result (m)
-              ELIF k = mk ref THEN put (cs deref); m := referent (m)
+              IF k = mk_proc AND proc_params (m) > 0 THEN what := 1; decided := TRUE
+              ELIF k = mk_row THEN what := 2; decided := TRUE
+              ELIF k = mk_ref AND kind (referent (m)) = mk_row THEN what := 2; decided := TRUE
+              ELIF k = mk_proc AND proc_params (m) = 0 THEN put (cs_deproc); m := proc_result (m)
+              ELIF k = mk_ref THEN put (cs_deref); m := referent (m)
               ELSE decided := TRUE
               FI
             OD;
-            step first[prim] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push step (scratch[q]) OD; step count[prim] := sn - mark; sn := mark;
-            result mode[prim] := m; apply kind[n] := what;
+            step_first[prim] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD; step_count[prim] := sn - mark; sn := mark;
+            result_mode[prim] := m; apply_kind[n] := what;
             IF what = 1 THEN
-              INT np = proc params (m);
+              INT np = proc_params (m);
               IF np /= nargs THEN error (n, "E-MODE-122", "call with " + whole (nargs, 0) + " arguments of a routine with " + whole (np, 0) + " parameters") FI;
               INT c := next OF nodes[prim]; INT i := 0;
               WHILE c /= 0 DO
                 i +:= 1;
-                IF kind OF nodes[c] = nk trimmer THEN error (c, "E-MODE-123", "a trimmer is not an argument")
-                ELIF i <= np THEN VOID (unit (c, strong, proc param (m, i)))
+                IF kind OF nodes[c] = nk_trimmer THEN error (c, "E-MODE-123", "a trimmer is not an argument")
+                ELIF i <= np THEN VOID (unit (c, strong, proc_param (m, i)))
                 ELSE VOID (unit (c, strong, 0))
                 FI;
                 c := next OF nodes[c]
               OD;
-              proc result (m)
+              proc_result (m)
             ELIF what = 2 THEN
-              BOOL named = kind (m) = mk ref; INT rowm = (named | referent (m) | m);
+              BOOL named = kind (m) = mk_ref; INT rowm = (named | referent (m) | m);
               INT crow = canonical (t, rowm); INT dims = count OF modes[crow]; INT elem = child (t, crow, 1);
               # an empty indexer is one trimmer with everything omitted (RR 5.3.2.1.f) #
               INT nix = (nargs = 0 | 1 | nargs);
               IF nix /= dims THEN error (n, "E-MODE-124", "slice with " + whole (nix, 0) + " indexers of a row with " + whole (dims, 0) + " dimensions") FI;
               INT left := (nargs = 0 | 1 | 0); INT c := next OF nodes[prim];
               WHILE c /= 0 DO
-                IF kind OF nodes[c] = nk trimmer THEN
+                IF kind OF nodes[c] = nk_trimmer THEN
                   left +:= 1;
                   INT b := first OF nodes[c];
-                  WHILE b /= 0 DO IF kind OF nodes[b] /= nk omitted THEN VOID (unit (b, meek, int mode)) FI; b := next OF nodes[b] OD
-                ELSE VOID (unit (c, meek, int mode))
+                  WHILE b /= 0 DO IF kind OF nodes[b] /= nk_omitted THEN VOID (unit (b, meek, int_mode)) FI; b := next OF nodes[b] OD
+                ELSE VOID (unit (c, meek, int_mode))
                 FI;
                 c := next OF nodes[c]
               OD;
-              INT value = (left = 0 | elem | intern row (t, elem, left, FALSE));
-              (named | intern ref (t, value) | value)
+              INT value = (left = 0 | elem | intern_row (t, elem, left, FALSE));
+              (named | intern_ref (t, value) | value)
             ELSE
-              IF a /= error mode THEN error (n, "E-MODE-125", sp (a) + " can be neither called nor sliced") FI;
-              INT c := next OF nodes[prim]; WHILE c /= 0 DO IF kind OF nodes[c] /= nk trimmer THEN VOID (unit (c, strong, 0)) FI; c := next OF nodes[c] OD;
-              error mode
+              IF a /= error_mode THEN error (n, "E-MODE-125", sp (a) + " can be neither called nor sliced") FI;
+              INT c := next OF nodes[prim]; WHILE c /= 0 DO IF kind OF nodes[c] /= nk_trimmer THEN VOID (unit (c, strong, 0)) FI; c := next OF nodes[c] OD;
+              error_mode
             FI
       END;
 
     PROC formula = (INT n) INT:
-      BEGIN NODE nd = nodes[n]; INT sym = sym OF nd; INT tkind = kind OF toks[tok OF nd];
-            STRING op = (sym > 0 | symbols[sym] |: tkind = tk await | "AWAIT" |: tkind = tk snapshot | "SNAPSHOT" | "");
-            INT l = first OF nd; INT r = next OF nodes[l]; BOOL dyadic = kind OF nd = nk dyadic;
-            INT al = apriori of (l, firm, 0); INT ar = (dyadic | apriori of (r, firm, 0) | 0);
-            IF al = error mode OR (dyadic AND ar = error mode) THEN error mode
-            ELSE INT rm = identify operator (n, (dyadic | 2 | 1), al, ar);
+      BEGIN Node nd = nodes[n]; INT sym = sym OF nd; INT tkind = kind OF toks[tok OF nd];
+            STRING op = (sym > 0 | symbols[sym] |: tkind = tk_await | "AWAIT" |: tkind = tk_snapshot | "SNAPSHOT" | "");
+            INT l = first OF nd; INT r = next OF nodes[l]; BOOL dyadic = kind OF nd = nk_dyadic;
+            INT al = apriori_of (l, firm, 0); INT ar = (dyadic | apriori_of (r, firm, 0) | 0);
+            IF al = error_mode OR (dyadic AND ar = error_mode) THEN error_mode
+            ELSE INT rm = identify_operator (n, (dyadic | 2 | 1), al, ar);
                  IF rm /= 0 THEN
-                   VOID (coerce to (l, proc param (rm, 1), firm));
-                   IF dyadic THEN VOID (coerce to (r, proc param (rm, 2), firm)) FI;
-                   proc result (rm)
+                   VOID (coerce_to (l, proc_param (rm, 1), firm));
+                   IF dyadic THEN VOID (coerce_to (r, proc_param (rm, 2), firm)) FI;
+                   proc_result (rm)
                  # the generic built-in operators: LWB, UPB, ELEMS on rows, AWAIT and SNAPSHOT #
                  ELIF NOT dyadic AND (op = "AWAIT" OR op = "SNAPSHOT") THEN
                    # firm operands: AWAIT reaches the future through names and parameterless routines,
@@ -767,141 +767,141 @@ DEF
                    INT alc = settle (l, al, firm); INT target := alc; BOOL more := TRUE;
                    WHILE more DO
                      INT k = kind (target);
-                     IF k = mk proc AND proc params (target) = 0 THEN target := proc result (target)
-                     ELIF k = mk ref AND op = "AWAIT" THEN target := referent (target)
-                     ELIF k = mk ref AND kind (referent (target)) = mk ref THEN target := referent (target)
+                     IF k = mk_proc AND proc_params (target) = 0 THEN target := proc_result (target)
+                     ELIF k = mk_ref AND op = "AWAIT" THEN target := referent (target)
+                     ELIF k = mk_ref AND kind (referent (target)) = mk_ref THEN target := referent (target)
                      ELSE more := FALSE
                      FI
                    OD;
-                   INT want = (op = "AWAIT" | mk fut | mk ref);
+                   INT want = (op = "AWAIT" | mk_fut | mk_ref);
                    IF kind (target) = want AND op = "SNAPSHOT" AND NOT (shareable OF t)[canonical (t, referent (target))] THEN
-                     error (n, "E-CAP-2", "SNAPSHOT of a name whose referent " + sp (referent (target)) + " is not shareable"); error mode
-                   ELIF kind (target) = want THEN operator of[n] := -1; VOID (coerce to (l, target, firm)); referent (target)
-                   ELIF op = "AWAIT" THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error mode
-                   ELSE error (n, "E-CAP-2", "SNAPSHOT of " + sp (alc) + ", which is not a name"); error mode
+                     error (n, "E-CAP-2", "SNAPSHOT of a name whose referent " + sp (referent (target)) + " is not shareable"); error_mode
+                   ELIF kind (target) = want THEN operator_of[n] := -1; VOID (coerce_to (l, target, firm)); referent (target)
+                   ELIF op = "AWAIT" THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error_mode
+                   ELSE error (n, "E-CAP-2", "SNAPSHOT of " + sp (alc) + ", which is not a name"); error_mode
                    FI
-                 ELIF (op = "LWB" OR op = "UPB" OR op = "ELEMS" | row operand (dyadic, l, r, settle (l, al, firm), (dyadic | settle (r, ar, firm) | 0)) | FALSE) THEN
-                   operator of[n] := -1; int mode
-                 ELSE error (n, "E-MODE-127", "no declaration of operator " + op + " applies to " + sp (al) + (dyadic | " and " + sp (ar) | "")); error mode
+                 ELIF (op = "LWB" OR op = "UPB" OR op = "ELEMS" | row_operand (dyadic, l, r, settle (l, al, firm), (dyadic | settle (r, ar, firm) | 0)) | FALSE) THEN
+                   operator_of[n] := -1; int_mode
+                 ELSE error (n, "E-MODE-127", "no declaration of operator " + op + " applies to " + sp (al) + (dyadic | " and " + sp (ar) | "")); error_mode
                  FI
             FI
       END;
-    PROC row operand = (BOOL dyadic, INT l, INT r, INT al, INT ar) BOOL:
+    PROC row_operand = (BOOL dyadic, INT l, INT r, INT al, INT ar) BOOL:
       BEGIN INT operand = (dyadic | r | l); INT am = (dyadic | ar | al);
             INT m := am; BOOL more := TRUE; INT mark = sn;
             WHILE more DO
               INT k = kind (m);
-              IF k = mk ref THEN put (cs deref); m := referent (m)
-              ELIF k = mk proc AND proc params (m) = 0 THEN put (cs deproc); m := proc result (m)
+              IF k = mk_ref THEN put (cs_deref); m := referent (m)
+              ELIF k = mk_proc AND proc_params (m) = 0 THEN put (cs_deproc); m := proc_result (m)
               ELSE more := FALSE FI
             OD;
-            IF kind (m) = mk row THEN
-              step first[operand] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push step (scratch[q]) OD; step count[operand] := sn - mark; sn := mark;
-              result mode[operand] := m;
-              IF dyadic THEN VOID (coerce to (l, int mode, firm)) FI;
+            IF kind (m) = mk_row THEN
+              step_first[operand] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD; step_count[operand] := sn - mark; sn := mark;
+              result_mode[operand] := m;
+              IF dyadic THEN VOID (coerce_to (l, int_mode, firm)) FI;
               TRUE
             ELSE sn := mark; FALSE
             FI
       END;
 
     PROC collateral = (INT n, INT s, INT m) INT:
-      BEGIN NODE nd = nodes[n]; INT coll = aux OF nd;
+      BEGIN Node nd = nodes[n]; INT coll = aux OF nd;
             INT count := 0; INT c := first OF nd; WHILE c /= 0 DO count +:= 1; c := next OF nodes[c] OD;
-            IF coll = coll par THEN
-              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, void mode)); c := next OF nodes[c] OD; void mode
-            ELIF m /= 0 AND s = strong AND kind (m) = mk void THEN
-              IF coll = coll dpar THEN error (n, "E-EFF-7", "DPAR in a void position has no language-visible effect") FI;
-              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, void mode)); c := next OF nodes[c] OD; void mode
+            IF coll = coll_par THEN
+              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, void_mode)); c := next OF nodes[c] OD; void_mode
+            ELIF m /= 0 AND s = strong AND kind (m) = mk_void THEN
+              IF coll = coll_dpar THEN error (n, "E-EFF-7", "DPAR in a void position has no language-visible effect") FI;
+              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, void_mode)); c := next OF nodes[c] OD; void_mode
             ELIF m = 0 OR s < strong THEN
               error (n, "E-MODE-128", "a collateral clause needs a strong position with a required mode");
-              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD; error mode
-            ELIF kind (m) = mk row THEN
+              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD; error_mode
+            ELIF kind (m) = mk_row THEN
               INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
-              INT target = (dims = 1 | elem | intern row (t, elem, dims - 1, FALSE));
-              BOOL transput = dims = 1 AND is transput union (elem);
+              INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
+              BOOL transput = dims = 1 AND is_transput_union (elem);
               c := first OF nd;
               WHILE c /= 0 DO
                 IF transput THEN
                   # a transput list: a stowed element that is no constituent is straightened into a row to splice #
-                  INT a = apriori of (c, strong, target);
-                  IF a = 0 THEN result mode[c] := 0
-                  ELIF is tentative (a) OR is balance (a) THEN VOID (coerce to (c, target, strong))
-                  ELIF coercible (a, target, strong) THEN VOID (coerce to (c, target, strong))
-                  ELSE VOID (coerce to (c, m, strong))
+                  INT a = apriori_of (c, strong, target);
+                  IF a = 0 THEN result_mode[c] := 0
+                  ELIF is_tentative (a) OR is_balance (a) THEN VOID (coerce_to (c, target, strong))
+                  ELIF coercible (a, target, strong) THEN VOID (coerce_to (c, target, strong))
+                  ELSE VOID (coerce_to (c, m, strong))
                   FI
                 ELSE VOID (unit (c, strong, target))
                 FI;
                 c := next OF nodes[c]
               OD;
               m
-            ELIF kind (m) = mk struct THEN
+            ELIF kind (m) = mk_struct THEN
               INT cm = canonical (t, m);
-              IF cm = canonical (t, format mode) THEN error (n, "E-MODE-133", "a FORMAT is yielded by a format text only (RR 10.3.4.1.2)") FI;
+              IF cm = canonical (t, format_mode) THEN error (n, "E-MODE-133", "a FORMAT is yielded by a format text only (RR 10.3.4.1.2)") FI;
               IF arity (t, cm) /= count THEN error (n, "E-MODE-129", "structure display with " + whole (count, 0) + " units for " + sp (m)) FI;
               INT i := 0; c := first OF nd;
               WHILE c /= 0 DO i +:= 1; VOID (unit (c, strong, (i <= arity (t, cm) | child (t, cm, i) | 0))); c := next OF nodes[c] OD; m
             ELSE
               error (n, "E-MODE-130", "a collateral clause cannot yield " + sp (m));
-              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD; error mode
+              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD; error_mode
             FI
       END;
 
     PROC choice = (INT n, INT s, INT m) INT:
-      BEGIN NODE nd = nodes[n]; INT which := aux OF nd;
+      BEGIN Node nd = nodes[n]; INT which := aux OF nd;
             INT enquiry = first OF nd;
             # the enquiry: meek BOOL for conditionals, meek INT for case clauses, meek union for conformity #
             INT em := 0;
-            IF which = choice conditional THEN em := serial (enquiry, meek, bool mode)
-            ELIF which = choice case THEN em := serial (enquiry, meek, int mode)
+            IF which = choice_conditional THEN em := serial (enquiry, meek, bool_mode)
+            ELIF which = choice_case THEN em := serial (enquiry, meek, int_mode)
             ELSE em := settle (enquiry, serial (enquiry, meek, 0), meek);
                  # a brief clause is decided by the enquiry's mode #
-                 IF which = choice brief THEN
+                 IF which = choice_brief THEN
                    INT k = kind (em);
-                   IF k = mk bool THEN which := choice conditional ELIF k = mk int THEN which := choice case
-                   ELIF k = mk union THEN which := choice conformity
-                   ELIF kind (em) = mk ref OR kind (em) = mk proc THEN
+                   IF k = mk_bool THEN which := choice_conditional ELIF k = mk_int THEN which := choice_case
+                   ELIF k = mk_union THEN which := choice_conformity
+                   ELIF kind (em) = mk_ref OR kind (em) = mk_proc THEN
                      # meek coercion first #
                      INT mm := em; BOOL more := TRUE;
                      WHILE more DO
-                       IF kind (mm) = mk ref THEN mm := referent (mm) ELIF kind (mm) = mk proc AND proc params (mm) = 0 THEN mm := proc result (mm) ELSE more := FALSE FI
+                       IF kind (mm) = mk_ref THEN mm := referent (mm) ELIF kind (mm) = mk_proc AND proc_params (mm) = 0 THEN mm := proc_result (mm) ELSE more := FALSE FI
                      OD;
-                     which := (kind (mm) = mk bool | choice conditional |: kind (mm) = mk int | choice case |: kind (mm) = mk union | choice conformity | choice brief)
+                     which := (kind (mm) = mk_bool | choice_conditional |: kind (mm) = mk_int | choice_case |: kind (mm) = mk_union | choice_conformity | choice_brief)
                    FI;
-                   IF which = choice conditional THEN VOID (coerce to (enquiry, bool mode, meek))
-                   ELIF which = choice case THEN VOID (coerce to (enquiry, int mode, meek))
-                   ELIF which = choice conformity THEN VOID (coerce to (enquiry, meek united (em), meek))
-                   ELSE error (enquiry, "E-MODE-131", "the enquiry of a brief choice clause yields " + sp (em) + ", not BOOL, INT or a union"); which := choice conditional
+                   IF which = choice_conditional THEN VOID (coerce_to (enquiry, bool_mode, meek))
+                   ELIF which = choice_case THEN VOID (coerce_to (enquiry, int_mode, meek))
+                   ELIF which = choice_conformity THEN VOID (coerce_to (enquiry, meek_united (em), meek))
+                   ELSE error (enquiry, "E-MODE-131", "the enquiry of a brief choice clause yields " + sp (em) + ", not BOOL, INT or a union"); which := choice_conditional
                    FI
-                 ELIF which = choice conformity THEN VOID (coerce to (enquiry, meek united (em), meek))
+                 ELIF which = choice_conformity THEN VOID (coerce_to (enquiry, meek_united (em), meek))
                  FI
             FI;
-            INT um = (which = choice conformity | result mode[enquiry] | 0);
+            INT um = (which = choice_conformity | result_mode[enquiry] | 0);
             # alternatives: each part is a serial (conditional/out), a serial of alternatives (case),
               or a serial of conformity alternatives; nested choices (ELIF, OUSE) are parts too #
             INT part := next OF nodes[enquiry]; INT nalts := 0;
             REF [] INT alts := HEAP [1 : 64] INT;
-            PROC add alt = (INT a) VOID:
+            PROC add_alt = (INT a) VOID:
               BEGIN IF nalts = UPB alts THEN REF [] INT bigger = HEAP [1 : 2 * nalts] INT; FOR i TO nalts DO bigger[i] := alts[i] OD; alts := bigger FI;
                     alts[nalts +:= 1] := a
               END;
             WHILE part /= 0 DO
               INT pk = kind OF nodes[part];
-              IF pk = nk choice THEN add alt (part)
-              ELIF pk = nk serial THEN
-                IF (first OF nodes[part] /= 0 | kind OF nodes[first OF nodes[part]] = nk conf alt | FALSE) THEN
+              IF pk = nk_choice THEN add_alt (part)
+              ELIF pk = nk_serial THEN
+                IF (first OF nodes[part] /= 0 | kind OF nodes[first OF nodes[part]] = nk_conf_alt | FALSE) THEN
                   INT alt := first OF nodes[part];
                   WHILE alt /= 0 DO
-                    INT declarer = first OF nodes[alt]; INT am = mode of node[declarer];
-                    IF um /= 0 AND um /= error mode AND am /= error mode THEN
-                      IF NOT (union has (um, am) OR (is union (am) AND union subset (am, um))) THEN
+                    INT declarer = first OF nodes[alt]; INT am = mode_of_node[declarer];
+                    IF um /= 0 AND um /= error_mode AND am /= error_mode THEN
+                      IF NOT (union_has (um, am) OR (is_union (am) AND union_subset (am, um))) THEN
                         error (alt, "E-MODE-132", sp (am) + " is not a constituent of " + sp (um))
                       FI
                     FI;
-                    add alt (next OF nodes[declarer]); alt := next OF nodes[alt]
+                    add_alt (next OF nodes[declarer]); alt := next OF nodes[alt]
                   OD
-                ELIF has bit (aux OF nodes[part], serial commas) AND which = choice case THEN
-                  INT alt := first OF nodes[part]; WHILE alt /= 0 DO add alt (alt); alt := next OF nodes[alt] OD
-                ELSE add alt (part)
+                ELIF has_bit (aux OF nodes[part], serial_commas) AND which = choice_case THEN
+                  INT alt := first OF nodes[part]; WHILE alt /= 0 DO add_alt (alt); alt := next OF nodes[alt] OD
+                ELSE add_alt (part)
                 FI
               FI;
               part := next OF nodes[part]
@@ -910,54 +910,54 @@ DEF
             INT r = balance (alts[1 : nalts], s, m, n);
             r
       END;
-    PROC meek united = (INT em) INT:   # the union reached by meek coercion of the enquiry #
+    PROC meek_united = (INT em) INT:   # the union reached by meek coercion of the enquiry #
       BEGIN INT mm := em; BOOL more := TRUE;
             WHILE more DO
-              IF kind (mm) = mk ref THEN mm := referent (mm) ELIF kind (mm) = mk proc AND proc params (mm) = 0 THEN mm := proc result (mm) ELSE more := FALSE FI
+              IF kind (mm) = mk_ref THEN mm := referent (mm) ELIF kind (mm) = mk_proc AND proc_params (mm) = 0 THEN mm := proc_result (mm) ELSE more := FALSE FI
             OD;
             mm
       END;
 
     PROC loop = (INT n, INT s, INT m) INT:
-      BEGIN NODE nd = nodes[n];
+      BEGIN Node nd = nodes[n];
             INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by];
             INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
-            IF kind OF nodes[from] /= nk omitted THEN VOID (unit (from, meek, int mode)) FI;
-            IF kind OF nodes[by] /= nk omitted THEN VOID (unit (by, meek, int mode)) FI;
-            IF kind OF nodes[to] /= nk omitted THEN VOID (unit (to, meek, int mode)) FI;
-            IF kind OF nodes[wh] /= nk omitted THEN VOID (serial (wh, meek, bool mode)) FI;
-            IF aux OF nd /= 1 THEN VOID (serial (body, strong, void mode)); void mode
-            ELIF m = 0 OR s < strong OR kind (m) /= mk row THEN
+            IF kind OF nodes[from] /= nk_omitted THEN VOID (unit (from, meek, int_mode)) FI;
+            IF kind OF nodes[by] /= nk_omitted THEN VOID (unit (by, meek, int_mode)) FI;
+            IF kind OF nodes[to] /= nk_omitted THEN VOID (unit (to, meek, int_mode)) FI;
+            IF kind OF nodes[wh] /= nk_omitted THEN VOID (serial (wh, meek, bool_mode)) FI;
+            IF aux OF nd /= 1 THEN VOID (serial (body, strong, void_mode)); void_mode
+            ELIF m = 0 OR s < strong OR kind (m) /= mk_row THEN
               error (n, "E-EFF-7", "DPAR FOR needs a strong position of a row mode");
-              VOID (settle (body, serial (body, strong, 0), strong)); error mode
+              VOID (settle (body, serial (body, strong, 0), strong)); error_mode
             ELSE INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
-                 VOID (serial (body, strong, (dims = 1 | elem | intern row (t, elem, dims - 1, FALSE)))); m
+                 VOID (serial (body, strong, (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE)))); m
             FI
       END;
 
     # ---- the units: preludes' declarations, then the program ---- #
-    [] UNIT units = units OF p;
+    [] Unit units = units OF p;
     FOR u TO UPB units DO
       INT c := first OF nodes[root OF units[u]];
       WHILE c /= 0 DO
         INT k = kind OF nodes[c];
-        IF k = nk module def THEN
+        IF k = nk_module_def THEN
           INT access = first OF nodes[c]; INT body = next OF nodes[access]; INT post = next OF nodes[body];
-          VOID (serial (body, strong, void mode));
-          IF kind OF nodes[post] /= nk omitted THEN VOID (serial (post, strong, void mode)) FI
-        ELIF k = nk serial THEN VOID (serial (c, strong, void mode))
+          VOID (serial (body, strong, void_mode));
+          IF kind OF nodes[post] /= nk_omitted THEN VOID (serial (post, strong, void_mode)) FI
+        ELIF k = nk_serial THEN VOID (serial (c, strong, void_mode))
         FI;
         c := next OF nodes[c]
       OD
     OD;
     # balances never resolved (error paths) and tentative modes left behind are errors by now #
-    FOR q TO nn DO IF apriori[q] < 0 THEN apriori[q] := error mode FI; IF result mode[q] < 0 THEN result mode[q] := error mode FI OD;
-    (apriori, result mode, step first, step count, steps[1 : nsteps], operator of, apply kind, diags[1 : nd])
+    FOR q TO nn DO IF apriori[q] < 0 THEN apriori[q] := error_mode FI; IF result_mode[q] < 0 THEN result_mode[q] := error_mode FI OD;
+    (apriori, result_mode, step_first, step_count, steps[1 : nsteps], operator_of, apply_kind, diags[1 : nd])
   END;
 
-  PUB PROC step name = (INT s) STRING:
-    (s = cs deproc | "deproc" |: s = cs deref | "deref" |: s = cs unite | "unite" |: s = cs widen | "widen"
-     |: s = cs row | "row" |: s = cs void | "void" |: s = cs relax | "relax" |: s = cs hip | "hip" |: s = cs straighten | "straighten" | "?");
+  PUB PROC step_name = (INT s) STRING:
+    (s = cs_deproc | "deproc" |: s = cs_deref | "deref" |: s = cs_unite | "unite" |: s = cs_widen | "widen"
+     |: s = cs_row | "row" |: s = cs_void | "void" |: s = cs_relax | "relax" |: s = cs_hip | "hip" |: s = cs_straighten | "straighten" | "?");
 
   SKIP
 FED

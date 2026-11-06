@@ -1,16 +1,16 @@
-# files - the POSIX layer of the GNU prelude in the reference engine: descriptors, errno,
-  strerror, fgets through a newline or by count, lseek, fgetc and eof char, the command line. #
+COMMENT files - the POSIX layer of the GNU prelude in the reference engine: descriptors, errno,
+  strerror, fgets through a newline or by count, lseek, fgetc and eof char, the command line. COMMENT
 BEGIN
   STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-run-files.txt";
-  INT bad = fopen ("/nonexistent/pa68", file o rdonly);
+  INT bad = fopen ("/nonexistent/pa68", file_o_rdonly);
   print ((whole (bad, 0), " ", whole (errno, 0), " ", strerror (errno), newline));
   INT w = fcreate (path, 8r644);
   print ((whole (fputs (w, "alpha" + REPR 10 + "beta" + REPR 10), 0), " ", whole (fclose (w), 0), " ", whole (fclose (w), 0), " ", whole (errno, 0), newline));
-  INT r = fopen (path, file o rdonly);
+  INT r = fopen (path, file_o_rdonly);
   print ((r >= 3, " ", whole (fsize (r), 0), newline));
   REF STRING line = fgets (r, 0); print (("[", line, "] ", whole (UPB line, 0), newline));
   print ((whole (lseek (r, LONG LONG 1, seekcur), 0), " ", fgets (r, 2), " ", whole (UPB fgets (r, 100), 0), " ", whole (UPB fgets (r, 100), 0), newline));
-  print ((whole (lseek (r, LONG LONG 0, seekset), 0), " ", fgetc (r) = "a", " ", whole (lseek (r, LONG LONG 0, seekend), 0), " ", fgetc (r) = eof char, newline));
+  print ((whole (lseek (r, LONG LONG 0, seekset), 0), " ", fgetc (r) = "a", " ", whole (lseek (r, LONG LONG 0, seekend), 0), " ", fgetc (r) = eof_char, newline));
   print ((whole (fclose (r), 0), " ", whole (fsize (-1), 0), " ", whole (errno, 0), newline));
   print ((whole (argc, 0), " ", argv (1) /= "", " ", argv (2) = "", newline))
 END

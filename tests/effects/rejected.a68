@@ -1,7 +1,7 @@
 # Negative tests: one construct per diagnostic code of Foundation 5.3.4 and 6.2. #
 BEGIN
   INT total := 0; REAL x := 1.0; PROC q = (INT i) INT: i + 1; FORMAT f = $d$;
-  REF INT ref ref := total; REF REF INT rr = ref ref; SEMA sem = LEVEL 1;
+  REF INT ref_ref := total; REF REF INT rr = ref_ref; SEMA sem = LEVEL 1;
   [] INT eff1 = DPAR (total := 1, 2);                        # E-EFF-1: total is captured by value, E-EFF-7 is not raised (row position) #
   [] INT cap1 = DPAR (q (1), 2);                             # E-CAP-1 (q unqualified) and E-EFF-4 #
   [] INT cap2 = DPAR ((rr := total; 1), 2);                  # E-CAP-2: REF REF INT refers to a name, not shareable #

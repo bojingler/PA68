@@ -62,9 +62,9 @@ BEGIN
           PROC put_text = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put (s[q]) OD;
           INT cursor := 1;
           { the header: a hash comment at the very start that spans lines }
-          IF n > 0 THEN
+          IF n > 0 AND NOT markdown OF options THEN   { a Markdown file starts with a heading, not a comment }
             IF src[1] = "#" THEN
-              INT e := 2; WHILE e <= n AND src[e] /= "#" DO e +:= 1 OD;
+              INT e := 2; WHILE (e <= n | src[e] /= "#" | FALSE) DO e +:= 1 OD;
               BOOL spans := FALSE; FOR q FROM 2 TO e - 1 DO IF src[q] = newline_char THEN spans := TRUE FI OD;
               IF e <= n AND spans THEN
                 put_text ("COMMENT"); FOR q FROM 2 TO e - 1 DO put (src[q]) OD; put_text ("COMMENT"); cursor := e + 1

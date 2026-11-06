@@ -9,23 +9,29 @@ The normative basis is the Foundation Specification in `spec/`.
 
 ## Status
 
-Pre-alpha. The toolchain is being bootstrapped through GNU Algol 68 (`ga68`, part of GCC
-17 and later). Nothing here is usable yet.
+Pre-alpha. The compiler is written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`,
+part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0 through the C
+backend, and stage 1 reproduces itself (`make stage1 check-fixpoint`). Two engines run the
+same typed IR, the reference interpreter (`pa68run`) and the C backend (`pa68c`, `pa68cc`);
+the Report's transput, formats and binary transput are PA/68 text of the prelude. The native
+backend, the collector and the parallel runtime are not there yet (`doc/`, `spec/`).
 
 ## Building the bootstrap stage
 
 Requirements: GCC built with the Algol 68 front end (`ga68` on `PATH`), GNU make, Python 3
-for the test tools. Third-party oracles and test corpora are fetched by
+for the test tools, a Rust toolchain for the system layer (`rt/sys`). Third-party oracles and test corpora are fetched by
 `contrib/download_prerequisites` into a cache directory outside the repository
 (default `../tmp`, override with `PA68_PREREQ_DIR`).
 
 ```
 contrib/download_prerequisites        # once; fetches and builds Algol 68 Genie, clones corpora
 make                                   # builds stage 0 into ../build (override with O=dir)
-make check                             # runs the test suites
+make check                             # runs the test suites (house style, every phase, both engines)
+make stage1 check-fixpoint             # the compiler compiled by itself, compared with its own output
 ```
 
-Build artefacts never go into the source tree.
+Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
+decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.
 
 ## Layout
 

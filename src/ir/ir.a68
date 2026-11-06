@@ -1,4 +1,4 @@
-# IR - the typed intermediate representation (Foundation 7.3): instructions in a flat row,
+COMMENT IR - the typed intermediate representation (Foundation 7.3): instructions in a flat row,
   grouped into routines; every value-producing instruction has a mode, operands are indices of
   earlier instructions of the same routine, variable-length operand lists live in the extra
   row.  A routine is the program, a prelude module body, a routine text, a deterministic body
@@ -7,141 +7,141 @@
   temporaries; a nested routine reaches enclosing frames through static links (depth).
   Environs are explicit: a local clause (one with declarations) enters and leaves an environ,
   LOC generators tag their names with the current environ, and the dynamic scope checks
-  compare environ ages.  See doc/ir.md. #
+  compare environ ages.  See doc/ir.md. COMMENT
 MODULE IR =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES
 DEF
-  PUB MODE INSTR = STRUCT (INT op, INT mode, INT a, INT b, INT c, INT node);
-  PUB MODE ROUTINE = STRUCT (INT kind, INT sym, INT node,
+  PUB MODE Instr = STRUCT (INT op, INT mode, INT a, INT b, INT c, INT node);
+  PUB MODE Routine = STRUCT (INT kind, INT sym, INT node,
                              INT first, INT count,        # instructions #
                              INT nparams, INT nslots,     # frame layout: parameters first #
                              INT mode,                    # the routine mode (0 for program and modules) #
                              INT parent);                 # lexically enclosing routine, 0 for the outermost #
-  PUB INT rk program = 1, rk module = 2, rk routine = 3, rk dpar unit = 4, rk dpar for body = 5, rk async = 6, rk par unit = 7,
-          rk fmt unit = 8;     # a unit of a format text: a parameterless routine (RR 10.3.4.1.2.c) #
-  PUB MODE IRUNIT = STRUCT (FLEX [1 : 0] INSTR instrs, FLEX [1 : 0] ROUTINE routines, FLEX [1 : 0] INT extra,
+  PUB INT rk_program = 1, rk_module = 2, rk_routine = 3, rk_dpar_unit = 4, rk_dpar_for_body = 5, rk_async = 6, rk_par_unit = 7,
+          rk_fmt_unit = 8;     # a unit of a format text: a parameterless routine (RR 10.3.4.1.2.c) #
+  PUB MODE IrUnit = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] Routine routines, FLEX [1 : 0] INT extra,
                             INT main,                     # the program routine #
                             FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   # the operations #
-  PUB INT io nop = 0,
-          io const = 1,        # mode; a: symbol of the denotation text (0: the INT value is c), b: size (LONG count); BOOL: a = 1 for TRUE #
-          io nil = 2,          # mode #
-          io skip = 3,         # mode #
-          io ld = 4,           # mode; a: depth, b: slot #
-          io st = 5,           # a: depth, b: slot, c: value #
-          io loc = 6,          # mode (a name); a: extra first, b: count of bound values (lo, hi pairs; 0 = default) #
-          io heap = 7,         # as loc, in the heap #
-          io deref = 8,        # mode; a #
-          io deproc = 9,       # mode; a: a parameterless routine value #
-          io widen = 10,       # mode; a #
-          io unite = 11,       # mode; a #
-          io rowed = 12,       # mode; a (a value yields a row, a name a name of a row) #
-          io void = 13,        # a #
-          io relax = 14,       # mode; a #
-          io select = 15,      # mode; a: structure or name, b: field index #
-          io slice = 16,       # mode; a: row or name, b: extra first, c: count of extra entries (indexers) #
-          io assign = 17,      # mode (of the name); a: name, b: value #
-          io identity = 18,    # BOOL; a, b: names; c: 1 is, 2 is not #
-          io display = 19,     # mode; a: extra first, b: count #
-          io closure = 20,     # mode; a: routine #
-          io call = 21,        # mode; a: routine value, b: extra first, c: count #
-          io hole = 22,        # mode; a: symbol of the hole name, b: extra first, c: count #
-          io ret = 23,         # a: value (0 for void) #
-          io label = 24,       # a: label id, b: environ depth at the label #
-          io br = 25,          # a: label id #
-          io brfalse = 26,     # a: condition, b: label id #
-          io brcase = 27,      # a: INT value, b: extra first (labels for 1..n), c: count; falls through otherwise #
-          io jump = 28,        # a: routine depth to unwind, b: label id #
-          io stop = 29,
-          io lwb = 30,         # INT; a: row or name, b: dimension (instruction, 0 = 1) #
-          io upb = 31,
-          io elems = 32,
-          io check scope = 33, # a: value, b: name (the value may not be newer than the name) #
-          io check yield = 34, # a: value (may not be newer than the current environ) #
-          io spawn = 35,       # task; a: routine, b: extra first (arguments), c: count #
-          io dpar = 36,        # mode; a: extra first (tasks), b: count #
-          io dpar for = 37,    # mode; a: routine, b: extra first (from, by, to, captured arguments), c: count #
-          io async = 38,       # mode (FUT); a: routine, b: extra first (arguments), c: count #
-          io await = 39,       # mode; a: future #
-          io snapshot = 40,    # mode; a: name #
-          io par = 41,         # a: extra first (routines), b: count #
-          io assert = 42,      # a: condition #
-          io fail = 43,        # a: failure class #
-          io enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
-          io leave = 46,
-          io loop test = 47,   # BOOL; a: control value, b: by, c: to (RR 3.5.2) #
-          io loop step = 48,   # INT; a: control value, b: by #
-          io conforms = 49,    # BOOL; a: united value; mode: the alternative's mode #
-          io unwrap = 50,      # mode; a: united value, the constituent of that mode #
-          io loop more = 51,   # BOOL; a: control value, b: by, c: to (0 when absent): another iteration follows (no overflow, within to) #
-          io straighten = 52,  # mode (a row of a transput union); a: a stowed value (b = 0) or name (b = 1), straightened per RR 10.3.2.3 #
-          io splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
-          io count = 54;
-  PUB [0 : io count] STRING op name;
-  op name[io nop] := "nop"; op name[io const] := "const"; op name[io nil] := "nil"; op name[io skip] := "skip";
-  op name[io ld] := "ld"; op name[io st] := "st"; op name[io loc] := "loc"; op name[io heap] := "heap";
-  op name[io deref] := "deref"; op name[io deproc] := "deproc"; op name[io widen] := "widen"; op name[io unite] := "unite";
-  op name[io rowed] := "rowed"; op name[io void] := "void"; op name[io relax] := "relax"; op name[io select] := "select";
-  op name[io slice] := "slice"; op name[io assign] := "assign"; op name[io identity] := "identity"; op name[io display] := "display";
-  op name[io closure] := "closure"; op name[io call] := "call"; op name[io hole] := "hole"; op name[io ret] := "ret";
-  op name[io label] := "label"; op name[io br] := "br"; op name[io brfalse] := "brfalse"; op name[io brcase] := "brcase";
-  op name[io jump] := "jump"; op name[io stop] := "stop"; op name[io lwb] := "lwb"; op name[io upb] := "upb"; op name[io elems] := "elems";
-  op name[io check scope] := "check-scope"; op name[io check yield] := "check-yield"; op name[io spawn] := "spawn";
-  op name[io dpar] := "dpar"; op name[io dpar for] := "dpar-for"; op name[io async] := "async"; op name[io await] := "await";
-  op name[io snapshot] := "snapshot"; op name[io par] := "par"; op name[io assert] := "assert"; op name[io fail] := "fail";
-  op name[io enter] := "enter"; op name[io leave] := "leave"; op name[io loop test] := "loop-test";
-  op name[io loop step] := "loop-step"; op name[io conforms] := "conforms"; op name[io unwrap] := "unwrap"; op name[io loop more] := "loop-more"; op name[io count] := "?";
-  op name[io straighten] := "straighten"; op name[io splice] := "splice";
-  PUB [1 : 8] STRING routine kind name;
-  routine kind name[rk program] := "program"; routine kind name[rk module] := "module"; routine kind name[rk routine] := "routine";
-  routine kind name[rk dpar unit] := "dpar-unit"; routine kind name[rk dpar for body] := "dpar-for-body"; routine kind name[rk async] := "async";
-  routine kind name[rk par unit] := "par-unit"; routine kind name[rk fmt unit] := "format-unit";
+  PUB INT io_nop = 0,
+          io_const = 1,        # mode; a: symbol of the denotation text (0: the INT value is c), b: size (LONG count); BOOL: a = 1 for TRUE #
+          io_nil = 2,          # mode #
+          io_skip = 3,         # mode #
+          io_ld = 4,           # mode; a: depth, b: slot #
+          io_st = 5,           # a: depth, b: slot, c: value #
+          io_loc = 6,          # mode (a name); a: extra first, b: count of bound values (lo, hi pairs; 0 = default) #
+          io_heap = 7,         # as loc, in the heap #
+          io_deref = 8,        # mode; a #
+          io_deproc = 9,       # mode; a: a parameterless routine value #
+          io_widen = 10,       # mode; a #
+          io_unite = 11,       # mode; a #
+          io_rowed = 12,       # mode; a (a value yields a row, a name a name of a row) #
+          io_void = 13,        # a #
+          io_relax = 14,       # mode; a #
+          io_select = 15,      # mode; a: structure or name, b: field index #
+          io_slice = 16,       # mode; a: row or name, b: extra first, c: count of extra entries (indexers) #
+          io_assign = 17,      # mode (of the name); a: name, b: value #
+          io_identity = 18,    # BOOL; a, b: names; c: 1 is, 2 is not #
+          io_display = 19,     # mode; a: extra first, b: count #
+          io_closure = 20,     # mode; a: routine #
+          io_call = 21,        # mode; a: routine value, b: extra first, c: count #
+          io_hole = 22,        # mode; a: symbol of the hole name, b: extra first, c: count #
+          io_ret = 23,         # a: value (0 for void) #
+          io_label = 24,       # a: label id, b: environ depth at the label #
+          io_br = 25,          # a: label id #
+          io_brfalse = 26,     # a: condition, b: label id #
+          io_brcase = 27,      # a: INT value, b: extra first (labels for 1..n), c: count; falls through otherwise #
+          io_jump = 28,        # a: routine depth to unwind, b: label id #
+          io_stop = 29,
+          io_lwb = 30,         # INT; a: row or name, b: dimension (instruction, 0 = 1) #
+          io_upb = 31,
+          io_elems = 32,
+          io_check_scope = 33, # a: value, b: name (the value may not be newer than the name) #
+          io_check_yield = 34, # a: value (may not be newer than the current environ) #
+          io_spawn = 35,       # task; a: routine, b: extra first (arguments), c: count #
+          io_dpar = 36,        # mode; a: extra first (tasks), b: count #
+          io_dpar_for = 37,    # mode; a: routine, b: extra first (from, by, to, captured arguments), c: count #
+          io_async = 38,       # mode (FUT); a: routine, b: extra first (arguments), c: count #
+          io_await = 39,       # mode; a: future #
+          io_snapshot = 40,    # mode; a: name #
+          io_par = 41,         # a: extra first (routines), b: count #
+          io_assert = 42,      # a: condition #
+          io_fail = 43,        # a: failure class #
+          io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
+          io_leave = 46,
+          io_loop_test = 47,   # BOOL; a: control value, b: by, c: to (RR 3.5.2) #
+          io_loop_step = 48,   # INT; a: control value, b: by #
+          io_conforms = 49,    # BOOL; a: united value; mode: the alternative's mode #
+          io_unwrap = 50,      # mode; a: united value, the constituent of that mode #
+          io_loop_more = 51,   # BOOL; a: control value, b: by, c: to (0 when absent): another iteration follows (no overflow, within to) #
+          io_straighten = 52,  # mode (a row of a transput union); a: a stowed value (b = 0) or name (b = 1), straightened per RR 10.3.2.3 #
+          io_splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
+          io_count = 54;
+  PUB [0 : io_count] STRING op_name;
+  op_name[io_nop] := "nop"; op_name[io_const] := "const"; op_name[io_nil] := "nil"; op_name[io_skip] := "skip";
+  op_name[io_ld] := "ld"; op_name[io_st] := "st"; op_name[io_loc] := "loc"; op_name[io_heap] := "heap";
+  op_name[io_deref] := "deref"; op_name[io_deproc] := "deproc"; op_name[io_widen] := "widen"; op_name[io_unite] := "unite";
+  op_name[io_rowed] := "rowed"; op_name[io_void] := "void"; op_name[io_relax] := "relax"; op_name[io_select] := "select";
+  op_name[io_slice] := "slice"; op_name[io_assign] := "assign"; op_name[io_identity] := "identity"; op_name[io_display] := "display";
+  op_name[io_closure] := "closure"; op_name[io_call] := "call"; op_name[io_hole] := "hole"; op_name[io_ret] := "ret";
+  op_name[io_label] := "label"; op_name[io_br] := "br"; op_name[io_brfalse] := "brfalse"; op_name[io_brcase] := "brcase";
+  op_name[io_jump] := "jump"; op_name[io_stop] := "stop"; op_name[io_lwb] := "lwb"; op_name[io_upb] := "upb"; op_name[io_elems] := "elems";
+  op_name[io_check_scope] := "check-scope"; op_name[io_check_yield] := "check-yield"; op_name[io_spawn] := "spawn";
+  op_name[io_dpar] := "dpar"; op_name[io_dpar_for] := "dpar-for"; op_name[io_async] := "async"; op_name[io_await] := "await";
+  op_name[io_snapshot] := "snapshot"; op_name[io_par] := "par"; op_name[io_assert] := "assert"; op_name[io_fail] := "fail";
+  op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
+  op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
+  op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice";
+  PUB [1 : 8] STRING routine_kind_name;
+  routine_kind_name[rk_program] := "program"; routine_kind_name[rk_module] := "module"; routine_kind_name[rk_routine] := "routine";
+  routine_kind_name[rk_dpar_unit] := "dpar-unit"; routine_kind_name[rk_dpar_for_body] := "dpar-for-body"; routine_kind_name[rk_async] := "async";
+  routine_kind_name[rk_par_unit] := "par-unit"; routine_kind_name[rk_fmt_unit] := "format-unit";
 
   # which operations define a value #
-  PUB PROC defines value = (INT op) BOOL:
-    NOT (op = io nop OR op = io st OR op = io void OR op = io ret OR op = io label OR op = io br OR op = io brfalse OR op = io brcase
-         OR op = io jump OR op = io stop OR op = io check scope OR op = io check yield OR op = io par OR op = io assert OR op = io fail
-         OR op = io enter OR op = io leave);
+  PUB PROC defines_value = (INT op) BOOL:
+    NOT (op = io_nop OR op = io_st OR op = io_void OR op = io_ret OR op = io_label OR op = io_br OR op = io_brfalse OR op = io_brcase
+         OR op = io_jump OR op = io_stop OR op = io_check_scope OR op = io_check_yield OR op = io_par OR op = io_assert OR op = io_fail
+         OR op = io_enter OR op = io_leave);
 
   # ---- the verifier: structural invariants of an IR unit (Foundation 7.3) ---- #
-  PUB PROC verify = (IRUNIT u, MODETABLE t) [] DIAGNOSTIC:
-  BEGIN [] INSTR instrs = instrs OF u; [] ROUTINE routines = routines OF u; [] INT extra = extra OF u;
+  PUB PROC verify = (IrUnit u, ModeTable t) [] DIAGNOSTIC:
+  BEGIN [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
         FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
         PROC fault = (INT at, STRING message) VOID:
           BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
-                IF nd < 100 THEN diags[nd +:= 1] := (severity error, 0, at, "E-IR-1", message, 0) FI
+                IF nd < 100 THEN diags[nd +:= 1] := (severity_error, 0, at, "E-IR-1", message, 0) FI
           END;
-        PROC kind = (INT m) INT: (m < 1 | mk error | kind of mode (t, canonical (t, m)));
+        PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
         FOR r TO UPB routines DO
-          ROUTINE rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
+          Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
           IF lo < 1 OR hi > UPB instrs THEN fault (r, "routine " + whole (r, 0) + " has an instruction range outside the unit")
           ELSE
             # labels: defined once #
             FOR i FROM lo TO hi DO
-              INSTR in = instrs[i]; INT op = op OF in;
+              Instr in = instrs[i]; INT op = op OF in;
               # operands that are values must be earlier instructions of this routine that define a value #
               PROC operand = (INT x, STRING what) VOID:
-                IF x < lo OR x >= i THEN fault (i, op name[op] + ": " + what + " " + whole (x, 0) + " is not an earlier instruction of routine " + whole (r, 0))
-                ELIF NOT defines value (op OF instrs[x]) THEN fault (i, op name[op] + ": " + what + " " + whole (x, 0) + " defines no value")
+                IF x < lo OR x >= i THEN fault (i, op_name[op] + ": " + what + " " + whole (x, 0) + " is not an earlier instruction of routine " + whole (r, 0))
+                ELIF NOT defines_value (op OF instrs[x]) THEN fault (i, op_name[op] + ": " + what + " " + whole (x, 0) + " defines no value")
                 FI;
               PROC list = (INT f, INT n, STRING what) VOID:
                 IF n = 0 THEN SKIP
-                ELIF f < 1 OR f + n - 1 > UPB extra THEN fault (i, op name[op] + ": " + what + " list outside the extra row")
+                ELIF f < 1 OR f + n - 1 > UPB extra THEN fault (i, op_name[op] + ": " + what + " list outside the extra row")
                 ELSE FOR q FROM f TO f + n - 1 DO IF extra[q] /= 0 THEN operand (extra[q], what) FI OD
                 FI;
-              IF op = io ld OR op = io st THEN
+              IF op = io_ld OR op = io_st THEN
                 IF a OF in < 0 THEN fault (i, "negative depth") FI;
-                IF a OF in = 0 AND (b OF in < 1 OR b OF in > nslots OF rt) THEN fault (i, op name[op] + ": slot " + whole (b OF in, 0) + " outside the frame of routine " + whole (r, 0)) FI;
-                IF op = io st THEN operand (c OF in, "value") FI
-              ELIF op = io deref THEN
+                IF a OF in = 0 AND (b OF in < 1 OR b OF in > nslots OF rt) THEN fault (i, op_name[op] + ": slot " + whole (b OF in, 0) + " outside the frame of routine " + whole (r, 0)) FI;
+                IF op = io_st THEN operand (c OF in, "value") FI
+              ELIF op = io_deref THEN
                 operand (a OF in, "operand");
-                IF kind (mode OF instrs[a OF in]) /= mk ref THEN fault (i, "deref of a value that is not a name") FI
-              ELIF op = io deproc OR op = io widen OR op = io unite OR op = io rowed OR op = io void OR op = io relax OR op = io await
-                   OR op = io snapshot OR op = io check yield OR op = io assert OR op = io ret OR op = io brfalse OR op = io unwrap OR op = io conforms THEN
-                IF a OF in /= 0 OR op /= io ret THEN operand (a OF in, "operand") FI
-              ELIF op = io select THEN operand (a OF in, "structure")
-              ELIF op = io slice THEN
+                IF kind (mode OF instrs[a OF in]) /= mk_ref THEN fault (i, "deref of a value that is not a name") FI
+              ELIF op = io_deproc OR op = io_widen OR op = io_unite OR op = io_rowed OR op = io_void OR op = io_relax OR op = io_await
+                   OR op = io_snapshot OR op = io_check_yield OR op = io_assert OR op = io_ret OR op = io_brfalse OR op = io_unwrap OR op = io_conforms THEN
+                IF a OF in /= 0 OR op /= io_ret THEN operand (a OF in, "operand") FI
+              ELIF op = io_select THEN operand (a OF in, "structure")
+              ELIF op = io_slice THEN
                 operand (a OF in, "row");
                 # indexer entries: 1 value, or 2 lower upper at (0 = omitted) #
                 IF b OF in < 1 OR b OF in + c OF in - 1 > UPB extra THEN fault (i, "slice: indexer list outside the extra row")
@@ -153,37 +153,37 @@ DEF
                        FI
                      OD
                 FI
-              ELIF op = io assign THEN
+              ELIF op = io_assign THEN
                 operand (a OF in, "name"); operand (b OF in, "value");
-                IF kind (mode OF instrs[a OF in]) /= mk ref THEN fault (i, "assign to a value that is not a name") FI
-              ELIF op = io identity THEN operand (a OF in, "left"); operand (b OF in, "right")
-              ELIF op = io display OR op = io dpar OR op = io splice THEN list (a OF in, b OF in, "element")
-              ELIF op = io straighten THEN operand (a OF in, "operand")
-              ELIF op = io call THEN operand (a OF in, "routine"); list (b OF in, c OF in, "argument")
-              ELIF op = io hole OR op = io spawn OR op = io async OR op = io dpar for THEN list (b OF in, c OF in, "argument")
-              ELIF op = io closure THEN
+                IF kind (mode OF instrs[a OF in]) /= mk_ref THEN fault (i, "assign to a value that is not a name") FI
+              ELIF op = io_identity THEN operand (a OF in, "left"); operand (b OF in, "right")
+              ELIF op = io_display OR op = io_dpar OR op = io_splice THEN list (a OF in, b OF in, "element")
+              ELIF op = io_straighten THEN operand (a OF in, "operand")
+              ELIF op = io_call THEN operand (a OF in, "routine"); list (b OF in, c OF in, "argument")
+              ELIF op = io_hole OR op = io_spawn OR op = io_async OR op = io_dpar_for THEN list (b OF in, c OF in, "argument")
+              ELIF op = io_closure THEN
                 IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
-              ELIF op = io loc OR op = io heap THEN list (a OF in, b OF in, "bound")
-              ELIF op = io lwb OR op = io upb OR op = io elems THEN operand (a OF in, "row"); IF b OF in /= 0 THEN operand (b OF in, "dimension") FI
-              ELIF op = io check scope THEN operand (a OF in, "value"); operand (b OF in, "name")
-              ELIF op = io loop test THEN operand (a OF in, "control"); operand (b OF in, "by"); operand (c OF in, "to")
-              ELIF op = io loop more THEN operand (a OF in, "control"); operand (b OF in, "by"); IF c OF in /= 0 THEN operand (c OF in, "to") FI
-              ELIF op = io loop step THEN operand (a OF in, "control"); operand (b OF in, "by")
-              ELIF op = io brcase THEN operand (a OF in, "value")
+              ELIF op = io_loc OR op = io_heap THEN list (a OF in, b OF in, "bound")
+              ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN operand (a OF in, "row"); IF b OF in /= 0 THEN operand (b OF in, "dimension") FI
+              ELIF op = io_check_scope THEN operand (a OF in, "value"); operand (b OF in, "name")
+              ELIF op = io_loop_test THEN operand (a OF in, "control"); operand (b OF in, "by"); operand (c OF in, "to")
+              ELIF op = io_loop_more THEN operand (a OF in, "control"); operand (b OF in, "by"); IF c OF in /= 0 THEN operand (c OF in, "to") FI
+              ELIF op = io_loop_step THEN operand (a OF in, "control"); operand (b OF in, "by")
+              ELIF op = io_brcase THEN operand (a OF in, "value")
               FI;
-              IF defines value (op) AND mode OF in = 0 AND op /= io spawn THEN fault (i, op name[op] + " defines a value without a mode") FI
+              IF defines_value (op) AND mode OF in = 0 AND op /= io_spawn THEN fault (i, op_name[op] + " defines a value without a mode") FI
             OD;
             # branches target labels of this routine #
             FOR i FROM lo TO hi DO
-              INSTR in = instrs[i]; INT op = op OF in; INT target = (op = io br | a OF in |: op = io brfalse | b OF in | 0);
+              Instr in = instrs[i]; INT op = op OF in; INT target = (op = io_br | a OF in |: op = io_brfalse | b OF in | 0);
               IF target /= 0 THEN
                 BOOL found := FALSE;
-                FOR j FROM lo TO hi WHILE NOT found DO IF op OF instrs[j] = io label THEN IF a OF instrs[j] = target THEN found := TRUE FI FI OD;
-                IF NOT found THEN fault (i, op name[op] + " to an unknown label " + whole (target, 0)) FI
+                FOR j FROM lo TO hi WHILE NOT found DO IF op OF instrs[j] = io_label THEN IF a OF instrs[j] = target THEN found := TRUE FI FI OD;
+                IF NOT found THEN fault (i, op_name[op] + " to an unknown label " + whole (target, 0)) FI
               FI
             OD;
             IF count OF rt = 0 THEN fault (r, "empty routine")
-            ELIF op OF instrs[hi] /= io ret AND op OF instrs[hi] /= io br AND op OF instrs[hi] /= io jump AND op OF instrs[hi] /= io stop THEN
+            ELIF op OF instrs[hi] /= io_ret AND op OF instrs[hi] /= io_br AND op OF instrs[hi] /= io_jump AND op OF instrs[hi] /= io_stop THEN
               fault (hi, "routine " + whole (r, 0) + " does not end in ret, br, jump or stop")
             FI
           FI
@@ -193,34 +193,34 @@ DEF
 
   # ---- a dump, one line per instruction ---- #
   # (names, not values: ga68 copies a value parameter whole, and this is called per instruction) #
-  PUB PROC dump instr = (REF [] INSTR instrs, REF [] INT extra, MODETABLE t, REF [] STRING symbols, INT i) STRING:
-    BEGIN INSTR in = instrs[i]; INT op = op OF in; STRING s := whole (i, 0) + ": " + op name[op];
+  PUB PROC dump_instr = (REF [] Instr instrs, REF [] INT extra, ModeTable t, REF [] STRING symbols, INT i) STRING:
+    BEGIN Instr in = instrs[i]; INT op = op OF in; STRING s := whole (i, 0) + ": " + op_name[op];
           IF mode OF in /= 0 THEN s +:= " " + spell (t, symbols, mode OF in) FI;
-          IF op = io const THEN
-            INT k = kind of mode (t, canonical (t, mode OF in));
-            s +:= " " + (k = mk bool | (a OF in = 1 | "TRUE" | "FALSE") |: k = mk void | "EMPTY" |: a OF in > 0 | printable (symbols[a OF in]) | whole (c OF in, 0))
+          IF op = io_const THEN
+            INT k = kind_of_mode (t, canonical (t, mode OF in));
+            s +:= " " + (k = mk_bool | (a OF in = 1 | "TRUE" | "FALSE") |: k = mk_void | "EMPTY" |: a OF in > 0 | printable (symbols[a OF in]) | whole (c OF in, 0))
                  + (b OF in /= 0 | " size " + whole (b OF in, 0) | "")
-          ELIF op = io hole THEN s +:= " " + (a OF in > 0 | symbols[a OF in] | "?") + " (" + list text (extra, b OF in, c OF in) + ")"
-          ELIF op = io ld OR op = io st THEN s +:= " [" + whole (a OF in, 0) + ":" + whole (b OF in, 0) + "]" + (op = io st | " %" + whole (c OF in, 0) | "")
-          ELIF op = io loc OR op = io heap THEN s +:= (b OF in > 0 | " (" + list text (extra, a OF in, b OF in) + ")" | "")
-          ELIF op = io slice THEN s +:= " %" + whole (a OF in, 0) + " [" + list text (extra, b OF in, c OF in) + "]"
-          ELIF op = io call THEN s +:= " %" + whole (a OF in, 0) + " (" + list text (extra, b OF in, c OF in) + ")"
-          ELIF op = io spawn OR op = io async OR op = io dpar for THEN s +:= " routine " + whole (a OF in, 0) + " (" + list text (extra, b OF in, c OF in) + ")"
-          ELIF op = io display OR op = io dpar OR op = io par OR op = io splice THEN s +:= " (" + list text (extra, a OF in, b OF in) + ")"
-          ELIF op = io straighten THEN s +:= " %" + whole (a OF in, 0) + (b OF in = 1 | " names" | "")
-          ELIF op = io closure THEN s +:= " routine " + whole (a OF in, 0)
-          ELIF op = io select THEN s +:= " %" + whole (a OF in, 0) + " field " + whole (b OF in, 0)
-          ELIF op = io assign OR op = io check scope OR op = io loop step THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0)
-          ELIF op = io identity THEN s +:= " %" + whole (a OF in, 0) + (c OF in = 2 | " isnt " | " is ") + "%" + whole (b OF in, 0)
-          ELIF op = io label THEN s +:= " L" + whole (a OF in, 0)
-          ELIF op = io br THEN s +:= " L" + whole (a OF in, 0)
-          ELIF op = io brfalse THEN s +:= " %" + whole (a OF in, 0) + " L" + whole (b OF in, 0)
-          ELIF op = io brcase THEN s +:= " %" + whole (a OF in, 0) + " (" + label list text (extra, b OF in, c OF in) + ")"
-          ELIF op = io jump THEN s +:= " up " + whole (a OF in, 0) + " L" + whole (b OF in, 0)
-          ELIF op = io loop test OR op = io loop more THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
-          ELIF op = io lwb OR op = io upb OR op = io elems THEN s +:= " %" + whole (a OF in, 0) + (b OF in /= 0 | " dim %" + whole (b OF in, 0) | "")
-          ELIF op = io fail THEN s +:= " class " + whole (a OF in, 0)
-          ELIF op = io nil OR op = io skip OR op = io stop OR op = io enter OR op = io leave OR op = io nop THEN SKIP
+          ELIF op = io_hole THEN s +:= " " + (a OF in > 0 | symbols[a OF in] | "?") + " (" + list_text (extra, b OF in, c OF in) + ")"
+          ELIF op = io_ld OR op = io_st THEN s +:= " [" + whole (a OF in, 0) + ":" + whole (b OF in, 0) + "]" + (op = io_st | " %" + whole (c OF in, 0) | "")
+          ELIF op = io_loc OR op = io_heap THEN s +:= (b OF in > 0 | " (" + list_text (extra, a OF in, b OF in) + ")" | "")
+          ELIF op = io_slice THEN s +:= " %" + whole (a OF in, 0) + " [" + list_text (extra, b OF in, c OF in) + "]"
+          ELIF op = io_call THEN s +:= " %" + whole (a OF in, 0) + " (" + list_text (extra, b OF in, c OF in) + ")"
+          ELIF op = io_spawn OR op = io_async OR op = io_dpar_for THEN s +:= " routine " + whole (a OF in, 0) + " (" + list_text (extra, b OF in, c OF in) + ")"
+          ELIF op = io_display OR op = io_dpar OR op = io_par OR op = io_splice THEN s +:= " (" + list_text (extra, a OF in, b OF in) + ")"
+          ELIF op = io_straighten THEN s +:= " %" + whole (a OF in, 0) + (b OF in = 1 | " names" | "")
+          ELIF op = io_closure THEN s +:= " routine " + whole (a OF in, 0)
+          ELIF op = io_select THEN s +:= " %" + whole (a OF in, 0) + " field " + whole (b OF in, 0)
+          ELIF op = io_assign OR op = io_check_scope OR op = io_loop_step THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0)
+          ELIF op = io_identity THEN s +:= " %" + whole (a OF in, 0) + (c OF in = 2 | " isnt " | " is ") + "%" + whole (b OF in, 0)
+          ELIF op = io_label THEN s +:= " L" + whole (a OF in, 0)
+          ELIF op = io_br THEN s +:= " L" + whole (a OF in, 0)
+          ELIF op = io_brfalse THEN s +:= " %" + whole (a OF in, 0) + " L" + whole (b OF in, 0)
+          ELIF op = io_brcase THEN s +:= " %" + whole (a OF in, 0) + " (" + label_list_text (extra, b OF in, c OF in) + ")"
+          ELIF op = io_jump THEN s +:= " up " + whole (a OF in, 0) + " L" + whole (b OF in, 0)
+          ELIF op = io_loop_test OR op = io_loop_more THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
+          ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN s +:= " %" + whole (a OF in, 0) + (b OF in /= 0 | " dim %" + whole (b OF in, 0) | "")
+          ELIF op = io_fail THEN s +:= " class " + whole (a OF in, 0)
+          ELIF op = io_nil OR op = io_skip OR op = io_stop OR op = io_enter OR op = io_leave OR op = io_nop THEN SKIP
           ELIF a OF in /= 0 THEN s +:= " %" + whole (a OF in, 0)
           FI;
           s
@@ -230,9 +230,9 @@ DEF
           FOR q FROM LWB s TO UPB s DO INT c = ABS s[q]; r +:= (c = 10 | "\n" |: c = 13 | "\r" |: c = 9 | "\t" |: c < 32 | "\?" | s[q]) OD;
           r
     END;
-  PROC list text = (REF [] INT extra, INT f, INT n) STRING:
+  PROC list_text = (REF [] INT extra, INT f, INT n) STRING:
     BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "%" + whole (extra[q], 0) OD; s END;
-  PROC label list text = (REF [] INT extra, INT f, INT n) STRING:
+  PROC label_list_text = (REF [] INT extra, INT f, INT n) STRING:
     BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "L" + whole (extra[q], 0) OD; s END;
   SKIP
 FED

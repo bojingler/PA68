@@ -2,7 +2,8 @@
 """Generates rt/prelude/standard.a68: the Report's standard environment (RR 10) as PA/68
 declaration text, bodies as runtime holes (NEST PA68 "name").  The compiler parses this
 text as the enclosing range of every program, so standard operators and procedures are
-identified like user-declared ones.  Run: python3 gen_standard.py > standard.a68"""
+identified like user-declared ones.  Run: make prelude (generates, then writes the text in
+the house style with pa68restyle; decision D30)"""
 import re
 SIZES = [("SHORT SHORT ", "short short "), ("SHORT ", "short "), ("", ""), ("LONG ", "long "), ("LONG LONG ", "long long ")]
 out = []

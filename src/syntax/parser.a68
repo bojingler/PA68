@@ -1,125 +1,125 @@
-# PARSER - recursive descent over the token row, guided by the skeleton pre-pass.
+COMMENT PARSER - recursive descent over the token row, guided by the skeleton pre-pass.
   Produces a flat node table (a shareable value): every node has a kind, its first token,
   a symbol, a first child, a next sibling and an auxiliary integer.  The parse is mode
   independent (RR 0.1.4.2): constructs whose reading depends on modes - a call versus a
   slice, a brief conditional versus a brief case clause, an identifier versus a jump -
-  are represented neutrally and resolved by mode analysis. #
+  are represented neutrally and resolved by mode analysis. COMMENT
 
 MODULE PARSER =
 ACCESS LEXER, SKELETON
 DEF
 
-  PUB MODE NODE = STRUCT (INT kind, INT tok, INT sym, INT first, INT next, INT aux);
+  PUB MODE Node = STRUCT (INT kind, INT tok, INT sym, INT first, INT next, INT aux);
   # Children of identity, variable and operation declarations are: the unit (or omitted),
     then the declarer or plan (or omitted).  Declarations of one group share their declarer
     node, which is why it comes last (a shared node must have no sibling). #
-  PUB MODE PARSERESULT = STRUCT (FLEX [1 : 0] NODE nodes, INT root, FLEX [1 : 0] DIAGNOSTIC diagnostics);
+  PUB MODE ParseResult = STRUCT (FLEX [1 : 0] Node nodes, INT root, FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   # ---- node kinds ---- #
-  PUB INT nk packet = 1, nk module def = 2, nk access = 3, nk module name = 4, nk pragmat = 5,
-          nk mode decl = 10, nk prio decl = 11, nk op decl = 12, nk identity decl = 13,
-          nk variable decl = 14, nk omitted = 15, nk declaration group = 16,
-          nk d int = 20, nk d real = 21, nk d bool = 22, nk d char = 23, nk d void = 24,
-          nk d indicant = 25, nk d ref = 26, nk d row = 27, nk d bound = 28, nk d struct = 29,
-          nk d field = 30, nk d union = 31, nk d proc = 32, nk d fut = 33,
-          nk assign = 40, nk identity relation = 41, nk routine text = 42, nk param = 43,
-          nk dyadic = 44, nk monadic = 45, nk cast = 46, nk int den = 47, nk real den = 48,
-          nk bits den = 49, nk char den = 50, nk string den = 51, nk true = 52, nk false = 53,
-          nk empty = 54, nk identifier = 55, nk apply = 56, nk trimmer = 57, nk selection = 58,
-          nk generator = 59, nk nil = 60, nk skip = 61, nk jump = 62, nk closed = 63,
-          nk collateral = 64, nk choice = 65, nk conf alt = 66, nk loop = 67, nk serial = 68,
-          nk label = 69, nk completer = 70, nk format = 71, nk fmt item = 72, nk fmt unit = 73,
-          nk async = 74, nk hole = 75, nk vacuum = 76, nk assert = 77,
-          nk count = 78;
+  PUB INT nk_packet = 1, nk_module_def = 2, nk_access = 3, nk_module_name = 4, nk_pragmat = 5,
+          nk_mode_decl = 10, nk_prio_decl = 11, nk_op_decl = 12, nk_identity_decl = 13,
+          nk_variable_decl = 14, nk_omitted = 15, nk_declaration_group = 16,
+          nk_d_int = 20, nk_d_real = 21, nk_d_bool = 22, nk_d_char = 23, nk_d_void = 24,
+          nk_d_indicant = 25, nk_d_ref = 26, nk_d_row = 27, nk_d_bound = 28, nk_d_struct = 29,
+          nk_d_field = 30, nk_d_union = 31, nk_d_proc = 32, nk_d_fut = 33,
+          nk_assign = 40, nk_identity_relation = 41, nk_routine_text = 42, nk_param = 43,
+          nk_dyadic = 44, nk_monadic = 45, nk_cast = 46, nk_int_den = 47, nk_real_den = 48,
+          nk_bits_den = 49, nk_char_den = 50, nk_string_den = 51, nk_true = 52, nk_false = 53,
+          nk_empty = 54, nk_identifier = 55, nk_apply = 56, nk_trimmer = 57, nk_selection = 58,
+          nk_generator = 59, nk_nil = 60, nk_skip = 61, nk_jump = 62, nk_closed = 63,
+          nk_collateral = 64, nk_choice = 65, nk_conf_alt = 66, nk_loop = 67, nk_serial = 68,
+          nk_label = 69, nk_completer = 70, nk_format = 71, nk_fmt_item = 72, nk_fmt_unit = 73,
+          nk_async = 74, nk_hole = 75, nk_vacuum = 76, nk_assert = 77,
+          nk_count = 78;
 
   # aux conventions #
-  PUB INT choice brief = 0, choice conditional = 1, choice case = 2, choice conformity = 3;
-  PUB INT gen none = 0, gen loc = 1, gen heap = 2;
-  PUB INT coll plain = 0, coll par = 1, coll dpar = 2;
-  PUB INT serial commas = 1, serial semicolons = 2;   # bits in aux of nk serial #
-  PUB PURE PROC has bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
-  PURE PROC set bit = (REF INT flags, INT bit) VOID: IF NOT has bit (flags, bit) THEN flags +:= bit FI;
+  PUB INT choice_brief = 0, choice_conditional = 1, choice_case = 2, choice_conformity = 3;
+  PUB INT gen_none = 0, gen_loc = 1, gen_heap = 2;
+  PUB INT coll_plain = 0, coll_par = 1, coll_dpar = 2;
+  PUB INT serial_commas = 1, serial_semicolons = 2;   # bits in aux of nk serial #
+  PUB PURE PROC has_bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
+  PURE PROC set_bit = (REF INT flags, INT bit) VOID: IF NOT has_bit (flags, bit) THEN flags +:= bit FI;
 
-  PUB [0 : nk count] BOOL has symbol;
-  FOR k FROM 0 TO nk count DO has symbol[k] := FALSE OD;
-  FOR k FROM 0 TO nk count DO
-    has symbol[k] := k = nk module def OR k = nk module name OR k = nk pragmat OR k = nk mode decl OR k = nk prio decl OR
-                     k = nk op decl OR k = nk identity decl OR k = nk variable decl OR k = nk d indicant OR k = nk d field OR
-                     k = nk param OR k = nk dyadic OR k = nk monadic OR k = nk int den OR k = nk real den OR k = nk bits den OR
-                     k = nk char den OR k = nk string den OR k = nk identifier OR k = nk selection OR k = nk jump OR
-                     k = nk label OR k = nk conf alt OR k = nk loop OR k = nk fmt item OR k = nk hole
+  PUB [0 : nk_count] BOOL has_symbol;
+  FOR k FROM 0 TO nk_count DO has_symbol[k] := FALSE OD;
+  FOR k FROM 0 TO nk_count DO
+    has_symbol[k] := k = nk_module_def OR k = nk_module_name OR k = nk_pragmat OR k = nk_mode_decl OR k = nk_prio_decl OR
+                     k = nk_op_decl OR k = nk_identity_decl OR k = nk_variable_decl OR k = nk_d_indicant OR k = nk_d_field OR
+                     k = nk_param OR k = nk_dyadic OR k = nk_monadic OR k = nk_int_den OR k = nk_real_den OR k = nk_bits_den OR
+                     k = nk_char_den OR k = nk_string_den OR k = nk_identifier OR k = nk_selection OR k = nk_jump OR
+                     k = nk_label OR k = nk_conf_alt OR k = nk_loop OR k = nk_fmt_item OR k = nk_hole
   OD;
-  PUB [0 : nk count] STRING node name;
-  FOR k FROM 0 TO nk count DO node name[k] := "?" OD;
-  node name[nk packet] := "packet"; node name[nk module def] := "module"; node name[nk access] := "access";
-  node name[nk module name] := "module-name"; node name[nk pragmat] := "pragmat";
-  node name[nk mode decl] := "mode-decl"; node name[nk prio decl] := "prio-decl"; node name[nk op decl] := "op-decl";
-  node name[nk identity decl] := "identity-decl"; node name[nk variable decl] := "variable-decl";
-  node name[nk omitted] := "-"; node name[nk declaration group] := "declarations";
-  node name[nk d int] := "INT"; node name[nk d real] := "REAL"; node name[nk d bool] := "BOOL";
-  node name[nk d char] := "CHAR"; node name[nk d void] := "VOID"; node name[nk d indicant] := "indicant";
-  node name[nk d ref] := "REF"; node name[nk d row] := "ROW"; node name[nk d bound] := "bound";
-  node name[nk d struct] := "STRUCT"; node name[nk d field] := "field"; node name[nk d union] := "UNION";
-  node name[nk d proc] := "PROC"; node name[nk d fut] := "FUT";
-  node name[nk assign] := "assign"; node name[nk identity relation] := "identity-relation";
-  node name[nk routine text] := "routine"; node name[nk param] := "param"; node name[nk dyadic] := "dyadic";
-  node name[nk monadic] := "monadic"; node name[nk cast] := "cast"; node name[nk int den] := "int";
-  node name[nk real den] := "real"; node name[nk bits den] := "bits"; node name[nk char den] := "char";
-  node name[nk string den] := "string"; node name[nk true] := "TRUE"; node name[nk false] := "FALSE";
-  node name[nk empty] := "EMPTY"; node name[nk identifier] := "id"; node name[nk apply] := "apply";
-  node name[nk trimmer] := "trimmer"; node name[nk selection] := "selection"; node name[nk generator] := "generator";
-  node name[nk nil] := "NIL"; node name[nk skip] := "SKIP"; node name[nk jump] := "jump"; node name[nk closed] := "closed";
-  node name[nk collateral] := "collateral"; node name[nk choice] := "choice"; node name[nk conf alt] := "conformity-alt";
-  node name[nk loop] := "loop"; node name[nk serial] := "serial"; node name[nk label] := "label";
-  node name[nk completer] := "EXIT"; node name[nk format] := "format"; node name[nk fmt item] := "fmt-item";
-  node name[nk fmt unit] := "fmt-unit"; node name[nk async] := "ASYNC"; node name[nk hole] := "hole";
-  node name[nk vacuum] := "vacuum"; node name[nk assert] := "ASSERT";
+  PUB [0 : nk_count] STRING node_name;
+  FOR k FROM 0 TO nk_count DO node_name[k] := "?" OD;
+  node_name[nk_packet] := "packet"; node_name[nk_module_def] := "module"; node_name[nk_access] := "access";
+  node_name[nk_module_name] := "module-name"; node_name[nk_pragmat] := "pragmat";
+  node_name[nk_mode_decl] := "mode-decl"; node_name[nk_prio_decl] := "prio-decl"; node_name[nk_op_decl] := "op-decl";
+  node_name[nk_identity_decl] := "identity-decl"; node_name[nk_variable_decl] := "variable-decl";
+  node_name[nk_omitted] := "-"; node_name[nk_declaration_group] := "declarations";
+  node_name[nk_d_int] := "INT"; node_name[nk_d_real] := "REAL"; node_name[nk_d_bool] := "BOOL";
+  node_name[nk_d_char] := "CHAR"; node_name[nk_d_void] := "VOID"; node_name[nk_d_indicant] := "indicant";
+  node_name[nk_d_ref] := "REF"; node_name[nk_d_row] := "ROW"; node_name[nk_d_bound] := "bound";
+  node_name[nk_d_struct] := "STRUCT"; node_name[nk_d_field] := "field"; node_name[nk_d_union] := "UNION";
+  node_name[nk_d_proc] := "PROC"; node_name[nk_d_fut] := "FUT";
+  node_name[nk_assign] := "assign"; node_name[nk_identity_relation] := "identity-relation";
+  node_name[nk_routine_text] := "routine"; node_name[nk_param] := "param"; node_name[nk_dyadic] := "dyadic";
+  node_name[nk_monadic] := "monadic"; node_name[nk_cast] := "cast"; node_name[nk_int_den] := "int";
+  node_name[nk_real_den] := "real"; node_name[nk_bits_den] := "bits"; node_name[nk_char_den] := "char";
+  node_name[nk_string_den] := "string"; node_name[nk_true] := "TRUE"; node_name[nk_false] := "FALSE";
+  node_name[nk_empty] := "EMPTY"; node_name[nk_identifier] := "id"; node_name[nk_apply] := "apply";
+  node_name[nk_trimmer] := "trimmer"; node_name[nk_selection] := "selection"; node_name[nk_generator] := "generator";
+  node_name[nk_nil] := "NIL"; node_name[nk_skip] := "SKIP"; node_name[nk_jump] := "jump"; node_name[nk_closed] := "closed";
+  node_name[nk_collateral] := "collateral"; node_name[nk_choice] := "choice"; node_name[nk_conf_alt] := "conformity-alt";
+  node_name[nk_loop] := "loop"; node_name[nk_serial] := "serial"; node_name[nk_label] := "label";
+  node_name[nk_completer] := "EXIT"; node_name[nk_format] := "format"; node_name[nk_fmt_item] := "fmt-item";
+  node_name[nk_fmt_unit] := "fmt-unit"; node_name[nk_async] := "ASYNC"; node_name[nk_hole] := "hole";
+  node_name[nk_vacuum] := "vacuum"; node_name[nk_assert] := "ASSERT";
 
-  PUB PURE PROC parse = ([] TOKEN toks, [] STRING symbols, SKELETONRESULT skel, BOOL gnu) PARSERESULT:
+  PUB PURE PROC parse = ([] TOKEN toks, [] STRING symbols, SkeletonResult skel, BOOL gnu) ParseResult:
   BEGIN
     INT ntok = UPB toks;
     # the skeleton's rows, copied once; looked up through local procedures (a row passed as
       a parameter would be copied on every call) #
-    [] INT match = match OF skel, range of = range of OF skel;
-    [] RANGE ranges = ranges OF skel;
-    [] INDICANT inds = indicants OF skel;
+    [] INT match = match OF skel, range_of = range_of OF skel;
+    [] Range ranges = ranges OF skel;
+    [] Indicant inds = indicants OF skel;
 
     # ---- parse stream: token indices without pragmats ---- #
-    [1 : ntok] INT at tok; INT np := 0;
-    [1 : ntok] INT pos of; FOR k TO ntok DO pos of[k] := 0 OD;
+    [1 : ntok] INT at_tok; INT np := 0;
+    [1 : ntok] INT pos_of; FOR k TO ntok DO pos_of[k] := 0 OD;
     FLEX [1 : 0] INT pragmats; INT npragmat := 0;
     FOR k TO ntok DO
-      IF kind OF toks[k] = tk pragmat THEN
+      IF kind OF toks[k] = tk_pragmat THEN
         IF npragmat = UPB pragmats THEN [1 : 2 * UPB pragmats + 8] INT bigger; bigger[1 : npragmat] := pragmats[1 : npragmat]; pragmats := bigger FI;
         pragmats[npragmat +:= 1] := k
-      ELSE at tok[np +:= 1] := k; pos of[k] := np
+      ELSE at_tok[np +:= 1] := k; pos_of[k] := np
       FI
     OD;
     INT pos := 1;                                   # current parse position (1 .. np) #
     PROC clamp = (INT p) INT: (p < 1 | 1 |: p > np | np | p);
-    PROC kind at = (INT p) INT: (p >= 1 AND p <= np | kind OF toks[at tok[p]] | tk eof);
-    PROC sym at = (INT p) INT: (p >= 1 AND p <= np | sym OF toks[at tok[p]] | 0);
-    PROC kind = INT: kind at (pos);
-    PROC sym = INT: sym at (pos);
-    PROC peek = (INT d) INT: kind at (pos + d);
-    PROC tok = INT: at tok[clamp (pos)];
-    PROC tok at = (INT p) INT: at tok[clamp (p)];
+    PROC kind_at = (INT p) INT: (p >= 1 AND p <= np | kind OF toks[at_tok[p]] | tk_eof);
+    PROC sym_at = (INT p) INT: (p >= 1 AND p <= np | sym OF toks[at_tok[p]] | 0);
+    PROC kind = INT: kind_at (pos);
+    PROC sym = INT: sym_at (pos);
+    PROC peek = (INT d) INT: kind_at (pos + d);
+    PROC tok = INT: at_tok[clamp (pos)];
+    PROC tok_at = (INT p) INT: at_tok[clamp (p)];
     PROC advance = VOID: (pos <= np | pos +:= 1);
 
     # ---- node table ---- #
-    FLEX [1 : 0] NODE nodes; INT nn := 0;
-    PROC new node = (INT kind, INT tok, INT sym, INT aux) INT:
+    FLEX [1 : 0] Node nodes; INT nn := 0;
+    PROC new_node = (INT kind, INT tok, INT sym, INT aux) INT:
       BEGIN IF nn = UPB nodes THEN
-              [1 : 2 * UPB nodes + 1024] NODE bigger; bigger[1 : nn] := nodes[1 : nn]; nodes := bigger
+              [1 : 2 * UPB nodes + 1024] Node bigger; bigger[1 : nn] := nodes[1 : nn]; nodes := bigger
             FI;
             nodes[nn +:= 1] := (kind, tok, sym, 0, 0, aux); nn
       END;
-    PROC add child = (INT parent, REF INT last, INT child) VOID:
+    PROC add_child = (INT parent, REF INT last, INT child) VOID:
       IF child /= 0 THEN
         IF last = 0 THEN first OF nodes[parent] := child ELSE next OF nodes[last] := child FI;
         last := child
       FI;
-    PROC omitted = INT: new node (nk omitted, tok, 0, 0);
+    PROC omitted = INT: new_node (nk_omitted, tok, 0, 0);
 
     # ---- diagnostics ---- #
     FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0;
@@ -127,17 +127,17 @@ DEF
       BEGIN IF ndiag = UPB diags THEN
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : ndiag] := diags[1 : ndiag]; diags := bigger
             FI;
-            TOKEN t = toks[tok at (p)];
-            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity error, line OF t, column OF t, code, message, tok at (p)) FI
+            TOKEN t = toks[tok_at (p)];
+            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity_error, line OF t, column OF t, code, message, tok_at (p)) FI
       END;
     PROC expect = (INT k, STRING what) BOOL:
       IF kind = k THEN advance; TRUE
-      ELSE error (pos, "E-SYN-10", "expected " + what + " but found " + kind name[kind]); FALSE
+      ELSE error (pos, "E-SYN-10", "expected " + what + " but found " + kind_name[kind]); FALSE
       FI;
 
     # ---- indicant classification (nearest range first, standard environment last) ---- #
-    PROC role of = (INT s, INT at) INT:
-      BEGIN INT found := 0; INT r := range of[at];
+    PROC role_of = (INT s, INT at) INT:
+      BEGIN INT found := 0; INT r := range_of[at];
             WHILE found = 0 AND r /= 0 DO
               FOR q TO UPB inds WHILE found = 0 DO
                 IF sym OF inds[q] = s AND range OF inds[q] = r THEN found := role OF inds[q] FI
@@ -151,12 +151,12 @@ DEF
             FI;
             found
       END;
-    PROC prio of = (INT s, INT at) INT:
-      BEGIN INT found := 0; INT r := range of[at];
+    PROC prio_of = (INT s, INT at) INT:
+      BEGIN INT found := 0; INT r := range_of[at];
             WHILE found = 0 AND r /= 0 DO
               FOR q TO UPB inds WHILE found = 0 DO
-                INDICANT d = inds[q];
-                IF sym OF d = s AND range OF d = r AND role OF d = role operator AND prio OF d > 0 THEN found := prio OF d FI
+                Indicant d = inds[q];
+                IF sym OF d = s AND range OF d = r AND role OF d = role_operator AND prio OF d > 0 THEN found := prio OF d FI
               OD;
               r := parent OF ranges[r]
             OD;
@@ -165,281 +165,281 @@ DEF
                 IF sym OF inds[q] = s AND range OF inds[q] = 0 AND prio OF inds[q] > 0 THEN found := prio OF inds[q] FI
               OD
             FI;
-            IF found = 0 THEN found := standard priority (symbols[s]) FI;
+            IF found = 0 THEN found := standard_priority (symbols[s]) FI;
             found
       END;
-    PROC is mode indicant = (INT p) BOOL:
-      (kind at (p) = tk bold tag | role of (sym at (p), tok at (p)) /= role operator | FALSE);
-    PROC is bold operator = (INT p) BOOL:
-      (kind at (p) = tk bold tag | role of (sym at (p), tok at (p)) = role operator | FALSE);
-    PROC is operator at = (INT p) BOOL:
-      BEGIN INT k = kind at (p);
-            k = tk operator OR k = tk equals OR k = tk await OR k = tk snapshot OR is bold operator (p)
+    PROC is_mode_indicant = (INT p) BOOL:
+      (kind_at (p) = tk_bold_tag | role_of (sym_at (p), tok_at (p)) /= role_operator | FALSE);
+    PROC is_bold_operator = (INT p) BOOL:
+      (kind_at (p) = tk_bold_tag | role_of (sym_at (p), tok_at (p)) = role_operator | FALSE);
+    PROC is_operator_at = (INT p) BOOL:
+      BEGIN INT k = kind_at (p);
+            k = tk_operator OR k = tk_equals OR k = tk_await OR k = tk_snapshot OR is_bold_operator (p)
       END;
-    PROC is primitive = (INT k) BOOL: k = tk int OR k = tk real OR k = tk bool OR k = tk char OR k = tk void;
-    PROC is word = (INT p) BOOL:   # ga68's WORD size prefix, unless the program declares WORD #
-      (gnu AND kind at (p) = tk bold tag | symbols[sym at (p)] = "WORD" AND role of (sym at (p), tok at (p)) = 0 | FALSE);
-    PROC is sizety = (INT p) BOOL: kind at (p) = tk long OR kind at (p) = tk short OR is word (p);
-    PROC starts declarer = (INT p) BOOL:
-      BEGIN INT k = kind at (p);
-            is primitive (k) OR k = tk ref OR k = tk sub OR k = tk flex OR k = tk struct OR k = tk union OR
-            k = tk proc OR k = tk long OR k = tk short OR k = tk fut OR (k = tk pure AND kind at (p + 1) = tk proc) OR
-            is word (p) OR is mode indicant (p)
+    PROC is_primitive = (INT k) BOOL: k = tk_int OR k = tk_real OR k = tk_bool OR k = tk_char OR k = tk_void;
+    PROC is_word = (INT p) BOOL:   # ga68's WORD size prefix, unless the program declares WORD #
+      (gnu AND kind_at (p) = tk_bold_tag | symbols[sym_at (p)] = "WORD" AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
+    PROC is_sizety = (INT p) BOOL: kind_at (p) = tk_long OR kind_at (p) = tk_short OR is_word (p);
+    PROC starts_declarer = (INT p) BOOL:
+      BEGIN INT k = kind_at (p);
+            is_primitive (k) OR k = tk_ref OR k = tk_sub OR k = tk_flex OR k = tk_struct OR k = tk_union OR
+            k = tk_proc OR k = tk_long OR k = tk_short OR k = tk_fut OR (k = tk_pure AND kind_at (p + 1) = tk_proc) OR
+            is_word (p) OR is_mode_indicant (p)
       END;
-    PROC is closer kind = (INT k) BOOL:
-      k = tk close OR k = tk bus OR k = tk end OR k = tk fi OR k = tk esac OR k = tk od OR k = tk fed OR
-      k = tk then OR k = tk else OR k = tk elif OR k = tk in OR k = tk ouse OR k = tk out OR
-      k = tk bar OR k = tk bar colon OR k = tk postlude OR k = tk eof OR k = tk fmt unit close OR
-      k = tk fmt close;
-    PROC is separator kind = (INT k) BOOL: k = tk semicolon OR k = tk comma OR k = tk exit;
-    PROC is operator token at = (INT p) BOOL:
-      BEGIN INT k = kind at (p); k = tk operator OR k = tk equals OR k = tk bold tag END;
+    PROC is_closer_kind = (INT k) BOOL:
+      k = tk_close OR k = tk_bus OR k = tk_end OR k = tk_fi OR k = tk_esac OR k = tk_od OR k = tk_fed OR
+      k = tk_then OR k = tk_else OR k = tk_elif OR k = tk_in OR k = tk_ouse OR k = tk_out OR
+      k = tk_bar OR k = tk_bar_colon OR k = tk_postlude OR k = tk_eof OR k = tk_fmt_unit_close OR
+      k = tk_fmt_close;
+    PROC is_separator_kind = (INT k) BOOL: k = tk_semicolon OR k = tk_comma OR k = tk_exit;
+    PROC is_operator_token_at = (INT p) BOOL:
+      BEGIN INT k = kind_at (p); k = tk_operator OR k = tk_equals OR k = tk_bold_tag END;
 
     # position after the bracket matching the opener at p, or 0 #
-    PROC skip balanced = (INT p) INT:
-      BEGIN INT m = match[tok at (p)]; (m = 0 | 0 | pos of[m] + 1) END;
+    PROC skip_balanced = (INT p) INT:
+      BEGIN INT m = match[tok_at (p)]; (m = 0 | 0 | pos_of[m] + 1) END;
 
     # ---- declarers: skipping (no nodes) ---- #
-    PROC skip sizety = (INT p) INT:
-      BEGIN INT q := p; WHILE is sizety (q) DO q +:= 1 OD; q END;
-    PROC skip declarer = (INT p) INT:   # position after a declarer at p, or 0 #
-      BEGIN INT k = kind at (p); INT result := 0;
-            IF k = tk pure THEN (kind at (p + 1) = tk proc | result := skip declarer (p + 1))
-            ELIF k = tk fut OR k = tk ref THEN result := skip declarer (p + 1)
-            ELIF k = tk flex THEN (kind at (p + 1) = tk sub | result := skip declarer (p + 1))
-            ELIF k = tk sub THEN INT after = skip balanced (p); (after /= 0 | result := skip declarer (after))
-            ELIF k = tk struct OR k = tk union THEN (kind at (p + 1) = tk open | result := skip balanced (p + 1))
-            ELIF k = tk proc THEN
+    PROC skip_sizety = (INT p) INT:
+      BEGIN INT q := p; WHILE is_sizety (q) DO q +:= 1 OD; q END;
+    PROC skip_declarer = (INT p) INT:   # position after a declarer at p, or 0 #
+      BEGIN INT k = kind_at (p); INT result := 0;
+            IF k = tk_pure THEN (kind_at (p + 1) = tk_proc | result := skip_declarer (p + 1))
+            ELIF k = tk_fut OR k = tk_ref THEN result := skip_declarer (p + 1)
+            ELIF k = tk_flex THEN (kind_at (p + 1) = tk_sub | result := skip_declarer (p + 1))
+            ELIF k = tk_sub THEN INT after = skip_balanced (p); (after /= 0 | result := skip_declarer (after))
+            ELIF k = tk_struct OR k = tk_union THEN (kind_at (p + 1) = tk_open | result := skip_balanced (p + 1))
+            ELIF k = tk_proc THEN
               INT q := p + 1;
-              IF kind at (q) = tk open THEN q := skip balanced (q) FI;
-              (q /= 0 | result := skip moid (q))
-            ELIF is sizety (p) THEN result := skip declarer (skip sizety (p))
-            ELIF is primitive (k) AND k /= tk void THEN result := p + 1
-            ELIF is mode indicant (p) THEN result := p + 1
+              IF kind_at (q) = tk_open THEN q := skip_balanced (q) FI;
+              (q /= 0 | result := skip_moid (q))
+            ELIF is_sizety (p) THEN result := skip_declarer (skip_sizety (p))
+            ELIF is_primitive (k) AND k /= tk_void THEN result := p + 1
+            ELIF is_mode_indicant (p) THEN result := p + 1
             FI;
             result
       END;
-    PROC skip moid = (INT p) INT: (kind at (p) = tk void | p + 1 | skip declarer (p));
+    PROC skip_moid = (INT p) INT: (kind_at (p) = tk_void | p + 1 | skip_declarer (p));
 
     # ( formal parameters ) moid :   or   moid : #
-    PROC looks like routine text = (INT p) BOOL:
-      IF kind at (p) = tk open THEN
-        INT after = skip balanced (p);
+    PROC looks_like_routine_text = (INT p) BOOL:
+      IF kind_at (p) = tk_open THEN
+        INT after = skip_balanced (p);
         IF after = 0 THEN FALSE
-        ELSE INT e = skip declarer (p + 1);
-             IF e = 0 OR kind at (e) /= tk tag THEN FALSE
-             ELSE INT m = skip moid (after); (m /= 0 | kind at (m) = tk colon | FALSE)
+        ELSE INT e = skip_declarer (p + 1);
+             IF e = 0 OR kind_at (e) /= tk_tag THEN FALSE
+             ELSE INT m = skip_moid (after); (m /= 0 | kind_at (m) = tk_colon | FALSE)
              FI
         FI
-      ELSE INT m = skip moid (p); (m /= 0 | kind at (m) = tk colon | FALSE)
+      ELSE INT m = skip_moid (p); (m /= 0 | kind_at (m) = tk_colon | FALSE)
       FI;
 
     # ---- declarers: building ---- #
-    PROC parse declarer = INT:
+    PROC parse_declarer = INT:
       BEGIN INT k = kind; INT t = tok; INT result := 0; INT last := 0;
-            IF k = tk pure THEN
-              advance; result := parse declarer;
-              IF kind OF nodes[result] = nk d proc THEN sym OF nodes[result] := 1
+            IF k = tk_pure THEN
+              advance; result := parse_declarer;
+              IF kind OF nodes[result] = nk_d_proc THEN sym OF nodes[result] := 1
               ELSE error (pos, "E-SYN-11", "PURE qualifies PROC only")
               FI
-            ELIF k = tk fut THEN advance; result := new node (nk d fut, t, 0, 0); add child (result, last, parse declarer)
-            ELIF k = tk ref THEN advance; result := new node (nk d ref, t, 0, 0); add child (result, last, parse declarer)
-            ELIF k = tk flex OR k = tk sub THEN result := parse row declarer
-            ELIF k = tk struct THEN result := parse struct declarer
-            ELIF k = tk union THEN result := parse union declarer
-            ELIF k = tk proc THEN result := parse proc declarer
-            ELIF is sizety (pos) THEN
+            ELIF k = tk_fut THEN advance; result := new_node (nk_d_fut, t, 0, 0); add_child (result, last, parse_declarer)
+            ELIF k = tk_ref THEN advance; result := new_node (nk_d_ref, t, 0, 0); add_child (result, last, parse_declarer)
+            ELIF k = tk_flex OR k = tk_sub THEN result := parse_row_declarer
+            ELIF k = tk_struct THEN result := parse_struct_declarer
+            ELIF k = tk_union THEN result := parse_union_declarer
+            ELIF k = tk_proc THEN result := parse_proc_declarer
+            ELIF is_sizety (pos) THEN
               INT size := 0;
-              WHILE is sizety (pos) DO size +:= (kind = tk long | 1 |: kind = tk short | -1 | 1); advance OD;   # ga68's WORD is the machine word: LONG #
-              result := parse declarer; aux OF nodes[result] := size
-            ELIF k = tk int THEN advance; result := new node (nk d int, t, 0, 0)
-            ELIF k = tk real THEN advance; result := new node (nk d real, t, 0, 0)
-            ELIF k = tk bool THEN advance; result := new node (nk d bool, t, 0, 0)
-            ELIF k = tk char THEN advance; result := new node (nk d char, t, 0, 0)
-            ELIF k = tk void THEN advance; result := new node (nk d void, t, 0, 0)
-            ELIF k = tk bold tag THEN advance; result := new node (nk d indicant, t, sym at (pos - 1), 0)
-            ELSE error (pos, "E-SYN-12", "declarer expected but found " + kind name[k]); result := omitted
+              WHILE is_sizety (pos) DO size +:= (kind = tk_long | 1 |: kind = tk_short | -1 | 1); advance OD;   # ga68's WORD is the machine word: LONG #
+              result := parse_declarer; aux OF nodes[result] := size
+            ELIF k = tk_int THEN advance; result := new_node (nk_d_int, t, 0, 0)
+            ELIF k = tk_real THEN advance; result := new_node (nk_d_real, t, 0, 0)
+            ELIF k = tk_bool THEN advance; result := new_node (nk_d_bool, t, 0, 0)
+            ELIF k = tk_char THEN advance; result := new_node (nk_d_char, t, 0, 0)
+            ELIF k = tk_void THEN advance; result := new_node (nk_d_void, t, 0, 0)
+            ELIF k = tk_bold_tag THEN advance; result := new_node (nk_d_indicant, t, sym_at (pos - 1), 0)
+            ELSE error (pos, "E-SYN-12", "declarer expected but found " + kind_name[k]); result := omitted
             FI;
             result
       END;
-    PROC parse moid = INT: (kind = tk void | INT t = tok; advance; new node (nk d void, t, 0, 0) | parse declarer);
+    PROC parse_moid = INT: (kind = tk_void | INT t = tok; advance; new_node (nk_d_void, t, 0, 0) | parse_declarer);
 
-    PROC parse row declarer = INT:
-      BEGIN INT t = tok; BOOL flex = kind = tk flex; IF flex THEN advance FI;
-            INT row = new node (nk d row, t, (flex | 1 | 0), 0); INT last := 0; INT dims := 0;
-            IF expect (tk sub, "[") THEN
+    PROC parse_row_declarer = INT:
+      BEGIN INT t = tok; BOOL flex = kind = tk_flex; IF flex THEN advance FI;
+            INT row = new_node (nk_d_row, t, (flex | 1 | 0), 0); INT last := 0; INT dims := 0;
+            IF expect (tk_sub, "[") THEN
               BOOL more := TRUE;
               WHILE more DO
                 dims +:= 1;
-                INT b = new node (nk d bound, tok, 0, 0); INT bl := 0;
-                IF kind = tk comma OR kind = tk bus THEN add child (b, bl, omitted); add child (b, bl, omitted)
-                ELIF kind = tk colon THEN
-                  advance; add child (b, bl, omitted);
-                  IF kind = tk comma OR kind = tk bus THEN add child (b, bl, omitted) ELSE add child (b, bl, parse unit); aux OF nodes[b] := 2 FI
-                ELSE INT u = parse unit;
-                     IF kind = tk colon THEN advance; add child (b, bl, u); add child (b, bl, parse unit); aux OF nodes[b] := 3
-                     ELSE add child (b, bl, omitted); add child (b, bl, u); aux OF nodes[b] := 2
+                INT b = new_node (nk_d_bound, tok, 0, 0); INT bl := 0;
+                IF kind = tk_comma OR kind = tk_bus THEN add_child (b, bl, omitted); add_child (b, bl, omitted)
+                ELIF kind = tk_colon THEN
+                  advance; add_child (b, bl, omitted);
+                  IF kind = tk_comma OR kind = tk_bus THEN add_child (b, bl, omitted) ELSE add_child (b, bl, parse_unit); aux OF nodes[b] := 2 FI
+                ELSE INT u = parse_unit;
+                     IF kind = tk_colon THEN advance; add_child (b, bl, u); add_child (b, bl, parse_unit); aux OF nodes[b] := 3
+                     ELSE add_child (b, bl, omitted); add_child (b, bl, u); aux OF nodes[b] := 2
                      FI
                 FI;
-                add child (row, last, b);
-                IF kind = tk comma THEN advance ELSE more := FALSE FI
+                add_child (row, last, b);
+                IF kind = tk_comma THEN advance ELSE more := FALSE FI
               OD;
-              VOID (expect (tk bus, "]"))
+              VOID (expect (tk_bus, "]"))
             FI;
             aux OF nodes[row] := dims;
-            add child (row, last, parse declarer);
+            add_child (row, last, parse_declarer);
             row
       END;
 
-    PROC parse struct declarer = INT:
-      BEGIN INT s = new node (nk d struct, tok, 0, 0); INT last := 0; advance;
-            IF expect (tk open, "(") THEN
+    PROC parse_struct_declarer = INT:
+      BEGIN INT s = new_node (nk_d_struct, tok, 0, 0); INT last := 0; advance;
+            IF expect (tk_open, "(") THEN
               BOOL more := TRUE;
               WHILE more DO
-                INT d = parse declarer; BOOL again := TRUE;
+                INT d = parse_declarer; BOOL again := TRUE;
                 WHILE again DO
-                  IF kind = tk tag THEN
-                    INT f = new node (nk d field, tok, sym, 0); INT fl := 0; add child (f, fl, d); add child (s, last, f); advance
+                  IF kind = tk_tag THEN
+                    INT f = new_node (nk_d_field, tok, sym, 0); INT fl := 0; add_child (f, fl, d); add_child (s, last, f); advance
                   ELSE error (pos, "E-SYN-13", "field selector expected"); again := FALSE
                   FI;
                   IF again THEN
-                    IF kind = tk comma AND NOT starts declarer (pos + 1) AND kind at (pos + 1) = tk tag THEN advance ELSE again := FALSE FI
+                    IF kind = tk_comma AND NOT starts_declarer (pos + 1) AND kind_at (pos + 1) = tk_tag THEN advance ELSE again := FALSE FI
                   FI
                 OD;
-                IF kind = tk comma THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma THEN advance ELSE more := FALSE FI
               OD;
-              VOID (expect (tk close, ")"))
+              VOID (expect (tk_close, ")"))
             FI;
             s
       END;
 
-    PROC parse union declarer = INT:
-      BEGIN INT u = new node (nk d union, tok, 0, 0); INT last := 0; advance;
-            IF expect (tk open, "(") THEN
+    PROC parse_union_declarer = INT:
+      BEGIN INT u = new_node (nk_d_union, tok, 0, 0); INT last := 0; advance;
+            IF expect (tk_open, "(") THEN
               BOOL more := TRUE;
-              WHILE more DO add child (u, last, parse moid); IF kind = tk comma THEN advance ELSE more := FALSE FI OD;
-              VOID (expect (tk close, ")"))
+              WHILE more DO add_child (u, last, parse_moid); IF kind = tk_comma THEN advance ELSE more := FALSE FI OD;
+              VOID (expect (tk_close, ")"))
             FI;
             u
       END;
 
-    PROC parse proc declarer = INT:   # PROC [( declarers )] moid #
-      BEGIN INT p = new node (nk d proc, tok, 0, 0); INT last := 0; INT count := 0; advance;
-            IF kind = tk open THEN
+    PROC parse_proc_declarer = INT:   # PROC [( declarers )] moid #
+      BEGIN INT p = new_node (nk_d_proc, tok, 0, 0); INT last := 0; INT count := 0; advance;
+            IF kind = tk_open THEN
               advance;
               BOOL more := TRUE;
-              WHILE more DO add child (p, last, parse declarer); count +:= 1; IF kind = tk comma THEN advance ELSE more := FALSE FI OD;
-              VOID (expect (tk close, ")"))
+              WHILE more DO add_child (p, last, parse_declarer); count +:= 1; IF kind = tk_comma THEN advance ELSE more := FALSE FI OD;
+              VOID (expect (tk_close, ")"))
             FI;
-            add child (p, last, parse moid);
+            add_child (p, last, parse_moid);
             aux OF nodes[p] := count;
             p
       END;
 
     # ---- declarations ---- #
-    PROC starts declaration = INT:   # 0 no, 1 yes #
+    PROC starts_declaration = INT:   # 0 no, 1 yes #
       BEGIN INT k = kind;
-            IF k = tk mode OR k = tk prio OR k = tk op OR k = tk pub THEN 1
-            ELIF k = tk pure AND kind at (pos + 1) = tk op THEN 1
-            ELIF k = tk pure AND kind at (pos + 1) = tk proc AND kind at (pos + 2) = tk tag THEN 1
-            ELIF k = tk proc AND kind at (pos + 1) = tk tag THEN 1
-            ELIF k = tk loc OR k = tk heap THEN
-              IF kind at (pos + 1) = tk proc AND kind at (pos + 2) = tk tag THEN 1
-              ELSE INT e = skip declarer (pos + 1); (e /= 0 AND kind at (e) = tk tag | 1 | 0)
+            IF k = tk_mode OR k = tk_prio OR k = tk_op OR k = tk_pub THEN 1
+            ELIF k = tk_pure AND kind_at (pos + 1) = tk_op THEN 1
+            ELIF k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag THEN 1
+            ELIF k = tk_proc AND kind_at (pos + 1) = tk_tag THEN 1
+            ELIF k = tk_loc OR k = tk_heap THEN
+              IF kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag THEN 1
+              ELSE INT e = skip_declarer (pos + 1); (e /= 0 AND kind_at (e) = tk_tag | 1 | 0)
               FI
-            ELIF starts declarer (pos) THEN
-              INT e = skip declarer (pos); (e /= 0 AND kind at (e) = tk tag | 1 | 0)
+            ELIF starts_declarer (pos) THEN
+              INT e = skip_declarer (pos); (e /= 0 AND kind_at (e) = tk_tag | 1 | 0)
             ELSE 0
             FI
       END;
 
-    PROC starts declaration at = (INT p) INT:
-      BEGIN INT saved = pos; pos := p; INT r = starts declaration; pos := saved; r END;
+    PROC starts_declaration_at = (INT p) INT:
+      BEGIN INT saved = pos; pos := p; INT r = starts_declaration; pos := saved; r END;
 
     # a declaration, or several joined by commas (RR 4.1.1: INT i, REAL x, OP + = ...) #
-    PROC parse declaration = INT:   # yields nk declaration group #
-      BEGIN INT g = new node (nk declaration group, tok, 0, 0); INT last := 0;
+    PROC parse_declaration = INT:   # yields nk declaration group #
+      BEGIN INT g = new_node (nk_declaration_group, tok, 0, 0); INT last := 0;
             BOOL more := TRUE;
             WHILE more DO
-              parse one declaration (g, last);
-              IF kind = tk comma AND starts declaration at (pos + 1) = 1 THEN advance ELSE more := FALSE FI
+              parse_one_declaration (g, last);
+              IF kind = tk_comma AND starts_declaration_at (pos + 1) = 1 THEN advance ELSE more := FALSE FI
             OD;
             g
       END;
 
-    PROC parse one declaration = (INT g, REF INT last) VOID:
-      BEGIN IF kind = tk pub THEN aux OF nodes[g] := 1; advance FI;
-            INT gen := gen none;
-            IF kind = tk loc THEN gen := gen loc; advance ELIF kind = tk heap THEN gen := gen heap; advance FI;
+    PROC parse_one_declaration = (INT g, REF INT last) VOID:
+      BEGIN IF kind = tk_pub THEN aux OF nodes[g] := 1; advance FI;
+            INT gen := gen_none;
+            IF kind = tk_loc THEN gen := gen_loc; advance ELIF kind = tk_heap THEN gen := gen_heap; advance FI;
             INT k = kind;
-            IF k = tk mode THEN
+            IF k = tk_mode THEN
               advance; BOOL more := TRUE;
               WHILE more DO
-                INT d = new node (nk mode decl, tok, sym, 0); INT dl := 0;
-                IF kind = tk bold tag THEN advance ELSE error (pos, "E-SYN-14", "mode indication expected") FI;
-                VOID (expect (tk equals, "="));
-                add child (d, dl, parse declarer); add child (g, last, d);
-                IF kind = tk comma AND kind at (pos + 1) = tk bold tag THEN advance ELSE more := FALSE FI
+                INT d = new_node (nk_mode_decl, tok, sym, 0); INT dl := 0;
+                IF kind = tk_bold_tag THEN advance ELSE error (pos, "E-SYN-14", "mode indication expected") FI;
+                VOID (expect (tk_equals, "="));
+                add_child (d, dl, parse_declarer); add_child (g, last, d);
+                IF kind = tk_comma AND kind_at (pos + 1) = tk_bold_tag THEN advance ELSE more := FALSE FI
               OD
-            ELIF k = tk prio THEN
+            ELIF k = tk_prio THEN
               advance; BOOL more := TRUE;
               WHILE more DO
-                INT d = new node (nk prio decl, tok, sym, 0);
-                IF kind = tk operator OR kind = tk bold tag OR kind = tk equals THEN advance ELSE error (pos, "E-SYN-15", "operator expected") FI;
-                VOID (expect (tk equals, "="));
-                IF kind = tk int denotation THEN aux OF nodes[d] := ABS symbols[sym][1] - ABS "0"; advance
+                INT d = new_node (nk_prio_decl, tok, sym, 0);
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELSE error (pos, "E-SYN-15", "operator expected") FI;
+                VOID (expect (tk_equals, "="));
+                IF kind = tk_int_denotation THEN aux OF nodes[d] := ABS symbols[sym][1] - ABS "0"; advance
                 ELSE error (pos, "E-SYN-16", "priority digit expected")
                 FI;
-                add child (g, last, d);
-                IF kind = tk comma AND is operator token at (pos + 1) THEN advance ELSE more := FALSE FI
+                add_child (g, last, d);
+                IF kind = tk_comma AND is_operator_token_at (pos + 1) THEN advance ELSE more := FALSE FI
               OD
-            ELIF k = tk op OR (k = tk pure AND kind at (pos + 1) = tk op) THEN
-              BOOL pure = k = tk pure; IF pure THEN advance FI; advance;
+            ELIF k = tk_op OR (k = tk_pure AND kind_at (pos + 1) = tk_op) THEN
+              BOOL pure = k = tk_pure; IF pure THEN advance FI; advance;
               INT plan := 0;
-              IF kind = tk open THEN   # operation declaration with a plan: OP (modes) moid op = unit #
-                plan := new node (nk d proc, tok, (pure | 1 | 0), 0); INT pl := 0; INT count := 0; advance;
+              IF kind = tk_open THEN   # operation declaration with a plan: OP (modes) moid op = unit #
+                plan := new_node (nk_d_proc, tok, (pure | 1 | 0), 0); INT pl := 0; INT count := 0; advance;
                 BOOL more := TRUE;
-                WHILE more DO add child (plan, pl, parse declarer); count +:= 1; IF kind = tk comma THEN advance ELSE more := FALSE FI OD;
-                VOID (expect (tk close, ")")); add child (plan, pl, parse moid); aux OF nodes[plan] := count
+                WHILE more DO add_child (plan, pl, parse_declarer); count +:= 1; IF kind = tk_comma THEN advance ELSE more := FALSE FI OD;
+                VOID (expect (tk_close, ")")); add_child (plan, pl, parse_moid); aux OF nodes[plan] := count
               FI;
               BOOL more := TRUE;
               WHILE more DO
-                INT d = new node (nk op decl, tok, sym, (pure | 1 | 0)); INT dl := 0;
-                IF kind = tk operator OR kind = tk bold tag OR kind = tk equals THEN advance ELSE error (pos, "E-SYN-15", "operator expected") FI;
-                VOID (expect (tk equals, "="));
-                add child (d, dl, parse unit); add child (d, dl, (plan = 0 | omitted | plan)); add child (g, last, d);
-                IF kind = tk comma AND is operator token at (pos + 1) THEN advance ELSE more := FALSE FI
+                INT d = new_node (nk_op_decl, tok, sym, (pure | 1 | 0)); INT dl := 0;
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELSE error (pos, "E-SYN-15", "operator expected") FI;
+                VOID (expect (tk_equals, "="));
+                add_child (d, dl, parse_unit); add_child (d, dl, (plan = 0 | omitted | plan)); add_child (g, last, d);
+                IF kind = tk_comma AND is_operator_token_at (pos + 1) THEN advance ELSE more := FALSE FI
               OD
-            ELIF (k = tk proc AND kind at (pos + 1) = tk tag) OR (k = tk pure AND kind at (pos + 1) = tk proc AND kind at (pos + 2) = tk tag) THEN
+            ELIF (k = tk_proc AND kind_at (pos + 1) = tk_tag) OR (k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag) THEN
               # PROC f = ..., g := ...; PURE PROC f = ... qualifies its routine text (aux 1 of the identity declaration) #
-              BOOL pure = k = tk pure; IF pure THEN advance FI;
+              BOOL pure = k = tk_pure; IF pure THEN advance FI;
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT t = tok; INT s = sym;
-                IF kind = tk tag THEN advance ELSE error (pos, "E-SYN-17", "procedure identifier expected") FI;
-                IF kind = tk becomes THEN
-                  advance; INT d = new node (nk variable decl, t, s, gen); INT dl := 0;
-                  add child (d, dl, parse unit); add child (d, dl, omitted); add child (g, last, d)
+                IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-17", "procedure identifier expected") FI;
+                IF kind = tk_becomes THEN
+                  advance; INT d = new_node (nk_variable_decl, t, s, gen); INT dl := 0;
+                  add_child (d, dl, parse_unit); add_child (d, dl, omitted); add_child (g, last, d)
                 ELSE
-                  VOID (expect (tk equals, "=")); INT d = new node (nk identity decl, t, s, (pure | 1 | 0)); INT dl := 0;
-                  add child (d, dl, parse unit); add child (d, dl, omitted); add child (g, last, d)
+                  VOID (expect (tk_equals, "=")); INT d = new_node (nk_identity_decl, t, s, (pure | 1 | 0)); INT dl := 0;
+                  add_child (d, dl, parse_unit); add_child (d, dl, omitted); add_child (g, last, d)
                 FI;
-                IF kind = tk comma AND kind at (pos + 1) = tk tag THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma AND kind_at (pos + 1) = tk_tag THEN advance ELSE more := FALSE FI
               OD
             ELSE   # declarer id (= unit | := unit | ) , ... #
-              INT decl = parse declarer; BOOL more := TRUE;
+              INT decl = parse_declarer; BOOL more := TRUE;
               WHILE more DO
                 INT t = tok; INT s = sym;
-                IF kind = tk tag THEN advance ELSE error (pos, "E-SYN-18", "identifier expected in declaration") FI;
-                IF kind = tk equals THEN
-                  advance; INT d = new node (nk identity decl, t, s, 0); INT dl := 0;
-                  add child (d, dl, parse unit); add child (d, dl, decl); add child (g, last, d)
+                IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-18", "identifier expected in declaration") FI;
+                IF kind = tk_equals THEN
+                  advance; INT d = new_node (nk_identity_decl, t, s, 0); INT dl := 0;
+                  add_child (d, dl, parse_unit); add_child (d, dl, decl); add_child (g, last, d)
                 ELSE
-                  INT d = new node (nk variable decl, t, s, gen); INT dl := 0;
-                  IF kind = tk becomes THEN advance; add child (d, dl, parse unit) ELSE add child (d, dl, omitted) FI;
-                  add child (d, dl, decl); add child (g, last, d)
+                  INT d = new_node (nk_variable_decl, t, s, gen); INT dl := 0;
+                  IF kind = tk_becomes THEN advance; add_child (d, dl, parse_unit) ELSE add_child (d, dl, omitted) FI;
+                  add_child (d, dl, decl); add_child (g, last, d)
                 FI;
-                IF kind = tk comma AND kind at (pos + 1) = tk tag THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma AND kind_at (pos + 1) = tk_tag THEN advance ELSE more := FALSE FI
               OD
             FI
       END;
@@ -450,37 +450,37 @@ DEF
       BEGIN BOOL stop := FALSE;
             WHILE NOT stop DO
               INT k = kind;
-              IF is separator kind (k) OR is closer kind (k) THEN stop := TRUE
-              ELIF match[tok] /= 0 THEN (pos of[match[tok]] > pos | pos := pos of[match[tok]] + 1 | advance)
+              IF is_separator_kind (k) OR is_closer_kind (k) THEN stop := TRUE
+              ELIF match[tok] /= 0 THEN (pos_of[match[tok]] > pos | pos := pos_of[match[tok]] + 1 | advance)
               ELSE advance
               FI
             OD
       END;
 
-    PROC parse serial = INT:
-      BEGIN INT s = new node (nk serial, tok, 0, 0); INT last := 0; INT flags := 0;
-            BOOL more := NOT is closer kind (kind);
+    PROC parse_serial = INT:
+      BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0;
+            BOOL more := NOT is_closer_kind (kind);
             WHILE more DO
               # labels #
-              WHILE kind = tk tag AND kind at (pos + 1) = tk colon DO
-                add child (s, last, new node (nk label, tok, sym, 0)); advance; advance; set bit (flags, 2)
+              WHILE kind = tk_tag AND kind_at (pos + 1) = tk_colon DO
+                add_child (s, last, new_node (nk_label, tok, sym, 0)); advance; advance; set_bit (flags, 2)
               OD;
-              IF is closer kind (kind) THEN more := FALSE   # a label may end the clause? no: unit expected #
+              IF is_closer_kind (kind) THEN more := FALSE   # a label may end the clause? no: unit expected #
               ELSE
                 INT before = pos;
-                IF starts declaration = 1 THEN add child (s, last, parse declaration); set bit (flags, 2)
-                ELSE add child (s, last, parse unit)
+                IF starts_declaration = 1 THEN add_child (s, last, parse_declaration); set_bit (flags, 2)
+                ELSE add_child (s, last, parse_unit)
                 FI;
-                IF pos = before THEN error (pos, "E-SYN-19", "cannot parse " + kind name[kind]); advance FI;
+                IF pos = before THEN error (pos, "E-SYN-19", "cannot parse " + kind_name[kind]); advance FI;
                 INT k = kind;
-                IF k = tk semicolon THEN advance; set bit (flags, 2)
-                ELIF k = tk comma THEN advance; set bit (flags, 1)
-                ELIF k = tk exit THEN advance; add child (s, last, new node (nk completer, tok, 0, 0)); set bit (flags, 2)
-                ELIF is closer kind (k) OR k = tk do THEN more := FALSE
-                ELSE error (pos, "E-SYN-20", "unexpected " + kind name[k] + " after a unit"); recover;
-                     IF is separator kind (kind) THEN advance ELSE more := FALSE FI
+                IF k = tk_semicolon THEN advance; set_bit (flags, 2)
+                ELIF k = tk_comma THEN advance; set_bit (flags, 1)
+                ELIF k = tk_exit THEN advance; add_child (s, last, new_node (nk_completer, tok, 0, 0)); set_bit (flags, 2)
+                ELIF is_closer_kind (k) OR k = tk_do THEN more := FALSE
+                ELSE error (pos, "E-SYN-20", "unexpected " + kind_name[k] + " after a unit"); recover;
+                     IF is_separator_kind (kind) THEN advance ELSE more := FALSE FI
                 FI;
-                IF more AND is closer kind (kind) THEN more := FALSE FI
+                IF more AND is_closer_kind (kind) THEN more := FALSE FI
               FI
             OD;
             aux OF nodes[s] := flags;
@@ -488,284 +488,284 @@ DEF
       END;
 
     # a parenthesised or BEGIN..END clause: closed, collateral or vacuum #
-    PROC wrap closed = (INT s, INT t, INT coll) INT:
-      IF has bit (aux OF nodes[s], 1) AND coll = coll plain AND NOT has bit (aux OF nodes[s], 2) THEN
-        kind OF nodes[s] := nk collateral; aux OF nodes[s] := coll plain; s
-      ELIF coll /= coll plain THEN kind OF nodes[s] := nk collateral; aux OF nodes[s] := coll; s
-      ELSE INT c = new node (nk closed, t, 0, 0); INT l := 0; add child (c, l, s); c
+    PROC wrap_closed = (INT s, INT t, INT coll) INT:
+      IF has_bit (aux OF nodes[s], 1) AND coll = coll_plain AND NOT has_bit (aux OF nodes[s], 2) THEN
+        kind OF nodes[s] := nk_collateral; aux OF nodes[s] := coll_plain; s
+      ELIF coll /= coll_plain THEN kind OF nodes[s] := nk_collateral; aux OF nodes[s] := coll; s
+      ELSE INT c = new_node (nk_closed, t, 0, 0); INT l := 0; add_child (c, l, s); c
       FI;
 
     # conformity alternatives: ( declarer [id] ) : unit #
-    PROC starts conformity alternative = BOOL:
-      IF kind = tk open THEN
-        INT e = skip moid (pos + 1);
+    PROC starts_conformity_alternative = BOOL:
+      IF kind = tk_open THEN
+        INT e = skip_moid (pos + 1);
         IF e = 0 THEN FALSE
-        ELSE INT q = (kind at (e) = tk tag | e + 1 | e);
-             kind at (q) = tk close AND kind at (q + 1) = tk colon
+        ELSE INT q = (kind_at (e) = tk_tag | e + 1 | e);
+             kind_at (q) = tk_close AND kind_at (q + 1) = tk_colon
         FI
       ELSE FALSE
       FI;
-    PROC parse conformity alternatives = INT:   # nk serial of nk conf alt #
-      BEGIN INT s = new node (nk serial, tok, 0, serial commas); INT last := 0; BOOL more := TRUE;
+    PROC parse_conformity_alternatives = INT:   # nk serial of nk conf alt #
+      BEGIN INT s = new_node (nk_serial, tok, 0, serial_commas); INT last := 0; BOOL more := TRUE;
             WHILE more DO
-              INT a = new node (nk conf alt, tok, 0, 0); INT al := 0;
-              VOID (expect (tk open, "(")); add child (a, al, parse declarer);
-              IF kind = tk tag THEN sym OF nodes[a] := sym; advance FI;
-              VOID (expect (tk close, ")")); VOID (expect (tk colon, ":"));
-              add child (a, al, parse unit); add child (s, last, a);
-              IF kind = tk comma THEN advance ELSE more := FALSE FI
+              INT a = new_node (nk_conf_alt, tok, 0, 0); INT al := 0;
+              VOID (expect (tk_open, "(")); add_child (a, al, parse_declarer);
+              IF kind = tk_tag THEN sym OF nodes[a] := sym; advance FI;
+              VOID (expect (tk_close, ")")); VOID (expect (tk_colon, ":"));
+              add_child (a, al, parse_unit); add_child (s, last, a);
+              IF kind = tk_comma THEN advance ELSE more := FALSE FI
             OD;
             s
       END;
-    PROC parse part = INT: (starts conformity alternative | parse conformity alternatives | parse serial);
+    PROC parse_part = INT: (starts_conformity_alternative | parse_conformity_alternatives | parse_serial);
 
     # IF .. THEN .. [ELIF ..] [ELSE ..] FI and CASE .. IN .. [OUSE ..] [OUT ..] ESAC #
-    PROC parse bold choice = (INT kind of clause) INT:   # at IF / CASE / ELIF / OUSE #
+    PROC parse_bold_choice = (INT kind_of_clause) INT:   # at IF / CASE / ELIF / OUSE #
       BEGIN INT t = tok; advance;
-            INT c = new node (nk choice, t, 0, kind of clause); INT last := 0;
-            add child (c, last, parse serial);
-            IF kind of clause = choice conditional THEN VOID (expect (tk then, "THEN")) ELSE VOID (expect (tk in, "IN")) FI;
-            INT part = parse part;
-            IF kind OF nodes[part] = nk serial AND first OF nodes[part] /= 0 THEN
-              IF kind OF nodes[first OF nodes[part]] = nk conf alt THEN aux OF nodes[c] := choice conformity FI
+            INT c = new_node (nk_choice, t, 0, kind_of_clause); INT last := 0;
+            add_child (c, last, parse_serial);
+            IF kind_of_clause = choice_conditional THEN VOID (expect (tk_then, "THEN")) ELSE VOID (expect (tk_in, "IN")) FI;
+            INT part = parse_part;
+            IF kind OF nodes[part] = nk_serial AND first OF nodes[part] /= 0 THEN
+              IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity FI
             FI;
-            add child (c, last, part);
-            IF kind = tk elif OR kind = tk ouse THEN add child (c, last, parse bold choice (kind of clause)); # the nested clause consumes the FI/ESAC #
+            add_child (c, last, part);
+            IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause)); # the nested clause consumes the FI/ESAC #
             ELSE
-              IF kind = tk else OR kind = tk out THEN advance; add child (c, last, parse serial) FI;
-              IF kind of clause = choice conditional THEN VOID (expect (tk fi, "FI")) ELSE VOID (expect (tk esac, "ESAC")) FI
+              IF kind = tk_else OR kind = tk_out THEN advance; add_child (c, last, parse_serial) FI;
+              IF kind_of_clause = choice_conditional THEN VOID (expect (tk_fi, "FI")) ELSE VOID (expect (tk_esac, "ESAC")) FI
             FI;
             c
       END;
 
     # ( enquiry | part | part ) brief forms, including |: chains #
-    PROC parse brief choice = (INT t, INT enquiry) INT:   # at the first | #
-      BEGIN INT c = new node (nk choice, t, 0, choice brief); INT last := 0;
-            add child (c, last, enquiry);
-            VOID (expect (tk bar, "|"));
-            INT part = parse part;
-            IF kind OF nodes[part] = nk serial AND first OF nodes[part] /= 0 THEN
-              IF kind OF nodes[first OF nodes[part]] = nk conf alt THEN aux OF nodes[c] := choice conformity
-              ELIF has bit (aux OF nodes[part], 1) THEN aux OF nodes[c] := choice case
+    PROC parse_brief_choice = (INT t, INT enquiry) INT:   # at the first | #
+      BEGIN INT c = new_node (nk_choice, t, 0, choice_brief); INT last := 0;
+            add_child (c, last, enquiry);
+            VOID (expect (tk_bar, "|"));
+            INT part = parse_part;
+            IF kind OF nodes[part] = nk_serial AND first OF nodes[part] /= 0 THEN
+              IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity
+              ELIF has_bit (aux OF nodes[part], 1) THEN aux OF nodes[c] := choice_case
               FI
             FI;
-            add child (c, last, part);
-            IF kind = tk bar colon THEN
-              advance; INT e2 = parse serial;
-              add child (c, last, parse brief choice (tok, e2))   # nested clause consumes the ) #
+            add_child (c, last, part);
+            IF kind = tk_bar_colon THEN
+              advance; INT e2 = parse_serial;
+              add_child (c, last, parse_brief_choice (tok, e2))   # nested clause consumes the ) #
             ELSE
-              IF kind = tk bar THEN advance; add child (c, last, parse part) FI;
-              VOID (expect (tk close, ")"))
+              IF kind = tk_bar THEN advance; add_child (c, last, parse_part) FI;
+              VOID (expect (tk_close, ")"))
             FI;
             c
       END;
 
-    PROC parse parenthesised = INT:   # at ( #
+    PROC parse_parenthesised = INT:   # at ( #
       BEGIN INT t = tok; advance;
-            IF kind = tk close THEN advance; new node (nk vacuum, t, 0, 0)
-            ELSE INT s = parse serial;
-                 IF kind = tk bar THEN parse brief choice (t, s)
-                 ELSE VOID (expect (tk close, ")")); wrap closed (s, t, coll plain)
+            IF kind = tk_close THEN advance; new_node (nk_vacuum, t, 0, 0)
+            ELSE INT s = parse_serial;
+                 IF kind = tk_bar THEN parse_brief_choice (t, s)
+                 ELSE VOID (expect (tk_close, ")")); wrap_closed (s, t, coll_plain)
                  FI
             FI
       END;
 
-    PROC parse loop = (BOOL dpar) INT:
-      BEGIN INT t = tok; INT l = new node (nk loop, t, 0, (dpar | 1 | 0)); INT last := 0;
-            IF kind = tk for THEN advance; sym OF nodes[l] := sym; VOID (expect (tk tag, "loop identifier")) FI;
-            IF kind = tk from THEN advance; add child (l, last, parse unit) ELSE add child (l, last, omitted) FI;
-            IF kind = tk by THEN advance; add child (l, last, parse unit) ELSE add child (l, last, omitted) FI;
-            IF kind = tk to THEN advance; add child (l, last, parse unit) ELSE add child (l, last, omitted) FI;
-            IF kind = tk while THEN advance; add child (l, last, parse serial) ELSE add child (l, last, omitted) FI;
-            VOID (expect (tk do, "DO"));
-            add child (l, last, parse serial);
-            VOID (expect (tk od, "OD"));
+    PROC parse_loop = (BOOL dpar) INT:
+      BEGIN INT t = tok; INT l = new_node (nk_loop, t, 0, (dpar | 1 | 0)); INT last := 0;
+            IF kind = tk_for THEN advance; sym OF nodes[l] := sym; VOID (expect (tk_tag, "loop identifier")) FI;
+            IF kind = tk_from THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
+            IF kind = tk_by THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
+            IF kind = tk_to THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
+            IF kind = tk_while THEN advance; add_child (l, last, parse_serial) ELSE add_child (l, last, omitted) FI;
+            VOID (expect (tk_do, "DO"));
+            add_child (l, last, parse_serial);
+            VOID (expect (tk_od, "OD"));
             l
       END;
 
-    PROC parse access = INT:   # ACCESS A, B clause #
-      BEGIN INT a = new node (nk access, tok, 0, 0); INT last := 0; advance;
+    PROC parse_access = INT:   # ACCESS A, B clause #
+      BEGIN INT a = new_node (nk_access, tok, 0, 0); INT last := 0; advance;
             BOOL more := TRUE;
             WHILE more DO
-              BOOL pub = kind = tk pub; IF pub THEN advance FI;
-              IF kind = tk bold tag THEN add child (a, last, new node (nk module name, tok, sym, (pub | 1 | 0))); advance
+              BOOL pub = kind = tk_pub; IF pub THEN advance FI;
+              IF kind = tk_bold_tag THEN add_child (a, last, new_node (nk_module_name, tok, sym, (pub | 1 | 0))); advance
               ELSE error (pos, "E-SYN-21", "module indication expected"); more := FALSE
               FI;
-              IF kind = tk comma THEN advance ELSE more := FALSE FI
+              IF kind = tk_comma THEN advance ELSE more := FALSE FI
             OD;
-            add child (a, last, parse enclosed);
+            add_child (a, last, parse_enclosed);
             a
       END;
 
-    PROC parse enclosed = INT:
+    PROC parse_enclosed = INT:
       BEGIN INT k = kind; INT t = tok;
-            IF k = tk open THEN parse parenthesised
-            ELIF k = tk begin THEN advance; INT s = parse serial; VOID (expect (tk end, "END")); wrap closed (s, t, coll plain)
-            ELIF k = tk if THEN parse bold choice (choice conditional)
-            ELIF k = tk case THEN parse bold choice (choice case)
-            ELIF k = tk par OR k = tk dpar THEN
-              INT coll = (k = tk par | coll par | coll dpar); advance;
-              IF k = tk dpar AND kind = tk for THEN parse loop (TRUE)
-              ELIF kind = tk open THEN advance; INT s = parse serial; VOID (expect (tk close, ")")); wrap closed (s, t, coll)
-              ELIF kind = tk begin THEN advance; INT s = parse serial; VOID (expect (tk end, "END")); wrap closed (s, t, coll)
+            IF k = tk_open THEN parse_parenthesised
+            ELIF k = tk_begin THEN advance; INT s = parse_serial; VOID (expect (tk_end, "END")); wrap_closed (s, t, coll_plain)
+            ELIF k = tk_if THEN parse_bold_choice (choice_conditional)
+            ELIF k = tk_case THEN parse_bold_choice (choice_case)
+            ELIF k = tk_par OR k = tk_dpar THEN
+              INT coll = (k = tk_par | coll_par | coll_dpar); advance;
+              IF k = tk_dpar AND kind = tk_for THEN parse_loop (TRUE)
+              ELIF kind = tk_open THEN advance; INT s = parse_serial; VOID (expect (tk_close, ")")); wrap_closed (s, t, coll)
+              ELIF kind = tk_begin THEN advance; INT s = parse_serial; VOID (expect (tk_end, "END")); wrap_closed (s, t, coll)
               ELSE error (pos, "E-SYN-22", "collateral clause expected after PAR"); omitted
               FI
-            ELIF k = tk for OR k = tk from OR k = tk by OR k = tk to OR k = tk while OR k = tk do THEN parse loop (FALSE)
-            ELIF k = tk access THEN parse access
-            ELSE error (pos, "E-SYN-23", "enclosed clause expected but found " + kind name[k]); omitted
+            ELIF k = tk_for OR k = tk_from OR k = tk_by OR k = tk_to OR k = tk_while OR k = tk_do THEN parse_loop (FALSE)
+            ELIF k = tk_access THEN parse_access
+            ELSE error (pos, "E-SYN-23", "enclosed clause expected but found " + kind_name[k]); omitted
             FI
       END;
 
     # ---- units ---- #
     # the units of a format text belong to a dynamic replicator (1), a width specification (2) or a format
       pattern (3): the letter before them tells; the format node's sym is the canonical text the lexer made #
-    PROC fmt unit kind = (INT item) INT:
+    PROC fmt_unit_kind = (INT item) INT:
       IF item = 0 THEN 0
       ELSE INT s = sym OF nodes[item];
-           IF kind OF nodes[item] /= nk fmt item OR s = 0 THEN 0
+           IF kind OF nodes[item] /= nk_fmt_item OR s = 0 THEN 0
            ELSE STRING letter = symbols[s]; (letter = "n" | 1 |: letter = "g" | 2 |: letter = "f" | 3 | 0)
            FI
       FI;
-    PROC parse format = INT:   # at $ #
-      BEGIN INT f = new node (nk format, tok, 0, 0); INT last := 0; advance;
-            WHILE kind /= tk fmt close AND kind /= tk eof DO
-              IF kind = tk fmt unit open THEN
-                INT u = new node (nk fmt unit, tok, 0, fmt unit kind (last)); INT ul := 0; advance;
-                WHILE kind /= tk fmt unit close AND kind /= tk eof DO
-                  add child (u, ul, parse unit);
-                  IF kind = tk comma THEN advance ELIF kind /= tk fmt unit close THEN error (pos, "E-SYN-24", "unexpected " + kind name[kind] + " in format"); advance FI
+    PROC parse_format = INT:   # at $ #
+      BEGIN INT f = new_node (nk_format, tok, 0, 0); INT last := 0; advance;
+            WHILE kind /= tk_fmt_close AND kind /= tk_eof DO
+              IF kind = tk_fmt_unit_open THEN
+                INT u = new_node (nk_fmt_unit, tok, 0, fmt_unit_kind (last)); INT ul := 0; advance;
+                WHILE kind /= tk_fmt_unit_close AND kind /= tk_eof DO
+                  add_child (u, ul, parse_unit);
+                  IF kind = tk_comma THEN advance ELIF kind /= tk_fmt_unit_close THEN error (pos, "E-SYN-24", "unexpected " + kind_name[kind] + " in format"); advance FI
                 OD;
-                VOID (expect (tk fmt unit close, ")"));
-                add child (f, last, u)
-              ELSE add child (f, last, new node (nk fmt item, tok, sym, kind)); advance
+                VOID (expect (tk_fmt_unit_close, ")"));
+                add_child (f, last, u)
+              ELSE add_child (f, last, new_node (nk_fmt_item, tok, sym, kind)); advance
               FI
             OD;
-            IF kind = tk fmt close THEN sym OF nodes[f] := sym at (pos) FI;
-            VOID (expect (tk fmt close, "$"));
+            IF kind = tk_fmt_close THEN sym OF nodes[f] := sym_at (pos) FI;
+            VOID (expect (tk_fmt_close, "$"));
             f
       END;
 
-    PROC parse application = (INT primary) INT:   # at ( or [ #
-      BEGIN INT a = new node (nk apply, tok, (kind = tk sub | 1 | 0), 0); INT last := 0; INT count := 0;
-            INT closer = (kind = tk sub | tk bus | tk close); advance;
-            add child (a, last, primary);
+    PROC parse_application = (INT primary) INT:   # at ( or [ #
+      BEGIN INT a = new_node (nk_apply, tok, (kind = tk_sub | 1 | 0), 0); INT last := 0; INT count := 0;
+            INT closer = (kind = tk_sub | tk_bus | tk_close); advance;
+            add_child (a, last, primary);
             BOOL more := kind /= closer;
             WHILE more DO
               INT lower := 0;
-              IF kind = tk comma OR kind = closer THEN
-                INT tr = new node (nk trimmer, tok, 0, 0); INT tl := 0;
-                add child (tr, tl, omitted); add child (tr, tl, omitted); add child (tr, tl, omitted); add child (a, last, tr)
+              IF kind = tk_comma OR kind = closer THEN
+                INT tr = new_node (nk_trimmer, tok, 0, 0); INT tl := 0;
+                add_child (tr, tl, omitted); add_child (tr, tl, omitted); add_child (tr, tl, omitted); add_child (a, last, tr)
               ELSE
-              IF kind /= tk colon AND kind /= tk at THEN lower := parse unit FI;
-              IF kind = tk colon OR kind = tk at THEN
-                INT tr = new node (nk trimmer, tok, 0, 0); INT tl := 0; INT flags := (lower /= 0 | 1 | 0);
-                add child (tr, tl, (lower = 0 | omitted | lower));
-                IF kind = tk colon THEN
-                  advance; set bit (flags, 8);   # a colon: the bounds are renumbered from 1 unless @ says otherwise #
-                  IF kind /= tk comma AND kind /= closer AND kind /= tk at THEN add child (tr, tl, parse unit); set bit (flags, 2) ELSE add child (tr, tl, omitted) FI
-                ELSE add child (tr, tl, omitted)
+              IF kind /= tk_colon AND kind /= tk_at THEN lower := parse_unit FI;
+              IF kind = tk_colon OR kind = tk_at THEN
+                INT tr = new_node (nk_trimmer, tok, 0, 0); INT tl := 0; INT flags := (lower /= 0 | 1 | 0);
+                add_child (tr, tl, (lower = 0 | omitted | lower));
+                IF kind = tk_colon THEN
+                  advance; set_bit (flags, 8);   # a colon: the bounds are renumbered from 1 unless @ says otherwise #
+                  IF kind /= tk_comma AND kind /= closer AND kind /= tk_at THEN add_child (tr, tl, parse_unit); set_bit (flags, 2) ELSE add_child (tr, tl, omitted) FI
+                ELSE add_child (tr, tl, omitted)
                 FI;
-                IF kind = tk at THEN advance; add child (tr, tl, parse unit); set bit (flags, 4) ELSE add child (tr, tl, omitted) FI;
-                aux OF nodes[tr] := flags; add child (a, last, tr)
-              ELSE add child (a, last, lower)
+                IF kind = tk_at THEN advance; add_child (tr, tl, parse_unit); set_bit (flags, 4) ELSE add_child (tr, tl, omitted) FI;
+                aux OF nodes[tr] := flags; add_child (a, last, tr)
+              ELSE add_child (a, last, lower)
               FI
               FI;
               count +:= 1;
-              IF kind = tk comma THEN advance ELSE more := FALSE FI
+              IF kind = tk_comma THEN advance ELSE more := FALSE FI
             OD;
-            IF closer = tk bus THEN VOID (expect (tk bus, "]")) ELSE VOID (expect (tk close, ")")) FI;
+            IF closer = tk_bus THEN VOID (expect (tk_bus, "]")) ELSE VOID (expect (tk_close, ")")) FI;
             aux OF nodes[a] := count;
             a
       END;
 
-    PROC parse primary = INT:
+    PROC parse_primary = INT:
       BEGIN INT k = kind; INT t = tok; INT result := 0;
-            IF k = tk int denotation THEN advance; result := new node (nk int den, t, sym at (pos - 1), 0)
-            ELIF k = tk real denotation THEN advance; result := new node (nk real den, t, sym at (pos - 1), 0)
-            ELIF k = tk bits denotation THEN advance; result := new node (nk bits den, t, sym at (pos - 1), 0)
-            ELIF k = tk char denotation THEN advance; result := new node (nk char den, t, sym at (pos - 1), 0)
-            ELIF k = tk string denotation THEN advance; result := new node (nk string den, t, sym at (pos - 1), 0)
-            ELIF k = tk true THEN advance; result := new node (nk true, t, 0, 0)
-            ELIF k = tk false THEN advance; result := new node (nk false, t, 0, 0)
-            ELIF k = tk empty THEN advance; result := new node (nk empty, t, 0, 0)
-            ELIF k = tk skip THEN advance; result := new node (nk skip, t, 0, 0)
-            ELIF k = tk nil THEN advance; result := new node (nk nil, t, 0, 0)
-            ELIF (k = tk operator | symbols[sym] = "~" | FALSE) THEN advance; result := new node (nk skip, t, 0, 0)
-            ELIF k = tk tag THEN advance; result := new node (nk identifier, t, sym at (pos - 1), 0)
-            ELIF k = tk fmt open THEN result := parse format
-            ELIF k = tk nest THEN
-              advance; result := new node (nk hole, t, 0, 0); INT hl := 0;
-              IF kind = tk bold tag THEN sym OF nodes[result] := sym; advance ELSE error (pos, "E-SYN-25", "language indication expected after NEST") FI;
-              IF kind = tk string denotation OR kind = tk char denotation THEN add child (result, hl, new node (nk string den, tok, sym, 0)); advance
+            IF k = tk_int_denotation THEN advance; result := new_node (nk_int_den, t, sym_at (pos - 1), 0)
+            ELIF k = tk_real_denotation THEN advance; result := new_node (nk_real_den, t, sym_at (pos - 1), 0)
+            ELIF k = tk_bits_denotation THEN advance; result := new_node (nk_bits_den, t, sym_at (pos - 1), 0)
+            ELIF k = tk_char_denotation THEN advance; result := new_node (nk_char_den, t, sym_at (pos - 1), 0)
+            ELIF k = tk_string_denotation THEN advance; result := new_node (nk_string_den, t, sym_at (pos - 1), 0)
+            ELIF k = tk_true THEN advance; result := new_node (nk_true, t, 0, 0)
+            ELIF k = tk_false THEN advance; result := new_node (nk_false, t, 0, 0)
+            ELIF k = tk_empty THEN advance; result := new_node (nk_empty, t, 0, 0)
+            ELIF k = tk_skip THEN advance; result := new_node (nk_skip, t, 0, 0)
+            ELIF k = tk_nil THEN advance; result := new_node (nk_nil, t, 0, 0)
+            ELIF (k = tk_operator | symbols[sym] = "~" | FALSE) THEN advance; result := new_node (nk_skip, t, 0, 0)
+            ELIF k = tk_tag THEN advance; result := new_node (nk_identifier, t, sym_at (pos - 1), 0)
+            ELIF k = tk_fmt_open THEN result := parse_format
+            ELIF k = tk_nest THEN
+              advance; result := new_node (nk_hole, t, 0, 0); INT hl := 0;
+              IF kind = tk_bold_tag THEN sym OF nodes[result] := sym; advance ELSE error (pos, "E-SYN-25", "language indication expected after NEST") FI;
+              IF kind = tk_string_denotation OR kind = tk_char_denotation THEN add_child (result, hl, new_node (nk_string_den, tok, sym, 0)); advance
               ELSE error (pos, "E-SYN-26", "symbol name expected in hole")
               FI
-            ELIF (k = tk bold tag AND gnu | symbols[sym] = "ASSERT" | FALSE) THEN
+            ELIF (k = tk_bold_tag AND gnu | symbols[sym] = "ASSERT" | FALSE) THEN
               # ga68's ASSERT contract, accepted for the corpora #
-              advance; result := new node (nk assert, t, 0, 0); INT al := 0; add child (result, al, parse enclosed)
-            ELIF is sizety (pos) THEN
+              advance; result := new_node (nk_assert, t, 0, 0); INT al := 0; add_child (result, al, parse_enclosed)
+            ELIF is_sizety (pos) THEN
               # sized denotation or a cast with a sized declarer #
-              INT q = skip sizety (pos); INT kq = kind at (q);
-              IF kq = tk int denotation OR kq = tk real denotation OR kq = tk bits denotation THEN
+              INT q = skip_sizety (pos); INT kq = kind_at (q);
+              IF kq = tk_int_denotation OR kq = tk_real_denotation OR kq = tk_bits_denotation THEN
                 INT size := 0;
-                WHILE is sizety (pos) DO size +:= (kind = tk long | 1 |: kind = tk short | -1 | 1); advance OD;
-                result := new node ((kq = tk int denotation | nk int den |: kq = tk real denotation | nk real den | nk bits den), t, sym, size); advance
-              ELSE result := parse cast
+                WHILE is_sizety (pos) DO size +:= (kind = tk_long | 1 |: kind = tk_short | -1 | 1); advance OD;
+                result := new_node ((kq = tk_int_denotation | nk_int_den |: kq = tk_real_denotation | nk_real_den | nk_bits_den), t, sym, size); advance
+              ELSE result := parse_cast
               FI
-            ELIF starts declarer (pos) THEN result := parse cast
-            ELIF k = tk open OR k = tk begin OR k = tk if OR k = tk case OR k = tk par OR k = tk dpar OR k = tk for OR
-                 k = tk from OR k = tk by OR k = tk to OR k = tk while OR k = tk do OR k = tk access THEN result := parse enclosed
-            ELIF k = tk bold tag THEN
+            ELIF starts_declarer (pos) THEN result := parse_cast
+            ELIF k = tk_open OR k = tk_begin OR k = tk_if OR k = tk_case OR k = tk_par OR k = tk_dpar OR k = tk_for OR
+                 k = tk_from OR k = tk_by OR k = tk_to OR k = tk_while OR k = tk_do OR k = tk_access THEN result := parse_enclosed
+            ELIF k = tk_bold_tag THEN
               error (pos, "E-SYN-27", "indicant " + symbols[sym] + " is not declared as a mode or an operator here");
-              advance; result := new node (nk d indicant, t, sym at (pos - 1), 0);
-              IF kind = tk open THEN INT c = new node (nk cast, t, 0, 0); INT cl := 0; add child (c, cl, result); add child (c, cl, parse enclosed); result := c FI
-            ELSE error (pos, "E-SYN-28", "unit expected but found " + kind name[k]); result := omitted
+              advance; result := new_node (nk_d_indicant, t, sym_at (pos - 1), 0);
+              IF kind = tk_open THEN INT c = new_node (nk_cast, t, 0, 0); INT cl := 0; add_child (c, cl, result); add_child (c, cl, parse_enclosed); result := c FI
+            ELSE error (pos, "E-SYN-28", "unit expected but found " + kind_name[k]); result := omitted
             FI;
-            WHILE kind = tk open OR kind = tk sub DO result := parse application (result) OD;
+            WHILE kind = tk_open OR kind = tk_sub DO result := parse_application (result) OD;
             result
       END;
 
-    PROC parse cast = INT:
-      BEGIN INT t = tok; INT c = new node (nk cast, t, 0, 0); INT cl := 0;
-            add child (c, cl, parse declarer);
-            IF kind = tk open OR kind = tk begin OR kind = tk if OR kind = tk case THEN add child (c, cl, parse enclosed)
-            ELSE error (pos, "E-SYN-29", "enclosed clause expected after the declarer of a cast"); add child (c, cl, omitted)
+    PROC parse_cast = INT:
+      BEGIN INT t = tok; INT c = new_node (nk_cast, t, 0, 0); INT cl := 0;
+            add_child (c, cl, parse_declarer);
+            IF kind = tk_open OR kind = tk_begin OR kind = tk_if OR kind = tk_case THEN add_child (c, cl, parse_enclosed)
+            ELSE error (pos, "E-SYN-29", "enclosed clause expected after the declarer of a cast"); add_child (c, cl, omitted)
             FI;
             c
       END;
 
-    PROC parse secondary = INT:
+    PROC parse_secondary = INT:
       BEGIN INT k = kind; INT t = tok;
-            IF k = tk loc OR k = tk heap THEN
-              advance; INT g = new node (nk generator, t, 0, (k = tk loc | gen loc | gen heap)); INT gl := 0;
-              add child (g, gl, parse declarer); g
-            ELIF k = tk tag AND kind at (pos + 1) = tk of THEN
-              INT s = new node (nk selection, t, sym, 0); INT sl := 0; advance; advance;
-              add child (s, sl, parse secondary); s
-            ELSE parse primary
+            IF k = tk_loc OR k = tk_heap THEN
+              advance; INT g = new_node (nk_generator, t, 0, (k = tk_loc | gen_loc | gen_heap)); INT gl := 0;
+              add_child (g, gl, parse_declarer); g
+            ELIF k = tk_tag AND kind_at (pos + 1) = tk_of THEN
+              INT s = new_node (nk_selection, t, sym, 0); INT sl := 0; advance; advance;
+              add_child (s, sl, parse_secondary); s
+            ELSE parse_primary
             FI
       END;
 
-    PROC parse operand = INT:   # monadic operators then a secondary #
-      IF (kind = tk operator | symbols[sym] = "~" | FALSE) AND
-         (is closer kind (kind at (pos + 1)) OR is separator kind (kind at (pos + 1)) OR kind at (pos + 1) = tk do) THEN
-        INT t = tok; advance; new node (nk skip, t, 0, 0)
-      ELIF is operator at (pos) AND kind /= tk equals THEN
-        INT m = new node (nk monadic, tok, sym, 0); INT ml := 0; advance;
-        add child (m, ml, parse operand); m
-      ELSE parse secondary
+    PROC parse_operand = INT:   # monadic operators then a secondary #
+      IF (kind = tk_operator | symbols[sym] = "~" | FALSE) AND
+         (is_closer_kind (kind_at (pos + 1)) OR is_separator_kind (kind_at (pos + 1)) OR kind_at (pos + 1) = tk_do) THEN
+        INT t = tok; advance; new_node (nk_skip, t, 0, 0)
+      ELIF is_operator_at (pos) AND kind /= tk_equals THEN
+        INT m = new_node (nk_monadic, tok, sym, 0); INT ml := 0; advance;
+        add_child (m, ml, parse_operand); m
+      ELSE parse_secondary
       FI;
 
-    PROC parse formula = (INT min prio) INT:
-      BEGIN INT left := parse operand; BOOL more := TRUE;
+    PROC parse_formula = (INT min_prio) INT:
+      BEGIN INT left := parse_operand; BOOL more := TRUE;
             WHILE more DO
-              IF is operator at (pos) AND kind /= tk await AND kind /= tk snapshot THEN
-                INT prio := prio of (sym, tok);
+              IF is_operator_at (pos) AND kind /= tk_await AND kind /= tk_snapshot THEN
+                INT prio := prio_of (sym, tok);
                 IF prio = 0 THEN
                   error (pos, "E-SYN-30", "no priority is declared for the dyadic operator " + symbols[sym]); prio := 1
                 FI;
-                IF prio >= min prio THEN
-                  INT d = new node (nk dyadic, tok, sym, prio); INT dl := 0; advance;
-                  add child (d, dl, left); add child (d, dl, parse formula (prio + 1)); left := d
+                IF prio >= min_prio THEN
+                  INT d = new_node (nk_dyadic, tok, sym, prio); INT dl := 0; advance;
+                  add_child (d, dl, left); add_child (d, dl, parse_formula (prio + 1)); left := d
                 ELSE more := FALSE
                 FI
               ELSE more := FALSE
@@ -774,87 +774,87 @@ DEF
             left
       END;
 
-    PROC parse tertiary = INT: parse formula (1);
+    PROC parse_tertiary = INT: parse_formula (1);
 
-    PROC parse routine text = INT:
-      BEGIN INT r = new node (nk routine text, tok, 0, 0); INT last := 0; INT count := 0;
-            IF kind = tk open THEN
+    PROC parse_routine_text = INT:
+      BEGIN INT r = new_node (nk_routine_text, tok, 0, 0); INT last := 0; INT count := 0;
+            IF kind = tk_open THEN
               advance; BOOL more := TRUE;
               WHILE more DO
-                INT d = parse declarer; BOOL again := TRUE;
+                INT d = parse_declarer; BOOL again := TRUE;
                 WHILE again DO
-                  IF kind = tk tag THEN
-                    INT p = new node (nk param, tok, sym, 0); INT pl := 0; add child (p, pl, d); add child (r, last, p); advance; count +:= 1
+                  IF kind = tk_tag THEN
+                    INT p = new_node (nk_param, tok, sym, 0); INT pl := 0; add_child (p, pl, d); add_child (r, last, p); advance; count +:= 1
                   ELSE error (pos, "E-SYN-31", "parameter identifier expected"); again := FALSE
                   FI;
                   IF again THEN
-                    IF kind = tk comma AND kind at (pos + 1) = tk tag AND NOT starts declarer (pos + 1) THEN advance ELSE again := FALSE FI
+                    IF kind = tk_comma AND kind_at (pos + 1) = tk_tag AND NOT starts_declarer (pos + 1) THEN advance ELSE again := FALSE FI
                   FI
                 OD;
-                IF kind = tk comma THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma THEN advance ELSE more := FALSE FI
               OD;
-              VOID (expect (tk close, ")"))
+              VOID (expect (tk_close, ")"))
             FI;
             aux OF nodes[r] := count;
-            add child (r, last, parse moid);
-            VOID (expect (tk colon, ":"));
-            add child (r, last, parse unit);
+            add_child (r, last, parse_moid);
+            VOID (expect (tk_colon, ":"));
+            add_child (r, last, parse_unit);
             r
       END;
 
-    PROC parse unit = INT:
+    PROC parse_unit = INT:
       BEGIN INT k = kind; INT t = tok; INT result;
-            IF k = tk goto OR (k = tk go AND kind at (pos + 1) = tk to) THEN
-              advance; IF kind = tk to THEN advance FI;
-              result := new node (nk jump, t, sym, 0);
-              IF kind = tk tag THEN advance ELSE error (pos, "E-SYN-32", "label expected after GOTO") FI
-            ELIF k = tk async THEN
-              advance; result := new node (nk async, t, 0, 0); INT al := 0; add child (result, al, parse enclosed)
-            ELIF looks like routine text (pos) THEN result := parse routine text
+            IF k = tk_goto OR (k = tk_go AND kind_at (pos + 1) = tk_to) THEN
+              advance; IF kind = tk_to THEN advance FI;
+              result := new_node (nk_jump, t, sym, 0);
+              IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-32", "label expected after GOTO") FI
+            ELIF k = tk_async THEN
+              advance; result := new_node (nk_async, t, 0, 0); INT al := 0; add_child (result, al, parse_enclosed)
+            ELIF looks_like_routine_text (pos) THEN result := parse_routine_text
             ELSE
-              result := parse tertiary;
-              IF kind = tk becomes THEN
-                INT a = new node (nk assign, tok, 0, 0); INT al := 0; advance;
-                add child (a, al, result); add child (a, al, parse unit); result := a
-              ELIF kind = tk is OR kind = tk isnt THEN
-                INT r = new node (nk identity relation, tok, 0, (kind = tk is | 1 | 2)); INT rl := 0; advance;
-                add child (r, rl, result); add child (r, rl, parse tertiary); result := r
+              result := parse_tertiary;
+              IF kind = tk_becomes THEN
+                INT a = new_node (nk_assign, tok, 0, 0); INT al := 0; advance;
+                add_child (a, al, result); add_child (a, al, parse_unit); result := a
+              ELIF kind = tk_is OR kind = tk_isnt THEN
+                INT r = new_node (nk_identity_relation, tok, 0, (kind = tk_is | 1 | 2)); INT rl := 0; advance;
+                add_child (r, rl, result); add_child (r, rl, parse_tertiary); result := r
               FI
             FI;
             result
       END;
 
     # ---- packets ---- #
-    PROC parse packet = INT:
-      BEGIN INT p = new node (nk packet, 1, 0, 0); INT last := 0;
-            FOR q TO npragmat DO add child (p, last, new node (nk pragmat, pragmats[q], sym OF toks[pragmats[q]], 0)) OD;
-            IF kind = tk module THEN
-              INT m = new node (nk module def, tok, 0, 0); INT ml := 0; advance;
-              IF kind = tk bold tag THEN sym OF nodes[m] := sym; advance ELSE error (pos, "E-SYN-21", "module indication expected") FI;
-              VOID (expect (tk equals, "="));
-              IF kind = tk access THEN
-                INT a = new node (nk access, tok, 0, 0); INT al := 0; advance; BOOL more := TRUE;
+    PROC parse_packet = INT:
+      BEGIN INT p = new_node (nk_packet, 1, 0, 0); INT last := 0;
+            FOR q TO npragmat DO add_child (p, last, new_node (nk_pragmat, pragmats[q], sym OF toks[pragmats[q]], 0)) OD;
+            IF kind = tk_module THEN
+              INT m = new_node (nk_module_def, tok, 0, 0); INT ml := 0; advance;
+              IF kind = tk_bold_tag THEN sym OF nodes[m] := sym; advance ELSE error (pos, "E-SYN-21", "module indication expected") FI;
+              VOID (expect (tk_equals, "="));
+              IF kind = tk_access THEN
+                INT a = new_node (nk_access, tok, 0, 0); INT al := 0; advance; BOOL more := TRUE;
                 WHILE more DO
-                  BOOL pub = kind = tk pub; IF pub THEN advance FI;
-                  IF kind = tk bold tag THEN add child (a, al, new node (nk module name, tok, sym, (pub | 1 | 0))); advance ELSE more := FALSE FI;
-                  IF kind = tk comma THEN advance ELSE more := FALSE FI
+                  BOOL pub = kind = tk_pub; IF pub THEN advance FI;
+                  IF kind = tk_bold_tag THEN add_child (a, al, new_node (nk_module_name, tok, sym, (pub | 1 | 0))); advance ELSE more := FALSE FI;
+                  IF kind = tk_comma THEN advance ELSE more := FALSE FI
                 OD;
-                add child (m, ml, a)
-              ELSE add child (m, ml, omitted)
+                add_child (m, ml, a)
+              ELSE add_child (m, ml, omitted)
               FI;
-              VOID (expect (tk def, "DEF"));
-              add child (m, ml, parse serial);
-              IF kind = tk postlude THEN advance; add child (m, ml, parse serial) ELSE add child (m, ml, omitted) FI;
-              VOID (expect (tk fed, "FED"));
-              add child (p, last, m)
+              VOID (expect (tk_def, "DEF"));
+              add_child (m, ml, parse_serial);
+              IF kind = tk_postlude THEN advance; add_child (m, ml, parse_serial) ELSE add_child (m, ml, omitted) FI;
+              VOID (expect (tk_fed, "FED"));
+              add_child (p, last, m)
             ELSE
-              add child (p, last, parse serial)
+              add_child (p, last, parse_serial)
             FI;
-            IF kind /= tk eof THEN error (pos, "E-SYN-33", "text after the end of the program: " + kind name[kind]) FI;
+            IF kind /= tk_eof THEN error (pos, "E-SYN-33", "text after the end of the program: " + kind_name[kind]) FI;
             p
       END;
 
-    INT root = parse packet;
+    INT root = parse_packet;
     (nodes[1 : nn], root, diags[1 : ndiag])
   END;
 

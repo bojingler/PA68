@@ -1,12 +1,12 @@
 BEGIN
-  MODE LIST1 = STRUCT (INT v, REF LIST1 next);
-  MODE LIST2 = STRUCT (INT v, REF LIST2 next);        # equivalent to LIST1 #
-  MODE LIST3 = STRUCT (INT w, REF LIST3 next);        # not equivalent: selector differs #
+  MODE List1 = STRUCT (INT v, REF List1 next);
+  MODE List2 = STRUCT (INT v, REF List2 next);        # equivalent to LIST1 #
+  MODE List3 = STRUCT (INT w, REF List3 next);        # not equivalent: selector differs #
   MODE U1 = UNION (INT, REAL, BOOL), U2 = UNION (BOOL, INT, REAL), U3 = UNION (U1, CHAR), U4 = UNION (CHAR, REAL, INT, BOOL);
   MODE S = STRING, S2 = FLEX [1 : 0] CHAR, R = [] CHAR, Z = COMPL, Z2 = STRUCT (REAL re, im);
   MODE PP = PURE PROC (INT) INT, PQ = PROC (INT) INT, FUTI = FUT INT;
   MODE SH = STRUCT (INT a, [] CHAR s, FUT INT f, PURE PROC (REF INT) VOID p), NS = STRUCT (INT a, REF INT r), NS2 = [] PROC INT;
-  MODE AL = LIST1, SEM = SEMA, LB = LONG BITS, LC = LONG COMPL, LLI = LONG LONG INT, SR = SHORT REAL;
-  MODE MULTI = [, ,] REAL, ROWS = [] [] INT;
+  MODE AL = List1, SEM = SEMA, LB = LONG BITS, LC = LONG COMPL, LLI = LONG LONG INT, SR = SHORT REAL;
+  MODE Multi = [, ,] REAL, ROWS = [] [] INT;
   SKIP
 END

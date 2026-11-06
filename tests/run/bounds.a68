@@ -1,5 +1,5 @@
-# actual bounds inside mode declarations and structure declarers (RR 4.4.2, 4.6.2): every generator of
-  such a mode gives its row fields the declared bounds, wherever the field sits #
+COMMENT actual bounds inside mode declarations and structure declarers (RR 4.4.2, 4.6.2): every generator of
+  such a mode gives its row fields the declared bounds, wherever the field sits COMMENT
 BEGIN
   MODE S = STRUCT (STRING text, INT pos, [1 : 4] INT c);
   S x; print (("x", LWB c OF x, UPB c OF x, UPB text OF x, newline));

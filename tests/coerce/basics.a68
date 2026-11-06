@@ -1,6 +1,6 @@
 BEGIN
   INT i := 1; REAL x := 2.5; REF INT ri = i; [] INT row = (1, 2, 3); [1 : 2, 1 : 2] REAL m;
-  MODE PT = STRUCT (REAL x, y); PT p := (1.0, 2.0); REF PT rp = p;
+  MODE Pt = STRUCT (REAL x, y); Pt p := (1.0, 2.0); REF Pt rp = p;
   PROC f = (INT a, REAL b) REAL: a + b;
   PROC g = INT: 7;
   UNION (INT, REAL, [] CHAR) u := 1;

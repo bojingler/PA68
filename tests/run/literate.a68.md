@@ -15,8 +15,8 @@ Prose in the middle of a clause is fine, since every fence is a comment to the c
 
 ```
   Point p = (3.0, 4.0), q = (1.0, 2.0);
-  print ((fixed (NORM p, 0, 2), " ", fixed (NORM (p + q), 0, 2), new line));
+  print ((fixed (NORM p, 0, 2), " ", fixed (NORM (p + q), 0, 2), new_line));
   **int** twice_x = 2 * **round** (x **of** p);
-  print ((twice_x, new line))
+  print ((twice_x, new_line))
 **end**
 ```

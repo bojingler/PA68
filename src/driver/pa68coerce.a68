@@ -1,78 +1,78 @@
-# pa68coerce - dumps mode analysis: for every unit of the last unit's packet its a priori mode,
+COMMENT pa68coerce - dumps mode analysis: for every unit of the last unit's packet its a priori mode,
   the coercions inserted and the resulting mode; operators with the declaration identified.
-  Usage: pa68coerce [--prelude F]... [--count] [--gnu] [--supper] file ... #
+  Usage: pa68coerce [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE
 BEGIN
-  [] STRING args = arguments; INT status := 0; BOOL counts only := FALSE;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
+  [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE;
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes;
   INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put char = (CHAR c) VOID:
+  PROC put_char = (CHAR c) VOID:
     BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
           buf[bn +:= 1] := c
     END;
-  PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
+  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
   PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
-  PROC read or die = (STRING name) STRING:
-    CASE read text file (name) IN
-      (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1); "" END,
+  PROC read_or_die = (STRING name) STRING:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1); "" END,
       (STRING text): text
     ESAC;
 
   PROC process = (STRING name) VOID:
     BEGIN INT np = UPB preludes;
           [1 : np + 1] STRING names, texts;
-          FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
-          names[np + 1] := name; texts[np + 1] := read or die (name);
-          PROGRAM p = link (names, texts, options);
-          MODETABLE t = build modes (p);
-          IDENTRESULT id = identify (p, t);
-          COERCERESULT c = analyse (p, t, id);
-          [] STRING symbols = symbols OF p; [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p;
-          [] INT apriori = apriori OF c, result = mode of unit OF c, step first = step first OF c, step count = step count OF c, steps = steps OF c;
-          [] INT operator of = operator of OF c, apply kind = apply kind OF c; [] DECL decls = decls OF id;
-          INT user base = node base OF (units OF p)[np + 1]; INT analysed := 0;
+          FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
+          names[np + 1] := name; texts[np + 1] := read_or_die (name);
+          Program p = link (names, texts, options);
+          ModeTable t = build_modes (p);
+          IdentResult id = identify (p, t);
+          CoerceResult c = analyse (p, t, id);
+          [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+          [] INT apriori = apriori OF c, result = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
+          [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c; [] Decl decls = decls OF id;
+          INT user_base = node_base OF (units OF p)[np + 1]; INT analysed := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
-          FOR q FROM user base + 1 TO UPB nodes DO
+          FOR q FROM user_base + 1 TO UPB nodes DO
             INT k = kind OF nodes[q];
             IF apriori[q] /= 0 THEN
               analysed +:= 1;
-              IF NOT counts only THEN
-                put string (pos (q) + " " + node name[k] + (has symbol[k] AND sym OF nodes[q] > 0 | " " + symbols[sym OF nodes[q]] | "") + ": " + spell (t, symbols, apriori[q]));
-                IF step count[q] > 0 THEN
-                  put string (" ->");
-                  INT i := step first[q];
-                  WHILE i < step first[q] + step count[q] DO
-                    INT s = steps[i]; put string (" " + step name (s));
-                    IF s = cs unite OR s = cs widen OR s = cs row THEN i +:= 1 FI;
+              IF NOT counts_only THEN
+                put_string (pos (q) + " " + node_name[k] + (has_symbol[k] AND sym OF nodes[q] > 0 | " " + symbols[sym OF nodes[q]] | "") + ": " + spell (t, symbols, apriori[q]));
+                IF step_count[q] > 0 THEN
+                  put_string (" ->");
+                  INT i := step_first[q];
+                  WHILE i < step_first[q] + step_count[q] DO
+                    INT s = steps[i]; put_string (" " + step_name (s));
+                    IF s = cs_unite OR s = cs_widen OR s = cs_row THEN i +:= 1 FI;
                     i +:= 1
                   OD;
-                  put string (" " + spell (t, symbols, result[q]))
+                  put_string (" " + spell (t, symbols, result[q]))
                 FI;
-                IF (k = nk dyadic OR k = nk monadic) AND operator of[q] /= 0 THEN
-                  put string ((operator of[q] < 0 | " [built in]" | " [" + (node OF decls[operator of[q]] > user base | pos (node OF decls[operator of[q]]) | "prelude")
-                                                           + (mode OF decls[operator of[q]] > 0 | " " + spell (t, symbols, mode OF decls[operator of[q]]) | "") + "]"))
+                IF (k = nk_dyadic OR k = nk_monadic) AND operator_of[q] /= 0 THEN
+                  put_string ((operator_of[q] < 0 | " [built in]" | " [" + (node OF decls[operator_of[q]] > user_base | pos (node OF decls[operator_of[q]]) | "prelude")
+                                                           + (mode OF decls[operator_of[q]] > 0 | " " + spell (t, symbols, mode OF decls[operator_of[q]]) | "") + "]"))
                 FI;
-                IF k = nk apply THEN put string ((apply kind[q] = 1 | " [call]" |: apply kind[q] = 2 | " [slice]" | " [?]")) FI;
-                put char (newline char)
+                IF k = nk_apply THEN put_string ((apply_kind[q] = 1 | " [call]" |: apply_kind[q] = 2 | " [slice]" | " [?]")) FI;
+                put_char (newline_char)
               FI
             FI
           OD;
           INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c;
-          IF counts only THEN put string (name + ": " + whole (analysed, 0) + " units, " + whole (errors, 0) + " diagnostics" + newline char) FI;
-          write stdout (flush);
-          FOR q TO UPB diagnostics OF p DO write stderr (format diagnostic (p, (diagnostics OF p)[q]) + newline char) OD;
-          FOR q TO nd OF t DO write stderr (format diagnostic (p, (diags OF t)[q]) + newline char) OD;
-          FOR q TO UPB diagnostics OF id DO write stderr (format diagnostic (p, (diagnostics OF id)[q]) + newline char) OD;
-          FOR q TO UPB diagnostics OF c DO write stderr (format diagnostic (p, (diagnostics OF c)[q]) + newline char) OD;
+          IF counts_only THEN put_string (name + ": " + whole (analysed, 0) + " units, " + whole (errors, 0) + " diagnostics" + newline_char) FI;
+          write_stdout (flush);
+          FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
+          FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
+          FOR q TO UPB diagnostics OF id DO write_stderr (format_diagnostic (p, (diagnostics OF id)[q]) + newline_char) OD;
+          FOR q TO UPB diagnostics OF c DO write_stderr (format_diagnostic (p, (diagnostics OF c)[q]) + newline_char) OD;
           IF errors > 0 THEN status := 1 FI
     END;
   INT k := 2;
   WHILE k <= UPB args DO
     IF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime supper
-    ELIF args[k] = "--count" THEN counts only := TRUE
+    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
+    ELIF args[k] = "--count" THEN counts_only := TRUE
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
     ELSE process (args[k])
