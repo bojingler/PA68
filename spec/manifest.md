@@ -40,40 +40,47 @@ authoritative (Foundation §0.2).
 
 ## 2. Lengths and precisions (Foundation §0.2; decision D29, replacing D4)
 
+**Platform principle.** `INT`, `REAL`, `COMPL` and `BITS` are the platform's natural word and
+floating-point format: on x86-64 Linux, the only target today, a 64-bit two's complement
+word, IEEE 754 binary64, two binary64 and a 64-bit word. The shorter and longer modes are
+fixed around them so that every machine format from 8 to 128 bits has a mode; a port to
+another platform keeps the shape of the ladder and restates the widths. The Report's
+`LONG`/`SHORT` scheme is a weak point inherited from the machines of its time; the foreign
+interface (companion F §3.3) therefore also offers the same modes under fixed-width names
+(`INT8` … `INT128`, `BITS8` … `BITS128`, `REAL4`, `REAL8`, `REAL32`, `REAL64`, `REAL80`) as
+platform modes.
+
 ### 2.1 Integral modes
 
 | Mode | Representation | `L max int` |
 |---|---|---|
-| `SHORT SHORT INT` | 8-bit two's complement | 127 |
+| `SHORT SHORT SHORT INT` | 8-bit two's complement | 127 |
+| `SHORT SHORT INT` | 16-bit two's complement | 32767 |
 | `SHORT INT` | 32-bit two's complement | 2147483647 |
-| `INT` | 64-bit two's complement | 9223372036854775807 |
+| `INT` | 64-bit two's complement (the platform word) | 9223372036854775807 |
 | `LONG INT` | 128-bit two's complement | 170141183460469231731687303715884105727 |
 | `LONG LONG INT` | the same values as `LONG INT` (RR 2.1.3.1.d: lengths beyond `int lengths` repeat the last) | as `LONG INT` |
 
-`int lengths` = 2 (`INT`, `LONG INT`); `int shorths` = 3 (`INT`, `SHORT INT`, `SHORT SHORT
-INT`). `LONG LONG INT` is a distinct mode with the values of `LONG INT`, so that the README's
-`LONG LONG INT` is the 128-bit integer; `LENG` between them is the identity on the value.
+`int lengths` = 2 (`INT`, `LONG INT`); `int shorths` = 4 (`INT`, `SHORT INT`, `SHORT SHORT
+INT`, `SHORT SHORT SHORT INT`). `LONG LONG INT` is a distinct mode with the values of `LONG
+INT`, so that the README's `LONG LONG INT` is the 128-bit integer; `LENG` between them is the
+identity on the value.
 
 The minimum value of each two's complement mode is −`L max int` − 1; its use is permitted.
 Arithmetic wraps around (§7, decision D27).
-
-**Open question (D29):** the README fixes the ends of the ladder (`SHORT SHORT INT` 8 bits,
-`LONG LONG INT` 128 bits). With `INT` at the machine word of 64 bits (decision D4), `SHORT
-INT` is 32 bits and there is no 16-bit integral mode; a C-like ladder 8/16/32/64/128 would
-make `INT` 32 bits and `LONG INT` 64. The 64-bit `INT` stands until the user decides
-otherwise; a 16-bit mode can still be offered as a platform mode of the foreign interface.
 
 ### 2.2 Bits and bytes
 
 | Mode | `L bits width` | Representation |
 |---|---|---|
-| `SHORT SHORT BITS` | 8 | unsigned 8-bit word |
+| `SHORT SHORT SHORT BITS` | 8 | unsigned 8-bit word |
+| `SHORT SHORT BITS` | 16 | unsigned 16-bit word |
 | `SHORT BITS` | 32 | unsigned 32-bit word |
-| `BITS` | 64 | unsigned 64-bit word |
+| `BITS` | 64 | unsigned 64-bit word (the platform word) |
 | `LONG BITS` | 128 | unsigned 128-bit word (two 64-bit words) |
 | `LONG LONG BITS` | 128 | the same values as `LONG BITS` |
 
-`bits lengths` = 2, `bits shorths` = 3; `L bits width` = the width of the integral mode of
+`bits lengths` = 2, `bits shorths` = 4; `L bits width` = the width of the integral mode of
 the same length, so that `BIN` is total on non-negative values and `ABS` is total on bits
 (§7: `ABS` of a word with its first bit set is the negative integer with that pattern). `BIN`
 applied to a negative integral value is Report-undefined; PA/68 yields the two's complement
@@ -96,18 +103,23 @@ yet (§12).
 
 | Mode | Format | `L max real` | `L small real` |
 |---|---|---|---|
+| `SHORT SHORT SHORT REAL` | FP4 E2M1, the element format of OCP MXFP4 and of NVIDIA NVFP4: 1 sign bit, 2 exponent bits with bias 1, 1 significand bit, no infinities or NaN; the values are ±0, ±0.5, ±1, ±1.5, ±2, ±3, ±4, ±6; a scalar occupies one byte, packing two to a byte and the block scales (E8M0 per 32 elements in MXFP4, E4M3 per 16 in NVFP4) belong to rows and arrive with the GPU extension | 6 | 0.5 (2^−1) |
 | `SHORT SHORT REAL` | FP8 E4M3, the OCP Microscaling (MX) element format: 1 sign bit, 4 exponent bits with bias 7, 3 significand bits, subnormals, no infinities, one NaN pattern (S.1111.111) | 448 | 0.125 (2^−3) |
 | `SHORT REAL` | IEEE 754 binary32 | 3.4028234663852886e38 | 1.1920928955078125e−7 (2^−23) |
-| `REAL` | IEEE 754 binary64 | 1.7976931348623157e308 | 2.220446049250313e−16 (2^−52) |
+| `REAL` | IEEE 754 binary64 (the platform format) | 1.7976931348623157e308 | 2.220446049250313e−16 (2^−52) |
 | `LONG REAL` | x87 80-bit extended (FP80): 64-bit significand with an explicit integer bit, 15-bit exponent | 1.18973149535723176502e4932 | 1.0842021724855044340e−19 (2^−63) |
 | `LONG LONG REAL` | the same values as `LONG REAL` | as `LONG REAL` | as `LONG REAL` |
 
-`real lengths` = 2 (`REAL`, `LONG REAL`); `real shorths` = 3 (`REAL`, `SHORT REAL`, `SHORT
-SHORT REAL`). Arithmetic on `SHORT REAL` and `SHORT SHORT REAL` is performed in binary64 and
-rounded to the format after every operation (round to nearest, ties to even), which gives the
-correctly rounded result for the format and the same bits in every engine (Foundation
-§5.12.3); `LONG REAL` arithmetic uses the x87 extended format directly. An FP8 result beyond
-448 in magnitude is a real overflow (§7); the NaN pattern is the undefined value of the mode.
+`real lengths` = 2 (`REAL`, `LONG REAL`); `real shorths` = 4 (`REAL`, `SHORT REAL`, `SHORT
+SHORT REAL`, `SHORT SHORT SHORT REAL`); the real ladder has no 16-bit level (a binary16 or
+bfloat16 mode, if ever wanted, is an extension-library mode, since the `SHORT` levels are
+taken). `L COMPL` is two `L REAL`. Arithmetic on the three `SHORT` real modes is performed in
+binary64 and rounded to the format after every operation (round to nearest, ties to even),
+which gives the correctly rounded result for the format and the same bits in every engine
+(Foundation §5.12.3); `LONG REAL` arithmetic uses the x87 extended format directly. A result
+beyond `L max real` in magnitude in a format without infinities (FP8 beyond 448, FP4 beyond
+6) is a real overflow (§7); the FP8 NaN pattern is the undefined value of that mode, FP4 has
+none.
 `L small real` is the smallest `L REAL` x such that 1 + x ≠ 1 (RR 10.2.1), which for a binary
 format with S significand bits (the implicit bit counted) is 2^(1−S).
 
@@ -115,9 +127,10 @@ format with S significand bits (the implicit bit counted) is 2^(1−S).
 
 `L max int`, `L max real`, `L small real`, `L bits width`, `L bytes width` have the values of
 the tables above for every length. `L int width`, `L real width`, `L exp width` are the
-decimal widths implied by them (RR 10.2.1): `short short int width` = 3, `short int width` =
-10, `int width` = 19, `long int width` = `long long int width` = 39; `short short real width`
-= 1, `short short exp width` = 1; `short real width` = 7, `short exp width` = 2; `real width`
+decimal widths implied by them (RR 10.2.1): `short short short int width` = 3, `short short
+int width` = 5, `short int width` = 10, `int width` = 19, `long int width` = `long long int
+width` = 39; `short short short real width` = 1, `short short short exp width` = 1; `short
+short real width` = 1, `short short exp width` = 1; `short real width` = 7, `short exp width` = 2; `real width`
 = 15, `exp width` = 3; `long real width` = `long long real width` = 19, `long exp width` =
 `long long exp width` = 4.
 
@@ -322,7 +335,7 @@ and never Report-compatible (Foundation §4.4.5). It is never a default.
 
 | Item | Choice |
 |---|---|
-| formats | §2.3: FP8 E4M3, binary32, binary64, x87 extended (decision D29) |
+| formats | §2.3: FP4 E2M1, FP8 E4M3, binary32, binary64, x87 extended (decision D29) |
 | rounding | round to nearest, ties to even; no runtime rounding-mode changes |
 | rewrites | none that change values: no fused multiply-add contraction, no reassociation, no excess precision, subnormals preserved |
 | `sqrt` | correctly rounded for every format |
@@ -376,9 +389,9 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 
 | Item | Specified | Stage 1 |
 |---|---|---|
-| §2.1 integral sizes | 8/32/64/128/128 (D29) | every size is 64-bit two's complement; `L max int` = 2^63 − 1 for every length |
-| §2.2 bits, bytes | 8/32/64/128/128; bytes of 8..128 characters | every `BITS` size is 64 bits; `BYTES` is not provided |
-| §2.3 reals | FP8, binary32, binary64, FP80, FP80 | every size is binary64 |
+| §2.1 integral sizes | 8/16/32/64/128/128 (D29) | every size is 64-bit two's complement; `L max int` = 2^63 − 1 for every length; no `SHORT SHORT SHORT` level yet |
+| §2.2 bits, bytes | 8/16/32/64/128/128; bytes of 8..128 characters | every `BITS` size is 64 bits; `BYTES` is not provided |
+| §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | every size is binary64; no `SHORT SHORT SHORT` level yet |
 | §2.4 enquiries | derived | `int width` 19, `real width` 15, `exp width` 3 for every length; `lengths` and `shorths` 3 |
 | §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
