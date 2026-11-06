@@ -71,7 +71,7 @@ DEF
     PROC ctype = (INT m) STRING:
       BEGIN INT k = kd (m); INT size = sz (m);
             (k = mk_int | (size = -1 | "int32_t" |: size = -2 | "int16_t" |: size = -3 | "int8_t" |: size > 0 | "pa_wide" | "pa_int")
-             |: k = mk_real | (size = -1 | "float" | "pa_real") |: k = mk_bool | "pa_bool" |: k = mk_char | "pa_char"
+             |: k = mk_real | (size = -1 | "float" |: size > 0 | "pa_lreal" | "pa_real") |: k = mk_bool | "pa_bool" |: k = mk_char | "pa_char"
              |: k = mk_bits | (size = -1 | "uint32_t" |: size = -2 | "uint16_t" |: size = -3 | "uint8_t" |: size > 0 | "pa_uwide" | "pa_bits")
              |: k = mk_bytes | "pa_bits" |: k = mk_void | "void"
              |: k = mk_ref | "pa_ref" |: k = mk_proc | "pa_proc" |: k = mk_fut | "pa_fut *"
@@ -391,7 +391,10 @@ DEF
     PROC raw_hole = (STRING name, [] INT args, INT m, INT node, INT psize) STRING:
       BEGIN INT na = UPB args; STRING nd = w (node);
             STRING a1 = (na >= 1 | reg (args[1]) | "0"), a2 = (na >= 2 | reg (args[2]) | "0"), a3 = (na >= 3 | reg (args[3]) | "0");
-            STRING r1 = (na >= 1 | real_of (args[1]) | "0.0"), r2 = (na >= 2 | real_of (args[2]) | "0.0");
+            BOOL lreal = kd (m) = mk_real AND sz (m) > 0;   # a LONG REAL result: the x87 format and its functions #
+            STRING rct = (lreal | "pa_lreal" | "pa_real"), fl = (lreal | "l" | ""), rp = (lreal | "pa_l" | "pa_");
+            PROC real_as = (INT i) STRING: (kd (mode OF instrs[i]) = mk_real | reg (i) | "((" + rct + ")" + reg (i) + ")");
+            STRING r1 = (na >= 1 | real_as (args[1]) | "0.0"), r2 = (na >= 2 | real_as (args[2]) | "0.0");
             STRING ct = ctype (m);
             INT m1 = (na >= 1 | mode OF instrs[args[1]] | 0), m2 = (na >= 2 | mode OF instrs[args[2]] | 0);
             INT ref1 = (kd (m1) = mk_ref | referent (m1) | 0);   # the referent of a name argument (the assigning operators) #
@@ -421,7 +424,7 @@ DEF
             ELIF name = "int times" THEN wp + "mul(" + a1 + ", " + a2 + ", " + nd + ")"
             ELIF name = "int over" THEN wp + "over(" + a1 + ", " + a2 + ", " + nd + ")"
             ELIF name = "int mod" THEN wp + "mod(" + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int div" THEN "pa_div((pa_real)" + a1 + ", (pa_real)" + a2 + ", " + nd + ")"
+            ELIF name = "int div" THEN rp + "div((" + rct + ")" + a1 + ", (" + rct + ")" + a2 + ", " + nd + ")"
             ELIF name = "int pow" THEN (sz (m) > 0 | "pa_wipow(" | "pa_ipow(") + a1 + ", " + a2 + ", " + nd + ")"
             ELIF name = "int eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "int ne" THEN "(" + a1 + " != " + a2 + ")"
             ELIF name = "int lt" THEN "(" + a1 + " < " + a2 + ")" ELIF name = "int le" THEN "(" + a1 + " <= " + a2 + ")"
@@ -439,21 +442,21 @@ DEF
             ELIF real_op ("plus") THEN "(" + r1 + " + " + r2 + ")"
             ELIF real_op ("minus") THEN "(" + r1 + " - " + r2 + ")"
             ELIF real_op ("times") THEN "(" + r1 + " * " + r2 + ")"
-            ELIF real_op ("div") THEN "pa_div(" + r1 + ", " + r2 + ", " + nd + ")"
-            ELIF name = "real pow" THEN "pa_rpow(" + r1 + ", " + a2 + ")"
-            ELIF name = "real pow real" THEN "pow(" + r1 + ", " + r2 + ")"
+            ELIF real_op ("div") THEN rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"
+            ELIF name = "real pow" THEN rp + "rpow(" + r1 + ", " + a2 + ")"
+            ELIF name = "real pow real" THEN "pow" + fl + "(" + r1 + ", " + r2 + ")"
             ELIF real_op ("eq") THEN "(" + r1 + " == " + r2 + ")" ELIF real_op ("ne") THEN "(" + r1 + " != " + r2 + ")"
             ELIF real_op ("lt") THEN "(" + r1 + " < " + r2 + ")" ELIF real_op ("le") THEN "(" + r1 + " <= " + r2 + ")"
             ELIF real_op ("gt") THEN "(" + r1 + " > " + r2 + ")" ELIF real_op ("ge") THEN "(" + r1 + " >= " + r2 + ")"
             ELIF name = "real neg" THEN "(-" + a1 + ")" ELIF name = "real id" THEN a1 ELIF name = "real abs" THEN "fabs(" + a1 + ")"
-            ELIF name = "real sign" THEN "pa_sign_r(" + a1 + ")"
+            ELIF name = "real sign" THEN (sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"
             ELIF name = "real entier" OR name = "real floor" THEN wp + "entier(" + a1 + ")"
             ELIF name = "real round" THEN wp + "round(" + a1 + ")"
             ELIF name = "real leng" OR name = "real shorten" THEN a1
             ELIF name = "real plusab" OR name = "real int plusab" THEN store ("pa_real", xr + " + " + r2)
             ELIF name = "real minusab" OR name = "real int minusab" THEN store ("pa_real", xr + " - " + r2)
             ELIF name = "real timesab" OR name = "real int timesab" THEN store ("pa_real", xr + " * " + r2)
-            ELIF name = "real divab" OR name = "real int divab" THEN store ("pa_real", "pa_div(" + xr + ", " + r2 + ", " + nd + ")")
+            ELIF name = "real divab" OR name = "real int divab" THEN store ("pa_real", (sz (ref1) > 0 | "pa_ldiv(" | "pa_div(") + xr + ", " + r2 + ", " + nd + ")")
             # boolean, character #
             ELIF name = "bool or" OR name = "bool orel" THEN "((pa_bool)(" + a1 + " || " + a2 + "))"
             ELIF name = "bool and" OR name = "bool andth" THEN "((pa_bool)(" + a1 + " && " + a2 + "))"
@@ -505,7 +508,7 @@ DEF
             ELIF compl_op ("ne") THEN "((pa_bool)(" + ar + " != " + br + " || " + ai + " != " + bi + "))"
             ELIF name = "compl neg" THEN mk_compl ("-" + ar, "-" + ai) ELIF name = "compl id" THEN a1
             ELIF name = "compl conj" THEN mk_compl (ar, "-" + ai)
-            ELIF name = "compl abs" THEN "sqrt(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"
+            ELIF name = "compl abs" THEN "sqrt" + fl + "(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"
             ELIF name = "compl arg" THEN "((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : pa_arctan2(" + ai + ", " + ar + "))"
             ELIF name = "compl re" THEN ar ELIF name = "compl im" THEN ai
             ELIF name = "compl i" THEN mk_compl (r1, r2)
@@ -520,19 +523,19 @@ DEF
               "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
               + compl_store ("(" + cr + " * dr + " + ci + " * di) / d", "(" + ci + " * dr - " + cr + " * di) / d") + "; })"
             # mathematical #
-            ELIF name = "sqrt" THEN "pa_sqrt(" + r1 + ", " + nd + ")" ELIF name = "exp" THEN "exp(" + r1 + ")"
-            ELIF name = "ln" THEN "pa_ln(" + r1 + ", " + nd + ")" ELIF name = "log" THEN "pa_log10(" + r1 + ", " + nd + ")"
-            ELIF name = "cos" THEN "cos(" + r1 + ")" ELIF name = "sin" THEN "sin(" + r1 + ")" ELIF name = "tan" THEN "tan(" + r1 + ")"
-            ELIF name = "arccos" THEN "acos(" + r1 + ")" ELIF name = "arcsin" THEN "asin(" + r1 + ")" ELIF name = "arctan" THEN "atan(" + r1 + ")"
-            ELIF name = "pi" THEN "3.14159265358979323846" ELIF name = "random" THEN "pa_random()"
+            ELIF name = "sqrt" THEN rp + "sqrt(" + r1 + ", " + nd + ")" ELIF name = "exp" THEN "exp" + fl + "(" + r1 + ")"
+            ELIF name = "ln" THEN rp + "ln(" + r1 + ", " + nd + ")" ELIF name = "log" THEN rp + "log10(" + r1 + ", " + nd + ")"
+            ELIF name = "cos" THEN "cos" + fl + "(" + r1 + ")" ELIF name = "sin" THEN "sin" + fl + "(" + r1 + ")" ELIF name = "tan" THEN "tan" + fl + "(" + r1 + ")"
+            ELIF name = "arccos" THEN "acos" + fl + "(" + r1 + ")" ELIF name = "arcsin" THEN "asin" + fl + "(" + r1 + ")" ELIF name = "arctan" THEN "atan" + fl + "(" + r1 + ")"
+            ELIF name = "pi" THEN (psize > 0 | "3.141592653589793238462643383279502884L" | "3.14159265358979323846") ELIF name = "random" THEN "pa_random()"
             # environment enquiries #
             ELIF name = "max int" THEN (psize = -1 | "INT32_MAX" |: psize = -2 | "INT16_MAX" |: psize = -3 | "INT8_MAX" |: psize > 0 | "PA_WIDE_MAX" | "INT64_MAX")
             ELIF name = "min int" THEN (psize = -1 | "INT32_MIN" |: psize = -2 | "INT16_MIN" |: psize = -3 | "INT8_MIN" |: psize > 0 | "PA_WIDE_MIN" | "INT64_MIN")
-            ELIF name = "max real" OR name = "infinity" THEN (psize = -1 | "3.4028234663852886e38" |: psize = -2 | "448.0" |: psize = -3 | "6.0" | "1.7976931348623157e308")
-            ELIF name = "min real" OR name = "minus infinity" THEN (psize = -1 | "(-3.4028234663852886e38)" |: psize = -2 | "(-448.0)" |: psize = -3 | "(-6.0)" | "(-1.7976931348623157e308)")
-            ELIF name = "small real" THEN (psize = -1 | "1.1920928955078125e-7" |: psize = -2 | "0.125" |: psize = -3 | "0.5" | "2.220446049250313e-16")
+            ELIF name = "max real" OR name = "infinity" THEN (psize = -1 | "3.4028234663852886e38" |: psize = -2 | "448.0" |: psize = -3 | "6.0" |: psize > 0 | "LDBL_MAX" | "1.7976931348623157e308")
+            ELIF name = "min real" OR name = "minus infinity" THEN (psize = -1 | "(-3.4028234663852886e38)" |: psize = -2 | "(-448.0)" |: psize = -3 | "(-6.0)" |: psize > 0 | "(-LDBL_MAX)" | "(-1.7976931348623157e308)")
+            ELIF name = "small real" THEN (psize = -1 | "1.1920928955078125e-7" |: psize = -2 | "0.125" |: psize = -3 | "0.5" |: psize > 0 | "LDBL_EPSILON" | "2.220446049250313e-16")
             ELIF name = "int width" THEN (psize = -1 | "10" |: psize = -2 | "5" |: psize = -3 | "3" |: psize > 0 | "39" | "19")
-            ELIF name = "real width" THEN (psize = -1 | "7" |: psize < -1 | "1" | "15") ELIF name = "exp width" THEN (psize = -1 | "2" |: psize < -1 | "1" | "3")
+            ELIF name = "real width" THEN (psize = -1 | "7" |: psize < -1 | "1" |: psize > 0 | "19" | "15") ELIF name = "exp width" THEN (psize = -1 | "2" |: psize < -1 | "1" |: psize > 0 | "4" | "3")
             ELIF name = "bits width" THEN w (width_of_size (psize)) ELIF name = "bytes width" THEN "32"
             ELIF name = "bytes lengths" OR name = "bytes shorths" THEN "3"
             ELIF ends_with (name, "lengths") THEN "2" ELIF ends_with (name, "shorths") THEN "4"
@@ -932,7 +935,7 @@ DEF
         ELIF op = io_const THEN
           INT k = kd (m);
           IF k = mk_int THEN def (i, fit_c (m, (a > 0 | (sz (m) > 0 | literal_wide (symbols[a], TRUE) | literal_int (symbols[a])) | w (c) + "LL"), w (node OF in)))
-          ELIF k = mk_real THEN def (i, fit_c (m, literal_real (symbols[a]), w (node OF in)))
+          ELIF k = mk_real THEN def (i, fit_c (m, literal_real (symbols[a]) + (sz (m) > 0 | "L" | ""), w (node OF in)))
           ELIF k = mk_bool THEN def (i, (a = 1 | "1" | "0"))
           ELIF k = mk_char THEN STRING s = symbols[a]; def (i, w ((UPB s >= LWB s | ABS s[LWB s] | 0)))
           ELIF k = mk_bits THEN def (i, fit_c (m, (sz (m) > 0 | literal_wide (symbols[a], FALSE) | literal_bits (symbols[a])), w (node OF in)))
@@ -960,8 +963,8 @@ DEF
           def (i, call_expr (a, mode OF instrs[a], no_args))
         ELIF op = io_widen THEN
           INT k = kd (m); INT sk = kd (mode OF instrs[a]);
-          IF k = mk_real THEN def (i, "((pa_real)" + reg (a) + ")")
-          ELIF k = mk_struct THEN def (i, "{ (pa_real)" + reg (a) + ", 0.0 }")
+          IF k = mk_real THEN def (i, "((" + ctype (m) + ")" + reg (a) + ")")
+          ELIF k = mk_struct THEN def (i, "{ (" + ctype (kid (m, 1)) + ")" + reg (a) + ", 0.0 }")
           ELIF k = mk_row AND sk = mk_bits THEN   # the row has L bits width elements #
             INT wd = width_of_size (sz (mode OF instrs[a]));
             STRING elem = (wd > 64 | "pa_welem(k + 1, " | "pa_elem(k + " + w (65 - wd) + ", ");

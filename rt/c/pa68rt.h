@@ -10,10 +10,12 @@
 #include <stddef.h>
 #include <string.h>
 #include <math.h>
+#include <float.h>
 #include <setjmp.h>
 
 typedef int64_t pa_int;
 typedef double pa_real;
+typedef long double pa_lreal;   /* LONG REAL and LONG LONG REAL: the x87 extended format FP80 (manifest 2, decision D29) */
 typedef uint8_t pa_bool;
 typedef uint32_t pa_char;
 typedef uint64_t pa_bits;
@@ -227,8 +229,16 @@ static inline pa_int pa_wsign_i(pa_wide a) { return a > 0 ? 1 : a < 0 ? -1 : 0; 
 static inline pa_uwide pa_wshl(pa_uwide b, pa_int n) { return n >= 128 ? 0 : n <= -128 ? 0 : n >= 0 ? b << n : b >> (-n); }
 static inline pa_uwide pa_wshr(pa_uwide b, pa_int n) { return pa_wshl(b, -n); }
 static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 128) ? (pa_bool)((b >> (128 - i)) & 1) : 0; }
-static inline pa_wide pa_wentier(pa_real x) { return (pa_wide)floor(x); }
-static inline pa_wide pa_wround(pa_real x) { return (pa_wide)round(x); }
+static inline pa_wide pa_wentier(pa_lreal x) { return (pa_wide)floorl(x); }
+static inline pa_wide pa_wround(pa_lreal x) { return (pa_wide)roundl(x); }
+/* ---- LONG REAL: the same helpers on the x87 format ---- */
+static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (b == 0.0L) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0L / q : q; }
+static inline pa_int pa_lsign_r(pa_lreal a) { return a > 0.0L ? 1 : a < 0.0L ? -1 : 0; }
+static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (x < 0.0L) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
+static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return logl(x); }
+static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log10l(x); }
+static inline pa_lreal pa_larctan2(pa_lreal y, pa_lreal x) { return atan2l(y, x); }
 /* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
    exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
 static inline pa_real pa_round_fmt(pa_real x, int sig, int emin, pa_real max, int64_t node) {

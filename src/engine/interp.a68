@@ -4,7 +4,7 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
   controllable scheduler.  Stage 0 runs one worker: deterministic bodies run inline in index
   order, futures run when first awaited, PAR constituents are interleaved at blocking points. COMMENT
 MODULE INTERP =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES
+ACCESS SYSIO, PLATFORM, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES
 DEF
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, [] STRING program_args) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name #
@@ -898,7 +898,8 @@ DEF
       ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT raw = size OF modes[cm];
            INT size = (raw = 100 | 0 | raw);   # ga68's WORD is the 64-bit machine word #
            IF size > 0 THEN (k = mk_int OR k = mk_bits | Value (wide_of (r)) | r)   # 128 bits: the software word #
-           ELIF size = 0 THEN (k = mk_int | Value (wrap64 (int_of (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) | r)
+           ELIF size = 0 THEN   # 64-bit results on a wider host wrap; a REAL on a host with wider reals rounds to binary64 #
+             (k = mk_int | Value (wrap64 (int_of (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) |: k = mk_real | Value (long_of_treal (treal_of (real_of (r)))) | r)
            ELIF k = mk_int THEN Value (wrap_int (int_of (r), width_of_size (size)))
            ELIF k = mk_bits THEN Value (mask_bits (bits_of (r), width_of_size (size)))
            ELIF k = mk_real THEN Value (round_real (real_of (r), size))
@@ -1164,8 +1165,8 @@ DEF
                  ELIF name = "small real" THEN
                    r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 | long_small_real)
                  ELIF name = "int width" THEN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | int_width)
-                 ELIF name = "real width" THEN r := LENG (psize = -1 | 7 |: psize < -1 | 1 | real_width)
-                 ELIF name = "exp width" THEN r := LENG (psize = -1 | 2 |: psize < -1 | 1 | exp_width)
+                 ELIF name = "real width" THEN r := LENG (psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | real_width)
+                 ELIF name = "exp width" THEN r := LENG (psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | exp_width)
                  ELIF name = "bits width" THEN r := LENG width_of_size (psize) ELIF name = "bytes width" THEN r := LENG 32
                  ELIF name = "int lengths" OR name = "real lengths" OR name = "bits lengths" THEN r := LENG 2
                  ELIF name = "bytes lengths" OR name = "bytes shorths" THEN r := LENG 3
@@ -1184,10 +1185,16 @@ DEF
                                           (LONG INT i): whole_int (i, SHORTEN int_of (a2)),
                                           (Wide ww): BEGIN INT width = SHORTEN int_of (a2);
                                                            pad_left ((wide_is_negative (ww) | "-" |: width > 0 | "+" | "") + wide_digits (ww), width) END,
-                                          (LONG REAL x): fixed_real (x, SHORTEN int_of (a2), 0)
+                                          (LONG REAL x): (long_number (a1) | fixed_real (x, SHORTEN int_of (a2), 0) | fixed_real_d (treal_of (x), SHORTEN int_of (a2), 0))
                                         OUT "?" ESAC)
-                 ELIF name = "fixed" THEN r := mk_string (act, fixed_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3])))
-                 ELIF name = "float" THEN r := mk_string (act, float_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3]), SHORTEN int_of (args[4])))
+                 # the conversions run in the value's own size (RR 10.3.2.1 defines them for each L): binary64 for REAL and
+                   below, the host's LONG REAL for the LONG sizes #
+                 ELIF name = "fixed" THEN
+                   r := mk_string (act, (long_number (a1) | fixed_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3]))
+                                         | fixed_real_d (treal_of (real_of (unwrapped (a1))), SHORTEN int_of (a2), SHORTEN int_of (args[3]))))
+                 ELIF name = "float" THEN
+                   r := mk_string (act, (long_number (a1) | float_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3]), SHORTEN int_of (args[4]))
+                                         | float_real_d (treal_of (real_of (unwrapped (a1))), SHORTEN int_of (a2), SHORTEN int_of (args[3]), SHORTEN int_of (args[4]))))
                  ELIF name = "string to int" THEN r := int_of_text (string_of (a1))
                  ELIF name = "string to real" THEN r := real_of_text (string_of (a1))
                  ELIF name = "char in string" THEN
@@ -1301,6 +1308,9 @@ DEF
             FI
       END;
     PROC unwrapped = (Value v) Value: CASE v IN (REF United un): v OF payload OF un OUT v ESAC;
+    # is a NUMBER's constituent one of the LONG sizes #
+    PROC long_number = (Value v) BOOL:
+      CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical (t, mode OF un)]) > 0) OUT FALSE ESAC;
     PROC arctan2 = (LONG REAL y, LONG REAL x) LONG REAL:
       IF x > LONG 0.0 THEN long_arctan (y / x) ELIF x < LONG 0.0 THEN (y >= LONG 0.0 | long_arctan (y / x) + long_pi | long_arctan (y / x) - long_pi) ELSE (y > LONG 0.0 | long_pi / LONG 2.0 | -long_pi / LONG 2.0) FI;
     LONG REAL random_state := LONG 0.5;

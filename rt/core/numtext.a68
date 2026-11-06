@@ -5,6 +5,7 @@ COMMENT NUMTEXT - numbers and their texts: denotation values (RR 8.1) and the Re
   Report transput is used. COMMENT
 
 MODULE NUMTEXT =
+ACCESS PLATFORM
 DEF
   # ---- denotations ---- #
   PUB PROC int_of_text = (STRING s) LONG INT:
@@ -37,6 +38,8 @@ DEF
     END;
   PUB PROC tenpow = (INT n) LONG REAL:
     BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 10.0 OD ELSE TO -n DO r /:= LONG 10.0 OD FI; r END;
+  PUB PROC tenpow_d = (INT n) TREAL:
+    BEGIN TREAL r := treal_one; IF n >= 0 THEN TO n DO r *:= treal_ten OD ELSE TO -n DO r /:= treal_ten OD FI; r END;
 
   # ---- the Report's conversions (RR 10.3.2.1) ---- #
   PUB PROC digits_of = (LONG INT x) STRING:   # the decimal digits of ABS x #
@@ -100,6 +103,55 @@ DEF
             IF y + LONG 0.5 * tenpow (-after) >= g THEN y := h; p +:= 1 FI;
             STRING s := fixed_real ((x < LONG 0.0 | -y | y), SIGN width * (ABS width - ABS exp - 1), after) + "e" + whole_int (LENG p, exp);
             IF exp = 0 OR has_star (s) THEN float_real (x, width, (after /= 0 | after - 1 | 0), (exp > 0 | exp + 1 | exp - 1))
+            ELSE s
+            FI
+          ELSE ABS width * "*"
+          FI
+    END;
+
+  # ---- the same conversions in binary64 (TREAL of the platform module), for REAL and the shorter sizes: the
+         Report defines them for each L, and both engines must print a REAL alike ---- #
+  PROC subfixed_d = (TREAL x, INT width, INT after) STRING:
+    BEGIN STRING s := ""; INT before := 0; TREAL y := x + treal_half * tenpow_d (-after);
+          WHILE y >= tenpow_d (before) DO before +:= 1 OD;
+          y := y / tenpow_d (before);
+          PROC choosedig = CHAR: BEGIN INT c := treal_entier (y *:= treal_ten); IF c > 9 THEN c := 9 FI; y -:= treal_of_int (c); REPR (ABS "0" + c) END;
+          TO before DO s +:= choosedig OD;
+          IF after > 0 THEN s +:= "." FI;
+          TO after DO s +:= choosedig OD;
+          (UPB s > width | width * "*" | s)
+    END;
+  PUB PROC fixed_real_d = (TREAL x, INT width, INT after) STRING:
+    BEGIN INT length := ABS width - (x < treal_zero OR width > 0 | 1 | 0);
+          IF after >= 0 AND (length > after OR width = 0) THEN
+            TREAL y = ABS x;
+            IF width = 0 THEN
+              length := (after = 0 | 1 | 0);
+              WHILE y + treal_half * tenpow_d (-after) >= tenpow_d (length) DO length +:= 1 OD;
+              length +:= (after = 0 | 0 | after + 1)
+            FI;
+            STRING s := subfixed_d (y, length, after);
+            IF NOT has_star (s) THEN
+              IF length > UPB s AND y < treal_one THEN s := "0" + s FI;
+              s := (x < treal_zero | "-" |: width > 0 | "+" | "") + s;
+              IF width /= 0 THEN s := (ABS width - UPB s) * " " + s FI;
+              s
+            ELIF after > 0 THEN fixed_real_d (x, width, after - 1)
+            ELSE ABS width * "*"
+            FI
+          ELSE ABS width * "*"
+          FI
+    END;
+  PUB PROC float_real_d = (TREAL x, INT width, INT after, INT exp) STRING:
+    BEGIN INT before = ABS width - ABS exp - (after /= 0 | after + 1 | 0) - 2;
+          IF SIGN before + SIGN after > 0 THEN
+            TREAL y := ABS x; INT p := 0;
+            TREAL g = tenpow_d (before); TREAL h = g * treal_tenth;
+            WHILE y >= g DO y *:= treal_tenth; p +:= 1 OD;
+            IF y /= treal_zero THEN WHILE y < h DO y *:= treal_ten; p -:= 1 OD FI;
+            IF y + treal_half * tenpow_d (-after) >= g THEN y := h; p +:= 1 FI;
+            STRING s := fixed_real_d ((x < treal_zero | -y | y), SIGN width * (ABS width - ABS exp - 1), after) + "e" + whole_int (LENG p, exp);
+            IF exp = 0 OR has_star (s) THEN float_real_d (x, width, (after /= 0 | after - 1 | 0), (exp > 0 | exp + 1 | exp - 1))
             ELSE s
             FI
           ELSE ABS width * "*"

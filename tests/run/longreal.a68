@@ -1,0 +1,16 @@
+COMMENT LONG REAL is the x87 extended format (manifest 2, decision D29) in compiled code; the stage-0
+  reference engine computes it in its host's widest real, so this program prints only what both agree
+  on: enquiries, values rounded to at most twelve digits, and the conversions to and from integers. COMMENT
+BEGIN
+  print (("widths ", long_real_width, " ", long_exp_width, " ", real_width, " ", exp_width, " ", real_lengths, " ", real_shorths, new_line));
+  LONG REAL third = LONG 1.0 / LONG 3.0, root = long_sqrt (LONG 2.0);
+  print ((fixed (third, 0, 12), " ", fixed (root, 0, 12), " ", fixed (long_pi, 0, 12), new_line));
+  print ((fixed (LONG 1.5e20, 0, 1), " ", whole (ENTIER (LONG 2.5e20 / LONG 2.0), 0), " ", whole (ROUND (LONG 7.0 / LONG 2.0), 0), new_line));
+  LONG REAL x := LONG 2.0; x *:= LONG 1.5; x /:= LONG 4.0; x -:= LONG 0.25;
+  print ((fixed (x, 0, 6), " ", fixed (SHORTEN x, 0, 6), " ", fixed (LENG 0.125, 0, 6), " ", SIGN (-x), new_line));
+  print ((fixed (long_exp (LONG 1.0), 0, 10), " ", fixed (long_ln (LONG 10.0), 0, 10), " ", fixed (long_sin (long_pi / LONG 6.0), 0, 10), new_line));
+  print ((x > third, " ", third = third, " ", fixed (ABS (-third), 0, 6), " ", fixed (x ** 3, 0, 6), new_line));
+  LONG COMPL z = LONG 3.0 I LONG 4.0;
+  print ((fixed (ABS z, 0, 6), " ", fixed (re OF (z * z), 0, 1), " ", fixed (im OF (z * z), 0, 1), new_line));
+  REAL r = 0.1; print ((fixed (r + r + r, 0, 15), " ", fixed (LENG r + LENG r + LENG r, 0, 12), new_line))
+END

@@ -1412,6 +1412,28 @@ DEF
           IF y /= LONG 0.0 THEN WHILE y < h DO y *:= LONG 10.0; p -:= 1 OD FI;
           IF y + LONG 0.5 * pa68_tenpow (-after) >= g THEN y := h; p +:= 1 FI
     END;
+  # the same conversions in binary64, for REAL and the shorter sizes (the Report defines them for each L) #
+  PROC pa68_tenpow_d = (INT n) REAL:
+    BEGIN REAL r := 1.0; IF n >= 0 THEN TO n DO r *:= 10.0 OD ELSE TO -n DO r /:= 10.0 OD FI; r END;
+  # a rounded decimal representation of a positive real number with after digits after the point #
+  PROC pa68_subfixed_d = (REAL v, INT width, INT after) STRING:
+    BEGIN STRING s := ""; INT before := 0; REAL y := v + 0.5 * pa68_tenpow_d (-after);
+          PROC choosedig = CHAR:
+            BEGIN INT c := ENTIER (y *:= 10.0); IF c > 9 THEN c := 9 FI; y -:= c; pa68_dig_char (c) END;
+          WHILE y >= pa68_tenpow_d (before) DO before +:= 1 OD;
+          y /:= pa68_tenpow_d (before);
+          TO before DO s +:= choosedig OD;
+          IF after > 0 THEN s +:= "." FI;
+          TO after DO s +:= choosedig OD;
+          (UPB s > width | width * errorchar | s)
+    END;
+  # y is scaled to before digits before the point; p counts the powers of ten taken out #
+  PROC pa68_standardize_d = (REF REAL y, INT before, INT after, REF INT p) VOID:
+    BEGIN REAL g = pa68_tenpow_d (before); REAL h = g * 0.1;
+          WHILE y >= g DO y *:= 0.1; p +:= 1 OD;
+          IF y /= 0.0 THEN WHILE y < h DO y *:= 10.0; p -:= 1 OD FI;
+          IF y + 0.5 * pa68_tenpow_d (-after) >= g THEN y := h; p +:= 1 FI
+    END;
   # a sign and digits in the radix to an integer: TRUE when it is in range #
   PROC pa68_string_to_int = (STRING s, INT radix, REF LONG INT i) BOOL:
     BEGIN LONG INT lr = LENG radix; BOOL safe := TRUE; LONG INT n := LENG 0;
@@ -1484,6 +1506,25 @@ DEF
             BEGIN WHILE sfp <= nframes OF p AND NOT next_is ("i") DO sfp +:= 1 OD;
                   edit_real (im OF z); "I" +=: s; sfp := 1; edit_real (re OF z)
             END;
+          PROC edit_real_d = (REAL x) VOID:
+            BEGIN INT b := 0, a := 0, e := 0; REAL y := ABS x; BOOL sign1, point;
+                  b := int_pattern (sign1);
+                  IF next_is (".") THEN BOOL dummy; a := int_pattern (dummy); point := TRUE ELSE point := FALSE FI;
+                  IF next_is ("e") THEN pa68_standardize_d (y, b, a, e); edit_int (LENG e); "e" +=: s FI;
+                  STRING t = pa68_subfixed_d (y, b + a + (a /= 0 | 1 | 0), a); INT ix;
+                  IF char_in_string (errorchar, ix, t) OR a + b = 0 OR (NOT sign1 AND x < 0.0) THEN incomp := TRUE
+                  ELSE # the digits before the point are filled to b with zeroes; the point is the picture's #
+                       INT pt := UPB t + 1; VOID (char_in_string (".", pt, t));
+                       STRING before = t[1 : pt - 1], after = t[(pt < UPB t | pt + 1 | UPB t + 1) : UPB t];
+                       IF UPB before > b THEN incomp := TRUE
+                       ELSE s := (sign1 | (x < 0.0 | "-" | "+") | "") + (b - UPB before) * "0" + before + (point | "." | "") + after + s
+                       FI
+                  FI
+            END;
+          PROC edit_compl_d = (COMPL z) VOID:
+            BEGIN WHILE sfp <= nframes OF p AND NOT next_is ("i") DO sfp +:= 1 OD;
+                  edit_real_d (im OF z); "I" +=: s; sfp := 1; edit_real_d (re OF z)
+            END;
           PROC edit_bits = (LONG BITS lb) VOID:
             BEGIN LONG INT n := ABS lb; INT radix = radix OF p; VOID (next_is ("r")); BOOL dummy; INT l = int_pattern (dummy); STRING digits := "";
                   WHILE pa68_dig_char (SHORTEN (n MOD LENG radix)) +=: digits; n := n OVER LENG radix; n /= LENG 0 DO SKIP OD;
@@ -1497,20 +1538,20 @@ DEF
             OUT incomp := TRUE
             ESAC,
             CASE y IN
-              (SHORT SHORT SHORT INT i): edit_real (LENG LENG LENG LENG i), (SHORT SHORT INT i): edit_real (LENG LENG LENG i), (SHORT INT i): edit_real (LENG LENG i), (INT i): edit_real (LENG i),
+              (SHORT SHORT SHORT INT i): edit_real_d (LENG LENG LENG i), (SHORT SHORT INT i): edit_real_d (LENG LENG i), (SHORT INT i): edit_real_d (LENG i), (INT i): edit_real_d (i),
               (LONG INT i): edit_real (i), (LONG LONG INT i): edit_real (SHORTEN i),
-              (SHORT SHORT SHORT REAL x): edit_real (LENG LENG LENG LENG x), (SHORT SHORT REAL x): edit_real (LENG LENG LENG x), (SHORT REAL x): edit_real (LENG LENG x), (REAL x): edit_real (LENG x),
+              (SHORT SHORT SHORT REAL x): edit_real_d (LENG LENG LENG x), (SHORT SHORT REAL x): edit_real_d (LENG LENG x), (SHORT REAL x): edit_real_d (LENG x), (REAL x): edit_real_d (x),
               (LONG REAL x): edit_real (x), (LONG LONG REAL x): edit_real (SHORTEN x)
             OUT incomp := TRUE
             ESAC,
             CASE y IN (BOOL b): s := (b | flip | flop) OUT incomp := TRUE ESAC,
             CASE y IN
-              (SHORT SHORT SHORT INT i): edit_compl (LENG LENG LENG LENG i I LENG 0), (SHORT SHORT INT i): edit_compl (LENG LENG LENG i I LENG 0), (SHORT INT i): edit_compl (LENG LENG i I LENG 0), (INT i): edit_compl (LENG i I LENG 0),
+              (SHORT SHORT SHORT INT i): edit_compl_d (LENG LENG LENG i I 0), (SHORT SHORT INT i): edit_compl_d (LENG LENG i I 0), (SHORT INT i): edit_compl_d (LENG i I 0), (INT i): edit_compl_d (i I 0),
               (LONG INT i): edit_compl (i I LENG 0), (LONG LONG INT i): edit_compl (SHORTEN i I LENG 0),
               (SHORT SHORT SHORT REAL x): edit_compl (LENG LENG LENG LENG x I LONG 0.0), (SHORT SHORT REAL x): edit_compl (LENG LENG LENG x I LONG 0.0), (SHORT REAL x): edit_compl (LENG LENG x I LONG 0.0), (REAL x): edit_compl (LENG x I LONG 0.0),
               (LONG REAL x): edit_compl (x I LONG 0.0), (LONG LONG REAL x): edit_compl (SHORTEN x I LONG 0.0),
-              (SHORT SHORT SHORT COMPL z): edit_compl (LENG LENG LENG LENG re OF z I LENG LENG LENG LENG im OF z), (SHORT SHORT COMPL z): edit_compl (LENG LENG LENG re OF z I LENG LENG LENG im OF z),
-              (SHORT COMPL z): edit_compl (LENG LENG re OF z I LENG LENG im OF z), (COMPL z): edit_compl (LENG re OF z I LENG im OF z),
+              (SHORT SHORT SHORT COMPL z): edit_compl_d (LENG LENG LENG re OF z I LENG LENG LENG im OF z), (SHORT SHORT COMPL z): edit_compl_d (LENG LENG re OF z I LENG LENG im OF z),
+              (SHORT COMPL z): edit_compl_d (LENG re OF z I LENG im OF z), (COMPL z): edit_compl_d (re OF z I im OF z),
               (LONG COMPL z): edit_compl (z), (LONG LONG COMPL z): edit_compl (SHORTEN re OF z I SHORTEN im OF z)
             OUT incomp := TRUE
             ESAC,

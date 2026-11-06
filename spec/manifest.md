@@ -391,8 +391,8 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 |---|---|---|
 | §2.1 integral sizes | 8/16/32/64/128/128 (D29) | as specified (`tests/run/sizes.a68`, `wide.a68`): the reference engine keeps the 128-bit values in a software word of 16-bit limbs (`src/engine/widenum.a68`), the C backend in `__int128` |
 | §2.2 bits, bytes | 8/16/32/64/128/128; bytes of 8..128 characters | as specified; `BYTES` is not provided |
-| §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | FP4, FP8 and binary32 as specified (rounded after every operation); the `LONG` sizes are binary64 (slice N3) |
-| §2.4 enquiries | derived | as specified for the integral and bits sizes; the `LONG` real enquiries repeat the binary64 values (slice N3) |
+| §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | as specified in compiled code (`long double`); the stage-0 reference engine, compiled by ga68, computes the `LONG` reals in its host's binary64 and is not the reference for them (the stage-1 engine is); every size's conversions to text run in that size (`tests/run/longreal.a68`) |
+| §2.4 enquiries | derived | as specified; the stage-0 reference engine reports its host's `long max real` and `long small real` |
 | §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
 | §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters (`doc/transput.md`); `BYTES` is not provided |

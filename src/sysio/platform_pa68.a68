@@ -1,0 +1,14 @@
+COMMENT PLATFORM - the host's representation of the manifest's widths (PA/68 variant, from stage 1 on):
+  TREAL is binary64, PA/68's REAL; LONG REAL is the x87 extended format.  Same interface as the ga68
+  variant platform.a68. COMMENT
+
+MODULE PLATFORM =
+DEF
+  PUB MODE TREAL = REAL;   { binary64 }
+  PUB TREAL treal_zero = 0.0, treal_one = 1.0, treal_half = 0.5, treal_ten = 10.0, treal_tenth = 0.1;
+  PUB PROC treal_of = (LONG REAL x) TREAL: SHORTEN x;     { the widest real rounded to binary64 }
+  PUB PROC long_of_treal = (TREAL x) LONG REAL: LENG x;   { binary64 widened to the widest real }
+  PUB PROC treal_of_int = (INT i) TREAL: i;
+  PUB PROC treal_entier = (TREAL x) INT: ENTIER x;
+  SKIP
+FED

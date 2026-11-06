@@ -7,7 +7,7 @@ COMMENT RTCORE - the runtime core of PA/68 programs compiled by the C backend: t
   none uses the operation it implements (string plus is built by index loops). COMMENT
 
 MODULE RTCORE =
-ACCESS NUMTEXT
+ACCESS PLATFORM, NUMTEXT
 DEF
 
   # ---- strings ---- #
@@ -60,10 +60,16 @@ DEF
     ESAC;
   PROC is_integral = (NUMBER v) BOOL:
     CASE v IN (SHORT SHORT INT i): TRUE, (SHORT INT i): TRUE, (INT i): TRUE, (LONG INT i): TRUE, (LONG LONG INT i): TRUE OUT FALSE ESAC;
+  # the LONG sizes convert in LONG REAL, every other size in binary64 (RR 10.3.2.1 defines the conversions for each L) #
+  PROC is_long = (NUMBER v) BOOL:
+    CASE v IN (LONG INT i): TRUE, (LONG LONG INT i): TRUE, (LONG REAL x): TRUE, (LONG LONG REAL x): TRUE OUT FALSE ESAC;
+  PROC real_value_d = (NUMBER v) TREAL: treal_of (real_value (v));
   PUB PROC whole = (NUMBER v, INT width) STRING:
-    (is_integral (v) | whole_int (int_value (v), width) | fixed_real (real_value (v), width, 0));
-  PUB PROC fixed = (NUMBER v, INT width, INT after) STRING: fixed_real (real_value (v), width, after);
-  PUB PROC float = (NUMBER v, INT width, INT after, INT exp) STRING: float_real (real_value (v), width, after, exp);
+    (is_integral (v) | whole_int (int_value (v), width) |: is_long (v) | fixed_real (real_value (v), width, 0) | fixed_real_d (real_value_d (v), width, 0));
+  PUB PROC fixed = (NUMBER v, INT width, INT after) STRING:
+    (is_long (v) | fixed_real (real_value (v), width, after) | fixed_real_d (real_value_d (v), width, after));
+  PUB PROC float = (NUMBER v, INT width, INT after, INT exp) STRING:
+    (is_long (v) | float_real (real_value (v), width, after, exp) | float_real_d (real_value_d (v), width, after, exp));
 
   SKIP
 FED

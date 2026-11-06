@@ -1,0 +1,16 @@
+COMMENT PLATFORM - the host's representation of the manifest's widths (ga68 bootstrap variant).
+  The engine and the runtime core are compiled by ga68 at stage 0 and by PA/68 from stage 1 on; where
+  the two hosts give the same width to different modes, the code names the width through this module
+  and each host has its own text: TREAL is binary64, which is LONG REAL under ga68 (whose REAL is
+  binary32) and REAL under PA/68.  The PA/68 variant is platform_pa68.a68, same interface. COMMENT
+
+MODULE PLATFORM =
+DEF
+  PUB MODE TREAL = LONG REAL;   { binary64 }
+  PUB TREAL treal_zero = LONG 0.0, treal_one = LONG 1.0, treal_half = LONG 0.5, treal_ten = LONG 10.0, treal_tenth = LONG 0.1;
+  PUB PROC treal_of = (LONG REAL x) TREAL: x;             { the widest real rounded to binary64 }
+  PUB PROC long_of_treal = (TREAL x) LONG REAL: x;        { binary64 widened to the widest real }
+  PUB PROC treal_of_int = (INT i) TREAL: LENG i;
+  PUB PROC treal_entier = (TREAL x) INT: SHORTEN ENTIER x;
+  SKIP
+FED

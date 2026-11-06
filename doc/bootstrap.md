@@ -20,7 +20,7 @@ program to C and links it (`doc/cabi.md`), `stage0/pa68crun` compiles, runs and 
 C backend as an engine for `tests/tools/run-check.py`; `make check-c`). A stage-1 tool is
 `pa68cc` applied to a driver with every module as a prelude, in dependency order:
 `standard ga68compat sysio lexer neutralize skeleton parser compilation modes ident coerce
-scope effects ir lower numtext widenum values interp cheader cgen` (`tests/tools/self-check.py` keeps
+scope effects ir lower platform numtext widenum values interp cheader cgen` (`tests/tools/self-check.py` keeps
 the list).
 
 A one-worker inline elaboration is a conforming schedule for every deterministic extension
@@ -42,6 +42,11 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   form of D24/D25, which the neutralizer folds.
 * No Report transput in the compiler or runtime core; they use the `SYSIO` module, which
   exists in a ga68 variant (POSIX prelude) and a PA/68 variant (foreign interface).
+* Where the two hosts give the manifest's widths to different modes, the code names the width
+  through the `PLATFORM` module, which has one text per host: `src/sysio/platform.a68` for ga68
+  (`TREAL`, binary64, is `LONG REAL` there, since ga68's `REAL` is binary32) and
+  `src/sysio/platform_pa68.a68` for PA/68 (`TREAL` is `REAL`). The Report's conversions of
+  `REAL` values run on `TREAL`, so both engines print a `REAL` alike.
 * No `PAR` or `SEMA` inside the compiler itself.
 * Every future created is awaited; nothing relies on cancellation.
 * `DPAR FOR` appears only directly under an explicit declarer (identity or variable

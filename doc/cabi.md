@@ -16,7 +16,8 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `INT` | `pa_int` = `int64_t` | the platform word (D29) |
 | `LONG INT`, `LONG LONG INT` | `pa_wide` = `__int128` | one mode's values; results through `pa_wadd` … `pa_wmod` (wrap-around, D27); a denotation wider than 64 bits is emitted as `pa_wide_lit(hi, lo)` |
 | `SHORT INT`, `SHORT SHORT INT`, `SHORT SHORT SHORT INT` | `int32_t`, `int16_t`, `int8_t` | results are computed in `pa_int` and narrowed by `pa_fit_i` (wrap-around, D27; a failure under the `overflow` check) |
-| `REAL`, `LONG REAL`, `LONG LONG REAL` | `pa_real` = `double` | FP80 for the `LONG` sizes comes with slice N3 |
+| `REAL` | `pa_real` = `double` | the platform format (D29) |
+| `LONG REAL`, `LONG LONG REAL` | `pa_lreal` = `long double` | the x87 extended format; `pa_ldiv`, `pa_lsqrt` … and the `l` variants of the C mathematical functions; denotations carry the `L` suffix |
 | `SHORT REAL` | `float` | binary32, arithmetic in `float` |
 | `SHORT SHORT REAL`, `SHORT SHORT SHORT REAL` | `pa_real` holding a value rounded to FP8 E4M3 or FP4 E2M1 by `pa_round_fmt` after every operation | the storage is a double until the native backend packs them |
 | `BOOL` | `pa_bool` = `uint8_t` | 0 or 1 |
