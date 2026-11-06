@@ -617,11 +617,20 @@ DEF
       END;
 
     # ---- units ---- #
+    # the units of a format text belong to a dynamic replicator (1), a width specification (2) or a format
+      pattern (3): the letter before them tells; the format node's sym is the canonical text the lexer made #
+    PROC fmt unit kind = (INT item) INT:
+      IF item = 0 THEN 0
+      ELSE INT s = sym OF nodes[item];
+           IF kind OF nodes[item] /= nk fmt item OR s = 0 THEN 0
+           ELSE STRING letter = symbols[s]; (letter = "n" | 1 |: letter = "g" | 2 |: letter = "f" | 3 | 0)
+           FI
+      FI;
     PROC parse format = INT:   # at $ #
       BEGIN INT f = new node (nk format, tok, 0, 0); INT last := 0; advance;
             WHILE kind /= tk fmt close AND kind /= tk eof DO
               IF kind = tk fmt unit open THEN
-                INT u = new node (nk fmt unit, tok, 0, 0); INT ul := 0; advance;
+                INT u = new node (nk fmt unit, tok, 0, fmt unit kind (last)); INT ul := 0; advance;
                 WHILE kind /= tk fmt unit close AND kind /= tk eof DO
                   add child (u, ul, parse unit);
                   IF kind = tk comma THEN advance ELIF kind /= tk fmt unit close THEN error (pos, "E-SYN-24", "unexpected " + kind name[kind] + " in format"); advance FI
@@ -631,6 +640,7 @@ DEF
               ELSE add child (f, last, new node (nk fmt item, tok, sym, kind)); advance
               FI
             OD;
+            IF kind = tk fmt close THEN sym OF nodes[f] := sym at (pos) FI;
             VOID (expect (tk fmt close, "$"));
             f
       END;

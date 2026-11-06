@@ -198,7 +198,7 @@ DEF
             ELIF k = nk skip THEN emit (io skip, mode of unit[n], 0, 0, 0, n)
             ELIF k = nk vacuum THEN emit (io display, mode of unit[n], nx + 1, 0, 0, n)
             ELIF k = nk hole THEN hole call (n, hole name (n), 0, 0)
-            ELIF k = nk format THEN emit (io format, m, n, 0, 0, n)
+            ELIF k = nk format THEN format text (n)
             ELIF k = nk jump THEN jump unit (n, binding[n])
             ELIF k = nk identifier THEN
               INT d = binding[n];
@@ -567,6 +567,36 @@ DEF
       IF routine of node[n] /= 0 THEN routine of node[n]
       ELSE define routine (rk routine, 0, n, own routine mode (n))
       FI;
+    # a format text (RR 10.3.4) yields the hidden structure of FORMAT: the canonical text, the routines of its
+      dynamic replicators and width specifications, the routines of its format patterns, all primal closures
+      over this environ (the static scope check keeps a format within the environ of its replicators) #
+    PROC format text = (INT n) INT:
+      BEGIN NODE nd = nodes[n]; INT fm = canonical (t, apriori[n]);
+            INT ints mode = child (t, fm, 2), formats mode = child (t, fm, 3);
+            INT proc int = child (t, canonical (t, ints mode), 1), proc format = child (t, canonical (t, formats mode), 1);
+            INT text = emit (io const, child (t, fm, 1), sym OF nd, 0, 0, n);
+            [1 : 3 * siblings (first OF nd) + 1] INT ints, formats; INT ni := 0, nf := 0;
+            INT c := first OF nd;
+            WHILE c /= 0 DO
+              IF kind OF nodes[c] = nk fmt unit THEN
+                BOOL is format = aux OF nodes[c] = 3; INT pm = (is format | proc format | proc int);
+                INT u := first OF nodes[c];
+                WHILE u /= 0 DO
+                  INT r = (routine of node[u] /= 0 | routine of node[u] | define routine (rk fmt unit, 0, u, pm));
+                  INT cl = emit (io closure, pm, r, 0, -1, u);
+                  IF is format THEN formats[nf +:= 1] := cl ELSE ints[ni +:= 1] := cl FI;
+                  u := next OF nodes[u]
+                OD
+              FI;
+              c := next OF nodes[c]
+            OD;
+            INT f1 = nx + 1; FOR q TO ni DO VOID (push extra (ints[q])) OD;
+            INT ints row = emit (io display, ints mode, f1, ni, 0, n);
+            INT f2 = nx + 1; FOR q TO nf DO VOID (push extra (formats[q])) OD;
+            INT formats row = emit (io display, formats mode, f2, nf, 0, n);
+            INT f3 = nx + 1; VOID (push extra (text)); VOID (push extra (ints row)); VOID (push extra (formats row));
+            emit (io display, apriori[n], f3, 3, 0, n)
+      END;
     # a deterministic body becomes a routine whose parameters are its captures (the control value first for DPAR FOR) #
     PROC body routine = (INT bn, INT rk, INT loop decl) INT:
       IF routine of node[bn] /= 0 THEN routine of node[bn]
@@ -606,7 +636,7 @@ DEF
           INT before = nslots;
           INT ch := first OF nd; WHILE ch /= 0 DO prepare slots (ch); ch := next OF nodes[ch] OD;
           slot range first[n] := before + 1; slot range count[n] := nslots - before
-        ELIF k = nk routine text OR k = nk async THEN SKIP
+        ELIF k = nk routine text OR k = nk async OR k = nk fmt unit THEN SKIP
         ELIF k = nk collateral AND (aux OF nd = coll dpar OR aux OF nd = coll par) THEN SKIP
         ELIF k = nk loop AND aux OF nd = 1 THEN
           INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to];
@@ -636,6 +666,9 @@ DEF
               INT body = next OF nodes[ch];
               nparams OF routines[r] := np; prepare slots (body);
               INT v = unit (body); VOID (emit (io ret, 0, v, 0, 0, n))
+            ELIF k = rk fmt unit THEN   # a unit of a format text: parameterless, its value the yield #
+              nparams OF routines[r] := 0; prepare slots (n);
+              INT v = unit (n); VOID (emit (io ret, 0, v, 0, 0, n))
             ELIF k = rk dpar unit OR k = rk async OR k = rk dpar for body THEN
               cur body := n;
               IF k = rk dpar for body THEN

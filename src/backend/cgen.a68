@@ -193,7 +193,7 @@ DEF
     # ---- routines ---- #
     PROC up routine = (INT r, INT d) INT: BEGIN INT x := r; TO d DO IF x /= 0 THEN x := parent OF routines[x] FI OD; x END;
     PROC is activation = (INT r) BOOL:   # frames on the stack (routines and bodies); modules and the program keep theirs #
-      BEGIN INT k = kind OF routines[r]; k = rk routine OR k = rk dpar unit OR k = rk dpar for body OR k = rk async OR k = rk par unit END;
+      BEGIN INT k = kind OF routines[r]; k = rk routine OR k = rk fmt unit OR k = rk dpar unit OR k = rk dpar for body OR k = rk async OR k = rk par unit END;
     PROC global frame = (INT r) BOOL: NOT is activation (r);
     [1 : nr] INT slot base; INT total slots := 0;
     FOR r TO nr DO slot base[r] := total slots; total slots +:= nslots OF routines[r] OD;
@@ -300,7 +300,7 @@ DEF
     OD;
     PROC ret type = (INT r) STRING:
       BEGIN ROUTINE rt = routines[r]; INT k = kind OF rt;
-            IF k = rk routine THEN (kd (mode OF rt) = mk proc | ctype (kid (mode OF rt, nkids (mode OF rt))) | "void")
+            IF k = rk routine OR k = rk fmt unit THEN (kd (mode OF rt) = mk proc | ctype (kid (mode OF rt, nkids (mode OF rt))) | "void")
             ELIF k = rk dpar unit OR k = rk dpar for body OR k = rk async THEN (mode OF rt /= 0 | ctype (mode OF rt) | "void")
             ELSE "void"
             FI
@@ -521,6 +521,7 @@ DEF
             ELIF name = "channel of" OR name = "channel number" THEN a1
             ELIF name = "primal name" THEN "((pa_ref){ " + a1 + ".p, 0 })"
             ELIF name = "primal routine" THEN "((pa_proc){ " + a1 + ".fn, " + a1 + ".env, 0 })"
+            ELIF name = "format text" THEN a1 + ".f1" ELIF name = "format ints" THEN a1 + ".f2" ELIF name = "format formats" THEN a1 + ".f3"
             ELIF name = "transput error" THEN "pa_fail_string(" + q ("transput") + ", " + nd + ", " + a1 + ")"
             ELIF name = "assert" THEN "((void)(" + a1 + " ? 0 : (pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + "), 0)))"
             # semaphores #
@@ -806,7 +807,7 @@ DEF
       ROUTINE rt = routines[r]; INT k = kind OF rt; INT np = nparams OF rt;
       INT first = first OF rt; INT last = first + count OF rt - 1;
       BOOL activation = is activation (r);
-      line ("/* routine " + w (r) + ": " + (k = rk program | "program" |: k = rk module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk routine | "routine" |: k = rk dpar unit | "DPAR unit" |: k = rk dpar for body | "DPAR FOR body" |: k = rk async | "ASYNC" | "PAR unit") + (node OF rt > 0 | " at " + pa pos (node OF rt) | "") + " */");
+      line ("/* routine " + w (r) + ": " + (k = rk program | "program" |: k = rk module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk routine | "routine" |: k = rk dpar unit | "DPAR unit" |: k = rk dpar for body | "DPAR FOR body" |: k = rk async | "ASYNC" |: k = rk fmt unit | "format unit" | "PAR unit") + (node OF rt > 0 | " at " + pa pos (node OF rt) | "") + " */");
       line ("static " + ret type (r) + " " + rname (r) + "(pa_frame *link" + param list (r) + ") {");
       IF activation THEN line ("  struct f" + w (r) + " frame; struct f" + w (r) + " *fp = &frame;") ELSE line ("  struct f" + w (r) + " *fp = &g" + w (r) + ";") FI;
       # (a prelude module's frame is primal: its routines and names are older than the heap, D14) #
@@ -1082,7 +1083,8 @@ DEF
             FI
           OD;
           line ("  }")
-        ELIF op = io closure THEN IF reg uses[i] > 0 THEN def (i, "{ (pa_code)" + rname (a) + ", (pa_frame *)fp, fp->hdr.env }") FI
+        ELIF op = io closure THEN   # (c < 0: a primal closure, the routine of a format text) #
+          IF reg uses[i] > 0 THEN def (i, "{ (pa_code)" + rname (a) + ", (pa_frame *)fp, " + (c < 0 | "0" | "fp->hdr.env") + " }") FI
         ELIF op = io call THEN
           line ("  if (!" + reg (a) + ".fn) pa_fail(" + q ("undefined value") + ", " + nd + ", " + q ("calling an undefined routine") + ");");
           REF [] INT args = hole args (in); def (i, call expr (a, mode OF instrs[a], args))
@@ -1155,7 +1157,6 @@ DEF
           FOR j TO b DO INT rr = extra[a + j - 1]; line ("  " + task run ("PAR", nd, w (j), rr, rname (rr) + "((pa_frame *)fp)") + ";") OD
         ELIF op = io assert THEN line ("  if (!" + reg (a) + ") pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + ");")
         ELIF op = io fail THEN line ("  pa_fail(" + q ("implementation") + ", " + nd + ", " + q ("fail") + ");")
-        ELIF op = io format THEN def (i, "0")
         ELIF op = io enter THEN
           line ("  fp->d++; fp->marks[fp->d] = pa_ds_top; fp->envs[fp->d] = ++pa_env_counter;");
           FOR s FROM a TO a + b - 1 DO

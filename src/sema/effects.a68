@@ -63,7 +63,7 @@ DEF
       ELSE INT cm = canonical (t, m);
            IF transput memo[cm] = 0 THEN
              INT k = kind OF modes[cm]; transput memo[cm] := 1;
-             BOOL yes := k = mk file OR k = mk channel OR k = mk format;
+             BOOL yes := k = mk file OR k = mk channel OR cm = canonical (t, format mode OF t);
              IF NOT yes AND (k = mk struct OR k = mk row OR k = mk union OR k = mk ref OR k = mk proc OR k = mk fut) THEN
                FOR i TO arity (t, cm) DO IF transput mode (child (t, cm, i)) THEN yes := TRUE FI OD
              FI;
@@ -207,7 +207,7 @@ DEF
                 ELSE error (n, "E-CAP-2", "free identifier " + decl name (d) + " of mode " + sp (dm) + " refers to a value that is not shareable")
                 FI
               ELIF k = mk proc AND NOT is pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " is an unqualified routine")
-              ELIF k = mk format THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " is a format")
+              ELIF canonical (t, dm) = canonical (t, format mode OF t) THEN error (n, "E-CAP-1", "free identifier " + decl name (d) + " is a format")
               ELIF shareable mode (dm) THEN rule := cap value
               ELSE error (n, "E-CAP-1", "free identifier " + decl name (d) + " of mode " + sp (dm) + " is not a shareable value")
               FI;

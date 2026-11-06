@@ -362,6 +362,13 @@ DEF
           FI;
           coerced (n)
         ELIF k = nk loop THEN walk children (n); set (n, sc primal, 0)
+        ELIF k = nk format THEN
+          # the routines of its replicators, width specifications and format patterns close over the environ
+            of the format text (RR 10.3.4.1.2.c): the format depends on what they apply #
+          set (n, sc primal, 0); IF rtn < 128 THEN rt stack[rtn +:= 1] := n FI;
+          walk children (n);
+          IF rtn > 0 THEN rtn -:= 1 FI;
+          coerced (n)
         ELIF k = nk async THEN
           set (n, sc primal, 0); IF rtn < 128 THEN rt stack[rtn +:= 1] := n FI;
           walk children (n);

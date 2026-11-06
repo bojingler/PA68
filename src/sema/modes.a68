@@ -158,7 +158,7 @@ DEF
     INT bool mode = new mode (t, mk bool, 0, 0, 0, 0), char mode = new mode (t, mk char, 0, 0, 0, 0); # 4 5 #
     INT bits mode = new mode (t, mk bits, 0, 0, 0, 0), bytes mode = new mode (t, mk bytes, 0, 0, 0, 0); # 6 7 #
     INT void mode = new mode (t, mk void, 0, 0, 0, 0);                                           # 8 #
-    INT format mode = new mode (t, mk format, 0, 0, 0, 0), file mode = new mode (t, mk file, 0, 0, 0, 0); # 9 10 #
+    INT format mode = new mode (t, mk struct, 0, 0, 3, 0), file mode = new mode (t, mk file, 0, 0, 0, 0); # 9 10 (the fields of FORMAT follow) #
     INT channel mode = new mode (t, mk channel, 0, 0, 0, 0);                                     # 11 #
     INT string mode = new mode (t, mk row, 0, nk OF t + 1, 1, 1); add kid (t, char mode, 0);     # 12 #
     INT compl mode = new mode (t, mk struct, 0, nk OF t + 1, 2, 0); add kid (t, real mode, symbol ("re")); add kid (t, real mode, symbol ("im"));  # 13 #
@@ -166,6 +166,14 @@ DEF
     INT sema mode = new mode (t, mk struct, 0, nk OF t + 1, 1, 0); add kid (t, ref int, symbol ("F"));  # 15 #
     (shareable OF t)[error mode] := FALSE; (shareable OF t)[format mode] := FALSE; (shareable OF t)[file mode] := FALSE;
     (shareable OF t)[channel mode] := FALSE; (shareable OF t)[ref int] := FALSE; (shareable OF t)[sema mode] := FALSE;
+    # FORMAT (RR 10.3.5.a) is a structure whose field selectors no program can write (RR 10.3.4.1.2): the canonical
+      text, the routines of its dynamic replicators and width specifications, the routines of its format patterns #
+    INT proc int = new mode (t, mk proc, 0, nk OF t + 1, 1, 0); add kid (t, int mode, 0);                   # 16 #
+    INT row proc int = new mode (t, mk row, 0, nk OF t + 1, 1, 0); add kid (t, proc int, 0);                # 17 #
+    INT proc format = new mode (t, mk proc, 0, nk OF t + 1, 1, 0); add kid (t, format mode, 0);            # 18 #
+    INT row proc format = new mode (t, mk row, 0, nk OF t + 1, 1, 0); add kid (t, proc format, 0);         # 19 #
+    first OF (modes OF t)[format mode] := nk OF t + 1;
+    add kid (t, string mode, -1); add kid (t, row proc int, -2); add kid (t, row proc format, -3);
     PROC sized = (INT base kind, INT size) INT: intern sized (t, base kind, size);
 
     # ---- declared mode indicants: a placeholder per MODE declaration, found by (symbol, range) ---- #
@@ -399,7 +407,7 @@ DEF
     REF FLEX [] BOOL shareable = shareable OF t;
     FOR m TO nm DO
       INT k = kind OF modes[m];
-      shareable[m] := NOT (k = mk ref OR k = mk format OR k = mk file OR k = mk channel OR k = mk error OR (k = mk proc AND flags OF modes[m] = 0))
+      shareable[m] := NOT (k = mk ref OR m = format mode OF t OR k = mk file OR k = mk channel OR k = mk error OR (k = mk proc AND flags OF modes[m] = 0))
     OD;
     BOOL changed := TRUE;
     WHILE changed DO
@@ -438,7 +446,7 @@ DEF
                 ELIF k = mk bool THEN s := "BOOL" ELIF k = mk char THEN s := "CHAR"
                 ELIF k = mk bits THEN s := sizety (size OF modes[m]) + "BITS"
                 ELIF k = mk bytes THEN s := sizety (size OF modes[m]) + "BYTES"
-                ELIF k = mk void THEN s := "VOID" ELIF k = mk format THEN s := "FORMAT"
+                ELIF k = mk void THEN s := "VOID" ELIF m = canon OF modes[format mode OF t] THEN s := "FORMAT"
                 ELIF k = mk file THEN s := "FILE" ELIF k = mk channel THEN s := "CHANNEL"
                 ELIF k = mk error THEN s := "?"
                 ELSE

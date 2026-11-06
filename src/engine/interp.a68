@@ -314,7 +314,6 @@ DEF
             ELIF op = io assert THEN
               IF NOT bool of (reg (act, a)) THEN fail (task, "assertion", node OF in, "assertion failed") FI
             ELIF op = io fail THEN fail (task, "implementation", node OF in, "fail")
-            ELIF op = io format THEN set reg (act, pc, undefined)
             ELIF op = io enter THEN
               push env (act);
               FOR s FROM a TO a + b - 1 DO IF s >= 1 AND s <= UPB slots OF frame OF act THEN (slots OF frame OF act)[s] := undefined FI OD
@@ -733,6 +732,7 @@ DEF
                             "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
                             "fopen", "fcreate", "fclose", "fsize", "lseek", "eof char",
                             "file handle", "set file handle", "file of handle", "channel of", "channel number", "transput error", "primal name", "primal routine",
+                            "format text", "format ints", "format formats",
                             "compl real plus", "compl real minus", "compl real times", "compl real div", "real compl plus", "real compl minus", "real compl times", "real compl div",
                             "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
                             "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
@@ -1046,6 +1046,12 @@ DEF
                  ELIF name = "primal name" THEN REF CELL cell = cell of (a1); IF cell ISNT nil cell THEN env OF cell := 0 FI; r := a1
                  ELIF name = "primal routine" THEN
                    CASE a1 IN (REF CLOSURE cl): r := HEAP CLOSURE := (routine OF cl, env OF cl, 0) OUT r := a1 ESAC
+                 ELIF name = "format text" OR name = "format ints" OR name = "format formats" THEN
+                   # the hidden fields of FORMAT (RR 10.3.5.a) #
+                   REF STRUCTVAL sv = struct of (a1);
+                   IF sv IS REF STRUCTVAL (NIL) THEN fail (task, "transput", node, "a format that is undefined"); set := FALSE
+                   ELSE r := v OF (fields OF sv)[(name = "format text" | 1 |: name = "format ints" | 2 | 3)]
+                   FI
                  ELIF name = "transput error" THEN fail (task, "transput", node, string of (a1)); set := FALSE
                  ELIF name = "fgetc" THEN
                    INT k = file of (a1);

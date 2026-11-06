@@ -24,7 +24,7 @@ packet @1:1
               fmt-item z #27 @3:37
               fmt-item #34 @3:38
               fmt-item n #27 @3:40
-              fmt-unit @3:41
+              fmt-unit #1 @3:41
                 dyadic + #6 @3:44
                   id n @3:42
                   int 1 @3:46
@@ -32,13 +32,15 @@ packet @1:1
               fmt-item d #27 @3:49
               fmt-item #34 @3:50
               fmt-item g #27 @3:52
-              fmt-unit @3:53
+              fmt-unit #2 @3:53
                 int 5 @3:54
                 int 2 @3:57
               fmt-item c #27 @3:60
-              fmt-unit @3:61
-                string yes @3:62
-                string no @3:69
+              fmt-item #33 @3:61
+              fmt-item yes #29 @3:62
+              fmt-item #32 @3:67
+              fmt-item no #29 @3:69
+              fmt-item #34 @3:73
               fmt-item + #30 @3:75
               fmt-item d #27 @3:76
               fmt-item #31 @3:77

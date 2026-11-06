@@ -1,0 +1,22 @@
+# formatted input (RR 10.3.5.2) from an associated string #
+BEGIN
+  STRING text := "042 -7 3.25e+2 T abc 1011 mon 12,5 +.5" + REPR 10 + "7 8" + REPR 10 + "x" + REPR 10 + "   -17";
+  FILE f; associate (f, text);
+  INT i, j; REAL x, y; BOOL b; STRING s; BITS bits; INT day; CHAR c;
+  getf (f, ($3d x$, i)); print (("i", i, newline));
+  getf (f, ($-d x$, j)); print (("j", j, newline));
+  getf (f, ($d.2de+d x$, x)); print (("x", fixed (x, 8, 2), newline));
+  getf (f, ($b x$, b)); print (("b", b, newline));
+  getf (f, ($3a x$, s)); print (("s", s, newline));
+  getf (f, ($2r4d x$, bits)); print (("bits", ABS bits, newline));
+  getf (f, ($c("mon", "tues") x$, day)); print (("day", day, newline));
+  getf (f, ($zd s. "," d x$, y)); print (("y", fixed (y, 6, 1), newline));
+  getf (f, ($+.d l$, x)); print (("x", fixed (x, 6, 1), newline));
+  getf (f, ($d x, d l$, i, j)); print (("ij", i, j, newline));
+  getf (f, ($a l$, c)); print (("c", c, newline));
+  getf (f, ($4z-d$, i)); print (("i", i, newline));
+  # a choice literal that is absent calls on value error #
+  STRING t2 := "fri"; FILE g; associate (g, t2);
+  on value error (g, (REF FILE ff) BOOL: (print ("no such day"); TRUE));
+  day := 0; getf (g, ($c("mon", "tues")$, day)); print ((" day", day, newline))
+END

@@ -229,6 +229,16 @@ DEF
     PROC push state = (INT s) VOID: (sp < 64 | state stack[sp +:= 1] := s; depth stack[sp] := 0);
     PROC pop state = VOID: (sp > 0 | sp -:= 1);
     CHAR prev fmt letter := " ";
+    # the canonical text of each open format text (nested through units): blanks and comments gone, a
+      dynamic replicator n, a width specification g(k) with the number k of its units, a format pattern f #
+    [1 : 16] STRING fmt texts; INT fmt depth := 0;
+    [1 : 64] CHAR unit letter; [1 : 64] INT unit count, unit base;
+    PROC note fmt = (STRING s) VOID: IF fmt depth >= 1 THEN fmt texts[fmt depth] +:= s FI;
+    PROC quoted = (STRING s) STRING:
+      BEGIN STRING r := STRING (quote);
+            FOR q FROM LWB s TO UPB s DO r +:= s[q]; IF s[q] = quote THEN r +:= quote FI OD;
+            r +:= quote; r
+      END;
 
     # ---- scanners for the token classes ---- #
 
@@ -587,21 +597,25 @@ DEF
             IF is blank (c) THEN i +:= 1
             ELIF c = newline THEN bump (i, i + 1); i +:= 1
             ELIF c = "#" THEN scan brief comment ("#")
-            ELIF c = "$" THEN pop state; emit (tk fmt close, 0, start, i + 1); prev fmt letter := " "
-            ELIF c = quote THEN scan string (tk fmt string); prev fmt letter := " "
-            ELIF is digit (c) THEN INT j = scan digits (i);
-                                   emit (tk fmt digits, intern (take), start, j); prev fmt letter := " "
-            ELIF is lower (c) THEN emit (tk fmt letter, intern (STRING (c)), start, i + 1); prev fmt letter := c
-            ELIF c = "+" OR c = "-" THEN emit (tk fmt sign, intern (STRING (c)), start, i + 1); prev fmt letter := " "
-            ELIF c = "." THEN emit (tk fmt point, 0, start, i + 1); prev fmt letter := " "
-            ELIF c = "," THEN emit (tk fmt comma, 0, start, i + 1); prev fmt letter := " "
+            ELIF c = "$" THEN
+              pop state; emit (tk fmt close, intern ((fmt depth > 0 | fmt texts[fmt depth] | "")), start, i + 1);
+              IF fmt depth > 0 THEN fmt depth -:= 1 FI; prev fmt letter := " "
+            ELIF c = quote THEN scan string (tk fmt string); note fmt (quoted (symbols[sym OF tokens[ntok]])); prev fmt letter := " "
+            ELIF is digit (c) THEN INT j = scan digits (i); STRING digits = take;
+                                   emit (tk fmt digits, intern (digits), start, j); note fmt (digits); prev fmt letter := " "
+            ELIF is lower (c) THEN emit (tk fmt letter, intern (STRING (c)), start, i + 1); note fmt (STRING (c)); prev fmt letter := c
+            ELIF c = "+" OR c = "-" THEN emit (tk fmt sign, intern (STRING (c)), start, i + 1); note fmt (STRING (c)); prev fmt letter := " "
+            ELIF c = "." THEN emit (tk fmt point, 0, start, i + 1); note fmt ("."); prev fmt letter := " "
+            ELIF c = "," THEN emit (tk fmt comma, 0, start, i + 1); note fmt (","); prev fmt letter := " "
             ELIF c = "(" THEN
-              IF prev fmt letter = "n" OR prev fmt letter = "g" OR prev fmt letter = "c" OR prev fmt letter = "f"
-              THEN emit (tk fmt unit open, 0, start, i + 1); push state (2)
-              ELSE emit (tk fmt paren open, 0, start, i + 1)
+              # the units of dynamic replicators, width specifications and format patterns; the literals of a choice stay text #
+              IF prev fmt letter = "n" OR prev fmt letter = "g" OR prev fmt letter = "f"
+              THEN emit (tk fmt unit open, 0, start, i + 1); push state (2);
+                   unit letter[sp] := prev fmt letter; unit count[sp] := 1; unit base[sp] := depth
+              ELSE emit (tk fmt paren open, 0, start, i + 1); note fmt ("(")
               FI;
               prev fmt letter := " "
-            ELIF c = ")" THEN emit (tk fmt paren close, 0, start, i + 1); prev fmt letter := " "
+            ELIF c = ")" THEN emit (tk fmt paren close, 0, start, i + 1); note fmt (")"); prev fmt letter := " "
             ELSE error at (i, "E-LEX-107", "character not allowed in a format text"); emit (tk bad, 0, start, i + 1)
             FI
       END;
@@ -625,18 +639,26 @@ DEF
         ELIF c = cent THEN scan brief comment (cent)
         ELIF c = "{" AND gnuish THEN scan brace comment
         ELIF c = quote THEN scan string (tk string denotation)
-        ELIF c = "$" THEN emit (tk fmt open, 0, i, i + 1); push state (1); prev fmt letter := " "
+        ELIF c = "$" THEN
+          emit (tk fmt open, 0, i, i + 1); push state (1); prev fmt letter := " ";
+          IF fmt depth < 16 THEN fmt depth +:= 1; fmt texts[fmt depth] := "" FI
         ELIF c = "(" THEN
           IF state = 2 THEN depth stack[sp] +:= 1 FI;
           emit (tk open, 0, i, i + 1)
         ELIF c = ")" THEN
           IF state /= 2 THEN emit (tk close, 0, i, i + 1)
-          ELIF depth stack[sp] = 0 THEN pop state; emit (tk fmt unit close, 0, i, i + 1)
+          ELIF depth stack[sp] = 0 THEN
+            IF unit letter[sp] = "g" THEN
+              STRING spec := "("; spec +:= REPR (ABS "0" + (unit count[sp] > 9 | 9 | unit count[sp])); spec +:= ")"; note fmt (spec)
+            FI;
+            pop state; emit (tk fmt unit close, 0, i, i + 1)
           ELSE depth stack[sp] -:= 1; emit (tk close, 0, i, i + 1)
           FI
         ELIF c = "[" THEN emit (tk sub, 0, i, i + 1)
         ELIF c = "]" THEN emit (tk bus, 0, i, i + 1)
-        ELIF c = "," THEN emit (tk comma, 0, i, i + 1)
+        ELIF c = "," THEN
+          IF state = 2 THEN IF depth = unit base[sp] THEN unit count[sp] +:= 1 FI FI;
+          emit (tk comma, 0, i, i + 1)
         ELIF c = ";" THEN emit (tk semicolon, 0, i, i + 1)
         ELIF c = "@" THEN emit (tk at, 0, i, i + 1)
         ELIF c = ":" THEN scan colon

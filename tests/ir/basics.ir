@@ -1,295 +1,295 @@
 routine 2 program at 1:1: 0 parameters, 25 slots, parent 1
-  2775: enter
-  2776: loc REF INT
-  2777: st [0:1] %2776
-  2778: const INT 1
-  2779: assign REF INT %2776 %2778
-  2780: loc REF REAL
-  2781: st [0:2] %2780
-  2782: const REAL 2.5
-  2783: assign REF REAL %2780 %2782
-  2784: const INT 1
-  2785: const INT 2
-  2786: const INT 3
-  2787: display [] INT (%2784 %2785 %2786)
-  2788: st [0:3] %2787
-  2789: const INT 1
-  2790: const INT 2
-  2791: const INT 1
-  2792: const INT 2
-  2793: loc REF [,] REAL (%2789 %2790 %2791 %2792)
-  2794: st [0:4] %2793
-  2795: loc REF STRUCT (REAL x, REAL y)
-  2796: st [0:5] %2795
-  2797: const REAL 1.0
-  2798: const REAL 2.0
-  2799: display STRUCT (REAL x, REAL y) (%2797 %2798)
-  2800: assign REF STRUCT (REAL x, REAL y) %2795 %2799
-  2801: closure PROC (INT, REAL) REAL routine 1294
-  2802: st [0:6] %2801
-  2803: closure PROC INT routine 1295
-  2804: st [0:7] %2803
-  2805: loc REF UNION (INT, REAL)
-  2806: st [0:8] %2805
-  2807: const INT 1
-  2808: unite UNION (INT, REAL) %2807
-  2809: assign REF UNION (INT, REAL) %2805 %2808
-  2810: ld REF REAL [0:2]
-  2811: ld REF INT [0:1]
-  2812: deref INT %2811
-  2813: ld REF INT [0:1]
-  2814: deref INT %2813
-  2815: widen REAL %2814
-  2816: ld PROC (INT, REAL) REAL [0:6]
-  2817: call REAL %2816 (%2812 %2815)
-  2818: ld PROC INT [0:7]
-  2819: deproc INT %2818
-  2820: const REAL 2.0
-  2821: hole REAL int real times (%2819 %2820)
-  2822: hole REAL real plus (%2817 %2821)
-  2823: assign REF REAL %2810 %2822
-  2824: void %2823
-  2825: ld [] INT [0:3]
-  2826: const INT 2
-  2827: slice INT %2825 [%1 %2826]
-  2828: ld REF [,] REAL [0:4]
-  2829: const INT 1
-  2830: const INT 2
-  2831: slice REF REAL %2828 [%1 %2829 %1 %2830]
-  2832: deref REAL %2831
-  2833: hole REAL int real plus (%2827 %2832)
-  2834: ld REF STRUCT (REAL x, REAL y) [0:5]
-  2835: select REF REAL %2834 field 1
-  2836: deref REAL %2835
-  2837: hole REAL real plus (%2833 %2836)
-  2838: st [0:9] %2837
-  2839: ld REF UNION (INT, REAL) [0:8]
-  2840: ld REF REAL [0:2]
-  2841: deref REAL %2840
-  2842: unite UNION (INT, REAL) %2841
-  2843: assign REF UNION (INT, REAL) %2839 %2842
-  2844: void %2843
-  2845: ld REF UNION (INT, REAL) [0:8]
-  2846: deref UNION (INT, REAL) %2845
-  2847: conforms INT %2846
-  2848: brfalse %2847 L3
-  2849: unwrap INT %2846
-  2850: st [0:10] %2849
-  2851: ld REF INT [0:1]
-  2852: ld INT [0:10]
-  2853: assign REF INT %2851 %2852
-  2854: void %2853
-  2855: br L2
-  2856: label L3
-  2857: conforms REAL %2846
-  2858: brfalse %2857 L4
-  2859: unwrap REAL %2846
-  2860: st [0:11] %2859
-  2861: ld REF REAL [0:2]
-  2862: ld REAL [0:11]
-  2863: assign REF REAL %2861 %2862
-  2864: void %2863
-  2865: br L2
-  2866: label L4
-  2867: label L2
-  2868: ld REF INT [0:1]
-  2869: ld REF INT [0:1]
-  2870: deref INT %2869
-  2871: brcase %2870 (L6 L7)
-  2872: const INT 30
-  2873: st [0:21] %2872
-  2874: br L5
-  2875: label L6
-  2876: const INT 10
-  2877: st [0:21] %2876
-  2878: br L5
-  2879: label L7
-  2880: const INT 20
-  2881: st [0:21] %2880
-  2882: br L5
-  2883: label L5
-  2884: ld INT [0:21]
-  2885: assign REF INT %2868 %2884
-  2886: void %2885
-  2887: ld REF INT [0:1]
-  2888: deref INT %2887
-  2889: const INT 1
-  2890: hole BOOL int gt (%2888 %2889)
-  2891: brfalse %2890 L9
-  2892: const INT 1
-  2893: widen REAL %2892
-  2894: st [0:22] %2893
-  2895: br L8
-  2896: label L9
-  2897: ld REF REAL [0:2]
-  2898: deref REAL %2897
-  2899: st [0:22] %2898
-  2900: label L8
-  2901: ld REAL [0:22]
-  2902: st [0:12] %2901
-  2903: const INT 2
-  2904: const INT 2
-  2905: const INT 8
-  2906: st [0:13] %2903
-  2907: st [0:23] %2904
-  2908: st [0:24] %2905
-  2909: label L10
-  2910: ld INT [0:13]
-  2911: ld INT [0:23]
-  2912: ld INT [0:24]
-  2913: loop-test BOOL %2910 %2911 %2912
-  2914: brfalse %2913 L11
-  2915: ld INT [0:13]
-  2916: ld REF INT [0:1]
-  2917: deref INT %2916
-  2918: hole BOOL int lt (%2915 %2917)
-  2919: brfalse %2918 L11
-  2920: ld REF INT [0:1]
-  2921: ld INT [0:13]
-  2922: hole REF INT int plusab (%2920 %2921)
-  2923: void %2922
-  2924: ld INT [0:13]
-  2925: ld INT [0:23]
-  2926: ld INT [0:24]
-  2927: loop-more BOOL %2924 %2925 %2926
-  2928: brfalse %2927 L11
-  2929: loop-step INT %2924 %2925
-  2930: st [0:13] %2929
-  2931: br L10
-  2932: label L11
-  2933: enter
-  2934: const INT 1
-  2935: st [0:15] %2934
-  2936: ld REF INT [0:1]
-  2937: leave
-  2938: st [0:14] %2936
-  2939: label L12
-  2940: ld REF INT [0:1]
-  2941: deref INT %2940
-  2942: const INT 3
-  2943: hole BOOL int lt (%2941 %2942)
-  2944: brfalse %2943 L14
-  2945: ld REF INT [0:1]
-  2946: const INT 1
-  2947: hole REF INT int plusab (%2945 %2946)
-  2948: void %2947
-  2949: br L12
-  2950: br L13
-  2951: label L14
-  2952: label L13
-  2953: ld REF INT [0:1]
-  2954: deref INT %2953
-  2955: const INT 0
-  2956: hole BOOL int gt (%2954 %2955)
-  2957: brfalse %2956 L16
-  2958: const INT 1
-  2959: st [0:25] %2958
-  2960: br L15
-  2961: label L16
-  2962: const INT 2
-  2963: st [0:25] %2962
-  2964: label L15
-  2965: ld INT [0:25]
-  2966: st [0:16] %2965
-  2967: ld INT [0:16]
-  2968: const INT 0
-  2969: hole BOOL int gt (%2967 %2968)
-  2970: brfalse %2969 L18
-  2971: br L19
-  2972: br L17
-  2973: label L18
-  2974: skip VOID
-  2975: label L17
-  2976: ld REF INT [0:1]
-  2977: const INT 4
-  2978: assign REF INT %2976 %2977
-  2979: void %2978
-  2980: br L1
-  2981: label L19
-  2982: ld REF INT [0:1]
-  2983: const INT 5
-  2984: assign REF INT %2982 %2983
-  2985: void %2984
-  2986: closure PURE PROC (INT) INT routine 1296
-  2987: st [0:17] %2986
-  2988: const INT 1
-  2989: const INT 1
-  2990: const INT 3
-  2991: ld PURE PROC (INT) INT [0:17]
-  2992: dpar-for [] INT routine 1297 (%2988 %2989 %2990 %2991)
-  2993: st [0:18] %2992
-  2994: ld [] INT [0:18]
-  2995: ld REF INT [0:1]
-  2996: deref INT %2995
-  2997: async FUT INT routine 1298 (%2994 %2996)
-  2998: st [0:19] %2997
-  2999: ld FUT INT [0:19]
-  3000: spawn routine 1299 (%2999)
-  3001: ld REF INT [0:1]
-  3002: deref INT %3001
-  3003: spawn routine 1300 (%3002)
-  3004: dpar [] INT (%3000 %3003)
-  3005: st [0:20] %3004
-  3006: par (%1301 %1302)
-  3007: ld REF INT [0:1]
-  3008: deref INT %3007
-  3009: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3008
-  3010: ld REF REAL [0:2]
-  3011: deref REAL %3010
-  3012: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3011
-  3013: ld [] INT [0:20]
-  3014: const INT 1
-  3015: slice INT %3013 [%1 %3014]
-  3016: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3015
-  3017: ld PROC (REF FILE) VOID [1:985]
-  3018: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3017
-  3019: display [] UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) (%3009 %3012 %3016 %3018)
-  3020: ld PROC ([] UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)) VOID [1:998]
-  3021: call VOID %3020 (%3019)
-  3022: label L1
-  3023: leave
-  3024: ret
-routine 1294 routine f at 4:12: 2 parameters, 2 slots, parent 2, PROC (INT, REAL) REAL
-  11584: ld INT [0:1]
-  11585: ld REAL [0:2]
-  11586: hole REAL int real plus (%11584 %11585)
-  11587: ret %11586
-routine 1295 routine g at 5:12: 0 parameters, 0 slots, parent 2, PROC INT
-  11588: const INT 7
-  11589: ret %11588
-routine 1296 routine sq at 17:18: 1 parameters, 1 slots, parent 2, PURE PROC (INT) INT
-  11590: ld INT [0:1]
-  11591: ld INT [0:1]
-  11592: hole INT int times (%11590 %11591)
-  11593: ret %11592
-routine 1297 dpar-for-body at 18:39: 2 parameters, 2 slots, parent 2, INT
-  11594: ld INT [0:1]
-  11595: ld PURE PROC (INT) INT [0:2]
-  11596: call INT %11595 (%11594)
-  11597: ret %11596
-routine 1298 async at 19:25: 2 parameters, 2 slots, parent 2, INT
-  11598: ld [] INT [0:1]
-  11599: const INT 1
-  11600: slice INT %11598 [%1 %11599]
-  11601: ld INT [0:2]
-  11602: hole INT int plus (%11600 %11601)
-  11603: ret %11602
-routine 1299 dpar-unit at 20:23: 1 parameters, 1 slots, parent 2, INT
-  11604: ld FUT INT [0:1]
-  11605: await INT %11604
-  11606: ret %11605
-routine 1300 dpar-unit at 20:36: 1 parameters, 1 slots, parent 2, INT
-  11607: ld INT [0:1]
-  11608: ret %11607
-routine 1301 par-unit at 21:10: 0 parameters, 0 slots, parent 2, VOID
-  11609: ld REF INT [1:1]
-  11610: const INT 1
-  11611: assign REF INT %11609 %11610
-  11612: void %11611
-  11613: ret
-routine 1302 par-unit at 21:18: 0 parameters, 0 slots, parent 2, VOID
-  11614: ld REF REAL [1:2]
-  11615: const REAL 2.0
-  11616: assign REF REAL %11614 %11615
-  11617: void %11616
-  11618: ret
+  2941: enter
+  2942: loc REF INT
+  2943: st [0:1] %2942
+  2944: const INT 1
+  2945: assign REF INT %2942 %2944
+  2946: loc REF REAL
+  2947: st [0:2] %2946
+  2948: const REAL 2.5
+  2949: assign REF REAL %2946 %2948
+  2950: const INT 1
+  2951: const INT 2
+  2952: const INT 3
+  2953: display [] INT (%2950 %2951 %2952)
+  2954: st [0:3] %2953
+  2955: const INT 1
+  2956: const INT 2
+  2957: const INT 1
+  2958: const INT 2
+  2959: loc REF [,] REAL (%2955 %2956 %2957 %2958)
+  2960: st [0:4] %2959
+  2961: loc REF STRUCT (REAL x, REAL y)
+  2962: st [0:5] %2961
+  2963: const REAL 1.0
+  2964: const REAL 2.0
+  2965: display STRUCT (REAL x, REAL y) (%2963 %2964)
+  2966: assign REF STRUCT (REAL x, REAL y) %2961 %2965
+  2967: closure PROC (INT, REAL) REAL routine 1354
+  2968: st [0:6] %2967
+  2969: closure PROC INT routine 1355
+  2970: st [0:7] %2969
+  2971: loc REF UNION (INT, REAL)
+  2972: st [0:8] %2971
+  2973: const INT 1
+  2974: unite UNION (INT, REAL) %2973
+  2975: assign REF UNION (INT, REAL) %2971 %2974
+  2976: ld REF REAL [0:2]
+  2977: ld REF INT [0:1]
+  2978: deref INT %2977
+  2979: ld REF INT [0:1]
+  2980: deref INT %2979
+  2981: widen REAL %2980
+  2982: ld PROC (INT, REAL) REAL [0:6]
+  2983: call REAL %2982 (%2978 %2981)
+  2984: ld PROC INT [0:7]
+  2985: deproc INT %2984
+  2986: const REAL 2.0
+  2987: hole REAL int real times (%2985 %2986)
+  2988: hole REAL real plus (%2983 %2987)
+  2989: assign REF REAL %2976 %2988
+  2990: void %2989
+  2991: ld [] INT [0:3]
+  2992: const INT 2
+  2993: slice INT %2991 [%1 %2992]
+  2994: ld REF [,] REAL [0:4]
+  2995: const INT 1
+  2996: const INT 2
+  2997: slice REF REAL %2994 [%1 %2995 %1 %2996]
+  2998: deref REAL %2997
+  2999: hole REAL int real plus (%2993 %2998)
+  3000: ld REF STRUCT (REAL x, REAL y) [0:5]
+  3001: select REF REAL %3000 field 1
+  3002: deref REAL %3001
+  3003: hole REAL real plus (%2999 %3002)
+  3004: st [0:9] %3003
+  3005: ld REF UNION (INT, REAL) [0:8]
+  3006: ld REF REAL [0:2]
+  3007: deref REAL %3006
+  3008: unite UNION (INT, REAL) %3007
+  3009: assign REF UNION (INT, REAL) %3005 %3008
+  3010: void %3009
+  3011: ld REF UNION (INT, REAL) [0:8]
+  3012: deref UNION (INT, REAL) %3011
+  3013: conforms INT %3012
+  3014: brfalse %3013 L3
+  3015: unwrap INT %3012
+  3016: st [0:10] %3015
+  3017: ld REF INT [0:1]
+  3018: ld INT [0:10]
+  3019: assign REF INT %3017 %3018
+  3020: void %3019
+  3021: br L2
+  3022: label L3
+  3023: conforms REAL %3012
+  3024: brfalse %3023 L4
+  3025: unwrap REAL %3012
+  3026: st [0:11] %3025
+  3027: ld REF REAL [0:2]
+  3028: ld REAL [0:11]
+  3029: assign REF REAL %3027 %3028
+  3030: void %3029
+  3031: br L2
+  3032: label L4
+  3033: label L2
+  3034: ld REF INT [0:1]
+  3035: ld REF INT [0:1]
+  3036: deref INT %3035
+  3037: brcase %3036 (L6 L7)
+  3038: const INT 30
+  3039: st [0:21] %3038
+  3040: br L5
+  3041: label L6
+  3042: const INT 10
+  3043: st [0:21] %3042
+  3044: br L5
+  3045: label L7
+  3046: const INT 20
+  3047: st [0:21] %3046
+  3048: br L5
+  3049: label L5
+  3050: ld INT [0:21]
+  3051: assign REF INT %3034 %3050
+  3052: void %3051
+  3053: ld REF INT [0:1]
+  3054: deref INT %3053
+  3055: const INT 1
+  3056: hole BOOL int gt (%3054 %3055)
+  3057: brfalse %3056 L9
+  3058: const INT 1
+  3059: widen REAL %3058
+  3060: st [0:22] %3059
+  3061: br L8
+  3062: label L9
+  3063: ld REF REAL [0:2]
+  3064: deref REAL %3063
+  3065: st [0:22] %3064
+  3066: label L8
+  3067: ld REAL [0:22]
+  3068: st [0:12] %3067
+  3069: const INT 2
+  3070: const INT 2
+  3071: const INT 8
+  3072: st [0:13] %3069
+  3073: st [0:23] %3070
+  3074: st [0:24] %3071
+  3075: label L10
+  3076: ld INT [0:13]
+  3077: ld INT [0:23]
+  3078: ld INT [0:24]
+  3079: loop-test BOOL %3076 %3077 %3078
+  3080: brfalse %3079 L11
+  3081: ld INT [0:13]
+  3082: ld REF INT [0:1]
+  3083: deref INT %3082
+  3084: hole BOOL int lt (%3081 %3083)
+  3085: brfalse %3084 L11
+  3086: ld REF INT [0:1]
+  3087: ld INT [0:13]
+  3088: hole REF INT int plusab (%3086 %3087)
+  3089: void %3088
+  3090: ld INT [0:13]
+  3091: ld INT [0:23]
+  3092: ld INT [0:24]
+  3093: loop-more BOOL %3090 %3091 %3092
+  3094: brfalse %3093 L11
+  3095: loop-step INT %3090 %3091
+  3096: st [0:13] %3095
+  3097: br L10
+  3098: label L11
+  3099: enter
+  3100: const INT 1
+  3101: st [0:15] %3100
+  3102: ld REF INT [0:1]
+  3103: leave
+  3104: st [0:14] %3102
+  3105: label L12
+  3106: ld REF INT [0:1]
+  3107: deref INT %3106
+  3108: const INT 3
+  3109: hole BOOL int lt (%3107 %3108)
+  3110: brfalse %3109 L14
+  3111: ld REF INT [0:1]
+  3112: const INT 1
+  3113: hole REF INT int plusab (%3111 %3112)
+  3114: void %3113
+  3115: br L12
+  3116: br L13
+  3117: label L14
+  3118: label L13
+  3119: ld REF INT [0:1]
+  3120: deref INT %3119
+  3121: const INT 0
+  3122: hole BOOL int gt (%3120 %3121)
+  3123: brfalse %3122 L16
+  3124: const INT 1
+  3125: st [0:25] %3124
+  3126: br L15
+  3127: label L16
+  3128: const INT 2
+  3129: st [0:25] %3128
+  3130: label L15
+  3131: ld INT [0:25]
+  3132: st [0:16] %3131
+  3133: ld INT [0:16]
+  3134: const INT 0
+  3135: hole BOOL int gt (%3133 %3134)
+  3136: brfalse %3135 L18
+  3137: br L19
+  3138: br L17
+  3139: label L18
+  3140: skip VOID
+  3141: label L17
+  3142: ld REF INT [0:1]
+  3143: const INT 4
+  3144: assign REF INT %3142 %3143
+  3145: void %3144
+  3146: br L1
+  3147: label L19
+  3148: ld REF INT [0:1]
+  3149: const INT 5
+  3150: assign REF INT %3148 %3149
+  3151: void %3150
+  3152: closure PURE PROC (INT) INT routine 1356
+  3153: st [0:17] %3152
+  3154: const INT 1
+  3155: const INT 1
+  3156: const INT 3
+  3157: ld PURE PROC (INT) INT [0:17]
+  3158: dpar-for [] INT routine 1357 (%3154 %3155 %3156 %3157)
+  3159: st [0:18] %3158
+  3160: ld [] INT [0:18]
+  3161: ld REF INT [0:1]
+  3162: deref INT %3161
+  3163: async FUT INT routine 1358 (%3160 %3162)
+  3164: st [0:19] %3163
+  3165: ld FUT INT [0:19]
+  3166: spawn routine 1359 (%3165)
+  3167: ld REF INT [0:1]
+  3168: deref INT %3167
+  3169: spawn routine 1360 (%3168)
+  3170: dpar [] INT (%3166 %3169)
+  3171: st [0:20] %3170
+  3172: par (%1361 %1362)
+  3173: ld REF INT [0:1]
+  3174: deref INT %3173
+  3175: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3174
+  3176: ld REF REAL [0:2]
+  3177: deref REAL %3176
+  3178: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3177
+  3179: ld [] INT [0:20]
+  3180: const INT 1
+  3181: slice INT %3179 [%1 %3180]
+  3182: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3181
+  3183: ld PROC (REF FILE) VOID [1:986]
+  3184: unite UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %3183
+  3185: display [] UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) (%3175 %3178 %3182 %3184)
+  3186: ld PROC ([] UNION (SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)) VOID [1:999]
+  3187: call VOID %3186 (%3185)
+  3188: label L1
+  3189: leave
+  3190: ret
+routine 1354 routine f at 4:12: 2 parameters, 2 slots, parent 2, PROC (INT, REAL) REAL
+  19493: ld INT [0:1]
+  19494: ld REAL [0:2]
+  19495: hole REAL int real plus (%19493 %19494)
+  19496: ret %19495
+routine 1355 routine g at 5:12: 0 parameters, 0 slots, parent 2, PROC INT
+  19497: const INT 7
+  19498: ret %19497
+routine 1356 routine sq at 17:18: 1 parameters, 1 slots, parent 2, PURE PROC (INT) INT
+  19499: ld INT [0:1]
+  19500: ld INT [0:1]
+  19501: hole INT int times (%19499 %19500)
+  19502: ret %19501
+routine 1357 dpar-for-body at 18:39: 2 parameters, 2 slots, parent 2, INT
+  19503: ld INT [0:1]
+  19504: ld PURE PROC (INT) INT [0:2]
+  19505: call INT %19504 (%19503)
+  19506: ret %19505
+routine 1358 async at 19:25: 2 parameters, 2 slots, parent 2, INT
+  19507: ld [] INT [0:1]
+  19508: const INT 1
+  19509: slice INT %19507 [%1 %19508]
+  19510: ld INT [0:2]
+  19511: hole INT int plus (%19509 %19510)
+  19512: ret %19511
+routine 1359 dpar-unit at 20:23: 1 parameters, 1 slots, parent 2, INT
+  19513: ld FUT INT [0:1]
+  19514: await INT %19513
+  19515: ret %19514
+routine 1360 dpar-unit at 20:36: 1 parameters, 1 slots, parent 2, INT
+  19516: ld INT [0:1]
+  19517: ret %19516
+routine 1361 par-unit at 21:10: 0 parameters, 0 slots, parent 2, VOID
+  19518: ld REF INT [1:1]
+  19519: const INT 1
+  19520: assign REF INT %19518 %19519
+  19521: void %19520
+  19522: ret
+routine 1362 par-unit at 21:18: 0 parameters, 0 slots, parent 2, VOID
+  19523: ld REF REAL [1:2]
+  19524: const REAL 2.0
+  19525: assign REF REAL %19523 %19524
+  19526: void %19525
+  19527: ret

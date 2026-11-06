@@ -360,7 +360,7 @@ decision D18 and to be removed by the native runtime (plan Milestones B and C):
 | §2.3 reals | binary32/64/128, software `LONG LONG REAL` | every size is binary64 |
 | §2.4 enquiries | derived | `int width` 19, `real width` 15, `exp width` 3 for every length; `lengths` and `shorths` 3 |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
-| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is not implemented |
+| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput (RR 10.3.6) and `BYTES` are not provided |
 | §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
 | §7 real exceptions | `trap` | not detected (IEEE propagation) except `sqrt`, `ln`, `log` of invalid arguments and division by zero |
 | §7 integral overflow | failure | detected by both engines (`+`, `-`, `*`, `**`, the assigning operators) |

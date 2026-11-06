@@ -17,7 +17,8 @@ DEF
                              INT nparams, INT nslots,     # frame layout: parameters first #
                              INT mode,                    # the routine mode (0 for program and modules) #
                              INT parent);                 # lexically enclosing routine, 0 for the outermost #
-  PUB INT rk program = 1, rk module = 2, rk routine = 3, rk dpar unit = 4, rk dpar for body = 5, rk async = 6, rk par unit = 7;
+  PUB INT rk program = 1, rk module = 2, rk routine = 3, rk dpar unit = 4, rk dpar for body = 5, rk async = 6, rk par unit = 7,
+          rk fmt unit = 8;     # a unit of a format text: a parameterless routine (RR 10.3.4.1.2.c) #
   PUB MODE IRUNIT = STRUCT (FLEX [1 : 0] INSTR instrs, FLEX [1 : 0] ROUTINE routines, FLEX [1 : 0] INT extra,
                             INT main,                     # the program routine #
                             FLEX [1 : 0] DIAGNOSTIC diagnostics);
@@ -67,7 +68,6 @@ DEF
           io par = 41,         # a: extra first (routines), b: count #
           io assert = 42,      # a: condition #
           io fail = 43,        # a: failure class #
-          io format = 44,      # mode; a: node of the format text #
           io enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
           io leave = 46,
           io loop test = 47,   # BOOL; a: control value, b: by, c: to (RR 3.5.2) #
@@ -90,13 +90,13 @@ DEF
   op name[io check scope] := "check-scope"; op name[io check yield] := "check-yield"; op name[io spawn] := "spawn";
   op name[io dpar] := "dpar"; op name[io dpar for] := "dpar-for"; op name[io async] := "async"; op name[io await] := "await";
   op name[io snapshot] := "snapshot"; op name[io par] := "par"; op name[io assert] := "assert"; op name[io fail] := "fail";
-  op name[io format] := "format"; op name[io enter] := "enter"; op name[io leave] := "leave"; op name[io loop test] := "loop-test";
+  op name[io enter] := "enter"; op name[io leave] := "leave"; op name[io loop test] := "loop-test";
   op name[io loop step] := "loop-step"; op name[io conforms] := "conforms"; op name[io unwrap] := "unwrap"; op name[io loop more] := "loop-more"; op name[io count] := "?";
   op name[io straighten] := "straighten"; op name[io splice] := "splice";
-  PUB [1 : 7] STRING routine kind name;
+  PUB [1 : 8] STRING routine kind name;
   routine kind name[rk program] := "program"; routine kind name[rk module] := "module"; routine kind name[rk routine] := "routine";
   routine kind name[rk dpar unit] := "dpar-unit"; routine kind name[rk dpar for body] := "dpar-for-body"; routine kind name[rk async] := "async";
-  routine kind name[rk par unit] := "par-unit";
+  routine kind name[rk par unit] := "par-unit"; routine kind name[rk fmt unit] := "format-unit";
 
   # which operations define a value #
   PUB PROC defines value = (INT op) BOOL:
@@ -220,7 +220,6 @@ DEF
           ELIF op = io loop test OR op = io loop more THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
           ELIF op = io lwb OR op = io upb OR op = io elems THEN s +:= " %" + whole (a OF in, 0) + (b OF in /= 0 | " dim %" + whole (b OF in, 0) | "")
           ELIF op = io fail THEN s +:= " class " + whole (a OF in, 0)
-          ELIF op = io format THEN s +:= " node " + whole (a OF in, 0)
           ELIF op = io nil OR op = io skip OR op = io stop OR op = io enter OR op = io leave OR op = io nop THEN SKIP
           ELIF a OF in /= 0 THEN s +:= " %" + whole (a OF in, 0)
           FI;

@@ -22,7 +22,8 @@ the instruction was lowered from (every instruction keeps its source attribution
 
 A **routine** is the program (`rk program`), a prelude module body (`rk module`), a routine
 text (`rk routine`), a deterministic body — `DPAR` unit, `DPAR FOR` body or `ASYNC` clause
-(`rk dpar unit`, `rk dpar for body`, `rk async`) — or a `PAR` unit (`rk par unit`). Its
+(`rk dpar unit`, `rk dpar for body`, `rk async`), a `PAR` unit (`rk par unit`) or a unit of a
+format text (`rk fmt unit`: a parameterless routine, RR 10.3.4.1.2.c). Its
 instructions are `first .. first + count - 1`; the last one is `ret`, `br`, `jump` or `stop`.
 
 ## Frames, slots and environs
@@ -81,7 +82,6 @@ environ depth at its position so that a jump restores it.
 | `par` | — | `a` extra first (routines of the constituents), `b` count |
 | `assert` | — | `a` BOOL |
 | `fail` | — | `a` failure class |
-| `format` | a format value | `a` node (compiled by the engine, Milestone B) |
 | `enter`, `leave` | — | environ brackets of a local clause |
 | `loop test` | BOOL | `a` control, `b` by, `c` to (RR 3.5.2: by > 0 → control ≤ to; by < 0 → control ≥ to; by = 0 → TRUE) |
 | `loop step` | INT | `a` control + `b` by |

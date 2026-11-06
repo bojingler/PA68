@@ -143,6 +143,8 @@ p('           string in string = (STRING s, REF INT i, STRING t) BOOL: NEST PA68
 # transput (RR 10.3) is PA/68 text in transput.a68, written once for every engine
 import os
 p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "transput.a68")).read().rstrip("\n"))
+# formats (RR 10.3.4, 10.3.5) follow in formats.a68
+p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formats.a68")).read().rstrip("\n"))
 p("  # PA/68 library prelude additions #")
 p('  PUB PROC assert = (BOOL condition) VOID: NEST PA68 "assert";')
 p("  SKIP")

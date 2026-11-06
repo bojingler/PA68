@@ -641,7 +641,10 @@ DEF
       BEGIN INT c := first OF nodes[f];
             WHILE c /= 0 DO
               IF kind OF nodes[c] = nk fmt unit THEN
-                INT u := first OF nodes[c]; WHILE u /= 0 DO VOID (unit (u, strong, 0)); u := next OF nodes[u] OD
+                # dynamic replicators and width specifications are meek integral units, the unit of a format
+                  pattern is a meek FORMAT clause (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) #
+                INT m = (aux OF nodes[c] = 3 | format mode | int mode);
+                INT u := first OF nodes[c]; WHILE u /= 0 DO VOID (unit (u, meek, m)); u := next OF nodes[u] OD
               FI;
               c := next OF nodes[c]
             OD
@@ -833,6 +836,7 @@ DEF
               m
             ELIF kind (m) = mk struct THEN
               INT cm = canonical (t, m);
+              IF cm = canonical (t, format mode) THEN error (n, "E-MODE-133", "a FORMAT is yielded by a format text only (RR 10.3.4.1.2)") FI;
               IF arity (t, cm) /= count THEN error (n, "E-MODE-129", "structure display with " + whole (count, 0) + " units for " + sp (m)) FI;
               INT i := 0; c := first OF nd;
               WHILE c /= 0 DO i +:= 1; VOID (unit (c, strong, (i <= arity (t, cm) | child (t, cm, i) | 0))); c := next OF nodes[c] OD; m

@@ -1,0 +1,109 @@
+# Transput in PA/68
+
+PA/68 implements the Revised Report's transput (RR 10.3) once, in PA/68, as part of the
+standard prelude: `rt/prelude/transput.a68` (books, channels, files, layout, formatless
+transput) and `rt/prelude/formats.a68` (formats and formatted transput), spliced into
+`rt/prelude/standard.a68` by `gen_standard.py`. The reference engine interprets that text and
+the C backend compiles it with every program (dead routines are pruned), so both engines
+share one implementation. The engines provide only system holes: descriptors (`fopen`,
+`fcreate`, `fclose`, `fputs`, `fgets`), the opaque handles of `FILE` and `CHANNEL`, the three
+hidden fields of `FORMAT`, and `transput error` (the Report's `undefined`).
+
+## Books, channels, files (RR 10.3.1)
+
+A `FILE` is an opaque value holding one `INT`, a handle into the prelude's file table
+(`PA68FILE`); a `CHANNEL` is a channel number (1 stand in, 2 stand out, 3 stand back, 4
+associated string). A book is the Report's: lines of characters with a current position
+`cpos` (page, line, char), a logical end `lpos`, moods, possibilities, the `term` string and
+the seven event routines. Three kinds exist:
+
+* output streams (stand out, stand back, `establish`/`open` for writing): characters are
+  written through the descriptor as they are put; positions are counted;
+* input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
+  position advances, so standard input works interactively;
+* memory books (`create`, `associate`): random access over an array of lines; an associated
+  string is written back when the file is closed.
+
+The Report's distinction between a line's content and its room matters for memory books:
+reading stops at the content, writing may fill the room (`maxc`). `check pos` performs the
+event routines and nothing else (no default newline: the Report's `next pos` is what
+formatless transput uses to move on). Event routines and associated names are stored in the
+file table through the holes `primal routine`/`primal name`, which count them as primal: the
+Report's scope rule for them is not checked at run time, and a program must keep them alive
+while the file is open.
+
+## Straightening (RR 10.3.2.3)
+
+Straightening is a coercion: in a strong position requiring a row of a transput union
+(`[] SIMPLOUT`, `[] SIMPLIN`, or those unions with `FORMAT`), a row, a structure, or a name
+referring to one is straightened into its elements (coercion step `straighten`, IR
+`straighten`/`splice`). A display element that straightens becomes a row spliced into the
+list. The C backend generates a count/fill helper per (value mode, union) pair.
+
+## Formats (RR 10.3.4, 10.3.5)
+
+The Report represents a format as a tree of pieces and says an implementer may store it
+otherwise (10.3.4.1.2); the field selectors of `FORMAT` are hidden so that programs cannot
+break it open. PA/68 keeps `FORMAT` as a structure in the mode table whose three field tags
+cannot be written (`$text`, `$ints`, `$formats`):
+
+1. the format text in canonical form: blanks and comments removed, a dynamic replicator
+   written as the letter `n`, a width specification `g(k)` naming only the number `k` of its
+   units, a format pattern as `f`. The lexer builds this text while scanning `$ ... $` and
+   interns it on the closing token; the parser stores it on the format node;
+2. the routines of the dynamic replicators and width specifications, in textual order
+   (`[] PROC INT`);
+3. the routines of the format patterns, in textual order (`[] PROC FORMAT`).
+
+The lowering turns a format text into a structure display: the text constant, and one
+parameterless routine (`rk fmt unit`) per unit, closing over the environ of the format text
+(RR 10.3.4.1.2.c). These closures are created primal: a format kept beyond the environ of
+its replicators is reported by the static scope check (the format node depends on every
+identifier its units apply), not at run time.
+
+The library parses the canonical text whenever a picture is taken (`pa68 next picture`,
+the Report's `get next picture`): replicated collections are entered, repeated and left with
+a small stack, their first insertion performed on entry and their second appended to the
+insertion of their last picture, exactly as the Report's `extra` insertion. A picture is
+staticized when it is taken: its replicators are called in textual order and its frames and
+insertions are recorded (`PA68PICTURE`). Output edits a value into the string a pattern
+controls (`pa68 edit`, RR 10.3.5.1.a) and writes it under the frames (`pa68 edit string`,
+10.3.5.1.b); input reads the string the frames control (`pa68 indit string`, 10.3.5.2.b) and
+converts it with the Report's `string to L int` and `string to L real`. Choice, general and
+format patterns follow 10.3.4.8 to 10.3.4.10. A format pattern pushes its format onto the
+file's format stack; when it is exhausted the insertion of the invoking picture is performed.
+
+Two rules go beyond the Report's model text, which performs a picture only when a value
+takes it:
+
+* after the last value of a `putf`/`getf` call, the pictures without a pattern that follow
+  are performed at once, and a picture with a pattern that stops this flush is kept for the
+  next value. `printf (($"hello" l$))` writes, as every program expects; an exhausted format
+  is left for the next value, so `on format end` fires when the Report says;
+* a format that has no picture with a pattern for a value is repeated once and then reported
+  (`the format has no picture for a value`), where the Report's model would loop forever.
+
+### Where Genie differs
+
+Algol 68 Genie is the development oracle; these are deliberate differences, each decided for
+the Report's text:
+
+| Case | Report (PA/68) | Genie |
+|---|---|---|
+| `$+zd.11d$` with 3.14159 | `+ 3.14159000000` (the sign mould is `+` alone, the zero of the integral mould becomes a space, RR 10.3.4.1.1.jj) | ` +3.14159000000` |
+| `$zd"-"zd"-19"2d$` with 180168 | `18- 1-1968` (the Report's own example) | `18-01-1968` |
+| complex marker on output | `I` (also accepted on input, with `i`) | `i` |
+| `$zd.1d$` with 2.25 | `2.2` (the Report's `subfixed` in binary64: 2.25 + 0.05 lies below 2.3) | `2.3` |
+| `$3z+.d$` with 0.25 | `   +.3` (the sign is shifted across the suppressed zeroes, 10.3.4.1.1.jj) | `   .3` |
+| a new format from `on format end` | taken, as 10.3.4.1.1.gg describes | run-time error |
+
+Genie stops with an error when a value finds no pattern in two passes; PA/68 does the same.
+`tests/tools/a68g-diff.py` runs programs through both and shows the differences (Genie's
+`int width` is 11, PA/68's 19, so formatless integers differ in width).
+
+## Not yet implemented
+
+Binary transput (`putbin`, `getbin`, RR 10.3.6) and `BYTES`. The engines have one gap that
+the library works around with `FLEX` fields: the actual bounds of row fields inside a mode
+declaration (`MODE S = STRUCT ([1 : 4] INT c)`) are not elaborated for generators of that
+mode, so such a field has bounds `[1 : 0]` until it is assigned as a whole.
