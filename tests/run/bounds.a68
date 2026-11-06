@@ -1,0 +1,22 @@
+# actual bounds inside mode declarations and structure declarers (RR 4.4.2, 4.6.2): every generator of
+  such a mode gives its row fields the declared bounds, wherever the field sits #
+BEGIN
+  MODE S = STRUCT (STRING text, INT pos, [1 : 4] INT c);
+  S x; print (("x", LWB c OF x, UPB c OF x, UPB text OF x, newline));
+  [1 : 2] S row; print (("row", LWB c OF row[1], UPB c OF row[2], newline));
+  REF S h = HEAP S; print (("heap", UPB c OF h, newline));
+  MODE T = STRUCT ([1 : 2] S ss, [0 : 1] CHAR k);
+  T t; print (("t", UPB ss OF t, UPB c OF (ss OF t)[2], LWB k OF t, UPB k OF t, newline));
+  FLEX [1 : 0] S fl; [1 : 3] S bigger; fl := bigger; print (("flex", UPB c OF fl[3], newline));
+  # a whole record assigned, its row field with the same bounds #
+  PROC mk = S: BEGIN [1 : 4] INT z; FOR i TO 4 DO z[i] := i * i OD; ("abc", 1, z) END;
+  x := mk; fl[2] := mk; print (("assigned", (c OF x)[3], (c OF fl[2])[4], text OF fl[2], newline));
+  # dynamic bounds in a mode declaration are elaborated at each generator #
+  INT n := 2;
+  MODE V = STRUCT (INT tag, [1 : n] REAL v);
+  V a; n := 5; V b; print (("dynamic", UPB v OF a, UPB v OF b, newline));
+  # rows of rows and a structure inside a row inside a structure #
+  MODE M = STRUCT ([1 : 2, 1 : 3] INT grid, [1 : 2] STRUCT ([1 : 3] CHAR name, INT age) people);
+  M m; print (("m", 2 UPB grid OF m, UPB name OF (people OF m)[2], newline));
+  (name OF (people OF m)[1]) := "bob"; print ((name OF (people OF m)[1], newline))
+END

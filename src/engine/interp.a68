@@ -18,6 +18,16 @@ DEF
     PROC referent = (INT m) INT: BEGIN INT cm = canonical (t, m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
     PROC is flex = (INT m) BOOL: BEGIN INT cm = canonical (t, m); kind OF modes[cm] = mk row AND flags OF modes[cm] = 1 END;
     PROC dims of mode = (INT m) INT: BEGIN INT cm = canonical (t, m); (kind OF modes[cm] = mk row | count OF modes[cm] | 0) END;
+    # the bound slots a generator carries for a mode: two per dimension of a row then its element's, a structure's fields in order #
+    PROC slots of mode = (INT m) INT: slots of mode at (m, 0);
+    PROC slots of mode at = (INT m, INT depth) INT:
+      BEGIN INT cm = canonical (t, m); INT k = kind OF modes[cm];
+            IF depth > 64 THEN 0
+            ELIF k = mk row THEN 2 * count OF modes[cm] + slots of mode at (child (t, cm, 1), depth + 1)
+            ELIF k = mk struct THEN INT s := 0; FOR i TO count OF modes[cm] DO s +:= slots of mode at (child (t, cm, i), depth + 1) OD; s
+            ELSE 0
+            FI
+      END;
     INT int width = 19, real width = 15, exp width = 3;
     # 2^63 - 1, built without assuming the host's INT size (the engine also runs on itself, where INT is 64-bit) #
     LONG INT max long = BEGIN LONG INT p := LENG 1; TO 62 DO p := p * LENG 2 OD; p - LENG 1 + p END;
@@ -447,7 +457,7 @@ DEF
               INT pos := f; INT left := n;
               FOR i TO nf DO
                 INT fm = child (t, cm, i); v OF fs[i] := initial value (act, fm, pos, left, env);
-                INT used = 2 * dims of mode (fm); pos +:= used; left -:= used
+                INT used = slots of mode (fm); pos +:= used; left -:= used
               OD;
               HEAP STRUCTVAL := (fs, cm)
             ELSE undefined

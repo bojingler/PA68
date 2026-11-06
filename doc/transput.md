@@ -103,7 +103,4 @@ Genie stops with an error when a value finds no pattern in two passes; PA/68 doe
 
 ## Not yet implemented
 
-Binary transput (`putbin`, `getbin`, RR 10.3.6) and `BYTES`. The engines have one gap that
-the library works around with `FLEX` fields: the actual bounds of row fields inside a mode
-declaration (`MODE S = STRUCT ([1 : 4] INT c)`) are not elaborated for generators of that
-mode, so such a field has bounds `[1 : 0]` until it is assigned as a whole.
+Binary transput (`putbin`, `getbin`, RR 10.3.6) and `BYTES`.

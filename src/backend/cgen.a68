@@ -850,10 +850,9 @@ DEF
                 line ("    " + dn + "->st[" + w (nd - 1) + "] = " + es + ";");
                 FOR i FROM nd - 1 BY -1 TO 1 DO line ("    " + dn + "->st[" + w (i - 1) + "] = " + dn + "->st[" + w (i) + "] * pa_elems(" + dn + "->lw[" + w (i) + "], " + dn + "->up[" + w (i) + "]);") OD;
                 line ("    " + dn + "->off = 0; " + dn + "->data = (char *)" + (on heap | "pa_heap" | "pa_ds_alloc") + "((size_t)n * " + es + " + 1);");
-                IF needs init (e) THEN
-                  INT p2 := pos;
+                IF needs init (e) THEN   # (the element's slots follow the row's: every element gets the same bounds) #
                   line ("    for (int64_t k = 0; k < n; k++) { char *e = " + dn + "->data + k * " + es + ";");
-                  emit init storage ("e", e, p2, stop, on heap);
+                  emit init storage ("e", e, pos, stop, on heap);
                   line ("    }")
                 FI;
                 line ("  }")

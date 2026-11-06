@@ -151,36 +151,44 @@ DEF
              BEGIN IF nv = UPB vals THEN REF [] INT bigger = HEAP [1 : 2 * nv] INT; FOR q TO nv DO bigger[q] := vals[q] OD; vals := bigger FI;
                    vals[nv +:= 1] := v
              END;
-           PROC collect = (INT dn) VOID:
-             IF dn /= 0 THEN
-               INT k = kind OF nodes[dn];
-               IF k = nk d row THEN
-                 INT ch := first OF nodes[dn];
-                 WHILE ch /= 0 DO
-                   IF kind OF nodes[ch] = nk d bound THEN
-                     INT lo = first OF nodes[ch]; INT hi = next OF nodes[lo];
-                     INT lv = (kind OF nodes[lo] = nk omitted | 0 | unit (lo)); INT hv = (kind OF nodes[hi] = nk omitted | 0 | unit (hi));
-                     add val (lv); add val (hv)
-                   ELSE collect (ch)
-                   FI;
-                   ch := next OF nodes[ch]
-                 OD
-               ELIF k = nk d ref OR k = nk d fut OR k = nk d proc OR k = nk d union THEN SKIP   # virtual: no bounds #
-               ELIF k = nk d indicant THEN
-                 INT m = mode of node[dn];
-                 IF m > 0 THEN
-                   INT md = decl OF modes[m];
-                   IF md > 0 THEN
-                     IF kind OF nodes[md] = nk mode decl AND NOT bounds busy[md] THEN
-                       bounds busy[md] := TRUE; collect (first OF nodes[md]); bounds busy[md] := FALSE
-                     FI
-                   FI
+           # the bound slots of a value follow its mode: two per dimension of a row, then its element's, those of
+             a structure's fields in order; the declarer supplies actual bounds where it has them (through mode
+             declarations too), a slot is 0 elsewhere (lower bound 1, upper bound 0).  Both engines read this layout. #
+           PROC collect = (INT dn, INT m, INT depth) VOID:
+             IF m > 0 AND depth < 64 THEN
+               INT cm = canonical (t, m); INT k = kind OF modes[cm]; INT dk = (dn = 0 | 0 | kind OF nodes[dn]);
+               IF dk = nk d indicant THEN   # through its mode declaration, with that declarer #
+                 INT md = (mode of node[dn] > 0 | decl OF modes[mode of node[dn]] | 0);
+                 IF (md > 0 | kind OF nodes[md] = nk mode decl AND NOT bounds busy[md] | FALSE) THEN
+                   bounds busy[md] := TRUE; collect (first OF nodes[md], m, depth + 1); bounds busy[md] := FALSE
+                 ELSE collect (0, m, depth + 1)
                  FI
-               ELIF k = nk d struct THEN
-                 INT f := first OF nodes[dn]; WHILE f /= 0 DO collect ((kind OF nodes[f] = nk d field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+               ELIF k = mk row THEN
+                 INT dims = count OF modes[cm]; INT elem := 0; INT nd := 0;
+                 IF dk = nk d row THEN
+                   INT ch := first OF nodes[dn];
+                   WHILE ch /= 0 DO
+                     IF kind OF nodes[ch] = nk d bound THEN
+                       INT lo = first OF nodes[ch]; INT hi = next OF nodes[lo];
+                       INT lv = (kind OF nodes[lo] = nk omitted | 0 | unit (lo)); INT hv = (kind OF nodes[hi] = nk omitted | 0 | unit (hi));
+                       IF nd < dims THEN add val (lv); add val (hv) FI; nd +:= 1
+                     ELSE elem := ch
+                     FI;
+                     ch := next OF nodes[ch]
+                   OD
+                 FI;
+                 TO dims - nd DO add val (0); add val (0) OD;
+                 collect (elem, child (t, cm, 1), depth + 1)
+               ELIF k = mk struct THEN
+                 INT f := (dk = nk d struct | first OF nodes[dn] | 0);
+                 FOR i TO count OF modes[cm] DO
+                   INT fd = (f = 0 | 0 |: kind OF nodes[f] = nk d field | first OF nodes[f] | f);
+                   collect (fd, child (t, cm, i), depth + 1);
+                   IF f /= 0 THEN f := next OF nodes[f] FI
+                 OD
                FI
              FI;
-           collect (declarer);
+           collect (declarer, mode of node[declarer], 0);
            first := nx + 1; FOR q TO nv DO VOID (push extra (vals[q])) OD; count := nv;
            IF nv > 0 THEN bounds first[declarer] := first; bounds count[declarer] := nv FI
       FI;
