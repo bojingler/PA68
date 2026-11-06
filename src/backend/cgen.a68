@@ -161,7 +161,7 @@ DEF
                 INT rm = referent (am); INT rk = kd (rm); STRING rt = ctype (rm);
                 IF rk = mk row THEN
                   INT nd = dims (rm); INT e = kid (rm, 1); INT re = intern ref (t, e); STRING et = ctype (e);
-                  STRING n := "  if (v.p == NULL) return 0; " + rt + " d = *(" + rt + " *)v.p; int64_t n = 1;";
+                  STRING n := " " + rt + " d = *(" + rt + " *)v.p; int64_t n = 1;";   # (each helper adds its own NIL guard) #
                   FOR d TO nd DO n +:= " n *= pa_elems(d.lw[" + w (d - 1) + "], d.up[" + w (d - 1) + "]);" OD;
                   STRING x = "{ d.data + d.off + pa_row_offset(q, " + w (nd) + ", d.lw, d.up, d.st), v.env }";
                   IF leaf (re) THEN
@@ -171,7 +171,7 @@ DEF
                        cnt := n + " int64_t total = 0; for (int64_t q = 0; q < n; q++) { pa_ref x = " + x + "; total += " + sub + "_n(x); } return total;";
                        fil := n + " for (int64_t q = 0; q < n; q++) { pa_ref x = " + x + "; " + sub + "_f(x, out, k); }"
                   FI;
-                  fil := "  if (v.p == NULL) return;" + fil
+                  cnt := "  if (v.p == NULL) return 0;" + cnt; fil := "  if (v.p == NULL) return;" + fil
                 ELIF rk = mk struct THEN
                   cnt := "  if (v.p == NULL) return 0; int64_t total = 0;"; fil := "  if (v.p == NULL) return;";
                   FOR i TO nkids (rm) DO

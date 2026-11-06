@@ -59,7 +59,7 @@
           FI;
           pa68 files[pa68 nfiles +:= 1] :=
             (TRUE, chan, idf, kind, fd, assoc, (), 0, kind /= pa68 stream in, 1, 1, 1, 1, 1, 1, max int, max int,
-             FALSE, FALSE, TRUE, FALSE, get, put, FALSE, random, random, FALSE, put, "",
+             FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68 memory, random, random, FALSE, put, "",
              pa68 false, pa68 false, pa68 false, pa68 false, pa68 false, pa68 false, pa68 false char, (), 0, 0, pa68 new picture, FALSE, 0);
           pa68 nfiles
     END;
@@ -72,10 +72,10 @@
     END;
   PROC pa68 undefined = (STRING what) VOID: pa68 transput error (what);
 
-  # the standard files: 1 input, 2 output, 3 back (standard error) #
+  # the standard files: 1 input, 2 output, 3 back (the Report's scratch book: readable, writable, random, binary) #
   INT pa68 stand in handle = pa68 new file (1, "", pa68 stream in, 0, NIL, TRUE, FALSE, FALSE);
   INT pa68 stand out handle = pa68 new file (2, "", pa68 stream out, 1, NIL, FALSE, TRUE, FALSE);
-  INT pa68 stand back handle = pa68 new file (3, "", pa68 stream out, 2, NIL, FALSE, TRUE, FALSE);
+  INT pa68 stand back handle = pa68 new file (3, "", pa68 memory, -1, NIL, TRUE, TRUE, TRUE);
   PUB REF FILE stand in = pa68 file of handle (pa68 stand in handle),
                stand out = pa68 file of handle (pa68 stand out handle),
                stand back = pa68 file of handle (pa68 stand back handle);

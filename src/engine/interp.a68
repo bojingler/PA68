@@ -151,6 +151,23 @@ DEF
     PROC bool of = (VALUE v) BOOL: CASE v IN (BOOL b): b OUT FALSE ESAC;
     PROC char of = (VALUE v) CHAR: CASE v IN (CHAR c): c OUT REPR 0 ESAC;
     PROC bits of = (VALUE v) LONG BITS: CASE v IN (LONG BITS b): b OUT LENG 2r0 ESAC;
+    # (the host's INT may be narrower than the engine's: bits never pass through BIN SHORTEN or ABS of the host) #
+    PROC int of bits = (LONG BITS b) LONG INT:   # the integer whose two's complement pattern is b #
+      BEGIN LONG INT v := LENG 0; FOR i FROM 2 TO 64 DO v := v * LENG 2 + (i ELEM b | LENG 1 | LENG 0) OD; (1 ELEM b | v - max long - LENG 1 | v) END;
+    PROC bits of text = (STRING s) LONG BITS:   # a bits denotation: NrDDD with a radix of 2, 4, 8 or 16 #
+      BEGIN INT rpos := 0; FOR q FROM LWB s TO UPB s DO IF s[q] = "r" THEN rpos := q FI OD;
+            INT radix := 0; FOR q FROM LWB s TO rpos - 1 DO IF s[q] >= "0" AND s[q] <= "9" THEN radix := radix * 10 + (ABS s[q] - ABS "0") FI OD;
+            INT shift = (radix = 2 | 1 |: radix = 4 | 2 |: radix = 8 | 3 |: radix = 16 | 4 | 0);
+            IF rpos = 0 OR shift = 0 THEN BIN int of text (s)
+            ELSE LONG BITS v := LENG 2r0;
+                 FOR q FROM rpos + 1 TO UPB s DO
+                   CHAR c = s[q];
+                   INT d = (c >= "0" AND c <= "9" | ABS c - ABS "0" |: c >= "a" AND c <= "f" | ABS c - ABS "a" + 10 |: c >= "A" AND c <= "F" | ABS c - ABS "A" + 10 | -1);
+                   IF d >= 0 THEN v := (v SHL shift) OR BIN LENG d FI
+                 OD;
+                 v
+            FI
+      END;
     PROC cell of = (VALUE v) REF CELL: CASE v IN (REF CELL c): c OUT nil cell ESAC;
     PROC row of = (VALUE v) REF ROWVAL: CASE v IN (REF ROWVAL r): r, (REF CELL c): CASE v OF c IN (REF ROWVAL r): r OUT NIL ESAC OUT NIL ESAC;
     PROC struct of = (VALUE v) REF STRUCTVAL: CASE v IN (REF STRUCTVAL s): s, (REF CELL c): CASE v OF c IN (REF STRUCTVAL s): s OUT NIL ESAC OUT NIL ESAC;
@@ -218,7 +235,7 @@ DEF
               set reg (act, pc,
                 (k = mk int | (a > 0 | VALUE (int of text (symbols[a])) | VALUE (LENG c)) |: k = mk real | VALUE (real of text (symbols[a]))
                  |: k = mk bool | VALUE (a = 1) |: k = mk char | VALUE (char of text (symbols[a]))
-                 |: k = mk bits | VALUE (LENG BIN SHORTEN int of text (symbols[a]))
+                 |: k = mk bits | VALUE (bits of text (symbols[a]))
                  |: k = mk row | VALUE (string value (symbols[a], char mode, 0))
                  |: k = mk void | VALUE (EMPTY) | VALUE (undefined)))
             ELIF op = io nil THEN set reg (act, pc, nil cell)
@@ -834,7 +851,7 @@ DEF
                  ELIF name = "int gt" THEN r := int of (a1) > int of (a2) ELIF name = "int ge" THEN r := int of (a1) >= int of (a2)
                  ELIF name = "int neg" THEN r := -int of (a1) ELIF name = "int id" THEN r := int of (a1) ELIF name = "int abs" THEN r := ABS int of (a1)
                  ELIF name = "int sign" THEN r := LENG SIGN int of (a1) ELIF name = "int odd" THEN r := ODD int of (a1)
-                 ELIF name = "int bin" THEN r := LENG BIN SHORTEN int of (a1)
+                 ELIF name = "int bin" THEN r := BIN int of (a1)
                  ELIF name = "int leng" OR name = "int shorten" THEN r := int of (a1)
                  ELIF name = "int plusab" OR name = "int minusab" OR name = "int timesab" OR name = "int overab" OR name = "int modab" THEN
                    REF CELL cell = cell of (a1);
@@ -912,7 +929,7 @@ DEF
                  ELIF name = "bits not" THEN r := NOT bits of (a1)
                  ELIF name = "bits eq" THEN r := bits of (a1) = bits of (a2) ELIF name = "bits ne" THEN r := bits of (a1) /= bits of (a2)
                  ELIF name = "bits le" THEN r := bits of (a1) <= bits of (a2) ELIF name = "bits ge" THEN r := bits of (a1) >= bits of (a2)
-                 ELIF name = "bits abs" THEN r := LONG INT (ABS bits of (a1))
+                 ELIF name = "bits abs" THEN r := int of bits (bits of (a1))
                  ELIF name = "bits shl" THEN r := bits of (a1) SHL SHORTEN int of (a2) ELIF name = "bits shr" THEN r := bits of (a1) SHR SHORTEN int of (a2)
                  ELIF name = "bits elem" THEN r := SHORTEN int of (a1) ELEM bits of (a2)
                  ELIF name = "bits leng" OR name = "bits shorten" THEN r := bits of (a1)

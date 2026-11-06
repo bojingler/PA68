@@ -17,12 +17,12 @@ associated string). A book is the Report's: lines of characters with a current p
 `cpos` (page, line, char), a logical end `lpos`, moods, possibilities, the `term` string and
 the seven event routines. Three kinds exist:
 
-* output streams (stand out, stand back, `establish`/`open` for writing): characters are
-  written through the descriptor as they are put; positions are counted;
+* output streams (stand out, `establish`/`open` for writing): characters are written
+  through the descriptor as they are put; positions are counted;
 * input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
   position advances, so standard input works interactively;
-* memory books (`create`, `associate`): random access over an array of lines; an associated
-  string is written back when the file is closed.
+* memory books (`create`, `associate`, and stand back, the Report's scratch book): random
+  access over an array of lines; an associated string is written back when the file is closed.
 
 The Report's distinction between a line's content and its room matters for memory books:
 reading stops at the content, writing may fill the room (`maxc`). `check pos` performs the
@@ -101,6 +101,21 @@ Genie stops with an error when a value finds no pattern in two passes; PA/68 doe
 `tests/tools/a68g-diff.py` runs programs through both and shows the differences (Genie's
 `int width` is 11, PA/68's 19, so formatless integers differ in width).
 
+## Binary transput (RR 10.3.6)
+
+`put bin`, `get bin`, `write bin` and `read bin` (`rt/prelude/binary.a68`) store a value as
+characters of the book, as the Report models it: an integral or bits value as the 8 bytes of
+its 64-bit pattern (least significant first), a real as the 8 bytes of its binary64 pattern
+(computed in PA/68 by exact scaling with powers of two, so no engine hole is needed), a
+boolean as 1, a character as the 4 bytes of its code point, a row of characters as 4 per
+element, a complex number as 16. No count precedes a row: the name read into decides the
+number, as RR 10.3.6 says of `ref [] char` and `ref string`. Output streams write these
+characters as they write text (UTF-8, a character 10 as a line end), and input streams give a
+line end back as the character 10, so such files are PA/68's own. Binary transput is possible
+on memory books and on files opened by name, not on stand in or stand out. `stand back` is
+the Report's scratch book (readable, writable, random access, binary), which `write bin` and
+`read bin` use; standard error is reached through the POSIX holes.
+
 ## Not yet implemented
 
-Binary transput (`putbin`, `getbin`, RR 10.3.6) and `BYTES`.
+`BYTES` (RR 10.2.2.e) and binary transput of it.

@@ -1,0 +1,122 @@
+  # ---- binary transput (RR 10.3.6) ----
+    A value is stored as characters of the book, as the Report models it: an integral or bits value
+    as the 8 bytes of its 64-bit pattern (least significant first), a real as the 8 bytes of its
+    binary64 pattern, a boolean as 1, a character as the 4 bytes of its code point, a row of
+    characters as 4 per element, a complex number as 16.  No count precedes a row: the name read into
+    decides the number (RR 10.3.6).  Output streams write these characters as they write text, so a
+    character 10 is a line end on re-input: such files are PA/68's own.  Binary transput is possible
+    on memory books (stand back is one) and on files opened by name, not on stand in or stand out. #
+  PROC pa68 two to = (INT n) LONG REAL:
+    BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 2.0 OD ELSE TO -n DO r /:= LONG 2.0 OD FI; r END;
+  # the binary64 pattern of a real (sign, exponent biased by 1023, 52 mantissa bits), by exact scaling #
+  PROC pa68 real bits = (LONG REAL x) LONG BITS:
+    IF x = LONG 0.0 THEN LENG 2r0
+    ELSE LONG REAL y := ABS x; INT e := 0;
+         WHILE y >= LONG 2.0 DO y /:= LONG 2.0; e +:= 1 OD;
+         WHILE y < LONG 1.0 DO y *:= LONG 2.0; e -:= 1 OD;
+         BOOL subnormal = e < -1022;
+         LONG INT biased = (subnormal | LENG 0 | LENG (e + 1023));
+         LONG INT m = (subnormal | ENTIER (y * pa68 two to (e + 1074)) | ENTIER ((y - LONG 1.0) * pa68 two to (52)));
+         (BIN ((x < LONG 0.0 | LENG 1 | LENG 0)) SHL 63) OR (BIN biased SHL 52) OR BIN m
+    FI;
+  PROC pa68 bits real = (LONG BITS b) LONG REAL:
+    BEGIN LONG INT m = ABS (b AND LENG 16rfffffffffffff); INT e = SHORTEN ABS ((b SHR 52) AND LENG 16r7ff);
+          BOOL neg = ABS (b SHR 63) = LENG 1; LONG REAL mr = m;
+          LONG REAL v = (e = 0 | mr * pa68 two to (-1074) | (LONG 1.0 + mr * pa68 two to (-52)) * pa68 two to (e - 1023));
+          (neg | -v | v)
+    END;
+  PROC pa68 bytes of = (LONG BITS b, INT n) STRING:   # the low n bytes of b, least significant first #
+    BEGIN [1 : n] CHAR s; LONG BITS v := b;
+          FOR i TO n DO s[i] := REPR (SHORTEN ABS (v AND LENG 16rff)); v := v SHR 8 OD;
+          s
+    END;
+  PROC pa68 bits of = ([] CHAR s) LONG BITS:   # the bytes s, least significant first, as a pattern #
+    BEGIN LONG BITS v := LENG 2r0;
+          FOR i FROM UPB s BY -1 TO LWB s DO v := (v SHL 8) OR BIN (LENG ABS s[i]) OD;
+          v
+    END;
+  PROC pa68 char bytes = ([] CHAR s) STRING:
+    BEGIN INT n = UPB s - LWB s + 1; [1 : 4 * n] CHAR r;
+          FOR i TO n DO STRING b = pa68 bytes of (BIN (LENG ABS s[LWB s + i - 1]), 4); FOR k TO 4 DO r[4 * (i - 1) + k] := b[k] OD OD;
+          r
+    END;
+  PROC pa68 char of bytes = ([] CHAR b, INT i) CHAR:   # the i-th character of 4-byte groups #
+    BEGIN [1 : 4] CHAR g; FOR k TO 4 DO g[k] := b[LWB b + 4 * (i - 1) + k - 1] OD; REPR SHORTEN ABS pa68 bits of (g) END;
+  PROC pa68 to bin = (SIMPLOUT y) STRING:
+    CASE y IN
+      (SHORT SHORT INT i): pa68 bytes of (BIN LENG LENG LENG i, 8), (SHORT INT i): pa68 bytes of (BIN LENG LENG i, 8),
+      (INT i): pa68 bytes of (BIN LENG i, 8), (LONG INT i): pa68 bytes of (BIN i, 8), (LONG LONG INT i): pa68 bytes of (BIN SHORTEN i, 8),
+      (SHORT SHORT REAL x): pa68 bytes of (pa68 real bits (LENG LENG LENG x), 8), (SHORT REAL x): pa68 bytes of (pa68 real bits (LENG LENG x), 8),
+      (REAL x): pa68 bytes of (pa68 real bits (LENG x), 8), (LONG REAL x): pa68 bytes of (pa68 real bits (x), 8),
+      (LONG LONG REAL x): pa68 bytes of (pa68 real bits (SHORTEN x), 8),
+      (SHORT SHORT BITS b): pa68 bytes of (LENG LENG LENG b, 8), (SHORT BITS b): pa68 bytes of (LENG LENG b, 8), (BITS b): pa68 bytes of (LENG b, 8),
+      (LONG BITS b): pa68 bytes of (b, 8), (LONG LONG BITS b): pa68 bytes of (SHORTEN b, 8),
+      (SHORT SHORT COMPL z): pa68 bytes of (pa68 real bits (LENG LENG LENG re OF z), 8) + pa68 bytes of (pa68 real bits (LENG LENG LENG im OF z), 8),
+      (SHORT COMPL z): pa68 bytes of (pa68 real bits (LENG LENG re OF z), 8) + pa68 bytes of (pa68 real bits (LENG LENG im OF z), 8),
+      (COMPL z): pa68 bytes of (pa68 real bits (LENG re OF z), 8) + pa68 bytes of (pa68 real bits (LENG im OF z), 8),
+      (LONG COMPL z): pa68 bytes of (pa68 real bits (re OF z), 8) + pa68 bytes of (pa68 real bits (im OF z), 8),
+      (LONG LONG COMPL z): pa68 bytes of (pa68 real bits (SHORTEN re OF z), 8) + pa68 bytes of (pa68 real bits (SHORTEN im OF z), 8),
+      (BOOL b): STRING (REPR (b | 1 | 0)),
+      (CHAR c): pa68 bytes of (BIN (LENG ABS c), 4),
+      ([] CHAR s): pa68 char bytes (s),
+      (PROC (REF FILE) VOID pf): ""
+    ESAC;
+  # the number of characters the value of a name takes, the same as its output would #
+  PROC pa68 bin size = (SIMPLIN y) INT:
+    CASE y IN
+      (REF BOOL bb): 1, (REF CHAR cc): 4, (REF COMPL zz): 16,
+      (REF [] CHAR ss): 4 * (UPB ss - LWB ss + 1), (REF STRING ss): 4 * (UPB ss - LWB ss + 1),
+      (PROC (REF FILE) VOID pf): 0
+    OUT 8
+    ESAC;
+  PROC pa68 from bin = (SIMPLIN y, [] CHAR bin) VOID:
+    CASE y IN
+      (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN ABS pa68 bits of (bin), (REF SHORT INT ii): ii := SHORTEN SHORTEN ABS pa68 bits of (bin),
+      (REF INT ii): ii := SHORTEN ABS pa68 bits of (bin), (REF LONG INT ii): ii := ABS pa68 bits of (bin), (REF LONG LONG INT ii): ii := LENG ABS pa68 bits of (bin),
+      (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN pa68 bits real (pa68 bits of (bin)), (REF SHORT REAL rr): rr := SHORTEN SHORTEN pa68 bits real (pa68 bits of (bin)),
+      (REF REAL rr): rr := SHORTEN pa68 bits real (pa68 bits of (bin)), (REF LONG REAL rr): rr := pa68 bits real (pa68 bits of (bin)),
+      (REF LONG LONG REAL rr): rr := LENG pa68 bits real (pa68 bits of (bin)),
+      (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN pa68 bits of (bin), (REF SHORT BITS lb): lb := SHORTEN SHORTEN pa68 bits of (bin),
+      (REF BITS lb): lb := SHORTEN pa68 bits of (bin), (REF LONG BITS lb): lb := pa68 bits of (bin), (REF LONG LONG BITS lb): lb := LENG pa68 bits of (bin),
+      (REF COMPL zz): BEGIN REAL a = SHORTEN pa68 bits real (pa68 bits of (bin[LWB bin : LWB bin + 7]));
+                            REAL b = SHORTEN pa68 bits real (pa68 bits of (bin[LWB bin + 8 : LWB bin + 15])); zz := a I b
+                      END,
+      (REF BOOL bb): bb := ABS bin[LWB bin] = 1,
+      (REF CHAR cc): cc := pa68 char of bytes (bin, 1),
+      (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO ss[i] := pa68 char of bytes (bin, i - LWB ss + 1) OD,
+      (REF STRING ss): BEGIN INT n = (UPB bin - LWB bin + 1) OVER 4; [1 : n] CHAR t; FOR i TO n DO t[i] := pa68 char of bytes (bin, i) OD; ss := t END,
+      (PROC (REF FILE) VOID pf): SKIP
+    ESAC;
+  # a character of the book in binary mood: a line end stands for the character 10 it was written as #
+  PROC pa68 get bin char = (REF FILE f, REF PA68FILE r, REF CHAR k) VOID:
+    IF pa68 logical file ended (r) THEN pa68 undefined ("binary input beyond the end of the file")
+    ELIF pa68 line ended (r) THEN k := REPR 10; newline (f)
+    ELSE pa68 get char (f, k)
+    FI;
+  PUB PROC put bin = (REF FILE f, [] SIMPLOUT x) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF NOT bin possible OF r THEN pa68 undefined ("binary transput is not possible on this file") FI;
+          pa68 set write mood (f); bin mood OF r := TRUE; char mood OF r := FALSE;
+          FOR k FROM LWB x TO UPB x DO
+            CASE x[k] IN
+              (PROC (REF FILE) VOID pf): pf (f)
+            OUT STRING bin = pa68 to bin (x[k]);
+                FOR i TO UPB bin DO pa68 next pos (f); pa68 put char (f, bin[i]) OD
+            ESAC
+          OD
+    END;
+  PUB PROC get bin = (REF FILE f, [] SIMPLIN x) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF NOT bin possible OF r THEN pa68 undefined ("binary transput is not possible on this file") FI;
+          pa68 set read mood (f); bin mood OF r := TRUE; char mood OF r := FALSE;
+          FOR k FROM LWB x TO UPB x DO
+            CASE x[k] IN
+              (PROC (REF FILE) VOID pf): pf (f)
+            OUT INT n = pa68 bin size (x[k]); [1 : n] CHAR bin;
+                FOR i TO n DO pa68 get bin char (f, r, bin[i]) OD;
+                pa68 from bin (x[k], bin)
+            ESAC
+          OD
+    END;
+  PUB PROC write bin = ([] SIMPLOUT x) VOID: put bin (stand back, x),
+           read bin = ([] SIMPLIN x) VOID: get bin (stand back, x);

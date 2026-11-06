@@ -1,0 +1,23 @@
+# binary transput (RR 10.3.6): values written to a book are read back from the same positions #
+BEGIN
+  INT i := -123456789; REAL x := 3.5e-10; BOOL b := TRUE; CHAR c := "z"; STRING s := "hello"; BITS bits := 16rdeadbeef;
+  COMPL z := 1.5 I -2.25; [1 : 3] INT row := (10, 20, 30); REAL tiny := 1.0; TO 1074 DO tiny /:= 2 OD;
+  # the scratch book stand back #
+  write bin ((i, x, b, c, s, bits, z, row, tiny, -0.0, max real, small real, 1.0, -1.0));
+  reset (stand back);
+  INT i2; REAL x2; BOOL b2; CHAR c2; STRING s2 := "....."; BITS bits2; COMPL z2; [1 : 3] INT row2; REAL t2, mz, mr, sr, one, mone;
+  read bin ((i2, x2, b2, c2, s2, bits2, z2, row2, t2, mz, mr, sr, one, mone));
+  print (("scratch", i2 = i, x2 = x, b2 = b, c2 = c, s2 = s, bits2 = bits, z2 = z, row2[1] = 10 AND row2[3] = 30,
+          t2 = tiny, mz = 0.0, mr = max real, sr = small real, one = 1.0, mone = -1.0, newline));
+  print ((i2, " ", s2, " ", row2[2], newline));
+  # a file on disk: characters 0, 10 and above 127 survive the line structure #
+  STRING path = "/tmp/pa68-transput-binary.bin";
+  FILE f; IF establish (f, path, stand out channel, 0, 0, 0) /= 0 THEN print (("cannot establish", newline)) FI;
+  print (("possible", bin possible (f), bin possible (stand out), bin possible (stand back), newline));
+  put bin (f, (10, 2570, REPR 200, "a" + REPR 10 + "b", 2.5));
+  close (f);
+  FILE g; VOID (open (g, path, stand in channel));
+  INT a1, a2; CHAR k; STRING t := "..."; REAL r;
+  get bin (g, (a1, a2, k, t, r)); close (g);
+  print (("disk", a1, a2, ABS k, ABS t[2], UPB t, r = 2.5, newline))
+END
