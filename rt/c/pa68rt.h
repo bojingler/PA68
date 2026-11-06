@@ -200,6 +200,24 @@ static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_f
 static inline pa_real pa_rpow(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0 / q : q; }
 static inline pa_int pa_entier(pa_real x) { return (pa_int)floor(x); }
 static inline pa_int pa_round(pa_real x) { return (pa_int)round(x); }   /* halfway cases away from zero (D26) */
+/* ---- the shorter sizes of the numeric ladder (manifest 2, decision D29): a result wraps to its width (D27) ---- */
+static inline pa_int pa_fit_i(pa_int v, int bits, int64_t node) {
+  uint64_t m = ((uint64_t)1 << bits) - 1, top = (uint64_t)1 << (bits - 1);
+  uint64_t u = (uint64_t)v & m; pa_int r = (u & top) ? (pa_int)(u | ~m) : (pa_int)u;
+  if (PA_CHECK_OVERFLOW && r != v) pa_fail("integral overflow", node, "the result does not fit its size");
+  return r;
+}
+static inline pa_bits pa_fit_b(pa_bits b, int bits) { return bits >= 64 ? b : (b & ((((pa_bits)1) << bits) - 1)); }
+/* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
+   exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
+static inline pa_real pa_round_fmt(pa_real x, int sig, int emin, pa_real max, int64_t node) {
+  if (x == 0.0 || x != x) return x;
+  int e; (void)frexp(x, &e); int lead = e - 1;
+  int shift = (lead < emin ? emin : lead) - (sig - 1);
+  pa_real y = ldexp(nearbyint(ldexp(x, -shift)), shift);
+  if (y > max || y < -max) pa_fail("real exception", node, "real overflow in a short real");
+  return y;
+}
 static inline pa_int pa_sign_i(pa_int a) { return a > 0 ? 1 : a < 0 ? -1 : 0; }
 static inline pa_int pa_sign_r(pa_real a) { return a > 0.0 ? 1 : a < 0.0 ? -1 : 0; }
 static inline pa_bits pa_shl(pa_bits b, pa_int n) { return n >= 64 ? 0 : n <= -64 ? 0 : n >= 0 ? b << n : b >> (-n); }

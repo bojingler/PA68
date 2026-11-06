@@ -490,24 +490,24 @@
           PROC charcount = INT: BEGIN INT l := 0; WHILE next_is ("a") DO IF rep >= 0 THEN l +:= rep FI OD; l END;
           CASE type OF p IN
             CASE y IN
-              (SHORT SHORT INT i): edit_int (LENG LENG LENG i), (SHORT INT i): edit_int (LENG LENG i), (INT i): edit_int (LENG i),
+              (SHORT SHORT SHORT INT i): edit_int (LENG LENG LENG LENG i), (SHORT SHORT INT i): edit_int (LENG LENG LENG i), (SHORT INT i): edit_int (LENG LENG i), (INT i): edit_int (LENG i),
               (LONG INT i): edit_int (i), (LONG LONG INT i): edit_int (SHORTEN i)
             OUT incomp := TRUE
             ESAC,
             CASE y IN
-              (SHORT SHORT INT i): edit_real (LENG LENG LENG i), (SHORT INT i): edit_real (LENG LENG i), (INT i): edit_real (LENG i),
+              (SHORT SHORT SHORT INT i): edit_real (LENG LENG LENG LENG i), (SHORT SHORT INT i): edit_real (LENG LENG LENG i), (SHORT INT i): edit_real (LENG LENG i), (INT i): edit_real (LENG i),
               (LONG INT i): edit_real (i), (LONG LONG INT i): edit_real (SHORTEN i),
-              (SHORT SHORT REAL x): edit_real (LENG LENG LENG x), (SHORT REAL x): edit_real (LENG LENG x), (REAL x): edit_real (LENG x),
+              (SHORT SHORT SHORT REAL x): edit_real (LENG LENG LENG LENG x), (SHORT SHORT REAL x): edit_real (LENG LENG LENG x), (SHORT REAL x): edit_real (LENG LENG x), (REAL x): edit_real (LENG x),
               (LONG REAL x): edit_real (x), (LONG LONG REAL x): edit_real (SHORTEN x)
             OUT incomp := TRUE
             ESAC,
             CASE y IN (BOOL b): s := (b | flip | flop) OUT incomp := TRUE ESAC,
             CASE y IN
-              (SHORT SHORT INT i): edit_compl (LENG LENG LENG i I LENG 0), (SHORT INT i): edit_compl (LENG LENG i I LENG 0), (INT i): edit_compl (LENG i I LENG 0),
+              (SHORT SHORT SHORT INT i): edit_compl (LENG LENG LENG LENG i I LENG 0), (SHORT SHORT INT i): edit_compl (LENG LENG LENG i I LENG 0), (SHORT INT i): edit_compl (LENG LENG i I LENG 0), (INT i): edit_compl (LENG i I LENG 0),
               (LONG INT i): edit_compl (i I LENG 0), (LONG LONG INT i): edit_compl (SHORTEN i I LENG 0),
-              (SHORT SHORT REAL x): edit_compl (LENG LENG LENG x I LONG 0.0), (SHORT REAL x): edit_compl (LENG LENG x I LONG 0.0), (REAL x): edit_compl (LENG x I LONG 0.0),
+              (SHORT SHORT SHORT REAL x): edit_compl (LENG LENG LENG LENG x I LONG 0.0), (SHORT SHORT REAL x): edit_compl (LENG LENG LENG x I LONG 0.0), (SHORT REAL x): edit_compl (LENG LENG x I LONG 0.0), (REAL x): edit_compl (LENG x I LONG 0.0),
               (LONG REAL x): edit_compl (x I LONG 0.0), (LONG LONG REAL x): edit_compl (SHORTEN x I LONG 0.0),
-              (SHORT SHORT COMPL z): edit_compl (LENG LENG LENG re OF z I LENG LENG LENG im OF z),
+              (SHORT SHORT SHORT COMPL z): edit_compl (LENG LENG LENG LENG re OF z I LENG LENG LENG LENG im OF z), (SHORT SHORT COMPL z): edit_compl (LENG LENG LENG re OF z I LENG LENG LENG im OF z),
               (SHORT COMPL z): edit_compl (LENG LENG re OF z I LENG LENG im OF z), (COMPL z): edit_compl (LENG re OF z I LENG im OF z),
               (LONG COMPL z): edit_compl (z), (LONG LONG COMPL z): edit_compl (SHORTEN re OF z I SHORTEN im OF z)
             OUT incomp := TRUE
@@ -518,7 +518,7 @@
             OUT incomp := TRUE
             ESAC,
             CASE y IN
-              (SHORT SHORT BITS b): edit_bits (LENG LENG LENG b), (SHORT BITS b): edit_bits (LENG LENG b), (BITS b): edit_bits (LENG b),
+              (SHORT SHORT SHORT BITS b): edit_bits (LENG LENG LENG LENG b), (SHORT SHORT BITS b): edit_bits (LENG LENG LENG b), (SHORT BITS b): edit_bits (LENG LENG b), (BITS b): edit_bits (LENG b),
               (LONG BITS b): edit_bits (b), (LONG LONG BITS b): edit_bits (SHORTEN b)
             OUT incomp := TRUE
             ESAC
@@ -707,7 +707,7 @@
             BEGIN LONG INT v; incomp := NOT pa68_string_to_int (s, 10, v);
                   IF NOT incomp THEN
                     CASE y IN
-                      (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN v, (REF SHORT INT ii): ii := SHORTEN SHORTEN v, (REF INT ii): ii := SHORTEN v,
+                      (REF SHORT SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN SHORTEN v, (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN v, (REF SHORT INT ii): ii := SHORTEN SHORTEN v, (REF INT ii): ii := SHORTEN v,
                       (REF LONG INT ii): ii := v, (REF LONG LONG INT ii): ii := LENG v
                     OUT incomp := TRUE
                     ESAC
@@ -716,7 +716,7 @@
             BEGIN LONG REAL v; incomp := NOT pa68_string_to_real (s, v);
                   IF NOT incomp THEN
                     CASE y IN
-                      (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN v, (REF SHORT REAL rr): rr := SHORTEN SHORTEN v, (REF REAL rr): rr := SHORTEN v,
+                      (REF SHORT SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN SHORTEN v, (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN v, (REF SHORT REAL rr): rr := SHORTEN SHORTEN v, (REF REAL rr): rr := SHORTEN v,
                       (REF LONG REAL rr): rr := v, (REF LONG LONG REAL rr): rr := LENG v
                     OUT incomp := TRUE
                     ESAC
@@ -741,7 +741,7 @@
             BEGIN LONG INT v; incomp := NOT pa68_string_to_int (s, radix, v);
                   IF NOT incomp THEN
                     CASE y IN
-                      (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN BIN v, (REF SHORT BITS lb): lb := SHORTEN SHORTEN BIN v, (REF BITS lb): lb := SHORTEN BIN v,
+                      (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN SHORTEN BIN v, (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN BIN v, (REF SHORT BITS lb): lb := SHORTEN SHORTEN BIN v, (REF BITS lb): lb := SHORTEN BIN v,
                       (REF LONG BITS lb): lb := BIN v, (REF LONG LONG BITS lb): lb := LENG BIN v
                     OUT incomp := TRUE
                     ESAC

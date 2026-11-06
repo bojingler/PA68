@@ -348,7 +348,9 @@
           IF c OF r /= 1 THEN pa68_put_char (f, " ") FI;
           FOR k TO n DO pa68_put_char (f, s[k]) OD
     END;
-  PROC pa68_real_text = (REAL x) STRING: float (x, real_width + exp_width + 4, real_width - 1, exp_width + 1);
+  # a real of any size in the Report's form for print (RR 10.3.3.1.a): the widths of its own size #
+  PROC pa68_real_text = (NUMBER x, INT rw, INT ew) STRING: float (x, rw + ew + 4, rw - 1, ew + 1);
+  PROC pa68_compl_text = (NUMBER re, NUMBER im, INT rw, INT ew) STRING: pa68_real_text (re, rw, ew) + "I" + pa68_real_text (im, rw, ew);
   PROC pa68_bits_text = ([] BOOL b) STRING:
     BEGIN INT n = UPB b - LWB b + 1; [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
   PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
@@ -356,23 +358,26 @@
           FOR i FROM LWB x TO UPB x DO
             CASE x[i] IN
               (PROC (REF FILE) VOID pf): pf (f),
-              (SHORT SHORT INT k): pa68_put_item (f, whole (k, int_width + 1)),
-              (SHORT INT k): pa68_put_item (f, whole (k, int_width + 1)),
+              (SHORT SHORT SHORT INT k): pa68_put_item (f, whole (k, short_short_short_int_width + 1)),
+              (SHORT SHORT INT k): pa68_put_item (f, whole (k, short_short_int_width + 1)),
+              (SHORT INT k): pa68_put_item (f, whole (k, short_int_width + 1)),
               (INT k): pa68_put_item (f, whole (k, int_width + 1)),
               (LONG INT k): pa68_put_item (f, whole (k, long_int_width + 1)),
               (LONG LONG INT k): pa68_put_item (f, whole (k, long_long_int_width + 1)),
-              (SHORT SHORT REAL z): pa68_put_item (f, pa68_real_text (LENG LENG z)),
-              (SHORT REAL z): pa68_put_item (f, pa68_real_text (LENG z)),
-              (REAL z): pa68_put_item (f, pa68_real_text (z)),
-              (LONG REAL z): pa68_put_item (f, pa68_real_text (SHORTEN z)),
-              (LONG LONG REAL z): pa68_put_item (f, pa68_real_text (SHORTEN SHORTEN z)),
-              (SHORT SHORT COMPL z): pa68_put_item (f, pa68_real_text (LENG LENG re OF z) + "I" + pa68_real_text (LENG LENG im OF z)),
-              (SHORT COMPL z): pa68_put_item (f, pa68_real_text (LENG re OF z) + "I" + pa68_real_text (LENG im OF z)),
-              (COMPL z): pa68_put_item (f, pa68_real_text (re OF z) + "I" + pa68_real_text (im OF z)),
-              (LONG COMPL z): pa68_put_item (f, pa68_real_text (SHORTEN re OF z) + "I" + pa68_real_text (SHORTEN im OF z)),
-              (LONG LONG COMPL z): pa68_put_item (f, pa68_real_text (SHORTEN SHORTEN re OF z) + "I" + pa68_real_text (SHORTEN SHORTEN im OF z)),
+              (SHORT SHORT SHORT REAL z): pa68_put_item (f, pa68_real_text (z, short_short_short_real_width, short_short_short_exp_width)),
+              (SHORT SHORT REAL z): pa68_put_item (f, pa68_real_text (z, short_short_real_width, short_short_exp_width)),
+              (SHORT REAL z): pa68_put_item (f, pa68_real_text (z, short_real_width, short_exp_width)),
+              (REAL z): pa68_put_item (f, pa68_real_text (z, real_width, exp_width)),
+              (LONG REAL z): pa68_put_item (f, pa68_real_text (z, long_real_width, long_exp_width)),
+              (LONG LONG REAL z): pa68_put_item (f, pa68_real_text (z, long_long_real_width, long_long_exp_width)),
+              (SHORT SHORT SHORT COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, short_short_short_real_width, short_short_short_exp_width)),
+              (SHORT SHORT COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, short_short_real_width, short_short_exp_width)),
+              (SHORT COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, short_real_width, short_exp_width)),
+              (COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, real_width, exp_width)),
+              (LONG COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, long_real_width, long_exp_width)),
+              (LONG LONG COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, long_long_real_width, long_long_exp_width)),
               (BOOL b): BEGIN pa68_next_pos (f); pa68_put_char (f, (b | flip | flop)) END,
-              (SHORT SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)),
+              (SHORT SHORT SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)), (SHORT SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)),
               (SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)),
               (BITS b): pa68_put_string (f, pa68_bits_text (b)),
               (LONG BITS b): pa68_put_string (f, pa68_bits_text (b)),
@@ -461,12 +466,12 @@
             k_empty := TRUE;
             CASE x[j] IN
               (PROC (REF FILE) VOID pf): pf (f),
-              (REF SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := SHORTEN SHORTEN v ELSE value_error FI END,
+              (REF SHORT SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := SHORTEN SHORTEN SHORTEN v ELSE value_error FI END, (REF SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := SHORTEN SHORTEN v ELSE value_error FI END,
               (REF SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := SHORTEN v ELSE value_error FI END,
               (REF INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := v ELSE value_error FI END,
               (REF LONG INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := LENG v ELSE value_error FI END,
               (REF LONG LONG INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := LENG LENG v ELSE value_error FI END,
-              (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
+              (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE value_error FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
               (REF SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN v ELSE value_error FI END,
               (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := v ELSE value_error FI END,
               (REF LONG REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := LENG v ELSE value_error FI END,
@@ -474,7 +479,7 @@
               (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := to_real (read_real, a); skip_spaces; VOID (expect ("iI", "I"));
                                     IF ok AND to_real (read_real, b) THEN zz := a I b ELSE value_error FI END,
               (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect (flip + flop, flop) = flip END,
-              (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
+              (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
               (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),
               (REF BITS lb): lb := read_bits (bits_width),
               (REF LONG BITS lb): lb := LENG read_bits (long_bits_width),

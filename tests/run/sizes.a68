@@ -1,0 +1,34 @@
+COMMENT The numeric ladder of manifest 2 (decision D29) in its shorter sizes: enquiries, wrap-around at 8, 16
+  and 32 bits (D27), LENG and SHORTEN, bits of every width, and the short reals rounded to binary32, FP8 E4M3
+  and FP4 E2M1. The 128-bit sizes are not here yet. COMMENT
+BEGIN
+  print (("int ", short_short_short_max_int, " ", short_short_max_int, " ", short_max_int, " ", max_int, new_line));
+  print (("widths ", short_short_short_int_width, " ", short_short_int_width, " ", short_int_width, " ", int_width, new_line));
+  print (("bits ", short_short_short_bits_width, " ", short_short_bits_width, " ", short_bits_width, " ", bits_width, new_line));
+  print (("counts ", int_shorths, " ", int_lengths, " ", real_shorths, " ", real_lengths, " ", bits_shorths, " ", bits_lengths, new_line));
+  { wrap-around at each width }
+  SHORT SHORT SHORT INT a := short_short_short_max_int; a +:= SHORT SHORT SHORT 1;
+  SHORT SHORT INT b := short_short_max_int; b +:= SHORT SHORT 1;
+  SHORT INT c := short_max_int; c +:= SHORT 1;
+  print (("wrap ", a, " ", b, " ", c, new_line));
+  print (("times ", SHORT SHORT SHORT 100 * SHORT SHORT SHORT 3, " ", SHORT SHORT 300 * SHORT SHORT 300, " ", SHORT 65536 * SHORT 65536, new_line));
+  print (("neg ", - a, " ", ABS a, " ", - c, new_line));
+  { LENG widens exactly, SHORTEN wraps }
+  print (("leng ", LENG a, " ", LENG LENG b, " ", LENG LENG LENG c, new_line));
+  print (("shorten ", SHORTEN SHORTEN SHORTEN 300, " ", SHORTEN SHORTEN 70000, " ", SHORTEN 4294967296, " ", SHORTEN SHORTEN SHORTEN -129, new_line));
+  { bits: BIN, ABS, NOT, ELEM and shifts stay inside the width }
+  SHORT SHORT SHORT BITS b8 = BIN (- SHORT SHORT SHORT 1); SHORT SHORT BITS b16 = BIN (- SHORT SHORT 1); SHORT BITS b32 = BIN (- SHORT 1);
+  print (("bin ", b8, " ", b16, " ", b32, new_line));
+  print (("abs ", ABS b8, " ", ABS b16, " ", ABS b32, " ", ABS (NOT b8), new_line));
+  print (("elem ", 1 ELEM b8, " ", 1 ELEM (NOT b8), " ", 8 ELEM (BIN SHORT SHORT SHORT 1), " ", 1 ELEM (BIN SHORT SHORT SHORT 1 SHL 7), new_line));
+  print (("shl ", ABS (BIN SHORT SHORT SHORT 1 SHL 8), " ", ABS (BIN SHORT 1 SHL 31), " ", ABS (BIN SHORT 1 SHL 31 SHR 1), new_line));
+  { short reals: rounded to their format after every operation }
+  SHORT REAL f = SHORT 0.1; SHORT SHORT REAL g = SHORT SHORT 1.0 / SHORT SHORT 3.0; SHORT SHORT SHORT REAL h = SHORT SHORT SHORT 2.6;
+  print (("reals ", fixed (LENG f, 0, 12), " ", fixed (LENG LENG g, 0, 6), " ", fixed (LENG LENG LENG h, 0, 2), new_line));
+  print (("max ", short_max_real, " ", short_short_max_real, " ", short_short_short_max_real, new_line));
+  print (("small ", short_small_real, " ", short_short_small_real, " ", short_short_short_small_real, new_line));
+  print (("sum ", fixed (LENG (f + f + f), 0, 12), " ", fixed (LENG LENG (g * SHORT SHORT 3.0), 0, 4), " ", fixed (LENG LENG LENG (h + h), 0, 2), new_line));
+  print (("fp4 ", SHORT SHORT SHORT 0.4, " ", SHORT SHORT SHORT 0.74, " ", SHORT SHORT SHORT 0.76, " ", SHORT SHORT SHORT 5.1, " ", - SHORT SHORT SHORT 1.3, new_line));
+  print (("fp8 ", SHORT SHORT 100.0, " ", SHORT SHORT 0.001, " ", SHORT SHORT 440.0, new_line));
+  print (("round ", ROUND (SHORT 2.5), " ", ENTIER (- SHORT SHORT 1.5), " ", SHORT SHORT SHORT 3.0 * SHORT SHORT SHORT 1.5, new_line))
+END

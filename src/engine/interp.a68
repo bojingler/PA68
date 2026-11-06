@@ -232,12 +232,13 @@ DEF
             IF op = io_nop OR op = io_label THEN SKIP
             ELIF op = io_const THEN
               INT k = kind (m);
-              set_reg (act, pc,
+              set_reg (act, pc, fit (m,
                 (k = mk_int | (a > 0 | Value (int_of_text (symbols[a])) | Value (LENG c)) |: k = mk_real | Value (real_of_text (symbols[a]))
                  |: k = mk_bool | Value (a = 1) |: k = mk_char | Value (char_of_text (symbols[a]))
                  |: k = mk_bits | Value (bits_of_text (symbols[a]))
                  |: k = mk_row | Value (string_value (symbols[a], char_mode, 0))
-                 |: k = mk_void | Value (EMPTY) | Value (undefined)))
+                 |: k = mk_void | Value (EMPTY) | Value (undefined))));
+              narrowed := FALSE; real_overflowed := FALSE   # (a denotation is taken as written, wrapped to its size) #
             ELIF op = io_nil THEN set_reg (act, pc, nil_cell)
             ELIF op = io_skip THEN set_reg (act, pc, skip_value (m))
             ELIF op = io_ld THEN
@@ -258,7 +259,7 @@ DEF
               OUT fail (task, "implementation", node OF in, "dereferencing a value that is not a name")
               ESAC
             ELIF op = io_deproc THEN call_value (task, act, pc, reg (act, a), HEAP [1 : 0] Value, node OF in)
-            ELIF op = io_widen THEN set_reg (act, pc, widened (act, reg (act, a), m))
+            ELIF op = io_widen THEN set_reg (act, pc, widened (act, reg (act, a), m, mode OF instrs[a]))
             ELIF op = io_unite THEN
               INT am = mode OF instrs[a]; Value v = reg (act, a);
               set_reg (act, pc, (kind (am) = mk_union | v | Value (HEAP United := (deflex (t, am), new_cell (v, current_env (act))))))
@@ -480,7 +481,7 @@ DEF
             ELSE undefined
             FI
       END;
-    PROC widened = (REF Act act, Value v, INT m) Value:
+    PROC widened = (REF Act act, Value v, INT m, INT sm) Value:   # sm: the mode widened from #
       BEGIN INT k = kind (m);
             IF k = mk_real THEN Value (real_of (v))
             ELIF k = mk_struct THEN   # REAL to COMPL #
@@ -488,8 +489,9 @@ DEF
               HEAP StructVal := (fs, canonical (t, m))
             ELIF k = mk_row THEN   # BITS to [] BOOL, BYTES to [] CHAR #
               CASE v IN
-                (LONG BITS bb): BEGIN [1 : 2] INT b; b[1] := 1; b[2] := 64; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
-                                      FOR i TO 64 DO v OF (cells OF r)[i] := (i ELEM bb) OD; r END
+                (LONG BITS bb): BEGIN INT wd = width_of_size ((sm < 1 | 0 | size OF modes[canonical (t, sm)]));   # the row has L bits width elements #
+                                      [1 : 2] INT b; b[1] := 1; b[2] := wd; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
+                                      FOR i TO wd DO v OF (cells OF r)[i] := ((i + 64 - wd) ELEM bb) OD; r END
               OUT v
               ESAC
             ELSE v
@@ -716,7 +718,21 @@ DEF
       ESAC;
 
     # ---- holes: the standard environment ---- #
-    INT nsym = UPB symbols; [1 : nsym + 1] INT hole_code; FOR q TO nsym + 1 DO hole_code[q] := -1 OD;
+    INT nsym = UPB symbols; [1 : nsym + 1] INT hole_code, hole_size; FOR q TO nsym + 1 DO hole_code[q] := -1; hole_size[q] := -99 OD;
+    # the size a hole name carries: LONG words count +1, SHORT words -1 (shortshortint plus, short short max int) #
+    PROC prefix_size = (STRING s) INT:
+      BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;
+            WHILE more DO
+              IF (i + 4 <= UPB s | s[i : i + 4] = "short" | FALSE) THEN size -:= 1; i +:= 5
+              ELIF (i + 3 <= UPB s | s[i : i + 3] = "long" | FALSE) THEN size +:= 1; i +:= 4
+              ELIF (i <= UPB s | s[i] = " " | FALSE) THEN i +:= 1
+              ELSE more := FALSE
+              FI
+            OD;
+            size
+      END;
+    PROC size_of_hole = (INT sym) INT:
+      BEGIN IF hole_size[sym] = -99 THEN hole_size[sym] := prefix_size (symbols[sym]) FI; hole_size[sym] END;
     PROC strip_sizes = (STRING s) STRING:
       BEGIN STRING r := s; BOOL more := TRUE;
             WHILE more DO
@@ -824,6 +840,48 @@ DEF
       (name = "int plus" OR name = "int plusab" | "+" |: name = "int minus" OR name = "int minusab" | "-"
        |: name = "int times" OR name = "int timesab" OR name = "int pow" | "*" |: name = "int over" OR name = "int overab" | "OVER"
        |: name = "int neg" OR name = "int abs" | "monadic -" | name);
+    # ---- the numeric ladder (manifest 2, D29): values of the shorter sizes are kept in the host's words and
+         narrowed after every operation; a narrowing that changes the value is an overflow for the check ---- #
+    BOOL narrowed := FALSE, real_overflowed := FALSE;
+    PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 | 64);
+    PROC two_to = (INT bits) LONG INT: BEGIN LONG INT p := LENG 1; TO bits DO p := p * LENG 2 OD; p END;
+    PROC wrap_int = (LONG INT v, INT bits) LONG INT:
+      IF bits >= 64 THEN v
+      ELSE LONG INT m = two_to (bits); LONG INT u = v MOD m; LONG INT r = (u >= m OVER LENG 2 | u - m | u);
+           IF r /= v THEN narrowed := TRUE FI; r
+      FI;
+    PROC mask_bits = (LONG BITS b, INT bits) LONG BITS: (bits >= 64 | b | b AND BIN (two_to (bits) - LENG 1));
+    PROC scale2 = (LONG REAL v, INT k) LONG REAL:   # v * 2^k, exact #
+      BEGIN LONG REAL r := v; IF k >= 0 THEN TO k DO r := r * LONG 2.0 OD ELSE TO -k DO r := r / LONG 2.0 OD FI; r END;
+    # round to a format of sig significand bits (the implicit bit counted), smallest normal exponent emin and
+      largest finite value max: ties to even; beyond max it is a real exception #
+    PROC round_fmt = (LONG REAL x, INT sig, INT emin, LONG REAL max) LONG REAL:
+      IF x = LONG 0.0 THEN x
+      ELSE LONG REAL ax = ABS x; LONG REAL f := ax; INT e := 0;
+           WHILE f >= LONG 2.0 DO f := f / LONG 2.0; e +:= 1 OD;
+           WHILE f < LONG 1.0 DO f := f * LONG 2.0; e -:= 1 OD;
+           INT shift = (e < emin | emin | e) - (sig - 1);
+           LONG REAL q = scale2 (ax, -shift); LONG INT n = ENTIER q; LONG REAL frac = q - n;
+           LONG INT r = (frac > LONG 0.5 | n + LENG 1 |: frac < LONG 0.5 | n |: ODD n | n + LENG 1 | n);
+           LONG REAL y = scale2 (r, shift);
+           IF y > max THEN real_overflowed := TRUE FI;
+           (x < LONG 0.0 | -y | y)
+      FI;
+    PROC round_real = (LONG REAL x, INT size) LONG REAL:
+      (size = -1 | round_fmt (x, 24, -126, LONG 3.4028234663852886e38)   # binary32 #
+       |: size = -2 | round_fmt (x, 4, -6, LONG 448.0)                   # FP8 E4M3 #
+       |: size = -3 | round_fmt (x, 2, 0, LONG 6.0)                      # FP4 E2M1 #
+       | x);
+    PROC fit = (INT m, Value r) Value:   # a value in the representation of its mode's size #
+      IF m < 1 THEN r
+      ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = size OF modes[cm];
+           IF size >= 0 THEN r   # (the 128-bit sizes come with the next slice) #
+           ELIF k = mk_int THEN Value (wrap_int (int_of (r), width_of_size (size)))
+           ELIF k = mk_bits THEN Value (mask_bits (bits_of (r), width_of_size (size)))
+           ELIF k = mk_real THEN Value (round_real (real_of (r), size))
+           ELSE r
+           FI
+      FI;
     # ROUND: halfway cases away from zero (D26), by ENTIER and the fraction, never the host's ROUND #
     PROC round_away = (LONG REAL x) LONG INT:
       BEGIN LONG INT t = ENTIER x; LONG REAL f = x - t;
@@ -843,7 +901,7 @@ DEF
             r
       END;
     PROC hole = (REF Task task, REF Act act, INT pc, INT sym, REF [] Value args, INT m, INT node) VOID:
-      BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | "");
+      BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | ""); INT psize = size_of_hole (sym);
             INT na = UPB args; Value a1 = (na >= 1 | args[1] | Value (undefined)); Value a2 = (na >= 2 | args[2] | Value (undefined));
             BOOL undefined_arg := FALSE;
             FOR i TO na DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
@@ -877,7 +935,7 @@ DEF
                    IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                    ELSE LONG INT x = int_of (v OF cell), y = int_of (a2);
                         IF (name = "int overab" OR name = "int modab") AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE
-                        ELSE v OF cell := (name = "int plusab" | add_checked (x, y) |: name = "int minusab" | sub_checked (x, y) |: name = "int timesab" | mul_checked (x, y) |: name = "int overab" | over_wrapped (x, y) | mod_wrapped (x, y)); r := a1
+                        ELSE v OF cell := fit (child (t, canonical (t, m), 1), (name = "int plusab" | add_checked (x, y) |: name = "int minusab" | sub_checked (x, y) |: name = "int timesab" | mul_checked (x, y) |: name = "int overab" | over_wrapped (x, y) | mod_wrapped (x, y))); r := a1
                         FI
                    FI
                  # real #
@@ -904,8 +962,9 @@ DEF
                    REF Cell cell = cell_of (a1);
                    IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                    ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); STRING opn = (UPB name >= 8 | name[UPB name - 5 : UPB name] | "");
-                        IF opn = "plusab" THEN v OF cell := x + y ELIF opn = "inusab" THEN v OF cell := x - y ELIF opn = "imesab" THEN v OF cell := x * y
-                        ELIF y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE v OF cell := x / y FI;
+                        INT rm = child (t, canonical (t, m), 1);   # the referent's size rounds the stored value #
+                        IF opn = "plusab" THEN v OF cell := fit (rm, x + y) ELIF opn = "inusab" THEN v OF cell := fit (rm, x - y) ELIF opn = "imesab" THEN v OF cell := fit (rm, x * y)
+                        ELIF y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE v OF cell := fit (rm, x / y) FI;
                         r := a1
                    FI
                  # boolean, character #
@@ -950,7 +1009,7 @@ DEF
                  ELIF name = "bits le" THEN r := bits_of (a1) <= bits_of (a2) ELIF name = "bits ge" THEN r := bits_of (a1) >= bits_of (a2)
                  ELIF name = "bits abs" THEN r := int_of_bits (bits_of (a1))
                  ELIF name = "bits shl" THEN r := bits_of (a1) SHL SHORTEN int_of (a2) ELIF name = "bits shr" THEN r := bits_of (a1) SHR SHORTEN int_of (a2)
-                 ELIF name = "bits elem" THEN r := SHORTEN int_of (a1) ELEM bits_of (a2)
+                 ELIF name = "bits elem" THEN r := (SHORTEN int_of (a1) + 64 - width_of_size (psize)) ELEM bits_of (a2)   # bit 1 is the first of the width #
                  ELIF name = "bits leng" OR name = "bits shorten" THEN r := bits_of (a1)
                  ELIF name = "bits set" OR name = "bits clear" OR name = "bits test" THEN
                    INT i = SHORTEN int_of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
@@ -1011,18 +1070,27 @@ DEF
                  ELIF name = "pi" THEN r := long_pi
                  ELIF name = "random" THEN r := next_random
                  # environment enquiries #
-                 ELIF name = "max int" THEN r := max_long
-                 ELIF name = "min int" THEN r := -max_long - LENG 1
-                 ELIF name = "max real" THEN r := long_max_real ELIF name = "min real" THEN r := -long_max_real ELIF name = "small real" THEN r := long_small_real
-                 ELIF name = "int width" THEN r := LENG int_width ELIF name = "real width" THEN r := LENG real_width ELIF name = "exp width" THEN r := LENG exp_width
-                 ELIF name = "bits width" THEN r := LENG 64 ELIF name = "bytes width" THEN r := LENG 32
-                 ELIF name = "int lengths" OR name = "real lengths" OR name = "bits lengths" OR name = "bytes lengths" THEN r := LENG 3
-                 ELIF name = "int shorths" OR name = "real shorths" OR name = "bits shorths" OR name = "bytes shorths" THEN r := LENG 3
+                 ELIF name = "max int" THEN r := (psize < 0 | two_to (width_of_size (psize) - 1) - LENG 1 | max_long)
+                 ELIF name = "min int" THEN r := (psize < 0 | -two_to (width_of_size (psize) - 1) | -max_long - LENG 1)
+                 ELIF name = "max real" OR name = "min real" THEN
+                   LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 | long_max_real);
+                   r := (name = "max real" | mx | -mx)
+                 ELIF name = "small real" THEN
+                   r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 | long_small_real)
+                 ELIF name = "int width" THEN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 | int_width)
+                 ELIF name = "real width" THEN r := LENG (psize = -1 | 7 |: psize < -1 | 1 | real_width)
+                 ELIF name = "exp width" THEN r := LENG (psize = -1 | 2 |: psize < -1 | 1 | exp_width)
+                 ELIF name = "bits width" THEN r := LENG width_of_size (psize) ELIF name = "bytes width" THEN r := LENG 32
+                 ELIF name = "int lengths" OR name = "real lengths" OR name = "bits lengths" THEN r := LENG 2
+                 ELIF name = "bytes lengths" OR name = "bytes shorths" THEN r := LENG 3
+                 ELIF name = "int shorths" OR name = "real shorths" OR name = "bits shorths" THEN r := LENG 4
                  ELIF name = "max abs char" THEN r := LENG 1114111 ELIF name = "null character" THEN r := REPR 0
                  ELIF name = "flip" THEN r := "T" ELIF name = "flop" THEN r := "F" ELIF name = "errorchar" THEN r := "*" ELIF name = "blank" THEN r := " "
                  ELIF name = "replacement char" THEN r := REPR 65533
                  ELIF name = "max bits" THEN r := NOT LENG 2r0
-                 ELIF name = "infinity" THEN r := long_max_real ELIF name = "minus infinity" THEN r := -long_max_real
+                 ELIF name = "infinity" OR name = "minus infinity" THEN   # the largest value of the size (the short formats have no infinities) #
+                   LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 | long_max_real);
+                   r := (name = "infinity" | mx | -mx)
                  ELIF name = "stand in" OR name = "stand out" OR name = "stand back" THEN r := nil_cell
                  # conversions #
                  ELIF name = "whole" THEN r := mk_string (act, CASE unwrapped (a1) IN (LONG INT i): whole_int (i, SHORTEN int_of (a2)), (LONG REAL x): fixed_real (x, SHORTEN int_of (a2), 0) OUT "?" ESAC)
@@ -1131,7 +1199,13 @@ DEF
                  ELSE fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
                  FI;
                  IF overflowed THEN overflowed := FALSE; IF check_overflow THEN fail (task, "integral overflow", node, "integral overflow in " + overflow_symbol (name)); set := FALSE FI FI;
-                 IF set AND state OF task = ts_running THEN set_reg (act, pc, r) FI
+                 IF set AND state OF task = ts_running THEN
+                   Value fitted = fit (m, r);
+                   IF real_overflowed THEN real_overflowed := FALSE; fail (task, "real exception", node, "real overflow in a short real")
+                   ELIF narrowed AND check_overflow THEN narrowed := FALSE; fail (task, "integral overflow", node, "the result of " + name + " does not fit its size")
+                   ELSE narrowed := FALSE; set_reg (act, pc, fitted)
+                   FI
+                 FI
             FI
       END;
     PROC unwrapped = (Value v) Value: CASE v IN (REF United un): v OF payload OF un OUT v ESAC;

@@ -45,21 +45,50 @@ DEF
     # ---- modes ---- #
     PROC cm = (INT m) INT: (m < 1 | 0 | canonical (t, m));
     PROC kd = (INT m) INT: (m < 1 | mk_void | kind OF modes[cm (m)]);
+    PROC sz = (INT m) INT: (m < 1 | 0 | size OF modes[cm (m)]);   # the size of a numeric mode: SHORT -n, LONG +n #
+    PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 | 64);
+    # the size a hole name carries (shortshortint plus, short short max int) #
+    PROC prefix_size = (STRING s) INT:
+      BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;
+            WHILE more DO
+              IF (i + 4 <= UPB s | s[i : i + 4] = "short" | FALSE) THEN size -:= 1; i +:= 5
+              ELIF (i + 3 <= UPB s | s[i : i + 3] = "long" | FALSE) THEN size +:= 1; i +:= 4
+              ELIF (i <= UPB s | s[i] = " " | FALSE) THEN i +:= 1
+              ELSE more := FALSE
+              FI
+            OD;
+            size
+      END;
     PROC kid = (INT m, INT i) INT: child (t, cm (m), i);
     PROC nkids = (INT m) INT: arity (t, cm (m));
     PROC dims = (INT m) INT: (kd (m) = mk_row | count OF modes[cm (m)] | 0);
     PROC is_flex = (INT m) BOOL: (kd (m) = mk_row | flags OF modes[cm (m)] = 1 | FALSE);
     PROC referent = (INT m) INT: (nkids (m) > 0 | kid (m, 1) | 0);
     PROC is_void = (INT m) BOOL: kd (m) = mk_void;
+    # the C type of a mode; the shorter numeric sizes (manifest 2) have their own machine types, the 128-bit
+      sizes still share the 64-bit words (the next slice), FP8 and FP4 are doubles holding rounded values #
     PROC ctype = (INT m) STRING:
-      BEGIN INT k = kd (m);
-            (k = mk_int | "pa_int" |: k = mk_real | "pa_real" |: k = mk_bool | "pa_bool" |: k = mk_char | "pa_char"
-             |: k = mk_bits | "pa_bits" |: k = mk_bytes | "pa_bits" |: k = mk_void | "void"
+      BEGIN INT k = kd (m); INT size = sz (m);
+            (k = mk_int | (size = -1 | "int32_t" |: size = -2 | "int16_t" |: size = -3 | "int8_t" | "pa_int")
+             |: k = mk_real | (size = -1 | "float" | "pa_real") |: k = mk_bool | "pa_bool" |: k = mk_char | "pa_char"
+             |: k = mk_bits | (size = -1 | "uint32_t" |: size = -2 | "uint16_t" |: size = -3 | "uint8_t" | "pa_bits")
+             |: k = mk_bytes | "pa_bits" |: k = mk_void | "void"
              |: k = mk_ref | "pa_ref" |: k = mk_proc | "pa_proc" |: k = mk_fut | "pa_fut *"
              |: k = mk_row | "pa_row" + w (dims (m)) |: k = mk_struct | "s" + w (cm (m)) |: k = mk_union | "s" + w (cm (m))
              | "pa_int")
       END;
     PROC csize = (INT m) STRING: "sizeof(" + ctype (m) + ")";
+    # the expression narrowed to the size of its mode (D27: wrap; the short reals round to their format) #
+    PROC fit_c = (INT m, STRING e, STRING nd) STRING:
+      BEGIN INT k = kd (m); INT size = sz (m);
+            IF size >= 0 THEN e
+            ELIF k = mk_int THEN "pa_fit_i(" + e + ", " + w (width_of_size (size)) + ", " + nd + ")"
+            ELIF k = mk_bits THEN "pa_fit_b(" + e + ", " + w (width_of_size (size)) + ")"
+            ELIF k = mk_real THEN
+              (size = -1 | "((float)(" + e + "))" |: size = -2 | "pa_round_fmt(" + e + ", 4, -6, 448.0, " + nd + ")" | "pa_round_fmt(" + e + ", 2, 0, 6.0, " + nd + ")")
+            ELSE e
+            FI
+      END;
     # memoised structural properties: 0 unknown, 1 yes, 2 no #
     [1 : nm] INT flat_memo, init_memo, scope_memo; FOR m TO nm DO flat_memo[m] := 0; init_memo[m] := 0; scope_memo[m] := 0 OD;
     # a flat value is copied by a plain store: it owns no element storage #
@@ -356,15 +385,20 @@ DEF
     # the holes the runtime core (rt/core/rtcore.a68) exports; any other hole without an inline form fails when elaborated #
     PROC runtime_provides = (STRING name) BOOL:
       name = "whole" OR name = "fixed" OR name = "float";
-    # the C expression of a hole, "" when it belongs to the runtime core #
-    PROC inline_hole = (STRING name, [] INT args, INT m, INT node) STRING:
+    # the C expression of a hole, "" when it belongs to the runtime core; psize is the size the hole name carries #
+    PROC raw_hole = (STRING name, [] INT args, INT m, INT node, INT psize) STRING:
       BEGIN INT na = UPB args; STRING nd = w (node);
             STRING a1 = (na >= 1 | reg (args[1]) | "0"), a2 = (na >= 2 | reg (args[2]) | "0"), a3 = (na >= 3 | reg (args[3]) | "0");
             STRING r1 = (na >= 1 | real_of (args[1]) | "0.0"), r2 = (na >= 2 | real_of (args[2]) | "0.0");
             STRING ct = ctype (m);
+            INT m1 = (na >= 1 | mode OF instrs[args[1]] | 0);
+            INT ref1 = (kd (m1) = mk_ref | referent (m1) | 0);   # the referent of a name argument (the assigning operators) #
             PROC store = (STRING ty, STRING val) STRING:   # update the value of the name a1, yield the name #
-              "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + ty + " *)" + a1 + ".p = " + val + ", " + a1 + ")";
-            STRING xi = "(*(pa_int *)" + a1 + ".p)", xr = "(*(pa_real *)" + a1 + ".p)";
+              BEGIN STRING rt = (ref1 > 0 | ctype (ref1) | ty);
+                    "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + rt + " *)" + a1 + ".p = " + (ref1 > 0 | fit_c (ref1, val, nd) | val) + ", " + a1 + ")"
+              END;
+            STRING xi = "(*(" + (kd (ref1) = mk_int | ctype (ref1) | "pa_int") + " *)" + a1 + ".p)",
+                   xr = "(*(" + (kd (ref1) = mk_real | ctype (ref1) | "pa_real") + " *)" + a1 + ".p)";
             PROC mk_compl = (STRING re, STRING im) STRING: "((" + ct + "){ " + re + ", " + im + " })";
             STRING ar = (na >= 1 | compl_re (args[1]) | "0.0"), ai = (na >= 1 | compl_im (args[1]) | "0.0");
             STRING br = (na >= 2 | compl_re (args[2]) | "0.0"), bi = (na >= 2 | compl_im (args[2]) | "0.0");
@@ -374,7 +408,6 @@ DEF
               name = "compl " + op OR name = "compl real " + op OR name = "real compl " + op OR name = "compl int " + op OR name = "int compl " + op;
             PROC real_op = (STRING op) BOOL: name = "real " + op OR name = "int real " + op OR name = "real int " + op;
             PROC string_op = (STRING op) BOOL: name = "string " + op OR name = "string " + op + " char" OR name = "char " + op + " string";
-            INT m1 = (na >= 1 | mode OF instrs[args[1]] | 0);
             STRING compl_ct = (kd (m1) = mk_struct | ctype (m1) |: kd (m1) = mk_ref | ctype (referent (m1)) | ct);
             PROC compl_store = (STRING re, STRING im) STRING:
               "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + compl_ct + " *)" + a1 + ".p = ((" + compl_ct + "){ " + re + ", " + im + " }), " + a1 + ")";
@@ -452,7 +485,7 @@ DEF
             ELIF name = "bits le" THEN "((" + a1 + " & ~" + a2 + ") == 0)" ELIF name = "bits ge" THEN "((" + a2 + " & ~" + a1 + ") == 0)"
             ELIF name = "bits abs" THEN "((pa_int)" + a1 + ")"
             ELIF name = "bits shl" THEN "pa_shl(" + a1 + ", " + a2 + ")" ELIF name = "bits shr" THEN "pa_shr(" + a1 + ", " + a2 + ")"
-            ELIF name = "bits elem" THEN "pa_elem(" + a1 + ", " + a2 + ")"
+            ELIF name = "bits elem" THEN "pa_elem(" + a1 + " + " + w (64 - width_of_size (psize)) + ", " + a2 + ")"
             ELIF name = "bits leng" OR name = "bits shorten" THEN a1
             ELIF name = "bits set" THEN "(" + a1 + " | pa_bit(" + a2 + "))" ELIF name = "bits clear" THEN "(" + a1 + " & ~pa_bit(" + a2 + "))"
             ELIF name = "bits test" THEN "((pa_bool)((" + a1 + " & pa_bit(" + a2 + ")) != 0))"
@@ -490,12 +523,16 @@ DEF
             ELIF name = "arccos" THEN "acos(" + r1 + ")" ELIF name = "arcsin" THEN "asin(" + r1 + ")" ELIF name = "arctan" THEN "atan(" + r1 + ")"
             ELIF name = "pi" THEN "3.14159265358979323846" ELIF name = "random" THEN "pa_random()"
             # environment enquiries #
-            ELIF name = "max int" THEN "INT64_MAX" ELIF name = "min int" THEN "INT64_MIN"
-            ELIF name = "max real" OR name = "infinity" THEN "1.7976931348623157e308" ELIF name = "min real" OR name = "minus infinity" THEN "(-1.7976931348623157e308)"
-            ELIF name = "small real" THEN "2.220446049250313e-16"
-            ELIF name = "int width" THEN "19" ELIF name = "real width" THEN "15" ELIF name = "exp width" THEN "3"
-            ELIF name = "bits width" THEN "64" ELIF name = "bytes width" THEN "32"
-            ELIF ends_with (name, "lengths") OR ends_with (name, "shorths") THEN "3"
+            ELIF name = "max int" THEN (psize = -1 | "INT32_MAX" |: psize = -2 | "INT16_MAX" |: psize = -3 | "INT8_MAX" | "INT64_MAX")
+            ELIF name = "min int" THEN (psize = -1 | "INT32_MIN" |: psize = -2 | "INT16_MIN" |: psize = -3 | "INT8_MIN" | "INT64_MIN")
+            ELIF name = "max real" OR name = "infinity" THEN (psize = -1 | "3.4028234663852886e38" |: psize = -2 | "448.0" |: psize = -3 | "6.0" | "1.7976931348623157e308")
+            ELIF name = "min real" OR name = "minus infinity" THEN (psize = -1 | "(-3.4028234663852886e38)" |: psize = -2 | "(-448.0)" |: psize = -3 | "(-6.0)" | "(-1.7976931348623157e308)")
+            ELIF name = "small real" THEN (psize = -1 | "1.1920928955078125e-7" |: psize = -2 | "0.125" |: psize = -3 | "0.5" | "2.220446049250313e-16")
+            ELIF name = "int width" THEN (psize = -1 | "10" |: psize = -2 | "5" |: psize = -3 | "3" | "19")
+            ELIF name = "real width" THEN (psize = -1 | "7" |: psize < -1 | "1" | "15") ELIF name = "exp width" THEN (psize = -1 | "2" |: psize < -1 | "1" | "3")
+            ELIF name = "bits width" THEN w (width_of_size (psize)) ELIF name = "bytes width" THEN "32"
+            ELIF name = "bytes lengths" OR name = "bytes shorths" THEN "3"
+            ELIF ends_with (name, "lengths") THEN "2" ELIF ends_with (name, "shorths") THEN "4"
             ELIF name = "max abs char" THEN "1114111" ELIF name = "null character" THEN "0"
             ELIF name = "flip" THEN "84" ELIF name = "flop" THEN "70" ELIF name = "errorchar" THEN "42" ELIF name = "blank" THEN "32"
             ELIF name = "replacement char" THEN "65533" ELIF name = "eof char" THEN "65535" ELIF name = "max bits" THEN "(~(pa_bits)0)"
@@ -532,6 +569,8 @@ DEF
             ELSE fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             FI
       END;
+    PROC inline_hole = (STRING name, [] INT args, INT m, INT node, INT psize) STRING:
+      BEGIN STRING e = raw_hole (name, args, m, node, psize); (e = "" | "" | fit_c (m, e, w (node))) END;
 
     # ---- the unit header: the runtime ABI text, types, helpers ---- #
     IF NOT runtime_unit THEN line ("#define PA_PROGRAM 1") FI;
@@ -728,7 +767,7 @@ DEF
       Instr in = instrs[i];
       IF op OF in = io_hole THEN
         STRING name = strip_sizes (symbols[a OF in]); REF [] INT args = hole_args (in);
-        IF inline_hole (name, args, mode OF in, node OF in) = "" THEN
+        IF inline_hole (name, args, mode OF in, node OF in, prefix_size (symbols[a OF in])) = "" THEN
           STRING s := "extern " + ctype (mode OF in) + " " + runtime_name (name) + "(";
           FOR k TO UPB args DO s +:= (k > 1 | ", " | "") + ctype (mode OF instrs[args[k]]) OD;
           note_proto (s + (UPB args = 0 | "void" | "") + ");")
@@ -884,11 +923,11 @@ DEF
         IF op = io_nop THEN SKIP
         ELIF op = io_const THEN
           INT k = kd (m);
-          IF k = mk_int THEN def (i, (a > 0 | literal_int (symbols[a]) | w (c) + "LL"))
-          ELIF k = mk_real THEN def (i, literal_real (symbols[a]))
+          IF k = mk_int THEN def (i, fit_c (m, (a > 0 | literal_int (symbols[a]) | w (c) + "LL"), w (node OF in)))
+          ELIF k = mk_real THEN def (i, fit_c (m, literal_real (symbols[a]), w (node OF in)))
           ELIF k = mk_bool THEN def (i, (a = 1 | "1" | "0"))
           ELIF k = mk_char THEN STRING s = symbols[a]; def (i, w ((UPB s >= LWB s | ABS s[LWB s] | 0)))
-          ELIF k = mk_bits THEN def (i, literal_bits (symbols[a]))
+          ELIF k = mk_bits THEN def (i, fit_c (m, literal_bits (symbols[a]), w (node OF in)))
           ELIF k = mk_row THEN STRING s = symbols[a]; def (i, "{ (char *)str" + w (i) + ", 0, { 1 }, { " + w (UPB s - LWB s + 1) + " }, { sizeof(pa_char) } }")
           ELSE SKIP
           FI
@@ -915,8 +954,9 @@ DEF
           INT k = kd (m); INT sk = kd (mode OF instrs[a]);
           IF k = mk_real THEN def (i, "((pa_real)" + reg (a) + ")")
           ELIF k = mk_struct THEN def (i, "{ (pa_real)" + reg (a) + ", 0.0 }")
-          ELIF k = mk_row AND sk = mk_bits THEN
-            line ("  pa_row1 " + reg (i) + " = pa_new_row1(64, sizeof(pa_bool)); for (int k = 0; k < 64; k++) ((pa_bool *)" + reg (i) + ".data)[k] = pa_elem(k + 1, " + reg (a) + ");")
+          ELIF k = mk_row AND sk = mk_bits THEN   # the row has L bits width elements #
+            INT wd = width_of_size (sz (mode OF instrs[a]));
+            line ("  pa_row1 " + reg (i) + " = pa_new_row1(" + w (wd) + ", sizeof(pa_bool)); for (int k = 0; k < " + w (wd) + "; k++) ((pa_bool *)" + reg (i) + ".data)[k] = pa_elem(k + " + w (65 - wd) + ", " + reg (a) + ");")
           ELSE def (i, reg (a))
           FI
         ELIF op = io_unite THEN
@@ -1091,7 +1131,7 @@ DEF
           REF [] INT args = hole_args (in); def (i, call_expr (a, mode OF instrs[a], args))
         ELIF op = io_hole THEN
           STRING name = strip_sizes (symbols[a]); REF [] INT args = hole_args (in);
-          STRING e = inline_hole (name, args, m, node OF in);
+          STRING e = inline_hole (name, args, m, node OF in, prefix_size (symbols[a]));
           IF e /= "" THEN def (i, e)
           ELSE STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, s + ")")
           FI

@@ -389,10 +389,10 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 
 | Item | Specified | Stage 1 |
 |---|---|---|
-| §2.1 integral sizes | 8/16/32/64/128/128 (D29) | every size is 64-bit two's complement; `L max int` = 2^63 − 1 for every length; no `SHORT SHORT SHORT` level yet |
-| §2.2 bits, bytes | 8/16/32/64/128/128; bytes of 8..128 characters | every `BITS` size is 64 bits; `BYTES` is not provided |
-| §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | every size is binary64; no `SHORT SHORT SHORT` level yet |
-| §2.4 enquiries | derived | `int width` 19, `real width` 15, `exp width` 3 for every length; `lengths` and `shorths` 3 |
+| §2.1 integral sizes | 8/16/32/64/128/128 (D29) | the `SHORT` sizes as specified (wrap-around, `tests/run/sizes.a68`); `LONG INT` and `LONG LONG INT` are still 64 bits with `L max int` = 2^63 − 1 (plan WP N, slice N2) |
+| §2.2 bits, bytes | 8/16/32/64/128/128; bytes of 8..128 characters | the `SHORT` widths as specified; the `LONG` sizes are 64 bits; `BYTES` is not provided |
+| §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | FP4, FP8 and binary32 as specified (rounded after every operation); the `LONG` sizes are binary64 (slice N3) |
+| §2.4 enquiries | derived | as specified for the `SHORT` sizes and `INT`/`REAL`/`BITS`; the `LONG` enquiries repeat the 64-bit values |
 | §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
 | §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters (`doc/transput.md`); `BYTES` is not provided |

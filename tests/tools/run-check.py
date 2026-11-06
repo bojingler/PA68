@@ -3,7 +3,7 @@
 on stderr unless allowlisted; a FILE.out beside a program fixes its standard output.
 Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N]"""
-import argparse, os, subprocess, sys
+import argparse, os, signal, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 def main():
@@ -32,10 +32,12 @@ def main():
         if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
+        # the engine runs in its own process group so that a timeout also ends the program a wrapper script started
+        proc = subprocess.Popen([a.engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         try:
-            p = subprocess.run([a.engine] + flags + [path], capture_output=True, text=True, timeout=a.timeout)
-            rc, out, err = p.returncode, p.stdout, p.stderr
+            out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
         except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
             rc, out, err = "timeout", "", ""
         expected = None
         if os.path.exists(stem + ".out"): expected = open(stem + ".out").read()
