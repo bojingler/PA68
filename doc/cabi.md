@@ -13,14 +13,16 @@ native backend (E3) must agree with it bit for bit where values cross between en
 
 | ALGOL 68 | C | notes |
 |---|---|---|
-| `INT`, `LONG INT`, `LONG LONG INT` | `pa_int` = `int64_t` | the 128-bit sizes still share the word (plan WP N, slice N2) |
+| `INT` | `pa_int` = `int64_t` | the platform word (D29) |
+| `LONG INT`, `LONG LONG INT` | `pa_wide` = `__int128` | one mode's values; results through `pa_wadd` … `pa_wmod` (wrap-around, D27); a denotation wider than 64 bits is emitted as `pa_wide_lit(hi, lo)` |
 | `SHORT INT`, `SHORT SHORT INT`, `SHORT SHORT SHORT INT` | `int32_t`, `int16_t`, `int8_t` | results are computed in `pa_int` and narrowed by `pa_fit_i` (wrap-around, D27; a failure under the `overflow` check) |
 | `REAL`, `LONG REAL`, `LONG LONG REAL` | `pa_real` = `double` | FP80 for the `LONG` sizes comes with slice N3 |
 | `SHORT REAL` | `float` | binary32, arithmetic in `float` |
 | `SHORT SHORT REAL`, `SHORT SHORT SHORT REAL` | `pa_real` holding a value rounded to FP8 E4M3 or FP4 E2M1 by `pa_round_fmt` after every operation | the storage is a double until the native backend packs them |
 | `BOOL` | `pa_bool` = `uint8_t` | 0 or 1 |
 | `CHAR` | `pa_char` = `uint32_t` | a code point (UCS-4) |
-| `BITS`, `LONG BITS`, `LONG LONG BITS` | `pa_bits` = `uint64_t` | bit 1 is the most significant of the width (RR 10.2.3.8); the 128-bit sizes come with N2 |
+| `BITS` | `pa_bits` = `uint64_t` | bit 1 is the most significant of the width (RR 10.2.3.8) |
+| `LONG BITS`, `LONG LONG BITS` | `pa_uwide` = `unsigned __int128` | `pa_wshl`, `pa_wshr`, `pa_welem` count from bit 1 of 128 |
 | `SHORT BITS`, `SHORT SHORT BITS`, `SHORT SHORT SHORT BITS` | `uint32_t`, `uint16_t`, `uint8_t` | masked to the width by `pa_fit_b`; `ELEM` counts from the first bit of the width |
 | `VOID` | no storage | a united `VOID` is a tag only |
 | `REF M` | `pa_ref` = `{ void *p; int64_t env; }` | a **name**: the storage and the age of its environ; `p == NULL` is `NIL` |

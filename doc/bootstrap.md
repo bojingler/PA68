@@ -20,7 +20,7 @@ program to C and links it (`doc/cabi.md`), `stage0/pa68crun` compiles, runs and 
 C backend as an engine for `tests/tools/run-check.py`; `make check-c`). A stage-1 tool is
 `pa68cc` applied to a driver with every module as a prelude, in dependency order:
 `standard ga68compat sysio lexer neutralize skeleton parser compilation modes ident coerce
-scope effects ir lower numtext values interp cheader cgen` (`tests/tools/self-check.py` keeps
+scope effects ir lower numtext widenum values interp cheader cgen` (`tests/tools/self-check.py` keeps
 the list).
 
 A one-worker inline elaboration is a conforming schedule for every deterministic extension

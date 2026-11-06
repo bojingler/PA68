@@ -4,7 +4,7 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
   controllable scheduler.  Stage 0 runs one worker: deterministic bodies run inline in index
   order, futures run when first awaited, PAR constituents are interleaved at blocking points. COMMENT
 MODULE INTERP =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, VALUES
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES
 DEF
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, [] STRING program_args) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name #
@@ -31,6 +31,7 @@ DEF
     INT int_width = 19, real_width = 15, exp_width = 3;
     # 2^63 - 1, built without assuming the host's INT size (the engine also runs on itself, where INT is 64-bit) #
     LONG INT max_long = BEGIN LONG INT p := LENG 1; TO 62 DO p := p * LENG 2 OD; p - LENG 1 + p END;
+    INT host_bits = long_bits_width;   { the host's LONG BITS width: 64 under ga68, 128 once PA/68 compiles the engine }
 
     # ---- labels ---- #
     INT nlabels := 0; FOR i TO UPB instrs DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > nlabels THEN nlabels := a OF instrs[i] FI FI OD;
@@ -146,14 +147,23 @@ DEF
     PROC set_reg = (REF Act act, INT i, Value v) VOID: (regs OF act)[i - first OF routines[routine OF act] + 1] := v;
     PROC frame_up = (REF Act act, INT depth) REF Frame:
       BEGIN REF Frame f := frame OF act; TO depth DO IF f ISNT REF Frame (NIL) THEN f := link OF f FI OD; f END;
-    PROC int_of = (Value v) LONG INT: CASE v IN (LONG INT i): i, (BOOL b): LENG (b | 1 | 0), (CHAR c): LENG ABS c OUT LENG 0 ESAC;
-    PROC real_of = (Value v) LONG REAL: CASE v IN (LONG REAL r): r, (LONG INT i): i OUT LONG 0.0 ESAC;
+    PROC int_of = (Value v) LONG INT: CASE v IN (LONG INT i): i, (Wide w): long_of_wide (w), (BOOL b): LENG (b | 1 | 0), (CHAR c): LENG ABS c OUT LENG 0 ESAC;
+    PROC real_of = (Value v) LONG REAL: CASE v IN (LONG REAL r): r, (LONG INT i): i, (Wide w): real_of_wide (w) OUT LONG 0.0 ESAC;
+    { the low 64 bits of a 128-bit word as the host's word }
+    PROC low_bits_of_wide = (Wide w) LONG BITS:
+      BEGIN [] LONG INT lw = limbs_of (w); LONG BITS b := LENG 2r0; FOR k FROM 4 BY -1 TO 1 DO b := (b SHL 16) OR BIN lw[k] OD; b END;
+    { any integral or word value as a 128-bit value }
+    PROC wide_of = (Value v) Wide:
+      CASE v IN (Wide w): w, (LONG INT i): wide_of_long (i), (LONG BITS b): wide_mask (wide_of_long (int_of_bits (b)), 64),
+                (BOOL b): wide_of_long (LENG (b | 1 | 0)), (CHAR c): wide_of_long (LENG ABS c) OUT wide_zero ESAC;
     PROC bool_of = (Value v) BOOL: CASE v IN (BOOL b): b OUT FALSE ESAC;
     PROC char_of = (Value v) CHAR: CASE v IN (CHAR c): c OUT REPR 0 ESAC;
-    PROC bits_of = (Value v) LONG BITS: CASE v IN (LONG BITS b): b OUT LENG 2r0 ESAC;
+    PROC bits_of = (Value v) LONG BITS: CASE v IN (LONG BITS b): b, (Wide w): low_bits_of_wide (w) OUT LENG 2r0 ESAC;
     # (the host's INT may be narrower than the engine's: bits never pass through BIN SHORTEN or ABS of the host) #
-    PROC int_of_bits = (LONG BITS b) LONG INT:   # the integer whose two's complement pattern is b #
-      BEGIN LONG INT v := LENG 0; FOR i FROM 2 TO 64 DO v := v * LENG 2 + (i ELEM b | LENG 1 | LENG 0) OD; (1 ELEM b | v - max_long - LENG 1 | v) END;
+    PROC int_of_bits = (LONG BITS b) LONG INT:   # the integer whose two's complement pattern is the low 64 bits of b #
+      BEGIN LONG INT v := LENG 0; FOR i FROM host_bits - 62 TO host_bits DO v := v * LENG 2 + (i ELEM b | LENG 1 | LENG 0) OD;
+            ((host_bits - 63) ELEM b | v - max_long - LENG 1 | v)
+      END;
     PROC bits_of_text = (STRING s) LONG BITS:   # a bits denotation: NrDDD with a radix of 2, 4, 8 or 16 #
       BEGIN INT rpos := 0; FOR q FROM LWB s TO UPB s DO IF s[q] = "r" THEN rpos := q FI OD;
             INT radix := 0; FOR q FROM LWB s TO rpos - 1 DO IF s[q] >= "0" AND s[q] <= "9" THEN radix := radix * 10 + (ABS s[q] - ABS "0") FI OD;
@@ -232,10 +242,11 @@ DEF
             IF op = io_nop OR op = io_label THEN SKIP
             ELIF op = io_const THEN
               INT k = kind (m);
+              BOOL wide_const = m > 0 AND (k = mk_int OR k = mk_bits) AND size OF modes[canonical (t, m)] > 0;
               set_reg (act, pc, fit (m,
-                (k = mk_int | (a > 0 | Value (int_of_text (symbols[a])) | Value (LENG c)) |: k = mk_real | Value (real_of_text (symbols[a]))
+                (k = mk_int | (a > 0 | (wide_const | Value (wide_of_text (symbols[a])) | Value (int_of_text (symbols[a]))) | Value (LENG c)) |: k = mk_real | Value (real_of_text (symbols[a]))
                  |: k = mk_bool | Value (a = 1) |: k = mk_char | Value (char_of_text (symbols[a]))
-                 |: k = mk_bits | Value (bits_of_text (symbols[a]))
+                 |: k = mk_bits | (wide_const | Value (wide_of_text (symbols[a])) | Value (bits_of_text (symbols[a])))
                  |: k = mk_row | Value (string_value (symbols[a], char_mode, 0))
                  |: k = mk_void | Value (EMPTY) | Value (undefined))));
               narrowed := FALSE; real_overflowed := FALSE   # (a denotation is taken as written, wrapped to its size) #
@@ -489,9 +500,11 @@ DEF
               HEAP StructVal := (fs, canonical (t, m))
             ELIF k = mk_row THEN   # BITS to [] BOOL, BYTES to [] CHAR #
               CASE v IN
-                (LONG BITS bb): BEGIN INT wd = width_of_size ((sm < 1 | 0 | size OF modes[canonical (t, sm)]));   # the row has L bits width elements #
+                (LONG BITS bb): BEGIN INT wd = width_of_size ((sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)])));   # the row has L bits width elements #
                                       [1 : 2] INT b; b[1] := 1; b[2] := wd; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
-                                      FOR i TO wd DO v OF (cells OF r)[i] := ((i + 64 - wd) ELEM bb) OD; r END
+                                      FOR i TO wd DO v OF (cells OF r)[i] := ((i + host_bits - wd) ELEM bb) OD; r END,
+                (Wide ww): BEGIN [1 : 2] INT b; b[1] := 1; b[2] := wide_bits; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
+                                 FOR i TO wide_bits DO v OF (cells OF r)[i] := wide_elem (i, ww) OD; r END
               OUT v
               ESAC
             ELSE v
@@ -725,6 +738,7 @@ DEF
             WHILE more DO
               IF (i + 4 <= UPB s | s[i : i + 4] = "short" | FALSE) THEN size -:= 1; i +:= 5
               ELIF (i + 3 <= UPB s | s[i : i + 3] = "long" | FALSE) THEN size +:= 1; i +:= 4
+              ELIF (i + 3 <= UPB s | s[i : i + 3] = "word" | FALSE) THEN size +:= 1; i +:= 4   # ga68's WORD is parsed as one LONG #
               ELIF (i <= UPB s | s[i] = " " | FALSE) THEN i +:= 1
               ELSE more := FALSE
               FI
@@ -843,14 +857,21 @@ DEF
     # ---- the numeric ladder (manifest 2, D29): values of the shorter sizes are kept in the host's words and
          narrowed after every operation; a narrowing that changes the value is an overflow for the check ---- #
     BOOL narrowed := FALSE, real_overflowed := FALSE;
-    PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 | 64);
+    PROC eff_size = (INT size) INT: (size = 100 | 0 | size);   # ga68's WORD is the 64-bit machine word #
+    PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
+    { a 64-bit result on a wider host wraps to 64 bits (on a 64-bit host the tests never hold) }
+    PROC wrap64 = (LONG INT v) LONG INT:
+      IF v > max_long THEN narrowed := TRUE; (v - max_long - LENG 1) - max_long - LENG 1
+      ELIF v < -max_long - LENG 1 THEN narrowed := TRUE; (v + max_long + LENG 1) + max_long + LENG 1
+      ELSE v
+      FI;
     PROC two_to = (INT bits) LONG INT: BEGIN LONG INT p := LENG 1; TO bits DO p := p * LENG 2 OD; p END;
     PROC wrap_int = (LONG INT v, INT bits) LONG INT:
       IF bits >= 64 THEN v
       ELSE LONG INT m = two_to (bits); LONG INT u = v MOD m; LONG INT r = (u >= m OVER LENG 2 | u - m | u);
            IF r /= v THEN narrowed := TRUE FI; r
       FI;
-    PROC mask_bits = (LONG BITS b, INT bits) LONG BITS: (bits >= 64 | b | b AND BIN (two_to (bits) - LENG 1));
+    PROC mask_bits = (LONG BITS b, INT bits) LONG BITS: (bits >= host_bits | b | b AND BIN (two_to (bits) - LENG 1));
     PROC scale2 = (LONG REAL v, INT k) LONG REAL:   # v * 2^k, exact #
       BEGIN LONG REAL r := v; IF k >= 0 THEN TO k DO r := r * LONG 2.0 OD ELSE TO -k DO r := r / LONG 2.0 OD FI; r END;
     # round to a format of sig significand bits (the implicit bit counted), smallest normal exponent emin and
@@ -874,13 +895,30 @@ DEF
        | x);
     PROC fit = (INT m, Value r) Value:   # a value in the representation of its mode's size #
       IF m < 1 THEN r
-      ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = size OF modes[cm];
-           IF size >= 0 THEN r   # (the 128-bit sizes come with the next slice) #
+      ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT raw = size OF modes[cm];
+           INT size = (raw = 100 | 0 | raw);   # ga68's WORD is the 64-bit machine word #
+           IF size > 0 THEN (k = mk_int OR k = mk_bits | Value (wide_of (r)) | r)   # 128 bits: the software word #
+           ELIF size = 0 THEN (k = mk_int | Value (wrap64 (int_of (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) | r)
            ELIF k = mk_int THEN Value (wrap_int (int_of (r), width_of_size (size)))
            ELIF k = mk_bits THEN Value (mask_bits (bits_of (r), width_of_size (size)))
            ELIF k = mk_real THEN Value (round_real (real_of (r), size))
            ELSE r
            FI
+      FI;
+    # the operations the 128-bit sizes perform on the software word (every other hole with a LONG prefix, the
+      real ones, uses the host's reals through real_of) #
+    [] STRING wide_ops = ("int plus", "int minus", "int times", "int over", "int mod", "int pow", "int eq", "int ne", "int lt", "int le",
+                          "int gt", "int ge", "int neg", "int abs", "int id", "int bin", "int leng", "int shorten", "int sign", "int odd",
+                          "int plusab", "int minusab", "int timesab", "int overab", "int modab",
+                          "bits and", "bits or", "bits xor", "bits not", "bits eq", "bits ne", "bits le", "bits ge", "bits abs", "bits leng",
+                          "bits shorten", "bits shl", "bits shr", "bits elem", "real entier", "real floor", "real round");
+    PROC is_wide_op = (STRING name) BOOL:
+      BEGIN BOOL found := FALSE; FOR k TO UPB wide_ops WHILE NOT found DO found := wide_ops[k] = name OD; found END;
+    # ROUND in the reals: halfway cases away from zero (D26), as a real, for the 128-bit results #
+    PROC round_away_real = (LONG REAL x) LONG REAL:
+      IF ABS x >= LONG 4503599627370496.0 THEN x   # 2^52: a binary64 this large is an integer already (ENTIER would overflow the host) #
+      ELSE LONG REAL tr = ENTIER x; LONG REAL f = x - tr;
+           (f > LONG 0.5 | tr + LONG 1.0 |: f < LONG 0.5 | tr |: x >= LONG 0.0 | tr + LONG 1.0 | tr)
       FI;
     # ROUND: halfway cases away from zero (D26), by ENTIER and the fraction, never the host's ROUND #
     PROC round_away = (LONG REAL x) LONG INT:
@@ -909,8 +947,54 @@ DEF
             ELIF code = 0 THEN fail (task, "implementation", node, "hole " + symbols[sym] + " is not implemented by the reference engine")
             ELIF undefined_arg AND name /= "assert" THEN fail (task, "undefined value", node, "an undefined value is used by " + name)
             ELSE Value r := undefined; BOOL set := TRUE;
+                 # the 128-bit sizes: the software word of WIDENUM for every integral and word operation #
+                 PROC wide_result = Value:
+                   BEGIN Wide x = wide_of (a1), y = wide_of (a2); BOOL ovf := FALSE; Value res := undefined;
+                         IF name = "int plus" THEN res := wide_add (x, y, ovf)
+                         ELIF name = "int minus" THEN res := wide_sub (x, y, ovf)
+                         ELIF name = "int times" THEN res := wide_mul (x, y, ovf)
+                         ELIF name = "int over" OR name = "int mod" THEN
+                           IF wide_is_zero (y) THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE
+                           ELSE res := (name = "int over" | wide_over (x, y) | wide_mod (x, y))
+                           FI
+                         ELIF name = "int pow" THEN
+                           IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
+                           ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; res := pw
+                           FI
+                         ELIF name = "int eq" THEN res := wide_compare (x, y) = 0 ELIF name = "int ne" THEN res := wide_compare (x, y) /= 0
+                         ELIF name = "int lt" THEN res := wide_compare (x, y) < 0 ELIF name = "int le" THEN res := wide_compare (x, y) <= 0
+                         ELIF name = "int gt" THEN res := wide_compare (x, y) > 0 ELIF name = "int ge" THEN res := wide_compare (x, y) >= 0
+                         ELIF name = "int neg" THEN res := wide_neg (x, ovf) ELIF name = "int abs" THEN res := wide_abs (x, ovf)
+                         ELIF name = "int id" OR name = "int bin" OR name = "int leng" OR name = "int shorten" THEN res := x
+                         ELIF name = "int sign" THEN res := LENG wide_sign (x) ELIF name = "int odd" THEN res := wide_odd (x)
+                         ELIF name = "int plusab" OR name = "int minusab" OR name = "int timesab" OR name = "int overab" OR name = "int modab" THEN
+                           REF Cell cell = cell_of (a1);
+                           IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+                           ELSE Wide cx = wide_of (v OF cell);
+                                IF (name = "int overab" OR name = "int modab") AND wide_is_zero (y) THEN fail (task, "division by zero", node, "division by zero"); set := FALSE
+                                ELSE v OF cell := (name = "int plusab" | wide_add (cx, y, ovf) |: name = "int minusab" | wide_sub (cx, y, ovf)
+                                                   |: name = "int timesab" | wide_mul (cx, y, ovf) |: name = "int overab" | wide_over (cx, y) | wide_mod (cx, y));
+                                     res := a1
+                                FI
+                           FI
+                         ELIF name = "bits and" THEN res := wide_and (x, y) ELIF name = "bits or" THEN res := wide_or (x, y) ELIF name = "bits xor" THEN res := wide_xor (x, y)
+                         ELIF name = "bits not" THEN res := wide_not (x)
+                         ELIF name = "bits eq" THEN res := wide_compare_unsigned (x, y) = 0 ELIF name = "bits ne" THEN res := wide_compare_unsigned (x, y) /= 0
+                         ELIF name = "bits le" THEN res := wide_compare_unsigned (wide_or (x, y), y) = 0   # the subset relation of RR 10.2.3.8 #
+                         ELIF name = "bits ge" THEN res := wide_compare_unsigned (wide_or (x, y), x) = 0
+                         ELIF name = "bits abs" OR name = "bits leng" OR name = "bits shorten" THEN res := x
+                         ELIF name = "bits shl" THEN res := wide_shl (x, SHORTEN int_of (a2)) ELIF name = "bits shr" THEN res := wide_shr (x, SHORTEN int_of (a2))
+                         ELIF name = "bits elem" THEN res := wide_elem (SHORTEN int_of (a1), y)
+                         ELIF name = "real entier" OR name = "real floor" THEN res := wide_of_real (real_of (a1))
+                         ELIF name = "real round" THEN res := wide_of_real (round_away_real (real_of (a1)))
+                         ELSE fail (task, "implementation", node, "hole " + name + " is not implemented for the 128-bit sizes"); set := FALSE
+                         FI;
+                         IF ovf THEN overflowed := TRUE FI;
+                         res
+                   END;
                  # integral #
-                 IF name = "int plus" THEN r := add_checked (int_of (a1), int_of (a2))
+                 IF psize > 0 AND is_wide_op (name) THEN r := wide_result
+                 ELIF name = "int plus" THEN r := add_checked (int_of (a1), int_of (a2))
                  ELIF name = "int minus" THEN r := sub_checked (int_of (a1), int_of (a2))
                  ELIF name = "int times" THEN r := mul_checked (int_of (a1), int_of (a2))
                  ELIF name = "int over" THEN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE ELSE r := over_wrapped (int_of (a1), int_of (a2)) FI
@@ -1009,7 +1093,7 @@ DEF
                  ELIF name = "bits le" THEN r := bits_of (a1) <= bits_of (a2) ELIF name = "bits ge" THEN r := bits_of (a1) >= bits_of (a2)
                  ELIF name = "bits abs" THEN r := int_of_bits (bits_of (a1))
                  ELIF name = "bits shl" THEN r := bits_of (a1) SHL SHORTEN int_of (a2) ELIF name = "bits shr" THEN r := bits_of (a1) SHR SHORTEN int_of (a2)
-                 ELIF name = "bits elem" THEN r := (SHORTEN int_of (a1) + 64 - width_of_size (psize)) ELEM bits_of (a2)   # bit 1 is the first of the width #
+                 ELIF name = "bits elem" THEN r := (SHORTEN int_of (a1) + host_bits - width_of_size (psize)) ELEM bits_of (a2)   # bit 1 is the first of the width #
                  ELIF name = "bits leng" OR name = "bits shorten" THEN r := bits_of (a1)
                  ELIF name = "bits set" OR name = "bits clear" OR name = "bits test" THEN
                    INT i = SHORTEN int_of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
@@ -1070,14 +1154,16 @@ DEF
                  ELIF name = "pi" THEN r := long_pi
                  ELIF name = "random" THEN r := next_random
                  # environment enquiries #
-                 ELIF name = "max int" THEN r := (psize < 0 | two_to (width_of_size (psize) - 1) - LENG 1 | max_long)
-                 ELIF name = "min int" THEN r := (psize < 0 | -two_to (width_of_size (psize) - 1) | -max_long - LENG 1)
+                 ELIF name = "max int" THEN
+                   r := (psize < 0 | Value (two_to (width_of_size (psize) - 1) - LENG 1) |: psize > 0 | Value (wide_shr (wide_not (wide_zero), 1)) | Value (max_long))
+                 ELIF name = "min int" THEN
+                   r := (psize < 0 | Value (-two_to (width_of_size (psize) - 1)) |: psize > 0 | Value (wide_shl (wide_of_long (LENG 1), wide_bits - 1)) | Value (-max_long - LENG 1))
                  ELIF name = "max real" OR name = "min real" THEN
                    LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 | long_max_real);
                    r := (name = "max real" | mx | -mx)
                  ELIF name = "small real" THEN
                    r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 | long_small_real)
-                 ELIF name = "int width" THEN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 | int_width)
+                 ELIF name = "int width" THEN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | int_width)
                  ELIF name = "real width" THEN r := LENG (psize = -1 | 7 |: psize < -1 | 1 | real_width)
                  ELIF name = "exp width" THEN r := LENG (psize = -1 | 2 |: psize < -1 | 1 | exp_width)
                  ELIF name = "bits width" THEN r := LENG width_of_size (psize) ELIF name = "bytes width" THEN r := LENG 32
@@ -1093,7 +1179,13 @@ DEF
                    r := (name = "infinity" | mx | -mx)
                  ELIF name = "stand in" OR name = "stand out" OR name = "stand back" THEN r := nil_cell
                  # conversions #
-                 ELIF name = "whole" THEN r := mk_string (act, CASE unwrapped (a1) IN (LONG INT i): whole_int (i, SHORTEN int_of (a2)), (LONG REAL x): fixed_real (x, SHORTEN int_of (a2), 0) OUT "?" ESAC)
+                 ELIF name = "whole" THEN
+                   r := mk_string (act, CASE unwrapped (a1) IN
+                                          (LONG INT i): whole_int (i, SHORTEN int_of (a2)),
+                                          (Wide ww): BEGIN INT width = SHORTEN int_of (a2);
+                                                           pad_left ((wide_is_negative (ww) | "-" |: width > 0 | "+" | "") + wide_digits (ww), width) END,
+                                          (LONG REAL x): fixed_real (x, SHORTEN int_of (a2), 0)
+                                        OUT "?" ESAC)
                  ELIF name = "fixed" THEN r := mk_string (act, fixed_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3])))
                  ELIF name = "float" THEN r := mk_string (act, float_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3]), SHORTEN int_of (args[4])))
                  ELIF name = "string to int" THEN r := int_of_text (string_of (a1))

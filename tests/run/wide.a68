@@ -1,0 +1,25 @@
+COMMENT The 128-bit sizes of the ladder (manifest 2, decision D29): LONG INT and LONG LONG INT are the same
+  128-bit two's complement integers, LONG BITS and LONG LONG BITS the same 128-bit words. Arithmetic wraps
+  (D27), denotations may have 39 digits, print uses long int width. COMMENT
+BEGIN
+  print (("max ", whole (long_max_int, 0), " ", whole (long_long_max_int, 0), new_line));
+  print (("min ", whole (-long_max_int - LONG 1, 0), new_line));
+  print (("widths ", long_int_width, " ", long_long_int_width, " ", long_bits_width, " ", int_lengths, " ", bits_lengths, new_line));
+  LONG INT a = LONG 123456789012345678901234567890, b = LONG 987654321098765432109876543210;
+  print ((whole (a + b, 0), " ", whole (b - a, 0), " ", whole (a * LONG 1000, 0), new_line));
+  print ((whole (b OVER a, 0), " ", whole (b MOD a, 0), " ", whole (-b OVER a, 0), " ", whole (-b MOD a, 0), new_line));
+  print ((whole (a * b, 0), new_line));
+  print ((a < b, " ", a = a, " ", SIGN (-a), " ", ODD a, " ", ODD b, new_line));
+  LONG INT x := long_max_int; x +:= LONG 1; print ((whole (x, 0), " ", (x = -long_max_int - LONG 1), new_line));
+  x := LONG 7; x *:= LONG 6; x -:= LONG 2; x %:= LONG 4; print ((whole (x, 0), new_line));
+  print ((whole (LENG max_int + LENG 1, 0), " ", whole (SHORTEN (LENG max_int + LENG 1), 0), " ", whole (LENG (-max_int - 1) * LENG 2, 0), new_line));
+  print ((whole (ABS (-a), 0), " ", whole (a ** 3, 0), new_line));
+  LONG LONG INT c = LENG a; print ((whole (c, 0), " ", whole (SHORTEN c, 0), " ", whole (SHORTEN SHORTEN c, 0), new_line));
+  LONG BITS w = BIN a;
+  print ((whole (ABS w, 0), " ", 1 ELEM w, " ", 128 ELEM w, " ", whole (ABS (w SHL 64), 0), " ", whole (ABS (w SHR 64), 0), new_line));
+  print ((whole (ABS (NOT LONG 2r0), 0), " ", whole (ABS (BIN LONG 1 SHL 127), 0), " ", whole (ABS (LONG 2r1 SHL 100), 0), new_line));
+  print ((LONG 16r7fffffffffffffffffffffffffffffff = BIN long_max_int, " ", whole (ABS LONG 16rffffffffffffffffffffffffffffffff, 0), " ", LONG 16rff <= LONG 16rffff, new_line));
+  print ((whole (ENTIER LONG 1.5e30, 0), " ", whole (ROUND LONG 2.5e20, 0), " ", whole (ENTIER (- LONG 2.5), 0), new_line));
+  print ((a, new_line));
+  print ((BIN LONG 255, new_line))
+END

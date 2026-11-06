@@ -20,9 +20,11 @@ def main():
     for d in drivers:
         base = os.path.join(a.out, os.path.basename(d)[:-4])
         c1, c2 = base + ".stage1.c", base + ".stage2.c"
+        for stale in (c1, c2):   # a compiler that fails must not leave the previous run's text to compare
+            if os.path.exists(stale): os.remove(stale)
         r1 = run([os.path.join(a.stage0, "pa68c")] + preludes + ["-o", c1, d])
         r2 = run([os.path.join(a.stage1, "pa68c")] + preludes + ["-o", c2, d])
-        ok = r1[0] == 0 and r2[0] == 0 and open(c1, "rb").read() == open(c2, "rb").read()
+        ok = r1[0] == 0 and r2[0] == 0 and os.path.exists(c1) and os.path.exists(c2) and open(c1, "rb").read() == open(c2, "rb").read()
         i1 = run([os.path.join(a.stage0, "pa68ir")] + preludes + ["--all", d])
         i2 = run([os.path.join(a.stage1, "pa68ir")] + preludes + ["--all", d])
         ok_ir = i1[0] == i2[0] and i1[1] == i2[1] and i1[2] == i2[2]

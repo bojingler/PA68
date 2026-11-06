@@ -6,7 +6,7 @@ COMMENT VALUES - the value model of the reference interpreter (Foundation 3.1, 7
   widest representation at stage 0 (INT is 64 bits here, the manifest's LONG sizes come
   with the native runtime).  Also here: denotation parsing and the Report's whole/fixed/float. COMMENT
 MODULE VALUES =
-ACCESS LEXER, MODES, NUMTEXT
+ACCESS LEXER, MODES, NUMTEXT, WIDENUM
 DEF
   PUB MODE Undef = STRUCT (INT why);
   PUB MODE Cell = STRUCT (Value v, INT env);
@@ -20,8 +20,8 @@ DEF
   PUB MODE Act = STRUCT (INT routine, REF Frame frame, INT pc, REF [] Value regs, REF [] INT envs, INT nenvs, INT caller_instr);
   PUB MODE Task = STRUCT (REF [] Act stack, INT depth, INT state, REF Cell result, REF Failure failure, STRING path,
                           REF Task parent, INT routine, REF [] Value args, INT jump_up, INT jump_label, REF Cell blocked_on, INT scope);
-  PUB MODE Value = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, REF Cell, REF RowVal, REF StructVal, REF Closure, REF United,
-                          REF Future, REF Task, Undef);
+  PUB MODE Value = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, Wide, REF Cell, REF RowVal, REF StructVal, REF Closure, REF United,
+                          REF Future, REF Task, Undef);   { Wide: the 128-bit integers and words, whatever the host's word }
   PUB INT ts_new = 0, ts_running = 1, ts_blocked = 2, ts_done = 3, ts_failed = 4, ts_jumped = 5, ts_cancelled = 6;
   PUB INT fs_pending = 0, fs_running = 1, fs_value = 2, fs_failed = 3, fs_cancelled = 4;
   PUB Undef undefined = SKIP;

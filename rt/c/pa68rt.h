@@ -17,6 +17,12 @@ typedef double pa_real;
 typedef uint8_t pa_bool;
 typedef uint32_t pa_char;
 typedef uint64_t pa_bits;
+typedef __int128 pa_wide;            /* LONG INT and LONG LONG INT (manifest 2, decision D29) */
+typedef unsigned __int128 pa_uwide;  /* LONG BITS and LONG LONG BITS */
+#define PA_WIDE_MAX ((pa_wide)(((pa_uwide)1 << 127) - 1))
+#define PA_WIDE_MIN ((pa_wide)((pa_uwide)1 << 127))
+#define pa_wide_lit(hi, lo) ((pa_wide)(((pa_uwide)(uint64_t)(hi) << 64) | (pa_uwide)(uint64_t)(lo)))
+#define pa_uwide_lit(hi, lo) ((pa_uwide)(((pa_uwide)(uint64_t)(hi) << 64) | (pa_uwide)(uint64_t)(lo)))
 typedef struct { void *p; int64_t env; } pa_ref;                  /* a name; p == NULL is NIL */
 typedef struct pa_frame { struct pa_frame *link; int64_t env; } pa_frame;   /* the head of every frame */
 typedef void (*pa_code)(void);
@@ -208,6 +214,21 @@ static inline pa_int pa_fit_i(pa_int v, int bits, int64_t node) {
   return r;
 }
 static inline pa_bits pa_fit_b(pa_bits b, int bits) { return bits >= 64 ? b : (b & ((((pa_bits)1) << bits) - 1)); }
+/* ---- the 128-bit sizes: the same operations on pa_wide (wrap-around; the check reports a signed overflow) ---- */
+static inline pa_wide pa_wadd(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_add_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in +"); return r; }
+static inline pa_wide pa_wsub(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_sub_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in -"); return r; }
+static inline pa_wide pa_wmul(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_mul_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in *"); return r; }
+static inline pa_wide pa_wneg_i(pa_wide a, int64_t node) { pa_wide r; if (__builtin_sub_overflow((pa_wide)0, a, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in monadic -"); return r; }
+static inline pa_wide pa_wabs_i(pa_wide a, int64_t node) { return a < 0 ? pa_wneg_i(a, node) : a; }
+static inline pa_wide pa_wover(pa_wide a, pa_wide b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "integral division by zero"); if (a == PA_WIDE_MIN && b == -1) { if (PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in OVER"); return a; } return a / b; }
+static inline pa_wide pa_wmod(pa_wide a, pa_wide b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "modulo by zero"); if (b == -1) return 0; pa_wide r = a % b; if (r < 0) r += b < 0 ? -b : b; return r; }
+static inline pa_wide pa_wipow(pa_wide a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_wide p = 1; for (pa_int i = 0; i < b; i++) p = pa_wmul(p, a, node); return p; }
+static inline pa_int pa_wsign_i(pa_wide a) { return a > 0 ? 1 : a < 0 ? -1 : 0; }
+static inline pa_uwide pa_wshl(pa_uwide b, pa_int n) { return n >= 128 ? 0 : n <= -128 ? 0 : n >= 0 ? b << n : b >> (-n); }
+static inline pa_uwide pa_wshr(pa_uwide b, pa_int n) { return pa_wshl(b, -n); }
+static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 128) ? (pa_bool)((b >> (128 - i)) & 1) : 0; }
+static inline pa_wide pa_wentier(pa_real x) { return (pa_wide)floor(x); }
+static inline pa_wide pa_wround(pa_real x) { return (pa_wide)round(x); }
 /* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
    exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
 static inline pa_real pa_round_fmt(pa_real x, int sig, int emin, pa_real max, int64_t node) {

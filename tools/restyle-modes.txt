@@ -26,6 +26,7 @@ INSTR Instr
 ROUTINE Routine
 IRUNIT IrUnit
 # src/engine
+WIDE Wide
 VALUE Value
 CELL Cell
 ROWVAL RowVal

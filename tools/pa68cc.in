@@ -2,6 +2,9 @@
 # pa68cc - compiles a PA/68 program to C with pa68c and links it with the runtime.
 # Usage: pa68cc [pa68c options] file -o executable        (make instantiates @S0@, @RT@, @CC@, @CFLAGS@)
 set -e
+# the stage-0 compiler is built by ga68, whose LOC rows inside loops live until the routine returns: the
+# compiler needs a stack that grows with the size of its input (the whole compiler as preludes)
+ulimit -s unlimited 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
 out=a.out; args=()
 while [ $# -gt 0 ]; do
   case "$1" in

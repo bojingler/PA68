@@ -5,7 +5,7 @@ counts                    +4                    +2                    +4        
 wrap  -128  -32768  -2147483648
 times   +44  +24464           +0
 neg  -128  -128  -2147483648
-leng    -128                -32768           -2147483648
+leng    -128                -32768                               -2147483648
 shorten   +44   +4464           +0  +127
 bin TTTTTTTT TTTTTTTTTTTTTTTT TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 abs    -1      -1           -1    +0
