@@ -1,0 +1,65 @@
+# Reference-engine run allowlist. Prefix patterns end with *.
+module*
+program-*
+include*
+balancing-rows-1.a68  ga68 balances row operands of UPB without a common mode (not RR 3.2.1.e)
+ge-string-stride-1.a68  row display as an operand (ga68 extension)
+gt-string-stride-1.a68  row display as an operand
+le-string-stride-1.a68  row display as an operand
+lt-string-stride-1.a68  row display as an operand
+oper14.a68          UPB applied to a union of rows (ga68 extension)
+oper12.a68          deliberately bad operator line
+oper15.a68          deliberate error
+idef10.a68          loop identifier applied in its own BY part
+oper16.a68          stores local names in an outer row: Report-undefined, fails the scope check
+# ga68 elaborates routine-text identity declarations at range entry; the Report leaves a call before the declaration undefined
+proc-2.a68
+proc-4.a68
+proc-6.a68
+proc-12.a68
+undefined-3.a68
+undefined-4.a68
+undefined-5.a68
+identification-2.a68
+# deproceduring an undefined routine value (SKIP of a routine mode)
+mdeq02.a68
+mdeq04.a68
+# ga68 sizes: 32-bit INT and BITS, 8 and 16-bit SHORTs (manifest D4 differs)
+widening-bits-1.a68
+widening-bits-2.a68
+widening-bits-3.a68
+bits-radix-ten-1.a68
+abs-int-negative-1.a68
+abs-int-negative-gnu-1.a68
+bin-negative-1.a68
+bin-negative-gnu-1.a68
+bits-shift-1.a68
+whole-1.a68
+leng-shorten-ints-1.a68
+ne-word-bits-1.a68
+not-word-bits-1.a68
+word-bits-shift-1.a68
+bits-clear-1.a68
+bits-set-1.a68
+bits-test-1.a68
+# opens ../../ga68, a path relative to the gcc build tree
+posix-lseek.a68
+# 10^8 iterations allocating rows: a stack-leak test, too slow for the interpreter
+serial-dsa-3.a68
+# assigning through an empty trim of a flexible name with different bounds (Report-undefined, transient names)
+flex02.a68
+simp04.a68
+# counting to max int: 2^63 iterations here (ga68: 2^31)
+loop-overflow-underflow.a68
+# writes to stderr by design (perror)
+posix-stride-1.a68
+posix-perror-1.a68
+# a variable applied before its declaration: the name does not exist yet (RR 4.4.2.b); ga68 creates all variables at range entry
+serial-clause-5.a68
+assignation-int-2.a68
+undefined-2.a68
+jump02.a68
+# a recursive actual declarer of a mode indication (RR 4.6.2 elaborates it at every use): bounds routines are a known gap
+decl03.a68
+# relies on silent wraparound of integral overflow (Report-undefined); the C backend reports F-integral-overflow
+mcgt-5.1.5a.a68

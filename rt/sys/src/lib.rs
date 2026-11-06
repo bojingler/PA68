@@ -1,0 +1,176 @@
+//! pa68sys: the system layer of the PA/68 runtime. Everything here is what the Foundation
+//! (3.8) leaves to the machine and the operating system: memory, files, the process, the
+//! clock. All functions have the C ABI the backends emit calls to; the ALGOL 68 semantics
+//! (rows, strings, transput, scheduling, failures) live in the runtime core written in PA/68.
+//!
+//! Stage 0: single worker, memory is never reclaimed (a bump arena over zeroed pages).
+//! Strings cross the boundary as (pointer, byte length) pairs of UTF-8.
+
+use std::fs::{File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::os::unix::io::{FromRawFd, IntoRawFd};
+use std::sync::atomic::{AtomicI32, Ordering};
+
+static LAST_ERRNO: AtomicI32 = AtomicI32::new(0);
+
+fn set_errno(e: &std::io::Error) {
+    LAST_ERRNO.store(e.raw_os_error().unwrap_or(5), Ordering::Relaxed);
+}
+
+fn bytes<'a>(p: *const u8, n: usize) -> &'a [u8] {
+    if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } }
+}
+
+fn copy_out(src: &[u8], buf: *mut u8, cap: usize) -> i64 {
+    // yields the length needed; copies when it fits
+    if src.len() <= cap && cap > 0 {
+        unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), buf, src.len()) };
+    }
+    src.len() as i64
+}
+
+// ---- memory ----
+
+/// Zeroed memory that is never freed (stage 0). Alignment 16.
+#[no_mangle]
+pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
+    let n = if size == 0 { 16 } else { (size + 15) & !15 };
+    let layout = std::alloc::Layout::from_size_align(n, 16).unwrap();
+    let p = unsafe { std::alloc::alloc_zeroed(layout) };
+    if p.is_null() {
+        let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n");
+        std::process::exit(71);
+    }
+    p
+}
+
+// ---- output and files ----
+
+/// Writes bytes to a descriptor; yields the count written or -1.
+#[no_mangle]
+pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
+    let s = bytes(p, n);
+    let r = match fd {
+        1 => std::io::stdout().write_all(s),
+        2 => std::io::stderr().write_all(s),
+        _ => {
+            let mut f = unsafe { File::from_raw_fd(fd) };
+            let r = f.write_all(s);
+            let _ = f.into_raw_fd();
+            r
+        }
+    };
+    match r { Ok(()) => n as i64, Err(e) => { set_errno(&e); -1 } }
+}
+
+#[no_mangle]
+pub extern "C" fn pa68_sys_flush(fd: i32) {
+    if fd == 1 { let _ = std::io::stdout().flush(); } else if fd == 2 { let _ = std::io::stderr().flush(); }
+}
+
+/// Opens a file: mode 0 reads, mode 1 creates or truncates for writing, mode 2 appends.
+/// Yields a descriptor or -1 (errno set).
+#[no_mangle]
+pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
+    let name = String::from_utf8_lossy(bytes(path, len)).into_owned();
+    let r = match mode {
+        0 => File::open(&name),
+        1 => File::create(&name),
+        _ => OpenOptions::new().append(true).create(true).open(&name),
+    };
+    match r { Ok(f) => f.into_raw_fd(), Err(e) => { set_errno(&e); -1 } }
+}
+
+#[no_mangle]
+pub extern "C" fn pa68_sys_close(fd: i32) -> i32 {
+    if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    let f = unsafe { File::from_raw_fd(fd) };
+    drop(f);
+    0
+}
+
+/// Reads up to n bytes; yields the count (0 at end of file) or -1.
+#[no_mangle]
+pub extern "C" fn pa68_sys_read(fd: i32, buf: *mut u8, n: usize) -> i64 {
+    if fd == 0 {
+        let s = unsafe { std::slice::from_raw_parts_mut(buf, n) };
+        return match std::io::stdin().read(s) { Ok(k) => k as i64, Err(e) => { set_errno(&e); -1 } };
+    }
+    let mut f = unsafe { File::from_raw_fd(fd) };
+    let s = unsafe { std::slice::from_raw_parts_mut(buf, n) };
+    let r = f.read(s);
+    let _ = f.into_raw_fd();
+    match r { Ok(k) => k as i64, Err(e) => { set_errno(&e); -1 } }
+}
+
+/// The size of the file behind a descriptor in bytes, or -1.
+#[no_mangle]
+pub extern "C" fn pa68_sys_size(fd: i32) -> i64 {
+    if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    let f = unsafe { File::from_raw_fd(fd) };
+    let r = f.metadata().map(|m| m.len() as i64);
+    let _ = f.into_raw_fd();
+    match r { Ok(n) => n, Err(e) => { set_errno(&e); -1 } }
+}
+
+/// Repositions a descriptor (whence 0 set, 1 current, 2 end); yields the new offset or -1.
+#[no_mangle]
+pub extern "C" fn pa68_sys_seek(fd: i32, off: i64, whence: i32) -> i64 {
+    if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    let mut f = unsafe { File::from_raw_fd(fd) };
+    let pos = match whence { 0 => SeekFrom::Start(off.max(0) as u64), 1 => SeekFrom::Current(off), _ => SeekFrom::End(off) };
+    let r = f.seek(pos);
+    let _ = f.into_raw_fd();
+    match r { Ok(n) => n as i64, Err(e) => { set_errno(&e); -1 } }
+}
+
+#[no_mangle]
+pub extern "C" fn pa68_sys_errno() -> i32 { LAST_ERRNO.load(Ordering::Relaxed) }
+
+/// The system's text for an error code (as strerror); yields the length needed, copies when it fits.
+#[no_mangle]
+pub extern "C" fn pa68_sys_error_text(code: i32, buf: *mut u8, cap: usize) -> i64 {
+    let text = if code == 0 { "Success".to_string() } else {
+        let s = std::io::Error::from_raw_os_error(code).to_string();
+        // std appends " (os error N)"; the C library text is wanted
+        match s.find(" (os error") { Some(k) => s[..k].to_string(), None => s }
+    };
+    copy_out(text.as_bytes(), buf, cap)
+}
+
+// ---- the process ----
+
+#[no_mangle]
+pub extern "C" fn pa68_sys_exit(code: i32) -> ! {
+    let _ = std::io::stdout().flush();
+    std::process::exit(code)
+}
+
+#[no_mangle]
+pub extern "C" fn pa68_sys_argc() -> i32 { std::env::args_os().count() as i32 }
+
+/// The i-th argument (0 = the program name) as UTF-8; length needed, copied when it fits; -1 if absent.
+#[no_mangle]
+pub extern "C" fn pa68_sys_arg(i: i32, buf: *mut u8, cap: usize) -> i64 {
+    use std::os::unix::ffi::OsStrExt;
+    match std::env::args_os().nth(i.max(0) as usize) {
+        Some(a) => copy_out(a.as_bytes(), buf, cap),
+        None => -1,
+    }
+}
+
+/// An environment variable; length needed, copied when it fits; -1 if unset.
+#[no_mangle]
+pub extern "C" fn pa68_sys_getenv(name: *const u8, len: usize, buf: *mut u8, cap: usize) -> i64 {
+    use std::os::unix::ffi::OsStrExt;
+    let key = std::ffi::OsStr::from_bytes(bytes(name, len));
+    match std::env::var_os(key) { Some(v) => copy_out(v.as_bytes(), buf, cap), None => -1 }
+}
+
+/// Monotonic clock in nanoseconds.
+#[no_mangle]
+pub extern "C" fn pa68_sys_clock_ns() -> i64 {
+    use std::sync::OnceLock;
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
+}

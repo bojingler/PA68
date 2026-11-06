@@ -1,0 +1,13 @@
+#!/bin/bash
+# pa68cc - compiles a PA/68 program to C with pa68c and links it with the runtime.
+# Usage: pa68cc [pa68c options] file -o executable        (make instantiates @S0@, @RT@, @CC@, @CFLAGS@)
+set -e
+out=a.out; args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift 2;;
+    *) args+=("$1"); shift;;
+  esac
+done
+"@S0@/pa68c" "${args[@]}" -o "$out.c"
+@CC@ @CFLAGS@ "$out.c" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" -lm -lpthread -ldl -o "$out"

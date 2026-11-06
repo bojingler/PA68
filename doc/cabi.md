@@ -1,0 +1,122 @@
+# The C representation and runtime ABI (engine E2)
+
+The C backend (`src/backend/cgen.a68`, driver `pa68c`) turns the typed IR (`doc/ir.md`) of one
+program into one C11 translation unit. The unit is self-contained apart from two libraries: the
+**system layer** `rt/sys` (Rust, the machine and the operating system: memory, files, the process,
+the clock) and the **runtime core** `rt/core` (PA/68, compiled by this same backend with
+`--runtime`: strings, the Report's conversions, formatless transput). The ABI text every unit
+starts with is `rt/c/pa68rt.h`, carried into the backend as `src/backend/cheader.a68` by
+`rt/c/gen_cheader.py`. This document is the normative description of the representation; the
+native backend (E3) must agree with it bit for bit where values cross between engines.
+
+## Values
+
+| ALGOL 68 | C | notes |
+|---|---|---|
+| `INT` (every size) | `pa_int` = `int64_t` | D18: stage 0 uses the host word for every size |
+| `REAL` (every size) | `pa_real` = `double` | |
+| `BOOL` | `pa_bool` = `uint8_t` | 0 or 1 |
+| `CHAR` | `pa_char` = `uint32_t` | a code point (UCS-4) |
+| `BITS` (every size) | `pa_bits` = `uint64_t` | bit 1 is the most significant (RR 10.2.3.8) |
+| `VOID` | no storage | a united `VOID` is a tag only |
+| `REF M` | `pa_ref` = `{ void *p; int64_t env; }` | a **name**: the storage and the age of its environ; `p == NULL` is `NIL` |
+| `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame it was created in; `fn == NULL` is an undefined routine |
+| `FUT M` | `pa_fut *` | a future object (state, thunk, arguments, memoised value, scope) |
+| `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
+| `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index of the unit |
+| `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined |
+| `FILE`, `CHANNEL`, `FORMAT` | `pa_int` | placeholders until Milestone B; a `REF FILE` points at one of the standard descriptors |
+
+Type names (`sK`) are local to a unit; separately compiled units agree by layout, which the C
+ABI fixes from the field sequence, and runtime functions are named structurally (below).
+
+**Environ ages.** `pa_env_counter` counts environs as they are entered; larger is newer and 0
+is primal (the heap and the preludes). A name carries the age of the environ its storage
+belongs to, a routine value the age of its frame, a future the age of its creation environ.
+Every dynamic scope check (`check scope`, `check yield`) compares ages, exactly as the reference
+engine does (Foundation 2.10, D14). Stowed values have the newest age among their components;
+`scope_K` functions compute it for the modes that contain names, routines or futures.
+
+**Flat and stowed values.** A mode is *flat* when a plain store copies a value completely: all
+plain modes, names, routines, futures, and structures and unions of flat modes. Rows own element
+storage, so every mode containing a row is *stowed*. Dereferencing a name of a stowed mode
+copies (`copy_K`: fresh contiguous storage, recursively), so a dereferenced row is the value at
+that instant, as in the engine. Values are never mutated: trims, selections and rowing of values
+share storage freely.
+
+## Storage
+
+* `HEAP` generators and every stowed value (deref copies, displays, concatenations) allocate from
+  the heap (`pa_heap`, zeroed, never reclaimed in stage 0; the collector of Milestone C replaces
+  it behind the same call).
+* `LOC` generators allocate from the **data stack** (`pa_ds_alloc`), a 1 GB lazily mapped region.
+  A frame records the data-stack top at entry and at every `enter`; `leave`, a label reached
+  by a jump and the return of a routine release to the recorded mark. Names into the data stack
+  are valid exactly as long as their environ, which the scope checks guarantee for checked
+  programs.
+* Storage starts as the **zero pattern** of its mode (D16): zero bytes, except `CHAR` is a blank
+  and a row is `[1 : 0]`; `init_K` functions establish the pattern where it is not all zeros.
+* Assignment (`assign_K`, RR 5.2.1.2.b): a non-flexible row name receives the elements of the
+  value into its existing storage after a bounds comparison (through a temporary on the data
+  stack, since source and destination may overlap); a flexible name receives a fresh copy and a
+  new descriptor; structures are assigned field by field; flat values are stored.
+
+## Frames and routines
+
+Every IR routine `r` becomes `static RET rN(pa_frame *link, params...)` with a frame structure
+`struct fN { pa_frame hdr; int32_t d; char *marks[]; int64_t envs[]; [jmp_buf jb;] slots... }`.
+The frame of an activation (routine texts, deterministic bodies, PAR constituents) lives on the
+C stack; the frames of the prelude modules and of the program are globals, so module-level names
+and routine values are the program's globals. `hdr.link` is the static link to the frame the
+routine value was created in; `ld depth slot` becomes a chain of links with a cast to the frame
+type of the routine `depth` levels up. `hdr.env` is the frame's environ age; `enter` pushes a
+nested environ (`envs[d]`) and a data-stack mark; the current environ is `PA_CURENV`.
+
+A routine value is `{ (pa_code)rN, fp, fp->hdr.env }`; a call casts `fn` to the function type
+derived from the PROC mode and passes `env` as the link. Arguments and results are passed by
+value in their C representation (rows as descriptors).
+
+Non-local jumps (`jump depth label`) `longjmp` to the target frame's `jb`; a routine with jump
+targets starts with `setjmp` and dispatches on the label. `stop` jumps to the postlude in `main`.
+
+## Holes
+
+The standard prelude's routines are holes (`NEST PA68 "name"`). The backend expands a hole in
+one of three ways: **inline** C (arithmetic with overflow failures, comparisons, bits, complex,
+mathematics, environment enquiries, semaphores, the GNU POSIX names through `pa_h_*` functions
+of the ABI text), a **runtime core** call `pa68rt_<name without spaces>(args)` for `whole`,
+`fixed`, `float`, `print`, `write`, `put`, `newline`, `newpage`, `space`, `backspace`, and the
+string operations through `pa68rt_stringcompare/stringplus/stringtimes/charinstring/
+stringinstring`; a hole with neither form is a failure of class `implementation` when
+elaborated. The runtime core exports the top-level routines of its module under exactly these
+names (identifier text without spaces), with C signatures derived from their modes, so a
+runtime routine must be declared with the hole's parameter and result modes.
+
+## Failures and tasks
+
+`pa_fail(class, node, message)` prints the failure outcome in the observability form
+(`unit:line:column: error F-class: message in task path`, then one note per `AWAIT` the failure
+propagated through), flushes standard output and exits with the status of the class (O-3.4: 70
+implementation, 71 resource exhaustion, 72 deadlock, 1 otherwise). Positions come from a sorted
+node table the backend emits (`pa_pos`).
+
+Stage 0 runs one logical task: `spawn` elaborates the deterministic body at once (bodies have no
+observable effects besides failure and allocation, so the order is unobservable), `dpar` gathers
+the results, `dpar for` iterates inline, `async` creates a pending future whose thunk runs when
+first awaited, `par` elaborates the constituents in order and a `DOWN` that would halt is a
+deadlock failure. The logical task path (`main/DPAR@pos[i]/ASYNC@pos`) is maintained for the
+reports. Real parallelism arrives with the fibers and workers of the system layer (R0).
+
+## Shared state
+
+State shared by the program unit and the runtime core (`pa_env_counter`, the data stack, the
+output column, the task path, the POSIX errno and descriptor tables) is declared `extern` in the
+ABI text and defined by the unit that defines `PA_PROGRAM` (the program); `main` calls
+`pa68rt_init()`, which elaborates the runtime core's modules, before the program's modules.
+
+## Known limits of stage 0
+
+Standard input, formats, files beyond the GNU POSIX names, `BYTES`, and `LONG INT` wider than 64
+bits are not provided; `real` denotations are converted by the C compiler (correctly rounded),
+the reference engine converts them itself, so the last digit of a printed real may differ
+between E1 and E2 for inexact denotations.

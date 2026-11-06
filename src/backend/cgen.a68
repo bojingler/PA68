@@ -1,0 +1,1134 @@
+# CGEN - the C backend (engine E2): emits one C11 translation unit for a lowered program
+  (doc/cabi.md).  Plain values are machine words, a name is a pointer with the age of its
+  environ, a routine value is code plus its frame, a multiple value is a descriptor over element
+  storage with byte strides, a structure is a C structure, a united value a tag and a payload.
+  Every routine becomes a C function with an explicit frame structure (its slots) linked to the
+  frame it was created in; LOC storage lives on a data stack released with its environ, HEAP
+  storage and every stowed value on the heap.  Stage 0 elaborates the deterministic extensions
+  inline in the creating task.  A runtime unit (rt/core) exports its top-level routines as C
+  functions named after their identifiers; a program unit gets a main function. #
+
+MODULE CGEN =
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, CHEADER
+DEF
+
+  PUB PROC generate c = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL runtime unit) STRING:
+  BEGIN
+    [] INSTR instrs = instrs OF u; [] ROUTINE routines = routines OF u; [] INT extra = extra OF u;
+    [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] UNIT units = units OF p;
+    REF FLEX [] MODEENTRY modes = modes OF t;
+    INT nm = nm OF t; INT nr = UPB routines; INT ni = UPB instrs; INT nn = UPB nodes;
+    INT int mode = int mode OF t, real mode = real mode OF t, bool mode = bool mode OF t, char mode = char mode OF t;
+    INT bits mode = bits mode OF t, void mode = void mode OF t;
+    CHAR nl = REPR 10, quote = REPR 34;
+
+    # ---- text ---- #
+    INT cap := 1048576; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (the capacity is kept apart: UPB of the name would copy the row) #
+    PROC put = (STRING s) VOID:
+      BEGIN INT n = UPB s - LWB s + 1;
+            IF bn + n > cap THEN cap := 2 * (bn + n); REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
+            FOR q FROM LWB s TO UPB s DO buf[bn +:= 1] := s[q] OD
+      END;
+    PROC line = (STRING s) VOID: BEGIN put (s); put (nl) END;
+    PROC w = (INT i) STRING: whole (i, 0);
+    PROC q = (STRING s) STRING: quote + s + quote;
+
+    # ---- modes ---- #
+    PROC cm = (INT m) INT: (m < 1 | 0 | canonical (t, m));
+    PROC kd = (INT m) INT: (m < 1 | mk void | kind OF modes[cm (m)]);
+    PROC kid = (INT m, INT i) INT: child (t, cm (m), i);
+    PROC nkids = (INT m) INT: arity (t, cm (m));
+    PROC dims = (INT m) INT: (kd (m) = mk row | count OF modes[cm (m)] | 0);
+    PROC is flex = (INT m) BOOL: (kd (m) = mk row | flags OF modes[cm (m)] = 1 | FALSE);
+    PROC referent = (INT m) INT: (nkids (m) > 0 | kid (m, 1) | 0);
+    PROC is void = (INT m) BOOL: kd (m) = mk void;
+    PROC ctype = (INT m) STRING:
+      BEGIN INT k = kd (m);
+            (k = mk int | "pa_int" |: k = mk real | "pa_real" |: k = mk bool | "pa_bool" |: k = mk char | "pa_char"
+             |: k = mk bits | "pa_bits" |: k = mk bytes | "pa_bits" |: k = mk void | "void"
+             |: k = mk ref | "pa_ref" |: k = mk proc | "pa_proc" |: k = mk fut | "pa_fut *"
+             |: k = mk row | "pa_row" + w (dims (m)) |: k = mk struct | "s" + w (cm (m)) |: k = mk union | "s" + w (cm (m))
+             | "pa_int")
+      END;
+    PROC csize = (INT m) STRING: "sizeof(" + ctype (m) + ")";
+    # memoised structural properties: 0 unknown, 1 yes, 2 no #
+    [1 : nm] INT flat memo, init memo, scope memo; FOR m TO nm DO flat memo[m] := 0; init memo[m] := 0; scope memo[m] := 0 OD;
+    # a flat value is copied by a plain store: it owns no element storage #
+    PROC flat = (INT m) BOOL:
+      BEGIN INT c = cm (m);
+            IF c = 0 THEN TRUE
+            ELIF flat memo[c] = 0 THEN
+              INT k = kind OF modes[c]; BOOL f := TRUE;
+              IF k = mk row THEN f := FALSE
+              ELIF k = mk struct OR k = mk union THEN flat memo[c] := 1; FOR i TO nkids (c) DO IF NOT flat (kid (c, i)) THEN f := FALSE FI OD
+              FI;
+              flat memo[c] := (f | 1 | 2); f
+            ELSE flat memo[c] = 1
+            FI
+      END;
+    # the zero pattern of the mode is not all zero bytes: blanks for CHAR, empty rows [1 : 0] #
+    PROC needs init = (INT m) BOOL:
+      BEGIN INT c = cm (m);
+            IF c = 0 THEN FALSE
+            ELIF init memo[c] = 0 THEN
+              INT k = kind OF modes[c]; BOOL f := FALSE;
+              IF k = mk char OR k = mk row THEN f := TRUE
+              ELIF k = mk struct THEN init memo[c] := 2; FOR i TO nkids (c) DO IF needs init (kid (c, i)) THEN f := TRUE FI OD
+              FI;
+              init memo[c] := (f | 1 | 2); f
+            ELSE init memo[c] = 1
+            FI
+      END;
+    # values of the mode have a scope (names, routines, futures inside) #
+    PROC has scope = (INT m) BOOL:
+      BEGIN INT c = cm (m);
+            IF c = 0 THEN FALSE
+            ELIF scope memo[c] = 0 THEN
+              INT k = kind OF modes[c]; BOOL f := FALSE;
+              IF k = mk ref OR k = mk proc OR k = mk fut THEN f := TRUE
+              ELIF k = mk row OR k = mk struct OR k = mk union THEN scope memo[c] := 2; FOR i TO nkids (c) DO IF has scope (kid (c, i)) THEN f := TRUE FI OD
+              FI;
+              scope memo[c] := (f | 1 | 2); f
+            ELSE scope memo[c] = 1
+            FI
+      END;
+    # the index of a constituent (deflexed) in a union, 0 when absent #
+    PROC constituent = (INT um, INT m) INT:
+      BEGIN INT cu = cm (um); INT found := 0; INT dm = deflex (t, m);
+            FOR i TO nkids (cu) WHILE found = 0 DO IF equivalent (t, deflex (t, kid (cu, i)), dm) THEN found := i FI OD;
+            found
+      END;
+
+    # the position of a node as the diagnostics print it #
+    PROC pa pos = (INT node) STRING:
+      IF node <= 0 OR node > nn THEN "?"
+      ELSE INT tk = tok OF nodes[node];
+           IF tk <= 0 OR tk > UPB toks THEN "?"
+           ELSE TOKEN tt = toks[tk]; INT un = unit of token (units, tk);
+                (un > 0 | name OF units[un] | "?") + ":" + w (line OF tt) + ":" + w (column OF tt)
+           FI
+      FI;
+
+    # ---- routines ---- #
+    PROC up routine = (INT r, INT d) INT: BEGIN INT x := r; TO d DO IF x /= 0 THEN x := parent OF routines[x] FI OD; x END;
+    PROC is activation = (INT r) BOOL:   # frames on the stack (routines and bodies); modules and the program keep theirs #
+      BEGIN INT k = kind OF routines[r]; k = rk routine OR k = rk dpar unit OR k = rk dpar for body OR k = rk async OR k = rk par unit END;
+    PROC global frame = (INT r) BOOL: NOT is activation (r);
+    [1 : nr] INT slot base; INT total slots := 0;
+    FOR r TO nr DO slot base[r] := total slots; total slots +:= nslots OF routines[r] OD;
+    REF [] INT slot mode = HEAP [1 : total slots + 1] INT; FOR i TO total slots + 1 DO slot mode[i] := 0 OD;
+    PROC set slot mode = (INT r, INT k, INT m) VOID:
+      IF r > 0 AND k >= 1 AND m /= 0 THEN
+        IF k <= nslots OF routines[r] THEN IF slot mode[slot base[r] + k] = 0 THEN slot mode[slot base[r] + k] := m FI FI
+      FI;
+    PROC slot type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot mode[slot base[r] + k] | 0);
+    [1 : nr] INT max depth, jump target; FOR r TO nr DO max depth[r] := 0; jump target[r] := 0 OD;
+    FLEX [1 : 0] INT jt routine, jt label; INT njt := 0;
+    PROC note jump target = (INT r, INT label) VOID:
+      BEGIN BOOL seen := FALSE;
+            FOR i TO njt DO IF jt routine[i] = r AND jt label[i] = label THEN seen := TRUE FI OD;
+            IF NOT seen THEN
+              IF njt = UPB jt routine THEN
+                [1 : 2 * njt + 8] INT b1, b2; b1[1 : njt] := jt routine[1 : njt]; b2[1 : njt] := jt label[1 : njt]; jt routine := b1; jt label := b2
+              FI;
+              njt +:= 1; jt routine[njt] := r; jt label[njt] := label; jump target[r] := 1
+            FI
+      END;
+    REF [] INT spawn index = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn index[i] := 0 OD;
+    REF [] BOOL node used = HEAP [1 : nn + 1] BOOL; FOR i TO nn + 1 DO node used[i] := FALSE OD;
+    INT max dims := 1;
+    FOR r TO nr DO
+      ROUTINE rt = routines[r];
+      IF kind OF rt = rk routine AND kd (mode OF rt) = mk proc THEN FOR i TO nparams OF rt DO set slot mode (r, i, kid (mode OF rt, i)) OD FI;
+      INT depth := 0;
+      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+        INSTR in = instrs[i]; INT op = op OF in;
+        IF node OF in >= 1 AND node OF in <= nn THEN node used[node OF in] := TRUE FI;
+        IF mode OF in /= 0 THEN IF dims (mode OF in) > max dims THEN max dims := dims (mode OF in) FI FI;
+        IF op = io ld THEN set slot mode (up routine (r, a OF in), b OF in, mode OF in)
+        ELIF op = io st THEN set slot mode (up routine (r, a OF in), b OF in, mode OF instrs[c OF in])
+        ELIF op = io enter THEN depth +:= 1; IF depth > max depth[r] THEN max depth[r] := depth FI
+        ELIF op = io leave THEN depth -:= 1
+        ELIF op = io jump THEN note jump target (up routine (r, a OF in), b OF in)
+        ELIF op = io dpar THEN FOR k TO b OF in DO INT s = extra[a OF in + k - 1]; IF s >= 1 AND s <= ni THEN spawn index[s] := k FI OD
+        FI
+      OD
+    OD;
+    FOR m TO nm DO IF canon OF modes[m] = m THEN IF kind OF modes[m] = mk row THEN IF count OF modes[m] > max dims THEN max dims := count OF modes[m] FI FI FI OD;
+
+    # ---- liveness: a routine value stored into a module slot nobody loads is dead, and so is the
+         routine it names unless something else reaches it; dead routines are not emitted ---- #
+    REF [] INT routine of instr = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO routine of instr[i] := 0 OD;
+    FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO routine of instr[i] := r OD OD;
+    REF [] BOOL slot read = HEAP [1 : total slots + 1] BOOL; FOR i TO total slots + 1 DO slot read[i] := FALSE OD;
+    FOR r TO nr DO
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        INSTR in = instrs[i];
+        IF op OF in = io ld THEN INT tr = up routine (r, a OF in); IF (tr > 0 | b OF in >= 1 AND b OF in <= nslots OF routines[tr] | FALSE) THEN slot read[slot base[tr] + b OF in] := TRUE FI FI
+      OD
+    OD;
+    PROC skipped st = (INT i) BOOL:   # a store of a routine value into an unread slot of a global frame #
+      BEGIN INSTR in = instrs[i];
+            IF op OF in /= io st THEN FALSE
+            ELSE INT tr = up routine (routine of instr[i], a OF in);
+                 IF tr = 0 THEN FALSE
+                 ELIF NOT global frame (tr) THEN FALSE
+                 ELIF (b OF in >= 1 AND b OF in <= nslots OF routines[tr] | slot read[slot base[tr] + b OF in] | TRUE) THEN FALSE
+                 ELSE op OF instrs[c OF in] = io closure
+                 FI
+            FI
+      END;
+    REF [] INT reg uses = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO reg uses[i] := 0 OD;
+    PROC use = (INT x) VOID: IF x >= 1 AND x <= ni THEN reg uses[x] +:= 1 FI;
+    PROC use list = (INT f, INT n) VOID: FOR k TO n DO use (extra[f + k - 1]) OD;
+    FOR i TO ni DO
+      INSTR in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in;
+      IF skipped st (i) THEN SKIP
+      ELIF op = io st THEN use (c)
+      ELIF op = io deref OR op = io deproc OR op = io widen OR op = io unite OR op = io rowed OR op = io void OR op = io relax OR op = io select
+           OR op = io brfalse OR op = io brcase OR op = io check yield OR op = io await OR op = io snapshot OR op = io assert OR op = io conforms OR op = io unwrap THEN use (a)
+      ELIF op = io ret THEN IF a > 0 THEN use (a) FI
+      ELIF op = io lwb OR op = io upb OR op = io elems THEN use (a); IF b > 0 THEN use (b) FI
+      ELIF op = io assign OR op = io identity OR op = io check scope THEN use (a); use (b)
+      ELIF op = io call THEN use (a); use list (b, c)
+      ELIF op = io hole OR op = io spawn OR op = io async OR op = io dpar for THEN use list (b, c)
+      ELIF op = io display OR op = io dpar OR op = io loc OR op = io heap THEN use list (a, b)
+      ELIF op = io slice THEN
+        use (a); INT qx := b; INT stop = b + c;
+        WHILE qx < stop DO IF extra[qx] = 1 THEN use (extra[qx + 1]); qx +:= 2 ELSE use (extra[qx + 1]); use (extra[qx + 2]); use (extra[qx + 3]); qx +:= 4 FI OD
+      ELIF op = io loop test OR op = io loop more THEN use (a); use (b); IF c > 0 THEN use (c) FI
+      ELIF op = io loop step THEN use (a); use (b)
+      FI
+    OD;
+    REF [] BOOL needed = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO needed[r] := FALSE OD;
+    REF [] INT work = HEAP [1 : nr + 1] INT; INT nwork := 0;
+    PROC need = (INT r) VOID: IF r >= 1 AND r <= nr THEN IF NOT needed[r] THEN needed[r] := TRUE; work[nwork +:= 1] := r FI FI;
+    FOR r TO nr DO IF global frame (r) THEN need (r) FI OD;
+    IF runtime unit THEN FOR r TO nr DO IF kind OF routines[r] = rk routine AND parent OF routines[r] = main OF u AND sym OF routines[r] > 0 THEN need (r) FI OD FI;
+    INT next work := 0;
+    WHILE next work < nwork DO
+      next work +:= 1; INT r = work[next work];
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        INSTR in = instrs[i]; INT op = op OF in;
+        IF op = io closure THEN IF reg uses[i] > 0 THEN need (a OF in) FI
+        ELIF op = io spawn OR op = io async OR op = io dpar for THEN need (a OF in)
+        ELIF op = io par THEN FOR k TO b OF in DO need (extra[a OF in + k - 1]) OD
+        FI
+      OD
+    OD;
+    PROC ret type = (INT r) STRING:
+      BEGIN ROUTINE rt = routines[r]; INT k = kind OF rt;
+            IF k = rk routine THEN (kd (mode OF rt) = mk proc | ctype (kid (mode OF rt, nkids (mode OF rt))) | "void")
+            ELIF k = rk dpar unit OR k = rk dpar for body OR k = rk async THEN (mode OF rt /= 0 | ctype (mode OF rt) | "void")
+            ELSE "void"
+            FI
+      END;
+    PROC param type = (INT r, INT i) STRING:
+      BEGIN ROUTINE rt = routines[r];
+            IF kind OF rt = rk routine AND kd (mode OF rt) = mk proc THEN ctype (kid (mode OF rt, i))
+            ELSE INT m = slot type (r, i); (m = 0 | "pa_int" | ctype (m))
+            FI
+      END;
+    PROC param list = (INT r) STRING:   # the C parameter list after the static link #
+      BEGIN STRING s := ""; FOR i TO nparams OF routines[r] DO s +:= ", " + param type (r, i) + " p" + w (i) OD; s END;
+    PROC rname = (INT r) STRING: "r" + w (r);
+    PROC reg = (INT i) STRING: "v" + w (i);
+    PROC rtype = (INT i) STRING: ctype (mode OF instrs[i]);
+    PROC frame expr = (INT r, INT d) STRING:   # the frame d static links up from the current one, typed #
+      IF d = 0 THEN "fp"
+      ELSE STRING chain := "fp->hdr.link"; TO d - 1 DO chain +:= "->link" OD;
+           "((struct f" + w (up routine (r, d)) + " *)" + chain + ")"
+      FI;
+    PROC export name = (INT sym) STRING:
+      BEGIN STRING s = symbols[sym]; STRING r := "";
+            FOR i FROM LWB s TO UPB s DO
+              CHAR c = s[i];
+              IF (c >= "a" AND c <= "z") OR (c >= "A" AND c <= "Z") OR (c >= "0" AND c <= "9") THEN r +:= c FI
+            OD;
+            r
+      END;
+
+    # ---- holes: inline C, header functions, or the runtime core (pa68rt_*) ---- #
+    PROC strip sizes = (STRING s) STRING:
+      BEGIN STRING r := s; BOOL more := TRUE;
+            WHILE more DO
+              IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
+              ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
+              ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
+              ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
+              ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
+              ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
+              ELSE more := FALSE
+              FI
+            OD;
+            r
+      END;
+    PROC runtime name = (STRING hole) STRING:
+      BEGIN STRING r := "pa68rt_"; FOR i FROM LWB hole TO UPB hole DO IF hole[i] /= " " THEN r +:= hole[i] FI OD; r END;
+    PROC real of = (INT i) STRING: (kd (mode OF instrs[i]) = mk real | reg (i) | "((pa_real)" + reg (i) + ")");
+    PROC compl re = (INT i) STRING: (kd (mode OF instrs[i]) = mk struct | reg (i) + ".f1" | "((pa_real)" + reg (i) + ")");
+    PROC compl im = (INT i) STRING: (kd (mode OF instrs[i]) = mk struct | reg (i) + ".f2" | "0.0");
+    PROC as string = (INT i) STRING: (kd (mode OF instrs[i]) = mk char | "pa_char_string(" + reg (i) + ")" | reg (i));
+    PROC fail expr = (STRING class, STRING nd, STRING msg, STRING ct) STRING:   # a failure in the position of a value of C type ct #
+      "({ pa_fail(" + q (class) + ", " + nd + ", " + q (msg) + "); " + (ct = "void" | "" | ct + " z; memset(&z, 0, sizeof z); z; ") + "})";
+    # the holes the runtime core (rt/core/rtcore.a68) exports; any other hole without an inline form fails when elaborated #
+    PROC runtime provides = (STRING name) BOOL:
+      name = "whole" OR name = "fixed" OR name = "float" OR name = "print" OR name = "write" OR name = "put"
+      OR name = "newline" OR name = "newpage" OR name = "space" OR name = "backspace";
+    # the C expression of a hole, "" when it belongs to the runtime core #
+    PROC inline hole = (STRING name, [] INT args, INT m, INT node) STRING:
+      BEGIN INT na = UPB args; STRING nd = w (node);
+            STRING a1 = (na >= 1 | reg (args[1]) | "0"), a2 = (na >= 2 | reg (args[2]) | "0"), a3 = (na >= 3 | reg (args[3]) | "0");
+            STRING r1 = (na >= 1 | real of (args[1]) | "0.0"), r2 = (na >= 2 | real of (args[2]) | "0.0");
+            STRING ct = ctype (m);
+            PROC store = (STRING ty, STRING val) STRING:   # update the value of the name a1, yield the name #
+              "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + ty + " *)" + a1 + ".p = " + val + ", " + a1 + ")";
+            STRING xi = "(*(pa_int *)" + a1 + ".p)", xr = "(*(pa_real *)" + a1 + ".p)";
+            PROC mk compl = (STRING re, STRING im) STRING: "((" + ct + "){ " + re + ", " + im + " })";
+            STRING ar = (na >= 1 | compl re (args[1]) | "0.0"), ai = (na >= 1 | compl im (args[1]) | "0.0");
+            STRING br = (na >= 2 | compl re (args[2]) | "0.0"), bi = (na >= 2 | compl im (args[2]) | "0.0");
+            PROC ends with = (STRING s, STRING e) BOOL: (UPB s >= UPB e | s[UPB s - UPB e + 1 : UPB s] = e | FALSE);
+            PROC starts with = (STRING s, STRING e) BOOL: (UPB s >= UPB e | s[1 : UPB e] = e | FALSE);
+            PROC compl op = (STRING op) BOOL:   # compl, compl real, real compl, compl int, int compl variants #
+              name = "compl " + op OR name = "compl real " + op OR name = "real compl " + op OR name = "compl int " + op OR name = "int compl " + op;
+            PROC real op = (STRING op) BOOL: name = "real " + op OR name = "int real " + op OR name = "real int " + op;
+            PROC string op = (STRING op) BOOL: name = "string " + op OR name = "string " + op + " char" OR name = "char " + op + " string";
+            INT m1 = (na >= 1 | mode OF instrs[args[1]] | 0);
+            STRING compl ct = (kd (m1) = mk struct | ctype (m1) |: kd (m1) = mk ref | ctype (referent (m1)) | ct);
+            PROC compl store = (STRING re, STRING im) STRING:
+              "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + compl ct + " *)" + a1 + ".p = ((" + compl ct + "){ " + re + ", " + im + " }), " + a1 + ")";
+            STRING cr = "((*(" + compl ct + " *)" + a1 + ".p).f1)", ci = "((*(" + compl ct + " *)" + a1 + ".p).f2)";
+            # integral #
+            IF name = "int plus" THEN "pa_add(" + a1 + ", " + a2 + ", " + nd + ")"
+            ELIF name = "int minus" THEN "pa_sub(" + a1 + ", " + a2 + ", " + nd + ")"
+            ELIF name = "int times" THEN "pa_mul(" + a1 + ", " + a2 + ", " + nd + ")"
+            ELIF name = "int over" THEN "pa_over(" + a1 + ", " + a2 + ", " + nd + ")"
+            ELIF name = "int mod" THEN "pa_mod(" + a1 + ", " + a2 + ", " + nd + ")"
+            ELIF name = "int div" THEN "pa_div((pa_real)" + a1 + ", (pa_real)" + a2 + ", " + nd + ")"
+            ELIF name = "int pow" THEN "pa_ipow(" + a1 + ", " + a2 + ", " + nd + ")"
+            ELIF name = "int eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "int ne" THEN "(" + a1 + " != " + a2 + ")"
+            ELIF name = "int lt" THEN "(" + a1 + " < " + a2 + ")" ELIF name = "int le" THEN "(" + a1 + " <= " + a2 + ")"
+            ELIF name = "int gt" THEN "(" + a1 + " > " + a2 + ")" ELIF name = "int ge" THEN "(" + a1 + " >= " + a2 + ")"
+            ELIF name = "int neg" THEN "(-" + a1 + ")" ELIF name = "int id" THEN a1 ELIF name = "int abs" THEN "pa_abs_i(" + a1 + ")"
+            ELIF name = "int sign" THEN "pa_sign_i(" + a1 + ")" ELIF name = "int odd" THEN "((pa_bool)(" + a1 + " & 1))"
+            ELIF name = "int bin" THEN "((pa_bits)" + a1 + ")"
+            ELIF name = "int leng" OR name = "int shorten" THEN a1
+            ELIF name = "int plusab" THEN store ("pa_int", "pa_add(" + xi + ", " + a2 + ", " + nd + ")")
+            ELIF name = "int minusab" THEN store ("pa_int", "pa_sub(" + xi + ", " + a2 + ", " + nd + ")")
+            ELIF name = "int timesab" THEN store ("pa_int", "pa_mul(" + xi + ", " + a2 + ", " + nd + ")")
+            ELIF name = "int overab" THEN store ("pa_int", "pa_over(" + xi + ", " + a2 + ", " + nd + ")")
+            ELIF name = "int modab" THEN store ("pa_int", "pa_mod(" + xi + ", " + a2 + ", " + nd + ")")
+            # real #
+            ELIF real op ("plus") THEN "(" + r1 + " + " + r2 + ")"
+            ELIF real op ("minus") THEN "(" + r1 + " - " + r2 + ")"
+            ELIF real op ("times") THEN "(" + r1 + " * " + r2 + ")"
+            ELIF real op ("div") THEN "pa_div(" + r1 + ", " + r2 + ", " + nd + ")"
+            ELIF name = "real pow" THEN "pa_rpow(" + r1 + ", " + a2 + ")"
+            ELIF name = "real pow real" THEN "pow(" + r1 + ", " + r2 + ")"
+            ELIF real op ("eq") THEN "(" + r1 + " == " + r2 + ")" ELIF real op ("ne") THEN "(" + r1 + " != " + r2 + ")"
+            ELIF real op ("lt") THEN "(" + r1 + " < " + r2 + ")" ELIF real op ("le") THEN "(" + r1 + " <= " + r2 + ")"
+            ELIF real op ("gt") THEN "(" + r1 + " > " + r2 + ")" ELIF real op ("ge") THEN "(" + r1 + " >= " + r2 + ")"
+            ELIF name = "real neg" THEN "(-" + a1 + ")" ELIF name = "real id" THEN a1 ELIF name = "real abs" THEN "fabs(" + a1 + ")"
+            ELIF name = "real sign" THEN "pa_sign_r(" + a1 + ")"
+            ELIF name = "real entier" OR name = "real floor" THEN "pa_entier(" + a1 + ")"
+            ELIF name = "real round" THEN "pa_round(" + a1 + ")"
+            ELIF name = "real leng" OR name = "real shorten" THEN a1
+            ELIF name = "real plusab" OR name = "real int plusab" THEN store ("pa_real", xr + " + " + r2)
+            ELIF name = "real minusab" OR name = "real int minusab" THEN store ("pa_real", xr + " - " + r2)
+            ELIF name = "real timesab" OR name = "real int timesab" THEN store ("pa_real", xr + " * " + r2)
+            ELIF name = "real divab" OR name = "real int divab" THEN store ("pa_real", "pa_div(" + xr + ", " + r2 + ", " + nd + ")")
+            # boolean, character #
+            ELIF name = "bool or" OR name = "bool orel" THEN "((pa_bool)(" + a1 + " || " + a2 + "))"
+            ELIF name = "bool and" OR name = "bool andth" THEN "((pa_bool)(" + a1 + " && " + a2 + "))"
+            ELIF name = "bool xor" THEN "((pa_bool)(" + a1 + " != " + a2 + "))"
+            ELIF name = "bool not" THEN "((pa_bool)!" + a1 + ")"
+            ELIF name = "bool eq" THEN "((pa_bool)(" + a1 + " == " + a2 + "))" ELIF name = "bool ne" THEN "((pa_bool)(" + a1 + " != " + a2 + "))"
+            ELIF name = "bool abs" THEN "((pa_int)" + a1 + ")"
+            ELIF name = "char abs" THEN "((pa_int)" + a1 + ")" ELIF name = "char repr" THEN "((pa_char)" + a1 + ")"
+            ELIF name = "char eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "char ne" THEN "(" + a1 + " != " + a2 + ")"
+            ELIF name = "char lt" THEN "(" + a1 + " < " + a2 + ")" ELIF name = "char le" THEN "(" + a1 + " <= " + a2 + ")"
+            ELIF name = "char gt" THEN "(" + a1 + " > " + a2 + ")" ELIF name = "char ge" THEN "(" + a1 + " >= " + a2 + ")"
+            # strings: the runtime core compares and concatenates #
+            ELIF string op ("eq") THEN "(pa68rt_stringcompare(" + as string (args[1]) + ", " + as string (args[2]) + ") == 0)"
+            ELIF string op ("ne") THEN "(pa68rt_stringcompare(" + as string (args[1]) + ", " + as string (args[2]) + ") != 0)"
+            ELIF string op ("lt") THEN "(pa68rt_stringcompare(" + as string (args[1]) + ", " + as string (args[2]) + ") < 0)"
+            ELIF string op ("le") THEN "(pa68rt_stringcompare(" + as string (args[1]) + ", " + as string (args[2]) + ") <= 0)"
+            ELIF string op ("gt") THEN "(pa68rt_stringcompare(" + as string (args[1]) + ", " + as string (args[2]) + ") > 0)"
+            ELIF string op ("ge") THEN "(pa68rt_stringcompare(" + as string (args[1]) + ", " + as string (args[2]) + ") >= 0)"
+            ELIF string op ("plus") OR name = "char plus char" THEN "pa68rt_stringplus(" + as string (args[1]) + ", " + as string (args[2]) + ")"
+            ELIF name = "string times" OR name = "char times" THEN "pa68rt_stringtimes(" + as string (args[1]) + ", " + a2 + ")"
+            ELIF name = "int times string" OR name = "int times char" THEN "pa68rt_stringtimes(" + as string (args[2]) + ", " + a1 + ")"
+            ELIF name = "string plusab" OR name = "string plusab char" THEN store ("pa_row1", "pa68rt_stringplus(*(pa_row1 *)" + a1 + ".p, " + as string (args[2]) + ")")
+            ELIF name = "string timesab" THEN store ("pa_row1", "pa68rt_stringtimes(*(pa_row1 *)" + a1 + ".p, " + a2 + ")")
+            ELIF name = "string plusto" OR name = "char plusto" THEN
+              "(pa_check_nil(" + a2 + ", " + nd + ", " + q ("assignation to NIL") + "), *(pa_row1 *)" + a2 + ".p = pa68rt_stringplus(" + as string (args[1]) + ", *(pa_row1 *)" + a2 + ".p), " + a2 + ")"
+            ELIF name = "char in string" THEN "pa68rt_charinstring(" + a1 + ", " + a2 + ", " + a3 + ")"
+            ELIF name = "string in string" THEN "pa68rt_stringinstring(" + a1 + ", " + a2 + ", " + a3 + ")"
+            # bits #
+            ELIF name = "bits and" THEN "(" + a1 + " & " + a2 + ")" ELIF name = "bits or" THEN "(" + a1 + " | " + a2 + ")"
+            ELIF name = "bits xor" THEN "(" + a1 + " ^ " + a2 + ")" ELIF name = "bits not" THEN "(~" + a1 + ")"
+            ELIF name = "bits eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "bits ne" THEN "(" + a1 + " != " + a2 + ")"
+            ELIF name = "bits le" THEN "((" + a1 + " & ~" + a2 + ") == 0)" ELIF name = "bits ge" THEN "((" + a2 + " & ~" + a1 + ") == 0)"
+            ELIF name = "bits abs" THEN "((pa_int)" + a1 + ")"
+            ELIF name = "bits shl" THEN "pa_shl(" + a1 + ", " + a2 + ")" ELIF name = "bits shr" THEN "pa_shr(" + a1 + ", " + a2 + ")"
+            ELIF name = "bits elem" THEN "pa_elem(" + a1 + ", " + a2 + ")"
+            ELIF name = "bits leng" OR name = "bits shorten" THEN a1
+            ELIF name = "bits set" THEN "(" + a1 + " | pa_bit(" + a2 + "))" ELIF name = "bits clear" THEN "(" + a1 + " & ~pa_bit(" + a2 + "))"
+            ELIF name = "bits test" THEN "((pa_bool)((" + a1 + " & pa_bit(" + a2 + ")) != 0))"
+            ELIF name = "bits pack" THEN
+              "({ pa_bits b = 0; pa_row1 s = " + a1 + "; int64_t n = pa_elems(s.lw[0], s.up[0]); for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u); b; })"
+            # complex #
+            ELIF compl op ("plus") THEN mk compl (ar + " + " + br, ai + " + " + bi)
+            ELIF compl op ("minus") THEN mk compl (ar + " - " + br, ai + " - " + bi)
+            ELIF compl op ("times") THEN mk compl (ar + " * " + br + " - " + ai + " * " + bi, ar + " * " + bi + " + " + ai + " * " + br)
+            ELIF compl op ("div") THEN
+              "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
+              + "((" + ct + "){ (" + ar + " * dr + " + ai + " * di) / d, (" + ai + " * dr - " + ar + " * di) / d }); })"
+            ELIF compl op ("eq") THEN "((pa_bool)(" + ar + " == " + br + " && " + ai + " == " + bi + "))"
+            ELIF compl op ("ne") THEN "((pa_bool)(" + ar + " != " + br + " || " + ai + " != " + bi + "))"
+            ELIF name = "compl neg" THEN mk compl ("-" + ar, "-" + ai) ELIF name = "compl id" THEN a1
+            ELIF name = "compl conj" THEN mk compl (ar, "-" + ai)
+            ELIF name = "compl abs" THEN "sqrt(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"
+            ELIF name = "compl arg" THEN "((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : pa_arctan2(" + ai + ", " + ar + "))"
+            ELIF name = "compl re" THEN ar ELIF name = "compl im" THEN ai
+            ELIF name = "compl i" THEN mk compl (r1, r2)
+            ELIF name = "compl pow" THEN
+              "({ pa_real xr = 1.0, xi = 0.0, cr = " + ar + ", ci = " + ai + "; pa_int e = " + a2 + "; for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; } "
+              + "if (e < 0) { pa_real d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; } ((" + ct + "){ xr, xi }); })"
+            ELIF name = "compl parts" THEN "({ pa_row1 s = pa_new_row1(2, sizeof(pa_real)); ((pa_real *)s.data)[0] = " + ar + "; ((pa_real *)s.data)[1] = " + ai + "; s; })"
+            ELIF compl op ("plusab") THEN compl store (cr + " + " + br, ci + " + " + bi)
+            ELIF compl op ("minusab") THEN compl store (cr + " - " + br, ci + " - " + bi)
+            ELIF compl op ("timesab") THEN compl store (cr + " * " + br + " - " + ci + " * " + bi, cr + " * " + bi + " + " + ci + " * " + br)
+            ELIF compl op ("divab") THEN
+              "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
+              + compl store ("(" + cr + " * dr + " + ci + " * di) / d", "(" + ci + " * dr - " + cr + " * di) / d") + "; })"
+            # mathematical #
+            ELIF name = "sqrt" THEN "pa_sqrt(" + r1 + ", " + nd + ")" ELIF name = "exp" THEN "exp(" + r1 + ")"
+            ELIF name = "ln" THEN "pa_ln(" + r1 + ", " + nd + ")" ELIF name = "log" THEN "pa_log10(" + r1 + ", " + nd + ")"
+            ELIF name = "cos" THEN "cos(" + r1 + ")" ELIF name = "sin" THEN "sin(" + r1 + ")" ELIF name = "tan" THEN "tan(" + r1 + ")"
+            ELIF name = "arccos" THEN "acos(" + r1 + ")" ELIF name = "arcsin" THEN "asin(" + r1 + ")" ELIF name = "arctan" THEN "atan(" + r1 + ")"
+            ELIF name = "pi" THEN "3.14159265358979323846" ELIF name = "random" THEN "pa_random()"
+            # environment enquiries #
+            ELIF name = "max int" THEN "INT64_MAX" ELIF name = "min int" THEN "INT64_MIN"
+            ELIF name = "max real" OR name = "infinity" THEN "1.7976931348623157e308" ELIF name = "min real" OR name = "minus infinity" THEN "(-1.7976931348623157e308)"
+            ELIF name = "small real" THEN "2.220446049250313e-16"
+            ELIF name = "int width" THEN "19" ELIF name = "real width" THEN "15" ELIF name = "exp width" THEN "3"
+            ELIF name = "bits width" THEN "64" ELIF name = "bytes width" THEN "32"
+            ELIF ends with (name, "lengths") OR ends with (name, "shorths") THEN "3"
+            ELIF name = "max abs char" THEN "1114111" ELIF name = "null character" THEN "0"
+            ELIF name = "flip" THEN "84" ELIF name = "flop" THEN "70" ELIF name = "errorchar" THEN "42" ELIF name = "blank" THEN "32"
+            ELIF name = "replacement char" THEN "65533" ELIF name = "eof char" THEN "65535" ELIF name = "max bits" THEN "(~(pa_bits)0)"
+            # transput through the GNU names and the standard files #
+            ELIF name = "stand in" THEN "((pa_ref){ &pa_file_stdin, 0 })" ELIF name = "stand out" THEN "((pa_ref){ &pa_file_stdout, 0 })"
+            ELIF name = "stand back" THEN "((pa_ref){ &pa_file_stderr, 0 })"
+            ELIF name = "stdin" THEN "0" ELIF name = "stdout" THEN "1" ELIF name = "stderr" THEN "2"
+            ELIF name = "puts" THEN "pa_h_puts(" + a1 + ")" ELIF name = "putchar" THEN "pa_h_putchar(" + a1 + ")"
+            ELIF name = "fputs" THEN "pa_h_fputs(" + a1 + ", " + a2 + ")" ELIF name = "fputc" THEN "pa_h_fputc(" + a1 + ", " + a2 + ")"
+            ELIF name = "fgets" THEN "pa_h_fgets(" + a1 + ", " + a2 + ", " + nd + ")" ELIF name = "fgetc" THEN "pa_h_fgetc(" + a1 + ", " + nd + ")"
+            ELIF name = "gets" OR name = "getchar" OR name = "read" OR name = "get" THEN fail expr ("implementation", nd, "standard input is not implemented by the C backend yet", ct)
+            ELIF name = "fopen" THEN "pa_h_fopen(" + a1 + ", " + a2 + ")" ELIF name = "fcreate" THEN "pa_h_fcreate(" + a1 + ", " + a2 + ")"
+            ELIF name = "fclose" THEN "pa_h_fclose(" + a1 + ")" ELIF name = "fsize" THEN "pa_h_fsize(" + a1 + ")"
+            ELIF name = "lseek" THEN "pa_h_lseek(" + a1 + ", " + a2 + ", " + a3 + ")"
+            ELIF name = "perror" THEN "pa_h_perror(" + a1 + ")" ELIF name = "strerror" THEN "pa_h_strerror(" + a1 + ")"
+            ELIF name = "argc" THEN "pa_h_argc()" ELIF name = "argv" THEN "pa_h_argv(" + a1 + ")" ELIF name = "getenv" THEN "pa_h_getenv(" + a1 + ")"
+            ELIF name = "errno" THEN "((pa_int)pa_posix_errno)"
+            ELIF name = "posix exit" THEN "pa_h_posix_exit(" + a1 + ")" ELIF name = "stop" THEN "pa_stop()"
+            ELIF name = "out column" THEN "pa_column" ELIF name = "file fd" THEN "(*(pa_int *)" + a1 + ".p)"
+            ELIF name = "assert" THEN "((void)(" + a1 + " ? 0 : (pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + "), 0)))"
+            # semaphores #
+            ELIF name = "sema level" THEN "((" + ct + "){ pa_sema_level(" + a1 + ") })"
+            ELIF name = "sema value" THEN "(*(pa_int *)" + a1 + ".f1.p)"
+            ELIF name = "sema up" THEN "pa_sema_up(" + a1 + ".f1, " + nd + ")" ELIF name = "sema down" THEN "pa_sema_down(" + a1 + ".f1, " + nd + ")"
+            ELIF runtime provides (name) THEN ""
+            ELSE fail expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
+            FI
+      END;
+
+    # ---- the unit header: the runtime ABI text, types, helpers ---- #
+    IF NOT runtime unit THEN line ("#define PA_PROGRAM 1") FI;
+    FOR i FROM LWB c header TO UPB c header DO line (c header[i]) OD;
+    line ("");
+    FOR d FROM 7 TO max dims DO line ("PA_ROWTYPE(" + w (d) + ")") OD;
+    line ("/* ---- modes ---- */");
+    FOR m TO nm DO
+      IF canon OF modes[m] = m THEN INT k = kind OF modes[m]; IF k = mk struct OR k = mk union THEN line ("typedef struct s" + w (m) + " s" + w (m) + ";") FI FI
+    OD;
+    [1 : nm] INT defined; FOR m TO nm DO defined[m] := 0 OD;
+    PROC define type = (INT m0) VOID:
+      BEGIN INT m = cm (m0);
+            IF m > 0 THEN
+              IF defined[m] = 0 THEN
+                defined[m] := 1; INT k = kind OF modes[m];
+                IF k = mk struct OR k = mk union THEN
+                  FOR i TO nkids (m) DO INT f = kid (m, i); INT fk = kd (f); IF fk = mk struct OR fk = mk union THEN define type (f) FI OD;
+                  line ("/* " + spell (t, symbols, m) + " */");
+                  IF k = mk struct THEN
+                    put ("struct s" + w (m) + " { ");
+                    FOR i TO nkids (m) DO put (ctype (kid (m, i)) + " f" + w (i) + "; ") OD;
+                    line ("};")
+                  ELSE
+                    put ("struct s" + w (m) + " { int32_t tag; union { ");
+                    FOR i TO nkids (m) DO IF NOT is void (kid (m, i)) THEN put (ctype (kid (m, i)) + " a" + w (i) + "; ") FI OD;
+                    line ("int32_t none; } u; };")
+                  FI
+                FI
+              FI
+            FI
+      END;
+    FOR m TO nm DO IF canon OF modes[m] = m THEN define type (m) FI OD;
+    line ("");
+    # per-mode helpers: init (zero pattern), copy (fresh element storage), scope (newest environ), assign (RR 5.2.1.2.b) #
+    PROC wants init fn = (INT m) BOOL: BEGIN INT k = kd (m); (k = mk struct | needs init (m) | k = mk row) END;
+    PROC wants copy fn = (INT m) BOOL: NOT flat (m);
+    PROC wants scope fn = (INT m) BOOL: BEGIN INT k = kd (m); (k = mk row OR k = mk struct OR k = mk union) AND has scope (m) END;
+    PROC wants assign fn = (INT m) BOOL: BEGIN INT k = kd (m); k = mk row OR ((k = mk struct OR k = mk union) AND NOT flat (m)) END;
+    PROC scope expr = (INT m, STRING v) STRING:   # the environ a value belongs to #
+      BEGIN INT k = kd (m);
+            IF k = mk ref THEN v + ".env" ELIF k = mk proc THEN v + ".scope" ELIF k = mk fut THEN v + "->scope"
+            ELIF wants scope fn (m) THEN "scope_" + w (cm (m)) + "(" + v + ")"
+            ELSE "0"
+            FI
+      END;
+    PROC init stmt = (INT m, STRING ptr) STRING:   # a statement establishing the zero pattern at ptr (a void pointer expression) #
+      BEGIN INT k = kd (m);
+            IF k = mk char THEN "*(pa_char *)(" + ptr + ") = 32;"
+            ELIF wants init fn (m) THEN "init_" + w (cm (m)) + "(" + ptr + ");"
+            ELSE ""
+            FI
+      END;
+    line ("/* ---- mode helpers ---- */");
+    FOR m TO nm DO
+      IF canon OF modes[m] = m THEN
+        STRING ct = ctype (m), id = w (m);
+        IF wants init fn (m) THEN line ("static void init_" + id + "(void *p);") FI;
+        IF wants copy fn (m) THEN line ("static " + ct + " copy_" + id + "(" + ct + " v);") FI;
+        IF wants scope fn (m) THEN line ("static int64_t scope_" + id + "(" + ct + " v);") FI;
+        IF wants assign fn (m) THEN line ("static void assign_" + id + "(void *p, " + ct + " v, int64_t node);") FI
+      FI
+    OD;
+    FOR m TO nm DO
+      IF canon OF modes[m] = m THEN
+        STRING ct = ctype (m), id = w (m); INT k = kind OF modes[m]; INT nk = nkids (m);
+        IF wants init fn (m) THEN
+          line ("static void init_" + id + "(void *p) {");
+          IF k = mk row THEN
+            line ("  " + ct + " *d = (" + ct + " *)p; d->data = NULL; d->off = 0;");
+            FOR i TO dims (m) DO line ("  d->lw[" + w (i - 1) + "] = 1; d->up[" + w (i - 1) + "] = 0; d->st[" + w (i - 1) + "] = 0;") OD
+          ELSE
+            FOR i TO nk DO STRING s = init stmt (kid (m, i), "&((" + ct + " *)p)->f" + w (i)); IF s /= "" THEN line ("  " + s) FI OD
+          FI;
+          line ("}")
+        FI;
+        IF wants copy fn (m) THEN
+          line ("static " + ct + " copy_" + id + "(" + ct + " v) {");
+          IF k = mk row THEN
+            INT e = kid (m, 1); INT nd = dims (m); STRING es = csize (e);
+            line ("  " + ct + " r = v; int64_t n = 1;");
+            FOR i TO nd DO line ("  n *= pa_elems(v.lw[" + w (i - 1) + "], v.up[" + w (i - 1) + "]);") OD;
+            line ("  r.data = (char *)pa_heap((size_t)n * " + es + " + 1); r.off = 0;");
+            line ("  r.st[" + w (nd - 1) + "] = " + es + ";");
+            FOR i FROM nd - 1 BY -1 TO 1 DO line ("  r.st[" + w (i - 1) + "] = r.st[" + w (i) + "] * pa_elems(v.lw[" + w (i) + "], v.up[" + w (i) + "]);") OD;
+            line ("  pa_linearize(r.data, v.data, v.off, " + w (nd) + ", v.lw, v.up, v.st, " + es + ");");
+            IF NOT flat (e) THEN line ("  for (int64_t k = 0; k < n; k++) ((" + ctype (e) + " *)r.data)[k] = copy_" + w (cm (e)) + "(((" + ctype (e) + " *)r.data)[k]);") FI;
+            line ("  return r;")
+          ELIF k = mk struct THEN
+            line ("  " + ct + " r = v;");
+            FOR i TO nk DO INT f = kid (m, i); IF NOT flat (f) THEN line ("  r.f" + w (i) + " = copy_" + w (cm (f)) + "(v.f" + w (i) + ");") FI OD;
+            line ("  return r;")
+          ELSE
+            line ("  " + ct + " r = v;"); line ("  switch (v.tag) {");
+            FOR i TO nk DO INT f = kid (m, i); IF NOT flat (f) THEN line ("  case " + w (i) + ": r.u.a" + w (i) + " = copy_" + w (cm (f)) + "(v.u.a" + w (i) + "); break;") FI OD;
+            line ("  default: break; }"); line ("  return r;")
+          FI;
+          line ("}")
+        FI;
+        IF wants scope fn (m) THEN
+          line ("static int64_t scope_" + id + "(" + ct + " v) {");
+          line ("  int64_t s = 0, e;");
+          IF k = mk row THEN
+            INT el = kid (m, 1); INT nd = dims (m); STRING es = csize (el);
+            line ("  int64_t n = 1;"); FOR i TO nd DO line ("  n *= pa_elems(v.lw[" + w (i - 1) + "], v.up[" + w (i - 1) + "]);") OD;
+            line ("  for (int64_t k = 0; k < n; k++) { " + ctype (el) + " x = *(" + ctype (el) + " *)(v.data + v.off + pa_row_offset(k, " + w (nd) + ", v.lw, v.up, v.st)); e = " + scope expr (el, "x") + "; if (e > s) s = e; }")
+          ELIF k = mk struct THEN
+            FOR i TO nk DO INT f = kid (m, i); IF has scope (f) THEN line ("  e = " + scope expr (f, "v.f" + w (i)) + "; if (e > s) s = e;") FI OD
+          ELSE
+            line ("  switch (v.tag) {");
+            FOR i TO nk DO INT f = kid (m, i); IF has scope (f) THEN line ("  case " + w (i) + ": e = " + scope expr (f, "v.u.a" + w (i)) + "; if (e > s) s = e; break;") FI OD;
+            line ("  default: break; }")
+          FI;
+          line ("  return s;"); line ("}")
+        FI;
+        IF wants assign fn (m) THEN
+          line ("static void assign_" + id + "(void *p, " + ct + " v, int64_t node) {");
+          IF k = mk row AND NOT is flex (m) THEN
+            INT e = kid (m, 1); INT nd = dims (m); STRING es = csize (e);
+            line ("  " + ct + " *d = (" + ct + " *)p;");
+            line ("  if (d->data == NULL) { *d = copy_" + id + "(v); return; }");
+            put ("  if (");
+            FOR i TO nd DO put ((i > 1 | " || " | "") + "d->lw[" + w (i - 1) + "] != v.lw[" + w (i - 1) + "] || d->up[" + w (i - 1) + "] != v.up[" + w (i - 1) + "]") OD;
+            line (") pa_fail(" + q ("bounds") + ", node, " + q ("the bounds of the assigned row differ from those of the name") + ");");
+            line ("  int64_t n = 1;"); FOR i TO nd DO line ("  n *= pa_elems(v.lw[" + w (i - 1) + "], v.up[" + w (i - 1) + "]);") OD;
+            line ("  char *mark = pa_ds_top; char *tmp = (char *)pa_ds_alloc((size_t)n * " + es + ");");
+            line ("  pa_linearize(tmp, v.data, v.off, " + w (nd) + ", v.lw, v.up, v.st, " + es + ");");
+            line ("  for (int64_t k = 0; k < n; k++) { char *dst = d->data + d->off + pa_row_offset(k, " + w (nd) + ", d->lw, d->up, d->st);");
+            IF flat (e) THEN line ("    memcpy(dst, tmp + (size_t)k * " + es + ", " + es + "); }")
+            ELSE line ("    assign_" + w (cm (e)) + "(dst, ((" + ctype (e) + " *)tmp)[k], node); }")
+            FI;
+            line ("  pa_ds_top = mark;")
+          ELIF k = mk row THEN line ("  *(" + ct + " *)p = copy_" + id + "(v);")
+          ELIF k = mk struct THEN
+            FOR i TO nk DO
+              INT f = kid (m, i);
+              IF wants assign fn (f) THEN line ("  assign_" + w (cm (f)) + "(&((" + ct + " *)p)->f" + w (i) + ", v.f" + w (i) + ", node);")
+              ELSE line ("  ((" + ct + " *)p)->f" + w (i) + " = v.f" + w (i) + ";")
+              FI
+            OD
+          ELSE line ("  *(" + ct + " *)p = copy_" + id + "(v);")
+          FI;
+          line ("}")
+        FI
+      FI
+    OD;
+    line ("");
+
+    # ---- source positions ---- #
+    line ("/* ---- source positions ---- */");
+    put ("static const char *const pa_unit_name[] = { " + q ("?"));
+    FOR i TO UPB units DO put (", " + q (name OF units[i])) OD;
+    line (" };");
+    line ("static const int32_t pa_npos[][4] = {");
+    INT npos := 0;
+    FOR n TO nn DO
+      IF node used[n] THEN
+        INT tk = tok OF nodes[n];
+        IF tk > 0 AND tk <= UPB toks THEN
+          TOKEN tt = toks[tk]; INT un = unit of token (units, tk);
+          line ("  { " + w (n) + ", " + w (un) + ", " + w (line OF tt) + ", " + w (column OF tt) + " },"); npos +:= 1
+        FI
+      FI
+    OD;
+    line ("  { 0, 0, 0, 0 } };");
+    line ("static const char *pa_pos(int64_t node) {");
+    line ("  static char b[600]; int lo = 0, hi = " + w (npos) + " - 1, found = -1;");
+    line ("  while (lo <= hi) { int mid = (lo + hi) / 2; if (pa_npos[mid][0] == node) { found = mid; break; } if (pa_npos[mid][0] < node) lo = mid + 1; else hi = mid - 1; }");
+    line ("  if (found < 0) return " + q ("?") + ";");
+    line ("  b[0] = 0; pa_append_cstr(b, sizeof b, pa_unit_name[pa_npos[found][1]]); pa_append_cstr(b, sizeof b, " + q (":") + "); pa_append_int(b, sizeof b, pa_npos[found][2]); pa_append_cstr(b, sizeof b, " + q (":") + "); pa_append_int(b, sizeof b, pa_npos[found][3]);");
+    line ("  return b;"); line ("}"); line ("");
+
+    # ---- the runtime core's exported functions this unit calls ---- #
+    line ("/* ---- runtime core ---- */");
+    line ("extern pa_int pa68rt_stringcompare(pa_row1 a, pa_row1 b);");
+    line ("extern pa_row1 pa68rt_stringplus(pa_row1 a, pa_row1 b);");
+    line ("extern pa_row1 pa68rt_stringtimes(pa_row1 a, pa_int n);");
+    line ("extern pa_bool pa68rt_charinstring(pa_char c, pa_ref i, pa_row1 s);");
+    line ("extern pa_bool pa68rt_stringinstring(pa_row1 sub, pa_ref i, pa_row1 s);");
+    IF NOT runtime unit THEN line ("extern void pa68rt_init(void);") FI;
+    FLEX [1 : 0] STRING protos; INT nprotos := 0;
+    PROC note proto = (STRING s) VOID:
+      BEGIN BOOL seen := FALSE; FOR i TO nprotos DO IF protos[i] = s THEN seen := TRUE FI OD;
+            IF NOT seen THEN
+              IF nprotos = UPB protos THEN [1 : 2 * nprotos + 16] STRING b; b[1 : nprotos] := protos[1 : nprotos]; protos := b FI;
+              nprotos +:= 1; protos[nprotos] := s; line (s)
+            FI
+      END;
+    PROC hole args = (INSTR in) REF [] INT:
+      BEGIN REF [] INT args = HEAP [1 : c OF in] INT; FOR i TO c OF in DO args[i] := extra[b OF in + i - 1] OD; args END;
+    FOR i TO ni DO
+      INSTR in = instrs[i];
+      IF op OF in = io hole THEN
+        STRING name = strip sizes (symbols[a OF in]); REF [] INT args = hole args (in);
+        IF inline hole (name, args, mode OF in, node OF in) = "" THEN
+          STRING s := "extern " + ctype (mode OF in) + " " + runtime name (name) + "(";
+          FOR k TO UPB args DO s +:= (k > 1 | ", " | "") + ctype (mode OF instrs[args[k]]) OD;
+          note proto (s + (UPB args = 0 | "void" | "") + ");")
+        FI
+      FI
+    OD;
+    line ("");
+
+    # ---- frames, prototypes, constants ---- #
+    line ("/* ---- frames ---- */");
+    FOR r TO nr DO
+     IF needed[r] THEN
+      put ("struct f" + w (r) + " { pa_frame hdr; int32_t d; char *marks[" + w (max depth[r] + 1) + "]; int64_t envs[" + w (max depth[r] + 1) + "];");
+      IF jump target[r] = 1 THEN put (" jmp_buf jb;") FI;
+      FOR k TO nslots OF routines[r] DO INT m = slot type (r, k); put (" " + (m = 0 | "pa_int" | ctype (m)) + " s" + w (k) + ";") OD;
+      line (" };")
+     FI
+    OD;
+    FOR r TO nr DO IF needed[r] THEN line ("static " + ret type (r) + " " + rname (r) + "(pa_frame *link" + param list (r) + ");") FI OD;
+    FOR r TO nr DO IF global frame (r) THEN line ("static struct f" + w (r) + " g" + w (r) + ";") FI OD;
+    line ("");
+    line ("/* ---- denotations ---- */");
+    FOR i TO ni DO
+      INSTR in = instrs[i];
+      IF op OF in = io const AND kd (mode OF in) = mk row THEN
+        STRING s = symbols[a OF in]; INT n = UPB s - LWB s + 1;
+        put ("static const pa_char str" + w (i) + "[] = { ");
+        FOR k FROM LWB s TO UPB s DO put (w (ABS s[k]) + ", ") OD;
+        line ("0 };")
+      FI
+    OD;
+    line ("");
+    # thunks of futures: the arguments of an ASYNC clause and the call of its body #
+    FOR i TO ni DO
+      INSTR in = instrs[i];
+      IF op OF in = io async AND needed[routine of instr[i]] THEN
+        INT r = a OF in; INT cnt = c OF in;
+        put ("struct as" + w (i) + " { int32_t none;");
+        FOR k TO cnt DO put (" " + rtype (extra[b OF in + k - 1]) + " a" + w (k) + ";") OD;
+        line (" };");
+        line ("static void th" + w (i) + "(pa_fut *f) {");
+        line ("  struct as" + w (i) + " *a = (struct as" + w (i) + " *)f->args; (void)a;");
+        STRING call := rname (r) + "(f->env"; FOR k TO cnt DO call +:= ", a->a" + w (k) OD; call +:= ")";
+        STRING rt = ret type (r);
+        IF rt = "void" THEN line ("  " + call + ";") ELSE line ("  " + rt + " *cell = (" + rt + " *)pa_heap(sizeof(" + rt + ")); *cell = " + call + "; f->value = cell;") FI;
+        line ("}")
+      FI
+    OD;
+    line ("");
+
+    # ---- the routines ---- #
+    PROC literal int = (STRING s) STRING:
+      BEGIN STRING r := ""; FOR i FROM LWB s TO UPB s DO IF s[i] /= " " THEN r +:= s[i] FI OD;
+            (r = "9223372036854775808" | "INT64_MIN" | r + "LL")
+      END;
+    PROC literal real = (STRING s) STRING:
+      BEGIN STRING r := ""; BOOL point := FALSE, expo := FALSE;
+            FOR i FROM LWB s TO UPB s DO
+              CHAR c = s[i];
+              IF c = " " THEN SKIP
+              ELIF c = "E" OR c = "e" OR c = "\" THEN r +:= "e"; expo := TRUE
+              ELIF c = "." THEN point := TRUE; r +:= (r = "" | "0." | ".")
+              ELSE r +:= c
+              FI
+            OD;
+            IF NOT point AND NOT expo THEN r +:= ".0" FI;
+            r
+      END;
+    PROC literal bits = (STRING s) STRING:
+      BEGIN LONG INT v = int of text (s);
+            (v < LENG 0 | "((pa_bits)(" + (v = -max long - LENG 1 | "INT64_MIN" | whole (v, 0) + "LL") + "))" | "((pa_bits)" + whole (v, 0) + "ULL)")
+      END;
+    LONG INT max long = BEGIN LONG INT x := LENG 1; TO 62 DO x := x * LENG 2 OD; x - LENG 1 + x END;
+
+    FOR r TO nr DO
+     IF needed[r] THEN
+      ROUTINE rt = routines[r]; INT k = kind OF rt; INT np = nparams OF rt;
+      INT first = first OF rt; INT last = first + count OF rt - 1;
+      BOOL activation = is activation (r);
+      line ("/* routine " + w (r) + ": " + (k = rk program | "program" |: k = rk module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk routine | "routine" |: k = rk dpar unit | "DPAR unit" |: k = rk dpar for body | "DPAR FOR body" |: k = rk async | "ASYNC" | "PAR unit") + (node OF rt > 0 | " at " + pa pos (node OF rt) | "") + " */");
+      line ("static " + ret type (r) + " " + rname (r) + "(pa_frame *link" + param list (r) + ") {");
+      IF activation THEN line ("  struct f" + w (r) + " frame; struct f" + w (r) + " *fp = &frame;") ELSE line ("  struct f" + w (r) + " *fp = &g" + w (r) + ";") FI;
+      line ("  memset(fp, 0, sizeof *fp); fp->hdr.link = link; fp->hdr.env = ++pa_env_counter; fp->d = 0; fp->marks[0] = pa_ds_top;");
+      FOR s TO nslots OF rt DO STRING st = init stmt (slot type (r, s), "&fp->s" + w (s)); IF st /= "" THEN line ("  " + st) FI OD;
+      FOR i TO np DO line ("  fp->s" + w (i) + " = p" + w (i) + ";") OD;
+      IF jump target[r] = 1 THEN
+        put ("  switch (setjmp(fp->jb)) { case 0: break;");
+        FOR j TO njt DO IF jt routine[j] = r THEN put (" case " + w (jt label[j]) + ": goto L" + w (jt label[j]) + ";") FI OD;
+        line (" default: break; }")
+      FI;
+      PROC def = (INT i, STRING expr) VOID:   # the register of instruction i #
+        IF is void (mode OF instrs[i]) OR mode OF instrs[i] = 0 THEN IF (UPB expr >= 1 | expr[1] /= "{" | FALSE) THEN line ("  " + expr + ";") FI
+        ELSE line ("  " + rtype (i) + " " + reg (i) + " = " + expr + ";")
+        FI;
+      PROC release = STRING: (activation | "pa_ds_top = fp->marks[0]; " | "");
+      INT ntemp := 0;
+      PROC temp = STRING: "t" + w (ntemp +:= 1);
+      [1 : 0] INT no args;
+      # the descriptor of a row operand: by value, or through the name #
+      PROC row operand = (INT i, STRING nd) STRING:
+        BEGIN INT am = mode OF instrs[i];
+              IF kd (am) = mk ref THEN STRING tn = temp; line ("  pa_check_nil(" + reg (i) + ", " + nd + ", " + q ("slicing NIL") + "); " + ctype (referent (am)) + " " + tn + " = *(" + ctype (referent (am)) + " *)" + reg (i) + ".p;"); tn
+              ELSE reg (i)
+              FI
+        END;
+      # storage initialisation of a generator: bounds from the extra list (lo, hi per dimension, 0 = default) #
+      PROC emit init storage = (STRING ptr, INT m, REF INT pos, INT stop, BOOL on heap) VOID:
+        BEGIN INT k = kd (m);
+              IF k = mk row THEN
+                INT nd = dims (m); INT e = kid (m, 1); STRING ct = ctype (m), es = csize (e); STRING dn = temp;
+                line ("  { " + ct + " *" + dn + " = (" + ct + " *)(" + ptr + ");");
+                FOR i TO nd DO
+                  STRING lo = (pos < stop | (extra[pos] = 0 | "1" | reg (extra[pos])) | "1"); IF pos < stop THEN pos +:= 1 FI;
+                  STRING hi = (pos < stop | (extra[pos] = 0 | "0" | reg (extra[pos])) | "0"); IF pos < stop THEN pos +:= 1 FI;
+                  line ("    " + dn + "->lw[" + w (i - 1) + "] = " + lo + "; " + dn + "->up[" + w (i - 1) + "] = " + hi + ";")
+                OD;
+                put ("    int64_t n = 1;"); FOR i TO nd DO put (" n *= pa_elems(" + dn + "->lw[" + w (i - 1) + "], " + dn + "->up[" + w (i - 1) + "]);") OD; line ("");
+                line ("    " + dn + "->st[" + w (nd - 1) + "] = " + es + ";");
+                FOR i FROM nd - 1 BY -1 TO 1 DO line ("    " + dn + "->st[" + w (i - 1) + "] = " + dn + "->st[" + w (i) + "] * pa_elems(" + dn + "->lw[" + w (i) + "], " + dn + "->up[" + w (i) + "]);") OD;
+                line ("    " + dn + "->off = 0; " + dn + "->data = (char *)" + (on heap | "pa_heap" | "pa_ds_alloc") + "((size_t)n * " + es + " + 1);");
+                IF needs init (e) THEN
+                  INT p2 := pos;
+                  line ("    for (int64_t k = 0; k < n; k++) { char *e = " + dn + "->data + k * " + es + ";");
+                  emit init storage ("e", e, p2, stop, on heap);
+                  line ("    }")
+                FI;
+                line ("  }")
+              ELIF k = mk struct THEN
+                FOR i TO nkids (m) DO
+                  INT f = kid (m, i);
+                  IF needs init (f) THEN emit init storage ("&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i), f, pos, stop, on heap) FI
+                OD
+              ELIF k = mk char THEN line ("  *(pa_char *)(" + ptr + ") = 32;")
+              ELSE SKIP
+              FI
+        END;
+      PROC call expr = (INT fi, INT pm, [] INT args) STRING:   # a call through the routine value in register fi #
+        BEGIN INT n = nkids (pm); STRING cast := "((" + ctype (kid (pm, n)) + " (*)(pa_frame *";
+              FOR i TO n - 1 DO cast +:= ", " + ctype (kid (pm, i)) OD;
+              STRING s := cast + "))" + reg (fi) + ".fn)(" + reg (fi) + ".env";
+              FOR i TO UPB args DO s +:= ", " + reg (args[i]) OD;
+              s + ")"
+        END;
+      PROC task run = (STRING kind, STRING nd, STRING index, INT rr, STRING call) STRING:   # a child task elaborated inline #
+        BEGIN STRING rt = ret type (rr);
+              "({ int sv = pa_task_path_len; pa_task_push(" + q (kind) + ", " + nd + ", " + index + "); "
+              + (rt = "void" | call + "; pa_task_pop(sv); 0; })" | rt + " res = " + call + "; pa_task_pop(sv); res; })")
+        END;
+      FOR i FROM first TO last DO
+        INSTR in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
+        IF op = io nop THEN SKIP
+        ELIF op = io const THEN
+          INT k = kd (m);
+          IF k = mk int THEN def (i, (a > 0 | literal int (symbols[a]) | w (c) + "LL"))
+          ELIF k = mk real THEN def (i, literal real (symbols[a]))
+          ELIF k = mk bool THEN def (i, (a = 1 | "1" | "0"))
+          ELIF k = mk char THEN STRING s = symbols[a]; def (i, w ((UPB s >= LWB s | ABS s[LWB s] | 0)))
+          ELIF k = mk bits THEN def (i, literal bits (symbols[a]))
+          ELIF k = mk row THEN STRING s = symbols[a]; def (i, "{ (char *)str" + w (i) + ", 0, { 1 }, { " + w (UPB s - LWB s + 1) + " }, { sizeof(pa_char) } }")
+          ELSE SKIP
+          FI
+        ELIF op = io nil THEN def (i, "{ NULL, 0 }")
+        ELIF op = io skip THEN
+          IF NOT is void (m) THEN
+            line ("  " + rtype (i) + " " + reg (i) + "; memset(&" + reg (i) + ", 0, sizeof " + reg (i) + ");");
+            STRING st = init stmt (m, "&" + reg (i)); IF st /= "" THEN line ("  " + st) FI
+          FI
+        ELIF op = io ld THEN def (i, frame expr (r, a) + "->s" + w (b))
+        ELIF op = io st THEN IF skipped st (i) THEN SKIP ELIF NOT is void (mode OF instrs[c]) THEN line ("  " + frame expr (r, a) + "->s" + w (b) + " = " + reg (c) + ";") FI
+        ELIF op = io loc OR op = io heap THEN
+          INT rm = referent (m); BOOL on heap = op = io heap;
+          line ("  pa_ref " + reg (i) + "; " + reg (i) + ".env = " + (on heap | "0" | "PA_CURENV") + "; " + reg (i) + ".p = " + (on heap | "pa_heap" | "pa_ds_alloc") + "(" + csize (rm) + ");");
+          INT pos := a; emit init storage (reg (i) + ".p", rm, pos, a + b, on heap)
+        ELIF op = io deref THEN
+          line ("  pa_check_nil(" + reg (a) + ", " + nd + ", " + q ("dereferencing NIL") + ");");
+          STRING v = "*(" + rtype (i) + " *)" + reg (a) + ".p";
+          def (i, (flat (m) | v | "copy_" + w (cm (m)) + "(" + v + ")"))
+        ELIF op = io deproc THEN
+          line ("  if (!" + reg (a) + ".fn) pa_fail(" + q ("undefined value") + ", " + nd + ", " + q ("calling an undefined routine") + ");");
+          def (i, call expr (a, mode OF instrs[a], no args))
+        ELIF op = io widen THEN
+          INT k = kd (m); INT sk = kd (mode OF instrs[a]);
+          IF k = mk real THEN def (i, "((pa_real)" + reg (a) + ")")
+          ELIF k = mk struct THEN def (i, "{ (pa_real)" + reg (a) + ", 0.0 }")
+          ELIF k = mk row AND sk = mk bits THEN
+            line ("  pa_row1 " + reg (i) + " = pa_new_row1(64, sizeof(pa_bool)); for (int k = 0; k < 64; k++) ((pa_bool *)" + reg (i) + ".data)[k] = pa_elem(k + 1, " + reg (a) + ");")
+          ELSE def (i, reg (a))
+          FI
+        ELIF op = io unite THEN
+          INT am = mode OF instrs[a]; STRING ct = ctype (m);
+          IF kd (am) = mk union THEN
+            line ("  " + ct + " " + reg (i) + "; memset(&" + reg (i) + ", 0, sizeof " + reg (i) + ");");
+            put ("  switch (" + reg (a) + ".tag) {");
+            FOR j TO nkids (am) DO
+              INT cj = kid (am, j); INT tj = constituent (m, cj);
+              IF tj > 0 THEN put (" case " + w (j) + ": " + reg (i) + ".tag = " + w (tj) + ";" + (is void (cj) | "" | " " + reg (i) + ".u.a" + w (tj) + " = " + reg (a) + ".u.a" + w (j) + ";") + " break;") FI
+            OD;
+            line (" default: break; }")
+          ELSE
+            INT tj = constituent (m, am);
+            line ("  " + ct + " " + reg (i) + "; memset(&" + reg (i) + ", 0, sizeof " + reg (i) + "); " + reg (i) + ".tag = " + w (tj) + ";");
+            IF tj > 0 THEN IF NOT is void (am) THEN line ("  " + reg (i) + ".u.a" + w (tj) + " = " + reg (a) + ";") FI FI
+          FI
+        ELIF op = io rowed THEN
+          INT am = mode OF instrs[a];
+          IF kd (m) = mk ref THEN
+            INT rm = referent (m); INT nd = dims (rm); INT e = kid (rm, 1); STRING ct = ctype (rm); INT sm = referent (am);
+            line ("  pa_ref " + reg (i) + "; " + reg (i) + ".env = " + reg (a) + ".env;");
+            line ("  if (" + reg (a) + ".p == NULL) " + reg (i) + ".p = NULL; else {");
+            line ("    " + ct + " *d = (" + ct + " *)pa_heap(sizeof(" + ct + ")); " + reg (i) + ".p = d;");
+            IF kd (sm) = mk row AND nd > 1 THEN
+              STRING st = ctype (sm);
+              line ("    " + st + " *s = (" + st + " *)" + reg (a) + ".p; d->data = s->data; d->off = s->off; d->lw[0] = 1; d->up[0] = 1; d->st[0] = 0;");
+              FOR j TO nd - 1 DO line ("    d->lw[" + w (j) + "] = s->lw[" + w (j - 1) + "]; d->up[" + w (j) + "] = s->up[" + w (j - 1) + "]; d->st[" + w (j) + "] = s->st[" + w (j - 1) + "];") OD
+            ELSE
+              line ("    d->data = (char *)" + reg (a) + ".p; d->off = 0;");
+              FOR j TO nd DO line ("    d->lw[" + w (j - 1) + "] = 1; d->up[" + w (j - 1) + "] = 1; d->st[" + w (j - 1) + "] = " + csize (e) + ";") OD
+            FI;
+            line ("  }")
+          ELSE
+            INT nd = dims (m); INT e = kid (m, 1); STRING ct = ctype (m);
+            line ("  " + ct + " " + reg (i) + ";");
+            IF kd (am) = mk row AND nd > 1 THEN
+              line ("  " + reg (i) + ".data = " + reg (a) + ".data; " + reg (i) + ".off = " + reg (a) + ".off; " + reg (i) + ".lw[0] = 1; " + reg (i) + ".up[0] = 1; " + reg (i) + ".st[0] = 0;");
+              FOR j TO nd - 1 DO line ("  " + reg (i) + ".lw[" + w (j) + "] = " + reg (a) + ".lw[" + w (j - 1) + "]; " + reg (i) + ".up[" + w (j) + "] = " + reg (a) + ".up[" + w (j - 1) + "]; " + reg (i) + ".st[" + w (j) + "] = " + reg (a) + ".st[" + w (j - 1) + "];") OD
+            ELSE
+              line ("  " + reg (i) + ".data = (char *)pa_heap(" + csize (e) + "); *(" + ctype (e) + " *)" + reg (i) + ".data = " + reg (a) + "; " + reg (i) + ".off = 0;");
+              FOR j TO nd DO line ("  " + reg (i) + ".lw[" + w (j - 1) + "] = 1; " + reg (i) + ".up[" + w (j - 1) + "] = 1; " + reg (i) + ".st[" + w (j - 1) + "] = " + csize (e) + ";") OD
+            FI
+          FI
+        ELIF op = io void THEN SKIP
+        ELIF op = io relax THEN IF NOT is void (m) THEN def (i, reg (a)) FI
+        ELIF op = io select THEN
+          INT am = mode OF instrs[a]; INT ak = kd (am);
+          IF ak = mk struct THEN def (i, reg (a) + ".f" + w (b))
+          ELIF ak = mk ref THEN
+            INT sm = referent (am);
+            line ("  pa_check_nil(" + reg (a) + ", " + nd + ", " + q ("selection from NIL") + ");");
+            IF kd (sm) = mk struct THEN def (i, "{ &((" + ctype (sm) + " *)" + reg (a) + ".p)->f" + w (b) + ", " + reg (a) + ".env }")
+            ELSE # a name of a row of structures: a name of the row of the fields, over the same storage #
+                 INT em = kid (sm, 1); STRING ct = ctype (sm);
+                 line ("  " + ct + " *d" + w (i) + " = (" + ct + " *)pa_heap(sizeof(" + ct + ")); *d" + w (i) + " = *(" + ct + " *)" + reg (a) + ".p; d" + w (i) + "->off += offsetof(" + ctype (em) + ", f" + w (b) + ");");
+                 def (i, "{ d" + w (i) + ", " + reg (a) + ".env }")
+            FI
+          ELSE # a row of structures: the row of the fields #
+            INT em = kid (am, 1); INT nd = dims (am); INT fm = kid (em, b); STRING ct = ctype (m);
+            line ("  " + ct + " " + reg (i) + " = copy_" + w (cm (am)) + "(" + reg (a) + "); /* fields of a row of structures */");
+            line ("  { int64_t n = 1;"); FOR j TO nd DO line ("    n *= pa_elems(" + reg (i) + ".lw[" + w (j - 1) + "], " + reg (i) + ".up[" + w (j - 1) + "]);") OD;
+            line ("    char *fd = (char *)pa_heap((size_t)n * " + csize (fm) + " + 1);");
+            line ("    for (int64_t k = 0; k < n; k++) ((" + ctype (fm) + " *)fd)[k] = ((" + ctype (em) + " *)" + reg (i) + ".data)[k].f" + w (b) + ";");
+            line ("    " + reg (i) + ".data = fd; " + reg (i) + ".st[" + w (nd - 1) + "] = " + csize (fm) + ";");
+            FOR j FROM nd - 1 BY -1 TO 1 DO line ("    " + reg (i) + ".st[" + w (j - 1) + "] = " + reg (i) + ".st[" + w (j) + "] * pa_elems(" + reg (i) + ".lw[" + w (j) + "], " + reg (i) + ".up[" + w (j) + "]);") OD;
+            line ("  }")
+          FI
+        ELIF op = io slice THEN
+          INT am = mode OF instrs[a]; BOOL named = kd (am) = mk ref; INT rm = (named | referent (am) | am);
+          INT nds = dims (rm); INT em = kid (rm, 1); STRING d = row operand (a, nd);
+          # the indexers #
+          INT nix = (nds > 0 | nds | 1);   # (heap rows: LOC rows inside this loop would stay on the stack until the end) #
+          REF [] INT kindof = HEAP [1 : nix] INT; REF [] STRING sub = HEAP [1 : nix] STRING, lo = HEAP [1 : nix] STRING, hi = HEAP [1 : nix] STRING, at = HEAP [1 : nix] STRING;
+          INT qx := b; INT stop = b + c; INT dd := 0; INT ntrims := 0;
+          WHILE qx < stop AND dd < nds DO
+            dd +:= 1;
+            IF extra[qx] = 1 THEN kindof[dd] := 1; sub[dd] := reg (extra[qx + 1]); qx +:= 2
+            ELSE kindof[dd] := 2; ntrims +:= 1;
+                 lo[dd] := (extra[qx + 1] = 0 | d + ".lw[" + w (dd - 1) + "]" | reg (extra[qx + 1]));
+                 hi[dd] := (extra[qx + 2] = 0 | d + ".up[" + w (dd - 1) + "]" | reg (extra[qx + 2]));
+                 at[dd] := (extra[qx + 3] /= 0 | reg (extra[qx + 3]) |: extra[qx] = 3 | d + ".lw[" + w (dd - 1) + "]" | "1");
+                 qx +:= 4
+            FI
+          OD;
+          FOR j TO dd DO
+            IF kindof[j] = 1 THEN line ("  pa_check_index(" + sub[j] + ", " + d + ".lw[" + w (j - 1) + "], " + d + ".up[" + w (j - 1) + "], " + nd + ");")
+            ELSE line ("  pa_check_trim(" + lo[j] + ", " + hi[j] + ", " + d + ".lw[" + w (j - 1) + "], " + d + ".up[" + w (j - 1) + "], " + nd + ");")
+            FI
+          OD;
+          STRING off := d + ".off";
+          FOR j TO dd DO off +:= " + (" + (kindof[j] = 1 | sub[j] | lo[j]) + " - " + d + ".lw[" + w (j - 1) + "]) * " + d + ".st[" + w (j - 1) + "]" OD;
+          IF ntrims = 0 THEN
+            STRING addr = "(" + d + ".data + " + off + ")";
+            IF named THEN def (i, "{ " + addr + ", " + reg (a) + ".env }") ELSE def (i, "*(" + ctype (em) + " *)" + addr) FI
+          ELSE
+            INT tm = (named | referent (m) | m); STRING ct = ctype (tm); STRING dn = temp;
+            line ("  " + ct + " " + dn + "; " + dn + ".data = " + d + ".data; " + dn + ".off = " + off + ";");
+            INT j2 := 0;
+            FOR j TO dd DO
+              IF kindof[j] = 2 THEN
+                line ("  " + dn + ".lw[" + w (j2) + "] = " + at[j] + "; " + dn + ".up[" + w (j2) + "] = " + at[j] + " + (" + hi[j] + ") - (" + lo[j] + "); " + dn + ".st[" + w (j2) + "] = " + d + ".st[" + w (j - 1) + "];");
+                j2 +:= 1
+              FI
+            OD;
+            IF named THEN
+              line ("  " + ct + " *" + dn + "p = (" + ct + " *)pa_heap(sizeof(" + ct + ")); *" + dn + "p = " + dn + ";");
+              def (i, "{ " + dn + "p, " + reg (a) + ".env }")
+            ELSE def (i, dn)
+            FI
+          FI
+        ELIF op = io assign THEN
+          INT rm = referent (m);
+          line ("  pa_check_nil(" + reg (a) + ", " + nd + ", " + q ("assignment to NIL") + ");");
+          IF is void (mode OF instrs[b]) THEN SKIP
+          ELIF wants assign fn (rm) THEN line ("  assign_" + w (cm (rm)) + "(" + reg (a) + ".p, " + reg (b) + ", " + nd + ");")
+          ELSE line ("  *(" + ctype (rm) + " *)" + reg (a) + ".p = " + reg (b) + ";")
+          FI;
+          def (i, reg (a))
+        ELIF op = io identity THEN def (i, "((pa_bool)(" + reg (a) + ".p " + (c = 2 | "!=" | "==") + " " + reg (b) + ".p))")
+        ELIF op = io display THEN
+          INT k = kd (m); STRING ct = ctype (m);
+          IF k = mk struct THEN
+            put ("  " + ct + " " + reg (i) + " = {");
+            FOR j TO b DO put ((j > 1 | ", " | " ") + reg (extra[a + j - 1])) OD;
+            line (" };")
+          ELSE
+            INT nd = dims (m); INT e = kid (m, 1); STRING es = csize (e);
+            IF nd = 1 THEN
+              line ("  pa_row1 " + reg (i) + " = pa_new_row1(" + w (b) + ", " + es + ");");
+              FOR j TO b DO line ("  ((" + ctype (e) + " *)" + reg (i) + ".data)[" + w (j - 1) + "] = " + reg (extra[a + j - 1]) + ";") OD
+            ELIF b = 0 THEN
+              line ("  " + ct + " " + reg (i) + "; init_" + w (cm (m)) + "(&" + reg (i) + ");")
+            ELSE
+              STRING f = reg (extra[a]);
+              line ("  " + ct + " " + reg (i) + "; " + reg (i) + ".lw[0] = 1; " + reg (i) + ".up[0] = " + w (b) + ";");
+              FOR j TO nd - 1 DO line ("  " + reg (i) + ".lw[" + w (j) + "] = " + f + ".lw[" + w (j - 1) + "]; " + reg (i) + ".up[" + w (j) + "] = " + f + ".up[" + w (j - 1) + "];") OD;
+              line ("  { int64_t per = 1;"); FOR j TO nd - 1 DO line ("    per *= pa_elems(" + f + ".lw[" + w (j - 1) + "], " + f + ".up[" + w (j - 1) + "]);") OD;
+              line ("    " + reg (i) + ".off = 0; " + reg (i) + ".data = (char *)pa_heap((size_t)per * " + w (b) + " * " + es + " + 1);");
+              line ("    " + reg (i) + ".st[" + w (nd - 1) + "] = " + es + ";");
+              FOR j FROM nd - 1 BY -1 TO 1 DO line ("    " + reg (i) + ".st[" + w (j - 1) + "] = " + reg (i) + ".st[" + w (j) + "] * pa_elems(" + reg (i) + ".lw[" + w (j) + "], " + reg (i) + ".up[" + w (j) + "]);") OD;
+              FOR j TO b DO
+                STRING ej = reg (extra[a + j - 1]);
+                line ("    pa_linearize(" + reg (i) + ".data + (size_t)" + w (j - 1) + " * per * " + es + ", " + ej + ".data, " + ej + ".off, " + w (nd - 1) + ", " + ej + ".lw, " + ej + ".up, " + ej + ".st, " + es + ");")
+              OD;
+              line ("  }")
+            FI
+          FI
+        ELIF op = io closure THEN IF reg uses[i] > 0 THEN def (i, "{ (pa_code)" + rname (a) + ", (pa_frame *)fp, fp->hdr.env }") FI
+        ELIF op = io call THEN
+          line ("  if (!" + reg (a) + ".fn) pa_fail(" + q ("undefined value") + ", " + nd + ", " + q ("calling an undefined routine") + ");");
+          REF [] INT args = hole args (in); def (i, call expr (a, mode OF instrs[a], args))
+        ELIF op = io hole THEN
+          STRING name = strip sizes (symbols[a]); REF [] INT args = hole args (in);
+          STRING e = inline hole (name, args, m, node OF in);
+          IF e /= "" THEN def (i, e)
+          ELSE STRING s := runtime name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, s + ")")
+          FI
+        ELIF op = io ret THEN
+          IF ret type (r) = "void" THEN line ("  " + release + "return;")
+          ELIF (a = 0 | TRUE | is void (mode OF instrs[a])) THEN line ("  { " + ret type (r) + " res; memset(&res, 0, sizeof res); " + release + "return res; }")
+          ELSE line ("  { " + ret type (r) + " res = " + reg (a) + "; " + release + "return res; }")
+          FI
+        ELIF op = io label THEN
+          line ("L" + w (a) + ": ;");
+          line ("  if (fp->d > " + w (b) + ") { pa_ds_top = fp->marks[" + w (b + 1) + "]; fp->d = " + w (b) + "; }")
+        ELIF op = io br THEN line ("  goto L" + w (a) + ";")
+        ELIF op = io brfalse THEN line ("  if (!" + reg (a) + ") goto L" + w (b) + ";")
+        ELIF op = io brcase THEN
+          put ("  switch (" + reg (a) + ") {");
+          FOR j TO c DO put (" case " + w (j) + ": goto L" + w (extra[b + j - 1]) + ";") OD;
+          line (" default: break; }")
+        ELIF op = io jump THEN line ("  longjmp(" + frame expr (r, a) + "->jb, " + w (b) + ");")
+        ELIF op = io stop THEN line ("  pa_stop();")
+        ELIF op = io lwb OR op = io upb OR op = io elems THEN
+          STRING d = row operand (a, nd); STRING dim = (b = 0 | "1" | reg (b)); INT am = mode OF instrs[a]; INT rm = (kd (am) = mk ref | referent (am) | am);
+          line ("  if (" + dim + " < 1 || " + dim + " > " + w (dims (rm)) + ") pa_fail(" + q ("bounds") + ", " + nd + ", " + q ("dimension outside the row") + ");");
+          def (i, (op = io lwb | d + ".lw[" + dim + " - 1]" |: op = io upb | d + ".up[" + dim + " - 1]" | "pa_elems(" + d + ".lw[" + dim + " - 1], " + d + ".up[" + dim + " - 1])"))
+        ELIF op = io check scope THEN line ("  pa_check_scope(" + scope expr (mode OF instrs[a], reg (a)) + ", " + scope expr (mode OF instrs[b], reg (b)) + ", " + nd + ");")
+        ELIF op = io check yield THEN line ("  pa_check_yield(" + scope expr (mode OF instrs[a], reg (a)) + ", PA_CURENV, " + nd + ");")
+        ELIF op = io spawn THEN
+          REF [] INT args = hole args (in); STRING call := rname (a) + "((pa_frame *)fp"; FOR j TO UPB args DO call +:= ", " + reg (args[j]) OD; call +:= ")";
+          STRING rt = ret type (a);
+          IF rt = "void" THEN line ("  " + task run ("DPAR", nd, w (spawn index[i]), a, call) + ";")
+          ELSE line ("  " + rt + " " + reg (i) + " = " + task run ("DPAR", nd, w (spawn index[i]), a, call) + ";")
+          FI
+        ELIF op = io dpar THEN
+          INT k = kd (m);
+          IF is void (m) THEN SKIP
+          ELIF k = mk struct THEN
+            put ("  " + ctype (m) + " " + reg (i) + " = {"); FOR j TO b DO put ((j > 1 | ", " | " ") + reg (extra[a + j - 1])) OD; line (" };")
+          ELSE
+            INT e = kid (m, 1);
+            line ("  pa_row1 " + reg (i) + " = pa_new_row1(" + w (b) + ", " + csize (e) + ");");
+            FOR j TO b DO line ("  ((" + ctype (e) + " *)" + reg (i) + ".data)[" + w (j - 1) + "] = " + reg (extra[a + j - 1]) + ";") OD
+          FI
+        ELIF op = io dpar for THEN
+          INT e = kid (m, 1); STRING es = csize (e); INT ncap = c - 3;
+          STRING call := rname (a) + "((pa_frame *)fp, control"; FOR j TO ncap DO call +:= ", " + reg (extra[b + 2 + j]) OD; call +:= ")";
+          line ("  pa_row1 " + reg (i) + ";");
+          line ("  { pa_int from = " + reg (extra[b]) + ", by = " + reg (extra[b + 1]) + ", to = " + reg (extra[b + 2]) + ";");
+          line ("    if (by == 0) pa_fail(" + q ("loop step") + ", " + nd + ", " + q ("DPAR FOR with a zero step") + ");");
+          line ("    pa_int count = by > 0 ? (to >= from ? (to - from) / by + 1 : 0) : (to <= from ? (from - to) / (-by) + 1 : 0);");
+          line ("    " + reg (i) + " = pa_new_row1(count, " + es + "); pa_int control = from;");
+          line ("    for (pa_int k = 0; k < count; k++) { int sv = pa_task_path_len; pa_task_push(" + q ("DPAR FOR") + ", " + nd + ", k + 1); ((" + ctype (e) + " *)" + reg (i) + ".data)[k] = " + call + "; pa_task_pop(sv); control += by; }");
+          line ("  }")
+        ELIF op = io async THEN
+          line ("  struct as" + w (i) + " *args" + w (i) + " = (struct as" + w (i) + " *)pa_heap(sizeof(struct as" + w (i) + "));");
+          FOR j TO c DO line ("  args" + w (i) + "->a" + w (j) + " = " + reg (extra[b + j - 1]) + ";") OD;
+          def (i, "pa_new_fut(th" + w (i) + ", (pa_frame *)fp, args" + w (i) + ", PA_CURENV, " + nd + ")")
+        ELIF op = io await THEN
+          line ("  pa_await_run(" + reg (a) + ", " + nd + ");");
+          IF NOT is void (m) THEN def (i, "*(" + rtype (i) + " *)" + reg (a) + "->value") FI
+        ELIF op = io snapshot THEN
+          line ("  pa_check_nil(" + reg (a) + ", " + nd + ", " + q ("SNAPSHOT of NIL") + ");");
+          STRING v = "*(" + rtype (i) + " *)" + reg (a) + ".p";
+          def (i, (flat (m) | v | "copy_" + w (cm (m)) + "(" + v + ")"))
+        ELIF op = io par THEN
+          FOR j TO b DO INT rr = extra[a + j - 1]; line ("  " + task run ("PAR", nd, w (j), rr, rname (rr) + "((pa_frame *)fp)") + ";") OD
+        ELIF op = io assert THEN line ("  if (!" + reg (a) + ") pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + ");")
+        ELIF op = io fail THEN line ("  pa_fail(" + q ("implementation") + ", " + nd + ", " + q ("fail") + ");")
+        ELIF op = io format THEN def (i, "0")
+        ELIF op = io enter THEN
+          line ("  fp->d++; fp->marks[fp->d] = pa_ds_top; fp->envs[fp->d] = ++pa_env_counter;");
+          FOR s FROM a TO a + b - 1 DO
+            IF s >= 1 AND s <= nslots OF rt THEN
+              line ("  memset(&fp->s" + w (s) + ", 0, sizeof fp->s" + w (s) + ");");
+              STRING st = init stmt (slot type (r, s), "&fp->s" + w (s)); IF st /= "" THEN line ("  " + st) FI
+            FI
+          OD
+        ELIF op = io leave THEN line ("  pa_ds_top = fp->marks[fp->d]; fp->d--;")
+        ELIF op = io loop test THEN def (i, "((pa_bool)(" + reg (b) + " > 0 ? " + reg (a) + " <= " + reg (c) + " : " + reg (b) + " < 0 ? " + reg (a) + " >= " + reg (c) + " : 1))")
+        ELIF op = io loop step THEN
+          def (i, "((" + reg (b) + " > 0 && " + reg (a) + " > INT64_MAX - " + reg (b) + ") ? " + reg (a) + " : (" + reg (b) + " < 0 && " + reg (a) + " < INT64_MIN - " + reg (b) + ") ? " + reg (a) + " : " + reg (a) + " + " + reg (b) + ")")
+        ELIF op = io loop more THEN
+          STRING fits = "(" + reg (b) + " > 0 ? " + reg (a) + " <= INT64_MAX - " + reg (b) + " : " + reg (b) + " < 0 ? " + reg (a) + " >= INT64_MIN - " + reg (b) + " : 1)";
+          IF c = 0 THEN def (i, "((pa_bool)" + fits + ")")
+          ELSE def (i, "((pa_bool)(" + fits + " && (" + reg (b) + " > 0 ? " + reg (a) + " <= (pa_int)((uint64_t)" + reg (c) + " - (uint64_t)" + reg (b) + ") : " + reg (b) + " < 0 ? " + reg (a) + " >= (pa_int)((uint64_t)" + reg (c) + " - (uint64_t)" + reg (b) + ") : 1)))")
+          FI
+        ELIF op = io conforms THEN
+          INT am = mode OF instrs[a];
+          PROC def bool = (STRING e) VOID: line ("  pa_bool " + reg (i) + " = " + e + ";");   # (the instruction's mode is the alternative's) #
+          IF kd (am) /= mk union THEN def bool ((equivalent (t, deflex (t, am), deflex (t, m)) | "1" | "0"))
+          ELIF kd (m) = mk union THEN
+            STRING s := "((pa_bool)(0";
+            FOR j TO nkids (m) DO INT tj = constituent (am, kid (m, j)); IF tj > 0 THEN s +:= " || " + reg (a) + ".tag == " + w (tj) FI OD;
+            def bool (s + "))")
+          ELSE def bool ("((pa_bool)(" + reg (a) + ".tag == " + w (constituent (am, m)) + "))")
+          FI
+        ELIF op = io unwrap THEN
+          INT am = mode OF instrs[a];
+          IF kd (am) /= mk union THEN IF NOT is void (m) THEN def (i, reg (a)) FI
+          ELIF kd (m) = mk union THEN
+            STRING ct = ctype (m);
+            line ("  " + ct + " " + reg (i) + "; memset(&" + reg (i) + ", 0, sizeof " + reg (i) + ");");
+            put ("  switch (" + reg (a) + ".tag) {");
+            FOR j TO nkids (am) DO
+              INT cj = kid (am, j); INT tj = constituent (m, cj);
+              IF tj > 0 THEN put (" case " + w (j) + ": " + reg (i) + ".tag = " + w (tj) + ";" + (is void (cj) | "" | " " + reg (i) + ".u.a" + w (tj) + " = " + reg (a) + ".u.a" + w (j) + ";") + " break;") FI
+            OD;
+            line (" default: break; }")
+          ELSE INT tj = constituent (am, m); IF NOT is void (m) THEN def (i, reg (a) + ".u.a" + w (tj)) FI
+          FI
+        ELSE line ("  pa_fail(" + q ("implementation") + ", " + nd + ", " + q ("unknown instruction") + ");")
+        FI
+      OD;
+      IF ret type (r) = "void" THEN line ("  " + release + "return;") ELSE line ("  { " + ret type (r) + " res; memset(&res, 0, sizeof res); " + release + "return res; }") FI;
+      line ("}"); line ("")
+     FI
+    OD;
+
+    # ---- the program: modules first, their frames stay as the globals ---- #
+    INT main r = main OF u;
+    IF runtime unit THEN
+      line ("/* ---- the runtime core: initialisation and exports ---- */");
+      line ("void pa68rt_init(void) {");
+      STRING link := "NULL";
+      FOR r TO nr DO IF kind OF routines[r] = rk module THEN line ("  " + rname (r) + "(" + link + ");"); link := "(pa_frame *)&g" + w (r) FI OD;
+      line ("  " + rname (main r) + "(" + link + ");"); line ("}");
+      FOR r TO nr DO
+        ROUTINE rt = routines[r];
+        IF kind OF rt = rk routine AND parent OF rt = main r AND sym OF rt > 0 THEN
+          STRING name = export name (sym OF rt);
+          IF name /= "" THEN
+            put (ret type (r) + " pa68rt_" + name + "(");
+            FOR i TO nparams OF rt DO put ((i > 1 | ", " | "") + param type (r, i) + " p" + w (i)) OD;
+            IF nparams OF rt = 0 THEN put ("void") FI;
+            put (") { " + (ret type (r) = "void" | "" | "return ") + rname (r) + "((pa_frame *)&g" + w (main r));
+            FOR i TO nparams OF rt DO put (", p" + w (i)) OD;
+            line ("); }")
+          FI
+        FI
+      OD
+    ELSE
+      line ("int main(void) {");
+      line ("  pa_init(); pa68rt_init();");
+      line ("  if (setjmp(pa_stop_jb) == 0) {");
+      STRING link := "NULL";
+      FOR r TO nr DO IF kind OF routines[r] = rk module THEN line ("    " + rname (r) + "(" + link + ");"); link := "(pa_frame *)&g" + w (r) FI OD;
+      line ("    " + rname (main r) + "(" + link + ");");
+      line ("  }");
+      line ("  pa68_sys_flush(1); return pa_status;"); line ("}")
+    FI;
+    REF [] CHAR out = HEAP [1 : bn] CHAR; FOR i TO bn DO out[i] := buf[i] OD; out
+  END;
+
+  SKIP
+FED

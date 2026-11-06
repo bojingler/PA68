@@ -1,0 +1,15 @@
+[package]
+name = "pa68sys"
+version = "0.1.0"
+edition = "2021"
+description = "PA/68 system layer: the hardware- and OS-level part of the runtime (Foundation 3.8)"
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+debug = 1

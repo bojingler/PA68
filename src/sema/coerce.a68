@@ -277,21 +277,25 @@ DEF
     # a balance in a position without a required mode (RR 3.2.1.e): the mode is one that some alternative
       reaches with the strength of the position and every other alternative reaches strongly #
     PROC resolve balance = (INT n, INT a, INT s) INT:
-      BEGIN [1 : 256] INT leaves; INT nl := 0;
+      BEGIN REF [] INT leaves := HEAP [1 : 64] INT; INT nl := 0;   # (growing: displays may have any number of elements) #
             PROC collect = (INT b) VOID:
               BEGIN INT d = bal of (b);
                     FOR q FROM bal first[d] TO bal first[d] + bal count[d] - 1 DO
                       INT alt = bal alts[q]; INT am = apriori[alt];
-                      IF is balance (am) THEN collect (am) ELSE (nl < 256 | leaves[nl +:= 1] := alt) FI
+                      IF is balance (am) THEN collect (am)
+                      ELSE IF nl = UPB leaves THEN REF [] INT bigger = HEAP [1 : 2 * nl] INT; FOR i TO nl DO bigger[i] := leaves[i] OD; leaves := bigger FI;
+                           leaves[nl +:= 1] := alt
+                      FI
                     OD
               END;
             collect (a);
             # the candidates: what each alternative reaches by deproceduring and dereferencing #
-            [1 : 512] INT cands; INT nc := 0;
+            REF [] INT cands := HEAP [1 : 2 * nl + 8] INT; INT nc := 0;
             FOR i TO nl DO
               INT am := apriori[leaves[i]]; BOOL more := am > 0;
               WHILE more DO
-                (nc < 512 | cands[nc +:= 1] := am);
+                IF nc = UPB cands THEN REF [] INT bigger = HEAP [1 : 2 * nc] INT; FOR i TO nc DO bigger[i] := cands[i] OD; cands := bigger FI;
+                cands[nc +:= 1] := am;
                 INT k = kind (am);
                 IF k = mk proc AND proc params (am) = 0 THEN am := proc result (am)
                 ELIF k = mk ref AND s >= meek THEN am := referent (am)
@@ -806,10 +810,14 @@ DEF
             # alternatives: each part is a serial (conditional/out), a serial of alternatives (case),
               or a serial of conformity alternatives; nested choices (ELIF, OUSE) are parts too #
             INT part := next OF nodes[enquiry]; INT nalts := 0;
-            [1 : 256] INT alts;
+            REF [] INT alts := HEAP [1 : 64] INT;
+            PROC add alt = (INT a) VOID:
+              BEGIN IF nalts = UPB alts THEN REF [] INT bigger = HEAP [1 : 2 * nalts] INT; FOR i TO nalts DO bigger[i] := alts[i] OD; alts := bigger FI;
+                    alts[nalts +:= 1] := a
+              END;
             WHILE part /= 0 DO
               INT pk = kind OF nodes[part];
-              IF pk = nk choice THEN (nalts < 256 | alts[nalts +:= 1] := part)
+              IF pk = nk choice THEN add alt (part)
               ELIF pk = nk serial THEN
                 IF (first OF nodes[part] /= 0 | kind OF nodes[first OF nodes[part]] = nk conf alt | FALSE) THEN
                   INT alt := first OF nodes[part];
@@ -820,11 +828,11 @@ DEF
                         error (alt, "E-MODE-132", sp (am) + " is not a constituent of " + sp (um))
                       FI
                     FI;
-                    (nalts < 256 | alts[nalts +:= 1] := next OF nodes[declarer]); alt := next OF nodes[alt]
+                    add alt (next OF nodes[declarer]); alt := next OF nodes[alt]
                   OD
                 ELIF has bit (aux OF nodes[part], serial commas) AND which = choice case THEN
-                  INT alt := first OF nodes[part]; WHILE alt /= 0 DO (nalts < 256 | alts[nalts +:= 1] := alt); alt := next OF nodes[alt] OD
-                ELSE (nalts < 256 | alts[nalts +:= 1] := part)
+                  INT alt := first OF nodes[part]; WHILE alt /= 0 DO add alt (alt); alt := next OF nodes[alt] OD
+                ELSE add alt (part)
                 FI
               FI;
               part := next OF nodes[part]

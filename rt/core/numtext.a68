@@ -1,0 +1,107 @@
+# NUMTEXT - numbers and their texts: denotation values (RR 8.1) and the Report's conversions
+  whole, fixed and float with subfixed and standardize (RR 10.3.2.1), on the host's LONG INT and
+  LONG REAL.  Shared by the reference engine, the C backend (denotations) and the runtime core
+  (which the C backend compiles): nothing here depends on the engine's value model, and no
+  Report transput is used. #
+
+MODULE NUMTEXT =
+DEF
+  # ---- denotations ---- #
+  PUB PROC int of text = (STRING s) LONG INT:
+    BEGIN LONG INT v := LENG 0; INT radix := 10; INT i := LWB s;
+          # radix denotations: 2r101, 16rff #
+          INT rpos := 0; FOR q FROM LWB s TO UPB s DO IF s[q] = "r" THEN rpos := q FI OD;
+          IF rpos > 0 THEN INT r := 0; FOR q FROM LWB s TO rpos - 1 DO IF s[q] >= "0" AND s[q] <= "9" THEN r := r * 10 + (ABS s[q] - ABS "0") FI OD; radix := r; i := rpos + 1 FI;
+          FOR q FROM i TO UPB s DO
+            CHAR c = s[q];
+            IF c >= "0" AND c <= "9" THEN v := v * LENG radix + LENG (ABS c - ABS "0")
+            ELIF c >= "a" AND c <= "f" THEN v := v * LENG radix + LENG (ABS c - ABS "a" + 10)
+            ELIF c >= "A" AND c <= "F" THEN v := v * LENG radix + LENG (ABS c - ABS "A" + 10)
+            FI
+          OD;
+          v
+    END;
+  PUB PROC real of text = (STRING s) LONG REAL:
+    BEGIN LONG REAL mant := LONG 0.0; INT exp := 0; INT scale := 0; BOOL in fraction := FALSE; BOOL in exp := FALSE; BOOL exp neg := FALSE;
+          FOR q FROM LWB s TO UPB s DO
+            CHAR c = s[q];
+            IF in exp THEN
+              IF c = "-" THEN exp neg := TRUE ELIF c >= "0" AND c <= "9" THEN exp := exp * 10 + (ABS c - ABS "0") FI
+            ELIF c = "." THEN in fraction := TRUE
+            ELIF c = "e" OR c = "E" OR c = "\" THEN in exp := TRUE
+            ELIF c >= "0" AND c <= "9" THEN mant := mant * LONG 10.0 + LENG (ABS c - ABS "0"); IF in fraction THEN scale +:= 1 FI
+            FI
+          OD;
+          INT e = (exp neg | -exp | exp) - scale;
+          mant * tenpow (e)
+    END;
+  PUB PROC tenpow = (INT n) LONG REAL:
+    BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 10.0 OD ELSE TO -n DO r /:= LONG 10.0 OD FI; r END;
+
+  # ---- the Report's conversions (RR 10.3.2.1) ---- #
+  PUB PROC digits of = (LONG INT x) STRING:   # the decimal digits of ABS x #
+    BEGIN LONG INT v := ABS x; STRING s := "";
+          IF v = LENG 0 THEN "0"
+          ELSE WHILE v > LENG 0 DO s := REPR (ABS "0" + SHORTEN (v MOD LENG 10)) + s; v := v OVER LENG 10 OD; s
+          FI
+    END;
+  # whole (RR 10.3.2.1.b): width > 0 gives a sign always, width < 0 only for negative values,
+    width = 0 the shortest form; right-justified in ABS width, errorchar when it does not fit #
+  PUB PROC pad left = (STRING s, INT width) STRING:
+    IF width = 0 THEN s
+    ELSE INT w = ABS width; IF UPB s - LWB s + 1 > w THEN w * "*" ELSE (w - (UPB s - LWB s + 1)) * " " + s FI
+    FI;
+  PUB PROC whole int = (LONG INT x, INT width) STRING:
+    pad left ((x < LENG 0 | "-" |: width > 0 | "+" | "") + digits of (x), width);
+  # subfixed (RR 10.3.2.1.f): a rounded decimal representation of a positive number with 'after' digits #
+  PROC subfixed = (LONG REAL x, INT width, INT after) STRING:
+    BEGIN STRING s := ""; INT before := 0; LONG REAL y := x + LONG 0.5 * tenpow (-after);
+          WHILE y >= tenpow (before) DO before +:= 1 OD;
+          y := y / tenpow (before);
+          PROC choosedig = CHAR: BEGIN INT c := SHORTEN ENTIER (y *:= LONG 10.0); IF c > 9 THEN c := 9 FI; y -:= LENG c; REPR (ABS "0" + c) END;
+          TO before DO s +:= choosedig OD;
+          IF after > 0 THEN s +:= "." FI;
+          TO after DO s +:= choosedig OD;
+          (UPB s > width | width * "*" | s)
+    END;
+  # fixed (RR 10.3.2.1.c) #
+  PUB PROC fixed real = (LONG REAL x, INT width, INT after) STRING:
+    BEGIN INT length := ABS width - (x < LONG 0.0 OR width > 0 | 1 | 0);
+          IF after >= 0 AND (length > after OR width = 0) THEN
+            LONG REAL y = ABS x;
+            IF width = 0 THEN
+              length := (after = 0 | 1 | 0);
+              WHILE y + LONG 0.5 * tenpow (-after) >= tenpow (length) DO length +:= 1 OD;
+              length +:= (after = 0 | 0 | after + 1)
+            FI;
+            STRING s := subfixed (y, length, after);
+            IF NOT has star (s) THEN
+              IF length > UPB s AND y < LONG 1.0 THEN s := "0" + s FI;
+              s := (x < LONG 0.0 | "-" |: width > 0 | "+" | "") + s;
+              IF width /= 0 THEN s := (ABS width - UPB s) * " " + s FI;
+              s
+            ELIF after > 0 THEN fixed real (x, width, after - 1)
+            ELSE ABS width * "*"
+            FI
+          ELSE ABS width * "*"
+          FI
+    END;
+  PROC has star = (STRING s) BOOL: BEGIN BOOL b := FALSE; FOR q FROM LWB s TO UPB s DO IF s[q] = "*" THEN b := TRUE FI OD; b END;
+  # float (RR 10.3.2.1.d) with standardize (g) #
+  PUB PROC float real = (LONG REAL x, INT width, INT after, INT exp) STRING:
+    BEGIN INT before = ABS width - ABS exp - (after /= 0 | after + 1 | 0) - 2;
+          IF SIGN before + SIGN after > 0 THEN
+            LONG REAL y := ABS x; INT p := 0;
+            LONG REAL g = tenpow (before); LONG REAL h = g * LONG 0.1;
+            WHILE y >= g DO y *:= LONG 0.1; p +:= 1 OD;
+            IF y /= LONG 0.0 THEN WHILE y < h DO y *:= LONG 10.0; p -:= 1 OD FI;
+            IF y + LONG 0.5 * tenpow (-after) >= g THEN y := h; p +:= 1 FI;
+            STRING s := fixed real ((x < LONG 0.0 | -y | y), SIGN width * (ABS width - ABS exp - 1), after) + "e" + whole int (LENG p, exp);
+            IF exp = 0 OR has star (s) THEN float real (x, width, (after /= 0 | after - 1 | 0), (exp > 0 | exp + 1 | exp - 1))
+            ELSE s
+            FI
+          ELSE ABS width * "*"
+          FI
+    END;
+  SKIP
+FED

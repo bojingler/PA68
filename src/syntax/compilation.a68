@@ -17,11 +17,12 @@ DEF
                              FLEX [1 : 0] NODE nodes,
                              FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
-  # the unit a (global) token belongs to #
-  PUB PROC unit of token = (PROGRAM p, INT tok) INT:
+  # the unit a (global) token belongs to; takes the units row, never the program (ga68 copies a
+    value parameter whole, and this is called per node) #
+  PUB PROC unit of token = ([] UNIT units, INT tok) INT:
     BEGIN INT found := 0;
-          FOR u TO UPB units OF p WHILE found = 0 DO
-            UNIT un = (units OF p)[u];
+          FOR u FROM LWB units TO UPB units WHILE found = 0 DO
+            UNIT un = units[u];
             IF tok > token base OF un AND tok <= token base OF un + token count OF un THEN found := u FI
           OD;
           found
@@ -118,7 +119,7 @@ DEF
 
   # write diagnostics in the observability form, naming the unit's file #
   PUB PROC format diagnostic = (PROGRAM p, DIAGNOSTIC d) STRING:
-    BEGIN INT u = unit of token (p, tok OF d);
+    BEGIN INT u = unit of token (units OF p, tok OF d);
           (u > 0 | name OF (units OF p)[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
           + (severity OF d = severity error | "error " | "warning ") + code OF d + ": " + message OF d
     END;

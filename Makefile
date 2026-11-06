@@ -3,6 +3,8 @@
 #   make              build stage 0 into $(O) (default ../build)
 #   make check        run the test suites against stage 0
 #   make check-self-run   the interpreted compiler against the compiled one (minutes)
+#   make stage1       the compiler built by itself through the C backend (into $(O)/stage1)
+#   make check-fixpoint   stage 1 compiles the compiler again; the C texts must agree
 #   make O=/dir       choose another build directory
 #
 .RECIPEPREFIX := >
@@ -11,19 +13,20 @@ SHELL := /bin/bash
 GA68      ?= ga68
 GA68FLAGS ?= -fstropping=upper -std=gnu68 -O1 -g -fcheck=all
 O         ?= $(abspath $(CURDIR)/../build)
+override O := $(abspath $(O))
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
 S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
-BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope effects ir lower values interp
-PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run
+BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope effects ir lower numtext values interp cheader cgen
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68c
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
-vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/driver
+vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 check check-lex check-self check-self-run clean
-all: stage0
+.PHONY: all stage0 runtime check check-lex check-self check-self-run clean
+all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
 $(S0):
@@ -61,10 +64,14 @@ $(S0)/pa68effects.o: $(S0)/effects.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $
 $(S0)/ir.o: $(SEMA_DEPS)
 $(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68ir.o: $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o
-$(S0)/interp.o: $(S0)/values.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/numtext.o:
+$(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o
+$(S0)/cheader.o:
+$(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/cheader.o
+$(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 FRONT_OBJS := $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68run.o: $(S0)/interp.o $(S0)/values.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68run.o: $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68c.o: $(S0)/cgen.o $(S0)/cheader.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -86,10 +93,61 @@ $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/coerce.o $(S0)/iden
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68run: $(S0)/pa68run.o $(S0)/interp.o $(S0)/values.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68run: $(S0)/pa68run.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/cheader.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 
-check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self
+# ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
+RT          := $(O)/rt
+CARGO       ?= cargo
+CC          ?= gcc
+PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv
+RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude rt/core/numtext.a68
+runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(S0)/pa68cc $(S0)/pa68crun
+$(RT):
+> mkdir -p $@
+$(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs | $(RT)
+> cd rt/sys && $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
+> cp $(RT)/sys/release/libpa68sys.a $@
+$(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
+> $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68
+$(RT)/libpa68rt.a: $(RT)/rtcore.c
+> $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
+> ar rcs $@ $(RT)/rtcore.o
+# ---- stage 1: the compiler compiled by itself through the C backend; the fixpoint check compiles the
+#      compiler once more with stage 1 and compares the C texts (the First Outcome's criterion) ----
+S1          := $(O)/stage1
+ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
+               src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 rt/core/numtext.a68 \
+               src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68
+ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
+STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
+.PHONY: stage1 check-fixpoint
+stage1: $(addprefix $(S1)/,$(STAGE1_PROGRAMS))
+$(S1):
+> mkdir -p $@
+$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1)
+> $(S0)/pa68cc $(ALL_PRELUDES) $< -o $@
+check-fixpoint: $(S1)/pa68c
+> $(S1)/pa68c $(ALL_PRELUDES) -o $(S1)/pa68c.stage2.c src/driver/pa68c.a68
+> cmp $(S1)/pa68c.c $(S1)/pa68c.stage2.c && echo "fixpoint: stage 1 and stage 2 emit the same C for the compiler"
+
+# the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
+$(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)
+> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+> chmod +x $@
+$(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
+> sed -e 's|@S0@|$(S0)|g' $< > $@
+> chmod +x $@
+
+check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c
+
+# the C backend as an engine over the execute corpora (differential against the reference engine's expectations)
+check-c: runtime
+> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 --jobs 32 --timeout 300
 
 # self-application: the compiler's own sources through its front end, the interpreted parser
 check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse

@@ -94,7 +94,9 @@ DEF
       BEGIN INT r = routine of node[bn]; INT slot = q - cap first[bn] + (body kind[bn] = body dpar for | 2 | 1);
             emit (io ld, (cap rule[q] = cap deref | referent (dm) | dm), depth to (r), slot, 0, n)
       END;
+    PROC siblings = (INT first) INT: BEGIN INT n := 0; INT c := first; WHILE c /= 0 DO n +:= 1; c := next OF nodes[c] OD; n END;
     INT skip deref at := 0;   # a C2-captured identifier is a value inside the body: its first dereference is already done #
+    INT keep name at := 0;    # a bounds enquiry takes the name itself: its last dereference would copy the whole row #
     # the value of declaration d applied at node n #
     PROC load decl = (INT n, INT d, INT mode) INT:
       BEGIN INT bn := 0; INT q = capture of ((body kind[n] /= 0 | n | body of node[n]), d, bn);
@@ -112,6 +114,7 @@ DEF
     PROC coerce = (INT n, INT v) INT:
       BEGIN INT i := step first[n]; INT stop = step first[n] + step count[n]; INT val := v; INT vm := apriori[n];
             BOOL skip deref := skip deref at = n; skip deref at := 0;
+            BOOL keep name := keep name at = n; keep name at := 0;
             IF skip deref AND i < stop THEN IF steps[i] = cs deref THEN vm := referent (vm); i +:= 1 FI FI;
             WHILE i < stop DO
               INT s = steps[i];
@@ -120,7 +123,9 @@ DEF
               INT rm = (i + 1 >= stop | mode of unit[n] | 0);   # the last step yields the node's mode #
               IF val = 0 THEN SKIP
               ELIF s = cs deproc THEN vm := (rm /= 0 | rm | proc result (vm)); val := emit (io deproc, vm, val, 0, 0, n); check yield (n, val)
-              ELIF s = cs deref THEN vm := (rm /= 0 | rm | referent (vm)); val := emit (io deref, vm, val, 0, 0, n)
+              ELIF s = cs deref THEN
+                vm := (rm /= 0 | rm | referent (vm));
+                IF keep name AND i + 1 >= stop THEN SKIP ELSE val := emit (io deref, vm, val, 0, 0, n) FI
               ELIF s = cs unite THEN vm := target; val := emit (io unite, vm, val, 0, 0, n)
               ELIF s = cs widen THEN vm := target; val := emit (io widen, vm, val, 0, 0, n)
               ELIF s = cs row THEN vm := target; val := emit (io rowed, vm, val, 0, 0, n)
@@ -140,7 +145,11 @@ DEF
       IF declarer = 0 THEN first := 0; count := 0
       ELIF bounds count[declarer] > 0 THEN first := bounds first[declarer]; count := bounds count[declarer]
       ELSE # collect the bound values first (they are units), then the list #
-           [1 : 64] INT vals; INT nv := 0;
+           REF [] INT vals := HEAP [1 : 64] INT; INT nv := 0;
+           PROC add val = (INT v) VOID:
+             BEGIN IF nv = UPB vals THEN REF [] INT bigger = HEAP [1 : 2 * nv] INT; FOR q TO nv DO bigger[q] := vals[q] OD; vals := bigger FI;
+                   vals[nv +:= 1] := v
+             END;
            PROC collect = (INT dn) VOID:
              IF dn /= 0 THEN
                INT k = kind OF nodes[dn];
@@ -150,7 +159,7 @@ DEF
                    IF kind OF nodes[ch] = nk d bound THEN
                      INT lo = first OF nodes[ch]; INT hi = next OF nodes[lo];
                      INT lv = (kind OF nodes[lo] = nk omitted | 0 | unit (lo)); INT hv = (kind OF nodes[hi] = nk omitted | 0 | unit (hi));
-                     IF nv < 63 THEN vals[nv +:= 1] := lv; vals[nv +:= 1] := hv FI
+                     add val (lv); add val (hv)
                    ELSE collect (ch)
                    FI;
                    ch := next OF nodes[ch]
@@ -245,8 +254,8 @@ DEF
     PROC jump unit = (INT n, INT d) INT:
       IF kind (mode of unit[n]) = mk proc THEN
         # the routine whose unit is the jump #
-        INT r = (routine of node[n] /= 0 | routine of node[n] | define routine (rk routine, 0, n, mode of unit[n]));
-        emit (io closure, mode of unit[n], r, 0, 0, n)
+        INT r = (routine of node[n] /= 0 | routine of node[n] | define routine (rk routine, 0, n, own routine mode (n)));
+        emit (io closure, own routine mode (n), r, 0, 0, n)
       ELSE jump to (n, d); 0
       FI;
     PROC jump to = (INT n, INT d) VOID:
@@ -295,8 +304,8 @@ DEF
       BEGIN NODE nd = nodes[n]; INT prim = first OF nd; INT m = apriori[n];
             IF apply kind[n] = 1 THEN
               # arguments first, then the routine (RR 5.4.3.2: collateral) #
-              [1 : 64] INT vals; INT nv := 0; INT c := next OF nodes[prim];
-              WHILE c /= 0 DO IF nv < 64 THEN vals[nv +:= 1] := unit (c) FI; c := next OF nodes[c] OD;
+              [1 : siblings (next OF nodes[prim])] INT vals; INT nv := 0; INT c := next OF nodes[prim];
+              WHILE c /= 0 DO vals[nv +:= 1] := unit (c); c := next OF nodes[c] OD;
               INT hole = (kind OF nodes[prim] = nk identifier | hole of decl (binding[prim]) | 0);
               INT v := 0;
               IF hole /= 0 THEN
@@ -332,8 +341,16 @@ DEF
     PROC formula = (INT n) INT:
       BEGIN NODE nd = nodes[n]; INT m = apriori[n]; INT l = first OF nd; BOOL dyadic = kind OF nd = nk dyadic;
             INT r = (dyadic | next OF nodes[l] | 0);
-            INT lv = unit (l); INT rv = (dyadic | unit (r) | 0);
             INT d = operator of[n]; INT v := 0;
+            # the built-in bounds enquiries take a name as it is: dereferencing would copy the whole row #
+            IF d < 0 THEN
+              STRING op0 = (sym OF nd > 0 | symbols[sym OF nd] | "");
+              IF op0 = "LWB" OR op0 = "UPB" OR op0 = "ELEMS" THEN
+                INT rowop = (dyadic | r | l);
+                IF kind (apriori[rowop]) = mk ref THEN keep name at := rowop FI
+              FI
+            FI;
+            INT lv = unit (l); INT rv = (dyadic | unit (r) | 0);
             IF lv = 0 OR (dyadic AND rv = 0) THEN v := emit (io skip, m, 0, 0, 0, n)   # an operand that never yields (a jump) #
             ELIF d < 0 THEN
               INT tkind = kind OF toks[tok OF nd]; STRING op = (sym OF nd > 0 | symbols[sym OF nd] | "");
@@ -360,7 +377,10 @@ DEF
       BEGIN INT k = kind OF nodes[e]; INT nx = next OF nodes[e];
             k /= nk declaration group AND k /= nk label AND k /= nk completer AND (nx = 0 | TRUE | kind OF nodes[nx] = nk completer)
       END;
-    PROC serial = (INT n) INT:
+    PROC serial = (INT n) INT: serial clause (n, TRUE);
+    # close = FALSE leaves the clause's environ open: the WHILE part's range encloses the DO part (RR 3.5.1),
+      so the loop closes it after the body #
+    PROC serial clause = (INT n, BOOL close) INT:
       BEGIN NODE nd = nodes[n]; INT m = mode of unit[n]; BOOL local = env local flag[n];
             BOOL yields value = m /= 0 AND kind (m) /= mk void;
             # several yields need a temporary and an end label #
@@ -385,7 +405,7 @@ DEF
               e := next OF nodes[e]
             OD;
             IF multi THEN VOID (emit (io label, 0, lend, env depth, 0, n)); IF tmp /= 0 THEN result := emit (io ld, m, 0, tmp, 0, n) FI FI;
-            IF local THEN env depth -:= 1; VOID (emit (io leave, 0, 0, 0, 0, n)) FI;
+            IF local AND close THEN env depth -:= 1; VOID (emit (io leave, 0, 0, 0, 0, n)) FI;
             IF (checks[n] OVER chk clause) MOD 2 = 1 AND result /= 0 THEN VOID (emit (io check yield, 0, result, 0, 0, n)) FI;
             result
       END;
@@ -396,6 +416,10 @@ DEF
               NODE dn = nodes[d]; INT k = kind OF dn; INT di = decl of node[d];
               IF k = nk identity decl OR k = nk op decl THEN
                 INT u = first OF dn; INT v = unit (u);
+                # a routine text ascribed to an identifier carries its name (the C backend exports runtime routines by it) #
+                IF k = nk identity decl AND kind OF nodes[u] = nk routine text THEN
+                  IF (routine of node[u] > 0 | sym OF routines[routine of node[u]] = 0 | FALSE) THEN sym OF routines[routine of node[u]] := sym OF nodes[d] FI
+                FI;
                 IF di > 0 THEN INT slot = declare slot (di); IF v /= 0 THEN VOID (emit (io st, 0, 0, slot, v, d)) FI FI
               ELIF k = nk variable decl THEN
                 INT u = first OF dn; INT declarer = next OF nodes[u];
@@ -469,23 +493,23 @@ DEF
     PROC collateral = (INT n) INT:
       BEGIN NODE nd = nodes[n]; INT coll = aux OF nd; INT m = mode of unit[n];
             IF coll = coll par THEN
-              [1 : 64] INT rs; INT nrs := 0; INT c := first OF nd;
-              WHILE c /= 0 DO IF nrs < 64 THEN rs[nrs +:= 1] := define routine (rk par unit, 0, c, void mode) FI; c := next OF nodes[c] OD;
+              [1 : siblings (first OF nd)] INT rs; INT nrs := 0; INT c := first OF nd;
+              WHILE c /= 0 DO rs[nrs +:= 1] := define routine (rk par unit, 0, c, void mode); c := next OF nodes[c] OD;
               INT f = nx + 1; FOR q TO nrs DO VOID (push extra (rs[q])) OD;
               VOID (emit (io par, 0, f, nrs, 0, n)); 0
             ELIF coll = coll dpar THEN
-              [1 : 64] INT tasks; INT nt := 0; INT c := first OF nd;
+              [1 : siblings (first OF nd)] INT tasks; INT nt := 0; INT c := first OF nd;
               WHILE c /= 0 DO
                 INT r = body routine (c, rk dpar unit, 0); INT f := 0, cnt := 0; capture args (c, f, cnt);
-                IF nt < 64 THEN tasks[nt +:= 1] := emit (io spawn, 0, r, f, cnt, c) FI;
+                tasks[nt +:= 1] := emit (io spawn, 0, r, f, cnt, c);
                 c := next OF nodes[c]
               OD;
               INT f = nx + 1; FOR q TO nt DO VOID (push extra (tasks[q])) OD;
               emit (io dpar, m, f, nt, 0, n)
             ELIF m = 0 OR kind (m) = mk void THEN
               INT c := first OF nd; WHILE c /= 0 DO VOID (unit (c)); c := next OF nodes[c] OD; 0
-            ELSE [1 : 256] INT vals; INT nv := 0; INT c := first OF nd;
-                 WHILE c /= 0 DO INT v = unit (c); IF nv < 256 THEN vals[nv +:= 1] := v FI; c := next OF nodes[c] OD;
+            ELSE [1 : siblings (first OF nd)] INT vals; INT nv := 0; INT c := first OF nd;
+                 WHILE c /= 0 DO INT v = unit (c); vals[nv +:= 1] := v; c := next OF nodes[c] OD;
                  INT f = nx + 1; FOR q TO nv DO VOID (push extra (vals[q])) OD;
                  emit (io display, m, f, nv, 0, n)
             FI
@@ -518,8 +542,10 @@ DEF
                 INT iv = emit (io ld, int mode, 0, islot, 0, n); INT bvv = emit (io ld, int mode, 0, bslot, 0, n); INT tvv = emit (io ld, int mode, 0, tslot, 0, n);
                 INT ok = emit (io loop test, bool mode, iv, bvv, tvv, n); VOID (emit (io brfalse, 0, ok, lend, 0, n))
               FI;
-              IF kind OF nodes[wh] /= nk omitted THEN INT wv = serial (wh); IF wv /= 0 THEN VOID (emit (io brfalse, 0, wv, lend, 0, wh)) FI FI;
+              BOOL wh open = (kind OF nodes[wh] /= nk omitted | env local flag[wh] | FALSE);
+              IF kind OF nodes[wh] /= nk omitted THEN INT wv = serial clause (wh, FALSE); IF wv /= 0 THEN VOID (emit (io brfalse, 0, wv, lend, 0, wh)) FI FI;
               VOID (serial (body));
+              IF wh open THEN env depth -:= 1; VOID (emit (io leave, 0, 0, 0, 0, wh)) FI;
               INT iv2 = emit (io ld, int mode, 0, islot, 0, n); INT bv2 = emit (io ld, int mode, 0, bslot, 0, n);
               INT tv2 = (tv /= 0 | emit (io ld, int mode, 0, tslot, 0, n) | 0);
               INT more = emit (io loop more, bool mode, iv2, bv2, tv2, n); VOID (emit (io brfalse, 0, more, lend, 0, n));
@@ -529,9 +555,11 @@ DEF
       END;
 
     # ---- routines ---- #
+    # the routine's own mode is the a priori mode of the text: in context the text may be deprocedured #
+    PROC own routine mode = (INT n) INT: (kind (apriori[n]) = mk proc | apriori[n] | mode of unit[n]);
     PROC routine text = (INT n) INT:
       IF routine of node[n] /= 0 THEN routine of node[n]
-      ELSE define routine (rk routine, 0, n, mode of unit[n])
+      ELSE define routine (rk routine, 0, n, own routine mode (n))
       FI;
     # a deterministic body becomes a routine whose parameters are its captures (the control value first for DPAR FOR) #
     PROC body routine = (INT bn, INT rk, INT loop decl) INT:
@@ -540,12 +568,12 @@ DEF
       FI;
     # the arguments of a body: its captured values, dereferenced under C2, loaded in the creating context #
     PROC capture args = (INT bn, REF INT f, REF INT cnt) VOID:
-      BEGIN [1 : 128] INT vals; INT nv := 0;
+      BEGIN [1 : cap count[bn]] INT vals; INT nv := 0;
             FOR q FROM cap first[bn] TO cap first[bn] + cap count[bn] - 1 DO
               INT d = cap decl[q]; INT dm = mode OF decls[d];
               INT v := load for capture (bn, d, dm);
               IF cap rule[q] = cap deref THEN v := emit (io deref, referent (dm), v, 0, 0, bn) FI;
-              IF nv < 128 THEN vals[nv +:= 1] := v FI
+              vals[nv +:= 1] := v
             OD;
             f := nx + 1; FOR q TO nv DO VOID (push extra (vals[q])) OD; cnt := nv
       END;

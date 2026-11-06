@@ -1,0 +1,8 @@
+#!/bin/bash
+# pa68crun - compiles a PA/68 program with pa68cc, runs it and removes the executable again:
+# the C backend as an engine for the test tools. Usage: pa68crun [pa68c options] file
+# (make instantiates @S0@)
+exe=$(mktemp /tmp/pa68crun.XXXXXX)
+if "@S0@/pa68cc" "$@" -o "$exe"; then "$exe"; rc=$?; else rc=3; fi
+rm -f "$exe" "$exe.c"
+exit $rc

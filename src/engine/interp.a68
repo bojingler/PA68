@@ -4,13 +4,13 @@
   controllable scheduler.  Stage 0 runs one worker: deterministic bodies run inline in index
   order, futures run when first awaited, PAR constituents are interleaved at blocking points. #
 MODULE INTERP =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, VALUES
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, VALUES
 DEF
   PUB PROC run program = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL trace, [] STRING program args) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name #
   BEGIN
     [] INSTR instrs = instrs OF u; [] ROUTINE routines = routines OF u; [] INT extra = extra OF u;
-    [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
+    [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] UNIT units = units OF p;
     REF FLEX [] MODEENTRY modes = modes OF t;
     INT int mode = int mode OF t, real mode = real mode OF t, bool mode = bool mode OF t, char mode = char mode OF t;
     INT bits mode = bits mode OF t, void mode = void mode OF t, string mode = string mode OF t, compl mode = compl mode OF t;
@@ -90,8 +90,8 @@ DEF
     # ---- failures ---- #
     PROC position = (INT node) STRING:
       IF node <= 0 THEN "?"
-      ELSE INT tk = tok OF nodes[node]; TOKEN tt = toks[tk]; INT un = unit of token (p, tk);
-           (un > 0 | name OF (units OF p)[un] | "?") + ":" + whole (line OF tt, 0) + ":" + whole (column OF tt, 0)
+      ELSE INT tk = tok OF nodes[node]; TOKEN tt = toks[tk]; INT un = unit of token (units, tk);
+           (un > 0 | name OF units[un] | "?") + ":" + whole (line OF tt, 0) + ":" + whole (column OF tt, 0)
       FI;
     PROC hyphenated = (STRING s) STRING: BEGIN STRING r := s; FOR q FROM LWB r TO UPB r DO IF r[q] = " " THEN r[q] := "-" FI OD; r END;
     PROC fail = (REF TASK task, STRING class, INT node, STRING message) VOID:
@@ -319,7 +319,8 @@ DEF
               set reg (act, pc, (by > LENG 0 | i <= to |: by < LENG 0 | i >= to | TRUE))
             ELIF op = io loop step THEN
               LONG INT i = int of (reg (act, a)), by = int of (reg (act, b));
-              set reg (act, pc, (by > LENG 0 AND i > max long - by | i |: by < LENG 0 AND i < -max long - LENG 1 - by | i | i + by))
+              # (brief conditionals: AND would evaluate max long - by for a negative step, which overflows) #
+              set reg (act, pc, (by > LENG 0 | (i > max long - by | i | i + by) |: by < LENG 0 | (i < -max long - LENG 1 - by | i | i + by) | i))
             ELIF op = io loop more THEN
               LONG INT i = int of (reg (act, a)), by = int of (reg (act, b));
               BOOL fits = (by > LENG 0 | i <= max long - by |: by < LENG 0 | i >= -max long - LENG 1 - by | TRUE);
@@ -722,6 +723,21 @@ DEF
         (UNDEF x): fail (task, "undefined value", node, "printing an undefined value")
       OUT SKIP
       ESAC;
+    # integral arithmetic with overflow detection on the host's wrapping LONG INT (the C backend fails the same way) #
+    BOOL overflowed := FALSE;
+    PROC add checked = (LONG INT a, LONG INT b) LONG INT:
+      BEGIN LONG INT r = a + b; IF (a >= LENG 0) = (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
+    PROC sub checked = (LONG INT a, LONG INT b) LONG INT:
+      BEGIN LONG INT r = a - b; IF (a >= LENG 0) /= (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
+    PROC mul checked = (LONG INT a, LONG INT b) LONG INT:
+      BEGIN LONG INT r = a * b;
+            IF a /= LENG 0 AND b /= LENG 0 THEN
+              IF (a = LENG (-1) AND b = -max long - LENG 1) OR (b = LENG (-1) AND a = -max long - LENG 1) THEN overflowed := TRUE
+              ELIF r OVER b /= a THEN overflowed := TRUE
+              FI
+            FI;
+            r
+      END;
     PROC hole = (REF TASK task, REF ACT act, INT pc, INT sym, REF [] VALUE args, INT m, INT node) VOID:
       BEGIN INT code = code of hole (sym); STRING name = (code > 0 | hole names[code] | "");
             INT na = UPB args; VALUE a1 = (na >= 1 | args[1] | VALUE (undefined)); VALUE a2 = (na >= 2 | args[2] | VALUE (undefined));
@@ -732,15 +748,15 @@ DEF
             ELIF undefined arg AND name /= "assert" THEN fail (task, "undefined value", node, "an undefined value is used by " + name)
             ELSE VALUE r := undefined; BOOL set := TRUE;
                  # integral #
-                 IF name = "int plus" THEN r := int of (a1) + int of (a2)
-                 ELIF name = "int minus" THEN r := int of (a1) - int of (a2)
-                 ELIF name = "int times" THEN r := int of (a1) * int of (a2)
+                 IF name = "int plus" THEN r := add checked (int of (a1), int of (a2))
+                 ELIF name = "int minus" THEN r := sub checked (int of (a1), int of (a2))
+                 ELIF name = "int times" THEN r := mul checked (int of (a1), int of (a2))
                  ELIF name = "int over" THEN IF int of (a2) = LENG 0 THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE ELSE r := int of (a1) OVER int of (a2) FI
                  ELIF name = "int mod" THEN IF int of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := int of (a1) MOD int of (a2) FI
                  ELIF name = "int div" THEN IF int of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := real of (a1) / real of (a2) FI
                  ELIF name = "int pow" THEN
                    IF int of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
-                   ELSE LONG INT p := LENG 1; TO SHORTEN int of (a2) DO p := p * int of (a1) OD; r := p FI
+                   ELSE LONG INT p := LENG 1; TO SHORTEN int of (a2) DO p := mul checked (p, int of (a1)) OD; r := p FI
                  ELIF name = "int eq" THEN r := int of (a1) = int of (a2) ELIF name = "int ne" THEN r := int of (a1) /= int of (a2)
                  ELIF name = "int lt" THEN r := int of (a1) < int of (a2) ELIF name = "int le" THEN r := int of (a1) <= int of (a2)
                  ELIF name = "int gt" THEN r := int of (a1) > int of (a2) ELIF name = "int ge" THEN r := int of (a1) >= int of (a2)
@@ -753,7 +769,7 @@ DEF
                    IF cell IS nil cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                    ELSE LONG INT x = int of (v OF cell), y = int of (a2);
                         IF (name = "int overab" OR name = "int modab") AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE
-                        ELSE v OF cell := (name = "int plusab" | x + y |: name = "int minusab" | x - y |: name = "int timesab" | x * y |: name = "int overab" | x OVER y | x MOD y); r := a1
+                        ELSE v OF cell := (name = "int plusab" | add checked (x, y) |: name = "int minusab" | sub checked (x, y) |: name = "int timesab" | mul checked (x, y) |: name = "int overab" | x OVER y | x MOD y); r := a1
                         FI
                    FI
                  # real #
@@ -991,6 +1007,7 @@ DEF
                    FI
                  ELSE fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
                  FI;
+                 IF overflowed THEN overflowed := FALSE; fail (task, "integral overflow", node, "integral overflow in " + name); set := FALSE FI;
                  IF set AND state OF task = ts running THEN set reg (act, pc, r) FI
             FI
       END;

@@ -248,15 +248,15 @@ routine 2 program at 1:1: 0 parameters, 25 slots, parent 1
   2795: label L1
   2796: leave
   2797: ret
-routine 1214 routine at 4:12: 2 parameters, 2 slots, parent 2, PROC (INT, REAL) REAL
+routine 1214 routine f at 4:12: 2 parameters, 2 slots, parent 2, PROC (INT, REAL) REAL
   7438: ld INT [0:1]
   7439: ld REAL [0:2]
   7440: hole REAL int real plus (%7438 %7439)
   7441: ret %7440
-routine 1215 routine at 5:12: 0 parameters, 0 slots, parent 2, PROC INT
+routine 1215 routine g at 5:12: 0 parameters, 0 slots, parent 2, PROC INT
   7442: const INT 7
   7443: ret %7442
-routine 1216 routine at 17:18: 1 parameters, 1 slots, parent 2, PURE PROC (INT) INT
+routine 1216 routine sq at 17:18: 1 parameters, 1 slots, parent 2, PURE PROC (INT) INT
   7444: ld INT [0:1]
   7445: ld INT [0:1]
   7446: hole INT int times (%7444 %7445)

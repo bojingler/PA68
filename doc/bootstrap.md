@@ -12,6 +12,17 @@ pa68-stage0 + full sources + C backend ─▶ pa68-stage1  (extensions run in pa
 pa68-stage1 + full sources ─────────────▶ pa68-stage2  ; dump(stage1) must equal dump(stage2)
 ```
 
+Concretely (`make`, artefacts in `../build`): `stage0/` holds the ga68-built tools (`pa68lex` …
+`pa68run`, `pa68c`); `rt/libpa68sys.a` is the system layer built by cargo from `rt/sys`;
+`rt/rtcore.c` and `rt/libpa68rt.a` are the runtime core `rt/core/rtcore.a68` compiled by
+`stage0/pa68c --runtime` and gcc. `stage0/pa68cc [--prelude F]... file -o exe` compiles a
+program to C and links it (`doc/cabi.md`), `stage0/pa68crun` compiles, runs and removes (the
+C backend as an engine for `tests/tools/run-check.py`; `make check-c`). A stage-1 tool is
+`pa68cc` applied to a driver with every module as a prelude, in dependency order:
+`standard ga68compat sysio lexer neutralize skeleton parser compilation modes ident coerce
+scope effects ir lower numtext values interp cheader cgen` (`tests/tools/self-check.py` keeps
+the list).
+
 A one-worker inline elaboration is a conforming schedule for every deterministic extension
 (Foundation §5.5, §5.13), so neutralizing the extensions does not change the meaning of the
 compiler, and the stage-1/stage-2 fixpoint is at the same time a determinism test.
