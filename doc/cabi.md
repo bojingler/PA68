@@ -25,7 +25,8 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index of the unit |
 | `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined |
-| `FILE`, `CHANNEL`, `FORMAT` | `pa_int` | placeholders until Milestone B; a `REF FILE` points at one of the standard descriptors |
+| `FILE`, `CHANNEL` | `pa_int` | a handle into the prelude's file table, a channel number (`doc/transput.md`) |
+| `FORMAT` | `struct s9 { pa_row1 f1, f2, f3; }` | a hidden structure: the canonical text, the replicator routines, the format routines (D22) |
 
 Type names (`sK`) are local to a unit; separately compiled units agree by layout, which the C
 ABI fixes from the field sequence, and runtime functions are named structurally (below).
@@ -85,9 +86,8 @@ The standard prelude's routines are holes (`NEST PA68 "name"`). The backend expa
 one of three ways: **inline** C (arithmetic with overflow failures, comparisons, bits, complex,
 mathematics, environment enquiries, semaphores, the GNU POSIX names through `pa_h_*` functions
 of the ABI text), a **runtime core** call `pa68rt_<name without spaces>(args)` for `whole`,
-`fixed`, `float`, `print`, `write`, `put`, `newline`, `newpage`, `space`, `backspace`, and the
-string operations through `pa68rt_stringcompare/stringplus/stringtimes/charinstring/
-stringinstring`; a hole with neither form is a failure of class `implementation` when
+`fixed`, `float` and the string operations through `pa68rt_stringcompare/stringplus/
+stringtimes/charinstring/stringinstring` (transput is prelude text, not holes); a hole with neither form is a failure of class `implementation` when
 elaborated. The runtime core exports the top-level routines of its module under exactly these
 names (identifier text without spaces), with C signatures derived from their modes, so a
 runtime routine must be declared with the hole's parameter and result modes.
@@ -116,7 +116,7 @@ ABI text and defined by the unit that defines `PA_PROGRAM` (the program); `main`
 
 ## Known limits of stage 0
 
-Standard input, formats, files beyond the GNU POSIX names, `BYTES`, and `LONG INT` wider than 64
-bits are not provided; `real` denotations are converted by the C compiler (correctly rounded),
+`BYTES` and `LONG INT` wider than 64 bits are not provided (transput, formats and files are
+PA/68 text of the prelude, `doc/transput.md`); `real` denotations are converted by the C compiler (correctly rounded),
 the reference engine converts them itself, so the last digit of a printed real may differ
 between E1 and E2 for inexact denotations.
