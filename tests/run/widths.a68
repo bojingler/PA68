@@ -1,0 +1,10 @@
+COMMENT The fixed-width names are the ladder's modes themselves (manifest 2, foreign interface 3.3). COMMENT
+BEGIN
+  INT8 a = SHORT SHORT SHORT 100; INT16 b = SHORT SHORT 30000; INT32 c = SHORT 2000000000; INT64 d = max_int; INT128 e = long_max_int;
+  BITS8 f = BIN a; BITS32 g = BIN c; BITS128 h = BIN e;
+  REAL4 p = SHORT SHORT SHORT 1.5; REAL8 q = SHORT SHORT 0.25; REAL32 r = SHORT 0.5; REAL64 s = 0.1; REAL80 t = LONG 2.0;
+  SHORT SHORT SHORT INT a2 = a; LONG INT e2 = e;   { the same modes: no conversion }
+  print ((a, " ", b, " ", c, new_line, whole (d, 0), " ", whole (e, 0), new_line));
+  print ((ABS f, " ", ABS g, " ", whole (ABS h, 0), new_line));
+  print ((fixed (LENG LENG LENG p + LENG LENG q, 0, 2), " ", fixed (LENG r + s, 0, 6), " ", fixed (t, 0, 1), " ", a2 = a, " ", e2 = e, new_line))
+END

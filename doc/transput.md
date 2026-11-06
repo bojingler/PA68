@@ -104,11 +104,13 @@ Genie stops with an error when a value finds no pattern in two passes; PA/68 doe
 ## Binary transput (RR 10.3.6)
 
 `put bin`, `get bin`, `write bin` and `read bin` (`rt/prelude/binary.a68`) store a value as
-characters of the book, as the Report models it: an integral or bits value as the 8 bytes of
-its 64-bit pattern (least significant first), a real as the 8 bytes of its binary64 pattern
-(computed in PA/68 by exact scaling with powers of two, so no engine hole is needed), a
-boolean as 1, a character as the 4 bytes of its code point, a row of characters as 4 per
-element, a complex number as 16. No count precedes a row: the name read into decides the
+characters of the book, as the Report models it: an integral or bits value as the bytes of its
+two's complement pattern in its own size (1, 2, 4, 8 or 16, least significant first), a real as
+the bytes of its format (FP4 and FP8 in one byte, binary32 in 4, binary64 in 8, the x87 format
+in 16 with the upper six zero; every image computed in PA/68 by exact scaling with powers of
+two, so no engine hole is needed), a boolean as 1, a character as the 4 bytes of its code
+point, a row of characters as 4 per element, a complex number as two reals of its size
+(`tests/transput/binsizes.a68`). No count precedes a row: the name read into decides the
 number, as RR 10.3.6 says of `ref [] char` and `ref string`. Output streams write these
 characters as they write text (UTF-8, a character 10 as a line end), and input streams give a
 line end back as the character 10, so such files are PA/68's own. Binary transput is possible

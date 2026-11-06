@@ -1,0 +1,22 @@
+COMMENT Binary transput of every size of the ladder (RR 10.3.6, manifest 2): each value is written to the
+  scratch book in the bytes of its own size and read back; the digits printed are the same on both engines. COMMENT
+BEGIN
+  FILE f; INT dummy = create (f, stand_back_channel);
+  SHORT SHORT SHORT INT a = - SHORT SHORT SHORT 100; SHORT SHORT INT b = SHORT SHORT 30000; SHORT INT c = - SHORT 2000000000;
+  INT d = max_int; LONG INT e = LONG 123456789012345678901234567890;
+  SHORT SHORT SHORT REAL p = SHORT SHORT SHORT 1.5; SHORT SHORT REAL q = SHORT SHORT 0.34375; SHORT REAL r = SHORT 0.1;
+  REAL s = 0.1; LONG REAL t = LONG 1.0 / LONG 3.0;
+  SHORT SHORT SHORT BITS u = BIN SHORT SHORT SHORT 100; LONG BITS v = BIN e; SHORT COMPL w = SHORT 1.5 I (- SHORT 2.5);
+  put_bin (f, (a, b, c, d, e, p, q, r, s, t, u, v, w, TRUE, "k"));
+  reset (f);
+  SHORT SHORT SHORT INT a1; SHORT SHORT INT b1; SHORT INT c1; INT d1; LONG INT e1;
+  SHORT SHORT SHORT REAL p1; SHORT SHORT REAL q1; SHORT REAL r1; REAL s1; LONG REAL t1;
+  SHORT SHORT SHORT BITS u1; LONG BITS v1; SHORT COMPL w1; BOOL x1; CHAR y1;
+  get_bin (f, (a1, b1, c1, d1, e1, p1, q1, r1, s1, t1, u1, v1, w1, x1, y1));
+  print ((a1, " ", b1, " ", c1, new_line));
+  print ((whole (d1, 0), " ", whole (e1, 0), new_line));
+  print ((p1 = p, " ", q1 = q, " ", r1 = r, " ", s1 = s, " ", t1 = t, " ", fixed (LENG LENG LENG p1, 0, 2), " ", fixed (LENG LENG q1, 0, 6), " ", fixed (LENG r1, 0, 9), " ", fixed (s1, 0, 12), " ", fixed (t1, 0, 12), new_line));
+  print ((ABS u1, " ", whole (ABS v1, 0), " ", fixed (LENG re OF w1, 0, 1), " ", fixed (LENG im OF w1, 0, 1), " ", x1, " ", y1, new_line));
+  print ((whole (char_number (f) - 1, 0), new_line));
+  close (f)
+END

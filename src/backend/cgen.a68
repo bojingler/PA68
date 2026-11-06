@@ -448,7 +448,7 @@ DEF
             ELIF real_op ("eq") THEN "(" + r1 + " == " + r2 + ")" ELIF real_op ("ne") THEN "(" + r1 + " != " + r2 + ")"
             ELIF real_op ("lt") THEN "(" + r1 + " < " + r2 + ")" ELIF real_op ("le") THEN "(" + r1 + " <= " + r2 + ")"
             ELIF real_op ("gt") THEN "(" + r1 + " > " + r2 + ")" ELIF real_op ("ge") THEN "(" + r1 + " >= " + r2 + ")"
-            ELIF name = "real neg" THEN "(-" + a1 + ")" ELIF name = "real id" THEN a1 ELIF name = "real abs" THEN "fabs(" + a1 + ")"
+            ELIF name = "real neg" THEN "(-" + a1 + ")" ELIF name = "real id" THEN a1 ELIF name = "real abs" THEN "fabs" + fl + "(" + a1 + ")"
             ELIF name = "real sign" THEN (sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"
             ELIF name = "real entier" OR name = "real floor" THEN wp + "entier(" + a1 + ")"
             ELIF name = "real round" THEN wp + "round(" + a1 + ")"

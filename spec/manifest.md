@@ -236,8 +236,9 @@ the equals symbol; `:=`, `:=:` and `:/=:` are not operators. The bold alternativ
 4.7 **gnu-compatibility mode.** Only when explicitly enabled, and never under either PA/68
 profile, the lexer additionally accepts: radix-10 bits denotations, nestable `NOTE … ETON`
 comments, `'` as a brief `OF`, `\` followed by a line end as a continuation inside a string
-denotation, and bold words without digits (`4I5` is `4 I 5`). These exist to lex the GNU
-Algol 68 test corpus and are not representation choices of PA/68.
+denotation, and bold words without digits (`4I5` is `4 I 5`), except for the fixed-width names
+of §2 (`INT32`, `BITS8`, `REAL80`), which keep their digits in every mode. These exist to lex the
+GNU Algol 68 test corpus and are not representation choices of PA/68.
 
 4.8 **Markdown documents (decision D25).** A unit whose file name ends in `.a68.md`, or whose
 first line is three backquotes followed by `markdown`, is a Markdown document. Text outside
@@ -395,7 +396,7 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | §2.4 enquiries | derived | as specified; the stage-0 reference engine reports its host's `long max real` and `long small real` |
 | §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
-| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters (`doc/transput.md`); `BYTES` is not provided |
+| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters in each value's own size (`doc/transput.md`); `BYTES` is not provided |
 | §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
 | §7 real exceptions | `trap` | not detected (IEEE propagation) except `sqrt`, `ln`, `log` of invalid arguments and division by zero |
 | §7 integral overflow | wrap-around; failure under the `overflow` check (D27) | as specified: the reference engine checks by default, `pa68c` wraps unless `--check=overflow` |

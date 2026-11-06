@@ -420,8 +420,14 @@ DEF
     PROC bold_run = (INT from) INT:
       IF NOT gnuish OR regime OF options /= regime_upper THEN word_run (from, TRUE, TRUE, TRUE)
       ELSE INT caps = word_run (from, TRUE, FALSE, FALSE);
-           (caps = from + 1 AND is_lower (at (caps)) | word_run (from, TRUE, TRUE, TRUE) | caps)
+           IF caps = from + 1 AND is_lower (at (caps)) THEN word_run (from, TRUE, TRUE, TRUE)
+           ELIF is_digit (at (caps)) AND fixed_width_family (from, caps) THEN word_run (caps, FALSE, FALSE, TRUE)   # INT32, BITS8, REAL80 keep their digits #
+           ELSE caps
+           FI
       FI;
+    # the fixed-width names of the ladder (manifest 2): the one place gnu mode reads digits in a bold word #
+    PROC fixed_width_family = (INT from, INT to) BOOL:
+      BEGIN STRING w = canonical (from, to, TRUE); w = "INT" OR w = "BITS" OR w = "REAL" END;
 
     PROC scan_bold = (INT from) VOID: scan_bold_word (from, bold_run (from), i, bold_run (from));
 

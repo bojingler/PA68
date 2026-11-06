@@ -1,30 +1,48 @@
   # ---- binary transput (RR 10.3.6) ----
     A value is stored as characters of the book, as the Report models it: an integral or bits value
-    as the 8 bytes of its 64-bit pattern (least significant first), a real as the 8 bytes of its
-    binary64 pattern, a boolean as 1, a character as the 4 bytes of its code point, a row of
-    characters as 4 per element, a complex number as 16.  No count precedes a row: the name read into
+    as the bytes of its two's complement pattern in its size (1, 2, 4, 8 or 16, least significant
+    first), a real as the bytes of its format (FP4 and FP8 in 1, binary32 in 4, binary64 in 8, the
+    x87 format in 16 with the upper 6 zero), a boolean as 1, a character as the 4 bytes of its code
+    point, a row of characters as 4 per element, a complex number as two reals.  No count precedes a row: the name read into
     decides the number (RR 10.3.6).  Output streams write these characters as they write text, so a
     character 10 is a line end on re-input: such files are PA/68's own.  Binary transput is possible
     on memory books (stand back is one) and on files opened by name, not on stand in or stand out. #
   PROC pa68_two_to = (INT n) LONG REAL:
     BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 2.0 OD ELSE TO -n DO r /:= LONG 2.0 OD FI; r END;
-  # the binary64 pattern of a real (sign, exponent biased by 1023, 52 mantissa bits), by exact scaling #
-  PROC pa68_real_bits = (LONG REAL x) LONG BITS:
+  # the pattern of a real in a binary floating-point format (sig significand bits with the implicit bit counted,
+    emin the smallest normal exponent, ebits exponent bits; explicit: the leading bit is stored, as in the x87
+    format), by exact scaling; the inverse below.  binary64 is (53, -1022, 11, FALSE), FP80 (64, -16382, 15, TRUE). #
+  PROC pa68_real_image = (LONG REAL x, INT sig, INT emin, INT ebits, BOOL explicit) LONG BITS:
     IF x = LONG 0.0 THEN LENG 2r0
-    ELSE LONG REAL y := ABS x; INT e := 0;
+    ELSE INT mbits = (explicit | sig | sig - 1); INT bias = SHORTEN (pa68_two_to_int (ebits - 1) - LENG 1);
+         LONG REAL y := ABS x; INT e := 0;
          WHILE y >= LONG 2.0 DO y /:= LONG 2.0; e +:= 1 OD;
          WHILE y < LONG 1.0 DO y *:= LONG 2.0; e -:= 1 OD;
-         BOOL subnormal = e < -1022;
-         LONG INT biased = (subnormal | LENG 0 | LENG (e + 1023));
-         LONG INT m = (subnormal | ENTIER (y * pa68_two_to (e + 1074)) | ENTIER ((y - LONG 1.0) * pa68_two_to (52)));
-         (BIN ((x < LONG 0.0 | LENG 1 | LENG 0)) SHL 63) OR (BIN biased SHL 52) OR BIN m
+         BOOL subnormal = e < emin;
+         LONG INT biased = (subnormal | LENG 0 | LENG (e + bias));
+         INT sbits = (explicit | mbits - 1 | mbits);   # the subnormals' scale: the explicit leading bit is not a fraction bit #
+         LONG INT m = (subnormal | ENTIER (pa68_two_to (-emin) * ABS x * pa68_two_to (sbits))
+                       |: explicit | ENTIER (y * pa68_two_to (mbits - 1)) | ENTIER ((y - LONG 1.0) * pa68_two_to (mbits)));
+         (BIN ((x < LONG 0.0 | LENG 1 | LENG 0)) SHL (ebits + mbits)) OR (BIN biased SHL mbits) OR BIN m
     FI;
-  PROC pa68_bits_real = (LONG BITS b) LONG REAL:
-    BEGIN LONG INT m = ABS (b AND LENG 16rfffffffffffff); INT e = SHORTEN ABS ((b SHR 52) AND LENG 16r7ff);
-          BOOL neg = ABS (b SHR 63) = LENG 1; LONG REAL mr = m;
-          LONG REAL v = (e = 0 | mr * pa68_two_to (-1074) | (LONG 1.0 + mr * pa68_two_to (-52)) * pa68_two_to (e - 1023));
+  PROC pa68_two_to_int = (INT n) LONG INT: BEGIN LONG INT r := LENG 1; TO n DO r *:= LENG 2 OD; r END;
+  PROC pa68_image_real = (LONG BITS b, INT sig, INT emin, INT ebits, BOOL explicit) LONG REAL:
+    BEGIN INT mbits = (explicit | sig | sig - 1); INT bias = SHORTEN (pa68_two_to_int (ebits - 1) - LENG 1);
+          LONG BITS mmask = BIN (pa68_two_to_int (mbits) - LENG 1), emask = BIN (pa68_two_to_int (ebits) - LENG 1);
+          LONG INT m = ABS (b AND mmask); INT e = SHORTEN ABS ((b SHR mbits) AND emask);
+          BOOL neg = ABS ((b SHR (ebits + mbits)) AND LENG 2r1) = LENG 1; LONG REAL mr = m;
+          LONG REAL v = (e = 0 | mr * pa68_two_to (emin - (explicit | mbits - 1 | mbits))
+                         |: explicit | mr * pa68_two_to (e - bias - mbits + 1) | (LONG 1.0 + mr * pa68_two_to (-mbits)) * pa68_two_to (e - bias));
           (neg | -v | v)
     END;
+  PROC pa68_real_bits = (LONG REAL x) LONG BITS: pa68_real_image (x, 53, -1022, 11, FALSE);
+  PROC pa68_bits_real = (LONG BITS b) LONG REAL: pa68_image_real (b, 53, -1022, 11, FALSE);
+  # an integral pattern of width bits as a signed value: the top bit of the width extends #
+  PROC pa68_sign_extended = (LONG BITS b, INT width) LONG BITS:
+    IF width >= long_bits_width THEN b
+    ELSE LONG BITS top = LENG 2r1 SHL (width - 1);
+         ((b AND top) = top | b OR (NOT (BIN (pa68_two_to_int (width) - LENG 1))) | b)
+    FI;
   PROC pa68_bytes_of = (LONG BITS b, INT n) STRING:   # the low n bytes of b, least significant first #
     BEGIN [1 : n] CHAR s; LONG BITS v := b;
           FOR i TO n DO s[i] := REPR (SHORTEN ABS (v AND LENG 16rff)); v := v SHR 8 OD;
@@ -44,18 +62,30 @@
     BEGIN [1 : 4] CHAR g; FOR k TO 4 DO g[k] := b[LWB b + 4 * (i - 1) + k - 1] OD; REPR SHORTEN ABS pa68_bits_of (g) END;
   PROC pa68_to_bin = (SIMPLOUT y) STRING:
     CASE y IN
-      (SHORT SHORT SHORT INT i): pa68_bytes_of (BIN LENG LENG LENG LENG i, 8), (SHORT SHORT INT i): pa68_bytes_of (BIN LENG LENG LENG i, 8), (SHORT INT i): pa68_bytes_of (BIN LENG LENG i, 8),
-      (INT i): pa68_bytes_of (BIN LENG i, 8), (LONG INT i): pa68_bytes_of (BIN i, 8), (LONG LONG INT i): pa68_bytes_of (BIN SHORTEN i, 8),
-      (SHORT SHORT SHORT REAL x): pa68_bytes_of (pa68_real_bits (LENG LENG LENG LENG x), 8), (SHORT SHORT REAL x): pa68_bytes_of (pa68_real_bits (LENG LENG LENG x), 8), (SHORT REAL x): pa68_bytes_of (pa68_real_bits (LENG LENG x), 8),
-      (REAL x): pa68_bytes_of (pa68_real_bits (LENG x), 8), (LONG REAL x): pa68_bytes_of (pa68_real_bits (x), 8),
-      (LONG LONG REAL x): pa68_bytes_of (pa68_real_bits (SHORTEN x), 8),
-      (SHORT SHORT SHORT BITS b): pa68_bytes_of (LENG LENG LENG LENG b, 8), (SHORT SHORT BITS b): pa68_bytes_of (LENG LENG LENG b, 8), (SHORT BITS b): pa68_bytes_of (LENG LENG b, 8), (BITS b): pa68_bytes_of (LENG b, 8),
-      (LONG BITS b): pa68_bytes_of (b, 8), (LONG LONG BITS b): pa68_bytes_of (SHORTEN b, 8),
-      (SHORT SHORT SHORT COMPL z): pa68_bytes_of (pa68_real_bits (LENG LENG LENG LENG re OF z), 8) + pa68_bytes_of (pa68_real_bits (LENG LENG LENG LENG im OF z), 8), (SHORT SHORT COMPL z): pa68_bytes_of (pa68_real_bits (LENG LENG LENG re OF z), 8) + pa68_bytes_of (pa68_real_bits (LENG LENG LENG im OF z), 8),
-      (SHORT COMPL z): pa68_bytes_of (pa68_real_bits (LENG LENG re OF z), 8) + pa68_bytes_of (pa68_real_bits (LENG LENG im OF z), 8),
-      (COMPL z): pa68_bytes_of (pa68_real_bits (LENG re OF z), 8) + pa68_bytes_of (pa68_real_bits (LENG im OF z), 8),
-      (LONG COMPL z): pa68_bytes_of (pa68_real_bits (re OF z), 8) + pa68_bytes_of (pa68_real_bits (im OF z), 8),
-      (LONG LONG COMPL z): pa68_bytes_of (pa68_real_bits (SHORTEN re OF z), 8) + pa68_bytes_of (pa68_real_bits (SHORTEN im OF z), 8),
+      (SHORT SHORT SHORT INT i): pa68_bytes_of (BIN LENG LENG LENG LENG i, 1),
+      (SHORT SHORT INT i): pa68_bytes_of (BIN LENG LENG LENG i, 2),
+      (SHORT INT i): pa68_bytes_of (BIN LENG LENG i, 4),
+      (INT i): pa68_bytes_of (BIN LENG i, 8),
+      (LONG INT i): pa68_bytes_of (BIN i, 16),
+      (LONG LONG INT i): pa68_bytes_of (BIN SHORTEN i, 16),
+      (SHORT SHORT SHORT REAL x): pa68_bytes_of (pa68_real_image (LENG LENG LENG LENG x, 2, 0, 2, FALSE), 1),
+      (SHORT SHORT REAL x): pa68_bytes_of (pa68_real_image (LENG LENG LENG x, 4, -6, 4, FALSE), 1),
+      (SHORT REAL x): pa68_bytes_of (pa68_real_image (LENG LENG x, 24, -126, 8, FALSE), 4),
+      (REAL x): pa68_bytes_of (pa68_real_image (LENG x, 53, -1022, 11, FALSE), 8),
+      (LONG REAL x): pa68_bytes_of (pa68_real_image (x, 64, -16382, 15, TRUE), 16),
+      (LONG LONG REAL x): pa68_bytes_of (pa68_real_image (SHORTEN x, 64, -16382, 15, TRUE), 16),
+      (SHORT SHORT SHORT BITS b): pa68_bytes_of (LENG LENG LENG LENG b, 1),
+      (SHORT SHORT BITS b): pa68_bytes_of (LENG LENG LENG b, 2),
+      (SHORT BITS b): pa68_bytes_of (LENG LENG b, 4),
+      (BITS b): pa68_bytes_of (LENG b, 8),
+      (LONG BITS b): pa68_bytes_of (b, 16),
+      (LONG LONG BITS b): pa68_bytes_of (SHORTEN b, 16),
+      (SHORT SHORT SHORT COMPL z): pa68_bytes_of (pa68_real_image (LENG LENG LENG LENG re OF z, 2, 0, 2, FALSE), 1) + pa68_bytes_of (pa68_real_image (LENG LENG LENG LENG im OF z, 2, 0, 2, FALSE), 1),
+      (SHORT SHORT COMPL z): pa68_bytes_of (pa68_real_image (LENG LENG LENG re OF z, 4, -6, 4, FALSE), 1) + pa68_bytes_of (pa68_real_image (LENG LENG LENG im OF z, 4, -6, 4, FALSE), 1),
+      (SHORT COMPL z): pa68_bytes_of (pa68_real_image (LENG LENG re OF z, 24, -126, 8, FALSE), 4) + pa68_bytes_of (pa68_real_image (LENG LENG im OF z, 24, -126, 8, FALSE), 4),
+      (COMPL z): pa68_bytes_of (pa68_real_image (LENG re OF z, 53, -1022, 11, FALSE), 8) + pa68_bytes_of (pa68_real_image (LENG im OF z, 53, -1022, 11, FALSE), 8),
+      (LONG COMPL z): pa68_bytes_of (pa68_real_image (re OF z, 64, -16382, 15, TRUE), 16) + pa68_bytes_of (pa68_real_image (im OF z, 64, -16382, 15, TRUE), 16),
+      (LONG LONG COMPL z): pa68_bytes_of (pa68_real_image (SHORTEN re OF z, 64, -16382, 15, TRUE), 16) + pa68_bytes_of (pa68_real_image (SHORTEN im OF z, 64, -16382, 15, TRUE), 16),
       (BOOL b): STRING (REPR (b | 1 | 0)),
       (CHAR c): pa68_bytes_of (BIN (LENG ABS c), 4),
       ([] CHAR s): pa68_char_bytes (s),
@@ -64,22 +94,54 @@
   # the number of characters the value of a name takes, the same as its output would #
   PROC pa68_bin_size = (SIMPLIN y) INT:
     CASE y IN
-      (REF BOOL bb): 1, (REF CHAR cc): 4, (REF COMPL zz): 16,
-      (REF [] CHAR ss): 4 * (UPB ss - LWB ss + 1), (REF STRING ss): 4 * (UPB ss - LWB ss + 1),
+      (REF SHORT SHORT SHORT INT ii): 1,
+      (REF SHORT SHORT INT ii): 2,
+      (REF SHORT INT ii): 4,
+      (REF INT ii): 8,
+      (REF LONG INT ii): 16,
+      (REF LONG LONG INT ii): 16,
+      (REF SHORT SHORT SHORT REAL rr): 1,
+      (REF SHORT SHORT REAL rr): 1,
+      (REF SHORT REAL rr): 4,
+      (REF REAL rr): 8,
+      (REF LONG REAL rr): 16,
+      (REF LONG LONG REAL rr): 16,
+      (REF SHORT SHORT SHORT BITS lb): 1,
+      (REF SHORT SHORT BITS lb): 2,
+      (REF SHORT BITS lb): 4,
+      (REF BITS lb): 8,
+      (REF LONG BITS lb): 16,
+      (REF LONG LONG BITS lb): 16,
+      (REF COMPL zz): 16,
+      (REF BOOL bb): 1,
+      (REF CHAR cc): 4,
+      (REF [] CHAR ss): 4 * (UPB ss - LWB ss + 1),
+      (REF STRING ss): 4 * (UPB ss - LWB ss + 1),
       (PROC (REF FILE) VOID pf): 0
     OUT 8
     ESAC;
   PROC pa68_from_bin = (SIMPLIN y, [] CHAR bin) VOID:
     CASE y IN
-      (REF SHORT SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN SHORTEN ABS pa68_bits_of (bin), (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN ABS pa68_bits_of (bin), (REF SHORT INT ii): ii := SHORTEN SHORTEN ABS pa68_bits_of (bin),
-      (REF INT ii): ii := SHORTEN ABS pa68_bits_of (bin), (REF LONG INT ii): ii := ABS pa68_bits_of (bin), (REF LONG LONG INT ii): ii := LENG ABS pa68_bits_of (bin),
-      (REF SHORT SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN SHORTEN pa68_bits_real (pa68_bits_of (bin)), (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN pa68_bits_real (pa68_bits_of (bin)), (REF SHORT REAL rr): rr := SHORTEN SHORTEN pa68_bits_real (pa68_bits_of (bin)),
-      (REF REAL rr): rr := SHORTEN pa68_bits_real (pa68_bits_of (bin)), (REF LONG REAL rr): rr := pa68_bits_real (pa68_bits_of (bin)),
-      (REF LONG LONG REAL rr): rr := LENG pa68_bits_real (pa68_bits_of (bin)),
-      (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN SHORTEN pa68_bits_of (bin), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN pa68_bits_of (bin), (REF SHORT BITS lb): lb := SHORTEN SHORTEN pa68_bits_of (bin),
-      (REF BITS lb): lb := SHORTEN pa68_bits_of (bin), (REF LONG BITS lb): lb := pa68_bits_of (bin), (REF LONG LONG BITS lb): lb := LENG pa68_bits_of (bin),
-      (REF COMPL zz): BEGIN REAL a = SHORTEN pa68_bits_real (pa68_bits_of (bin[LWB bin : LWB bin + 7]));
-                            REAL b = SHORTEN pa68_bits_real (pa68_bits_of (bin[LWB bin + 8 : LWB bin + 15])); zz := a I b
+      (REF SHORT SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN SHORTEN ABS pa68_sign_extended (pa68_bits_of (bin), 8),
+      (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN ABS pa68_sign_extended (pa68_bits_of (bin), 16),
+      (REF SHORT INT ii): ii := SHORTEN SHORTEN ABS pa68_sign_extended (pa68_bits_of (bin), 32),
+      (REF INT ii): ii := SHORTEN ABS pa68_sign_extended (pa68_bits_of (bin), 64),
+      (REF LONG INT ii): ii := ABS pa68_sign_extended (pa68_bits_of (bin), 128),
+      (REF LONG LONG INT ii): ii := LENG ABS pa68_sign_extended (pa68_bits_of (bin), 128),
+      (REF SHORT SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), 2, 0, 2, FALSE),
+      (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), 4, -6, 4, FALSE),
+      (REF SHORT REAL rr): rr := SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), 24, -126, 8, FALSE),
+      (REF REAL rr): rr := SHORTEN pa68_image_real (pa68_bits_of (bin), 53, -1022, 11, FALSE),
+      (REF LONG REAL rr): rr := pa68_image_real (pa68_bits_of (bin), 64, -16382, 15, TRUE),
+      (REF LONG LONG REAL rr): rr := LENG pa68_image_real (pa68_bits_of (bin), 64, -16382, 15, TRUE),
+      (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN SHORTEN pa68_bits_of (bin),
+      (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN pa68_bits_of (bin),
+      (REF SHORT BITS lb): lb := SHORTEN SHORTEN pa68_bits_of (bin),
+      (REF BITS lb): lb := SHORTEN pa68_bits_of (bin),
+      (REF LONG BITS lb): lb := pa68_bits_of (bin),
+      (REF LONG LONG BITS lb): lb := LENG pa68_bits_of (bin),
+      (REF COMPL zz): BEGIN REAL a = SHORTEN pa68_image_real (pa68_bits_of (bin[LWB bin : LWB bin + 7]), 53, -1022, 11, FALSE);
+                            REAL b = SHORTEN pa68_image_real (pa68_bits_of (bin[LWB bin + 8 : LWB bin + 15]), 53, -1022, 11, FALSE); zz := a I b
                       END,
       (REF BOOL bb): bb := ABS bin[LWB bin] = 1,
       (REF CHAR cc): cc := pa68_char_of_bytes (bin, 1),
