@@ -23,6 +23,15 @@ BEGIN
   INT counter := 0; INT saved = SNAPSHOT counter;
   PURE PROC peek = INT: saved;
   FUT INT later = ASYNC (INT local := 3; local +:= (AWAIT area > 0 | 1 | 0); local);   # private names may be assigned #
-  REAL r = AWAIT area + AWAIT s + (even (4) | 1 | 0) + peek + ys[1] + left OF halves + same[1] + parts[1] + fib (5) + AWAIT later;
+  # a pure routine may factor its work into inner routines over its own private storage (D21) #
+  PURE PROC count blanks = ([] CHAR s) INT:
+    BEGIN INT n := 0; INT i := LWB s;
+          PROC advance = VOID: i +:= 1;
+          PROC at blank = BOOL: (i <= UPB s | s[i] = " " | FALSE);
+          WHILE i <= UPB s DO IF at blank THEN n +:= 1 FI; advance OD;
+          n
+    END;
+  [] INT blanks = DPAR (count blanks ("a b c"), count blanks ("xyz"));
+  REAL r = AWAIT area + AWAIT s + (even (4) | 1 | 0) + peek + ys[1] + left OF halves + same[1] + parts[1] + fib (5) + AWAIT later + blanks[1];
   SKIP
 END

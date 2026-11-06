@@ -28,11 +28,40 @@ DEF
           found
     END;
 
+  # the per-unit results in rows: local modes with the fields of LEXRESULT, SKELETONRESULT and
+    PARSERESULT (ga68 crashes on a row of a structure mode imported from another module when it has
+    flexible fields; a local mode of the same shape compiles) #
+  MODE LEXED = STRUCT (FLEX [1 : 0] TOKEN tokens, FLEX [1 : 0] DIAGNOSTIC diagnostics);
+  MODE PARSEDUNIT = STRUCT (FLEX [1 : 0] INT match, FLEX [1 : 0] INT range of, FLEX [1 : 0] RANGE ranges,
+                            FLEX [1 : 0] INDICANT indicants, FLEX [1 : 0] DIAGNOSTIC skeleton diagnostics,
+                            FLEX [1 : 0] NODE nodes, INT root, FLEX [1 : 0] DIAGNOSTIC parse diagnostics);
+
+  # lexing is sequential: every unit continues the symbol table of the one before (preludes and
+    modules are PA/68 text; only the last unit takes the given dialect options); yields the units
+    and leaves the final symbol table in symbols #
+  PROC lex units = ([] STRING texts, LEXOPTIONS options, REF FLEX [] STRING symbols) [] LEXED:
+    BEGIN INT n = UPB texts; [1 : n] LEXED lexed;
+          FOR u TO n DO
+            LEXOPTIONS unit options = (u < n | LEXOPTIONS (regime upper, TRUE, TRUE, FALSE) | options);
+            LEXRESULT r = lex more (texts[u], unit options, symbols);
+            symbols := symbols OF r; lexed[u] := (tokens OF r, diagnostics OF r)
+          OD;
+          lexed
+    END;
+
   PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) PROGRAM:
   BEGIN
     INT n = UPB names;
     [1 : n] UNIT units;
-    FLEX [1 : 0] STRING symbols;
+    FLEX [1 : 0] STRING symbol table;
+    [] LEXED lexed = lex units (texts, options, symbol table);
+    [] STRING symbols = symbol table;   # the final table: symbol indices are stable, so every unit may use it #
+    # skeleton and parse are pure and the units are independent once lexed: they go in parallel #
+    [] PARSEDUNIT parsed = DPAR FOR u TO n DO
+        BEGIN SKELETONRESULT s = skeleton (tokens OF lexed[u], symbols);
+              PARSERESULT p = parse (tokens OF lexed[u], symbols, s, (u < n | FALSE | gnu OF options));
+              PARSEDUNIT (match OF s, range of OF s, ranges OF s, indicants OF s, diagnostics OF s, nodes OF p, root OF p, diagnostics OF p)
+        END OD;
     # the linked rows grow on the heap by doubling (a LOC row per unit exhausts the stack) #
     REF [] TOKEN tokens := HEAP [1 : 4096] TOKEN; INT ntok := 0;
     REF [] INT match := HEAP [1 : 4096] INT, range of := HEAP [1 : 4096] INT;
@@ -43,12 +72,7 @@ DEF
     INT enclosing := 0;   # the DEF range of the latest prelude that has one #
 
     FOR u TO n DO
-      # preludes and modules are PA/68 text; only the last unit takes the given dialect options #
-      LEXOPTIONS unit options = (u < n | LEXOPTIONS (regime upper, TRUE, TRUE, FALSE) | options);
-      LEXRESULT r = lex more (texts[u], unit options, symbols);
-      symbols := symbols OF r;
-      SKELETONRESULT s = skeleton (tokens OF r, symbols);
-      PARSERESULT p = parse (tokens OF r, symbols, s, gnu OF unit options);
+      LEXED r = lexed[u]; PARSEDUNIT s = parsed[u]; PARSEDUNIT p = parsed[u];   # (the names r, s, p of the merge below) #
       INT tb = ntok, nb = nnode, rb = nrange;
       INT tc = UPB tokens OF r, nc = UPB nodes OF p, rc = UPB ranges OF s;
       # tokens, match, range of #
@@ -112,7 +136,7 @@ DEF
           DIAGNOSTIC d = ds[k];
           diags[nd +:= 1] := (severity OF d, line OF d, column OF d, code OF d, message OF d, (tok OF d = 0 | tb + 1 | tok OF d + tb))
         OD;
-      take (diagnostics OF r); take (diagnostics OF s); take (diagnostics OF p)
+      take (diagnostics OF r); take (skeleton diagnostics OF s); take (parse diagnostics OF p)
     OD;
     (units, symbols, tokens[1 : ntok], match[1 : ntok], range of[1 : ntok], ranges[1 : nrange], inds[1 : nind], nodes[1 : nnode], diags[1 : nd])
   END;

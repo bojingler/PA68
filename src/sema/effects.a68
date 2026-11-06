@@ -81,7 +81,7 @@ DEF
         dfs out[n] := counter
       FI;
     FOR u TO UPB units DO number (root OF units[u]) OD;
-    PROC inside = (INT outer, INT n) BOOL: dfs in[outer] <= dfs in[n] AND dfs in[n] <= dfs out[outer];
+    PROC inside = (INT outer, INT n) BOOL: (outer > 0 AND n > 0 | dfs in[outer] <= dfs in[n] AND dfs in[n] <= dfs out[outer] | FALSE);
     PROC decl node of = (INT d) INT: node OF decls[d];
     PROC in prelude = (INT d) BOOL: decl node of (d) <= prelude last;
     PROC decl name = (INT d) STRING: symbols[sym OF decls[d]];
@@ -310,7 +310,10 @@ DEF
             IF b = 0 OR kind (rm) /= mk proc THEN SKIP
             ELIF is pure (rm) THEN SKIP
             ELSE INT d = (kind OF nodes[prim] = nk identifier | binding[prim] | 0);
-                 IF d > 0 AND in prelude (d) THEN
+                 # a routine declared inside the body is part of the body: its text is checked with the body's
+                   boundary, so calling it adds no effect (Foundation 6.2.1 item 5, revision candidate: D21) #
+                 IF (d > 0 | inside (b, decl node of (d)) | FALSE) THEN SKIP
+                 ELIF (d > 0 | in prelude (d) | FALSE) THEN
                    IF transput mode (rm) THEN error (n, "E-EFF-2", "call of the transput routine " + decl name (d) + " inside " + body name (b))
                    ELIF NOT eligible standard (decl name (d)) THEN error (n, "E-EFF-4", "call of " + decl name (d) + ", which is not in the deterministic primitive set, inside " + body name (b))
                    FI
@@ -318,9 +321,19 @@ DEF
                  FI
             FI
       END;
+    # the unit a serial clause yields (the enquiry of a brief conditional is such a clause) #
+    PROC yield unit = (INT n0) INT:
+      BEGIN INT n := n0; INT guard := 0;
+            WHILE (n /= 0 | kind OF nodes[n] = nk serial | FALSE) AND guard < 16 DO
+              guard +:= 1; INT ch := first OF nodes[n]; INT last := 0;
+              WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk declaration group AND kind OF nodes[ch] /= nk label THEN last := ch FI; ch := next OF nodes[ch] OD;
+              n := last
+            OD;
+            n
+      END;
     PROC deproc check = (INT n) VOID:   # a deproceduring step on n calls the routine n yields #
       IF body top /= 0 THEN
-        IF (step count[n] > 0 | steps[step first[n]] = cs deproc | FALSE) THEN call check (n, n, apriori[n]) FI
+        IF (step count[n] > 0 | steps[step first[n]] = cs deproc | FALSE) THEN call check (n, yield unit (n), apriori[n]) FI
       FI;
 
     PROC walk = (INT n) VOID:

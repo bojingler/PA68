@@ -188,20 +188,21 @@ DEF
   END;
 
   # ---- a dump, one line per instruction ---- #
-  PUB PROC dump instr = (IRUNIT u, MODETABLE t, [] STRING symbols, INT i) STRING:
-    BEGIN INSTR in = (instrs OF u)[i]; INT op = op OF in; STRING s := whole (i, 0) + ": " + op name[op];
+  # (names, not values: ga68 copies a value parameter whole, and this is called per instruction) #
+  PUB PROC dump instr = (REF [] INSTR instrs, REF [] INT extra, MODETABLE t, REF [] STRING symbols, INT i) STRING:
+    BEGIN INSTR in = instrs[i]; INT op = op OF in; STRING s := whole (i, 0) + ": " + op name[op];
           IF mode OF in /= 0 THEN s +:= " " + spell (t, symbols, mode OF in) FI;
           IF op = io const THEN
             INT k = kind of mode (t, canonical (t, mode OF in));
             s +:= " " + (k = mk bool | (a OF in = 1 | "TRUE" | "FALSE") |: k = mk void | "EMPTY" |: a OF in > 0 | printable (symbols[a OF in]) | whole (c OF in, 0))
                  + (b OF in /= 0 | " size " + whole (b OF in, 0) | "")
-          ELIF op = io hole THEN s +:= " " + (a OF in > 0 | symbols[a OF in] | "?") + " (" + list text (u, b OF in, c OF in) + ")"
+          ELIF op = io hole THEN s +:= " " + (a OF in > 0 | symbols[a OF in] | "?") + " (" + list text (extra, b OF in, c OF in) + ")"
           ELIF op = io ld OR op = io st THEN s +:= " [" + whole (a OF in, 0) + ":" + whole (b OF in, 0) + "]" + (op = io st | " %" + whole (c OF in, 0) | "")
-          ELIF op = io loc OR op = io heap THEN s +:= (b OF in > 0 | " (" + list text (u, a OF in, b OF in) + ")" | "")
-          ELIF op = io slice THEN s +:= " %" + whole (a OF in, 0) + " [" + list text (u, b OF in, c OF in) + "]"
-          ELIF op = io call THEN s +:= " %" + whole (a OF in, 0) + " (" + list text (u, b OF in, c OF in) + ")"
-          ELIF op = io spawn OR op = io async OR op = io dpar for THEN s +:= " routine " + whole (a OF in, 0) + " (" + list text (u, b OF in, c OF in) + ")"
-          ELIF op = io display OR op = io dpar OR op = io par THEN s +:= " (" + list text (u, a OF in, b OF in) + ")"
+          ELIF op = io loc OR op = io heap THEN s +:= (b OF in > 0 | " (" + list text (extra, a OF in, b OF in) + ")" | "")
+          ELIF op = io slice THEN s +:= " %" + whole (a OF in, 0) + " [" + list text (extra, b OF in, c OF in) + "]"
+          ELIF op = io call THEN s +:= " %" + whole (a OF in, 0) + " (" + list text (extra, b OF in, c OF in) + ")"
+          ELIF op = io spawn OR op = io async OR op = io dpar for THEN s +:= " routine " + whole (a OF in, 0) + " (" + list text (extra, b OF in, c OF in) + ")"
+          ELIF op = io display OR op = io dpar OR op = io par THEN s +:= " (" + list text (extra, a OF in, b OF in) + ")"
           ELIF op = io closure THEN s +:= " routine " + whole (a OF in, 0)
           ELIF op = io select THEN s +:= " %" + whole (a OF in, 0) + " field " + whole (b OF in, 0)
           ELIF op = io assign OR op = io check scope OR op = io loop step THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0)
@@ -209,7 +210,7 @@ DEF
           ELIF op = io label THEN s +:= " L" + whole (a OF in, 0)
           ELIF op = io br THEN s +:= " L" + whole (a OF in, 0)
           ELIF op = io brfalse THEN s +:= " %" + whole (a OF in, 0) + " L" + whole (b OF in, 0)
-          ELIF op = io brcase THEN s +:= " %" + whole (a OF in, 0) + " (" + label list text (u, b OF in, c OF in) + ")"
+          ELIF op = io brcase THEN s +:= " %" + whole (a OF in, 0) + " (" + label list text (extra, b OF in, c OF in) + ")"
           ELIF op = io jump THEN s +:= " up " + whole (a OF in, 0) + " L" + whole (b OF in, 0)
           ELIF op = io loop test OR op = io loop more THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
           ELIF op = io lwb OR op = io upb OR op = io elems THEN s +:= " %" + whole (a OF in, 0) + (b OF in /= 0 | " dim %" + whole (b OF in, 0) | "")
@@ -225,9 +226,9 @@ DEF
           FOR q FROM LWB s TO UPB s DO INT c = ABS s[q]; r +:= (c = 10 | "\n" |: c = 13 | "\r" |: c = 9 | "\t" |: c < 32 | "\?" | s[q]) OD;
           r
     END;
-  PROC list text = (IRUNIT u, INT f, INT n) STRING:
-    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "%" + whole ((extra OF u)[q], 0) OD; s END;
-  PROC label list text = (IRUNIT u, INT f, INT n) STRING:
-    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "L" + whole ((extra OF u)[q], 0) OD; s END;
+  PROC list text = (REF [] INT extra, INT f, INT n) STRING:
+    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "%" + whole (extra[q], 0) OD; s END;
+  PROC label list text = (REF [] INT extra, INT f, INT n) STRING:
+    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "L" + whole (extra[q], 0) OD; s END;
   SKIP
 FED

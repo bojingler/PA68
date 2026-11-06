@@ -239,3 +239,23 @@ The stage-0 compiler is compiled by GNU Algol 68 (`doc/bootstrap.md`). The follo
 * **not available** in ga68 and therefore not used in bootstrap sources: import lists, renaming, profiles, trust and readiness entries, `.pa68i` files, the digests of §5.2, and the postlude ordering guarantees of §3.4 beyond "once per program".
 
 Bootstrap sources that need an indication from another module's interface mode (for example a `DIAGNOSTIC` from module `LEXER` used by module `NEUTRALIZE`'s interface) access that module explicitly: ga68 does not re-export the modes an interface mentions.
+
+---
+
+## 10. Implementation status (stage 1, 2026-11-06)
+
+Stage 1 compiles **programs as wholes**: every accessed module is given to the compiler as a
+prelude packet in dependency order (the standard prelude first), lexed with one symbol table,
+skeletoned and parsed in parallel (`DPAR FOR`) and linked into one program before analysis, so
+that one analysis sees every declaration (`src/syntax/compilation.a68`). Of this document the
+following is implemented: §2 syntax of module definitions and access clauses as the bootstrap
+subset of §9 defines it (`MODULE … = ACCESS … DEF … FED`, `PUB`, `ACCESS` prefixes), §3.1–3.2
+preludes (a prelude is a module routine whose frame stays as the program's globals, activated
+once in the given order before the particular program), §4.1–4.2 identification of publicised
+indications (the DEF range of every prelude encloses the units after it), §7 program structure
+(module routines run in the user task before the particular program). Not implemented yet:
+postludes and revocation (§3.3–3.4 items 5–8), re-export marking (`ACCESS PUB`: every accessed
+module's publicised indications are visible to all later units), selective import and renaming
+(§4.3–4.4), profiles across modules (§4.5), interface descriptions and digests (§5), the search
+path and module map (§6.2: the driver names the packets), and the diagnostics `E-MOD-2` to
+`E-MOD-11`. Separate compilation through `.pa68i` files is the next module work package.

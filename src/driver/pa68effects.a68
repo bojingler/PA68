@@ -7,13 +7,13 @@ BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts only := FALSE;
   LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
   FLEX [1 : 0] STRING preludes;
-  REF [] CHAR buf := HEAP [1 : 65536] CHAR; INT bn := 0;
+  INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
   PROC put char = (CHAR c) VOID:
-    BEGIN IF bn = UPB buf THEN REF [] CHAR bigger = HEAP [1 : 2 * bn] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
+    BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
           buf[bn +:= 1] := c
     END;
   PROC put string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put char (s[q]) OD;
-  PROC flush = STRING: BEGIN [1 : bn] CHAR t; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;
+  PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
   PROC read or die = (STRING name) STRING:
     CASE read text file (name) IN
       (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1); "" END,

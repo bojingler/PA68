@@ -435,3 +435,23 @@ replay ignores.
     pretty-printers on a program containing every mode constructor.
 11. `--explain-parallelization` output is deterministic and names a Foundation rule for every
     decision.
+
+---
+
+## O-10 Implementation status (stage 1, 2026-11-06)
+
+Implemented in both engines: the diagnostic text format and positions (O-2.1, O-2.3), the
+severities and exit statuses 0–3 and 70–72 (O-2.2, O-3.4), the code families `E-SYN`, `E-LEX`,
+`E-ID`, `E-MODE`, `E-CAP`, `E-EFF`, `E-PURE`, `E-IR`, `W-scope` and the failure classes of the
+manifest §7 (O-2.4), the failure outcome report with the logical task path and the `AWAIT`
+propagation notes (O-3.1–O-3.3), the check set with every check enabled (O-4.1: `bounds`,
+`nil`, `scope`, `overflow` for integers, `assert`; `undefined` where the representation shows
+it; `isolation` is not applicable yet), the canonical dumps of every stage (`pa68lex`,
+`pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`,
+`pa68ir`; O-5.1–O-5.3) and the stage ladder fixpoint of O-5.4 (`make check-fixpoint`: for every
+driver of the toolchain the C text and the `ir` dump of stage 1 equal those of stage 2). Not
+implemented yet: the machine-readable form (O-2.5), check selection by pragmat or option and
+the artifact record (O-4.2, O-4.3 contract syntax beyond `assert`), abandoned-failure listing
+(O-3.5), scheduler controls, recording and exploration (O-6: stage 1 runs one logical task;
+deterministic bodies are elaborated inline), debug information beyond C `-g` through the C
+backend (O-7), and tracing (O-8).

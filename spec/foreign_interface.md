@@ -253,3 +253,24 @@ Stage-0 sources therefore (plan §4.1, `doc/bootstrap.md`):
 * use `NEST C` holes only inside the `SYSIO` module and the hardware-layer bindings, written once with **platform modes** (`TINT`, `TBITS`, `TREAL` …) whose definitions differ between the ga68 variant and the PA/68 variant of the module;
 * use no hole marks; the ga68 variant of `SYSIO` relies on ga68's POSIX prelude where a C signature would need `size_t` or pointers that ga68 cannot express;
 * keep the final syntax everywhere else, so nothing is rewritten when stage 1 compiles the same sources with this document's mapping.
+
+---
+
+## 12. Implementation status (stage 1, 2026-11-06)
+
+The formal hole `NEST PA68 "name"` is implemented as the body of the standard prelude's
+routines and of the runtime core's system access: the front end identifies and types holes by
+their position (§2.1), and each engine expands them. The reference engine interprets about 340
+named operations; the C backend (`doc/cabi.md`) expands a hole inline, calls a function of the
+ABI text, or calls the runtime core (`pa68rt_<name>`); a hole with no expansion is a failure of
+class `implementation` when elaborated. The **system layer** is the Rust library `rt/sys` with
+the C ABI functions `pa68_sys_*` (memory, descriptors, files, process arguments and
+environment, clock); the ALGOL 68 side reaches it through the GNU POSIX names of `ga68compat`
+(`fopen`, `fgets`, `fputs`, `argv`, …) so that the ga68-built stage 0 and the C-built stage 1
+share one `SYSIO` module. Not implemented yet: `NEST C` holes in the C backend (stage-0 sources
+use none outside ga68's prelude), hole marks (`PURE`, `BLOCKING`), the `FOREIGN` mode,
+callbacks, the intrinsic catalogue of §6 under the names given there (the current intrinsic
+names are the GNU POSIX names plus `out column` and `file fd`), the `link` pragmat, and the
+diagnostics `E-FFI-1` to `E-FFI-8`. The catalogue of §6 is the plan for the fibers and workers
+of the parallel runtime (plan WP R0); its names will replace the compatibility names when the
+runtime core stops being compiled by ga68.

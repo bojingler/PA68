@@ -37,8 +37,8 @@ DEF
   PUB INT gen none = 0, gen loc = 1, gen heap = 2;
   PUB INT coll plain = 0, coll par = 1, coll dpar = 2;
   PUB INT serial commas = 1, serial semicolons = 2;   # bits in aux of nk serial #
-  PUB PROC has bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
-  PROC set bit = (REF INT flags, INT bit) VOID: IF NOT has bit (flags, bit) THEN flags +:= bit FI;
+  PUB PURE PROC has bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
+  PURE PROC set bit = (REF INT flags, INT bit) VOID: IF NOT has bit (flags, bit) THEN flags +:= bit FI;
 
   PUB [0 : nk count] BOOL has symbol;
   FOR k FROM 0 TO nk count DO has symbol[k] := FALSE OD;
@@ -75,7 +75,7 @@ DEF
   node name[nk fmt unit] := "fmt-unit"; node name[nk async] := "ASYNC"; node name[nk hole] := "hole";
   node name[nk vacuum] := "vacuum"; node name[nk assert] := "ASSERT";
 
-  PUB PROC parse = ([] TOKEN toks, [] STRING symbols, SKELETONRESULT skel, BOOL gnu) PARSERESULT:
+  PUB PURE PROC parse = ([] TOKEN toks, [] STRING symbols, SKELETONRESULT skel, BOOL gnu) PARSERESULT:
   BEGIN
     INT ntok = UPB toks;
     # the skeleton's rows, copied once; looked up through local procedures (a row passed as

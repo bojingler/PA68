@@ -40,6 +40,12 @@ $(S0)/gen/%.a68: %.a68 $(S0)/pa68neutralize | $(S0)/gen
 > $(S0)/pa68neutralize $< -o $@
 $(S0)/gen:
 > mkdir -p $@
+NEUTRALIZED := skeleton parser compilation
+define NEUTRALIZED_RULE
+$(S0)/$(1).o: $(S0)/gen/$(1).a68 | $(S0)
+> $$(GA68) $$(GA68FLAGS) -I$$(S0) -c $$< -o $$@
+endef
+$(foreach m,$(NEUTRALIZED),$(eval $(call NEUTRALIZED_RULE,$(m))))
 
 # module interface dependencies
 $(S0)/lexer.o: $(S0)/sysio.o
@@ -130,9 +136,8 @@ $(S1):
 > mkdir -p $@
 $(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1)
 > $(S0)/pa68cc $(ALL_PRELUDES) $< -o $@
-check-fixpoint: $(S1)/pa68c
-> $(S1)/pa68c $(ALL_PRELUDES) -o $(S1)/pa68c.stage2.c src/driver/pa68c.a68
-> cmp $(S1)/pa68c.c $(S1)/pa68c.stage2.c && echo "fixpoint: stage 1 and stage 2 emit the same C for the compiler"
+check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
+> python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --modules $(ALL_MODULES)
 
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
 $(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)

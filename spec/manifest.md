@@ -344,3 +344,29 @@ All values are design targets to be replaced by measured limits before the first
 
 A compiled program depends at run time only on `libc`, the PA/68 runtime, and, until the
 native backend exists, libquadmath.
+
+---
+
+## 12. Implementation status (stage 1, 2026-11-06)
+
+The compiler built by itself through the C backend (`doc/bootstrap.md`, `doc/cabi.md`) and the
+reference engine implement this manifest with these documented deviations, all recorded as
+decision D18 and to be removed by the native runtime (plan Milestones B and C):
+
+| Item | Specified | Stage 1 |
+|---|---|---|
+| §2.1 integral sizes | 16/32/64/128/arbitrary | every size is 64-bit two's complement; `L max int` = 2^63 − 1 for every length |
+| §2.2 bits, bytes | 16/32/64/128/256; bytes of 8..128 characters | every `BITS` size is 64 bits; `BYTES` is not provided |
+| §2.3 reals | binary32/64/128, software `LONG LONG REAL` | every size is binary64 |
+| §2.4 enquiries | derived | `int width` 19, `real width` 15, `exp width` 3 for every length; `lengths` and `shorths` 3 |
+| §3.1 `REPR` out of range | failure `undefined value` | not checked |
+| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is not implemented |
+| §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
+| §7 real exceptions | `trap` | not detected (IEEE propagation) except `sqrt`, `ln`, `log` of invalid arguments and division by zero |
+| §7 integral overflow | failure | detected by both engines (`+`, `-`, `*`, `**`, the assigning operators) |
+| §9 `sqrt`, functions | correctly rounded, no folding | the C library's functions; C backend output is compiled with the C compiler's defaults |
+| §10 limits | targets | the data stack of a program is 1 GiB (`doc/cabi.md`), row dimensions 6 in the C backend |
+| §11 libquadmath | until native | not used (no binary128) |
+
+Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
+corpora (`make check`).
