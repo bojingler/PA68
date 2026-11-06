@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Differential run of two or more engines over the execute corpora and the own programs: every
+program runs under every engine with the same options, and the exit status, the standard output and
+the standard error (file names reduced to their basenames) must agree with the first engine's. The
+corpora carry no goldens, so this compares what the goldens leave open (spec 10.7). Allowlisted
+programs are skipped (nondeterministic by nature, or known to fail on one engine); --variant adds a
+pass with extra options (a check set, say) for every program.
+Usage: diff-check.py --engines BIN BIN... --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE...]
+       [--own FILE...] [--variant=--opt ...]... [--jobs N] [--timeout S] [--no-corpus]"""
+import argparse, os, signal, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+def read_allow(files):
+    allow, prefixes = set(), []
+    for f in files:
+        if not os.path.exists(f): continue
+        for l in open(f):
+            if l.strip() and not l.startswith("#"):
+                w = l.split()[0]
+                (prefixes.append(w[:-1]) if w.endswith("*") else allow.add(w))
+    return lambda name: name in allow or any(name.startswith(p) for p in prefixes)
+
+def first_difference(a, b):
+    """the first differing line of two texts, as a short report"""
+    la, lb = a.splitlines(), b.splitlines()
+    for k in range(max(len(la), len(lb))):
+        x = la[k] if k < len(la) else "<end>"; y = lb[k] if k < len(lb) else "<end>"
+        if x != y: return f"line {k + 1}: {x[:70]!r} vs {y[:70]!r}"
+    return "trailing newline"
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engines", nargs="+", required=True); ap.add_argument("--prereq", required=True)
+    ap.add_argument("--flags", default=""); ap.add_argument("--allow", nargs="*", default=[])
+    ap.add_argument("--gnu-prelude", default=None); ap.add_argument("--own", nargs="*", default=[])
+    ap.add_argument("--variant", action="append", default=[], help="extra options for one more pass over every program")
+    ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=60)
+    ap.add_argument("--no-corpus", action="store_true", help="only the --own programs, not the corpora under --prereq")
+    a = ap.parse_args()
+    if len(a.engines) < 2: ap.error("two or more engines")
+    allowed = read_allow(a.allow)
+    files = list(a.own)
+    for root in ([] if a.no_corpus else [os.path.join(a.prereq, "gcc-testsuite", "algol68", "execute"), os.path.join(a.prereq, "a68-mcts", "execute")]):
+        for dirpath, _, names in os.walk(root):
+            files += [os.path.join(dirpath, n) for n in names if n.endswith(".a68")]
+    files = sorted(f for f in files if not allowed(os.path.basename(f)))
+    variants = [[]] + [v.split() for v in a.variant]
+    def run(engine, flags, path):
+        proc = subprocess.Popen([engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
+        try:
+            out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
+            rc, out, err = "timeout", "", ""
+        return rc, out, err.replace(path, os.path.basename(path))
+    def one(job):
+        path, variant = job
+        head = open(path, errors="replace").read(400)
+        stem = path[:-7] if path.endswith(".a68.md") else path[:-4]
+        flags = a.flags.split() + ["--gnu"]
+        if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
+        if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
+        if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()
+        flags += variant
+        results = [run(e, flags, path) for e in a.engines]
+        rc0, out0, err0 = results[0]; lines = []
+        for e, (rc, out, err) in zip(a.engines[1:], results[1:]):
+            name = os.path.basename(e)
+            if rc != rc0: lines.append(f"{name}: status {rc0} vs {rc}")
+            if out != out0: lines.append(f"{name}: stdout differs, " + first_difference(out0, out))
+            if err != err0: lines.append(f"{name}: stderr differs, " + first_difference(err0, err))
+        return path, variant, lines
+    jobs = [(f, v) for v in variants for f in files]
+    bad = 0
+    with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        for path, variant, lines in ex.map(one, jobs):
+            if lines:
+                bad += 1
+                tag = f"  (with {' '.join(variant)})" if variant else ""
+                print(f"DIFF {path}{tag}\n" + "\n".join("   " + l for l in lines))
+    print(f"diff: {len(files)} programs x {len(variants)} variants over {len(a.engines)} engines, {bad} differences")
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__":
+    main()

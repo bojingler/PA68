@@ -26,7 +26,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus clean
+.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -140,6 +140,17 @@ check-native-run: runtime
 check-native-corpus: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
+# the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
+# native backend with the same options, status, stdout and stderr compared, once more with the overflow check
+# (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
+check-diff-native: runtime
+> python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \
+>   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 "--variant=--check=overflow" --jobs 32 --timeout 300
+check-diff-engines: runtime $(S0)/pa68run
+> python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt tests/c/corpus-allow.txt tests/c/diff-allow.txt \
+>   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 600
 # ---- stage 1: the compiler compiled by itself through the C backend; the fixpoint check compiles the
 #      compiler once more with stage 1 and compares the C texts (the First Outcome's criterion) ----
 S1          := $(O)/stage1

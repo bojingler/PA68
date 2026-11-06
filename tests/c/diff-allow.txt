@@ -1,0 +1,2 @@
+# Differential allowlist (tests/tools/diff-check.py): programs whose output differs between engines by construction.
+posix-argc-argv-1.a68  prints argv (1): the interpreter names the source, a compiled program its executable

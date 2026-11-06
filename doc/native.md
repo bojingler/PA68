@@ -105,5 +105,15 @@ with an over-read and stores exactly their bytes through a temporary, which the 
 sources exercised first. The native tools run unoptimised memory-to-memory code: a few times slower
 than the stage-0 tools (`ga68 -O1`), see the journal.
 
-Not yet implemented: DWARF (S5), an E2 versus E3 differential beyond the shared goldens, the
-collector (G).
+## The differential beyond the goldens
+
+The corpora carry no expected outputs: the goldens of `check-c` and `check-native-corpus` fix the exit
+status and an empty standard error, and the own tests their standard output. `make check-diff-native`
+runs every program (own tests and both corpora, minus the allow lists) under `pa68crun` and `pa68nrun`
+with the same options and compares the exit status, the standard output and the standard error (file
+names reduced to basenames), once as the harness runs them and once more with `--check=overflow`
+(`tests/tools/diff-check.py`, spec 10.7). `make check-diff-engines` puts the reference interpreter
+first and compares all three engines. The first runs (2026-11-07, 546 programs) found no difference
+between the engines except `argv (1)`, which names the executable (`tests/c/diff-allow.txt`).
+
+Not yet implemented: DWARF (S5) and the collector (G, `plan/g_design.md`).
