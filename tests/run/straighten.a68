@@ -1,0 +1,6 @@
+# straightening (RR 10.3.2.3): rows and structures in transput lists, and names of them on input #
+BEGIN [] INT a = (1, 2, 3); STRUCT (INT i, REAL r) s = (4, 5.5); [,] INT m = ((1, 2), (3, 4));
+      [] STRING words = ("ab", "cd"); STRUCT (STRING name, [] INT xs) rec = ("rec", (7, 8));
+      print ((whole (a[1], 0), " ", a, newline)); print ((s, newline)); print ((m, newline)); print (a); print (newline);
+      print ((words, newline)); print ((rec, newline)); print (("x", words, "y", newline))
+END

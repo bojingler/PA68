@@ -140,13 +140,9 @@ p('  PUB PROC whole = (NUMBER v, INT width) STRING: NEST PA68 "whole", fixed = (
 p('           float = (NUMBER v, INT width, after, exp) STRING: NEST PA68 "float",')
 p('           char in string = (CHAR c, REF INT i, STRING s) BOOL: NEST PA68 "char in string",')
 p('           string in string = (STRING s, REF INT i, STRING t) BOOL: NEST PA68 "string in string";')
-p("  # transput (RR 10.3), the formatless subset; files and formats follow in Milestone B #")
-p('  PUB REF FILE stand in = NEST PA68 "stand in", stand out = NEST PA68 "stand out", stand back = NEST PA68 "stand back";')
-p('  PUB PROC print = ([] SIMPLOUT x) VOID: NEST PA68 "print", write = ([] SIMPLOUT x) VOID: NEST PA68 "print",')
-p('           read = ([] SIMPLIN x) VOID: NEST PA68 "read",')
-p('           put = (REF FILE f, [] SIMPLOUT x) VOID: NEST PA68 "put", get = (REF FILE f, [] SIMPLIN x) VOID: NEST PA68 "get",')
-p('           newline = (REF FILE f) VOID: NEST PA68 "newline", newpage = (REF FILE f) VOID: NEST PA68 "newpage",')
-p('           space = (REF FILE f) VOID: NEST PA68 "space", backspace = (REF FILE f) VOID: NEST PA68 "backspace";')
+# transput (RR 10.3) is PA/68 text in transput.a68, written once for every engine
+import os
+p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "transput.a68")).read().rstrip("\n"))
 p("  # PA/68 library prelude additions #")
 p('  PUB PROC assert = (BOOL condition) VOID: NEST PA68 "assert";')
 p("  SKIP")

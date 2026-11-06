@@ -13,7 +13,8 @@ DEF
   # strengths (RR 6.1) #
   PUB INT soft = 1, weak = 2, meek = 3, firm = 4, strong = 5;
   # coercion steps #
-  PUB INT cs deproc = 1, cs deref = 2, cs unite = 3, cs widen = 4, cs row = 5, cs void = 6, cs relax = 7, cs hip = 8;
+  PUB INT cs deproc = 1, cs deref = 2, cs unite = 3, cs widen = 4, cs row = 5, cs void = 6, cs relax = 7, cs hip = 8,
+          cs straighten = 9;   # (followed by the row mode it yields) RR 10.3.2.3 #
   PUB MODE COERCERESULT = STRUCT (FLEX [1 : 0] INT apriori,        # per node: a priori mode #
                                   FLEX [1 : 0] INT mode of unit,   # per node: mode after coercion #
                                   FLEX [1 : 0] INT step first, FLEX [1 : 0] INT step count,   # per node #
@@ -227,7 +228,56 @@ DEF
                IF result = 0 THEN sn := mark ELSE put (cs row); put (m); result := m FI
              FI
            FI;
+           # straightening (RR 10.3.2.3): a stowed value, or a name of one, whose leaves unite into a transput
+             union, in a strong position requiring a row of that union (a transput list or an element to splice) #
+           IF result = 0 AND s >= strong AND kind (m) = mk row THEN
+             INT cm = canonical (t, m);
+             IF count OF modes[cm] = 1 THEN
+               INT u = child (t, cm, 1);
+               IF is transput union (u) THEN IF straightenable (a, u, 0) THEN put (cs straighten); put (m); result := m FI FI
+             FI
+           FI;
            result
+      FI;
+    # a transput union: one with a layout routine PROC (REF FILE) VOID among its constituents #
+    PROC is transput union = (INT u) BOOL:
+      IF kind (u) /= mk union THEN FALSE
+      ELSE BOOL found := FALSE; INT cu = canonical (t, u);
+           FOR i TO arity (t, cu) WHILE NOT found DO
+             INT c = child (t, cu, i);
+             IF kind (c) = mk proc THEN
+               IF proc params (c) = 1 THEN
+                 IF kind (proc result (c)) = mk void AND kind (proc param (c, 1)) = mk ref THEN found := kind (referent (proc param (c, 1))) = mk file FI
+               FI
+             FI
+           OD;
+           found
+      FI;
+    # a row or structure (a name of one for input) is straightenable when every component unites into the
+      union or is straightenable itself #
+    PROC straightenable = (INT a, INT u, INT depth) BOOL:
+      IF depth > 20 OR a < 1 THEN FALSE
+      ELSE INT k = kind (a); INT ca = canonical (t, a);
+           IF k = mk row THEN
+             INT e = child (t, ca, 1);
+             (union has (u, deflex (t, e)) | TRUE | straightenable (e, u, depth + 1))
+           ELIF k = mk struct THEN
+             BOOL ok := TRUE;
+             FOR i TO arity (t, ca) WHILE ok DO INT f = child (t, ca, i); ok := (union has (u, deflex (t, f)) | TRUE | straightenable (f, u, depth + 1)) OD;
+             ok
+           ELIF k = mk ref THEN
+             INT r = referent (a); INT rk = kind (r); INT cr = canonical (t, r);
+             IF rk = mk row THEN
+               INT re = intern ref (t, child (t, cr, 1));
+               (union has (u, re) | TRUE | straightenable (re, u, depth + 1))
+             ELIF rk = mk struct THEN
+               BOOL ok := TRUE;
+               FOR i TO arity (t, cr) WHILE ok DO INT rf = intern ref (t, child (t, cr, i)); ok := (union has (u, rf) | TRUE | straightenable (rf, u, depth + 1)) OD;
+               ok
+             ELSE FALSE
+             FI
+           ELSE FALSE
+           FI
       FI;
     BOOL voiding comorf := FALSE;   # set by coerce to for the node being coerced #
     BOOL after widening := FALSE;   # set while deriving what follows a widening #
@@ -765,7 +815,22 @@ DEF
             ELIF kind (m) = mk row THEN
               INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
               INT target = (dims = 1 | elem | intern row (t, elem, dims - 1, FALSE));
-              c := first OF nd; WHILE c /= 0 DO VOID (unit (c, strong, target)); c := next OF nodes[c] OD; m
+              BOOL transput = dims = 1 AND is transput union (elem);
+              c := first OF nd;
+              WHILE c /= 0 DO
+                IF transput THEN
+                  # a transput list: a stowed element that is no constituent is straightened into a row to splice #
+                  INT a = apriori of (c, strong, target);
+                  IF a = 0 THEN result mode[c] := 0
+                  ELIF is tentative (a) OR is balance (a) THEN VOID (coerce to (c, target, strong))
+                  ELIF coercible (a, target, strong) THEN VOID (coerce to (c, target, strong))
+                  ELSE VOID (coerce to (c, m, strong))
+                  FI
+                ELSE VOID (unit (c, strong, target))
+                FI;
+                c := next OF nodes[c]
+              OD;
+              m
             ELIF kind (m) = mk struct THEN
               INT cm = canonical (t, m);
               IF arity (t, cm) /= count THEN error (n, "E-MODE-129", "structure display with " + whole (count, 0) + " units for " + sp (m)) FI;
@@ -888,7 +953,7 @@ DEF
 
   PUB PROC step name = (INT s) STRING:
     (s = cs deproc | "deproc" |: s = cs deref | "deref" |: s = cs unite | "unite" |: s = cs widen | "widen"
-     |: s = cs row | "row" |: s = cs void | "void" |: s = cs relax | "relax" |: s = cs hip | "hip" | "?");
+     |: s = cs row | "row" |: s = cs void | "void" |: s = cs relax | "relax" |: s = cs hip | "hip" |: s = cs straighten | "straighten" | "?");
 
   SKIP
 FED

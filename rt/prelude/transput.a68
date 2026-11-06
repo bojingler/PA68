@@ -1,0 +1,495 @@
+  # ---- transput (RR 10.3): books, channels, files, layout and formatless transput ----
+    This text is PA/68, included in the standard prelude by gen_standard.py and compiled or
+    interpreted like any program text; the engines provide only the system holes below.  Books
+    are modelled on the Report (10.3.1.1): a text of lines with a current position cpos and a
+    logical end lpos, one page.  Three kinds of book exist: an output stream (a descriptor,
+    characters written through, positions counted), an input stream (a descriptor, lines
+    fetched as needed) and a memory book (a scratch book or an associated string, random
+    access).  FILE and CHANNEL values are opaque: a FILE is a handle into the file table, a
+    CHANNEL a channel number. #
+
+  # system holes: descriptors, lines, handles (the same holes carry the GNU names of ga68compat) #
+  PROC pa68 fopen = (STRING path, BITS flags) INT: NEST PA68 "fopen",
+       pa68 fcreate = (STRING path, BITS mode) INT: NEST PA68 "fcreate",
+       pa68 fclose = (INT fd) INT: NEST PA68 "fclose",
+       pa68 fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
+       pa68 fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
+       pa68 errno = INT: NEST PA68 "errno",
+       pa68 file handle = (REF FILE f) INT: NEST PA68 "file handle",
+       pa68 set file handle = (REF FILE f, INT h) VOID: NEST PA68 "set file handle",
+       pa68 file of handle = (INT h) REF FILE: NEST PA68 "file of handle",
+       pa68 channel of = (INT n) CHANNEL: NEST PA68 "channel of",
+       pa68 channel number = (CHANNEL c) INT: NEST PA68 "channel number",
+       pa68 transput error = (STRING message) VOID: NEST PA68 "transput error",
+       # the name itself, counted as primal: associate keeps the string's name in the file table, which
+         the Report's scope rules forbid; the program must keep the string alive while the file is open #
+       pa68 primal name = (REF STRING s) REF STRING: NEST PA68 "primal name",
+       # event routines live in the file table too; a routine counted as primal must outlive the file's use #
+       pa68 primal event = (PROC (REF FILE) BOOL p) PROC (REF FILE) BOOL: NEST PA68 "primal routine",
+       pa68 primal char event = (PROC (REF FILE, REF CHAR) BOOL p) PROC (REF FILE, REF CHAR) BOOL: NEST PA68 "primal routine";
+
+  # ---- channels (RR 10.3.1.2) ---- #
+  # 1 standard input, 2 standard output, 3 standard back (a scratch channel), 4 an associated string #
+  PUB CHANNEL stand in channel = pa68 channel of (1), stand out channel = pa68 channel of (2),
+              stand back channel = pa68 channel of (3);
+  CHANNEL pa68 string channel = pa68 channel of (4);
+  PUB PROC estab possible = (CHANNEL chan) BOOL: BEGIN INT n = pa68 channel number (chan); n = 2 OR n = 3 END;
+
+  # ---- the file table (RR 10.3.1.3) ---- #
+  INT pa68 stream out = 1, pa68 stream in = 2, pa68 memory = 3;
+  MODE PA68FILE = STRUCT (BOOL opened, INT chan, STRING idf, INT kind, INT fd, REF STRING assoc,
+                          FLEX [1 : 0] STRING lines, INT nlines, BOOL ended,
+                          INT p, INT l, INT c, INT lp, INT ll, INT lc, INT maxl, INT maxc,
+                          BOOL read mood, BOOL write mood, BOOL char mood, BOOL bin mood,
+                          BOOL get possible, BOOL put possible, BOOL bin possible, BOOL set possible,
+                          BOOL reset possible, BOOL reidf possible, BOOL compressible,
+                          STRING term,
+                          PROC (REF FILE) BOOL on lfe, PROC (REF FILE) BOOL on pfe, PROC (REF FILE) BOOL on page,
+                          PROC (REF FILE) BOOL on line, PROC (REF FILE) BOOL on format, PROC (REF FILE) BOOL on value,
+                          PROC (REF FILE, REF CHAR) BOOL on char);
+  REF [] PA68FILE pa68 files := HEAP [1 : 8] PA68FILE; INT pa68 nfiles := 0;
+  PROC pa68 false = (REF FILE f) BOOL: FALSE;
+  PROC pa68 false char = (REF FILE f, REF CHAR c) BOOL: FALSE;
+  PROC pa68 new file = (INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, BOOL get, BOOL put, BOOL random) INT:
+    BEGIN IF pa68 nfiles = UPB pa68 files THEN
+            REF [] PA68FILE bigger = HEAP [1 : 2 * pa68 nfiles] PA68FILE; FOR i TO pa68 nfiles DO bigger[i] := pa68 files[i] OD; pa68 files := bigger
+          FI;
+          pa68 files[pa68 nfiles +:= 1] :=
+            (TRUE, chan, idf, kind, fd, assoc, (), 0, kind /= pa68 stream in, 1, 1, 1, 1, 1, 1, max int, max int,
+             FALSE, FALSE, TRUE, FALSE, get, put, FALSE, random, random, FALSE, put, "",
+             pa68 false, pa68 false, pa68 false, pa68 false, pa68 false, pa68 false, pa68 false char);
+          pa68 nfiles
+    END;
+  PROC pa68 rec = (REF FILE f) REF PA68FILE:   # the record of an opened file #
+    BEGIN INT h = pa68 file handle (f);
+          IF h < 1 OR h > pa68 nfiles THEN pa68 transput error ("the file is not open"); pa68 files[1]
+          ELIF NOT opened OF pa68 files[h] THEN pa68 transput error ("the file is not open"); pa68 files[1]
+          ELSE pa68 files[h]
+          FI
+    END;
+  PROC pa68 undefined = (STRING what) VOID: pa68 transput error (what);
+
+  # the standard files: 1 input, 2 output, 3 back (standard error) #
+  INT pa68 stand in handle = pa68 new file (1, "", pa68 stream in, 0, NIL, TRUE, FALSE, FALSE);
+  INT pa68 stand out handle = pa68 new file (2, "", pa68 stream out, 1, NIL, FALSE, TRUE, FALSE);
+  INT pa68 stand back handle = pa68 new file (3, "", pa68 stream out, 2, NIL, FALSE, TRUE, FALSE);
+  PUB REF FILE stand in = pa68 file of handle (pa68 stand in handle),
+               stand out = pa68 file of handle (pa68 stand out handle),
+               stand back = pa68 file of handle (pa68 stand back handle);
+
+  # ---- enquiries and event routines (RR 10.3.1.3) ---- #
+  PUB PROC get possible = (REF FILE f) BOOL: get possible OF pa68 rec (f),
+           put possible = (REF FILE f) BOOL: put possible OF pa68 rec (f),
+           bin possible = (REF FILE f) BOOL: bin possible OF pa68 rec (f),
+           compressible = (REF FILE f) BOOL: compressible OF pa68 rec (f),
+           reset possible = (REF FILE f) BOOL: reset possible OF pa68 rec (f),
+           set possible = (REF FILE f) BOOL: set possible OF pa68 rec (f),
+           reidf possible = (REF FILE f) BOOL: reidf possible OF pa68 rec (f),
+           chan = (REF FILE f) CHANNEL: pa68 channel of (chan OF pa68 rec (f)),
+           make term = (REF FILE f, STRING t) VOID: term OF pa68 rec (f) := t,
+           on logical file end = (REF FILE f, PROC (REF FILE) BOOL p) VOID: on lfe OF pa68 rec (f) := pa68 primal event (p),
+           on physical file end = (REF FILE f, PROC (REF FILE) BOOL p) VOID: on pfe OF pa68 rec (f) := pa68 primal event (p),
+           on page end = (REF FILE f, PROC (REF FILE) BOOL p) VOID: on page OF pa68 rec (f) := pa68 primal event (p),
+           on line end = (REF FILE f, PROC (REF FILE) BOOL p) VOID: on line OF pa68 rec (f) := pa68 primal event (p),
+           on format end = (REF FILE f, PROC (REF FILE) BOOL p) VOID: on format OF pa68 rec (f) := pa68 primal event (p),
+           on value error = (REF FILE f, PROC (REF FILE) BOOL p) VOID: on value OF pa68 rec (f) := pa68 primal event (p),
+           on char error = (REF FILE f, PROC (REF FILE, REF CHAR) BOOL p) VOID: on char OF pa68 rec (f) := pa68 primal char event (p),
+           reidf = (REF FILE f, STRING idf) VOID: IF reidf possible OF pa68 rec (f) THEN idf OF pa68 rec (f) := idf FI;
+
+  # ---- opening and closing (RR 10.3.1.4) ---- #
+  # a memory book from a text: lines split at newlines #
+  PROC pa68 split lines = (STRING s) [] STRING:
+    BEGIN INT n := 1; FOR i FROM LWB s TO UPB s DO IF s[i] = REPR 10 THEN n +:= 1 FI OD;
+          [1 : n] STRING lines; INT k := 1; INT start := LWB s;
+          FOR i FROM LWB s TO UPB s DO IF s[i] = REPR 10 THEN lines[k] := s[start : i - 1]; k +:= 1; start := i + 1 FI OD;
+          lines[k] := s[start : UPB s];
+          # a text ending in a newline has no empty last line #
+          (n > 1 AND UPB lines[n] = 0 | lines[1 : n - 1] | lines)
+    END;
+  PROC pa68 join lines = ([] STRING lines) STRING:
+    BEGIN STRING s := ""; FOR i FROM LWB lines TO UPB lines DO s +:= (i > LWB lines | REPR 10 | "") + lines[i] OD; s END;
+  PROC pa68 link = (REF FILE f, INT h) VOID:
+    BEGIN REF PA68FILE r = pa68 files[h];
+          IF kind OF r = pa68 memory THEN
+            INT n = UPB lines OF r; nlines OF r := n;
+            lp OF r := 1; ll OF r := (n > 0 | n | 1); lc OF r := (n > 0 | UPB (lines OF r)[n] + 1 | 1)
+          FI;
+          pa68 set file handle (f, h)
+    END;
+  PUB PROC establish = (REF FILE f, STRING idf, CHANNEL chan, INT p, INT l, INT c) INT:
+    BEGIN INT n = pa68 channel number (chan);
+          IF NOT estab possible (chan) THEN 1
+          ELSE INT fd = pa68 fcreate (idf, 8r644);
+               IF fd < 0 THEN pa68 errno
+               ELSE INT h = pa68 new file (n, idf, pa68 stream out, fd, NIL, FALSE, TRUE, FALSE);
+                    maxl OF pa68 files[h] := (l > 0 | l | max int); maxc OF pa68 files[h] := (c > 0 | c | max int);
+                    pa68 link (f, h); 0
+               FI
+          FI
+    END;
+  PUB PROC create = (REF FILE f, CHANNEL chan) INT:   # a scratch book in memory, readable, writable, random access #
+    BEGIN INT h = pa68 new file (pa68 channel number (chan), "", pa68 memory, -1, NIL, TRUE, TRUE, TRUE); pa68 link (f, h); 0 END;
+  PROC pa68 open for reading = (REF FILE f, STRING idf) INT:
+    IF idf = "" THEN pa68 set file handle (f, pa68 stand in handle); 0
+    ELSE INT fd = pa68 fopen (idf, 2r10);
+         (fd < 0 | pa68 errno | BEGIN pa68 link (f, pa68 new file (1, idf, pa68 stream in, fd, NIL, TRUE, FALSE, FALSE)); 0 END)
+    FI;
+  PROC pa68 open for writing = (REF FILE f, STRING idf, INT n, INT standard) INT:
+    IF idf = "" THEN pa68 set file handle (f, standard); 0
+    ELSE INT fd = pa68 fcreate (idf, 8r644);
+         (fd < 0 | pa68 errno | BEGIN pa68 link (f, pa68 new file (n, idf, pa68 stream out, fd, NIL, FALSE, TRUE, FALSE)); 0 END)
+    FI;
+  PUB PROC open = (REF FILE f, STRING idf, CHANNEL chan) INT:
+    CASE pa68 channel number (chan) IN
+      pa68 open for reading (f, idf),
+      pa68 open for writing (f, idf, 2, pa68 stand out handle),
+      pa68 open for writing (f, idf, 3, pa68 stand back handle)
+    OUT 1
+    ESAC;
+  PUB PROC associate = (REF FILE f, REF STRING s) VOID:
+    BEGIN INT h = pa68 new file (4, "", pa68 memory, -1, pa68 primal name (s), TRUE, TRUE, TRUE);
+          lines OF pa68 files[h] := pa68 split lines (s); pa68 link (f, h)
+    END;
+  PROC pa68 unlink = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          CASE kind OF r IN
+            (fd OF r > 2 | VOID (pa68 fclose (fd OF r))),
+            (fd OF r > 2 | VOID (pa68 fclose (fd OF r))),
+            IF assoc OF r ISNT REF STRING (NIL) THEN REF STRING target = assoc OF r; target := pa68 join lines ((lines OF r)[1 : nlines OF r]) FI
+          ESAC;
+          IF fd OF r > 2 OR kind OF r = pa68 memory THEN opened OF r := FALSE FI;
+          pa68 set file handle (f, 0)
+    END;
+  PUB PROC close = (REF FILE f) VOID: pa68 unlink (f),
+           lock = (REF FILE f) VOID: pa68 unlink (f),
+           scratch = (REF FILE f) VOID: pa68 unlink (f);
+
+  # ---- position enquiries and layout (RR 10.3.1.5, 10.3.1.6) ---- #
+  PUB PROC char number = (REF FILE f) INT: c OF pa68 rec (f),
+           line number = (REF FILE f) INT: l OF pa68 rec (f),
+           page number = (REF FILE f) INT: p OF pa68 rec (f);
+  # input streams fetch their lines as the position advances; TRUE when line l exists #
+  PROC pa68 have line = (REF PA68FILE r, INT l) BOOL:
+    BEGIN WHILE nlines OF r < l AND NOT ended OF r DO
+            STRING got = pa68 fgets (fd OF r, 0);
+            IF UPB got = 0 THEN ended OF r := TRUE
+            ELSE STRING line = (got[UPB got] = REPR 10 | got[1 : UPB got - 1] | got);
+                 IF nlines OF r = UPB lines OF r THEN
+                   [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger
+                 FI;
+                 (lines OF r)[nlines OF r +:= 1] := line; ll OF r := nlines OF r + 1; lc OF r := 1
+            FI
+          OD;
+          l <= nlines OF r
+    END;
+  # the characters of line l (what reading may consume) and the room of a line (what writing may fill) #
+  PROC pa68 line length = (REF PA68FILE r, INT l) INT:
+    CASE kind OF r IN
+      0,
+      (pa68 have line (r, l) | UPB (lines OF r)[l] | 0),
+      (l <= nlines OF r | UPB (lines OF r)[l] | 0)
+    ESAC;
+  PROC pa68 line room = (REF PA68FILE r, INT l) INT: CASE kind OF r IN maxc OF r, pa68 line length (r, l), maxc OF r ESAC;
+  PROC pa68 line ended = (REF PA68FILE r) BOOL:
+    c OF r > (read mood OF r | pa68 line length (r, l OF r) | pa68 line room (r, l OF r));
+  PROC pa68 page ended = (REF PA68FILE r) BOOL:
+    CASE kind OF r IN l OF r > maxl OF r, NOT pa68 have line (r, l OF r), FALSE ESAC;
+  PROC pa68 logical file ended = (REF PA68FILE r) BOOL:
+    CASE kind OF r IN
+      FALSE,
+      NOT pa68 have line (r, l OF r),
+      l OF r > ll OF r OR (l OF r = ll OF r AND c OF r >= lc OF r)
+    ESAC;
+  # the moods #
+  PROC pa68 set write mood = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF NOT put possible OF r THEN pa68 undefined ("the file cannot be written")
+          ELSE read mood OF r := FALSE; write mood OF r := TRUE FI
+    END;
+  PROC pa68 set read mood = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF NOT get possible OF r THEN pa68 undefined ("the file cannot be read")
+          ELSE read mood OF r := TRUE; write mood OF r := FALSE FI
+    END;
+  PROC pa68 set mood = (REF FILE f, BOOL reading) VOID: (reading | pa68 set read mood (f) | pa68 set write mood (f));
+  PROC pa68 reading = (REF FILE f) BOOL:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          (read mood OF r | TRUE |: write mood OF r | FALSE |: get possible OF r AND NOT put possible OF r | TRUE | FALSE)
+    END;
+  # writing through: a stream gets its characters at once, a memory book stores them in its lines #
+  PROC pa68 emit = (REF PA68FILE r, STRING s) VOID: VOID (pa68 fputs (fd OF r, s));
+  PROC pa68 store char = (REF PA68FILE r, CHAR k) VOID:
+    BEGIN INT l = l OF r; INT c = c OF r;
+          WHILE nlines OF r < l DO
+            IF nlines OF r = UPB lines OF r THEN
+              [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger
+            FI;
+            (lines OF r)[nlines OF r +:= 1] := ""
+          OD;
+          STRING line = (lines OF r)[l];
+          IF c <= UPB line THEN (lines OF r)[l][c] := k
+          ELSE STRING padded := line; WHILE UPB padded < c - 1 DO padded +:= " " OD; (lines OF r)[l] := padded + k
+          FI
+    END;
+  # the current position must be good before a character is transput (RR 10.3.1.6.dd) #
+  PROC pa68 get good line = (REF FILE f, BOOL reading) BOOL:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL not ended := TRUE; INT guard := 0;
+          WHILE not ended := pa68 get good page (f, reading); not ended AND pa68 line ended (r) AND guard < 100 DO
+            guard +:= 1;
+            IF NOT (on line OF r) (f) THEN pa68 set mood (f, reading); newline (f) FI
+          OD;
+          not ended
+    END;
+  PROC pa68 get good page = (REF FILE f, BOOL reading) BOOL:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL not ended := TRUE; INT guard := 0;
+          WHILE not ended := pa68 get good file (f, reading); not ended AND pa68 page ended (r) AND guard < 100 DO
+            guard +:= 1;
+            IF NOT (on page OF r) (f) THEN pa68 set mood (f, reading); newpage (f) FI
+          OD;
+          not ended
+    END;
+  PROC pa68 get good file = (REF FILE f, BOOL reading) BOOL:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL not ended := TRUE; INT guard := 0;
+          WHILE pa68 set mood (f, reading);
+                not ended AND (reading | pa68 logical file ended (r) | FALSE) AND guard < 100 DO
+            guard +:= 1; not ended := (on lfe OF r) (f)
+          OD;
+          not ended
+    END;
+  PUB PROC space = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL reading = pa68 reading (f);
+          IF NOT pa68 get good line (f, reading) THEN pa68 undefined ("space beyond the end of the file") FI;
+          IF NOT reading THEN
+            CASE kind OF r IN pa68 emit (r, " "), SKIP, (pa68 logical file ended (r) | pa68 store char (r, " ")) ESAC
+          FI;
+          c OF r +:= 1;
+          IF NOT reading THEN IF l OF r > ll OF r OR (l OF r = ll OF r AND c OF r > lc OF r) THEN ll OF r := l OF r; lc OF r := c OF r FI FI
+    END;
+  PUB PROC backspace = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); IF c OF r > 1 THEN c OF r -:= 1 ELSE pa68 undefined ("backspace at the start of a line") FI END;
+  PUB PROC newline = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL reading = pa68 reading (f);
+          IF NOT pa68 get good page (f, reading) THEN pa68 undefined ("newline beyond the end of the file") FI;
+          IF NOT reading THEN
+            CASE kind OF r IN
+              pa68 emit (r, REPR 10),
+              SKIP,
+              IF l OF r >= ll OF r THEN   # the logical end moves: this line is complete #
+                IF l OF r = ll OF r THEN lc OF r := c OF r FI; ll OF r := l OF r + 1; lc OF r := 1
+              FI
+            ESAC
+          FI;
+          l OF r +:= 1; c OF r := 1
+    END;
+  PUB PROC newpage = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL reading = pa68 reading (f);
+          IF NOT pa68 get good file (f, reading) THEN pa68 undefined ("newpage beyond the end of the file") FI;
+          IF NOT reading THEN
+            CASE kind OF r IN
+              pa68 emit (r, (c OF r > 1 | REPR 10 | "") + REPR 12),
+              SKIP,
+              BEGIN l OF r := ll OF r; c OF r := lc OF r; ll OF r +:= 1; lc OF r := 1 END
+            ESAC;
+            p OF r +:= 1; l OF r := 1; c OF r := 1
+          ELSE # reading: the one page of a book ends at its logical end #
+            l OF r := ll OF r; c OF r := lc OF r
+          FI
+    END;
+  PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF NOT set possible OF r THEN pa68 undefined ("the file cannot be set")
+          ELIF l < 1 OR c < 1 OR l > ll OF r OR (l = ll OF r AND c > lc OF r) THEN
+            IF NOT (on lfe OF r) (f) THEN pa68 undefined ("set beyond the logical end of the file") FI
+          ELSE p OF r := 1; l OF r := l; c OF r := c
+          FI
+    END;
+  PUB PROC reset = (REF FILE f) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF NOT reset possible OF r THEN pa68 undefined ("the file cannot be reset")
+          ELSE read mood OF r := FALSE; write mood OF r := FALSE; p OF r := 1; l OF r := 1; c OF r := 1 FI
+    END;
+  PUB PROC set char number = (REF FILE f, INT c) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); INT guard := 0;
+          WHILE c OF r /= c AND guard < 1000000 DO guard +:= 1; IF c > c OF r THEN space (f) ELSE backspace (f) FI OD
+    END;
+
+  # ---- formatless output (RR 10.3.3.1) ---- #
+  PROC pa68 put char = (REF FILE f, CHAR k) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          CASE kind OF r IN pa68 emit (r, k), SKIP, pa68 store char (r, k) ESAC;
+          c OF r +:= 1;
+          IF l OF r > ll OF r OR (l OF r = ll OF r AND c OF r > lc OF r) THEN ll OF r := l OF r; lc OF r := c OF r FI
+    END;
+  PROC pa68 next pos = (REF FILE f) VOID:
+    IF NOT pa68 get good line (f, pa68 reading (f)) THEN pa68 undefined ("no good position for transput") FI;
+  # the position is good, or an event routine has mended it; unlike next pos, no default newline (RR 10.3.3.2) #
+  PROC pa68 check pos = (REF FILE f) BOOL:
+    BEGIN REF PA68FILE r = pa68 rec (f); BOOL reading = pa68 reading (f);
+          IF (reading | pa68 logical file ended (r) | FALSE) THEN (on lfe OF r) (f)
+          ELIF pa68 page ended (r) THEN (on page OF r) (f)
+          ELIF pa68 line ended (r) THEN (on line OF r) (f)
+          ELSE TRUE
+          FI
+    END;
+  PROC pa68 put string = (REF FILE f, [] CHAR s) VOID:
+    FOR k FROM LWB s TO UPB s DO pa68 next pos (f); pa68 put char (f, s[k]) OD;
+  # a numeric item: a space separates it from what precedes it on the line, and it stays whole on a line #
+  PROC pa68 put item = (REF FILE f, STRING s) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); INT n = UPB s; INT guard := 0;
+          WHILE pa68 next pos (f);
+                c OF r + (c OF r = 1 | n | n + 1) - 1 > pa68 line room (r, l OF r) AND guard < 100 DO
+            guard +:= 1;
+            IF NOT (on line OF r) (f) THEN newline (f) FI;
+            pa68 set write mood (f)
+          OD;
+          IF c OF r /= 1 THEN pa68 put char (f, " ") FI;
+          FOR k TO n DO pa68 put char (f, s[k]) OD
+    END;
+  PROC pa68 real text = (REAL x) STRING: float (x, real width + exp width + 4, real width - 1, exp width + 1);
+  PROC pa68 bits text = ([] BOOL b) STRING:
+    BEGIN INT n = UPB b - LWB b + 1; [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
+  PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
+    BEGIN pa68 set write mood (f); char mood OF pa68 rec (f) := TRUE;
+          FOR i FROM LWB x TO UPB x DO
+            CASE x[i] IN
+              (PROC (REF FILE) VOID pf): pf (f),
+              (SHORT SHORT INT k): pa68 put item (f, whole (k, int width + 1)),
+              (SHORT INT k): pa68 put item (f, whole (k, int width + 1)),
+              (INT k): pa68 put item (f, whole (k, int width + 1)),
+              (LONG INT k): pa68 put item (f, whole (k, long int width + 1)),
+              (LONG LONG INT k): pa68 put item (f, whole (k, long long int width + 1)),
+              (SHORT SHORT REAL z): pa68 put item (f, pa68 real text (LENG LENG z)),
+              (SHORT REAL z): pa68 put item (f, pa68 real text (LENG z)),
+              (REAL z): pa68 put item (f, pa68 real text (z)),
+              (LONG REAL z): pa68 put item (f, pa68 real text (SHORTEN z)),
+              (LONG LONG REAL z): pa68 put item (f, pa68 real text (SHORTEN SHORTEN z)),
+              (SHORT SHORT COMPL z): pa68 put item (f, pa68 real text (LENG LENG re OF z) + "I" + pa68 real text (LENG LENG im OF z)),
+              (SHORT COMPL z): pa68 put item (f, pa68 real text (LENG re OF z) + "I" + pa68 real text (LENG im OF z)),
+              (COMPL z): pa68 put item (f, pa68 real text (re OF z) + "I" + pa68 real text (im OF z)),
+              (LONG COMPL z): pa68 put item (f, pa68 real text (SHORTEN re OF z) + "I" + pa68 real text (SHORTEN im OF z)),
+              (LONG LONG COMPL z): pa68 put item (f, pa68 real text (SHORTEN SHORTEN re OF z) + "I" + pa68 real text (SHORTEN SHORTEN im OF z)),
+              (BOOL b): BEGIN pa68 next pos (f); pa68 put char (f, (b | flip | flop)) END,
+              (SHORT SHORT BITS b): pa68 put string (f, pa68 bits text (b)),
+              (SHORT BITS b): pa68 put string (f, pa68 bits text (b)),
+              (BITS b): pa68 put string (f, pa68 bits text (b)),
+              (LONG BITS b): pa68 put string (f, pa68 bits text (b)),
+              (LONG LONG BITS b): pa68 put string (f, pa68 bits text (b)),
+              (CHAR k): BEGIN pa68 next pos (f); pa68 put char (f, k) END,
+              ([] CHAR s): pa68 put string (f, s)
+            ESAC
+          OD
+    END;
+  PUB PROC print = ([] SIMPLOUT x) VOID: put (stand out, x),
+           write = ([] SIMPLOUT x) VOID: put (stand out, x);
+
+  # ---- formatless input (RR 10.3.3.2) ---- #
+  PROC pa68 get char = (REF FILE f, REF CHAR k) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f);
+          IF pa68 line ended (r) OR pa68 logical file ended (r) THEN pa68 undefined ("reading beyond the end of the line")
+          ELSE k := (lines OF r)[l OF r][c OF r]; c OF r +:= 1
+          FI
+    END;
+  PUB PROC get = (REF FILE f, [] SIMPLIN x) VOID:
+    BEGIN REF PA68FILE r = pa68 rec (f); pa68 set read mood (f); char mood OF r := TRUE;
+          CHAR k; BOOL k empty := TRUE;
+          # RR's op ?: TRUE when the next character of the line is one of s (it is then consumed, k empty),
+            FALSE at the end of the line or when it is another character (kept in k for the next test) #
+          PROC peek = (STRING s) BOOL:
+            IF k empty AND (pa68 line ended (r) OR pa68 logical file ended (r)) THEN FALSE
+            ELSE IF k empty THEN pa68 get char (f, k) FI;
+                 INT i; k empty := char in string (k, i, s);
+                 k empty
+            FI;
+          PROC expect = (STRING s, CHAR sugg) CHAR:
+            BEGIN IF k empty THEN VOID (pa68 check pos (f)); pa68 get char (f, k) FI;
+                  k empty := TRUE; INT i;
+                  IF char in string (k, i, s) THEN k
+                  ELSE CHAR suggestion := sugg;
+                       IF (on char OF r) (f, suggestion) THEN (char in string (suggestion, i, s) | suggestion | sugg)
+                       ELSE pa68 undefined ("unexpected character on input"); sugg
+                       FI
+                  FI
+            END;
+          PROC skip initial spaces = VOID: WHILE (k empty | pa68 next pos (f)); peek (" ") DO SKIP OD;
+          PROC skip spaces = VOID: WHILE peek (" ") DO SKIP OD;
+          PROC read digits = STRING:
+            BEGIN STRING t := expect ("0123456789", "0"); WHILE peek ("0123456789") DO t +:= k; k empty := TRUE OD; t END;
+          PROC read sign = CHAR: BEGIN skip spaces; CHAR t = (peek ("+-") | (k empty := TRUE; k) | "+"); skip spaces; t END;
+          PROC read num = STRING: BEGIN CHAR t = read sign; t + read digits END;
+          PROC read real = STRING:
+            BEGIN STRING t := read sign;
+                  IF peek (".") THEN k empty := FALSE ELSE t +:= read digits FI;
+                  IF peek (".") THEN k empty := TRUE; t +:= "." + read digits FI;
+                  IF peek ("eE\") THEN k empty := TRUE; t +:= "e" + read num FI;
+                  t
+            END;
+          # conversions: TRUE when the text denotes a value in range #
+          PROC to int = (STRING s, REF INT i) BOOL:
+            BEGIN BOOL neg = s[1] = "-"; INT v := 0; BOOL safe := TRUE;
+                  FOR q FROM 2 TO UPB s DO
+                    INT d = ABS s[q] - ABS "0";
+                    IF v > (max int - d) OVER 10 THEN safe := FALSE ELSE v := v * 10 + d FI
+                  OD;
+                  IF safe THEN i := (neg | -v | v) FI; safe
+            END;
+          PROC to real = (STRING s, REF REAL x) BOOL:
+            BEGIN BOOL neg = s[1] = "-"; REAL v := 0; INT e := 0; INT scale := 0; BOOL in fraction := FALSE; INT q := 2;
+                  WHILE q <= UPB s AND (s[q] = "." OR (s[q] >= "0" AND s[q] <= "9")) DO
+                    IF s[q] = "." THEN in fraction := TRUE
+                    ELSE v := v * 10 + (ABS s[q] - ABS "0"); IF in fraction THEN scale +:= 1 FI
+                    FI;
+                    q +:= 1
+                  OD;
+                  BOOL ok := TRUE;
+                  IF q <= UPB s THEN   # the exponent: e, a sign and digits #
+                    INT ev := 0; ok := to int (s[q + 1 : UPB s], ev); e := ev
+                  FI;
+                  IF ok THEN
+                    INT shift = e - scale;
+                    IF shift >= 0 THEN TO shift DO v *:= 10 OD ELSE TO -shift DO v /:= 10 OD FI;
+                    x := (neg | -v | v)
+                  FI;
+                  ok
+            END;
+          PROC value error = VOID: IF NOT (on value OF r) (f) THEN pa68 undefined ("a value could not be converted on input") FI;
+          PROC read bits = (INT width) BITS:
+            BEGIN BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect (flip + flop, flop) = flip | 2r1 | 2r0) OD; b END;
+          FOR j FROM LWB x TO UPB x DO
+            k empty := TRUE;
+            CASE x[j] IN
+              (PROC (REF FILE) VOID pf): pf (f),
+              (REF SHORT SHORT INT ii): BEGIN skip initial spaces; INT v; IF to int (read num, v) THEN ii := SHORTEN SHORTEN v ELSE value error FI END,
+              (REF SHORT INT ii): BEGIN skip initial spaces; INT v; IF to int (read num, v) THEN ii := SHORTEN v ELSE value error FI END,
+              (REF INT ii): BEGIN skip initial spaces; INT v; IF to int (read num, v) THEN ii := v ELSE value error FI END,
+              (REF LONG INT ii): BEGIN skip initial spaces; INT v; IF to int (read num, v) THEN ii := LENG v ELSE value error FI END,
+              (REF LONG LONG INT ii): BEGIN skip initial spaces; INT v; IF to int (read num, v) THEN ii := LENG LENG v ELSE value error FI END,
+              (REF SHORT SHORT REAL rr): BEGIN skip initial spaces; REAL v; IF to real (read real, v) THEN rr := SHORTEN SHORTEN v ELSE value error FI END,
+              (REF SHORT REAL rr): BEGIN skip initial spaces; REAL v; IF to real (read real, v) THEN rr := SHORTEN v ELSE value error FI END,
+              (REF REAL rr): BEGIN skip initial spaces; REAL v; IF to real (read real, v) THEN rr := v ELSE value error FI END,
+              (REF LONG REAL rr): BEGIN skip initial spaces; REAL v; IF to real (read real, v) THEN rr := LENG v ELSE value error FI END,
+              (REF LONG LONG REAL rr): BEGIN skip initial spaces; REAL v; IF to real (read real, v) THEN rr := LENG LENG v ELSE value error FI END,
+              (REF COMPL zz): BEGIN skip initial spaces; REAL a, b; BOOL ok := to real (read real, a); skip spaces; VOID (expect ("iI", "I"));
+                                    IF ok AND to real (read real, b) THEN zz := a I b ELSE value error FI END,
+              (REF BOOL bb): BEGIN skip initial spaces; bb := expect (flip + flop, flop) = flip END,
+              (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read bits (short short bits width),
+              (REF SHORT BITS lb): lb := SHORTEN read bits (short bits width),
+              (REF BITS lb): lb := read bits (bits width),
+              (REF LONG BITS lb): lb := LENG read bits (long bits width),
+              (REF LONG LONG BITS lb): lb := LENG LENG read bits (long long bits width),
+              (REF CHAR cc): BEGIN pa68 next pos (f); pa68 get char (f, cc) END,
+              (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO pa68 next pos (f); pa68 get char (f, ss[i]) OD,
+              (REF STRING ss): BEGIN STRING t := "";
+                                     WHILE VOID (pa68 check pos (f));
+                                           IF pa68 line ended (r) OR pa68 logical file ended (r) THEN FALSE
+                                           ELSE pa68 get char (f, k); INT i; k empty := NOT char in string (k, i, term OF r); k empty
+                                           FI
+                                     DO t +:= k OD;
+                                     IF NOT k empty THEN backspace (f) FI;
+                                     ss := t
+                               END
+            ESAC;
+            IF NOT k empty THEN backspace (f) FI;
+            pa68 set read mood (f)
+          OD
+    END;
+  PUB PROC read = ([] SIMPLIN x) VOID: get (stand in, x);

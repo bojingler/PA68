@@ -2,10 +2,9 @@
   operations with ALGOL 68 semantics that are not single machine operations.  Written in PA/68,
   compiled by pa68c --runtime into one C translation unit whose top-level routines are exported as
   pa68rt_<identifier>; the backend calls them for the holes of the standard prelude that it does
-  not expand inline (strings, conversions, formatless transput).  Every routine here is named
-  after the hole it implements.  Nothing here uses the operation it implements (string plus is
-  built by index loops), and no Report transput: output goes through the GNU names fputs/fputc
-  of the system layer. #
+  not expand inline (strings and the Report's conversions; transput is PA/68 text of the prelude
+  itself, rt/prelude/transput.a68).  Every routine here is named after the hole it implements, and
+  none uses the operation it implements (string plus is built by index loops). #
 
 MODULE RTCORE =
 ACCESS NUMTEXT
@@ -65,49 +64,6 @@ DEF
     (is integral (v) | whole int (int value (v), width) | fixed real (real value (v), width, 0));
   PUB PROC fixed = (NUMBER v, INT width, INT after) STRING: fixed real (real value (v), width, after);
   PUB PROC float = (NUMBER v, INT width, INT after, INT exp) STRING: float real (real value (v), width, after, exp);
-
-  # ---- formatless output (RR 10.3.3.1) on the standard files ---- #
-  PROC out column = INT: NEST PA68 "out column";          # the column of standard output, kept by the system layer #
-  PROC file fd = (REF FILE f) INT: NEST PA68 "file fd";   # the descriptor behind a standard file #
-  PROC out to = (INT fd, [] CHAR s) VOID: VOID (fputs (fd, s));
-  PROC leading = (INT fd) STRING: (fd = 1 AND out column > 0 | " " | "");
-  PROC bits text = ([] BOOL b) STRING:
-    BEGIN INT n = UPB b - LWB b + 1; [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | "T" | "F") OD; s END;
-  PROC real text = (LONG REAL x) STRING: float real (x, real width + exp width + 4, real width - 1, exp width + 1);
-  PROC put item = (INT fd, SIMPLOUT v) VOID:
-    CASE v IN
-      (SHORT SHORT INT i): out to (fd, leading (fd) + whole int (LENG LENG LENG i, int width + 1)),
-      (SHORT INT i): out to (fd, leading (fd) + whole int (LENG LENG i, int width + 1)),
-      (INT i): out to (fd, leading (fd) + whole int (LENG i, int width + 1)),
-      (LONG INT i): out to (fd, leading (fd) + whole int (i, int width + 1)),
-      (LONG LONG INT i): out to (fd, leading (fd) + whole int (SHORTEN i, int width + 1)),
-      (SHORT SHORT REAL x): out to (fd, leading (fd) + real text (LENG LENG LENG x)),
-      (SHORT REAL x): out to (fd, leading (fd) + real text (LENG LENG x)),
-      (REAL x): out to (fd, leading (fd) + real text (LENG x)),
-      (LONG REAL x): out to (fd, leading (fd) + real text (x)),
-      (LONG LONG REAL x): out to (fd, leading (fd) + real text (SHORTEN x)),
-      (SHORT SHORT BITS b): out to (fd, bits text (b)),
-      (SHORT BITS b): out to (fd, bits text (b)),
-      (BITS b): out to (fd, bits text (b)),
-      (LONG BITS b): out to (fd, bits text (b)),
-      (LONG LONG BITS b): out to (fd, bits text (b)),
-      (SHORT SHORT COMPL z): out to (fd, leading (fd) + real text (LENG LENG LENG re OF z) + "I" + real text (LENG LENG LENG im OF z)),
-      (SHORT COMPL z): out to (fd, leading (fd) + real text (LENG LENG re OF z) + "I" + real text (LENG LENG im OF z)),
-      (COMPL z): out to (fd, leading (fd) + real text (LENG re OF z) + "I" + real text (LENG im OF z)),
-      (LONG COMPL z): out to (fd, leading (fd) + real text (re OF z) + "I" + real text (im OF z)),
-      (LONG LONG COMPL z): out to (fd, leading (fd) + real text (SHORTEN re OF z) + "I" + real text (SHORTEN im OF z)),
-      (BOOL b): out to (fd, (b | "T" | "F")),
-      (CHAR c): out to (fd, c),
-      ([] CHAR s): out to (fd, s),
-      (PROC (REF FILE) VOID p): p ((fd = 2 | stand back |: fd = 0 | stand in | stand out))
-    ESAC;
-  PUB PROC print = ([] SIMPLOUT x) VOID: FOR i FROM LWB x TO UPB x DO put item (1, x[i]) OD;
-  PUB PROC write = ([] SIMPLOUT x) VOID: FOR i FROM LWB x TO UPB x DO put item (1, x[i]) OD;
-  PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID: FOR i FROM LWB x TO UPB x DO put item (file fd (f), x[i]) OD;
-  PUB PROC newline = (REF FILE f) VOID: out to (file fd (f), REPR 10);
-  PUB PROC newpage = (REF FILE f) VOID: out to (file fd (f), REPR 12);
-  PUB PROC space = (REF FILE f) VOID: out to (file fd (f), " ");
-  PUB PROC backspace = (REF FILE f) VOID: SKIP;
 
   SKIP
 FED

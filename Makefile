@@ -152,7 +152,7 @@ check: check-lex check-boot check-syntax check-modes check-ident check-coerce ch
 # the C backend as an engine over the execute corpora (differential against the reference engine's expectations)
 check-c: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 --jobs 32 --timeout 300
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/transput/*.a68 --jobs 32 --timeout 300
 
 # self-application: the compiler's own sources through its front end, the interpreted parser
 check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
@@ -163,7 +163,7 @@ check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
 
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/transput/*.a68
 
 check-ir: $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68" tests/ir

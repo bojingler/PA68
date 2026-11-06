@@ -106,10 +106,11 @@ DEF
     PROC status of class = (STRING class) INT: (class = "deadlock" | 72 |: class = "resource exhaustion" | 71 |: class = "implementation" | 70 | 1);
 
     # ---- frames, activations and tasks ---- #
+    # (a prelude module's frame is primal: its routines and names are older than the heap, D14) #
     PROC new frame = (INT r, REF FRAME link) REF FRAME:
       BEGIN INT n = nslots OF routines[r]; REF [] VALUE slots = HEAP [1 : (n > 0 | n | 0)] VALUE;
             FOR i TO n DO slots[i] := undefined OD;
-            HEAP FRAME := (r, link, slots, new env)
+            HEAP FRAME := (r, link, slots, (kind OF routines[r] = rk module | 0 | new env))
       END;
     PROC push act = (REF TASK task, INT r, REF FRAME frame, INT caller instr) VOID:
       BEGIN IF depth OF task = UPB stack OF task THEN
@@ -275,8 +276,12 @@ DEF
               LONG INT v = int of (reg (act, a));
               IF v >= LENG 1 AND v <= LENG c THEN branch (act, extra[b + SHORTEN v - 1]) FI
             ELIF op = io jump THEN
-              IF a >= depth OF task THEN jump up OF task := a - depth OF task + 1; jump label OF task := b; state OF task := ts jumped; depth OF task := 0
-              ELSE depth OF task -:= a; branch ((stack OF task)[depth OF task], b)
+              # the target activation is the one whose frame is a static links up: routines of other
+                texts (the prelude's transput calling an event routine) may lie between on the stack #
+              REF FRAME target = frame up (act, a); INT d := depth OF task;
+              WHILE d > 0 AND (d > 0 | frame OF (stack OF task)[d] ISNT target | FALSE) DO d -:= 1 OD;
+              IF d = 0 THEN jump up OF task := a - depth OF task + 1; jump label OF task := b; state OF task := ts jumped; depth OF task := 0
+              ELSE depth OF task := d; branch ((stack OF task)[d], b)
               FI
             ELIF op = io stop THEN state OF task := ts done; depth OF task := 0; finished := TRUE
             ELIF op = io lwb OR op = io upb OR op = io elems THEN
@@ -328,6 +333,8 @@ DEF
               ELSE LONG INT to = int of (reg (act, c));
                    set reg (act, pc, fits AND (by > LENG 0 | i <= to - by |: by < LENG 0 | i >= to - by | TRUE))
               FI
+            ELIF op = io straighten THEN set reg (act, pc, straightened (act, reg (act, a), mode OF instrs[a], m, b = 1))
+            ELIF op = io splice THEN set reg (act, pc, spliced (act, m, a, b))
             ELIF op = io conforms THEN
               VALUE v = reg (act, a);
               CASE v IN
@@ -339,6 +346,59 @@ DEF
               CASE v IN (REF UNITED un): set reg (act, pc, (kind (m) = mk union | v | v OF payload OF un)) OUT set reg (act, pc, v) ESAC
             ELSE fail (task, "implementation", node OF in, "unknown instruction " + op name[op])
             FI
+      END;
+    # straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
+      united into the transput union that is the element mode of m; the traversal follows the static mode #
+    PROC straightened = (REF ACT act, VALUE v, INT am, INT m, BOOL names) VALUE:
+      BEGIN INT u = child (t, canonical (t, m), 1); INT env = current env (act);
+            REF [] VALUE items := HEAP [1 : 16] VALUE; INT n := 0;
+            PROC add = (VALUE x, INT xm) VOID:
+              BEGIN IF n = UPB items THEN REF [] VALUE bigger = HEAP [1 : 2 * n] VALUE; FOR i TO n DO bigger[i] := items[i] OD; items := bigger FI;
+                    items[n +:= 1] := HEAP UNITED := (deflex (t, xm), new cell (x, env))
+              END;
+            PROC walk = (VALUE x, INT xm) VOID:
+              IF union has (u, xm) THEN add (x, xm)
+              ELSE INT k = kind (xm); INT cxm = canonical (t, xm);
+                   IF k = mk row THEN
+                     REF ROWVAL r = row of (x); INT e = child (t, cxm, 1);
+                     IF r ISNT REF ROWVAL (NIL) THEN FOR q TO row elements (r) DO walk (v OF nth cell (r, q), e) OD FI
+                   ELIF k = mk struct THEN
+                     REF STRUCTVAL st = struct of (x);
+                     IF st ISNT REF STRUCTVAL (NIL) THEN FOR i TO UPB fields OF st DO walk (v OF (fields OF st)[i], child (t, cxm, i)) OD FI
+                   ELIF k = mk ref THEN
+                     REF CELL c = cell of (x); INT rm = referent (xm); INT rk = kind (rm); INT crm = canonical (t, rm);
+                     IF c IS nil cell THEN SKIP
+                     ELIF rk = mk row THEN
+                       REF ROWVAL r = row of (v OF c); INT re = intern ref (t, child (t, crm, 1));
+                       IF r ISNT REF ROWVAL (NIL) THEN FOR q TO row elements (r) DO walk (nth cell (r, q), re) OD FI
+                     ELIF rk = mk struct THEN
+                       REF STRUCTVAL st = struct of (v OF c);
+                       IF st ISNT REF STRUCTVAL (NIL) THEN FOR i TO UPB fields OF st DO walk ((fields OF st)[i], intern ref (t, child (t, crm, i))) OD FI
+                     FI
+                   FI
+              FI;
+            walk (v, am);
+            [1 : 2] INT bounds; bounds[1] := 1; bounds[2] := n; REF ROWVAL r = new row (1, bounds, u, env);
+            FOR i TO n DO v OF (cells OF r)[i] := items[i] OD;
+            r
+      END;
+    # a transput list with straightened elements: rows of the list's own mode are spliced in #
+    PROC spliced = (REF ACT act, INT m, INT f, INT n) VALUE:
+      BEGIN INT u = child (t, canonical (t, m), 1); INT env = current env (act); INT total := 0;
+            FOR i TO n DO
+              INT x = extra[f + i - 1];
+              IF equivalent (t, mode OF instrs[x], m) THEN REF ROWVAL r = row of (reg (act, x)); total +:= (r IS REF ROWVAL (NIL) | 0 | row elements (r)) ELSE total +:= 1 FI
+            OD;
+            [1 : 2] INT bounds; bounds[1] := 1; bounds[2] := total; REF ROWVAL out = new row (1, bounds, u, env); INT k := 0;
+            FOR i TO n DO
+              INT x = extra[f + i - 1];
+              IF equivalent (t, mode OF instrs[x], m) THEN
+                REF ROWVAL r = row of (reg (act, x));
+                IF r ISNT REF ROWVAL (NIL) THEN FOR q TO row elements (r) DO v OF (cells OF out)[k +:= 1] := v OF nth cell (r, q) OD FI
+              ELSE v OF (cells OF out)[k +:= 1] := reg (act, x)
+              FI
+            OD;
+            out
       END;
     PROC union has = (INT um, INT cm) BOOL:
       BEGIN INT cu = canonical (t, um); BOOL found := FALSE;
@@ -363,7 +423,8 @@ DEF
               INT cm = canonical (t, m); INT dims = count OF modes[cm]; [1 : 2 * dims] INT b;
               FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 0 OD; new row (dims, b, child (t, cm, 1), 0)
             ELSE (k = mk int | VALUE (LENG 0) |: k = mk real | VALUE (LONG 0.0) |: k = mk bool | VALUE (FALSE) |: k = mk char | VALUE (" ")
-                  |: k = mk bits | VALUE (LENG 2r0) |: k = mk ref | VALUE (nil cell) |: k = mk void | VALUE (EMPTY) | VALUE (undefined))
+                  |: k = mk bits | VALUE (LENG 2r0) |: k = mk ref | VALUE (nil cell) |: k = mk void | VALUE (EMPTY)
+                  |: k = mk file OR k = mk channel OR k = mk format | VALUE (LENG 0) | VALUE (undefined))
             FI
       END;
     # the value a generator's new location starts with: rows get their bounds, structures their fields #
@@ -671,6 +732,7 @@ DEF
                             "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real",
                             "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
                             "fopen", "fcreate", "fclose", "fsize", "lseek", "eof char",
+                            "file handle", "set file handle", "file of handle", "channel of", "channel number", "transput error", "primal name", "primal routine",
                             "compl real plus", "compl real minus", "compl real times", "compl real div", "real compl plus", "real compl minus", "real compl times", "real compl div",
                             "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
                             "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
@@ -973,9 +1035,18 @@ DEF
                    FI
                  ELIF name = "fgets" THEN
                    INT k = file of (a1);
-                   IF int of (a1) = LENG 0 THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE
-                   ELSE STRING text = (k = 0 | "" | file gets (k, SHORTEN int of (a2))); r := new cell (string value (text, char mode, 0), 0)
-                   FI
+                   STRING text = (int of (a1) = LENG 0 | fgets (0, SHORTEN int of (a2)) |: k = 0 | "" | file gets (k, SHORTEN int of (a2)));
+                   r := new cell (string value (text, char mode, 0), 0)
+                 ELIF name = "file handle" OR name = "channel number" OR name = "channel of" THEN
+                   IF name = "file handle" THEN REF CELL cell = cell of (a1); r := (cell IS nil cell | VALUE (LENG 0) |: is undefined (v OF cell) | VALUE (LENG 0) | v OF cell)
+                   ELSE r := a1 FI
+                 ELIF name = "set file handle" THEN
+                   REF CELL cell = cell of (a1); IF cell IS nil cell THEN fail (task, "nil dereference", node, "a file that is NIL"); set := FALSE ELSE v OF cell := a2; r := EMPTY FI
+                 ELIF name = "file of handle" THEN r := new cell (a1, 0)
+                 ELIF name = "primal name" THEN REF CELL cell = cell of (a1); IF cell ISNT nil cell THEN env OF cell := 0 FI; r := a1
+                 ELIF name = "primal routine" THEN
+                   CASE a1 IN (REF CLOSURE cl): r := HEAP CLOSURE := (routine OF cl, env OF cl, 0) OUT r := a1 ESAC
+                 ELIF name = "transput error" THEN fail (task, "transput", node, string of (a1)); set := FALSE
                  ELIF name = "fgetc" THEN
                    INT k = file of (a1);
                    IF int of (a1) = LENG 0 THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE

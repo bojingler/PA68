@@ -75,7 +75,9 @@ DEF
           io conforms = 49,    # BOOL; a: united value; mode: the alternative's mode #
           io unwrap = 50,      # mode; a: united value, the constituent of that mode #
           io loop more = 51,   # BOOL; a: control value, b: by, c: to (0 when absent): another iteration follows (no overflow, within to) #
-          io count = 52;
+          io straighten = 52,  # mode (a row of a transput union); a: a stowed value (b = 0) or name (b = 1), straightened per RR 10.3.2.3 #
+          io splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
+          io count = 54;
   PUB [0 : io count] STRING op name;
   op name[io nop] := "nop"; op name[io const] := "const"; op name[io nil] := "nil"; op name[io skip] := "skip";
   op name[io ld] := "ld"; op name[io st] := "st"; op name[io loc] := "loc"; op name[io heap] := "heap";
@@ -90,6 +92,7 @@ DEF
   op name[io snapshot] := "snapshot"; op name[io par] := "par"; op name[io assert] := "assert"; op name[io fail] := "fail";
   op name[io format] := "format"; op name[io enter] := "enter"; op name[io leave] := "leave"; op name[io loop test] := "loop-test";
   op name[io loop step] := "loop-step"; op name[io conforms] := "conforms"; op name[io unwrap] := "unwrap"; op name[io loop more] := "loop-more"; op name[io count] := "?";
+  op name[io straighten] := "straighten"; op name[io splice] := "splice";
   PUB [1 : 7] STRING routine kind name;
   routine kind name[rk program] := "program"; routine kind name[rk module] := "module"; routine kind name[rk routine] := "routine";
   routine kind name[rk dpar unit] := "dpar-unit"; routine kind name[rk dpar for body] := "dpar-for-body"; routine kind name[rk async] := "async";
@@ -154,7 +157,8 @@ DEF
                 operand (a OF in, "name"); operand (b OF in, "value");
                 IF kind (mode OF instrs[a OF in]) /= mk ref THEN fault (i, "assign to a value that is not a name") FI
               ELIF op = io identity THEN operand (a OF in, "left"); operand (b OF in, "right")
-              ELIF op = io display OR op = io dpar THEN list (a OF in, b OF in, "element")
+              ELIF op = io display OR op = io dpar OR op = io splice THEN list (a OF in, b OF in, "element")
+              ELIF op = io straighten THEN operand (a OF in, "operand")
               ELIF op = io call THEN operand (a OF in, "routine"); list (b OF in, c OF in, "argument")
               ELIF op = io hole OR op = io spawn OR op = io async OR op = io dpar for THEN list (b OF in, c OF in, "argument")
               ELIF op = io closure THEN
@@ -202,7 +206,8 @@ DEF
           ELIF op = io slice THEN s +:= " %" + whole (a OF in, 0) + " [" + list text (extra, b OF in, c OF in) + "]"
           ELIF op = io call THEN s +:= " %" + whole (a OF in, 0) + " (" + list text (extra, b OF in, c OF in) + ")"
           ELIF op = io spawn OR op = io async OR op = io dpar for THEN s +:= " routine " + whole (a OF in, 0) + " (" + list text (extra, b OF in, c OF in) + ")"
-          ELIF op = io display OR op = io dpar OR op = io par THEN s +:= " (" + list text (extra, a OF in, b OF in) + ")"
+          ELIF op = io display OR op = io dpar OR op = io par OR op = io splice THEN s +:= " (" + list text (extra, a OF in, b OF in) + ")"
+          ELIF op = io straighten THEN s +:= " %" + whole (a OF in, 0) + (b OF in = 1 | " names" | "")
           ELIF op = io closure THEN s +:= " routine " + whole (a OF in, 0)
           ELIF op = io select THEN s +:= " %" + whole (a OF in, 0) + " field " + whole (b OF in, 0)
           ELIF op = io assign OR op = io check scope OR op = io loop step THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0)

@@ -183,7 +183,7 @@ DEF
               ELIF s = cs deref THEN weaken (n)
               ELIF s = cs void OR s = cs hip THEN set (n, sc primal, 0)
               FI;
-              IF s = cs unite OR s = cs widen OR s = cs row THEN i +:= 1 FI;
+              IF s = cs unite OR s = cs widen OR s = cs row OR s = cs straighten THEN i +:= 1 FI;
               i +:= 1
             OD
       END;

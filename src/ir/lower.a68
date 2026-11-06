@@ -119,7 +119,7 @@ DEF
             WHILE i < stop DO
               INT s = steps[i];
               INT target := 0;
-              IF s = cs unite OR s = cs widen OR s = cs row THEN target := steps[i + 1]; i +:= 1 FI;
+              IF s = cs unite OR s = cs widen OR s = cs row OR s = cs straighten THEN target := steps[i + 1]; i +:= 1 FI;
               INT rm = (i + 1 >= stop | mode of unit[n] | 0);   # the last step yields the node's mode #
               IF val = 0 THEN SKIP
               ELIF s = cs deproc THEN vm := (rm /= 0 | rm | proc result (vm)); val := emit (io deproc, vm, val, 0, 0, n); check yield (n, val)
@@ -129,6 +129,7 @@ DEF
               ELIF s = cs unite THEN vm := target; val := emit (io unite, vm, val, 0, 0, n)
               ELIF s = cs widen THEN vm := target; val := emit (io widen, vm, val, 0, 0, n)
               ELIF s = cs row THEN vm := target; val := emit (io rowed, vm, val, 0, 0, n)
+              ELIF s = cs straighten THEN INT src = vm; vm := target; val := emit (io straighten, vm, val, (kind (src) = mk ref | 1 | 0), 0, n)
               ELIF s = cs void THEN VOID (emit (io void, 0, val, 0, 0, n)); val := 0
               ELIF s = cs relax THEN vm := (rm /= 0 | rm | vm); val := emit (io relax, vm, val, 0, 0, n)
               FI;
@@ -508,10 +509,15 @@ DEF
               emit (io dpar, m, f, nt, 0, n)
             ELIF m = 0 OR kind (m) = mk void THEN
               INT c := first OF nd; WHILE c /= 0 DO VOID (unit (c)); c := next OF nodes[c] OD; 0
-            ELSE [1 : siblings (first OF nd)] INT vals; INT nv := 0; INT c := first OF nd;
-                 WHILE c /= 0 DO INT v = unit (c); vals[nv +:= 1] := v; c := next OF nodes[c] OD;
+            ELSE [1 : siblings (first OF nd)] INT vals; INT nv := 0; INT c := first OF nd; BOOL spliced := FALSE;
+                 WHILE c /= 0 DO
+                   INT v = unit (c); vals[nv +:= 1] := v;
+                   # a straightened element of a transput list is a row of the list's own mode: spliced in #
+                   IF (v /= 0 | equivalent (t, mode OF instrs[v], m) | FALSE) THEN spliced := TRUE FI;
+                   c := next OF nodes[c]
+                 OD;
                  INT f = nx + 1; FOR q TO nv DO VOID (push extra (vals[q])) OD;
-                 emit (io display, m, f, nv, 0, n)
+                 emit ((spliced | io splice | io display), m, f, nv, 0, n)
             FI
       END;
 
