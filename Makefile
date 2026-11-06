@@ -155,6 +155,17 @@ $(S1):
 > mkdir -p $@
 $(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1)
 > $(S0)/pa68cc $(ALL_PRELUDES) $< -o $@
+# the native stage ladder (doc/native.md, plan/e3_design.md S6): the same programs compiled by the native backend,
+# and the fixpoint over the C they emit and their IR dumps against stage 0
+S1N         := $(O)/stage1-native
+$(S1N):
+> mkdir -p $@
+$(S1N)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1N)
+> $(S0)/pa68nc $(ALL_PRELUDES) $< -o $@
+.PHONY: stage1-native check-fixpoint-native
+stage1-native: $(addprefix $(S1N)/,$(STAGE1_PROGRAMS))
+check-fixpoint-native: $(S1N)/pa68c $(S1N)/pa68ir
+> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1N) --out $(S1N)/fixpoint --modules $(ALL_MODULES)
 # (the stage-0 tools need a stack that grows with their input: ulimit as in pa68cc)
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 > ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --modules $(ALL_MODULES)

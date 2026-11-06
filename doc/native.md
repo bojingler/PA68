@@ -92,5 +92,18 @@ generator storage, the fields of a row of structures, 128-bit conversions and bi
 **Status.** The own tests and the corpora (`tests/run`, `tests/transput`, the ga68 testsuite and
 MCTS: 649 programs) run natively through `pa68nrun` with the same goldens as E2 and no unexpected
 failure (`make check-native-run` for the own tests, part of `check`; `make check-native-corpus` for all
-of them). Not yet implemented: DWARF (S5), `stage1-native` and the
-E2 versus E3 differential as a `make` target (S6), the collector (G).
+of them). 
+## Slice S6: the native stage ladder
+
+`make stage1-native` compiles the stage-1 programs (`pa68c`, `pa68run`, `pa68lex`, `pa68ir`) with the
+native backend into `build/stage1-native`; `make check-fixpoint-native` compares, for every source of
+the toolchain, the C the natively built compiler emits and the IR dump of the natively built `pa68ir`
+with stage 0's (`tests/tools/fixpoint-check.py`, the same tool as `check-fixpoint`). The natively
+built tools reproduce stage 0 (see the journal of 2026-11-06 for the run). Small structures of 3, 5,
+6 or 7 bytes (and 9 to 15) travel in integer registers as the ABI prescribes: the emitter loads them
+with an over-read and stores exactly their bytes through a temporary, which the compiler's own
+sources exercised first. The native tools run unoptimised memory-to-memory code: a few times slower
+than the stage-0 tools (`ga68 -O1`), see the journal.
+
+Not yet implemented: DWARF (S5), an E2 versus E3 differential beyond the shared goldens, the
+collector (G).

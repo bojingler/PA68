@@ -164,7 +164,7 @@ DEF
     INT jmp_buf_size = 200;
     REF [] INT slot_off = HEAP [1 : total_slots + 1] INT;     { declaration slot k of routine r: slot_off[slot_base[r] + k] }
     REF [] INT value_off = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
-    [1 : nr] INT frame_size, marks_off, envs_off, jb_off, temp_off;   { temp_off: two 48-byte scratch areas of the expansions }
+    [1 : nr] INT frame_size, marks_off, envs_off, jb_off, temp_off, big_off;   { temp_off: two 48-byte scratch areas of the expansions; big_off: the element of a DPAR FOR }
     FOR r TO nr DO
       Routine rt = routines[r]; INT off := 16; off +:= 8;   { d }
       marks_off[r] := off; off +:= 8 * (max_depth[r] + 1);
@@ -182,6 +182,11 @@ DEF
         FI
       OD;
       off := round_up (off, 16); temp_off[r] := off; off +:= 96;
+      INT big := 0;
+      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+        IF op OF instrs[i] = io_dpar_for THEN INT es = csize (child (t, cm (mode OF instrs[i]), 1)); IF es > big THEN big := es FI FI
+      OD;
+      big_off[r] := off; off +:= round_up (big, 16);
       frame_size[r] := round_up (off, 16)
     OD;
 
@@ -321,6 +326,12 @@ DEF
       IF NOT is_void (m) AND dst /= "" THEN
         ArgClass ac = classify (t, m); INT size = csize (m);
         IF c1 OF ac = class_memory THEN SKIP   { written through the hidden pointer already }
+        ELIF c1 OF ac /= class_x87 AND size /= 1 AND size /= 2 AND size /= 4 AND size /= 8 AND size /= 16 THEN
+          { a small structure of another size: the eightbytes into the first temporary, then exactly its bytes }
+          STRING tmp = "+" + w (temp_off[r_current]) + "(%r12)";
+          IF c1 OF ac = class_sse THEN line ("        movsd %xmm0, 0" + tmp) ELSE line ("        movq %rax, 0" + tmp) FI;
+          IF c2 OF ac = class_sse THEN line ("        movsd " + (c1 OF ac = class_sse | "%xmm1" | "%xmm0") + ", 8" + tmp) ELIF c2 OF ac = class_integer THEN line ("        movq " + (c1 OF ac = class_integer | "%rdx" | "%rax") + ", 8" + tmp) FI;
+          move (size, tmp, dst)
         ELIF c1 OF ac = class_x87 THEN line ("        fstpt 0" + dst)
         ELIF c1 OF ac = class_sse THEN
           IF size = 4 THEN line ("        movss %xmm0, 0" + dst) ELSE line ("        movsd %xmm0, 0" + dst) FI;
@@ -372,7 +383,9 @@ DEF
                 IF c1 OF ac = class_sse AND size = 4 THEN line ("        movss 0" + srcs[k] + ", %xmm" + w (ns_)); ns_ +:= 1
                 ELIF c1 OF ac = class_integer AND size < 8 THEN
                   IF kd (ms[k]) = mk_int THEN line ("        " + (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq ") + "0" + srcs[k] + ", " + int_regs[ni_ + 1])
-                  ELSE line ("        " + (size = 1 | "movzbq " |: size = 2 | "movzwq " | "movl ") + "0" + srcs[k] + ", " + (size = 4 | reg32 (int_regs[ni_ + 1]) | int_regs[ni_ + 1])) FI;
+                  ELIF size = 1 OR size = 2 THEN line ("        " + (size = 1 | "movzbq " | "movzwq ") + "0" + srcs[k] + ", " + int_regs[ni_ + 1])
+                  ELIF size = 4 THEN line ("        movl 0" + srcs[k] + ", " + reg32 (int_regs[ni_ + 1]))
+                  ELSE line ("        movq 0" + srcs[k] + ", " + int_regs[ni_ + 1]) FI;   { a small structure: the bytes after it are ignored }
                   ni_ +:= 1
                 ELSE load_eightbyte (c1 OF ac, srcs[k], 0, ni_, ns_);
                      IF c2 OF ac /= class_none THEN load_eightbyte (c2 OF ac, srcs[k], 8, ni_, ns_) FI
@@ -456,10 +469,17 @@ DEF
                          IF size = 1 THEN line ("        movb " + reg8 (reg) + ", " + slot (r, i))
                          ELIF size = 2 THEN line ("        movw " + reg16 (reg) + ", " + slot (r, i))
                          ELIF size = 4 THEN line ("        movl " + reg32 (reg) + ", " + slot (r, i))
-                         ELSE line ("        movq " + reg + ", " + slot (r, i)) FI;
+                         ELIF size >= 8 THEN line ("        movq " + reg + ", " + slot (r, i))
+                         ELSE line ("        pushq " + reg); move (size, "+0(%rsp)", "+" + slot (r, i)); line ("        addq $8, %rsp") FI;   { 3, 5, 6, 7 bytes }
                          ni_ +:= 1;
-                         IF c2 OF ac = class_integer THEN line ("        movq " + int_regs[ni_ + 1] + ", " + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); ni_ +:= 1
-                         ELIF c2 OF ac = class_sse THEN line ("        movsd %xmm" + w (ns_) + ", " + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); ns_ +:= 1 FI
+                         IF c2 OF ac = class_integer THEN
+                           IF size >= 16 THEN line ("        movq " + int_regs[ni_ + 1] + ", " + w (slot_off[slot_base[r] + i] + 8) + "(%r12)")
+                           ELSE line ("        pushq " + int_regs[ni_ + 1]); move (size - 8, "+0(%rsp)", "+" + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); line ("        addq $8, %rsp") FI;
+                           ni_ +:= 1
+                         ELIF c2 OF ac = class_sse THEN
+                           IF size >= 16 THEN line ("        movsd %xmm" + w (ns_) + ", " + w (slot_off[slot_base[r] + i] + 8) + "(%r12)")
+                           ELSE line ("        subq $8, %rsp"); line ("        movsd %xmm" + w (ns_) + ", (%rsp)"); move (size - 8, "+0(%rsp)", "+" + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); line ("        addq $8, %rsp") FI;
+                           ns_ +:= 1 FI
                     FI
                   OD
             END;
@@ -851,8 +871,8 @@ DEF
               INT from = extra[b], by = extra[b + 1], to = extra[b + 2];
               { the temporaries: sv at 0, k at 8, count at 16, control at 24, by at 32 }
               STRING sv = "+" + w (temp_off[r]) + "(%r12)", kk = w (temp_off[r] + 8) + "(%r12)", count = w (temp_off[r] + 16) + "(%r12)", control = "+" + w (temp_off[r] + 24) + "(%r12)", byv = w (temp_off[r] + 32) + "(%r12)";
-              IF es > 48 THEN fail_call ("implementation", i, "DPAR FOR with elements of more than 48 bytes is not generated natively yet")
-              ELSE
+              STRING elem = "+" + w (big_off[r]) + "(%r12)";   { the body's result }
+              BEGIN
                 line ("        movq " + val (by) + ", %rcx"); line ("        movq %rcx, " + byv); STRING ok = const_label; line ("        testq %rcx, %rcx"); line ("        jne " + ok);
                 fail_call ("loop step", i, "DPAR FOR with a zero step"); line (ok + ":");
                 line ("        movq " + val (from) + ", %rax"); line ("        movq %rax, 0" + control);
@@ -870,13 +890,13 @@ DEF
                 REF [] STRING srcs = HEAP [1 : ncap + 1] STRING; REF [] INT ms = HEAP [1 : ncap + 1] INT;
                 srcs[1] := control; ms[1] := int_mode OF t;
                 FOR j TO ncap DO srcs[j + 1] := at_val (extra[b + 2 + j]); ms[j + 1] := mode OF instrs[extra[b + 2 + j]] OD;
-                emit_call_at (rname (a), TRUE, "%r12", srcs, ms, -1, e, (is_void (e) | "" | t2));
+                emit_call_at (rname (a), TRUE, "%r12", srcs, ms, -1, e, (is_void (e) | "" | elem));
                 IF NOT is_void (e) AND value_off[i] > 0 THEN
-                  line ("        movq 0" + rd + ", %rsi"); line ("        movq " + kk + ", %rax"); line ("        imulq $" + w (es) + ", %rax"); line ("        addq %rax, %rsi"); move (es, t2, "+0(%rsi)")
+                  line ("        movq 0" + rd + ", %rsi"); line ("        movq " + kk + ", %rax"); line ("        imulq $" + w (es) + ", %rax"); line ("        addq %rax, %rsi"); move (es, elem, "+0(%rsi)")
                 FI;
                 task_pop (sv);
                 line ("        movq " + byv + ", %rax"); line ("        addq %rax, 0" + control); line ("        incq " + kk); line ("        jmp " + loop); line (finished + ":")
-              FI
+              END
             ELIF op = io_async THEN   { the arguments into a heap record, a future with the thunk pa_thI that calls the body }
               REF [] INT aoff = HEAP [1 : c + 1] INT; INT off := 4; INT al := 4;
               FOR j TO c DO INT mj = mode OF instrs[extra[b + j - 1]]; INT fa = calign (mj); IF fa > al THEN al := fa FI; off := round_up (off, fa); aoff[j] := off; off +:= csize (mj) OD;
