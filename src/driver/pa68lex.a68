@@ -48,13 +48,15 @@ BEGIN
 
   # Re-lex the token slices joined by empty comments (a comment separates tags that a blank
     would merge); kinds and symbols must agree. #
-  PROC check roundtrip = (STRING name, [] CHAR src, LEXRESULT r) VOID:
-    BEGIN FOR k TO UPB tokens OF r DO
+  PROC check roundtrip = (STRING name, [] CHAR src, LEXRESULT r, LEXOPTIONS options) VOID:
+    BEGIN IF markdown OF options THEN put string ("```" + newline char) FI;   # (the rejoined text is one code block) #
+          FOR k TO UPB tokens OF r DO
             TOKEN t = (tokens OF r)[k];
             IF length OF t > 0 THEN
               FOR q FROM start OF t TO start OF t + length OF t - 1 DO put char (src[q]) OD; put string (" # # ")
             FI
           OD;
+          IF markdown OF options THEN put string (newline char + "```" + newline char) FI;
           STRING again = flush;
           LEXRESULT r2 = lex (again, options);
           INT common = (UPB tokens OF r < UPB tokens OF r2 | UPB tokens OF r | UPB tokens OF r2);
@@ -87,10 +89,11 @@ BEGIN
     CASE read text file (name) IN
       (IOERROR e): BEGIN write stderr (message OF e + newline char); status := 1 END,
       (STRING text):
-        BEGIN LEXRESULT r = lex (text, options);
+        BEGIN LEXOPTIONS file options := options; markdown OF file options := markdown source (name, text);
+              LEXRESULT r = lex (text, file options);
               show (name, text, r);
               report (name, r);
-              IF roundtrip THEN check roundtrip (name, text, r) FI
+              IF roundtrip THEN check roundtrip (name, text, r, file options) FI
         END
     ESAC;
 

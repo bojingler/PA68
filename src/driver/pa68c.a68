@@ -1,13 +1,16 @@
 # pa68c - the C backend driver (engine E2): analyses a program, lowers it to the typed IR,
   verifies it and emits one C translation unit.  Exit status per observability O-3.4.
-  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] -o out.c file
-  --runtime: the file is a module of the runtime core; its top-level routines are exported. #
+  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--check=LIST] -o out.c file
+  --runtime: the file is a module of the runtime core; its top-level routines are exported.
+  --check=LIST: the check set (observability O-4.1): all, none, bounds, overflow, no-bounds, ...;
+  the default is every check but overflow (compiled arithmetic wraps, D27). #
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, CGEN
 BEGIN
   [] STRING args = arguments;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
+  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes; STRING program := "", output := ""; BOOL runtime unit := FALSE;
+  CHECKSET checks := compiler default checks;
   PROC read or die = (STRING name) STRING:
     CASE read text file (name) IN
       (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (2); "" END,
@@ -18,6 +21,8 @@ BEGIN
     IF args[k] = "--gnu" THEN gnu OF options := TRUE
     ELIF args[k] = "--supper" THEN regime OF options := regime supper
     ELIF args[k] = "--runtime" THEN runtime unit := TRUE
+    ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
+      IF NOT parse checks (args[k][9 : UPB args[k]], checks) THEN write stderr ("pa68c: unknown check in " + args[k] + newline char); terminate (2) FI
     ELIF args[k] = "-o" AND k < UPB args THEN output := args[k + 1]; k +:= 1
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
@@ -25,7 +30,7 @@ BEGIN
     FI;
     k +:= 1
   OD;
-  IF program = "" OR output = "" THEN write stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] -o out.c file" + newline char); terminate (2) FI;
+  IF program = "" OR output = "" THEN write stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--check=LIST] -o out.c file" + newline char); terminate (2) FI;
   INT np = UPB preludes;
   [1 : np + 1] STRING names, texts;
   FOR q TO np DO names[q] := preludes[q]; texts[q] := read or die (preludes[q]) OD;
@@ -48,7 +53,7 @@ BEGIN
   FOR q TO UPB diagnostics OF u DO write stderr (format diagnostic (p, (diagnostics OF u)[q]) + newline char) OD;
   FOR q TO UPB faults DO write stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline char) OD;
   IF errors > 0 THEN terminate (3) FI;
-  STRING text = generate c (p, t, u, runtime unit);
+  STRING text = generate c (p, t, u, runtime unit, checks);
   IF NOT write text file (output, text) THEN write stderr ("cannot write " + output + newline char); terminate (2) FI;
   terminate (0)
 END

@@ -12,7 +12,7 @@ MODULE CGEN =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, CHEADER
 DEF
 
-  PUB PROC generate c = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL runtime unit) STRING:
+  PUB PROC generate c = (PROGRAM p, MODETABLE t, IRUNIT u, BOOL runtime unit, CHECKSET checks) STRING:
   BEGIN
     [] INSTR instrs = instrs OF u; [] ROUTINE routines = routines OF u; [] INT extra = extra OF u;
     [] NODE nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] UNIT units = units OF p;
@@ -390,7 +390,7 @@ DEF
             ELIF name = "int eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "int ne" THEN "(" + a1 + " != " + a2 + ")"
             ELIF name = "int lt" THEN "(" + a1 + " < " + a2 + ")" ELIF name = "int le" THEN "(" + a1 + " <= " + a2 + ")"
             ELIF name = "int gt" THEN "(" + a1 + " > " + a2 + ")" ELIF name = "int ge" THEN "(" + a1 + " >= " + a2 + ")"
-            ELIF name = "int neg" THEN "(-" + a1 + ")" ELIF name = "int id" THEN a1 ELIF name = "int abs" THEN "pa_abs_i(" + a1 + ")"
+            ELIF name = "int neg" THEN "pa_neg_i(" + a1 + ", " + nd + ")" ELIF name = "int id" THEN a1 ELIF name = "int abs" THEN "pa_abs_i(" + a1 + ", " + nd + ")"
             ELIF name = "int sign" THEN "pa_sign_i(" + a1 + ")" ELIF name = "int odd" THEN "((pa_bool)(" + a1 + " & 1))"
             ELIF name = "int bin" THEN "((pa_bits)" + a1 + ")"
             ELIF name = "int leng" OR name = "int shorten" THEN a1
@@ -535,6 +535,8 @@ DEF
 
     # ---- the unit header: the runtime ABI text, types, helpers ---- #
     IF NOT runtime unit THEN line ("#define PA_PROGRAM 1") FI;
+    line ("#define PA_CHECK_BOUNDS " + (bounds OF checks | "1" | "0"));
+    line ("#define PA_CHECK_OVERFLOW " + (overflow OF checks | "1" | "0"));
     FOR i FROM LWB c header TO UPB c header DO line (c header[i]) OD;
     line ("");
     FOR d FROM 7 TO max dims DO line ("PA_ROWTYPE(" + w (d) + ")") OD;
@@ -653,9 +655,9 @@ DEF
             INT e = kid (m, 1); INT nd = dims (m); STRING es = csize (e);
             line ("  " + ct + " *d = (" + ct + " *)p;");
             line ("  if (d->data == NULL) { *d = copy_" + id + "(v); return; }");
-            put ("  if (");
+            put ("  if (PA_CHECK_BOUNDS && (");
             FOR i TO nd DO put ((i > 1 | " || " | "") + "d->lw[" + w (i - 1) + "] != v.lw[" + w (i - 1) + "] || d->up[" + w (i - 1) + "] != v.up[" + w (i - 1) + "]") OD;
-            line (") pa_fail(" + q ("bounds") + ", node, " + q ("the bounds of the assigned row differ from those of the name") + ");");
+            line (")) pa_fail(" + q ("bounds") + ", node, " + q ("the bounds of the assigned row differ from those of the name") + ");");
             line ("  int64_t n = 1;"); FOR i TO nd DO line ("  n *= pa_elems(v.lw[" + w (i - 1) + "], v.up[" + w (i - 1) + "]);") OD;
             line ("  char *mark = pa_ds_top; char *tmp = (char *)pa_ds_alloc((size_t)n * " + es + ");");
             line ("  pa_linearize(tmp, v.data, v.off, " + w (nd) + ", v.lw, v.up, v.st, " + es + ");");

@@ -1,0 +1,65 @@
+6:1 MODE |**mode**|
+6:10 boldtag |Point| =POINT
+6:16 = |=| ==
+6:18 STRUCT |**struct**|
+6:29 ( |(|
+6:30 REAL |**real**|
+6:39 tag |x| =x
+6:40 , |,|
+6:42 tag |y| =y
+6:43 ) |)|
+6:44 ; |;|
+12:1 PROC |**proc**|
+12:10 tag |norm| =norm
+12:15 = |=| ==
+12:17 ( |(|
+12:18 boldtag |Point| =POINT
+12:24 tag |p| =p
+12:25 ) |)|
+12:27 REAL |**real**|
+12:35 : |:|
+12:37 tag |sqrt| =sqrt
+12:42 ( |(|
+12:43 tag |x| =x
+12:45 OF |**of**|
+12:52 tag |p| =p
+12:54 operator |**| =**
+12:57 int |2| =2
+12:59 operator |+| =+
+12:61 tag |y| =y
+12:63 OF |**of**|
+12:70 tag |p| =p
+12:72 operator |**| =**
+12:75 int |2| =2
+12:76 ) |)|
+12:77 ; |;|
+13:1 boldtag |Point| =POINT
+13:7 tag |origin| =origin
+13:14 = |=| ==
+13:16 ( |(|
+13:17 real |0.0| =0.0
+13:20 , |,|
+13:22 real |0.0| =0.0
+13:25 ) |)|
+13:26 ; |;|
+14:1 REAL |**real**|
+14:10 tag |r| =r
+14:12 = |=| ==
+14:14 ( |(|
+14:15 tag |norm| =norm
+14:20 ( |(|
+14:21 tag |origin| =origin
+14:27 ) |)|
+14:28 ) |)|
+14:29 operator |**| =**
+14:31 int |2| =2
+14:32 ; |;|
+22:1 tag |print| =print
+22:7 ( |(|
+22:8 ( |(|
+22:9 tag |r| =r
+22:10 , |,|
+22:12 tag |newline| =newline
+22:19 ) |)|
+22:20 ) |)|
+24:1 eof

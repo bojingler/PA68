@@ -31,9 +31,9 @@ def main():
             if not same:
                 failures += 1
                 print(err)
-        for src in sorted(glob.glob(os.path.join(a.testdir, "*.a68"))):
-            base = os.path.splitext(src)[0]
-            gen = os.path.join(wd, os.path.basename(src))
+        for src in sorted(glob.glob(os.path.join(a.testdir, "*.a68")) + glob.glob(os.path.join(a.testdir, "*.a68.md"))):
+            base = src[:-7] if src.endswith(".a68.md") else os.path.splitext(src)[0]
+            gen = os.path.join(wd, os.path.basename(base) + ".a68")
             exe = os.path.join(wd, "prog")
             rc, err = neutralize(a.neutralizer, src, gen)
             ok = rc == 0

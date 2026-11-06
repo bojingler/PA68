@@ -40,9 +40,11 @@ DEF
 
   # ---- the Report's conversions (RR 10.3.2.1) ---- #
   PUB PROC digits of = (LONG INT x) STRING:   # the decimal digits of ABS x #
-    BEGIN LONG INT v := ABS x; STRING s := "";
+    # computed on the negative value, so that the most negative integer (whose ABS wraps, D27) has
+      digits too; OVER truncates toward zero, so the remainder is 0 to -9 #
+    BEGIN LONG INT v := (x < LENG 0 | x | -x); STRING s := "";
           IF v = LENG 0 THEN "0"
-          ELSE WHILE v > LENG 0 DO s := REPR (ABS "0" + SHORTEN (v MOD LENG 10)) + s; v := v OVER LENG 10 OD; s
+          ELSE WHILE v < LENG 0 DO LONG INT q = v OVER LENG 10; s := REPR (ABS "0" + SHORTEN (q * LENG 10 - v)) + s; v := q OD; s
           FI
     END;
   # whole (RR 10.3.2.1.b): width > 0 gives a sign always, width < 0 only for negative values,

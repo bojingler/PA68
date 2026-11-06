@@ -12,10 +12,11 @@ DEF
 
   PUB MODE NEUTRALIZED = STRUCT (STRING text, FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
-  PUB PROC neutralize = ([] CHAR source) NEUTRALIZED:
+  PUB PROC neutralize = ([] CHAR source, BOOL markdown) NEUTRALIZED:
   BEGIN
     [] CHAR src = source[@1]; INT n = UPB src;
-    LEXRESULT r = lex (src, (regime upper, TRUE, TRUE, FALSE));
+    LEXRESULT r = lex (src, (regime upper, TRUE, TRUE, FALSE, markdown));
+    BOOL literate = markdown OR markdown source ("", src);   # prose between tokens becomes blanks #
     [] TOKEN toks = tokens OF r;
     INT ntok = UPB toks;                       # the last token is eof #
     CHAR newline = REPR 10;
@@ -47,6 +48,27 @@ DEF
       diags[nd +:= 1] := (diagnostics OF r)[q]
     OD;
 
+    # ga68 reads bold words as capitals only: Node, LexResult and the Markdown **begin** are folded,
+      underscores and stars become trailing blanks (D24, D25) #
+    PROC bold kind = (INT kind) BOOL: kind = tk bold tag OR (kind >= tk begin AND kind < tk count);
+    PROC needs folding = (INT s, INT e) BOOL:
+      BEGIN BOOL yes := FALSE;
+            FOR q FROM s TO e DO CHAR c = src[q]; IF (c >= "a" AND c <= "z") OR c = "*" OR c = "_" THEN yes := TRUE FI OD;
+            yes
+      END;
+    PROC put folded = (INT s, INT e) VOID:
+      BEGIN INT m := 0;
+            FOR q FROM s TO e DO
+              CHAR c = src[q];
+              IF c >= "a" AND c <= "z" THEN put (REPR (ABS c - 32)); m +:= 1
+              ELIF c /= "*" AND c /= "_" THEN put (c); m +:= 1
+              FI
+            OD;
+            FOR q FROM m + 1 TO e - s + 1 DO put (" ") OD
+      END;
+    # the text between two tokens: comments and blanks, or in a Markdown document also prose #
+    PROC put between = (INT a, INT b) VOID: (literate | put blanks (a, b) | put range (a, b));
+
     PROC tok start = (INT k) INT: start OF toks[k];
     PROC tok end = (INT k) INT: start OF toks[k] + length OF toks[k] - 1;
     PROC opens = (INT kind) BOOL:
@@ -60,7 +82,7 @@ DEF
             WHILE k <= b DO
               TOKEN t = toks[k];
               INT s = start OF t, e = start OF t + length OF t - 1, kind = kind OF t;
-              put range (cursor, s - 1);
+              put between (cursor, s - 1);
               IF kind = tk dpar AND kind OF toks[k + 1] = tk for THEN
                 INT last = expand dpar for (k);
                 cursor := tok end (last) + 1; k := last + 1
@@ -69,11 +91,13 @@ DEF
                 put blanks (s, e); cursor := e + 1; k +:= 1
               ELIF kind = tk pragmat THEN
                 put ("#"); put blanks (s + 1, e - 1); put ("#"); cursor := e + 1; k +:= 1
+              ELIF bold kind (kind) AND needs folding (s, e) THEN
+                put folded (s, e); cursor := e + 1; k +:= 1
               ELSE
                 put range (s, e); cursor := e + 1; k +:= 1
               FI
             OD;
-            put range (cursor, to char)
+            put between (cursor, to char)
       END;
 
     # DPAR FOR id [FROM u1] [BY u2] TO u3 DO body OD, directly under a declarer [] M id = or :=
@@ -170,7 +194,7 @@ DEF
             result
       END;
 
-    IF ntok > 1 THEN rewrite span (1, n, 1, ntok - 1) ELSE put range (1, n) FI;
+    IF ntok > 1 THEN rewrite span (1, n, 1, ntok - 1) ELSE put between (1, n) FI;
     [1 : on] CHAR text; FOR q TO on DO text[q] := out[q] OD;
     (text, diags[1 : nd])
   END;

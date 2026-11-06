@@ -34,8 +34,12 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
 * UPPER stropping, ASCII source text, one statement per line where practical.
 * Only the Report language, the module facility (`MODULE … DEF … FED`, `PUB`, `ACCESS`),
   formal holes (`NEST C "symbol"`) and the PA/68 extensions. No other dialect features:
-  no underscores in bold words, no `'` selection, no `{ }` comments, no digits in bold words,
-  no comments inside tags, no string denotation spanning lines.
+  no underscores in bold words, no `'` selection, no digits in bold words, no comments inside
+  tags, no string denotation spanning lines. Underscores in tags and `{ }`, `CO`, `COMMENT`
+  comments are fine (ga68 reads them). The bootstrap base (`SYSIO`, `LEXER`, `NEUTRALIZE`,
+  `pa68lex`, `pa68neutralize`) reaches ga68 without neutralization and therefore writes its
+  indicants in capitals; every other source may use the capitalised type names and Markdown
+  form of D24/D25, which the neutralizer folds.
 * No Report transput in the compiler or runtime core; they use the `SYSIO` module, which
   exists in a ga68 variant (POSIX prelude) and a PA/68 variant (foreign interface).
 * No `PAR` or `SEMA` inside the compiler itself.
@@ -56,14 +60,17 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
 | `FUT M` | `M` |
 | `PURE PROC`, `PURE OP` | `PROC`, `OP` |
 | PA/68 pragmats | comments |
+| `Node`, `LexResult`, `**begin**` (bold words with lower-case letters, underscores or Markdown stars) | `NODE`, `LEXRESULT`, `BEGIN` padded with blanks to the same length |
+| a Markdown document (`.a68.md`, D25) | prose, fences and comments become blanks (newlines kept), the code blocks stay in place |
 | `ACCESS SYSIO` | the ga68 variant of the module |
 
 The neutralizer is `pa68neutralize input.a68 [-o output.a68]` (module `NEUTRALIZE`,
 `src/boot/neutralize.a68`). It is column preserving: deleted tokens become blanks of the same
 length, pragmats become comments of the same length, and a `DPAR FOR` expansion keeps every
 newline of the original header and body, so ga68 diagnostics point into the PA/68 source.
-The Makefile compiles the bootstrap base (`SYSIO`, `LEXER`, `NEUTRALIZE`, the two drivers)
-directly and lowers every other source into `$(O)/stage0/gen/` first. `make check-boot`
+The Makefile compiles the bootstrap base (`SYSIO`, `LEXER`, `NEUTRALIZE`, the drivers
+`pa68lex`, `pa68neutralize` and `pa68restyle`) directly and lowers every other source into
+`$(O)/stage0/gen/` first. `make check-boot`
 verifies that the base sources pass through the neutralizer unchanged and that the programs
 in `tests/boot/` lower, compile with ga68 and produce their expected output.
 

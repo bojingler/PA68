@@ -1,0 +1,7 @@
+# under the overflow check (observability O-4.1) a wrap is a failure of class integral overflow #
+BEGIN
+  INT x := max int;
+  print (("before", new line));
+  x +:= 1;
+  print (("after", new line))
+END

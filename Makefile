@@ -18,34 +18,31 @@ PREREQ    ?= $(abspath $(CURDIR)/../tmp)
 S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
-# constructs. Everything else is lowered by pa68neutralize first (see doc/bootstrap.md).
-BASE_MODULES := sysio lexer neutralize skeleton parser compilation modes ident coerce scope effects ir lower numtext values interp cheader cgen
-PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68c
+# constructs and write their indicants in capitals (doc/bootstrap.md). Everything else is
+# lowered by pa68neutralize first (extensions, capitalised type names, Markdown units).
+BASE_UNITS   := sysio lexer neutralize pa68lex pa68neutralize pa68restyle
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68c pa68restyle
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-lex check-self check-self-run clean
+.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
 $(S0):
 > mkdir -p $@
 
-$(S0)/%.o: %.a68 | $(S0)
+# the base compiles from the source (a static pattern rule, which wins over the implicit one)
+$(addprefix $(S0)/,$(addsuffix .o,$(BASE_UNITS))): $(S0)/%.o: %.a68 | $(S0)
 > $(GA68) $(GA68FLAGS) -I$(S0) -c $< -o $@
-
-# Sources that use extension constructs are lowered into $(S0)/gen before ga68 sees them.
+# everything else is lowered into $(S0)/gen before ga68 sees it (column preserving: diagnostics point into the source)
+$(S0)/%.o: $(S0)/gen/%.a68 | $(S0)
+> $(GA68) $(GA68FLAGS) -I$(S0) -c $< -o $@
 $(S0)/gen/%.a68: %.a68 $(S0)/pa68neutralize | $(S0)/gen
 > $(S0)/pa68neutralize $< -o $@
 $(S0)/gen:
 > mkdir -p $@
-NEUTRALIZED := skeleton parser compilation
-define NEUTRALIZED_RULE
-$(S0)/$(1).o: $(S0)/gen/$(1).a68 | $(S0)
-> $$(GA68) $$(GA68FLAGS) -I$$(S0) -c $$< -o $$@
-endef
-$(foreach m,$(NEUTRALIZED),$(eval $(call NEUTRALIZED_RULE,$(m))))
 
 # module interface dependencies
 $(S0)/lexer.o: $(S0)/sysio.o
@@ -80,6 +77,9 @@ $(S0)/pa68run.o: $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(FRONT_OBJS) $(S
 $(S0)/pa68c.o: $(S0)/cgen.o $(S0)/cheader.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68restyle.o: $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68restyle: $(S0)/pa68restyle.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68neutralize: $(S0)/pa68neutralize.o $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -147,12 +147,25 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c
+check: check-style check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c
+
+# ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
+STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/core/*.a68 \
+                  tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
+                  tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68)
+check-style: $(S0)/pa68restyle
+> $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
+restyle: $(S0)/pa68restyle
+> $(S0)/pa68restyle --modes tools/restyle-modes.txt $(STYLED_SOURCES)
+# the standard prelude is generated, then written in house style
+prelude: $(S0)/pa68restyle
+> python3 rt/prelude/gen_standard.py > rt/prelude/standard.a68
+> $(S0)/pa68restyle --modes tools/restyle-modes.txt rt/prelude/standard.a68
 
 # the C backend as an engine over the execute corpora (differential against the reference engine's expectations)
 check-c: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/transput/*.a68 --jobs 32 --timeout 300
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 
 # self-application: the compiler's own sources through its front end, the interpreted parser
 check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
@@ -163,7 +176,7 @@ check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
 
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/transput/*.a68
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68
 
 check-ir: $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68" tests/ir

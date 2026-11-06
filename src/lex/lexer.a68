@@ -22,14 +22,25 @@ DEF
   PUB MODE LEXOPTIONS = STRUCT (INT regime,      # regime upper, regime point or regime supper #
                                 BOOL extended,   # extended profile: reserve DPAR etc. #
                                 BOOL modules,    # reserve MODULE, DEF, FED, PUB, ACCESS, NEST #
-                                BOOL gnu);       # accept ga68 conveniences: brace comments, taggles #
+                                BOOL gnu,        # accept ga68 conveniences: taggles, NOTE comments, radix 10 #
+                                BOOL markdown);  # the text is a Markdown document (D25); also set by its first line #
 
   PUB MODE LEXRESULT = STRUCT (FLEX [1 : 0] TOKEN tokens, FLEX [1 : 0] STRING symbols,
                                FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB INT regime upper = 1, regime point = 2, regime supper = 3;
   PUB INT severity warning = 1, severity error = 2;
-  PUB LEXOPTIONS default lex options = (regime upper, FALSE, TRUE, FALSE);
+  PUB LEXOPTIONS default lex options = (regime upper, FALSE, TRUE, FALSE, FALSE);
+
+  # D25: a unit is a Markdown document when its file name ends in .a68.md or its first line
+    is three backquotes followed by markdown; text outside fenced code blocks is comment #
+  PUB PROC markdown source = (STRING name, [] CHAR text) BOOL:
+    BEGIN INT ln = UPB name; [] CHAR t = text[@1]; INT n = UPB t;
+          BOOL by name = (ln >= 7 | name[ln - 6 : ln] = ".a68.md" | FALSE);
+          INT e := 1; WHILE (e <= n | t[e] /= REPR 10 AND t[e] /= REPR 13 | FALSE) DO e +:= 1 OD;
+          BOOL by line = (e - 1 = 11 | t[1 : 11] = "```markdown" | FALSE);
+          by name OR by line
+    END;
 
   # ---------------------------------------------------------- token kinds ---- #
 
@@ -261,11 +272,8 @@ DEF
     PROC fold lower = (CHAR c) CHAR: (is upper (c) | REPR (ABS c + 32) | c);
 
     # a run of letters, digits and underscores from j; yields the index after it #
-    PROC word run = (INT j, BOOL allow upper, BOOL allow lower) INT:
+    PROC word run = (INT j, BOOL allow upper, BOOL allow lower, BOOL digits) INT:
       BEGIN INT k := j;
-            # digits are bold digits in a bold word (RR 9.4.2.1 A), except in gnu mode, where
-              a bold word is letters only (ga68 writes 4I5 for 4 I 5) #
-            BOOL digits = allow lower OR NOT gnuish;
             WHILE CHAR c = at (k);
                   (allow lower AND is lower (c)) OR (allow upper AND is upper (c)) OR (digits AND is digit (c)) OR c = "_"
             DO k +:= 1 OD;
@@ -321,6 +329,44 @@ DEF
 
     BOOL supper = regime OF options = regime supper, point = regime OF options = regime point;
     BOOL gnuish = gnu OF options OR supper;   # ga68 conveniences #
+    BOOL markdown = markdown OF options OR markdown source ("", src);
+
+    # ---- Markdown documents (D25) ---- #
+    # a fence line: up to three blanks, then three backquotes; yields the index after the backquotes, or 0 #
+    PROC fence at = (INT j) INT:
+      BEGIN INT k := j; INT blanks := 0;
+            WHILE at (k) = " " AND blanks < 3 DO k +:= 1; blanks +:= 1 OD;
+            (at (k) = "`" AND at (k + 1) = "`" AND at (k + 2) = "`" | k + 3 | 0)
+      END;
+    # the first word of the info string after the backquotes at j (empty when there is none) #
+    PROC fence info = (INT j) STRING:
+      BEGIN INT a = skip blanks (j); INT b := a;
+            WHILE is letter (at (b)) OR is digit (at (b)) DO b +:= 1 OD;
+            (b > a | copy range (a, b - 1) | "")
+      END;
+    # a fence names program text when its info is empty or a68, algol68, pa68 #
+    PROC code fence = (INT j) BOOL:
+      BEGIN STRING info = fence info (j); info = "" OR info = "a68" OR info = "algol68" OR info = "pa68" END;
+    PROC next line = (INT j) INT: BEGIN INT k := j; WHILE k <= n AND src[k] /= newline DO k +:= 1 OD; k + 1 END;
+    # from a line start, skip prose until the line after an opening code fence (closing: the line at i
+      is the closing fence of the block just lexed) #
+    PROC skip prose = (BOOL closing) VOID:
+      BEGIN INT j := i; BOOL in code := FALSE;
+            IF closing THEN j := next line (j) FI;
+            IF j = 1 AND fence at (1) /= 0 THEN IF fence info (fence at (1)) = "markdown" THEN j := next line (1) FI FI;   # the marker line #
+            WHILE NOT in code AND j <= n DO
+              INT f = fence at (j);
+              IF f = 0 THEN j := next line (j)
+              ELIF code fence (f) THEN in code := TRUE; j := next line (j)
+              ELSE # a block in another language: skip to its closing fence #
+                   j := next line (j);
+                   WHILE j <= n AND fence at (j) = 0 DO j := next line (j) OD;
+                   j := next line (j)
+              FI
+            OD;
+            bump (i, (j > n + 1 | n + 1 | j)); i := (j > n + 1 | n + 1 | j)
+      END;
+    IF markdown THEN skip prose (FALSE) FI;
 
     # SUPPER stropping also reserves the standard environment's mode indications #
     [] STRING supper indicants = ("STRING", "COMPL", "BITS", "BYTES", "SEMA", "FILE", "CHANNEL", "FORMAT",
@@ -344,7 +390,7 @@ DEF
       BEGIN INT start = i; INT j := i;
             BOOL more := TRUE, done := FALSE, first := TRUE;
             WHILE more DO
-              INT k = word run (j, point, TRUE);
+              INT k = word run (j, point, TRUE, TRUE);
               IF first AND supper THEN
                 INT kind = reserved lower (j, k);
                 IF kind = tk bold tag THEN emit (kind, intern (canonical (j, k, TRUE)), start, k); done := TRUE; more := FALSE
@@ -358,7 +404,7 @@ DEF
                 INT m := j; WHILE is blank (at (m)) OR at (m) = newline DO m +:= 1 OD;
                 CHAR c = at (m);
                 IF is digit (c) OR is lower (c) OR (point AND is upper (c)) THEN
-                  IF reserved lower (m, word run (m, FALSE, TRUE)) /= 0 THEN more := FALSE ELSE j := m FI
+                  IF reserved lower (m, word run (m, FALSE, TRUE, TRUE)) /= 0 THEN more := FALSE ELSE j := m FI
                 ELSE more := FALSE
                 FI
               FI
@@ -366,22 +412,46 @@ DEF
             IF NOT done THEN emit (tk tag, intern (take), start, j) FI
       END;
 
-    PROC scan bold = (INT from) VOID:   # from: first letter (after the point in POINT stropping) #
-      BEGIN INT start = i;
-            INT k = word run (from, TRUE, regime OF options /= regime upper);
-            # in SUPPER stropping reserved words are lower case; a capitalised word is always an indicant #
-            INT kind = (supper | tk bold tag | classify range (from, k));
-            IF (kind = kw co OR kind = kw comment) AND NOT supper THEN scan bold comment (kind, start, k)
-            ELIF kind = kw note AND NOT supper THEN scan note comment (start, k)
-            ELIF kind = kw pr OR kind = kw pragmat THEN scan pragmat (kind, start, k)
-            ELIF kind > tk count THEN emit (tk bold tag, intern (canonical (from, k, TRUE)), start, k)
+    # a bold word runs from its first letter (after the point in POINT stropping) through letters of
+      either case, digits and underscores (D24: Node, LexResult); digits are bold digits (RR 9.4.2.1 A).
+      In gnu mode ga68's run-on forms stay readable: 4I5 is 4 I 5 and UPBa is UPB a, so a word of two
+      or more capitals ends before a lower-case letter and has no digits; a single capital followed by
+      lower case is still a mixed-case word (Node) #
+    PROC bold run = (INT from) INT:
+      IF NOT gnuish OR regime OF options /= regime upper THEN word run (from, TRUE, TRUE, TRUE)
+      ELSE INT caps = word run (from, TRUE, FALSE, FALSE);
+           (caps = from + 1 AND is lower (at (caps)) | word run (from, TRUE, TRUE, TRUE) | caps)
+      FI;
+
+    PROC scan bold = (INT from) VOID: scan bold word (from, bold run (from), i, bold run (from));
+
+    # the bold word src[from : to - 1] spelled as the token src[start : stop - 1] (stop = one past) #
+    PROC scan bold word = (INT from, INT to, INT start, INT stop) VOID:
+      BEGIN # in SUPPER stropping reserved words are lower case; a capitalised word is always an indicant #
+            INT kind = (supper | tk bold tag | classify range (from, to));
+            IF (kind = kw co OR kind = kw comment) AND NOT supper THEN scan bold comment (kind, start, stop)
+            ELIF kind = kw note AND NOT supper THEN scan note comment (start, stop)
+            ELIF kind = kw pr OR kind = kw pragmat THEN scan pragmat (kind, start, stop)
+            ELIF kind > tk count THEN emit (tk bold tag, intern (canonical (from, to, TRUE)), start, stop)
             ELIF kind = tk bold tag THEN
               # RR 10.1.3 Step 3: EQ, NE, LT, OVER, MOD, PLUSAB ... are bold-TAG operators of their own,
                 declared in the standard prelude beside the symbols; they are not spellings of symbols #
-              emit (tk bold tag, intern (canonical (from, k, TRUE)), start, k)
-            ELSE emit (kind, 0, start, k)
+              emit (tk bold tag, intern (canonical (from, to, TRUE)), start, stop)
+            ELSE emit (kind, 0, start, stop)
             FI
       END;
+
+    # Markdown (D25): **word** is a bold word when the ** follows no letter, digit or closing bracket
+      and the word is closed by ** at once; otherwise ** is the operator #
+    PROC star bold at = (INT j) BOOL:
+      BEGIN CHAR before = at (j - 1);
+            IF NOT markdown OR at (j + 1) /= "*" OR NOT is letter (at (j + 2)) THEN FALSE
+            ELIF is letter (before) OR is digit (before) OR before = ")" OR before = "]" THEN FALSE
+            ELSE INT k = word run (j + 2, TRUE, TRUE, TRUE); at (k) = "*" AND at (k + 1) = "*"
+            FI
+      END;
+    PROC scan star bold = VOID:
+      BEGIN INT k = word run (i + 2, TRUE, TRUE, TRUE); scan bold word (i + 2, k, i, k + 2) END;
 
     # find the next whole word classified as kind k1 or k2 from index from; yields the
       index after it, sets its start and which (1 or 2); yields 0 when absent #
@@ -389,13 +459,17 @@ DEF
       BEGIN INT j := from; INT found := 0;
             WHILE found = 0 AND j <= n DO
               CHAR c = at (j);
-              IF is letter (c) AND NOT (is letter (at (j - 1)) OR is digit (at (j - 1))) AND
-                 (NOT point OR at (j - 1) = ".") THEN
-                INT k = word run (j, TRUE, TRUE);
-                INT kind = classify range (j, k);
-                IF kind = k1 THEN found := k; found start := j; which := 1
-                ELIF kind = k2 THEN found := k; found start := j; which := 2
-                ELSE j := k
+              # a bold word in the regime: upper-case initial (UPPER), after a point (POINT), or **word** #
+              BOOL starred = markdown AND c = "*" AND star bold at (j);
+              INT w = (starred | j + 2 | j);
+              IF starred OR (is letter (c) AND NOT (is letter (at (j - 1)) OR is digit (at (j - 1))) AND
+                 (point | at (j - 1) = "." | is upper (c) OR supper)) THEN
+                INT k = word run (w, TRUE, TRUE, TRUE);
+                INT kind = classify range (w, k);
+                INT stop = (starred | k + 2 | k);
+                IF kind = k1 THEN found := stop; found start := j; which := 1
+                ELIF kind = k2 THEN found := stop; found start := j; which := 2
+                ELSE j := stop
                 FI
               ELSE j +:= 1
               FI
@@ -442,7 +516,7 @@ DEF
             FI
       END;
 
-    # { ... } comments nest; string denotations inside them are skipped #
+    # { ... } comments (D24, every regime) nest; string denotations inside them are skipped #
     PROC scan brace comment = VOID:
       BEGIN INT start = i; INT j := i + 1; INT depth := 1;
             WHILE depth > 0 AND j <= n DO
@@ -626,7 +700,8 @@ DEF
       ELSE
         CHAR c = src[i];
         IF is blank (c) THEN i +:= 1
-        ELIF c = newline THEN bump (i, i + 1); i +:= 1
+        ELIF c = newline THEN bump (i, i + 1); i +:= 1; IF markdown AND state = 0 AND fence at (i) /= 0 THEN skip prose (TRUE) FI
+        ELIF c = "*" AND star bold at (i) THEN scan star bold
         ELIF is digit (c) THEN scan numeral
         ELIF is lower (c) THEN scan tag
         ELIF is upper (c) THEN (point | scan tag | scan bold (i))
@@ -637,7 +712,7 @@ DEF
           FI
         ELIF c = "#" THEN scan brief comment ("#")
         ELIF c = cent THEN scan brief comment (cent)
-        ELIF c = "{" AND gnuish THEN scan brace comment
+        ELIF c = "{" THEN scan brace comment
         ELIF c = quote THEN scan string (tk string denotation)
         ELIF c = "$" THEN
           emit (tk fmt open, 0, i, i + 1); push state (1); prev fmt letter := " ";

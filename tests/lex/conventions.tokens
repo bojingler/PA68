@@ -1,0 +1,96 @@
+3:1 BEGIN |BEGIN|
+4:3 MODE |MODE|
+4:8 boldtag |Node| =NODE
+4:13 = |=| ==
+4:15 STRUCT |STRUCT|
+4:22 ( |(|
+4:23 INT |INT|
+4:27 tag |value| =value
+4:32 , |,|
+4:34 REF |REF|
+4:38 boldtag |Node| =NODE
+4:43 tag |next| =next
+4:47 ) |)|
+4:48 ; |;|
+5:3 MODE |MODE|
+5:8 boldtag |LexResult| =LEXRESULT
+5:18 = |=| ==
+5:20 STRUCT |STRUCT|
+5:27 ( |(|
+5:28 boldtag |Node| =NODE
+5:33 tag |first| =first
+5:38 , |,|
+5:40 INT |INT|
+5:44 tag |count_of_nodes| =countofnodes
+5:58 ) |)|
+5:59 ; |;|
+7:3 boldtag |LEXRESULT| =LEXRESULT
+7:13 tag |r1| =r1
+7:15 ; |;|
+7:17 boldtag |Lexresult| =LEXRESULT
+7:27 tag |r2| =r2
+7:29 ; |;|
+7:31 boldtag |LexResult| =LEXRESULT
+7:41 tag |r3| =r3
+7:43 ; |;|
+8:3 INT |INT|
+8:7 tag |max_value| =maxvalue
+8:17 := |:=|
+8:20 int |10| =10
+8:22 , |,|
+8:24 tag |x2| =x2
+8:27 := |:=|
+8:30 int |3| =3
+8:31 ; |;|
+9:3 INT |INT|
+9:7 tag |y| =y
+9:9 = |=| ==
+9:11 tag |max value| =maxvalue
+9:21 operator |+| =+
+9:23 tag |maxvalue| =maxvalue
+9:32 operator |+| =+
+9:34 tag |max_value| =maxvalue
+9:43 ; |;|
+10:3 OP |OP|
+10:6 boldtag |Max| =MAX
+10:10 = |=| ==
+10:12 ( |(|
+10:13 INT |INT|
+10:17 tag |a| =a
+10:18 , |,|
+10:20 INT |INT|
+10:24 tag |b| =b
+10:25 ) |)|
+10:27 INT |INT|
+10:30 : |:|
+10:32 ( |(|
+10:33 tag |a| =a
+10:35 operator |>| =>
+10:37 tag |b| =b
+10:39 | |||
+10:41 tag |a| =a
+10:43 | |||
+10:45 tag |b| =b
+10:46 ) |)|
+10:47 ; |;|
+11:3 INT |INT|
+11:7 tag |z| =z
+11:9 = |=| ==
+11:11 int |2| =2
+11:13 boldtag |Max| =MAX
+11:17 tag |x2| =x2
+11:19 ; |;|
+12:3 BEGIN |Begin|
+12:9 SKIP |SKIP|
+12:14 END |End|
+12:17 ; |;|
+13:3 boldtag |INTi| =INTI
+13:8 := |:=|
+13:11 int |1| =1
+13:12 ; |;|
+14:3 CHAR |CHAR|
+14:8 tag |c| =c
+14:10 = |=| ==
+14:12 char |"{"| ={
+15:1 END |END|
+16:1 eof

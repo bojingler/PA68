@@ -1,12 +1,13 @@
 # pa68run - the reference engine: analyses a program, lowers it to the typed IR, verifies it
   and interprets it.  Exit status per observability O-3.4.
-  Usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]...
-  Arguments after the program file are the program's own (argv (1) is the file). #
+  Usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] [--check=LIST] file [argument]...
+  Arguments after the program file are the program's own (argv (1) is the file).
+  --check=LIST selects the check set (observability O-4.1); the reference engine checks everything by default. #
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, VALUES, INTERP
 BEGIN
-  [] STRING args = arguments; BOOL trace := FALSE;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
+  [] STRING args = arguments; BOOL trace := FALSE; CHECKSET checks := all checks;
+  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes, program args; STRING program := "";
   PROC read or die = (STRING name) STRING:
     CASE read text file (name) IN
@@ -20,6 +21,8 @@ BEGIN
     ELIF args[k] = "--gnu" THEN gnu OF options := TRUE
     ELIF args[k] = "--supper" THEN regime OF options := regime supper
     ELIF args[k] = "--trace" THEN trace := TRUE
+    ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
+      IF NOT parse checks (args[k][9 : UPB args[k]], checks) THEN write stderr ("pa68run: unknown check in " + args[k] + newline char); terminate (2) FI
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
     ELSE program := args[k]
@@ -50,5 +53,5 @@ BEGIN
   FOR q TO UPB faults DO write stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline char) OD;
   IF errors > 0 THEN terminate (3) FI;
   [1 : UPB program args + 1] STRING command line; command line[1] := program; command line[2 : UPB program args + 1] := program args;
-  terminate (run program (p, t, u, trace, command line))
+  terminate (run program (p, t, u, trace, overflow OF checks, command line))
 END

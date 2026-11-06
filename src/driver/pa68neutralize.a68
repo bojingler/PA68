@@ -15,7 +15,7 @@ BEGIN
   CASE read text file (input) IN
     (IOERROR e): BEGIN write stderr (message OF e + newline char); terminate (1) END,
     (STRING source):
-      BEGIN NEUTRALIZED z = neutralize (source);
+      BEGIN NEUTRALIZED z = neutralize (source, markdown source (input, source));
             INT status := 0;
             FOR q TO UPB diagnostics OF z DO
               DIAGNOSTIC d = (diagnostics OF z)[q];

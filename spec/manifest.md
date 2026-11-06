@@ -38,46 +38,47 @@ authoritative (Foundation §0.2).
 
 ---
 
-## 2. Lengths and precisions (Foundation §0.2; decision D4)
+## 2. Lengths and precisions (Foundation §0.2; decision D29, replacing D4)
 
 ### 2.1 Integral modes
 
 | Mode | Representation | `L max int` |
 |---|---|---|
-| `SHORT SHORT INT` | 16-bit two's complement | 32767 |
+| `SHORT SHORT INT` | 8-bit two's complement | 127 |
 | `SHORT INT` | 32-bit two's complement | 2147483647 |
 | `INT` | 64-bit two's complement | 9223372036854775807 |
 | `LONG INT` | 128-bit two's complement | 170141183460469231731687303715884105727 |
-| `LONG LONG INT` | arbitrary-precision software integer, sign and magnitude, magnitude bounded by `long long int digits` decimal digits **(provisional)** | 10^`long long int digits` − 1 |
+| `LONG LONG INT` | the same values as `LONG INT` (RR 2.1.3.1.d: lengths beyond `int lengths` repeat the last) | as `LONG INT` |
 
-`int lengths` = 3 (`INT`, `LONG INT`, `LONG LONG INT`); `int shorths` = 3 (`INT`, `SHORT
-INT`, `SHORT SHORT INT`). Lengths beyond `LONG LONG` and shorths beyond `SHORT SHORT` are
-the same modes as `LONG LONG INT` and `SHORT SHORT INT` respectively (RR 10.2.1).
-
-`long long int digits` is a compilation parameter, default 256, selectable per compilation
-unit by `PR long long digits n PR` with n ≥ 39 so that every `LONG INT` value widens
-exactly **(provisional)**. Arithmetic on `LONG LONG INT` is exact up to the bound; exceeding
-it is a failure of class `integral overflow` like any other integral overflow (§7). The
-bound exists only so that `long long max int` denotes a value, as RR 10.2.1 requires.
+`int lengths` = 2 (`INT`, `LONG INT`); `int shorths` = 3 (`INT`, `SHORT INT`, `SHORT SHORT
+INT`). `LONG LONG INT` is a distinct mode with the values of `LONG INT`, so that the README's
+`LONG LONG INT` is the 128-bit integer; `LENG` between them is the identity on the value.
 
 The minimum value of each two's complement mode is −`L max int` − 1; its use is permitted.
+Arithmetic wraps around (§7, decision D27).
+
+**Open question (D29):** the README fixes the ends of the ladder (`SHORT SHORT INT` 8 bits,
+`LONG LONG INT` 128 bits). With `INT` at the machine word of 64 bits (decision D4), `SHORT
+INT` is 32 bits and there is no 16-bit integral mode; a C-like ladder 8/16/32/64/128 would
+make `INT` 32 bits and `LONG INT` 64. The 64-bit `INT` stands until the user decides
+otherwise; a 16-bit mode can still be offered as a platform mode of the foreign interface.
 
 ### 2.2 Bits and bytes
 
 | Mode | `L bits width` | Representation |
 |---|---|---|
-| `SHORT SHORT BITS` | 16 | unsigned 16-bit word |
+| `SHORT SHORT BITS` | 8 | unsigned 8-bit word |
 | `SHORT BITS` | 32 | unsigned 32-bit word |
 | `BITS` | 64 | unsigned 64-bit word |
-| `LONG BITS` | 128 | two 64-bit words |
-| `LONG LONG BITS` | 256 **(provisional)** | four 64-bit words |
+| `LONG BITS` | 128 | unsigned 128-bit word (two 64-bit words) |
+| `LONG LONG BITS` | 128 | the same values as `LONG BITS` |
 
-`bits lengths` = 3, `bits shorths` = 3. `LONG LONG BITS` has a fixed width because
-`long long bits width` must denote a value and `BIN` of a `LONG LONG INT` must have a
-defined width; 256 is the smallest multiple of 64 that exceeds `LONG BITS` and holds the
-common 256-bit digests and vector lanes. `BIN` applied to an integral value whose two's
-complement representation does not fit the corresponding bits width is Report-undefined;
-PA/68 yields the low-order bits (the Report profile does not promise this; see §7).
+`bits lengths` = 2, `bits shorths` = 3; `L bits width` = the width of the integral mode of
+the same length, so that `BIN` is total on non-negative values and `ABS` is total on bits
+(§7: `ABS` of a word with its first bit set is the negative integer with that pattern). `BIN`
+applied to a negative integral value is Report-undefined; PA/68 yields the two's complement
+pattern (the low-order bits of the mathematical value modulo 2^width, not promised to Report
+programs; see §7).
 
 | Mode | `L bytes width` (characters) |
 |---|---|
@@ -88,35 +89,37 @@ PA/68 yields the low-order bits (the Report profile does not promise this; see �
 | `LONG LONG BYTES` | 128 **(provisional)** |
 
 `bytes lengths` = 3, `bytes shorths` = 3. A byte in the sense of RR 10.2.2 is one `CHAR`
-(§3); a `BYTES` value therefore occupies 32 × 4 bytes of storage.
+(§3); a `BYTES` value therefore occupies 32 × 4 bytes of storage. `BYTES` is not implemented
+yet (§12).
 
 ### 2.3 Real modes
 
 | Mode | Format | `L max real` | `L small real` |
 |---|---|---|---|
+| `SHORT SHORT REAL` | FP8 E4M3, the OCP Microscaling (MX) element format: 1 sign bit, 4 exponent bits with bias 7, 3 significand bits, subnormals, no infinities, one NaN pattern (S.1111.111) | 448 | 0.125 (2^−3) |
 | `SHORT REAL` | IEEE 754 binary32 | 3.4028234663852886e38 | 1.1920928955078125e−7 (2^−23) |
 | `REAL` | IEEE 754 binary64 | 1.7976931348623157e308 | 2.220446049250313e−16 (2^−52) |
-| `LONG REAL` | IEEE 754 binary128, software until native | 1.189731495357231765085759326628007e4932 | 1.925929944387235853055977942584927e−34 (2^−112) |
-| `LONG LONG REAL` | software binary floating point, significand `long long real bits`, 32-bit exponent, round to nearest even **(provisional)** | (2 − 2^(1−S)) × 2^(2^31 − 1) with S = significand bits | 2^(1−S) |
+| `LONG REAL` | x87 80-bit extended (FP80): 64-bit significand with an explicit integer bit, 15-bit exponent | 1.18973149535723176502e4932 | 1.0842021724855044340e−19 (2^−63) |
+| `LONG LONG REAL` | the same values as `LONG REAL` | as `LONG REAL` | as `LONG REAL` |
 
-`real lengths` = 3 (`REAL`, `LONG REAL`, `LONG LONG REAL`); `real shorths` = 2 (`REAL`,
-`SHORT REAL`); `SHORT SHORT REAL` is the same mode as `SHORT REAL`.
-
-`long long real bits` derives from the compilation parameter `long long real digits`
-(default 64, selectable by `PR long long digits n PR`, the same pragmat as for integers): it
-is the smallest multiple of 64 bits such that the significand carries at least n + 1
-decimal digits, i.e. S = 64 × ⌈(n + 1) × log₂10 / 64⌉; for n = 64, S = 256 **(provisional)**.
-`L small real` is the smallest `L REAL` x such that 1 + x ≠ 1 (RR 10.2.1), which for a
-binary format with S significand bits is 2^(1−S).
+`real lengths` = 2 (`REAL`, `LONG REAL`); `real shorths` = 3 (`REAL`, `SHORT REAL`, `SHORT
+SHORT REAL`). Arithmetic on `SHORT REAL` and `SHORT SHORT REAL` is performed in binary64 and
+rounded to the format after every operation (round to nearest, ties to even), which gives the
+correctly rounded result for the format and the same bits in every engine (Foundation
+§5.12.3); `LONG REAL` arithmetic uses the x87 extended format directly. An FP8 result beyond
+448 in magnitude is a real overflow (§7); the NaN pattern is the undefined value of the mode.
+`L small real` is the smallest `L REAL` x such that 1 + x ≠ 1 (RR 10.2.1), which for a binary
+format with S significand bits (the implicit bit counted) is 2^(1−S).
 
 ### 2.4 Environment enquiries derived from this section
 
 `L max int`, `L max real`, `L small real`, `L bits width`, `L bytes width` have the values of
 the tables above for every length. `L int width`, `L real width`, `L exp width` are the
-decimal widths implied by them (RR 10.2.1): `int width` = 19, `long int width` = 39,
-`long long int width` = `long long int digits`; `real width` = 15, `exp width` = 3;
-`long real width` = 33, `long exp width` = 4; `long long real width` = `long long real
-digits`, `long long exp width` = 10 **(provisional)**.
+decimal widths implied by them (RR 10.2.1): `short short int width` = 3, `short int width` =
+10, `int width` = 19, `long int width` = `long long int width` = 39; `short short real width`
+= 1, `short short exp width` = 1; `short real width` = 7, `short exp width` = 2; `real width`
+= 15, `exp width` = 3; `long real width` = `long long real width` = 19, `long exp width` =
+`long long exp width` = 4.
 
 ### 2.5 Inseparability of wide values (Foundation §4.4.2)
 
@@ -126,7 +129,8 @@ all `BYTES` variants) is stored in a name as a single pointer to an immutable re
 that assignment to and dereferencing of such a name are inseparable actions. I1 of
 Foundation §4.4.2 therefore holds for every size, and no torn wide value is observable.
 Records are shared freely because they are never mutated; copying a value copies the
-pointer.
+pointer. (Whether a 16-byte aligned 128-bit store can be used instead is a backend question
+of Milestone C; the semantic requirement is only that no torn value is observable.)
 
 ---
 
@@ -169,15 +173,19 @@ This section records the representation the PA/68 lexer implements. The referenc
 of RR 9.4 is the model; deviations are marked.
 
 4.1 **Worthy characters.** Letters `a`–`z`, `A`–`Z`, digits, space, tab, carriage return,
-newline, and `" # $ % & ' ( ) * + , - . / : ; < = > @ [ \ ] ^ _ | ! ? ~`, plus the cent sign
+newline, and `" # $ % & ' ( ) * + , - . / : ; < = > @ [ \ ] ^ _ | ! ? ~ { }`, plus the cent sign
 (U+00A2) as a comment symbol and U+23E8 (⏨) as an exponent mark. Any other character
 outside comments and denotations is a lexical error (`E-LEX-100`). Base characters are the
 Unicode code points of these characters.
 
-4.2 **Stropping regimes.** UPPER stropping is the default: bold words are contiguous
-upper-case letters and digits, tags are lower-case letters and digits. POINT stropping
-(`.BEGIN`) is accepted by option; in POINT stropping tags may use either case and are
-folded to lower case. The GNU "SUPPER" regime (lower-case reserved words, including the
+4.2 **Stropping regimes.** UPPER stropping is the default: a bold word begins with an
+upper-case letter and continues with letters of either case, digits and underscores; its
+identity is its letters and digits folded to upper case (decision D24: `Node`, `LexResult`
+and `LEXRESULT` are one indicant, `Begin` is `BEGIN`). Tags begin with a lower-case letter.
+The house convention writes reserved words, standard indicants and operators in capitals,
+declared type names capitalised, and tags in lower case with digits and underscores
+(`max_value`). POINT stropping (`.BEGIN`) is accepted by option; in POINT stropping tags may
+use either case and are folded to lower case. The GNU "SUPPER" regime (lower-case reserved words, including the
 standard-prelude mode indications `STRING`, `COMPL`, `BITS`, `BYTES`, `SEMA`, `FILE`,
 `CHANNEL`, `FORMAT`; bold tags with an initial capital) is accepted as a compatibility regime
 for ga68 sources only; it is not part of either PA/68 profile. RES stropping is not
@@ -189,13 +197,16 @@ appear between any two symbols. Inside a tag they are insignificant: `rec db que
 are stropping, not content (`foo_bar` is `foobar`); a tag shall not begin with an
 underscore. A comment terminates a tag. Inside a numeral, spaces and tabs may separate its
 symbols (`1 000`, `1 e 5`, `16r ff`); newlines may not **(provisional)**. Bold words contain
-no display features; digits after the first bold letter are bold digits; underscores inside
-a bold word are accepted and ignored **(provisional, a deviation from the Standard Hardware
-Representation kept for ga68 compatibility)**.
+no display features: a bold word ends at the first character that is not a letter, digit or
+underscore, so `INTi` is the indicant `INTI` and not `INT i`; digits after the first bold
+letter are bold digits; underscores inside a bold word are ignored.
 
 4.4 **Comments and pragmats.** Comment forms: `# … #`, `¢ … ¢`, `CO … CO`, `COMMENT …
-COMMENT`; a comment ends at the next occurrence of its own opening symbol and does not nest.
-Pragmat forms: `PR … PR`, `PRAGMAT … PRAGMAT`. Unknown pragmats are diagnosed, not ignored.
+COMMENT` and `{ … }`; a comment ends at the next occurrence of its own opening symbol and
+does not nest, except that `{ … }` nests and skips string denotations inside it. A bold
+comment symbol closes a comment only when it is a bold word of the regime (`co` in UPPER
+stropping is a tag). Pragmat forms: `PR … PR`, `PRAGMAT … PRAGMAT`. Unknown pragmats are
+diagnosed, not ignored.
 
 4.5 **Denotations.** Real denotations have the forms of RR 8.1.2 with exponent marks `e`,
 `E`, `\` or `⏨`; a point requires a following digit (`.5` is a denotation, `5.` is not).
@@ -210,11 +221,20 @@ the equals symbol; `:=`, `:=:` and `:/=:` are not operators. The bold alternativ
 `ISNT` and `AT` (`@`) are recognised.
 
 4.7 **gnu-compatibility mode.** Only when explicitly enabled, and never under either PA/68
-profile, the lexer additionally accepts: radix-10 bits denotations, nestable `{ … }`
-comments (string denotations inside them are skipped), nestable `NOTE … ETON` comments, `'`
-as a brief `OF`, and `\` followed by a line end as a continuation inside a string
-denotation. These exist to lex the GNU Algol 68 test corpus and are not representation
-choices of PA/68.
+profile, the lexer additionally accepts: radix-10 bits denotations, nestable `NOTE … ETON`
+comments, `'` as a brief `OF`, `\` followed by a line end as a continuation inside a string
+denotation, and bold words without digits (`4I5` is `4 I 5`). These exist to lex the GNU
+Algol 68 test corpus and are not representation choices of PA/68.
+
+4.8 **Markdown documents (decision D25).** A unit whose file name ends in `.a68.md`, or whose
+first line is three backquotes followed by `markdown`, is a Markdown document. Text outside
+fenced code blocks is comment. A fence is a line of up to three blanks and three backquotes;
+a block whose info string is empty or begins with `a68`, `algol68` or `pa68` is program text,
+a block with any other info string is comment. Inside program text the word between two
+`**` is a bold word (`**begin**` is `BEGIN`, folded as in 4.2) when the opening `**` follows
+no letter, digit or closing bracket and the closing `**` follows the word at once; every
+other `**` is the operator. Fences inside a format text or a string denotation are not
+recognised **(provisional)**; literate programs keep such texts on one line.
 
 ---
 
@@ -262,13 +282,15 @@ order only where it proves under Foundation §6.5 that the deviation is unobserv
 |---|---|---|---|
 | scope violation not excluded statically | dynamic scope check at ascription, assignation and routine or name publication | program failure | `scope` |
 | subscript or trimmer outside the bounds | dynamic check unless proven unnecessary | program failure | `bounds` |
-| row assignation with mismatching bounds to a non-flexible name | dynamic check | program failure | `bounds` |
-| integral overflow (any size, including the `LONG LONG` bound) | hardware flag or software check | program failure | `integral overflow` |
+| row assignation with mismatching bounds to a non-flexible name | dynamic check (part of the `bounds` check, D28: always in the reference engine, in compiled code unless `--check=no-bounds`) | program failure | `bounds` |
+| integral overflow (any size) | **not undefined in PA/68** (D27): the result is the two's complement wrap-around of the mathematical result; the `overflow` check (`--check=overflow`, on by default only in the reference engine) reports a wrap as a failure for debugging | defined result; failure under the check | `integral overflow` |
+| `ABS` of a `BITS` value whose first bit is set (RR 10.2.3.8.i leaves the integer undefined) | none | the negative integer with the same bit pattern (D27) | — |
+| `ROUND` of a value halfway between two integers (RR 10.2.3.4.k leaves the choice open) | none | away from zero: `ROUND 2.5` = 3, `ROUND -2.5` = -3 (D26) | — |
 | real overflow, invalid operation, real division by zero | IEEE flags | default `trap`: program failure; option `ieee` (§9): infinities and NaNs propagate | `real exception` |
 | integral division by zero (`%`, `%*`, `MOD`, `OVER`) | check | program failure | `division by zero` |
 | dereferencing `NIL` | check unless proven unnecessary | program failure | `nil dereference` |
 | use of an undefined value where detected (`SKIP`-initialised storage, `REPR` out of range, invalid `CHAR` in transput) | where the representation allows detection; storage generated inside deterministic bodies is initialised to all-zero bits (Foundation §5.12.2) | program failure | `undefined value` |
-| `BIN` of an integral value not representable in the bits width | none | yields the low-order bits (not promised to Report programs) | — |
+| `BIN` of a negative integral value (RR 10.2.3.8.l leaves it undefined) | none | yields the two's complement pattern of the width (not promised to Report programs) | — |
 | every live logical task blocked on semaphores with no pending transput, future or external event (Foundation §4.3) | runtime | program failure naming the blocked positions | `deadlock` |
 | zero step in `DPAR FOR` (Foundation §5.6) | runtime | failure of the deterministic body | `loop step` |
 | stack, heap, task, file or channel exhaustion (§10) | runtime, where practicable | controlled program failure | `resource exhaustion` |
@@ -300,7 +322,7 @@ and never Report-compatible (Foundation §4.4.5). It is never a default.
 
 | Item | Choice |
 |---|---|
-| formats | §2.3: binary32, binary64, binary128, software `LONG LONG REAL` |
+| formats | §2.3: FP8 E4M3, binary32, binary64, x87 extended (decision D29) |
 | rounding | round to nearest, ties to even; no runtime rounding-mode changes |
 | rewrites | none that change values: no fused multiply-add contraction, no reassociation, no excess precision, subnormals preserved |
 | `sqrt` | correctly rounded for every format |
@@ -336,14 +358,12 @@ All values are design targets to be replaced by measured limits before the first
 |---|---|---|
 | Linux on x86-64 | first and only supported target | fixed |
 | C compiler (GCC) and the C runtime library | stage-0 and stage-1 code generation; `libc` for system calls through the foreign interface | until the native backend exists |
-| libquadmath | `LONG REAL` arithmetic and functions in the C backend | until native |
 | Rust toolchain, stable, `extern "C"` only | hardware-level runtime layer (threads, synchronization, stacks, memory, signals) and the collector core | permanent (decision D2) |
 | GNU Algol 68 (GCC ≥ 17) | compiles stage 0 only | bootstrap only |
 | Algol 68 Genie | test oracle for transput, formats and `PAR` | development only, never a runtime dependency |
 | external devices | standard input, output and error as text channels; files by path; no other devices | fixed |
 
-A compiled program depends at run time only on `libc`, the PA/68 runtime, and, until the
-native backend exists, libquadmath.
+A compiled program depends at run time only on `libc` (with `libm`) and the PA/68 runtime.
 
 ---
 
@@ -351,22 +371,24 @@ native backend exists, libquadmath.
 
 The compiler built by itself through the C backend (`doc/bootstrap.md`, `doc/cabi.md`) and the
 reference engine implement this manifest with these documented deviations, all recorded as
-decision D18 and to be removed by the native runtime (plan Milestones B and C):
+decision D18 and to be removed by the numeric ladder work (plan WP N) and the native runtime
+(Milestone C):
 
 | Item | Specified | Stage 1 |
 |---|---|---|
-| §2.1 integral sizes | 16/32/64/128/arbitrary | every size is 64-bit two's complement; `L max int` = 2^63 − 1 for every length |
-| §2.2 bits, bytes | 16/32/64/128/256; bytes of 8..128 characters | every `BITS` size is 64 bits; `BYTES` is not provided |
-| §2.3 reals | binary32/64/128, software `LONG LONG REAL` | every size is binary64 |
+| §2.1 integral sizes | 8/32/64/128/128 (D29) | every size is 64-bit two's complement; `L max int` = 2^63 − 1 for every length |
+| §2.2 bits, bytes | 8/32/64/128/128; bytes of 8..128 characters | every `BITS` size is 64 bits; `BYTES` is not provided |
+| §2.3 reals | FP8, binary32, binary64, FP80, FP80 | every size is binary64 |
 | §2.4 enquiries | derived | `int width` 19, `real width` 15, `exp width` 3 for every length; `lengths` and `shorths` 3 |
+| §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
 | §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters (`doc/transput.md`); `BYTES` is not provided |
 | §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
 | §7 real exceptions | `trap` | not detected (IEEE propagation) except `sqrt`, `ln`, `log` of invalid arguments and division by zero |
-| §7 integral overflow | failure | detected by both engines (`+`, `-`, `*`, `**`, the assigning operators) |
+| §7 integral overflow | wrap-around; failure under the `overflow` check (D27) | as specified: the reference engine checks by default, `pa68c` wraps unless `--check=overflow` |
+| §7 `ROUND`, `ABS` of bits | D26, D27 | as specified in both engines (`tests/run/round.a68`, `wrap.a68`) |
 | §9 `sqrt`, functions | correctly rounded, no folding | the C library's functions; C backend output is compiled with the C compiler's defaults |
 | §10 limits | targets | the data stack of a program is 1 GiB (`doc/cabi.md`), row dimensions 6 in the C backend |
-| §11 libquadmath | until native | not used (no binary128) |
 
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`).

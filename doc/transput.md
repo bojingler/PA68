@@ -116,6 +116,29 @@ on memory books and on files opened by name, not on stand in or stand out. `stan
 the Report's scratch book (readable, writable, random access, binary), which `write bin` and
 `read bin` use; standard error is reached through the POSIX holes.
 
+## Events beyond the Report (decision D32, catalogue)
+
+The Report's installers (`on logical file end`, `on physical file end`, `on page end`, `on
+line end`, `on format end`, `on value error`, `on char error`) cover a book's layout. Modern
+platforms raise conditions the Report never saw. The catalogue below is the plan; none exists
+yet, and each arrives with the file-system work of WP R3 and the event registry of assessment
+A-2 (`spec/assessments.md`).
+
+| Installer | Fires when | Handler yields |
+|---|---|---|
+| `on open error (f, PROC (REF FILE, INT) BOOL)` | `open`/`establish`/`create` fails with an operating-system error (the second argument) | TRUE: the call yields 0 and the file stays closed for a retry; FALSE: the call yields the Report's non-zero result |
+| `on read error (f, PROC (REF FILE, INT) BOOL)`, `on write error (…)` | an operating-system error during transput (EIO, EPIPE, disk full) | TRUE: the operation is retried; FALSE: transput error failure |
+| `on interrupt (PROC BOOL)` | the process receives SIGINT or SIGTERM | TRUE: continue; FALSE: terminate with the failure outcome `interrupted` |
+| `on resize (PROC (INT, INT) VOID)` | the terminal of standard output changes size | — |
+| `on timer (REAL seconds, PROC VOID)` | the interval elapses (repeating until removed) | — |
+| `on child exit (PROC (INT, INT) VOID)` | a child process started by the foreign interface ends | — |
+
+Handlers run on the task that installed them at its next cancellation point (Foundation
+§8.1); a handler may `UP` a semaphore, which is what makes waiting outside a parallel clause
+meaningful (assessment A-2).
+
 ## Not yet implemented
 
-`BYTES` (RR 10.2.2.e) and binary transput of it.
+`BYTES` (RR 10.2.2.e) and binary transput of it. The Report's `associate` with a
+`REF [] [] [] CHAR` (only the `REF STRING` form exists; assessment A-3 recommends a united
+parameter that accepts both).

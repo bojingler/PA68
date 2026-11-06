@@ -27,17 +27,24 @@ def main():
     files = sorted(files)
     def one(path):
         head = open(path, errors="replace").read(400)
+        stem = path[:-7] if path.endswith(".a68.md") else path[:-4]
         flags = a.flags.split() + ["--gnu"]   # own programs may use the GNU prelude too #
         if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
+        if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
         try:
             p = subprocess.run([a.engine] + flags + [path], capture_output=True, text=True, timeout=a.timeout)
             rc, out, err = p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired:
             rc, out, err = "timeout", "", ""
         expected = None
-        if os.path.exists(path[:-4] + ".out"): expected = open(path[:-4] + ".out").read()
-        failed = rc != 0 or any(": warning " not in l for l in err.splitlines()) or (expected is not None and out != expected)
+        if os.path.exists(stem + ".out"): expected = open(stem + ".out").read()
+        # a failing program fixes its status in .status and its diagnostics in .diag (positions relative to the file name)
+        want_rc = int(open(stem + ".status").read()) if os.path.exists(stem + ".status") else 0
+        want_err = open(stem + ".diag").read() if os.path.exists(stem + ".diag") else None
+        err_cmp = err.replace(path, os.path.basename(path))
+        bad_err = (err_cmp != want_err) if want_err is not None else any(": warning " not in l for l in err.splitlines())
+        failed = rc != want_rc or bad_err or (expected is not None and out != expected)
         return path, failed, rc, err, out, expected
     bad = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:

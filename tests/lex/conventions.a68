@@ -1,0 +1,15 @@
+COMMENT The README conventions (D24): declared type names are capitalised, tags use underscores,
+        every comment form is accepted, bold words fold to capitals. COMMENT
+BEGIN
+  MODE Node = STRUCT (INT value, REF Node next);  { a recursive type with a capitalised name }
+  MODE LexResult = STRUCT (Node first, INT count_of_nodes);
+  CO the same indicant in three spellings CO
+  LEXRESULT r1; Lexresult r2; LexResult r3;
+  INT max_value := 10, x2 := 3;
+  INT y = max value + maxvalue + max_value;   # one tag in three spellings #
+  OP Max = (INT a, INT b) INT: (a > b | a | b);
+  INT z = 2 Max x2;
+  Begin SKIP End;   # folded reserved words #
+  INTi := 1;        # the indicant INTI, no longer INT i #
+  CHAR c = "{"      # braces inside a string denotation are text #
+END

@@ -17,7 +17,7 @@ BEGIN
     CASE read text file (name) IN
       (IOERROR e): BEGIN write stderr (message OF e + newline char); status := 1 END,
       (STRING text):
-        BEGIN LEXRESULT r = lex (text, (regime upper, TRUE, TRUE, TRUE));
+        BEGIN LEXRESULT r = lex (text, (regime upper, TRUE, TRUE, TRUE, markdown source (name, text)));
               SKELETONRESULT s = skeleton (tokens OF r, symbols OF r);
               [] STRING symbols = symbols OF r;
               IF counts only THEN

@@ -18,8 +18,8 @@ def run_lexer(lexer, args, path, timeout=60):
 
 def golden(lexer, testdir, update):
     failures = 0
-    for src in sorted(glob.glob(os.path.join(testdir, "*.a68"))):
-        base = os.path.splitext(src)[0]
+    for src in sorted(glob.glob(os.path.join(testdir, "*.a68")) + glob.glob(os.path.join(testdir, "*.a68.md"))):
+        base = src[:-7] if src.endswith(".a68.md") else os.path.splitext(src)[0]
         flags = []
         flagfile = base + ".flags"
         if os.path.exists(flagfile):

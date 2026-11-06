@@ -211,9 +211,12 @@ Dynamic checks are optional and explicit (§0.6). The check set is a subset of:
 | `assert` | `assert` contracts (O-4.3) | `assertion` |
 
 Checks are selected per compilation unit by the pragmat `PR check bounds, nil, no-scope PR`
-or the option `--check=…`; `all` and `none` are accepted. Defaults: the reference
-implementation enables everything; the production profile defaults are recorded in the
-manifest. Disabling a check never makes a Report-undefined situation defined: the program
+or the option `--check=…` (a comma-separated list of names, `no-` prefixed names, `all`
+and `none`; the pragmat form is not implemented yet). Defaults: the reference implementation
+enables everything; the compilers enable everything but `overflow`, since integral overflow
+is a defined wrap-around in PA/68 (manifest §7, decision D27) and the check exists for
+debugging. `bounds` covers subscripts, trims and the bounds comparison of a row assignation
+(decision D28). Disabling a check never makes a Report-undefined situation defined: the program
 remains category 4 (§10.4).
 
 ### O-4.2 Recording in artifacts

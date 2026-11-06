@@ -92,6 +92,15 @@ elaborated. The runtime core exports the top-level routines of its module under 
 names (identifier text without spaces), with C signatures derived from their modes, so a
 runtime routine must be declared with the hole's parameter and result modes.
 
+## Checks
+
+The unit defines its check set (observability O-4.1) before the ABI text: `PA_CHECK_BOUNDS`
+(subscripts, trims and the bounds comparison of a row assignation, default 1) and
+`PA_CHECK_OVERFLOW` (default 0: `pa_add`, `pa_sub`, `pa_mul`, `pa_neg_i`, `pa_abs_i` and
+`pa_over` yield the two's complement wrap-around, D27; under the check a wrap is a failure of
+class `integral overflow`). `pa68c --check=LIST` sets them; the runtime core is compiled with
+the defaults. `pa_round` rounds halfway cases away from zero (D26).
+
 ## Failures and tasks
 
 `pa_fail(class, node, message)` prints the failure outcome in the observability form

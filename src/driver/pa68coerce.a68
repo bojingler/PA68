@@ -5,7 +5,7 @@
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts only := FALSE;
-  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE);
+  LEXOPTIONS options := (regime upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes;
   INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
   PROC put char = (CHAR c) VOID:

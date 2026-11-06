@@ -1,0 +1,123 @@
+COMMENT pa68restyle - applies the house style of the README (decision D30) to PA/68 sources:
+  blanks inside a tag become underscores (max value -> max_value), declared type names take
+  the spelling of a map (LEXRESULT -> LexResult; one "CAPITALS Spelling" pair per line), and
+  a file whose first symbol is a multi-line # comment gets it in the bold form (the comment
+  symbol spelled as a word, which a comment cannot name).
+  Usage: pa68restyle [--modes MAP] [--check] [--stdout] FILE...
+  Files are rewritten in place when anything changes; --stdout prints the result instead;
+  --check only reports the files that are not in house style and exits 1 when there are any.
+  Markdown units (.a68.md) are read through the lexer's Markdown mode. COMMENT
+
+ACCESS SYSIO, LEXER
+BEGIN
+  [] STRING args = arguments;
+  BOOL check_only := FALSE, to_stdout := FALSE; INT status := 0;
+  FLEX [1 : 0] STRING map_from, map_to; INT nmap := 0;
+
+  PROC note_mapping = (STRING from, STRING to) VOID:
+    BEGIN IF nmap = UPB map_from THEN
+            [1 : 2 * nmap + 64] STRING f, t; f[1 : nmap] := map_from[1 : nmap]; t[1 : nmap] := map_to[1 : nmap];
+            map_from := f; map_to := t
+          FI;
+          map_from[nmap +:= 1] := from; map_to[nmap] := to
+    END;
+
+  { the map file: blank-separated pairs, one per line; a line starting with the hash sign is a comment }
+  PROC read_map = (STRING path) VOID:
+    CASE read_text_file (path) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2) END,
+      (STRING text):
+        BEGIN INT n = UPB text; INT i := 1;
+              WHILE i <= n DO
+                INT e := i; WHILE e <= n AND text[e] /= newline_char DO e +:= 1 OD;
+                INT a := i; WHILE a < e AND text[a] = " " DO a +:= 1 OD;
+                IF a < e AND text[a] /= "#" THEN
+                  INT b := a; WHILE b < e AND text[b] /= " " DO b +:= 1 OD;
+                  INT c := b; WHILE c < e AND text[c] = " " DO c +:= 1 OD;
+                  INT d := c; WHILE d < e AND text[d] /= " " DO d +:= 1 OD;
+                  IF c < e THEN note_mapping (text[a : b - 1], text[c : d - 1]) FI
+                FI;
+                i := e + 1
+              OD
+        END
+    ESAC;
+
+  PROC mapped = (STRING symbol) STRING:   # the spelling of a declared type, or "" #
+    BEGIN STRING r := ""; FOR k TO nmap WHILE r = "" DO IF map_from[k] = symbol THEN r := map_to[k] FI OD; r END;
+
+  PROC is_blank = (CHAR c) BOOL: c = " " OR c = REPR 9;
+
+  PROC restyle = (STRING name, [] CHAR src) STRING:
+    BEGIN INT n = UPB src;
+          LEXOPTIONS options = (regime_upper, TRUE, TRUE, FALSE, markdown_source (name, src));
+          LEXRESULT r = lex (src, options);
+          [] TOKEN toks = tokens OF r; [] STRING symbols = symbols OF r;
+          REF [] CHAR out := HEAP [1 : n + 64] CHAR; INT on := 0;
+          PROC put = (CHAR c) VOID:
+            BEGIN IF on = UPB out THEN
+                    REF [] CHAR bigger = HEAP [1 : 2 * on] CHAR; FOR q TO on DO bigger[q] := out[q] OD; out := bigger
+                  FI;
+                  out[on +:= 1] := c
+            END;
+          PROC put_text = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put (s[q]) OD;
+          INT cursor := 1;
+          { the header: a hash comment at the very start that spans lines }
+          IF n > 0 THEN
+            IF src[1] = "#" THEN
+              INT e := 2; WHILE e <= n AND src[e] /= "#" DO e +:= 1 OD;
+              BOOL spans := FALSE; FOR q FROM 2 TO e - 1 DO IF src[q] = newline_char THEN spans := TRUE FI OD;
+              IF e <= n AND spans THEN
+                put_text ("COMMENT"); FOR q FROM 2 TO e - 1 DO put (src[q]) OD; put_text ("COMMENT"); cursor := e + 1
+              FI
+            FI
+          FI;
+          FOR k TO UPB toks DO
+            TOKEN t = toks[k]; INT s = start OF t, e = start OF t + length OF t - 1;
+            IF length OF t > 0 AND s >= cursor THEN
+              FOR q FROM cursor TO s - 1 DO put (src[q]) OD;
+              IF kind OF t = tk_tag THEN
+                FOR q FROM s TO e DO put ((is_blank (src[q]) | "_" | src[q])) OD
+              ELIF kind OF t = tk_bold_tag AND sym OF t > 0 THEN
+                STRING spelling = mapped (symbols[sym OF t]);
+                IF spelling /= "" AND UPB spelling = e - s + 1 AND src[s] /= "*" THEN put_text (spelling)
+                ELSE FOR q FROM s TO e DO put (src[q]) OD
+                FI
+              ELSE FOR q FROM s TO e DO put (src[q]) OD
+              FI;
+              cursor := e + 1
+            FI
+          OD;
+          FOR q FROM cursor TO n DO put (src[q]) OD;
+          [1 : on] CHAR result; FOR q TO on DO result[q] := out[q] OD;
+          result
+    END;
+
+  PROC process = (STRING name) VOID:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,
+      (STRING text):
+        BEGIN STRING styled = restyle (name, text);
+              BOOL changed = styled /= text;
+              IF to_stdout THEN write_stdout (styled)
+              ELIF check_only THEN
+                IF changed THEN write_stderr (name + ": not in house style" + newline_char); status := 1 FI
+              ELIF changed THEN
+                IF NOT write_text_file (name, styled) THEN write_stderr ("cannot write " + name + newline_char); status := 2
+                ELSE write_stdout ("restyled " + name + newline_char)
+                FI
+              FI
+        END
+    ESAC;
+
+  INT k := 2;
+  WHILE k <= UPB args DO
+    STRING a = args[k];
+    IF a = "--check" THEN check_only := TRUE
+    ELIF a = "--stdout" THEN to_stdout := TRUE
+    ELIF a = "--modes" AND k < UPB args THEN read_map (args[k + 1]); k +:= 1
+    ELSE process (a)
+    FI;
+    k +:= 1
+  OD;
+  terminate (status)
+END
