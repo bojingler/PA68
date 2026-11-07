@@ -1,0 +1,13 @@
+COMMENT A tuning workload (pa68tune, doc/native.md): integer arithmetic over a small row in a long loop; it exercises
+  the inline arithmetic, the loop control and the data stack. COMMENT
+BEGIN
+  INT n = 30000000;
+  [1 : 100] INT a;
+  FOR i TO 100 DO a[i] := i OD;
+  LONG INT s := LONG 0;
+  FOR k TO n DO
+    INT j = k MOD 100 + 1;
+    s +:= LENG (a[j] * 2 - j)
+  OD;
+  print ((s, newline))
+END

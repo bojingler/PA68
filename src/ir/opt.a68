@@ -67,7 +67,7 @@ DEF
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
          operands, labels, slots and static-link depths remapped, and the yield of its ret replaces the call's value.  A
          callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation. ---- #
-  PROC inline_calls = (IrUnit u, ModeTable t, INT budget) IrUnit:
+  PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
           REF [] Instr old = HEAP [1 : ni] Instr := instrs OF u;
@@ -171,6 +171,25 @@ DEF
           REF [] BOOL inlinable = HEAP [1 : nr + 1] BOOL;
           FOR r TO nr DO inlinable[r] := body_ok (r) OD;
           inlinable[nr + 1] := FALSE;
+          # the heuristics (D45): a body up to a third of the budget is copied at every site; a larger one at the sites inside
+            loops (the static proxy of a hot path) and elsewhere only while its copies add at most growth instructions in all #
+          REF [] INT sites = HEAP [1 : nr + 1] INT; FOR r TO nr + 1 DO sites[r] := 0 OD;
+          REF [] BOOL in_loop = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO in_loop[i] := FALSE OD;
+          REF [] INT lab_pos = HEAP [0 : maxl] INT; FOR l FROM 0 TO maxl DO lab_pos[l] := 0 OD;
+          FOR i TO ni DO IF op OF old[i] = io_label THEN lab_pos[a OF old[i]] := i FI OD;
+          PROC loop_back = (INT l, INT at) VOID: IF l >= 0 AND l <= maxl THEN INT p = lab_pos[l]; IF p > 0 AND p < at THEN FOR k FROM p TO at DO in_loop[k] := TRUE OD FI FI;
+          FOR i TO ni DO
+            Instr in = old[i]; INT op = op OF in;
+            IF op = io_br THEN loop_back (a OF in, i)
+            ELIF op = io_brfalse THEN loop_back (b OF in, i)
+            ELIF op = io_brcase THEN FOR q FROM b OF in TO b OF in + c OF in - 1 DO loop_back (ext[q], i) OD
+            FI
+          OD;
+          INT small = budget OVER 3;
+          PROC worth = (INT callee, INT site) BOOL:   # whether the copy of callee at this site pays by the heuristics #
+            BEGIN INT n = count OF routines[callee];
+                  n <= small OR in_loop[site] OR sites[callee] * n <= growth
+            END;
           PROC has_loc = (INT r) BOOL:
             BEGIN BOOL f := FALSE; Routine rt = routines[r];
                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE NOT f DO f := op OF old[i] = io_loc OD;
@@ -188,70 +207,94 @@ DEF
                     ELSE 0 FI
                   ELSE 0 FI
             END;
+          FOR r TO nr DO
+            Routine rt = routines[r];
+            FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+              IF op OF old[i] = io_call THEN INT d := 0; INT c = callee_of (r, a OF old[i], d); IF c > 0 THEN sites[c] +:= 1 FI FI
+            OD
+          OD;
           REF [] INT new_first = HEAP [1 : nr + 1] INT, new_count = HEAP [1 : nr + 1] INT, new_nslots = HEAP [1 : nr + 1] INT;
-          REF [] INT map = HEAP [1 : ni + 1] INT;   # old instruction -> new, for the routine being copied #
+          REF [] INT map = HEAP [1 : ni + 1] INT;   # old instruction -> new, for the routine being rebuilt #
           FOR i TO ni + 1 DO map[i] := 0 OD;
+          INT cur_r := 0, cur_nslots := 0;         # the routine being rebuilt and its slot count, which the copies extend #
+          INT max_level = depth; [1 : 16] INT istack; INT isp := 0;   # the callees being copied: no routine twice in one chain #
+          PROC on_stack = (INT c) BOOL: BEGIN BOOL f := c = cur_r; FOR q TO isp DO IF istack[q] = c THEN f := TRUE FI OD; f END;
+          # the body of callee copied in place of a call: its slots become fresh slots of the routine being rebuilt, the
+            arguments (new indices) are stored into its parameter slots, its static-link accesses are rebased by link_depth
+            (the distance from the rebuilt routine's frame to the callee's defining frame), its labels get fresh ids at the
+            site's environ depth, and a call inside the copy whose callee is known is copied recursively; yields the value
+            of the ret, 0 for a void routine #
+          PROC emit_body = (INT callee, INT link_depth, INT env_at_site, INT level, [] INT args, INT call_mode, INT site_node) INT:
+            BEGIN Routine ct = routines[callee]; INT clo = first OF ct; INT chi = clo + count OF ct - 1;
+                  INT base = cur_nslots; cur_nslots +:= nslots OF ct;
+                  BOOL bracket = has_loc (callee); INT env_depth := env_at_site;
+                  IF bracket THEN VOID (emit ((io_enter, 0, base + 1, nslots OF ct, 0, site_node))); env_depth +:= 1 FI;
+                  FOR k TO UPB args DO IF args[k] /= 0 THEN VOID (emit ((io_st, 0, 0, base + k, args[k], site_node))) FI OD;
+                  INT nret := 0; FOR k FROM clo TO chi DO IF op OF old[k] = io_ret THEN nret +:= 1 FI OD;
+                  BOOL single = nret = 1 AND op OF old[chi] = io_ret;
+                  INT result_slot = (single OR is_void_mode (call_mode) | 0 | (cur_nslots +:= 1));
+                  INT lend = (single | 0 | new_label);
+                  REF [] INT cmap = HEAP [clo : chi] INT; FOR k FROM clo TO chi DO cmap[k] := 0 OD;
+                  REF [] INT lmap = HEAP [0 : maxl] INT; FOR l FROM 0 TO maxl DO lmap[l] := 0 OD;
+                  FOR k FROM clo TO chi DO IF op OF old[k] = io_label THEN lmap[a OF old[k]] := new_label FI OD;
+                  PROC lab = (INT l) INT: (l >= 0 AND l <= UPB lmap | (lmap[l] /= 0 | lmap[l] | l) | l);
+                  PROC cf = (INT v) INT: (v >= clo AND v <= chi | cmap[v] | v);
+                  INT yielded := 0; INT depth_here := 0;
+                  isp +:= 1; istack[isp] := callee;
+                  FOR k FROM clo TO chi DO
+                    Instr ok = old[k]; INT cop = op OF ok;
+                    INT d2 := 0; INT callee2 = (cop = io_call | callee_of (callee, a OF ok, d2) | 0);
+                    IF cop = io_enter THEN depth_here +:= 1 ELIF cop = io_leave THEN depth_here -:= 1 FI;
+                    IF (callee2 > 0 | inlinable[callee2] AND level < max_level AND isp < UPB istack AND NOT on_stack (callee2) AND worth (callee2, k) | FALSE) THEN
+                      [1 : c OF ok] INT iargs; FOR q TO c OF ok DO iargs[q] := cf (ext[b OF ok + q - 1]) OD;
+                      cmap[k] := emit_body (callee2, d2 - 1 + link_depth, env_depth + depth_here, level + 1, iargs, mode OF ok, node OF ok)
+                    ELSE
+                      Instr ck := copy_instr (ok, cf, lab);
+                      IF cop = io_ld OR cop = io_st THEN
+                        IF a OF ck = 0 THEN b OF ck := base + b OF ck ELSE a OF ck := a OF ck - 1 + link_depth FI
+                      ELIF cop = io_enter THEN a OF ck := base + a OF ck
+                      ELIF cop = io_label THEN a OF ck := lab (a OF ck); b OF ck := b OF ck + env_depth
+                      ELIF cop = io_br THEN a OF ck := lab (a OF ck)
+                      ELIF cop = io_brfalse THEN b OF ck := lab (b OF ck)
+                      FI;
+                      IF cop = io_ret THEN
+                        IF single THEN yielded := a OF ck
+                        ELSE
+                          IF result_slot /= 0 AND a OF ck /= 0 THEN VOID (emit ((io_st, 0, 0, result_slot, a OF ck, node OF ck))) FI;
+                          VOID (emit ((io_br, 0, lend, 0, 0, node OF ck)))
+                        FI
+                      ELIF cop = io_void AND a OF ck = 0 THEN SKIP   # the void of an inlined void call #
+                      ELSE cmap[k] := emit (ck)
+                      FI
+                    FI
+                  OD;
+                  isp -:= 1;
+                  IF NOT single THEN
+                    VOID (emit ((io_label, 0, lend, env_depth, 0, site_node)));
+                    IF result_slot /= 0 THEN yielded := emit ((io_ld, call_mode, 0, result_slot, 0, site_node)) FI
+                  FI;
+                  IF bracket THEN VOID (emit ((io_leave, 0, 0, 0, 0, site_node))) FI;
+                  yielded
+            END;
           FOR r TO nr DO
             Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
-            INT nslots := nslots OF rt; INT env_depth := 0;
+            cur_r := r; cur_nslots := nslots OF rt; INT env_depth := 0;
             new_first[r] := no + 1;
             FOR i FROM lo TO hi DO
               Instr in := old[i]; INT op = op OF in;
               INT depth := 0; INT callee = (op = io_call | callee_of (r, a OF in, depth) | 0);
               IF op = io_enter THEN env_depth +:= 1 ELIF op = io_leave THEN env_depth -:= 1 FI;
-              IF (callee > 0 | inlinable[callee] AND callee /= r | FALSE) THEN
-                Routine ct = routines[callee]; INT clo = first OF ct; INT chi = clo + count OF ct - 1;
-                INT base = nslots; nslots +:= nslots OF ct;   # the callee's slots become fresh slots of the caller #
-                BOOL bracket = has_loc (callee);
-                IF bracket THEN VOID (emit ((io_enter, 0, base + 1, nslots OF ct, 0, node OF in))); env_depth +:= 1 FI;
-                # the arguments into the parameter slots #
-                FOR k TO c OF in DO INT av = map[ext[b OF in + k - 1]]; IF av /= 0 THEN VOID (emit ((io_st, 0, 0, base + k, av, node OF in))) FI OD;
-                # several rets: a result slot and an end label #
-                INT nret := 0; FOR k FROM clo TO chi DO IF op OF old[k] = io_ret THEN nret +:= 1 FI OD;
-                BOOL single = nret = 1 AND op OF old[chi] = io_ret;
-                INT result_slot = (single OR is_void_mode (mode OF in) | 0 | (nslots +:= 1));
-                INT lend = (single | 0 | new_label);
-                REF [] INT cmap = HEAP [clo : chi] INT; FOR k FROM clo TO chi DO cmap[k] := 0 OD;
-                REF [] INT lmap = HEAP [0 : maxl] INT; FOR l FROM 0 TO maxl DO lmap[l] := 0 OD;
-                FOR k FROM clo TO chi DO IF op OF old[k] = io_label THEN lmap[a OF old[k]] := new_label FI OD;
-                PROC lab = (INT l) INT: (l >= 0 AND l <= UPB lmap | (lmap[l] /= 0 | lmap[l] | l) | l);
-                INT yielded := 0;
-                FOR k FROM clo TO chi DO
-                  PROC cf = (INT v) INT: (v >= clo AND v <= chi | cmap[v] | v);
-                  Instr ck := copy_instr (old[k], cf, lab); INT cop = op OF ck;
-                  # slots, depths, labels #
-                  IF cop = io_ld OR cop = io_st THEN
-                    IF a OF ck = 0 THEN b OF ck := base + b OF ck ELSE a OF ck := a OF ck - 1 + depth FI
-                  ELIF cop = io_enter THEN a OF ck := base + a OF ck
-                  ELIF cop = io_label THEN a OF ck := lab (a OF ck); b OF ck := b OF ck + env_depth
-                  ELIF cop = io_br THEN a OF ck := lab (a OF ck)
-                  ELIF cop = io_brfalse THEN b OF ck := lab (b OF ck)
-                  FI;
-                  IF cop = io_ret THEN
-                    IF single THEN yielded := (a OF ck /= 0 | a OF ck | 0)
-                    ELSE
-                      IF result_slot /= 0 AND a OF ck /= 0 THEN VOID (emit ((io_st, 0, 0, result_slot, a OF ck, node OF ck))) FI;
-                      VOID (emit ((io_br, 0, lend, 0, 0, node OF ck)))
-                    FI
-                  ELSE cmap[k] := emit (ck)
-                  FI
-                OD;
-                IF NOT single THEN
-                  VOID (emit ((io_label, 0, lend, env_depth, 0, node OF in)));
-                  IF result_slot /= 0 THEN yielded := emit ((io_ld, mode OF in, 0, result_slot, 0, node OF in)) FI
-                FI;
-                IF bracket THEN VOID (emit ((io_leave, 0, 0, 0, 0, node OF in))); env_depth -:= 1 FI;
-                # the call's value: the yield (a void call maps to nothing) #
-                map[i] := yielded
+              IF (callee > 0 | inlinable[callee] AND callee /= r AND worth (callee, i) | FALSE) THEN
+                [1 : c OF in] INT args; FOR k TO c OF in DO args[k] := map[ext[b OF in + k - 1]] OD;
+                map[i] := emit_body (callee, depth, env_depth, 1, args, mode OF in, node OF in)
               ELSE
-                # an ordinary instruction of the caller, its operands renumbered #
                 PROC f = (INT v) INT: (v >= lo AND v <= hi | map[v] | v);
                 Instr nin = copy_instr (in, f, (INT l) INT: l);
                 IF op = io_void AND a OF nin = 0 THEN map[i] := 0   # the void of a call that became nothing #
                 ELSE map[i] := emit (nin) FI
               FI
             OD;
-            new_count[r] := no - new_first[r] + 1; new_nslots[r] := nslots
+            new_count[r] := no - new_first[r] + 1; new_nslots[r] := cur_nslots
           OD;
           REF [] Routine rout = HEAP [1 : nr] Routine;
           FOR r TO nr DO
@@ -261,10 +304,9 @@ DEF
           (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u)
     END;
 
-  PUB PROC optimise = (IrUnit u0, ModeTable t, [] STRING symbols, INT level) IrUnit:
-    IF level <= 0 THEN u0
-    ELSE
-      IrUnit u = inline_calls (u0, t, 60);   # the small routines first: their bodies then take part in every other pass #
+  # the passes over one unit: forwarding, promotion, dead values, environs, branch splitting, compaction #
+  PROC rewrite_unit = (IrUnit u, ModeTable t, [] STRING symbols) IrUnit:
+    BEGIN
       [] Routine routines = routines OF u; INT nr = UPB routines;
       INT ni = UPB instrs OF u; INT nx = UPB extra OF u;
       REF [] Instr ins = HEAP [1 : ni] Instr := instrs OF u;
@@ -623,6 +665,16 @@ DEF
         rout[r] := (kind OF rt, sym OF rt, node OF rt, f, cnt, nparams OF rt, nslots OF rt, mode OF rt, parent OF rt)
       OD;
       (out, rout, ext[1 : nxu], main OF u, diagnostics OF u)
+    END;
+
+  # the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;
+    the budget is judged on bodies the passes have already reduced), then the passes over the result #
+  PUB PROC optimise = (IrUnit u0, ModeTable t, [] STRING symbols, INT level, INT inline_budget, INT inline_depth, INT inline_growth) IrUnit:
+    IF level <= 0 THEN u0
+    ELIF inline_budget <= 0 THEN rewrite_unit (u0, t, symbols)
+    ELSE IrUnit u1 = rewrite_unit (u0, t, symbols);
+         IrUnit u2 = inline_calls (u1, t, inline_budget, inline_depth, inline_growth);
+         rewrite_unit (u2, t, symbols)
     FI;
 
   SKIP

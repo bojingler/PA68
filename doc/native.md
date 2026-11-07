@@ -231,7 +231,19 @@ only the slots the frame map names.
 
 Every build reproduces stage 0's C text; the corpora, the E2 versus E3 differential (with the
 overflow variant), the three-engine differential with the optimiser variant, the collector's stress
-tests and the native fixpoint hold. The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
+tests and the native fixpoint hold.
+
+**Processor facts and measuring in (X7, decision D45).** The target carries a processor record (`TARGETS`, `Cpu`):
+cache line and cache sizes, the prefetch hint with its distance and the memory latency, the alignment of loop heads,
+and the inliner's budget, depth and growth bound. `pa68c --cpu=NAME` selects a record (`generic`, `zen5`),
+`--tune=ITEM,...` changes single facts (`prefetch`, `no-prefetch`, `prefetch=HINT`, `distance=N`, `latency=N`,
+`loop-align=N`, `inline-budget=N`, `inline-depth=N`, `inline-growth=N`). The emitter aligns loop heads, emits the
+prefetch hint at the element latency-over-body-length iterations ahead when the hint is on, and prefers 32-bit
+immediates. `tests/tools/ab-check.py` (`make ab`) measures one program under several settings; `pa68tune`
+(`make tune`, `TUNE_BIG=1` adds the compiler itself) measures the knobs in on the machine at hand over the
+workloads of `tests/tune` and writes `build/stage0/cpu.tune`, which `pa68nc` and `pa68cc` prepend to every compile.
+On the development machine the compiler is fastest with a budget of 40 and bounded growth (`plan/x_design.md`
+has the tables); prefetch hints lose on every sequential workload tried. The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
 small routines the compiler calls millions of times (`cm`, `canonical`, `kind`): 8.8 → 8.1 s. The collector's
 allowance between collections is two live heaps (`PA68_GC=growth=N`, `doc/cabi.md`): 35 collections instead of 69
 over a compiler run, 7.9 s. The stage-1 builds take the optimised IR (`PA68_OPT`, `--opt` by default). Every operand

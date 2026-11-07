@@ -279,6 +279,14 @@ DEF
       ELIF op = io_jump THEN IF b OF in >= 0 AND b OF in <= maxlab THEN lab_nonlocal[b OF in] := TRUE FI
       FI
     OD;
+    { the length of the innermost loop around an instruction (0 outside loops): the body cost a prefetch hint's look-ahead is measured against }
+    REF [] INT lab_pos = HEAP [0 : maxlab] INT; FOR l FROM 0 TO maxlab DO lab_pos[l] := 0 OD;
+    FOR i TO ni DO IF op OF instrs[i] = io_label THEN lab_pos[a OF instrs[i]] := i FI OD;
+    REF [] INT loop_len = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO loop_len[i] := 0 OD;
+    FOR l FROM 0 TO maxlab DO
+      INT p = lab_pos[l]; INT s = lab_max_src[l];
+      IF p > 0 AND s > p THEN FOR k FROM p TO s DO IF loop_len[k] = 0 OR s - p < loop_len[k] THEN loop_len[k] := s - p FI OD FI
+    OD;
     PROC closed_span = (INT from, INT to) BOOL:
       BEGIN BOOL ok := TRUE;
             FOR k FROM from TO to WHILE ok DO
@@ -501,6 +509,8 @@ DEF
       (indirect_base[i] /= 0 | w (indirect_off[i] + k) + base_reg (i) | w (value_off[i] + k) + "(%r12)");
     PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
     PROC map_name = (INT r) STRING: "pa_map" + w (r);   { the collector's frame map of routine r (D35) }
+    Cpu cpu = cpu OF tg;   { the processor's facts (D45): loop heads aligned, the prefetch hint in subscript paths, short immediates }
+    INT align_power = (loop_align OF cpu >= 64 | 6 |: loop_align OF cpu >= 32 | 5 |: loop_align OF cpu >= 16 | 4 |: loop_align OF cpu >= 8 | 3 | 0);
     PROC fused_target = (INT r, INT i) STRING:   { the label the next instruction branches to when the value of i is false and i has no other use, else "" }
       IF (i < ni | nuses[i] = 1 | FALSE) THEN
         Instr nx = instrs[i + 1];
@@ -943,7 +953,10 @@ DEF
               IF k = mk_int OR k = mk_bits THEN
                 IF a > 0 THEN
                   Wide v = wide_of_text (symbols[a]);
-                  IF size <= 8 THEN line ("        movabsq $" + wide_digits (wide_mask (v, 8 * size)) + ", %rax"); line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i))
+                  IF size <= 8 THEN
+                    STRING im = imm_of (i);   { a 32-bit immediate is the shorter encoding }
+                    IF im /= "" THEN line ("        movq " + im + ", %rax") ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 8 * size)) + ", %rax") FI;
+                    line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i))
                   ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 64)) + ", %rax"); line ("        movq %rax, " + val (i));
                        line ("        movabsq $" + wide_digits (wide_mask (wide_shr (v, 64), 64)) + ", %rax"); line ("        movq %rax, " + addr (i, 8))
                   FI
@@ -1040,6 +1053,7 @@ DEF
                    STRING pos = const_label; line ("        testq %rax, %rax"); line ("        jns " + pos); line ("        xorl %eax, %eax"); line (pos + ":") FI;
               line ("        movq %rax, " + val (i))
             ELIF op = io_label THEN
+              IF align_power > 0 AND lab_max_src[a] > i THEN line ("        .p2align " + w (align_power) + ",,10") FI;   { a loop head }
               line (label (r, a) + ":");
               { leave the environs entered since the label's depth }
               line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
@@ -1214,6 +1228,13 @@ DEF
               line ("        movq %rdx, 0" + t1);
               IF ntrims = 0 THEN
                 line ("        movq (%rsi), %rax"); line ("        addq %rdx, %rax");
+                IF prefetch_hint OF cpu /= "" THEN   { the element some iterations ahead: latency over the body's length, at the descriptor's stride; elsewhere a fixed distance }
+                  IF dd = 1 AND loop_len[i] > 0 THEN
+                    INT ahead = (mem_latency_cycles OF cpu + loop_len[i] - 1) OVER loop_len[i];
+                    line ("        movq " + st_at (1) + ", %rcx"); IF ahead > 1 THEN line ("        imulq $" + w (ahead) + ", %rcx") FI;
+                    line ("        " + prefetch_hint OF cpu + " (%rax, %rcx)")
+                  ELSE line ("        " + prefetch_hint OF cpu + " " + w (prefetch_distance OF cpu) + "(%rax)") FI
+                FI;
                 IF value_off[i] > 0 THEN
                   IF fused_slice[i] THEN line ("        movq %rax, " + val (i))   { the element's address: the base of its indirect fields (X4) }
                   ELIF named THEN line ("        movq %rax, " + val (i)); line ("        movq " + addr (a, 8) + ", %rcx"); line ("        movq %rcx, " + addr (i, 8))
@@ -1532,7 +1553,8 @@ DEF
             PROC load_int = (INT x, STRING reg) VOID:
               BEGIN INT sz = csize (mode OF instrs[x]); Instr cx = instrs[x];
                     IF op OF cx = io_const AND kd (mode OF cx) = mk_int AND a OF cx = 0 THEN line ("        movq $" + w (c OF cx) + ", " + reg)   { a constant: an immediate }
-                    ELIF op OF cx = io_const AND kd (mode OF cx) = mk_int AND sz = 8 THEN line ("        movabsq $" + wide_digits (wide_mask (wide_of_text (symbols[a OF cx]), 64)) + ", " + reg)
+                    ELIF op OF cx = io_const AND kd (mode OF cx) = mk_int AND sz = 8 THEN
+                      STRING im = imm_of (x); IF im /= "" THEN line ("        movq " + im + ", " + reg) ELSE line ("        movabsq $" + wide_digits (wide_mask (wide_of_text (symbols[a OF cx]), 64)) + ", " + reg) FI
                     ELSE line ("        mov" + (sz = 1 | "sbq " |: sz = 2 | "swq " |: sz = 4 | "slq " | "q ") + val (x) + ", " + reg) FI
               END;
             PROC load_uint = (INT x, STRING reg) VOID:

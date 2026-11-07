@@ -1,10 +1,28 @@
 COMMENT TARGETS - the descriptions of a code generation target (doc/native.md, decision D36): the GNU triple and
-  its parts, the emitter module that implements its instruction set and calling convention, and the platform
-  constants the emitter needs.  Platform specific modules are named after what they implement (AMDSYSV: x86-64
-  System V); a port adds a Target here and an alternative in NATIVE. COMMENT
+  its parts, the emitter module that implements its instruction set and calling convention, the platform
+  constants the emitter needs, and the facts of the processor the code is tuned for (decision D45: cache lines,
+  cache sizes, the prefetch hint and its distance, the alignment of loop heads, the inliner's budget and depth).
+  Platform specific modules are named after what they implement (AMDSYSV: x86-64 System V); a port adds a Target
+  here and an alternative in NATIVE; a processor adds a Cpu.  The tuning items of --tune change a Cpu for an A/B
+  measurement (tests/tools/ab-check.py). COMMENT
 
 MODULE TARGETS =
 DEF
+
+  PUB MODE Cpu = STRUCT (STRING name,              { generic, zen5 }
+                         INT cache_line,           { bytes }
+                         INT l1d, INT l1i, INT l2, { bytes per core }
+                         INT prefetch_distance,    { bytes ahead of a sequential element access }
+                         STRING prefetch_hint,     { prefetcht0, prefetcht1, prefetcht2, prefetchnta; "" emits no hint }
+                         INT loop_align,           { alignment of loop heads in bytes (a power of two); 0 for none }
+                         INT inline_budget,        { the largest body, in instructions after the passes, the inliner copies; 0 inlines nothing }
+                         INT inline_depth,         { how many levels of calls inside copied bodies are copied too }
+                         INT inline_growth,        { the instructions a body may add in all over its call sites outside loops (bodies up to a third of the budget always qualify) }
+                         INT mem_latency_cycles);  { the latency a prefetch hint has to hide: iterations ahead = latency over the loop body's length }
+
+  { the inliner's defaults are the measured optimum of 2026-11-07 (plan/x_design.md): budget 40, growth 1000, depth 3; pa68tune measures them in per machine }
+  PUB Cpu cpu_generic = ("generic", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300);
+  PUB Cpu cpu_zen5 = ("zen5", 64, 49152, 32768, 1048576, 128, "", 16, 40, 3, 1000, 300);   { AMD Zen 5 (Ryzen Threadripper PRO 9985WX): the development machine }
 
   PUB MODE Target = STRUCT (STRING name,            { the GNU triple: x86_64-linux-gnu }
                             STRING arch, os,        { its parts }
@@ -13,12 +31,13 @@ DEF
                             INT jmp_buf_size,       { the C library's jmp_buf, laid into frames with jump targets }
                             STRING relro_section,   { the section of pointer tables that the loader relocates }
                             STRING setjmp_symbol,   { the setjmp the frames call }
-                            STRING stack_note);     { the assembler note that marks the stack non-executable; "" for none }
+                            STRING stack_note,      { the assembler note that marks the stack non-executable; "" for none }
+                            Cpu cpu);               { the processor the code is tuned for }
 
   PUB INT emitter_amd64_sysv = 1;   { module AMDSYSV: x86-64 (AMD64), System V calling convention, ELF, GNU assembler }
 
-  PUB Target x86_64_linux_gnu = ("x86_64-linux-gnu", "x86_64", "linux", emitter_amd64_sysv, 8, 200, ".data.rel.ro", "_setjmp", ".note.GNU-stack");
-  PUB Target no_target = ("", "", "", 0, 0, 0, "", "", "");
+  PUB Target x86_64_linux_gnu = ("x86_64-linux-gnu", "x86_64", "linux", emitter_amd64_sysv, 8, 200, ".data.rel.ro", "_setjmp", ".note.GNU-stack", cpu_generic);
+  PUB Target no_target = ("", "", "", 0, 0, 0, "", "", "", cpu_generic);
   PUB Target host_target = x86_64_linux_gnu;   { the target this compiler is built for }
 
   PUB PROC target_named = (STRING name) Target:   { the target of a GNU triple, no_target for an unknown one }
@@ -28,6 +47,40 @@ DEF
     END;
 
   PUB PROC known_target_names = STRING: "x86_64-linux-gnu";
+
+  PUB PROC cpu_named = (STRING name) Cpu:   { the processor of that name; the generic one with an empty name for an unknown one }
+    BEGIN [] Cpu known = (cpu_generic, cpu_zen5); Cpu found := cpu_generic; BOOL hit := FALSE;
+          FOR i TO UPB known DO IF name OF known[i] = name THEN found := known[i]; hit := TRUE FI OD;
+          IF NOT hit THEN name OF found := "" FI;
+          found
+    END;
+
+  PUB PROC known_cpu_names = STRING: "generic zen5";
+
+  { one item of --tune applied to a processor: prefetch, no-prefetch, prefetch=HINT, distance=N, loop-align=N,
+    inline-budget=N, inline-depth=N, inline-growth=N, latency=N; ok becomes FALSE for an unknown item }
+  PUB PROC tune_cpu = (Cpu c0, STRING item, REF BOOL ok) Cpu:
+    BEGIN Cpu c := c0; INT eq := 0;
+          FOR q FROM LWB item TO UPB item DO IF item[q] = "=" THEN (eq = 0 | eq := q) FI OD;
+          STRING key = (eq = 0 | item | item[LWB item : eq - 1]), value = (eq = 0 | "" | item[eq + 1 : UPB item]);
+          PROC number = INT:
+            BEGIN INT n := 0; BOOL digits := UPB value >= LWB value;
+                  FOR q FROM LWB value TO UPB value DO IF value[q] >= "0" AND value[q] <= "9" THEN n := 10 * n + (ABS value[q] - ABS "0") ELSE digits := FALSE FI OD;
+                  IF NOT digits THEN ok := FALSE FI;
+                  n
+            END;
+          IF key = "prefetch" THEN prefetch_hint OF c := (value = "" | "prefetcht0" | value)
+          ELIF key = "no-prefetch" THEN prefetch_hint OF c := ""
+          ELIF key = "distance" THEN prefetch_distance OF c := number
+          ELIF key = "loop-align" THEN loop_align OF c := number
+          ELIF key = "inline-budget" THEN inline_budget OF c := number
+          ELIF key = "inline-depth" THEN inline_depth OF c := number
+          ELIF key = "inline-growth" THEN inline_growth OF c := number
+          ELIF key = "latency" THEN mem_latency_cycles OF c := number
+          ELSE ok := FALSE
+          FI;
+          c
+    END;
 
   SKIP
 FED

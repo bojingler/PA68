@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""pa68tune - measures the code generation settings in for this machine (doc/native.md, decision D45).
+Every knob of the processor record is a property of the hardware: the inliner's budget, depth and growth bound
+(call overhead against instruction-cache pressure), the prefetch hint, the alignment of loop heads. The tool builds
+the tuning workloads natively under the alternatives of one knob at a time, times the runs, keeps the setting with
+the smallest total of normalised medians (code size as the tie-breaker), and writes the result to
+@S0@/cpu.tune, which pa68nc and pa68cc prepend to every compile.
+Usage: pa68tune [--cpu NAME] [--repeat N] [--workloads DIR] [--program FILE [--build-flags "..."] [--args "..."]]... [--dry]
+(make instantiates @S0@)"""
+import argparse, glob, os, resource, statistics, subprocess, sys, tempfile, time
+
+S0 = "@S0@"
+KNOBS = [("inline-budget", ["0", "20", "40", "60", "90"]),
+         ("inline-growth", ["0", "1000", "4000"]),
+         ("inline-depth", ["1", "3"]),
+         ("prefetch", ["no-prefetch", "prefetch"]),
+         ("loop-align", ["0", "16"])]
+DEFAULTS = {"inline-budget": "40", "inline-growth": "1000", "inline-depth": "3", "prefetch": "no-prefetch", "loop-align": "16"}
+
+def tune_items(settings):
+    return ",".join(f"{k}={v}" if k != "prefetch" else v for k, v in settings.items())
+
+def measure(nc, flags, program, build_flags, args, tune, repeat):
+    """text size and median run time of program built with the tune items"""
+    with tempfile.TemporaryDirectory() as d:
+        exe = os.path.join(d, "w")
+        build = subprocess.run([nc] + flags + build_flags + ["--tune=" + tune, program, "-o", exe], capture_output=True, text=True)
+        if build.returncode != 0: raise SystemExit(f"pa68tune: build of {program} failed:\n{build.stderr[:500]}")
+        size = subprocess.run(["size", exe], capture_output=True, text=True).stdout.splitlines()
+        text = int(size[1].split()[0]) if len(size) > 1 else 0
+        times = []
+        for _ in range(repeat):
+            t0 = time.perf_counter(); run = subprocess.run([exe] + args, capture_output=True, text=True); times.append(time.perf_counter() - t0)
+            if run.returncode != 0: raise SystemExit(f"pa68tune: {program} failed under --tune={tune}: {run.stderr[:300]}")
+        return text, statistics.median(times)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cpu", default="generic"); ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--workloads", default="tests/tune"); ap.add_argument("--program", action="append", default=[])
+    ap.add_argument("--args", action="append", default=[]); ap.add_argument("--build-flags", action="append", default=[])
+    ap.add_argument("--dry", action="store_true", help="measure and report, do not write cpu.tune")
+    a = ap.parse_args()
+    try: resource.setrlimit(resource.RLIMIT_STACK, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+    except (ValueError, OSError): pass
+    nc = os.path.join(S0, "pa68nc"); flags = ["--prelude", "rt/prelude/standard.a68", "--opt", "--cpu=" + a.cpu]
+    work = [(p, [], []) for p in sorted(glob.glob(os.path.join(a.workloads, "*.a68")))]
+    pad = lambda l: l + [""] * (len(a.program) - len(l))
+    work += [(p, b.split(), s.split()) for p, b, s in zip(a.program, pad(a.build_flags), pad(a.args))]
+    if not work: raise SystemExit("pa68tune: no workloads")
+    settings = dict(DEFAULTS)
+    base = {p: measure(nc, flags, p, bf, args, tune_items(settings), a.repeat) for p, bf, args in work}
+    print(f"workloads: {', '.join(p for p, _, _ in work)}; {a.repeat} runs each; score = sum of medians relative to the defaults")
+    for knob, values in KNOBS:
+        print(f"\n{knob}:")
+        best, best_score = settings[knob], None
+        for v in values:
+            trial = dict(settings); trial[knob] = v
+            score, size = 0.0, 0
+            for p, bf, args in work:
+                text, med = measure(nc, flags, p, bf, args, tune_items(trial), a.repeat)
+                score += med / base[p][1]; size += text
+            print(f"  {v:>12}: score {score:.3f}  code {size:>9d} bytes")
+            if best_score is None or score < best_score - 0.005 or (abs(score - best_score) <= 0.005 and size < best_size):
+                best, best_score, best_size = v, score, size
+        settings[knob] = best; print(f"  -> {best}")
+    line = f"--cpu={a.cpu} --tune={tune_items(settings)}"
+    print(f"\nresult: {line}")
+    if not a.dry:
+        with open(os.path.join(S0, "cpu.tune"), "w") as f: f.write(line + "\n")
+        print(f"written to {os.path.join(S0, 'cpu.tune')} (pa68nc and pa68cc prepend it; remove the file to return to the defaults)")
+
+if __name__ == "__main__": main()

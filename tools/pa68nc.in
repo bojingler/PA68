@@ -14,7 +14,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 # PA68_TOOL_WRAP names a program that runs the compiler (a backtrace or memory checker wrapper for the harness runs)
-${PA68_TOOL_WRAP:-} "@S0@/pa68c" --native "--target=$target" "${args[@]}" -o "$out.s"
+# the settings pa68tune measured in for this machine, if any (cpu.tune beside the tools; explicit options come later and win)
+tune=$(cat "@S0@/cpu.tune" 2>/dev/null || true)
+${PA68_TOOL_WRAP:-} "@S0@/pa68c" --native "--target=$target" $tune "${args[@]}" -o "$out.s"
 case "$target" in
   x86_64-linux-gnu)
     @CC@ -c "$out.s" -o "$out.o"

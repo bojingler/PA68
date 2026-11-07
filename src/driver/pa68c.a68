@@ -2,6 +2,8 @@ COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it 
   verifies it and emits one C translation unit.  Exit status per observability O-3.4.
   Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] -o out.c file
   --opt: the IR optimiser (OPT, plan/x_design.md) before code generation;
+  --cpu=NAME: the processor whose facts tune the code (TARGETS: generic, zen5); --tune=ITEM,...: changes to them
+  (prefetch, no-prefetch, prefetch=HINT, distance=N, loop-align=N, inline-budget=N, inline-depth=N, inline-growth=N, latency=N);
   --native: assembly for the target (the native backend E3, doc/native.md) instead of C;
   --target=T: a GNU triple (x86_64-linux-gnu, the default: the host).
   --runtime: the file is a module of the runtime core; its top-level routines are exported.
@@ -13,6 +15,7 @@ BEGIN
   [] STRING args = arguments;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes; STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE; INT opt_level := 0;
+  STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
   PROC read_or_die = (STRING name) STRING:
     CASE read_text_file (name) IN
@@ -26,6 +29,9 @@ BEGIN
     ELIF args[k] = "--runtime" THEN runtime_unit := TRUE
     ELIF args[k] = "--native" THEN native := TRUE
     ELIF args[k] = "--opt" THEN opt_level := 1
+    ELIF (UPB args[k] > 6 | args[k][1 : 6] = "--cpu=" | FALSE) THEN cpu_name := args[k][7 : UPB args[k]]
+    ELIF (UPB args[k] > 7 | args[k][1 : 7] = "--tune=" | FALSE) THEN
+      [1 : UPB tunes + 1] STRING more; more[1 : UPB tunes] := tunes; more[UPB tunes + 1] := args[k][8 : UPB args[k]]; tunes := more
     ELIF (UPB args[k] > 9 | args[k][1 : 9] = "--target=" | FALSE) THEN target_name := args[k][10 : UPB args[k]]
     ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
       IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68c: unknown check in " + args[k] + newline_char); terminate (2) FI
@@ -37,8 +43,16 @@ BEGIN
     k +:= 1
   OD;
   IF program = "" OR output = "" THEN write_stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] -o out.c file" + newline_char); terminate (2) FI;
-  Target tg = target_named (target_name);
+  Target tg := target_named (target_name);
   IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;
+  { the processor: --cpu=NAME selects its facts, --tune=ITEM,... changes them (TARGETS) }
+  Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
+  IF name OF cpu = "" THEN write_stderr ("pa68c: unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
+  FOR q TO UPB tunes DO
+    STRING item := ""; FOR k FROM LWB tunes[q] TO UPB tunes[q] DO IF tunes[q][k] = "," THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68c: unknown tuning item " + item + newline_char); terminate (2) FI; item := "" ELSE item +:= tunes[q][k] FI OD;
+    IF item /= "" THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68c: unknown tuning item " + item + newline_char); terminate (2) FI FI
+  OD;
+  cpu OF tg := cpu;
   INT np = UPB preludes;
   [1 : np + 1] STRING names, texts;
   FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
@@ -52,7 +66,7 @@ BEGIN
   IrUnit u0 = lower (p, t, id, c, sc, e);
   [] DIAGNOSTIC faults0 = verify (u0, t);
   BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
-  IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level) | u0);
+  IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
   [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
   INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
   FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;

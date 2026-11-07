@@ -12,5 +12,6 @@ while [ $# -gt 0 ]; do
     *) args+=("$1"); shift;;
   esac
 done
-${PA68_TOOL_WRAP:-} "@S0@/pa68c" "${args[@]}" -o "$out.c"
+tune=$(cat "@S0@/cpu.tune" 2>/dev/null || true)
+${PA68_TOOL_WRAP:-} "@S0@/pa68c" $tune "${args[@]}" -o "$out.c"
 @CC@ @CFLAGS@ "$out.c" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" -lm -lpthread -ldl -o "$out"

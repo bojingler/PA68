@@ -4,9 +4,10 @@ COMMENT pa68run - the reference engine: analyses a program, lowers it to the typ
   Arguments after the program file are the program's own (argv (1) is the file).
   --check=LIST selects the check set (observability O-4.1); the reference engine checks everything by default. COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, VALUES, INTERP
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, VALUES, INTERP
 BEGIN
   [] STRING args = arguments; BOOL trace := FALSE; CheckSet checks := all_checks; INT opt_level := 0;
+  STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes, program_args; STRING program := "";
   PROC read_or_die = (STRING name) STRING:
@@ -22,6 +23,9 @@ BEGIN
     ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF args[k] = "--trace" THEN trace := TRUE
     ELIF args[k] = "--opt" THEN opt_level := 1
+    ELIF (UPB args[k] > 6 | args[k][1 : 6] = "--cpu=" | FALSE) THEN cpu_name := args[k][7 : UPB args[k]]
+    ELIF (UPB args[k] > 7 | args[k][1 : 7] = "--tune=" | FALSE) THEN
+      [1 : UPB tunes + 1] STRING more; more[1 : UPB tunes] := tunes; more[UPB tunes + 1] := args[k][8 : UPB args[k]]; tunes := more
     ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
       IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68run: unknown check in " + args[k] + newline_char); terminate (2) FI
     ELIF args[k] = "--prelude" AND k < UPB args THEN
@@ -35,6 +39,14 @@ BEGIN
   [1 : np + 1] STRING names, texts;
   FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
   names[np + 1] := program; texts[np + 1] := read_or_die (program);
+  Target tg = host_target;
+  { the processor: --cpu=NAME selects its facts, --tune=ITEM,... changes them (TARGETS) }
+  Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
+  IF name OF cpu = "" THEN write_stderr ("pa68run: unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
+  FOR q TO UPB tunes DO
+    STRING item := ""; FOR k FROM LWB tunes[q] TO UPB tunes[q] DO IF tunes[q][k] = "," THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68run: unknown tuning item " + item + newline_char); terminate (2) FI; item := "" ELSE item +:= tunes[q][k] FI OD;
+    IF item /= "" THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68run: unknown tuning item " + item + newline_char); terminate (2) FI FI
+  OD;
   Program p = link (names, texts, options);
   ModeTable t = build_modes (p);
   IdentResult id = identify (p, t);
@@ -44,7 +56,7 @@ BEGIN
   IrUnit u0 = lower (p, t, id, c, sc, e);
   [] DIAGNOSTIC faults0 = verify (u0, t);
   BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
-  IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level) | u0);
+  IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
   [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
   INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
   FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;

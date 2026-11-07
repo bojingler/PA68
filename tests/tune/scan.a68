@@ -1,0 +1,19 @@
+COMMENT A tuning workload (pa68tune, doc/native.md): a linear scan over a row of structures with a condition ladder,
+  the shape of the parser's prio_of; it exercises slices, field reads, comparisons and the loop control. COMMENT
+BEGIN
+  MODE Ind = STRUCT (INT sym, INT range, INT role, INT prio);
+  INT n = 2000;
+  [1 : n] Ind inds;
+  FOR q TO n DO inds[q] := (q * 7 MOD 1000, q MOD 5, (q MOD 3 = 0 | 2 | 1), q MOD 9) OD;
+  PROC prio_of = (INT s, INT r) INT:
+    BEGIN INT found := 0;
+          FOR q TO UPB inds WHILE found = 0 DO
+            Ind d = inds[q];
+            IF sym OF d = s AND range OF d = r AND role OF d = 2 AND prio OF d > 0 THEN found := prio OF d FI
+          OD;
+          found
+    END;
+  INT total := 0;
+  FOR k TO 20000 DO total +:= prio_of (k MOD 1000, k MOD 5) OD;
+  print ((total, newline))
+END
