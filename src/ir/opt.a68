@@ -188,6 +188,8 @@ DEF
               # -- branch splitting: brfalse of a conjunction of pure conditions becomes one brfalse per condition; the
                    conditions between stay evaluated only as far as needed (both operands are pure, so nothing is lost) -- #
               BEGIN REF [] INT uses = HEAP [lo : hi] INT, last = HEAP [lo : hi] INT;
+                    INT maxl_of_routine := 0;
+                    FOR i FROM lo TO hi DO IF op OF ins[i] = io_label THEN IF a OF ins[i] > maxl_of_routine THEN maxl_of_routine := a OF ins[i] FI FI OD;
                     FOR i FROM lo TO hi DO uses[i] := 0; last[i] := 0 OD;
                     FOR i FROM lo TO hi DO
                       INT at = i;
@@ -202,9 +204,13 @@ DEF
                             FI
                       END;
                     PROC conjunction = (INT v) BOOL: (op OF ins[v] = io_hole | symbols[a OF ins[v]] = "bool and" | FALSE);
-                    PROC splittable = (INT v, INT q) BOOL:   # the conjunction at v, used only by the branch at q, with nothing but pure values between #
-                      BEGIN BOOL ok := conjunction (v) AND uses[v] = 1;
-                            FOR k FROM v + 1 TO q - 1 WHILE ok DO ok := pure_at (k) AND last[k] <= q OD;
+                    REF [] INT lab_pos = HEAP [0 : maxl_of_routine] INT;
+                    FOR l FROM 0 TO UPB lab_pos DO lab_pos[l] := hi + 1 OD;
+                    FOR i FROM lo TO hi DO IF op OF ins[i] = io_label THEN IF a OF ins[i] <= UPB lab_pos THEN lab_pos[a OF ins[i]] := i FI FI OD;
+                    PROC splittable = (INT v, INT q) BOOL:   # the conjunction at v, used only by the branch at q, with nothing but pure values between
+                                                              whose uses lie before the branch's target (skipped on the taken path, which jumps past them) #
+                      BEGIN BOOL ok := conjunction (v) AND uses[v] = 1; INT target = (b OF ins[q] <= UPB lab_pos | lab_pos[b OF ins[q]] | 0);
+                            FOR k FROM v + 1 TO q - 1 WHILE ok DO ok := pure_at (k) AND (last[k] <= q OR last[k] < target) OD;
                             ok
                       END;
                     BOOL again := TRUE;

@@ -13,7 +13,8 @@ while [ $# -gt 0 ]; do
     *) args+=("$1"); shift;;
   esac
 done
-"@S0@/pa68c" --native "--target=$target" "${args[@]}" -o "$out.s"
+# PA68_TOOL_WRAP names a program that runs the compiler (a backtrace or memory checker wrapper for the harness runs)
+${PA68_TOOL_WRAP:-} "@S0@/pa68c" --native "--target=$target" "${args[@]}" -o "$out.s"
 case "$target" in
   x86_64-linux-gnu)
     @CC@ -c "$out.s" -o "$out.o"

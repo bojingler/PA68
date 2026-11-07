@@ -12,5 +12,5 @@ while [ $# -gt 0 ]; do
     *) args+=("$1"); shift;;
   esac
 done
-"@S0@/pa68c" "${args[@]}" -o "$out.c"
+${PA68_TOOL_WRAP:-} "@S0@/pa68c" "${args[@]}" -o "$out.c"
 @CC@ @CFLAGS@ "$out.c" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" -lm -lpthread -ldl -o "$out"

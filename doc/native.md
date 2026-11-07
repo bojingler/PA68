@@ -210,7 +210,11 @@ constants are immediates; comparisons, `loop-test` and `loop-more` whose only us
 `ld`/`st` of the own frame address it directly; a load whose uses all follow in its block before any
 store to the slot has no value slot and reads the declaration slot (`fused_ld`), a value whose only
 use is the following store is computed into that slot (`fused_st`), a field of a structure value whose
-uses follow in its block is read inside the structure's storage (`fused_sel`); the subscript path keeps
+uses follow in its block is read inside the structure's storage (`fused_sel`); a dereference of a flat
+structure whose uses are all field selections, with nothing between that could change the referent and
+no branch entering or leaving the span, is not copied: the fields are read through the name, whose
+pointer the instruction loads into `%r13` or `%r14` (two bases per instruction, kept across a block;
+the routines that use them save the registers); the subscript path keeps
 the descriptor in a register; subnames and generators skip the
 NIL check; the subscript check is inline (`pa_check_index`'s comparisons, absent under
 `--check=no-bounds`); the collector's poll stands only before instructions that may allocate
@@ -218,12 +222,14 @@ NIL check; the subscript check is inline (`pa_check_index`'s comparisons, absent
 hole's family); the prologue zeroes the header and declaration slots whole and of the value area
 only the slots the frame map names.
 
-| Yardstick | E2 (gcc -O1) | E3 before | E3 after X1 | after X3 |
+| Yardstick | E2 (gcc -O1) | E3 before | E3 after X1 | after X4 (first part) |
 |---|---|---|---|---|
-| `pa68c` compiling `pa68skel.a68` with the 28 modules | 5.5 s | 17.1 s | 14.1 s | 9.5 s |
-| 20 000 linear scans over 2 000 structures (`prio_of`) | 0.10 s | 0.56 s | 0.33 s | 0.16 s |
-| 30 M iterations of `s +:= LENG (a[j] * 2 - j)` | 0.09 s | 0.31 s | 0.25 s | 0.12 s |
+| `pa68c` compiling `pa68skel.a68` with the 28 modules | 5.0 s | 17.1 s | 14.1 s | 9.2 s |
+| 20 000 linear scans over 2 000 structures (`prio_of`) | 0.10 s | 0.56 s | 0.33 s | 0.10 s |
+| 30 M iterations of `s +:= LENG (a[j] * 2 - j)` | 0.09 s | 0.31 s | 0.25 s | 0.10 s |
 
 Every build reproduces stage 0's C text; the corpora, the E2 versus E3 differential (with the
 overflow variant), the three-engine differential with the optimiser variant, the collector's stress
-tests and the native fixpoint hold. Register allocation (X4) is next.
+tests and the native fixpoint hold. The harness scripts `pa68nc` and `pa68cc` run the compiler through
+`$PA68_TOOL_WRAP` when it is set (a backtrace or memory-checker wrapper for whole harness runs). Next: the
+same fusion for slices of row values, register homes for scalars, the collector's thresholds.
