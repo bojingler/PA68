@@ -3,7 +3,8 @@
 //! or `count` values of a mode descriptor (`rt/c/pa68desc.h`). Spans of 256 KiB hold blocks of one
 //! size class, larger blocks have a span of their own, and a two-level span map finds the block of any
 //! interior address. The allocator never collects: it raises `pa_gc_pending` when the bytes allocated
-//! since the last collection reach the threshold (in stress mode after every allocation), and compiled code collects at its next safepoint
+//! since the last collection reach the threshold: `growth` live heaps, two unless `PA68_GC=growth=N` says otherwise (in stress mode
+//! after every allocation), and compiled code collects at its next safepoint
 //! through `pa68_gc_begin`, the mark entry points and `pa68_gc_end`. One worker (D20): no locking yet.
 
 use std::alloc::{alloc_zeroed, dealloc, Layout};
@@ -58,6 +59,7 @@ struct Gc {
     roots: Vec<(usize, usize)>,     // registered conservative ranges
     allocated_since: usize,
     threshold: usize,
+    growth: usize,   // the allowance between collections, in live heaps (PA68_GC=growth=N)
     heap_bytes: usize,
     peak: usize,
     total: usize,
@@ -79,14 +81,19 @@ fn gc() -> &'static mut Gc {
         if GC.is_null() {
             let mut mode = Mode::Normal;
             let mut verbose = false;
+            let mut growth = 2usize;   // measured 2026-11-07 on the compiler: half the collections for a fifth more memory
             if let Ok(v) = std::env::var("PA68_GC") {
                 for w in v.split(',') {
-                    match w.trim() { "off" => mode = Mode::Off, "stress" => mode = Mode::Stress, "verbose" => verbose = true, _ => {} }
+                    let w = w.trim();
+                    match w {
+                        "off" => mode = Mode::Off, "stress" => mode = Mode::Stress, "verbose" => verbose = true,
+                        _ => if let Some(n) = w.strip_prefix("growth=") { if let Ok(g) = n.parse::<usize>() { if g >= 1 { growth = g; } } },
+                    }
                 }
             }
             GC = Box::into_raw(Box::new(Gc {
                 map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
-                allocated_since: 0, threshold: MIN_THRESHOLD, heap_bytes: 0, peak: 0, total: 0, collections: 0,
+                allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0,
                 mode, verbose, started: None, gc_time: std::time::Duration::ZERO,
             }));
         }
@@ -277,7 +284,8 @@ impl Gc {
         self.sweep();
         self.collections += 1;
         self.allocated_since = 0;
-        self.threshold = if self.heap_bytes > MIN_THRESHOLD { self.heap_bytes } else { MIN_THRESHOLD };
+        let allowance = self.heap_bytes.saturating_mul(self.growth);
+        self.threshold = if allowance > MIN_THRESHOLD { allowance } else { MIN_THRESHOLD };
         unsafe { pa_gc_pending = 0; }
         if self.verbose {
             let t = self.started.take().map(|s| s.elapsed()).unwrap_or_default();

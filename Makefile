@@ -208,7 +208,8 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio
                src/backend/amdsysv.a68 src/backend/native.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
-PA68_OPT ?=
+# the stage-1 builds take the optimised IR (four clean differential runs and the fixpoints, 2026-11-07); PA68_OPT= turns it off
+PA68_OPT ?= --opt
 .PHONY: stage1 check-fixpoint
 stage1: $(addprefix $(S1)/,$(STAGE1_PROGRAMS))
 $(S1):
