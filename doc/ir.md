@@ -101,9 +101,11 @@ assume these invariants; transformations must preserve them (§7.3).
 
 ## Optimiser
 
-`src/ir/opt.a68` (module `OPT`, `optimise (unit, modes, level)`, selected by `--opt` in `pa68c`,
+`src/ir/opt.a68` (module `OPT`, `optimise (unit, modes, symbols, level)`, selected by `--opt` in `pa68c`,
 `pa68run` and `pa68ir`) rewrites a unit without changing the operation set, so every engine consumes
-the result: forwarding and promotion of frame slots to the values stored in them, deletion of unused
+the result: inlining of small known routines (`inline_calls`: the callee's instructions copied into
+the caller with fresh slots, labels and lists, outer-frame accesses rebased by the static-link distance,
+an environ bracket when the callee creates names), branch splitting of pure conjunctions, forwarding and promotion of frame slots to the values stored in them, deletion of unused
 pure values and of stores no load reaches, elision of environ brackets nothing observes, and a
 compaction that renumbers the instructions. The drivers run `verify` over the result. The optimiser's
 rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the

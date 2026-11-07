@@ -1,0 +1,15 @@
+COMMENT The inliner (plan/x_design.md, slice X5): a small predicate taking a flat eight-limb structure by value and a
+  routine storing through a name parameter, both inlined into a loop; the native backend once read the high eightbyte
+  of a LONG INT field past a base register and looped.  The output is that of the uninlined program. COMMENT
+BEGIN
+  MODE Wide = STRUCT (LONG INT l1, l2, l3, l4, l5, l6, l7, l8);
+  PROC wide_is_zero = (Wide w) BOOL:
+    l1 OF w = LENG 0 AND l2 OF w = LENG 0 AND l3 OF w = LENG 0 AND l4 OF w = LENG 0
+    AND l5 OF w = LENG 0 AND l6 OF w = LENG 0 AND l7 OF w = LENG 0 AND l8 OF w = LENG 0;
+  PROC halve = (Wide w, REF LONG INT r) Wide:
+    BEGIN r := l1 OF w MOD LENG 2; (l1 OF w OVER LENG 2, l2 OF w, l3 OF w, l4 OF w, l5 OF w, l6 OF w, l7 OF w, l8 OF w) END;
+  Wide m := (LENG 12345, LENG 0, LENG 0, LENG 0, LENG 0, LENG 0, LENG 0, LENG 0);
+  INT n := 0; LONG INT bits := LENG 0;
+  WHILE NOT wide_is_zero (m) DO LONG INT r; m := halve (m, r); bits +:= r; n +:= 1 OD;
+  print ((n, " ", bits, newline))
+END

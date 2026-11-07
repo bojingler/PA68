@@ -231,6 +231,9 @@ only the slots the frame map names.
 
 Every build reproduces stage 0's C text; the corpora, the E2 versus E3 differential (with the
 overflow variant), the three-engine differential with the optimiser variant, the collector's stress
-tests and the native fixpoint hold. The harness scripts `pa68nc` and `pa68cc` run the compiler through
+tests and the native fixpoint hold. The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
+small routines the compiler calls millions of times (`cm`, `canonical`, `kind`): 8.8 → 8.1 s. Every operand
+address of the emitter is formed by `val`/`addr`, which know the indirect values; a hand-formed `value_off + k`
+once read the high eightbyte of a 128-bit field past the frame instead of the base register. The harness scripts `pa68nc` and `pa68cc` run the compiler through
 `$PA68_TOOL_WRAP` when it is set (a backtrace or memory-checker wrapper for whole harness runs). Next: the
 same fusion for slices of row values, register homes for scalars, the collector's thresholds.
