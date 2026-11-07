@@ -398,10 +398,10 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
 | §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters in each value's own size (`doc/transput.md`); `BYTES` is not provided |
 | §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
-| §7 real exceptions | `trap` | not detected (IEEE propagation) except `sqrt`, `ln`, `log` of invalid arguments and division by zero |
+| §7 real exceptions | `trap` | as specified (D37, `doc/floating.md`): every real result is tested in all three engines; `--check=no-real` or `PR real exceptions ieee PR` selects `ieee` |
 | §7 integral overflow | wrap-around; failure under the `overflow` check (D27) | as specified: the reference engine checks by default, `pa68c` wraps unless `--check=overflow` |
 | §7 `ROUND`, `ABS` of bits | D26, D27 | as specified in both engines (`tests/run/round.a68`, `wrap.a68`) |
-| §9 `sqrt`, functions | correctly rounded, no folding | the C library's functions; C backend output is compiled with the C compiler's defaults |
+| §9 `sqrt`, functions | correctly rounded, no folding | the C library's functions in every engine (one implementation per format, `doc/floating.md`); compiled with `-ffp-contract=off` and without builtin folding of the elementary functions |
 | §10 limits | targets | the data stack of a program is 1 GiB (`doc/cabi.md`), row dimensions 6 in the C backend |
 
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the

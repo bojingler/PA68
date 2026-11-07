@@ -1,0 +1,10 @@
+COMMENT the floating-point policy (manifest 9): without the real check (--check=no-real) infinities and NaNs propagate
+  with IEEE comparison semantics, in every size COMMENT
+BEGIN
+  REAL x := max_real; x *:= 2.0;
+  REAL q = 1.0 / 0.0; REAL n = sqrt (-1.0);
+  print ((x > max_real, q > max_real, -q < -max_real, n = n, n /= n, x = x, new_line));
+  SHORT REAL s := SHORT 3.0e38; s *:= SHORT 2.0; print ((s > SHORT 3.0e38, new_line));
+  LONG REAL l := long_max_real; l *:= LONG 2.0; print ((l > long_max_real, new_line));
+  REAL z = exp (1000.0); print ((z > max_real, ln (0.0) < -max_real, new_line))
+END

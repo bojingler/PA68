@@ -1180,6 +1180,11 @@ DEF
             STRING t1 = "+" + w (temp_off[r]) + "(%r12)", t2 = "+" + w (temp_off[r] + 48) + "(%r12)";
             PROC helper_to = (STRING fn, BOOL with_node, STRING dst0) VOID: emit_call_at (fn, FALSE, "", srcs_of (args), modes_of (args), (with_node | node | -1), m, dst0);
             PROC helper = (STRING fn, BOOL with_node) VOID: helper_to (fn, with_node, dst);
+            PROC checked_lreal_dst = VOID:   { the x87 result a helper stored into dst, through the real check (D37) }
+              IF real OF checks AND dst /= "" THEN
+                line ("        fldt 0" + dst); line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line ("        movq $" + w (node) + ", %rdi");
+                line ("        call pa_x_lrchk"); line ("        addq $16, %rsp"); line ("        fstpt 0" + dst)
+              FI;
             PROC int_helper = (STRING fn, BOOL with_node) VOID: BEGIN helper_to (fn, with_node, (size < 8 | "" | dst)); IF size < 8 THEN store_int_result FI END;
             PROC runtime = (STRING fn) VOID: helper ("pa68rt_" + fn, FALSE);
             { integral values of any size into a 64-bit register, sign extended }
@@ -1213,11 +1218,14 @@ DEF
               END;
             PROC real_size = INT: (kd (m) = mk_real | size | s1);   { the format of a real operation: of the result, or of the first operand for comparisons }
             PROC real_eff = INT: BEGIN INT rm = (kd (m) = mk_real | m | m1); INT sz = size OF modes[cm (rm)]; (sz = 100 | 0 | sz) END;
-            PROC store_real_result = VOID:   { xmm0 (a double) into the result's format }
+            PROC store_real_result = VOID:   { xmm0 (a double) into the result's format; under the real check an infinite or NaN result fails }
               BEGIN INT eff = real_eff;
+                    IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_rchk") FI;
                     round_fmt_xmm0 (eff, node);
                     IF dst /= "" THEN
-                      IF size = 4 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line ("        movss %xmm0, 0" + dst)
+                      IF size = 4 THEN
+                        IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;
+                        line ("        movss %xmm0, 0" + dst)
                       ELIF size = 16 THEN line ("        movsd %xmm0, 0" + t1); line ("        fldl 0" + t1); line ("        fstpt 0" + dst)
                       ELSE line ("        movsd %xmm0, 0" + dst) FI
                     FI
@@ -1232,7 +1240,14 @@ DEF
                     ELIF k = mk_int THEN IF sz = 8 THEN line ("        fildq " + val (x)) ELSE load_int (x, "%rax"); line ("        pushq %rax"); line ("        fildq (%rsp)"); line ("        addq $8, %rsp") FI
                     ELIF sz = 16 THEN line ("        fldt " + val (x)) ELIF sz = 4 THEN line ("        flds " + val (x)) ELSE line ("        fldl " + val (x)) FI
               END;
-            PROC x87_store = VOID: IF dst /= "" THEN line ("        fstpt 0" + dst) ELSE line ("        fstp %st(0)") FI;
+            PROC x87_store = VOID:   { st0 into the result; under the real check through pa_x_lrchk (the long double travels in memory) }
+              IF dst /= "" THEN
+                IF real OF checks THEN
+                  line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp")
+                FI;
+                line ("        fstpt 0" + dst)
+              ELSE line ("        fstp %st(0)")
+              FI;
             BOOL lreal = (kd (m) = mk_real AND size = 16) OR (kd (m1) = mk_real AND s1 = 16) OR (kd (m2) = mk_real AND s2 = 16);
             PROC ends_with = (STRING str, STRING e) BOOL: (UPB str >= UPB e | str[UPB str - UPB e + 1 : UPB str] = e | FALSE);
             PROC compl_op = (STRING op) BOOL:   { compl, compl real, real compl, compl int, int compl variants }
@@ -1263,9 +1278,17 @@ DEF
                 line ("        movapd %xmm0, %xmm5"); line ("        mulsd %xmm2, %xmm5"); line ("        movapd %xmm1, %xmm6"); line ("        mulsd %xmm3, %xmm6"); line ("        addsd %xmm6, %xmm5"); line ("        divsd %xmm4, %xmm5");
                 line ("        mulsd %xmm2, %xmm1"); line ("        mulsd %xmm3, %xmm0"); line ("        subsd %xmm0, %xmm1"); line ("        divsd %xmm4, %xmm1"); line ("        movapd %xmm5, %xmm0")
               FI;
-            PROC real_cmp = (STRING cc) VOID:   { a1 against a2, flags as an unsigned compare, then setcc }
-              IF lreal THEN x87_load (a2); x87_load (a1); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); setcc_bool (cc)
-              ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        ucomisd %xmm1, %xmm0"); setcc_bool (cc) FI;
+            PROC real_cmp = (STRING cc) VOID:   { a1 against a2 with IEEE semantics: an unordered pair (a NaN) is unequal and neither below nor above }
+              BEGIN BOOL swap = cc = "b" OR cc = "be";   { a1 < a2 as a2 > a1: unordered operands set the carry, so only the "above" forms are safe }
+                    IF lreal THEN
+                      IF swap THEN x87_load (a1); x87_load (a2) ELSE x87_load (a2); x87_load (a1) FI;
+                      line ("        fucomip %st(1), %st"); line ("        fstp %st(0)")
+                    ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ((swap | "        ucomisd %xmm0, %xmm1" | "        ucomisd %xmm1, %xmm0")) FI;
+                    IF cc = "e" THEN line ("        sete %al"); line ("        setnp %cl"); line ("        andb %cl, %al")
+                    ELIF cc = "ne" THEN line ("        setne %al"); line ("        setp %cl"); line ("        orb %cl, %al")
+                    ELSE line ("        set" + (cc = "b" | "a" |: cc = "be" | "ae" | cc) + " %al") FI;
+                    IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
+              END;
             PROC int_cmp = (STRING cc) VOID:
               IF s1 = 16 THEN   { 128 bits: the high words decide unless equal }
                 line ("        movq " + w (value_off[a1] + 8) + "(%r12), %rax"); line ("        cmpq " + w (value_off[a2] + 8) + "(%r12), %rax");
@@ -1327,8 +1350,8 @@ DEF
               IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
               ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div"); store_real_result FI
             ELIF name = "real pow" THEN
-              IF lreal THEN helper ("pa_x_lrpow", FALSE) ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
-            ELIF name = "real pow real" THEN IF lreal THEN helper ("powl", FALSE) ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pow"); store_real_result FI
+              IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
+            ELIF name = "real pow real" THEN IF lreal THEN helper ("powl", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pow"); store_real_result FI
             ELIF name = "real eq" OR name = "int real eq" OR name = "real int eq" THEN real_cmp ("e")
             ELIF name = "real ne" OR name = "int real ne" OR name = "real int ne" THEN real_cmp ("ne")
             ELIF name = "real lt" OR name = "int real lt" OR name = "real int lt" THEN real_cmp ("b")
@@ -1354,18 +1377,23 @@ DEF
               IF rs = 16 THEN   { the x87 forms of the binary operators: the name's value, then the operand }
                 line ("        fldt (%rsi)"); x87_load (a2);
                 line ("        " + (ends_with (name, "plusab") | "faddp %st, %st(1)" |: ends_with (name, "minusab") | "fsubrp %st, %st(1)" |: ends_with (name, "timesab") | "fmulp %st, %st(1)" | "fdivrp %st, %st(1)"));
+                IF real OF checks THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
                 line ("        movq " + val (a1) + ", %rsi"); line ("        fstpt (%rsi)"); yield_name
               ELSE STRING opn = name[UPB name - 5 : UPB name];
                    IF rs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0") ELSE line ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");
                    IF opn = "plusab" THEN line ("        addsd %xmm1, %xmm0") ELIF opn = "inusab" THEN line ("        subsd %xmm1, %xmm0") ELIF opn = "imesab" THEN line ("        mulsd %xmm1, %xmm0")
                    ELSE line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div") FI;
+                   IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_rchk") FI;
                    round_fmt_xmm0 (eff_of (ref1), node); line ("        movq " + val (a1) + ", %rsi");
-                   IF rs = 4 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line ("        movss %xmm0, (%rsi)") ELSE line ("        movsd %xmm0, (%rsi)") FI; yield_name
+                   IF rs = 4 THEN
+                     IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;
+                     line ("        movss %xmm0, (%rsi)")
+                   ELSE line ("        movsd %xmm0, (%rsi)") FI; yield_name
               FI
             ELIF name = "sqrt" OR name = "ln" OR name = "log" OR name = "exp" OR name = "sin" OR name = "cos" OR name = "tan" OR name = "arcsin" OR name = "arccos" OR name = "arctan" THEN
               BOOL checked = name = "sqrt" OR name = "ln" OR name = "log";   { the runtime's checked forms take the node }
               STRING fn = (name = "arcsin" | "asin" |: name = "arccos" | "acos" |: name = "arctan" | "atan" |: name = "log" | "log10" | name);
-              IF lreal THEN helper ((checked | "pa_x_l" + fn | fn + "l"), checked)
+              IF lreal THEN helper ((checked | "pa_x_l" + fn | fn + "l"), checked); checked_lreal_dst
               ELSE load_real (a1, "%xmm0"); IF checked THEN line ("        movq $" + w (node) + ", %rdi") FI; line ("        call " + (checked | "pa_x_" | "") + fn); store_real_result FI
             { booleans and characters }
             ELIF name = "bool and" OR name = "bool andth" OR name = "bool or" OR name = "bool orel" OR name = "bool xor" THEN
@@ -1632,7 +1660,7 @@ DEF
     FOR r TO nr DO IF NOT is_activation (r) THEN ro ("        .quad pa_g" + w (r) + ", " + map_name (r)); nglobals +:= 1 FI OD;
     ro ("        .globl pa_native_global_count"); ro ("pa_native_global_count:"); ro ("        .quad " + w (nglobals));
     { the check set (observability O-4.1) for the runtime's shared entry points and descriptor routines }
-    line ("        .data"); line ("        .balign 8"); line ("        .globl pa_native_checks"); line ("pa_native_checks:"); line ("        .quad " + w ((bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0)));
+    line ("        .data"); line ("        .balign 8"); line ("        .globl pa_native_checks"); line ("pa_native_checks:"); line ("        .quad " + w ((bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0)));
     { the entry: the modules in order, each linked to the previous, then the program (rt/c/pa68main.c calls it) }
     line ("        .text"); line ("        .globl pa_native_entry"); line ("        .type pa_native_entry, @function"); line ("pa_native_entry:"); line ("        .cfi_startproc");
     line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");

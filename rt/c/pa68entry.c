@@ -4,6 +4,7 @@
 __attribute__((weak)) int64_t pa_native_checks = 1;
 #define PA_CHECK_BOUNDS ((pa_native_checks & 1) != 0)
 #define PA_CHECK_OVERFLOW ((pa_native_checks & 2) != 0)
+#define PA_CHECK_REAL ((pa_native_checks & 4) != 0)
 #include "pa68rt.h"
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 
@@ -44,6 +45,8 @@ pa_int pa_x_abs_i(pa_int a, int64_t node) { return pa_abs_i(a, node); }
 pa_int pa_x_over(pa_int a, pa_int b, int64_t node) { return pa_over(a, b, node); }
 pa_int pa_x_mod(pa_int a, pa_int b, int64_t node) { return pa_mod(a, b, node); }
 pa_real pa_x_div(pa_real a, pa_real b, int64_t node) { return pa_div(a, b, node); }
+pa_real pa_x_rchk(pa_real x, int64_t node) { return pa_rchk(x, node); }
+float pa_x_fit_f(pa_real x, int64_t node) { return pa_fit_f(x, node); }
 pa_int pa_x_ipow(pa_int a, pa_int b, int64_t node) { return pa_ipow(a, b, node); }
 pa_real pa_x_rpow(pa_real a, pa_int b) { return pa_rpow(a, b); }
 pa_int pa_x_entier(pa_real x) { return pa_entier(x); }
@@ -65,6 +68,7 @@ pa_bool pa_x_welem(pa_int i, pa_uwide b) { return pa_welem(i, b); }
 pa_wide pa_x_wentier(pa_lreal x) { return pa_wentier(x); }
 pa_wide pa_x_wround(pa_lreal x) { return pa_wround(x); }
 pa_lreal pa_x_ldiv(pa_lreal a, pa_lreal b, int64_t node) { return pa_ldiv(a, b, node); }
+pa_lreal pa_x_lrchk(pa_lreal x, int64_t node) { return pa_lrchk(x, node); }
 pa_lreal pa_x_lrpow(pa_lreal a, pa_int b) { return pa_lrpow(a, b); }
 pa_int pa_x_lsign_r(pa_lreal a) { return pa_lsign_r(a); }
 pa_lreal pa_x_lsqrt(pa_lreal x, int64_t node) { return pa_lsqrt(x, node); }

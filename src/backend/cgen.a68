@@ -82,12 +82,12 @@ DEF
     # the expression narrowed to the size of its mode (D27: wrap; the short reals round to their format) #
     PROC fit_c = (INT m, STRING e, STRING nd) STRING:
       BEGIN INT k = kd (m); INT size = sz (m);
-            IF size > 0 THEN ((k = mk_int OR k = mk_bits) | "((" + ctype (m) + ")(" + e + "))" | e)
-            ELIF size = 0 THEN e
+            IF size > 0 THEN ((k = mk_int OR k = mk_bits) | "((" + ctype (m) + ")(" + e + "))" |: k = mk_real | "pa_lrchk(" + e + ", " + nd + ")" | e)
+            ELIF size = 0 THEN (k = mk_real | "pa_rchk(" + e + ", " + nd + ")" | e)
             ELIF k = mk_int THEN "pa_fit_i(" + e + ", " + w (width_of_size (size)) + ", " + nd + ")"
             ELIF k = mk_bits THEN "pa_fit_b(" + e + ", " + w (width_of_size (size)) + ")"
             ELIF k = mk_real THEN
-              (size = -1 | "((float)(" + e + "))" |: size = -2 | "pa_round_fmt(" + e + ", 4, -6, 448.0, " + nd + ")" | "pa_round_fmt(" + e + ", 2, 0, 6.0, " + nd + ")")
+              (size = -1 | "pa_fit_f(" + e + ", " + nd + ")" |: size = -2 | "pa_round_fmt(" + e + ", 4, -6, 448.0, " + nd + ")" | "pa_round_fmt(" + e + ", 2, 0, 6.0, " + nd + ")")
             ELSE e
             FI
       END;
@@ -582,6 +582,7 @@ DEF
     IF NOT runtime_unit THEN line ("#define PA_PROGRAM 1") FI;
     line ("#define PA_CHECK_BOUNDS " + (bounds OF checks | "1" | "0"));
     line ("#define PA_CHECK_OVERFLOW " + (overflow OF checks | "1" | "0"));
+    line ("#define PA_CHECK_REAL " + (real OF checks | "1" | "0"));
     FOR i FROM LWB c_header TO UPB c_header DO line (c_header[i]) OD;
     line ("");
     FOR d FROM 7 TO max_dims DO line ("PA_ROWTYPE(" + w (d) + ")") OD;

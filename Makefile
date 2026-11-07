@@ -115,7 +115,8 @@ $(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/tar
 RT          := $(O)/rt
 CARGO       ?= cargo
 CC          ?= gcc
-PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv
+# floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
+PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
 RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/numtext.a68
 runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun
 $(RT):

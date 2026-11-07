@@ -53,5 +53,6 @@ BEGIN
   FOR q TO UPB faults DO write_stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
   IF errors > 0 THEN terminate (3) FI;
   [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
-  terminate (run_program (p, t, u, trace, overflow OF checks, command_line))
+  apply_pragmats (p, checks);
+  terminate (run_program (p, t, u, trace, overflow OF checks, real OF checks, command_line))
 END

@@ -1,0 +1,9 @@
+COMMENT the floating-point policy (manifest 9, Foundation 5.12.3): real overflow, invalid operations and real division
+  by zero are failures of class real exception under the real check, which compiled code and the reference engine
+  apply by default (trap) COMMENT
+BEGIN
+  REAL x := max_real;
+  print (("before", new_line));
+  x *:= 2.0;
+  print (("after", new_line))
+END

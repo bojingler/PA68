@@ -4,6 +4,7 @@
 extern int64_t pa_native_checks;   /* the native program's check set: bit 1 bounds, bit 2 overflow (rt/c/pa68entry.c) */
 #define PA_CHECK_BOUNDS ((pa_native_checks & 1) != 0)
 #define PA_CHECK_OVERFLOW ((pa_native_checks & 2) != 0)
+#define PA_CHECK_REAL ((pa_native_checks & 4) != 0)
 #include "pa68rt.h"
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 

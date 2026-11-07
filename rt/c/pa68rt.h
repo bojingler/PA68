@@ -197,6 +197,9 @@ static inline void pa_check_nil(pa_ref r, int64_t node, const char *what) { if (
 #ifndef PA_CHECK_BOUNDS
 #define PA_CHECK_BOUNDS 1
 #endif
+#ifndef PA_CHECK_REAL
+#define PA_CHECK_REAL 1   /* real exceptions trap (manifest 9, D37); 0 propagates infinities and NaNs */
+#endif
 #ifndef PA_CHECK_OVERFLOW
 #define PA_CHECK_OVERFLOW 0
 #endif
@@ -219,7 +222,10 @@ static inline pa_int pa_neg_i(pa_int a, int64_t node) { pa_int r; if (__builtin_
 static inline pa_int pa_abs_i(pa_int a, int64_t node) { return a < 0 ? pa_neg_i(a, node) : a; }
 static inline pa_int pa_over(pa_int a, pa_int b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "integral division by zero"); if (a == INT64_MIN && b == -1) { if (PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in OVER"); return a; } return a / b; }
 static inline pa_int pa_mod(pa_int a, pa_int b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "modulo by zero"); if (b == -1) return 0; pa_int r = a % b; if (r < 0) r += b < 0 ? -b : b; return r; }
-static inline pa_real pa_div(pa_real a, pa_real b, int64_t node) { if (b == 0.0) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+static inline pa_real pa_div(pa_real a, pa_real b, int64_t node) { if (PA_CHECK_REAL && b == 0.0) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+/* the trap of the floating-point policy (manifest 9): a result that is not finite is a real exception */
+static inline pa_real pa_rchk(pa_real x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
+static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (PA_CHECK_REAL && !(f - f == 0.0f) && x - x == 0.0) pa_fail("real exception", node, "real overflow in a short real"); return f; }
 static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
 static inline pa_real pa_rpow(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0 / q : q; }
 static inline pa_int pa_entier(pa_real x) { return (pa_int)floor(x); }
@@ -248,12 +254,13 @@ static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 12
 static inline pa_wide pa_wentier(pa_lreal x) { return (pa_wide)floorl(x); }
 static inline pa_wide pa_wround(pa_lreal x) { return (pa_wide)roundl(x); }
 /* ---- LONG REAL: the same helpers on the x87 format ---- */
-static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (b == 0.0L) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (PA_CHECK_REAL && b == 0.0L) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0L)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
 static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0L / q : q; }
 static inline pa_int pa_lsign_r(pa_lreal a) { return a > 0.0L ? 1 : a < 0.0L ? -1 : 0; }
-static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (x < 0.0L) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
-static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return logl(x); }
-static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log10l(x); }
+static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x < 0.0L) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
+static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return logl(x); }
+static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log10l(x); }
 static inline pa_lreal pa_larctan2(pa_lreal y, pa_lreal x) { return atan2l(y, x); }
 /* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
    exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
@@ -262,7 +269,7 @@ static inline pa_real pa_round_fmt(pa_real x, int sig, int emin, pa_real max, in
   int e; (void)frexp(x, &e); int lead = e - 1;
   int shift = (lead < emin ? emin : lead) - (sig - 1);
   pa_real y = ldexp(nearbyint(ldexp(x, -shift)), shift);
-  if (y > max || y < -max) pa_fail("real exception", node, "real overflow in a short real");
+  if (y > max || y < -max) { if (PA_CHECK_REAL) pa_fail("real exception", node, "real overflow in a short real"); return x < 0.0 ? -INFINITY : INFINITY; }
   return y;
 }
 static inline pa_int pa_sign_i(pa_int a) { return a > 0 ? 1 : a < 0 ? -1 : 0; }
@@ -271,9 +278,9 @@ static inline pa_bits pa_shl(pa_bits b, pa_int n) { return n >= 64 ? 0 : n <= -6
 static inline pa_bits pa_shr(pa_bits b, pa_int n) { return pa_shl(b, -n); }
 static inline pa_bool pa_elem(pa_int i, pa_bits b) { return (i >= 1 && i <= 64) ? (pa_bool)((b >> (64 - i)) & 1) : 0; }
 static inline pa_bits pa_bit(pa_int i) { return (i >= 1 && i <= 64) ? (pa_bits)1 << (64 - i) : 0; }
-static inline pa_real pa_sqrt(pa_real x, int64_t node) { if (x < 0.0) pa_fail("real exception", node, "sqrt of a negative number"); return sqrt(x); }
-static inline pa_real pa_ln(pa_real x, int64_t node) { if (x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log(x); }
-static inline pa_real pa_log10(pa_real x, int64_t node) { if (x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log10(x); }
+static inline pa_real pa_sqrt(pa_real x, int64_t node) { if (PA_CHECK_REAL && x < 0.0) pa_fail("real exception", node, "sqrt of a negative number"); return sqrt(x); }
+static inline pa_real pa_ln(pa_real x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log(x); }
+static inline pa_real pa_log10(pa_real x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log10(x); }
 static inline pa_real pa_random(void) { pa_random_state = pa_random_state * 9821.0 + 0.211327; pa_random_state -= floor(pa_random_state); return pa_random_state; }
 static inline pa_real pa_arctan2(pa_real y, pa_real x) { return atan2(y, x); }
 

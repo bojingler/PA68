@@ -129,8 +129,12 @@ The unit defines its check set (observability O-4.1) before the ABI text: `PA_CH
 (subscripts, trims and the bounds comparison of a row assignation, default 1) and
 `PA_CHECK_OVERFLOW` (default 0: `pa_add`, `pa_sub`, `pa_mul`, `pa_neg_i`, `pa_abs_i` and
 `pa_over` yield the two's complement wrap-around, D27; under the check a wrap is a failure of
-class `integral overflow`). `pa68c --check=LIST` sets them; the runtime core is compiled with
-the defaults. `pa_round` rounds halfway cases away from zero (D26).
+class `integral overflow`) and `PA_CHECK_REAL` (default 1, the manifest's `trap`: `pa_rchk`, `pa_lrchk` and
+`pa_fit_f` wrap every real result and fail with class `real exception` when it is infinite or NaN,
+`pa_div` and the checked functions fail on their invalid arguments; 0 propagates infinities and NaNs,
+D37; `doc/floating.md`). `pa68c --check=LIST` sets them, the pragmat `PR real exceptions ieee PR` clears
+the real check; the runtime core is compiled with the defaults. `pa_round` rounds halfway cases away
+from zero (D26).
 
 ## Failures and tasks
 

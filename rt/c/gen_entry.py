@@ -14,6 +14,7 @@ out = ["/* pa68entry.c - the ABI text's helpers as linkable functions pa_x_<name
        "__attribute__((weak)) int64_t pa_native_checks = 1;",
        "#define PA_CHECK_BOUNDS ((pa_native_checks & 1) != 0)",
        "#define PA_CHECK_OVERFLOW ((pa_native_checks & 2) != 0)",
+       "#define PA_CHECK_REAL ((pa_native_checks & 4) != 0)",
        '#include "pa68rt.h"',
        "static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : \"?\"; }   /* the program's positions */",
        ""]

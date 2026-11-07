@@ -63,3 +63,6 @@ jump02.a68
 decl03.a68
 # relies on silent wraparound of integral overflow (Report-undefined); PA/68 reports F-integral-overflow
 mcgt-5.1.5a.a68
+# out-of-domain arccos and arcsin of LONG values, voided: an invalid operation is a real exception under the policy's trap (manifest 9, D37)
+acos-1.a68
+asin-1.a68

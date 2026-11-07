@@ -59,6 +59,7 @@ BEGIN
   FOR q TO UPB diagnostics OF u DO write_stderr (format_diagnostic (p, (diagnostics OF u)[q]) + newline_char) OD;
   FOR q TO UPB faults DO write_stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
   IF errors > 0 THEN terminate (3) FI;
+  apply_pragmats (p, checks);
   STRING text = (native | generate_native (tg, p, t, u, runtime_unit, checks) | generate_c (p, t, u, runtime_unit, checks));
   IF NOT write_text_file (output, text) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
   terminate (0)
