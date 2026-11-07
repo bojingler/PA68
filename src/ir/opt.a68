@@ -63,6 +63,32 @@ DEF
     OR op = io_relax OR op = io_identity OR op = io_display OR op = io_splice OR op = io_loop_test OR op = io_loop_more
     OR op = io_loop_step OR op = io_conforms OR op = io_unwrap;
 
+  # ---- the copy of an instruction into another row (X9): value operands through g, its lists copied from src into the
+         destination through push (which yields the index of the entry it appended), the labels of a brcase through labg ---- #
+  PROC copy_instr_from = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg, REF [] INT src, PROC (INT) INT push) Instr:
+    BEGIN Instr ck := ck0; INT cop = op OF ck; INT sh = shape_of (cop);
+          PROC copy_list = (INT f, INT n) INT:
+            BEGIN INT nf := 0; FOR q FROM f TO f + n - 1 DO INT k = push ((src[q] /= 0 | g (src[q]) | 0)); (nf = 0 | nf := k) OD; nf END;
+          IF sh = sh_list_ab THEN a OF ck := copy_list (a OF ck, b OF ck)
+          ELIF sh = sh_a_list_bc THEN a OF ck := g (a OF ck); b OF ck := copy_list (b OF ck, c OF ck)
+          ELIF sh = sh_list_bc THEN b OF ck := copy_list (b OF ck, c OF ck)
+          ELIF sh = sh_slice THEN
+            a OF ck := g (a OF ck);
+            INT nf := 0; INT q := b OF ck; INT stop = b OF ck + c OF ck;
+            WHILE q < stop DO
+              IF src[q] = 1 THEN INT k = push (1); (nf = 0 | nf := k); VOID (push (g (src[q + 1]))); q +:= 2
+              ELSE INT k = push (src[q]); (nf = 0 | nf := k); FOR j FROM 1 TO 3 DO VOID (push ((src[q + j] /= 0 | g (src[q + j]) | 0))) OD; q +:= 4 FI
+            OD;
+            b OF ck := nf
+          ELSE REF [] INT none = HEAP [1 : 1] INT; remap_operands (ck, none, g)   # these shapes have no lists: fields only #
+          FI;
+          IF cop = io_brcase THEN INT nf := 0; FOR q FROM b OF ck TO b OF ck + c OF ck - 1 DO INT k = push (labg (src[q])); (nf = 0 | nf := k) OD; b OF ck := nf FI;
+          ck
+    END;
+  PROC same_label = (INT l) INT: l;
+  # one routine's code in local numbering: operands 1 .. n, lists in its own extra row (X9) #
+  MODE RoutineCode = STRUCT (REF [] Instr instrs, REF [] INT extra, INT n, INT nx, INT nslots);
+
   # ---- X5: the inliner.  A call of a known small routine is replaced by the routine's instructions: the
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
          operands, labels, slots and static-link depths remapped, and the yield of its ret replaces the call's value.  A
@@ -110,26 +136,7 @@ DEF
           FOR i TO ni DO IF op OF old[i] = io_label THEN IF a OF old[i] > maxl THEN maxl := a OF old[i] FI FI OD;
           # the copy of an instruction: value operands through g, lists copied to fresh positions (the old row keeps its old
             indices for later copies), the labels of a brcase through labg #
-          PROC copy_instr = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg) Instr:
-            BEGIN Instr ck := ck0; INT cop = op OF ck; INT sh = shape_of (cop);
-                  PROC copy_list = (INT f, INT n) INT:
-                    BEGIN INT nf = nxu + 1; FOR q FROM f TO f + n - 1 DO VOID (push_ext ((ext[q] /= 0 | g (ext[q]) | 0))) OD; nf END;
-                  IF sh = sh_list_ab THEN a OF ck := copy_list (a OF ck, b OF ck)
-                  ELIF sh = sh_a_list_bc THEN a OF ck := g (a OF ck); b OF ck := copy_list (b OF ck, c OF ck)
-                  ELIF sh = sh_list_bc THEN b OF ck := copy_list (b OF ck, c OF ck)
-                  ELIF sh = sh_slice THEN
-                    a OF ck := g (a OF ck);
-                    INT nf = nxu + 1; INT q := b OF ck; INT stop = b OF ck + c OF ck;
-                    WHILE q < stop DO
-                      IF ext[q] = 1 THEN VOID (push_ext (1)); VOID (push_ext (g (ext[q + 1]))); q +:= 2
-                      ELSE VOID (push_ext (ext[q])); FOR j FROM 1 TO 3 DO VOID (push_ext ((ext[q + j] /= 0 | g (ext[q + j]) | 0))) OD; q +:= 4 FI
-                    OD;
-                    b OF ck := nf
-                  ELSE remap_operands (ck, ext, g)   # these shapes have no lists: fields only #
-                  FI;
-                  IF cop = io_brcase THEN INT nf = nxu + 1; FOR q FROM b OF ck TO b OF ck + c OF ck - 1 DO VOID (push_ext (labg (ext[q]))) OD; b OF ck := nf FI;
-                  ck
-            END;
+          PROC copy_instr = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg) Instr: copy_instr_from (ck0, g, labg, ext, push_ext);
           PROC new_label = INT: (maxl +:= 1);
           # the slot a module or routine stores exactly once with a closure of a known routine, never elsewhere #
           [1 : nr + 1] INT slot_base; INT total := 0;
@@ -309,40 +316,9 @@ DEF
     BEGIN
       [] Routine routines = routines OF u; INT nr = UPB routines;
       INT ni = UPB instrs OF u; INT nx = UPB extra OF u;
-      REF [] Instr ins = HEAP [1 : ni] Instr := instrs OF u;
-      # the extra row grows when a shared list is copied: its capacity is kept beside it #
-      INT ext_cap := nx + 1024; INT nxu := nx;
-      REF [] INT ext := HEAP [1 : ext_cap] INT;
-      FOR q TO nx DO ext[q] := (extra OF u)[q] OD;
-      PROC push_ext = (INT v) VOID:
-        BEGIN IF nxu = ext_cap THEN ext_cap := 2 * ext_cap; REF [] INT bigger = HEAP [1 : ext_cap] INT; FOR q TO nxu DO bigger[q] := ext[q] OD; ext := bigger FI;
-              ext[nxu +:= 1] := v
-        END;
+      [] Instr uins = instrs OF u;                               # the unit's rows, read only: every routine works on its own copy #
+      REF [] INT uext = HEAP [1 : nx + 1] INT; FOR q TO nx DO uext[q] := (extra OF u)[q] OD;
       PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
-      PROC nop_at = (INT i) VOID: ins[i] := (io_nop, 0, 0, 0, 0, node OF ins[i]);
-      PROC same_mode = (INT i, INT v) BOOL:   # the values of i and v have equivalent modes #
-        (mode OF ins[i] > 0 AND mode OF ins[v] > 0 | canonical (t, mode OF ins[i]) = canonical (t, mode OF ins[v]) | FALSE);
-
-      # ---- every value list of the extra row gets one owner: several generators of one declaration share their
-             bound list, and the in-place remapping of the compaction must touch an entry once ---- #
-      BEGIN REF [] BOOL claimed = HEAP [1 : nx + 1] BOOL;
-            FOR q TO nx + 1 DO claimed[q] := FALSE OD;
-            FOR i TO ni DO
-              INT sh = shape_of (op OF ins[i]);
-              INT f = (sh = sh_list_ab | a OF ins[i] |: sh = sh_a_list_bc OR sh = sh_list_bc OR sh = sh_slice | b OF ins[i] | 0);
-              INT n = (sh = sh_list_ab | b OF ins[i] |: sh = sh_a_list_bc OR sh = sh_list_bc OR sh = sh_slice | c OF ins[i] | 0);
-              IF f > 0 AND n > 0 AND f + n - 1 <= nx THEN
-                BOOL shared := FALSE;
-                FOR q FROM f TO f + n - 1 DO IF claimed[q] THEN shared := TRUE FI OD;
-                IF shared THEN
-                  INT copy = nxu + 1;
-                  FOR q FROM f TO f + n - 1 DO push_ext (ext[q]) OD;
-                  IF sh = sh_list_ab THEN a OF ins[i] := copy ELSE b OF ins[i] := copy FI
-                ELSE FOR q FROM f TO f + n - 1 DO claimed[q] := TRUE OD
-                FI
-              FI
-            OD
-      END;
 
       # ---- slots written from nested routines are not private to their activation ---- #
       [1 : nr + 1] INT slot_base; INT total := 0;
@@ -354,7 +330,7 @@ DEF
       FOR r TO nr DO
         Routine rt = routines[r];
         FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-          Instr in = ins[i];
+          Instr in = uins[i];
           IF op OF in = io_st AND a OF in > 0 THEN
             INT o = owner (r, a OF in);
             IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN captured[slot_base[o] + b OF in] := TRUE FI FI
@@ -368,7 +344,7 @@ DEF
       FOR r TO nr DO
         Routine rt = routines[r];
         FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-          Instr in = ins[i];
+          Instr in = uins[i];
           IF op OF in = io_ld AND a OF in > 0 THEN
             INT o = owner (r, a OF in);
             IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN loaded_outside[slot_base[o] + b OF in] := TRUE FI FI
@@ -383,17 +359,27 @@ DEF
       FOR r TO nr DO
         Routine rt = routines[r];
         FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-          IF op OF ins[i] = io_jump THEN INT o = owner (r, a OF ins[i]); IF o > 0 THEN jump_target[o] := TRUE FI FI
+          IF op OF uins[i] = io_jump THEN INT o = owner (r, a OF uins[i]); IF o > 0 THEN jump_target[o] := TRUE FI FI
         OD
       OD;
 
-      # ---- replacements: a deleted load names the value it stood for ---- #
-      REF [] INT repl = HEAP [1 : ni + 1] INT;
-      FOR q TO ni + 1 DO repl[q] := 0 OD;
-      PROC final = (INT v) INT: BEGIN INT x := v; WHILE (x > 0 | repl[x] /= 0 | FALSE) DO x := repl[x] OD; x END;
-
-      PROC rewrite_routine = (INT r) VOID:
-        BEGIN Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1; INT ns = nslots OF rt;
+      # ---- one routine: its code copied into local numbering with its own extra row, the passes, the compaction (X9) ---- #
+      PROC routine_code = (INT r) RoutineCode:
+        BEGIN Routine rt = routines[r]; INT glo = first OF rt; INT n = count OF rt; INT lo = 1; INT hi = n; INT ns = nslots OF rt;
+              INT lcap := 64 + 4 * n; INT lnx := 0; REF [] INT lext := HEAP [1 : lcap] INT;
+              PROC lpush = (INT v) INT:
+                BEGIN IF lnx = lcap THEN lcap := 2 * lcap; REF [] INT bigger = HEAP [1 : lcap] INT; FOR q TO lnx DO bigger[q] := lext[q] OD; lext := bigger FI;
+                      lext[lnx +:= 1] := v; lnx
+                END;
+              PROC rebase = (INT v) INT: (v >= glo AND v < glo + n | v - glo + 1 | v);
+              REF [] Instr ins = HEAP [1 : (n > 0 | n | 1)] Instr;
+              FOR k TO n DO ins[k] := copy_instr_from (uins[glo + k - 1], rebase, same_label, uext, lpush) OD;
+              REF [] INT ext = lext;   # no pass appends a list: the row stays where it is #
+              PROC nop_at = (INT i) VOID: ins[i] := (io_nop, 0, 0, 0, 0, node OF ins[i]);
+              PROC same_mode = (INT i, INT v) BOOL:   # the values of i and v have equivalent modes #
+                (mode OF ins[i] > 0 AND mode OF ins[v] > 0 | canonical (t, mode OF ins[i]) = canonical (t, mode OF ins[v]) | FALSE);
+              REF [] INT repl = HEAP [1 : n + 1] INT; FOR q TO n + 1 DO repl[q] := 0 OD;
+              PROC final = (INT v) INT: BEGIN INT x := v; WHILE (x > 0 | repl[x] /= 0 | FALSE) DO x := repl[x] OD; x END;
 
               # -- environ elision: a bracket pair whose own body observes nothing -- #
               BEGIN REF [] INT stack = HEAP [1 : hi - lo + 2] INT; INT sp := 0;
@@ -646,25 +632,39 @@ DEF
                 FOR i FROM lo TO hi DO
                   IF op OF ins[i] = io_void THEN INT v = a OF ins[i]; IF (v >= lo AND v <= hi | op OF ins[v] = io_nop | FALSE) THEN nop_at (i) FI FI
                 OD
-              OD
+              OD;
+
+              # -- the compaction of this routine: the surviving instructions renumbered, every operand and list remapped -- #
+              REF [] INT nmap = HEAP [1 : n + 1] INT; INT nn := 0;
+              FOR i TO n DO nmap[i] := (op OF ins[i] /= io_nop | nn +:= 1 | 0) OD;
+              nmap[n + 1] := 0;
+              PROC renumber = (INT v) INT: (v >= 1 AND v <= n | nmap[v] | v);
+              REF [] Instr out = HEAP [1 : (nn > 0 | nn | 1)] Instr;
+              FOR i TO n DO IF nmap[i] /= 0 THEN remap_operands (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
+              (out, lext, nn, lnx, ns)
         END;
 
-      FOR r TO nr DO rewrite_routine (r) OD;
+      # ---- every routine's code (a parallel map once R0 runs: each code depends on the unit's rows alone) ---- #
+      REF [] RoutineCode codes = HEAP [1 : nr] RoutineCode;
+      FOR r TO nr DO codes[r] := routine_code (r) OD;
 
-      # ---- compaction: the surviving instructions renumbered, every operand and routine range remapped ---- #
-      REF [] INT nmap = HEAP [1 : ni + 1] INT; INT nn := 0;
-      FOR i TO ni DO nmap[i] := (op OF ins[i] /= io_nop | nn +:= 1 | 0) OD;
-      nmap[ni + 1] := 0;
-      PROC renumber = (INT v) INT: (v >= 1 AND v <= ni | nmap[v] | v);
-      REF [] Instr out = HEAP [1 : nn] Instr;
-      FOR i TO ni DO IF nmap[i] /= 0 THEN remap_operands (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
-      REF [] Routine rout = HEAP [1 : nr] Routine;
+      # ---- the unit assembled from the codes: the ranges in routine order, operands and lists rebased ---- #
+      INT ntot := 0; FOR r TO nr DO ntot +:= n OF codes[r] OD;
+      REF [] Instr out = HEAP [1 : (ntot > 0 | ntot | 1)] Instr;
+      INT acap := ntot + 64; INT anx := 0; REF [] INT aext := HEAP [1 : acap] INT;
+      PROC apush = (INT v) INT:
+        BEGIN IF anx = acap THEN acap := 2 * acap; REF [] INT bigger = HEAP [1 : acap] INT; FOR q TO anx DO bigger[q] := aext[q] OD; aext := bigger FI;
+              aext[anx +:= 1] := v; anx
+        END;
+      REF [] Routine rout = HEAP [1 : nr] Routine; INT pos := 0;
       FOR r TO nr DO
-        Routine rt = routines[r]; INT f := 0, cnt := 0;
-        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO IF nmap[i] /= 0 THEN (f = 0 | f := nmap[i]); cnt +:= 1 FI OD;
-        rout[r] := (kind OF rt, sym OF rt, node OF rt, f, cnt, nparams OF rt, nslots OF rt, mode OF rt, parent OF rt)
+        RoutineCode cd = codes[r]; INT off = pos; INT cn = n OF cd; Routine rt = routines[r];
+        PROC shift = (INT v) INT: (v >= 1 AND v <= cn | v + off | v);
+        FOR k TO cn DO out[off + k] := copy_instr_from ((instrs OF cd)[k], shift, same_label, extra OF cd, apush) OD;
+        rout[r] := (kind OF rt, sym OF rt, node OF rt, off + 1, cn, nparams OF rt, nslots OF cd, mode OF rt, parent OF rt);
+        pos +:= cn
       OD;
-      (out, rout, ext[1 : nxu], main OF u, diagnostics OF u)
+      (out[1 : ntot], rout, aext[1 : anx], main OF u, diagnostics OF u)
     END;
 
   # the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;

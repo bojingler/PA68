@@ -113,5 +113,7 @@ compaction that renumbers the instructions. The drivers run `verify` over the re
 rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the
 value holds its last elaboration) and keep the verifier's "earlier instruction" rule.
 `remap_operands` applies a function to every operand of an instruction that names a value, by the
-operand shape of its operation; the native backend uses it for its use counts. Design and measurements:
+operand shape of its operation; the native backend uses it for its use counts. The passes work on one
+routine at a time, on a copy of its code in local numbering with its own list row (`copy_instr_from`),
+and the unit is assembled from the codes in routine order: a parallel map once the runtime runs tasks. Design and measurements:
 `plan/x_design.md`, `doc/native.md`.
