@@ -1,0 +1,25 @@
+COMMENT qualified modes (Foundation 2.13): relaxing in strong positions only, placed after dereferencing and before
+  uniting; direct uniting preferred over relaxing then uniting (2.13.4.1); a balanced operand with a locally strong
+  relaxing alternative (2.13.5); deproceduring and dereferencing of qualified modes as for unqualified ones COMMENT
+BEGIN
+  PURE PROC (INT) INT p = (INT x) INT: x;
+  PROC (INT) INT q = (INT x) INT: x + 1;
+  PROC (INT) INT k = p;                                 { relaxing by ascription }
+  PROC (INT) INT kv := p; kv := q;                      { relaxing by initialisation and assignment }
+  PROC apply = (PROC (INT) INT f, INT a) INT: f (a);
+  INT r1 = apply (p, 1);                                { relaxing in a parameter position }
+  UNION (PURE PROC (INT) INT, PROC (INT) INT) u = p;    { direct uniting: the PURE constituent }
+  UNION (PURE PROC (INT) INT, PROC (INT) INT) v = q;    { the unqualified constituent }
+  UNION (PROC (INT) INT, INT) w = p;                    { relaxing, then uniting }
+  REF PURE PROC (INT) INT pv = HEAP PURE PROC (INT) INT := p;
+  PROC (INT) INT kd = pv;                               { dereferencing, then relaxing }
+  OP APPLY = (PROC (INT) INT f) INT: f (10);
+  BOOL choose = TRUE;
+  INT b = APPLY (IF choose THEN p ELSE q FI);           { q supplies the firm yield, p relaxes in its strong alternative }
+  PURE PROC INT forty_two = INT: 42;
+  INT d = forty_two + 0;                                { deproceduring of a PURE PROC in a firm position }
+  INT which = CASE u IN (PURE PROC (INT) INT f): 1, (PROC (INT) INT f): 2 ESAC
+            + CASE v IN (PURE PROC (INT) INT f): 10, (PROC (INT) INT f): 20 ESAC;
+  INT from_w = CASE w IN (PROC (INT) INT f): f (3), (INT i): i ESAC;
+  print ((k (1), kv (1), r1, which, from_w, kd (4), b, d, newline))
+END

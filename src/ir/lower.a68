@@ -131,7 +131,9 @@ DEF
               ELIF s = cs_row THEN vm := target; val := emit (io_rowed, vm, val, 0, 0, n)
               ELIF s = cs_straighten THEN INT src = vm; vm := target; val := emit (io_straighten, vm, val, (kind (src) = mk_ref | 1 | 0), 0, n)
               ELIF s = cs_void THEN VOID (emit (io_void, 0, val, 0, 0, n)); val := 0
-              ELIF s = cs_relax THEN vm := (rm /= 0 | rm | vm); val := emit (io_relax, vm, val, 0, 0, n)
+              ELIF s = cs_relax THEN   # the value's mode loses PURE; when relaxing is not the last step (relax, then unite) the mode is built here #
+                vm := (rm /= 0 | rm | intern_proc (t, (INT cm = canonical (t, vm); INT np = arity (t, cm) - 1; [1 : np] INT ps; FOR j TO np DO ps[j] := child (t, cm, j) OD; ps), proc_result (vm), FALSE));
+                val := emit (io_relax, vm, val, 0, 0, n)
               FI;
               i +:= 1
             OD;

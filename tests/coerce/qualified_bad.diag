@@ -1,0 +1,8 @@
+qualified_bad.a68:7:27: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4)
+qualified_bad.a68:8:29: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4)
+qualified_bad.a68:10:11: error E-MODE-4: FUT INT contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)
+qualified_bad.a68:11:11: error E-MODE-4: PURE PROC (INT) INT contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)
+qualified_bad.a68:13:11: error E-MODE-4: STRUCT (INT a, FUT INT b) contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)
+qualified_bad.a68:15:11: error E-MODE-127: no declaration of operator APPLY applies to PURE PROC (INT) INT
+qualified_bad.a68:17:11: error E-MODE-127: no declaration of operator APPLY applies to a balance of a balance of a balance of PURE PROC (INT) INT, a balance of PURE PROC (INT) INT
+qualified_bad.a68:18:13: error E-MODE-127: no declaration of operator + applies to FUT INT and INT

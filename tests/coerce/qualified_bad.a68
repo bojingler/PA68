@@ -1,0 +1,20 @@
+COMMENT qualified modes, rejected constructs (Foundation 2.13, 10.3.1): E-MODE-3 an unqualified routine value never
+  becomes PURE PROC; E-MODE-4 no transput of a value whose mode contains FUT or PURE PROC; no relaxing at a firm
+  occurrence and no determining yield from two qualified alternatives (2.13.5); no coercion out of FUT COMMENT
+BEGIN
+  PURE PROC (INT) INT p = (INT x) INT: x;
+  PROC (INT) INT q = (INT x) INT: x + 1;
+  PURE PROC (INT) INT m = q;                            { E-MODE-3 }
+  PURE PROC (INT) INT mv := q;                          { E-MODE-3: initialisation of a variable }
+  FUT INT f = ASYNC (p (1));
+  print ((f, newline));                                 { E-MODE-4 }
+  print ((p, newline));                                 { E-MODE-4 }
+  STRUCT (INT a, FUT INT b) rec = (1, f);
+  print ((rec, newline));                               { E-MODE-4 }
+  OP APPLY = (PROC (INT) INT g) INT: g (10);
+  INT a = APPLY p;                                      { no relaxing at a firm occurrence }
+  BOOL choose = TRUE;
+  INT c = APPLY (IF choose THEN p ELSE p FI);           { no alternative supplies a firm determining yield }
+  INT s = f + 1;                                        { no coercion out of FUT }
+  SKIP
+END

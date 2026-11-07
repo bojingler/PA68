@@ -111,6 +111,22 @@ DEF
     PROC proc_param = (INT m, INT i) INT: child (t, canonical (t, m), i);
     PROC is_pure_proc = (INT m) BOOL: kind (m) = mk_proc AND flags OF modes[canonical (t, m)] = 1;
     PROC is_union = (INT m) BOOL: kind (m) = mk_union;
+    PROC relaxed_of = (INT a) INT:   # the unqualified routine mode of a PURE PROC mode (Foundation 2.13.4) #
+      intern_proc (t, (INT n = proc_params (a); [1 : n] INT ps; FOR i TO n DO ps[i] := proc_param (a, i) OD; ps), proc_result (a), FALSE);
+    PROC base_of = (INT m) INT:   # the mode under the leading REFs #
+      BEGIN INT b := m; INT guard := 0; WHILE kind (b) = mk_ref AND guard < 32 DO b := referent (b); guard +:= 1 OD; b END;
+    PROC has_qualified = (INT m, INT depth) BOOL:   # whether the mode contains FUT or PURE PROC (Foundation 2.13.7) #
+      IF depth > 12 OR m < 1 THEN FALSE
+      ELSE INT k = kind (m);
+           IF k = mk_fut OR is_pure_proc (m) THEN TRUE
+           ELIF k = mk_ref OR k = mk_row THEN has_qualified (referent (m), depth + 1)
+           ELIF k = mk_struct OR k = mk_union THEN
+             BOOL any := FALSE; INT cm = canonical (t, m);
+             FOR i TO arity (t, cm) WHILE NOT any DO any := has_qualified (child (t, cm, i), depth + 1) OD;
+             any
+           ELSE FALSE
+           FI
+      FI;
     PROC union_has = (INT u, INT m) BOOL:   # m equivalent to a constituent of u #
       BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
             FOR i TO arity (t, cu) WHILE NOT found DO found := same (child (t, cu, i), m) OD;
@@ -194,12 +210,15 @@ DEF
            FI;
            # relaxing (Foundation 2.13.4): strong only, after dereferencing, before uniting and rowing #
            IF result = 0 AND s >= strong AND is_pure_proc (a) AND kind (m) = mk_proc THEN
-             INT relaxed = intern_proc (t, (INT n = proc_params (a); [1 : n] INT ps; FOR i TO n DO ps[i] := proc_param (a, i) OD; ps), proc_result (a), FALSE);
-             IF same (relaxed, m) THEN put (cs_relax); result := m FI
+             IF same (relaxed_of (a), m) THEN put (cs_relax); result := m FI
            FI;
-           # uniting: firm and up, and never after a widening #
+           # uniting: firm and up, and never after a widening; a PURE PROC unites directly when the union has it
+             (Foundation 2.13.4.1), else, in a strong position, relaxed #
            IF result = 0 AND s >= firm AND is_union (m) AND NOT after_widening THEN
-             IF union_has (m, a) OR (is_union (a) AND union_subset (a, m)) THEN put (cs_unite); put (m); result := m FI
+             IF union_has (m, a) OR (is_union (a) AND union_subset (a, m)) THEN put (cs_unite); put (m); result := m
+             ELIF s >= strong AND is_pure_proc (a) THEN
+               IF union_has (m, relaxed_of (a)) THEN put (cs_relax); put (cs_unite); put (m); result := m FI
+             FI
            FI;
            IF result = 0 AND s >= strong THEN
              # widening, then whatever follows #
@@ -287,6 +306,11 @@ DEF
             OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den OR k = nk_true OR k = nk_false OR k = nk_empty
       END;
     PROC coercible = (INT a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = derive (a, m, s, 0) /= 0; sn := saved; ok END;
+    PROC is_transput_target = (INT m) BOOL:   # a transput union, or a row of one: the positions of a transput list #
+      IF is_union (m) THEN is_transput_union (m)
+      ELIF kind (m) = mk_row THEN INT cm = canonical (t, m); (count OF modes[cm] = 1 | is_transput_union (child (t, cm, 1)) | FALSE)
+      ELSE FALSE
+      FI;
     # record the derivation at node n (its a priori mode is apriori[n]); yields the mode #
     PROC coerce_to = (INT n, INT m, INT s) INT:
       BEGIN INT a = apriori[n]; INT mark = sn;
@@ -295,7 +319,12 @@ DEF
             ELIF is_tentative (a) THEN unit (n, strong, m)   # the hip or display, now with its required mode #
             ELSE voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
                  IF r = 0 THEN
-                   error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position");
+                   IF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
+                     error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)")
+                   ELIF is_transput_target (m) AND has_qualified (a, 0) THEN
+                     error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
+                   ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
+                   FI;
                    result_mode[n] := error_mode; sn := mark; error_mode
                  ELSE IF sn > mark OR step_count[n] = 0 THEN   # (a hip keeps its step) #
                         step_first[n] := nsteps + 1;
