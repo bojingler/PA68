@@ -32,6 +32,10 @@ BEGIN
           n
     END;
   [] INT blanks = DPAR (count_blanks ("a b c"), count_blanks ("xyz"));
-  REAL r = AWAIT area + AWAIT s + (even (4) | 1 | 0) + peek + ys[1] + left OF halves + same[1] + parts[1] + fib (5) + AWAIT later + blanks[1];
+  # the primitive set by name (Foundation 5.12.1, doc/purity.md): sized and multi-word spellings fold like every identifier #
+  FUT LONG REAL sized = ASYNC (long_sqrt (LONG 2.0) + long_exp (LONG 1.0) + LENG short_sin (SHORT 1.0));
+  FUT INT found = ASYNC (INT i := 0; (char_in_string ("b", i, "abc") | i | 0) + (string_in_string ("c", i, "abc") | i | 0) + UPB whole (7, 0));
+  REAL r = AWAIT area + AWAIT s + (even (4) | 1 | 0) + peek + ys[1] + left OF halves + same[1] + parts[1] + fib (5) + AWAIT later + blanks[1]
+         + SHORTEN AWAIT sized + AWAIT found;
   SKIP
 END

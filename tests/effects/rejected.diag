@@ -1,4 +1,4 @@
-rejected.a68:17:9: error E-EFF-7: DPAR in a void position has no language-visible effect
+rejected.a68:19:9: error E-EFF-7: DPAR in a void position has no language-visible effect
 rejected.a68:5:23: error E-EFF-1: total is captured by value (rule C2): inside DPAR it is not a name
 rejected.a68:6:23: error E-CAP-1: free identifier q is an unqualified routine
 rejected.a68:6:25: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside DPAR
@@ -8,10 +8,12 @@ rejected.a68:8:27: error E-CAP-3: jump to label l declared outside DPAR
 rejected.a68:10:23: error E-CAP-4: operator TWICE is neither PURE OP nor a deterministic primitive
 rejected.a68:11:25: error E-CAP-5: capture of later, whose declaration is not complete when ASYNC starts
 rejected.a68:13:30: error E-EFF-2: call of the transput routine print inside DPAR
-rejected.a68:14:27: error E-EFF-3: a SEMA value inside DPAR
-rejected.a68:15:29: error E-EFF-5: PAR inside DPAR
-rejected.a68:16:27: error E-EFF-6: the result of DPAR, [] REF INT, is not shareable
-rejected.a68:18:26: error E-PURE-1: free identifier total of mode REF INT applied in a pure routine text
-rejected.a68:19:32: error E-PURE-2: dependency fut is not ready when the pure routine is created
-rejected.a68:24:41: error E-PURE-3: recursive dependency on p3b outside a permitted closure group
-rejected.a68:29:29: error E-PURE-4: operator += has reference-distinguished declarations PURE PROC ([] INT, INT) [] INT and PROC (REF [] INT, INT) REF [] INT
+rejected.a68:14:26: error E-EFF-4: call of random (shared read / write), which is not in the deterministic primitive set, inside ASYNC
+rejected.a68:15:32: error E-EFF-4: call of longrandom (shared read / write), which is not in the deterministic primitive set, inside ASYNC
+rejected.a68:16:27: error E-EFF-3: a SEMA value inside DPAR
+rejected.a68:17:29: error E-EFF-5: PAR inside DPAR
+rejected.a68:18:27: error E-EFF-6: the result of DPAR, [] REF INT, is not shareable
+rejected.a68:20:26: error E-PURE-1: free identifier total of mode REF INT applied in a pure routine text
+rejected.a68:21:32: error E-PURE-2: dependency fut is not ready when the pure routine is created
+rejected.a68:26:41: error E-PURE-3: recursive dependency on p3b outside a permitted closure group
+rejected.a68:31:29: error E-PURE-4: operator += has reference-distinguished declarations PURE PROC ([] INT, INT) [] INT and PROC (REF [] INT, INT) REF [] INT

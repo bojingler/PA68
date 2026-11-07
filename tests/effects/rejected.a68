@@ -11,6 +11,8 @@ BEGIN
   FUT INT cap5 = ASYNC (later);                              # E-CAP-5: later is declared after the task starts #
   INT later = 7;
   [] INT eff2 = DPAR ((print (1); 1), 2);                    # E-EFF-2: transput #
+  FUT REAL eff4 = ASYNC (random);                            # E-EFF-4: random reads and writes shared state (doc/purity.md) #
+  FUT LONG REAL eff4b = ASYNC (long_random + LONG 1.0);      # E-EFF-4: in every size #
   [] INT eff3 = DPAR ((UP sem; 1), 2);                       # E-EFF-3: a semaphore operation #
   [] INT eff5 = DPAR ((PAR (SKIP, SKIP); 1), 2);             # E-EFF-5: PAR inside the body #
   [] REF INT eff6 = DPAR (LOC INT, LOC INT);                 # E-EFF-6: the result is not shareable #

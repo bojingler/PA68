@@ -27,7 +27,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf clean
+.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -63,11 +63,12 @@ $(S0)/coerce.o: $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68coerce.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/scope.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68scope.o: $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/effects.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68effects.o: $(S0)/effects.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/primitives.o:
+$(S0)/effects.o: $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/pa68effects.o: $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/ir.o: $(SEMA_DEPS)
-$(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68ir.o: $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/pa68ir.o: $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
 $(S0)/numtext.o: $(S0)/platform.o
 $(S0)/widenum.o:
@@ -78,7 +79,7 @@ $(S0)/targets.o:
 $(S0)/amdsysv.o: $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/widenum.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
-FRONT_OBJS := $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+FRONT_OBJS := $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68run.o: $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
 $(S0)/pa68c.o: $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
 
@@ -101,9 +102,9 @@ $(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -169,7 +170,7 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/sysio/platform_pa68.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/sysio/platform_pa68.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
@@ -209,7 +210,7 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-style check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf
+check: check-style check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/core/*.a68 \
@@ -223,6 +224,12 @@ restyle: $(S0)/pa68restyle
 prelude: $(S0)/pa68restyle
 > python3 rt/prelude/gen_standard.py > rt/prelude/standard.a68
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt rt/prelude/standard.a68
+# the purity classification (Foundation 9.3, plan/d_design.md D2): the artifact doc/purity.md and the module PRIMITIVES
+# the effects pass consults, both generated from the prelude texts; check-purity verifies them and the verdicts
+classification:
+> python3 rt/prelude/gen_classification.py
+check-purity: $(S0)/pa68effects
+> python3 tests/tools/purity-check.py --tool $(S0)/pa68effects --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68"
 
 # the C backend as an engine over the execute corpora (differential against the reference engine's expectations)
 check-c: runtime

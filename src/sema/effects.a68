@@ -11,7 +11,7 @@ COMMENT EFFECTS - eligibility of deterministic bodies and pure routine texts (Fo
   results must be shareable (E-EFF-6), and reference-distinguished operator families are
   rejected (E-PURE-4).  The pass records the captures of every body for lowering. COMMENT
 MODULE EFFECTS =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, PRIMITIVES
 DEF
   PUB INT body_dpar = 1, body_dpar_for = 2, body_async = 3, body_pure = 4;
   PUB INT cap_value = 1, cap_deref = 2;   # C1: the value as ascribed; C2: the name dereferenced once at initiation #
@@ -98,23 +98,7 @@ DEF
             (m > 0 | m | apriori[at])
       END;
 
-    # the eligible standard routines (Foundation 5.12.1), the rest of the preludes is transput or stateful #
-    PROC eligible_standard = (STRING name) BOOL:
-      BEGIN STRING base := name;
-            # strip the size prefixes of the mathematical functions #
-            BOOL more := TRUE;
-            WHILE more DO
-              IF (UPB base >= 5 | base[1 : 5] = "long " | FALSE) THEN base := base[6 : UPB base]
-              ELIF (UPB base >= 6 | base[1 : 6] = "short " | FALSE) THEN base := base[7 : UPB base]
-              ELSE more := FALSE
-              FI
-            OD;
-            base = "sqrt" OR base = "exp" OR base = "ln" OR base = "log" OR base = "cos" OR base = "arccos" OR base = "sin" OR base = "arcsin"
-            OR base = "tan" OR base = "arctan" OR base = "whole" OR base = "fixed" OR base = "float" OR base = "char in string"
-            OR base = "string in string" OR base = "bits pack" OR base = "bytes pack" OR base = "assert" OR base = "string to int"
-            OR base = "string to real" OR base = "compl parts"
-            OR (UPB name >= 5 | name[1 : 5] = "word " | FALSE)
-      END;
+    # the eligible standard routines (Foundation 5.12.1) come from PRIMITIVES, generated with doc/purity.md (9.3) #
 
     # ---- bodies ---- #
     [1 : 64] INT body_stack; [1 : 64] INT body_decl;   # the declaration whose unit a pure text is, for group links #
@@ -315,7 +299,9 @@ DEF
                  IF (d > 0 | inside (b, decl_node_of (d)) | FALSE) THEN SKIP
                  ELIF (d > 0 | in_prelude (d) | FALSE) THEN
                    IF transput_mode (rm) THEN error (n, "E-EFF-2", "call of the transput routine " + decl_name (d) + " inside " + body_name (b))
-                   ELIF NOT eligible_standard (decl_name (d)) THEN error (n, "E-EFF-4", "call of " + decl_name (d) + ", which is not in the deterministic primitive set, inside " + body_name (b))
+                   ELIF NOT eligible_primitive (decl_name (d)) THEN
+                     STRING class = effect_class_of (decl_name (d));
+                     error (n, "E-EFF-4", "call of " + decl_name (d) + (class = "" | "" | " (" + class + ")") + ", which is not in the deterministic primitive set, inside " + body_name (b))
                    FI
                  ELSE error (n, "E-EFF-4", "call of a routine of mode " + sp (rm) + ", not PURE PROC, inside " + body_name (b))
                  FI
