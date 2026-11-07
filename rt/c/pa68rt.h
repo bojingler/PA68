@@ -67,6 +67,7 @@ PA_STATE(char *pa_ds_base, ) PA_STATE(char *pa_ds_top, ) PA_STATE(char *pa_ds_li
 PA_STATE(jmp_buf pa_stop_jb, )
 PA_STATE(int pa_status, = 0)
 PA_STATE(const char *(*pa_pos_hook)(int64_t), = NULL)   /* the program's pa_pos, for the failures the runtime library (E3) raises */
+PA_STATE(void *pa_gc_frame_top, = NULL)            /* the collector's dynamic chain of native frames (D35) */
 PA_STATE(int64_t pa_column, = 0)                  /* of standard output, for formatless transput */
 PA_STATE(char pa_task_path[4096], = "main")
 PA_STATE(int pa_task_path_len, = 4)
@@ -79,7 +80,17 @@ PA_STATE(int32_t pa_open_fds[256], ) PA_STATE(int pa_nopen_fds, = 0)   /* descri
 #define PA_CURENV (fp->d ? fp->envs[fp->d] : fp->hdr.env)
 
 /* ---- memory ---- */
-static inline void *pa_heap(size_t n) { return pa68_sys_alloc_zeroed(n); }
+/* the collector (rt/sys/src/gc.rs, D34): blocks carry a layout for the marking: raw bytes, conservative words,
+   or count values of a mode descriptor (rt/c/pa68desc.h); pa_heap stays the untyped form the C backend emits */
+extern void *pa68_gc_alloc(size_t size, uintptr_t layout, size_t count); extern void pa68_gc_init(void);
+extern void pa68_gc_root_range(const void *p, size_t n);
+extern void pa68_gc_begin(void); extern void pa68_gc_mark_words(const void *p, size_t n);
+extern void pa68_gc_mark_value(const void *p, const void *desc); extern void pa68_gc_end(void);
+extern int32_t pa68_gc_in_use(const void *p); extern void pa68_gc_stats(int64_t *out); extern void pa68_gc_report(void);
+extern uint8_t pa_gc_pending;
+static inline void *pa_heap(size_t n) { return pa68_gc_alloc(n, 2, 0); }
+static inline void *pa_heap_raw(size_t n) { return pa68_gc_alloc(n, 1, 0); }
+static inline void *pa_heap_d(const void *desc, size_t count, size_t elem_size) { return pa68_gc_alloc(count * elem_size, (uintptr_t)desc, count); }
 static inline void *pa_ds_alloc(size_t n) {
   n = (n + 15) & ~(size_t)15;
   if (pa_ds_top + n > pa_ds_limit) { static const char m[] = "pa68: error F-resource-exhaustion: the data stack is exhausted\n"; pa68_sys_write(2, (const uint8_t *)m, sizeof m - 1); pa68_sys_exit(71); }
@@ -103,7 +114,11 @@ static void pa_linearize(char *dst, const char *src, int64_t off, int dims, cons
 }
 /* a fresh one-dimensional row [1 : n] of elements of es bytes */
 static pa_row1 pa_new_row1(int64_t n, size_t es) {
-  pa_row1 r; r.data = (char *)pa_heap((size_t)(n > 0 ? n : 0) * es + 1); r.off = 0; r.lw[0] = 1; r.up[0] = n; r.st[0] = (int64_t)es; return r;
+  pa_row1 r; r.data = (char *)(es < 8 ? pa_heap_raw : pa_heap)((size_t)(n > 0 ? n : 0) * es + 1); r.off = 0; r.lw[0] = 1; r.up[0] = n; r.st[0] = (int64_t)es; return r;
+}
+/* a fresh row [1 : n] whose storage the collector scans by the element's descriptor */
+static inline pa_row1 pa_new_row_d(int64_t n, const void *desc, size_t es) {
+  pa_row1 r; r.data = (char *)pa_heap_d(desc, (size_t)(n > 0 ? n : 0), es); r.off = 0; r.lw[0] = 1; r.up[0] = n; r.st[0] = (int64_t)es; return r;
 }
 
 /* ---- text ---- */
@@ -144,7 +159,7 @@ static pa_row1 pa_string_from_bytes(const uint8_t *b, int64_t n) {
 static pa_row1 pa_string_from_cstr(const char *s) { return pa_string_from_bytes((const uint8_t *)s, (int64_t)strlen(s)); }
 /* the UTF-8 bytes of a character row (heap, NUL terminated); length through n */
 static uint8_t *pa_bytes_of_string(pa_row1 s, size_t *n) {
-  int64_t len = pa_elems(s.lw[0], s.up[0]); uint8_t *b = (uint8_t *)pa_heap((size_t)len * 4 + 1); size_t k = 0;
+  int64_t len = pa_elems(s.lw[0], s.up[0]); uint8_t *b = (uint8_t *)pa_heap_raw((size_t)len * 4 + 1); size_t k = 0;
   for (int64_t i = 0; i < len; i++) pa_utf8_put(b, &k, *(pa_char *)(s.data + s.off + i * s.st[0]));
   b[k] = 0; *n = k; return b;
 }
@@ -269,8 +284,8 @@ static void pa_fdbuf_drop(int32_t fd) { pa_fdbuf *b = pa_fdbuf_of(fd); if (b) { 
 static pa_fdbuf *pa_fdbuf_fill(int32_t fd) {
   pa_fdbuf *b = pa_fdbuf_of(fd); if (b) return b;
   if (pa_nfdbufs >= 64) return NULL;
-  int64_t cap = 65536, len = 0; uint8_t *buf = (uint8_t *)pa_heap((size_t)cap);
-  for (;;) { int64_t k = pa68_sys_read(fd, buf + len, (size_t)(cap - len)); if (k <= 0) break; len += k; if (len == cap) { uint8_t *nb = (uint8_t *)pa_heap((size_t)cap * 2); memcpy(nb, buf, (size_t)len); buf = nb; cap *= 2; } }
+  int64_t cap = 65536, len = 0; uint8_t *buf = (uint8_t *)pa_heap_raw((size_t)cap);
+  for (;;) { int64_t k = pa68_sys_read(fd, buf + len, (size_t)(cap - len)); if (k <= 0) break; len += k; if (len == cap) { uint8_t *nb = (uint8_t *)pa_heap_raw((size_t)cap * 2); memcpy(nb, buf, (size_t)len); buf = nb; cap *= 2; } }
   b = &pa_fdbufs[pa_nfdbufs++]; b->fd = fd; b->buf = buf; b->len = len; b->pos = 0; return b;
 }
 static int pa_fd_is_open(int32_t fd) { for (int i = 0; i < pa_nopen_fds; i++) if (pa_open_fds[i] == fd) return 1; return 0; }
@@ -290,11 +305,11 @@ static pa_int pa_h_fputs(pa_int fd, pa_row1 s) { if (fd < 0) { pa_posix_errno = 
 static pa_char pa_h_fputc(pa_int fd, pa_char c) { uint8_t b[4]; size_t k = 0; pa_utf8_put(b, &k, c); if (fd < 0 || pa68_sys_write((int32_t)fd, b, k) < 0) { pa_posix_errno = 9; return 0xFFFF; } if (fd == 1) { if (c == 10) pa_column = 0; else pa_column++; } return c; }
 /* standard input: a line (through the newline) or n characters, read byte by byte so that interactive use works */
 static pa_row1 pa_stdin_get(pa_int n) {
-  int64_t cap = 256, len = 0; uint8_t *buf = (uint8_t *)pa_heap((size_t)cap); int64_t chars = 0;
+  int64_t cap = 256, len = 0; uint8_t *buf = (uint8_t *)pa_heap_raw((size_t)cap); int64_t chars = 0;
   for (;;) {
     if (n > 0 && chars >= n) break;
     uint8_t c; int64_t k = pa68_sys_read(0, &c, 1); if (k <= 0) break;
-    if (len == cap) { uint8_t *nb = (uint8_t *)pa_heap((size_t)cap * 2); memcpy(nb, buf, (size_t)len); buf = nb; cap *= 2; }
+    if (len == cap) { uint8_t *nb = (uint8_t *)pa_heap_raw((size_t)cap * 2); memcpy(nb, buf, (size_t)len); buf = nb; cap *= 2; }
     buf[len++] = c; if ((c & 0xC0) != 0x80) chars++;
     if (n <= 0 && c == 10) break;
   }
@@ -332,7 +347,7 @@ static void pa_h_posix_exit(pa_int code) { pa68_sys_flush(1); pa68_sys_exit((int
 static void pa_stop(void) { longjmp(pa_stop_jb, 1); }
 
 /* ---- semaphores (RR 10.2.4); stage 0 runs one task: a DOWN that would halt is a deadlock ---- */
-static pa_ref pa_sema_level(pa_int n) { pa_int *cell = (pa_int *)pa_heap(sizeof(pa_int)); *cell = n; pa_ref r; r.p = cell; r.env = 0; return r; }
+static pa_ref pa_sema_level(pa_int n) { pa_int *cell = (pa_int *)pa_heap_raw(sizeof(pa_int)); *cell = n; pa_ref r; r.p = cell; r.env = 0; return r; }
 static void pa_sema_up(pa_ref f, int64_t node) { pa_check_nil(f, node, "UP of NIL"); (*(pa_int *)f.p)++; }
 static void pa_sema_down(pa_ref f, int64_t node) { pa_check_nil(f, node, "DOWN of NIL"); if (*(pa_int *)f.p > 0) (*(pa_int *)f.p)--; else pa_fail("deadlock", node, "every constituent of the parallel clause is halted at DOWN"); }
 
@@ -354,4 +369,5 @@ static void pa_await_run(pa_fut *f, int64_t node) {
 static void pa_init(void) {
   size_t ds = (size_t)1 << 30;   /* the data stack: 1 GB of lazily mapped zero pages */
   pa_ds_base = (char *)pa68_sys_alloc_zeroed(ds); pa_ds_top = pa_ds_base; pa_ds_limit = pa_ds_base + ds;
+  pa68_gc_init(); pa68_gc_root_range(pa_fdbufs, sizeof pa_fdbufs);   /* the collector's roots inside the runtime: the file buffers */
 }

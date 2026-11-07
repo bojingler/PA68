@@ -8,11 +8,14 @@ __attribute__((weak)) int64_t pa_native_checks = 1;
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 
 void * pa_x_heap(size_t n) { return pa_heap(n); }
+void * pa_x_heap_raw(size_t n) { return pa_heap_raw(n); }
+void * pa_x_heap_d(const void *desc, size_t count, size_t elem_size) { return pa_heap_d(desc, count, elem_size); }
 void * pa_x_ds_alloc(size_t n) { return pa_ds_alloc(n); }
 int64_t pa_x_elems(int64_t lw, int64_t up) { return pa_elems(lw, up); }
 int64_t pa_x_row_offset(int64_t k, int dims, const int64_t *lw, const int64_t *up, const int64_t *st) { return pa_row_offset(k, dims, lw, up, st); }
 void pa_x_linearize(char *dst, const char *src, int64_t off, int dims, const int64_t *lw, const int64_t *up, const int64_t *st, size_t es) { pa_linearize(dst, src, off, dims, lw, up, st, es); }
 pa_row1 pa_x_new_row1(int64_t n, size_t es) { return pa_new_row1(n, es); }
+pa_row1 pa_x_new_row_d(int64_t n, const void *desc, size_t es) { return pa_new_row_d(n, desc, es); }
 void pa_x_utf8_put(uint8_t *out, size_t *n, pa_char c) { pa_utf8_put(out, n, c); }
 int64_t pa_x_write_string(int32_t fd, pa_row1 s) { return pa_write_string(fd, s); }
 void pa_x_write_cstr(int32_t fd, const char *s) { pa_write_cstr(fd, s); }

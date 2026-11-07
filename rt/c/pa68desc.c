@@ -44,7 +44,7 @@ void pa_copy_d(const pa_desc *d, const void *v, void *out) {
     int nd = d->n; const pa_desc *e = d->elem; size_t es = (size_t)e->size;
     const int64_t *lw = pa_rd_lw((void *)v, nd), *up = pa_rd_up((void *)v, nd), *st = pa_rd_st((void *)v, nd);
     int64_t n = pa_elements_d(d, v);
-    char *data = (char *)pa_heap((size_t)n * es + 1);
+    char *data = (char *)pa_heap_d(e, (size_t)n, es);
     pa_linearize(data, *pa_rd_data((void *)v), *pa_rd_off((void *)v), nd, lw, up, st, es);
     if (!(e->flags & PA_F_FLAT)) for (int64_t k = 0; k < n; k++) pa_copy_d(e, data + (size_t)k * es, data + (size_t)k * es);
     if (out != v) memcpy(out, v, pa_rd_size(nd));

@@ -4,7 +4,7 @@ The native backend turns the typed IR (`doc/ir.md`) into x86-64 System V assembl
 with the C backend's representation (`doc/cabi.md`): values, frames, environ ages and the runtime are
 shared, so E3 code links with the runtime core and E2 versus E3 differential runs compare programs.
 This document records what is implemented; the plan is `plan/e3_design.md`. Milestone C of the
-Foundation (§11.3) is reached when the stage ladder runs on E3 and the precise collector scans its frames.
+Foundation (§11.3), the stage ladder on E3 with the precise collector scanning its frames, was reached on 2026-11-07.
 
 ## Slice S1: the runtime for a backend without a C compiler
 
@@ -42,7 +42,7 @@ rows with strides, structures with rows, unions, rows of names, straightening of
 
 ## Slices S2 to S4: the emitter, the drivers, the corpora
 
-**The emitter** is the module `NATIVE` (`src/backend/native.a68`, `generate_x86`), selected by
+**The emitter** is the module `AMDSYSV` (`src/backend/amdsysv.a68`, `generate_amd64_sysv`; `NATIVE` selects it for the target, see Targets below), selected by
 `pa68c --native`; `pa68nc` assembles and links (`cc`, `rt/c/pa68main.o`, `libpa68rt.a`, `libpa68sys.a`),
 `pa68nrun` runs, both as `pa68cc`/`pa68crun` do for C. The output is GNU assembly for x86-64 System V
 with a comment per routine (`# routine N: kind at unit:line:column`) and per instruction (`# %i op a b c`).
@@ -116,4 +116,44 @@ names reduced to basenames), once as the harness runs them and once more with `-
 first and compares all three engines. The first runs (2026-11-07, 546 programs) found no difference
 between the engines except `argv (1)`, which names the executable (`tests/c/diff-allow.txt`).
 
-Not yet implemented: DWARF (S5) and the collector (G, `plan/g_design.md`).
+## The collector (G)
+
+Milestone C exits with the precise collector of `plan/g_design.md` (decisions D34, D35; the heap
+representation is in `doc/cabi.md`). The emitter's part: every frame carries the collector's dynamic link
+(offset 24) and its frame map (offset 32, `pa_mapN`: the declaration and value slots whose mode may hold
+a pointer, each with its descriptor, plus the scratch areas as conservative words); the prologue links
+the frame into `pa_gc_frame_top`, the epilogue unlinks it, and a `setjmp` dispatch after a non-local
+jump restores the chain. Before every instruction that may allocate the code polls `pa_gc_pending` and
+calls `pa_x_collect` (`rt/c/pa68main.c`), which scans the chain, the module and program frames
+(`pa_native_globals`) and the data stack, and lets the collector scan the registered ranges and sweep.
+Allocations name their layout: generators, fresh rows, descriptors of names, future results and copies
+pass the descriptor of what they allocate (`pa_x_heap_d`, `pa_x_new_row_d`, `pa_n_row_d_into`); the
+`ASYNC` argument record and the future record are scanned as words.
+
+`make check-native` runs the collector's unit test from C (`tests/native/gc_test.c`: layouts, interior
+pointers, marking by descriptor, the sweep, registered roots, the pending flag, churn). `make check-gc`
+runs the memory tests of spec 10.6 (`tests/gc/*.a68`: closures retaining environments, names into rows
+and structures, flexible rows, jumps out of and into activations, futures, unions and structures of names)
+natively with a collection after every allocation (`PA68_GC=stress`) and checks the churn program's peak
+heap through `tests/tools/gc-check.py`.
+
+## Targets
+
+Platform specific parts carry the name of what they implement and are selected through a target
+description (decision D36). `src/backend/targets.a68` (module `TARGETS`; the type `Target` folds to the same bold word, so the module is the plural) describes a target by its GNU
+triple, the emitter that serves it and the constants the emitter needs (pointer size, the C library's
+`jmp_buf` size laid into frames, the section of relocated pointer tables, the `setjmp` symbol, the
+stack note). Emitter modules are named by instruction set and calling convention: `AMDSYSV`
+(`src/backend/amdsysv.a68`, `generate_amd64_sysv`) is x86-64 System V for the GNU assembler on ELF;
+bold words carry no digits under ga68, so AMD64 is spelled `AMD`. Module `NATIVE` (`generate_native`)
+dispatches on the target's emitter. `pa68c --target=T` and `pa68nc --target=T` select a target by its
+triple (the default is the host, `PA68_TARGET` in the Makefile); `pa68nc` holds the assembler and
+linker commands per target. The Rust system layer `rt/sys` is the per-OS part of the runtime, and the
+collector's address width is a named target constant. A port adds a `Target`, an emitter module, an
+alternative in `NATIVE`, a case in `pa68nc`, and `cfg` branches in the system layer.
+
+| Target | Emitter | Status |
+|---|---|---|
+| `x86_64-linux-gnu` | `AMDSYSV` | the corpora, the stage ladder and the collector (2026-11-07) |
+
+Not yet implemented: DWARF (S5).

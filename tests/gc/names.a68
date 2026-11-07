@@ -1,0 +1,27 @@
+COMMENT the collector: names into rows and structures (interior pointers) keep their storage alive when they
+  are the only reference left, and the values stay intact across collections COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT x, INT y, STRING tag);
+  PROC churn = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "x"; sum +:= UPB s OD; sum END;
+  REF INT into_row := NIL;       { a name of one element of a heap row }
+  REF INT into_pair := NIL;      { a name of one field of a heap structure }
+  REF STRING into_text := NIL;   { a name of a row field: the string's storage hangs off the structure }
+  PROC make = VOID:
+    BEGIN REF [] INT r = HEAP [1 : 1000] INT; FOR i TO 1000 DO r[i] := i * i OD;
+          into_row := r[777];
+          REF Pair p = HEAP Pair := (3, 4, "pair-" + whole (12345, 0));
+          into_pair := y OF p; into_text := tag OF p
+    END;
+  make;
+  INT c = churn (30000);
+  print (("row element", into_row, newline, "field", into_pair, newline, "text ", into_text, newline, c > 0, newline));
+  { a name into a row of structures on the heap, and a trim of a heap row }
+  REF Pair inner := NIL; REF [] INT part := NIL;
+  PROC make2 = VOID:
+    BEGIN REF [] Pair ps = HEAP [1 : 50] Pair; FOR i TO 50 DO ps[i] := (i, -i, whole (i, 0)) OD; inner := ps[25];
+          REF [] INT r = HEAP [1 : 100] INT; FOR i TO 100 DO r[i] := i OD; part := r[10 : 20]
+    END;
+  make2;
+  INT c2 = churn (30000);
+  print (("inner", x OF inner, y OF inner, " ", tag OF inner, newline, "part", LWB part, UPB part, part[1], part[11], newline, c2 > 0, newline))
+END

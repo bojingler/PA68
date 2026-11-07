@@ -1,0 +1,13 @@
+COMMENT the collector: futures, their argument records and their results are heap records; the awaited values
+  survive collections COMMENT
+BEGIN
+  PURE PROC (INT) INT churn = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "z"; sum +:= UPB s OD; sum END;
+  PURE PROC (INT) [] INT squares = (INT n) [] INT: BEGIN [1 : n] INT r; FOR i TO n DO r[i] := i * i OD; r END;
+  FUT [] INT f = ASYNC (squares (100));
+  FUT STRING g = ASYNC ("text-" + whole (churn (1000), 0));
+  INT c = churn (30000);
+  [] INT sq = AWAIT f; STRING t = AWAIT g;
+  print (("futures", UPB sq, sq[100], " ", t, c > 0, newline));
+  [] INT many = DPAR FOR i TO 200 DO INT k = churn (50); i * 2 + (k - k) OD;
+  print (("dpar", UPB many, many[200], newline))
+END

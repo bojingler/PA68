@@ -16,8 +16,27 @@ static const char *pa_pos(int64_t node) {
   return b;
 }
 extern void pa68rt_init(void);
+/* the collector's roots (plan/g_design.md, D34): the active native frames by the dynamic chain (caller at 24, frame map at 32),
+   the module and program frames by the emitted table, the data stack as words; the registered ranges the collector scans itself */
+extern const void *const pa_native_globals[];   /* emitted: (frame, map) pairs */
+extern const int64_t pa_native_global_count;
+typedef struct { int32_t off, words; const void *desc; } pa_map_entry;
+typedef struct { int64_t n; pa_map_entry e[]; } pa_map;
+static void pa_scan_frame(const char *fp, const pa_map *map) {
+  for (int64_t k = 0; k < map->n; k++) {
+    const pa_map_entry *e = &map->e[k];
+    if (e->desc) pa68_gc_mark_value(fp + e->off, e->desc); else pa68_gc_mark_words(fp + e->off, (size_t)e->words * 8);
+  }
+}
+void pa_x_collect(void) {
+  pa68_gc_begin();
+  for (const char *fp = (const char *)pa_gc_frame_top; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+  for (int64_t k = 0; k < pa_native_global_count; k++) pa_scan_frame((const char *)pa_native_globals[2 * k], (const pa_map *)pa_native_globals[2 * k + 1]);
+  pa68_gc_mark_words(pa_ds_base, (size_t)(pa_ds_top - pa_ds_base));
+  pa68_gc_end();
+}
 int main(void) {
   pa_init(); pa_pos_hook = pa_pos; pa68rt_init();
   if (setjmp(pa_stop_jb) == 0) pa_native_entry();
-  pa68_sys_flush(1); return pa_status;
+  pa68_sys_flush(1); pa68_gc_report(); return pa_status;
 }

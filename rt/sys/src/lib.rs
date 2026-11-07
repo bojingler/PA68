@@ -3,13 +3,15 @@
 //! clock. All functions have the C ABI the backends emit calls to; the ALGOL 68 semantics
 //! (rows, strings, transput, scheduling, failures) live in the runtime core written in PA/68.
 //!
-//! Stage 0: single worker, memory is never reclaimed (a bump arena over zeroed pages).
+//! One worker; the heap is the collector's (gc.rs); `pa68_sys_alloc_zeroed` serves the data stack.
 //! Strings cross the boundary as (pointer, byte length) pairs of UTF-8.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::io::{FromRawFd, IntoRawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
+
+pub mod gc;
 
 static LAST_ERRNO: AtomicI32 = AtomicI32::new(0);
 
@@ -31,7 +33,7 @@ fn copy_out(src: &[u8], buf: *mut u8, cap: usize) -> i64 {
 
 // ---- memory ----
 
-/// Zeroed memory that is never freed (stage 0). Alignment 16.
+/// Zeroed memory that is never freed (the data stack). Alignment 16.
 #[no_mangle]
 pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
     let n = if size == 0 { 16 } else { (size + 15) & !15 };
@@ -142,6 +144,7 @@ pub extern "C" fn pa68_sys_error_text(code: i32, buf: *mut u8, cap: usize) -> i6
 
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit(code: i32) -> ! {
+    gc::pa68_gc_report();
     let _ = std::io::stdout().flush();
     std::process::exit(code)
 }

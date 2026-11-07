@@ -1,0 +1,30 @@
+COMMENT the collector: structures, unions and rows of them hold names and rows; the descriptors tell the collector
+  where, so the values survive a collection that frees everything else COMMENT
+BEGIN
+  MODE Node = STRUCT (INT value, REF Node next);
+  MODE Item = UNION (INT, REF Node, STRING, [] REAL);
+  PROC churn = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "w"; sum +:= UPB s OD; sum END;
+  PROC build = (INT n) REF Node: BEGIN REF Node head := NIL; FOR i TO n DO head := HEAP Node := (i, head) OD; head END;
+  PROC total = (REF Node list) INT:
+    BEGIN INT s := 0; REF Node p := list; WHILE p :/=: REF Node (NIL) DO s +:= value OF p; p := next OF p OD; s END;
+  REF [] Item items = HEAP [1 : 40] Item;
+  FOR i TO 40 DO items[i] := CASE i MOD 4 + 1 IN i, build (i), "s" + whole (i, 0), [] REAL (1.5 * i, 2.5) ESAC OD;
+  INT c = churn (30000);
+  INT sum := 0, count := 0;
+  FOR i TO 40 DO
+    CASE items[i] IN
+      (INT k): sum +:= k,
+      (REF Node l): sum +:= total (l),
+      (STRING s): count +:= UPB s,
+      ([] REAL r): sum +:= ENTIER r[1]
+    ESAC
+  OD;
+  print (("stowed", sum, count, c > 0, newline));
+  { a structure of a name, a row and a union on the heap, reached from a local of a routine }
+  MODE Rec = STRUCT (REF Node list, FLEX [1 : 0] INT nums, Item it);
+  PROC make = INT:
+    BEGIN REF Rec r = HEAP Rec := (build (5), (1, 2, 3), "uu"); INT c2 = churn (30000);
+          total (list OF r) + (nums OF r)[3] + CASE it OF r IN (STRING s): UPB s OUT 0 ESAC + (c2 - c2)
+    END;
+  print (("rec", make, newline))
+END

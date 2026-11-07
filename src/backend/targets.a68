@@ -1,0 +1,33 @@
+COMMENT TARGETS - the descriptions of a code generation target (doc/native.md, decision D36): the GNU triple and
+  its parts, the emitter module that implements its instruction set and calling convention, and the platform
+  constants the emitter needs.  Platform specific modules are named after what they implement (AMDSYSV: x86-64
+  System V); a port adds a Target here and an alternative in NATIVE. COMMENT
+
+MODULE TARGETS =
+DEF
+
+  PUB MODE Target = STRUCT (STRING name,            { the GNU triple: x86_64-linux-gnu }
+                            STRING arch, os,        { its parts }
+                            INT emitter,            { the emitter module, emitter_amd64_sysv ... }
+                            INT pointer_size,       { bytes }
+                            INT jmp_buf_size,       { the C library's jmp_buf, laid into frames with jump targets }
+                            STRING relro_section,   { the section of pointer tables that the loader relocates }
+                            STRING setjmp_symbol,   { the setjmp the frames call }
+                            STRING stack_note);     { the assembler note that marks the stack non-executable; "" for none }
+
+  PUB INT emitter_amd64_sysv = 1;   { module AMDSYSV: x86-64 (AMD64), System V calling convention, ELF, GNU assembler }
+
+  PUB Target x86_64_linux_gnu = ("x86_64-linux-gnu", "x86_64", "linux", emitter_amd64_sysv, 8, 200, ".data.rel.ro", "_setjmp", ".note.GNU-stack");
+  PUB Target no_target = ("", "", "", 0, 0, 0, "", "", "");
+  PUB Target host_target = x86_64_linux_gnu;   { the target this compiler is built for }
+
+  PUB PROC target_named = (STRING name) Target:   { the target of a GNU triple, no_target for an unknown one }
+    BEGIN [] Target known = (x86_64_linux_gnu, no_target); Target found := no_target;
+          FOR i TO UPB known DO IF name OF known[i] = name THEN found := known[i] FI OD;
+          found
+    END;
+
+  PUB PROC known_target_names = STRING: "x86_64-linux-gnu";
+
+  SKIP
+FED

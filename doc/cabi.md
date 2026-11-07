@@ -55,8 +55,7 @@ share storage freely.
 ## Storage
 
 * `HEAP` generators and every stowed value (deref copies, displays, concatenations) allocate from
-  the heap (`pa_heap`, zeroed, never reclaimed in stage 0; the collector of Milestone C replaces
-  it behind the same call).
+  the heap (`pa_heap`, zeroed; the collector reclaims what no root reaches, see below).
 * `LOC` generators allocate from the **data stack** (`pa_ds_alloc`), a 1 GB lazily mapped region.
   A frame records the data-stack top at entry and at every `enter`; `leave`, a label reached
   by a jump and the return of a routine release to the recorded mark. Names into the data stack
@@ -68,6 +67,31 @@ share storage freely.
   value into its existing storage after a bounds comparison (through a temporary on the data
   stack, since source and destination may overlap); a flexible name receives a fresh copy and a
   new descriptor; structures are assigned field by field; flat values are stored.
+
+## The heap and the collector
+
+The heap behind `pa_heap` is the collector's (`rt/sys/src/gc.rs`, decisions D34 and D35): a nonmoving
+mark-sweep over spans of 256 KiB holding blocks of one size class (16 bytes to 32 KiB), larger blocks in
+spans of their own. Every block starts with a 16-byte header naming its layout: `RAW` (no pointers:
+characters, bytes), `WORDS` (every aligned word may be a pointer), or a mode descriptor
+(`rt/c/pa68desc.h`) with a count of values. `pa_heap (n)` allocates `WORDS` (the C backend's code and
+the untyped sites of the runtime), `pa_heap_raw (n)` `RAW`, `pa_heap_d (desc, count, size)` typed
+storage; `pa_new_row1 (n, es)` is `RAW` below an element size of 8. A two-level span map finds the block
+of any interior address, so names into rows and structures need nothing special.
+
+Allocation never collects. The allocator raises `pa_gc_pending` when the bytes allocated since the last
+collection reach the threshold (16 MiB or the live bytes after the last collection, whichever is larger),
+and natively compiled code polls the flag before every instruction that may allocate (`heap`, `deref`,
+`assign`, `display`, `rowed`, `select`, `slice`, `widen`, `straighten`, `splice`, `snapshot`, `async`,
+`dpar`, `dpar for`, `hole`): at such a safepoint every live value of the routine is in its frame slot.
+The roots are the active native frames through a dynamic chain (`pa_gc_frame_top`; a frame's caller at
+offset 24 and its frame map at 32, a table of slots whose mode may hold a pointer with their
+descriptors, and the scratch areas as words), the module and program frames through the emitted table
+`pa_native_globals`, the data stack as words, and registered ranges (`pa68_gc_root_range`: the runtime's
+file buffers and the module frames of the runtime core). The runtime core never holds the only
+reference to a heap block across a call into compiled code; `PA68_GC=stress` collects after every
+allocation to find violations, `PA68_GC=verbose` reports every collection and the peak heap at exit,
+`PA68_GC=off` never collects. Programs of the C backend never poll, so their heap is never reclaimed.
 
 ## Frames and routines
 

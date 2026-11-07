@@ -1,0 +1,345 @@
+//! gc.rs: the collector (plan/g_design.md, decision D34). A nonmoving mark-sweep heap behind
+//! `pa_heap`. Every block carries a 16-byte header naming its layout: raw bytes, conservative words,
+//! or `count` values of a mode descriptor (`rt/c/pa68desc.h`). Spans of 256 KiB hold blocks of one
+//! size class, larger blocks have a span of their own, and a two-level span map finds the block of any
+//! interior address. The allocator never collects: it raises `pa_gc_pending` when the bytes allocated
+//! since the last collection reach the threshold (in stress mode after every allocation), and compiled code collects at its next safepoint
+//! through `pa68_gc_begin`, the mark entry points and `pa68_gc_end`. One worker (D20): no locking yet.
+
+use std::alloc::{alloc_zeroed, dealloc, Layout};
+use std::io::Write;
+use std::ptr;
+
+const SPAN_SHIFT: usize = 18;
+const SPAN_SIZE: usize = 1 << SPAN_SHIFT;
+const HEADER: usize = 16;
+const L2_BITS: usize = 16;
+const ADDRESS_BITS: usize = 48;   // the user address space of x86-64 and AArch64 Linux; a target constant
+const PAGE: usize = 4096;
+const L1_BITS: usize = ADDRESS_BITS - SPAN_SHIFT - L2_BITS;
+const CLASSES: [usize; 22] = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768];
+const LARGE: usize = usize::MAX;
+const MIN_THRESHOLD: usize = 16 << 20;
+
+/// The layout word of a block: raw bytes without pointers, conservative words, or a descriptor pointer.
+pub const LAYOUT_RAW: usize = 1;
+pub const LAYOUT_WORDS: usize = 2;
+
+/// `pa_desc` of rt/c/pa68desc.h.
+#[repr(C)]
+pub struct PaDesc {
+    kind: i32, size: i32, align: i32, n: i32, flags: i32, payload: i32,
+    elem: *const PaDesc, deflexed: *const PaDesc, fields: *const *const PaDesc, offsets: *const i32, name: *const u8,
+}
+const K_REF: i32 = 6;
+const K_FUT: i32 = 8;
+const K_ROW: i32 = 9;
+const K_STRUCT: i32 = 10;
+const K_UNION: i32 = 11;
+
+struct Span {
+    base: usize,     // the first byte of the span
+    bytes: usize,    // its size: SPAN_SIZE, or pages for a large block
+    block: usize,    // the block size, header included
+    nblocks: usize,
+    class: usize,    // index into CLASSES, or LARGE
+    in_use: Vec<u8>,
+    marked: Vec<u8>,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Mode { Normal, Off, Stress }
+
+struct Gc {
+    map: Vec<*mut *mut Span>,       // L1: 2^L1_BITS entries, each a table of 2^L2_BITS span pointers or null
+    spans: Vec<Box<Span>>,
+    free: [usize; 22],              // free list heads per class (block addresses; the next pointer is the block's first word)
+    stack: Vec<usize>,              // user addresses of marked blocks still to scan
+    roots: Vec<(usize, usize)>,     // registered conservative ranges
+    allocated_since: usize,
+    threshold: usize,
+    heap_bytes: usize,
+    peak: usize,
+    total: usize,
+    collections: usize,
+    mode: Mode,
+    verbose: bool,
+    started: Option<std::time::Instant>,
+    gc_time: std::time::Duration,
+}
+
+/// Set when a collection is due; compiled code polls it at its safepoints.
+#[no_mangle]
+pub static mut pa_gc_pending: u8 = 0;
+
+static mut GC: *mut Gc = ptr::null_mut();
+
+fn gc() -> &'static mut Gc {
+    unsafe {
+        if GC.is_null() {
+            let mut mode = Mode::Normal;
+            let mut verbose = false;
+            if let Ok(v) = std::env::var("PA68_GC") {
+                for w in v.split(',') {
+                    match w.trim() { "off" => mode = Mode::Off, "stress" => mode = Mode::Stress, "verbose" => verbose = true, _ => {} }
+                }
+            }
+            GC = Box::into_raw(Box::new(Gc {
+                map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
+                allocated_since: 0, threshold: MIN_THRESHOLD, heap_bytes: 0, peak: 0, total: 0, collections: 0,
+                mode, verbose, started: None, gc_time: std::time::Duration::ZERO,
+            }));
+        }
+        &mut *GC
+    }
+}
+
+fn out_of_memory() -> ! {
+    let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n");
+    std::process::exit(71);
+}
+
+fn class_of(total: usize) -> usize {
+    // the smallest class holding `total` bytes (header included); callers keep total <= 32768
+    match CLASSES.iter().position(|&c| c >= total) { Some(i) => i, None => LARGE }
+}
+
+impl Gc {
+    fn slot(&mut self, addr: usize) -> &mut *mut Span {
+        let l1 = addr >> (SPAN_SHIFT + L2_BITS);
+        unsafe {
+            if self.map[l1].is_null() {
+                let t: Box<[*mut Span]> = vec![ptr::null_mut(); 1 << L2_BITS].into_boxed_slice();
+                self.map[l1] = Box::into_raw(t) as *mut *mut Span;
+            }
+            &mut *self.map[l1].add((addr >> SPAN_SHIFT) & ((1 << L2_BITS) - 1))
+        }
+    }
+
+    fn lookup(&self, addr: usize) -> *mut Span {
+        let l1 = addr >> (SPAN_SHIFT + L2_BITS);
+        if l1 >= self.map.len() || self.map[l1].is_null() { return ptr::null_mut(); }
+        unsafe { *self.map[l1].add((addr >> SPAN_SHIFT) & ((1 << L2_BITS) - 1)) }
+    }
+
+    fn new_span(&mut self, bytes: usize, block: usize, class: usize) -> *mut Span {
+        let layout = Layout::from_size_align(bytes, SPAN_SIZE).unwrap();
+        let p = unsafe { alloc_zeroed(layout) };
+        if p.is_null() { out_of_memory(); }
+        let base = p as usize;
+        let nblocks = bytes / block;
+        let span = Box::new(Span { base, bytes, block, nblocks, class, in_use: vec![0; nblocks], marked: vec![0; nblocks] });
+        let sp = &*span as *const Span as *mut Span;
+        let mut a = base;
+        while a < base + bytes { *self.slot(a) = sp; a += SPAN_SIZE; }
+        self.spans.push(span);
+        sp
+    }
+
+    fn release_span(&mut self, k: usize) {
+        let span = self.spans.swap_remove(k);
+        let mut a = span.base;
+        while a < span.base + span.bytes { *self.slot(a) = ptr::null_mut(); a += SPAN_SIZE; }
+        unsafe { dealloc(span.base as *mut u8, Layout::from_size_align(span.bytes, SPAN_SIZE).unwrap()); }
+    }
+
+    fn alloc(&mut self, size: usize, layout: usize, count: usize) -> *mut u8 {
+        let size = if size == 0 { 16 } else { (size + 15) & !15 };
+        let total = size + HEADER;
+        let block = if total <= CLASSES[CLASSES.len() - 1] {
+            let c = class_of(total);
+            if self.free[c] == 0 {
+                let sp = self.new_span(SPAN_SIZE, CLASSES[c], c);
+                let s = unsafe { &*sp };
+                // thread every block onto the class's free list, lowest address first
+                for i in (0..s.nblocks).rev() {
+                    let b = s.base + i * s.block;
+                    unsafe { *(b as *mut usize) = self.free[c]; }
+                    self.free[c] = b;
+                }
+            }
+            let b = self.free[c];
+            self.free[c] = unsafe { *(b as *const usize) };
+            let sp = self.lookup(b);
+            let s = unsafe { &mut *sp };
+            s.in_use[(b - s.base) / s.block] = 1;
+            unsafe { ptr::write_bytes((b + HEADER) as *mut u8, 0, size); }
+            b
+        } else {
+            // a span of its own, page granular; it starts at a span boundary and owns every span slot it touches
+            let bytes = (total + PAGE - 1) & !(PAGE - 1);
+            let sp = self.new_span(bytes, bytes, LARGE);
+            let s = unsafe { &mut *sp };
+            s.in_use[0] = 1;
+            s.base
+        };
+        unsafe {
+            *(block as *mut usize) = layout;
+            *((block + 8) as *mut usize) = if layout == LAYOUT_RAW || layout == LAYOUT_WORDS { size } else { count };
+        }
+        let charged = unsafe { (*self.lookup(block)).block };
+        self.heap_bytes += charged; self.total += charged; self.allocated_since += charged;
+        if self.heap_bytes > self.peak { self.peak = self.heap_bytes; }
+        if self.mode == Mode::Stress || (self.mode != Mode::Off && self.allocated_since >= self.threshold) { unsafe { pa_gc_pending = 1; } }
+        (block + HEADER) as *mut u8
+    }
+
+    /// Marks the block an address points into, if any, and queues it for scanning.
+    fn mark_ptr(&mut self, addr: usize) {
+        if addr < SPAN_SIZE || addr >= (1usize << ADDRESS_BITS) { return; }
+        let sp = self.lookup(addr);
+        if sp.is_null() { return; }
+        let s = unsafe { &mut *sp };
+        let i = (addr - s.base) / s.block;
+        if i >= s.nblocks || s.in_use[i] == 0 || s.marked[i] != 0 { return; }
+        s.marked[i] = 1;
+        self.stack.push(s.base + i * s.block + HEADER);
+    }
+
+    fn mark_words(&mut self, p: usize, n: usize) {
+        let mut a = (p + 7) & !7;
+        while a + 8 <= p + n { self.mark_ptr(unsafe { *(a as *const usize) }); a += 8; }
+    }
+
+    fn mark_value(&mut self, p: usize, d: *const PaDesc) {
+        if d.is_null() { return; }
+        let d = unsafe { &*d };
+        match d.kind {
+            K_REF | K_ROW | K_FUT => self.mark_ptr(unsafe { *(p as *const usize) }),
+            K_STRUCT => {
+                for i in 0..d.n as usize {
+                    unsafe { self.mark_value(p + *d.offsets.add(i) as usize, *d.fields.add(i)); }
+                }
+            }
+            K_UNION => {
+                let tag = unsafe { *(p as *const i32) };
+                if tag >= 1 && tag <= d.n { unsafe { self.mark_value(p + d.payload as usize, *d.fields.add(tag as usize - 1)); } }
+            }
+            _ => {}
+        }
+    }
+
+    fn drain(&mut self) {
+        while let Some(user) = self.stack.pop() {
+            let layout = unsafe { *((user - HEADER) as *const usize) };
+            let w1 = unsafe { *((user - 8) as *const usize) };
+            if layout == LAYOUT_RAW {
+            } else if layout == LAYOUT_WORDS {
+                self.mark_words(user, w1);
+            } else {
+                let d = layout as *const PaDesc;
+                let size = unsafe { (*d).size } as usize;
+                for k in 0..w1 { self.mark_value(user + k * size, d); }
+            }
+        }
+    }
+
+    fn sweep(&mut self) {
+        self.free = [0; 22];
+        let mut live = 0usize;
+        let mut k = 0;
+        while k < self.spans.len() {
+            let s = &mut self.spans[k];
+            let mut used = 0usize;
+            for i in 0..s.nblocks {
+                if s.in_use[i] != 0 && s.marked[i] == 0 { s.in_use[i] = 0; }
+                if s.in_use[i] != 0 { used += 1; }
+                s.marked[i] = 0;
+            }
+            if used == 0 { self.release_span(k); continue; }
+            live += used * s.block;
+            if s.class != LARGE {
+                let (base, block, c) = (s.base, s.block, s.class);
+                let n = s.nblocks;
+                for i in (0..n).rev() {
+                    if self.spans[k].in_use[i] == 0 {
+                        let b = base + i * block;
+                        unsafe { *(b as *mut usize) = self.free[c]; }
+                        self.free[c] = b;
+                    }
+                }
+            }
+            k += 1;
+        }
+        self.heap_bytes = live;
+    }
+
+    fn begin(&mut self) {
+        self.stack.clear();
+        if self.verbose { self.started = Some(std::time::Instant::now()); }
+    }
+
+    fn end(&mut self) {
+        let roots = self.roots.clone();
+        for (p, n) in roots { self.mark_words(p, n); }
+        self.drain();
+        let before = self.heap_bytes;
+        self.sweep();
+        self.collections += 1;
+        self.allocated_since = 0;
+        self.threshold = if self.heap_bytes > MIN_THRESHOLD { self.heap_bytes } else { MIN_THRESHOLD };
+        unsafe { pa_gc_pending = 0; }
+        if self.verbose {
+            let t = self.started.take().map(|s| s.elapsed()).unwrap_or_default();
+            self.gc_time += t;
+            let _ = writeln!(std::io::stderr(), "pa68 gc: collection {}: {} KiB live of {} KiB, {} us", self.collections, self.heap_bytes >> 10, before >> 10, t.as_micros());
+        }
+    }
+
+    fn report(&self) {
+        if self.verbose {
+            let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections in {} ms, peak heap {} KiB, {} KiB allocated in all",
+                             self.collections, self.gc_time.as_millis(), self.peak >> 10, self.total >> 10);
+        }
+    }
+}
+
+/// Zeroed storage of `size` bytes (16-aligned) with the given layout word (`LAYOUT_RAW`, `LAYOUT_WORDS`,
+/// or a descriptor pointer with `count` values).
+#[no_mangle]
+pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mut u8 { gc().alloc(size, layout, count) }
+
+/// Reads PA68_GC and prepares the heap; stress mode collects at the first safepoint already.
+#[no_mangle]
+pub extern "C" fn pa68_gc_init() { let g = gc(); if g.mode == Mode::Stress { unsafe { pa_gc_pending = 1; } } }
+
+/// Registers a range the collector scans as conservative words at every collection.
+#[no_mangle]
+pub extern "C" fn pa68_gc_root_range(p: *const u8, n: usize) { gc().roots.push((p as usize, n)); }
+
+#[no_mangle]
+pub extern "C" fn pa68_gc_begin() { gc().begin(); }
+
+/// Marks from a range of conservative words.
+#[no_mangle]
+pub extern "C" fn pa68_gc_mark_words(p: *const u8, n: usize) { gc().mark_words(p as usize, n); }
+
+/// Marks from a value of the descriptor's mode at p.
+#[no_mangle]
+pub extern "C" fn pa68_gc_mark_value(p: *const u8, d: *const PaDesc) { gc().mark_value(p as usize, d); }
+
+/// Scans the registered ranges, drains the mark stack, sweeps, and sets the next threshold.
+#[no_mangle]
+pub extern "C" fn pa68_gc_end() { gc().end(); }
+
+/// 1 if p points into an allocated block (tests and diagnostics).
+#[no_mangle]
+pub extern "C" fn pa68_gc_in_use(p: *const u8) -> i32 {
+    let g = gc();
+    let sp = g.lookup(p as usize);
+    if sp.is_null() { return 0; }
+    let s = unsafe { &*sp };
+    let i = (p as usize - s.base) / s.block;
+    (i < s.nblocks && s.in_use[i] != 0) as i32
+}
+
+/// Statistics: collections, heap bytes now, peak heap bytes, bytes allocated in all.
+#[no_mangle]
+pub extern "C" fn pa68_gc_stats(out: *mut i64) {
+    let g = gc();
+    unsafe { *out = g.collections as i64; *out.add(1) = g.heap_bytes as i64; *out.add(2) = g.peak as i64; *out.add(3) = g.total as i64; }
+}
+
+/// The report at exit (`PA68_GC=verbose`).
+#[no_mangle]
+pub extern "C" fn pa68_gc_report() { unsafe { if !GC.is_null() { (*GC).report(); } } }

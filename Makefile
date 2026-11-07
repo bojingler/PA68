@@ -15,6 +15,7 @@ GA68FLAGS ?= -fstropping=upper -std=gnu68 -O1 -g -fcheck=all
 O         ?= $(abspath $(CURDIR)/../build)
 override O := $(abspath $(O))
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
+PA68_TARGET ?= x86_64-linux-gnu   # the native backend's target (doc/native.md, D36); pa68nc assembles and links for it
 S0        := $(O)/stage0
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
@@ -26,7 +27,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines clean
+.PHONY: all stage0 runtime check check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -73,11 +74,13 @@ $(S0)/widenum.o:
 $(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o $(S0)/widenum.o
 $(S0)/cheader.o:
 $(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/widenum.o $(S0)/cheader.o
-$(S0)/native.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/widenum.o
+$(S0)/targets.o:
+$(S0)/amdsysv.o: $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/widenum.o
+$(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 FRONT_OBJS := $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68run.o: $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
-$(S0)/pa68c.o: $(S0)/cgen.o $(S0)/native.o $(S0)/cheader.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68c.o: $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -104,7 +107,7 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/scop
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 
 # ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
@@ -116,7 +119,7 @@ RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat
 runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun
 $(RT):
 > mkdir -p $@
-$(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs | $(RT)
+$(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cd rt/sys && $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
 > cp $(RT)/sys/release/libpa68sys.a $@
 $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
@@ -134,12 +137,19 @@ $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
 # run natively (check-native-run, part of check), the corpora natively (check-native-corpus, on demand: ~10 minutes)
 check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 check-native-run: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 check-native-corpus: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
+# the collector (plan/g_design.md): the memory tests of spec 10.6 natively with a collection after every allocation
+# (PA68_GC=stress), then the churn program's peak heap against its bound (tests/tools/gc-check.py)
+check-gc: runtime
+> PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 600
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
 # native backend with the same options, status, stdout and stderr compared, once more with the overflow check
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
@@ -157,7 +167,8 @@ S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/sysio/platform_pa68.a68 rt/core/numtext.a68 \
-               src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/native.a68
+               src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
+               src/backend/amdsysv.a68 src/backend/native.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
 .PHONY: stage1 check-fixpoint
@@ -183,10 +194,10 @@ check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
 $(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68nc: tools/pa68nc.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68nrun: tools/pa68nrun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
@@ -195,7 +206,7 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-style check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run
+check: check-style check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/core/*.a68 \

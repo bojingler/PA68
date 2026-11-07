@@ -1,0 +1,23 @@
+COMMENT the collector (plan/g_design.md): heap values reached only through the frames of active routines
+  and through routine values closed over them survive collections while garbage is made in bulk COMMENT
+BEGIN
+  MODE Node = STRUCT (INT value, REF Node next);
+  PROC churn = (INT n) INT:   { n strings of garbage; yields a checksum }
+    BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "-" + whole (i * i, 0); sum +:= UPB s OD; sum END;
+  PROC build = (INT n) REF Node:   { a list of n nodes on the heap }
+    BEGIN REF Node head := NIL; FOR i TO n DO head := HEAP Node := (i, head) OD; head END;
+  PROC total = (REF Node list) INT:
+    BEGIN INT s := 0; REF Node p := list; WHILE p :/=: REF Node (NIL) DO s +:= value OF p; p := next OF p OD; s END;
+  PROC work = INT:
+    BEGIN REF Node list = build (1000);   { reachable only through this frame's slot }
+          PROC INT f = INT: total (list);   { and through the routine value's environment }
+          INT c = churn (20000);
+          f + (c - c)
+    END;
+  print (("closure", work, newline));
+  { routine values in a row, closed over the program's frame, called after the churn }
+  [1 : 5] PROC INT fs; REF Node shared = build (10);
+  FOR k TO 5 DO fs[k] := INT: total (shared) OD;
+  INT c2 = churn (20000);
+  FOR k TO 5 DO print ((fs[k], " ")) OD; print ((c2 > 0, newline))
+END

@@ -1,0 +1,23 @@
+COMMENT the collector: a jump out of nested activations abandons their frames; the chain of frames the collector
+  scans must follow it, and the values of the surviving frames stay intact COMMENT
+BEGIN
+  PROC churn = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "y"; sum +:= UPB s OD; sum END;
+  REF [] INT keep = HEAP [1 : 100] INT; FOR i TO 100 DO keep[i] := 100 - i OD;
+  PROC deep = (INT d) INT:   { d nested activations, each with heap storage of its own, then a jump out of all of them }
+    IF d = 0 THEN GOTO out ELSE REF [] INT local = HEAP [1 : 500] INT; local[1] := d; deep (d - 1) + local[1] FI;
+  PROC outer = INT:   { a jump into an activation from a deeper one }
+    BEGIN REF [] INT mine = HEAP [1 : 10] INT; FOR i TO 10 DO mine[i] := i * 3 OD;
+          PROC inner = (INT d) INT: IF d = 0 THEN GOTO back ELSE REF [] INT g = HEAP [1 : 300] INT; inner (d - 1) + UPB g FI;
+          INT x := 0, c2 := 0;
+          x := inner (40);
+          back:
+          c2 := churn (30000);
+          mine[10] + (c2 - c2)
+    END;
+  INT dummy := 0, c := 0;
+  dummy := deep (60);
+  out:
+  c := churn (30000);
+  print (("after the jump", keep[1], keep[100], c > 0, newline));
+  print (("into an activation", outer, newline))
+END

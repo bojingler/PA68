@@ -1,17 +1,18 @@
 COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it to the typed IR,
   verifies it and emits one C translation unit.  Exit status per observability O-3.4.
-  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--check=LIST] -o out.c file
-  --native: x86-64 assembly (the native backend E3, doc/native.md) instead of C.
+  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] -o out.c file
+  --native: assembly for the target (the native backend E3, doc/native.md) instead of C;
+  --target=T: a GNU triple (x86_64-linux-gnu, the default: the host).
   --runtime: the file is a module of the runtime core; its top-level routines are exported.
   --check=LIST: the check set (observability O-4.1): all, none, bounds, overflow, no-bounds, ...;
   the default is every check but overflow (compiled arithmetic wraps, D27). COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, CGEN, NATIVE
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, CGEN, TARGETS, NATIVE
 BEGIN
   [] STRING args = arguments;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes; STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE;
-  CheckSet checks := compiler_default_checks;
+  CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
   PROC read_or_die = (STRING name) STRING:
     CASE read_text_file (name) IN
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2); "" END,
@@ -23,6 +24,7 @@ BEGIN
     ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF args[k] = "--runtime" THEN runtime_unit := TRUE
     ELIF args[k] = "--native" THEN native := TRUE
+    ELIF (UPB args[k] > 9 | args[k][1 : 9] = "--target=" | FALSE) THEN target_name := args[k][10 : UPB args[k]]
     ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
       IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68c: unknown check in " + args[k] + newline_char); terminate (2) FI
     ELIF args[k] = "-o" AND k < UPB args THEN output := args[k + 1]; k +:= 1
@@ -32,7 +34,9 @@ BEGIN
     FI;
     k +:= 1
   OD;
-  IF program = "" OR output = "" THEN write_stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--check=LIST] -o out.c file" + newline_char); terminate (2) FI;
+  IF program = "" OR output = "" THEN write_stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] -o out.c file" + newline_char); terminate (2) FI;
+  Target tg = target_named (target_name);
+  IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;
   INT np = UPB preludes;
   [1 : np + 1] STRING names, texts;
   FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
@@ -55,7 +59,7 @@ BEGIN
   FOR q TO UPB diagnostics OF u DO write_stderr (format_diagnostic (p, (diagnostics OF u)[q]) + newline_char) OD;
   FOR q TO UPB faults DO write_stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
   IF errors > 0 THEN terminate (3) FI;
-  STRING text = (native | generate_x86 (p, t, u, runtime_unit, checks) | generate_c (p, t, u, runtime_unit, checks));
+  STRING text = (native | generate_native (tg, p, t, u, runtime_unit, checks) | generate_c (p, t, u, runtime_unit, checks));
   IF NOT write_text_file (output, text) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
   terminate (0)
 END

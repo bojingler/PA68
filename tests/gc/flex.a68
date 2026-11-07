@@ -1,0 +1,13 @@
+COMMENT the collector: flexible rows grown by assignment leave their old storage behind, strings built by
+  appending do the same; the values survive COMMENT
+BEGIN
+  FLEX [1 : 0] INT v;
+  FOR i TO 3000 DO [1 : UPB v + 1] INT t; t[1 : UPB v] := v; t[UPB v + 1] := i; v := t OD;
+  INT sum := 0; FOR i TO UPB v DO sum +:= v[i] OD;
+  print (("flex", UPB v, sum, newline));
+  STRING s := ""; FOR i TO 20000 DO s +:= REPR (ABS "a" + i MOD 26) OD;
+  print (("string", UPB s, " ", s[1], s[20000], newline));
+  FLEX [1 : 0] STRING names;
+  FOR i TO 500 DO [1 : UPB names + 1] STRING t; t[1 : UPB names] := names; t[UPB names + 1] := "name" + whole (i, 0); names := t OD;
+  print (("names", UPB names, " ", names[1], " ", names[500], newline))
+END

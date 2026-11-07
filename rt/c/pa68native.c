@@ -35,6 +35,7 @@ void pa_n_cpow(pa_real cr, pa_real ci, pa_int e, pa_real *out) {
    element's, a structure's fields in order; an absent lower bound is 1, an absent upper bound 0), as the C
    backend's emit_init_storage reads them; every element of a row takes the same slots. */
 #include "pa68desc.h"
+void pa_n_row_d_into(pa_row1 *out, int64_t n, const pa_desc *elem) { *out = pa_new_row_d(n, elem, (size_t)elem->size); }   /* storage the collector scans by the element */
 static int pa_n_needs_init(const pa_desc *d) {
   if (d->kind == PA_K_ROW || d->kind == PA_K_CHAR) return 1;
   if (d->kind == PA_K_STRUCT) for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) return 1;
@@ -51,7 +52,7 @@ static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb
     for (int j = 0; j < nd; j++) { lw[j] = *pos < nb ? b[(*pos)++] : 1; up[j] = *pos < nb ? b[(*pos)++] : 0; }
     int64_t n = 1; for (int j = 0; j < nd; j++) n *= pa_elems(lw[j], up[j]);
     st[nd - 1] = es; for (int j = nd - 1; j >= 1; j--) st[j - 1] = st[j] * pa_elems(lw[j], up[j]);
-    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap((size_t)n * (size_t)es + 1) : pa_ds_alloc((size_t)n * (size_t)es + 1));
+    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap_d(d->elem, (size_t)n, (size_t)es) : pa_ds_alloc((size_t)n * (size_t)es + 1));
     if (pa_n_needs_init(d->elem)) {
       int64_t save = *pos;
       for (int64_t k = 0; k < n; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, on_heap); }
@@ -81,7 +82,7 @@ void pa_n_select_row(const pa_desc *rd, const void *row, int32_t f, void *out) {
   int64_t *olw = pa_rd_lw(out, nd), *oup = pa_rd_up(out, nd), *ost = pa_rd_st(out, nd);
   int64_t n = 1; for (int j = 0; j < nd; j++) { olw[j] = lw[j]; oup[j] = up[j]; n *= pa_elems(lw[j], up[j]); }
   ost[nd - 1] = fs; for (int j = nd - 1; j >= 1; j--) ost[j - 1] = ost[j] * pa_elems(lw[j], up[j]);
-  char *data = (char *)pa_heap((size_t)n * (size_t)fs + 1); *pa_rd_data(out) = data; *pa_rd_off(out) = 0;
+  char *data = (char *)pa_heap_d(fd, (size_t)n, (size_t)fs); *pa_rd_data(out) = data; *pa_rd_off(out) = 0;
   int64_t idx[64]; for (int j = 0; j < nd; j++) idx[j] = lw[j];
   const char *src = *pa_rd_data((void *)row) + *pa_rd_off((void *)row);
   for (int64_t k = 0; k < n; k++) {

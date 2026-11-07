@@ -15,7 +15,8 @@ backend, and stage 1 reproduces itself (`make stage1 check-fixpoint`). Two engin
 same typed IR, the reference interpreter (`pa68run`) and the C backend (`pa68c`, `pa68cc`);
 the Report's transput, formats and binary transput are PA/68 text of the prelude. A third engine,
 the native x86-64 backend (`pa68c --native`, `pa68nc`, `pa68nrun`, `doc/native.md`), runs the same
-programs without a C compiler; the collector and the parallel runtime are not there yet (`doc/`, `spec/`).
+programs without a C compiler and reclaims storage with a precise collector (`doc/cabi.md`); the parallel
+runtime is not there yet (`doc/`, `spec/`).
 
 ## Building the bootstrap stage
 

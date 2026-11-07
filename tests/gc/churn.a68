@@ -1,0 +1,15 @@
+COMMENT the collector: a long run allocating far more than it keeps; the live set is a ring of the last ten rows,
+  so the heap must stay small (make check-gc asserts the peak through PA68_GC=verbose) COMMENT
+BEGIN
+  INT n = 10000, rounds = 12000;   { 80 KB per row, about 1 GB in all }
+  [1 : 10] REF [] INT ring; FOR k TO 10 DO ring[k] := HEAP [1 : 1] INT OD;
+  INT checksum := 0;
+  FOR r TO rounds DO
+    REF [] INT row = HEAP [1 : n] INT;
+    FOR i TO n DO row[i] := i + r OD;
+    ring[r MOD 10 + 1] := row;
+    checksum := (checksum + row[n]) MOD 1000003
+  OD;
+  INT s := 0; FOR k TO 10 DO s +:= (ring[k])[1] OD;
+  print (("churn", checksum, s, newline))
+END

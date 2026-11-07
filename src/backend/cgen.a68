@@ -1264,6 +1264,8 @@ DEF
     IF runtime_unit THEN
       line ("/* ---- the runtime core: initialisation and exports ---- */");
       line ("void pa68rt_init(void) {");
+      { the module frames of the runtime core hold heap pointers: roots of the collector (D34), scanned as words }
+      FOR r TO nr DO IF kind OF routines[r] = rk_module OR r = main_r THEN line ("  pa68_gc_root_range(&g" + w (r) + ", sizeof g" + w (r) + ");") FI OD;
       STRING link := "NULL";
       FOR r TO nr DO IF kind OF routines[r] = rk_module THEN line ("  " + rname (r) + "(" + link + ");"); link := "(pa_frame *)&g" + w (r) FI OD;
       line ("  " + rname (main_r) + "(" + link + ");"); line ("}");
