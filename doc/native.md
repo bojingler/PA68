@@ -243,7 +243,8 @@ immediates. `tests/tools/ab-check.py` (`make ab`) measures one program under sev
 (`make tune`, `TUNE_BIG=1` adds the compiler itself) measures the knobs in on the machine at hand over the
 workloads of `tests/tune` and writes `build/stage0/cpu.tune`, which `pa68nc` and `pa68cc` prepend to every compile.
 On the development machine the compiler is fastest with a budget of 40 and bounded growth (`plan/x_design.md`
-has the tables); prefetch hints lose on every sequential workload tried. The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
+has the tables); prefetch hints lose on every sequential workload tried. An integral or boolean result whose only use is the instruction that follows stays in `rax` (X8; measured without
+effect on time, kept for the smaller code). The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
 small routines the compiler calls millions of times (`cm`, `canonical`, `kind`): 8.8 → 8.1 s. The collector's
 allowance between collections is two live heaps (`PA68_GC=growth=N`, `doc/cabi.md`): 35 collections instead of 69
 over a compiler run, 7.9 s. The stage-1 builds take the optimised IR (`PA68_OPT`, `--opt` by default). Every operand

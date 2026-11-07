@@ -503,6 +503,14 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
     PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
     INT base_one := 0, base_two := 0;   { the names whose referents r13 and r14 address during the current instruction }
+    { result forwarding (X8): an integral or boolean value whose only use is the instruction that follows and that loads it
+      first stays in rax: the producer stores nothing and the consumer's first load is a register move or nothing }
+    INT rax_value := 0;        { the instruction whose value rax holds when the next instruction starts, 0 for none }
+    INT incoming := 0;         { the same, seen by the instruction being emitted }
+    BOOL first_load := TRUE;   { no operand of the current instruction has been loaded yet }
+    BOOL forwarded := FALSE;   { the current instruction leaves its value in rax instead of its slot }
+    PROC store_rax = (INT size, STRING dst) VOID:   { the low size bytes of rax to a "+off(reg)" operand }
+      line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", 0" + dst);
     PROC base_reg = (INT i) STRING: (indirect_base[i] = base_one | "(%r13)" |: indirect_base[i] = base_two | "(%r14)" | "(%r13)");
     PROC val = (INT i) STRING: (indirect_base[i] /= 0 | w (indirect_off[i]) + base_reg (i) | w (value_off[i]) + "(%r12)");
     PROC addr = (INT i, INT k) STRING:   { the operand form of the bytes k into the value of i: every address is formed here }
@@ -926,10 +934,39 @@ DEF
             ELSE may_allocate (op)
             FI
       END;
+    { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
+    PROC rax_hole = (STRING name) BOOL:
+      name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
+      OR name = "int eq" OR name = "int ne" OR name = "int lt" OR name = "int le" OR name = "int gt" OR name = "int ge";
+    PROC int_args_small = (INT k) BOOL:   { the arguments of hole k are integers of at most 8 bytes }
+      BEGIN BOOL ok := TRUE;
+            FOR q FROM b OF instrs[k] TO b OF instrs[k] + c OF instrs[k] - 1 DO INT am = mode OF instrs[extra[q]]; IF kd (am) /= mk_int OR csize (am) > 8 THEN ok := FALSE FI OD;
+            ok
+      END;
+    PROC produces_rax = (INT i) BOOL:   { the value of i is left in rax by its expansion (and is at most 8 bytes) }
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in;
+            IF op = io_hole THEN rax_hole (strip_sizes (symbols[a OF in])) AND csize (m) <= 8 AND int_args_small (i)
+            ELIF op = io_loop_step THEN TRUE
+            ELIF op = io_const THEN kd (m) = mk_int AND csize (m) <= 8 AND (a OF in = 0 OR imm_of (i) /= "")
+            ELSE FALSE
+            FI
+      END;
+    PROC consumes_rax = (INT k, INT v) BOOL:   { instruction k loads v first, through a site that honours the forwarding }
+      BEGIN Instr ck = instrs[k]; INT op = op OF ck;
+            IF may_allocate_instr (k) OR fused[k] THEN FALSE   { a poll clobbers rax; an absorbed instruction reads nothing }
+            ELIF op = io_hole THEN (c OF ck >= 1 | extra[b OF ck] = v | FALSE) AND rax_hole (strip_sizes (symbols[a OF ck])) AND int_args_small (k) AND csize (mode OF ck) <= 8
+            ELIF op = io_loop_test OR op = io_loop_more OR op = io_loop_step THEN a OF ck = v
+            ELIF op = io_brfalse THEN a OF ck = v
+            ELIF op = io_st THEN c OF ck = v AND a OF ck = 0 AND csize (mode OF instrs[v]) <= 8
+            ELSE FALSE
+            FI
+      END;
     PROC emit_instr = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             line ("# %" + w (i) + " " + op_name[op] + " " + w (a) + " " + w (b) + " " + w (c) + (op = io_hole | " " + symbols[a] | "") + (node OF in > 0 | " at " + pos_of (node OF in) | ""));
             IF node OF in > 0 THEN STRING l = loc_of (node OF in); IF l /= "" THEN line (l) FI FI;
+            incoming := rax_value; rax_value := 0; first_load := TRUE;
+            forwarded := (nuses[i] = 1 AND last_use[i] = i + 1 AND i < ni AND value_off[i] >= values_start[r] | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);
             { the bases of the indirect operands into r13 and r14 (X4); they stay loaded within a block (nothing else writes them) }
             IF op = io_label THEN base_one := 0; base_two := 0 FI;
             IF op /= io_nop THEN
@@ -945,6 +982,7 @@ DEF
                 END)
             FI;
             IF may_allocate_instr (i) THEN   { a safepoint: every live value of the routine is in its slot }
+              incoming := 0;
               STRING no_gc = const_label; line ("        cmpb $0, pa_gc_pending(%rip)"); line ("        je " + no_gc); line ("        call pa_x_collect"); line (no_gc + ":")
             FI;
             IF op = io_nop THEN SKIP
@@ -956,11 +994,12 @@ DEF
                   IF size <= 8 THEN
                     STRING im = imm_of (i);   { a 32-bit immediate is the shorter encoding }
                     IF im /= "" THEN line ("        movq " + im + ", %rax") ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 8 * size)) + ", %rax") FI;
-                    line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i))
+                    IF forwarded THEN rax_value := i ELSE line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i)) FI
                   ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 64)) + ", %rax"); line ("        movq %rax, " + val (i));
                        line ("        movabsq $" + wide_digits (wide_mask (wide_shr (v, 64), 64)) + ", %rax"); line ("        movq %rax, " + addr (i, 8))
                   FI
-                ELSE line ("        movq $" + w (c) + ", %rax"); line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i));
+                ELSE line ("        movq $" + w (c) + ", %rax");
+                     IF forwarded THEN rax_value := i ELSE line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i)) FI;
                      IF size = 16 THEN line ("        sarq $63, %rax"); line ("        movq %rax, " + addr (i, 8)) FI
                 FI
               ELIF k = mk_real THEN
@@ -994,6 +1033,7 @@ DEF
             ELIF op = io_st THEN
               INT tr = up_routine (r, a); INT vm = mode OF instrs[c];
               IF is_void (vm) OR fused[i] THEN SKIP
+              ELIF a = 0 AND c = incoming THEN store_rax (csize (vm), "+" + slot (r, b))   { forwarded: from rax }
               ELIF a = 0 THEN move (csize (vm), at_val (c), "+" + slot (r, b))
               ELSE load_frame (a, "%rsi"); move (csize (vm), at_val (c), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)") FI
             ELIF op = io_deref AND fused_deref[i] THEN check_nil (a, i, "dereferencing NIL")
@@ -1059,7 +1099,7 @@ DEF
               line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
               line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
             ELIF op = io_br THEN line ("        jmp " + label (r, a))
-            ELIF op = io_brfalse THEN IF NOT fused[i] THEN line ("        cmpb $0, " + val (a)); line ("        je " + label (r, b)) FI
+            ELIF op = io_brfalse THEN IF NOT fused[i] THEN line ((a = incoming | "        testb %al, %al" | "        cmpb $0, " + val (a))); line ("        je " + label (r, b)) FI
             ELIF op = io_brcase THEN
               line ("        movq " + val (a) + ", %rax");
               FOR j TO c DO line ("        cmpq $" + w (j) + ", %rax"); line ("        je " + label (r, extra[b + j - 1])) OD
@@ -1365,7 +1405,7 @@ DEF
             ELIF op = io_hole THEN emit_hole (r, i)
             ELIF op = io_loop_test THEN   { by > 0: a <= to; by < 0: a >= to; else TRUE }
               STRING target = fused_target (r, i); INT byc = const_sign (b);
-              line ("        movq " + val (a) + ", %rax");
+              IF a /= incoming THEN line ("        movq " + val (a) + ", %rax") FI;
               IF byc /= 0 THEN   { the sign of by is known: one comparison }
                 line ("        cmpq " + val (c) + ", %rax");
                 IF target /= "" THEN line ("        " + (byc > 0 | "jg " | "jl ") + target)
@@ -1378,11 +1418,12 @@ DEF
                 IF target /= "" THEN line ("        cmpb $0, %r8b"); line ("        je " + target) ELSE line ("        movb %r8b, " + val (i)) FI
               FI
             ELIF op = io_loop_step THEN   { a + by unless that overflows, then a }
-              line ("        movq " + val (a) + ", %rax"); line ("        movq %rax, %rdx"); line ("        addq " + val (b) + ", %rdx");
-              STRING keep = const_label; line ("        jo " + keep); line ("        movq %rdx, %rax"); line (keep + ":"); line ("        movq %rax, " + val (i))
+              IF a /= incoming THEN line ("        movq " + val (a) + ", %rax") FI; line ("        movq %rax, %rdx"); line ("        addq " + val (b) + ", %rdx");
+              STRING keep = const_label; line ("        jo " + keep); line ("        movq %rdx, %rax"); line (keep + ":");
+              IF forwarded THEN rax_value := i ELSE line ("        movq %rax, " + val (i)) FI
             ELIF op = io_loop_more THEN   { another iteration follows: a + by does not overflow and stays within to }
               STRING target = fused_target (r, i); INT byc = const_sign (b);
-              line ("        movq " + val (a) + ", %rax"); line ("        addq " + val (b) + ", %rax");
+              IF a /= incoming THEN line ("        movq " + val (a) + ", %rax") FI; line ("        addq " + val (b) + ", %rax");
               IF target /= "" THEN
                 line ("        jo " + target);
                 IF c /= 0 THEN
@@ -1552,7 +1593,9 @@ DEF
             { integral values of any size into a 64-bit register, sign extended }
             PROC load_int = (INT x, STRING reg) VOID:
               BEGIN INT sz = csize (mode OF instrs[x]); Instr cx = instrs[x];
-                    IF op OF cx = io_const AND kd (mode OF cx) = mk_int AND a OF cx = 0 THEN line ("        movq $" + w (c OF cx) + ", " + reg)   { a constant: an immediate }
+                    BOOL taken = first_load AND x = incoming; first_load := FALSE;
+                    IF taken THEN IF reg /= "%rax" THEN line ("        movq %rax, " + reg) FI   { forwarded: already in rax }
+                    ELIF op OF cx = io_const AND kd (mode OF cx) = mk_int AND a OF cx = 0 THEN line ("        movq $" + w (c OF cx) + ", " + reg)   { a constant: an immediate }
                     ELIF op OF cx = io_const AND kd (mode OF cx) = mk_int AND sz = 8 THEN
                       STRING im = imm_of (x); IF im /= "" THEN line ("        movq " + im + ", " + reg) ELSE line ("        movabsq $" + wide_digits (wide_mask (wide_of_text (symbols[a OF cx]), 64)) + ", " + reg) FI
                     ELSE line ("        mov" + (sz = 1 | "sbq " |: sz = 2 | "swq " |: sz = 4 | "slq " | "q ") + val (x) + ", " + reg) FI
@@ -1567,13 +1610,13 @@ DEF
             { a 64-bit integral result in rax narrowed to the mode's size and stored }
             PROC store_int_result = VOID:
               BEGIN IF size < 8 THEN line ("        movq %rax, %rdi"); line ("        movq $" + w (8 * size) + ", %rsi"); line ("        movq $" + w (node) + ", %rdx"); line ("        call pa_x_fit_i") FI;
-                    IF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                    IF forwarded THEN rax_value := i ELIF dst /= "" THEN store_sized ("%rax", size, dst) FI
               END;
             PROC store_bits_result = VOID:
               BEGIN IF size < 8 THEN line ("        movq %rax, %rdi"); line ("        movq $" + w (8 * size) + ", %rsi"); line ("        call pa_x_fit_b") FI;
                     IF dst /= "" THEN store_sized ("%rax", size, dst) FI
               END;
-            PROC setcc_bool = (STRING cc) VOID: BEGIN line ("        set" + cc + " %al"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI END;
+            PROC setcc_bool = (STRING cc) VOID: BEGIN line ("        set" + cc + " %al"); IF forwarded THEN rax_value := i ELIF dst /= "" THEN line ("        movb %al, 0" + dst) FI END;
             { reals: the double in xmm0 (floats widened, FP8 and FP4 are doubles) }
             PROC load_real = (INT x, STRING xmm) VOID:
               BEGIN INT sz = csize (mode OF instrs[x]); INT k = kd (mode OF instrs[x]);
@@ -1666,7 +1709,7 @@ DEF
               BEGIN load_int (a1, "%rax"); STRING im = imm_of (a2);
                     IF im /= "" THEN line ("        " + opc + "q " + im + ", %rax") ELSE load_int (a2, "%rcx"); line ("        " + opc + "q %rcx, %rax") FI;
                     IF size = 8 THEN overflow_fail ("integral overflow in " + sym) ELSE fit_rax FI;
-                    IF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                    IF forwarded THEN rax_value := i ELIF dst /= "" THEN store_sized ("%rax", size, dst) FI
               END;
             PROC inline_division = (BOOL over) VOID:   { OVER and MOD as pa_over and pa_mod: a zero divisor fails, -1 avoids the trap of MIN, MOD yields 0 <= r < ABS b }
               BEGIN load_int (a1, "%rax"); load_int (a2, "%rcx"); BOOL checked = safe_divisor (a2) = 0;
@@ -1687,14 +1730,14 @@ DEF
                     FI;
                     line (done + ":");
                     IF over THEN fit_rax FI;
-                    IF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                    IF forwarded THEN rax_value := i ELIF dst /= "" THEN store_sized ("%rax", size, dst) FI
               END;
             PROC inline_negation = (BOOL absolute) VOID:
               BEGIN load_int (a1, "%rax");
                     IF absolute THEN STRING ok = const_label; line ("        testq %rax, %rax"); line ("        jns " + ok); line ("        negq %rax"); IF size = 8 THEN overflow_fail ("integral overflow in monadic -") FI; line (ok + ":")
                     ELSE line ("        negq %rax"); IF size = 8 THEN overflow_fail ("integral overflow in monadic -") FI FI;
                     fit_rax;
-                    IF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                    IF forwarded THEN rax_value := i ELIF dst /= "" THEN store_sized ("%rax", size, dst) FI
               END;
             PROC int_cmp = (STRING cc) VOID:
               IF s1 = 16 THEN   { 128 bits: the high words decide unless equal }
