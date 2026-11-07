@@ -32,7 +32,29 @@ one implementation" in a documented version step.
 ## Conversions
 
 Widening, `ENTIER`, `ROUND` (half away from zero, D26), denotations and `whole`, `fixed`, `float` are
-correctly rounded; the text conversions are the `NUMTEXT` module, shared by the engines.
+correctly rounded. The text conversions are the `NUMTEXT` module, shared by the engines, over the exact
+natural numbers of `BIGNUM` (`rt/core/bignum.a68`, 15-bit limbs so that the module compiles with a 32-bit
+`INT` at stage 0): a real becomes its exact decimal expansion (significand times a power of two or of
+five) before the Report's `fixed` and `float` round it to the requested digits, half away from zero on
+the exact digits; a denotation becomes the correctly rounded value of its format (`real_of_text_fmt`
+with the format's significand bits and smallest normal exponent: a scaled integer quotient, ties to
+even, subnormals with fewer bits), the host's LONG REAL for the `LONG` sizes. The reference engine
+converts every real denotation this way; the C backend hands the decimal text to the C compiler, which
+rounds correctly; the native backend emits the bit pattern it computes itself (`real_bits_text`), since
+the assembler's conversion of a decimal text is not always correctly rounded. Infinities and NaNs print
+as the Report's stars, and binary transput writes and reads their IEEE images. The stage-0 reference
+engine, hosted in binary64, still converts `LONG` denotations in binary64 (manifest §12).
+
+## The reference engine's arithmetic
+
+The stage-1 reference engine is compiled by PA/68, whose `LONG REAL` is the x87 format: computing a
+`REAL` operation in the host's widest real and rounding the result to binary64 would round twice, and
+64 significand bits are too few for that to be innocuous. The engine therefore computes every operation
+and function of the non-`LONG` sizes in binary64 (`TREAL` of the platform module: `r_add`, `r_fun`, …
+in `interp.a68`) and only the `LONG` sizes in the host's LONG REAL; the platform module supplies the
+functions of each format (`treal_exp`, `long_pow`, `long_arctan2`, …), the C library's through ga68's C
+interface at stage 0 and PA/68's own standard functions from stage 1. The compiled engines compute each
+format directly, so the three agree bit for bit (`make check-fp`).
 
 ## Exceptions
 
@@ -50,5 +72,10 @@ these are identities. Integral overflow is the separate `overflow` check (D27).
 ## Validation
 
 `tests/run/realexc.a68` (the failure), `realieee.a68` (`--check=no-real`) and `realpragmat.a68` (the
-pragmat) run on all engines; the bitwise determinism suite of Foundation §10.9 is `make check-fp`
-(slice D4 of `plan/d_design.md`).
+pragmat) run on all engines. The bitwise determinism suite of Foundation §10.9 is `make check-fp`:
+`tests/fp/binary64.a68`, `binary32.a68`, `extended.a68` and `conversions.a68` apply arithmetic, the
+elementary functions, powers, widening, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, denotations and the text
+conversions to pseudo-random and adversarial operands and fold the bits of every result (obtained
+through binary transput into `BITS`) into a hash per group; the goldens come from the C backend and
+the native backend and the reference engine must reproduce them, the stage-0 reference engine without
+the extended format.

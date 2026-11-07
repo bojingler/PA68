@@ -1,0 +1,31 @@
+COMMENT the floating-point determinism suite (Foundation 10.9, plan/d_design.md D4): binary64 arithmetic, elementary
+  functions and powers over pseudo-random and adversarial operands; the bits of every result enter a hash and a
+  sample is printed, so the engines must agree bit for bit; infinities propagate (--check=no-real) COMMENT
+BEGIN
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;
+  INT hash := 7, count := 0;
+  PROC fold = (REAL x) VOID: BEGIN hash := (hash * 131 + ABS bits_of (x) MOD 1000003) MOD 1000000007; count +:= 1 END;
+  PROC report = (STRING what) VOID: BEGIN print ((what, count, hash, new_line)); hash := 7; count := 0 END;
+  INT seed := 12345;
+  PROC next = REAL: BEGIN seed := (seed * 1103515245 + 12345) MOD 2147483648; seed / 2147483648.0 END;   { in [0, 1) }
+  PROC spread = REAL: BEGIN REAL u = next, v = next; (u - 0.5) * 2.0 * 10.0 ** (ENTIER (v * 40.0) - 20) END;   { magnitudes 1e-20 .. 1e20 }
+  [] REAL special = (0.0, -0.0, 1.0, -1.0, 0.5, 2.0, 3.0, 0.1, 1.0 / 3.0, pi, max_real, -max_real, small_real, 1.0e-310, 2.0 ** 52, 2.0 ** 53 + 1.0, 1.0e300, 0.7);
+  PROC pair = (REAL a, b) VOID: BEGIN fold (a + b); fold (a - b); fold (a * b); (b /= 0.0 | fold (a / b)) END;
+  FOR i TO 400 DO pair (spread, spread) OD;
+  FOR i TO UPB special DO FOR j TO UPB special DO pair (special[i], special[j]) OD OD;
+  report ("arithmetic");
+  PROC unary = (REAL x) VOID:
+    BEGIN fold (ABS x); fold (-x);
+          (x >= 0.0 | fold (sqrt (x))); (ABS x < 700.0 | fold (exp (x))); (x > 0.0 | fold (ln (x)));
+          IF ABS x < 1.0e6 THEN fold (sin (x)); fold (cos (x)); fold (tan (x)) FI;
+          fold (arctan (x)); (ABS x <= 1.0 | fold (arcsin (x)); fold (arccos (x)))
+    END;
+  seed := 777; FOR i TO 400 DO unary (spread) OD; FOR i TO UPB special DO unary (special[i]) OD;
+  report ("functions");
+  seed := 4242;
+  FOR i TO 200 DO REAL x = spread; INT n = ENTIER (next * 20.0) - 10; fold (x ** n); (x > 0.0 | fold (x ** next)) OD;
+  report ("powers");
+  seed := 99;
+  FOR i TO 5 DO REAL x = spread; print ((bits_of (x), " ", bits_of (sqrt (ABS x)), " ", bits_of (exp (x / 1.0e19)), new_line)) OD
+END

@@ -618,9 +618,9 @@ DEF
               ELIF k = mk_real THEN
                 STRING l = const_label; ro (l + ":");
                 IF size = 16 THEN ro ("        .tfloat " + real_literal (symbols[a])); line ("        fldt " + l + "(%rip)"); line ("        fstpt " + val (i))
-                ELIF size = 4 THEN ro ("        .float " + real_literal (symbols[a])); line ("        movl " + l + "(%rip), %eax"); line ("        movl %eax, " + val (i))
-                ELIF eff_of (m) = -2 OR eff_of (m) = -3 THEN ro ("        .double " + real_literal (symbols[a])); line ("        movsd " + l + "(%rip), %xmm0"); round_fmt_xmm0 (eff_of (m), node OF in); line ("        movsd %xmm0, " + val (i))
-                ELSE ro ("        .double " + real_literal (symbols[a])); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, " + val (i))
+                ELIF size = 4 THEN ro ("        .long " + real_bits_text (real_of_text_fmt (symbols[a], 24, -126), 24, -126, 8)); line ("        movl " + l + "(%rip), %eax"); line ("        movl %eax, " + val (i))
+                ELIF eff_of (m) = -2 OR eff_of (m) = -3 THEN ro ("        .quad " + real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11)); line ("        movsd " + l + "(%rip), %xmm0"); round_fmt_xmm0 (eff_of (m), node OF in); line ("        movsd %xmm0, " + val (i))
+                ELSE ro ("        .quad " + real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11)); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, " + val (i))   { the correctly rounded binary64 pattern, not the assembler's conversion (doc/floating.md) }
                 FI
               ELIF k = mk_bool THEN line ("        movb $" + (a = 1 | "1" | "0") + ", " + val (i))
               ELIF k = mk_char THEN STRING sy = symbols[a]; line ("        movl $" + w ((UPB sy >= LWB sy | ABS sy[LWB sy] | 0)) + ", " + val (i))

@@ -1,0 +1,41 @@
+COMMENT the floating-point determinism suite (Foundation 10.9): conversions are correctly rounded and identical in every
+  engine: widening, ENTIER, ROUND, LENG and SHORTEN between the formats, denotations, and the texts of whole, fixed and
+  float COMMENT
+BEGIN
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;
+  PROC short_bits_of = (SHORT REAL x) SHORT BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); SHORT BITS b; get_bin (scratch, b); b END;
+  INT hash := 7, count := 0;
+  PROC fold_bits = (BITS b) VOID: BEGIN hash := (hash * 131 + ABS b MOD 1000003) MOD 1000000007; count +:= 1 END;
+  PROC fold_int = (INT i) VOID: BEGIN hash := (hash * 131 + ABS i MOD 1000003) MOD 1000000007; count +:= 1 END;
+  PROC fold_text = (STRING s) VOID: BEGIN FOR k TO UPB s DO hash := (hash * 131 + ABS s[k]) MOD 1000000007 OD; count +:= 1 END;
+  PROC report = (STRING what) VOID: BEGIN print ((what, count, hash, new_line)); hash := 7; count := 0 END;
+  INT seed := 2718;
+  PROC next = REAL: BEGIN seed := (seed * 1103515245 + 12345) MOD 2147483648; seed / 2147483648.0 END;
+  PROC spread = REAL: BEGIN REAL u = next, v = next; (u - 0.5) * 2.0 * 10.0 ** (ENTIER (v * 30.0) - 12) END;
+  { widening of integers near the binary64 precision and back }
+  FOR i TO 300 DO
+    INT k = ENTIER (next * 2147483647.0) * 4096 + ENTIER (next * 4096.0);
+    REAL w = k; fold_bits (bits_of (w)); fold_int (ENTIER w); fold_int (ROUND (w + 0.5)); fold_int (ROUND (- w - 0.5))
+  OD;
+  report ("widening");
+  { ENTIER and ROUND on fractions, halves and negative values }
+  FOR i TO 300 DO REAL x = spread; (ABS x < 1.0e15 | fold_int (ENTIER x); fold_int (ROUND x)) OD;
+  [] REAL halves = (0.5, 1.5, 2.5, -0.5, -1.5, -2.5, 3.5, -3.5, 0.49999999999999994, 4503599627370496.5);
+  FOR i TO UPB halves DO fold_int (ROUND halves[i]); fold_int (ENTIER halves[i]) OD;
+  report ("entier round");
+  { between the formats }
+  FOR i TO 300 DO REAL x = spread; fold_bits (bits_of (SHORTEN LENG x)); fold_bits (LENG short_bits_of (SHORTEN x)); fold_bits (bits_of (LENG SHORTEN x)) OD;
+  report ("leng shorten");
+  { denotations, including subnormals and long digit strings }
+  [] REAL denotations = (0.1, 0.2, 0.3, 1.0e-310, 4.9e-324, 2.2250738585072014e-308, 1.7976931348623157e308, 123456789012345678901234567890.0,
+                         0.1234567890123456789, 9007199254740993.0, 1.0e23, 8.98846567431158e307, 3.141592653589793238462643383279);
+  FOR i TO UPB denotations DO fold_bits (bits_of (denotations[i])) OD;
+  report ("denotations");
+  { the texts }
+  seed := 1;
+  FOR i TO 200 DO REAL x = spread; fold_text (float (x, 24, 16, 3)); fold_text (fixed (x, 30, 12)); (ABS x < 1.0e15 | fold_text (whole (ROUND x, 0))) OD;
+  FOR i TO UPB denotations DO fold_text (float (denotations[i], 24, 16, 3)) OD;
+  report ("texts");
+  print ((float (0.1, 24, 16, 3), " ", fixed (1.0 / 3.0, 20, 17), " ", float (1.0e-310, 24, 16, 3), new_line))
+END

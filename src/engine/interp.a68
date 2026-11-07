@@ -1,3 +1,4 @@
+PR real exceptions ieee PR
 COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed IR with explicit
   coercions, names and rows, dynamic scope checks, logical tasks as explicit activation
   stacks (no host recursion between calls, so tasks can be switched at any instruction) and a
@@ -244,7 +245,7 @@ DEF
               INT k = kind (m);
               BOOL wide_const = m > 0 AND (k = mk_int OR k = mk_bits) AND size OF modes[canonical (t, m)] > 0;
               set_reg (act, pc, fit (m,
-                (k = mk_int | (a > 0 | (wide_const | Value (wide_of_text (symbols[a])) | Value (int_of_text (symbols[a]))) | Value (LENG c)) |: k = mk_real | Value (real_of_text (symbols[a]))
+                (k = mk_int | (a > 0 | (wide_const | Value (wide_of_text (symbols[a])) | Value (int_of_text (symbols[a]))) | Value (LENG c)) |: k = mk_real | Value (real_denotation (symbols[a], m))
                  |: k = mk_bool | Value (a = 1) |: k = mk_char | Value (char_of_text (symbols[a]))
                  |: k = mk_bits | (wide_const | Value (wide_of_text (symbols[a])) | Value (bits_of_text (symbols[a])))
                  |: k = mk_row | Value (string_value (symbols[a], char_mode, 0))
@@ -857,7 +858,6 @@ DEF
     # ---- the numeric ladder (manifest 2, D29): values of the shorter sizes are kept in the host's words and
          narrowed after every operation; a narrowing that changes the value is an overflow for the check ---- #
     BOOL narrowed := FALSE, real_overflowed := FALSE;
-    LONG REAL real_infinity = BEGIN LONG REAL big := LONG 1.0; WHILE big * LONG 2.0 > big DO big := big * LONG 2.0 OD; big * LONG 2.0 END;   # of the host's LONG REAL #
     PROC eff_size = (INT size) INT: (size = 100 | 0 | size);   # ga68's WORD is the 64-bit machine word #
     PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
     { a 64-bit result on a wider host wraps to 64 bits (on a 64-bit host the tests never hold) }
@@ -873,6 +873,12 @@ DEF
            IF r /= v THEN narrowed := TRUE FI; r
       FI;
     PROC mask_bits = (LONG BITS b, INT bits) LONG BITS: (bits >= host_bits | b | b AND BIN (two_to (bits) - LENG 1));
+    # a real denotation is the correctly rounded value of its mode's format (manifest 9) #
+    PROC real_denotation = (STRING s, INT m) LONG REAL:
+      BEGIN INT raw = (m < 1 | 0 | size OF modes[canonical (t, m)]); INT size = (raw = 100 | 0 | raw);
+            (size = -1 | real_of_text_fmt (s, 24, -126) |: size = -2 | real_of_text_fmt (s, 4, -6) |: size = -3 | real_of_text_fmt (s, 2, 0)
+             |: size = 0 | real_of_text_fmt (s, 53, -1022) | real_of_text (s))
+      END;
     PROC scale2 = (LONG REAL v, INT k) LONG REAL:   # v * 2^k, exact #
       BEGIN LONG REAL r := v; IF k >= 0 THEN TO k DO r := r * LONG 2.0 OD ELSE TO -k DO r := r / LONG 2.0 OD FI; r END;
     # round to a format of sig significand bits (the implicit bit counted), smallest normal exponent emin and
@@ -943,6 +949,7 @@ DEF
       END;
     PROC hole = (REF Task task, REF Act act, INT pc, INT sym, REF [] Value args, INT m, INT node) VOID:
       BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | ""); INT psize = size_of_hole (sym);
+            BOOL lr = long_hole (m);   # a LONG result computes in the host's LONG REAL, the other sizes in binary64 #
             INT na = UPB args; Value a1 = (na >= 1 | args[1] | Value (undefined)); Value a2 = (na >= 2 | args[2] | Value (undefined));
             BOOL undefined_arg := FALSE;
             FOR i TO na DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
@@ -1002,7 +1009,7 @@ DEF
                  ELIF name = "int times" THEN r := mul_checked (int_of (a1), int_of (a2))
                  ELIF name = "int over" THEN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE ELSE r := over_wrapped (int_of (a1), int_of (a2)) FI
                  ELIF name = "int mod" THEN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := mod_wrapped (int_of (a1), int_of (a2)) FI
-                 ELIF name = "int div" THEN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := real_of (a1) / real_of (a2) FI
+                 ELIF name = "int div" THEN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
                  ELIF name = "int pow" THEN
                    IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
                    ELSE LONG INT p := LENG 1; TO SHORTEN int_of (a2) DO p := mul_checked (p, int_of (a1)) OD; r := p FI
@@ -1026,13 +1033,13 @@ DEF
                         FI
                    FI
                  # real #
-                 ELIF name = "real plus" OR name = "int real plus" OR name = "real int plus" THEN r := real_of (a1) + real_of (a2)
-                 ELIF name = "real minus" OR name = "int real minus" OR name = "real int minus" THEN r := real_of (a1) - real_of (a2)
-                 ELIF name = "real times" OR name = "int real times" OR name = "real int times" THEN r := real_of (a1) * real_of (a2)
+                 ELIF name = "real plus" OR name = "int real plus" OR name = "real int plus" THEN r := r_add (lr, real_of (a1), real_of (a2))
+                 ELIF name = "real minus" OR name = "int real minus" OR name = "real int minus" THEN r := r_sub (lr, real_of (a1), real_of (a2))
+                 ELIF name = "real times" OR name = "int real times" OR name = "real int times" THEN r := r_mul (lr, real_of (a1), real_of (a2))
                  ELIF name = "real div" OR name = "int real div" OR name = "real int div" THEN
-                   IF check_real AND real_of (a2) = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := real_of (a1) / real_of (a2) FI
-                 ELIF name = "real pow" THEN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q *:= real_of (a1) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q *:= real_of (a1) OD; r := LONG 1.0 / q FI
-                 ELIF name = "real pow real" THEN r := long_exp (real_of (a2) * long_ln (real_of (a1)))
+                   IF check_real AND real_of (a2) = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
+                 ELIF name = "real pow" THEN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q := r_mul (lr, q, real_of (a1)) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q := r_mul (lr, q, real_of (a1)) OD; r := r_div (lr, LONG 1.0, q) FI
+                 ELIF name = "real pow real" THEN r := r_pow (lr, real_of (a1), real_of (a2))
                  ELIF name = "real eq" OR name = "int real eq" OR name = "real int eq" THEN r := real_of (a1) = real_of (a2)
                  ELIF name = "real ne" OR name = "int real ne" OR name = "real int ne" THEN r := real_of (a1) /= real_of (a2)
                  ELIF name = "real lt" OR name = "int real lt" OR name = "real int lt" THEN r := real_of (a1) < real_of (a2)
@@ -1051,7 +1058,7 @@ DEF
                    ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); STRING opn = (UPB name >= 8 | name[UPB name - 5 : UPB name] | "");
                         INT rm = child (t, canonical (t, m), 1);   # the referent's size rounds the stored value #
                         IF opn = "divab" AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
-                        ELSE LONG REAL res = (opn = "plusab" | x + y |: opn = "inusab" | x - y |: opn = "imesab" | x * y | x / y);
+                        ELSE BOOL lm = long_hole (rm); LONG REAL res = (opn = "plusab" | r_add (lm, x, y) |: opn = "inusab" | r_sub (lm, x, y) |: opn = "imesab" | r_mul (lm, x, y) | r_div (lm, x, y));
                              IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
                              ELSE v OF cell := fit (rm, res) FI
                         FI;
@@ -1110,14 +1117,14 @@ DEF
                    r := b
                  # complex #
                  ELIF name = "compl plus" OR name = "compl real plus" OR name = "real compl plus" OR name = "compl int plus" OR name = "int compl plus" THEN
-                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, ar + br, ai + bi)
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_add (lr, ar, br), r_add (lr, ai, bi))
                  ELIF name = "compl minus" OR name = "compl real minus" OR name = "real compl minus" OR name = "compl int minus" OR name = "int compl minus" THEN
-                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, ar - br, ai - bi)
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, ar, br), r_sub (lr, ai, bi))
                  ELIF name = "compl times" OR name = "compl real times" OR name = "real compl times" OR name = "compl int times" OR name = "int compl times" THEN
-                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, ar * br - ai * bi, ar * bi + ai * br)
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), r_add (lr, r_mul (lr, ar, bi), r_mul (lr, ai, br)))
                  ELIF name = "compl div" OR name = "compl real div" OR name = "real compl div" OR name = "compl int div" OR name = "int compl div" THEN
-                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = br * br + bi * bi;
-                   IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := mk_compl (act, (ar * br + ai * bi) / d, (ai * br - ar * bi) / d) FI
+                   LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = r_add (lr, r_mul (lr, br, br), r_mul (lr, bi, bi));
+                   IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := mk_compl (act, r_div (lr, r_add (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), d), r_div (lr, r_sub (lr, r_mul (lr, ai, br), r_mul (lr, ar, bi)), d)) FI
                  ELIF name = "compl eq" OR name = "compl real eq" OR name = "real compl eq" OR name = "compl int eq" OR name = "int compl eq" THEN
                    LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar = br AND ai = bi
                  ELIF name = "compl ne" OR name = "compl real ne" OR name = "real compl ne" OR name = "compl int ne" OR name = "int compl ne" THEN
@@ -1125,15 +1132,15 @@ DEF
                  ELIF name = "compl neg" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, -ar, -ai)
                  ELIF name = "compl id" THEN r := a1
                  ELIF name = "compl conj" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai)
-                 ELIF name = "compl abs" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := long_sqrt (ar * ar + ai * ai)
-                 ELIF name = "compl arg" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := (ar = LONG 0.0 AND ai = LONG 0.0 | LONG 0.0 | arctan2 (ai, ar))
+                 ELIF name = "compl abs" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, "sqrt", r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai)))
+                 ELIF name = "compl arg" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := (ar = LONG 0.0 AND ai = LONG 0.0 | LONG 0.0 | arctan2 (lr, ai, ar))
                  ELIF name = "compl re" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar
                  ELIF name = "compl im" THEN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ai
                  ELIF name = "compl i" THEN r := mk_compl (act, real_of (a1), real_of (a2))
                  ELIF name = "compl pow" THEN
                    LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
-                   TO SHORTEN ABS int_of (a2) DO LONG REAL nr = xr * ar - xi * ai; xi := xr * ai + xi * ar; xr := nr OD;
-                   IF int_of (a2) < LENG 0 THEN LONG REAL d = xr * xr + xi * xi; r := mk_compl (act, xr / d, -xi / d) ELSE r := mk_compl (act, xr, xi) FI
+                   TO SHORTEN ABS int_of (a2) DO LONG REAL nr = r_sub (lr, r_mul (lr, xr, ar), r_mul (lr, xi, ai)); xi := r_add (lr, r_mul (lr, xr, ai), r_mul (lr, xi, ar)); xr := nr OD;
+                   IF int_of (a2) < LENG 0 THEN LONG REAL d = r_add (lr, r_mul (lr, xr, xr), r_mul (lr, xi, xi)); r := mk_compl (act, r_div (lr, xr, d), r_div (lr, -xi, d)) ELSE r := mk_compl (act, xr, xi) FI
                  ELIF name = "compl parts" THEN
                    LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); [1 : 2] INT b; b[1] := 1; b[2] := 2;
                    REF RowVal row = new_row (1, b, real_mode, current_env (act)); v OF (cells OF row)[1] := ar; v OF (cells OF row)[2] := ai; r := row
@@ -1144,20 +1151,20 @@ DEF
                    IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                    ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
                         STRING opn = name[UPB name - 5 : UPB name];
-                        IF opn = "plusab" THEN v OF cell := mk_compl (act, ar + br, ai + bi)
-                        ELIF opn = "inusab" THEN v OF cell := mk_compl (act, ar - br, ai - bi)
-                        ELIF opn = "imesab" THEN v OF cell := mk_compl (act, ar * br - ai * bi, ar * bi + ai * br)
-                        ELSE LONG REAL d = br * br + bi * bi; IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk_compl (act, (ar * br + ai * bi) / d, (ai * br - ar * bi) / d) FI
+                        BOOL lc = long_hole (child (t, canonical (t, m), 1));
+                        IF opn = "plusab" THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
+                        ELIF opn = "inusab" THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
+                        ELIF opn = "imesab" THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
+                        ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk_compl (act, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
                         FI;
                         r := a1
                    FI
                  # mathematical #
-                 ELIF name = "sqrt" THEN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := long_sqrt (real_of (a1)) FI
-                 ELIF name = "exp" THEN r := long_exp (real_of (a1))
-                 ELIF name = "ln" OR name = "log" THEN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := (name = "ln" | long_ln (real_of (a1)) | long_ln (real_of (a1)) / long_ln (LONG 10.0)) FI
-                 ELIF name = "cos" THEN r := long_cos (real_of (a1)) ELIF name = "sin" THEN r := long_sin (real_of (a1)) ELIF name = "tan" THEN r := long_tan (real_of (a1))
-                 ELIF name = "arccos" THEN r := long_arccos (real_of (a1)) ELIF name = "arcsin" THEN r := long_arcsin (real_of (a1)) ELIF name = "arctan" THEN r := long_arctan (real_of (a1))
-                 ELIF name = "pi" THEN r := long_pi
+                 ELIF name = "sqrt" THEN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, "sqrt", real_of (a1)) FI
+                 ELIF name = "exp" THEN r := r_fun (lr, "exp", real_of (a1))
+                 ELIF name = "ln" OR name = "log" THEN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, name, real_of (a1)) FI
+                 ELIF name = "cos" OR name = "sin" OR name = "tan" OR name = "arccos" OR name = "arcsin" OR name = "arctan" THEN r := r_fun (lr, name, real_of (a1))
+                 ELIF name = "pi" THEN r := (psize > 0 | long_pi |: psize = 0 | LONG 3.141592653589793115997963468544185161590576171875 | long_of_treal (treal_of (long_pi)))   # binary64 pi exactly; the host's for the LONG sizes #
                  ELIF name = "random" THEN r := next_random
                  # environment enquiries #
                  ELIF name = "max int" THEN
@@ -1165,10 +1172,10 @@ DEF
                  ELIF name = "min int" THEN
                    r := (psize < 0 | Value (-two_to (width_of_size (psize) - 1)) |: psize > 0 | Value (wide_shl (wide_of_long (LENG 1), wide_bits - 1)) | Value (-max_long - LENG 1))
                  ELIF name = "max real" OR name = "min real" THEN
-                   LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 | long_max_real);
+                   LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
                    r := (name = "max real" | mx | -mx)
                  ELIF name = "small real" THEN
-                   r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 | long_small_real)
+                   r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 |: psize = 0 | LONG 2.220446049250313080847263336181640625e-16 | long_small_real)
                  ELIF name = "int width" THEN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | int_width)
                  ELIF name = "real width" THEN r := LENG (psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | real_width)
                  ELIF name = "exp width" THEN r := LENG (psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | exp_width)
@@ -1181,7 +1188,7 @@ DEF
                  ELIF name = "replacement char" THEN r := REPR 65533
                  ELIF name = "max bits" THEN r := NOT LENG 2r0
                  ELIF name = "infinity" OR name = "minus infinity" THEN   # the largest value of the size (the short formats have no infinities) #
-                   LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 | long_max_real);
+                   LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
                    r := (name = "infinity" | mx | -mx)
                  ELIF name = "stand in" OR name = "stand out" OR name = "stand back" THEN r := nil_cell
                  # conversions #
@@ -1307,20 +1314,36 @@ DEF
                    Value fitted = fit (m, r);
                    IF real_overflowed THEN real_overflowed := FALSE; IF check_real THEN fail (task, "real exception", node, "real overflow in a short real") ELSE narrowed := FALSE; set_reg (act, pc, fitted) FI
                    ELIF check_real AND NOT finite_real (fitted) THEN fail (task, "real exception", node, (nan_real (fitted) | "invalid real operation" | "real overflow"))
-                   ELIF narrowed AND check_overflow THEN narrowed := FALSE; fail (task, "integral overflow", node, "the result of " + name + " does not fit its size")
+                   ELIF narrowed AND check_overflow AND NOT bits_abs (name) THEN narrowed := FALSE; fail (task, "integral overflow", node, "the result of " + name + " does not fit its size")
                    ELSE narrowed := FALSE; set_reg (act, pc, fitted)
                    FI
                  FI
             FI
       END;
     PROC unwrapped = (Value v) Value: CASE v IN (REF United un): v OF payload OF un OUT v ESAC;
+    PROC bits_abs = (STRING name) BOOL: (UPB name >= 8 | name[UPB name - 7 : UPB name] = "bits abs" | FALSE);   # ABS of bits may be negative (README, D27): no overflow failure #
     PROC finite_real = (Value v) BOOL: CASE v IN (LONG REAL x): x - x = LONG 0.0 OUT TRUE ESAC;   # infinities and NaNs fail it (manifest 9: trap) #
     PROC nan_real = (Value v) BOOL: CASE v IN (LONG REAL x): x /= x OUT FALSE ESAC;
     # is a NUMBER's constituent one of the LONG sizes #
     PROC long_number = (Value v) BOOL:
       CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical (t, mode OF un)]) > 0) OUT FALSE ESAC;
-    PROC arctan2 = (LONG REAL y, LONG REAL x) LONG REAL:
-      IF x > LONG 0.0 THEN long_arctan (y / x) ELIF x < LONG 0.0 THEN (y >= LONG 0.0 | long_arctan (y / x) + long_pi | long_arctan (y / x) - long_pi) ELSE (y > LONG 0.0 | long_pi / LONG 2.0 | -long_pi / LONG 2.0) FI;
+    # the arithmetic of the non-LONG real sizes is binary64 (TREAL) exactly and the LONG sizes the host's LONG REAL, so that no
+      result is rounded twice (manifest 9); the functions are the platform's, the compiled engines' implementations #
+    PROC long_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical (t, m)]) > 0 | FALSE);
+    PROC r_add = (BOOL long, LONG REAL x, y) LONG REAL: (long | x + y | long_of_treal (treal_of (x) + treal_of (y)));
+    PROC r_sub = (BOOL long, LONG REAL x, y) LONG REAL: (long | x - y | long_of_treal (treal_of (x) - treal_of (y)));
+    PROC r_mul = (BOOL long, LONG REAL x, y) LONG REAL: (long | x * y | long_of_treal (treal_of (x) * treal_of (y)));
+    PROC r_div = (BOOL long, LONG REAL x, y) LONG REAL: (long | x / y | long_of_treal (treal_of (x) / treal_of (y)));
+    PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL: (long | long_pow (x, y) | long_of_treal (treal_pow (treal_of (x), treal_of (y))));
+    PROC r_fun = (BOOL long, STRING f, LONG REAL x) LONG REAL:
+      IF long THEN
+        (f = "sqrt" | long_sqrt (x) |: f = "exp" | long_exp (x) |: f = "ln" | long_ln (x) |: f = "log" | long_log10 (x) |: f = "cos" | long_cos (x) |: f = "sin" | long_sin (x)
+         |: f = "tan" | long_tan (x) |: f = "arccos" | long_arccos (x) |: f = "arcsin" | long_arcsin (x) | long_arctan (x))
+      ELSE TREAL v = treal_of (x);
+           long_of_treal ((f = "sqrt" | treal_sqrt (v) |: f = "exp" | treal_exp (v) |: f = "ln" | treal_ln (v) |: f = "log" | treal_log10 (v) |: f = "cos" | treal_cos (v) |: f = "sin" | treal_sin (v)
+                           |: f = "tan" | treal_tan (v) |: f = "arccos" | treal_arccos (v) |: f = "arcsin" | treal_arcsin (v) | treal_arctan (v)))
+      FI;
+    PROC arctan2 = (BOOL long, LONG REAL y, LONG REAL x) LONG REAL: (long | long_arctan2 (y, x) | long_of_treal (treal_arctan2 (treal_of (y), treal_of (x))));
     LONG REAL random_state := LONG 0.5;
     PROC next_random = LONG REAL: BEGIN random_state := (random_state * LONG 9821.0 + LONG 0.211327); random_state := random_state - ENTIER random_state; random_state END;
 

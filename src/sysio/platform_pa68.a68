@@ -10,5 +10,14 @@ DEF
   PUB PROC long_of_treal = (TREAL x) LONG REAL: LENG x;   { binary64 widened to the widest real }
   PUB PROC treal_of_int = (INT i) TREAL: i;
   PUB PROC treal_entier = (TREAL x) INT: ENTIER x;
+  { the standard functions of each format (doc/floating.md): the compiled engines' one implementation per format }
+  PUB PROC long_pow = (LONG REAL a, b) LONG REAL: a ** b;
+  PUB PROC long_arctan2 = (LONG REAL y, x) LONG REAL: ARG (x I y);
+  PUB PROC long_log10 = (LONG REAL x) LONG REAL: long_log (x);
+  PUB PROC treal_sqrt = (TREAL x) TREAL: sqrt (x), treal_exp = (TREAL x) TREAL: exp (x), treal_ln = (TREAL x) TREAL: ln (x),
+           treal_log10 = (TREAL x) TREAL: log (x), treal_cos = (TREAL x) TREAL: cos (x), treal_sin = (TREAL x) TREAL: sin (x),
+           treal_tan = (TREAL x) TREAL: tan (x), treal_arccos = (TREAL x) TREAL: arccos (x), treal_arcsin = (TREAL x) TREAL: arcsin (x),
+           treal_arctan = (TREAL x) TREAL: arctan (x);
+  PUB PROC treal_pow = (TREAL a, b) TREAL: a ** b, treal_arctan2 = (TREAL y, x) TREAL: ARG (x I y);
   SKIP
 FED

@@ -1873,6 +1873,11 @@ DEF
     format), by exact scaling; the inverse below.  binary64 is (53, -1022, 11, FALSE), FP80 (64, -16382, 15, TRUE). #
   PROC pa68_real_image = (LONG REAL x, INT sig, INT emin, INT ebits, BOOL explicit) LONG BITS:
     IF x = LONG 0.0 THEN LENG 2r0
+    ELIF x /= x OR x - x /= LONG 0.0 THEN   # a NaN or an infinity: the exponent all ones, a NaN with the quiet bit, the x87 integer bit set #
+      INT mbits = (explicit | sig | sig - 1); LONG BITS ones = BIN (pa68_two_to_int (ebits) - LENG 1);
+      LONG INT quiet = (x /= x | pa68_two_to_int (mbits - (explicit | 2 | 1)) | LENG 0);
+      LONG INT mant = quiet + (explicit | pa68_two_to_int (mbits - 1) | LENG 0);
+      (BIN ((x < LONG 0.0 | LENG 1 | LENG 0)) SHL (ebits + mbits)) OR (ones SHL mbits) OR BIN mant
     ELSE INT mbits = (explicit | sig | sig - 1); INT bias = SHORTEN (pa68_two_to_int (ebits - 1) - LENG 1);
          LONG REAL y := ABS x; INT e := 0;
          WHILE y >= LONG 2.0 DO y /:= LONG 2.0; e +:= 1 OD;
@@ -1890,8 +1895,12 @@ DEF
           LONG BITS mmask = BIN (pa68_two_to_int (mbits) - LENG 1), emask = BIN (pa68_two_to_int (ebits) - LENG 1);
           LONG INT m = ABS (b AND mmask); INT e = SHORTEN ABS ((b SHR mbits) AND emask);
           BOOL neg = ABS ((b SHR (ebits + mbits)) AND LENG 2r1) = LENG 1; LONG REAL mr = m;
-          LONG REAL v = (e = 0 | mr * pa68_two_to (emin - (explicit | mbits - 1 | mbits))
-                         |: explicit | mr * pa68_two_to (e - bias - mbits + 1) | (LONG 1.0 + mr * pa68_two_to (-mbits)) * pa68_two_to (e - bias));
+          LONG REAL v = IF e = SHORTEN ABS emask THEN   # the exponent all ones: an infinity, or a NaN when a fraction bit is set #
+                          LONG REAL inf = pa68_two_to (16384); LONG INT frac = (explicit | m MOD pa68_two_to_int (mbits - 1) | m);
+                          (frac /= LENG 0 | inf - inf | inf)
+                        ELSE (e = 0 | mr * pa68_two_to (emin - (explicit | mbits - 1 | mbits))
+                              |: explicit | mr * pa68_two_to (e - bias - mbits + 1) | (LONG 1.0 + mr * pa68_two_to (-mbits)) * pa68_two_to (e - bias))
+                        FI;
           (neg | -v | v)
     END;
   PROC pa68_real_bits = (LONG REAL x) LONG BITS: pa68_real_image (x, 53, -1022, 11, FALSE);

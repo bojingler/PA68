@@ -1,0 +1,163 @@
+COMMENT BIGNUM - natural numbers of any size for the exact conversions between texts and reals (NUMTEXT,
+  manifest 9: correctly rounded conversions; plan/d_design.md D4).  A Big holds its limbs least significant
+  first in 15-bit pieces, so that every intermediate of the limb arithmetic fits a 32-bit INT: the module is
+  compiled by ga68 (INT 32 bits) at stage 0 and by PA/68 later.  Values are immutable except where a routine
+  says it updates its argument. COMMENT
+
+MODULE BIGNUM =
+DEF
+
+  PUB INT big_bits_per_limb = 15, big_base = 32768;
+  PUB MODE Big = STRUCT (INT n, REF [] INT limb);   { n limbs in use, limb[1 : n], no leading zero limb unless n = 1 }
+
+  PROC pow2 = (INT k) INT: BEGIN INT r := 1; TO k DO r := r * 2 OD; r END;
+  PROC fresh = (INT n) Big: BEGIN REF [] INT l = HEAP [1 : (n < 1 | 1 | n)] INT; FOR i TO UPB l DO l[i] := 0 OD; (1, l) END;
+  PROC trim = (Big a) Big:   { without leading zero limbs }
+    BEGIN INT k := n OF a; WHILE k > 1 AND (limb OF a)[k] = 0 DO k -:= 1 OD; (k, limb OF a) END;
+
+  PUB PROC big_zero = Big: fresh (1);
+  PUB PROC big_is_zero = (Big a) BOOL: n OF a = 1 AND (limb OF a)[1] = 0;
+
+  PUB PROC big_of_long = (LONG INT v) Big:   { v >= 0 }
+    BEGIN Big b = fresh (10); LONG INT r := v; INT k := 0;
+          WHILE r > LENG 0 DO k +:= 1; (limb OF b)[k] := SHORTEN (r MOD LENG big_base); r := r OVER LENG big_base OD;
+          trim (((k < 1 | 1 | k), limb OF b))
+    END;
+
+  PUB PROC big_add_small = (Big a, INT d) Big:   { a + d, 0 <= d < big_base }
+    BEGIN Big b = fresh (n OF a + 1); INT carry := d;
+          FOR i TO n OF a DO INT s = (limb OF a)[i] + carry; (limb OF b)[i] := s MOD big_base; carry := s OVER big_base OD;
+          (limb OF b)[n OF a + 1] := carry;
+          trim ((n OF a + 1, limb OF b))
+    END;
+
+  PUB PROC big_add = (Big a, Big b) Big:   { a + b }
+    BEGIN INT n = (n OF a > n OF b | n OF a | n OF b); Big c = fresh (n + 1); INT carry := 0;
+          FOR i TO n DO
+            INT s = (i <= n OF a | (limb OF a)[i] | 0) + (i <= n OF b | (limb OF b)[i] | 0) + carry;
+            (limb OF c)[i] := s MOD big_base; carry := s OVER big_base
+          OD;
+          (limb OF c)[n + 1] := carry;
+          trim ((n + 1, limb OF c))
+    END;
+
+  PUB PROC big_mul_small = (Big a, INT m) Big:   { a * m, 0 <= m < big_base }
+    BEGIN Big b = fresh (n OF a + 1); INT carry := 0;
+          FOR i TO n OF a DO INT p = (limb OF a)[i] * m + carry; (limb OF b)[i] := p MOD big_base; carry := p OVER big_base OD;
+          (limb OF b)[n OF a + 1] := carry;
+          trim ((n OF a + 1, limb OF b))
+    END;
+
+  PUB PROC big_mul_pow10 = (Big a, INT k) Big:   { a * 10^k, k >= 0, in steps of 10^4 }
+    BEGIN Big r := a; INT left := k;
+          WHILE left >= 4 DO r := big_mul_small (r, 10000); left -:= 4 OD;
+          TO left DO r := big_mul_small (r, 10) OD;
+          r
+    END;
+
+  PUB PROC big_mul_pow5 = (Big a, INT k) Big:   { a * 5^k, k >= 0, in steps of 5^6 }
+    BEGIN Big r := a; INT left := k;
+          WHILE left >= 6 DO r := big_mul_small (r, 15625); left -:= 6 OD;
+          TO left DO r := big_mul_small (r, 5) OD;
+          r
+    END;
+
+  PUB PROC big_shift_left = (Big a, INT bits) Big:   { a * 2^bits, bits >= 0 }
+    BEGIN INT whole = bits OVER big_bits_per_limb, part = bits MOD big_bits_per_limb;
+          Big b = fresh (n OF a + whole + 1);
+          INT carry := 0; INT mult = pow2 (part);
+          FOR i TO n OF a DO INT p = (limb OF a)[i] * mult + carry; (limb OF b)[i + whole] := p MOD big_base; carry := p OVER big_base OD;
+          (limb OF b)[n OF a + whole + 1] := carry;
+          trim ((n OF a + whole + 1, limb OF b))
+    END;
+
+  PUB PROC big_shift_right_one = (Big a) Big:   { a OVER 2 }
+    BEGIN Big b = fresh (n OF a); INT carry := 0;
+          FOR i FROM n OF a BY -1 TO 1 DO INT v = (limb OF a)[i] + carry * big_base; (limb OF b)[i] := v OVER 2; carry := v MOD 2 OD;
+          trim ((n OF a, limb OF b))
+    END;
+
+  PUB PROC big_div_small = (Big a, INT d, REF INT remainder) Big:   { a OVER d, 0 < d < big_base; the remainder aside }
+    BEGIN Big b = fresh (n OF a); INT r := 0;
+          FOR i FROM n OF a BY -1 TO 1 DO INT v = r * big_base + (limb OF a)[i]; (limb OF b)[i] := v OVER d; r := v MOD d OD;
+          remainder := r;
+          trim ((n OF a, limb OF b))
+    END;
+
+  PUB PROC big_compare = (Big a, Big b) INT:   { -1, 0, 1 }
+    IF n OF a /= n OF b THEN (n OF a < n OF b | -1 | 1)
+    ELSE INT c := 0;
+         FOR i FROM n OF a BY -1 TO 1 WHILE c = 0 DO INT x = (limb OF a)[i], y = (limb OF b)[i]; c := (x < y | -1 |: x > y | 1 | 0) OD;
+         c
+    FI;
+
+  PUB PROC big_sub = (Big a, Big b) Big:   { a - b, a >= b }
+    BEGIN Big c = fresh (n OF a); INT borrow := 0;
+          FOR i TO n OF a DO
+            INT d = (limb OF a)[i] - (i <= n OF b | (limb OF b)[i] | 0) - borrow;
+            IF d < 0 THEN (limb OF c)[i] := d + big_base; borrow := 1 ELSE (limb OF c)[i] := d; borrow := 0 FI
+          OD;
+          trim ((n OF a, limb OF c))
+    END;
+
+  PUB PROC big_bits = (Big a) INT:   { the number of significant bits, 0 for zero }
+    IF big_is_zero (a) THEN 0
+    ELSE INT top = (limb OF a)[n OF a]; INT k := 0; INT v := top; WHILE v > 0 DO v := v OVER 2; k +:= 1 OD;
+         (n OF a - 1) * big_bits_per_limb + k
+    FI;
+
+  PUB PROC big_bit = (Big a, INT i) BOOL:   { bit i, from 0 at the least significant end }
+    IF i < 0 OR i >= n OF a * big_bits_per_limb THEN FALSE
+    ELSE ODD ((limb OF a)[i OVER big_bits_per_limb + 1] OVER pow2 (i MOD big_bits_per_limb))
+    FI;
+
+  PUB PROC big_any_below = (Big a, INT i) BOOL:   { whether any bit below bit i is set }
+    BEGIN BOOL any := FALSE;
+          FOR k FROM 0 TO i - 1 WHILE NOT any DO any := big_bit (a, k) OD;
+          any
+    END;
+
+  PUB PROC big_shift_right = (Big a, INT bits) Big:   { a OVER 2^bits, bits >= 0 }
+    BEGIN INT whole = bits OVER big_bits_per_limb, part = bits MOD big_bits_per_limb;
+          IF whole >= n OF a THEN big_zero
+          ELSE Big b = fresh (n OF a - whole);
+               FOR i TO n OF a - whole DO (limb OF b)[i] := (limb OF a)[i + whole] OD;
+               Big c := trim ((n OF a - whole, limb OF b));
+               TO part DO c := big_shift_right_one (c) OD;
+               c
+          FI
+    END;
+
+  PUB PROC big_low_long = (Big a, INT bits) LONG INT:   { the low bits as an integer, bits <= 62 }
+    BEGIN LONG INT v := LENG 0;
+          FOR i FROM bits - 1 BY -1 TO 0 DO v := v * LENG 2 + (big_bit (a, i) | LENG 1 | LENG 0) OD;
+          v
+    END;
+
+  PUB PROC big_divmod = (Big a, Big b, REF Big remainder) Big:   { a OVER b and a MOD b, b > 0; quotient bits by shift and subtract }
+    BEGIN INT qbits = big_bits (a) - big_bits (b) + 1;
+          IF qbits <= 0 THEN remainder := a; big_zero
+          ELSE Big r := a; Big q := big_zero; Big d := big_shift_left (b, qbits - 1);
+               FOR i FROM qbits - 1 BY -1 TO 0 DO
+                 q := big_shift_left (q, 1);
+                 IF big_compare (r, d) >= 0 THEN r := big_sub (r, d); q := big_add_small (q, 1) FI;
+                 d := big_shift_right_one (d)
+               OD;
+               remainder := r; q
+          FI
+    END;
+
+  PUB PROC big_digits = (Big a) STRING:   { the decimal digits, "0" for zero }
+    IF big_is_zero (a) THEN "0"
+    ELSE Big v := a; STRING s := ""; INT rem;
+         WHILE NOT big_is_zero (v) DO
+           v := big_div_small (v, 10000, rem);
+           STRING chunk := ""; INT r := rem; TO 4 DO chunk := REPR (ABS "0" + r MOD 10) + chunk; r := r OVER 10 OD;
+           s := chunk + s
+         OD;
+         INT k := 1; WHILE k < UPB s AND s[k] = "0" DO k +:= 1 OD;
+         s[k : UPB s]
+    FI;
+
+  SKIP
+FED

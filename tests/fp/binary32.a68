@@ -1,0 +1,28 @@
+COMMENT the floating-point determinism suite (Foundation 10.9): binary32, computed in binary64 and rounded to the format;
+  the engines must agree bit for bit; infinities propagate (--check=no-real) COMMENT
+BEGIN
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (SHORT REAL x) SHORT BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); SHORT BITS b; get_bin (scratch, b); b END;
+  INT hash := 7, count := 0;
+  PROC fold = (SHORT REAL x) VOID: BEGIN hash := (hash * 131 + LENG ABS bits_of (x) MOD 1000003) MOD 1000000007; count +:= 1 END;
+  PROC report = (STRING what) VOID: BEGIN print ((what, count, hash, new_line)); hash := 7; count := 0 END;
+  INT seed := 2024;
+  PROC next = REAL: BEGIN seed := (seed * 1103515245 + 12345) MOD 2147483648; seed / 2147483648.0 END;
+  PROC spread = SHORT REAL: BEGIN REAL u = next, v = next; SHORTEN ((u - 0.5) * 2.0 * 10.0 ** (ENTIER (v * 20.0) - 10)) END;
+  [] SHORT REAL special = (SHORT 0.0, SHORT 1.0, - SHORT 1.0, SHORT 0.1, SHORT 3.0, short_max_real, - short_max_real, short_small_real, SHORT 1.0e-40, SHORT 16777216.0, SHORT 0.7);
+  PROC pair = (SHORT REAL a, b) VOID: BEGIN fold (a + b); fold (a - b); fold (a * b); (b /= SHORT 0.0 | fold (a / b)) END;
+  FOR i TO 400 DO pair (spread, spread) OD;
+  FOR i TO UPB special DO FOR j TO UPB special DO pair (special[i], special[j]) OD OD;
+  report ("arithmetic");
+  PROC unary = (SHORT REAL x) VOID:
+    BEGIN fold (ABS x); fold (-x);
+          (x >= SHORT 0.0 | fold (short_sqrt (x))); (ABS x < SHORT 80.0 | fold (short_exp (x))); (x > SHORT 0.0 | fold (short_ln (x)));
+          IF ABS x < SHORT 1.0e4 THEN fold (short_sin (x)); fold (short_cos (x)); fold (short_tan (x)) FI;
+          fold (short_arctan (x)); (ABS x <= SHORT 1.0 | fold (short_arcsin (x)); fold (short_arccos (x)))
+    END;
+  seed := 31; FOR i TO 400 DO unary (spread) OD; FOR i TO UPB special DO unary (special[i]) OD;
+  report ("functions");
+  seed := 5; FOR i TO 200 DO SHORT REAL x = spread; INT n = ENTIER (next * 10.0) - 5; fold (x ** n) OD;
+  report ("powers");
+  seed := 8; FOR i TO 5 DO SHORT REAL x = spread; print ((bits_of (x), " ", bits_of (short_sqrt (ABS x)), new_line)) OD
+END

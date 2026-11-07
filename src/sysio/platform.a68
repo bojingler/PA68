@@ -12,5 +12,17 @@ DEF
   PUB PROC long_of_treal = (TREAL x) LONG REAL: x;        { binary64 widened to the widest real }
   PUB PROC treal_of_int = (INT i) TREAL: LENG i;
   PUB PROC treal_entier = (TREAL x) INT: SHORTEN ENTIER x;
+  { the C library's functions through ga68's C interface: the one implementation per format (doc/floating.md); TREAL and LONG REAL
+    are both binary64 on this host }
+  PROC (LONG REAL, LONG REAL) LONG REAL c_pow = NEST C "pow", c_atan2 = NEST C "atan2";
+  PROC (LONG REAL) LONG REAL c_log10 = NEST C "log10";
+  PUB PROC long_pow = (LONG REAL a, b) LONG REAL: c_pow (a, b);
+  PUB PROC long_arctan2 = (LONG REAL y, x) LONG REAL: c_atan2 (y, x);
+  PUB PROC long_log10 = (LONG REAL x) LONG REAL: c_log10 (x);
+  PUB PROC treal_sqrt = (TREAL x) TREAL: long_sqrt (x), treal_exp = (TREAL x) TREAL: long_exp (x), treal_ln = (TREAL x) TREAL: long_ln (x),
+           treal_log10 = (TREAL x) TREAL: c_log10 (x), treal_cos = (TREAL x) TREAL: long_cos (x), treal_sin = (TREAL x) TREAL: long_sin (x),
+           treal_tan = (TREAL x) TREAL: long_tan (x), treal_arccos = (TREAL x) TREAL: long_arccos (x), treal_arcsin = (TREAL x) TREAL: long_arcsin (x),
+           treal_arctan = (TREAL x) TREAL: long_arctan (x);
+  PUB PROC treal_pow = (TREAL a, b) TREAL: c_pow (a, b), treal_arctan2 = (TREAL y, x) TREAL: c_atan2 (y, x);
   SKIP
 FED

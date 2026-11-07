@@ -28,7 +28,8 @@ for the test tools, a Rust toolchain for the system layer (`rt/sys`). Third-part
 ```
 contrib/download_prerequisites        # once; fetches and builds Algol 68 Genie, clones corpora
 make                                   # builds stage 0 into ../build (override with O=dir)
-make check                             # runs the test suites (house style, every phase, both engines)
+make check                             # runs the test suites (house style, every phase, the three engines, the collector, the
+                                       # floating-point determinism suite, the extension libraries)
 make stage1 check-fixpoint             # the compiler compiled by itself, compared with its own output
 ```
 

@@ -1,0 +1,28 @@
+COMMENT the floating-point determinism suite (Foundation 10.9): the x87 extended format; the stage-0 reference engine
+  computes LONG reals in its host's binary64 (manifest 12) and is not run on this program; infinities propagate COMMENT
+BEGIN
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (LONG REAL x) LONG BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); LONG BITS b; get_bin (scratch, b); b END;
+  INT hash := 7, count := 0;
+  PROC fold = (LONG REAL x) VOID: BEGIN hash := (hash * 131 + SHORTEN (ABS bits_of (x) MOD LENG 1000003)) MOD 1000000007; count +:= 1 END;
+  PROC report = (STRING what) VOID: BEGIN print ((what, count, hash, new_line)); hash := 7; count := 0 END;
+  INT seed := 6174;
+  PROC next = REAL: BEGIN seed := (seed * 1103515245 + 12345) MOD 2147483648; seed / 2147483648.0 END;
+  PROC spread = LONG REAL: BEGIN REAL u = next, v = next; LENG ((u - 0.5) * 2.0) * LONG 10.0 ** (ENTIER (v * 60.0) - 30) END;
+  [] LONG REAL special = (LONG 0.0, LONG 1.0, - LONG 1.0, LONG 0.1, LONG 1.0 / LONG 3.0, long_pi, long_max_real, - long_max_real, long_small_real, LONG 2.0 ** 64, LONG 1.0e4000, LONG 0.7);
+  PROC pair = (LONG REAL a, b) VOID: BEGIN fold (a + b); fold (a - b); fold (a * b); (b /= LONG 0.0 | fold (a / b)) END;
+  FOR i TO 400 DO pair (spread, spread) OD;
+  FOR i TO UPB special DO FOR j TO UPB special DO pair (special[i], special[j]) OD OD;
+  report ("arithmetic");
+  PROC unary = (LONG REAL x) VOID:
+    BEGIN fold (ABS x); fold (-x);
+          (x >= LONG 0.0 | fold (long_sqrt (x))); (ABS x < LONG 11000.0 | fold (long_exp (x))); (x > LONG 0.0 | fold (long_ln (x)));
+          IF ABS x < LONG 1.0e6 THEN fold (long_sin (x)); fold (long_cos (x)); fold (long_tan (x)) FI;
+          fold (long_arctan (x)); (ABS x <= LONG 1.0 | fold (long_arcsin (x)); fold (long_arccos (x)))
+    END;
+  seed := 11; FOR i TO 400 DO unary (spread) OD; FOR i TO UPB special DO unary (special[i]) OD;
+  report ("functions");
+  seed := 13; FOR i TO 200 DO LONG REAL x = spread; INT n = ENTIER (next * 20.0) - 10; fold (x ** n); (x > LONG 0.0 | fold (x ** LENG next)) OD;
+  report ("powers");
+  seed := 17; FOR i TO 3 DO LONG REAL x = spread; print ((bits_of (x), new_line, bits_of (long_sqrt (ABS x)), new_line)) OD
+END

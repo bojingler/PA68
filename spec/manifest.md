@@ -401,6 +401,7 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | §7 real exceptions | `trap` | as specified (D37, `doc/floating.md`): every real result is tested in all three engines; `--check=no-real` or `PR real exceptions ieee PR` selects `ieee` |
 | §7 integral overflow | wrap-around; failure under the `overflow` check (D27) | as specified: the reference engine checks by default, `pa68c` wraps unless `--check=overflow` |
 | §7 `ROUND`, `ABS` of bits | D26, D27 | as specified in both engines (`tests/run/round.a68`, `wrap.a68`) |
+| §9 conversions | correctly rounded | as specified (D38, `doc/floating.md`): exact decimal expansions and correctly rounded denotations through `BIGNUM`; the stage-0 reference engine converts `LONG` denotations in binary64 |
 | §9 `sqrt`, functions | correctly rounded, no folding | the C library's functions in every engine (one implementation per format, `doc/floating.md`); compiled with `-ffp-contract=off` and without builtin folding of the elementary functions |
 | §10 limits | targets | the data stack of a program is 1 GiB (`doc/cabi.md`), row dimensions 6 in the C backend |
 
