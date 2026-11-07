@@ -410,6 +410,7 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | §9 conversions | correctly rounded | as specified (D38, `doc/floating.md`): exact decimal expansions and correctly rounded denotations through `BIGNUM`; the stage-0 reference engine converts `LONG` denotations in binary64 |
 | §9 `sqrt`, functions | correctly rounded, no folding | the C library's functions in every engine (one implementation per format, `doc/floating.md`); compiled with `-ffp-contract=off` and without builtin folding of the elementary functions |
 | §10 limits | targets | the data stack of a program is 1 GiB (`doc/cabi.md`), row dimensions 6 in the C backend |
+| §7.1, §7.5 optimisation | semantics-preserving transformations only, selected explicitly | the IR optimiser `OPT` (`--opt`, `doc/ir.md`; Milestone E in progress, `plan/x_design.md`): the same IR for all three engines, verified after the pass, checked by the three-engine differential with the `--opt` variant and the native fixpoint; the native backend's own rewrites change no semantics by construction |
 
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`).

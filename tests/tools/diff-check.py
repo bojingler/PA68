@@ -7,7 +7,11 @@ programs are skipped (nondeterministic by nature, or known to fail on one engine
 pass with extra options (a check set, say) for every program.
 Usage: diff-check.py --engines BIN BIN... --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE...]
        [--own FILE...] [--variant=--opt ...]... [--jobs N] [--timeout S] [--no-corpus]"""
-import argparse, os, signal, subprocess, sys
+import argparse, os, re, signal, subprocess, sys
+
+def tool_crashed(err):
+    """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""
+    return bool(re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err))
 from concurrent.futures import ThreadPoolExecutor
 
 def read_allow(files):
@@ -45,13 +49,20 @@ def main():
             files += [os.path.join(dirpath, n) for n in names if n.endswith(".a68")]
     files = sorted(f for f in files if not allowed(os.path.basename(f)))
     variants = [[]] + [v.split() for v in a.variant]
-    def run(engine, flags, path):
+    flakes = []
+    def run_once(engine, flags, path):
         proc = subprocess.Popen([engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
         try:
             out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
             rc, out, err = "timeout", "", ""
+        return rc, out, err
+    def run(engine, flags, path):
+        rc, out, err = run_once(engine, flags, path)
+        if tool_crashed(err):   # the stage-0 tool itself died (journal 2026-11-07): once more, and the flake is counted, not the program
+            flakes.append(f"{os.path.basename(engine)} {path}: {err.strip().splitlines()[0][:120]}")
+            rc, out, err = run_once(engine, flags, path)
         return rc, out, err.replace(path, os.path.basename(path))
     def one(job):
         path, variant = job
@@ -79,6 +90,8 @@ def main():
                 tag = f"  (with {' '.join(variant)})" if variant else ""
                 print(f"DIFF {path}{tag}\n" + "\n".join("   " + l for l in lines))
     print(f"diff: {len(files)} programs x {len(variants)} variants over {len(a.engines)} engines, {bad} differences")
+    for f in flakes: print("FLAKE (stage-0 tool crashed, rerun clean) " + f)
+    if flakes: print(f"flakes: {len(flakes)} stage-0 tool crashes rerun")
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

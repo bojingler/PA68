@@ -1,10 +1,11 @@
 COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one block per routine
   of the last unit's packet (preludes are summarised), one line per instruction.
-  Usage: pa68ir [--prelude F]... [--count] [--all] [--gnu] [--supper] file ... COMMENT
+  Usage: pa68ir [--prelude F]... [--count] [--all] [--gnu] [--supper] [--opt] file ...
+  --opt: dump the IR after the optimiser (OPT). COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT
 BEGIN
-  [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE;
+  [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; INT opt_level := 0;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes;
   INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
@@ -31,8 +32,11 @@ BEGIN
           CoerceResult c = analyse (p, t, id);
           ScopeResult sc = analyse_scopes (p, t, id, c);
           EffectsResult e = analyse_effects (p, t, id, c);
-          IrUnit u = lower (p, t, id, c, sc, e);
-          [] DIAGNOSTIC faults = verify (u, t);
+          IrUnit u0 = lower (p, t, id, c, sc, e);
+          [] DIAGNOSTIC faults0 = verify (u0, t);
+          BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
+          IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level) | u0);
+          [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           # names for the dumper: value parameters would be copied per instruction #
@@ -70,6 +74,7 @@ BEGIN
     ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF args[k] = "--count" THEN counts_only := TRUE
     ELIF args[k] = "--all" THEN all := TRUE
+    ELIF args[k] = "--opt" THEN opt_level := 1
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
     ELSE process (args[k])

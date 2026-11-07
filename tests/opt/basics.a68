@@ -1,0 +1,36 @@
+COMMENT The optimiser's rewrites (plan/x_design.md, slice X1) on one program: identities promoted to their
+  values, loop bounds forwarded, the environ of a local clause without generators elided, unused pure
+  values deleted, a captured slot kept, a nonlocal jump target left alone.  The output is that of the
+  unoptimised program; the .ir golden is the optimised dump. COMMENT
+BEGIN
+  INT n = 10;
+  [1 : n] INT a;
+  FOR i TO n DO a[i] := i * i OD;
+  # a local clause in a loop body: identities only, so its environ goes #
+  INT s := 0;
+  FOR k TO n DO INT j = (k MOD 3) + 1; INT w = a[j]; s +:= w OD;
+  print ((s, newline));
+  # a nested routine stores into an outer slot through a variable: the slot of the name stays private,
+    the name's referent is not a slot #
+  INT counter := 0;
+  PROC bump = VOID: counter +:= 1;
+  FOR q TO 5 DO bump OD;
+  print ((counter, newline));
+  # a local clause with a generator keeps its environ #
+  INT t := 0;
+  FOR k TO 3 DO REF INT r = LOC INT := k; t +:= r OD;
+  print ((t, newline));
+  # unused pure values: a statement that is a plain identifier, a discarded comparison #
+  n; s = t;
+  # a closure keeps the environ of its clause #
+  PROC (INT) INT f = (INT z) INT: z + n;
+  print ((f (5), newline));
+  # a nonlocal jump into a routine's flow: that routine keeps its loads after the label #
+  PROC jumps = INT:
+    BEGIN PROC leaper = (INT z) VOID: IF z > 2 THEN GOTO out FI;
+          INT u := 0;
+          FOR k TO 10 DO u := k; leaper (k) OD;
+          out: u
+    END;
+  print ((jumps, newline))
+END

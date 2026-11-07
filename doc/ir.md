@@ -98,3 +98,16 @@ routine, slots lie within the frame, `deref` and `assign` act on names, lists li
 the extra row, branches target labels of the routine, closures name routines, every
 value-defining instruction has a mode, and a routine ends in a transfer. Engines may
 assume these invariants; transformations must preserve them (§7.3).
+
+## Optimiser
+
+`src/ir/opt.a68` (module `OPT`, `optimise (unit, modes, level)`, selected by `--opt` in `pa68c`,
+`pa68run` and `pa68ir`) rewrites a unit without changing the operation set, so every engine consumes
+the result: forwarding and promotion of frame slots to the values stored in them, deletion of unused
+pure values and of stores no load reaches, elision of environ brackets nothing observes, and a
+compaction that renumbers the instructions. The drivers run `verify` over the result. The optimiser's
+rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the
+value holds its last elaboration) and keep the verifier's "earlier instruction" rule.
+`remap_operands` applies a function to every operand of an instruction that names a value, by the
+operand shape of its operation; the native backend uses it for its use counts. Design and measurements:
+`plan/x_design.md`, `doc/native.md`.

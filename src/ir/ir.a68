@@ -171,7 +171,8 @@ DEF
               ELIF op = io_loop_step THEN operand (a OF in, "control"); operand (b OF in, "by")
               ELIF op = io_brcase THEN operand (a OF in, "value")
               FI;
-              IF defines_value (op) AND mode OF in = 0 AND op /= io_spawn THEN fault (i, op_name[op] + " defines a value without a mode") FI
+              IF defines_value (op) AND mode OF in = 0 AND op /= io_spawn THEN fault (i, op_name[op] + " defines a value without a mode") FI;
+              IF mode OF in < 0 OR mode OF in > nm OF t THEN fault (i, op_name[op] + ": mode " + whole (mode OF in, 0) + " outside the mode table") FI
             OD;
             # branches target labels of this routine #
             FOR i FROM lo TO hi DO

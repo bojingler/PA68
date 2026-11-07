@@ -3,7 +3,11 @@
 on stderr unless allowlisted; a FILE.out beside a program fixes its standard output.
 Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus]"""
-import argparse, os, signal, subprocess, sys
+import argparse, os, re, signal, subprocess, sys
+
+def tool_crashed(err):
+    """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""
+    return bool(re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err))
 from concurrent.futures import ThreadPoolExecutor
 
 def main():
@@ -34,12 +38,18 @@ def main():
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
         # the engine runs in its own process group so that a timeout also ends the program a wrapper script started
-        proc = subprocess.Popen([a.engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-        try:
-            out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
-            rc, out, err = "timeout", "", ""
+        def run_once():
+            proc = subprocess.Popen([a.engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+            try:
+                out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
+                rc, out, err = "timeout", "", ""
+            return rc, out, err
+        rc, out, err = run_once()
+        if tool_crashed(err):   # the stage-0 tool itself died (journal 2026-11-07): once more, and the flake is counted, not the program
+            flakes.append(f"{path}: {err.strip().splitlines()[0][:120]}")
+            rc, out, err = run_once()
         expected = None
         if os.path.exists(stem + ".out"): expected = open(stem + ".out").read()
         # a failing program fixes its status in .status and its diagnostics in .diag (positions relative to the file name)
@@ -49,7 +59,7 @@ def main():
         bad_err = (err_cmp != want_err) if want_err is not None else any(": warning " not in l for l in err.splitlines())
         failed = rc != want_rc or bad_err or (expected is not None and out != expected)
         return path, failed, rc, err, out, expected
-    bad = 0
+    bad = 0; flakes = []
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         for path, failed, rc, err, out, expected in ex.map(one, files):
             if failed and not allowed(os.path.basename(path)):
@@ -58,6 +68,8 @@ def main():
                 extra = f"   status {rc}" if rc != 0 else ""
                 if expected is not None and out != expected: lines.append("   output differs from the .out file")
                 print(f"RUN FAIL {path}\n" + "\n".join("   " + l for l in lines) + ("\n" + extra if extra else ""))
+    for f in flakes: print("FLAKE (stage-0 tool crashed, rerun clean) " + f)
+    if flakes: print(f"flakes: {len(flakes)} stage-0 tool crashes rerun")
     print(f"run: {len(files)} programs, {bad} unexpected failures")
     sys.exit(1 if bad else 0)
 

@@ -1,0 +1,424 @@
+COMMENT OPT - the IR optimiser (Foundation 7.1, "Optimization": semantics-preserving transformations
+  only; plan/x_design.md, battle plan WP X).  Pure rewrites over the typed IR of doc/ir.md, one routine
+  at a time: environ brackets nothing observes are elided, frame slots are forwarded and promoted to
+  the values stored in them, unused pure values are deleted, and a compaction renumbers the
+  instructions.  Every engine consumes the result unchanged; the drivers run IR's verifier over it.
+  Values are SSA: an instruction defines its value once and the slot of the value holds its last
+  elaboration, so an operand may name any earlier instruction that dominates the use. COMMENT
+MODULE OPT =
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR
+DEF
+  # ---- the operand shape of every operation: which fields and extra entries name values ---- #
+  INT sh_none = 0, sh_a = 1, sh_c = 2, sh_ab = 3, sh_list_ab = 4, sh_a_list_bc = 5, sh_list_bc = 6, sh_slice = 7, sh_a_opt_b = 8, sh_abc = 9;
+  # (a routine, not a module-level row: ga68 drops the descriptor of such a row when another module's call reaches it) #
+  PROC shape_of = (INT op) INT:
+    CASE op + 1 IN
+      sh_none, sh_none, sh_none, sh_none, sh_none,                   # nop const nil skip ld #
+      sh_c, sh_list_ab, sh_list_ab,                                  # st loc heap #
+      sh_a, sh_a, sh_a, sh_a, sh_a, sh_a, sh_a, sh_a,                # deref deproc widen unite rowed void relax select #
+      sh_slice, sh_ab, sh_ab, sh_list_ab, sh_none,                   # slice assign identity display closure #
+      sh_a_list_bc, sh_list_bc, sh_a, sh_none, sh_none,              # call hole ret label br #
+      sh_a, sh_a, sh_none, sh_none,                                  # brfalse brcase jump stop #
+      sh_a_opt_b, sh_a_opt_b, sh_a_opt_b, sh_ab, sh_a,               # lwb upb elems check-scope check-yield #
+      sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
+      sh_none, sh_a, sh_none, sh_none, sh_none, sh_none,             # par assert fail (44) enter leave #
+      sh_abc, sh_ab, sh_a, sh_a, sh_abc, sh_a, sh_list_ab            # loop-test loop-step conforms unwrap loop-more straighten splice #
+    OUT sh_none
+    ESAC;
+
+  # f applied to every operand of the instruction that names a value (0 never does); extra entries in place #
+  PUB PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
+    BEGIN PROC fa = VOID: IF a OF in /= 0 THEN a OF in := f (a OF in) FI;
+          PROC fb = VOID: IF b OF in /= 0 THEN b OF in := f (b OF in) FI;
+          PROC fc = VOID: IF c OF in /= 0 THEN c OF in := f (c OF in) FI;
+          PROC fl = (INT first, INT n) VOID:
+            FOR q FROM first TO first + n - 1 DO IF q >= LWB ext AND q <= UPB ext THEN IF ext[q] /= 0 THEN ext[q] := f (ext[q]) FI FI OD;
+          PROC indexers = VOID:   # 1 value, or 2 or 3 lower upper at (0 = omitted) #
+            BEGIN INT q := b OF in; INT stop = b OF in + c OF in;
+                  WHILE q < stop DO
+                    IF ext[q] = 1 THEN fl (q + 1, 1); q +:= 2 ELSE fl (q + 1, 3); q +:= 4 FI
+                  OD
+            END;
+          CASE shape_of (op OF in) + 1 IN
+            SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc)
+          ESAC
+    END;
+
+  PROC ends_block = (INT op) BOOL:
+    op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
+  # the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it
+    (labels restore the depth, which is recomputed) #
+  PROC observes_environ = (INT op) BOOL:
+    op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par;
+  # holes that neither fail nor change anything: comparisons and boolean connectives of every mode #
+  PROC pure_hole = (STRING name) BOOL:
+    BEGIN INT sp := LWB name - 1;
+          FOR q FROM LWB name TO UPB name DO IF name[q] = " " THEN sp := q FI OD;
+          STRING tail = name[sp + 1 : UPB name];
+          tail = "eq" OR tail = "ne" OR tail = "lt" OR tail = "le" OR tail = "gt" OR tail = "ge" OR tail = "and" OR tail = "or" OR tail = "not"
+    END;
+  # the operations whose value, when unused, may be deleted: they neither fail nor change anything #
+  PROC pure_op = (INT op) BOOL:
+    op = io_const OR op = io_nil OR op = io_skip OR op = io_ld OR op = io_closure OR op = io_widen OR op = io_unite OR op = io_rowed
+    OR op = io_relax OR op = io_identity OR op = io_display OR op = io_splice OR op = io_loop_test OR op = io_loop_more
+    OR op = io_loop_step OR op = io_conforms OR op = io_unwrap;
+
+  PUB PROC optimise = (IrUnit u, ModeTable t, [] STRING symbols, INT level) IrUnit:
+    IF level <= 0 THEN u
+    ELSE
+      [] Routine routines = routines OF u; INT nr = UPB routines;
+      INT ni = UPB instrs OF u; INT nx = UPB extra OF u;
+      REF [] Instr ins = HEAP [1 : ni] Instr := instrs OF u;
+      # the extra row grows when a shared list is copied: its capacity is kept beside it #
+      INT ext_cap := nx + 1024; INT nxu := nx;
+      REF [] INT ext := HEAP [1 : ext_cap] INT;
+      FOR q TO nx DO ext[q] := (extra OF u)[q] OD;
+      PROC push_ext = (INT v) VOID:
+        BEGIN IF nxu = ext_cap THEN ext_cap := 2 * ext_cap; REF [] INT bigger = HEAP [1 : ext_cap] INT; FOR q TO nxu DO bigger[q] := ext[q] OD; ext := bigger FI;
+              ext[nxu +:= 1] := v
+        END;
+      PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
+      PROC nop_at = (INT i) VOID: ins[i] := (io_nop, 0, 0, 0, 0, node OF ins[i]);
+      PROC same_mode = (INT i, INT v) BOOL:   # the values of i and v have equivalent modes #
+        (mode OF ins[i] > 0 AND mode OF ins[v] > 0 | canonical (t, mode OF ins[i]) = canonical (t, mode OF ins[v]) | FALSE);
+
+      # ---- every value list of the extra row gets one owner: several generators of one declaration share their
+             bound list, and the in-place remapping of the compaction must touch an entry once ---- #
+      BEGIN REF [] BOOL claimed = HEAP [1 : nx + 1] BOOL;
+            FOR q TO nx + 1 DO claimed[q] := FALSE OD;
+            FOR i TO ni DO
+              INT sh = shape_of (op OF ins[i]);
+              INT f = (sh = sh_list_ab | a OF ins[i] |: sh = sh_a_list_bc OR sh = sh_list_bc OR sh = sh_slice | b OF ins[i] | 0);
+              INT n = (sh = sh_list_ab | b OF ins[i] |: sh = sh_a_list_bc OR sh = sh_list_bc OR sh = sh_slice | c OF ins[i] | 0);
+              IF f > 0 AND n > 0 AND f + n - 1 <= nx THEN
+                BOOL shared := FALSE;
+                FOR q FROM f TO f + n - 1 DO IF claimed[q] THEN shared := TRUE FI OD;
+                IF shared THEN
+                  INT copy = nxu + 1;
+                  FOR q FROM f TO f + n - 1 DO push_ext (ext[q]) OD;
+                  IF sh = sh_list_ab THEN a OF ins[i] := copy ELSE b OF ins[i] := copy FI
+                ELSE FOR q FROM f TO f + n - 1 DO claimed[q] := TRUE OD
+                FI
+              FI
+            OD
+      END;
+
+      # ---- slots written from nested routines are not private to their activation ---- #
+      [1 : nr + 1] INT slot_base; INT total := 0;
+      FOR r TO nr DO slot_base[r] := total; total +:= nslots OF routines[r] OD;
+      REF [] BOOL captured = HEAP [1 : total + 1] BOOL;
+      FOR q TO total + 1 DO captured[q] := FALSE OD;
+      PROC owner = (INT r, INT depth) INT:   # the routine whose frame lies depth static links up #
+        BEGIN INT q := r; FOR k TO depth DO IF q > 0 THEN q := parent OF routines[q] FI OD; q END;
+      FOR r TO nr DO
+        Routine rt = routines[r];
+        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+          Instr in = ins[i];
+          IF op OF in = io_st AND a OF in > 0 THEN
+            INT o = owner (r, a OF in);
+            IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN captured[slot_base[o] + b OF in] := TRUE FI FI
+          FI
+        OD
+      OD;
+
+      # ---- slots a nested routine reads: the owner's stores to them stay even when the owner never loads them ---- #
+      REF [] BOOL loaded_outside = HEAP [1 : total + 1] BOOL;
+      FOR q TO total + 1 DO loaded_outside[q] := FALSE OD;
+      FOR r TO nr DO
+        Routine rt = routines[r];
+        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+          Instr in = ins[i];
+          IF op OF in = io_ld AND a OF in > 0 THEN
+            INT o = owner (r, a OF in);
+            IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN loaded_outside[slot_base[o] + b OF in] := TRUE FI FI
+          FI
+        OD
+      OD;
+
+      # ---- routines a nonlocal jump enters: their blocks are reached from outside the routine's own flow, and
+             the C backend keeps values in C locals across the longjmp, so loads after their labels stay ---- #
+      REF [] BOOL jump_target = HEAP [1 : nr + 1] BOOL;
+      FOR r TO nr + 1 DO jump_target[r] := FALSE OD;
+      FOR r TO nr DO
+        Routine rt = routines[r];
+        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+          IF op OF ins[i] = io_jump THEN INT o = owner (r, a OF ins[i]); IF o > 0 THEN jump_target[o] := TRUE FI FI
+        OD
+      OD;
+
+      # ---- replacements: a deleted load names the value it stood for ---- #
+      REF [] INT repl = HEAP [1 : ni + 1] INT;
+      FOR q TO ni + 1 DO repl[q] := 0 OD;
+      PROC final = (INT v) INT: BEGIN INT x := v; WHILE (x > 0 | repl[x] /= 0 | FALSE) DO x := repl[x] OD; x END;
+
+      PROC rewrite_routine = (INT r) VOID:
+        BEGIN Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1; INT ns = nslots OF rt;
+
+              # -- environ elision: a bracket pair whose own body observes nothing -- #
+              BEGIN REF [] INT stack = HEAP [1 : hi - lo + 2] INT; INT sp := 0;
+                    FOR i FROM lo TO hi DO
+                      INT op = op OF ins[i];
+                      IF op = io_enter THEN stack[sp +:= 1] := i
+                      ELIF op = io_leave THEN
+                        IF sp > 0 THEN
+                          INT e = stack[sp]; sp -:= 1;
+                          BOOL blocked := FALSE; INT depth := 0;
+                          FOR k FROM e + 1 TO i - 1 WHILE NOT blocked DO
+                            INT ok = op OF ins[k];
+                            IF ok = io_enter THEN depth +:= 1
+                            ELIF ok = io_leave THEN depth -:= 1
+                            ELIF depth = 0 THEN blocked := observes_environ (ok)
+                            FI
+                          OD;
+                          IF NOT blocked THEN nop_at (e); nop_at (i) FI
+                        FI
+                      FI
+                    OD;
+                    # the labels record the surviving depth #
+                    INT depth := 0;
+                    FOR i FROM lo TO hi DO
+                      INT op = op OF ins[i];
+                      IF op = io_enter THEN depth +:= 1
+                      ELIF op = io_leave THEN (depth > 0 | depth -:= 1)
+                      ELIF op = io_label THEN b OF ins[i] := depth
+                      FI
+                    OD
+              END;
+
+              # -- branch splitting: brfalse of a conjunction of pure conditions becomes one brfalse per condition; the
+                   conditions between stay evaluated only as far as needed (both operands are pure, so nothing is lost) -- #
+              BEGIN REF [] INT uses = HEAP [lo : hi] INT, last = HEAP [lo : hi] INT;
+                    FOR i FROM lo TO hi DO uses[i] := 0; last[i] := 0 OD;
+                    FOR i FROM lo TO hi DO
+                      INT at = i;
+                      IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN uses[v] +:= 1; last[v] := at FI; v END) FI
+                    OD;
+                    PROC pure_at = (INT k) BOOL:
+                      BEGIN INT op = op OF ins[k];
+                            IF op = io_nop OR op = io_void OR pure_op (op) THEN TRUE
+                            ELIF op = io_hole THEN pure_hole (symbols[a OF ins[k]])
+                            ELIF op = io_select THEN kind (mode OF ins[a OF ins[k]]) /= mk_ref
+                            ELSE FALSE
+                            FI
+                      END;
+                    PROC conjunction = (INT v) BOOL: (op OF ins[v] = io_hole | symbols[a OF ins[v]] = "bool and" | FALSE);
+                    PROC splittable = (INT v, INT q) BOOL:   # the conjunction at v, used only by the branch at q, with nothing but pure values between #
+                      BEGIN BOOL ok := conjunction (v) AND uses[v] = 1;
+                            FOR k FROM v + 1 TO q - 1 WHILE ok DO ok := pure_at (k) AND last[k] <= q OD;
+                            ok
+                      END;
+                    BOOL again := TRUE;
+                    WHILE again DO
+                      again := FALSE;
+                      FOR q FROM lo TO hi DO
+                        IF op OF ins[q] = io_brfalse THEN
+                          INT v = a OF ins[q];
+                          IF (v >= lo AND v < q | splittable (v, q) | FALSE) THEN
+                            INT x = ext[b OF ins[v]], y = ext[b OF ins[v] + 1]; INT lab = b OF ins[q];
+                            ins[v] := (io_brfalse, 0, x, lab, 0, node OF ins[v]); a OF ins[q] := y;
+                            uses[v] := 0; uses[x] +:= 0; last[x] := (last[x] > v | last[x] | v); last[y] := (last[y] > q | last[y] | q);
+                            again := TRUE
+                          FI
+                        FI
+                      OD
+                    OD
+              END;
+
+              # -- basic blocks -- #
+              REF [] INT block_of = HEAP [lo : hi] INT; INT nb := 0;
+              FOR i FROM lo TO hi DO
+                IF i = lo OR op OF ins[i] = io_label OR (i > lo | ends_block (op OF ins[i - 1]) | FALSE) THEN nb +:= 1 FI;
+                block_of[i] := nb
+              OD;
+              REF [] INT bfirst = HEAP [1 : nb] INT, blast = HEAP [1 : nb] INT;
+              FOR i FROM lo TO hi DO INT bl = block_of[i]; IF (i = lo | TRUE | block_of[i - 1] /= bl) THEN bfirst[bl] := i FI; blast[bl] := i OD;
+              INT maxl := 0;
+              FOR i FROM lo TO hi DO IF op OF ins[i] = io_label THEN IF a OF ins[i] > maxl THEN maxl := a OF ins[i] FI FI OD;
+              REF [] INT lblock = HEAP [0 : maxl] INT;
+              FOR q FROM 0 TO maxl DO lblock[q] := 0 OD;
+              FOR i FROM lo TO hi DO IF op OF ins[i] = io_label THEN lblock[a OF ins[i]] := block_of[i] FI OD;
+              PROC block_of_label = (INT l) INT: (l >= 0 AND l <= maxl | lblock[l] | 0);
+              # successors: fall-through and the branch targets #
+              PROC each_successor = (INT bl, PROC (INT) VOID f) VOID:
+                BEGIN Instr in = ins[blast[bl]]; INT op = op OF in;
+                      PROC fall = VOID: IF bl < nb THEN f (bl + 1) FI;
+                      PROC target = (INT l) VOID: BEGIN INT tb = block_of_label (l); IF tb /= 0 THEN f (tb) FI END;
+                      IF op = io_br THEN target (a OF in)
+                      ELIF op = io_brfalse THEN fall; target (b OF in)
+                      ELIF op = io_brcase THEN fall; FOR q FROM b OF in TO b OF in + c OF in - 1 DO target (ext[q]) OD
+                      ELIF op = io_jump THEN IF a OF in = 0 THEN target (b OF in) FI
+                      ELIF op = io_ret OR op = io_stop THEN SKIP
+                      ELSE fall
+                      FI
+                END;
+              # predecessors, counted then filled #
+              REF [] INT npred = HEAP [1 : nb] INT, pfirst = HEAP [1 : nb + 1] INT;
+              FOR bl TO nb DO npred[bl] := 0 OD;
+              FOR bl TO nb DO each_successor (bl, (INT s) VOID: npred[s] +:= 1) OD;
+              INT tp := 0;
+              FOR bl TO nb DO pfirst[bl] := tp + 1; tp +:= npred[bl] OD;
+              pfirst[nb + 1] := tp + 1;
+              REF [] INT preds = HEAP [1 : tp + 1] INT, pfill = HEAP [1 : nb] INT;
+              FOR bl TO nb DO pfill[bl] := pfirst[bl] OD;
+              FOR bl TO nb DO each_successor (bl, (INT s) VOID: BEGIN preds[pfill[s]] := bl; pfill[s] +:= 1 END) OD;
+              # successor lists, counted then filled, so the depth-first search can resume at a cursor #
+              REF [] INT nsucc = HEAP [1 : nb] INT, succ_first = HEAP [1 : nb + 1] INT;
+              FOR bl TO nb DO nsucc[bl] := 0 OD;
+              FOR bl TO nb DO each_successor (bl, (INT s) VOID: nsucc[bl] +:= 1) OD;
+              INT ts := 0;
+              FOR bl TO nb DO succ_first[bl] := ts + 1; ts +:= nsucc[bl] OD;
+              succ_first[nb + 1] := ts + 1;
+              REF [] INT succ_buf = HEAP [1 : ts + 1] INT, sfill = HEAP [1 : nb] INT;
+              FOR bl TO nb DO sfill[bl] := succ_first[bl] OD;
+              FOR bl TO nb DO each_successor (bl, (INT s) VOID: BEGIN succ_buf[sfill[bl]] := s; sfill[bl] +:= 1 END) OD;
+              # reverse postorder from the entry block #
+              REF [] INT rpo_index = HEAP [1 : nb] INT, rpo = HEAP [1 : nb] INT, cursor = HEAP [1 : nb] INT, dstack = HEAP [1 : nb + 1] INT;
+              REF [] BOOL seen = HEAP [1 : nb] BOOL;
+              FOR bl TO nb DO seen[bl] := FALSE; rpo_index[bl] := 0; cursor[bl] := 0 OD;
+              INT npost := 0; REF [] INT post = HEAP [1 : nb] INT;
+              BEGIN INT sp := 1; dstack[1] := 1; seen[1] := TRUE; cursor[1] := succ_first[1];
+                    WHILE sp > 0 DO
+                      INT bl = dstack[sp];
+                      IF cursor[bl] < succ_first[bl + 1] THEN
+                        INT s = succ_buf[cursor[bl]]; cursor[bl] +:= 1;
+                        IF NOT seen[s] THEN seen[s] := TRUE; cursor[s] := succ_first[s]; dstack[sp +:= 1] := s FI
+                      ELSE post[npost +:= 1] := bl; sp -:= 1
+                      FI
+                    OD
+              END;
+              INT nreach = npost;
+              FOR k TO npost DO INT bl = post[npost + 1 - k]; rpo[k] := bl; rpo_index[bl] := k OD;
+              # dominators (Cooper, Harvey, Kennedy): idom by intersection over the reverse postorder #
+              REF [] INT idom = HEAP [1 : nb] INT;
+              FOR bl TO nb DO idom[bl] := 0 OD;
+              idom[1] := 1;
+              PROC intersect = (INT x, INT y) INT:
+                BEGIN INT f1 := x, f2 := y;
+                      WHILE f1 /= f2 DO
+                        WHILE rpo_index[f1] > rpo_index[f2] DO f1 := idom[f1] OD;
+                        WHILE rpo_index[f2] > rpo_index[f1] DO f2 := idom[f2] OD
+                      OD;
+                      f1
+                END;
+              BEGIN BOOL changed := TRUE;
+                    WHILE changed DO
+                      changed := FALSE;
+                      FOR k FROM 2 TO nreach DO
+                        INT bl = rpo[k]; INT new := 0;
+                        FOR q FROM pfirst[bl] TO pfirst[bl + 1] - 1 DO
+                          INT p = preds[q];
+                          IF idom[p] /= 0 THEN new := (new = 0 | p | intersect (p, new)) FI
+                        OD;
+                        IF new /= 0 AND new /= idom[bl] THEN idom[bl] := new; changed := TRUE FI
+                      OD
+                    OD
+              END;
+              PROC dominates = (INT x, INT y) BOOL:   # block x dominates block y (both reachable) #
+                BEGIN INT z := y; BOOL found := FALSE;
+                      WHILE NOT found AND z /= 0 DO IF z = x THEN found := TRUE ELIF z = 1 THEN z := 0 ELSE z := idom[z] FI OD;
+                      found
+                END;
+
+              # -- the stores of the private slots -- #
+              REF [] INT store_count = HEAP [1 : ns + 1] INT, the_store = HEAP [1 : ns + 1] INT, known = HEAP [1 : ns + 1] INT;
+              FOR s TO ns + 1 DO store_count[s] := 0; the_store[s] := 0 OD;
+              FOR i FROM lo TO hi DO
+                Instr in = ins[i];
+                IF op OF in = io_st THEN IF a OF in = 0 THEN IF b OF in >= 1 AND b OF in <= ns THEN store_count[b OF in] +:= 1; the_store[b OF in] := i FI FI FI
+              OD;
+              PROC private = (INT s) BOOL: (s >= 1 AND s <= ns | NOT captured[slot_base[r] + s] | FALSE);
+              # the value a single dominating store gives to a load, 0 when there is none #
+              PROC promoted = (INT i, INT s) INT:
+                IF store_count[s] /= 1 OR jump_target[r] THEN 0
+                ELSE INT st = the_store[s]; INT v = final (c OF ins[st]);
+                     IF st >= i OR v = 0 THEN 0
+                     ELIF rpo_index[block_of[st]] = 0 OR rpo_index[block_of[i]] = 0 THEN 0
+                     ELIF NOT dominates (block_of[st], block_of[i]) THEN 0
+                     ELIF NOT same_mode (i, v) THEN 0
+                     ELSE v
+                     FI
+                FI;
+              # -- forwarding within a block, promotion across blocks -- #
+              FOR bl TO nb DO
+                FOR s TO ns DO known[s] := 0 OD;
+                FOR i FROM bfirst[bl] TO blast[bl] DO
+                  Instr in = ins[i]; INT op = op OF in;
+                  IF op = io_ld THEN
+                    IF a OF in = 0 THEN
+                      INT s = b OF in;
+                      IF private (s) THEN
+                        INT k = known[s];
+                        IF (k /= 0 | same_mode (i, k) | FALSE) THEN repl[i] := k; nop_at (i)
+                        ELSE INT v = promoted (i, s);
+                             IF v /= 0 THEN repl[i] := v; nop_at (i) ELSE known[s] := i FI
+                        FI
+                      FI
+                    FI
+                  ELIF op = io_st THEN
+                    IF a OF in = 0 THEN IF private (b OF in) THEN known[b OF in] := final (c OF in) FI FI
+                  ELIF op = io_enter THEN
+                    FOR s FROM a OF in TO a OF in + b OF in - 1 DO IF s >= 1 AND s <= ns THEN known[s] := 0 FI OD
+                  FI
+                OD
+              OD;
+              FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, final) FI OD;
+
+              # -- unused pure values, to a fixpoint -- #
+              REF [] BOOL used = HEAP [lo : hi] BOOL;
+              PROC mark = (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN used[v] := TRUE FI; v END;
+              PROC deletable = (INT i) BOOL:
+                BEGIN Instr in = ins[i]; INT op = op OF in;
+                      IF pure_op (op) THEN TRUE
+                      ELIF op = io_select THEN kind (mode OF ins[a OF in]) /= mk_ref
+                      ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN b OF in = 0 AND kind (mode OF ins[a OF in]) /= mk_ref
+                      ELSE FALSE
+                      FI
+                END;
+              REF [] BOOL loaded_here = HEAP [1 : ns + 1] BOOL;
+              PROC dead_store = (INT i) BOOL:   # a store to a slot of this frame that no load reaches #
+                BEGIN Instr in = ins[i];
+                      (a OF in = 0 AND b OF in >= 1 AND b OF in <= ns | NOT loaded_here[b OF in] AND NOT loaded_outside[slot_base[r] + b OF in] | FALSE)
+                END;
+              BOOL again := TRUE;
+              WHILE again DO
+                again := FALSE;
+                FOR i FROM lo TO hi DO used[i] := FALSE OD;
+                FOR s TO ns + 1 DO loaded_here[s] := FALSE OD;
+                FOR i FROM lo TO hi DO
+                  Instr in = ins[i]; INT op = op OF in;
+                  IF op /= io_nop AND op /= io_void THEN remap_operands (ins[i], ext, mark) FI;
+                  IF op = io_ld THEN IF a OF in = 0 AND b OF in >= 1 AND b OF in <= ns THEN loaded_here[b OF in] := TRUE FI FI
+                OD;
+                FOR i FROM lo TO hi DO IF op OF ins[i] = io_st THEN IF dead_store (i) THEN nop_at (i); again := TRUE FI FI OD;
+                FOR i FROM lo TO hi DO
+                  INT op = op OF ins[i];
+                  IF op /= io_nop AND op /= io_void THEN
+                    IF defines_value (op) AND NOT used[i] THEN IF deletable (i) THEN nop_at (i); again := TRUE FI FI
+                  FI
+                OD;
+                FOR i FROM lo TO hi DO
+                  IF op OF ins[i] = io_void THEN INT v = a OF ins[i]; IF (v >= lo AND v <= hi | op OF ins[v] = io_nop | FALSE) THEN nop_at (i) FI FI
+                OD
+              OD
+        END;
+
+      FOR r TO nr DO rewrite_routine (r) OD;
+
+      # ---- compaction: the surviving instructions renumbered, every operand and routine range remapped ---- #
+      REF [] INT nmap = HEAP [1 : ni + 1] INT; INT nn := 0;
+      FOR i TO ni DO nmap[i] := (op OF ins[i] /= io_nop | nn +:= 1 | 0) OD;
+      nmap[ni + 1] := 0;
+      PROC renumber = (INT v) INT: (v >= 1 AND v <= ni | nmap[v] | v);
+      REF [] Instr out = HEAP [1 : nn] Instr;
+      FOR i TO ni DO IF nmap[i] /= 0 THEN remap_operands (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
+      REF [] Routine rout = HEAP [1 : nr] Routine;
+      FOR r TO nr DO
+        Routine rt = routines[r]; INT f := 0, cnt := 0;
+        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO IF nmap[i] /= 0 THEN (f = 0 | f := nmap[i]); cnt +:= 1 FI OD;
+        rout[r] := (kind OF rt, sym OF rt, node OF rt, f, cnt, nparams OF rt, nslots OF rt, mode OF rt, parent OF rt)
+      OD;
+      (out, rout, ext[1 : nxu], main OF u, diagnostics OF u)
+    FI;
+
+  SKIP
+FED

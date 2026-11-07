@@ -171,3 +171,59 @@ entries for its source and the frame entries, and lets `gdb` stop at a source li
 the routine's name and `file:line` must match.
 
 The slices S1 to S6 and the collector are complete: Milestone C.
+
+## WP X: the optimiser and the native code (slices X1 to X3)
+
+Milestone E (Foundation §11.5, `plan/x_design.md`) starts from measurements: the natively built
+`pa68c` compiled `src/driver/pa68skel.a68` with the 28 modules in 17 s against 5.5 s for the C
+backend's build and 2.5 s for ga68's; a gdb sampling profile put the time in the emitted code itself
+(the parser's `prio_of`, the mode table's `resolve`/`canonical`/`intern_row`), not in the runtime or
+the collector. Two layers answer it.
+
+**The IR optimiser** (`src/ir/opt.a68`, module `OPT`, `pa68c --opt`, `pa68run --opt`, `pa68ir --opt`)
+rewrites the typed IR before any engine sees it and leaves the operation set unchanged, so the
+reference interpreter, the C backend and the native backend all run the optimised program and the
+differential with `--variant=--opt` (`make check-opt-corpus`) checks the rewrites against all three
+at once; `verify` runs over the result (`make check-opt`, `tests/opt/*.ir` goldens of optimised
+dumps). Per routine: basic blocks and dominators; slots a nested routine stores into are *captured*,
+every other slot is private to its activation; loads are forwarded within a block (store-to-load and
+load-to-load) and a private slot with a single store whose block dominates the load is promoted to
+the stored value, except in routines a nonlocal `jump` enters (the C backend keeps values in C locals
+across the `longjmp`); unused pure values (`const`, `ld`, coercions, loop arithmetic, comparisons of
+plain values) and stores to slots no load reaches are deleted to a fixpoint, which also drops the
+standard prelude's unused declarations (the unit of a small program shrinks from 3443 to 440
+instructions); `enter`/`leave` pairs whose own body contains no `loc`, `closure` or task start are
+elided and the labels' depths recomputed; a `brfalse` of a conjunction of pure conditions (comparisons,
+boolean connectives, field selections) becomes one `brfalse` per condition, so a condition ladder stops
+at its first false member; a compaction renumbers the instructions and
+remaps every operand through one visitor over the operand shape of each operation
+(`remap_operands`, shared with the emitter). Value lists in the extra row are unshared first
+(several generators of one declaration share their bound list). The pass costs nothing measurable
+on the compiler's own sources and shrinks the C text by 10 %.
+
+**The native code** (slices X2 and X3, `AMDSYSV`): integral `+ - *`, `OVER`, `MOD`, monadic `-` and
+`ABS` of up to 64 bits are inline (`jo` to a failure only under the overflow check, otherwise
+wrap-around; shorter sizes sign extend and, under the check, prove the fit as `pa_fit_i` does;
+`OVER`/`MOD` keep `pa_over`/`pa_mod`'s zero and -1 cases and skip them for a constant divisor);
+constants are immediates; comparisons, `loop-test` and `loop-more` whose only use is the following
+`brfalse` become compare-and-branch pairs, a constant `by` reduces the loop test to one comparison;
+`ld`/`st` of the own frame address it directly; a load whose uses all follow in its block before any
+store to the slot has no value slot and reads the declaration slot (`fused_ld`), a value whose only
+use is the following store is computed into that slot (`fused_st`), a field of a structure value whose
+uses follow in its block is read inside the structure's storage (`fused_sel`); the subscript path keeps
+the descriptor in a register; subnames and generators skip the
+NIL check; the subscript check is inline (`pa_check_index`'s comparisons, absent under
+`--check=no-bounds`); the collector's poll stands only before instructions that may allocate
+(`may_allocate_instr`: by the modes `deref`, `assign`, `select`, `slice`, `widen` work on, and the
+hole's family); the prologue zeroes the header and declaration slots whole and of the value area
+only the slots the frame map names.
+
+| Yardstick | E2 (gcc -O1) | E3 before | E3 after X1 | after X3 |
+|---|---|---|---|---|
+| `pa68c` compiling `pa68skel.a68` with the 28 modules | 5.5 s | 17.1 s | 14.1 s | 9.5 s |
+| 20 000 linear scans over 2 000 structures (`prio_of`) | 0.10 s | 0.56 s | 0.33 s | 0.16 s |
+| 30 M iterations of `s +:= LENG (a[j] * 2 - j)` | 0.09 s | 0.31 s | 0.25 s | 0.12 s |
+
+Every build reproduces stage 0's C text; the corpora, the E2 versus E3 differential (with the
+overflow variant), the three-engine differential with the optimiser variant, the collector's stress
+tests and the native fixpoint hold. Register allocation (X4) is next.

@@ -1,17 +1,18 @@
 COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it to the typed IR,
   verifies it and emits one C translation unit.  Exit status per observability O-3.4.
-  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] -o out.c file
+  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] -o out.c file
+  --opt: the IR optimiser (OPT, plan/x_design.md) before code generation;
   --native: assembly for the target (the native backend E3, doc/native.md) instead of C;
   --target=T: a GNU triple (x86_64-linux-gnu, the default: the host).
   --runtime: the file is a module of the runtime core; its top-level routines are exported.
   --check=LIST: the check set (observability O-4.1): all, none, bounds, overflow, no-bounds, ...;
   the default is every check but overflow (compiled arithmetic wraps, D27). COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, CGEN, TARGETS, NATIVE
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, CGEN, TARGETS, NATIVE
 BEGIN
   [] STRING args = arguments;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
-  FLEX [1 : 0] STRING preludes; STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE;
+  FLEX [1 : 0] STRING preludes; STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE; INT opt_level := 0;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
   PROC read_or_die = (STRING name) STRING:
     CASE read_text_file (name) IN
@@ -24,6 +25,7 @@ BEGIN
     ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF args[k] = "--runtime" THEN runtime_unit := TRUE
     ELIF args[k] = "--native" THEN native := TRUE
+    ELIF args[k] = "--opt" THEN opt_level := 1
     ELIF (UPB args[k] > 9 | args[k][1 : 9] = "--target=" | FALSE) THEN target_name := args[k][10 : UPB args[k]]
     ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
       IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68c: unknown check in " + args[k] + newline_char); terminate (2) FI
@@ -34,7 +36,7 @@ BEGIN
     FI;
     k +:= 1
   OD;
-  IF program = "" OR output = "" THEN write_stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] -o out.c file" + newline_char); terminate (2) FI;
+  IF program = "" OR output = "" THEN write_stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] -o out.c file" + newline_char); terminate (2) FI;
   Target tg = target_named (target_name);
   IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;
   INT np = UPB preludes;
@@ -47,8 +49,11 @@ BEGIN
   CoerceResult c = analyse (p, t, id);
   ScopeResult sc = analyse_scopes (p, t, id, c);
   EffectsResult e = analyse_effects (p, t, id, c);
-  IrUnit u = lower (p, t, id, c, sc, e);
-  [] DIAGNOSTIC faults = verify (u, t);
+  IrUnit u0 = lower (p, t, id, c, sc, e);
+  [] DIAGNOSTIC faults0 = verify (u0, t);
+  BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
+  IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level) | u0);
+  [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
   INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
   FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
   FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
