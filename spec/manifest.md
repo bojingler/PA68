@@ -381,7 +381,13 @@ A compiled program depends at run time only on `libc` (with `libm`) and the PA/6
 
 ---
 
-## 12. Implementation status (stage 1, 2026-11-06)
+## 12. Implementation status (stage 1, 2026-11-07)
+
+Milestone D (Foundation §11.4) was reached on 2026-11-07: every diagnostic code of §10.3.1 but `E-LEX-1`
+(which waits for profiles and module imports) has its positive and negative test, the purity
+classification is `doc/purity.md`, the floating-point policy is implemented and `make check-fp` shows the
+reference, C and native engines agreeing bit for bit, and the first extension libraries are `rt/lib`
+(`doc/libraries.md`).
 
 The compiler built by itself through the C backend (`doc/bootstrap.md`, `doc/cabi.md`) and the
 reference engine implement this manifest with these documented deviations, all recorded as
