@@ -1,0 +1,15 @@
+COMMENT the ROWS library (doc/libraries.md): elementwise operations and scalar broadcasting keep the left operand's
+  bounds; rows of INT and REAL, conversions between them COMMENT
+ACCESS ROWS
+BEGIN
+  [] REAL a = (1.0, 2.0, 3.0, 4.0), b = (0.5, 0.25, 0.125, 0.0625);
+  [] REAL s = a + b, d = a - b, p = a * b, q = a / b;
+  print ((s, new_line, d, new_line, p, new_line, q, new_line));
+  print ((a * 2.0, new_line, 10.0 - a, new_line, - a, new_line, ABS (a - 2.5), new_line));
+  [3 : 6] REAL shifted = a[@ 3]; [] REAL t = shifted + b;
+  print ((LWB t, UPB t, t[3], t[6], new_line));
+  [] INT i = (3, 1, 4, 1, 5), j = (2, 7, 1, 8, 2);
+  print ((i + j, new_line, i * j, new_line, i - 1, new_line, 3 * i, new_line, ABS (i - j), new_line));
+  [] REAL w = WIDEN i; [] INT e = ENTIER (w / 2.0), r = ROUND (w / 2.0);
+  print ((w, new_line, e, new_line, r, new_line))
+END

@@ -1,0 +1,25 @@
+COMMENT the PARALLEL library (doc/libraries.md): map, reduce, scan and sort with association trees fixed by the bounds;
+  the reductions' results equal the same tree evaluated by hand, so they are the same on every engine COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 3000;
+  [] REAL xs1 = DPAR FOR i TO n DO 1.0 / i OD; [] REAL xs = xs1[@ 0];   { bounds [0 : n - 1] }
+  PURE PROC square = (REAL x) REAL: x * x;
+  [] REAL sq = map_real (xs, square);
+  print ((LWB sq, UPB sq, sq[0], sq[n - 1], new_line));
+  REAL total = sum_real (xs), biggest = reduce_real (xs, real_max, - max_real), smallest = reduce_real (xs, real_min, max_real);
+  print ((total, biggest, smallest, new_line));
+  { the same tree by hand: split at the middle, recursively; the leaf parameter must not matter }
+  PURE PROC by_hand = ([] REAL a, INT lo, hi) REAL:
+    IF lo = hi THEN a[lo] ELSE INT mid = (lo + hi) OVER 2; by_hand (a, lo, mid) + by_hand (a, mid + 1, hi) FI;
+  print ((total = by_hand (xs, LWB xs, UPB xs), new_line));
+  [] REAL pre = prefix_sums (xs);
+  print ((LWB pre, UPB pre, pre[0], pre[1], pre[n - 1] = total, new_line));
+  [] INT is = DPAR FOR i TO 5000 DO (i * 7919) MOD 1009 OD;
+  print ((sum_int (is), reduce_int (is, int_max, 0), reduce_int (is, int_min, max_int), new_line));
+  [] INT sorted = sort_int (is); BOOL ordered := TRUE;
+  FOR k FROM LWB sorted + 1 TO UPB sorted DO IF sorted[k - 1] > sorted[k] THEN ordered := FALSE FI OD;
+  print ((ordered, sorted[1], sorted[UPB sorted], sum_int (sorted) = sum_int (is), new_line));
+  [] REAL rs = sort_real (xs); print ((rs[0] = 1.0 / n, rs[n - 1] = 1.0, new_line));
+  print ((sum_real ((1.5, 2.5)), reduce_real (xs[1 : 0], real_plus, -1.0), UPB sort_real (xs[1 : 0]), new_line))
+END

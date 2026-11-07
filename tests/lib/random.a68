@@ -1,0 +1,17 @@
+COMMENT the RANDOM library (doc/libraries.md): a seeded generator carrying its state as a value gives the same sequence
+  in every engine and inside deterministic bodies COMMENT
+ACCESS RANDOM
+BEGIN
+  Seed s0 = seed_of (42);
+  [] REAL row = random_row (s0, 5);
+  print ((row, new_line));
+  Draw d1 = draw (s0); Draw d2 = draw (next OF d1);
+  print ((value OF d1 = row[1], value OF d2 = row[2], new_line));
+  print ((value_of (nth_seed (s0, 5)) = row[5], new_line));
+  FUT REAL f = ASYNC (value_of (nth_seed (seed_of (7), 100)));
+  [] REAL parallel = DPAR FOR k TO 4 DO value_of (nth_seed (s0, k)) OD;
+  print ((AWAIT f, parallel[1] = row[1], parallel[4] = row[4], new_line));
+  BOOL in_range := TRUE; Seed state := s0;
+  TO 10000 DO Draw d = draw (state); state := next OF d; IF value OF d < 0.0 OR value OF d >= 1.0 THEN in_range := FALSE FI OD;
+  print ((in_range, new_line))
+END

@@ -104,10 +104,27 @@ DEF
     FLEX [1 : 0] STRING symbol_table;
     [] Lexed lexed = lex_units (names, texts, options, symbol_table);
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
-    # skeleton and parse are pure and the units are independent once lexed: they go in parallel #
+    # skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
+      bold operators and mode indications the units before it declare (modules export them with PUB): their indicants join
+      the unit's own with range 0, the standard environment's role (a local mode: ga68 crashes on rows of an imported
+      structure mode with flexible fields) #
+    MODE Skel = STRUCT (FLEX [1 : 0] INT match, FLEX [1 : 0] INT range_of, FLEX [1 : 0] Range ranges, FLEX [1 : 0] Indicant indicants, FLEX [1 : 0] DIAGNOSTIC diagnostics);
+    [] Skel skels = DPAR FOR u TO n DO
+        BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols); Skel (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s) END OD;
+    PURE PROC imported_indicants = (INT u) [] Indicant:   # the declarations of units 1 .. u - 1, as standard-environment indicants #
+      BEGIN INT total := 0; FOR v TO u - 1 DO total +:= UPB indicants OF skels[v] OD;
+            INT own = UPB indicants OF skels[u];
+            [1 : total + own] Indicant all; INT k := 0;
+            FOR v TO u - 1 DO
+              [] Indicant ds = indicants OF skels[v];
+              FOR i TO UPB ds DO Indicant d = ds[i]; all[k +:= 1] := (sym OF d, role OF d, prio OF d, 0, 0) OD
+            OD;
+            [] Indicant mine = indicants OF skels[u]; FOR i TO own DO all[k +:= 1] := mine[i] OD;
+            all
+      END;
     [] ParsedUnit parsed = DPAR FOR u TO n DO
-        BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols);
-              ParseResult p = parse (tokens OF lexed[u], symbols, s, (u < n | FALSE | gnu OF options));
+        BEGIN Skel s = skels[u];
+              ParseResult p = parse (tokens OF lexed[u], symbols, (match OF s, range_of OF s, ranges OF s, imported_indicants (u), diagnostics OF s), (u < n | FALSE | gnu OF options));
               ParsedUnit (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s, nodes OF p, root OF p, diagnostics OF p)
         END OD;
     # the linked rows grow on the heap by doubling (a LOC row per unit exhausts the stack) #

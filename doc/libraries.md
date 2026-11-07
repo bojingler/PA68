@@ -1,0 +1,51 @@
+# The extension libraries
+
+Foundation §9.4 introduces extension libraries through the library prelude, separated from the Report
+environment and never adding an overload that changes Report-profile operator identification. The first
+three live in `rt/lib/` as modules; a program names them in an `ACCESS` clause and the compiler receives
+them as preludes (`pa68c --prelude rt/lib/rows.a68 …`, `pa68run` alike), until the interface work gives
+modules a search path. Everything they export is `PURE`, so it is usable inside deterministic bodies.
+
+## `ROWS` (`rt/lib/rows.a68`): elementwise operations and scalar broadcasting
+
+| Export | Modes | Meaning |
+|---|---|---|
+| `+ - * /` | `([] REAL, [] REAL) [] REAL` | elementwise; the result keeps the left operand's bounds |
+| `+ - *` | `([] INT, [] INT) [] INT` | elementwise |
+| `+ - * /` | `([] REAL, REAL)`, `(REAL, [] REAL)` (no `REAL / [] REAL`) | scalar broadcasting |
+| `+ - *` | `([] INT, INT)`, `(INT, [] INT)` (`-` only with the row first) | scalar broadcasting |
+| monadic `-`, `ABS` | `[] REAL`, `[] INT` | elementwise |
+| `WIDEN`, `ENTIER`, `ROUND` | `[] INT → [] REAL`, `[] REAL → [] INT` | elementwise conversions |
+
+Effects: none beyond the element operations' own (integral overflow under the check, real exceptions).
+Failure classes: `bounds` when the right operand is shorter than the left.
+
+## `PARALLEL` (`rt/lib/parallel.a68`): deterministic parallel algorithms
+
+| Export | Modes | Tree |
+|---|---|---|
+| `map_real`, `map_int`, `map_real_int` | `([] M, PURE PROC (M) N) [] N` | one child per element (`DPAR FOR`) |
+| `reduce_real`, `reduce_int` | `([] M, PURE PROC (M, M) M f, M unit) M` | `f` over a balanced binary tree: the index range split at its middle, recursively; the unit for an empty row |
+| `sum_real`, `sum_int`, and `real_plus`, `real_times`, `real_max`, `real_min`, `int_plus`, `int_max`, `int_min` | | the reductions of the standard operations |
+| `scan_real`, `prefix_sums` | `([] REAL, PURE PROC (REAL, REAL) REAL) [] REAL` | inclusive prefixes with the same tree: the prefixes of each half, the right ones combined with the left half's total |
+| `sort_real`, `sort_int` | `([] M) [] M` | merge sort, the halves as `DPAR` children, a serial stable merge |
+
+**Tree parameters** (Foundation §5.12.3 item 7): the shape of every tree is a function of the operand's
+bounds alone. `parallel_leaf` (1024) is the size below which the halves are elaborated serially in the
+same shape; it is a performance parameter and changes no result. Floating-point reductions therefore
+yield the tree's association, not the left-to-right one, and are reproduced bit for bit by every engine
+(`tests/lib/parallel.a68` compares `sum_real` with the tree evaluated by hand).
+
+## `RANDOM` (`rt/lib/random.a68`): a seeded, value-returning generator
+
+`Seed` is a `BITS` state, `Draw` a `STRUCT (Seed next, REAL value)`. `seed_of (INT)` makes a seed,
+`next_seed` steps xorshift64* (BITS operations only: no integral overflow), `value_of` gives the state's
+top 53 bits as a `REAL` in [0, 1), `draw` steps and yields both, `random_row (seed, n)` n values,
+`nth_seed (seed, k)` the k-th successor. The Report's `random` and `last random` keep shared state and
+are ineligible in deterministic bodies (`doc/purity.md`); this generator is usable there because its
+state is a value.
+
+## Tests
+
+`make check-lib` runs `tests/lib/*.a68` (each with the library it needs in its `.flags`) under the three
+engines against shared goldens.

@@ -1,0 +1,24 @@
+COMMENT RANDOM - a seeded, value-returning pseudo-random generator (Foundation 9.4, 5.12.1: random and last random use
+  shared state and are ineligible in deterministic bodies; this generator carries its state as a value).  xorshift64*
+  on BITS: no integral overflow, the same sequence in every engine.  A Draw is the next seed and a REAL in [0, 1). COMMENT
+
+MODULE RANDOM =
+DEF
+
+  PUB MODE Seed = BITS;
+  PUB MODE Draw = STRUCT (Seed next, REAL value);
+
+  PUB PURE PROC seed_of = (INT n) Seed: BIN ABS n OR BIN 1;   { never zero }
+  PUB PURE PROC next_seed = (Seed s) Seed:
+    BEGIN BITS x := s; x := x XOR (x SHR 12); x := x XOR (x SHL 25); x := x XOR (x SHR 27); x END;
+  PUB PURE PROC value_of = (Seed s) REAL: ABS (s SHR 11) / 9007199254740992.0;   { the top 53 bits of the state as a fraction }
+  PUB PURE PROC draw = (Seed s) Draw: BEGIN Seed n = next_seed (s); (n, value_of (n)) END;
+  PUB PURE PROC random_row = (Seed s, INT n) [] REAL:   { n values from the seed, serially }
+    BEGIN [1 : n] REAL out; Seed state := s;
+          FOR i TO n DO Draw d = draw (state); state := next OF d; out[i] := value OF d OD;
+          out
+    END;
+  PUB PURE PROC nth_seed = (Seed s, INT k) Seed: BEGIN Seed state := s; TO k DO state := next_seed (state) OD; state END;
+
+  SKIP
+FED

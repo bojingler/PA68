@@ -1,0 +1,47 @@
+COMMENT ROWS - elementwise operations on rows and scalar broadcasting (Foundation 9.4): the first extension library,
+  deterministic by construction on DPAR FOR.  A result keeps the bounds of its row operand (the left one of two);
+  rows of different lengths fail with class bounds at the first missing element.  Every operator here takes a row
+  operand, so no Report operator identification changes (9.4).  Reached as a prelude: pa68c --prelude rt/lib/rows.a68
+  and ACCESS ROWS in the program. COMMENT
+
+MODULE ROWS =
+DEF
+
+  PURE PROC at_real = ([] REAL r, INT lwb) [] REAL: r[@ lwb];   { the bounds of the operand for a DPAR FOR result }
+  PURE PROC at_int = ([] INT r, INT lwb) [] INT: r[@ lwb];
+
+  { ---- [] REAL ---- }
+  PUB PURE OP + = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP - = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP * = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP / = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP - = ([] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a);
+  { scalar broadcasting }
+  PUB PURE OP + = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a);
+  PUB PURE OP + = (REAL s, [] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a);
+  PUB PURE OP - = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a);
+  PUB PURE OP - = (REAL s, [] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO s - a[i] OD, LWB a);
+  PUB PURE OP * = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a);
+  PUB PURE OP * = (REAL s, [] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a);
+  PUB PURE OP / = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / s OD, LWB a);
+
+  { ---- [] INT ---- }
+  PUB PURE OP + = ([] INT a, b) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP - = ([] INT a, b) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP * = ([] INT a, b) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a);
+  PUB PURE OP - = ([] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a);
+  PUB PURE OP + = ([] INT a, INT s) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a);
+  PUB PURE OP + = (INT s, [] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a);
+  PUB PURE OP - = ([] INT a, INT s) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a);
+  PUB PURE OP * = ([] INT a, INT s) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a);
+  PUB PURE OP * = (INT s, [] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a);
+
+  { ---- conversions between the two, and a few whole-row enquiries ---- }
+  PUB PURE OP WIDEN = ([] INT a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] OD, LWB a);
+  PUB PURE OP ENTIER = ([] REAL a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO ENTIER a[i] OD, LWB a);
+  PUB PURE OP ROUND = ([] REAL a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO ROUND a[i] OD, LWB a);
+  PUB PURE OP ABS = ([] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a);
+  PUB PURE OP ABS = ([] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a);
+
+  SKIP
+FED
