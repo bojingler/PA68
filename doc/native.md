@@ -156,4 +156,18 @@ alternative in `NATIVE`, a case in `pa68nc`, and `cfg` branches in the system la
 |---|---|---|
 | `x86_64-linux-gnu` | `AMDSYSV` | the corpora, the stage ladder and the collector (2026-11-07) |
 
-Not yet implemented: DWARF (S5).
+## Slice S5: debugging information
+
+The assembly carries a DWARF line table and call frame information. Every unit is a `.file`, and every
+instruction with a source node gets a `.loc unit line column`, so `gdb` breaks at source lines of the
+program and of the prelude and `addr2line` resolves addresses to them. Every routine, thunk and the
+entry are `.cfi_startproc`/`.cfi_endproc` regions with the frame pointer as the canonical frame address
+and the saved `%rbp`, `%r12` and `%rbx` recorded, so backtraces unwind through native frames and
+through the runtime's C frames alike. Routine symbols carry the source identifier where there is one
+(`pa_r1668_work`: the routine's number, then the identifier reduced to letters, digits and underscores),
+modules their name; internal labels are assembler-local (`.L…`), so a debugger names a frame after its
+routine. `make check-dwarf` (`tests/tools/dwarf-check.py`) compiles a program, counts the line table's
+entries for its source and the frame entries, and lets `gdb` stop at a source line and print the frame:
+the routine's name and `file:line` must match.
+
+The slices S1 to S6 and the collector are complete: Milestone C.

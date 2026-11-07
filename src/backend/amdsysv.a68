@@ -127,7 +127,13 @@ DEF
     { ---- routines: activations keep their frames on the machine stack, modules and the program in .bss ---- }
     PROC is_activation = (INT r) BOOL:
       BEGIN INT k = kind OF routines[r]; k = rk_routine OR k = rk_fmt_unit OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async OR k = rk_par_unit END;
-    PROC rname = (INT r) STRING: "pa_r" + w (r);
+    PROC symbol_tag = (STRING s) STRING:   { an identifier as the tail of an assembler symbol: letters, digits and underscores }
+      BEGIN STRING o := ""; INT n = (UPB s > 40 | 40 | UPB s);
+            FOR i TO n DO CHAR c = s[i]; o +:= ((c >= "a" AND c <= "z") OR (c >= "A" AND c <= "Z") OR (c >= "0" AND c <= "9") | c | "_") OD;
+            o
+      END;
+    PROC rname = (INT r) STRING:   { pa_rN, with the source identifier of a routine or module appended for debuggers (S5) }
+      "pa_r" + w (r) + ((kind OF routines[r] = rk_routine OR kind OF routines[r] = rk_module) AND sym OF routines[r] > 0 | "_" + symbol_tag (symbols[sym OF routines[r]]) | "");
 
     { ---- frame layout: header, d, marks, envs, jump buffer, declaration slots, value slots ---- }
     [1 : nr] INT max_depth; FOR r TO nr DO max_depth[r] := 0 OD;
@@ -276,8 +282,10 @@ DEF
     PROC emit_prologue = (INT r) VOID:
       BEGIN BOOL activation = is_activation (r);
             line ("        .text"); line ("        .globl " + rname (r)); line ("        .type " + rname (r) + ", @function");
-            line (rname (r) + ":");
-            line ("        pushq %rbp"); line ("        movq %rsp, %rbp"); line ("        pushq %r12"); line ("        pushq %rbx");
+            line (rname (r) + ":"); line ("        .cfi_startproc");
+            line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16");
+            line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
+            line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32");
             IF activation THEN
               line ("        subq $" + w (frame_size[r]) + ", %rsp"); line ("        movq %rsp, %r12");
               { zero the frame; the argument registers rdi and rcx survive in r10 and r11 }
@@ -294,7 +302,9 @@ DEF
       END;
     PROC emit_epilogue = (INT r) VOID:
       BEGIN IF is_activation (r) THEN line ("        movq 24(%r12), %r11"); line ("        movq %r11, pa_gc_frame_top(%rip)"); line ("        movq %rbp, %rsp"); line ("        subq $16, %rsp") FI;
-            line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        ret")
+            line ("        .cfi_remember_state");
+            line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret");
+            line ("        .cfi_restore_state")
       END;
 
     { ---- moving values: a slot is addressed as off(%r12), a pointer in a register as (%reg) ---- }
@@ -411,7 +421,7 @@ DEF
 
     { ---- constants in .rodata ---- }
     INT nconst := 0;
-    PROC const_label = STRING: BEGIN nconst +:= 1; ".C" + w (nconst) END;
+    PROC const_label = STRING: BEGIN nconst +:= 1; ".LC" + w (nconst) END;   { .L: assembler-local, so debuggers name frames after the routine symbols }
     PROC real_literal = (STRING sym) STRING:   { the C spelling of a real denotation }
       BEGIN STRING r := ""; BOOL point := FALSE;
             FOR i FROM LWB sym TO UPB sym DO
@@ -446,6 +456,13 @@ DEF
       BEGIN Routine rt = routines[r];
             IF kind OF rt = rk_routine AND kd (mode OF rt) = mk_proc THEN child (t, cm (mode OF rt), i) ELSE slot_type (r, i) FI
       END;
+    PROC loc_of = (INT node) STRING:   { the .loc directive of a node (DWARF line table, S5), "" without a position }
+      IF node < 1 OR node > nn THEN ""
+      ELSE INT tk = tok OF nodes[node];
+           IF tk < 1 OR tk > UPB toks THEN ""
+           ELSE TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk);
+                (un >= 1 AND un <= UPB units | "        .loc " + w (un) + " " + w (line OF tt) + " " + w (column OF tt) | "") FI
+      FI;
     PROC pos_of = (INT node) STRING:   { unit:line:column of a node, for the comments }
       IF node < 1 OR node > nn THEN "?"
       ELSE INT tk = tok OF nodes[node];
@@ -517,7 +534,7 @@ DEF
             FI;
             r_current := r;
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO emit_instr (r, i) OD;
-            emit_return (r, 0)
+            emit_return (r, 0); line ("        .cfi_endproc")
       END;
     PROC emit_return = (INT r, INT v) VOID:   { the result of instruction v (0: none) in the convention, the data stack released, the epilogue }
       BEGIN INT rm = ret_mode (r); ArgClass rc = classify (t, rm);
@@ -581,6 +598,7 @@ DEF
     PROC emit_instr = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             line ("# %" + w (i) + " " + op_name[op] + " " + w (a) + " " + w (b) + " " + w (c) + (op = io_hole | " " + symbols[a] | "") + (node OF in > 0 | " at " + pos_of (node OF in) | ""));
+            IF node OF in > 0 THEN STRING l = loc_of (node OF in); IF l /= "" THEN line (l) FI FI;
             IF may_allocate (op) THEN   { a safepoint: every live value of the routine is in its slot }
               STRING no_gc = const_label; line ("        cmpb $0, pa_gc_pending(%rip)"); line ("        je " + no_gc); line ("        call pa_x_collect"); line (no_gc + ":")
             FI;
@@ -932,13 +950,14 @@ DEF
               INT rm = ret_mode (a); INT rsize = csize (rm); INT total16 = round_up (total, 16); INT fsize = round_up (total16 + rsize + 16, 16);
               in_thunk := TRUE;
               line ("        .text"); line ("        .type pa_th" + w (i) + ", @function"); line ("pa_th" + w (i) + ":");
-              line ("        pushq %rbp"); line ("        movq %rsp, %rbp"); line ("        pushq %r12"); line ("        pushq %rbx"); line ("        subq $" + w (fsize) + ", %rsp"); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");
+              line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
+              line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); line ("        subq $" + w (fsize) + ", %rsp"); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");
               line ("        movq 32(%rbx), %rsi"); move (total, "+0(%rsi)", "+0(%r12)");
               REF [] STRING srcs = HEAP [1 : c + 1] STRING; REF [] INT ms = HEAP [1 : c + 1] INT;
               FOR j TO c DO srcs[j] := "+" + w (aoff[j]) + "(%r12)"; ms[j] := mode OF instrs[extra[b + j - 1]] OD;
               emit_call_at (rname (a), TRUE, "24(%rbx)", srcs[1 : c], ms[1 : c], -1, rm, (is_void (rm) | "" | "+" + w (total16) + "(%r12)"));
               IF NOT is_void (rm) THEN line ("        leaq " + desc (rm) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w (rsize) + ", %rdx"); line ("        call pa_x_heap_d"); line ("        movq %rax, 40(%rbx)"); line ("        movq %rax, %rsi"); move (rsize, "+" + w (total16) + "(%r12)", "+0(%rsi)") FI;
-              line ("        movq %rbp, %rsp"); line ("        subq $16, %rsp"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        ret");
+              line ("        movq %rbp, %rsp"); line ("        subq $16, %rsp"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
               in_thunk := FALSE
             ELIF op = io_await THEN
               line ("        movq " + val (a) + ", %rdi"); line ("        movq " + nd_of (i) + ", %rsi"); line ("        call pa_x_await_run");
@@ -1602,6 +1621,8 @@ DEF
             IF big_size[r] > 0 THEN ro ("        .long " + w (big_off[r]) + ", " + w (round_up (big_size[r], 8) OVER 8)); ro ("        .quad 0") FI;
             ro (e + ":")
       END;
+    { the DWARF line table (S5): the units as files, every instruction with a node gets a .loc }
+    FOR k TO UPB units DO line ("        .file " + w (k) + " " + REPR 34 + quoted (name OF units[k]) + REPR 34) OD;
     FOR r TO nr DO emit_routine (r); emit_map (r) OD;
     { the frames of the modules and the program stay as the globals; the collector reaches them through pa_native_globals }
     line ("        .bss");
@@ -1613,18 +1634,18 @@ DEF
     { the check set (observability O-4.1) for the runtime's shared entry points and descriptor routines }
     line ("        .data"); line ("        .balign 8"); line ("        .globl pa_native_checks"); line ("pa_native_checks:"); line ("        .quad " + w ((bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0)));
     { the entry: the modules in order, each linked to the previous, then the program (rt/c/pa68main.c calls it) }
-    line ("        .text"); line ("        .globl pa_native_entry"); line ("        .type pa_native_entry, @function"); line ("pa_native_entry:");
-    line ("        pushq %rbp"); line ("        movq %rsp, %rbp");
+    line ("        .text"); line ("        .globl pa_native_entry"); line ("        .type pa_native_entry, @function"); line ("pa_native_entry:"); line ("        .cfi_startproc");
+    line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
     BEGIN STRING link := "xorl %edi, %edi";
           FOR r TO nr DO IF kind OF routines[r] = rk_module THEN line ("        " + link); line ("        call " + rname (r)); link := "leaq pa_g" + w (r) + "(%rip), %rdi" FI OD;
           line ("        " + link); line ("        call " + rname (main OF u))
     END;
-    line ("        popq %rbp"); line ("        ret");
+    line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
     { source positions: (node, unit, line, column) sorted by node, the unit names; pa68main.c formats them }
-    ro ("        .balign 8"); ro ("        .globl pa_unit_name"); ro ("pa_unit_name:"); ro ("        .quad .U0");
-    FOR k TO UPB units DO ro ("        .quad .U" + w (k)) OD;
-    ro (".U0:"); ro ("        .string " + REPR 34 + "?" + REPR 34);
-    FOR k TO UPB units DO ro (".U" + w (k) + ":"); ro ("        .string " + REPR 34 + quoted (name OF units[k]) + REPR 34) OD;
+    ro ("        .balign 8"); ro ("        .globl pa_unit_name"); ro ("pa_unit_name:"); ro ("        .quad .LU0");
+    FOR k TO UPB units DO ro ("        .quad .LU" + w (k)) OD;
+    ro (".LU0:"); ro ("        .string " + REPR 34 + "?" + REPR 34);
+    FOR k TO UPB units DO ro (".LU" + w (k) + ":"); ro ("        .string " + REPR 34 + quoted (name OF units[k]) + REPR 34) OD;
     ro ("        .balign 8"); ro ("        .globl pa_npos"); ro ("pa_npos:");
     INT npos := 0;
     FOR n TO nn DO
