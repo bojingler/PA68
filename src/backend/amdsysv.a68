@@ -168,7 +168,7 @@ DEF
         FI
       OD
     OD;
-    INT nm = UPB modes;
+    INT nm = nm OF t;   { the table's count: the row's capacity beyond it is uninitialised (the stage-0 flake of 2026-11-07) }
     REF [] INT flat_memo = HEAP [1 : nm + 1] INT, scope_memo = HEAP [1 : nm + 1] INT;
     FOR m TO nm + 1 DO flat_memo[m] := 0; scope_memo[m] := 0 OD;
     PROC flat = (INT m) BOOL:   { a plain store copies the value: no row inside }
@@ -316,6 +316,36 @@ DEF
         FI
       OD
     OD;
+    { a slice of a row value with subscripts only, yielding a flat structure without names, whose uses are all field
+      selections over a closed span, keeps the element's address in its slot instead of a copy; the fields are indirect (X4) }
+    REF [] BOOL fused_slice = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_slice[i] := FALSE OD;
+    FOR r TO nr DO
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        Instr in = instrs[i];
+        IF op OF in = io_slice AND nuses[i] > 0 THEN
+          INT m = mode OF in; INT am = mode OF instrs[a OF in];
+          IF kd (am) = mk_row AND kd (m) = mk_struct AND flat (m) AND NOT may_point (m) AND NOT has_trim (b OF in, c OF in) THEN
+            BOOL ok := TRUE; INT maxlast := i;
+            FOR k FROM i + 1 TO last_use[i] WHILE ok DO
+              BOOL uses_it := FALSE; Instr cp := instrs[k];
+              remap_operands (cp, extra_name, (INT v) INT: BEGIN IF v = i THEN uses_it := TRUE FI; v END);
+              IF uses_it THEN
+                IF op OF instrs[k] = io_select AND NOT is_void (mode OF instrs[k]) THEN IF last_use[k] > maxlast THEN maxlast := last_use[k] FI
+                ELSE ok := FALSE FI
+              FI
+            OD;
+            FOR k FROM i + 1 TO maxlast - 1 WHILE ok DO ok := NOT changes_memory (k) OD;
+            IF ok THEN ok := closed_span (i, maxlast) FI;
+            IF ok THEN
+              fused_slice[i] := TRUE;
+              FOR k FROM i + 1 TO last_use[i] DO
+                IF op OF instrs[k] = io_select THEN IF a OF instrs[k] = i THEN indirect_base[k] := i; indirect_off[k] := field_offset (t, cm (m), b OF instrs[k]) FI FI
+              OD
+            FI
+          FI
+        FI
+      OD
+    OD;
     { at most two distinct bases per instruction (r13 and r14 carry them): the dereferences of a third are copied after all }
     FOR i TO ni DO
       INT b1 := 0, b2 := 0; BOOL third := FALSE; Instr cp := instrs[i];
@@ -328,12 +358,12 @@ DEF
       IF third THEN
         Instr cq := instrs[i];
         remap_operands (cq, extra_name, (INT v) INT:
-          BEGIN IF v >= 1 AND v <= ni THEN IF indirect_base[v] /= 0 THEN INT d = a OF instrs[v]; fused_deref[d] := FALSE FI FI; v END)
+          BEGIN IF v >= 1 AND v <= ni THEN IF indirect_base[v] /= 0 THEN INT d = a OF instrs[v]; fused_deref[d] := FALSE; fused_slice[d] := FALSE FI FI; v END)
       FI
     OD;
-    FOR i TO ni DO IF indirect_base[i] /= 0 THEN IF NOT fused_deref[a OF instrs[i]] THEN indirect_base[i] := 0; indirect_off[i] := 0 FI FI OD;
+    FOR i TO ni DO IF indirect_base[i] /= 0 THEN IF NOT (fused_deref[a OF instrs[i]] OR fused_slice[a OF instrs[i]]) THEN indirect_base[i] := 0; indirect_off[i] := 0 FI FI OD;
     REF [] BOOL uses_bases = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO uses_bases[r] := FALSE OD;
-    FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO IF fused_deref[i] THEN uses_bases[r] := TRUE FI OD OD;
+    FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO IF fused_deref[i] OR fused_slice[i] THEN uses_bases[r] := TRUE FI OD OD;
     { a field of a structure value whose uses all follow in its block reads the field inside the operand's storage (X3) }
     REF [] BOOL fused_sel = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_sel[i] := FALSE OD;
     FOR r TO nr DO
@@ -359,7 +389,7 @@ DEF
                 { an expansion may write its destination early: no operand may read the slot through a fused load (holes and the loop step store last) }
                 BOOL self := FALSE; Instr cp := in;
                 remap_operands (cp, extra_name, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN IF fused_ld[v] THEN IF b OF instrs[v] = s THEN self := TRUE FI FI FI; v END);
-                IF (NOT self OR op = io_hole OR op = io_loop_step) AND NOT fused_sel[i] AND indirect_base[i] = 0 AND NOT fused_deref[i] THEN fused_st[i] := s; fused[i + 1] := TRUE FI
+                IF (NOT self OR op = io_hole OR op = io_loop_step) AND NOT fused_sel[i] AND indirect_base[i] = 0 AND NOT fused_deref[i] AND NOT fused_slice[i] THEN fused_st[i] := s; fused[i + 1] := TRUE FI
               FI
             FI
           FI
@@ -1183,7 +1213,8 @@ DEF
               IF ntrims = 0 THEN
                 line ("        movq (%rsi), %rax"); line ("        addq %rdx, %rax");
                 IF value_off[i] > 0 THEN
-                  IF named THEN line ("        movq %rax, " + val (i)); line ("        movq " + w (value_off[a] + 8) + "(%r12), %rcx"); line ("        movq %rcx, " + w (value_off[i] + 8) + "(%r12)")
+                  IF fused_slice[i] THEN line ("        movq %rax, " + val (i))   { the element's address: the base of its indirect fields (X4) }
+                  ELIF named THEN line ("        movq %rax, " + val (i)); line ("        movq " + w (value_off[a] + 8) + "(%r12), %rcx"); line ("        movq %rcx, " + w (value_off[i] + 8) + "(%r12)")
                   ELSE line ("        movq %rax, %rsi"); move (es, "+0(%rsi)", "+" + val (i)) FI
                 FI
               ELIF value_off[i] > 0 THEN   { the trim's descriptor: in the slot of a value, on the heap (its address in the second temporary) for a name }

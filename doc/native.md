@@ -214,7 +214,8 @@ uses follow in its block is read inside the structure's storage (`fused_sel`); a
 structure whose uses are all field selections, with nothing between that could change the referent and
 no branch entering or leaving the span, is not copied: the fields are read through the name, whose
 pointer the instruction loads into `%r13` or `%r14` (two bases per instruction, kept across a block;
-the routines that use them save the registers); the subscript path keeps
+the routines that use them save the registers); a slice of a row value with subscripts only that yields a flat
+structure without names keeps the element's address in its slot and serves its field selections the same way; the subscript path keeps
 the descriptor in a register; subnames and generators skip the
 NIL check; the subscript check is inline (`pa_check_index`'s comparisons, absent under
 `--check=no-bounds`); the collector's poll stands only before instructions that may allocate
