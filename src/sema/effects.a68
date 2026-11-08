@@ -37,11 +37,25 @@ DEF
     [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
     FOR q TO nn DO body_kind[q] := 0; cap_first[q] := 0; cap_count[q] := 0; captured_of_node[q] := 0; body_of_node[q] := 0; parent[q] := 0; dfs_in[q] := 0; dfs_out[q] := 0 OD;
     FLEX [1 : 0] INT cap_decl, cap_rule; INT ncaps := 0;
-    PROC push_capture = (INT d, INT rule) INT:
+    # the captures of body b are the contiguous run cap_first[b] .. cap_first[b] + cap_count[b] - 1 of these rows: a new
+      capture goes to the end of b's run, so when another body's run follows (a nested body already holds captures) the
+      rows after it move up one place, as do the starts of those runs and the entries nodes point to #
+    PROC push_capture = (INT b, INT d, INT rule) INT:
       BEGIN IF ncaps = UPB cap_decl THEN
               [1 : 2 * ncaps + 32] INT b1, b2; b1[1 : ncaps] := cap_decl[1 : ncaps]; b2[1 : ncaps] := cap_rule[1 : ncaps]; cap_decl := b1; cap_rule := b2
             FI;
-            ncaps +:= 1; cap_decl[ncaps] := d; cap_rule[ncaps] := rule; ncaps
+            INT pos = (cap_count[b] = 0 | ncaps + 1 | cap_first[b] + cap_count[b]);
+            IF pos <= ncaps THEN
+              FOR q FROM ncaps BY -1 TO pos DO cap_decl[q + 1] := cap_decl[q]; cap_rule[q + 1] := cap_rule[q] OD;
+              FOR q TO nn DO
+                IF cap_count[q] > 0 AND cap_first[q] >= pos AND q /= b THEN cap_first[q] +:= 1 FI;
+                IF captured_of_node[q] >= pos THEN captured_of_node[q] +:= 1 FI
+              OD
+            FI;
+            ncaps +:= 1; cap_decl[pos] := d; cap_rule[pos] := rule;
+            IF cap_count[b] = 0 THEN cap_first[b] := pos FI;
+            cap_count[b] +:= 1;
+            pos
       END;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC error = (INT node, STRING code, STRING message) VOID:
@@ -218,11 +232,7 @@ DEF
                   # record the capture once per body #
                   INT found := 0;
                   FOR q FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 WHILE found = 0 DO IF cap_decl[q] = d THEN found := q FI OD;
-                  IF found = 0 THEN
-                    found := push_capture (d, (i = outer | rule | cap_value));
-                    IF cap_count[b] = 0 THEN cap_first[b] := found FI;
-                    cap_count[b] +:= 1
-                  FI;
+                  IF found = 0 THEN found := push_capture (b, d, (i = outer | rule | cap_value)) FI;
                   last := found
                 OD;
                 captured_of_node[n] := last;

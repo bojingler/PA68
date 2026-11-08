@@ -131,9 +131,11 @@ representation is in `doc/cabi.md`). The emitter's part: every frame carries the
 a pointer, each with its descriptor, plus the scratch areas as conservative words); the prologue links
 the frame into `pa_gc_frame_top`, the epilogue unlinks it, and a `setjmp` dispatch after a non-local
 jump restores the chain. Before every instruction that may allocate the code polls `pa_gc_pending` and
-calls `pa_x_collect` (`rt/c/pa68main.c`), which scans the pool's live task records, the chain, the module and
-program frames (`pa_native_globals`) and the data stack, and lets the collector scan the registered ranges and
-sweep; while other workers run tasks the collection is deferred (R0.1).
+calls `pa_x_collect` (`rt/c/pa68main.c`), which stops the other workers at their polls or parks
+(`pa_x_stop_world`, `doc/cabi.md`), scans the pool's live task records, every worker's chain and data stack,
+the module and program frames (`pa_native_globals`), and lets the collector scan the registered ranges and
+sweep. A loop whose body never allocates polls at its head (`allocates_between`), so a request from another
+worker is not held up by it.
 Allocations name their layout: generators, fresh rows, descriptors of names, future results and copies
 pass the descriptor of what they allocate (`pa_x_heap_d`, `pa_x_new_row_d`, `pa_n_row_d_into`); the
 argument records of tasks and the task records are scanned as words.

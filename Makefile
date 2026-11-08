@@ -178,12 +178,12 @@ check-gc: runtime
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
 # the worker matrix (WP R0, plan/r0_design.md): the programs with tasks (the own run tests, the memory tests, the libraries)
 # under 1, 4 and 128 workers on both compiled engines; results and diagnostics must not depend on the worker count
-WORKER_TESTS := tests/run/ext1.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/lib/parallel.a68 tests/lib/rows.a68
+WORKER_TESTS := tests/run/ext1.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/lib/parallel.a68 tests/lib/rows.a68
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
-> PA68_WORKERS=4 PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 600
+> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 900 || exit 1; done
 check-diff-native: runtime
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \

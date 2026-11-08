@@ -12,7 +12,9 @@
    failed future raises the outcome with the await position appended (5.11.3).  A future awaited while pending runs in
    the awaiting worker; one running elsewhere is waited for; a cycle through this worker's running tasks is the deadlock
    failure of stage 0.  Each worker has its own data stack, environ counter, task path and frame chain (the PA_TLS
-   state); collection waits for a quiescent pool (R0.1). */
+   state).  A collection stops the world (R0.3): the worker that takes the request waits until every other worker is
+   parked or has stopped at a poll with its roots published, scans them all (pa_x_collect in rt/c/pa68main.c) and
+   releases them. */
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <stdatomic.h>
@@ -50,12 +52,28 @@ static int nworkers = 1, threads_started = 0;
 static pa_task *qhead = NULL, *qtail = NULL;
 static int64_t nqueued = 0, nrunning = 0;                  /* queued tasks; tasks the worker threads took */
 static pa_task **waits_on = NULL;                          /* per worker: the future it is parked on (under mu) */
+/* stop-the-world collection (R0.3) */
+typedef struct { void *frame_top; char *ds_base, *ds_top; pa_task *task; } pa_roots;
+static pa_roots *roots = NULL;     /* per worker: its roots as published when it parked or stopped (under mu) */
+static int collecting = 0;         /* a collection is in progress: a worker reaching a poll or waking from a park waits for its end */
+static int active = 1;             /* workers running compiled code (the main thread from the start); the collector waits for active == 1 */
+static pthread_cond_t gc_cv = PTHREAD_COND_INITIALIZER;   /* the last running worker stopped; the collection ended */
 static pa_task main_task;                                  /* the user task's record: the root of every dynamic chain */
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
 
 static void lock(void) { pthread_mutex_lock(&mu); }
 static void unlock(void) { pthread_mutex_unlock(&mu); }
 static pa_task *cur(void) { return pa_cur_task ? pa_cur_task : &main_task; }
+/* under mu: this worker is about to wait (or has stopped at a poll): its roots published, no longer active; and back */
+static void park_begin(void) {
+  pa_roots *r = &roots[pa_worker]; r->frame_top = pa_gc_frame_top; r->ds_base = pa_ds_base; r->ds_top = pa_ds_top; r->task = pa_cur_task;
+  if (--active == 1 && collecting) pthread_cond_broadcast(&gc_cv);
+}
+static void park_end(void) {
+  while (collecting) pthread_cond_wait(&gc_cv, &mu);   /* not into compiled code while a collection scans */
+  active++;
+}
+static void park(pthread_cond_t *cv) { park_begin(); pthread_cond_wait(cv, &mu); park_end(); }
 
 static int64_t env_int(const char *name, int64_t dflt) {
   uint8_t buf[64]; int64_t n = pa68_sys_getenv((const uint8_t *)name, strlen(name), buf, sizeof buf - 1);
@@ -69,19 +87,38 @@ void pa_x_pool_init(void) {
   if (n < 1) n = 1;
   if (n > 4096) n = 4096;
   nworkers = (int)n;
-  waits_on = (pa_task **)calloc((size_t)nworkers, sizeof *waits_on);
+  waits_on = (pa_task **)calloc((size_t)nworkers, sizeof *waits_on); roots = (pa_roots *)calloc((size_t)nworkers, sizeof *roots);
   memset(&main_task, 0, sizeof main_task); main_task.state = PA_FUT_RUNNING; main_task.worker = 0; main_task.path = "main";
 }
-/* the collector's roots inside the pool: a task record is referenced from the worker's state and the queue, not from any frame
-   (the thunk reads it after the body returns), so every running or queued task is marked here (8.4); a marked record keeps
-   its environ, arguments, parent chain and results alive, being scanned as words */
+/* the collector's roots inside the pool (8.4): every worker's running tasks (a task record is referenced from the worker's
+   state, not from any frame, and the thunk reads it after the body returns) and the queue; a marked record keeps its
+   environ, arguments, parent chain and results alive, being scanned as words */
 void pa_x_pool_mark(void) {
   for (pa_task *t = pa_cur_task; t; t = t->below) pa68_gc_mark_words(&t, sizeof t);
-  lock(); for (pa_task *t = qhead; t; t = t->next) pa68_gc_mark_words(&t, sizeof t); unlock();
+  lock();
+  if (threads_started) for (int w = 0; w < nworkers; w++) if (w != pa_worker) for (pa_task *t = roots[w].task; t; t = t->below) pa68_gc_mark_words(&t, sizeof t);
+  for (pa_task *t = qhead; t; t = t->next) pa68_gc_mark_words(&t, sizeof t);
+  unlock();
 }
-int pa_x_pool_quiescent(void) {
+/* a collection is due (pa_gc_pending): yields 1 to the worker that collects, once every other worker is parked or stopped;
+   a worker arriving while another collects publishes its roots, stops until the end and yields 0 */
+int pa_x_stop_world(void) {
   if (!threads_started) return 1;
-  lock(); int q = nqueued == 0 && nrunning == 0; unlock(); return q;
+  lock();
+  if (collecting) { park_begin(); park_end(); unlock(); return 0; }
+  if (!pa_gc_pending) { unlock(); return 0; }   /* the collection this poll saw is over */
+  collecting = 1;
+  while (active > 1) pthread_cond_wait(&gc_cv, &mu);
+  unlock();
+  return 1;
+}
+void pa_x_resume_world(void) { lock(); collecting = 0; pthread_cond_broadcast(&gc_cv); unlock(); }
+/* the roots of worker w for the collector: this worker's from its state, another's as published; 0 beyond the workers */
+int pa_x_worker_roots(int w, void **frame_top, char **ds_base, char **ds_top) {
+  if (w < 0 || w >= (threads_started ? nworkers : 1)) return 0;
+  if (w == pa_worker) { *frame_top = pa_gc_frame_top; *ds_base = pa_ds_base; *ds_top = pa_ds_top; }
+  else { *frame_top = roots[w].frame_top; *ds_base = roots[w].ds_base; *ds_top = roots[w].ds_top; }
+  return 1;
 }
 
 /* ---- failure outcomes ---- */
@@ -179,7 +216,7 @@ static void *worker_main(void *arg);
 static void start_threads(void) {   /* under mu, once */
   pa68_gc_multi();
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)256 << 20);
-  for (int w = 1; w < nworkers; w++) { pthread_t th; if (pthread_create(&th, &attr, worker_main, (void *)(intptr_t)w) == 0) pthread_detach(th); }
+  for (int w = 1; w < nworkers; w++) { pthread_t th; if (pthread_create(&th, &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(th); active++; } }
   pthread_attr_destroy(&attr);
   threads_started = 1;
 }
@@ -226,7 +263,7 @@ static void *worker_main(void *arg) {
   pa_env_counter = 0; pa_gc_frame_top = NULL; set_path("main");
   for (;;) {
     lock();
-    while (!qhead) pthread_cond_wait(&work_cv, &mu);
+    while (!qhead) park(&work_cv);
     pa_task *t = pop(); nrunning++;
     unlock();
     run_popped(t);
@@ -267,7 +304,7 @@ void pa_x_group_join(pa_group *g) {
     if (!g->fixed && outcome_fixed(g)) g->fixed = 1;
     pa_task *t = pop_descendant(me);
     if (t) { unlock(); run_popped(t); lock(); }
-    else pthread_cond_wait(&done_cv, &mu);
+    else park(&done_cv);
   }
   pa_failure *f = g->failed ? g->failure : NULL; g->failure = NULL;
   release_group(g);
@@ -330,7 +367,7 @@ void pa_x_await(pa_fut *f, int64_t node) {
     while (atomic_load_explicit((_Atomic int32_t *)&f->state, memory_order_acquire) == PA_FUT_RUNNING) {
       pa_task *t = pop_descendant(me);
       if (t) { unlock(); run_popped(t); lock(); }
-      else { waits_on[pa_worker] = f; pthread_cond_wait(&done_cv, &mu); waits_on[pa_worker] = NULL; }
+      else { waits_on[pa_worker] = f; park(&done_cv); waits_on[pa_worker] = NULL; }
     }
     unlock();
   }

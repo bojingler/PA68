@@ -1,0 +1,18 @@
+COMMENT the collector under workers (R0.3): tasks allocating on every worker while collections stop the world; the
+  results are checksums, the same whatever the worker count, also with PA68_GC=stress COMMENT
+BEGIN
+  PURE PROC churn = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "z"; sum +:= UPB s OD; sum END;
+  PURE PROC build = (INT n) [] INT: BEGIN [1 : n] INT r; FOR i TO n DO r[i] := i * i OD; r END;
+  [] INT sums = DPAR FOR i TO 64 DO churn (2000 + i) OD;
+  [] INT nested = DPAR FOR i TO 16 DO
+                    [] INT inner = DPAR FOR j TO 8 DO INT k = churn (300); UPB build (j * 10) + (k - k) OD;
+                    INT t := 0; FOR j TO UPB inner DO t +:= inner[j] OD; t
+                  OD;
+  FUT [] INT f = ASYNC (build (5000));
+  [] INT more = DPAR FOR i TO 32 DO INT k = churn (1000); [] INT b = build (i); b[i] + (k - k) OD;
+  INT total := 0; FOR i TO UPB sums DO total +:= sums[i] OD;
+  INT t2 := 0; FOR i TO UPB nested DO t2 +:= nested[i] OD;
+  INT t3 := 0; FOR i TO UPB more DO t3 +:= more[i] OD;
+  [] INT fv = AWAIT f;
+  print (("workers", total, t2, t3, UPB fv, fv[5000], newline))
+END

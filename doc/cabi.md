@@ -182,9 +182,12 @@ The logical task path (`main/DPAR@pos[i]/DPAR FOR@pos[k]/ASYNC@pos`, spec 8.8) n
 unit's position, a DPAR FOR child by the loop's position and iteration ordinal, and a future by its
 creation position under its creator's path; it is the same whichever worker runs the task. Worker
 threads: `PA68_WORKERS=N` (default 1; 0 the machine's cores); a join or await helps with queued tasks
-before it parks. Collection (E3): `pa_x_collect` collects only while the pool is quiescent and marks the
-pool's live task records (`pa_x_pool_mark`); otherwise the due collection is deferred (`pa68_gc_defer`,
-R0.1; the stop-the-world protocol with every worker's roots is R0.3).
+before it parks. Collection (E3) stops the world: the worker whose poll takes the request (`pa_x_stop_world`)
+waits until every other worker is parked or has stopped at a poll with its roots published, scans the pool's
+task records (`pa_x_pool_mark`), every worker's frame chain and data stack (`pa_x_worker_roots`) and the
+globals, sweeps and releases them (`pa_x_resume_world`). Loops whose bodies never allocate poll at their
+head so that a request is not held up. Allocation under workers takes small blocks from a per-thread cache
+refilled under the allocator's lock; the sweep empties the caches.
 
 ## Shared state
 

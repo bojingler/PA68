@@ -16,8 +16,9 @@ static const char *pa_pos(int64_t node) {
   return b;
 }
 extern void pa68rt_init(void);
-/* the collector's roots (plan/g_design.md, D34): the active native frames of this thread by the dynamic chain (caller at 24, frame map
-   at 32), the module and program frames by the emitted table, the data stack as words; the registered ranges the collector scans itself */
+/* the collector's roots (plan/g_design.md, D34; R0.3): the pool's task records, every worker's native frames by its dynamic chain (caller
+   at 24, frame map at 32) and its data stack as words, the module and program frames by the emitted table; the registered ranges the
+   collector scans itself.  The world is stopped around the scan (pa_x_stop_world, rt/c/pa68par.c) */
 extern const void *const pa_native_globals[];   /* emitted: (frame, map) pairs */
 extern const int64_t pa_native_global_count;
 typedef struct { int32_t off, words; const void *desc; } pa_map_entry;
@@ -28,15 +29,18 @@ static void pa_scan_frame(const char *fp, const pa_map *map) {
     if (e->desc) pa68_gc_mark_value(fp + e->off, e->desc); else pa68_gc_mark_words(fp + e->off, (size_t)e->words * 8);
   }
 }
-extern void pa68_gc_defer(void);
 void pa_x_collect(void) {
-  if (!pa_x_pool_quiescent()) { pa68_gc_defer(); return; }   /* R0.1: other workers hold or run tasks; their roots are not scanned yet (R0.3) */
+  if (!pa_x_stop_world()) return;   /* another worker collected while this one stopped, or the request is over */
   pa68_gc_begin();
   pa_x_pool_mark();
-  for (const char *fp = (const char *)pa_gc_frame_top; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+  void *ft; char *db, *dt;
+  for (int w = 0; pa_x_worker_roots(w, &ft, &db, &dt); w++) {
+    for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+    if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
+  }
   for (int64_t k = 0; k < pa_native_global_count; k++) pa_scan_frame((const char *)pa_native_globals[2 * k], (const pa_map *)pa_native_globals[2 * k + 1]);
-  pa68_gc_mark_words(pa_ds_base, (size_t)(pa_ds_top - pa_ds_base));
   pa68_gc_end();
+  pa_x_resume_world();
 }
 int main(void) {
   pa_init(); pa_pos_hook = pa_pos; pa68rt_init();

@@ -6,12 +6,14 @@
 //! since the last collection reach the threshold: `growth` live heaps, two unless `PA68_GC=growth=N` says otherwise (in stress mode
 //! after every allocation), and compiled code collects at its next safepoint
 //! through `pa68_gc_begin`, the mark entry points and `pa68_gc_end`. Once the parallel runtime starts worker threads
-//! (`pa68_gc_multi`, R0) allocation takes a lock; marking and sweeping stay with the collecting thread, which the runtime
-//! lets collect only while the pool is quiescent (`pa68_gc_defer` postpones a due collection otherwise).
+//! (`pa68_gc_multi`, R0) every thread allocates small blocks from its own cache of free blocks per size class, refilled
+//! from the global free lists under a lock (R0.2); marking and sweeping stay with the collecting thread while the
+//! runtime holds every other worker at a safepoint (R0.3), and the sweep empties the caches.
 
 use std::alloc::{alloc_zeroed, dealloc, Layout};
 use std::io::Write;
 use std::ptr;
+use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
@@ -25,6 +27,7 @@ const L1_BITS: usize = ADDRESS_BITS - SPAN_SHIFT - L2_BITS;
 const CLASSES: [usize; 22] = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768];
 const LARGE: usize = usize::MAX;
 const MIN_THRESHOLD: usize = 16 << 20;
+const REFILL_BYTES: usize = 32 << 10;   // a cache refill takes about this many bytes of one class
 
 /// The layout word of a block: raw bytes without pointers, conservative words, or a descriptor pointer.
 pub const LAYOUT_RAW: usize = 1;
@@ -55,7 +58,12 @@ struct Span {
 #[derive(PartialEq, Clone, Copy)]
 enum Mode { Normal, Off, Stress }
 
+/// A thread's cache of free blocks per size class (R0.2): the next pointer is the block's first word.
+struct Cache { free: [usize; 22], registered: bool }
+thread_local! { static CACHE: UnsafeCell<Cache> = UnsafeCell::new(Cache { free: [0; 22], registered: false }); }
+
 struct Gc {
+    caches: Vec<*mut Cache>,        // every thread's cache, emptied by the sweep (the world is stopped then)
     map: Vec<*mut *mut Span>,       // L1: 2^L1_BITS entries, each a table of 2^L2_BITS span pointers or null
     spans: Vec<Box<Span>>,
     free: [usize; 22],              // free list heads per class (block addresses; the next pointer is the block's first word)
@@ -98,7 +106,7 @@ fn gc() -> &'static mut Gc {
                 }
             }
             GC = Box::into_raw(Box::new(Gc {
-                map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
+                caches: Vec::new(), map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
                 allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0,
                 mode, verbose, started: None, gc_time: std::time::Duration::ZERO,
             }));
@@ -156,23 +164,56 @@ impl Gc {
         unsafe { dealloc(span.base as *mut u8, Layout::from_size_align(span.bytes, SPAN_SIZE).unwrap()); }
     }
 
+    fn take_free(&mut self, c: usize) -> usize {   // a block of class c off the global free list, a new span when it is empty
+        if self.free[c] == 0 {
+            let sp = self.new_span(SPAN_SIZE, CLASSES[c], c);
+            let s = unsafe { &*sp };
+            // thread every block onto the class's free list, lowest address first
+            for i in (0..s.nblocks).rev() {
+                let b = s.base + i * s.block;
+                unsafe { *(b as *mut usize) = self.free[c]; }
+                self.free[c] = b;
+            }
+        }
+        let b = self.free[c];
+        self.free[c] = unsafe { *(b as *const usize) };
+        b
+    }
+    fn charge(&mut self, bytes: usize) {
+        self.heap_bytes += bytes; self.total += bytes; self.allocated_since += bytes;
+        if self.heap_bytes > self.peak { self.peak = self.heap_bytes; }
+        if self.mode == Mode::Stress || (self.mode != Mode::Off && self.allocated_since >= self.threshold) { unsafe { pa_gc_pending = 1; } }
+    }
+    /// Moves about REFILL_BYTES of class c from the global free list into a thread's cache (under the lock, R0.2).
+    fn refill(&mut self, cache: &mut Cache, c: usize) {
+        if !cache.registered { self.caches.push(cache as *mut Cache); cache.registered = true; }
+        let want = std::cmp::max(4, REFILL_BYTES / CLASSES[c]);
+        for _ in 0..want {
+            let b = self.take_free(c);
+            unsafe { *(b as *mut usize) = cache.free[c]; }
+            cache.free[c] = b;
+        }
+        self.charge(want * CLASSES[c]);
+    }
+    /// A block taken from a free list becomes a zeroed, in-use block with its header (no lock needed: the span exists,
+    /// and only this thread touches this block).
+    fn hand_out(&mut self, block: usize, size: usize, layout: usize, count: usize) -> *mut u8 {
+        let sp = self.lookup(block);
+        let s = unsafe { &mut *sp };
+        s.in_use[(block - s.base) / s.block] = 1;
+        unsafe {
+            ptr::write_bytes((block + HEADER) as *mut u8, 0, size);
+            *(block as *mut usize) = layout;
+            *((block + 8) as *mut usize) = if layout == LAYOUT_RAW || layout == LAYOUT_WORDS { size } else { count };
+        }
+        (block + HEADER) as *mut u8
+    }
     fn alloc(&mut self, size: usize, layout: usize, count: usize) -> *mut u8 {
         let size = if size == 0 { 16 } else { (size + 15) & !15 };
         let total = size + HEADER;
         let block = if total <= CLASSES[CLASSES.len() - 1] {
             let c = class_of(total);
-            if self.free[c] == 0 {
-                let sp = self.new_span(SPAN_SIZE, CLASSES[c], c);
-                let s = unsafe { &*sp };
-                // thread every block onto the class's free list, lowest address first
-                for i in (0..s.nblocks).rev() {
-                    let b = s.base + i * s.block;
-                    unsafe { *(b as *mut usize) = self.free[c]; }
-                    self.free[c] = b;
-                }
-            }
-            let b = self.free[c];
-            self.free[c] = unsafe { *(b as *const usize) };
+            let b = self.take_free(c);
             let sp = self.lookup(b);
             let s = unsafe { &mut *sp };
             s.in_use[(b - s.base) / s.block] = 1;
@@ -191,10 +232,26 @@ impl Gc {
             *((block + 8) as *mut usize) = if layout == LAYOUT_RAW || layout == LAYOUT_WORDS { size } else { count };
         }
         let charged = unsafe { (*self.lookup(block)).block };
-        self.heap_bytes += charged; self.total += charged; self.allocated_since += charged;
-        if self.heap_bytes > self.peak { self.peak = self.heap_bytes; }
-        if self.mode == Mode::Stress || (self.mode != Mode::Off && self.allocated_since >= self.threshold) { unsafe { pa_gc_pending = 1; } }
+        self.charge(charged);
         (block + HEADER) as *mut u8
+    }
+    /// The multi-threaded allocation (R0.2): small blocks from the thread's cache, refilled under the lock; large ones under it.
+    fn alloc_cached(&mut self, size: usize, layout: usize, count: usize) -> *mut u8 {
+        let size = if size == 0 { 16 } else { (size + 15) & !15 };
+        let total = size + HEADER;
+        if total <= CLASSES[CLASSES.len() - 1] {
+            let c = class_of(total);
+            CACHE.with(|cell| {
+                let cache = unsafe { &mut *cell.get() };
+                if cache.free[c] == 0 { let _g = LOCK.lock().unwrap(); self.refill(cache, c); }
+                let b = cache.free[c];
+                cache.free[c] = unsafe { *(b as *const usize) };
+                self.hand_out(b, size, layout, count)
+            })
+        } else {
+            let _g = LOCK.lock().unwrap();
+            self.alloc(size, layout, count)
+        }
     }
 
     /// Marks the block an address points into, if any, and queues it for scanning.
@@ -275,6 +332,7 @@ impl Gc {
             k += 1;
         }
         self.heap_bytes = live;
+        for &c in &self.caches { unsafe { (*c).free = [0; 22]; } }   // cached blocks are free again: the free lists above hold them
     }
 
     fn begin(&mut self) {
@@ -312,23 +370,12 @@ impl Gc {
 /// or a descriptor pointer with `count` values).
 #[no_mangle]
 pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mut u8 {
-    if MULTI.load(Ordering::Relaxed) { let _g = LOCK.lock().unwrap(); gc().alloc(size, layout, count) } else { gc().alloc(size, layout, count) }
+    if MULTI.load(Ordering::Relaxed) { gc().alloc_cached(size, layout, count) } else { gc().alloc(size, layout, count) }
 }
 
 /// Worker threads exist from now on: allocation takes the lock (rt/c/pa68par.c starts them).
 #[no_mangle]
 pub extern "C" fn pa68_gc_multi() { MULTI.store(true, Ordering::SeqCst); }
-
-/// A due collection is postponed: the allowance restarts as if one had happened (the pool was not quiescent, R0.1).
-#[no_mangle]
-pub extern "C" fn pa68_gc_defer() {
-    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
-    let g = gc();
-    g.allocated_since = 0;
-    let allowance = g.heap_bytes.saturating_mul(g.growth);
-    g.threshold = if allowance > MIN_THRESHOLD { allowance } else { MIN_THRESHOLD };
-    unsafe { pa_gc_pending = 0; }
-}
 
 /// Reads PA68_GC and prepares the heap; stress mode collects at the first safepoint already.
 #[no_mangle]

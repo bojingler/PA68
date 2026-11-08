@@ -1104,6 +1104,8 @@ DEF
             ELSE may_allocate (op)
             FI
       END;
+    PROC allocates_between = (INT lo, INT hi) BOOL:   { some instruction of lo .. hi may allocate (and so polls) }
+      BEGIN BOOL found := FALSE; FOR k FROM lo TO hi WHILE NOT found DO found := may_allocate_instr (k) OD; found END;
     { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
     PROC rax_hole = (STRING name) BOOL:
       name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
@@ -1275,6 +1277,11 @@ DEF
               IF has_enter AND (a >= 0 AND a <= UPB lab_max_depth | lab_max_depth[a] > b OR lab_jumped[a] | TRUE) THEN
                 line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
                 line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, %fs:pa_ds_top@tpoff"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
+              FI;
+              { a loop whose body never allocates polls at its head: a collection another worker requests is not held up by it (R0.3) }
+              IF lab_max_src[a] > i AND NOT allocates_between (i + 1, lab_max_src[a]) THEN
+                incoming := 0;
+                STRING no_gc = const_label; line ("        cmpb $0, pa_gc_pending(%rip)"); line ("        je " + no_gc); line ("        call pa_x_collect"); line (no_gc + ":")
               FI
             ELIF op = io_br THEN line ("        jmp " + label (r, a))
             ELIF op = io_brfalse THEN IF NOT fused_l[i] THEN line ((a = incoming | "        testb %al, %al" | "        cmpb $0, " + val (a))); line ("        je " + label (r, b)) FI
