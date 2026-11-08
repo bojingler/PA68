@@ -332,24 +332,24 @@ DEF
       OR op = io_straighten OR op = io_splice OR op = io_snapshot OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_hole;
     { ---- the prepass of X2 and X3: use counts, blocks, and the loads and stores that fuse with their slots ---- }
     PROC ends_block = (INT op) BOOL: op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
-    REF [] INT block_id = HEAP [1 : ni + 1] INT;
+    REF [] INT block_id_n = HEAP [1 : ni + 1] INT;
     BEGIN INT nb := 0;
           FOR r TO nr DO
             INT f = first OF routines[r]; INT l = f + count OF routines[r] - 1;
             FOR i FROM f TO l DO
               IF i = f OR op OF instrs[i] = io_label OR (i > f | ends_block (op OF instrs[i - 1]) | FALSE) THEN nb +:= 1 FI;
-              block_id[i] := nb
+              block_id_n[i] := nb
             OD
           OD;
-          block_id[ni + 1] := 0
+          block_id_n[ni + 1] := 0
     END;
-    REF [] INT nuses_n = HEAP [1 : ni + 1] INT, last_use_n = HEAP [1 : ni + 1] INT; REF [] BOOL uses_in_block = HEAP [1 : ni + 1] BOOL;
-    FOR i TO ni + 1 DO nuses_n[i] := 0; last_use_n[i] := 0; uses_in_block[i] := TRUE OD;
+    REF [] INT nuses_n = HEAP [1 : ni + 1] INT, last_use_n = HEAP [1 : ni + 1] INT; REF [] BOOL uses_in_block_n = HEAP [1 : ni + 1] BOOL;
+    FOR i TO ni + 1 DO nuses_n[i] := 0; last_use_n[i] := 0; uses_in_block_n[i] := TRUE OD;
     REF [] INT extra_name_n = HEAP [1 : UPB extra + 1] INT; FOR q TO UPB extra DO extra_name_n[q] := extra[q] OD;
     FOR i TO ni DO
       Instr in := instrs[i]; INT at = i;
       IF op OF in /= io_void THEN   { a void elaborates and discards: not a use of the value }
-        remap_operands (in, extra_name_n, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN nuses_n[v] +:= 1; last_use_n[v] := at; IF block_id[v] /= block_id[at] THEN uses_in_block[v] := FALSE FI FI; v END)
+        remap_operands (in, extra_name_n, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN nuses_n[v] +:= 1; last_use_n[v] := at; IF block_id_n[v] /= block_id_n[at] THEN uses_in_block_n[v] := FALSE FI FI; v END)
       FI
     OD;
     { slots a nested routine stores into are not private to their activation }
@@ -371,7 +371,7 @@ DEF
         Instr in = instrs[i];
         IF op OF in = io_ld AND a OF in = 0 THEN
           INT s = b OF in;
-          IF private_slot (r, s) AND nuses_n[i] > 0 AND uses_in_block[i] THEN
+          IF private_slot (r, s) AND nuses_n[i] > 0 AND uses_in_block_n[i] THEN
             BOOL clobbered := FALSE;
             FOR k FROM i + 1 TO last_use_n[i] WHILE NOT clobbered DO
               Instr ik = instrs[k];
@@ -514,7 +514,7 @@ DEF
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
-        IF op OF in = io_select AND nuses_n[i] > 0 AND uses_in_block[i] AND indirect_base_n[i] = 0 THEN
+        IF op OF in = io_select AND nuses_n[i] > 0 AND uses_in_block_n[i] AND indirect_base_n[i] = 0 THEN
           INT x = a OF in; INT am = mode OF instrs[x];
           IF kd (am) = mk_struct AND NOT is_void (mode OF in) AND NOT fused_sel_n[x] AND NOT fused_deref_n[x] THEN
             fused_sel_n[i] := (fused_ld_n[x] | slot_stable (b OF instrs[x], x + 1, last_use_n[i]) |: fused_st[x] > 0 | slot_stable (fused_st[x], x + 2, last_use_n[i]) | TRUE)
@@ -611,6 +611,7 @@ DEF
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
     [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, big_off = big_off_n, big_size = big_size_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
+    [] INT block_id = block_id_n; [] BOOL uses_in_block = uses_in_block_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
     PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
@@ -635,12 +636,22 @@ DEF
     INT incoming := 0;         { the same, seen by the instruction being emitted }
     BOOL first_load := TRUE;   { no operand of the current instruction has been loaded yet }
     BOOL forwarded := FALSE;   { the current instruction leaves its value in rax instead of its slot }
+    { register homes (X8 second part, step 1): the register a value lives in, 0 for its slot; the scan before the routine's
+      emission fills the row, val and at_val name the register, and the memory formers below accept it }
+    INT home_lo = first OF routines[r], home_hi = first OF routines[r] + count OF routines[r] - 1;
+    REF [] INT home = HEAP [home_lo : home_hi + 1] INT; FOR i FROM home_lo TO home_hi + 1 DO home[i] := 0 OD;
+    [] STRING home_name = ("%rbx", "%r13", "%r14");
+    BOOL homes_in_bases := FALSE;   { r13 or r14 serve as homes: the prologue saves them as for indirect values }
+    PROC home_reg = (INT i) STRING: (i >= home_lo AND i <= home_hi | (home[i] > 0 | home_name[home[i]] | "") | "");
+    PROC is_reg_operand = (STRING s) BOOL: (UPB s >= 2 | s[1] = "+" AND s[2] = "%" | FALSE);   { "+%reg": the at_val form of a home }
+    PROC mem = (STRING off, STRING opnd) STRING:   { a memory operand behind its byte offset, or the register a home operand names }
+      (is_reg_operand (opnd) | (off = "0" | opnd[2 : UPB opnd] | ".error") | off + opnd);
     PROC store_rax = (INT size, STRING dst) VOID:   { the low size bytes of rax to a "+off(reg)" operand }
-      line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", 0" + dst);
+      line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + mem ("0", dst));
     PROC base_reg = (INT i) STRING: (indirect_base[i] = base_one | "(%r13)" |: indirect_base[i] = base_two | "(%r14)" | "(%r13)");
-    PROC val = (INT i) STRING: (indirect_base[i] /= 0 | w (indirect_off[i]) + base_reg (i) | w (value_off[i]) + "(%r12)");
+    PROC val = (INT i) STRING: (home_reg (i) /= "" | home_reg (i) |: indirect_base[i] /= 0 | w (indirect_off[i]) + base_reg (i) | w (value_off[i]) + "(%r12)");
     PROC addr = (INT i, INT k) STRING:   { the operand form of the bytes k into the value of i: every address is formed here }
-      (indirect_base[i] /= 0 | w (indirect_off[i] + k) + base_reg (i) | w (value_off[i] + k) + "(%r12)");
+      (home_reg (i) /= "" | (k = 0 | home_reg (i) | ".error") |: indirect_base[i] /= 0 | w (indirect_off[i] + k) + base_reg (i) | w (value_off[i] + k) + "(%r12)");
     PROC fused_target = (INT r, INT i) STRING:   { the label the next instruction branches to when the value of i is false and i has no other use, else "" }
       IF (i < ni | nuses[i] = 1 | FALSE) THEN
         Instr nx = instrs[i + 1];
@@ -680,7 +691,7 @@ DEF
             line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16");
             line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
             line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32");
-            IF uses_bases[r] THEN line ("        pushq %r13"); line ("        .cfi_offset %r13, -40"); line ("        pushq %r14"); line ("        .cfi_offset %r14, -48") FI;
+            IF uses_bases[r] OR homes_in_bases THEN line ("        pushq %r13"); line ("        .cfi_offset %r13, -40"); line ("        pushq %r14"); line ("        .cfi_offset %r14, -48") FI;
             IF activation THEN
               line ("        subq $" + w (frame_size[r]) + ", %rsp"); line ("        movq %rsp, %r12");
               { zero the frame: the header and the declaration slots whole, the value area only where the frame map looks (X3; a value is
@@ -709,10 +720,10 @@ DEF
             SKIP
       END;
     PROC emit_epilogue = (INT r) VOID:
-      BEGIN INT saved = (uses_bases[r] | 32 | 16);
+      BEGIN INT saved = (uses_bases[r] OR homes_in_bases | 32 | 16);
             IF is_activation (r) THEN line ("        movq 24(%r12), %r11"); line ("        movq %r11, pa_gc_frame_top(%rip)"); line ("        movq %rbp, %rsp"); line ("        subq $" + w (saved) + ", %rsp") FI;
             line ("        .cfi_remember_state");
-            IF uses_bases[r] THEN line ("        popq %r14"); line ("        popq %r13") FI;
+            IF uses_bases[r] OR homes_in_bases THEN line ("        popq %r14"); line ("        popq %r13") FI;
             line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret");
             line ("        .cfi_restore_state")
       END;
@@ -720,27 +731,28 @@ DEF
     { ---- moving values: a slot is addressed as off(%r12), a pointer in a register as (%reg) ---- }
     PROC move = (INT size, STRING src, STRING dst) VOID:   { size bytes between two memory operands through rax; src and dst name their base }
       BEGIN INT off := 0;
-            WHILE size - off >= 8 DO line ("        movq " + w (off) + src + ", %rax"); line ("        movq %rax, " + w (off) + dst); off +:= 8 OD;
-            IF size - off >= 4 THEN line ("        movl " + w (off) + src + ", %eax"); line ("        movl %eax, " + w (off) + dst); off +:= 4 FI;
-            IF size - off >= 2 THEN line ("        movw " + w (off) + src + ", %ax"); line ("        movw %ax, " + w (off) + dst); off +:= 2 FI;
-            IF size - off >= 1 THEN line ("        movb " + w (off) + src + ", %al"); line ("        movb %al, " + w (off) + dst) FI
+            WHILE size - off >= 8 DO line ("        movq " + mem (w (off), src) + ", %rax"); line ("        movq %rax, " + mem (w (off), dst)); off +:= 8 OD;
+            IF size - off >= 4 THEN line ("        movl " + mem (w (off), src) + ", %eax"); line ("        movl %eax, " + mem (w (off), dst)); off +:= 4 FI;
+            IF size - off >= 2 THEN line ("        movw " + mem (w (off), src) + ", %ax"); line ("        movw %ax, " + mem (w (off), dst)); off +:= 2 FI;
+            IF size - off >= 1 THEN line ("        movb " + mem (w (off), src) + ", %al"); line ("        movb %al, " + mem (w (off), dst)) FI
       END;
     PROC zero = (INT size, STRING dst) VOID:
       BEGIN INT off := 0;
-            WHILE size - off >= 8 DO line ("        movq $0, " + w (off) + dst); off +:= 8 OD;
-            IF size - off >= 4 THEN line ("        movl $0, " + w (off) + dst); off +:= 4 FI;
-            IF size - off >= 2 THEN line ("        movw $0, " + w (off) + dst); off +:= 2 FI;
-            IF size - off >= 1 THEN line ("        movb $0, " + w (off) + dst) FI
+            WHILE size - off >= 8 DO line ("        movq $0, " + mem (w (off), dst)); off +:= 8 OD;
+            IF size - off >= 4 THEN line ("        movl $0, " + mem (w (off), dst)); off +:= 4 FI;
+            IF size - off >= 2 THEN line ("        movw $0, " + mem (w (off), dst)); off +:= 2 FI;
+            IF size - off >= 1 THEN line ("        movb $0, " + mem (w (off), dst)) FI
       END;
-    PROC at_val = (INT i) STRING: "+" + val (i);   { "+off(%r12)": the operand form move expects after a byte offset }
-    PROC lea_val = (INT i, STRING reg) VOID: line ("        leaq " + val (i) + ", " + reg);
+    PROC at_val = (INT i) STRING: "+" + val (i);   { "+off(%r12)": the operand form move expects after a byte offset; "+%reg" for a home }
+    PROC lea_val = (INT i, STRING reg) VOID:
+      IF home_reg (i) /= "" THEN line ("        .error " + REPR 34 + "pa68: the address of a register home" + REPR 34) ELSE line ("        leaq " + val (i) + ", " + reg) FI;
 
     { ---- calls: the System V convention over the classifier; scalars in registers, aggregates by class ---- }
     [] STRING int_regs = ("%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9");
     { load a value of mode m from slot operand src ("+off(%r12)" form) into the argument registers; yields the stack bytes it takes when MEMORY }
     PROC load_eightbyte = (INT cls, STRING src, INT off, REF INT ni_, REF INT ns_) VOID:
-      IF cls = class_sse THEN line ("        movsd " + w (off) + src + ", %xmm" + w (ns_)); ns_ +:= 1
-      ELIF cls = class_integer THEN line ("        movq " + w (off) + src + ", " + int_regs[ni_ + 1]); ni_ +:= 1
+      IF cls = class_sse THEN line ("        movsd " + mem (w (off), src) + ", %xmm" + w (ns_)); ns_ +:= 1
+      ELIF cls = class_integer THEN line ("        movq " + mem (w (off), src) + ", " + int_regs[ni_ + 1]); ni_ +:= 1
       FI;
     PROC reg32 = (STRING reg) STRING:   { the 32-bit name of a 64-bit integer register }
       (reg = "%rax" | "%eax" |: reg = "%rcx" | "%ecx" |: reg = "%rdx" | "%edx" |: reg = "%rsi" | "%esi" |: reg = "%rdi" | "%edi" | reg + "d");
@@ -756,17 +768,17 @@ DEF
         ELIF c1 OF ac /= class_x87 AND size /= 1 AND size /= 2 AND size /= 4 AND size /= 8 AND size /= 16 THEN
           { a small structure of another size: the eightbytes into the first temporary, then exactly its bytes }
           STRING tmp = "+" + w (temp_off[r_current]) + "(%r12)";
-          IF c1 OF ac = class_sse THEN line ("        movsd %xmm0, 0" + tmp) ELSE line ("        movq %rax, 0" + tmp) FI;
-          IF c2 OF ac = class_sse THEN line ("        movsd " + (c1 OF ac = class_sse | "%xmm1" | "%xmm0") + ", 8" + tmp) ELIF c2 OF ac = class_integer THEN line ("        movq " + (c1 OF ac = class_integer | "%rdx" | "%rax") + ", 8" + tmp) FI;
+          IF c1 OF ac = class_sse THEN line ("        movsd %xmm0, " + mem ("0", tmp)) ELSE line ("        movq %rax, " + mem ("0", tmp)) FI;
+          IF c2 OF ac = class_sse THEN line ("        movsd " + (c1 OF ac = class_sse | "%xmm1" | "%xmm0") + ", " + mem ("8", tmp)) ELIF c2 OF ac = class_integer THEN line ("        movq " + (c1 OF ac = class_integer | "%rdx" | "%rax") + ", " + mem ("8", tmp)) FI;
           move (size, tmp, dst)
         ELIF c1 OF ac = class_x87 THEN line ("        fstpt 0" + dst)
         ELIF c1 OF ac = class_sse THEN
-          IF size = 4 THEN line ("        movss %xmm0, 0" + dst) ELSE line ("        movsd %xmm0, 0" + dst) FI;
-          IF c2 OF ac = class_sse THEN line ("        movsd %xmm1, 8" + dst) ELIF c2 OF ac = class_integer THEN line ("        movq %rdx, 8" + dst) FI
+          IF size = 4 THEN line ("        movss %xmm0, " + mem ("0", dst)) ELSE line ("        movsd %xmm0, " + mem ("0", dst)) FI;
+          IF c2 OF ac = class_sse THEN line ("        movsd %xmm1, " + mem ("8", dst)) ELIF c2 OF ac = class_integer THEN line ("        movq %rdx, " + mem ("8", dst)) FI
         ELSE
-          IF size = 1 THEN line ("        movb %al, 0" + dst) ELIF size = 2 THEN line ("        movw %ax, 0" + dst) ELIF size = 4 THEN line ("        movl %eax, 0" + dst)
-          ELSE line ("        movq %rax, 0" + dst) FI;
-          IF c2 OF ac = class_integer THEN line ("        movq %rdx, 8" + dst) ELIF c2 OF ac = class_sse THEN line ("        movsd %xmm1, 8" + dst) FI
+          IF size = 1 THEN line ("        movb %al, " + mem ("0", dst)) ELIF size = 2 THEN line ("        movw %ax, " + mem ("0", dst)) ELIF size = 4 THEN line ("        movl %eax, " + mem ("0", dst))
+          ELSE line ("        movq %rax, " + mem ("0", dst)) FI;
+          IF c2 OF ac = class_integer THEN line ("        movq %rdx, " + mem ("8", dst)) ELIF c2 OF ac = class_sse THEN line ("        movsd %xmm1, " + mem ("8", dst)) FI
         FI
       FI;
     PROC store_result = (INT m, INT i) VOID: store_result_at (m, (value_off[i] > 0 | at_val (i) | ""));
@@ -809,10 +821,10 @@ DEF
                 ArgClass ac = class_of_mode (ms[k]); INT size = csize (ms[k]);
                 IF c1 OF ac = class_sse AND size = 4 THEN line ("        movss 0" + srcs[k] + ", %xmm" + w (ns_)); ns_ +:= 1
                 ELIF c1 OF ac = class_integer AND size < 8 THEN
-                  IF kd (ms[k]) = mk_int THEN line ("        " + (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq ") + "0" + srcs[k] + ", " + int_regs[ni_ + 1])
-                  ELIF size = 1 OR size = 2 THEN line ("        " + (size = 1 | "movzbq " | "movzwq ") + "0" + srcs[k] + ", " + int_regs[ni_ + 1])
-                  ELIF size = 4 THEN line ("        movl 0" + srcs[k] + ", " + reg32 (int_regs[ni_ + 1]))
-                  ELSE line ("        movq 0" + srcs[k] + ", " + int_regs[ni_ + 1]) FI;   { a small structure: the bytes after it are ignored }
+                  IF kd (ms[k]) = mk_int THEN line ("        " + (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq ") + mem ("0", srcs[k]) + ", " + int_regs[ni_ + 1])
+                  ELIF size = 1 OR size = 2 THEN line ("        " + (size = 1 | "movzbq " | "movzwq ") + mem ("0", srcs[k]) + ", " + int_regs[ni_ + 1])
+                  ELIF size = 4 THEN line ("        movl " + mem ("0", srcs[k]) + ", " + reg32 (int_regs[ni_ + 1]))
+                  ELSE line ("        movq " + mem ("0", srcs[k]) + ", " + int_regs[ni_ + 1]) FI;   { a small structure: the bytes after it are ignored }
                   ni_ +:= 1
                 ELSE load_eightbyte (c1 OF ac, srcs[k], 0, ni_, ns_);
                      IF c2 OF ac /= class_none THEN load_eightbyte (c2 OF ac, srcs[k], 8, ni_, ns_) FI
@@ -1695,7 +1707,7 @@ DEF
               END;
             PROC store_sized = (STRING reg64, INT sz, STRING dst0) VOID:   { the low sz bytes of a register }
               line ("        mov" + (sz = 1 | "b " + "%" + (reg64 = "%rax" | "al" |: reg64 = "%rcx" | "cl" | "dl") |: sz = 2 | "w " + "%" + (reg64 = "%rax" | "ax" |: reg64 = "%rcx" | "cx" | "dx")
-                                        |: sz = 4 | "l " + reg32 (reg64) | "q " + reg64) + ", 0" + dst0);
+                                        |: sz = 4 | "l " + reg32 (reg64) | "q " + reg64) + ", " + mem ("0", dst0));
             { a 64-bit integral result in rax narrowed to the mode's size and stored }
             PROC store_int_result = VOID:
               BEGIN IF size < 8 THEN line ("        movq %rax, %rdi"); line ("        movq $" + w (8 * size) + ", %rsi"); line ("        movq $" + w (node) + ", %rdx"); line ("        call pa_x_fit_i") FI;
@@ -2196,6 +2208,59 @@ DEF
             IF big_size[r] > 0 THEN ro ("        .long " + w (big_off[r]) + ", " + w (round_up (big_size[r], 8) OVER 8)); ro ("        .quad 0") FI;
             ro (e + ":")
       END;
+    { ---- register homes (X8 second part, step 1): a block-local integral value of eight bytes lives in a callee-saved
+           register instead of its frame slot when its producer stores and every reader loads through the forms a register
+           serves: rbx unless the routine returns through a hidden pointer, r13 and r14 unless they address indirect values.
+           A linear scan over the routine: a home is free again after its value's last use ---- }
+    BEGIN INT rm_home = ret_mode (r); BOOL hidden_home = NOT is_void (rm_home) AND c1 OF class_of_mode (rm_home) = class_memory;
+          [] BOOL usable = (NOT hidden_home, NOT uses_bases[r], NOT uses_bases[r]);
+          [1 : 3] INT busy_until; FOR k TO 3 DO busy_until[k] := 0 OD;
+          PROC home_producer = (INT i) BOOL:   { the producer stores its value through val, at_val or a sized store }
+            BEGIN Instr in = instrs[i]; INT op = op OF in;
+                  IF op = io_const OR op = io_loop_step OR op = io_lwb OR op = io_upb OR op = io_elems OR op = io_call THEN TRUE
+                  ELIF op = io_ld THEN NOT fused_ld[i]
+                  ELIF op = io_hole THEN rax_hole (strip_sizes (symbols[a OF in])) AND int_args_small (i)
+                  ELIF op = io_select THEN kd (mode OF instrs[a OF in]) = mk_struct
+                  ELIF op = io_deref THEN NOT fused_deref[i]
+                  ELIF op = io_slice THEN kd (mode OF instrs[a OF in]) /= mk_ref AND NOT fused_slice[i]
+                  ELSE FALSE
+                  FI
+            END;
+          PROC home_reader = (INT k, INT v) BOOL:   { instruction k reads v as a plain 64-bit operand }
+            BEGIN Instr ck = instrs[k]; INT op = op OF ck;
+                  IF op = io_hole THEN rax_hole (strip_sizes (symbols[a OF ck])) AND int_args_small (k)
+                  ELIF op = io_st THEN c OF ck = v
+                  ELIF op = io_assign THEN b OF ck = v
+                  ELIF op = io_unite THEN a OF ck = v
+                  ELSE op = io_loop_test OR op = io_loop_step OR op = io_loop_more OR op = io_brcase OR op = io_identity OR op = io_void OR op = io_ret
+                       OR op = io_slice OR op = io_lwb OR op = io_upb OR op = io_elems OR op = io_display OR op = io_call
+                  FI
+            END;
+          PROC readers_accept = (INT i) BOOL:   { every instruction up to the last use that names i accepts a register }
+            BEGIN BOOL ok := TRUE;
+                  FOR k FROM i + 1 TO last_use[i] WHILE ok DO
+                    BOOL reads := FALSE;
+                    visit_operands (instrs[k], (INT q) INT: extra_name[q], (INT v) INT: BEGIN (v = i | reads := TRUE); v END);
+                    IF reads THEN ok := home_reader (k, i) FI
+                  OD;
+                  ok
+            END;
+          PROC forwards = (INT i) BOOL:   { the forwarding in rax takes the value (X8 first part) }
+            (i < ni AND nuses[i] = 1 AND last_use[i] = i + 1 | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);
+          PROC home_candidate = (INT i) BOOL:
+            BEGIN Instr in = instrs[i]; INT m = mode OF in; INT k = kd (m);
+                  BOOL shape = (k = mk_int OR k = mk_bits) AND csize (m) = 8 AND value_off[i] >= values_start[r] AND NOT fused[i] AND NOT fused_sel[i]
+                               AND indirect_base[i] = 0 AND nuses[i] >= 1 AND uses_in_block[i] AND last_use[i] > i AND last_use[i] <= home_hi;
+                  (shape | NOT forwards (i) AND home_producer (i) AND readers_accept (i) | FALSE)
+            END;
+          FOR i FROM home_lo TO home_hi DO
+            IF home_candidate (i) THEN
+              INT pick := 0;
+              FOR k TO 3 WHILE pick = 0 DO IF usable[k] AND busy_until[k] < i THEN pick := k FI OD;
+              IF pick > 0 THEN home[i] := pick; busy_until[pick] := last_use[i]; IF pick > 1 THEN homes_in_bases := TRUE FI FI
+            FI
+          OD
+    END;
       emit_routine (r); emit_map (r);
       (text_of (text), text_of (thunks), text_of (rodata))
     END;
