@@ -83,6 +83,9 @@ DEF
           ELSE REF [] INT none = HEAP [1 : 1] INT; remap_operands (ck, none, g)   # these shapes have no lists: fields only #
           FI;
           IF cop = io_brcase THEN INT nf := 0; FOR q FROM b OF ck TO b OF ck + c OF ck - 1 DO INT k = push (labg (src[q])); (nf = 0 | nf := k) OD; b OF ck := nf FI;
+          # a PAR clause lists routines, not instructions: the list moves with the code, its entries unchanged (a stale
+            index into the old extra row called the wrong routines, mcts null05 under --opt, 2026-11-08) #
+          IF cop = io_par THEN INT nf := 0; FOR q FROM a OF ck TO a OF ck + b OF ck - 1 DO INT k = push (src[q]); (nf = 0 | nf := k) OD; a OF ck := nf FI;
           ck
     END;
   PROC same_label = (INT l) INT: l;

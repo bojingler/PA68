@@ -1,0 +1,13 @@
+COMMENT a collateral clause under the optimiser: a PAR lists routines, and the list has to move with the routine's code when
+  the optimiser renumbers it (a stale list called the wrong routines, 2026-11-08) COMMENT
+BEGIN
+  INT a := 0, b := 0;
+  PAR (a := 1, b := 2);
+  print ((a + b, new_line));
+  PAR (SKIP, SKIP);
+  [1 : 3] INT r;
+  PAR (r[1] := 10, r[2] := 20, r[3] := 30);
+  print ((r[1] + r[2] + r[3], new_line));
+  PROC two = (INT x, y) INT: BEGIN INT p := 0, q := 0; PAR (p := x * x, q := y * y); p + q END;
+  print ((two (3, 4), new_line))
+END
