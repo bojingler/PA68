@@ -109,6 +109,13 @@ A routine value is `{ (pa_code)rN, fp, fp->hdr.env }`; a call casts `fn` to the 
 derived from the PROC mode and passes `env` as the link. Arguments and results are passed by
 value in their C representation (rows as descriptors).
 
+The C text is produced in four parts (X9, `plan/x_design.md`): a head (types, frames, prototypes,
+denotations, thunks), the straightening helpers generated on demand, the routines, and a tail
+(`pa68rt_init` and the exports of the runtime core, or `main`). Every routine is emitted into a
+chunk of its own (its text and the helpers it asked for) and the chunks are joined in routine
+order, so the routines can later be emitted by independent tasks; the helper memo is the one
+shared fact, and a parallel map would merge the helpers by name.
+
 Non-local jumps (`jump depth label`) `longjmp` to the target frame's `jb`; a routine with jump
 targets starts with `setjmp` and dispatches on the label. `stop` jumps to the postlude in `main`.
 

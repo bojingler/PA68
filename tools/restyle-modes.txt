@@ -59,6 +59,8 @@ LIST3 List3
 # src/backend
 CPU Cpu
 ROUTINETEXT RoutineText
+CHUNK Chunk
+TEXT Text
 TARGET Target
 # rt/core
 BIG Big

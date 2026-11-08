@@ -22,23 +22,25 @@ DEF
     INT bits_mode = bits_mode OF t, void_mode = void_mode OF t;
     CHAR nl = REPR 10, quote = REPR 34;
 
-    # ---- text ---- #
-    INT cap := 1048576; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (the capacity is kept apart: UPB of the name would copy the row) #
-    PROC put = (STRING s) VOID:
+    # ---- text: the head, one chunk per routine and the tail are separate buffers, joined once at the end (X9 step 3) ---- #
+    MODE Text = STRUCT (REF [] CHAR buf, INT cap, INT n);   # (the capacity is kept apart: UPB of the name would copy the row) #
+    MODE Chunk = STRUCT (STRING text, helpers);   # the text of one routine and the helpers it generated #
+    PROC new_text = (INT cap0) REF Text: HEAP Text := (HEAP [1 : cap0] CHAR, cap0, 0);
+    PROC append = (REF Text tx, STRING s) VOID:
       BEGIN INT n = UPB s - LWB s + 1;
-            IF bn + n > cap THEN cap := 2 * (bn + n); REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
-            FOR q FROM LWB s TO UPB s DO buf[bn +:= 1] := s[q] OD
+            IF n OF tx + n > cap OF tx THEN
+              cap OF tx := 2 * (n OF tx + n); REF [] CHAR bigger = HEAP [1 : cap OF tx] CHAR;
+              FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
+            FI;
+            FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD
       END;
+    PROC text_of = (REF Text tx) STRING: BEGIN [1 : n OF tx] CHAR r; FOR q TO n OF tx DO r[q] := (buf OF tx)[q] OD; r END;
+    REF Text cur := new_text (1048576);   # the text being emitted #
+    REF Text hcur := new_text (65536);    # helpers generated on demand while the routines are emitted: they go before the routines #
+    PROC put = (STRING s) VOID: append (cur, s);
     PROC line = (STRING s) VOID: BEGIN put (s); put (nl) END;
-    # helpers generated on demand while the routines are emitted go into a second buffer, inserted before them #
-    INT hcap := 65536; REF [] CHAR hbuf := HEAP [1 : hcap] CHAR; INT hn := 0;
-    PROC hput = (STRING s) VOID:
-      BEGIN INT n = UPB s - LWB s + 1;
-            IF hn + n > hcap THEN hcap := 2 * (hn + n); REF [] CHAR bigger = HEAP [1 : hcap] CHAR; FOR q TO hn DO bigger[q] := hbuf[q] OD; hbuf := bigger FI;
-            FOR q FROM LWB s TO UPB s DO hbuf[hn +:= 1] := s[q] OD
-      END;
+    PROC hput = (STRING s) VOID: append (hcur, s);
     PROC hline = (STRING s) VOID: BEGIN hput (s); hput (nl) END;
-    INT helpers_at := 0;   # where in buf the helper text is inserted #
     PROC w = (INT i) STRING: whole (i, 0);
     PROC q = (STRING s) STRING: quote + s + quote;
 
@@ -854,8 +856,10 @@ DEF
     PROC literal_bits = (STRING s) STRING: "((pa_bits)" + wide_digits (wide_mask (wide_of_text (s), 64)) + "ULL)";
     LONG INT max_long = BEGIN LONG INT x := LENG 1; TO 62 DO x := x * LENG 2 OD; x - LENG 1 + x END;
 
-    helpers_at := bn;
+    REF Text head = cur, head_helpers = hcur;
+    REF [] Chunk chunks = HEAP [1 : nr] Chunk;
     FOR r TO nr DO
+     cur := new_text (16384); hcur := new_text (256);
      IF needed[r] THEN
       Routine rt = routines[r]; INT k = kind OF rt; INT np = nparams OF rt;
       INT first = first OF rt; INT last = first + count OF rt - 1;
@@ -1257,8 +1261,10 @@ DEF
       OD;
       IF ret_type (r) = "void" THEN line ("  " + release + "return;") ELSE line ("  { " + ret_type (r) + " res; memset(&res, 0, sizeof res); " + release + "return res; }") FI;
       line ("}"); line ("")
-     FI
+     FI;
+     chunks[r] := (text_of (cur), text_of (hcur))
     OD;
+    cur := new_text (16384); hcur := new_text (256);
 
     # ---- the program: modules first, their frames stay as the globals ---- #
     INT main_r = main OF u;
@@ -1294,11 +1300,14 @@ DEF
       line ("  }");
       line ("  pa68_sys_flush(1); return pa_status;"); line ("}")
     FI;
-    REF [] CHAR out = HEAP [1 : bn + hn] CHAR;
-    FOR i TO helpers_at DO out[i] := buf[i] OD;
-    FOR i TO hn DO out[helpers_at + i] := hbuf[i] OD;
-    FOR i FROM helpers_at + 1 TO bn DO out[hn + i] := buf[i] OD;
-    out
+    # the order of the text: the head, every helper (the chunks in routine order, then the tail's), the routines, the tail #
+    INT total := n OF head + n OF head_helpers + n OF cur + n OF hcur;
+    FOR r TO nr DO total +:= UPB text OF chunks[r] + UPB helpers OF chunks[r] OD;
+    REF Text all = new_text (total);
+    append (all, text_of (head)); append (all, text_of (head_helpers));
+    FOR r TO nr DO append (all, helpers OF chunks[r]) OD; append (all, text_of (hcur));
+    FOR r TO nr DO append (all, text OF chunks[r]) OD; append (all, text_of (cur));
+    text_of (all)
   END;
 
   SKIP
