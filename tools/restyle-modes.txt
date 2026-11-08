@@ -58,6 +58,7 @@ LIST2 List2
 LIST3 List3
 # src/backend
 CPU Cpu
+ROUTINETEXT RoutineText
 TARGET Target
 # rt/core
 BIG Big

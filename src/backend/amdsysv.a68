@@ -104,6 +104,13 @@ DEF
           FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD;
           (buf OF tx)[n OF tx +:= 1] := REPR 10
     END;
+  PROC append = (REF Text tx, STRING s) VOID:   { s as it is, no line end: the chunks of a text }
+    BEGIN INT need = n OF tx + UPB s;
+          IF need > UPB buf OF tx THEN
+            REF [] CHAR bigger = HEAP [1 : 2 * need] CHAR; FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
+          FI;
+          FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD
+    END;
   PROC text_of = (Text tx) STRING: BEGIN [1 : n OF tx] CHAR r; FOR q TO n OF tx DO r[q] := (buf OF tx)[q] OD; r END;
   PROC w = (INT i) STRING: whole (i, 0);
 
@@ -121,6 +128,10 @@ DEF
     PROC calign = (INT m) INT: (is_void (m) | 1 | c_align_of (t, m));
 
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
+    { the text is produced in chunks (X9): one per routine, then the tail; every chunk's local labels carry the routine's
+      number, so the chunks are independent of their order of production and the loop over the routines is a map }
+    MODE RoutineText = STRUCT (STRING text, thunks, rodata);
+    PROC start_chunk = VOID: BEGIN text := new_text; rodata := new_text; thunks := new_text; in_thunk := FALSE END;
     PROC line = (STRING s) VOID: emit ((in_thunk | thunks | text), s);
     PROC ro = (STRING s) VOID: emit (rodata, s);
 
@@ -168,6 +179,25 @@ DEF
         FI
       OD
     OD;
+    { the descriptors refer to modes the table may not hold yet: the deflexed row of a FLEX row and the names of a name's
+      referent's element or fields (the straightening of names). Interned while the descriptors were emitted, such modes
+      lay beyond the count and got no descriptor (undefined pa_desc_N at link time, 2026-11-08): intern them first, while
+      the count may still grow, so that the count below is final }
+    BEGIN INT m := 0;
+          WHILE m < nm OF t DO
+            m +:= 1;
+            IF canon OF modes[m] = m THEN
+              INT k = kind OF modes[m];
+              IF k = mk_row THEN IF flags OF modes[m] = 1 THEN VOID (deflex (t, m)) FI
+              ELIF k = mk_ref THEN
+                INT rm = canonical (t, child (t, m, 1)); INT rk = kind OF modes[rm];
+                IF rk = mk_row THEN VOID (intern_ref (t, child (t, rm, 1)))
+                ELIF rk = mk_struct THEN FOR i TO arity (t, rm) DO VOID (intern_ref (t, child (t, rm, i))) OD
+                FI
+              FI
+            FI
+          OD
+    END;
     INT nm = nm OF t;   { the table's count: the row's capacity beyond it is uninitialised (the stage-0 flake of 2026-11-07) }
     REF [] INT flat_memo = HEAP [1 : nm + 1] INT, scope_memo = HEAP [1 : nm + 1] INT;
     FOR m TO nm + 1 DO flat_memo[m] := 0; scope_memo[m] := 0 OD;
@@ -499,6 +529,7 @@ DEF
         ro ("        .quad pa_name_" + w (m))
       FI
     OD;
+    IF nm OF t /= nm THEN ro ("        .error " + REPR 34 + "pa68: modes interned during descriptor emission" + REPR 34) FI;
 
     { ---- the text: prologue and epilogue of a routine ---- }
     PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
@@ -708,8 +739,8 @@ DEF
       emit_call_at (target, with_link, link_expr, srcs_of (args), ms, -1, rm, (value_off[i] > 0 | at_val (i) | ""));
 
     { ---- constants in .rodata ---- }
-    INT nconst := 0;
-    PROC const_label = STRING: BEGIN nconst +:= 1; ".LC" + w (nconst) END;   { .L: assembler-local, so debuggers name frames after the routine symbols }
+    INT nconst := 0; INT chunk_r := 0;   { the routine whose chunk is being produced, 0 for the tail }
+    PROC const_label = STRING: BEGIN nconst +:= 1; ".LC" + w (chunk_r) + "_" + w (nconst) END;   { .L: assembler-local, so debuggers name frames after the routine symbols }
     PROC real_literal = (STRING sym) STRING:   { the C spelling of a real denotation }
       BEGIN STRING r := ""; BOOL point := FALSE;
             FOR i FROM LWB sym TO UPB sym DO
@@ -2109,7 +2140,14 @@ DEF
       END;
     { the DWARF line table (S5): the units as files, every instruction with a node gets a .loc }
     FOR k TO UPB units DO line ("        .file " + w (k) + " " + REPR 34 + quoted (name OF units[k]) + REPR 34) OD;
-    FOR r TO nr DO emit_routine (r); emit_map (r) OD;
+    STRING head = text_of (text), head_ro = text_of (rodata), head_th = text_of (thunks);   { the descriptors and the file names so far }
+    REF [] RoutineText chunks = HEAP [1 : nr] RoutineText;
+    FOR r TO nr DO   { each routine's chunk from a fresh state: the map R0 will run in parallel }
+      start_chunk; chunk_r := r; nconst := 0; rax_value := 0; incoming := 0; base_one := 0; base_two := 0;
+      emit_routine (r); emit_map (r);
+      chunks[r] := (text_of (text), text_of (thunks), text_of (rodata))
+    OD;
+    start_chunk; chunk_r := 0; nconst := 0;
     { the frames of the modules and the program stay as the globals; the collector reaches them through pa_native_globals }
     line ("        .bss");
     FOR r TO nr DO IF NOT is_activation (r) THEN line ("        .balign 16"); line ("pa_g" + w (r) + ":"); line ("        .zero " + w (frame_size[r])) FI OD;
@@ -2144,7 +2182,13 @@ DEF
     ro ("        .long 0, 0, 0, 0");
     ro ("        .globl pa_npos_count"); ro ("pa_npos_count:"); ro ("        .quad " + w (npos));
     IF stack_note OF tg /= "" THEN ro ("        .section " + stack_note OF tg + "," + REPR 34 + REPR 34 + ",@progbits") FI;
-    text_of (text) + text_of (thunks) + text_of (rodata)
+    { the chunks in routine order, the tail after them: text, then the thunks, then the read-only data }
+    BEGIN Text all := new_text; append (all, head);   { through one growing buffer: a STRING +:= per chunk is quadratic }
+          FOR r TO nr DO append (all, text OF chunks[r]) OD; append (all, text_of (text));
+          append (all, head_th); FOR r TO nr DO append (all, thunks OF chunks[r]) OD; append (all, text_of (thunks));
+          append (all, head_ro); FOR r TO nr DO append (all, rodata OF chunks[r]) OD; append (all, text_of (rodata));
+          text_of (all)
+    END
   END;
 
   SKIP
