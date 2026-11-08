@@ -1,0 +1,10 @@
+COMMENT a failure propagated through AWAIT (spec 5.11.3): the origin task path is the creator's (8.8), one note per await it
+  passed, the same whether the future ran in the awaiting task or on another worker COMMENT
+BEGIN
+  PURE PROC slow = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 7 OD; s END;
+  [] INT a = (1, 2, 3);
+  FUT INT inner = ASYNC (a[slow (1000) - 2278]);         { index 4: a bounds failure in the future's own task }
+  FUT INT outer = ASYNC (AWAIT inner + 1);                { fails at its await of inner }
+  [] INT both = DPAR FOR i TO 2 DO (i = 1 | slow (100) | AWAIT outer) OD;   { child 2 fails at its await of outer }
+  print ((both[1], newline))
+END

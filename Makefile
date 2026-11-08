@@ -27,7 +27,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -128,12 +128,13 @@ $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cp $(RT)/sys/release/libpa68sys.a $@
 $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
 > $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68rt.h rt/c/pa68desc.h
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68rt.h rt/c/pa68desc.h
 > $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o
+> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
 > $(CC) $(PA68_CFLAGS) -I rt/c -c $< -o $@
@@ -175,6 +176,14 @@ check-gc: runtime
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
 # native backend with the same options, status, stdout and stderr compared, once more with the overflow check
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
+# the worker matrix (WP R0, plan/r0_design.md): the programs with tasks (the own run tests, the memory tests, the libraries)
+# under 1, 4 and 128 workers on both compiled engines; results and diagnostics must not depend on the worker count
+WORKER_TESTS := tests/run/ext1.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/lib/parallel.a68 tests/lib/rows.a68
+check-workers: runtime
+> for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
+>   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
+>     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
+> PA68_WORKERS=4 PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 600
 check-diff-native: runtime
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \

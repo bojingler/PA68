@@ -5,11 +5,15 @@
 //! interior address. The allocator never collects: it raises `pa_gc_pending` when the bytes allocated
 //! since the last collection reach the threshold: `growth` live heaps, two unless `PA68_GC=growth=N` says otherwise (in stress mode
 //! after every allocation), and compiled code collects at its next safepoint
-//! through `pa68_gc_begin`, the mark entry points and `pa68_gc_end`. One worker (D20): no locking yet.
+//! through `pa68_gc_begin`, the mark entry points and `pa68_gc_end`. Once the parallel runtime starts worker threads
+//! (`pa68_gc_multi`, R0) allocation takes a lock; marking and sweeping stay with the collecting thread, which the runtime
+//! lets collect only while the pool is quiescent (`pa68_gc_defer` postpones a due collection otherwise).
 
 use std::alloc::{alloc_zeroed, dealloc, Layout};
 use std::io::Write;
 use std::ptr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 const SPAN_SHIFT: usize = 18;
 const SPAN_SIZE: usize = 1 << SPAN_SHIFT;
@@ -75,6 +79,8 @@ struct Gc {
 pub static mut pa_gc_pending: u8 = 0;
 
 static mut GC: *mut Gc = ptr::null_mut();
+static MULTI: AtomicBool = AtomicBool::new(false);   // worker threads exist: allocation locks
+static LOCK: Mutex<()> = Mutex::new(());
 
 fn gc() -> &'static mut Gc {
     unsafe {
@@ -305,7 +311,24 @@ impl Gc {
 /// Zeroed storage of `size` bytes (16-aligned) with the given layout word (`LAYOUT_RAW`, `LAYOUT_WORDS`,
 /// or a descriptor pointer with `count` values).
 #[no_mangle]
-pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mut u8 { gc().alloc(size, layout, count) }
+pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mut u8 {
+    if MULTI.load(Ordering::Relaxed) { let _g = LOCK.lock().unwrap(); gc().alloc(size, layout, count) } else { gc().alloc(size, layout, count) }
+}
+
+/// Worker threads exist from now on: allocation takes the lock (rt/c/pa68par.c starts them).
+#[no_mangle]
+pub extern "C" fn pa68_gc_multi() { MULTI.store(true, Ordering::SeqCst); }
+
+/// A due collection is postponed: the allowance restarts as if one had happened (the pool was not quiescent, R0.1).
+#[no_mangle]
+pub extern "C" fn pa68_gc_defer() {
+    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    let g = gc();
+    g.allocated_since = 0;
+    let allowance = g.heap_bytes.saturating_mul(g.growth);
+    g.threshold = if allowance > MIN_THRESHOLD { allowance } else { MIN_THRESHOLD };
+    unsafe { pa_gc_pending = 0; }
+}
 
 /// Reads PA68_GC and prepares the heap; stress mode collects at the first safepoint already.
 #[no_mangle]

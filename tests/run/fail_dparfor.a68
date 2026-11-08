@@ -1,0 +1,7 @@
+COMMENT failure selection in DPAR FOR (spec 5.11.2): the least failing iteration is the outcome, whatever the worker count COMMENT
+BEGIN
+  PURE PROC slow = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 7 OD; s END;
+  [] INT a = (1, 2, 3, 4, 5);
+  [] INT r = DPAR FOR i TO 40 DO (i = 7 | slow (2000000) + a[i] |: i > 20 | a[i] | i) OD;   { iteration 7 fails late, 21 .. 40 fail early }
+  print ((r[1], newline))
+END

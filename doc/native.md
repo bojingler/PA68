@@ -65,9 +65,16 @@ registers, bits, booleans and characters zero extended.
 stack; slices check through `pa_x_check_index`/`pa_x_check_trim` and build trim descriptors in the slot
 or on the heap; multi-dimensional displays linearise their rows with `pa_x_linearize`; rowing,
 straightening (`pa_straighten_count_d`/`fill_d`), splicing, the fields of a row of structures
-(`pa_n_select_row`), unions (tag chains leave at the first match), DPAR units and PAR as inline tasks
-around `pa_x_task_push`/`pop`, `DPAR FOR` as a loop, ASYNC as a heap record of the arguments and a thunk
-routine `pa_thI` that the future runs (`pa_n_new_fut`), AWAIT through `pa_x_await_run`.
+(`pa_n_select_row`), unions (tag chains leave at the first match), PAR as inline tasks around
+`pa_x_task_push`/`pop`. The deterministic constructs go to the runtime's pool (`rt/c/pa68par.c`, `doc/cabi.md`):
+a DPAR unit, a DPAR FOR body and an ASYNC clause each get a heap record of their captured values and a thunk
+routine `pa_thI (pa_task *)` that copies the record into its frame, calls the body with the task's environ
+(the control value `56(%rbx)` first for a DPAR FOR body) and stores the value where the task says (a fresh
+heap cell for a future); the units are `pa_x_spawn`ed into the group of their DPAR (its pointer in the
+scratch area at 96) and joined at the `dpar` instruction, a `DPAR FOR` fills a `pa_dpar_for_args` record in
+the scratch area and calls `pa_x_dpar_for`, ASYNC calls `pa_n_new_fut`, AWAIT `pa_x_await_run`. The
+thread-local runtime state (`pa_gc_frame_top`, `pa_ds_top`, `pa_env_counter`, `pa_task_path_len`) is
+addressed as `%fs:name@tpoff`.
 
 **Holes.** Integral arithmetic through the overflow-aware entry points (`pa_x_add` …, the `pa_x_w…`
 forms for 128 bits, results narrower than 64 bits fitted by `pa_x_fit_i`), reals in SSE with the FP8 and
@@ -124,11 +131,12 @@ representation is in `doc/cabi.md`). The emitter's part: every frame carries the
 a pointer, each with its descriptor, plus the scratch areas as conservative words); the prologue links
 the frame into `pa_gc_frame_top`, the epilogue unlinks it, and a `setjmp` dispatch after a non-local
 jump restores the chain. Before every instruction that may allocate the code polls `pa_gc_pending` and
-calls `pa_x_collect` (`rt/c/pa68main.c`), which scans the chain, the module and program frames
-(`pa_native_globals`) and the data stack, and lets the collector scan the registered ranges and sweep.
+calls `pa_x_collect` (`rt/c/pa68main.c`), which scans the pool's live task records, the chain, the module and
+program frames (`pa_native_globals`) and the data stack, and lets the collector scan the registered ranges and
+sweep; while other workers run tasks the collection is deferred (R0.1).
 Allocations name their layout: generators, fresh rows, descriptors of names, future results and copies
 pass the descriptor of what they allocate (`pa_x_heap_d`, `pa_x_new_row_d`, `pa_n_row_d_into`); the
-`ASYNC` argument record and the future record are scanned as words.
+argument records of tasks and the task records are scanned as words.
 
 `make check-native` runs the collector's unit test from C (`tests/native/gc_test.c`: layouts, interior
 pointers, marking by descriptor, the sweep, registered roots, the pending flag, churn). `make check-gc`

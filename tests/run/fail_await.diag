@@ -1,0 +1,3 @@
+fail_await.a68:6:27: error F-bounds: index outside the bounds of the row in task main/ASYNC@fail_await.a68:6:19
+fail_await.a68:7:26: note: propagated through AWAIT
+fail_await.a68:8:58: note: propagated through AWAIT

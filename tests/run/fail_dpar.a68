@@ -1,0 +1,8 @@
+COMMENT failure selection in DPAR (spec 5.11.2): the least failing index is reported after the children before it have
+  terminated, however early a later child fails; identical on every engine and worker count (make check-workers) COMMENT
+BEGIN
+  PURE PROC slow = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 7 OD; s END;
+  [] INT a = (1, 2, 3); INT k := 0;
+  [] INT r = DPAR (slow (3000000) % k, a[4], slow (10));   { child 1 divides by zero after some work, child 2 fails at once }
+  print ((r[3], newline))
+END

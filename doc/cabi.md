@@ -28,7 +28,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `VOID` | no storage | a united `VOID` is a tag only |
 | `REF M` | `pa_ref` = `{ void *p; int64_t env; }` | a **name**: the storage and the age of its environ; `p == NULL` is `NIL` |
 | `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame it was created in; `fn == NULL` is an undefined routine |
-| `FUT M` | `pa_fut *` | a future object (state, thunk, arguments, memoised value, scope) |
+| `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index of the unit |
 | `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined |
@@ -39,7 +39,8 @@ Type names (`sK`) are local to a unit; separately compiled units agree by layout
 ABI fixes from the field sequence, and runtime functions are named structurally (below).
 
 **Environ ages.** `pa_env_counter` counts environs as they are entered; larger is newer and 0
-is primal (the heap and the preludes). A name carries the age of the environ its storage
+is primal (the heap and the preludes). The counter is per worker thread; a task starts with its creator's count, so its
+environs are newer than everything it captured, and a worker's ages stay monotone (R0). A name carries the age of the environ its storage
 belongs to, a routine value the age of its frame, a future the age of its creation environ.
 Every dynamic scope check (`check scope`, `check yield`) compares ages, exactly as the reference
 engine does (Foundation 2.10, D14). Stowed values have the newest age among their components;
@@ -148,25 +149,51 @@ from zero (D26).
 
 ## Failures and tasks
 
-`pa_fail(class, node, message)` prints the failure outcome in the observability form
-(`unit:line:column: error F-class: message in task path`, then one note per `AWAIT` the failure
-propagated through), flushes standard output and exits with the status of the class (O-3.4: 70
-implementation, 71 resource exhaustion, 72 deadlock, 1 otherwise). Positions come from a sorted
-node table the backend emits (`pa_pos`).
+`pa_fail(class, node, message)` formats the failure outcome in the observability form
+(`unit:line:column: error F-class: message in task path`) and raises it through `pa_x_raise_text`: in the
+user task the runtime flushes standard output, writes the text and exits with the status of the class
+(O-3.4: 70 implementation, 71 resource exhaustion, 72 deadlock, 1 otherwise); in a task it records the
+outcome (`pa_failure`: status and text) in the task and unwinds to the worker's task entry. Positions
+come from a sorted node table the backend emits (`pa_pos`, a thread-local buffer).
 
-Stage 0 runs one logical task: `spawn` elaborates the deterministic body at once (bodies have no
-observable effects besides failure and allocation, so the order is unobservable), `dpar` gathers
-the results, `dpar for` iterates inline, `async` creates a pending future whose thunk runs when
-first awaited, `par` elaborates the constituents in order and a `DOWN` that would halt is a
-deadlock failure. The logical task path (`main/DPAR@pos[i]/ASYNC@pos`) is maintained for the
-reports. Real parallelism arrives with the fibers and workers of the system layer (R0).
+Tasks are the runtime's (`rt/c/pa68par.c`, WP R0, `plan/r0_design.md`); the emitted code builds the
+arguments and calls it:
+
+- `DPAR`: `pa_x_group_begin("DPAR", node, n)` opens the join; every unit is `pa_x_spawn(group, thunk,
+  frame, arguments, index, result, node)` with a thunk `thI(pa_task *t)` that calls the unit's routine
+  with `t->env` and the record `t->args` and stores the value at `t->value`; `pa_x_group_join(group)`
+  waits until every child has terminated or been dropped and raises the outcome of the least failing
+  index *k* in the parent (spec 5.11.2); once every child before *k* has terminated, the queued children
+  after *k* are dropped (the running ones finish: their value slots lie in the parent's frame).
+- `DPAR FOR`: `pa_x_dpar_for(&args)` with `pa_dpar_for_args` (thunk, frame, record, from, by, count, the
+  row's element storage, element size, node); the runtime cuts the iterations into chunks (one per DPAR
+  FOR with one worker, four per worker otherwise), each chunk a task whose thunk gets the control value in
+  `t->control` and stores element *k* at `t->value`.
+- `ASYNC`: `pa_new_fut` / `pa_n_new_fut` (`pa_x_async`) creates a pending task whose thunk allocates
+  the value cell; with more than one worker the future is also queued, so an idle worker may run it
+  before it is awaited. `AWAIT` (`pa_await_run` / `pa_x_await_run`, `pa_x_await`) returns the value of
+  a completed future, runs a pending one in the awaiting worker, waits for one running elsewhere, and
+  raises a failed one's outcome with the await position appended as a note (5.11.3). A future that
+  awaits itself through this worker's running tasks is the `deadlock` failure.
+- Report `PAR`: the constituents in order, inline, around `pa_task_push`/`pa_task_pop`; a `DOWN` that
+  would halt is a deadlock failure (one logical task; fibers come with R1).
+
+The logical task path (`main/DPAR@pos[i]/DPAR FOR@pos[k]/ASYNC@pos`, spec 8.8) names a DPAR child by the
+unit's position, a DPAR FOR child by the loop's position and iteration ordinal, and a future by its
+creation position under its creator's path; it is the same whichever worker runs the task. Worker
+threads: `PA68_WORKERS=N` (default 1; 0 the machine's cores); a join or await helps with queued tasks
+before it parks. Collection (E3): `pa_x_collect` collects only while the pool is quiescent and marks the
+pool's live task records (`pa_x_pool_mark`); otherwise the due collection is deferred (`pa68_gc_defer`,
+R0.1; the stop-the-world protocol with every worker's roots is R0.3).
 
 ## Shared state
 
-State shared by the program unit and the runtime core (`pa_env_counter`, the data stack, the
-output column, the task path, the POSIX errno and descriptor tables) is declared `extern` in the
-ABI text and defined by the unit that defines `PA_PROGRAM` (the program); `main` calls
-`pa68rt_init()`, which elaborates the runtime core's modules, before the program's modules.
+State shared by the program unit and the runtime core (the output column, the POSIX errno and descriptor
+tables, `PA_STATE`) is declared `extern` in the ABI text and defined by the unit that defines
+`PA_PROGRAM` (the program); the state of one worker thread (`PA_TLS`: `pa_env_counter`, the data stack,
+the task path, the collector's frame chain) is thread-local, which a native program addresses as
+`%fs:name@tpoff` (local-exec: every unit is linked into the program). `main` calls `pa68rt_init()`,
+which elaborates the runtime core's modules, before the program's modules.
 
 ## Known limits of stage 0
 

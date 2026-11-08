@@ -160,8 +160,8 @@ DEF
         FI
       OD
     OD;
-    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0 OD;
-    FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k FI OD FI OD;
+    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
+    FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;
     FOR r TO nr DO slot_base_n[r] := total_slots; total_slots +:= nslots OF routines[r] OD;
@@ -567,7 +567,7 @@ DEF
     INT jmp_buf_size = jmp_buf_size OF tg;
     REF [] INT slot_off_n = HEAP [1 : total_slots + 1] INT;     { declaration slot k of routine r: slot_off_n[slot_base_n[r] + k] }
     REF [] INT value_off_n = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
-    [1 : nr] INT frame_size_n, marks_off, envs_off, jb_off, temp_off_n, big_off_n, big_size_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions; big_off_n: the element of a DPAR FOR }
+    [1 : nr] INT frame_size_n, marks_off, envs_off, jb_off, temp_off_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions, then the group pointer of a DPAR (R0) }
     FOR r TO nr DO
       Routine rt = routines[r]; INT off := 40;   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
       marks_off[r] := off; off +:= 8 * (max_depth[r] + 1);
@@ -577,13 +577,8 @@ DEF
         INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
         off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
       OD;
-      { the scratch areas and the DPAR FOR element lie before the values: the prologue's block zeroing covers them (step 3) }
-      off := round_up (off, 16); temp_off_n[r] := off; off +:= 96;
-      INT big := 0;
-      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-        IF op OF instrs[i] = io_dpar_for THEN INT es = csize (kid_of (cm (mode OF instrs[i]), 1)); IF es > big THEN big := es FI FI
-      OD;
-      big_off_n[r] := off; big_size_n[r] := big; off +:= round_up (big, 16);
+      { the scratch areas lie before the values: the prologue's block zeroing covers them (step 3) }
+      off := round_up (off, 16); temp_off_n[r] := off; off +:= 112;
       values_start_n[r] := off;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
         INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);   { a spawn keeps its unit's result }
@@ -632,7 +627,7 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
-    [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, big_off = big_off_n, big_size = big_size_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
+    [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
     REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;
@@ -757,7 +752,7 @@ DEF
               line ("        subq $" + w (frame_size[r]) + ", %rsp"); line ("        movq %rsp, %r12");
               { zero the frame: the header and the declaration slots whole, the value area only where the frame map looks (X3; a value is
                 written before it is read, the collector sees the slots the map names); the argument registers rdi and rcx survive in r10 and r11 }
-              INT ptr_qwords := 12 + round_up (big_size[r], 8) OVER 8;
+              INT ptr_qwords := 14;
               FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
                 IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN ptr_qwords +:= round_up (csize (m), 8) OVER 8 FI FI
               OD;
@@ -780,16 +775,16 @@ DEF
                 OD
               FI;
               { the collector's dynamic chain (D35): the caller's frame at 24, this routine's frame map at 32, the frame on top }
-              line ("        movq pa_gc_frame_top(%rip), %rax"); line ("        movq %rax, 24(%r12)");
-              line ("        leaq " + map_name (r) + "(%rip), %rax"); line ("        movq %rax, 32(%r12)"); line ("        movq %r12, pa_gc_frame_top(%rip)")
+              line ("        movq %fs:pa_gc_frame_top@tpoff, %rax"); line ("        movq %rax, 24(%r12)");
+              line ("        leaq " + map_name (r) + "(%rip), %rax"); line ("        movq %rax, 32(%r12)"); line ("        movq %r12, %fs:pa_gc_frame_top@tpoff")
             ELSE line ("        leaq pa_g" + w (r) + "(%rip), %r12");   { three pushes after the return address: the stack is aligned }
-              line ("        movq pa_gc_frame_top(%rip), %rax"); line ("        movq %rax, 24(%r12)")   { the chain to restore after a jump into this frame }
+              line ("        movq %fs:pa_gc_frame_top@tpoff, %rax"); line ("        movq %rax, 24(%r12)")   { the chain to restore after a jump into this frame }
             FI;
             SKIP
       END;
     PROC emit_epilogue = (INT r) VOID:
       BEGIN INT saved = (uses_bases[r] OR homes_in_bases | 32 | 16);
-            IF is_activation (r) THEN line ("        movq 24(%r12), %r11"); line ("        movq %r11, pa_gc_frame_top(%rip)"); line ("        movq %rbp, %rsp"); line ("        subq $" + w (saved) + ", %rsp") FI;
+            IF is_activation (r) THEN line ("        movq 24(%r12), %r11"); line ("        movq %r11, %fs:pa_gc_frame_top@tpoff"); line ("        movq %rbp, %rsp"); line ("        subq $" + w (saved) + ", %rsp") FI;
             line ("        .cfi_remember_state");
             IF uses_bases[r] OR homes_in_bases THEN line ("        popq %r14"); line ("        popq %r13") FI;
             line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret");
@@ -1001,8 +996,8 @@ DEF
               (no generator, closure, bracket, task or scope check) keeps the zero age and mark the frame zeroing left (step 3) }
             IF NOT uses_environ THEN SKIP
             ELIF primal THEN line ("        movq $0, 8(%r12)")
-            ELSE line ("        movq pa_env_counter(%rip), %rax"); line ("        incq %rax"); line ("        movq %rax, pa_env_counter(%rip)"); line ("        movq %rax, 8(%r12)") FI;
-            IF uses_environ THEN line ("        movl $0, 16(%r12)"); line ("        movq pa_ds_top(%rip), %rax"); line ("        movq %rax, " + w (marks_off[r]) + "(%r12)") FI;
+            ELSE line ("        movq %fs:pa_env_counter@tpoff, %rax"); line ("        incq %rax"); line ("        movq %rax, %fs:pa_env_counter@tpoff"); line ("        movq %rax, 8(%r12)") FI;
+            IF uses_environ THEN line ("        movl $0, 16(%r12)"); line ("        movq %fs:pa_ds_top@tpoff, %rax"); line ("        movq %rax, " + w (marks_off[r]) + "(%r12)") FI;
             { the zero pattern of the declaration slots that need one (the frame is zero already; the parameters keep their values) }
             FOR k FROM np + 1 TO nslots OF rt DO
               INT m = slot_type (r, k);
@@ -1017,7 +1012,7 @@ DEF
               line ("        leaq " + w (jb_off[r]) + "(%r12), %rdi"); line ("        call " + setjmp_symbol OF tg);
               line ("        testl %eax, %eax"); line ("        je " + label (r, 0));
               { a jump arrived: the abandoned activations leave the collector's chain }
-              IF activation THEN line ("        movq %r12, pa_gc_frame_top(%rip)") ELSE line ("        movq 24(%r12), %rcx"); line ("        movq %rcx, pa_gc_frame_top(%rip)") FI;
+              IF activation THEN line ("        movq %r12, %fs:pa_gc_frame_top@tpoff") ELSE line ("        movq 24(%r12), %rcx"); line ("        movq %rcx, %fs:pa_gc_frame_top@tpoff") FI;
               FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
                 IF op OF instrs[i] = io_label THEN line ("        cmpl $" + w (a OF instrs[i]) + ", %eax"); line ("        je " + label (r, a OF instrs[i])) FI
               OD;
@@ -1044,7 +1039,7 @@ DEF
             ELIF NOT is_void (rm) THEN
               IF c1 OF rc = class_memory THEN line ("        movq %rbx, %rax") ELIF c1 OF rc = class_x87 THEN line ("        fldz") ELIF c1 OF rc = class_sse THEN line ("        pxor %xmm0, %xmm0") ELSE line ("        xorl %eax, %eax"); line ("        xorl %edx, %edx") FI
             FI;
-            IF is_activation (r) AND uses_environ THEN line ("        movq " + w (marks_off[r]) + "(%r12), %rcx"); line ("        movq %rcx, pa_ds_top(%rip)") FI;
+            IF is_activation (r) AND uses_environ THEN line ("        movq " + w (marks_off[r]) + "(%r12), %rcx"); line ("        movq %rcx, %fs:pa_ds_top@tpoff") FI;
             emit_epilogue (r)
       END;
     { ---- helpers of the expansions ---- }
@@ -1279,7 +1274,7 @@ DEF
                 arrives; a routine without brackets is always at depth 0 }
               IF has_enter AND (a >= 0 AND a <= UPB lab_max_depth | lab_max_depth[a] > b OR lab_jumped[a] | TRUE) THEN
                 line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
-                line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
+                line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, %fs:pa_ds_top@tpoff"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
               FI
             ELIF op = io_br THEN line ("        jmp " + label (r, a))
             ELIF op = io_brfalse THEN IF NOT fused_l[i] THEN line ((a = incoming | "        testb %al, %al" | "        cmpb $0, " + val (a))); line ("        je " + label (r, b)) FI
@@ -1289,8 +1284,8 @@ DEF
             ELIF op = io_ret THEN emit_return (r, (a > 0 | (is_void (mode OF instrs[a]) | 0 | a) | 0))
             ELIF op = io_enter THEN
               line ("        incl 16(%r12)"); line ("        movslq 16(%r12), %rcx");
-              line ("        movq pa_ds_top(%rip), %rax"); line ("        movq %rax, " + w (marks_off[r]) + "(%r12, %rcx, 8)");
-              line ("        movq pa_env_counter(%rip), %rax"); line ("        incq %rax"); line ("        movq %rax, pa_env_counter(%rip)"); line ("        movq %rax, " + w (envs_off[r]) + "(%r12, %rcx, 8)");
+              line ("        movq %fs:pa_ds_top@tpoff, %rax"); line ("        movq %rax, " + w (marks_off[r]) + "(%r12, %rcx, 8)");
+              line ("        movq %fs:pa_env_counter@tpoff, %rax"); line ("        incq %rax"); line ("        movq %rax, %fs:pa_env_counter@tpoff"); line ("        movq %rax, " + w (envs_off[r]) + "(%r12, %rcx, 8)");
               FOR k FROM a TO a + b - 1 DO
                 IF k >= 1 AND k <= nslots OF routines[r] THEN
                   INT sm = slot_type (r, k); INT size = (sm = 0 | 8 | csize (sm));
@@ -1302,7 +1297,7 @@ DEF
                 FI
               OD
             ELIF op = io_leave THEN
-              line ("        movslq 16(%r12), %rcx"); line ("        movq " + w (marks_off[r]) + "(%r12, %rcx, 8), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        decl 16(%r12)")
+              line ("        movslq 16(%r12), %rcx"); line ("        movq " + w (marks_off[r]) + "(%r12, %rcx, 8), %rax"); line ("        movq %rax, %fs:pa_ds_top@tpoff"); line ("        decl 16(%r12)")
             ELIF op = io_stop THEN line ("        call pa_x_stop")
             ELIF op = io_assert THEN line ("        cmpb $0, " + val (a)); STRING ok = const_label; line ("        jne " + ok); fail_call ("assertion", i, "assertion failed"); line (ok + ":")
             ELIF op = io_fail THEN fail_call ("implementation", i, "fail")
@@ -1330,10 +1325,40 @@ DEF
             line ("        testq %rcx, %rcx"); line ("        je " + done); line ("        movq " + w (envs_off[r_current]) + "(%r12, %rcx, 8), " + reg); line (done + ":")
       END;
     INT r_current := 0;
+    { ---- tasks (rt/c/pa68par.c): the captured values of a body in a heap record, the thunk the runtime runs ---- }
+    PROC args_record = ([] INT xs, REF [] INT aoff, STRING ptr_slot) INT:   { the record (int32 none, then each value at its alignment); its pointer into ptr_slot; yields the size }
+      BEGIN INT off := 4; INT al := 4;
+            FOR j TO UPB xs DO INT mj = mode OF instrs[xs[j]]; INT fa = calign (mj); IF fa > al THEN al := fa FI; off := round_up (off, fa); aoff[j] := off; off +:= csize (mj) OD;
+            INT total = round_up (off, al);
+            line ("        movq $" + w (total) + ", %rdi"); line ("        call pa_x_heap"); line ("        movq %rax, 0" + ptr_slot);
+            FOR j TO UPB xs DO INT x = xs[j]; IF NOT is_void (mode OF instrs[x]) THEN line ("        movq 0" + ptr_slot + ", %rsi"); move (csize (mode OF instrs[x]), at_val (x), "+" + w (aoff[j]) + "(%rsi)") FI OD;
+            total
+      END;
+    PROC emit_thunk = (INT i, INT body, [] INT xs, [] INT aoff, INT total, BOOL control, INT rm, BOOL alloc_value) VOID:
+      { pa_thI (pa_task *t): the record t->args copied into the thunk's frame, the body called with t->env as the link (the control
+        value t->control first for a DPAR FOR body), the value stored at t->value (a fresh heap cell for a future) }
+      BEGIN INT rsize = csize (rm); INT total16 = round_up (total, 16); INT fsize = round_up (total16 + rsize + 16, 16); INT n = UPB xs; INT nc = (control | 1 | 0);
+            in_thunk := TRUE;
+            line ("        .text"); line ("        .type pa_th" + w (i) + ", @function"); line ("pa_th" + w (i) + ":");
+            line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
+            line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); line ("        subq $" + w (fsize) + ", %rsp"); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");
+            line ("        movq 32(%rbx), %rsi"); move (total, "+0(%rsi)", "+0(%r12)");
+            REF [] STRING srcs = HEAP [1 : n + nc] STRING; REF [] INT ms = HEAP [1 : n + nc] INT;
+            IF control THEN srcs[1] := "+56(%rbx)"; ms[1] := int_mode FI;
+            FOR j TO n DO srcs[j + nc] := "+" + w (aoff[j]) + "(%r12)"; ms[j + nc] := mode OF instrs[xs[j]] OD;
+            emit_call_at (rname (body), TRUE, "24(%rbx)", srcs, ms, -1, rm, (is_void (rm) | "" | "+" + w (total16) + "(%r12)"));
+            IF NOT is_void (rm) THEN
+              IF alloc_value THEN line ("        leaq " + desc (rm) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w (rsize) + ", %rdx"); line ("        call pa_x_heap_d"); line ("        movq %rax, 40(%rbx)"); line ("        movq %rax, %rsi")
+              ELSE line ("        movq 40(%rbx), %rsi") FI;
+              move (rsize, "+" + w (total16) + "(%r12)", "+0(%rsi)")
+            FI;
+            line ("        movq %rbp, %rsp"); line ("        subq $16, %rsp"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
+            in_thunk := FALSE
+      END;
     { the task path (doc/cabi.md): pa_task_push (kind, node, index) around a child task; the saved length in the temporary sv }
     PROC task_push_reg = (STRING kind, INT i, STRING sv) VOID:   { the index already in rdx }
       BEGIN STRING l = const_label; ro (l + ":"); ro ("        .string " + REPR 34 + kind + REPR 34);
-            line ("        movl pa_task_path_len(%rip), %eax"); line ("        movl %eax, 0" + sv);
+            line ("        movl %fs:pa_task_path_len@tpoff, %eax"); line ("        movl %eax, 0" + sv);
             line ("        leaq " + l + "(%rip), %rdi"); line ("        movq " + nd_of (i) + ", %rsi"); line ("        call pa_x_task_push")
       END;
     PROC task_push = (STRING kind, INT i, INT index, STRING sv) VOID: BEGIN line ("        movq $" + w (index) + ", %rdx"); task_push_reg (kind, i, sv) END;
@@ -1503,12 +1528,22 @@ DEF
                 OD;
                 IF named THEN line ("        movq 0" + t2 + ", %rax"); line ("        movq %rax, " + val (i)); line ("        movq " + addr (a, 8) + ", %rcx"); line ("        movq %rcx, " + addr (i, 8)) FI
               FI
-            ELIF op = io_spawn THEN   { a DPAR unit elaborated inline as a task }
-              REF [] INT args = args_of (in); INT rm = ret_mode (a);
-              task_push ("DPAR", i, spawn_index[i], t1); emit_call (rname (a), TRUE, "%r12", args, modes_of (args), rm, i); task_pop (t1)
+            ELIF op = io_spawn THEN   { a DPAR unit: its arguments into a heap record, a task of the group of its DPAR (rt/c/pa68par.c), the value into the slot }
+              REF [] INT args = args_of (in); INT rm = ret_mode (a); INT d = spawn_group[i];
+              STRING gslot = w (temp_off[r] + 96) + "(%r12)";   { the group pointer: from the first spawn to the join }
+              REF [] INT aoff = HEAP [1 : UPB args + 1] INT; INT total = args_record (args, aoff, t1);
+              IF spawn_index[i] = 1 THEN
+                STRING l = const_label; ro (l + ":"); ro ("        .string " + REPR 34 + "DPAR" + REPR 34);
+                line ("        leaq " + l + "(%rip), %rdi"); line ("        movq " + nd_of (d) + ", %rsi"); line ("        movq $" + w (b OF instrs[d]) + ", %rdx"); line ("        call pa_x_group_begin"); line ("        movq %rax, " + gslot)
+              FI;
+              line ("        movq " + gslot + ", %rdi"); line ("        leaq pa_th" + w (i) + "(%rip), %rsi"); line ("        movq %r12, %rdx"); line ("        movq 0" + t1 + ", %rcx"); line ("        movq $" + w (spawn_index[i]) + ", %r8");
+              IF value_off[i] > 0 AND NOT is_void (rm) THEN lea_val (i, "%r9") ELSE line ("        xorl %r9d, %r9d") FI;
+              line ("        subq $16, %rsp"); line ("        movq " + nd_of (i) + ", (%rsp)"); line ("        call pa_x_spawn"); line ("        addq $16, %rsp");   { the seventh argument, the unit's node, on the stack }
+              emit_thunk (i, a, args, aoff, total, FALSE, rm, FALSE)
             ELIF op = io_par THEN
               FOR j TO b DO INT rr = extra[a + j - 1]; [1 : 0] INT none; task_push ("PAR", i, j, t1); emit_call (rname (rr), TRUE, "%r12", none, none, 0, i); task_pop (t1) OD
-            ELIF op = io_dpar THEN   { the results of the units: a structure or a row }
+            ELIF op = io_dpar THEN   { the join of the group (rt/c/pa68par.c), then the results of the units: a structure or a row }
+              line ("        movq " + w (temp_off[r] + 96) + "(%r12), %rdi"); line ("        call pa_x_group_join");
               IF is_void (m) THEN SKIP
               ELIF kd (m) = mk_struct THEN FOR j TO b DO INT x = extra[a + j - 1]; INT fm = kid_of (cm (m), j); IF NOT is_void (fm) THEN move (csize (fm), at_val (x), "+" + addr (i, offset_of_field (m, j))) FI OD
               ELIF value_off[i] > 0 THEN
@@ -1516,58 +1551,37 @@ DEF
                 lea_val (i, "%rdi"); line ("        movq $" + w (b) + ", %rsi"); line ("        leaq " + desc (e) + "(%rip), %rdx"); line ("        call pa_n_row_d_into");
                 line ("        movq " + val (i) + ", %rsi"); FOR j TO b DO move (es, at_val (extra[a + j - 1]), "+" + w ((j - 1) * es) + "(%rsi)") OD
               FI
-            ELIF op = io_dpar_for THEN   { the body a (link, control, captured values) once per control value, the results in a row }
+            ELIF op = io_dpar_for THEN   { the count bodies as tasks of the runtime (rt/c/pa68par.c), their values straight into the row }
               INT e = kid_of (cm (m), 1); INT es = csize (e); INT ncap = c - 3;
               INT from = extra[b], by = extra[b + 1], to = extra[b + 2];
-              { the temporaries: sv at 0, k at 8, count at 16, control at 24, by at 32 }
-              STRING sv = "+" + w (temp_off[r]) + "(%r12)", kk = w (temp_off[r] + 8) + "(%r12)", count = w (temp_off[r] + 16) + "(%r12)", control = "+" + w (temp_off[r] + 24) + "(%r12)", byv = w (temp_off[r] + 32) + "(%r12)";
-              STRING elem = "+" + w (big_off[r]) + "(%r12)";   { the body's result }
+              { the record pa_dpar_for_args in the scratch area: run 0, env 8, args 16, from 24, by 32, count 40, results 48, es 56, node 64;
+                the row descriptor at 72 when the value has no slot }
+              PROC dff = (INT k) STRING: w (temp_off[r] + k) + "(%r12)";
               BEGIN
-                line ("        movq " + val (by) + ", %rcx"); line ("        movq %rcx, " + byv); STRING ok = const_label; line ("        testq %rcx, %rcx"); line ("        jne " + ok);
+                line ("        movq " + val (by) + ", %rcx"); line ("        movq %rcx, " + dff (32)); STRING ok = const_label; line ("        testq %rcx, %rcx"); line ("        jne " + ok);
                 fail_call ("loop step", i, "DPAR FOR with a zero step"); line (ok + ":");
-                line ("        movq " + val (from) + ", %rax"); line ("        movq %rax, 0" + control);
+                line ("        movq " + val (from) + ", %rax"); line ("        movq %rax, " + dff (24));
                 { count: (to - from) OVER by + 1 when the step heads towards to, else 0 }
                 line ("        movq " + val (to) + ", %rax"); line ("        subq " + val (from) + ", %rax"); STRING pos = const_label, zero = const_label, done = const_label;
                 line ("        cmpq $0, %rcx"); line ("        jg " + pos); line ("        negq %rax"); line ("        negq %rcx"); line (pos + ":");
                 line ("        testq %rax, %rax"); line ("        js " + zero); line ("        cqto"); line ("        idivq %rcx"); line ("        incq %rax"); line ("        jmp " + done);
-                line (zero + ":"); line ("        xorl %eax, %eax"); line (done + ":"); line ("        movq %rax, " + count);
-                STRING rd = (value_off[i] > 0 | at_val (i) | t2);
-                line ("        leaq 0" + rd + ", %rdi"); line ("        movq " + count + ", %rsi"); line ("        leaq " + desc (e) + "(%rip), %rdx"); line ("        movq $" + w (es) + ", %rcx"); line ("        call pa_x_new_row_d");
-                line ("        movq $0, " + kk);
-                STRING loop = const_label, finished = const_label;
-                line (loop + ":"); line ("        movq " + kk + ", %rax"); line ("        cmpq " + count + ", %rax"); line ("        jge " + finished);
-                line ("        incq %rax"); line ("        movq %rax, %rdx"); task_push_reg ("DPAR FOR", i, sv);
-                REF [] STRING srcs = HEAP [1 : ncap + 1] STRING; REF [] INT ms = HEAP [1 : ncap + 1] INT;
-                srcs[1] := control; ms[1] := int_mode;
-                FOR j TO ncap DO srcs[j + 1] := at_val (extra[b + 2 + j]); ms[j + 1] := mode OF instrs[extra[b + 2 + j]] OD;
-                emit_call_at (rname (a), TRUE, "%r12", srcs, ms, -1, e, (is_void (e) | "" | elem));
-                IF NOT is_void (e) AND value_off[i] > 0 THEN
-                  line ("        movq 0" + rd + ", %rsi"); line ("        movq " + kk + ", %rax"); line ("        imulq $" + w (es) + ", %rax"); line ("        addq %rax, %rsi"); move (es, elem, "+0(%rsi)")
-                FI;
-                task_pop (sv);
-                line ("        movq " + byv + ", %rax"); line ("        addq %rax, 0" + control); line ("        incq " + kk); line ("        jmp " + loop); line (finished + ":")
+                line (zero + ":"); line ("        xorl %eax, %eax"); line (done + ":"); line ("        movq %rax, " + dff (40));
+                STRING rd = (value_off[i] > 0 | at_val (i) | "+" + dff (72));
+                line ("        leaq 0" + rd + ", %rdi"); line ("        movq " + dff (40) + ", %rsi"); line ("        leaq " + desc (e) + "(%rip), %rdx"); line ("        movq $" + w (es) + ", %rcx"); line ("        call pa_x_new_row_d");
+                line ("        movq 0" + rd + ", %rax"); line ("        movq %rax, " + dff (48));   { the element storage }
+                REF [] INT caps = HEAP [1 : ncap] INT; FOR j TO ncap DO caps[j] := extra[b + 2 + j] OD;
+                REF [] INT aoff = HEAP [1 : ncap + 1] INT; INT total = args_record (caps, aoff, "+" + dff (16));
+                line ("        leaq pa_th" + w (i) + "(%rip), %rax"); line ("        movq %rax, " + dff (0)); line ("        movq %r12, " + dff (8));
+                line ("        movq $" + w (es) + ", " + dff (56)); line ("        movq " + nd_of (i) + ", %rax"); line ("        movq %rax, " + dff (64));
+                line ("        leaq " + dff (0) + ", %rdi"); line ("        call pa_x_dpar_for");
+                emit_thunk (i, a, caps, aoff, total, TRUE, e, FALSE)
               END
             ELIF op = io_async THEN   { the arguments into a heap record, a future with the thunk pa_thI that calls the body }
-              REF [] INT aoff = HEAP [1 : c + 1] INT; INT off := 4; INT al := 4;
-              FOR j TO c DO INT mj = mode OF instrs[extra[b + j - 1]]; INT fa = calign (mj); IF fa > al THEN al := fa FI; off := round_up (off, fa); aoff[j] := off; off +:= csize (mj) OD;
-              INT total = round_up (off, al);
-              line ("        movq $" + w (total) + ", %rdi"); line ("        call pa_x_heap"); line ("        movq %rax, 0" + t1);
-              FOR j TO c DO INT x = extra[b + j - 1]; IF NOT is_void (mode OF instrs[x]) THEN line ("        movq 0" + t1 + ", %rsi"); move (csize (mode OF instrs[x]), at_val (x), "+" + w (aoff[j]) + "(%rsi)") FI OD;
+              REF [] INT xs = HEAP [1 : c] INT; FOR j TO c DO xs[j] := extra[b + j - 1] OD;
+              REF [] INT aoff = HEAP [1 : c + 1] INT; INT total = args_record (xs, aoff, t1);
               curenv_into ("%rax"); line ("        movq %rax, %rcx"); line ("        leaq pa_th" + w (i) + "(%rip), %rdi"); line ("        movq %r12, %rsi"); line ("        movq 0" + t1 + ", %rdx"); line ("        movq $" + w (node OF in) + ", %r8");
               line ("        call pa_n_new_fut"); IF value_off[i] > 0 THEN line ("        movq %rax, " + val (i)) FI;
-              { the thunk: pa_thI (pa_fut *f): the arguments copied into its frame, the body called with f's environ as the link, the value on the heap }
-              INT rm = ret_mode (a); INT rsize = csize (rm); INT total16 = round_up (total, 16); INT fsize = round_up (total16 + rsize + 16, 16);
-              in_thunk := TRUE;
-              line ("        .text"); line ("        .type pa_th" + w (i) + ", @function"); line ("pa_th" + w (i) + ":");
-              line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
-              line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); line ("        subq $" + w (fsize) + ", %rsp"); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");
-              line ("        movq 32(%rbx), %rsi"); move (total, "+0(%rsi)", "+0(%r12)");
-              REF [] STRING srcs = HEAP [1 : c + 1] STRING; REF [] INT ms = HEAP [1 : c + 1] INT;
-              FOR j TO c DO srcs[j] := "+" + w (aoff[j]) + "(%r12)"; ms[j] := mode OF instrs[extra[b + j - 1]] OD;
-              emit_call_at (rname (a), TRUE, "24(%rbx)", srcs[1 : c], ms[1 : c], -1, rm, (is_void (rm) | "" | "+" + w (total16) + "(%r12)"));
-              IF NOT is_void (rm) THEN line ("        leaq " + desc (rm) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w (rsize) + ", %rdx"); line ("        call pa_x_heap_d"); line ("        movq %rax, 40(%rbx)"); line ("        movq %rax, %rsi"); move (rsize, "+" + w (total16) + "(%r12)", "+0(%rsi)") FI;
-              line ("        movq %rbp, %rsp"); line ("        subq $16, %rsp"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
-              in_thunk := FALSE
+              emit_thunk (i, a, xs, aoff, total, FALSE, ret_mode (a), TRUE)
             ELIF op = io_await THEN
               line ("        movq " + val (a) + ", %rdi"); line ("        movq " + nd_of (i) + ", %rsi"); line ("        call pa_x_await_run");
               IF NOT is_void (m) AND value_off[i] > 0 THEN line ("        movq " + val (a) + ", %rsi"); line ("        movq 40(%rsi), %rsi"); move (csize (m), "+0(%rsi)", "+" + val (i)) FI
@@ -2304,8 +2318,7 @@ DEF
                 IF may_point (m) THEN ro ("        .long " + w (value_off[i]) + ", 0"); ro ("        .quad " + desc (m)) FI
               FI
             OD;
-            ro ("        .long " + w (temp_off[r]) + ", 12"); ro ("        .quad 0");
-            IF big_size[r] > 0 THEN ro ("        .long " + w (big_off[r]) + ", " + w (round_up (big_size[r], 8) OVER 8)); ro ("        .quad 0") FI;
+            ro ("        .long " + w (temp_off[r]) + ", 14"); ro ("        .quad 0");
             ro (e + ":")
       END;
     { ---- register homes (X8 second part, step 1): a block-local integral value of eight bytes lives in a callee-saved

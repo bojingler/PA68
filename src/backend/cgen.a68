@@ -237,7 +237,7 @@ DEF
               njt_n +:= 1; jt_routine_n[njt_n] := r; jt_label_n[njt_n] := label; jump_target_n[r] := 1
             FI
       END;
-    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0 OD;
+    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
     REF [] BOOL node_used = HEAP [1 : nn + 1] BOOL; FOR i TO nn + 1 DO node_used[i] := FALSE OD;
     INT max_dims := 1;
     FOR r TO nr DO
@@ -253,7 +253,7 @@ DEF
         ELIF op = io_enter THEN depth +:= 1; IF depth > max_depth_n[r] THEN max_depth_n[r] := depth FI
         ELIF op = io_leave THEN depth -:= 1
         ELIF op = io_jump THEN note_jump_target (up_routine (r, a OF in), b OF in)
-        ELIF op = io_dpar THEN FOR k TO b OF in DO INT s = extra[a OF in + k - 1]; IF s >= 1 AND s <= ni THEN spawn_index_n[s] := k FI OD
+        ELIF op = io_dpar THEN FOR k TO b OF in DO INT s = extra[a OF in + k - 1]; IF s >= 1 AND s <= ni THEN spawn_index_n[s] := k; spawn_group_n[s] := i FI OD
         FI
       OD
     OD;
@@ -322,7 +322,7 @@ DEF
     OD;
     { ---- the prepass facts as values (X9 step 4): the helpers below and the pure body of the routine map read these ---- }
     [] INT slot_base = slot_base_n, slot_mode = slot_mode_n, max_depth = max_depth_n, jump_target = jump_target_n, jt_routine = jt_routine_n, jt_label = jt_label_n,
-           spawn_index = spawn_index_n, routine_of_instr = routine_of_instr_n, reg_uses = reg_uses_n;
+           spawn_index = spawn_index_n, spawn_group = spawn_group_n, routine_of_instr = routine_of_instr_n, reg_uses = reg_uses_n;
     [] BOOL slot_read = slot_read_n, needed = needed_n;
     INT njt = njt_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
@@ -755,7 +755,7 @@ DEF
     OD;
     line ("  { 0, 0, 0, 0 } };");
     line ("static const char *pa_pos(int64_t node) {");
-    line ("  static char b[600]; int lo = 0, hi = " + w (npos) + " - 1, found = -1;");
+    line ("  static __thread char b[600]; int lo = 0, hi = " + w (npos) + " - 1, found = -1;");   # per worker: tasks format their paths (R0) #
     line ("  while (lo <= hi) { int mid = (lo + hi) / 2; if (pa_npos[mid][0] == node) { found = mid; break; } if (pa_npos[mid][0] < node) lo = mid + 1; else hi = mid - 1; }");
     line ("  if (found < 0) return " + q ("?") + ";");
     line ("  b[0] = 0; pa_append_cstr(b, sizeof b, pa_unit_name[pa_npos[found][1]]); pa_append_cstr(b, sizeof b, " + q (":") + "); pa_append_int(b, sizeof b, pa_npos[found][2]); pa_append_cstr(b, sizeof b, " + q (":") + "); pa_append_int(b, sizeof b, pa_npos[found][3]);");
@@ -816,19 +816,23 @@ DEF
       FI
     OD;
     line ("");
-    # thunks of futures: the arguments of an ASYNC clause and the call of its body #
+    # thunks of tasks (rt/c/pa68par.c): the captured arguments of an ASYNC clause, a DPAR unit or a DPAR FOR body as a heap
+      record, and the thunk the runtime runs: the body called with the task's environ, its value stored where the task says #
     FOR i TO ni DO
-      Instr in = instrs[i];
-      IF op OF in = io_async AND needed[routine_of_instr[i]] THEN
-        INT r = a OF in; INT cnt = c OF in;
+      Instr in = instrs[i]; INT op = op OF in;
+      IF (op = io_async OR op = io_spawn OR op = io_dpar_for) AND needed[routine_of_instr[i]] THEN
+        INT r = a OF in; INT skip = (op = io_dpar_for | 3 | 0); INT cnt = c OF in - skip;
         put ("struct as" + w (i) + " { int32_t none;");
-        FOR k TO cnt DO put (" " + rtype (extra[b OF in + k - 1]) + " a" + w (k) + ";") OD;
+        FOR k TO cnt DO put (" " + rtype (extra[b OF in + skip + k - 1]) + " a" + w (k) + ";") OD;
         line (" };");
-        line ("static void th" + w (i) + "(pa_fut *f) {");
-        line ("  struct as" + w (i) + " *a = (struct as" + w (i) + " *)f->args; (void)a;");
-        STRING call := rname (r) + "(f->env"; FOR k TO cnt DO call +:= ", a->a" + w (k) OD; call +:= ")";
+        line ("static void th" + w (i) + "(pa_task *t) {");
+        line ("  struct as" + w (i) + " *a = (struct as" + w (i) + " *)t->args; (void)a;");
+        STRING call := rname (r) + "(t->env" + (op = io_dpar_for | ", t->control" | ""); FOR k TO cnt DO call +:= ", a->a" + w (k) OD; call +:= ")";
         STRING rt = ret_type (r);
-        IF rt = "void" THEN line ("  " + call + ";") ELSE line ("  " + rt + " *cell = (" + rt + " *)pa_heap(sizeof(" + rt + ")); *cell = " + call + "; f->value = cell;") FI;
+        IF rt = "void" THEN line ("  " + call + ";")
+        ELIF op = io_async THEN line ("  " + rt + " *cell = (" + rt + " *)pa_heap(sizeof(" + rt + ")); *cell = " + call + "; t->value = cell;")
+        ELSE line ("  *(" + rt + " *)t->value = " + call + ";")
+        FI;
         line ("}")
       FI
     OD;
@@ -1261,14 +1265,16 @@ DEF
           def (i, (op = io_lwb | d + ".lw[" + dim + " - 1]" |: op = io_upb | d + ".up[" + dim + " - 1]" | "pa_elems(" + d + ".lw[" + dim + " - 1], " + d + ".up[" + dim + " - 1])"))
         ELIF op = io_check_scope THEN line ("  pa_check_scope(" + scope_expr (mode OF instrs[a], reg (a)) + ", " + scope_expr (mode OF instrs[b], reg (b)) + ", " + nd + ");")
         ELIF op = io_check_yield THEN line ("  pa_check_yield(" + scope_expr (mode OF instrs[a], reg (a)) + ", PA_CURENV, " + nd + ");")
-        ELIF op = io_spawn THEN
-          REF [] INT args = hole_args (in); STRING call := rname (a) + "((pa_frame *)fp"; FOR j TO UPB args DO call +:= ", " + reg (args[j]) OD; call +:= ")";
-          STRING rt = ret_type (a);
-          IF rt = "void" THEN line ("  " + task_run ("DPAR", nd, w (spawn_index[i]), a, call) + ";")
-          ELSE line ("  " + rt + " " + reg (i) + " = " + task_run ("DPAR", nd, w (spawn_index[i]), a, call) + ";")
-          FI
-        ELIF op = io_dpar THEN
+        ELIF op = io_spawn THEN   # a DPAR unit: its task spawned into the group of its DPAR, the value into the register (pa68par.c) #
+          REF [] INT args = hole_args (in); STRING rt = ret_type (a); INT d = spawn_group[i];
+          IF rt /= "void" THEN line ("  " + rt + " " + reg (i) + ";") FI;
+          line ("  struct as" + w (i) + " *args" + w (i) + " = (struct as" + w (i) + " *)pa_heap(sizeof(struct as" + w (i) + "));");
+          FOR j TO UPB args DO line ("  args" + w (i) + "->a" + w (j) + " = " + reg (args[j]) + ";") OD;
+          IF spawn_index[i] = 1 THEN line ("  pa_group *g" + w (d) + " = pa_x_group_begin(" + q ("DPAR") + ", " + w (node OF instrs[d]) + ", " + w (b OF instrs[d]) + ");") FI;
+          line ("  pa_x_spawn(g" + w (d) + ", th" + w (i) + ", (pa_frame *)fp, args" + w (i) + ", " + w (spawn_index[i]) + ", " + (rt = "void" | "NULL" | "&" + reg (i)) + ", " + nd + ");")
+        ELIF op = io_dpar THEN   # the join, then the results of the units: a structure or a row #
           INT k = kd (m);
+          line ("  pa_x_group_join(g" + w (i) + ");");
           IF is_void (m) THEN SKIP
           ELIF k = mk_struct THEN
             put ("  " + ctype (m) + " " + reg (i) + " = {"); FOR j TO b DO put ((j > 1 | ", " | " ") + reg (extra[a + j - 1])) OD; line (" };")
@@ -1277,15 +1283,17 @@ DEF
             line ("  pa_row1 " + reg (i) + " = pa_new_row1(" + w (b) + ", " + csize (e) + ");");
             FOR j TO b DO line ("  ((" + ctype (e) + " *)" + reg (i) + ".data)[" + w (j - 1) + "] = " + reg (extra[a + j - 1]) + ";") OD
           FI
-        ELIF op = io_dpar_for THEN
+        ELIF op = io_dpar_for THEN   # the count bodies as tasks of the runtime, their values straight into the row #
           INT e = kid (m, 1); STRING es = csize (e); INT ncap = c - 3;
-          STRING call := rname (a) + "((pa_frame *)fp, control"; FOR j TO ncap DO call +:= ", " + reg (extra[b + 2 + j]) OD; call +:= ")";
           line ("  pa_row1 " + reg (i) + ";");
           line ("  { pa_int from = " + reg (extra[b]) + ", by = " + reg (extra[b + 1]) + ", to = " + reg (extra[b + 2]) + ";");
           line ("    if (by == 0) pa_fail(" + q ("loop step") + ", " + nd + ", " + q ("DPAR FOR with a zero step") + ");");
           line ("    pa_int count = by > 0 ? (to >= from ? (to - from) / by + 1 : 0) : (to <= from ? (from - to) / (-by) + 1 : 0);");
-          line ("    " + reg (i) + " = pa_new_row1(count, " + es + "); pa_int control = from;");
-          line ("    for (pa_int k = 0; k < count; k++) { int sv = pa_task_path_len; pa_task_push(" + q ("DPAR FOR") + ", " + nd + ", k + 1); ((" + ctype (e) + " *)" + reg (i) + ".data)[k] = " + call + "; pa_task_pop(sv); control += by; }");
+          line ("    " + reg (i) + " = pa_new_row1(count, " + es + ");");
+          line ("    struct as" + w (i) + " *args" + w (i) + " = (struct as" + w (i) + " *)pa_heap(sizeof(struct as" + w (i) + "));");
+          FOR j TO ncap DO line ("    args" + w (i) + "->a" + w (j) + " = " + reg (extra[b + 2 + j]) + ";") OD;
+          line ("    pa_dpar_for_args df" + w (i) + " = { th" + w (i) + ", (pa_frame *)fp, args" + w (i) + ", from, by, count, " + reg (i) + ".data, " + es + ", " + nd + " };");
+          line ("    pa_x_dpar_for(&df" + w (i) + ");");
           line ("  }")
         ELIF op = io_async THEN
           line ("  struct as" + w (i) + " *args" + w (i) + " = (struct as" + w (i) + " *)pa_heap(sizeof(struct as" + w (i) + "));");
