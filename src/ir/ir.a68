@@ -105,6 +105,73 @@ DEF
          OR op = io_enter OR op = io_leave);
 
   # ---- the verifier: structural invariants of an IR unit (Foundation 7.3) ---- #
+  # ---- the holes of the standard environment (X10): one catalogue for the three engines ----
+    A hole is named by its size-free text (strip_sizes: "long int plus" is "int plus"; the size it carries is prefix_size);
+    its code is the index in hole_names, 0 for a name outside the catalogue.  Each engine dispatches on the code through a
+    table it builds once, instead of comparing the name against every text it knows at every instruction. #
+  PUB [] STRING hole_names = ("int plus", "int minus", "int times", "int over", "int mod", "int div", "int pow", "int eq", "int ne", "int lt", "int le", "int gt", "int ge",
+                            "int neg", "int id", "int abs", "int sign", "int odd", "int bin", "int plusab", "int minusab", "int timesab", "int overab", "int modab",
+                            "int leng", "int shorten", "real plus", "real minus", "real times", "real div", "real pow", "real pow real", "real eq", "real ne", "real lt",
+                            "real le", "real gt", "real ge", "real neg", "real id", "real abs", "real sign", "real entier", "real round", "real plusab", "real minusab",
+                            "real timesab", "real divab", "real leng", "real shorten", "real floor",
+                            "int real plus", "int real minus", "int real times", "int real div", "int real eq", "int real ne", "int real lt", "int real le", "int real gt", "int real ge",
+                            "real int plus", "real int minus", "real int times", "real int div", "real int eq", "real int ne", "real int lt", "real int le", "real int gt", "real int ge",
+                            "real int plusab", "real int minusab", "real int timesab", "real int divab",
+                            "bool or", "bool and", "bool not", "bool eq", "bool ne", "bool abs", "bool xor", "bool andth", "bool orel",
+                            "char abs", "char repr", "char eq", "char ne", "char lt", "char le", "char gt", "char ge",
+                            "string eq", "string ne", "string lt", "string le", "string gt", "string ge", "string plus", "string plus char", "char plus string", "char plus char",
+                            "string times", "int times string", "char times", "int times char", "string plusab", "string plusab char", "string timesab", "string plusto", "char plusto",
+                            "string eq char", "string ne char", "string lt char", "string le char", "string gt char", "string ge char",
+                            "char eq string", "char ne string", "char lt string", "char le string", "char gt string", "char ge string",
+                            "bits and", "bits or", "bits xor", "bits not", "bits eq", "bits ne", "bits le", "bits ge", "bits abs", "bits shl", "bits shr", "bits elem",
+                            "bits leng", "bits shorten", "bits pack", "bits set", "bits clear", "bits test",
+                            "compl plus", "compl minus", "compl times", "compl div", "compl eq", "compl ne", "compl neg", "compl id", "compl abs", "compl arg", "compl conj",
+                            "compl re", "compl im", "compl i", "compl pow", "compl plusab", "compl minusab", "compl timesab", "compl divab",
+                            "sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "pi", "random",
+                            "max int", "min int", "max real", "min real", "small real", "int width", "real width", "exp width", "bits width", "bytes width",
+                            "int lengths", "int shorths", "real lengths", "real shorths", "bits lengths", "bits shorths", "bytes lengths", "bytes shorths",
+                            "max abs char", "null character", "flip", "flop", "errorchar", "blank", "max bits", "infinity", "minus infinity", "replacement char",
+                            "whole", "fixed", "float", "char in string", "string in string", "print", "put", "newline", "newpage", "space", "backspace",
+                            "stand in", "stand out", "stand back", "read", "get", "assert", "puts", "putchar", "stop", "posix exit", "argc", "argv", "getenv", "errno",
+                            "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real",
+                            "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
+                            "fopen", "fcreate", "fclose", "fsize", "lseek", "eof char",
+                            "file handle", "set file handle", "file of handle", "channel of", "channel number", "transput error", "primal name", "primal routine",
+                            "format text", "format ints", "format formats", "file fd", "out column",
+                            "compl real plus", "compl real minus", "compl real times", "compl real div", "real compl plus", "real compl minus", "real compl times", "real compl div",
+                            "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
+                            "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
+                            "compl real plusab", "compl real minusab", "compl real timesab", "compl real divab", "compl int plusab", "compl int minusab", "compl int timesab", "compl int divab");
+  PUB PURE PROC hole_index = (STRING base) INT:
+    BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
+  PUB PURE PROC strip_sizes = (STRING s) STRING:
+    BEGIN STRING r := s; BOOL more := TRUE;
+          WHILE more DO
+            IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
+            ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
+            ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
+            ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
+            ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
+            ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
+            ELSE more := FALSE
+            FI
+          OD;
+          r
+    END;
+  # the size a hole name carries: LONG words count +1, SHORT words -1 (shortshortint plus, short short max int) #
+  PUB PURE PROC prefix_size = (STRING s) INT:
+    BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;
+          WHILE more DO
+            IF (i + 4 <= UPB s | s[i : i + 4] = "short" | FALSE) THEN size -:= 1; i +:= 5
+            ELIF (i + 3 <= UPB s | s[i : i + 3] = "long" | FALSE) THEN size +:= 1; i +:= 4
+            ELIF (i + 3 <= UPB s | s[i : i + 3] = "word" | FALSE) THEN size +:= 1; i +:= 4   # ga68's WORD is parsed as one LONG #
+            ELIF (i <= UPB s | s[i] = " " | FALSE) THEN i +:= 1
+            ELSE more := FALSE
+            FI
+          OD;
+          size
+    END;
+
   PUB PROC verify = (IrUnit u, ModeTable t) [] DIAGNOSTIC:
   BEGIN [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
         FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;

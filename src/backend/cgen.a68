@@ -115,18 +115,6 @@ DEF
 
     PURE PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
     # the size a hole name carries (shortshortint plus, short short max int) #
-    PURE PROC prefix_size = (STRING s) INT:
-      BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;
-            WHILE more DO
-              IF (i + 4 <= UPB s | s[i : i + 4] = "short" | FALSE) THEN size -:= 1; i +:= 5
-              ELIF (i + 3 <= UPB s | s[i : i + 3] = "long" | FALSE) THEN size +:= 1; i +:= 4
-              ELIF (i + 3 <= UPB s | s[i : i + 3] = "word" | FALSE) THEN size +:= 1; i +:= 4   # ga68's WORD is parsed as one LONG #
-              ELIF (i <= UPB s | s[i] = " " | FALSE) THEN i +:= 1
-              ELSE more := FALSE
-              FI
-            OD;
-            size
-      END;
     # the C type of a mode; the shorter numeric sizes (manifest 2) have their own machine types, the 128-bit
       sizes still share the 64-bit words (the next slice), FP8 and FP4 are doubles holding rounded values #
     PURE PROC ctype = (INT m) STRING:
@@ -238,6 +226,208 @@ DEF
             FI
       END;
     REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
+    # the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of raw_hole that writes it #
+    INT nsym_h = UPB symbols;
+    REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := 0; hole_psize_n[q] := 0 OD;
+    FOR i TO ni DO
+      IF op OF instrs[i] = io_hole THEN
+        INT sy = a OF instrs[i];
+        IF (sy >= 1 AND sy <= nsym_h | hole_code_n[sy] = 0 | FALSE) THEN hole_code_n[sy] := hole_index (strip_sizes (symbols[sy])); hole_psize_n[sy] := prefix_size (symbols[sy]) FI
+      FI
+    OD;
+    REF [] INT hole_group_n = HEAP [0 : UPB hole_names] INT; FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := 0 OD;
+    PROC hole_grp = ([] STRING names, INT g) VOID: FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group_n[c] = 0 THEN hole_group_n[c] := g FI OD;
+    PROC hole_grp1 = (STRING name, INT g) VOID: BEGIN INT c = hole_index (name); IF c > 0 AND hole_group_n[c] = 0 THEN hole_group_n[c] := g FI END;
+    hole_grp1 ("int plus", 1);
+    hole_grp1 ("int minus", 2);
+    hole_grp1 ("int times", 3);
+    hole_grp1 ("int over", 4);
+    hole_grp1 ("int mod", 5);
+    hole_grp1 ("int div", 6);
+    hole_grp1 ("int pow", 7);
+    hole_grp1 ("int eq", 8);
+    hole_grp1 ("int ne", 9);
+    hole_grp1 ("int lt", 10);
+    hole_grp1 ("int le", 11);
+    hole_grp1 ("int gt", 12);
+    hole_grp1 ("int ge", 13);
+    hole_grp1 ("int neg", 14);
+    hole_grp1 ("int id", 15);
+    hole_grp1 ("int abs", 16);
+    hole_grp1 ("int sign", 17);
+    hole_grp1 ("int odd", 18);
+    hole_grp1 ("int bin", 19);
+    hole_grp (("int leng", "int shorten"), 20);
+    hole_grp1 ("int plusab", 21);
+    hole_grp1 ("int minusab", 22);
+    hole_grp1 ("int timesab", 23);
+    hole_grp1 ("int overab", 24);
+    hole_grp1 ("int modab", 25);
+    hole_grp (("real plus", "int real plus", "real int plus"), 26);
+    hole_grp (("real minus", "int real minus", "real int minus"), 27);
+    hole_grp (("real times", "int real times", "real int times"), 28);
+    hole_grp (("real div", "int real div", "real int div"), 29);
+    hole_grp1 ("real pow", 30);
+    hole_grp1 ("real pow real", 31);
+    hole_grp (("real eq", "int real eq", "real int eq"), 32);
+    hole_grp (("real ne", "int real ne", "real int ne"), 33);
+    hole_grp (("real lt", "int real lt", "real int lt"), 34);
+    hole_grp (("real le", "int real le", "real int le"), 35);
+    hole_grp (("real gt", "int real gt", "real int gt"), 36);
+    hole_grp (("real ge", "int real ge", "real int ge"), 37);
+    hole_grp1 ("real neg", 38);
+    hole_grp1 ("real id", 39);
+    hole_grp1 ("real abs", 40);
+    hole_grp1 ("real sign", 41);
+    hole_grp (("real entier", "real floor"), 42);
+    hole_grp1 ("real round", 43);
+    hole_grp (("real leng", "real shorten"), 44);
+    hole_grp (("real plusab", "real int plusab"), 45);
+    hole_grp (("real minusab", "real int minusab"), 46);
+    hole_grp (("real timesab", "real int timesab"), 47);
+    hole_grp (("real divab", "real int divab"), 48);
+    hole_grp (("bool or", "bool orel"), 49);
+    hole_grp (("bool and", "bool andth"), 50);
+    hole_grp1 ("bool xor", 51);
+    hole_grp1 ("bool not", 52);
+    hole_grp1 ("bool eq", 53);
+    hole_grp1 ("bool ne", 54);
+    hole_grp1 ("bool abs", 55);
+    hole_grp1 ("char abs", 56);
+    hole_grp1 ("char repr", 57);
+    hole_grp1 ("char eq", 58);
+    hole_grp1 ("char ne", 59);
+    hole_grp1 ("char lt", 60);
+    hole_grp1 ("char le", 61);
+    hole_grp1 ("char gt", 62);
+    hole_grp1 ("char ge", 63);
+    hole_grp (("string eq", "string eq char", "char eq string"), 64);
+    hole_grp (("string ne", "string ne char", "char ne string"), 65);
+    hole_grp (("string lt", "string lt char", "char lt string"), 66);
+    hole_grp (("string le", "string le char", "char le string"), 67);
+    hole_grp (("string gt", "string gt char", "char gt string"), 68);
+    hole_grp (("string ge", "string ge char", "char ge string"), 69);
+    hole_grp (("char plus char", "string plus", "string plus char", "char plus string"), 70);
+    hole_grp (("string times", "char times"), 71);
+    hole_grp (("int times string", "int times char"), 72);
+    hole_grp (("string plusab", "string plusab char"), 73);
+    hole_grp1 ("string timesab", 74);
+    hole_grp (("string plusto", "char plusto"), 75);
+    hole_grp1 ("char in string", 76);
+    hole_grp1 ("string in string", 77);
+    hole_grp1 ("bits and", 78);
+    hole_grp1 ("bits or", 79);
+    hole_grp1 ("bits xor", 80);
+    hole_grp1 ("bits not", 81);
+    hole_grp1 ("bits eq", 82);
+    hole_grp1 ("bits ne", 83);
+    hole_grp1 ("bits le", 84);
+    hole_grp1 ("bits ge", 85);
+    hole_grp1 ("bits abs", 86);
+    hole_grp1 ("bits shl", 87);
+    hole_grp1 ("bits shr", 88);
+    hole_grp1 ("bits elem", 89);
+    hole_grp (("bits leng", "bits shorten"), 90);
+    hole_grp1 ("bits set", 91);
+    hole_grp1 ("bits clear", 92);
+    hole_grp1 ("bits test", 93);
+    hole_grp1 ("bits pack", 94);
+    hole_grp (("compl plus", "compl real plus", "real compl plus", "compl int plus", "int compl plus"), 95);
+    hole_grp (("compl minus", "compl real minus", "real compl minus", "compl int minus", "int compl minus"), 96);
+    hole_grp (("compl times", "compl real times", "real compl times", "compl int times", "int compl times"), 97);
+    hole_grp (("compl div", "compl real div", "real compl div", "compl int div", "int compl div"), 98);
+    hole_grp (("compl eq", "compl real eq", "real compl eq", "compl int eq", "int compl eq"), 99);
+    hole_grp (("compl ne", "compl real ne", "real compl ne", "compl int ne", "int compl ne"), 100);
+    hole_grp1 ("compl neg", 101);
+    hole_grp1 ("compl id", 102);
+    hole_grp1 ("compl conj", 103);
+    hole_grp1 ("compl abs", 104);
+    hole_grp1 ("compl arg", 105);
+    hole_grp1 ("compl re", 106);
+    hole_grp1 ("compl im", 107);
+    hole_grp1 ("compl i", 108);
+    hole_grp1 ("compl pow", 109);
+    hole_grp1 ("compl parts", 110);
+    hole_grp (("compl plusab", "compl real plusab", "compl int plusab"), 111);
+    hole_grp (("compl minusab", "compl real minusab", "compl int minusab"), 112);
+    hole_grp (("compl timesab", "compl real timesab", "compl int timesab"), 113);
+    hole_grp (("compl divab", "compl real divab", "compl int divab"), 114);
+    hole_grp1 ("sqrt", 115);
+    hole_grp1 ("exp", 116);
+    hole_grp1 ("ln", 117);
+    hole_grp1 ("log", 118);
+    hole_grp1 ("cos", 119);
+    hole_grp1 ("sin", 120);
+    hole_grp1 ("tan", 121);
+    hole_grp1 ("arccos", 122);
+    hole_grp1 ("arcsin", 123);
+    hole_grp1 ("arctan", 124);
+    hole_grp1 ("pi", 125);
+    hole_grp1 ("random", 126);
+    hole_grp1 ("max int", 127);
+    hole_grp1 ("min int", 128);
+    hole_grp (("max real", "infinity"), 129);
+    hole_grp (("min real", "minus infinity"), 130);
+    hole_grp1 ("small real", 131);
+    hole_grp1 ("int width", 132);
+    hole_grp1 ("real width", 133);
+    hole_grp1 ("exp width", 134);
+    hole_grp1 ("bits width", 135);
+    hole_grp1 ("bytes width", 136);
+    hole_grp (("bytes lengths", "bytes shorths", "int lengths", "real lengths", "bits lengths", "int shorths", "real shorths", "bits shorths"), 137);
+    hole_grp1 ("max abs char", 138);
+    hole_grp1 ("null character", 139);
+    hole_grp1 ("flip", 140);
+    hole_grp1 ("flop", 141);
+    hole_grp1 ("errorchar", 142);
+    hole_grp1 ("blank", 143);
+    hole_grp1 ("replacement char", 144);
+    hole_grp1 ("eof char", 145);
+    hole_grp1 ("max bits", 146);
+    hole_grp1 ("stand in", 147);
+    hole_grp1 ("stand out", 148);
+    hole_grp1 ("stand back", 149);
+    hole_grp1 ("stdin", 150);
+    hole_grp1 ("stdout", 151);
+    hole_grp1 ("stderr", 152);
+    hole_grp1 ("puts", 153);
+    hole_grp1 ("putchar", 154);
+    hole_grp1 ("fputs", 155);
+    hole_grp1 ("fputc", 156);
+    hole_grp1 ("fgets", 157);
+    hole_grp1 ("fgetc", 158);
+    hole_grp (("gets", "getchar", "read", "get"), 159);
+    hole_grp1 ("fopen", 160);
+    hole_grp1 ("fcreate", 161);
+    hole_grp1 ("fclose", 162);
+    hole_grp1 ("fsize", 163);
+    hole_grp1 ("lseek", 164);
+    hole_grp1 ("perror", 165);
+    hole_grp1 ("strerror", 166);
+    hole_grp1 ("argc", 167);
+    hole_grp1 ("argv", 168);
+    hole_grp1 ("getenv", 169);
+    hole_grp1 ("errno", 170);
+    hole_grp1 ("posix exit", 171);
+    hole_grp1 ("stop", 172);
+    hole_grp1 ("out column", 173);
+    hole_grp1 ("file fd", 174);
+    hole_grp1 ("file handle", 175);
+    hole_grp1 ("set file handle", 176);
+    hole_grp1 ("file of handle", 177);
+    hole_grp (("channel of", "channel number"), 178);
+    hole_grp1 ("primal name", 179);
+    hole_grp1 ("primal routine", 180);
+    hole_grp1 ("format text", 181);
+    hole_grp1 ("format ints", 182);
+    hole_grp1 ("format formats", 183);
+    hole_grp1 ("transput error", 184);
+    hole_grp1 ("assert", 185);
+    hole_grp1 ("sema level", 186);
+    hole_grp1 ("sema value", 187);
+    hole_grp1 ("sema up", 188);
+    hole_grp1 ("sema down", 189);
+    hole_grp (("whole", "fixed", "float"), 190);
     # a label some later branch targets heads a loop: a cancellation poll stands there (R0.4; C programs never collect) #
     INT maxlab_n := 0; FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > maxlab_n THEN maxlab_n := a OF instrs[i] FI FI OD;
     REF [] INT lab_pos_n = HEAP [0 : maxlab_n + 1] INT; FOR l FROM 0 TO maxlab_n + 1 DO lab_pos_n[l] := 0 OD;
@@ -337,6 +527,7 @@ DEF
     [] INT slot_base = slot_base_n, slot_mode = slot_mode_n, max_depth = max_depth_n, jump_target = jump_target_n, jt_routine = jt_routine_n, jt_label = jt_label_n,
            spawn_index = spawn_index_n, spawn_group = spawn_group_n, routine_of_instr = routine_of_instr_n, reg_uses = reg_uses_n;
     [] BOOL slot_read = slot_read_n, needed = needed_n, loop_head = loop_head_n;
+    [] INT hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n;
     INT njt = njt_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC skipped_st = (INT i) BOOL:   # a store of a routine value into an unread slot of a global frame #
@@ -384,20 +575,6 @@ DEF
       END;
 
     # ---- holes: inline C, header functions, or the runtime core (pa68rt_*) ---- #
-    PURE PROC strip_sizes = (STRING s) STRING:
-      BEGIN STRING r := s; BOOL more := TRUE;
-            WHILE more DO
-              IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
-              ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
-              ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
-              ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
-              ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
-              ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
-              ELSE more := FALSE
-              FI
-            OD;
-            r
-      END;
     PURE PROC runtime_name = (STRING hole) STRING:
       BEGIN STRING r := "pa68rt_"; FOR i FROM LWB hole TO UPB hole DO IF hole[i] /= " " THEN r +:= hole[i] FI OD; r END;
     PURE PROC real_of = (INT i) STRING: (kd (mode OF instrs[i]) = mk_real | reg (i) | "((pa_real)" + reg (i) + ")");
@@ -410,7 +587,7 @@ DEF
     PURE PROC runtime_provides = (STRING name) BOOL:
       name = "whole" OR name = "fixed" OR name = "float";
     # the C expression of a hole, "" when it belongs to the runtime core; psize is the size the hole name carries #
-    PURE PROC raw_hole = (STRING name, [] INT args, INT m, INT node, INT psize) STRING:
+    PURE PROC raw_hole = (INT code, STRING name, [] INT args, INT m, INT node, INT psize) STRING:   # code: the catalogue index (X10), name its text #
       BEGIN INT na = UPB args; STRING nd = w (node);
             STRING a1 = (na >= 1 | reg (args[1]) | "0"), a2 = (na >= 2 | reg (args[2]) | "0"), a3 = (na >= 3 | reg (args[3]) | "0");
             BOOL lreal = kd (m) = mk_real AND sz (m) > 0;   # a LONG REAL result: the x87 format and its functions #
@@ -441,164 +618,233 @@ DEF
               "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + compl_ct + " *)" + a1 + ".p = ((" + compl_ct + "){ " + re + ", " + im + " }), " + a1 + ")";
             STRING cr = "((*(" + compl_ct + " *)" + a1 + ".p).f1)", ci = "((*(" + compl_ct + " *)" + a1 + ".p).f2)";
             # integral #
-            IF name = "int plus" THEN wp + "add(" + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int minus" THEN wp + "sub(" + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int times" THEN wp + "mul(" + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int over" THEN wp + "over(" + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int mod" THEN wp + "mod(" + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int div" THEN rp + "div((" + rct + ")" + a1 + ", (" + rct + ")" + a2 + ", " + nd + ")"
-            ELIF name = "int pow" THEN (sz (m) > 0 | "pa_wipow(" | "pa_ipow(") + a1 + ", " + a2 + ", " + nd + ")"
-            ELIF name = "int eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "int ne" THEN "(" + a1 + " != " + a2 + ")"
-            ELIF name = "int lt" THEN "(" + a1 + " < " + a2 + ")" ELIF name = "int le" THEN "(" + a1 + " <= " + a2 + ")"
-            ELIF name = "int gt" THEN "(" + a1 + " > " + a2 + ")" ELIF name = "int ge" THEN "(" + a1 + " >= " + a2 + ")"
-            ELIF name = "int neg" THEN wp + "neg_i(" + a1 + ", " + nd + ")" ELIF name = "int id" THEN a1 ELIF name = "int abs" THEN wp + "abs_i(" + a1 + ", " + nd + ")"
-            ELIF name = "int sign" THEN (sz (m1) > 0 | "pa_wsign_i(" | "pa_sign_i(") + a1 + ")" ELIF name = "int odd" THEN "((pa_bool)(" + a1 + " & 1))"
-            ELIF name = "int bin" THEN "((" + ct + ")" + a1 + ")"
-            ELIF name = "int leng" OR name = "int shorten" THEN a1
-            ELIF name = "int plusab" THEN store ("pa_int", wps + "add(" + xi + ", " + a2 + ", " + nd + ")")
-            ELIF name = "int minusab" THEN store ("pa_int", wps + "sub(" + xi + ", " + a2 + ", " + nd + ")")
-            ELIF name = "int timesab" THEN store ("pa_int", wps + "mul(" + xi + ", " + a2 + ", " + nd + ")")
-            ELIF name = "int overab" THEN store ("pa_int", wps + "over(" + xi + ", " + a2 + ", " + nd + ")")
-            ELIF name = "int modab" THEN store ("pa_int", wps + "mod(" + xi + ", " + a2 + ", " + nd + ")")
-            # real #
-            ELIF real_op ("plus") THEN "(" + r1 + " + " + r2 + ")"
-            ELIF real_op ("minus") THEN "(" + r1 + " - " + r2 + ")"
-            ELIF real_op ("times") THEN "(" + r1 + " * " + r2 + ")"
-            ELIF real_op ("div") THEN rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"
-            ELIF name = "real pow" THEN rp + "rpow(" + r1 + ", " + a2 + ")"
-            ELIF name = "real pow real" THEN "pow" + fl + "(" + r1 + ", " + r2 + ")"
-            ELIF real_op ("eq") THEN "(" + r1 + " == " + r2 + ")" ELIF real_op ("ne") THEN "(" + r1 + " != " + r2 + ")"
-            ELIF real_op ("lt") THEN "(" + r1 + " < " + r2 + ")" ELIF real_op ("le") THEN "(" + r1 + " <= " + r2 + ")"
-            ELIF real_op ("gt") THEN "(" + r1 + " > " + r2 + ")" ELIF real_op ("ge") THEN "(" + r1 + " >= " + r2 + ")"
-            ELIF name = "real neg" THEN "(-" + a1 + ")" ELIF name = "real id" THEN a1 ELIF name = "real abs" THEN "fabs" + fl + "(" + a1 + ")"
-            ELIF name = "real sign" THEN (sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"
-            ELIF name = "real entier" OR name = "real floor" THEN wp + "entier(" + a1 + ")"
-            ELIF name = "real round" THEN wp + "round(" + a1 + ")"
-            ELIF name = "real leng" OR name = "real shorten" THEN a1
-            ELIF name = "real plusab" OR name = "real int plusab" THEN store ("pa_real", xr + " + " + r2)
-            ELIF name = "real minusab" OR name = "real int minusab" THEN store ("pa_real", xr + " - " + r2)
-            ELIF name = "real timesab" OR name = "real int timesab" THEN store ("pa_real", xr + " * " + r2)
-            ELIF name = "real divab" OR name = "real int divab" THEN store ("pa_real", (sz (ref1) > 0 | "pa_ldiv(" | "pa_div(") + xr + ", " + r2 + ", " + nd + ")")
-            # boolean, character #
-            ELIF name = "bool or" OR name = "bool orel" THEN "((pa_bool)(" + a1 + " || " + a2 + "))"
-            ELIF name = "bool and" OR name = "bool andth" THEN "((pa_bool)(" + a1 + " && " + a2 + "))"
-            ELIF name = "bool xor" THEN "((pa_bool)(" + a1 + " != " + a2 + "))"
-            ELIF name = "bool not" THEN "((pa_bool)!" + a1 + ")"
-            ELIF name = "bool eq" THEN "((pa_bool)(" + a1 + " == " + a2 + "))" ELIF name = "bool ne" THEN "((pa_bool)(" + a1 + " != " + a2 + "))"
-            ELIF name = "bool abs" THEN "((pa_int)" + a1 + ")"
-            ELIF name = "char abs" THEN "((pa_int)" + a1 + ")" ELIF name = "char repr" THEN "((pa_char)" + a1 + ")"
-            ELIF name = "char eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "char ne" THEN "(" + a1 + " != " + a2 + ")"
-            ELIF name = "char lt" THEN "(" + a1 + " < " + a2 + ")" ELIF name = "char le" THEN "(" + a1 + " <= " + a2 + ")"
-            ELIF name = "char gt" THEN "(" + a1 + " > " + a2 + ")" ELIF name = "char ge" THEN "(" + a1 + " >= " + a2 + ")"
-            # strings: the runtime core compares and concatenates #
-            ELIF string_op ("eq") THEN "(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") == 0)"
-            ELIF string_op ("ne") THEN "(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") != 0)"
-            ELIF string_op ("lt") THEN "(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") < 0)"
-            ELIF string_op ("le") THEN "(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") <= 0)"
-            ELIF string_op ("gt") THEN "(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") > 0)"
-            ELIF string_op ("ge") THEN "(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") >= 0)"
-            ELIF string_op ("plus") OR name = "char plus char" THEN "pa68rt_stringplus(" + as_string (args[1]) + ", " + as_string (args[2]) + ")"
-            ELIF name = "string times" OR name = "char times" THEN "pa68rt_stringtimes(" + as_string (args[1]) + ", " + a2 + ")"
-            ELIF name = "int times string" OR name = "int times char" THEN "pa68rt_stringtimes(" + as_string (args[2]) + ", " + a1 + ")"
-            ELIF name = "string plusab" OR name = "string plusab char" THEN store ("pa_row1", "pa68rt_stringplus(*(pa_row1 *)" + a1 + ".p, " + as_string (args[2]) + ")")
-            ELIF name = "string timesab" THEN store ("pa_row1", "pa68rt_stringtimes(*(pa_row1 *)" + a1 + ".p, " + a2 + ")")
-            ELIF name = "string plusto" OR name = "char plusto" THEN
-              "(pa_check_nil(" + a2 + ", " + nd + ", " + q ("assignation to NIL") + "), *(pa_row1 *)" + a2 + ".p = pa68rt_stringplus(" + as_string (args[1]) + ", *(pa_row1 *)" + a2 + ".p), " + a2 + ")"
-            ELIF name = "char in string" THEN "pa68rt_charinstring(" + a1 + ", " + a2 + ", " + a3 + ")"
-            ELIF name = "string in string" THEN "pa68rt_stringinstring(" + a1 + ", " + a2 + ", " + a3 + ")"
-            # bits #
-            ELIF name = "bits and" THEN "(" + a1 + " & " + a2 + ")" ELIF name = "bits or" THEN "(" + a1 + " | " + a2 + ")"
-            ELIF name = "bits xor" THEN "(" + a1 + " ^ " + a2 + ")" ELIF name = "bits not" THEN "(~" + a1 + ")"
-            ELIF name = "bits eq" THEN "(" + a1 + " == " + a2 + ")" ELIF name = "bits ne" THEN "(" + a1 + " != " + a2 + ")"
-            ELIF name = "bits le" THEN "((" + a1 + " & ~" + a2 + ") == 0)" ELIF name = "bits ge" THEN "((" + a2 + " & ~" + a1 + ") == 0)"
-            ELIF name = "bits abs" THEN "((" + ct + ")" + a1 + ")"
-            ELIF name = "bits shl" THEN wp + "shl(" + a1 + ", " + a2 + ")" ELIF name = "bits shr" THEN wp + "shr(" + a1 + ", " + a2 + ")"
-            ELIF name = "bits elem" THEN (sz (m2) > 0 | "pa_welem(" + a1 + ", " + a2 + ")" | "pa_elem(" + a1 + " + " + w (64 - width_of_size (psize)) + ", " + a2 + ")")
-            ELIF name = "bits leng" OR name = "bits shorten" THEN a1
-            ELIF name = "bits set" THEN "(" + a1 + " | pa_bit(" + a2 + "))" ELIF name = "bits clear" THEN "(" + a1 + " & ~pa_bit(" + a2 + "))"
-            ELIF name = "bits test" THEN "((pa_bool)((" + a1 + " & pa_bit(" + a2 + ")) != 0))"
-            ELIF name = "bits pack" THEN
-              "({ pa_bits b = 0; pa_row1 s = " + a1 + "; int64_t n = pa_elems(s.lw[0], s.up[0]); for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u); b; })"
-            # complex #
-            ELIF compl_op ("plus") THEN mk_compl (ar + " + " + br, ai + " + " + bi)
-            ELIF compl_op ("minus") THEN mk_compl (ar + " - " + br, ai + " - " + bi)
-            ELIF compl_op ("times") THEN mk_compl (ar + " * " + br + " - " + ai + " * " + bi, ar + " * " + bi + " + " + ai + " * " + br)
-            ELIF compl_op ("div") THEN
-              "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
-              + "((" + ct + "){ (" + ar + " * dr + " + ai + " * di) / d, (" + ai + " * dr - " + ar + " * di) / d }); })"
-            ELIF compl_op ("eq") THEN "((pa_bool)(" + ar + " == " + br + " && " + ai + " == " + bi + "))"
-            ELIF compl_op ("ne") THEN "((pa_bool)(" + ar + " != " + br + " || " + ai + " != " + bi + "))"
-            ELIF name = "compl neg" THEN mk_compl ("-" + ar, "-" + ai) ELIF name = "compl id" THEN a1
-            ELIF name = "compl conj" THEN mk_compl (ar, "-" + ai)
-            ELIF name = "compl abs" THEN "sqrt" + fl + "(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"
-            ELIF name = "compl arg" THEN "((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : " + rp + "arctan2(" + ai + ", " + ar + "))"   # the x87 form for LONG COMPL #
-            ELIF name = "compl re" THEN ar ELIF name = "compl im" THEN ai
-            ELIF name = "compl i" THEN mk_compl (r1, r2)
-            ELIF name = "compl pow" THEN
-              "({ pa_real xr = 1.0, xi = 0.0, cr = " + ar + ", ci = " + ai + "; pa_int e = " + a2 + "; for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; } "
-              + "if (e < 0) { pa_real d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; } ((" + ct + "){ xr, xi }); })"
-            ELIF name = "compl parts" THEN "({ pa_row1 s = pa_new_row1(2, sizeof(pa_real)); ((pa_real *)s.data)[0] = " + ar + "; ((pa_real *)s.data)[1] = " + ai + "; s; })"
-            ELIF compl_op ("plusab") THEN compl_store (cr + " + " + br, ci + " + " + bi)
-            ELIF compl_op ("minusab") THEN compl_store (cr + " - " + br, ci + " - " + bi)
-            ELIF compl_op ("timesab") THEN compl_store (cr + " * " + br + " - " + ci + " * " + bi, cr + " * " + bi + " + " + ci + " * " + br)
-            ELIF compl_op ("divab") THEN
-              "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
-              + compl_store ("(" + cr + " * dr + " + ci + " * di) / d", "(" + ci + " * dr - " + cr + " * di) / d") + "; })"
-            # mathematical #
-            ELIF name = "sqrt" THEN rp + "sqrt(" + r1 + ", " + nd + ")" ELIF name = "exp" THEN "exp" + fl + "(" + r1 + ")"
-            ELIF name = "ln" THEN rp + "ln(" + r1 + ", " + nd + ")" ELIF name = "log" THEN rp + "log10(" + r1 + ", " + nd + ")"
-            ELIF name = "cos" THEN "cos" + fl + "(" + r1 + ")" ELIF name = "sin" THEN "sin" + fl + "(" + r1 + ")" ELIF name = "tan" THEN "tan" + fl + "(" + r1 + ")"
-            ELIF name = "arccos" THEN "acos" + fl + "(" + r1 + ")" ELIF name = "arcsin" THEN "asin" + fl + "(" + r1 + ")" ELIF name = "arctan" THEN "atan" + fl + "(" + r1 + ")"
-            ELIF name = "pi" THEN (psize > 0 | "3.141592653589793238462643383279502884L" | "3.14159265358979323846") ELIF name = "random" THEN "pa_random()"
-            # environment enquiries #
-            ELIF name = "max int" THEN (psize = -1 | "INT32_MAX" |: psize = -2 | "INT16_MAX" |: psize = -3 | "INT8_MAX" |: psize > 0 | "PA_WIDE_MAX" | "INT64_MAX")
-            ELIF name = "min int" THEN (psize = -1 | "INT32_MIN" |: psize = -2 | "INT16_MIN" |: psize = -3 | "INT8_MIN" |: psize > 0 | "PA_WIDE_MIN" | "INT64_MIN")
-            ELIF name = "max real" OR name = "infinity" THEN (psize = -1 | "3.4028234663852886e38" |: psize = -2 | "448.0" |: psize = -3 | "6.0" |: psize > 0 | "LDBL_MAX" | "1.7976931348623157e308")
-            ELIF name = "min real" OR name = "minus infinity" THEN (psize = -1 | "(-3.4028234663852886e38)" |: psize = -2 | "(-448.0)" |: psize = -3 | "(-6.0)" |: psize > 0 | "(-LDBL_MAX)" | "(-1.7976931348623157e308)")
-            ELIF name = "small real" THEN (psize = -1 | "1.1920928955078125e-7" |: psize = -2 | "0.125" |: psize = -3 | "0.5" |: psize > 0 | "LDBL_EPSILON" | "2.220446049250313e-16")
-            ELIF name = "int width" THEN (psize = -1 | "10" |: psize = -2 | "5" |: psize = -3 | "3" |: psize > 0 | "39" | "19")
-            ELIF name = "real width" THEN (psize = -1 | "7" |: psize < -1 | "1" |: psize > 0 | "19" | "15") ELIF name = "exp width" THEN (psize = -1 | "2" |: psize < -1 | "1" |: psize > 0 | "4" | "3")
-            ELIF name = "bits width" THEN w (width_of_size (psize)) ELIF name = "bytes width" THEN "32"
-            ELIF name = "bytes lengths" OR name = "bytes shorths" THEN "3"
-            ELIF ends_with (name, "lengths") THEN "2" ELIF ends_with (name, "shorths") THEN "4"
-            ELIF name = "max abs char" THEN "1114111" ELIF name = "null character" THEN "0"
-            ELIF name = "flip" THEN "84" ELIF name = "flop" THEN "70" ELIF name = "errorchar" THEN "42" ELIF name = "blank" THEN "32"
-            ELIF name = "replacement char" THEN "65533" ELIF name = "eof char" THEN "65535" ELIF name = "max bits" THEN "(~(pa_bits)0)"
-            # transput through the GNU names and the standard files #
-            ELIF name = "stand in" THEN "((pa_ref){ &pa_file_stdin, 0 })" ELIF name = "stand out" THEN "((pa_ref){ &pa_file_stdout, 0 })"
-            ELIF name = "stand back" THEN "((pa_ref){ &pa_file_stderr, 0 })"
-            ELIF name = "stdin" THEN "0" ELIF name = "stdout" THEN "1" ELIF name = "stderr" THEN "2"
-            ELIF name = "puts" THEN "pa_h_puts(" + a1 + ")" ELIF name = "putchar" THEN "pa_h_putchar(" + a1 + ")"
-            ELIF name = "fputs" THEN "pa_h_fputs(" + a1 + ", " + a2 + ")" ELIF name = "fputc" THEN "pa_h_fputc(" + a1 + ", " + a2 + ")"
-            ELIF name = "fgets" THEN "pa_h_fgets(" + a1 + ", " + a2 + ", " + nd + ")" ELIF name = "fgetc" THEN "pa_h_fgetc(" + a1 + ", " + nd + ")"
-            ELIF name = "gets" OR name = "getchar" OR name = "read" OR name = "get" THEN fail_expr ("implementation", nd, "standard input is not implemented by the C backend yet", ct)
-            ELIF name = "fopen" THEN "pa_h_fopen(" + a1 + ", " + a2 + ")" ELIF name = "fcreate" THEN "pa_h_fcreate(" + a1 + ", " + a2 + ")"
-            ELIF name = "fclose" THEN "pa_h_fclose(" + a1 + ")" ELIF name = "fsize" THEN "pa_h_fsize(" + a1 + ")"
-            ELIF name = "lseek" THEN "pa_h_lseek(" + a1 + ", " + a2 + ", " + a3 + ")"
-            ELIF name = "perror" THEN "pa_h_perror(" + a1 + ")" ELIF name = "strerror" THEN "pa_h_strerror(" + a1 + ")"
-            ELIF name = "argc" THEN "pa_h_argc()" ELIF name = "argv" THEN "pa_h_argv(" + a1 + ")" ELIF name = "getenv" THEN "pa_h_getenv(" + a1 + ")"
-            ELIF name = "errno" THEN "((pa_int)pa_posix_errno)"
-            ELIF name = "posix exit" THEN "pa_h_posix_exit(" + a1 + ")" ELIF name = "stop" THEN "pa_stop()"
-            ELIF name = "out column" THEN "pa_column" ELIF name = "file fd" THEN "(*(pa_int *)" + a1 + ".p)"
-            ELIF name = "file handle" THEN "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("a file that is NIL") + "), *(pa_int *)" + a1 + ".p)"
-            ELIF name = "set file handle" THEN "((void)(pa_check_nil(" + a1 + ", " + nd + ", " + q ("a file that is NIL") + "), *(pa_int *)" + a1 + ".p = " + a2 + "))"
-            ELIF name = "file of handle" THEN "({ pa_int *cell = (pa_int *)pa_heap(sizeof(pa_int)); *cell = " + a1 + "; (pa_ref){ cell, 0 }; })"
-            ELIF name = "channel of" OR name = "channel number" THEN a1
-            ELIF name = "primal name" THEN "((pa_ref){ " + a1 + ".p, 0 })"
-            ELIF name = "primal routine" THEN "((pa_proc){ " + a1 + ".fn, " + a1 + ".env, 0 })"
-            ELIF name = "format text" THEN a1 + ".f1" ELIF name = "format ints" THEN a1 + ".f2" ELIF name = "format formats" THEN a1 + ".f3"
-            ELIF name = "transput error" THEN "pa_fail_string(" + q ("transput") + ", " + nd + ", " + a1 + ")"
-            ELIF name = "assert" THEN "((void)(" + a1 + " ? 0 : (pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + "), 0)))"
-            # semaphores #
-            ELIF name = "sema level" THEN "((" + ct + "){ pa_sema_level(" + a1 + ") })"
-            ELIF name = "sema value" THEN "(*(pa_int *)" + a1 + ".f1.p)"
-            ELIF name = "sema up" THEN "pa_sema_up(" + a1 + ".f1, " + nd + ")" ELIF name = "sema down" THEN "pa_sema_down(" + a1 + ".f1, " + nd + ")"
-            ELIF runtime_provides (name) THEN ""
-            ELSE fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
-            FI
+            CASE (code > 0 | hole_group[code] | 0) IN
+              (wp + "add(" + a1 + ", " + a2 + ", " + nd + ")"),
+              (wp + "sub(" + a1 + ", " + a2 + ", " + nd + ")"),
+              (wp + "mul(" + a1 + ", " + a2 + ", " + nd + ")"),
+              (wp + "over(" + a1 + ", " + a2 + ", " + nd + ")"),
+              (wp + "mod(" + a1 + ", " + a2 + ", " + nd + ")"),
+              (rp + "div((" + rct + ")" + a1 + ", (" + rct + ")" + a2 + ", " + nd + ")"),
+              ((sz (m) > 0 | "pa_wipow(" | "pa_ipow(") + a1 + ", " + a2 + ", " + nd + ")"),
+              ("(" + a1 + " == " + a2 + ")"),
+              ("(" + a1 + " != " + a2 + ")"),
+              ("(" + a1 + " < " + a2 + ")"),
+              ("(" + a1 + " <= " + a2 + ")"),
+              ("(" + a1 + " > " + a2 + ")"),
+              ("(" + a1 + " >= " + a2 + ")"),
+              (wp + "neg_i(" + a1 + ", " + nd + ")"),
+              (a1),
+              (wp + "abs_i(" + a1 + ", " + nd + ")"),
+              ((sz (m1) > 0 | "pa_wsign_i(" | "pa_sign_i(") + a1 + ")"),
+              ("((pa_bool)(" + a1 + " & 1))"),
+              ("((" + ct + ")" + a1 + ")"),
+              (a1),
+              (store ("pa_int", wps + "add(" + xi + ", " + a2 + ", " + nd + ")")),
+              (store ("pa_int", wps + "sub(" + xi + ", " + a2 + ", " + nd + ")")),
+              (store ("pa_int", wps + "mul(" + xi + ", " + a2 + ", " + nd + ")")),
+              (store ("pa_int", wps + "over(" + xi + ", " + a2 + ", " + nd + ")")),
+              (store ("pa_int", wps + "mod(" + xi + ", " + a2 + ", " + nd + ")")),
+              # real #
+              ("(" + r1 + " + " + r2 + ")"),
+              ("(" + r1 + " - " + r2 + ")"),
+              ("(" + r1 + " * " + r2 + ")"),
+              (rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"),
+              (rp + "rpow(" + r1 + ", " + a2 + ")"),
+              ("pow" + fl + "(" + r1 + ", " + r2 + ")"),
+              ("(" + r1 + " == " + r2 + ")"),
+              ("(" + r1 + " != " + r2 + ")"),
+              ("(" + r1 + " < " + r2 + ")"),
+              ("(" + r1 + " <= " + r2 + ")"),
+              ("(" + r1 + " > " + r2 + ")"),
+              ("(" + r1 + " >= " + r2 + ")"),
+              ("(-" + a1 + ")"),
+              (a1),
+              ("fabs" + fl + "(" + a1 + ")"),
+              ((sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"),
+              (wp + "entier(" + a1 + ")"),
+              (wp + "round(" + a1 + ")"),
+              (a1),
+              (store ("pa_real", xr + " + " + r2)),
+              (store ("pa_real", xr + " - " + r2)),
+              (store ("pa_real", xr + " * " + r2)),
+              (store ("pa_real", (sz (ref1) > 0 | "pa_ldiv(" | "pa_div(") + xr + ", " + r2 + ", " + nd + ")")),
+              # boolean, character #
+              ("((pa_bool)(" + a1 + " || " + a2 + "))"),
+              ("((pa_bool)(" + a1 + " && " + a2 + "))"),
+              ("((pa_bool)(" + a1 + " != " + a2 + "))"),
+              ("((pa_bool)!" + a1 + ")"),
+              ("((pa_bool)(" + a1 + " == " + a2 + "))"),
+              ("((pa_bool)(" + a1 + " != " + a2 + "))"),
+              ("((pa_int)" + a1 + ")"),
+              ("((pa_int)" + a1 + ")"),
+              ("((pa_char)" + a1 + ")"),
+              ("(" + a1 + " == " + a2 + ")"),
+              ("(" + a1 + " != " + a2 + ")"),
+              ("(" + a1 + " < " + a2 + ")"),
+              ("(" + a1 + " <= " + a2 + ")"),
+              ("(" + a1 + " > " + a2 + ")"),
+              ("(" + a1 + " >= " + a2 + ")"),
+              # strings: the runtime core compares and concatenates #
+              ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") == 0)"),
+              ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") != 0)"),
+              ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") < 0)"),
+              ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") <= 0)"),
+              ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") > 0)"),
+              ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") >= 0)"),
+              ("pa68rt_stringplus(" + as_string (args[1]) + ", " + as_string (args[2]) + ")"),
+              ("pa68rt_stringtimes(" + as_string (args[1]) + ", " + a2 + ")"),
+              ("pa68rt_stringtimes(" + as_string (args[2]) + ", " + a1 + ")"),
+              (store ("pa_row1", "pa68rt_stringplus(*(pa_row1 *)" + a1 + ".p, " + as_string (args[2]) + ")")),
+              (store ("pa_row1", "pa68rt_stringtimes(*(pa_row1 *)" + a1 + ".p, " + a2 + ")")),
+              (
+                "(pa_check_nil(" + a2 + ", " + nd + ", " + q ("assignation to NIL") + "), *(pa_row1 *)" + a2 + ".p = pa68rt_stringplus(" + as_string (args[1]) + ", *(pa_row1 *)" + a2 + ".p), " + a2 + ")"
+              ),
+              ("pa68rt_charinstring(" + a1 + ", " + a2 + ", " + a3 + ")"),
+              ("pa68rt_stringinstring(" + a1 + ", " + a2 + ", " + a3 + ")"),
+              # bits #
+              ("(" + a1 + " & " + a2 + ")"),
+              ("(" + a1 + " | " + a2 + ")"),
+              ("(" + a1 + " ^ " + a2 + ")"),
+              ("(~" + a1 + ")"),
+              ("(" + a1 + " == " + a2 + ")"),
+              ("(" + a1 + " != " + a2 + ")"),
+              ("((" + a1 + " & ~" + a2 + ") == 0)"),
+              ("((" + a2 + " & ~" + a1 + ") == 0)"),
+              ("((" + ct + ")" + a1 + ")"),
+              (wp + "shl(" + a1 + ", " + a2 + ")"),
+              (wp + "shr(" + a1 + ", " + a2 + ")"),
+              ((sz (m2) > 0 | "pa_welem(" + a1 + ", " + a2 + ")" | "pa_elem(" + a1 + " + " + w (64 - width_of_size (psize)) + ", " + a2 + ")")),
+              (a1),
+              ("(" + a1 + " | pa_bit(" + a2 + "))"),
+              ("(" + a1 + " & ~pa_bit(" + a2 + "))"),
+              ("((pa_bool)((" + a1 + " & pa_bit(" + a2 + ")) != 0))"),
+              (
+                "({ pa_bits b = 0; pa_row1 s = " + a1 + "; int64_t n = pa_elems(s.lw[0], s.up[0]); for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u); b; })"
+              ),
+              # complex #
+              (mk_compl (ar + " + " + br, ai + " + " + bi)),
+              (mk_compl (ar + " - " + br, ai + " - " + bi)),
+              (mk_compl (ar + " * " + br + " - " + ai + " * " + bi, ar + " * " + bi + " + " + ai + " * " + br)),
+              (
+                "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
+                + "((" + ct + "){ (" + ar + " * dr + " + ai + " * di) / d, (" + ai + " * dr - " + ar + " * di) / d }); })"
+              ),
+              ("((pa_bool)(" + ar + " == " + br + " && " + ai + " == " + bi + "))"),
+              ("((pa_bool)(" + ar + " != " + br + " || " + ai + " != " + bi + "))"),
+              (mk_compl ("-" + ar, "-" + ai)),
+              (a1),
+              (mk_compl (ar, "-" + ai)),
+              ("sqrt" + fl + "(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"),
+              ("((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : " + rp + "arctan2(" + ai + ", " + ar + "))"   # the x87 form for LONG COMPL #),
+              (ar),
+              (ai),
+              (mk_compl (r1, r2)),
+              (
+                "({ pa_real xr = 1.0, xi = 0.0, cr = " + ar + ", ci = " + ai + "; pa_int e = " + a2 + "; for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; } "
+                + "if (e < 0) { pa_real d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; } ((" + ct + "){ xr, xi }); })"
+              ),
+              ("({ pa_row1 s = pa_new_row1(2, sizeof(pa_real)); ((pa_real *)s.data)[0] = " + ar + "; ((pa_real *)s.data)[1] = " + ai + "; s; })"),
+              (compl_store (cr + " + " + br, ci + " + " + bi)),
+              (compl_store (cr + " - " + br, ci + " - " + bi)),
+              (compl_store (cr + " * " + br + " - " + ci + " * " + bi, cr + " * " + bi + " + " + ci + " * " + br)),
+              (
+                "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
+                + compl_store ("(" + cr + " * dr + " + ci + " * di) / d", "(" + ci + " * dr - " + cr + " * di) / d") + "; })"
+              ),
+              # mathematical #
+              (rp + "sqrt(" + r1 + ", " + nd + ")"),
+              ("exp" + fl + "(" + r1 + ")"),
+              (rp + "ln(" + r1 + ", " + nd + ")"),
+              (rp + "log10(" + r1 + ", " + nd + ")"),
+              ("cos" + fl + "(" + r1 + ")"),
+              ("sin" + fl + "(" + r1 + ")"),
+              ("tan" + fl + "(" + r1 + ")"),
+              ("acos" + fl + "(" + r1 + ")"),
+              ("asin" + fl + "(" + r1 + ")"),
+              ("atan" + fl + "(" + r1 + ")"),
+              ((psize > 0 | "3.141592653589793238462643383279502884L" | "3.14159265358979323846")),
+              ("pa_random()"),
+              # environment enquiries #
+              ((psize = -1 | "INT32_MAX" |: psize = -2 | "INT16_MAX" |: psize = -3 | "INT8_MAX" |: psize > 0 | "PA_WIDE_MAX" | "INT64_MAX")),
+              ((psize = -1 | "INT32_MIN" |: psize = -2 | "INT16_MIN" |: psize = -3 | "INT8_MIN" |: psize > 0 | "PA_WIDE_MIN" | "INT64_MIN")),
+              ((psize = -1 | "3.4028234663852886e38" |: psize = -2 | "448.0" |: psize = -3 | "6.0" |: psize > 0 | "LDBL_MAX" | "1.7976931348623157e308")),
+              ((psize = -1 | "(-3.4028234663852886e38)" |: psize = -2 | "(-448.0)" |: psize = -3 | "(-6.0)" |: psize > 0 | "(-LDBL_MAX)" | "(-1.7976931348623157e308)")),
+              ((psize = -1 | "1.1920928955078125e-7" |: psize = -2 | "0.125" |: psize = -3 | "0.5" |: psize > 0 | "LDBL_EPSILON" | "2.220446049250313e-16")),
+              ((psize = -1 | "10" |: psize = -2 | "5" |: psize = -3 | "3" |: psize > 0 | "39" | "19")),
+              ((psize = -1 | "7" |: psize < -1 | "1" |: psize > 0 | "19" | "15")),
+              ((psize = -1 | "2" |: psize < -1 | "1" |: psize > 0 | "4" | "3")),
+              (w (width_of_size (psize))),
+              ("32"),
+              (
+                IF name = "bytes lengths" OR name = "bytes shorths" THEN "3"
+                ELIF ends_with (name, "lengths") THEN "2"
+                ELIF ends_with (name, "shorths") THEN "4"
+                ELSE fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
+                FI
+              ),
+              ("1114111"),
+              ("0"),
+              ("84"),
+              ("70"),
+              ("42"),
+              ("32"),
+              ("65533"),
+              ("65535"),
+              ("(~(pa_bits)0)"),
+              # transput through the GNU names and the standard files #
+              ("((pa_ref){ &pa_file_stdin, 0 })"),
+              ("((pa_ref){ &pa_file_stdout, 0 })"),
+              ("((pa_ref){ &pa_file_stderr, 0 })"),
+              ("0"),
+              ("1"),
+              ("2"),
+              ("pa_h_puts(" + a1 + ")"),
+              ("pa_h_putchar(" + a1 + ")"),
+              ("pa_h_fputs(" + a1 + ", " + a2 + ")"),
+              ("pa_h_fputc(" + a1 + ", " + a2 + ")"),
+              ("pa_h_fgets(" + a1 + ", " + a2 + ", " + nd + ")"),
+              ("pa_h_fgetc(" + a1 + ", " + nd + ")"),
+              (fail_expr ("implementation", nd, "standard input is not implemented by the C backend yet", ct)),
+              ("pa_h_fopen(" + a1 + ", " + a2 + ")"),
+              ("pa_h_fcreate(" + a1 + ", " + a2 + ")"),
+              ("pa_h_fclose(" + a1 + ")"),
+              ("pa_h_fsize(" + a1 + ")"),
+              ("pa_h_lseek(" + a1 + ", " + a2 + ", " + a3 + ")"),
+              ("pa_h_perror(" + a1 + ")"),
+              ("pa_h_strerror(" + a1 + ")"),
+              ("pa_h_argc()"),
+              ("pa_h_argv(" + a1 + ")"),
+              ("pa_h_getenv(" + a1 + ")"),
+              ("((pa_int)pa_posix_errno)"),
+              ("pa_h_posix_exit(" + a1 + ")"),
+              ("pa_stop()"),
+              ("pa_column"),
+              ("(*(pa_int *)" + a1 + ".p)"),
+              ("(pa_check_nil(" + a1 + ", " + nd + ", " + q ("a file that is NIL") + "), *(pa_int *)" + a1 + ".p)"),
+              ("((void)(pa_check_nil(" + a1 + ", " + nd + ", " + q ("a file that is NIL") + "), *(pa_int *)" + a1 + ".p = " + a2 + "))"),
+              ("({ pa_int *cell = (pa_int *)pa_heap(sizeof(pa_int)); *cell = " + a1 + "; (pa_ref){ cell, 0 }; })"),
+              (a1),
+              ("((pa_ref){ " + a1 + ".p, 0 })"),
+              ("((pa_proc){ " + a1 + ".fn, " + a1 + ".env, 0 })"),
+              (a1 + ".f1"),
+              (a1 + ".f2"),
+              (a1 + ".f3"),
+              ("pa_fail_string(" + q ("transput") + ", " + nd + ", " + a1 + ")"),
+              ("((void)(" + a1 + " ? 0 : (pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + "), 0)))"),
+              # semaphores #
+              ("((" + ct + "){ pa_sema_level(" + a1 + ") })"),
+              ("(*(pa_int *)" + a1 + ".f1.p)"),
+              ("pa_sema_up(" + a1 + ".f1, " + nd + ")"),
+              ("pa_sema_down(" + a1 + ".f1, " + nd + ")"),
+              ("")
+            OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
+            ESAC
       END;
-    PURE PROC inline_hole = (STRING name, [] INT args, INT m, INT node, INT psize) STRING:
-      BEGIN STRING e = raw_hole (name, args, m, node, psize); (e = "" | "" | fit_c (m, e, w (node))) END;
+    PURE PROC inline_hole = (INT code, STRING name, [] INT args, INT m, INT node, INT psize) STRING:
+      BEGIN STRING e = raw_hole (code, name, args, m, node, psize); (e = "" | "" | fit_c (m, e, w (node))) END;
+    PURE PROC hole_code_of = (INT sym) INT: (sym >= 1 AND sym <= UPB hole_code | hole_code[sym] | 0);
+    PURE PROC hole_name_of = (INT sym) STRING: BEGIN INT code = hole_code_of (sym); (code > 0 | hole_names[code] | strip_sizes (symbols[sym])) END;
+    PURE PROC hole_psize_of = (INT sym) INT: (hole_code_of (sym) > 0 | hole_psize[sym] | prefix_size (symbols[sym]));
 
     # ---- the unit header: the runtime ABI text, types, helpers ---- #
     IF NOT runtime_unit THEN line ("#define PA_PROGRAM 1") FI;
@@ -795,8 +1041,8 @@ DEF
     FOR i TO ni DO
       Instr in = instrs[i];
       IF op OF in = io_hole THEN
-        STRING name = strip_sizes (symbols[a OF in]); REF [] INT args = hole_args (in);
-        IF inline_hole (name, args, mode OF in, node OF in, prefix_size (symbols[a OF in])) = "" THEN
+        STRING name = hole_name_of (a OF in); REF [] INT args = hole_args (in);
+        IF inline_hole (hole_code_of (a OF in), name, args, mode OF in, node OF in, hole_psize_of (a OF in)) = "" THEN
           STRING s := "extern " + ctype (mode OF in) + " " + runtime_name (name) + "(";
           FOR k TO UPB args DO s +:= (k > 1 | ", " | "") + ctype (mode OF instrs[args[k]]) OD;
           note_proto (s + (UPB args = 0 | "void" | "") + ");")
@@ -1251,8 +1497,8 @@ DEF
           line ("  if (!" + reg (a) + ".fn) pa_fail(" + q ("undefined value") + ", " + nd + ", " + q ("calling an undefined routine") + ");");
           REF [] INT args = hole_args (in); def (i, call_expr (a, mode OF instrs[a], args))
         ELIF op = io_hole THEN
-          STRING name = strip_sizes (symbols[a]); REF [] INT args = hole_args (in);
-          STRING e = inline_hole (name, args, m, node OF in, prefix_size (symbols[a]));
+          STRING name = hole_name_of (a); REF [] INT args = hole_args (in);
+          STRING e = inline_hole (hole_code_of (a), name, args, m, node OF in, hole_psize_of (a));
           IF e /= "" THEN def (i, e)
           ELSE STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, s + ")")
           FI

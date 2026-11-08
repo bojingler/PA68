@@ -161,6 +161,112 @@ DEF
       OD
     OD;
     REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
+    { the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of emit_hole that expands it }
+    INT nsym_h = UPB symbols;
+    REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := 0; hole_psize_n[q] := 0 OD;
+    FOR i TO ni DO
+      IF op OF instrs[i] = io_hole THEN
+        INT sy = a OF instrs[i];
+        IF (sy >= 1 AND sy <= nsym_h | hole_code_n[sy] = 0 | FALSE) THEN hole_code_n[sy] := hole_index (strip_sizes (symbols[sy])); hole_psize_n[sy] := prefix_size (symbols[sy]) FI
+      FI
+    OD;
+    REF [] INT hole_group_n = HEAP [0 : UPB hole_names] INT; FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := 0 OD;
+    PROC hole_grp = ([] STRING names, INT g) VOID: FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group_n[c] = 0 THEN hole_group_n[c] := g FI OD;
+    PROC hole_grp1 = (STRING name, INT g) VOID: BEGIN INT c = hole_index (name); IF c > 0 AND hole_group_n[c] = 0 THEN hole_group_n[c] := g FI END;
+    hole_grp (("int plus", "int minus", "int times", "int over", "int mod"), 1);
+    hole_grp1 ("int pow", 2);
+    hole_grp1 ("int div", 3);
+    hole_grp1 ("int eq", 4);
+    hole_grp1 ("int ne", 5);
+    hole_grp1 ("int lt", 6);
+    hole_grp1 ("int le", 7);
+    hole_grp1 ("int gt", 8);
+    hole_grp1 ("int ge", 9);
+    hole_grp (("int neg", "int abs"), 10);
+    hole_grp (("int id", "int bin", "bits abs"), 11);
+    hole_grp1 ("int sign", 12);
+    hole_grp1 ("int odd", 13);
+    hole_grp (("int leng", "int shorten", "bits leng", "bits shorten"), 14);
+    hole_grp (("int plusab", "int minusab", "int timesab", "int overab", "int modab"), 15);
+    hole_grp (("real plus", "real minus", "real times", "int real plus", "real int plus", "int real minus", "real int minus", "int real times", "real int times"), 16);
+    hole_grp (("real div", "int real div", "real int div"), 17);
+    hole_grp1 ("real pow", 18);
+    hole_grp1 ("real pow real", 19);
+    hole_grp (("real eq", "int real eq", "real int eq"), 20);
+    hole_grp (("real ne", "int real ne", "real int ne"), 21);
+    hole_grp (("real lt", "int real lt", "real int lt"), 22);
+    hole_grp (("real le", "int real le", "real int le"), 23);
+    hole_grp (("real gt", "int real gt", "real int gt"), 24);
+    hole_grp (("real ge", "int real ge", "real int ge"), 25);
+    hole_grp1 ("real neg", 26);
+    hole_grp1 ("real abs", 27);
+    hole_grp1 ("real id", 28);
+    hole_grp1 ("real sign", 29);
+    hole_grp (("real entier", "real floor", "real round"), 30);
+    hole_grp (("real leng", "real shorten"), 31);
+    hole_grp (("real plusab", "real minusab", "real timesab", "real divab", "real int plusab", "real int minusab", "real int timesab", "real int divab"), 32);
+    hole_grp (("sqrt", "ln", "log", "exp", "sin", "cos", "tan", "arcsin", "arccos", "arctan"), 33);
+    hole_grp (("bool and", "bool andth", "bool or", "bool orel", "bool xor"), 34);
+    hole_grp1 ("bool not", 35);
+    hole_grp (("bool eq", "bool ne"), 36);
+    hole_grp1 ("bool abs", 37);
+    hole_grp1 ("char abs", 38);
+    hole_grp1 ("char repr", 39);
+    hole_grp (("char eq", "char ne", "char lt", "char le", "char gt", "char ge"), 40);
+    hole_grp (("bits and", "bits or", "bits xor"), 41);
+    hole_grp1 ("bits not", 42);
+    hole_grp (("bits eq", "bits ne"), 43);
+    hole_grp (("bits le", "bits ge"), 44);
+    hole_grp (("bits set", "bits clear", "bits test"), 45);
+    hole_grp1 ("bits pack", 46);
+    hole_grp (("bits shl", "bits shr"), 47);
+    hole_grp1 ("bits elem", 48);
+    hole_grp (("compl re", "compl im", "compl neg", "compl conj", "compl id", "compl abs", "compl arg", "compl i", "compl pow", "compl parts", "compl plus", "compl real plus", "real compl plus", "compl int plus", "int compl plus", "compl minus", "compl real minus", "real compl minus", "compl int minus", "int compl minus", "compl times", "compl real times", "real compl times", "compl int times", "int compl times", "compl div", "compl real div", "real compl div", "compl int div", "int compl div", "compl eq", "compl real eq", "real compl eq", "compl int eq", "int compl eq", "compl ne", "compl real ne", "real compl ne", "compl int ne", "int compl ne", "compl plusab", "compl real plusab", "compl int plusab", "compl minusab", "compl real minusab", "compl int minusab", "compl timesab", "compl real timesab", "compl int timesab", "compl divab", "compl real divab", "compl int divab"), 49);
+    hole_grp (("string eq", "string ne", "string lt", "string le", "string gt", "string ge", "string eq char", "char eq string", "string ne char", "char ne string", "string lt char", "char lt string", "string le char", "char le string", "string gt char", "char gt string", "string ge char", "char ge string"), 50);
+    hole_grp (("string plus", "string plus char", "char plus string", "char plus char"), 51);
+    hole_grp (("string times", "char times"), 52);
+    hole_grp (("int times string", "int times char"), 53);
+    hole_grp1 ("char in string", 54);
+    hole_grp1 ("string in string", 55);
+    hole_grp (("string plusab", "string plusab char"), 56);
+    hole_grp1 ("string timesab", 57);
+    hole_grp (("string plusto", "char plusto"), 58);
+    hole_grp (("whole", "fixed", "float"), 59);
+    hole_grp1 ("max int", 60);
+    hole_grp1 ("min int", 61);
+    hole_grp (("max real", "infinity"), 62);
+    hole_grp (("min real", "minus infinity"), 63);
+    hole_grp1 ("small real", 64);
+    hole_grp1 ("pi", 65);
+    hole_grp1 ("int width", 66);
+    hole_grp1 ("real width", 67);
+    hole_grp1 ("exp width", 68);
+    hole_grp1 ("bits width", 69);
+    hole_grp1 ("bytes width", 70);
+    hole_grp (("int lengths", "real lengths", "bits lengths"), 71);
+    hole_grp (("int shorths", "real shorths", "bits shorths"), 72);
+    hole_grp (("bytes lengths", "bytes shorths"), 73);
+    hole_grp1 ("max abs char", 74);
+    hole_grp (("null character", "flip", "flop", "errorchar", "blank", "replacement char", "eof char"), 75);
+    hole_grp1 ("max bits", 76);
+    hole_grp1 ("random", 77);
+    hole_grp (("stand in", "stand out", "stand back"), 78);
+    hole_grp (("gets", "getchar", "read", "get"), 79);
+    hole_grp (("stdin", "stdout", "stderr"), 80);
+    hole_grp1 ("errno", 81);
+    hole_grp1 ("out column", 82);
+    hole_grp1 ("stop", 83);
+    hole_grp (("file fd", "file handle", "sema value"), 84);
+    hole_grp1 ("set file handle", 85);
+    hole_grp (("file of handle", "sema level"), 86);
+    hole_grp (("channel of", "channel number"), 87);
+    hole_grp1 ("primal name", 88);
+    hole_grp1 ("primal routine", 89);
+    hole_grp (("format text", "format ints", "format formats"), 90);
+    hole_grp1 ("transput error", 91);
+    hole_grp1 ("assert", 92);
+    hole_grp (("sema up", "sema down"), 93);
+    hole_grp (("fopen", "fcreate", "fclose", "fsize", "lseek", "fputs", "fputc", "fgets", "fgetc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit"), 94);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;
@@ -302,20 +408,6 @@ DEF
             OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
             OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
             OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
-      END;
-    PURE PROC strip_sizes = (STRING s) STRING:
-      BEGIN STRING r := s; BOOL more := TRUE;
-            WHILE more DO
-              IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
-              ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
-              ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
-              ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
-              ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
-              ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
-              ELSE more := FALSE
-              FI
-            OD;
-            r
       END;
     PURE PROC has_trim = (INT f, INT n) BOOL:   { an indexer list with a trimmer }
       BEGIN BOOL trim := FALSE; INT q := f;
@@ -627,7 +719,7 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
-    [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
+    [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
     REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;
@@ -1075,18 +1167,6 @@ DEF
             SKIP
       END;
 
-    PROC prefix_size = (STRING s) INT:
-      BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;
-            WHILE more DO
-              IF (i + 4 <= UPB s | s[i : i + 4] = "short" | FALSE) THEN size -:= 1; i +:= 5
-              ELIF (i + 3 <= UPB s | s[i : i + 3] = "long" | FALSE) THEN size +:= 1; i +:= 4
-              ELIF (i + 3 <= UPB s | s[i : i + 3] = "word" | FALSE) THEN size +:= 1; i +:= 4
-              ELIF (i <= UPB s | s[i] = " " | FALSE) THEN i +:= 1
-              ELSE more := FALSE
-              FI
-            OD;
-            size
-      END;
     PROC underscored = (STRING s) STRING: BEGIN STRING r := ""; FOR q FROM LWB s TO UPB s DO r +:= (s[q] = " " | "_" | s[q]) OD; r END;
     PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
     { the holes whose expansions never allocate: arithmetic, comparisons, conversions and enquiries of the plain modes }
@@ -1796,7 +1876,9 @@ DEF
     { ---- the holes (NEST PA68 "name"): the same expansions as the C backend's, natively or through pa_x_ helpers ---- }
 
     PROC emit_hole = (INT r, INT i) VOID:
-      BEGIN Instr in = instrs[i]; INT m = mode OF in; STRING raw = symbols[a OF in]; STRING name = strip_sizes (raw); INT psize = prefix_size (raw);
+      BEGIN Instr in = instrs[i]; INT m = mode OF in; STRING raw = symbols[a OF in];
+            INT code = (a OF in >= 1 AND a OF in <= UPB hole_code | hole_code[a OF in] | 0);   { the catalogue code (X10) }
+            STRING name = (code > 0 | hole_names[code] | strip_sizes (raw)); INT psize = (code > 0 | hole_psize[a OF in] | prefix_size (raw));
             REF [] INT args = args_of (in); INT na = UPB args; INT node = node OF in;
             INT a1 = (na >= 1 | args[1] | 0), a2 = (na >= 2 | args[2] | 0), a3 = (na >= 3 | args[3] | 0);
             INT m1 = (a1 > 0 | mode OF instrs[a1] | 0), m2 = (a2 > 0 | mode OF instrs[a2] | 0);
@@ -1988,324 +2070,363 @@ DEF
                 ELSE ro ("        .double " + literal); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, 0" + dst) FI
               FI;
 
-            IF (name = "int plus" OR name = "int minus" OR name = "int times") AND size <= 8 THEN
-              inline_arith ((name = "int plus" | "add" |: name = "int minus" | "sub" | "imul"), (name = "int plus" | "+" |: name = "int minus" | "-" | "*"))
-            ELIF (name = "int over" OR name = "int mod") AND size <= 8 THEN inline_division (name = "int over")
-            ELIF name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" THEN
-              int_helper (wide_prefix + (name = "int plus" | "add" |: name = "int minus" | "sub" |: name = "int times" | "mul" |: name = "int over" | "over" | "mod"), TRUE)
-            ELIF name = "int pow" THEN int_helper ((size = 16 | "pa_x_wipow" | "pa_x_ipow"), TRUE)
-            ELIF name = "int div" THEN
-              IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
-              ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div"); store_real_result FI
-            ELIF name = "int eq" THEN int_cmp ("e") ELIF name = "int ne" THEN int_cmp ("ne") ELIF name = "int lt" THEN int_cmp ("l")
-            ELIF name = "int le" THEN int_cmp ("le") ELIF name = "int gt" THEN int_cmp ("g") ELIF name = "int ge" THEN int_cmp ("ge")
-            ELIF (name = "int neg" OR name = "int abs") AND size <= 8 THEN inline_negation (name = "int abs")
-            ELIF name = "int neg" OR name = "int abs" THEN int_helper (wide_prefix + (name = "int neg" | "neg_i" | "abs_i"), TRUE)
-            ELIF name = "int id" OR name = "int bin" OR name = "bits abs" THEN IF dst /= "" THEN move (size, at_val (a1), dst) FI
-            ELIF name = "int sign" THEN helper ((s1 = 16 | "pa_x_wsign_i" | "pa_x_sign_i"), FALSE)
-            ELIF name = "int odd" THEN line ("        movq " + val (a1) + ", %rax"); line ("        andq $1, %rax"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-            ELIF name = "int leng" OR name = "int shorten" OR name = "bits leng" OR name = "bits shorten" THEN
-              IF dst /= "" THEN
-                IF size <= s1 THEN move (size, at_val (a1), dst)   { narrowing: the low bytes (wrap) }
-                ELIF kd (m) = mk_bits THEN load_uint (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line ("        movq $0, 8" + dst) FI
-                ELSE load_int (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line ("        sarq $63, %rax"); line ("        movq %rax, 8" + dst) FI
+            CASE (code > 0 | hole_group[code] | 0) IN
+              BEGIN
+                IF (name = "int plus" OR name = "int minus" OR name = "int times") AND size <= 8 THEN
+                  inline_arith ((name = "int plus" | "add" |: name = "int minus" | "sub" | "imul"), (name = "int plus" | "+" |: name = "int minus" | "-" | "*"))
+                ELIF (name = "int over" OR name = "int mod") AND size <= 8 THEN inline_division (name = "int over")
+                ELIF name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" THEN
+                  int_helper (wide_prefix + (name = "int plus" | "add" |: name = "int minus" | "sub" |: name = "int times" | "mul" |: name = "int over" | "over" | "mod"), TRUE)
                 FI
-              FI
-            ELIF name = "int plusab" OR name = "int minusab" OR name = "int timesab" OR name = "int overab" OR name = "int modab" THEN
-              through_name;
-              IF rs = 16 THEN
-                line ("        movq (%rsi), %rdi"); line ("        movq 8(%rsi), %rsi"); line ("        movq " + val (a2) + ", %rdx"); line ("        movq " + addr (a2, 8) + ", %rcx"); line ("        movq $" + w (node) + ", %r8");
-                line ("        call pa_x_w" + (name = "int plusab" | "add" |: name = "int minusab" | "sub" |: name = "int timesab" | "mul" |: name = "int overab" | "over" | "mod"));
-                line ("        movq " + val (a1) + ", %rsi"); line ("        movq %rax, (%rsi)"); line ("        movq %rdx, 8(%rsi)"); yield_name
-              ELSE line ("        mov" + (rs = 1 | "sbq " |: rs = 2 | "swq " |: rs = 4 | "slq " | "q ") + "(%rsi), %rdi"); load_int (a2, "%rsi"); line ("        movq $" + w (node) + ", %rdx");
-                   line ("        call pa_x_" + (name = "int plusab" | "add" |: name = "int minusab" | "sub" |: name = "int timesab" | "mul" |: name = "int overab" | "over" | "mod"));
-                   IF rs < 8 THEN line ("        movq %rax, %rdi"); line ("        movq $" + w (8 * rs) + ", %rsi"); line ("        movq $" + w (node) + ", %rdx"); line ("        call pa_x_fit_i") FI;
-                   line ("        movq " + val (a1) + ", %rsi"); store_sized ("%rax", rs, "(%rsi)"); yield_name
-              FI
-            { reals }
-            ELIF (name = "real plus" OR name = "real minus" OR name = "real times" OR name = "int real plus" OR name = "real int plus" OR name = "int real minus" OR name = "real int minus"
-                  OR name = "int real times" OR name = "real int times") THEN
-              STRING op = (name = "real plus" OR name = "int real plus" OR name = "real int plus" | "add" |: name = "real minus" OR name = "int real minus" OR name = "real int minus" | "sub" | "mul");
-              IF lreal THEN x87_load (a1); x87_load (a2); line ("        f" + (op = "sub" | "subr" | op) + "p %st, %st(1)"); x87_store   { AT&T: fsubrp is st1 - st0 }
-              ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        " + op + "sd %xmm1, %xmm0"); store_real_result FI
-            ELIF name = "real div" OR name = "int real div" OR name = "real int div" THEN
-              IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
-              ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div"); store_real_result FI
-            ELIF name = "real pow" THEN
-              IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
-            ELIF name = "real pow real" THEN IF lreal THEN helper ("powl", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pow"); store_real_result FI
-            ELIF name = "real eq" OR name = "int real eq" OR name = "real int eq" THEN real_cmp ("e")
-            ELIF name = "real ne" OR name = "int real ne" OR name = "real int ne" THEN real_cmp ("ne")
-            ELIF name = "real lt" OR name = "int real lt" OR name = "real int lt" THEN real_cmp ("b")
-            ELIF name = "real le" OR name = "int real le" OR name = "real int le" THEN real_cmp ("be")
-            ELIF name = "real gt" OR name = "int real gt" OR name = "real int gt" THEN real_cmp ("a")
-            ELIF name = "real ge" OR name = "int real ge" OR name = "real int ge" THEN real_cmp ("ae")
-            ELIF name = "real neg" THEN IF lreal THEN x87_load (a1); line ("        fchs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro (l + ":"); ro ("        .quad 0x8000000000000000"); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, %xmm1"); line ("        xorpd %xmm1, %xmm0"); store_real_result FI
-            ELIF name = "real abs" THEN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro (l + ":"); ro ("        .quad 0x7fffffffffffffff"); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, %xmm1"); line ("        andpd %xmm1, %xmm0"); store_real_result FI
-            ELIF name = "real id" THEN IF dst /= "" THEN move (size, at_val (a1), dst) FI
-            ELIF name = "real sign" THEN helper ((s1 = 16 | "pa_x_lsign_r" | "pa_x_sign_r"), FALSE)
-            ELIF name = "real entier" OR name = "real floor" OR name = "real round" THEN
-              IF size = 16 THEN helper ((name = "real round" | "pa_x_wround" | "pa_x_wentier"), FALSE)
-              ELSE load_real (a1, "%xmm0"); line ("        call pa_x_" + (name = "real round" | "round" | "entier")); store_int_result FI
-            ELIF name = "real leng" OR name = "real shorten" THEN
-              IF dst /= "" THEN
-                IF size = 16 AND s1 = 16 THEN move (16, at_val (a1), dst)
-                ELIF size = 16 THEN x87_load (a1); x87_store
-                ELIF s1 = 16 THEN line ("        fldt " + val (a1)); line ("        fstpl 0" + t1); line ("        movsd 0" + t1 + ", %xmm0"); store_real_result
-                ELSE load_real (a1, "%xmm0"); store_real_result FI
-              FI
-            ELIF name = "real plusab" OR name = "real minusab" OR name = "real timesab" OR name = "real divab" OR name = "real int plusab" OR name = "real int minusab" OR name = "real int timesab" OR name = "real int divab" THEN
-              through_name;
-              IF rs = 16 THEN   { the x87 forms of the binary operators: the name's value, then the operand }
-                line ("        fldt (%rsi)"); x87_load (a2);
-                line ("        " + (ends_with (name, "plusab") | "faddp %st, %st(1)" |: ends_with (name, "minusab") | "fsubrp %st, %st(1)" |: ends_with (name, "timesab") | "fmulp %st, %st(1)" | "fdivrp %st, %st(1)"));
-                IF real OF checks THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
-                line ("        movq " + val (a1) + ", %rsi"); line ("        fstpt (%rsi)"); yield_name
-              ELSE STRING opn = name[UPB name - 5 : UPB name];
-                   IF rs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0") ELSE line ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");
-                   IF opn = "plusab" THEN line ("        addsd %xmm1, %xmm0") ELIF opn = "inusab" THEN line ("        subsd %xmm1, %xmm0") ELIF opn = "imesab" THEN line ("        mulsd %xmm1, %xmm0")
-                   ELSE line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div") FI;
-                   IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_rchk") FI;
-                   round_fmt_xmm0 (eff_of (ref1), node); line ("        movq " + val (a1) + ", %rsi");
-                   IF rs = 4 THEN
-                     IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;
-                     line ("        movss %xmm0, (%rsi)")
-                   ELSE line ("        movsd %xmm0, (%rsi)") FI; yield_name
-              FI
-            ELIF name = "sqrt" OR name = "ln" OR name = "log" OR name = "exp" OR name = "sin" OR name = "cos" OR name = "tan" OR name = "arcsin" OR name = "arccos" OR name = "arctan" THEN
-              BOOL checked = name = "sqrt" OR name = "ln" OR name = "log";   { the runtime's checked forms take the node }
-              STRING fn = (name = "arcsin" | "asin" |: name = "arccos" | "acos" |: name = "arctan" | "atan" |: name = "log" | "log10" | name);
-              IF lreal THEN helper ((checked | "pa_x_l" + fn | fn + "l"), checked); checked_lreal_dst
-              ELSE load_real (a1, "%xmm0"); IF checked THEN line ("        movq $" + w (node) + ", %rdi") FI; line ("        call " + (checked | "pa_x_" | "") + fn); store_real_result FI
-            { booleans and characters }
-            ELIF name = "bool and" OR name = "bool andth" OR name = "bool or" OR name = "bool orel" OR name = "bool xor" THEN
-              line ("        movb " + val (a1) + ", %al"); line ("        " + (name = "bool and" OR name = "bool andth" | "andb " |: name = "bool xor" | "xorb " | "orb ") + val (a2) + ", %al");
-              IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-            ELIF name = "bool not" THEN line ("        movb " + val (a1) + ", %al"); line ("        xorb $1, %al"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-            ELIF name = "bool eq" OR name = "bool ne" THEN line ("        movb " + val (a1) + ", %al"); line ("        cmpb " + val (a2) + ", %al"); setcc_bool ((name = "bool eq" | "e" | "ne"))
-            ELIF name = "bool abs" THEN line ("        movzbq " + val (a1) + ", %rax"); IF dst /= "" THEN line ("        movq %rax, 0" + dst) FI
-            ELIF name = "char abs" THEN line ("        movl " + val (a1) + ", %eax"); IF dst /= "" THEN line ("        movq %rax, 0" + dst) FI
-            ELIF name = "char repr" THEN line ("        movq " + val (a1) + ", %rax"); IF dst /= "" THEN line ("        movl %eax, 0" + dst) FI
-            ELIF name = "char eq" OR name = "char ne" OR name = "char lt" OR name = "char le" OR name = "char gt" OR name = "char ge" THEN
-              line ("        movl " + val (a1) + ", %eax"); line ("        cmpl " + val (a2) + ", %eax");
-              setcc_bool ((name = "char eq" | "e" |: name = "char ne" | "ne" |: name = "char lt" | "b" |: name = "char le" | "be" |: name = "char gt" | "a" | "ae"))
-            { words }
-            ELIF name = "bits and" OR name = "bits or" OR name = "bits xor" THEN
-              STRING op = (name = "bits and" | "and" |: name = "bits or" | "or" | "xor");
-              load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        " + op + "q %rcx, %rax"); IF dst /= "" THEN store_sized ("%rax", (size = 16 | 8 | size), dst) FI;
-              IF size = 16 THEN line ("        movq " + addr (a1, 8) + ", %rax"); line ("        " + op + "q " + addr (a2, 8) + ", %rax"); IF dst /= "" THEN line ("        movq %rax, 8" + dst) FI FI
-            ELIF name = "bits not" THEN
-              load_uint (a1, "%rax"); line ("        notq %rax");
-              IF size = 16 THEN IF dst /= "" THEN line ("        movq %rax, 0" + dst) FI; line ("        movq " + addr (a1, 8) + ", %rax"); line ("        notq %rax"); IF dst /= "" THEN line ("        movq %rax, 8" + dst) FI
-              ELSE store_bits_result FI
-            ELIF name = "bits eq" OR name = "bits ne" THEN
-              IF s1 = 16 THEN int_cmp ((name = "bits eq" | "e" | "ne")) ELSE load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        cmpq %rcx, %rax"); setcc_bool ((name = "bits eq" | "e" | "ne")) FI
-            ELIF name = "bits le" OR name = "bits ge" THEN   { the subset relations of RR 10.2.3.8: a <= b when a OR b = b }
-              IF s1 = 16 THEN   { a <= b when a OR b = b, on both halves }
-                INT x = (name = "bits le" | a1 | a2), y = (name = "bits le" | a2 | a1); STRING no = const_label, done = const_label;
-                line ("        movq " + val (x) + ", %rax"); line ("        orq " + val (y) + ", %rax"); line ("        cmpq " + val (y) + ", %rax"); line ("        jne " + no);
-                line ("        movq " + addr (x, 8) + ", %rax"); line ("        orq " + addr (y, 8) + ", %rax"); line ("        cmpq " + addr (y, 8) + ", %rax"); line ("        jne " + no);
-                line ("        movb $1, %al"); line ("        jmp " + done); line (no + ":"); line ("        movb $0, %al"); line (done + ":"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-              ELSE load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        movq %rax, %rdx"); line ("        orq %rcx, %rdx"); line ("        cmpq " + (name = "bits le" | "%rcx" | "%rax") + ", %rdx"); setcc_bool ("e") FI
-            ELIF name = "bits set" OR name = "bits clear" OR name = "bits test" THEN   { bit n of the word, counted from the most significant }
-              INT pos = (kd (m1) = mk_int | a1 | a2), wrd = (kd (m1) = mk_int | a2 | a1); INT sw = csize (mode OF instrs[wrd]);
-              IF sw = 16 THEN   { the mask of the bit in rax:rdx }
-                load_int (pos, "%rdi"); line ("        call pa_n_wbit");
-                IF name = "bits set" THEN line ("        orq " + val (wrd) + ", %rax"); line ("        orq " + addr (wrd, 8) + ", %rdx"); IF dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        movq %rdx, 8" + dst) FI
-                ELIF name = "bits clear" THEN line ("        notq %rax"); line ("        notq %rdx"); line ("        andq " + val (wrd) + ", %rax"); line ("        andq " + addr (wrd, 8) + ", %rdx"); IF dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        movq %rdx, 8" + dst) FI
-                ELSE line ("        andq " + val (wrd) + ", %rax"); line ("        andq " + addr (wrd, 8) + ", %rdx"); line ("        orq %rdx, %rax"); setcc_bool ("ne") FI
-              ELSE load_int (pos, "%rdi"); line ("        addq $" + w (64 - 8 * sw) + ", %rdi"); line ("        call pa_x_bit"); load_uint (wrd, "%rcx");
-                   IF name = "bits set" THEN line ("        orq %rcx, %rax"); store_bits_result
-                   ELIF name = "bits clear" THEN line ("        notq %rax"); line ("        andq %rcx, %rax"); store_bits_result
-                   ELSE line ("        testq %rcx, %rax"); setcc_bool ("ne") FI
-              FI
-            ELIF name = "bits pack" THEN emit_call_at ("pa_n_bits_pack", FALSE, "", (at_val (a1)), (m1), -1, m, ""); store_bits_result
-            ELIF name = "bits shl" OR name = "bits shr" THEN
-              IF size = 16 THEN helper ((name = "bits shl" | "pa_x_wshl" | "pa_x_wshr"), FALSE)
-              ELSE load_uint (a1, "%rdi"); load_int (a2, "%rsi"); line ("        call pa_x_" + (name = "bits shl" | "shl" | "shr")); store_bits_result FI
-            ELIF name = "bits elem" THEN
-              IF s2 = 16 THEN helper ("pa_x_welem", FALSE)
-              ELSE load_int (a1, "%rdi"); line ("        addq $" + w (64 - 8 * s2) + ", %rdi"); load_uint (a2, "%rsi"); line ("        call pa_x_elem"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI FI
-            { complex numbers of binary64: the parts in xmm0 and xmm1 (a), xmm2 and xmm3 (b) }
-            ELIF (compl_op ("plus") OR compl_op ("minus") OR compl_op ("times") OR compl_op ("div") OR compl_op ("eq") OR compl_op ("ne")
-                  OR compl_op ("plusab") OR compl_op ("minusab") OR compl_op ("timesab") OR compl_op ("divab")
-                  OR name = "compl re" OR name = "compl im" OR name = "compl neg" OR name = "compl conj" OR name = "compl id" OR name = "compl abs" OR name = "compl arg"
-                  OR name = "compl i" OR name = "compl pow" OR name = "compl parts") THEN
-              INT cmode = (kd (m) = mk_struct | m |: kd (m1) = mk_struct | m1 |: kd (m1) = mk_ref | kid_of (cm (m1), 1) | m2);
-              INT cs = csize (cmode); INT fs = cs OVER 2;   { the structure and its parts: 8 and 4 for SHORT, 16 and 8 for binary64, 32 and 16 for the x87 format }
-              { the x87 format: the operands copied into the temporaries (re at 0, im at 16), the formulas on the x87 stack }
-              PROC lc_load_to = (INT x, STRING tmp) VOID:
-                IF kd (mode OF instrs[x]) = mk_struct THEN move (32, at_val (x), tmp)
-                ELSE x87_load (x); line ("        fstpt 0" + tmp); line ("        fldz"); line ("        fstpt 16" + tmp) FI;
-              PROC lc_binary = (STRING op, PROC (INT) VOID store) VOID:   { (t1) op (t2): the real part stored first, then the imaginary }
-                IF op = "plus" OR op = "minus" THEN
-                  STRING f = (op = "plus" | "faddp" | "fsubrp");
-                  line ("        fldt 0" + t1); line ("        fldt 0" + t2); line ("        " + f + " %st, %st(1)"); store (0);
-                  line ("        fldt 16" + t1); line ("        fldt 16" + t2); line ("        " + f + " %st, %st(1)"); store (1)
-                ELIF op = "times" THEN
-                  line ("        fldt 0" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 16" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        fsubrp %st, %st(1)"); store (0);
-                  line ("        fldt 0" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 16" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        faddp %st, %st(1)"); store (1)
-                ELSE { div: by br * br + bi * bi in the third temporary (32 + 16 of t1 is free: t1 + 32) }
-                  STRING d = "+" + w (temp_off[r] + 32) + "(%r12)";
-                  line ("        fldt 0" + t2); line ("        fmul %st(0), %st"); line ("        fldt 16" + t2); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line ("        fstpt 0" + d);
-                  line ("        fldt 0" + d); line ("        fldz"); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); STRING ok = const_label; line ("        jne " + ok); line ("        jp " + ok);
-                  fail_call ("division by zero", i, "complex division by zero"); line (ok + ":");
-                  line ("        fldt 0" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 16" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        faddp %st, %st(1)");
-                  line ("        fldt 0" + d); line ("        fdivrp %st, %st(1)"); store (0);
-                  line ("        fldt 16" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 0" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        fsubrp %st, %st(1)");
-                  line ("        fldt 0" + d); line ("        fdivrp %st, %st(1)"); store (1)
-                FI;
-              PROC lc_store_dst = (INT part) VOID: IF dst /= "" THEN line ("        fstpt " + w (16 * part) + dst) ELSE line ("        fstp %st(0)") FI;
-              PROC lc_store_name = (INT part) VOID: BEGIN line ("        movq " + val (a1) + ", %rsi"); line ("        fstpt " + w (16 * part) + "(%rsi)") END;
-              IF cs = 32 THEN
-                IF name = "compl re" OR name = "compl id" THEN IF dst /= "" THEN move ((name = "compl re" | 16 | 32), at_val (a1), dst) FI
-                ELIF name = "compl im" THEN IF dst /= "" THEN move (16, "+" + addr (a1, 16), dst) FI
-                ELIF name = "compl i" THEN x87_load (a1); lc_store_dst (0); x87_load (a2); lc_store_dst (1)
-                ELIF name = "compl parts" THEN
-                  IF dst /= "" THEN line ("        leaq 0" + dst + ", %rdi"); line ("        movq $2, %rsi"); line ("        movq $16, %rdx"); line ("        call pa_n_row1_into"); line ("        movq 0" + dst + ", %rsi"); move (32, at_val (a1), "+0(%rsi)") FI
-                ELIF compl_op ("plusab") OR compl_op ("minusab") OR compl_op ("timesab") OR compl_op ("divab") THEN
-                  through_name; move (32, "+0(%rsi)", t1); lc_load_to (a2, t2);
-                  lc_binary ((ends_with (name, "plusab") | "plus" |: ends_with (name, "minusab") | "minus" |: ends_with (name, "timesab") | "times" | "div"), lc_store_name); yield_name
-                ELIF compl_op ("plus") OR compl_op ("minus") OR compl_op ("times") OR compl_op ("div") THEN
-                  lc_load_to (a1, t1); lc_load_to (a2, t2); lc_binary ((compl_op ("plus") | "plus" |: compl_op ("minus") | "minus" |: compl_op ("times") | "times" | "div"), lc_store_dst)
-                ELIF compl_op ("eq") OR compl_op ("ne") THEN
-                  lc_load_to (a1, t1); lc_load_to (a2, t2);
-                  line ("        fldt 0" + t2); line ("        fldt 0" + t1); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); line ("        sete %al");
-                  line ("        fldt 16" + t2); line ("        fldt 16" + t1); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); line ("        sete %cl"); line ("        andb %cl, %al");
-                  IF compl_op ("ne") THEN line ("        xorb $1, %al") FI; IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-                ELIF name = "compl neg" OR name = "compl conj" THEN
-                  line ("        fldt " + val (a1)); IF name = "compl neg" THEN line ("        fchs") FI; lc_store_dst (0); line ("        fldt " + addr (a1, 16)); line ("        fchs"); lc_store_dst (1)
-                ELIF name = "compl abs" THEN
-                  line ("        fldt " + val (a1)); line ("        fmul %st(0), %st"); line ("        fldt " + addr (a1, 16)); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line ("        fsqrt"); x87_store
-                ELIF name = "compl arg" THEN   { 0 for 0, else arctan2 (im, re) on the stack }
-                  STRING nz = const_label, done = const_label;
-                  line ("        fldz"); line ("        fldt " + val (a1)); line ("        fucomip %st(1), %st"); line ("        jne " + nz); line ("        jp " + nz);
-                  line ("        fldt " + addr (a1, 16)); line ("        fucomip %st(1), %st"); line ("        jne " + nz); line ("        jp " + nz); line ("        jmp " + done);
-                  line (nz + ":"); line ("        fstp %st(0)"); line ("        subq $32, %rsp"); move (16, "+" + addr (a1, 16), "+0(%rsp)"); move (16, at_val (a1), "+16(%rsp)");
-                  line ("        call pa_x_larctan2"); line ("        addq $32, %rsp"); line (done + ":"); x87_store
-                ELSE { compl pow: the parts on the stack, the exponent, the result's address }
-                  line ("        subq $32, %rsp"); move (32, at_val (a1), "+0(%rsp)"); load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_lcpow"); line ("        addq $32, %rsp");
-                  IF dst /= "" THEN move (32, t1, dst) FI
+              END,
+              BEGIN int_helper ((size = 16 | "pa_x_wipow" | "pa_x_ipow"), TRUE) END,
+              BEGIN
+                IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
+                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div"); store_real_result FI
+              END,
+              BEGIN int_cmp ("e") END,
+              BEGIN int_cmp ("ne") END,
+              BEGIN int_cmp ("l") END,
+              BEGIN int_cmp ("le") END,
+              BEGIN int_cmp ("g") END,
+              BEGIN int_cmp ("ge") END,
+              BEGIN
+                IF (name = "int neg" OR name = "int abs") AND size <= 8 THEN inline_negation (name = "int abs")
+                ELIF name = "int neg" OR name = "int abs" THEN int_helper (wide_prefix + (name = "int neg" | "neg_i" | "abs_i"), TRUE)
                 FI
-              ELIF cs /= 16 AND cs /= 8 THEN fail_call ("implementation", i, "complex arithmetic of this size is not generated natively yet")
-              ELIF name = "compl re" OR name = "compl id" THEN IF dst /= "" THEN move ((name = "compl re" | fs | cs), at_val (a1), dst) FI
-              ELIF name = "compl im" THEN IF dst /= "" THEN move (fs, "+" + addr (a1, fs), dst) FI
-              ELIF name = "compl i" THEN load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); store_c
-              ELIF name = "compl parts" THEN
+              END,
+              BEGIN IF dst /= "" THEN move (size, at_val (a1), dst) FI END,
+              BEGIN helper ((s1 = 16 | "pa_x_wsign_i" | "pa_x_sign_i"), FALSE) END,
+              BEGIN line ("        movq " + val (a1) + ", %rax"); line ("        andq $1, %rax"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI END,
+              BEGIN
                 IF dst /= "" THEN
-                  line ("        leaq 0" + dst + ", %rdi"); line ("        movq $2, %rsi"); line ("        movq $" + w (fs) + ", %rdx"); line ("        call pa_n_row1_into");
-                  line ("        movq 0" + dst + ", %rsi"); move (cs, at_val (a1), "+0(%rsi)")
+                  IF size <= s1 THEN move (size, at_val (a1), dst)   { narrowing: the low bytes (wrap) }
+                  ELIF kd (m) = mk_bits THEN load_uint (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line ("        movq $0, 8" + dst) FI
+                  ELSE load_int (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line ("        sarq $63, %rax"); line ("        movq %rax, 8" + dst) FI
+                  FI
                 FI
-              ELIF compl_op ("plusab") OR compl_op ("minusab") OR compl_op ("timesab") OR compl_op ("divab") THEN
+              END,
+              BEGIN
                 through_name;
-                IF fs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0"); line ("        cvtss2sd 4(%rsi), %xmm1") ELSE line ("        movsd (%rsi), %xmm0"); line ("        movsd 8(%rsi), %xmm1") FI;
-                load_c (a2, "%xmm2", "%xmm3");
-                compl_arith ((ends_with (name, "plusab") | "plus" |: ends_with (name, "minusab") | "minus" |: ends_with (name, "timesab") | "times" | "div"));
-                line ("        movq " + val (a1) + ", %rsi");
-                IF fs = 4 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line ("        movss %xmm0, (%rsi)"); line ("        cvtsd2ss %xmm1, %xmm1"); line ("        movss %xmm1, 4(%rsi)")
-                ELSE line ("        movsd %xmm0, (%rsi)"); line ("        movsd %xmm1, 8(%rsi)") FI; yield_name
-              ELSE
-                load_c (a1, "%xmm0", "%xmm1"); IF na >= 2 THEN load_c (a2, "%xmm2", "%xmm3") FI;
-                IF compl_op ("plus") THEN compl_arith ("plus"); store_c ELIF compl_op ("minus") THEN compl_arith ("minus"); store_c
-                ELIF compl_op ("times") THEN compl_arith ("times"); store_c ELIF compl_op ("div") THEN compl_arith ("div"); store_c
-                ELIF compl_op ("eq") OR compl_op ("ne") THEN
-                  line ("        ucomisd %xmm2, %xmm0"); line ("        sete %al"); line ("        ucomisd %xmm3, %xmm1"); line ("        sete %cl"); line ("        andb %cl, %al");
-                  IF compl_op ("ne") THEN line ("        xorb $1, %al") FI; IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-                ELIF name = "compl neg" OR name = "compl conj" THEN
-                  STRING l = const_label; ro (l + ":"); ro ("        .quad 0x8000000000000000"); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, %xmm2");
-                  IF name = "compl neg" THEN line ("        xorpd %xmm2, %xmm0") FI; line ("        xorpd %xmm2, %xmm1"); store_c
-                ELIF name = "compl abs" THEN
-                  line ("        mulsd %xmm0, %xmm0"); line ("        mulsd %xmm1, %xmm1"); line ("        addsd %xmm1, %xmm0"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_sqrt"); store_real_result
-                ELIF name = "compl arg" THEN   { 0 for 0, else arctan2 (im, re) }
-                  STRING nonzero = const_label, done = const_label;
-                  line ("        xorpd %xmm4, %xmm4"); line ("        ucomisd %xmm4, %xmm0"); line ("        jne " + nonzero); line ("        jp " + nonzero);
-                  line ("        ucomisd %xmm4, %xmm1"); line ("        jne " + nonzero); line ("        jp " + nonzero); line ("        jmp " + done);
-                  line (nonzero + ":"); line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_arctan2"); line ("        movapd %xmm0, %xmm4");
-                  line (done + ":"); line ("        movapd %xmm4, %xmm0"); store_real_result
-                ELSE { compl pow: re, im, the integral exponent and the result's address (binary64 parts) }
-                  load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_cpow"); line ("        movsd 0" + t1 + ", %xmm0"); line ("        movsd 8" + t1 + ", %xmm1"); store_c
+                IF rs = 16 THEN
+                  line ("        movq (%rsi), %rdi"); line ("        movq 8(%rsi), %rsi"); line ("        movq " + val (a2) + ", %rdx"); line ("        movq " + addr (a2, 8) + ", %rcx"); line ("        movq $" + w (node) + ", %r8");
+                  line ("        call pa_x_w" + (name = "int plusab" | "add" |: name = "int minusab" | "sub" |: name = "int timesab" | "mul" |: name = "int overab" | "over" | "mod"));
+                  line ("        movq " + val (a1) + ", %rsi"); line ("        movq %rax, (%rsi)"); line ("        movq %rdx, 8(%rsi)"); yield_name
+                ELSE line ("        mov" + (rs = 1 | "sbq " |: rs = 2 | "swq " |: rs = 4 | "slq " | "q ") + "(%rsi), %rdi"); load_int (a2, "%rsi"); line ("        movq $" + w (node) + ", %rdx");
+                     line ("        call pa_x_" + (name = "int plusab" | "add" |: name = "int minusab" | "sub" |: name = "int timesab" | "mul" |: name = "int overab" | "over" | "mod"));
+                     IF rs < 8 THEN line ("        movq %rax, %rdi"); line ("        movq $" + w (8 * rs) + ", %rsi"); line ("        movq $" + w (node) + ", %rdx"); line ("        call pa_x_fit_i") FI;
+                     line ("        movq " + val (a1) + ", %rsi"); store_sized ("%rax", rs, "(%rsi)"); yield_name
                 FI
-              FI
-            { strings: the runtime core }
-            ELIF name = "string eq" OR name = "string ne" OR name = "string lt" OR name = "string le" OR name = "string gt" OR name = "string ge"
-                 OR name = "string eq char" OR name = "char eq string" OR name = "string ne char" OR name = "char ne string" OR name = "string lt char" OR name = "char lt string"
-                 OR name = "string le char" OR name = "char le string" OR name = "string gt char" OR name = "char gt string" OR name = "string ge char" OR name = "char ge string" THEN
-              as_string (a1, t1); as_string (a2, t2);
-              emit_call_at ("pa68rt_stringcompare", FALSE, "", (t1, t2), (string_mode, string_mode), -1, int_mode, t1);
-              line ("        movq 0" + t1 + ", %rax"); line ("        cmpq $0, %rax");
-              STRING cc = (name[1 : 6] = "string" | name[8 : 9] | name[6 : 7]);
-              setcc_bool ((cc = "eq" | "e" |: cc = "ne" | "ne" |: cc = "lt" | "l" |: cc = "le" | "le" |: cc = "gt" | "g" | "ge"))
-            ELIF name = "string plus" OR name = "string plus char" OR name = "char plus string" OR name = "char plus char" THEN
-              as_string (a1, t1); as_string (a2, t2); emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, t2), (string_mode, string_mode), -1, m, dst)
-            ELIF name = "string times" OR name = "char times" THEN as_string (a1, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a2)), (string_mode, int_mode), -1, m, dst)
-            ELIF name = "int times string" OR name = "int times char" THEN as_string (a2, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a1)), (string_mode, int_mode), -1, m, dst)
-            ELIF name = "char in string" THEN runtime ("charinstring") ELIF name = "string in string" THEN runtime ("stringinstring")
-            ELIF name = "string plusab" OR name = "string plusab char" THEN
-              as_string (a2, t2); through_name; emit_call_at ("pa68rt_stringplus", FALSE, "", ("+0(%rsi)", t2), (string_mode, string_mode), -1, string_mode, t1);
-              line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
-            ELIF name = "string timesab" THEN
-              through_name; emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode, int_mode), -1, string_mode, t1);
-              line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
-            ELIF name = "string plusto" OR name = "char plusto" THEN   { the name is the second operand }
-              as_string (a1, t1); check_nil (a2, i, "assignation to NIL"); line ("        movq " + val (a2) + ", %rsi");
-              emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, "+0(%rsi)"), (string_mode, string_mode), -1, string_mode, t2);
-              line ("        movq " + val (a2) + ", %rsi"); move (40, t2, "+0(%rsi)"); IF dst /= "" THEN move (16, at_val (a2), dst) FI
-            ELIF name = "whole" OR name = "fixed" OR name = "float" THEN runtime (name)
-            { environment enquiries }
-            ELIF name = "max int" THEN
-              IF size = 16 THEN IF dst /= "" THEN line ("        movq $-1, 0" + dst); line ("        movabsq $9223372036854775807, %rax"); line ("        movq %rax, 8" + dst) FI
-              ELSE int_const ((size = 1 | "127" |: size = 2 | "32767" |: size = 4 | "2147483647" | "9223372036854775807")) FI
-            ELIF name = "min int" THEN
-              IF size = 16 THEN IF dst /= "" THEN line ("        movq $0, 0" + dst); line ("        movabsq $-9223372036854775808, %rax"); line ("        movq %rax, 8" + dst) FI
-              ELSE int_const ((size = 1 | "-128" |: size = 2 | "-32768" |: size = 4 | "-2147483648" | "-9223372036854775808")) FI
-            ELIF name = "max real" OR name = "infinity" THEN real_const ((size = 4 | "3.4028234663852886e38" |: size = 16 | "1.18973149535723176502e4932" |: real_eff = -2 | "448.0" |: real_eff = -3 | "6.0" | "1.7976931348623157e308"))
-            ELIF name = "min real" OR name = "minus infinity" THEN real_const ((size = 4 | "-3.4028234663852886e38" |: size = 16 | "-1.18973149535723176502e4932" |: real_eff = -2 | "-448.0" |: real_eff = -3 | "-6.0" | "-1.7976931348623157e308"))
-            ELIF name = "small real" THEN real_const ((size = 4 | "1.1920928955078125e-7" |: size = 16 | "1.0842021724855044340e-19" |: real_eff = -2 | "0.125" |: real_eff = -3 | "0.5" | "2.220446049250313e-16"))
-            ELIF name = "pi" THEN real_const ((size = 16 | "3.141592653589793238462643383279502884" | "3.14159265358979323846"))
-            ELIF name = "int width" THEN int_const (w ((psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | 19)))
-            ELIF name = "real width" THEN int_const (w ((psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | 15)))
-            ELIF name = "exp width" THEN int_const (w ((psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | 3)))
-            ELIF name = "bits width" THEN int_const (w (width_of_size (psize))) ELIF name = "bytes width" THEN int_const ("32")
-            ELIF name = "int lengths" OR name = "real lengths" OR name = "bits lengths" THEN int_const ("2")
-            ELIF name = "int shorths" OR name = "real shorths" OR name = "bits shorths" THEN int_const ("4")
-            ELIF name = "bytes lengths" OR name = "bytes shorths" THEN int_const ("3")
-            ELIF name = "max abs char" THEN int_const ("1114111")
-            ELIF name = "null character" OR name = "flip" OR name = "flop" OR name = "errorchar" OR name = "blank" OR name = "replacement char" OR name = "eof char" THEN
-              IF dst /= "" THEN line ("        movl $" + (name = "null character" | "0" |: name = "flip" | "84" |: name = "flop" | "70" |: name = "errorchar" | "42" |: name = "blank" | "32" |: name = "replacement char" | "65533" | "65535") + ", 0" + dst) FI
-            ELIF name = "max bits" THEN IF dst /= "" THEN line ("        movq $-1, %rax"); store_bits_result FI
-            ELIF name = "random" THEN line ("        call pa_x_random"); store_real_result
-            ELIF name = "stand in" OR name = "stand out" OR name = "stand back" THEN
-              IF dst /= "" THEN line ("        leaq pa_file_" + (name = "stand in" | "stdin" |: name = "stand out" | "stdout" | "stderr") + "(%rip), %rax"); line ("        movq %rax, 0" + dst); line ("        movq $0, 8" + dst) FI
-            ELIF name = "gets" OR name = "getchar" OR name = "read" OR name = "get" THEN fail_call ("implementation", i, "standard input is not implemented by the native backend yet")
-            ELIF name = "stdin" OR name = "stdout" OR name = "stderr" THEN int_const ((name = "stdin" | "0" |: name = "stdout" | "1" | "2"))
-            ELIF name = "errno" THEN IF dst /= "" THEN line ("        movslq pa_posix_errno(%rip), %rax"); line ("        movq %rax, 0" + dst) FI
-            ELIF name = "out column" THEN IF dst /= "" THEN line ("        movq pa_column(%rip), %rax"); line ("        movq %rax, 0" + dst) FI
-            ELIF name = "stop" THEN line ("        call pa_x_stop")
-            ELIF name = "file fd" OR name = "file handle" OR name = "sema value" THEN
-              IF name = "file handle" THEN check_nil (a1, i, "a file that is NIL") FI;
-              line ("        movq " + val (a1) + ", %rsi"); IF dst /= "" THEN line ("        movq (%rsi), %rax"); line ("        movq %rax, 0" + dst) FI
-            ELIF name = "set file handle" THEN check_nil (a1, i, "a file that is NIL"); line ("        movq " + val (a1) + ", %rsi"); line ("        movq " + val (a2) + ", %rax"); line ("        movq %rax, (%rsi)")
-            ELIF name = "file of handle" OR name = "sema level" THEN
-              line ("        movq $8, %rdi"); line ("        call pa_x_heap"); line ("        movq " + val (a1) + ", %rcx"); line ("        movq %rcx, (%rax)");
-              IF dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        movq $0, 8" + dst) FI
-            ELIF name = "channel of" OR name = "channel number" THEN IF dst /= "" THEN move (8, at_val (a1), dst) FI
-            ELIF name = "primal name" THEN IF dst /= "" THEN move (8, at_val (a1), dst); line ("        movq $0, 8" + dst) FI
-            ELIF name = "primal routine" THEN IF dst /= "" THEN move (16, at_val (a1), dst); line ("        movq $0, 16" + dst) FI
-            ELIF name = "format text" OR name = "format ints" OR name = "format formats" THEN IF dst /= "" THEN move (40, "+" + addr (a1, (name = "format text" | 0 |: name = "format ints" | 40 | 80)), dst) FI
-            ELIF name = "transput error" THEN   { pa_fail_string (class, node, message): the message row goes on the stack }
-              STRING l = const_label; ro (l + ":"); ro ("        .string " + REPR 34 + "transput" + REPR 34);
-              line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line ("        leaq " + l + "(%rip), %rdi"); line ("        movq $" + w (node) + ", %rsi"); line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
-            ELIF name = "assert" THEN line ("        cmpb $0, " + val (a1)); STRING ok = const_label; line ("        jne " + ok); fail_call ("assertion", i, "assertion failed"); line (ok + ":")
-            ELIF name = "sema up" OR name = "sema down" THEN emit_call_at ("pa_x_sema_" + (name = "sema up" | "up" | "down"), FALSE, "", (at_val (a1)), (ref_int), node, void_mode, "")
-            ELIF name = "fopen" OR name = "fcreate" OR name = "fclose" OR name = "fsize" OR name = "lseek" OR name = "fputs" OR name = "fputc" OR name = "fgets" OR name = "fgetc"
-                 OR name = "strerror" OR name = "perror" OR name = "argc" OR name = "argv" OR name = "getenv" OR name = "puts" OR name = "putchar" OR name = "posix exit" THEN
-              { the system layer, pa_h_... of the ABI text, whose integers are pa_int: 128-bit operands pass their low limb, a 128-bit result is sign extended }
-              REF [] INT ms = modes_of (args); FOR k TO UPB ms DO IF kd (ms[k]) = mk_int AND csize (ms[k]) = 16 THEN ms[k] := int_mode FI OD;
-              BOOL wide_result = kd (m) = mk_int AND size = 16;
-              emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (name = "fgets" OR name = "fgetc" | node | -1), (wide_result | int_mode | m), (wide_result | "" | dst));
-              IF wide_result AND dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        sarq $63, %rax"); line ("        movq %rax, 8" + dst) FI
-            ELSE fail_call ("implementation", i, "hole " + raw + " is not generated natively yet")
-            FI
+              END,
+              { reals }
+              BEGIN
+                STRING op = (name = "real plus" OR name = "int real plus" OR name = "real int plus" | "add" |: name = "real minus" OR name = "int real minus" OR name = "real int minus" | "sub" | "mul");
+                IF lreal THEN x87_load (a1); x87_load (a2); line ("        f" + (op = "sub" | "subr" | op) + "p %st, %st(1)"); x87_store   { AT&T: fsubrp is st1 - st0 }
+                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        " + op + "sd %xmm1, %xmm0"); store_real_result FI
+              END,
+              BEGIN
+                IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
+                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div"); store_real_result FI
+              END,
+              BEGIN
+                IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
+              END,
+              BEGIN IF lreal THEN helper ("powl", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pow"); store_real_result FI END,
+              BEGIN real_cmp ("e") END,
+              BEGIN real_cmp ("ne") END,
+              BEGIN real_cmp ("b") END,
+              BEGIN real_cmp ("be") END,
+              BEGIN real_cmp ("a") END,
+              BEGIN real_cmp ("ae") END,
+              BEGIN IF lreal THEN x87_load (a1); line ("        fchs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro (l + ":"); ro ("        .quad 0x8000000000000000"); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, %xmm1"); line ("        xorpd %xmm1, %xmm0"); store_real_result FI END,
+              BEGIN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro (l + ":"); ro ("        .quad 0x7fffffffffffffff"); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, %xmm1"); line ("        andpd %xmm1, %xmm0"); store_real_result FI END,
+              BEGIN IF dst /= "" THEN move (size, at_val (a1), dst) FI END,
+              BEGIN helper ((s1 = 16 | "pa_x_lsign_r" | "pa_x_sign_r"), FALSE) END,
+              BEGIN
+                IF size = 16 THEN helper ((name = "real round" | "pa_x_wround" | "pa_x_wentier"), FALSE)
+                ELSE load_real (a1, "%xmm0"); line ("        call pa_x_" + (name = "real round" | "round" | "entier")); store_int_result FI
+              END,
+              BEGIN
+                IF dst /= "" THEN
+                  IF size = 16 AND s1 = 16 THEN move (16, at_val (a1), dst)
+                  ELIF size = 16 THEN x87_load (a1); x87_store
+                  ELIF s1 = 16 THEN line ("        fldt " + val (a1)); line ("        fstpl 0" + t1); line ("        movsd 0" + t1 + ", %xmm0"); store_real_result
+                  ELSE load_real (a1, "%xmm0"); store_real_result FI
+                FI
+              END,
+              BEGIN
+                through_name;
+                IF rs = 16 THEN   { the x87 forms of the binary operators: the name's value, then the operand }
+                  line ("        fldt (%rsi)"); x87_load (a2);
+                  line ("        " + (ends_with (name, "plusab") | "faddp %st, %st(1)" |: ends_with (name, "minusab") | "fsubrp %st, %st(1)" |: ends_with (name, "timesab") | "fmulp %st, %st(1)" | "fdivrp %st, %st(1)"));
+                  IF real OF checks THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
+                  line ("        movq " + val (a1) + ", %rsi"); line ("        fstpt (%rsi)"); yield_name
+                ELSE STRING opn = name[UPB name - 5 : UPB name];
+                     IF rs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0") ELSE line ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");
+                     IF opn = "plusab" THEN line ("        addsd %xmm1, %xmm0") ELIF opn = "inusab" THEN line ("        subsd %xmm1, %xmm0") ELIF opn = "imesab" THEN line ("        mulsd %xmm1, %xmm0")
+                     ELSE line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_div") FI;
+                     IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_rchk") FI;
+                     round_fmt_xmm0 (eff_of (ref1), node); line ("        movq " + val (a1) + ", %rsi");
+                     IF rs = 4 THEN
+                       IF real OF checks THEN line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;
+                       line ("        movss %xmm0, (%rsi)")
+                     ELSE line ("        movsd %xmm0, (%rsi)") FI; yield_name
+                FI
+              END,
+              BEGIN
+                BOOL checked = name = "sqrt" OR name = "ln" OR name = "log";   { the runtime's checked forms take the node }
+                STRING fn = (name = "arcsin" | "asin" |: name = "arccos" | "acos" |: name = "arctan" | "atan" |: name = "log" | "log10" | name);
+                IF lreal THEN helper ((checked | "pa_x_l" + fn | fn + "l"), checked); checked_lreal_dst
+                ELSE load_real (a1, "%xmm0"); IF checked THEN line ("        movq $" + w (node) + ", %rdi") FI; line ("        call " + (checked | "pa_x_" | "") + fn); store_real_result FI
+              END,
+              { booleans and characters }
+              BEGIN
+                line ("        movb " + val (a1) + ", %al"); line ("        " + (name = "bool and" OR name = "bool andth" | "andb " |: name = "bool xor" | "xorb " | "orb ") + val (a2) + ", %al");
+                IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
+              END,
+              BEGIN line ("        movb " + val (a1) + ", %al"); line ("        xorb $1, %al"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI END,
+              BEGIN line ("        movb " + val (a1) + ", %al"); line ("        cmpb " + val (a2) + ", %al"); setcc_bool ((name = "bool eq" | "e" | "ne")) END,
+              BEGIN line ("        movzbq " + val (a1) + ", %rax"); IF dst /= "" THEN line ("        movq %rax, 0" + dst) FI END,
+              BEGIN line ("        movl " + val (a1) + ", %eax"); IF dst /= "" THEN line ("        movq %rax, 0" + dst) FI END,
+              BEGIN line ("        movq " + val (a1) + ", %rax"); IF dst /= "" THEN line ("        movl %eax, 0" + dst) FI END,
+              BEGIN
+                line ("        movl " + val (a1) + ", %eax"); line ("        cmpl " + val (a2) + ", %eax");
+                setcc_bool ((name = "char eq" | "e" |: name = "char ne" | "ne" |: name = "char lt" | "b" |: name = "char le" | "be" |: name = "char gt" | "a" | "ae"))
+              END,
+              { words }
+              BEGIN
+                STRING op = (name = "bits and" | "and" |: name = "bits or" | "or" | "xor");
+                load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        " + op + "q %rcx, %rax"); IF dst /= "" THEN store_sized ("%rax", (size = 16 | 8 | size), dst) FI;
+                IF size = 16 THEN line ("        movq " + addr (a1, 8) + ", %rax"); line ("        " + op + "q " + addr (a2, 8) + ", %rax"); IF dst /= "" THEN line ("        movq %rax, 8" + dst) FI FI
+              END,
+              BEGIN
+                load_uint (a1, "%rax"); line ("        notq %rax");
+                IF size = 16 THEN IF dst /= "" THEN line ("        movq %rax, 0" + dst) FI; line ("        movq " + addr (a1, 8) + ", %rax"); line ("        notq %rax"); IF dst /= "" THEN line ("        movq %rax, 8" + dst) FI
+                ELSE store_bits_result FI
+              END,
+              BEGIN
+                IF s1 = 16 THEN int_cmp ((name = "bits eq" | "e" | "ne")) ELSE load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        cmpq %rcx, %rax"); setcc_bool ((name = "bits eq" | "e" | "ne")) FI
+              END,
+              BEGIN { the subset relations of RR 10.2.3.8: a <= b when a OR b = b }
+                IF s1 = 16 THEN   { a <= b when a OR b = b, on both halves }
+                  INT x = (name = "bits le" | a1 | a2), y = (name = "bits le" | a2 | a1); STRING no = const_label, done = const_label;
+                  line ("        movq " + val (x) + ", %rax"); line ("        orq " + val (y) + ", %rax"); line ("        cmpq " + val (y) + ", %rax"); line ("        jne " + no);
+                  line ("        movq " + addr (x, 8) + ", %rax"); line ("        orq " + addr (y, 8) + ", %rax"); line ("        cmpq " + addr (y, 8) + ", %rax"); line ("        jne " + no);
+                  line ("        movb $1, %al"); line ("        jmp " + done); line (no + ":"); line ("        movb $0, %al"); line (done + ":"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
+                ELSE load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        movq %rax, %rdx"); line ("        orq %rcx, %rdx"); line ("        cmpq " + (name = "bits le" | "%rcx" | "%rax") + ", %rdx"); setcc_bool ("e") FI
+              END,
+              BEGIN { bit n of the word, counted from the most significant }
+                INT pos = (kd (m1) = mk_int | a1 | a2), wrd = (kd (m1) = mk_int | a2 | a1); INT sw = csize (mode OF instrs[wrd]);
+                IF sw = 16 THEN   { the mask of the bit in rax:rdx }
+                  load_int (pos, "%rdi"); line ("        call pa_n_wbit");
+                  IF name = "bits set" THEN line ("        orq " + val (wrd) + ", %rax"); line ("        orq " + addr (wrd, 8) + ", %rdx"); IF dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        movq %rdx, 8" + dst) FI
+                  ELIF name = "bits clear" THEN line ("        notq %rax"); line ("        notq %rdx"); line ("        andq " + val (wrd) + ", %rax"); line ("        andq " + addr (wrd, 8) + ", %rdx"); IF dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        movq %rdx, 8" + dst) FI
+                  ELSE line ("        andq " + val (wrd) + ", %rax"); line ("        andq " + addr (wrd, 8) + ", %rdx"); line ("        orq %rdx, %rax"); setcc_bool ("ne") FI
+                ELSE load_int (pos, "%rdi"); line ("        addq $" + w (64 - 8 * sw) + ", %rdi"); line ("        call pa_x_bit"); load_uint (wrd, "%rcx");
+                     IF name = "bits set" THEN line ("        orq %rcx, %rax"); store_bits_result
+                     ELIF name = "bits clear" THEN line ("        notq %rax"); line ("        andq %rcx, %rax"); store_bits_result
+                     ELSE line ("        testq %rcx, %rax"); setcc_bool ("ne") FI
+                FI
+              END,
+              BEGIN emit_call_at ("pa_n_bits_pack", FALSE, "", (at_val (a1)), (m1), -1, m, ""); store_bits_result END,
+              BEGIN
+                IF size = 16 THEN helper ((name = "bits shl" | "pa_x_wshl" | "pa_x_wshr"), FALSE)
+                ELSE load_uint (a1, "%rdi"); load_int (a2, "%rsi"); line ("        call pa_x_" + (name = "bits shl" | "shl" | "shr")); store_bits_result FI
+              END,
+              BEGIN
+                IF s2 = 16 THEN helper ("pa_x_welem", FALSE)
+                ELSE load_int (a1, "%rdi"); line ("        addq $" + w (64 - 8 * s2) + ", %rdi"); load_uint (a2, "%rsi"); line ("        call pa_x_elem"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI FI
+              END,
+              { complex numbers of binary64: the parts in xmm0 and xmm1 (a), xmm2 and xmm3 (b) }
+              BEGIN
+                INT cmode = (kd (m) = mk_struct | m |: kd (m1) = mk_struct | m1 |: kd (m1) = mk_ref | kid_of (cm (m1), 1) | m2);
+                INT cs = csize (cmode); INT fs = cs OVER 2;   { the structure and its parts: 8 and 4 for SHORT, 16 and 8 for binary64, 32 and 16 for the x87 format }
+                { the x87 format: the operands copied into the temporaries (re at 0, im at 16), the formulas on the x87 stack }
+                PROC lc_load_to = (INT x, STRING tmp) VOID:
+                  IF kd (mode OF instrs[x]) = mk_struct THEN move (32, at_val (x), tmp)
+                  ELSE x87_load (x); line ("        fstpt 0" + tmp); line ("        fldz"); line ("        fstpt 16" + tmp) FI;
+                PROC lc_binary = (STRING op, PROC (INT) VOID store) VOID:   { (t1) op (t2): the real part stored first, then the imaginary }
+                  IF op = "plus" OR op = "minus" THEN
+                    STRING f = (op = "plus" | "faddp" | "fsubrp");
+                    line ("        fldt 0" + t1); line ("        fldt 0" + t2); line ("        " + f + " %st, %st(1)"); store (0);
+                    line ("        fldt 16" + t1); line ("        fldt 16" + t2); line ("        " + f + " %st, %st(1)"); store (1)
+                  ELIF op = "times" THEN
+                    line ("        fldt 0" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 16" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        fsubrp %st, %st(1)"); store (0);
+                    line ("        fldt 0" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 16" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        faddp %st, %st(1)"); store (1)
+                  ELSE { div: by br * br + bi * bi in the third temporary (32 + 16 of t1 is free: t1 + 32) }
+                    STRING d = "+" + w (temp_off[r] + 32) + "(%r12)";
+                    line ("        fldt 0" + t2); line ("        fmul %st(0), %st"); line ("        fldt 16" + t2); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line ("        fstpt 0" + d);
+                    line ("        fldt 0" + d); line ("        fldz"); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); STRING ok = const_label; line ("        jne " + ok); line ("        jp " + ok);
+                    fail_call ("division by zero", i, "complex division by zero"); line (ok + ":");
+                    line ("        fldt 0" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 16" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        faddp %st, %st(1)");
+                    line ("        fldt 0" + d); line ("        fdivrp %st, %st(1)"); store (0);
+                    line ("        fldt 16" + t1); line ("        fldt 0" + t2); line ("        fmulp %st, %st(1)"); line ("        fldt 0" + t1); line ("        fldt 16" + t2); line ("        fmulp %st, %st(1)"); line ("        fsubrp %st, %st(1)");
+                    line ("        fldt 0" + d); line ("        fdivrp %st, %st(1)"); store (1)
+                  FI;
+                PROC lc_store_dst = (INT part) VOID: IF dst /= "" THEN line ("        fstpt " + w (16 * part) + dst) ELSE line ("        fstp %st(0)") FI;
+                PROC lc_store_name = (INT part) VOID: BEGIN line ("        movq " + val (a1) + ", %rsi"); line ("        fstpt " + w (16 * part) + "(%rsi)") END;
+                IF cs = 32 THEN
+                  IF name = "compl re" OR name = "compl id" THEN IF dst /= "" THEN move ((name = "compl re" | 16 | 32), at_val (a1), dst) FI
+                  ELIF name = "compl im" THEN IF dst /= "" THEN move (16, "+" + addr (a1, 16), dst) FI
+                  ELIF name = "compl i" THEN x87_load (a1); lc_store_dst (0); x87_load (a2); lc_store_dst (1)
+                  ELIF name = "compl parts" THEN
+                    IF dst /= "" THEN line ("        leaq 0" + dst + ", %rdi"); line ("        movq $2, %rsi"); line ("        movq $16, %rdx"); line ("        call pa_n_row1_into"); line ("        movq 0" + dst + ", %rsi"); move (32, at_val (a1), "+0(%rsi)") FI
+                  ELIF compl_op ("plusab") OR compl_op ("minusab") OR compl_op ("timesab") OR compl_op ("divab") THEN
+                    through_name; move (32, "+0(%rsi)", t1); lc_load_to (a2, t2);
+                    lc_binary ((ends_with (name, "plusab") | "plus" |: ends_with (name, "minusab") | "minus" |: ends_with (name, "timesab") | "times" | "div"), lc_store_name); yield_name
+                  ELIF compl_op ("plus") OR compl_op ("minus") OR compl_op ("times") OR compl_op ("div") THEN
+                    lc_load_to (a1, t1); lc_load_to (a2, t2); lc_binary ((compl_op ("plus") | "plus" |: compl_op ("minus") | "minus" |: compl_op ("times") | "times" | "div"), lc_store_dst)
+                  ELIF compl_op ("eq") OR compl_op ("ne") THEN
+                    lc_load_to (a1, t1); lc_load_to (a2, t2);
+                    line ("        fldt 0" + t2); line ("        fldt 0" + t1); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); line ("        sete %al");
+                    line ("        fldt 16" + t2); line ("        fldt 16" + t1); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); line ("        sete %cl"); line ("        andb %cl, %al");
+                    IF compl_op ("ne") THEN line ("        xorb $1, %al") FI; IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
+                  ELIF name = "compl neg" OR name = "compl conj" THEN
+                    line ("        fldt " + val (a1)); IF name = "compl neg" THEN line ("        fchs") FI; lc_store_dst (0); line ("        fldt " + addr (a1, 16)); line ("        fchs"); lc_store_dst (1)
+                  ELIF name = "compl abs" THEN
+                    line ("        fldt " + val (a1)); line ("        fmul %st(0), %st"); line ("        fldt " + addr (a1, 16)); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line ("        fsqrt"); x87_store
+                  ELIF name = "compl arg" THEN   { 0 for 0, else arctan2 (im, re) on the stack }
+                    STRING nz = const_label, done = const_label;
+                    line ("        fldz"); line ("        fldt " + val (a1)); line ("        fucomip %st(1), %st"); line ("        jne " + nz); line ("        jp " + nz);
+                    line ("        fldt " + addr (a1, 16)); line ("        fucomip %st(1), %st"); line ("        jne " + nz); line ("        jp " + nz); line ("        jmp " + done);
+                    line (nz + ":"); line ("        fstp %st(0)"); line ("        subq $32, %rsp"); move (16, "+" + addr (a1, 16), "+0(%rsp)"); move (16, at_val (a1), "+16(%rsp)");
+                    line ("        call pa_x_larctan2"); line ("        addq $32, %rsp"); line (done + ":"); x87_store
+                  ELSE { compl pow: the parts on the stack, the exponent, the result's address }
+                    line ("        subq $32, %rsp"); move (32, at_val (a1), "+0(%rsp)"); load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_lcpow"); line ("        addq $32, %rsp");
+                    IF dst /= "" THEN move (32, t1, dst) FI
+                  FI
+                ELIF cs /= 16 AND cs /= 8 THEN fail_call ("implementation", i, "complex arithmetic of this size is not generated natively yet")
+                ELIF name = "compl re" OR name = "compl id" THEN IF dst /= "" THEN move ((name = "compl re" | fs | cs), at_val (a1), dst) FI
+                ELIF name = "compl im" THEN IF dst /= "" THEN move (fs, "+" + addr (a1, fs), dst) FI
+                ELIF name = "compl i" THEN load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); store_c
+                ELIF name = "compl parts" THEN
+                  IF dst /= "" THEN
+                    line ("        leaq 0" + dst + ", %rdi"); line ("        movq $2, %rsi"); line ("        movq $" + w (fs) + ", %rdx"); line ("        call pa_n_row1_into");
+                    line ("        movq 0" + dst + ", %rsi"); move (cs, at_val (a1), "+0(%rsi)")
+                  FI
+                ELIF compl_op ("plusab") OR compl_op ("minusab") OR compl_op ("timesab") OR compl_op ("divab") THEN
+                  through_name;
+                  IF fs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0"); line ("        cvtss2sd 4(%rsi), %xmm1") ELSE line ("        movsd (%rsi), %xmm0"); line ("        movsd 8(%rsi), %xmm1") FI;
+                  load_c (a2, "%xmm2", "%xmm3");
+                  compl_arith ((ends_with (name, "plusab") | "plus" |: ends_with (name, "minusab") | "minus" |: ends_with (name, "timesab") | "times" | "div"));
+                  line ("        movq " + val (a1) + ", %rsi");
+                  IF fs = 4 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line ("        movss %xmm0, (%rsi)"); line ("        cvtsd2ss %xmm1, %xmm1"); line ("        movss %xmm1, 4(%rsi)")
+                  ELSE line ("        movsd %xmm0, (%rsi)"); line ("        movsd %xmm1, 8(%rsi)") FI; yield_name
+                ELSE
+                  load_c (a1, "%xmm0", "%xmm1"); IF na >= 2 THEN load_c (a2, "%xmm2", "%xmm3") FI;
+                  IF compl_op ("plus") THEN compl_arith ("plus"); store_c ELIF compl_op ("minus") THEN compl_arith ("minus"); store_c
+                  ELIF compl_op ("times") THEN compl_arith ("times"); store_c ELIF compl_op ("div") THEN compl_arith ("div"); store_c
+                  ELIF compl_op ("eq") OR compl_op ("ne") THEN
+                    line ("        ucomisd %xmm2, %xmm0"); line ("        sete %al"); line ("        ucomisd %xmm3, %xmm1"); line ("        sete %cl"); line ("        andb %cl, %al");
+                    IF compl_op ("ne") THEN line ("        xorb $1, %al") FI; IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
+                  ELIF name = "compl neg" OR name = "compl conj" THEN
+                    STRING l = const_label; ro (l + ":"); ro ("        .quad 0x8000000000000000"); line ("        movq " + l + "(%rip), %rax"); line ("        movq %rax, %xmm2");
+                    IF name = "compl neg" THEN line ("        xorpd %xmm2, %xmm0") FI; line ("        xorpd %xmm2, %xmm1"); store_c
+                  ELIF name = "compl abs" THEN
+                    line ("        mulsd %xmm0, %xmm0"); line ("        mulsd %xmm1, %xmm1"); line ("        addsd %xmm1, %xmm0"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_sqrt"); store_real_result
+                  ELIF name = "compl arg" THEN   { 0 for 0, else arctan2 (im, re) }
+                    STRING nonzero = const_label, done = const_label;
+                    line ("        xorpd %xmm4, %xmm4"); line ("        ucomisd %xmm4, %xmm0"); line ("        jne " + nonzero); line ("        jp " + nonzero);
+                    line ("        ucomisd %xmm4, %xmm1"); line ("        jne " + nonzero); line ("        jp " + nonzero); line ("        jmp " + done);
+                    line (nonzero + ":"); line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_arctan2"); line ("        movapd %xmm0, %xmm4");
+                    line (done + ":"); line ("        movapd %xmm4, %xmm0"); store_real_result
+                  ELSE { compl pow: re, im, the integral exponent and the result's address (binary64 parts) }
+                    load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_cpow"); line ("        movsd 0" + t1 + ", %xmm0"); line ("        movsd 8" + t1 + ", %xmm1"); store_c
+                  FI
+                FI
+              END,
+              { strings: the runtime core }
+              BEGIN
+                as_string (a1, t1); as_string (a2, t2);
+                emit_call_at ("pa68rt_stringcompare", FALSE, "", (t1, t2), (string_mode, string_mode), -1, int_mode, t1);
+                line ("        movq 0" + t1 + ", %rax"); line ("        cmpq $0, %rax");
+                STRING cc = (name[1 : 6] = "string" | name[8 : 9] | name[6 : 7]);
+                setcc_bool ((cc = "eq" | "e" |: cc = "ne" | "ne" |: cc = "lt" | "l" |: cc = "le" | "le" |: cc = "gt" | "g" | "ge"))
+              END,
+              BEGIN
+                as_string (a1, t1); as_string (a2, t2); emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, t2), (string_mode, string_mode), -1, m, dst)
+              END,
+              BEGIN as_string (a1, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a2)), (string_mode, int_mode), -1, m, dst) END,
+              BEGIN as_string (a2, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a1)), (string_mode, int_mode), -1, m, dst) END,
+              BEGIN runtime ("charinstring") END,
+              BEGIN runtime ("stringinstring") END,
+              BEGIN
+                as_string (a2, t2); through_name; emit_call_at ("pa68rt_stringplus", FALSE, "", ("+0(%rsi)", t2), (string_mode, string_mode), -1, string_mode, t1);
+                line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
+              END,
+              BEGIN
+                through_name; emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode, int_mode), -1, string_mode, t1);
+                line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
+              END,
+              BEGIN { the name is the second operand }
+                as_string (a1, t1); check_nil (a2, i, "assignation to NIL"); line ("        movq " + val (a2) + ", %rsi");
+                emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, "+0(%rsi)"), (string_mode, string_mode), -1, string_mode, t2);
+                line ("        movq " + val (a2) + ", %rsi"); move (40, t2, "+0(%rsi)"); IF dst /= "" THEN move (16, at_val (a2), dst) FI
+              END,
+              BEGIN runtime (name) END,
+              { environment enquiries }
+              BEGIN
+                IF size = 16 THEN IF dst /= "" THEN line ("        movq $-1, 0" + dst); line ("        movabsq $9223372036854775807, %rax"); line ("        movq %rax, 8" + dst) FI
+                ELSE int_const ((size = 1 | "127" |: size = 2 | "32767" |: size = 4 | "2147483647" | "9223372036854775807")) FI
+              END,
+              BEGIN
+                IF size = 16 THEN IF dst /= "" THEN line ("        movq $0, 0" + dst); line ("        movabsq $-9223372036854775808, %rax"); line ("        movq %rax, 8" + dst) FI
+                ELSE int_const ((size = 1 | "-128" |: size = 2 | "-32768" |: size = 4 | "-2147483648" | "-9223372036854775808")) FI
+              END,
+              BEGIN real_const ((size = 4 | "3.4028234663852886e38" |: size = 16 | "1.18973149535723176502e4932" |: real_eff = -2 | "448.0" |: real_eff = -3 | "6.0" | "1.7976931348623157e308")) END,
+              BEGIN real_const ((size = 4 | "-3.4028234663852886e38" |: size = 16 | "-1.18973149535723176502e4932" |: real_eff = -2 | "-448.0" |: real_eff = -3 | "-6.0" | "-1.7976931348623157e308")) END,
+              BEGIN real_const ((size = 4 | "1.1920928955078125e-7" |: size = 16 | "1.0842021724855044340e-19" |: real_eff = -2 | "0.125" |: real_eff = -3 | "0.5" | "2.220446049250313e-16")) END,
+              BEGIN real_const ((size = 16 | "3.141592653589793238462643383279502884" | "3.14159265358979323846")) END,
+              BEGIN int_const (w ((psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | 19))) END,
+              BEGIN int_const (w ((psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | 15))) END,
+              BEGIN int_const (w ((psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | 3))) END,
+              BEGIN int_const (w (width_of_size (psize))) END,
+              BEGIN int_const ("32") END,
+              BEGIN int_const ("2") END,
+              BEGIN int_const ("4") END,
+              BEGIN int_const ("3") END,
+              BEGIN int_const ("1114111") END,
+              BEGIN
+                IF dst /= "" THEN line ("        movl $" + (name = "null character" | "0" |: name = "flip" | "84" |: name = "flop" | "70" |: name = "errorchar" | "42" |: name = "blank" | "32" |: name = "replacement char" | "65533" | "65535") + ", 0" + dst) FI
+              END,
+              BEGIN IF dst /= "" THEN line ("        movq $-1, %rax"); store_bits_result FI END,
+              BEGIN line ("        call pa_x_random"); store_real_result END,
+              BEGIN
+                IF dst /= "" THEN line ("        leaq pa_file_" + (name = "stand in" | "stdin" |: name = "stand out" | "stdout" | "stderr") + "(%rip), %rax"); line ("        movq %rax, 0" + dst); line ("        movq $0, 8" + dst) FI
+              END,
+              BEGIN fail_call ("implementation", i, "standard input is not implemented by the native backend yet") END,
+              BEGIN int_const ((name = "stdin" | "0" |: name = "stdout" | "1" | "2")) END,
+              BEGIN IF dst /= "" THEN line ("        movslq pa_posix_errno(%rip), %rax"); line ("        movq %rax, 0" + dst) FI END,
+              BEGIN IF dst /= "" THEN line ("        movq pa_column(%rip), %rax"); line ("        movq %rax, 0" + dst) FI END,
+              BEGIN line ("        call pa_x_stop") END,
+              BEGIN
+                IF name = "file handle" THEN check_nil (a1, i, "a file that is NIL") FI;
+                line ("        movq " + val (a1) + ", %rsi"); IF dst /= "" THEN line ("        movq (%rsi), %rax"); line ("        movq %rax, 0" + dst) FI
+              END,
+              BEGIN check_nil (a1, i, "a file that is NIL"); line ("        movq " + val (a1) + ", %rsi"); line ("        movq " + val (a2) + ", %rax"); line ("        movq %rax, (%rsi)") END,
+              BEGIN
+                line ("        movq $8, %rdi"); line ("        call pa_x_heap"); line ("        movq " + val (a1) + ", %rcx"); line ("        movq %rcx, (%rax)");
+                IF dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        movq $0, 8" + dst) FI
+              END,
+              BEGIN IF dst /= "" THEN move (8, at_val (a1), dst) FI END,
+              BEGIN IF dst /= "" THEN move (8, at_val (a1), dst); line ("        movq $0, 8" + dst) FI END,
+              BEGIN IF dst /= "" THEN move (16, at_val (a1), dst); line ("        movq $0, 16" + dst) FI END,
+              BEGIN IF dst /= "" THEN move (40, "+" + addr (a1, (name = "format text" | 0 |: name = "format ints" | 40 | 80)), dst) FI END,
+              BEGIN { pa_fail_string (class, node, message): the message row goes on the stack }
+                STRING l = const_label; ro (l + ":"); ro ("        .string " + REPR 34 + "transput" + REPR 34);
+                line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line ("        leaq " + l + "(%rip), %rdi"); line ("        movq $" + w (node) + ", %rsi"); line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
+              END,
+              BEGIN line ("        cmpb $0, " + val (a1)); STRING ok = const_label; line ("        jne " + ok); fail_call ("assertion", i, "assertion failed"); line (ok + ":") END,
+              BEGIN emit_call_at ("pa_x_sema_" + (name = "sema up" | "up" | "down"), FALSE, "", (at_val (a1)), (ref_int), node, void_mode, "") END,
+              BEGIN
+                { the system layer, pa_h_... of the ABI text, whose integers are pa_int: 128-bit operands pass their low limb, a 128-bit result is sign extended }
+                REF [] INT ms = modes_of (args); FOR k TO UPB ms DO IF kd (ms[k]) = mk_int AND csize (ms[k]) = 16 THEN ms[k] := int_mode FI OD;
+                BOOL wide_result = kd (m) = mk_int AND size = 16;
+                emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (name = "fgets" OR name = "fgetc" | node | -1), (wide_result | int_mode | m), (wide_result | "" | dst));
+                IF wide_result AND dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        sarq $63, %rax"); line ("        movq %rax, 8" + dst) FI
+              END
+            OUT fail_call ("implementation", i, "hole " + raw + " is not generated natively yet")
+            ESAC
       END;
     { a string operand: a row of characters as it is, a character as a one-element row in the temporary tmp }
     PROC as_string = (INT x, STRING tmp) VOID:
