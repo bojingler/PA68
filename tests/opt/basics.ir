@@ -144,62 +144,62 @@ routine 2 program at 5:1: 0 parameters, 29 slots, parent 1
   583: leave
   584: ret
 routine 1601 routine bump at 16:15: 0 parameters, 0 slots, parent 2, PROC VOID
-  22604: ld REF INT [1:8]
-  22605: const INT 1
-  22606: hole REF INT int plusab (%22604 %22605)
-  22607: void %22606
-  22608: ret
+  22558: ld REF INT [1:8]
+  22559: const INT 1
+  22560: hole REF INT int plusab (%22558 %22559)
+  22561: void %22560
+  22562: ret
 routine 1602 routine f at 26:22: 1 parameters, 1 slots, parent 2, PROC (INT) INT
-  22609: ld INT [0:1]
-  22610: ld INT [1:1]
-  22611: hole INT int plus (%22609 %22610)
-  22612: ret %22611
+  22563: ld INT [0:1]
+  22564: ld INT [1:1]
+  22565: hole INT int plus (%22563 %22564)
+  22566: ret %22565
 routine 1603 routine jumps at 29:16: 0 parameters, 5 slots, parent 2, PROC INT
-  22613: enter
-  22614: closure PROC (INT) VOID routine 1630
-  22615: st [0:1] %22614
-  22616: loc REF INT
-  22617: st [0:2] %22616
-  22618: const INT 0
-  22619: assign REF INT %22616 %22618
-  22620: const INT 10
-  22621: const INT 1
-  22622: st [0:3] %22621
-  22623: const INT 1
-  22624: st [0:4] %22623
-  22625: st [0:5] %22620
-  22626: label L1153
-  22627: ld INT [0:3]
-  22628: ld INT [0:4]
-  22629: ld INT [0:5]
-  22630: loop-test BOOL %22627 %22628 %22629
-  22631: brfalse %22630 L1154
-  22632: ld REF INT [0:2]
-  22633: ld INT [0:3]
-  22634: assign REF INT %22632 %22633
-  22635: void %22634
-  22636: ld PROC (INT) VOID [0:1]
-  22637: call VOID %22636 (%22633)
-  22638: ld INT [0:4]
-  22639: ld INT [0:5]
-  22640: loop-more BOOL %22633 %22638 %22639
-  22641: brfalse %22640 L1154
-  22642: loop-step INT %22633 %22638
-  22643: st [0:3] %22642
-  22644: br L1153
-  22645: label L1154
-  22646: label L1155
-  22647: ld REF INT [0:2]
-  22648: deref INT %22647
-  22649: leave
-  22650: ret %22648
+  22567: enter
+  22568: closure PROC (INT) VOID routine 1630
+  22569: st [0:1] %22568
+  22570: loc REF INT
+  22571: st [0:2] %22570
+  22572: const INT 0
+  22573: assign REF INT %22570 %22572
+  22574: const INT 10
+  22575: const INT 1
+  22576: st [0:3] %22575
+  22577: const INT 1
+  22578: st [0:4] %22577
+  22579: st [0:5] %22574
+  22580: label L1153
+  22581: ld INT [0:3]
+  22582: ld INT [0:4]
+  22583: ld INT [0:5]
+  22584: loop-test BOOL %22581 %22582 %22583
+  22585: brfalse %22584 L1154
+  22586: ld REF INT [0:2]
+  22587: ld INT [0:3]
+  22588: assign REF INT %22586 %22587
+  22589: void %22588
+  22590: ld PROC (INT) VOID [0:1]
+  22591: call VOID %22590 (%22587)
+  22592: ld INT [0:4]
+  22593: ld INT [0:5]
+  22594: loop-more BOOL %22587 %22592 %22593
+  22595: brfalse %22594 L1154
+  22596: loop-step INT %22587 %22592
+  22597: st [0:3] %22596
+  22598: br L1153
+  22599: label L1154
+  22600: label L1155
+  22601: ld REF INT [0:2]
+  22602: deref INT %22601
+  22603: leave
+  22604: ret %22602
 routine 1630 routine leaper at 30:25: 1 parameters, 1 slots, parent 1603, PROC (INT) VOID
-  24490: ld INT [0:1]
-  24491: const INT 2
-  24492: hole BOOL int gt (%24490 %24491)
-  24493: brfalse %24492 L1298
-  24494: jump up 1 L1155
-  24495: br L1297
-  24496: label L1298
-  24497: label L1297
-  24498: ret
+  24444: ld INT [0:1]
+  24445: const INT 2
+  24446: hole BOOL int gt (%24444 %24445)
+  24447: brfalse %24446 L1298
+  24448: jump up 1 L1155
+  24449: br L1297
+  24450: label L1298
+  24451: label L1297
+  24452: ret

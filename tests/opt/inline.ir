@@ -87,66 +87,66 @@ routine 2 program at 4:1: 0 parameters, 12 slots, parent 1
   526: leave
   527: ret
 routine 1601 routine wideiszero at 6:23: 1 parameters, 1 slots, parent 2, PROC (STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8)) BOOL
-  22547: ld STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8) [0:1]
-  22548: select LONG INT %22547 field 1
-  22549: const INT 0
-  22550: hole LONG INT longint leng (%22549)
-  22551: hole BOOL longint eq (%22548 %22550)
-  22552: select LONG INT %22547 field 2
-  22553: const INT 0
-  22554: hole LONG INT longint leng (%22553)
-  22555: hole BOOL longint eq (%22552 %22554)
-  22556: hole BOOL bool and (%22551 %22555)
-  22557: select LONG INT %22547 field 3
-  22558: const INT 0
-  22559: hole LONG INT longint leng (%22558)
-  22560: hole BOOL longint eq (%22557 %22559)
-  22561: hole BOOL bool and (%22556 %22560)
-  22562: select LONG INT %22547 field 4
-  22563: const INT 0
-  22564: hole LONG INT longint leng (%22563)
-  22565: hole BOOL longint eq (%22562 %22564)
-  22566: hole BOOL bool and (%22561 %22565)
-  22567: select LONG INT %22547 field 5
-  22568: const INT 0
-  22569: hole LONG INT longint leng (%22568)
-  22570: hole BOOL longint eq (%22567 %22569)
-  22571: hole BOOL bool and (%22566 %22570)
-  22572: select LONG INT %22547 field 6
-  22573: const INT 0
-  22574: hole LONG INT longint leng (%22573)
-  22575: hole BOOL longint eq (%22572 %22574)
-  22576: hole BOOL bool and (%22571 %22575)
-  22577: select LONG INT %22547 field 7
-  22578: const INT 0
-  22579: hole LONG INT longint leng (%22578)
-  22580: hole BOOL longint eq (%22577 %22579)
-  22581: hole BOOL bool and (%22576 %22580)
-  22582: select LONG INT %22547 field 8
-  22583: const INT 0
-  22584: hole LONG INT longint leng (%22583)
-  22585: hole BOOL longint eq (%22582 %22584)
-  22586: hole BOOL bool and (%22581 %22585)
-  22587: ret %22586
+  22501: ld STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8) [0:1]
+  22502: select LONG INT %22501 field 1
+  22503: const INT 0
+  22504: hole LONG INT longint leng (%22503)
+  22505: hole BOOL longint eq (%22502 %22504)
+  22506: select LONG INT %22501 field 2
+  22507: const INT 0
+  22508: hole LONG INT longint leng (%22507)
+  22509: hole BOOL longint eq (%22506 %22508)
+  22510: hole BOOL bool and (%22505 %22509)
+  22511: select LONG INT %22501 field 3
+  22512: const INT 0
+  22513: hole LONG INT longint leng (%22512)
+  22514: hole BOOL longint eq (%22511 %22513)
+  22515: hole BOOL bool and (%22510 %22514)
+  22516: select LONG INT %22501 field 4
+  22517: const INT 0
+  22518: hole LONG INT longint leng (%22517)
+  22519: hole BOOL longint eq (%22516 %22518)
+  22520: hole BOOL bool and (%22515 %22519)
+  22521: select LONG INT %22501 field 5
+  22522: const INT 0
+  22523: hole LONG INT longint leng (%22522)
+  22524: hole BOOL longint eq (%22521 %22523)
+  22525: hole BOOL bool and (%22520 %22524)
+  22526: select LONG INT %22501 field 6
+  22527: const INT 0
+  22528: hole LONG INT longint leng (%22527)
+  22529: hole BOOL longint eq (%22526 %22528)
+  22530: hole BOOL bool and (%22525 %22529)
+  22531: select LONG INT %22501 field 7
+  22532: const INT 0
+  22533: hole LONG INT longint leng (%22532)
+  22534: hole BOOL longint eq (%22531 %22533)
+  22535: hole BOOL bool and (%22530 %22534)
+  22536: select LONG INT %22501 field 8
+  22537: const INT 0
+  22538: hole LONG INT longint leng (%22537)
+  22539: hole BOOL longint eq (%22536 %22538)
+  22540: hole BOOL bool and (%22535 %22539)
+  22541: ret %22540
 routine 1602 routine halve at 9:16: 2 parameters, 2 slots, parent 2, PROC (STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8), REF LONG INT) STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8)
-  22588: ld REF LONG INT [0:2]
-  22589: ld STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8) [0:1]
-  22590: select LONG INT %22589 field 1
-  22591: const INT 2
-  22592: hole LONG INT longint leng (%22591)
-  22593: hole LONG INT longint mod (%22590 %22592)
-  22594: assign REF LONG INT %22588 %22593
-  22595: void %22594
-  22596: select LONG INT %22589 field 1
-  22597: const INT 2
-  22598: hole LONG INT longint leng (%22597)
-  22599: hole LONG INT longint over (%22596 %22598)
-  22600: select LONG INT %22589 field 2
-  22601: select LONG INT %22589 field 3
-  22602: select LONG INT %22589 field 4
-  22603: select LONG INT %22589 field 5
-  22604: select LONG INT %22589 field 6
-  22605: select LONG INT %22589 field 7
-  22606: select LONG INT %22589 field 8
-  22607: display STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8) (%22599 %22600 %22601 %22602 %22603 %22604 %22605 %22606)
-  22608: ret %22607
+  22542: ld REF LONG INT [0:2]
+  22543: ld STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8) [0:1]
+  22544: select LONG INT %22543 field 1
+  22545: const INT 2
+  22546: hole LONG INT longint leng (%22545)
+  22547: hole LONG INT longint mod (%22544 %22546)
+  22548: assign REF LONG INT %22542 %22547
+  22549: void %22548
+  22550: select LONG INT %22543 field 1
+  22551: const INT 2
+  22552: hole LONG INT longint leng (%22551)
+  22553: hole LONG INT longint over (%22550 %22552)
+  22554: select LONG INT %22543 field 2
+  22555: select LONG INT %22543 field 3
+  22556: select LONG INT %22543 field 4
+  22557: select LONG INT %22543 field 5
+  22558: select LONG INT %22543 field 6
+  22559: select LONG INT %22543 field 7
+  22560: select LONG INT %22543 field 8
+  22561: display STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8) (%22553 %22554 %22555 %22556 %22557 %22558 %22559 %22560)
+  22562: ret %22561

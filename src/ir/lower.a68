@@ -114,7 +114,9 @@ DEF
     PROC coerce = (INT n, INT v) INT:
       BEGIN INT i := step_first[n]; INT stop = step_first[n] + step_count[n]; INT val := v; INT vm := apriori[n];
             BOOL skip_deref := skip_deref_at = n; skip_deref_at := 0;
-            BOOL keep_name := keep_name_at = n; keep_name_at := 0;
+            # (reset only when this node is the one: a selection or slice coerces its primary first, and the reset there
+               once lost the mark, so UPB of a row field through a name copied the row at every call, 2026-11-08) #
+            BOOL keep_name = keep_name_at = n; IF keep_name THEN keep_name_at := 0 FI;
             IF skip_deref AND i < stop THEN IF steps[i] = cs_deref THEN vm := referent (vm); i +:= 1 FI FI;
             WHILE i < stop DO
               INT s = steps[i];
@@ -361,7 +363,7 @@ DEF
                 IF kind (apriori[rowop]) = mk_ref THEN keep_name_at := rowop FI
               FI
             FI;
-            INT lv = unit (l); INT rv = (dyadic | unit (r) | 0);
+            INT lv = unit (l); INT rv = (dyadic | unit (r) | 0); keep_name_at := 0;
             IF lv = 0 OR (dyadic AND rv = 0) THEN v := emit (io_skip, m, 0, 0, 0, n)   # an operand that never yields (a jump) #
             ELIF d < 0 THEN
               INT tkind = kind OF toks[tok OF nd]; STRING op = (sym OF nd > 0 | symbols[sym OF nd] | "");
