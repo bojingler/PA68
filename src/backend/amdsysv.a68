@@ -361,6 +361,14 @@ DEF
       OD
     OD;
     PROC private_slot = (INT r, INT s) BOOL: (s >= 1 AND s <= nslots OF routines[r] | NOT captured_slot[slot_base_n[r] + s] | FALSE);
+    { slots a nested routine loads or stores: their storage is the frame, never a register (X8 second part, step 2) }
+    REF [] BOOL outside_slot_n = HEAP [1 : total_slots + 1] BOOL; FOR q TO total_slots + 1 DO outside_slot_n[q] := captured_slot[q] OD;
+    FOR r TO nr DO
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        Instr in = instrs[i];
+        IF op OF in = io_ld AND a OF in > 0 THEN INT o = up_routine (r, a OF in); IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN outside_slot_n[slot_base_n[o] + b OF in] := TRUE FI FI FI
+      OD
+    OD;
     { a load of the own frame whose uses all follow in its block before any store to the slot reads the slot directly (X3) }
     REF [] BOOL fused_ld_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_ld_n[i] := FALSE OD;
     { a value whose only use is the store that follows it is computed into that slot: the slot index, 0 otherwise }
@@ -611,7 +619,7 @@ DEF
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
     [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, big_off = big_off_n, big_size = big_size_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
-    [] INT block_id = block_id_n; [] BOOL uses_in_block = uses_in_block_n;
+    [] INT block_id = block_id_n; [] BOOL uses_in_block = uses_in_block_n; [] BOOL outside_slot = outside_slot_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
     PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
@@ -642,7 +650,20 @@ DEF
     REF [] INT home = HEAP [home_lo : home_hi + 1] INT; FOR i FROM home_lo TO home_hi + 1 DO home[i] := 0 OD;
     [] STRING home_name = ("%rbx", "%r13", "%r14");
     BOOL homes_in_bases := FALSE;   { r13 or r14 serve as homes: the prologue saves them as for indirect values }
-    PROC home_reg = (INT i) STRING: (i >= home_lo AND i <= home_hi | (home[i] > 0 | home_name[home[i]] | "") | "");
+    { slot homes (step 2): a private integral declaration slot of eight bytes that nested routines never touch lives in a
+      callee-saved register for the whole routine; the slots that are read and written most inside loops come first }
+    INT nslots_r = nslots OF routines[r];
+    REF [] INT slot_home = HEAP [0 : nslots_r + 1] INT; FOR k FROM 0 TO nslots_r + 1 DO slot_home[k] := 0 OD;
+    PROC slot_reg = (INT k) STRING: (k >= 1 AND k <= nslots_r | (slot_home[k] > 0 | home_name[slot_home[k]] | "") | "");
+    PROC slot = (INT rr, INT k) STRING: (slot_reg (k) /= "" | slot_reg (k) | w (slot_off[slot_base[rr] + k]) + "(%r12)");
+    PROC home_reg = (INT i) STRING:
+      BEGIN STRING h = (i >= home_lo AND i <= home_hi | (home[i] > 0 | home_name[home[i]] | "") | "");
+            IF h /= "" THEN h
+            ELIF i >= home_lo AND i <= home_hi THEN   { a value stored straight into a homed slot, or a load absorbed into its reader }
+              (fused_st[i] > 0 | slot_reg (fused_st[i]) |: fused_ld[i] AND a OF instrs[i] = 0 | slot_reg (b OF instrs[i]) | "")
+            ELSE ""
+            FI
+      END;
     PROC is_reg_operand = (STRING s) BOOL: (UPB s >= 2 | s[1] = "+" AND s[2] = "%" | FALSE);   { "+%reg": the at_val form of a home }
     PROC mem = (STRING off, STRING opnd) STRING:   { a memory operand behind its byte offset, or the register a home operand names }
       (is_reg_operand (opnd) | (off = "0" | opnd[2 : UPB opnd] | ".error") | off + opnd);
@@ -692,6 +713,7 @@ DEF
             line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
             line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32");
             IF uses_bases[r] OR homes_in_bases THEN line ("        pushq %r13"); line ("        .cfi_offset %r13, -40"); line ("        pushq %r14"); line ("        .cfi_offset %r14, -48") FI;
+            FOR k TO nslots_r DO IF slot_home[k] > 0 THEN line ("        xorq " + home_name[slot_home[k]] + ", " + home_name[slot_home[k]]) FI OD;
             IF activation THEN
               line ("        subq $" + w (frame_size[r]) + ", %rsp"); line ("        movq %rsp, %r12");
               { zero the frame: the header and the declaration slots whole, the value area only where the frame map looks (X3; a value is
@@ -2247,6 +2269,40 @@ DEF
             END;
           PROC forwards = (INT i) BOOL:   { the forwarding in rax takes the value (X8 first part) }
             (i < ni AND nuses[i] = 1 AND last_use[i] = i + 1 | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);
+          { the slots: scored by their loads and stores, those inside a loop counting eightfold }
+          IF NOT jump_target[r] THEN
+            REF [] BOOL in_loop = HEAP [home_lo : home_hi + 1] BOOL; FOR i FROM home_lo TO home_hi + 1 DO in_loop[i] := FALSE OD;
+            FOR i FROM home_lo TO home_hi DO
+              IF op OF instrs[i] = io_label THEN INT l = a OF instrs[i]; IF lab_max_src[l] > i THEN FOR k FROM i TO lab_max_src[l] DO IF k <= home_hi THEN in_loop[k] := TRUE FI OD FI FI
+            OD;
+            REF [] INT score = HEAP [0 : nslots_r + 1] INT; FOR k FROM 0 TO nslots_r + 1 DO score[k] := 0 OD;
+            FOR i FROM home_lo TO home_hi DO
+              Instr in = instrs[i]; INT op = op OF in;
+              IF (op = io_ld OR op = io_st) AND a OF in = 0 THEN IF b OF in >= 1 AND b OF in <= nslots_r THEN score[b OF in] +:= (in_loop[i] | 8 | 1) FI FI
+            OD;
+            PROC fused_accesses_accept = (INT k) BOOL:   { a load of the slot absorbed into its reader, or a value stored straight into it, meets a register }
+              BEGIN BOOL ok := TRUE;
+                    FOR i FROM home_lo TO home_hi WHILE ok DO
+                      IF fused_st[i] = k THEN ok := home_producer (i)
+                      ELIF fused_ld[i] AND a OF instrs[i] = 0 AND b OF instrs[i] = k THEN ok := readers_accept (i)
+                      FI
+                    OD;
+                    ok
+              END;
+            PROC slot_fits = (INT k) BOOL:   { eight integral bytes, this routine's alone, never addressed, its fused accesses register-ready }
+              BEGIN INT m = slot_type (r, k); INT kd_m = kd (m);
+                    BOOL shape = (kd_m = mk_int OR kd_m = mk_bits) AND csize (m) = 8 AND score[k] > 0 AND NOT outside_slot[slot_base[r] + k];
+                    (shape | fused_accesses_accept (k) | FALSE)
+              END;
+            TO 3 DO
+              INT best := 0;
+              FOR k TO nslots_r DO IF slot_home[k] = 0 AND slot_fits (k) THEN IF best = 0 OR score[k] > score[best] THEN best := k FI FI OD;
+              IF best > 0 THEN
+                INT pick := 0; FOR q TO 3 WHILE pick = 0 DO IF usable[q] AND busy_until[q] = 0 THEN pick := q FI OD;
+                IF pick > 0 THEN slot_home[best] := pick; busy_until[pick] := home_hi + 1; IF pick > 1 THEN homes_in_bases := TRUE FI FI
+              FI
+            OD
+          FI;
           PROC home_candidate = (INT i) BOOL:
             BEGIN Instr in = instrs[i]; INT m = mode OF in; INT k = kd (m);
                   BOOL shape = (k = mk_int OR k = mk_bits) AND csize (m) = 8 AND value_off[i] >= values_start[r] AND NOT fused[i] AND NOT fused_sel[i]
