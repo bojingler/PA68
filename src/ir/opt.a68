@@ -693,12 +693,135 @@ DEF
       (out[1 : ntot], rout, aext[1 : anx], main OF u, diagnostics OF u)
     END;
 
+  # ---- X8 second part, step 1b: scalar replacement of local generators.  A LOC generator of a scalar mode or a flexible
+         row whose name is only dereferenced, assigned, voided and the left operand of an assigning operator within its
+         routine becomes a frame slot: the dereference a load, the assignation a store, "x +:= v" a load, the plain
+         operation and a store.  No data-stack allocation, no copy on dereferencing, and the slot is a candidate for the
+         forwarding and the register homes.  Runs between the two rewrites, when the identities of such names have been
+         promoted to the generator's value, and rebuilds the unit with the instructions it adds. ---- #
+  PROC replace_locals = (IrUnit u, ModeTable t, [] STRING symbols) IrUnit:
+    BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
+          INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
+          [] Instr old = instrs OF u;
+          PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
+          PROC referent = (INT m) INT: (kind (m) = mk_ref | child (t, canonical (t, m), 1) | 0);
+          PROC replaceable = (INT m) BOOL:   # a scalar, or a flexible row: assigned whole, never sliced through the name #
+            BEGIN INT k = kind (m); k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR (k = mk_row | flags OF (modes OF t)[canonical (t, m)] = 1 | FALSE) END;
+          # the plain operation of an assigning operator: "int plusab" is "int plus", "string plusab char" is "string plus char" #
+          PROC plain_name = (STRING s) STRING:
+            BEGIN STRING r := ""; INT i := LWB s; BOOL found := FALSE;
+                  WHILE i <= UPB s DO
+                    INT j := i; WHILE (j <= UPB s | s[j] /= " " | FALSE) DO j +:= 1 OD;   # the word s[i : j - 1] #
+                    STRING word = s[i : j - 1];
+                    BOOL ab = (UPB word - LWB word + 1 > 2 | word[UPB word - 1 : UPB word] = "ab" | FALSE)
+                              AND (word = "plusab" OR word = "minusab" OR word = "timesab" OR word = "overab" OR word = "modab" OR word = "divab");
+                    r +:= (ab | word[LWB word : UPB word - 2] | word); IF ab THEN found := TRUE FI;
+                    i := j + 1; IF i <= UPB s THEN r +:= " " FI
+                  OD;
+                  (found | r | "")
+            END;
+          INT nsym = UPB symbols;
+          REF [] INT plain_of = HEAP [0 : nsym] INT;   # the symbol of the plain operation, 0 for none #
+          FOR q FROM 0 TO nsym DO plain_of[q] := 0 OD;
+          FOR q TO nsym DO
+            STRING pn = plain_name (symbols[q]);
+            IF pn /= "" THEN FOR k TO nsym WHILE plain_of[q] = 0 DO IF symbols[k] = pn THEN plain_of[q] := k FI OD FI
+          OD;
+          # the extra row of the result: the old entries, then the copies #
+          INT ext_cap := nx0 + 1024; INT nxu := nx0;
+          REF [] INT ext := HEAP [1 : ext_cap] INT;
+          FOR q TO nx0 DO ext[q] := (extra OF u)[q] OD;
+          PROC push_ext = (INT v) INT:
+            BEGIN IF nxu = ext_cap THEN ext_cap := 2 * ext_cap; REF [] INT bigger = HEAP [1 : ext_cap] INT; FOR q TO nxu DO bigger[q] := ext[q] OD; ext := bigger FI;
+                  ext[nxu +:= 1] := v; nxu
+            END;
+          PROC ext_at = (INT q) INT: ext[q];
+          # the result's instructions; an operand numbered above ni names a new instruction (new index + ni) #
+          INT out_cap := ni + 1024; INT no := 0; REF [] Instr out := HEAP [1 : out_cap] Instr;
+          PROC append = (Instr in) INT:
+            BEGIN IF no = out_cap THEN out_cap := 2 * out_cap; REF [] Instr bigger = HEAP [1 : out_cap] Instr; FOR q TO no DO bigger[q] := out[q] OD; out := bigger FI;
+                  out[no +:= 1] := in; no
+            END;
+          PROC same = (INT v) INT: v;
+          REF [] INT nmap = HEAP [1 : ni + 1] INT; FOR q TO ni + 1 DO nmap[q] := 0 OD;
+          REF [] Routine rout = HEAP [1 : nr] Routine;
+          FOR r TO nr DO
+            Routine rt = routines[r]; INT f = first OF rt; INT l = f + count OF rt - 1; INT ns := nslots OF rt;
+            REF [] INT uses = HEAP [f : l + 1] INT, slot_of = HEAP [f : l + 1] INT;
+            FOR i FROM f TO l + 1 DO uses[i] := 0; slot_of[i] := 0 OD;
+            FOR i FROM f TO l DO
+              IF op OF old[i] /= io_void THEN Instr cp := old[i]; remap_operands (cp, ext, (INT v) INT: BEGIN IF v >= f AND v <= l THEN uses[v] +:= 1 FI; v END) FI
+            OD;
+            # an assigning operator on the name g, its result unused: "g op:= v" #
+            PROC assigning_on = (INT k, INT g) BOOL:
+              BEGIN Instr ck = old[k];
+                    op OF ck = io_hole AND c OF ck = 2 AND uses[k] = 0 AND (a OF ck >= 1 AND a OF ck <= nsym | plain_of[a OF ck] > 0 | FALSE)
+                    AND (b OF ck >= 1 AND b OF ck + 1 <= nxu | ext[b OF ck] = g AND ext[b OF ck + 1] /= g | FALSE)
+              END;
+            PROC user_ok = (INT k, INT g) BOOL:   # instruction k, which names g, keeps g private #
+              BEGIN Instr ck = old[k]; INT op = op OF ck;
+                    IF op = io_deref THEN a OF ck = g
+                    ELIF op = io_assign THEN a OF ck = g AND b OF ck /= g AND uses[k] = 0
+                    ELIF op = io_void THEN a OF ck = g
+                    ELSE assigning_on (k, g)
+                    FI
+              END;
+            PROC stays_private = (INT g, BOOL needs_init) BOOL:   # every user accepts; with needs_init the first user is an assignation #
+              BEGIN BOOL ok := TRUE; BOOL first := TRUE;
+                    FOR k FROM g + 1 TO l WHILE ok DO
+                      BOOL names := FALSE; Instr cp := old[k];
+                      remap_operands (cp, ext, (INT v) INT: BEGIN (v = g | names := TRUE); v END);
+                      IF names THEN
+                        ok := user_ok (k, g);
+                        IF first AND needs_init THEN ok := ok AND op OF old[k] = io_assign FI;
+                        first := FALSE
+                      FI
+                    OD;
+                    ok
+              END;
+            FOR g FROM f TO l DO
+              Instr in = old[g];
+              IF op OF in = io_loc THEN
+                INT rm = referent (mode OF in);
+                IF (rm > 0 | replaceable (rm) | FALSE) THEN
+                  IF stays_private (g, b OF in > 0) THEN ns +:= 1; slot_of[g] := ns FI
+                FI
+              FI
+            OD;
+            PROC slot_for = (INT v) INT: (v >= f AND v <= l | slot_of[v] | 0);
+            PROC voids_replaced = (INT a) BOOL:   # the voided instruction a is an assignation or assigning operator that becomes a store #
+              (a >= f AND a <= l | (op OF old[a] = io_assign | slot_for (a OF old[a]) > 0
+                                    |: op OF old[a] = io_hole | (b OF old[a] >= 1 AND b OF old[a] <= nxu | assigning_on (a, ext[b OF old[a]]) AND slot_for (ext[b OF old[a]]) > 0 | FALSE)
+                                    | FALSE) | FALSE);
+            INT base = no;
+            FOR i FROM f TO l DO
+              Instr in = old[i]; INT op = op OF in; INT a = a OF in;
+              IF op = io_loc AND slot_of[i] > 0 THEN SKIP
+              ELIF op = io_deref AND slot_for (a) > 0 THEN nmap[i] := append ((io_ld, mode OF in, 0, slot_for (a), 0, node OF in))
+              ELIF op = io_assign AND slot_for (a) > 0 THEN nmap[i] := append ((io_st, 0, 0, slot_for (a), b OF in, node OF in))
+              ELIF op = io_void AND (slot_for (a) > 0 OR voids_replaced (a)) THEN SKIP
+              ELIF op = io_hole AND (b OF in >= 1 AND b OF in <= nxu | slot_for (ext[b OF in]) > 0 AND assigning_on (i, ext[b OF in]) | FALSE) THEN
+                INT g = ext[b OF in]; INT s = slot_for (g); INT rm = referent (mode OF old[g]);
+                INT ld = append ((io_ld, rm, 0, s, 0, node OF in));
+                INT lst = push_ext (ni + ld); VOID (push_ext (ext[b OF in + 1]));
+                INT h = append ((io_hole, rm, plain_of[a], lst, 2, node OF in));
+                nmap[i] := append ((io_st, 0, 0, s, ni + h, node OF in))
+              ELSE nmap[i] := append (copy_instr_from (in, same, same_label, ext_at, push_ext))
+              FI
+            OD;
+            rout[r] := (kind OF rt, sym OF rt, node OF rt, base + 1, no - base, nparams OF rt, ns, mode OF rt, parent OF rt)
+          OD;
+          PROC renumber = (INT v) INT: (v >= 1 AND v <= ni | nmap[v] |: v > ni | v - ni | v);
+          FOR k TO no DO remap_operands (out[k], ext, renumber) OD;
+          (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u)
+    END;
+
   # the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;
     the budget is judged on bodies the passes have already reduced), then the passes over the result #
   PUB PROC optimise = (IrUnit u0, ModeTable t, [] STRING symbols, INT level, INT inline_budget, INT inline_depth, INT inline_growth) IrUnit:
     IF level <= 0 THEN u0
-    ELIF inline_budget <= 0 THEN rewrite_unit (u0, t, symbols)
-    ELSE IrUnit u1 = rewrite_unit (u0, t, symbols);
+    ELIF inline_budget <= 0 THEN rewrite_unit (replace_locals (rewrite_unit (u0, t, symbols), t, symbols), t, symbols)
+    ELSE IrUnit u1 = replace_locals (rewrite_unit (u0, t, symbols), t, symbols);
          IrUnit u2 = inline_calls (u1, t, inline_budget, inline_depth, inline_growth);
          rewrite_unit (u2, t, symbols)
     FI;

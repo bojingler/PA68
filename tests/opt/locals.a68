@@ -1,0 +1,26 @@
+COMMENT the scalar replacement of local generators (plan/x_design.md, X8 second part, step 1b): a local whose name stays
+  private becomes a frame slot; one that is captured, sliced, passed as a name or whose assignation yields a value keeps
+  its generator.  The outputs are the same either way; the .ir golden shows which is which. COMMENT
+BEGIN
+  INT n := 0;                                   { private: assigned, read, stepped by +:= }
+  FOR i TO 10 DO n +:= i OD;
+  STRING s := "";                               { private flexible row: assigned whole, never sliced }
+  FOR i TO 3 DO s +:= "ab" OD;
+  INT m := 5;                                   { captured by a nested routine: stays a generator }
+  PROC bump = VOID: m +:= 1;
+  bump; bump;
+  INT k := 1;                                   { its name is passed on: stays a generator }
+  PROC twice = (REF INT x) VOID: x := 2 * x;
+  twice (k); twice (k);
+  INT a := 0, b := 0;                           { an assignation that yields the name: stays a generator }
+  a := b := 7;
+  STRING t := "xyz";                            { sliced through the name: stays a generator }
+  t[2] := "Y";
+  REAL r := 1.5;                                { a real, private }
+  TO 4 DO r *:= 2.0 OD;
+  BOOL flag := FALSE;                           { a boolean, private }
+  FOR i TO 5 DO IF i = 3 THEN flag := TRUE FI OD;
+  INT acc := 0;                                 { private, the only use inside a loop body }
+  FOR i TO 4 DO INT local := i * i; acc +:= local OD;
+  print ((n, s, m, k, a, b, t, r, flag, acc, new_line))
+END
