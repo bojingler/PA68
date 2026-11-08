@@ -387,10 +387,16 @@ static pa_char pa_h_putchar(pa_char c) { return pa_h_fputc(1, c); }
 static void pa_h_posix_exit(pa_int code) { pa68_sys_flush(1); pa68_sys_exit((int32_t)code); }
 static void pa_stop(void) { longjmp(pa_stop_jb, 1); }
 
-/* ---- semaphores (RR 10.2.4); stage 0 runs one task: a DOWN that would halt is a deadlock ---- */
+/* ---- semaphores (RR 10.2.4) and parallel clauses (spec 4.2, 4.3): the constituents of a PAR clause are fibers of the
+        main thread (rt/c/pa68par.c, R1), switched at a DOWN that would halt; a DOWN nothing can raise is the deadlock failure ---- */
+extern void pa_x_sema_wait(pa_int *cell, int64_t node);   /* DOWN: halts the running fiber while the level is 0, then decrements */
+extern void pa_x_sema_signal(pa_int *cell);                /* UP: increments and wakes the fibers halted on the semaphore */
+extern void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, int64_t node);   /* the clause: n constituents run as fibers, in index order at blocking points */
+extern void pa_x_jump(void *jb, void *frame, int label);   /* a jump to a label of the routine owning frame: terminates the constituents it leaves (RR 5.4.4), then longjmp */
+extern int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top);   /* the kth suspended fiber's frame chain and data stack for the collector; 0 beyond */
 static pa_ref pa_sema_level(pa_int n) { pa_int *cell = (pa_int *)pa_heap_raw(sizeof(pa_int)); *cell = n; pa_ref r; r.p = cell; r.env = 0; return r; }
-static void pa_sema_up(pa_ref f, int64_t node) { pa_check_nil(f, node, "UP of NIL"); (*(pa_int *)f.p)++; }
-static void pa_sema_down(pa_ref f, int64_t node) { pa_check_nil(f, node, "DOWN of NIL"); if (*(pa_int *)f.p > 0) (*(pa_int *)f.p)--; else pa_fail("deadlock", node, "every constituent of the parallel clause is halted at DOWN"); }
+static void pa_sema_up(pa_ref f, int64_t node) { pa_check_nil(f, node, "UP of NIL"); pa_x_sema_signal((pa_int *)f.p); }
+static void pa_sema_down(pa_ref f, int64_t node) { pa_check_nil(f, node, "DOWN of NIL"); pa_x_sema_wait((pa_int *)f.p, node); }
 
 /* ---- futures: the C backend's spellings (the native backend calls pa_n_new_fut and pa_x_await_run) ---- */
 static pa_fut *pa_new_fut(void (*run)(pa_fut *), pa_frame *env, void *args, int64_t scope, int64_t node) { return pa_x_async(run, env, args, scope, node); }

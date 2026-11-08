@@ -63,6 +63,7 @@ static int cancelling = 0;         /* groups whose outcome is fixed with childre
 extern int32_t pa68_gc_due(void);  /* a collection is due by the allowance (rt/sys/src/gc.rs) */
 static pa_task main_task;                                  /* the user task's record: the root of every dynamic chain */
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
+void pa_x_fiber_mark(void);
 
 static void lock(void) { pthread_mutex_lock(&mu); }
 static void unlock(void) { pthread_mutex_unlock(&mu); }
@@ -102,6 +103,7 @@ void pa_x_pool_mark(void) {
   if (threads_started) for (int w = 0; w < nworkers; w++) if (w != pa_worker) for (pa_task *t = roots[w].task; t; t = t->below) pa68_gc_mark_words(&t, sizeof t);
   for (pa_task *t = qhead; t; t = t->next) pa68_gc_mark_words(&t, sizeof t);
   unlock();
+  pa_x_fiber_mark();
 }
 /* a collection is due (pa_gc_pending): yields 1 to the worker that collects, once every other worker is parked or stopped;
    a worker arriving while another collects publishes its roots, stops until the end and yields 0 */
@@ -394,4 +396,181 @@ void pa_x_await(pa_fut *f, int64_t node) {
     }
     unlock();
   }
+}
+
+/* ======== Report parallel clauses (RR 3.3, 10.2.4; spec 4.2, 4.3), R1 ========
+   The constituents of a PAR clause are fibers of the main thread: each has a machine stack and a data stack region of
+   its own, and the running one's state is the thread's (PA_TLS).  Switching is cooperative, at the blocking points
+   only: a DOWN that would halt, the end of a constituent, the start of a clause.  Constituents are tried in index
+   order, each running until it halts or ends, as the reference interpreter does, so the three engines agree on the
+   outcome of racing constituents.  An UP makes the fibers halted on its semaphore runnable again; when no fiber can
+   run the program fails with class deadlock, naming the halted DOWNs (4.3).  A jump out of a constituent
+   (pa_x_jump) terminates the fibers the jump leaves and resumes the fiber owning the target frame. */
+#include <sys/mman.h>
+enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3 };
+typedef struct pa_par pa_par;
+typedef struct pa_fiber {
+  void *sp;                              /* the saved stack pointer; the callee-saved registers lie above it */
+  char *stack; size_t stack_size;        /* the machine stack, NULL for the root fiber (the thread's own) */
+  char *ds_base, *ds_top, *ds_limit;     /* its data stack region, as saved when suspended */
+  void *frame_top;                       /* its collector chain when suspended */
+  char *path;                            /* its logical task path */
+  int state, index;
+  pa_int *sema; int64_t sema_node;       /* halted: the semaphore's cell and the position of the DOWN */
+  pa_par *clause;                        /* the clause it is a constituent of, NULL for the root */
+  pa_par *waiting;                       /* the clause it is waiting for, while it has one running */
+  void (*routine)(pa_frame *); pa_frame *link;
+  struct pa_fiber *next;                 /* every live fiber, in creation order */
+} pa_fiber;
+struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
+
+#define FIBER_STACK ((size_t)256 << 20)        /* lazily committed */
+#define FIBER_DS ((size_t)256 << 20)
+static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
+static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
+static pa_fiber *reap_list = NULL;             /* fibers that ended: their stacks are unmapped once nothing runs on them */
+static int nfibers = 1;
+
+extern void pa_fiber_switch(void **save_sp, void *load_sp);
+extern void pa_fiber_trampoline(void);
+__asm__(
+  ".text\n.globl pa_fiber_switch\n.type pa_fiber_switch, @function\n"
+  "pa_fiber_switch:\n"
+  "        pushq %rbp\n        pushq %rbx\n        pushq %r12\n        pushq %r13\n        pushq %r14\n        pushq %r15\n"
+  "        movq %rsp, (%rdi)\n"
+  "        movq %rsi, %rsp\n"
+  "        popq %r15\n        popq %r14\n        popq %r13\n        popq %r12\n        popq %rbx\n        popq %rbp\n"
+  "        ret\n"
+  ".size pa_fiber_switch, .-pa_fiber_switch\n"
+  ".globl pa_fiber_trampoline\n.type pa_fiber_trampoline, @function\n"
+  "pa_fiber_trampoline:\n"                 /* the first switch into a new fiber returns here with its record in r12 */
+  "        movq %r12, %rdi\n"
+  "        call pa_fiber_main\n"
+  "        ud2\n"
+  ".size pa_fiber_trampoline, .-pa_fiber_trampoline\n"
+  ".section .note.GNU-stack,\"\",@progbits\n.text\n");
+
+static void *map_region(size_t n) {
+  void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  if (p == MAP_FAILED) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: no memory for a parallel constituent\n"); pa68_sys_exit(71); }
+  return p;
+}
+static void save_context(pa_fiber *f) { f->ds_base = pa_ds_base; f->ds_top = pa_ds_top; f->ds_limit = pa_ds_limit; f->frame_top = pa_gc_frame_top; }
+static void load_context(const pa_fiber *f) { pa_ds_base = f->ds_base; pa_ds_top = f->ds_top; pa_ds_limit = f->ds_limit; pa_gc_frame_top = f->frame_top; set_path(f->path); }
+static void reap(void) {   /* the stacks of ended fibers; never the one this call runs on */
+  while (reap_list && reap_list != cur_fiber) {
+    pa_fiber *f = reap_list; reap_list = f->next;
+    if (f->stack) munmap(f->stack, f->stack_size);
+    if (f->ds_base) munmap(f->ds_base, FIBER_DS);
+    free(f->path); free(f);
+  }
+}
+static void unlink_fiber(pa_fiber *f) {
+  pa_fiber **p = &all_fibers; while (*p && *p != f) p = &(*p)->next;
+  if (*p) { *p = f->next; nfibers--; }
+}
+static void switch_to(pa_fiber *f) {   /* the running fiber suspends, f resumes (or starts) */
+  pa_fiber *me = cur_fiber;
+  save_context(me); cur_fiber = f; load_context(f);
+  pa_fiber_switch(&me->sp, f->sp);
+  reap();   /* back on this fiber: whoever ended since can go */
+}
+/* the next runnable fiber from start on, in creation order and cyclically; NULL when every fiber is halted or waiting */
+static pa_fiber *pick(pa_fiber *start) {
+  pa_fiber *f = start ? start : all_fibers;
+  for (int i = 0; i < nfibers && f; i++) { if (f->state == FB_RUNNABLE) return f; f = f->next ? f->next : all_fibers; }
+  return NULL;
+}
+static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creation order (4.3) */
+  char msg[4096]; msg[0] = 0; pa_append_cstr(msg, sizeof msg, "every constituent of the parallel clause is halted at DOWN (");
+  int first = 1; int64_t node = 0;
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_BLOCKED) {
+    if (!first) pa_append_cstr(msg, sizeof msg, ", "); first = 0;
+    pa_append_cstr(msg, sizeof msg, f->path); pa_append_cstr(msg, sizeof msg, " at "); pa_append_cstr(msg, sizeof msg, pa_pos(f->sema_node));
+    if (f->clause && node == 0) { node = f->clause->node; set_path(f->clause->parent->path); }
+  }
+  pa_append_cstr(msg, sizeof msg, ")");
+  pa_fail("deadlock", node, msg);
+}
+static void schedule_from(pa_fiber *start) {   /* the running fiber has halted, ended or started a clause: run another */
+  pa_fiber *f = pick(start);
+  if (!f) deadlock();
+  if (f != cur_fiber) switch_to(f);
+}
+static void schedule(void) { schedule_from(cur_fiber->next ? cur_fiber->next : all_fibers); }
+void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then the clause's bookkeeping; never returns */
+  f->routine(f->link);
+  f->state = FB_DONE;
+  pa_par *c = f->clause;
+  if (++c->done == c->n) { c->parent->state = FB_RUNNABLE; c->parent->waiting = NULL; }
+  pa_fiber *after = f->next;
+  unlink_fiber(f); f->next = reap_list; reap_list = f;
+  schedule_from(after ? after : all_fibers);
+  __builtin_unreachable();
+}
+static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa_frame *link) {
+  pa_fiber *f = (pa_fiber *)calloc(1, sizeof *f);
+  f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE;
+  f->stack_size = FIBER_STACK; f->stack = (char *)map_region(FIBER_STACK);
+  f->ds_base = (char *)map_region(FIBER_DS); f->ds_top = f->ds_base; f->ds_limit = f->ds_base + FIBER_DS;
+  char seg[64]; seg[0] = 0; pa_append_cstr(seg, sizeof seg, "["); pa_append_int(seg, sizeof seg, index); pa_append_cstr(seg, sizeof seg, "]");
+  char head[600]; head[0] = 0; pa_append_cstr(head, sizeof head, "/PAR@"); pa_append_cstr(head, sizeof head, pa_pos(c->node));
+  size_t a = strlen(cur_fiber->path), b = strlen(head), d = strlen(seg);
+  f->path = (char *)malloc(a + b + d + 1); memcpy(f->path, cur_fiber->path, a); memcpy(f->path + a, head, b); memcpy(f->path + a + b, seg, d + 1);
+  /* the initial stack: six callee-saved registers (r12 the record) and the trampoline as the return address */
+  void **top = (void **)(f->stack + FIBER_STACK);
+  top[-1] = (void *)pa_fiber_trampoline; top[-2] = NULL; top[-3] = NULL; top[-4] = (void *)f; top[-5] = NULL; top[-6] = NULL; top[-7] = NULL;
+  f->sp = (void *)(top - 7);
+  /* into the list after the running fiber's predecessors: creation order */
+  pa_fiber **p = &all_fibers; while (*p) p = &(*p)->next; *p = f; nfibers++;
+  return f;
+}
+void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, int64_t node) {
+  pa_par *c = (pa_par *)calloc(1, sizeof *c); c->n = n; c->node = node; c->parent = cur_fiber; c->children = (pa_fiber **)calloc((size_t)n, sizeof *c->children);
+  for (int64_t i = 0; i < n; i++) c->children[i] = new_fiber(c, (int)i + 1, routines[i], link);
+  cur_fiber->state = FB_WAITING; cur_fiber->waiting = c;
+  schedule();   /* returns once every constituent has ended */
+  free(c->children); free(c);
+}
+void pa_x_sema_wait(pa_int *cell, int64_t node) {
+  while (*cell <= 0) {
+    if (nfibers == 1) { pa_fail("deadlock", node, "the user task is halted at DOWN"); }
+    cur_fiber->state = FB_BLOCKED; cur_fiber->sema = cell; cur_fiber->sema_node = node;
+    schedule();
+  }
+  (*cell)--;
+}
+void pa_x_sema_signal(pa_int *cell) {
+  (*cell)++;
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_BLOCKED && f->sema == cell) { f->state = FB_RUNNABLE; f->sema = NULL; }
+}
+/* the fiber whose machine stack holds frame: the root for a frame outside every fiber stack (the thread's stack, a module frame) */
+static pa_fiber *owner_of(const void *frame) {
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->stack && (const char *)frame >= f->stack && (const char *)frame < f->stack + f->stack_size) return f;
+  return &root_fiber;
+}
+static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc) {   /* f is a constituent below anc */
+  for (const pa_par *c = f->clause; c; c = c->parent->clause) if (c->parent == anc) return 1;
+  return 0;
+}
+void pa_x_jump(void *jb, void *frame, int label) {
+  pa_fiber *target = owner_of(frame);
+  if (target != cur_fiber) {
+    /* the constituents the jump leaves end here: every fiber below the target (RR 2.1.4.3, 5.4.4) */
+    for (pa_fiber *f = all_fibers, *nx; f; f = nx) {
+      nx = f->next;
+      if (descends_from_fiber(f, target)) { unlink_fiber(f); f->state = FB_DONE; f->next = reap_list; reap_list = f; }
+    }
+    if (target->waiting) { free(target->waiting->children); free(target->waiting); target->waiting = NULL; }
+    target->state = FB_RUNNABLE;
+    save_context(cur_fiber); cur_fiber = target; load_context(target);
+    /* this fiber's stack stays mapped until another switch reaps it; the target's data stack top is set by the label */
+  }
+  longjmp(*(jmp_buf *)jb, label);
+}
+void pa_x_fiber_mark(void) { for (pa_fiber *f = all_fibers; f; f = f->next) if (f->sema) pa68_gc_mark_words(&f->sema, sizeof f->sema); }   /* the semaphores halted fibers wait on */
+/* the suspended fibers' roots for the collector: the kth one, 0 beyond */
+int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top) {
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber) { if (k-- == 0) { *frame_top = f->frame_top; *ds_base = f->ds_base; *ds_top = f->ds_top; return 1; } }
+  return 0;
 }

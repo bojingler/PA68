@@ -1,0 +1,7 @@
+COMMENT litmus L1 of spec 4.4.6, the store buffer: constituents run in index order at blocking points on every engine,
+  so the outcome is (0, 1), one of the SC-IA outcomes; (0, 0) would not be a Report outcome COMMENT
+BEGIN
+  INT x := 0, y := 0, r1 := -1, r2 := -1;
+  PAR ((x := 1; r1 := y), (y := 1; r2 := x));
+  print ((r1, r2, newline))
+END

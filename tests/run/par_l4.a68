@@ -1,0 +1,5 @@
+COMMENT litmus L4 of spec 4.4.6: every constituent halted at DOWN is the deadlock failure, naming the halted tasks COMMENT
+BEGIN
+  SEMA s = LEVEL 0;
+  PAR (DOWN s, DOWN s)
+END

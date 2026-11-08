@@ -1,0 +1,8 @@
+COMMENT litmus L2 of spec 4.4.6, message passing with a semaphore, in both orders: the constituent halted at DOWN
+  resumes when its sibling raises the semaphore; the compiled engines switch fibers at the halt COMMENT
+BEGIN
+  SEMA ready = LEVEL 0; INT data := 0;
+  PAR ((data := 42; UP ready), (DOWN ready; print ((data, newline))));
+  SEMA again = LEVEL 0; INT more := 0;
+  PAR ((DOWN again; print ((more, newline))), (more := 43; UP again))
+END

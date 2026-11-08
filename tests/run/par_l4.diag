@@ -1,0 +1,1 @@
+par_l4.a68:4:8: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@par_l4.a68:4:8[1] at par_l4.a68:4:8, main/PAR@par_l4.a68:4:8[2] at par_l4.a68:4:16) in task main

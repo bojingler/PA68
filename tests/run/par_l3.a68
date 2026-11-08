@@ -1,0 +1,6 @@
+COMMENT litmus L3 of spec 4.4.6, racing stowed assignments: constituents in index order give (2, 2) on every engine COMMENT
+BEGIN
+  MODE Pt = STRUCT (INT x, y); Pt p := (0, 0);
+  PAR (p := (1, 1), p := (2, 2));
+  print ((x OF p, y OF p, newline))
+END

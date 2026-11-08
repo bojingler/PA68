@@ -1271,7 +1271,7 @@ DEF
           put ("  switch (" + reg (a) + ") {");
           FOR j TO c DO put (" case " + w (j) + ": goto L" + w (extra[b + j - 1]) + ";") OD;
           line (" default: break; }")
-        ELIF op = io_jump THEN line ("  longjmp(" + frame_expr (r, a) + "->jb, " + w (b) + ");")
+        ELIF op = io_jump THEN line ("  pa_x_jump(&" + frame_expr (r, a) + "->jb, " + frame_expr (r, a) + ", " + w (b) + ");")   # through the runtime: a jump out of a parallel constituent ends its siblings (R1) #
         ELIF op = io_stop THEN line ("  pa_stop();")
         ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN
           STRING d = row_operand (a, nd); STRING dim = (b = 0 | "1" | reg (b)); INT am = mode OF instrs[a]; INT rm = (kd (am) = mk_ref | referent (am) | am);
@@ -1320,8 +1320,9 @@ DEF
           line ("  pa_check_nil(" + reg (a) + ", " + nd + ", " + q ("SNAPSHOT of NIL") + ");");
           STRING v = "*(" + rtype (i) + " *)" + reg (a) + ".p";
           def (i, (flat (m) | v | "copy_" + w (cm (m)) + "(" + v + ")"))
-        ELIF op = io_par THEN
-          FOR j TO b DO INT rr = extra[a + j - 1]; line ("  " + task_run ("PAR", nd, w (j), rr, rname (rr) + "((pa_frame *)fp)") + ";") OD
+        ELIF op = io_par THEN   # the constituents as fibers of the runtime (rt/c/pa68par.c, R1) #
+          put ("  { static void (*const par" + w (i) + "[])(pa_frame *) = {"); FOR j TO b DO put ((j > 1 | ", " | " ") + rname (extra[a + j - 1])) OD; line (" };");
+          line ("    pa_x_par(" + w (b) + ", par" + w (i) + ", (pa_frame *)fp, " + nd + "); }")
         ELIF op = io_assert THEN line ("  if (!" + reg (a) + ") pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + ");")
         ELIF op = io_fail THEN line ("  pa_fail(" + q ("implementation") + ", " + nd + ", " + q ("fail") + ");")
         ELIF op = io_enter THEN

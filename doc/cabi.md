@@ -179,8 +179,13 @@ arguments and calls it:
   a completed future, runs a pending one in the awaiting worker, waits for one running elsewhere, and
   raises a failed one's outcome with the await position appended as a note (5.11.3). A future that
   awaits itself through this worker's running tasks is the `deadlock` failure.
-- Report `PAR`: the constituents in order, inline, around `pa_task_push`/`pa_task_pop`; a `DOWN` that
-  would halt is a deadlock failure (one logical task; fibers come with R1).
+- Report `PAR`: `pa_x_par(n, routines, frame, node)` runs the constituents as fibers of the main thread
+  (`plan/r1_design.md`): each has its own machine and data stack, switching happens only at a `DOWN` that
+  would halt (`pa_x_sema_wait`), at the end of a constituent and at the start of a clause, in creation order;
+  `UP` (`pa_x_sema_signal`) makes the halted fibers runnable. No runnable fiber is the `deadlock` failure,
+  naming every halted `DOWN`. Jumps are emitted as `pa_x_jump(jb, frame, label)`: a jump out of a constituent
+  ends the fibers it leaves and resumes the fiber owning the target frame before the `longjmp`. Suspended
+  fibers are collector roots (`pa_x_fiber_roots`).
 
 The logical task path (`main/DPAR@pos[i]/DPAR FOR@pos[k]/ASYNC@pos`, spec 8.8) names a DPAR child by the
 unit's position, a DPAR FOR child by the loop's position and iteration ordinal, and a future by its

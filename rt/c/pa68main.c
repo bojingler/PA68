@@ -38,6 +38,10 @@ void pa_x_collect(void) {
     for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
     if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
   }
+  for (int k = 0; pa_x_fiber_roots(k, &ft, &db, &dt); k++) {   /* the suspended constituents of parallel clauses (R1) */
+    for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+    if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
+  }
   for (int64_t k = 0; k < pa_native_global_count; k++) pa_scan_frame((const char *)pa_native_globals[2 * k], (const pa_map *)pa_native_globals[2 * k + 1]);
   pa68_gc_end();
   pa_x_resume_world();

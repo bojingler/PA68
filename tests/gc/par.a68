@@ -1,0 +1,10 @@
+COMMENT the collector with parallel constituents (R1): fibers allocating on their own data stacks and the heap while
+  halted siblings keep their frames; collections under PA68_GC=stress see every fiber's roots COMMENT
+BEGIN
+  PROC churn = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO STRING s = whole (i, 0) + "z"; sum +:= UPB s OD; sum END;
+  SEMA ping = LEVEL 1, pong = LEVEL 0; INT total := 0;
+  [1 : 50] INT keep; FOR i TO 50 DO keep[i] := i OD;
+  PAR ((FOR i TO 8 DO DOWN ping; [1 : 40] INT local; FOR j TO 40 DO local[j] := j + i OD; total +:= churn (300) + local[40]; UP pong OD),
+       (FOR i TO 8 DO DOWN pong; STRING s := ""; FOR j TO 30 DO s +:= whole (j, 0) OD; total +:= UPB s; UP ping OD));
+  print ((total, keep[50], newline))
+END

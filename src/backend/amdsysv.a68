@@ -1308,8 +1308,8 @@ DEF
             ELIF op = io_stop THEN line ("        call pa_x_stop")
             ELIF op = io_assert THEN line ("        cmpb $0, " + val (a)); STRING ok = const_label; line ("        jne " + ok); fail_call ("assertion", i, "assertion failed"); line (ok + ":")
             ELIF op = io_fail THEN fail_call ("implementation", i, "fail")
-            ELIF op = io_jump THEN
-              load_frame (a, "%rdi"); INT tr = up_routine (r, a); line ("        addq $" + w (jb_off[tr]) + ", %rdi"); line ("        movl $" + w (b) + ", %esi"); line ("        call longjmp")
+            ELIF op = io_jump THEN   { through the runtime: a jump out of a parallel constituent ends its siblings (R1) }
+              load_frame (a, "%rsi"); INT tr = up_routine (r, a); line ("        leaq " + w (jb_off[tr]) + "(%rsi), %rdi"); line ("        movl $" + w (b) + ", %edx"); line ("        call pa_x_jump")
             ELIF op = io_check_yield OR op = io_check_scope THEN
               scope_into (a, "%rdi");
               IF op = io_check_scope THEN line ("        pushq %rdi"); line ("        pushq %rdi"); scope_into (b, "%rsi"); line ("        popq %rdi"); line ("        popq %rdi"); line ("        movq " + nd_of (i) + ", %rdx"); line ("        call pa_x_check_scope")
@@ -1547,8 +1547,10 @@ DEF
               IF value_off[i] > 0 AND NOT is_void (rm) THEN lea_val (i, "%r9") ELSE line ("        xorl %r9d, %r9d") FI;
               line ("        subq $16, %rsp"); line ("        movq " + nd_of (i) + ", (%rsp)"); line ("        call pa_x_spawn"); line ("        addq $16, %rsp");   { the seventh argument, the unit's node, on the stack }
               emit_thunk (i, a, args, aoff, total, FALSE, rm, FALSE)
-            ELIF op = io_par THEN
-              FOR j TO b DO INT rr = extra[a + j - 1]; [1 : 0] INT none; task_push ("PAR", i, j, t1); emit_call (rname (rr), TRUE, "%r12", none, none, 0, i); task_pop (t1) OD
+            ELIF op = io_par THEN   { the constituents as fibers of the runtime (rt/c/pa68par.c, R1): their addresses in a heap table }
+              line ("        movq $" + w (8 * b) + ", %rdi"); line ("        call pa_x_heap_raw"); line ("        movq %rax, 0" + t1);
+              FOR j TO b DO line ("        leaq " + rname (extra[a + j - 1]) + "(%rip), %rax"); line ("        movq 0" + t1 + ", %rsi"); line ("        movq %rax, " + w (8 * (j - 1)) + "(%rsi)") OD;
+              line ("        movq $" + w (b) + ", %rdi"); line ("        movq 0" + t1 + ", %rsi"); line ("        movq %r12, %rdx"); line ("        movq " + nd_of (i) + ", %rcx"); line ("        call pa_x_par")
             ELIF op = io_dpar THEN   { the join of the group (rt/c/pa68par.c), then the results of the units: a structure or a row }
               line ("        movq " + w (temp_off[r] + 96) + "(%r12), %rdi"); line ("        call pa_x_group_join");
               IF is_void (m) THEN SKIP
