@@ -11,7 +11,7 @@ DEF
   # ---- the operand shape of every operation: which fields and extra entries name values ---- #
   INT sh_none = 0, sh_a = 1, sh_c = 2, sh_ab = 3, sh_list_ab = 4, sh_a_list_bc = 5, sh_list_bc = 6, sh_slice = 7, sh_a_opt_b = 8, sh_abc = 9;
   # (a routine, not a module-level row: ga68 drops the descriptor of such a row when another module's call reaches it) #
-  PROC shape_of = (INT op) INT:
+  PURE PROC shape_of = (INT op) INT:
     CASE op + 1 IN
       sh_none, sh_none, sh_none, sh_none, sh_none,                   # nop const nil skip ld #
       sh_c, sh_list_ab, sh_list_ab,                                  # st loc heap #
@@ -27,7 +27,7 @@ DEF
     ESAC;
 
   # f applied to every operand of the instruction that names a value (0 never does); extra entries in place #
-  PUB PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
+  PUB PURE PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
     BEGIN PROC fa = VOID: IF a OF in /= 0 THEN a OF in := f (a OF in) FI;
           PROC fb = VOID: IF b OF in /= 0 THEN b OF in := f (b OF in) FI;
           PROC fc = VOID: IF c OF in /= 0 THEN c OF in := f (c OF in) FI;
@@ -44,31 +44,31 @@ DEF
           ESAC
     END;
 
-  PROC ends_block = (INT op) BOOL:
+  PURE PROC ends_block = (INT op) BOOL:
     op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
   # the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it
     (labels restore the depth, which is recomputed) #
-  PROC observes_environ = (INT op) BOOL:
+  PURE PROC observes_environ = (INT op) BOOL:
     op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par;
   # holes that neither fail nor change anything: comparisons and boolean connectives of every mode #
-  PROC pure_hole = (STRING name) BOOL:
+  PURE PROC pure_hole = (STRING name) BOOL:
     BEGIN INT sp := LWB name - 1;
           FOR q FROM LWB name TO UPB name DO IF name[q] = " " THEN sp := q FI OD;
           STRING tail = name[sp + 1 : UPB name];
           tail = "eq" OR tail = "ne" OR tail = "lt" OR tail = "le" OR tail = "gt" OR tail = "ge" OR tail = "and" OR tail = "or" OR tail = "not"
     END;
   # the operations whose value, when unused, may be deleted: they neither fail nor change anything #
-  PROC pure_op = (INT op) BOOL:
+  PURE PROC pure_op = (INT op) BOOL:
     op = io_const OR op = io_nil OR op = io_skip OR op = io_ld OR op = io_closure OR op = io_widen OR op = io_unite OR op = io_rowed
     OR op = io_relax OR op = io_identity OR op = io_display OR op = io_splice OR op = io_loop_test OR op = io_loop_more
     OR op = io_loop_step OR op = io_conforms OR op = io_unwrap;
 
   # ---- the copy of an instruction into another row (X9): value operands through g, its lists copied from src into the
          destination through push (which yields the index of the entry it appended), the labels of a brcase through labg ---- #
-  PROC copy_instr_from = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg, REF [] INT src, PROC (INT) INT push) Instr:
+  PURE PROC copy_instr_from = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg, PROC (INT) INT src, PROC (INT) INT push) Instr:
     BEGIN Instr ck := ck0; INT cop = op OF ck; INT sh = shape_of (cop);
           PROC copy_list = (INT f, INT n) INT:
-            BEGIN INT nf := 0; FOR q FROM f TO f + n - 1 DO INT k = push ((src[q] /= 0 | g (src[q]) | 0)); (nf = 0 | nf := k) OD; nf END;
+            BEGIN INT nf := 0; FOR q FROM f TO f + n - 1 DO INT k = push ((src (q) /= 0 | g (src (q)) | 0)); (nf = 0 | nf := k) OD; nf END;
           IF sh = sh_list_ab THEN a OF ck := copy_list (a OF ck, b OF ck)
           ELIF sh = sh_a_list_bc THEN a OF ck := g (a OF ck); b OF ck := copy_list (b OF ck, c OF ck)
           ELIF sh = sh_list_bc THEN b OF ck := copy_list (b OF ck, c OF ck)
@@ -76,21 +76,22 @@ DEF
             a OF ck := g (a OF ck);
             INT nf := 0; INT q := b OF ck; INT stop = b OF ck + c OF ck;
             WHILE q < stop DO
-              IF src[q] = 1 THEN INT k = push (1); (nf = 0 | nf := k); VOID (push (g (src[q + 1]))); q +:= 2
-              ELSE INT k = push (src[q]); (nf = 0 | nf := k); FOR j FROM 1 TO 3 DO VOID (push ((src[q + j] /= 0 | g (src[q + j]) | 0))) OD; q +:= 4 FI
+              IF src (q) = 1 THEN INT k = push (1); (nf = 0 | nf := k); VOID (push (g (src (q + 1)))); q +:= 2
+              ELSE INT k = push (src (q)); (nf = 0 | nf := k); FOR j FROM 1 TO 3 DO VOID (push ((src (q + j) /= 0 | g (src (q + j)) | 0))) OD; q +:= 4 FI
             OD;
             b OF ck := nf
           ELSE REF [] INT none = HEAP [1 : 1] INT; remap_operands (ck, none, g)   # these shapes have no lists: fields only #
           FI;
-          IF cop = io_brcase THEN INT nf := 0; FOR q FROM b OF ck TO b OF ck + c OF ck - 1 DO INT k = push (labg (src[q])); (nf = 0 | nf := k) OD; b OF ck := nf FI;
+          IF cop = io_brcase THEN INT nf := 0; FOR q FROM b OF ck TO b OF ck + c OF ck - 1 DO INT k = push (labg (src (q))); (nf = 0 | nf := k) OD; b OF ck := nf FI;
           # a PAR clause lists routines, not instructions: the list moves with the code, its entries unchanged (a stale
             index into the old extra row called the wrong routines, mcts null05 under --opt, 2026-11-08) #
-          IF cop = io_par THEN INT nf := 0; FOR q FROM a OF ck TO a OF ck + b OF ck - 1 DO INT k = push (src[q]); (nf = 0 | nf := k) OD; a OF ck := nf FI;
+          IF cop = io_par THEN INT nf := 0; FOR q FROM a OF ck TO a OF ck + b OF ck - 1 DO INT k = push (src (q)); (nf = 0 | nf := k) OD; a OF ck := nf FI;
           ck
     END;
-  PROC same_label = (INT l) INT: l;
-  # one routine's code in local numbering: operands 1 .. n, lists in its own extra row (X9) #
-  MODE RoutineCode = STRUCT (REF [] Instr instrs, REF [] INT extra, INT n, INT nx, INT nslots);
+  PURE PROC same_label = (INT l) INT: l;
+  # one routine's code in local numbering: operands 1 .. n, lists in its own extra row (X9); a shareable value, the
+    result of a deterministic body #
+  MODE Code = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] INT extra, INT n, INT nx, INT nslots);
 
   # ---- X5: the inliner.  A call of a known small routine is replaced by the routine's instructions: the
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
@@ -139,7 +140,7 @@ DEF
           FOR i TO ni DO IF op OF old[i] = io_label THEN IF a OF old[i] > maxl THEN maxl := a OF old[i] FI FI OD;
           # the copy of an instruction: value operands through g, lists copied to fresh positions (the old row keeps its old
             indices for later copies), the labels of a brcase through labg #
-          PROC copy_instr = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg) Instr: copy_instr_from (ck0, g, labg, ext, push_ext);
+          PROC copy_instr = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg) Instr: copy_instr_from (ck0, g, labg, (INT q) INT: ext[q], push_ext);
           PROC new_label = INT: (maxl +:= 1);
           # the slot a module or routine stores exactly once with a closure of a known routine, never elsewhere #
           [1 : nr + 1] INT slot_base; INT total := 0;
@@ -320,55 +321,63 @@ DEF
       [] Routine routines = routines OF u; INT nr = UPB routines;
       INT ni = UPB instrs OF u; INT nx = UPB extra OF u;
       [] Instr uins = instrs OF u;                               # the unit's rows, read only: every routine works on its own copy #
-      REF [] INT uext = HEAP [1 : nx + 1] INT; FOR q TO nx DO uext[q] := (extra OF u)[q] OD;
-      PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
-
-      # ---- slots written from nested routines are not private to their activation ---- #
-      [1 : nr + 1] INT slot_base; INT total := 0;
-      FOR r TO nr DO slot_base[r] := total; total +:= nslots OF routines[r] OD;
-      REF [] BOOL captured = HEAP [1 : total + 1] BOOL;
-      FOR q TO total + 1 DO captured[q] := FALSE OD;
+      [] INT uext = BEGIN [1 : nx + 1] INT e; FOR q TO nx DO e[q] := (extra OF u)[q] OD; e[nx + 1] := 0; e END;
+      # ---- the mode facts the passes ask: the canonical index and the kind of every mode, as rows ---- #
+      INT nm = nm OF t;
+      [] INT canon_of = BEGIN [0 : nm] INT c; c[0] := 0; FOR m TO nm DO c[m] := canonical (t, m) OD; c END;
+      [] INT kind_of = BEGIN [0 : nm] INT k; k[0] := mk_error; FOR m TO nm DO k[m] := kind_of_mode (t, canon_of[m]) OD; k END;
       PROC owner = (INT r, INT depth) INT:   # the routine whose frame lies depth static links up #
         BEGIN INT q := r; FOR k TO depth DO IF q > 0 THEN q := parent OF routines[q] FI OD; q END;
-      FOR r TO nr DO
-        Routine rt = routines[r];
-        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-          Instr in = uins[i];
-          IF op OF in = io_st AND a OF in > 0 THEN
-            INT o = owner (r, a OF in);
-            IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN captured[slot_base[o] + b OF in] := TRUE FI FI
-          FI
-        OD
-      OD;
-
+      # ---- the first slot of every routine in one numbering of all slots; the entry nr + 1 holds their total ---- #
+      [] INT slot_base = BEGIN [1 : nr + 1] INT s; INT total := 0; FOR r TO nr DO s[r] := total; total +:= nslots OF routines[r] OD; s[nr + 1] := total; s END;
+      INT total = slot_base[nr + 1];
+      # ---- slots written from nested routines are not private to their activation ---- #
+      [] BOOL captured =
+        BEGIN [1 : total + 1] BOOL c; FOR q TO total + 1 DO c[q] := FALSE OD;
+              FOR r TO nr DO
+                Routine rt = routines[r];
+                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                  Instr in = uins[i];
+                  IF op OF in = io_st AND a OF in > 0 THEN
+                    INT o = owner (r, a OF in);
+                    IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN c[slot_base[o] + b OF in] := TRUE FI FI
+                  FI
+                OD
+              OD;
+              c
+        END;
       # ---- slots a nested routine reads: the owner's stores to them stay even when the owner never loads them ---- #
-      REF [] BOOL loaded_outside = HEAP [1 : total + 1] BOOL;
-      FOR q TO total + 1 DO loaded_outside[q] := FALSE OD;
-      FOR r TO nr DO
-        Routine rt = routines[r];
-        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-          Instr in = uins[i];
-          IF op OF in = io_ld AND a OF in > 0 THEN
-            INT o = owner (r, a OF in);
-            IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN loaded_outside[slot_base[o] + b OF in] := TRUE FI FI
-          FI
-        OD
-      OD;
-
+      [] BOOL loaded_outside =
+        BEGIN [1 : total + 1] BOOL l; FOR q TO total + 1 DO l[q] := FALSE OD;
+              FOR r TO nr DO
+                Routine rt = routines[r];
+                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                  Instr in = uins[i];
+                  IF op OF in = io_ld AND a OF in > 0 THEN
+                    INT o = owner (r, a OF in);
+                    IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN l[slot_base[o] + b OF in] := TRUE FI FI
+                  FI
+                OD
+              OD;
+              l
+        END;
       # ---- routines a nonlocal jump enters: their blocks are reached from outside the routine's own flow, and
              the C backend keeps values in C locals across the longjmp, so loads after their labels stay ---- #
-      REF [] BOOL jump_target = HEAP [1 : nr + 1] BOOL;
-      FOR r TO nr + 1 DO jump_target[r] := FALSE OD;
-      FOR r TO nr DO
-        Routine rt = routines[r];
-        FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-          IF op OF uins[i] = io_jump THEN INT o = owner (r, a OF uins[i]); IF o > 0 THEN jump_target[o] := TRUE FI FI
-        OD
-      OD;
-
-      # ---- one routine: its code copied into local numbering with its own extra row, the passes, the compaction (X9) ---- #
-      PROC routine_code = (INT r) RoutineCode:
+      [] BOOL jump_target =
+        BEGIN [1 : nr + 1] BOOL j; FOR r TO nr + 1 DO j[r] := FALSE OD;
+              FOR r TO nr DO
+                Routine rt = routines[r];
+                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                  IF op OF uins[i] = io_jump THEN INT o = owner (r, a OF uins[i]); IF o > 0 THEN j[o] := TRUE FI FI
+                OD
+              OD;
+              j
+        END;
+      # ---- one routine: its code copied into local numbering with its own extra row, the passes, the compaction (X9).
+             A pure routine over the unit's facts: the body of the deterministic map below ---- #
+      PURE PROC routine_code = (INT r) Code:
         BEGIN Routine rt = routines[r]; INT glo = first OF rt; INT n = count OF rt; INT lo = 1; INT hi = n; INT ns = nslots OF rt;
+              PROC kind = (INT m) INT: (m < 1 OR m > nm | mk_error | kind_of[m]);
               INT lcap := 64 + 4 * n; INT lnx := 0; REF [] INT lext := HEAP [1 : lcap] INT;
               PROC lpush = (INT v) INT:
                 BEGIN IF lnx = lcap THEN lcap := 2 * lcap; REF [] INT bigger = HEAP [1 : lcap] INT; FOR q TO lnx DO bigger[q] := lext[q] OD; lext := bigger FI;
@@ -376,11 +385,11 @@ DEF
                 END;
               PROC rebase = (INT v) INT: (v >= glo AND v < glo + n | v - glo + 1 | v);
               REF [] Instr ins = HEAP [1 : (n > 0 | n | 1)] Instr;
-              FOR k TO n DO ins[k] := copy_instr_from (uins[glo + k - 1], rebase, same_label, uext, lpush) OD;
+              FOR k TO n DO ins[k] := copy_instr_from (uins[glo + k - 1], rebase, same_label, (INT q) INT: uext[q], lpush) OD;
               REF [] INT ext = lext;   # no pass appends a list: the row stays where it is #
               PROC nop_at = (INT i) VOID: ins[i] := (io_nop, 0, 0, 0, 0, node OF ins[i]);
               PROC same_mode = (INT i, INT v) BOOL:   # the values of i and v have equivalent modes #
-                (mode OF ins[i] > 0 AND mode OF ins[v] > 0 | canonical (t, mode OF ins[i]) = canonical (t, mode OF ins[v]) | FALSE);
+                (mode OF ins[i] > 0 AND mode OF ins[v] > 0 AND mode OF ins[i] <= nm AND mode OF ins[v] <= nm | canon_of[mode OF ins[i]] = canon_of[mode OF ins[v]] | FALSE);
               REF [] INT repl = HEAP [1 : n + 1] INT; FOR q TO n + 1 DO repl[q] := 0 OD;
               PROC final = (INT v) INT: BEGIN INT x := v; WHILE (x > 0 | repl[x] /= 0 | FALSE) DO x := repl[x] OD; x END;
 
@@ -644,12 +653,12 @@ DEF
               PROC renumber = (INT v) INT: (v >= 1 AND v <= n | nmap[v] | v);
               REF [] Instr out = HEAP [1 : (nn > 0 | nn | 1)] Instr;
               FOR i TO n DO IF nmap[i] /= 0 THEN remap_operands (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
-              (out, lext, nn, lnx, ns)
+              (out, lext[1 : lnx], nn, lnx, ns)
         END;
 
-      # ---- every routine's code (a parallel map once R0 runs: each code depends on the unit's rows alone) ---- #
-      REF [] RoutineCode codes = HEAP [1 : nr] RoutineCode;
-      FOR r TO nr DO codes[r] := routine_code (r) OD;
+      # ---- every routine's code: a deterministic map over the unit's facts (X9 step 4; R0 runs it in parallel, the
+             neutraliser runs it serially under ga68) ---- #
+      [] Code codes = DPAR FOR r TO nr DO routine_code (r) OD;
 
       # ---- the unit assembled from the codes: the ranges in routine order, operands and lists rebased ---- #
       INT ntot := 0; FOR r TO nr DO ntot +:= n OF codes[r] OD;
@@ -661,9 +670,9 @@ DEF
         END;
       REF [] Routine rout = HEAP [1 : nr] Routine; INT pos := 0;
       FOR r TO nr DO
-        RoutineCode cd = codes[r]; INT off = pos; INT cn = n OF cd; Routine rt = routines[r];
+        Code cd = codes[r]; INT off = pos; INT cn = n OF cd; Routine rt = routines[r];
         PROC shift = (INT v) INT: (v >= 1 AND v <= cn | v + off | v);
-        FOR k TO cn DO out[off + k] := copy_instr_from ((instrs OF cd)[k], shift, same_label, extra OF cd, apush) OD;
+        FOR k TO cn DO out[off + k] := copy_instr_from ((instrs OF cd)[k], shift, same_label, (INT q) INT: (extra OF cd)[q], apush) OD;
         rout[r] := (kind OF rt, sym OF rt, node OF rt, off + 1, cn, nparams OF rt, nslots OF cd, mode OF rt, parent OF rt);
         pos +:= cn
       OD;

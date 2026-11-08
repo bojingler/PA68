@@ -99,7 +99,7 @@ DEF
   routine_kind_name[rk_par_unit] := "par-unit"; routine_kind_name[rk_fmt_unit] := "format-unit";
 
   # which operations define a value #
-  PUB PROC defines_value = (INT op) BOOL:
+  PUB PURE PROC defines_value = (INT op) BOOL:
     NOT (op = io_nop OR op = io_st OR op = io_void OR op = io_ret OR op = io_label OR op = io_br OR op = io_brfalse OR op = io_brcase
          OR op = io_jump OR op = io_stop OR op = io_check_scope OR op = io_check_yield OR op = io_par OR op = io_assert OR op = io_fail
          OR op = io_enter OR op = io_leave);

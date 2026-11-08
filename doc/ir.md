@@ -115,5 +115,8 @@ value holds its last elaboration) and keep the verifier's "earlier instruction" 
 `remap_operands` applies a function to every operand of an instruction that names a value, by the
 operand shape of its operation; the native backend uses it for its use counts. The passes work on one
 routine at a time, on a copy of its code in local numbering with its own list row (`copy_instr_from`),
-and the unit is assembled from the codes in routine order: a parallel map once the runtime runs tasks. Design and measurements:
+and the unit is assembled from the codes in routine order. The map is a deterministic loop (`[] Code codes =
+DPAR FOR r TO nr DO routine_code (r) OD`) over a `PURE PROC` whose free dependencies are the unit's rows and the
+mode facts as plain rows (canonical index and kind per mode): the runtime runs its bodies in parallel once it has
+workers, the neutraliser runs it serially under ga68. Design and measurements:
 `plan/x_design.md`, `doc/native.md`.
