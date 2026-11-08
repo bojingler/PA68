@@ -425,6 +425,20 @@ DEF
       FI
     OD;
     { the length of the innermost loop around an instruction (0 outside loops): the body cost a prefetch hint's look-ahead is measured against }
+    { the deepest static bracket depth a branch to the label comes from (step 3): a label reached only from its own depth
+      needs no depth reset; brackets are nested in the instruction order, so the depth of a position is a running count }
+    REF [] INT lab_max_depth_n = HEAP [0 : maxlab] INT; FOR l FROM 0 TO maxlab DO lab_max_depth_n[l] := 0 OD;
+    FOR r TO nr DO
+      INT depth := 0;
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        Instr in = instrs[i]; INT op = op OF in;
+        IF op = io_enter THEN depth +:= 1 ELIF op = io_leave THEN depth -:= 1
+        ELIF op = io_br THEN IF a OF in >= 0 AND a OF in <= maxlab THEN IF depth > lab_max_depth_n[a OF in] THEN lab_max_depth_n[a OF in] := depth FI FI
+        ELIF op = io_brfalse THEN IF b OF in >= 0 AND b OF in <= maxlab THEN IF depth > lab_max_depth_n[b OF in] THEN lab_max_depth_n[b OF in] := depth FI FI
+        ELIF op = io_brcase THEN FOR j TO c OF in DO INT l = extra[b OF in + j - 1]; IF l >= 0 AND l <= maxlab THEN IF depth > lab_max_depth_n[l] THEN lab_max_depth_n[l] := depth FI FI OD
+        FI
+      OD
+    OD;
     REF [] INT lab_pos = HEAP [0 : maxlab] INT; FOR l FROM 0 TO maxlab DO lab_pos[l] := 0 OD;
     FOR i TO ni DO IF op OF instrs[i] = io_label THEN lab_pos[a OF instrs[i]] := i FI OD;
     REF [] INT loop_len_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO loop_len_n[i] := 0 OD;
@@ -636,7 +650,7 @@ DEF
       OD
     OD;
     [] INT block_id = block_id_n; [] BOOL uses_in_block = uses_in_block_n; [] BOOL outside_slot = outside_slot_n;
-    [] INT slot_closure = slot_closure_n, slot_stores = slot_stores_n;
+    [] INT slot_closure = slot_closure_n, slot_stores = slot_stores_n; [] INT lab_max_depth = lab_max_depth_n; [] BOOL lab_jumped = lab_nonlocal;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
     PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
@@ -1261,8 +1275,9 @@ DEF
             ELIF op = io_label THEN
               IF align_power > 0 AND lab_max_src[a] > i THEN line ("        .p2align " + w (align_power) + ",,10") FI;   { a loop head }
               line (label (r, a) + ":");
-              { leave the environs entered since the label's depth; a routine without brackets is always at depth 0 }
-              IF has_enter THEN
+              { leave the environs entered since the label's depth: only where a branch from a deeper bracket or a nonlocal jump
+                arrives; a routine without brackets is always at depth 0 }
+              IF has_enter AND (a >= 0 AND a <= UPB lab_max_depth | lab_max_depth[a] > b OR lab_jumped[a] | TRUE) THEN
                 line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
                 line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
               FI
@@ -1592,12 +1607,14 @@ DEF
             ELIF op = io_hole THEN emit_hole (r, i)
             ELIF op = io_loop_test THEN   { by > 0: a <= to; by < 0: a >= to; else TRUE }
               STRING target = fused_target (r, i); INT byc = const_sign (b);
-              IF a /= incoming THEN line ("        movq " + val (a) + ", %rax") FI;
+              STRING ha = (a /= incoming | home_reg (a) | "");   { a homed control value is compared in its register (step 3) }
+              IF ha = "" AND a /= incoming THEN line ("        movq " + val (a) + ", %rax") FI;
               IF byc /= 0 THEN   { the sign of by is known: one comparison }
-                line ("        cmpq " + val (c) + ", %rax");
+                line ("        cmpq " + val (c) + ", " + (ha /= "" | ha | "%rax"));
                 IF target /= "" THEN line ("        " + (byc > 0 | "jg " | "jl ") + target)
                 ELSE line ("        set" + (byc > 0 | "le" | "ge") + " %al"); line ("        movb %al, " + val (i)) FI
               ELSE
+                IF ha /= "" THEN line ("        movq " + ha + ", %rax") FI;
                 line ("        movq " + val (b) + ", %rcx"); line ("        movq " + val (c) + ", %rdx");
                 line ("        movb $1, %r8b"); line ("        testq %rcx, %rcx"); STRING done = const_label, neg = const_label;
                 line ("        je " + done); line ("        js " + neg); line ("        cmpq %rdx, %rax"); line ("        setle %r8b"); line ("        jmp " + done);
