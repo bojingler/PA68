@@ -254,18 +254,33 @@ DEF
                  ok AND changed
             FI
       END;
+    # (the family of an operator is the same at every application that sees the same candidates: the pairs are compared
+       once per symbol and candidate list, and the verdict is reported at the first application; a large pure text
+       applies the standard operators thousands of times, 2026-11-08) #
+    INT nsyms = UPB symbols;
+    REF [] INT fam_node = HEAP [0 : nsyms] INT; FOR s FROM 0 TO nsyms DO fam_node[s] := 0 OD;
+    PROC same_candidates = (INT n, INT n0) BOOL:   # the applications n and n0 see the same candidate declarations #
+      BEGIN BOOL same := cand_count[n] = cand_count[n0];
+            FOR k FROM 0 TO cand_count[n] - 1 WHILE same DO same := cands[cand_first[n] + k] = cands[cand_first[n0] + k] OD;
+            same
+      END;
     PROC check_family = (INT n) VOID:   # at an operator application inside a body or pure text #
-      BEGIN INT lo = cand_first[n]; INT hi = lo + cand_count[n] - 1;
-            FOR i FROM lo TO hi DO
-              FOR j FROM i + 1 TO hi DO
-                INT di = cands[i], dj = cands[j];
-                INT mi = (mode OF decls[di] > 0 | mode OF decls[di] | mode_of_unit[first OF nodes[decl_node_of (di)]]);
-                INT mj = (mode OF decls[dj] > 0 | mode OF decls[dj] | mode_of_unit[first OF nodes[decl_node_of (dj)]]);
-                IF reference_distinguished (mi, mj) THEN
-                  error (n, "E-PURE-4", "operator " + symbols[sym OF nodes[n]] + " has reference-distinguished declarations " + sp (mi) + " and " + sp (mj))
-                FI
+      BEGIN INT s = sym OF nodes[n]; INT n0 = (s >= 0 AND s <= nsyms | fam_node[s] | 0);
+            IF (n0 > 0 | same_candidates (n, n0) | FALSE) THEN SKIP
+            ELSE
+              IF s >= 0 AND s <= nsyms THEN fam_node[s] := n FI;
+              INT lo = cand_first[n]; INT hi = lo + cand_count[n] - 1;
+              FOR i FROM lo TO hi DO
+                FOR j FROM i + 1 TO hi DO
+                  INT di = cands[i], dj = cands[j];
+                  INT mi = (mode OF decls[di] > 0 | mode OF decls[di] | mode_of_unit[first OF nodes[decl_node_of (di)]]);
+                  INT mj = (mode OF decls[dj] > 0 | mode OF decls[dj] | mode_of_unit[first OF nodes[decl_node_of (dj)]]);
+                  IF reference_distinguished (mi, mj) THEN
+                    error (n, "E-PURE-4", "operator " + symbols[sym OF nodes[n]] + " has reference-distinguished declarations " + sp (mi) + " and " + sp (mj))
+                  FI
+                OD
               OD
-            OD
+            FI
       END;
 
     # ---- the walk ---- #
