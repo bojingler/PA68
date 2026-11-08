@@ -60,6 +60,7 @@ LIST3 List3
 CPU Cpu
 ROUTINETEXT RoutineText
 CHUNK Chunk
+HELPER Helper
 TEXT Text
 TARGET Target
 # rt/core
