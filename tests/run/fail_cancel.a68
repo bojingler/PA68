@@ -1,0 +1,9 @@
+COMMENT cancellation (spec 5.11.2 step 3, 8.6): once the least failing child has no unfinished child before it, the
+  children after it are cancelled at their next poll; the long loop of child 2 never runs under one worker and ends at
+  once under many; the diagnostic is child 1's on every engine and worker count COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  INT k := 0;
+  [] INT r = DPAR (1 % k, spin (3000000000), spin (3000000000));
+  print ((r[2], newline))
+END

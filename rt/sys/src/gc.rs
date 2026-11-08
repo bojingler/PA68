@@ -373,6 +373,13 @@ pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mu
     if MULTI.load(Ordering::Relaxed) { gc().alloc_cached(size, layout, count) } else { gc().alloc(size, layout, count) }
 }
 
+/// Whether a collection is due by the allowance (or stress mode): the runtime asks at a poll it raised for a cancellation.
+#[no_mangle]
+pub extern "C" fn pa68_gc_due() -> i32 {
+    let g = gc();
+    (g.mode == Mode::Stress || (g.mode != Mode::Off && g.allocated_since >= g.threshold)) as i32
+}
+
 /// Worker threads exist from now on: allocation takes the lock (rt/c/pa68par.c starts them).
 #[no_mangle]
 pub extern "C" fn pa68_gc_multi() { MULTI.store(true, Ordering::SeqCst); }

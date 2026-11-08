@@ -238,6 +238,19 @@ DEF
             FI
       END;
     REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
+    # a label some later branch targets heads a loop: a cancellation poll stands there (R0.4; C programs never collect) #
+    INT maxlab_n := 0; FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > maxlab_n THEN maxlab_n := a OF instrs[i] FI FI OD;
+    REF [] INT lab_pos_n = HEAP [0 : maxlab_n + 1] INT; FOR l FROM 0 TO maxlab_n + 1 DO lab_pos_n[l] := 0 OD;
+    FOR i TO ni DO IF op OF instrs[i] = io_label THEN lab_pos_n[a OF instrs[i]] := i FI OD;
+    REF [] BOOL loop_head_n = HEAP [0 : maxlab_n + 1] BOOL; FOR l FROM 0 TO maxlab_n + 1 DO loop_head_n[l] := FALSE OD;
+    PROC note_target = (INT l, INT at) VOID: IF l >= 0 AND l <= maxlab_n THEN IF lab_pos_n[l] > 0 AND lab_pos_n[l] < at THEN loop_head_n[l] := TRUE FI FI;
+    FOR i TO ni DO
+      Instr in = instrs[i]; INT op = op OF in;
+      IF op = io_br THEN note_target (a OF in, i)
+      ELIF op = io_brfalse THEN note_target (b OF in, i)
+      ELIF op = io_brcase THEN FOR j TO c OF in DO note_target (extra[b OF in + j - 1], i) OD
+      FI
+    OD;
     REF [] BOOL node_used = HEAP [1 : nn + 1] BOOL; FOR i TO nn + 1 DO node_used[i] := FALSE OD;
     INT max_dims := 1;
     FOR r TO nr DO
@@ -323,7 +336,7 @@ DEF
     { ---- the prepass facts as values (X9 step 4): the helpers below and the pure body of the routine map read these ---- }
     [] INT slot_base = slot_base_n, slot_mode = slot_mode_n, max_depth = max_depth_n, jump_target = jump_target_n, jt_routine = jt_routine_n, jt_label = jt_label_n,
            spawn_index = spawn_index_n, spawn_group = spawn_group_n, routine_of_instr = routine_of_instr_n, reg_uses = reg_uses_n;
-    [] BOOL slot_read = slot_read_n, needed = needed_n;
+    [] BOOL slot_read = slot_read_n, needed = needed_n, loop_head = loop_head_n;
     INT njt = njt_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC skipped_st = (INT i) BOOL:   # a store of a routine value into an unread slot of a global frame #
@@ -1250,7 +1263,8 @@ DEF
           FI
         ELIF op = io_label THEN
           line ("L" + w (a) + ": ;");
-          line ("  if (fp->d > " + w (b) + ") { pa_ds_top = fp->marks[" + w (b + 1) + "]; fp->d = " + w (b) + "; }")
+          line ("  if (fp->d > " + w (b) + ") { pa_ds_top = fp->marks[" + w (b + 1) + "]; fp->d = " + w (b) + "; }");
+          IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI
         ELIF op = io_br THEN line ("  goto L" + w (a) + ";")
         ELIF op = io_brfalse THEN line ("  if (!" + reg (a) + ") goto L" + w (b) + ";")
         ELIF op = io_brcase THEN

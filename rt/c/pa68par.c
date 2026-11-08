@@ -8,7 +8,8 @@
    index order; with more, tasks go to a queue that idle worker threads and the joining task itself drain (a parked task
    helps with its logical descendants only, see pop_descendant).  A failing task records its
    outcome and unwinds to the worker's task entry; a join drops the queued children after the least failing index k once
-   no child before k is unfinished, waits for the running ones and raises k's outcome in the parent; an AWAIT of a
+   no child before k is unfinished, cancels the running ones at their next poll (R0.4) and raises k's outcome in the
+   parent; an AWAIT of a
    failed future raises the outcome with the await position appended (5.11.3).  A future awaited while pending runs in
    the awaiting worker; one running elsewhere is waited for; a cycle through this worker's running tasks is the deadlock
    failure of stage 0.  Each worker has its own data stack, environ counter, task path and frame chain (the PA_TLS
@@ -58,6 +59,8 @@ static pa_roots *roots = NULL;     /* per worker: its roots as published when it
 static int collecting = 0;         /* a collection is in progress: a worker reaching a poll or waking from a park waits for its end */
 static int active = 1;             /* workers running compiled code (the main thread from the start); the collector waits for active == 1 */
 static pthread_cond_t gc_cv = PTHREAD_COND_INITIALIZER;   /* the last running worker stopped; the collection ended */
+static int cancelling = 0;         /* groups whose outcome is fixed with children still running: pa_gc_pending stays raised for them (R0.4) */
+extern int32_t pa68_gc_due(void);  /* a collection is due by the allowance (rt/sys/src/gc.rs) */
 static pa_task main_task;                                  /* the user task's record: the root of every dynamic chain */
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
 
@@ -102,17 +105,22 @@ void pa_x_pool_mark(void) {
 }
 /* a collection is due (pa_gc_pending): yields 1 to the worker that collects, once every other worker is parked or stopped;
    a worker arriving while another collects publishes its roots, stops until the end and yields 0 */
+/* a child of a group whose outcome is fixed, running an index after the failing one: its result is never consulted (5.11.2
+   step 3), so it stops here, at its poll (8.6: cancellation points are the polls) */
+static int cancelled(const pa_task *t) { return t && t->group && __atomic_load_n(&t->group->fixed, __ATOMIC_ACQUIRE) && t->at > t->group->failed; }
+void pa_x_cancel_poll(void) { if (cancelled(pa_cur_task)) longjmp(pa_task_jb, 2); }   /* the C backend's poll at loop heads (no collection there) */
 int pa_x_stop_world(void) {
+  if (cancelled(pa_cur_task)) longjmp(pa_task_jb, 2);
   if (!threads_started) return 1;
   lock();
   if (collecting) { park_begin(); park_end(); unlock(); return 0; }
-  if (!pa_gc_pending) { unlock(); return 0; }   /* the collection this poll saw is over */
+  if (!pa_gc_pending || !pa68_gc_due()) { unlock(); return 0; }   /* the collection this poll saw is over, or the poll was raised for a cancellation */
   collecting = 1;
   while (active > 1) pthread_cond_wait(&gc_cv, &mu);
   unlock();
   return 1;
 }
-void pa_x_resume_world(void) { lock(); collecting = 0; pthread_cond_broadcast(&gc_cv); unlock(); }
+void pa_x_resume_world(void) { lock(); collecting = 0; if (cancelling > 0) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); pthread_cond_broadcast(&gc_cv); unlock(); }   /* the sweep cleared the flag: raised again while cancellations are outstanding */
 /* the roots of worker w for the collector: this worker's from its state, another's as published; 0 beyond the workers */
 int pa_x_worker_roots(int w, void **frame_top, char **ds_base, char **ds_top) {
   if (w < 0 || w >= (threads_started ? nworkers : 1)) return 0;
@@ -168,6 +176,7 @@ static pa_task *new_task(int kind, void (*run)(pa_task *), pa_frame *env, void *
   t->parent = cur(); t->env_seed = pa_env_counter; t->worker = -1;
   return t;
 }
+static void fix_outcome(pa_group *g);
 static void release_group(pa_group *g) {   /* under mu */
   if (--g->refs == 0) { free(g->task_done); free(g->task_first); free(g->path); free_failure(g->failure); free(g); }
 }
@@ -180,6 +189,7 @@ static void complete(pa_task *t, int failed) {   /* the bookkeeping after a task
       else free_failure(t->failure);
       t->failure = NULL;
     }
+    fix_outcome(g);
     release_group(g);
   } else atomic_store_explicit((_Atomic int32_t *)&t->state, failed ? PA_FUT_FAILED : PA_FUT_VALUE, memory_order_release);
   t->worker = -1;
@@ -202,10 +212,14 @@ static void run_task(pa_task *t) {
   if (pa_env_counter < t->env_seed) pa_env_counter = t->env_seed;   /* the task's environs are newer than its captures; a worker's ages stay monotone */
   pa_cur_task = t;
   int failed = 0;
-  if (setjmp(pa_task_jb) == 0) {
+  switch (setjmp(pa_task_jb)) {
+  case 0:
     if (t->kind == 2) run_chunk(t);
     else { t->at = t->index; if (t->kind == 1) { set_child_path(t->group, t->node); set_index(pa_task_path_len, t->index); } else set_path(t->path); t->run(t); }
-  } else failed = 1;
+    break;
+  case 1: failed = 1; break;   /* a failure outcome, recorded by raise_failure */
+  default: break;              /* cancelled at a poll: no outcome */
+  }
   pa_cur_task = saved_task; pa_task_path_len = saved_len; pa_task_path[saved_len] = 0; pa_gc_frame_top = saved_frame; pa_ds_top = saved_ds;
   memcpy(&pa_task_jb, &saved_jb, sizeof(jmp_buf));
   complete(t, failed);
@@ -286,6 +300,14 @@ static int outcome_fixed(const pa_group *g) {   /* under mu: a child failed and 
   for (int64_t k = 0; k < g->ntasks; k++) if (g->task_first[k] < g->failed && !g->task_done[k]) return 0;
   return 1;
 }
+/* under mu: once the outcome is fixed with children still unfinished, the queued ones are dropped when popped and the running
+   ones see pa_gc_pending at their next poll and cancel themselves (R0.4); every completion checks, since the joiner may be
+   running a child of its own at that moment */
+static void fix_outcome(pa_group *g) {
+  if (!g->fixed && g->done < g->ntasks && outcome_fixed(g)) {
+    __atomic_store_n(&g->fixed, 1, __ATOMIC_RELEASE); cancelling++; __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE);
+  }
+}
 static void skip_task(pa_task *t) { complete(t, 0); }   /* an inline child after a failure: cancelled (5.11.2 step 3) */
 void pa_x_spawn(pa_group *g, void (*run)(pa_task *), pa_frame *env, void *args, int64_t index, void *result, int64_t node) {
   pa_task *t = new_task(1, run, env, args, 0, node);
@@ -301,12 +323,13 @@ void pa_x_group_join(pa_group *g) {
   lock();
   pa_task *me = cur();
   while (g->done != g->ntasks) {
-    if (!g->fixed && outcome_fixed(g)) g->fixed = 1;
+    fix_outcome(g);
     pa_task *t = pop_descendant(me);
     if (t) { unlock(); run_popped(t); lock(); }
     else park(&done_cv);
   }
   pa_failure *f = g->failed ? g->failure : NULL; g->failure = NULL;
+  if (g->fixed) { if (--cancelling == 0 && !pa68_gc_due()) pa_gc_pending = 0; }   /* the last cancellation is over: the flag means a collection again */
   release_group(g);
   unlock();
   if (f) raise_failure(f);

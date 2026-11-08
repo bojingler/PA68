@@ -164,7 +164,11 @@ arguments and calls it:
   with `t->env` and the record `t->args` and stores the value at `t->value`; `pa_x_group_join(group)`
   waits until every child has terminated or been dropped and raises the outcome of the least failing
   index *k* in the parent (spec 5.11.2); once every child before *k* has terminated, the queued children
-  after *k* are dropped (the running ones finish: their value slots lie in the parent's frame).
+  after *k* are dropped and the running ones are cancelled at their next poll (8.6: the completion that
+  fixes the outcome raises `pa_gc_pending` and keeps it raised until the group is done; a cancelled task
+  unwinds from `pa_x_stop_world` or, in C programs, from the loop-head poll `pa_x_cancel_poll`), so that a
+  long or diverging child after *k* does not delay the outcome. A poll raised for a cancellation alone
+  collects nothing (`pa68_gc_due` says whether a collection is due).
 - `DPAR FOR`: `pa_x_dpar_for(&args)` with `pa_dpar_for_args` (thunk, frame, record, from, by, count, the
   row's element storage, element size, node); the runtime cuts the iterations into chunks (one per DPAR
   FOR with one worker, four per worker otherwise), each chunk a task whose thunk gets the control value in
