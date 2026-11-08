@@ -563,6 +563,13 @@ DEF
         INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
         off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
       OD;
+      { the scratch areas and the DPAR FOR element lie before the values: the prologue's block zeroing covers them (step 3) }
+      off := round_up (off, 16); temp_off_n[r] := off; off +:= 96;
+      INT big := 0;
+      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+        IF op OF instrs[i] = io_dpar_for THEN INT es = csize (kid_of (cm (mode OF instrs[i]), 1)); IF es > big THEN big := es FI FI
+      OD;
+      big_off_n[r] := off; big_size_n[r] := big; off +:= round_up (big, 16);
       values_start_n[r] := off;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
         INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);   { a spawn keeps its unit's result }
@@ -575,12 +582,6 @@ DEF
         ELSE value_off_n[i] := 0
         FI
       OD;
-      off := round_up (off, 16); temp_off_n[r] := off; off +:= 96;
-      INT big := 0;
-      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-        IF op OF instrs[i] = io_dpar_for THEN INT es = csize (kid_of (cm (mode OF instrs[i]), 1)); IF es > big THEN big := es FI FI
-      OD;
-      big_off_n[r] := off; big_size_n[r] := big; off +:= round_up (big, 16);
       frame_size_n[r] := round_up (off, 16)
     OD;
 
@@ -619,7 +620,23 @@ DEF
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
     [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, big_off = big_off_n, big_size = big_size_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
+    { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
+    REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;
+    FOR q TO total_slots + 1 DO slot_closure_n[q] := 0; slot_stores_n[q] := 0 OD;
+    FOR r TO nr DO
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        Instr in = instrs[i];
+        IF op OF in = io_st THEN
+          INT o = up_routine (r, a OF in);
+          IF (o > 0 | b OF in >= 1 AND b OF in <= nslots OF routines[o] | FALSE) THEN
+            INT s = slot_base_n[o] + b OF in; slot_stores_n[s] +:= 1;
+            slot_closure_n[s] := (c OF in >= 1 AND c OF in <= ni | (op OF instrs[c OF in] = io_closure | a OF instrs[c OF in] | 0) | 0)
+          FI
+        FI
+      OD
+    OD;
     [] INT block_id = block_id_n; [] BOOL uses_in_block = uses_in_block_n; [] BOOL outside_slot = outside_slot_n;
+    [] INT slot_closure = slot_closure_n, slot_stores = slot_stores_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
     PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
@@ -650,6 +667,14 @@ DEF
     REF [] INT home = HEAP [home_lo : home_hi + 1] INT; FOR i FROM home_lo TO home_hi + 1 DO home[i] := 0 OD;
     [] STRING home_name = ("%rbx", "%r13", "%r14");
     BOOL homes_in_bases := FALSE;   { r13 or r14 serve as homes: the prologue saves them as for indirect values }
+    { what the routine observes of its environ (step 3): brackets, and anything reading the environ age or the data stack }
+    BOOL has_enter := jump_target[r], uses_environ := jump_target[r];
+    FOR i FROM home_lo TO home_hi DO
+      INT op = op OF instrs[i];
+      IF op = io_enter THEN has_enter := TRUE FI;
+      IF op = io_loc OR op = io_heap OR op = io_closure OR op = io_enter OR op = io_leave OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
+         OR op = io_par OR op = io_check_scope OR op = io_check_yield OR op = io_jump OR op = io_snapshot THEN uses_environ := TRUE FI
+    OD;
     { slot homes (step 2): a private integral declaration slot of eight bytes that nested routines never touch lives in a
       callee-saved register for the whole routine; the slots that are read and written most inside loops come first }
     INT nslots_r = nslots OF routines[r];
@@ -723,15 +748,22 @@ DEF
                 IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN ptr_qwords +:= round_up (csize (m), 8) OVER 8 FI FI
               OD;
               BOOL whole = 2 * ptr_qwords >= (frame_size[r] - values_start[r]) OVER 8;
-              line ("        movq %rdi, %r10"); line ("        movq %rcx, %r11");
-              line ("        movq %rsp, %rdi"); line ("        xorl %eax, %eax"); line ("        movq $" + w ((whole | frame_size[r] | values_start[r]) OVER 8) + ", %rcx"); line ("        rep stosq");
-              line ("        movq %r10, %rdi"); line ("        movq %r11, %rcx");
+              { the zeroing: sixteen-byte vector stores for a frame of up to 512 bytes, a string store beyond that (a string
+                store followed by loads of the same lines stalls, and its start-up alone costs tens of cycles: fib ran 2.4 times
+                slower with rep stosq over its whole 288-byte frame, step 3) }
+              INT zero_bytes = round_up ((whole | frame_size[r] | values_start[r]), 16);
+              IF zero_bytes <= 512 THEN
+                line ("        pxor %xmm15, %xmm15");   { xmm0 to xmm7 carry the real arguments: not those }
+                FOR z FROM 0 BY 16 TO zero_bytes - 16 DO line ("        movups %xmm15, " + w (z) + "(%r12)") OD
+              ELSE
+                line ("        movq %rdi, %r10"); line ("        movq %rcx, %r11");
+                line ("        movq %rsp, %rdi"); line ("        xorl %eax, %eax"); line ("        movq $" + w (zero_bytes OVER 8) + ", %rcx"); line ("        rep stosq");
+                line ("        movq %r10, %rdi"); line ("        movq %r11, %rcx")
+              FI;
               IF NOT whole THEN
                 FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
                   IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN zero (csize (m), "+" + w (value_off[i]) + "(%r12)") FI FI
-                OD;
-                zero (96, "+" + w (temp_off[r]) + "(%r12)");
-                IF big_size[r] > 0 THEN zero (round_up (big_size[r], 8), "+" + w (big_off[r]) + "(%r12)") FI
+                OD
               FI;
               { the collector's dynamic chain (D35): the caller's frame at 24, this routine's frame map at 32, the frame on top }
               line ("        movq pa_gc_frame_top(%rip), %rax"); line ("        movq %rax, 24(%r12)");
@@ -951,11 +983,12 @@ DEF
                     FI
                   OD
             END;
-            { the environ: primal frames are age 0, every other activation takes a new age }
-            IF primal THEN line ("        movq $0, 8(%r12)")
+            { the environ: primal frames are age 0, every other activation takes a new age; a routine that observes no environ
+              (no generator, closure, bracket, task or scope check) keeps the zero age and mark the frame zeroing left (step 3) }
+            IF NOT uses_environ THEN SKIP
+            ELIF primal THEN line ("        movq $0, 8(%r12)")
             ELSE line ("        movq pa_env_counter(%rip), %rax"); line ("        incq %rax"); line ("        movq %rax, pa_env_counter(%rip)"); line ("        movq %rax, 8(%r12)") FI;
-            line ("        movl $0, 16(%r12)");
-            line ("        movq pa_ds_top(%rip), %rax"); line ("        movq %rax, " + w (marks_off[r]) + "(%r12)");
+            IF uses_environ THEN line ("        movl $0, 16(%r12)"); line ("        movq pa_ds_top(%rip), %rax"); line ("        movq %rax, " + w (marks_off[r]) + "(%r12)") FI;
             { the zero pattern of the declaration slots that need one (the frame is zero already; the parameters keep their values) }
             FOR k FROM np + 1 TO nslots OF rt DO
               INT m = slot_type (r, k);
@@ -997,7 +1030,7 @@ DEF
             ELIF NOT is_void (rm) THEN
               IF c1 OF rc = class_memory THEN line ("        movq %rbx, %rax") ELIF c1 OF rc = class_x87 THEN line ("        fldz") ELIF c1 OF rc = class_sse THEN line ("        pxor %xmm0, %xmm0") ELSE line ("        xorl %eax, %eax"); line ("        xorl %edx, %edx") FI
             FI;
-            IF is_activation (r) THEN line ("        movq " + w (marks_off[r]) + "(%r12), %rcx"); line ("        movq %rcx, pa_ds_top(%rip)") FI;
+            IF is_activation (r) AND uses_environ THEN line ("        movq " + w (marks_off[r]) + "(%r12), %rcx"); line ("        movq %rcx, pa_ds_top(%rip)") FI;
             emit_epilogue (r)
       END;
     { ---- helpers of the expansions ---- }
@@ -1121,11 +1154,16 @@ DEF
                   Wide v = wide_of_text (symbols[a]);
                   IF size <= 8 THEN
                     STRING im = imm_of (i);   { a 32-bit immediate is the shorter encoding }
-                    IF im /= "" THEN line ("        movq " + im + ", %rax") ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 8 * size)) + ", %rax") FI;
-                    IF forwarded THEN rax_value := i ELSE line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i)) FI
+                    IF NOT forwarded AND home_reg (i) /= "" THEN   { straight into the register (step 3) }
+                      IF im /= "" THEN line ("        movq " + im + ", " + home_reg (i)) ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 8 * size)) + ", " + home_reg (i)) FI
+                    ELSE
+                      IF im /= "" THEN line ("        movq " + im + ", %rax") ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 8 * size)) + ", %rax") FI;
+                      IF forwarded THEN rax_value := i ELSE line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i)) FI
+                    FI
                   ELSE line ("        movabsq $" + wide_digits (wide_mask (v, 64)) + ", %rax"); line ("        movq %rax, " + val (i));
                        line ("        movabsq $" + wide_digits (wide_mask (wide_shr (v, 64), 64)) + ", %rax"); line ("        movq %rax, " + addr (i, 8))
                   FI
+                ELIF NOT forwarded AND home_reg (i) /= "" THEN line ("        movq $" + w (c) + ", " + home_reg (i))
                 ELSE line ("        movq $" + w (c) + ", %rax");
                      IF forwarded THEN rax_value := i ELSE line ("        mov" + (size = 1 | "b %al" |: size = 2 | "w %ax" |: size = 4 | "l %eax" | "q %rax") + ", " + val (i)) FI;
                      IF size = 16 THEN line ("        sarq $63, %rax"); line ("        movq %rax, " + addr (i, 8)) FI
@@ -1223,9 +1261,11 @@ DEF
             ELIF op = io_label THEN
               IF align_power > 0 AND lab_max_src[a] > i THEN line ("        .p2align " + w (align_power) + ",,10") FI;   { a loop head }
               line (label (r, a) + ":");
-              { leave the environs entered since the label's depth }
-              line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
-              line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
+              { leave the environs entered since the label's depth; a routine without brackets is always at depth 0 }
+              IF has_enter THEN
+                line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
+                line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
+              FI
             ELIF op = io_br THEN line ("        jmp " + label (r, a))
             ELIF op = io_brfalse THEN IF NOT fused_l[i] THEN line ((a = incoming | "        testb %al, %al" | "        cmpb $0, " + val (a))); line ("        je " + label (r, b)) FI
             ELIF op = io_brcase THEN
@@ -1289,9 +1329,28 @@ DEF
       BEGIN REF [] INT ms = HEAP [1 : UPB args] INT; FOR k TO UPB args DO ms[k] := mode OF instrs[args[k]] OD; ms END;
     { a routine value in the slot of instruction a: fn into r11, its frame as the link }
     PROC call_routine_value = (INT a, [] INT args, INT rm, INT i) VOID:
-      BEGIN line ("        cmpq $0, " + val (a)); STRING ok = const_label; line ("        jne " + ok); fail_call ("undefined value", i, "calling an undefined routine"); line (ok + ":");
-            line ("        movq " + val (a) + ", %r11");
-            emit_call ("*%r11", TRUE, addr (a, 8), args, modes_of (args), rm, i)
+      BEGIN INT callee := 0;   { known at compile time: the closure itself, or the one closure stored into the slot the load reads (step 3) }
+            Instr ca = instrs[a];
+            IF op OF ca = io_closure THEN callee := a OF ca
+            ELIF op OF ca = io_ld THEN
+              INT o = up_routine (r, a OF ca);
+              IF (o > 0 | b OF ca >= 1 AND b OF ca <= nslots OF routines[o] | FALSE) THEN
+                INT s = slot_base[o] + b OF ca; IF slot_stores[s] = 1 AND slot_closure[s] > 0 THEN callee := slot_closure[s] FI
+              FI
+            FI;
+            IF callee > 0 THEN   { the link is the frame of the routine the callee is declared in: a global, or so many static links up }
+              INT p = parent OF routines[callee];
+              IF p = 0 THEN callee := 0
+              ELIF NOT is_activation (p) THEN line ("        leaq pa_g" + w (p) + "(%rip), %rsi")
+              ELSE INT d := 0; INT q := r; WHILE q /= p AND q > 0 DO q := parent OF routines[q]; d +:= 1 OD;
+                   IF q = p THEN load_frame (d, "%rsi") ELSE callee := 0 FI
+              FI
+            FI;
+            IF callee > 0 THEN emit_call (rname (callee), TRUE, "%rsi", args, modes_of (args), rm, i)
+            ELSE line ("        cmpq $0, " + val (a)); STRING ok = const_label; line ("        jne " + ok); fail_call ("undefined value", i, "calling an undefined routine"); line (ok + ":");
+                 line ("        movq " + val (a) + ", %r11");
+                 emit_call ("*%r11", TRUE, addr (a, 8), args, modes_of (args), rm, i)
+            FI
       END;
     PROC emit_instr_more = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -1868,8 +1927,10 @@ DEF
                 STRING done = const_label; line ("        jne 1f"); line ("        movq " + val (a1) + ", %rax"); line ("        cmpq " + val (a2) + ", %rax");
                 line ("        set" + (cc = "l" | "b" |: cc = "le" | "be" |: cc = "g" | "a" |: cc = "ge" | "ae" | cc) + " %al"); line ("        jmp " + done);
                 line ("1:"); line ("        set" + cc + " %al"); line (done + ":"); IF dst /= "" THEN line ("        movb %al, 0" + dst) FI
-              ELSE load_int (a1, "%rax"); STRING im = imm_of (a2);
-                   IF im /= "" THEN line ("        cmpq " + im + ", %rax") ELSE load_int (a2, "%rcx"); line ("        cmpq %rcx, %rax") FI;
+              ELSE STRING im = imm_of (a2); STRING h1 = (a1 /= incoming | home_reg (a1) | "");
+                   IF h1 /= "" THEN   { the left operand stays in its register (step 3) }
+                     IF im /= "" THEN line ("        cmpq " + im + ", " + h1) ELSE load_int (a2, "%rax"); line ("        cmpq %rax, " + h1) FI
+                   ELSE load_int (a1, "%rax"); IF im /= "" THEN line ("        cmpq " + im + ", %rax") ELSE load_int (a2, "%rcx"); line ("        cmpq %rcx, %rax") FI FI;
                    STRING target = fused_target (r, i);
                    IF target /= "" THEN line ("        j" + negated (cc) + " " + target) ELSE setcc_bool (cc) FI
               FI;
@@ -2305,7 +2366,7 @@ DEF
           FI;
           PROC home_candidate = (INT i) BOOL:
             BEGIN Instr in = instrs[i]; INT m = mode OF in; INT k = kd (m);
-                  BOOL shape = (k = mk_int OR k = mk_bits) AND csize (m) = 8 AND value_off[i] >= values_start[r] AND NOT fused[i] AND NOT fused_sel[i]
+                  BOOL shape = (k = mk_int OR k = mk_bits) AND csize (m) = 8 AND op OF in /= io_const AND value_off[i] >= values_start[r] AND NOT fused[i] AND NOT fused_sel[i]
                                AND indirect_base[i] = 0 AND nuses[i] >= 1 AND uses_in_block[i] AND last_use[i] > i AND last_use[i] <= home_hi;
                   (shape | NOT forwards (i) AND home_producer (i) AND readers_accept (i) | FALSE)
             END;
