@@ -245,7 +245,12 @@ workloads of `tests/tune` and writes `build/stage0/cpu.tune`, which `pa68nc` and
 On the development machine the compiler is fastest with a budget of 40 and bounded growth (`plan/x_design.md`
 has the tables); prefetch hints lose on every sequential workload tried. An integral or boolean result whose only use is the instruction that follows stays in `rax` (X8; measured without
 effect on time, kept for the smaller code). The text is produced in one chunk per routine (local labels carry the
-routine's number) and a tail, joined in routine order (X9): the shape a parallel map over routines needs. The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
+routine's number) and a tail, joined in routine order (X9). The chunk of a routine is the value of a `PURE PROC`
+(`emit_chunk`) run by a deterministic loop, `[] RoutineText chunks = DPAR FOR r TO nr DO emit_chunk (r) OD`:
+its free dependencies are the unit's rows, the prepass rows as values and the mode facts as rows (canonical index,
+kind, size, alignment, flatness, scope, classification, field offsets, deflexed and payload modes), computed once
+after the mode table is closed; the table itself is read before the loop only. The runtime runs the bodies in
+parallel once it has workers (R0); the neutraliser runs the loop serially under ga68. The optimiser's inliner (X5, `doc/ir.md`) removes the activations of the
 small routines the compiler calls millions of times (`cm`, `canonical`, `kind`): 8.8 → 8.1 s. The collector's
 allowance between collections is two live heaps (`PA68_GC=growth=N`, `doc/cabi.md`): 35 collections instead of 69
 over a compiler run, 7.9 s. The stage-1 builds take the optimised IR (`PA68_OPT`, `--opt` by default). Every operand

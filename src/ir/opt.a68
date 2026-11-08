@@ -44,6 +44,20 @@ DEF
           ESAC
     END;
 
+  # the operands of an instruction that name values, visited (not changed): the native backend's use counts over a value row #
+  PUB PURE PROC visit_operands = (Instr in, PROC (INT) INT ext, PROC (INT) INT f) VOID:
+    BEGIN PROC fa = VOID: IF a OF in /= 0 THEN VOID (f (a OF in)) FI;
+          PROC fb = VOID: IF b OF in /= 0 THEN VOID (f (b OF in)) FI;
+          PROC fc = VOID: IF c OF in /= 0 THEN VOID (f (c OF in)) FI;
+          PROC fl = (INT first, INT n) VOID: FOR q FROM first TO first + n - 1 DO IF ext (q) /= 0 THEN VOID (f (ext (q))) FI OD;
+          PROC indexers = VOID:
+            BEGIN INT q := b OF in; INT stop = b OF in + c OF in;
+                  WHILE q < stop DO IF ext (q) = 1 THEN fl (q + 1, 1); q +:= 2 ELSE fl (q + 1, 3); q +:= 4 FI OD
+            END;
+          CASE shape_of (op OF in) + 1 IN
+            SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc)
+          ESAC
+    END;
   PURE PROC ends_block = (INT op) BOOL:
     op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
   # the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it

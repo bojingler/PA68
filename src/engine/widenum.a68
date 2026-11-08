@@ -14,13 +14,13 @@ DEF
   MODE Limbs = [1 : 8] LONG INT;
   LONG INT base = LENG 65536, half_base = LENG 32768, limb_mask = LENG 65535;
 
-  PUB PROC limbs_of = (Wide w) [] LONG INT: (l1 OF w, l2 OF w, l3 OF w, l4 OF w, l5 OF w, l6 OF w, l7 OF w, l8 OF w);
-  PUB PROC wide_of_limbs = ([] LONG INT a) Wide: (a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]);
-  PROC zero_limbs = Limbs: BEGIN Limbs a; FOR k TO wide_limbs DO a[k] := LENG 0 OD; a END;
-  PUB PROC wide_zero = Wide: wide_of_limbs (zero_limbs);
+  PUB PURE PROC limbs_of = (Wide w) [] LONG INT: (l1 OF w, l2 OF w, l3 OF w, l4 OF w, l5 OF w, l6 OF w, l7 OF w, l8 OF w);
+  PUB PURE PROC wide_of_limbs = ([] LONG INT a) Wide: (a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]);
+  PURE PROC zero_limbs = Limbs: BEGIN Limbs a; FOR k TO wide_limbs DO a[k] := LENG 0 OD; a END;
+  PUB PURE PROC wide_zero = Wide: wide_of_limbs (zero_limbs);
 
   { ---- conversions with the host's integers ---- }
-  PUB PROC wide_of_long = (LONG INT v) Wide:   { sign extended, whatever the host's width }
+  PUB PURE PROC wide_of_long = (LONG INT v) Wide:   { sign extended, whatever the host's width }
     BEGIN Limbs a; LONG INT rest := v;
           FOR k TO wide_limbs DO
             LONG INT l = rest MOD base;   { MOD yields 0 .. 65535, also for negative values }
@@ -28,24 +28,24 @@ DEF
           OD;
           wide_of_limbs (a)
     END;
-  PUB PROC long_of_wide = (Wide w) LONG INT:   { the low 64 bits as a signed value (SHORTEN wraps) }
+  PUB PURE PROC long_of_wide = (Wide w) LONG INT:   { the low 64 bits as a signed value (SHORTEN wraps) }
     BEGIN LONG INT top = l4 OF w; LONG INT r := (top >= half_base | top - base | top);
           r := r * base + l3 OF w; r := r * base + l2 OF w; r * base + l1 OF w
     END;
-  PUB PROC wide_is_negative = (Wide w) BOOL: l8 OF w >= half_base;
-  PUB PROC wide_is_zero = (Wide w) BOOL:
+  PUB PURE PROC wide_is_negative = (Wide w) BOOL: l8 OF w >= half_base;
+  PUB PURE PROC wide_is_zero = (Wide w) BOOL:
     l1 OF w = LENG 0 AND l2 OF w = LENG 0 AND l3 OF w = LENG 0 AND l4 OF w = LENG 0 AND
     l5 OF w = LENG 0 AND l6 OF w = LENG 0 AND l7 OF w = LENG 0 AND l8 OF w = LENG 0;
-  PUB PROC wide_odd = (Wide w) BOOL: ODD l1 OF w;
-  PUB PROC wide_sign = (Wide w) INT: (wide_is_negative (w) | -1 |: wide_is_zero (w) | 0 | 1);
+  PUB PURE PROC wide_odd = (Wide w) BOOL: ODD l1 OF w;
+  PUB PURE PROC wide_sign = (Wide w) INT: (wide_is_negative (w) | -1 |: wide_is_zero (w) | 0 | 1);
   { does the value fit a 64-bit word: the top four limbs are the sign extension of the fourth }
-  PUB PROC wide_fits_long = (Wide w) BOOL:
+  PUB PURE PROC wide_fits_long = (Wide w) BOOL:
     BEGIN LONG INT ext = (l4 OF w >= half_base | limb_mask | LENG 0);
           l5 OF w = ext AND l6 OF w = ext AND l7 OF w = ext AND l8 OF w = ext
     END;
 
   { ---- addition, subtraction, negation (wrapping; the flag reports a signed overflow) ---- }
-  PUB PROC wide_add = (Wide a, b, REF BOOL overflow) Wide:
+  PUB PURE PROC wide_add = (Wide a, b, REF BOOL overflow) Wide:
     BEGIN [] LONG INT la = limbs_of (a), lb = limbs_of (b); Limbs r; LONG INT carry := LENG 0;
           FOR k TO wide_limbs DO
             LONG INT s = la[k] + lb[k] + carry;
@@ -55,38 +55,38 @@ DEF
           IF na = nb AND (r[wide_limbs] >= half_base) /= na THEN overflow := TRUE FI;
           wide_of_limbs (r)
     END;
-  PUB PROC wide_not = (Wide a) Wide:
+  PUB PURE PROC wide_not = (Wide a) Wide:
     BEGIN [] LONG INT la = limbs_of (a); Limbs r; FOR k TO wide_limbs DO r[k] := limb_mask - la[k] OD; wide_of_limbs (r) END;
-  PUB PROC wide_neg = (Wide a, REF BOOL overflow) Wide:
+  PUB PURE PROC wide_neg = (Wide a, REF BOOL overflow) Wide:
     BEGIN BOOL dummy := FALSE; Wide r = wide_add (wide_not (a), wide_of_long (LENG 1), dummy);
           IF wide_is_negative (a) AND wide_is_negative (r) THEN overflow := TRUE FI;   { the most negative value }
           r
     END;
-  PUB PROC wide_sub = (Wide a, b, REF BOOL overflow) Wide:
+  PUB PURE PROC wide_sub = (Wide a, b, REF BOOL overflow) Wide:
     BEGIN BOOL dummy := FALSE; Wide r = wide_add (a, wide_neg (b, dummy), dummy);
           BOOL na = wide_is_negative (a), nb = wide_is_negative (b);
           IF na /= nb AND wide_is_negative (r) /= na THEN overflow := TRUE FI;
           r
     END;
-  PUB PROC wide_abs = (Wide a, REF BOOL overflow) Wide: (wide_is_negative (a) | wide_neg (a, overflow) | a);
+  PUB PURE PROC wide_abs = (Wide a, REF BOOL overflow) Wide: (wide_is_negative (a) | wide_neg (a, overflow) | a);
 
   { ---- comparison ---- }
-  PROC compare_limbs = ([] LONG INT la, lb) INT:
+  PURE PROC compare_limbs = ([] LONG INT la, lb) INT:
     BEGIN INT c := 0;
           FOR k FROM wide_limbs BY -1 TO 1 WHILE c = 0 DO
             IF la[k] < lb[k] THEN c := -1 ELIF la[k] > lb[k] THEN c := 1 FI
           OD;
           c
     END;
-  PUB PROC wide_compare = (Wide a, b) INT:   { -1, 0, 1 }
+  PUB PURE PROC wide_compare = (Wide a, b) INT:   { -1, 0, 1 }
     BEGIN BOOL na = wide_is_negative (a), nb = wide_is_negative (b);
           (na /= nb | (na | -1 | 1) | compare_limbs (limbs_of (a), limbs_of (b)))
     END;
-  PUB PROC wide_compare_unsigned = (Wide a, b) INT: compare_limbs (limbs_of (a), limbs_of (b));
+  PUB PURE PROC wide_compare_unsigned = (Wide a, b) INT: compare_limbs (limbs_of (a), limbs_of (b));
 
   { ---- multiplication: the product of the magnitudes in 16 limbs, truncated; the flag reports a result
          outside the 128-bit range ---- }
-  PUB PROC wide_mul = (Wide a, b, REF BOOL overflow) Wide:
+  PUB PURE PROC wide_mul = (Wide a, b, REF BOOL overflow) Wide:
     BEGIN BOOL dummy := FALSE;
           BOOL neg = wide_is_negative (a) /= wide_is_negative (b);
           [] LONG INT ma = limbs_of (wide_abs (a, dummy)), mb = limbs_of (wide_abs (b, dummy));
@@ -116,7 +116,7 @@ DEF
     END;
 
   { ---- division by a small positive number: quotient and remainder of the magnitude ---- }
-  PROC divmod_small = (Wide a, LONG INT d, REF LONG INT rem) Wide:   { a >= 0, 0 < d < 65536 }
+  PURE PROC divmod_small = (Wide a, LONG INT d, REF LONG INT rem) Wide:   { a >= 0, 0 < d < 65536 }
     BEGIN [] LONG INT la = limbs_of (a); Limbs q; LONG INT r := LENG 0;
           FOR k FROM wide_limbs BY -1 TO 1 DO
             LONG INT cur = r * base + la[k];
@@ -124,15 +124,15 @@ DEF
           OD;
           rem := r; wide_of_limbs (q)
     END;
-  PROC two_to_limb = (INT n) LONG INT: BEGIN LONG INT p := LENG 1; TO n DO p := p * LENG 2 OD; p END;
+  PURE PROC two_to_limb = (INT n) LONG INT: BEGIN LONG INT p := LENG 1; TO n DO p := p * LENG 2 OD; p END;
   { ---- division: schoolbook on limbs (Knuth, algorithm D), truncating toward zero like OVER; MOD yields the
          non-negative remainder of RR 10.2.3.3.n ---- }
-  PROC shift_left_limbs = ([] LONG INT u, INT shift) [] LONG INT:   { by shift < 16 bits, with room for a carry }
+  PURE PROC shift_left_limbs = ([] LONG INT u, INT shift) [] LONG INT:   { by shift < 16 bits, with room for a carry }
     BEGIN [1 : UPB u + 1] LONG INT r; LONG INT carry := LENG 0; LONG INT mult = two_to_limb (shift);
           FOR k TO UPB u DO LONG INT s = u[k] * mult + carry; r[k] := s MOD base; carry := s OVER base OD;
           r[UPB u + 1] := carry; r
     END;
-  PROC divmod_magnitude = (Wide a, Wide b, REF Wide rem) Wide:   { a, b >= 0, b /= 0 }
+  PURE PROC divmod_magnitude = (Wide a, Wide b, REF Wide rem) Wide:   { a, b >= 0, b /= 0 }
     BEGIN [] LONG INT la = limbs_of (a), lb = limbs_of (b);
           INT n := wide_limbs; WHILE n > 1 AND lb[n] = LENG 0 DO n -:= 1 OD;   { b has n limbs }
           IF n = 1 THEN LONG INT r; Wide q = divmod_small (a, lb[1], r); rem := wide_of_long (r); q
@@ -177,32 +177,32 @@ DEF
                wide_of_limbs (q)
           FI
     END;
-  PUB PROC wide_over = (Wide a, b) Wide:   { b /= 0; the most negative value OVER -1 wraps to itself }
+  PUB PURE PROC wide_over = (Wide a, b) Wide:   { b /= 0; the most negative value OVER -1 wraps to itself }
     BEGIN BOOL dummy := FALSE; Wide rem;
           Wide q = divmod_magnitude (wide_abs (a, dummy), wide_abs (b, dummy), rem);
           (wide_is_negative (a) /= wide_is_negative (b) | wide_neg (q, dummy) | q)
     END;
-  PUB PROC wide_mod = (Wide a, b) Wide:   { b /= 0; 0 <= result < ABS b }
+  PUB PURE PROC wide_mod = (Wide a, b) Wide:   { b /= 0; 0 <= result < ABS b }
     BEGIN BOOL dummy := FALSE; Wide rem;
           Wide q = divmod_magnitude (wide_abs (a, dummy), wide_abs (b, dummy), rem);
           IF wide_is_negative (a) AND NOT wide_is_zero (rem) THEN wide_sub (wide_abs (b, dummy), rem, dummy) ELSE rem FI
     END;
 
   { ---- words: bit operations on the limbs, shifts, elements (bit 1 is the most significant of 128) ---- }
-  PROC limb_op = (Wide a, b, PROC (BITS, BITS) BITS op) Wide:
+  PURE PROC limb_op = (Wide a, b, PROC (BITS, BITS) BITS op) Wide:
     BEGIN [] LONG INT la = limbs_of (a), lb = limbs_of (b); Limbs r;
           FOR k TO wide_limbs DO r[k] := LENG ABS op (BIN SHORTEN la[k], BIN SHORTEN lb[k]) OD;
           wide_of_limbs (r)
     END;
-  PUB PROC wide_and = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: x AND y);
-  PUB PROC wide_or = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: x OR y);
-  PUB PROC wide_xor = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: (x OR y) AND NOT (x AND y));
-  PUB PROC wide_elem = (INT i, Wide w) BOOL:   { 1 <= i <= 128 from the most significant bit }
+  PUB PURE PROC wide_and = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: x AND y);
+  PUB PURE PROC wide_or = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: x OR y);
+  PUB PURE PROC wide_xor = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: (x OR y) AND NOT (x AND y));
+  PUB PURE PROC wide_elem = (INT i, Wide w) BOOL:   { 1 <= i <= 128 from the most significant bit }
     BEGIN [] LONG INT lw = limbs_of (w); INT pos = wide_bits - i;   { 0 = least significant }
           INT k = pos OVER limb_bits + 1, b = pos MOD limb_bits;
           ODD (lw[k] OVER two_to_limb (b))
     END;
-  PUB PROC wide_shl = (Wide w, INT n) Wide:   { logical; negative n shifts right }
+  PUB PURE PROC wide_shl = (Wide w, INT n) Wide:   { logical; negative n shifts right }
     IF n = 0 THEN w
     ELIF n < 0 THEN wide_shr (w, -n)
     ELIF n >= wide_bits THEN wide_zero
@@ -213,7 +213,7 @@ DEF
          OD;
          wide_of_limbs (r)
     FI;
-  PUB PROC wide_shr = (Wide w, INT n) Wide:
+  PUB PURE PROC wide_shr = (Wide w, INT n) Wide:
     IF n = 0 THEN w
     ELIF n < 0 THEN wide_shl (w, -n)
     ELIF n >= wide_bits THEN wide_zero
@@ -224,7 +224,7 @@ DEF
          OD;
          wide_of_limbs (r)
     FI;
-  PUB PROC wide_mask = (Wide w, INT bits) Wide:   { the low bits of w, the rest zero }
+  PUB PURE PROC wide_mask = (Wide w, INT bits) Wide:   { the low bits of w, the rest zero }
     BEGIN [] LONG INT lw = limbs_of (w); Limbs r; FOR k TO wide_limbs DO r[k] := LENG 0 OD;
           FOR k TO wide_limbs DO
             INT lo = (k - 1) * limb_bits;
@@ -234,7 +234,7 @@ DEF
     END;
 
   { ---- text ---- }
-  PUB PROC wide_of_text = (STRING s) Wide:   { digits with an optional radix prefix NrDDD; wraps }
+  PUB PURE PROC wide_of_text = (STRING s) Wide:   { digits with an optional radix prefix NrDDD; wraps }
     BEGIN INT radix := 10; INT i := LWB s; INT rpos := 0;
           FOR q FROM LWB s TO UPB s DO IF s[q] = "r" THEN rpos := q FI OD;
           IF rpos > 0 THEN INT r := 0; FOR q FROM LWB s TO rpos - 1 DO IF s[q] >= "0" AND s[q] <= "9" THEN r := r * 10 + (ABS s[q] - ABS "0") FI OD; radix := r; i := rpos + 1 FI;
@@ -245,7 +245,7 @@ DEF
           OD;
           v
     END;
-  PUB PROC wide_digits = (Wide w) STRING:   { the decimal digits of the magnitude }
+  PUB PURE PROC wide_digits = (Wide w) STRING:   { the decimal digits of the magnitude }
     BEGIN BOOL dummy := FALSE; Wide m := wide_abs (w, dummy); STRING s := "";
           IF wide_is_zero (m) THEN "0"
           ELSE { the most negative value has no magnitude of its own: peel a digit off while still negative }
@@ -258,7 +258,7 @@ DEF
                s
           FI
     END;
-  PUB PROC wide_radix_digits = (Wide w, INT radix) STRING:   { of the unsigned word, no leading zeros, "0" for zero }
+  PUB PURE PROC wide_radix_digits = (Wide w, INT radix) STRING:   { of the unsigned word, no leading zeros, "0" for zero }
     BEGIN Wide m := w; STRING s := ""; LONG INT lr = LENG radix;
           IF wide_is_zero (m) THEN "0"
           ELSE WHILE NOT wide_is_zero (m) DO LONG INT r; m := divmod_small (m, lr, r); INT d = SHORTEN r; s := REPR ((d < 10 | ABS "0" + d | ABS "a" + d - 10)) + s OD; s
@@ -266,13 +266,13 @@ DEF
     END;
 
   { ---- reals ---- }
-  PUB PROC real_of_wide = (Wide w) LONG REAL:
+  PUB PURE PROC real_of_wide = (Wide w) LONG REAL:
     BEGIN BOOL dummy := FALSE; BOOL neg = wide_is_negative (w); [] LONG INT m = limbs_of (wide_abs (w, dummy));
           LONG REAL r := LONG 0.0; LONG REAL scale := LONG 1.0;
           FOR k TO wide_limbs DO r +:= m[k] * scale; scale *:= LONG 65536.0 OD;
           (neg | -r | r)
     END;
-  PUB PROC wide_of_real = (LONG REAL x) Wide:   { ENTIER of x, which must lie inside the 128-bit range }
+  PUB PURE PROC wide_of_real = (LONG REAL x) Wide:   { ENTIER of x, which must lie inside the 128-bit range }
     BEGIN LONG REAL y = (x < LONG 0.0 | -x | x); Limbs a; FOR k TO wide_limbs DO a[k] := LENG 0 OD; BOOL dummy := FALSE;
           { limbs from the top: every quotient is below 65536 and every step is exact in binary64 }
           LONG REAL p := LONG 1.0; INT k := 1;

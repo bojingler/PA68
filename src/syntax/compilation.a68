@@ -19,7 +19,7 @@ DEF
 
   # the unit a (global) token belongs to; takes the units row, never the program (ga68 copies a
     value parameter whole, and this is called per node) #
-  PUB PROC unit_of_token = ([] Unit units, INT tok) INT:
+  PUB PURE PROC unit_of_token = ([] Unit units, INT tok) INT:
     BEGIN INT found := 0;
           FOR u FROM LWB units TO UPB units WHILE found = 0 DO
             Unit un = units[u];

@@ -14,12 +14,12 @@ DEF
   PUB INT host_real_bits = BEGIN INT p := 0; LONG REAL t := LONG 1.0; WHILE t + LONG 1.0 /= t DO t := t * LONG 2.0; p +:= 1 OD; p END;
   PUB INT host_real_emin = (host_real_bits = 64 | -16382 | -1022);
   PUB LONG REAL real_infinity = BEGIN LONG REAL huge := LONG 1.0; TO 20000 WHILE huge * LONG 2.0 > huge DO huge := huge * LONG 2.0 OD; huge * LONG 2.0 END;
-  PUB PROC finite_long = (LONG REAL x) BOOL: x - x = LONG 0.0;   # infinities and NaNs fail #
-  PROC scale2 = (LONG REAL v, INT k) LONG REAL:   # v * 2^k by exact doublings and halvings #
+  PUB PURE PROC finite_long = (LONG REAL x) BOOL: x - x = LONG 0.0;   # infinities and NaNs fail #
+  PURE PROC scale2 = (LONG REAL v, INT k) LONG REAL:   # v * 2^k by exact doublings and halvings #
     BEGIN LONG REAL r := v; IF k >= 0 THEN TO k DO r := r * LONG 2.0 OD ELSE TO -k DO r := r / LONG 2.0 OD FI; r END;
 
   # ---- denotations ---- #
-  PUB PROC int_of_text = (STRING s) LONG INT:
+  PUB PURE PROC int_of_text = (STRING s) LONG INT:
     BEGIN LONG INT v := LENG 0; INT radix := 10; INT i := LWB s;
           # radix denotations: 2r101, 16rff #
           INT rpos := 0; FOR q FROM LWB s TO UPB s DO IF s[q] = "r" THEN rpos := q FI OD;
@@ -35,7 +35,7 @@ DEF
     END;
   # the correctly rounded value of a real denotation in the format of p significand bits (the implicit bit counted)
     and smallest normal exponent emin (the value 2^emin); beyond the format's largest value: an infinity #
-  PUB PROC real_of_text_fmt = (STRING s, INT p, INT emin) LONG REAL:
+  PUB PURE PROC real_of_text_fmt = (STRING s, INT p, INT emin) LONG REAL:
     BEGIN Big d := big_zero; INT scale := 0, exp := 0; BOOL in_fraction := FALSE, in_exp := FALSE, exp_neg := FALSE;
           FOR q FROM LWB s TO UPB s DO
             CHAR c = s[q];
@@ -63,15 +63,15 @@ DEF
                scale2 (r, drop - k)
           FI
     END;
-  PUB PROC real_of_text = (STRING s) LONG REAL: real_of_text_fmt (s, host_real_bits, host_real_emin);
-  PUB PROC tenpow = (INT n) LONG REAL:
+  PUB PURE PROC real_of_text = (STRING s) LONG REAL: real_of_text_fmt (s, host_real_bits, host_real_emin);
+  PUB PURE PROC tenpow = (INT n) LONG REAL:
     BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 10.0 OD ELSE TO -n DO r /:= LONG 10.0 OD FI; r END;
-  PUB PROC tenpow_d = (INT n) TREAL:
+  PUB PURE PROC tenpow_d = (INT n) TREAL:
     BEGIN TREAL r := treal_one; IF n >= 0 THEN TO n DO r *:= treal_ten OD ELSE TO -n DO r /:= treal_ten OD FI; r END;
 
   # the bit pattern of a value in a binary format of sig significand bits (the implicit bit counted), smallest normal exponent
     emin and ebits exponent bits, as the decimal digits of the unsigned pattern (the native backend's constants) #
-  PUB PROC real_bits_text = (LONG REAL x, INT sig, INT emin, INT ebits) STRING:
+  PUB PURE PROC real_bits_text = (LONG REAL x, INT sig, INT emin, INT ebits) STRING:
     BEGIN INT mbits = sig - 1; Big sign = (x < LONG 0.0 | big_shift_left (big_of_long (LENG 1), ebits + mbits) | big_zero);
           Big ones = big_shift_left (big_sub (big_shift_left (big_of_long (LENG 1), ebits), big_of_long (LENG 1)), mbits);
           Big pattern =
@@ -91,7 +91,7 @@ DEF
 
   # ---- the exact decimal expansion of a finite real: ABS x = 0.digits * 10^point, digits without leading zeros, "" for zero ---- #
   MODE Decimal = STRUCT (STRING digits, INT point);
-  PROC decimal_of = (LONG REAL x, INT p) Decimal:   # p significand bits of the format x belongs to #
+  PURE PROC decimal_of = (LONG REAL x, INT p) Decimal:   # p significand bits of the format x belongs to #
     IF x = LONG 0.0 THEN ("", 0)
     ELSE LONG REAL y := ABS x; INT e := 0;
          WHILE y >= LONG 2.0 DO y := y / LONG 2.0; e +:= 1 OD;
@@ -108,7 +108,7 @@ DEF
     FI;
   # the digits before and after the decimal point of the decimal rounded to 'after' fraction digits, half away
     from zero (D26; on a magnitude: the first dropped digit decides) #
-  PROC fixed_digits = (Decimal d, INT after, REF STRING int_part, REF STRING frac_part) VOID:
+  PURE PROC fixed_digits = (Decimal d, INT after, REF STRING int_part, REF STRING frac_part) VOID:
     BEGIN STRING ds = digits OF d; INT point = point OF d; INT keep = point + after;
           STRING kept := (keep <= 0 | "" |: keep >= UPB ds | ds | ds[1 : keep]); INT newpoint := point;
           IF keep >= 0 AND keep < UPB ds THEN
@@ -123,15 +123,15 @@ DEF
           IF UPB full < need THEN full := full + (need - UPB full) * "0" FI;
           int_part := full[1 : ints]; frac_part := full[ints + 1 : need]
     END;
-  PROC has_star = (STRING s) BOOL: BEGIN BOOL b := FALSE; FOR q FROM LWB s TO UPB s DO IF s[q] = "*" THEN b := TRUE FI OD; b END;
+  PURE PROC has_star = (STRING s) BOOL: BEGIN BOOL b := FALSE; FOR q FROM LWB s TO UPB s DO IF s[q] = "*" THEN b := TRUE FI OD; b END;
   # subfixed (RR 10.3.2.1.f): the digits of a positive number with 'after' fraction digits, stars when they exceed width #
-  PROC subfixed = (Decimal d, INT width, INT after) STRING:
+  PURE PROC subfixed = (Decimal d, INT width, INT after) STRING:
     BEGIN STRING ip, fp; fixed_digits (d, after, ip, fp);
           STRING s = ip + (after > 0 | "." + fp | "");
           (UPB s > width | width * "*" | s)
     END;
   # fixed (RR 10.3.2.1.c) on the exact decimal of ABS x #
-  PROC fixed_decimal = (BOOL negative, Decimal d, INT width, INT after) STRING:
+  PURE PROC fixed_decimal = (BOOL negative, Decimal d, INT width, INT after) STRING:
     BEGIN INT length := ABS width - (negative OR width > 0 | 1 | 0);
           IF after >= 0 AND (length > after OR width = 0) THEN
             IF width = 0 THEN
@@ -152,7 +152,7 @@ DEF
           FI
     END;
   # float (RR 10.3.2.1.d) with standardize (g): the mantissa has 'before' integer digits #
-  PROC float_decimal = (BOOL negative, Decimal d, INT width, INT after, INT exp) STRING:
+  PURE PROC float_decimal = (BOOL negative, Decimal d, INT width, INT after, INT exp) STRING:
     BEGIN INT before = ABS width - ABS exp - (after /= 0 | after + 1 | 0) - 2;
           IF SIGN before + SIGN after > 0 THEN
             INT p := (digits OF d = "" | 0 | point OF d - before);
@@ -166,10 +166,10 @@ DEF
           ELSE ABS width * "*"
           FI
     END;
-  PROC stars = (INT width) STRING: (width = 0 | 1 | ABS width) * "*";
+  PURE PROC stars = (INT width) STRING: (width = 0 | 1 | ABS width) * "*";
 
   # ---- the Report's conversions (RR 10.3.2.1) ---- #
-  PUB PROC digits_of = (LONG INT x) STRING:   # the decimal digits of ABS x #
+  PUB PURE PROC digits_of = (LONG INT x) STRING:   # the decimal digits of ABS x #
     # computed on the negative value, so that the most negative integer (whose ABS wraps, D27) has
       digits too; OVER truncates toward zero, so the remainder is 0 to -9 #
     BEGIN LONG INT v := (x < LENG 0 | x | -x); STRING s := "";
@@ -179,22 +179,22 @@ DEF
     END;
   # whole (RR 10.3.2.1.b): width > 0 gives a sign always, width < 0 only for negative values,
     width = 0 the shortest form; right-justified in ABS width, errorchar when it does not fit #
-  PUB PROC pad_left = (STRING s, INT width) STRING:
+  PUB PURE PROC pad_left = (STRING s, INT width) STRING:
     IF width = 0 THEN s
     ELSE INT w = ABS width; IF UPB s - LWB s + 1 > w THEN w * "*" ELSE (w - (UPB s - LWB s + 1)) * " " + s FI
     FI;
-  PUB PROC whole_int = (LONG INT x, INT width) STRING:
+  PUB PURE PROC whole_int = (LONG INT x, INT width) STRING:
     pad_left ((x < LENG 0 | "-" |: width > 0 | "+" | "") + digits_of (x), width);
   # the host's LONG REAL (the LONG sizes) #
-  PUB PROC fixed_real = (LONG REAL x, INT width, INT after) STRING:
+  PUB PURE PROC fixed_real = (LONG REAL x, INT width, INT after) STRING:
     (finite_long (x) | fixed_decimal (x < LONG 0.0, decimal_of (x, host_real_bits), width, after) | stars (width));
-  PUB PROC float_real = (LONG REAL x, INT width, INT after, INT exp) STRING:
+  PUB PURE PROC float_real = (LONG REAL x, INT width, INT after, INT exp) STRING:
     (finite_long (x) | float_decimal (x < LONG 0.0, decimal_of (x, host_real_bits), width, after, exp) | stars (width));
   # binary64 (TREAL of the platform module), for REAL and the shorter sizes: the Report defines the conversions
     for each L, and every engine must print a REAL alike; a binary64 value widens to the host's LONG REAL exactly #
-  PUB PROC fixed_real_d = (TREAL x, INT width, INT after) STRING:
+  PUB PURE PROC fixed_real_d = (TREAL x, INT width, INT after) STRING:
     BEGIN LONG REAL y = long_of_treal (x); (finite_long (y) | fixed_decimal (y < LONG 0.0, decimal_of (y, 53), width, after) | stars (width)) END;
-  PUB PROC float_real_d = (TREAL x, INT width, INT after, INT exp) STRING:
+  PUB PURE PROC float_real_d = (TREAL x, INT width, INT after, INT exp) STRING:
     BEGIN LONG REAL y = long_of_treal (x); (finite_long (y) | float_decimal (y < LONG 0.0, decimal_of (y, 53), width, after, exp) | stars (width)) END;
   SKIP
 FED

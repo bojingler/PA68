@@ -35,7 +35,7 @@ DEF
           ELSE 8
           FI
     END;
-  PROC round_up = (INT n, INT a) INT: (n + a - 1) OVER a * a;
+  PURE PROC round_up = (INT n, INT a) INT: (n + a - 1) OVER a * a;
   PUB PROC field_offset = (ModeTable t, INT m, INT f) INT:   { the byte offset of field f of a structure }
     BEGIN INT cm = canonical (t, m); INT off := 0;
           FOR i TO f DO
@@ -95,8 +95,8 @@ DEF
 
   { ---- the text ---- }
   MODE Text = STRUCT (REF [] CHAR buf, INT n);
-  PROC new_text = Text: (HEAP [1 : 65536] CHAR, 0);
-  PROC emit = (REF Text tx, STRING s) VOID:
+  PURE PROC new_text = Text: (HEAP [1 : 65536] CHAR, 0);
+  PURE PROC emit = (REF Text tx, STRING s) VOID:
     BEGIN INT need = n OF tx + UPB s + 1;
           IF need > UPB buf OF tx THEN
             REF [] CHAR bigger = HEAP [1 : 2 * need] CHAR; FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
@@ -104,15 +104,15 @@ DEF
           FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD;
           (buf OF tx)[n OF tx +:= 1] := REPR 10
     END;
-  PROC append = (REF Text tx, STRING s) VOID:   { s as it is, no line end: the chunks of a text }
+  PURE PROC append = (REF Text tx, STRING s) VOID:   { s as it is, no line end: the chunks of a text }
     BEGIN INT need = n OF tx + UPB s;
           IF need > UPB buf OF tx THEN
             REF [] CHAR bigger = HEAP [1 : 2 * need] CHAR; FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
           FI;
           FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD
     END;
-  PROC text_of = (Text tx) STRING: BEGIN [1 : n OF tx] CHAR r; FOR q TO n OF tx DO r[q] := (buf OF tx)[q] OD; r END;
-  PROC w = (INT i) STRING: whole (i, 0);
+  PURE PROC text_of = (Text tx) STRING: BEGIN [1 : n OF tx] CHAR r; FOR q TO n OF tx DO r[q] := (buf OF tx)[q] OD; r END;
+  PURE PROC w = (INT i) STRING: whole (i, 0);
 
   { ---- the generator ---- }
   PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) STRING:
@@ -120,12 +120,12 @@ DEF
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
     INT ni = UPB instrs, nr = UPB routines, nn = UPB nodes;
-    REF FLEX [] ModeEntry modes = modes OF t;
-    PROC cm = (INT m) INT: (m < 1 | 0 | canonical (t, m));
-    PROC kd = (INT m) INT: (m < 1 | mk_void | kind OF modes[cm (m)]);
-    PROC is_void = (INT m) BOOL: m < 1 OR kd (m) = mk_void;
-    PROC csize = (INT m) INT: (is_void (m) | 0 | c_size_of (t, m));
-    PROC calign = (INT m) INT: (is_void (m) | 1 | c_align_of (t, m));
+    REF FLEX [] ModeEntry modes_n = modes OF t;
+    PROC cm_t = (INT m) INT: (m < 1 | 0 | canonical (t, m));
+    PROC kd_t = (INT m) INT: (m < 1 | mk_void | kind OF modes_n[cm_t (m)]);
+    PROC is_void_t = (INT m) BOOL: m < 1 OR kd_t (m) = mk_void;
+    PROC csize_t = (INT m) INT: (is_void_t (m) | 0 | c_size_of (t, m));
+    PROC calign_t = (INT m) INT: (is_void_t (m) | 1 | c_align_of (t, m));
 
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
     { the text is produced in chunks (X9): one per routine, then the tail; every chunk's local labels carry the routine's
@@ -136,20 +136,20 @@ DEF
     PROC ro = (STRING s) VOID: emit (rodata, s);
 
     { ---- routines: activations keep their frames on the machine stack, modules and the program in .bss ---- }
-    PROC is_activation = (INT r) BOOL:
+    PURE PROC is_activation = (INT r) BOOL:
       BEGIN INT k = kind OF routines[r]; k = rk_routine OR k = rk_fmt_unit OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async OR k = rk_par_unit END;
-    PROC symbol_tag = (STRING s) STRING:   { an identifier as the tail of an assembler symbol: letters, digits and underscores }
+    PURE PROC symbol_tag = (STRING s) STRING:   { an identifier as the tail of an assembler symbol: letters, digits and underscores }
       BEGIN STRING o := ""; INT n = (UPB s > 40 | 40 | UPB s);
             FOR i TO n DO CHAR c = s[i]; o +:= ((c >= "a" AND c <= "z") OR (c >= "A" AND c <= "Z") OR (c >= "0" AND c <= "9") | c | "_") OD;
             o
       END;
-    PROC rname = (INT r) STRING:   { pa_rN, with the source identifier of a routine or module appended for debuggers (S5) }
+    PURE PROC rname = (INT r) STRING:   { pa_rN, with the source identifier of a routine or module appended for debuggers (S5) }
       "pa_r" + w (r) + ((kind OF routines[r] = rk_routine OR kind OF routines[r] = rk_module) AND sym OF routines[r] > 0 | "_" + symbol_tag (symbols[sym OF routines[r]]) | "");
 
     { ---- frame layout: header, d, marks, envs, jump buffer, declaration slots, value slots ---- }
     [1 : nr] INT max_depth; FOR r TO nr DO max_depth[r] := 0 OD;
     [1 : nr] BOOL jump_target; FOR r TO nr DO jump_target[r] := FALSE OD;
-    PROC up_routine = (INT r, INT d) INT: BEGIN INT x := r; TO d DO IF x > 0 THEN x := parent OF routines[x] FI OD; x END;
+    PURE PROC up_routine = (INT r, INT d) INT: BEGIN INT x := r; TO d DO IF x > 0 THEN x := parent OF routines[x] FI OD; x END;
     FOR r TO nr DO
       INT depth := 0;
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
@@ -160,18 +160,18 @@ DEF
         FI
       OD
     OD;
-    REF [] INT spawn_index = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index[i] := 0 OD;
-    FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index[sp] := k FI OD FI OD;
+    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0 OD;
+    FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
-    [1 : nr] INT slot_base; INT total_slots := 0;
-    FOR r TO nr DO slot_base[r] := total_slots; total_slots +:= nslots OF routines[r] OD;
-    REF [] INT slot_mode = HEAP [1 : total_slots + 1] INT; FOR i TO total_slots + 1 DO slot_mode[i] := 0 OD;
+    [1 : nr] INT slot_base_n; INT total_slots := 0;
+    FOR r TO nr DO slot_base_n[r] := total_slots; total_slots +:= nslots OF routines[r] OD;
+    REF [] INT slot_mode_n = HEAP [1 : total_slots + 1] INT; FOR i TO total_slots + 1 DO slot_mode_n[i] := 0 OD;
     PROC set_slot_mode = (INT r, INT k, INT m) VOID:
-      IF r > 0 AND k >= 1 AND m /= 0 THEN IF k <= nslots OF routines[r] THEN IF slot_mode[slot_base[r] + k] = 0 THEN slot_mode[slot_base[r] + k] := m FI FI FI;
-    PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
+      IF r > 0 AND k >= 1 AND m /= 0 THEN IF k <= nslots OF routines[r] THEN IF slot_mode_n[slot_base_n[r] + k] = 0 THEN slot_mode_n[slot_base_n[r] + k] := m FI FI FI;
+    PROC slot_type_n = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode_n[slot_base_n[r] + k] | 0);
     FOR r TO nr DO
       Routine rt = routines[r];
-      IF kind OF rt = rk_routine AND kd (mode OF rt) = mk_proc THEN FOR i TO nparams OF rt DO set_slot_mode (r, i, child (t, cm (mode OF rt), i)) OD FI;
+      IF kind OF rt = rk_routine AND kd_t (mode OF rt) = mk_proc THEN FOR i TO nparams OF rt DO set_slot_mode (r, i, child (t, cm_t (mode OF rt), i)) OD FI;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
         Instr in = instrs[i];
         IF op OF in = io_ld THEN set_slot_mode (up_routine (r, a OF in), b OF in, mode OF in)
@@ -179,18 +179,18 @@ DEF
         FI
       OD
     OD;
-    { the descriptors refer to modes the table may not hold yet: the deflexed row of a FLEX row and the names of a name's
-      referent's element or fields (the straightening of names). Interned while the descriptors were emitted, such modes
+    { the descriptors refer to modes_n the table may not hold yet: the deflexed row of a FLEX row and the names of a name's
+      referent's element or fields (the straightening of names). Interned while the descriptors were emitted, such modes_n
       lay beyond the count and got no descriptor (undefined pa_desc_N at link time, 2026-11-08): intern them first, while
       the count may still grow, so that the count below is final }
     BEGIN INT m := 0;
           WHILE m < nm OF t DO
             m +:= 1;
-            IF canon OF modes[m] = m THEN
-              INT k = kind OF modes[m];
-              IF k = mk_row THEN IF flags OF modes[m] = 1 THEN VOID (deflex (t, m)) FI
+            IF canon OF modes_n[m] = m THEN
+              INT k = kind OF modes_n[m];
+              IF k = mk_row THEN IF flags OF modes_n[m] = 1 THEN VOID (deflex (t, m)) FI
               ELIF k = mk_ref THEN
-                INT rm = canonical (t, child (t, m, 1)); INT rk = kind OF modes[rm];
+                INT rm = canonical (t, child (t, m, 1)); INT rk = kind OF modes_n[rm];
                 IF rk = mk_row THEN VOID (intern_ref (t, child (t, rm, 1)))
                 ELIF rk = mk_struct THEN FOR i TO arity (t, rm) DO VOID (intern_ref (t, child (t, rm, i))) OD
                 FI
@@ -198,29 +198,136 @@ DEF
             FI
           OD
     END;
+    INT ref_int = intern_ref (t, int_mode OF t);   { the name mode a semaphore operation passes: interned before the count is taken }
     INT nm = nm OF t;   { the table's count: the row's capacity beyond it is uninitialised (the stage-0 flake of 2026-11-07) }
     REF [] INT flat_memo = HEAP [1 : nm + 1] INT, scope_memo = HEAP [1 : nm + 1] INT;
     FOR m TO nm + 1 DO flat_memo[m] := 0; scope_memo[m] := 0 OD;
-    PROC flat = (INT m) BOOL:   { a plain store copies the value: no row inside }
-      BEGIN INT c = cm (m);
+    PROC flat_t = (INT m) BOOL:   { a plain store copies the value: no row inside }
+      BEGIN INT c = cm_t (m);
             IF c = 0 THEN TRUE
             ELIF flat_memo[c] = 0 THEN
-              INT k = kind OF modes[c]; BOOL f := TRUE;
+              INT k = kind OF modes_n[c]; BOOL f := TRUE;
               IF k = mk_row THEN f := FALSE
-              ELIF k = mk_struct OR k = mk_union THEN flat_memo[c] := 1; FOR i TO arity (t, c) DO IF NOT flat (child (t, c, i)) THEN f := FALSE FI OD
+              ELIF k = mk_struct OR k = mk_union THEN flat_memo[c] := 1; FOR i TO arity (t, c) DO IF NOT flat_t (child (t, c, i)) THEN f := FALSE FI OD
               FI;
               flat_memo[c] := (f | 1 | 2); f
             ELSE flat_memo[c] = 1
             FI
       END;
-    PROC may_point = (INT m) BOOL:   { whether a value of the mode may hold a heap pointer: names, rows, futures, and structures or unions with one inside }
+    PROC may_point_t = (INT m) BOOL:   { whether a value of the mode may hold a heap pointer: names, rows, futures, and structures or unions with one inside }
       IF m <= 0 THEN FALSE
-      ELSE INT k = kd (m);
+      ELSE INT k = kd_t (m);
            IF k = mk_ref OR k = mk_row OR k = mk_fut THEN TRUE
-           ELIF k = mk_struct OR k = mk_union THEN BOOL any := FALSE; FOR j TO arity (t, cm (m)) WHILE NOT any DO any := may_point (child (t, cm (m), j)) OD; any
+           ELIF k = mk_struct OR k = mk_union THEN BOOL any := FALSE; FOR j TO arity (t, cm_t (m)) WHILE NOT any DO any := may_point_t (child (t, cm_t (m), j)) OD; any
            ELSE FALSE FI
       FI;
-    PROC may_allocate = (INT op) BOOL:   { the instructions whose expansion may allocate on the heap: the collector's safepoints (D34) }
+    PROC has_scope_t = (INT m) BOOL:   { a name, routine or future inside }
+      BEGIN INT c = cm_t (m);
+            IF c = 0 THEN FALSE
+            ELIF scope_memo[c] = 0 THEN
+              INT k = kind OF modes_n[c]; BOOL f := FALSE;
+              IF k = mk_ref OR k = mk_proc OR k = mk_fut THEN f := TRUE
+              ELIF k = mk_row OR k = mk_struct OR k = mk_union THEN scope_memo[c] := 2; FOR i TO arity (t, c) DO IF has_scope_t (child (t, c, i)) THEN f := TRUE FI OD
+              FI;
+              scope_memo[c] := (f | 1 | 2); f
+            ELSE scope_memo[c] = 1
+            FI
+      END;
+    PROC is_flex_t = (INT m) BOOL: (kd_t (m) = mk_row | flags OF modes_n[cm_t (m)] = 1 | FALSE);
+    REF [] INT init_memo = HEAP [1 : nm + 1] INT; FOR m TO nm + 1 DO init_memo[m] := 0 OD;
+    PROC needs_init_t = (INT m) BOOL:   { a generator's storage needs more than zeroes: a row, a blank character, a structure with one }
+      BEGIN INT c = cm_t (m);
+            IF c = 0 THEN FALSE
+            ELIF init_memo[c] = 0 THEN
+              INT k = kind OF modes_n[c]; BOOL f := FALSE;
+              IF k = mk_char OR k = mk_row THEN f := TRUE
+              ELIF k = mk_struct THEN init_memo[c] := 2; FOR i TO arity (t, c) DO IF needs_init_t (child (t, c, i)) THEN f := TRUE FI OD
+              FI;
+              init_memo[c] := (f | 1 | 2); f
+            ELSE init_memo[c] = 1
+            FI
+      END;
+
+    { ---- the mode facts as rows and pure routines over them (X9 step 4): what the prepasses and the pure body of the routine
+           map both use; the table itself (names inside) is read here only, after the closure above made its count final ---- }
+    [] ModeEntry modes = modes_n; [] INT kids = kids OF t;
+    INT int_mode = int_mode OF t, string_mode = string_mode OF t, void_mode = void_mode OF t;
+    [] INT canon_of = BEGIN [0 : nm] INT c; c[0] := 0; FOR m TO nm DO c[m] := cm_t (m) OD; c END;
+    [] INT kind_of = BEGIN [0 : nm] INT k; k[0] := mk_void; FOR m TO nm DO k[m] := kd_t (m) OD; k END;
+    [] INT bytes_of = BEGIN [0 : nm] INT s; s[0] := 0; FOR m TO nm DO s[m] := csize_t (m) OD; s END;
+    [] INT alignment_of = BEGIN [0 : nm] INT a; a[0] := 1; FOR m TO nm DO a[m] := calign_t (m) OD; a END;
+    [] BOOL flat_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := flat_t (m) OD; f END;
+    [] BOOL scope_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := has_scope_t (m) OD; f END;
+    [] BOOL point_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := may_point_t (m) OD; f END;
+    [] BOOL init_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := needs_init_t (m) OD; f END;
+    [] BOOL flex_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := is_flex_t (m) OD; f END;
+    [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := (kd_t (m) = mk_row | deflex (t, m) | cm_t (m)) OD; d END;
+    [] INT payload_of = BEGIN [0 : nm] INT u; u[0] := 0; FOR m TO nm DO u[m] := (kd_t (m) = mk_union | union_payload (t, m) | 0) OD; u END;
+    [] ArgClass class_of = BEGIN [0 : nm] ArgClass c; c[0] := classify (t, 0); FOR m TO nm DO c[m] := classify (t, m) OD; c END;
+    [] INT field_off =
+      BEGIN [0 : UPB kids] INT o; FOR q FROM 0 TO UPB kids DO o[q] := 0 OD;
+            FOR m TO nm DO
+              IF canon OF modes[m] = m AND kind OF modes[m] = mk_struct THEN FOR f TO count OF modes[m] DO o[first OF modes[m] + f - 1] := field_offset (t, m, f) OD FI
+            OD;
+            o
+      END;
+    PURE PROC cm = (INT m) INT: (m < 1 OR m > nm | 0 | canon_of[m]);
+    PURE PROC kd = (INT m) INT: (m < 1 OR m > nm | mk_void | kind_of[m]);
+    PURE PROC is_void = (INT m) BOOL: m < 1 OR kd (m) = mk_void;
+    PURE PROC csize = (INT m) INT: (m < 1 OR m > nm | 0 | bytes_of[m]);
+    PURE PROC calign = (INT m) INT: (m < 1 OR m > nm | 1 | alignment_of[m]);
+    PURE PROC flat = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flat_of[m]);
+    PURE PROC has_scope = (INT m) BOOL: (m < 1 OR m > nm | FALSE | scope_of[m]);
+    PURE PROC may_point = (INT m) BOOL: (m < 1 OR m > nm | FALSE | point_of[m]);
+    PURE PROC needs_init = (INT m) BOOL: (m < 1 OR m > nm | FALSE | init_of[m]);
+    PURE PROC is_flex = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flex_of[m]);
+    PURE PROC desc = (INT m) STRING: "pa_desc_" + w (cm (m));
+    PURE PROC kid_of = (INT m, INT i) INT: kids[first OF modes[m] + i - 1];
+    PURE PROC arity_of = (INT m) INT: (kind OF modes[m] = mk_row | 1 | count OF modes[m]);
+    PURE PROC offset_of_field = (INT m, INT f) INT: field_off[first OF modes[cm (m)] + f - 1];
+    PURE PROC payload_of_union = (INT m) INT: payload_of[cm (m)];
+    PURE PROC same_mode = (INT a, INT b) BOOL: cm (a) = cm (b);
+    PURE PROC deflexed_mode = (INT m) INT: (m < 1 OR m > nm | m | deflex_of[m]);
+    PURE PROC class_of_mode = (INT m) ArgClass: (m < 1 OR m > nm | class_of[0] | class_of[m]);
+    PROC pa_kind = (INT m) INT:
+      BEGIN INT k = kd_t (m);
+            (k = mk_int | 1 |: k = mk_real | 2 |: k = mk_bool | 3 |: k = mk_char | 4 |: k = mk_bits | 5 |: k = mk_ref | 6 |: k = mk_proc | 7
+             |: k = mk_fut | 8 |: k = mk_row | 9 |: k = mk_struct | 10 |: k = mk_union | 11 |: k = mk_void | 0 | 1)
+      END;
+    PURE PROC scalar_hole = (STRING raw) BOOL:
+      BEGIN STRING name = strip_sizes (raw); INT sp := 0;
+            FOR q FROM LWB name TO UPB name WHILE sp = 0 DO IF name[q] = " " THEN sp := q FI OD;
+            STRING head = (sp = 0 | name | name[LWB name : sp - 1]);
+            head = "int" OR head = "real" OR head = "bits" OR head = "bool" OR head = "char" OR head = "compl" OR head = "sema" OR head = "max" OR head = "min"
+            OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
+            OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
+            OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
+      END;
+    PURE PROC strip_sizes = (STRING s) STRING:
+      BEGIN STRING r := s; BOOL more := TRUE;
+            WHILE more DO
+              IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
+              ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
+              ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
+              ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
+              ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
+              ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
+              ELSE more := FALSE
+              FI
+            OD;
+            r
+      END;
+    PURE PROC has_trim = (INT f, INT n) BOOL:   { an indexer list with a trimmer }
+      BEGIN BOOL trim := FALSE; INT q := f;
+            WHILE q < f + n DO IF extra[q] = 1 THEN q +:= 2 ELSE trim := TRUE; q +:= 4 FI OD;
+            trim
+      END;
+    PURE PROC constituent = (INT um, INT m) INT:   { the index of a constituent (deflexed) in a union, 0 when absent }
+      BEGIN INT cu = cm (um); INT found := 0; INT dm = deflexed_mode (m);
+            FOR j TO arity_of (cu) WHILE found = 0 DO IF same_mode (deflexed_mode (kid_of (cu, j)), dm) THEN found := j FI OD;
+            found
+      END;
+    PURE PROC may_allocate = (INT op) BOOL:   { the instructions whose expansion may allocate on the heap: the collector's safepoints (D34) }
       op = io_heap OR op = io_deref OR op = io_assign OR op = io_display OR op = io_rowed OR op = io_select OR op = io_slice OR op = io_widen
       OR op = io_straighten OR op = io_splice OR op = io_snapshot OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_hole;
     { ---- the prepass of X2 and X3: use counts, blocks, and the loads and stores that fuse with their slots ---- }
@@ -236,13 +343,13 @@ DEF
           OD;
           block_id[ni + 1] := 0
     END;
-    REF [] INT nuses = HEAP [1 : ni + 1] INT, last_use = HEAP [1 : ni + 1] INT; REF [] BOOL uses_in_block = HEAP [1 : ni + 1] BOOL;
-    FOR i TO ni + 1 DO nuses[i] := 0; last_use[i] := 0; uses_in_block[i] := TRUE OD;
-    REF [] INT extra_name = HEAP [1 : UPB extra + 1] INT; FOR q TO UPB extra DO extra_name[q] := extra[q] OD;
+    REF [] INT nuses_n = HEAP [1 : ni + 1] INT, last_use_n = HEAP [1 : ni + 1] INT; REF [] BOOL uses_in_block = HEAP [1 : ni + 1] BOOL;
+    FOR i TO ni + 1 DO nuses_n[i] := 0; last_use_n[i] := 0; uses_in_block[i] := TRUE OD;
+    REF [] INT extra_name_n = HEAP [1 : UPB extra + 1] INT; FOR q TO UPB extra DO extra_name_n[q] := extra[q] OD;
     FOR i TO ni DO
       Instr in := instrs[i]; INT at = i;
       IF op OF in /= io_void THEN   { a void elaborates and discards: not a use of the value }
-        remap_operands (in, extra_name, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN nuses[v] +:= 1; last_use[v] := at; IF block_id[v] /= block_id[at] THEN uses_in_block[v] := FALSE FI FI; v END)
+        remap_operands (in, extra_name_n, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN nuses_n[v] +:= 1; last_use_n[v] := at; IF block_id[v] /= block_id[at] THEN uses_in_block[v] := FALSE FI FI; v END)
       FI
     OD;
     { slots a nested routine stores into are not private to their activation }
@@ -250,34 +357,34 @@ DEF
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
-        IF op OF in = io_st AND a OF in > 0 THEN INT o = up_routine (r, a OF in); IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN captured_slot[slot_base[o] + b OF in] := TRUE FI FI FI
+        IF op OF in = io_st AND a OF in > 0 THEN INT o = up_routine (r, a OF in); IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN captured_slot[slot_base_n[o] + b OF in] := TRUE FI FI FI
       OD
     OD;
-    PROC private_slot = (INT r, INT s) BOOL: (s >= 1 AND s <= nslots OF routines[r] | NOT captured_slot[slot_base[r] + s] | FALSE);
+    PROC private_slot = (INT r, INT s) BOOL: (s >= 1 AND s <= nslots OF routines[r] | NOT captured_slot[slot_base_n[r] + s] | FALSE);
     { a load of the own frame whose uses all follow in its block before any store to the slot reads the slot directly (X3) }
-    REF [] BOOL fused_ld = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_ld[i] := FALSE OD;
+    REF [] BOOL fused_ld_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_ld_n[i] := FALSE OD;
     { a value whose only use is the store that follows it is computed into that slot: the slot index, 0 otherwise }
     REF [] INT fused_st = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO fused_st[i] := 0 OD;
-    REF [] BOOL fused = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused[i] := FALSE OD;   { instructions another expansion absorbed: nothing is emitted for them }
+    REF [] BOOL fused_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_n[i] := FALSE OD;   { instructions another expansion absorbed: nothing is emitted for them }
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
         IF op OF in = io_ld AND a OF in = 0 THEN
           INT s = b OF in;
-          IF private_slot (r, s) AND nuses[i] > 0 AND uses_in_block[i] THEN
+          IF private_slot (r, s) AND nuses_n[i] > 0 AND uses_in_block[i] THEN
             BOOL clobbered := FALSE;
-            FOR k FROM i + 1 TO last_use[i] WHILE NOT clobbered DO
+            FOR k FROM i + 1 TO last_use_n[i] WHILE NOT clobbered DO
               Instr ik = instrs[k];
               IF op OF ik = io_st THEN (a OF ik = 0 AND b OF ik = s | clobbered := TRUE)
               ELIF op OF ik = io_enter THEN (s >= a OF ik AND s < a OF ik + b OF ik | clobbered := TRUE)
               FI
             OD;
-            fused_ld[i] := NOT clobbered
+            fused_ld_n[i] := NOT clobbered
           FI
         FI
       OD
     OD;
-    { no store to slot s between from and to (a fused value in that slot stays what it was) }
+    { no store to slot s between from and to (a fused_n value in that slot stays what it was) }
     PROC slot_stable = (INT s, INT from, INT to) BOOL:
       BEGIN BOOL stable := TRUE;
             FOR k FROM from TO to WHILE stable DO
@@ -298,9 +405,9 @@ DEF
     { the labels' branch sources: a span of instructions is closed when every label inside it is reached only from inside it }
     INT maxlab := 0;
     FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > maxlab THEN maxlab := a OF instrs[i] FI FI OD;
-    REF [] INT lab_min_src = HEAP [0 : maxlab] INT, lab_max_src = HEAP [0 : maxlab] INT; REF [] BOOL lab_nonlocal = HEAP [0 : maxlab] BOOL;
-    FOR l FROM 0 TO maxlab DO lab_min_src[l] := ni + 1; lab_max_src[l] := 0; lab_nonlocal[l] := FALSE OD;
-    PROC note_source = (INT l, INT at) VOID: IF l >= 0 AND l <= maxlab THEN (at < lab_min_src[l] | lab_min_src[l] := at); (at > lab_max_src[l] | lab_max_src[l] := at) FI;
+    REF [] INT lab_min_src = HEAP [0 : maxlab] INT, lab_max_src_n = HEAP [0 : maxlab] INT; REF [] BOOL lab_nonlocal = HEAP [0 : maxlab] BOOL;
+    FOR l FROM 0 TO maxlab DO lab_min_src[l] := ni + 1; lab_max_src_n[l] := 0; lab_nonlocal[l] := FALSE OD;
+    PROC note_source = (INT l, INT at) VOID: IF l >= 0 AND l <= maxlab THEN (at < lab_min_src[l] | lab_min_src[l] := at); (at > lab_max_src_n[l] | lab_max_src_n[l] := at) FI;
     FOR i TO ni DO
       Instr in = instrs[i]; INT op = op OF in;
       IF op = io_br THEN note_source (a OF in, i)
@@ -312,42 +419,42 @@ DEF
     { the length of the innermost loop around an instruction (0 outside loops): the body cost a prefetch hint's look-ahead is measured against }
     REF [] INT lab_pos = HEAP [0 : maxlab] INT; FOR l FROM 0 TO maxlab DO lab_pos[l] := 0 OD;
     FOR i TO ni DO IF op OF instrs[i] = io_label THEN lab_pos[a OF instrs[i]] := i FI OD;
-    REF [] INT loop_len = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO loop_len[i] := 0 OD;
+    REF [] INT loop_len_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO loop_len_n[i] := 0 OD;
     FOR l FROM 0 TO maxlab DO
-      INT p = lab_pos[l]; INT s = lab_max_src[l];
-      IF p > 0 AND s > p THEN FOR k FROM p TO s DO IF loop_len[k] = 0 OR s - p < loop_len[k] THEN loop_len[k] := s - p FI OD FI
+      INT p = lab_pos[l]; INT s = lab_max_src_n[l];
+      IF p > 0 AND s > p THEN FOR k FROM p TO s DO IF loop_len_n[k] = 0 OR s - p < loop_len_n[k] THEN loop_len_n[k] := s - p FI OD FI
     OD;
     PROC closed_span = (INT from, INT to) BOOL:
       BEGIN BOOL ok := TRUE;
             FOR k FROM from TO to WHILE ok DO
-              IF op OF instrs[k] = io_label THEN INT l = a OF instrs[k]; ok := NOT lab_nonlocal[l] AND lab_min_src[l] >= from AND lab_max_src[l] <= to FI
+              IF op OF instrs[k] = io_label THEN INT l = a OF instrs[k]; ok := NOT lab_nonlocal[l] AND lab_min_src[l] >= from AND lab_max_src_n[l] <= to FI
             OD;
             ok
       END;
-    REF [] BOOL fused_deref = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_deref[i] := FALSE OD;
-    REF [] INT indirect_base = HEAP [1 : ni + 1] INT, indirect_off = HEAP [1 : ni + 1] INT;   { of a select: the name instruction read through, the field's offset }
-    FOR i TO ni + 1 DO indirect_base[i] := 0; indirect_off[i] := 0 OD;
+    REF [] BOOL fused_deref_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_deref_n[i] := FALSE OD;
+    REF [] INT indirect_base_n = HEAP [1 : ni + 1] INT, indirect_off_n = HEAP [1 : ni + 1] INT;   { of a select: the name instruction read through, the field's offset }
+    FOR i TO ni + 1 DO indirect_base_n[i] := 0; indirect_off_n[i] := 0 OD;
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
-        IF op OF in = io_deref AND nuses[i] > 0 THEN
+        IF op OF in = io_deref AND nuses_n[i] > 0 THEN
           INT m = mode OF in; INT nm = a OF in;
-          IF kd (m) = mk_struct AND flat (m) AND indirect_base[nm] = 0 THEN
+          IF kd (m) = mk_struct AND flat (m) AND indirect_base_n[nm] = 0 THEN
             BOOL ok := TRUE; INT maxlast := i;
-            FOR k FROM i + 1 TO last_use[i] WHILE ok DO
+            FOR k FROM i + 1 TO last_use_n[i] WHILE ok DO
               BOOL uses_it := FALSE; Instr cp := instrs[k];
-              remap_operands (cp, extra_name, (INT v) INT: BEGIN IF v = i THEN uses_it := TRUE FI; v END);
+              remap_operands (cp, extra_name_n, (INT v) INT: BEGIN IF v = i THEN uses_it := TRUE FI; v END);
               IF uses_it THEN
-                IF op OF instrs[k] = io_select AND NOT is_void (mode OF instrs[k]) THEN IF last_use[k] > maxlast THEN maxlast := last_use[k] FI
+                IF op OF instrs[k] = io_select AND NOT is_void (mode OF instrs[k]) THEN IF last_use_n[k] > maxlast THEN maxlast := last_use_n[k] FI
                 ELSE ok := FALSE FI
               FI
             OD;
             FOR k FROM i + 1 TO maxlast - 1 WHILE ok DO ok := NOT changes_memory (k) OD;   { the last user reads its operands before it changes anything }
             IF ok THEN ok := closed_span (i, maxlast) FI;   { the span is left and entered only through its ends }
             IF ok THEN
-              fused_deref[i] := TRUE;
-              FOR k FROM i + 1 TO last_use[i] DO
-                IF op OF instrs[k] = io_select THEN IF a OF instrs[k] = i THEN indirect_base[k] := nm; indirect_off[k] := field_offset (t, cm (m), b OF instrs[k]) FI FI
+              fused_deref_n[i] := TRUE;
+              FOR k FROM i + 1 TO last_use_n[i] DO
+                IF op OF instrs[k] = io_select THEN IF a OF instrs[k] = i THEN indirect_base_n[k] := nm; indirect_off_n[k] := offset_of_field (cm (m), b OF instrs[k]) FI FI
               OD
             FI
           FI
@@ -356,28 +463,28 @@ DEF
     OD;
     { a slice of a row value with subscripts only, yielding a flat structure without names, whose uses are all field
       selections over a closed span, keeps the element's address in its slot instead of a copy; the fields are indirect (X4) }
-    REF [] BOOL fused_slice = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_slice[i] := FALSE OD;
+    REF [] BOOL fused_slice_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_slice_n[i] := FALSE OD;
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
-        IF op OF in = io_slice AND nuses[i] > 0 THEN
+        IF op OF in = io_slice AND nuses_n[i] > 0 THEN
           INT m = mode OF in; INT am = mode OF instrs[a OF in];
           IF kd (am) = mk_row AND kd (m) = mk_struct AND flat (m) AND NOT may_point (m) AND NOT has_trim (b OF in, c OF in) THEN
             BOOL ok := TRUE; INT maxlast := i;
-            FOR k FROM i + 1 TO last_use[i] WHILE ok DO
+            FOR k FROM i + 1 TO last_use_n[i] WHILE ok DO
               BOOL uses_it := FALSE; Instr cp := instrs[k];
-              remap_operands (cp, extra_name, (INT v) INT: BEGIN IF v = i THEN uses_it := TRUE FI; v END);
+              remap_operands (cp, extra_name_n, (INT v) INT: BEGIN IF v = i THEN uses_it := TRUE FI; v END);
               IF uses_it THEN
-                IF op OF instrs[k] = io_select AND NOT is_void (mode OF instrs[k]) THEN IF last_use[k] > maxlast THEN maxlast := last_use[k] FI
+                IF op OF instrs[k] = io_select AND NOT is_void (mode OF instrs[k]) THEN IF last_use_n[k] > maxlast THEN maxlast := last_use_n[k] FI
                 ELSE ok := FALSE FI
               FI
             OD;
             FOR k FROM i + 1 TO maxlast - 1 WHILE ok DO ok := NOT changes_memory (k) OD;
             IF ok THEN ok := closed_span (i, maxlast) FI;
             IF ok THEN
-              fused_slice[i] := TRUE;
-              FOR k FROM i + 1 TO last_use[i] DO
-                IF op OF instrs[k] = io_select THEN IF a OF instrs[k] = i THEN indirect_base[k] := i; indirect_off[k] := field_offset (t, cm (m), b OF instrs[k]) FI FI
+              fused_slice_n[i] := TRUE;
+              FOR k FROM i + 1 TO last_use_n[i] DO
+                IF op OF instrs[k] = io_select THEN IF a OF instrs[k] = i THEN indirect_base_n[k] := i; indirect_off_n[k] := offset_of_field (cm (m), b OF instrs[k]) FI FI
               OD
             FI
           FI
@@ -387,30 +494,30 @@ DEF
     { at most two distinct bases per instruction (r13 and r14 carry them): the dereferences of a third are copied after all }
     FOR i TO ni DO
       INT b1 := 0, b2 := 0; BOOL third := FALSE; Instr cp := instrs[i];
-      remap_operands (cp, extra_name, (INT v) INT:
-        BEGIN IF v >= 1 AND v <= ni THEN INT bs = indirect_base[v];
+      remap_operands (cp, extra_name_n, (INT v) INT:
+        BEGIN IF v >= 1 AND v <= ni THEN INT bs = indirect_base_n[v];
                 IF bs /= 0 THEN IF b1 = 0 OR b1 = bs THEN b1 := bs ELIF b2 = 0 OR b2 = bs THEN b2 := bs ELSE third := TRUE FI FI
               FI;
               v
         END);
       IF third THEN
         Instr cq := instrs[i];
-        remap_operands (cq, extra_name, (INT v) INT:
-          BEGIN IF v >= 1 AND v <= ni THEN IF indirect_base[v] /= 0 THEN INT d = a OF instrs[v]; fused_deref[d] := FALSE; fused_slice[d] := FALSE FI FI; v END)
+        remap_operands (cq, extra_name_n, (INT v) INT:
+          BEGIN IF v >= 1 AND v <= ni THEN IF indirect_base_n[v] /= 0 THEN INT d = a OF instrs[v]; fused_deref_n[d] := FALSE; fused_slice_n[d] := FALSE FI FI; v END)
       FI
     OD;
-    FOR i TO ni DO IF indirect_base[i] /= 0 THEN IF NOT (fused_deref[a OF instrs[i]] OR fused_slice[a OF instrs[i]]) THEN indirect_base[i] := 0; indirect_off[i] := 0 FI FI OD;
-    REF [] BOOL uses_bases = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO uses_bases[r] := FALSE OD;
-    FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO IF fused_deref[i] OR fused_slice[i] THEN uses_bases[r] := TRUE FI OD OD;
+    FOR i TO ni DO IF indirect_base_n[i] /= 0 THEN IF NOT (fused_deref_n[a OF instrs[i]] OR fused_slice_n[a OF instrs[i]]) THEN indirect_base_n[i] := 0; indirect_off_n[i] := 0 FI FI OD;
+    REF [] BOOL uses_bases_n = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO uses_bases_n[r] := FALSE OD;
+    FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO IF fused_deref_n[i] OR fused_slice_n[i] THEN uses_bases_n[r] := TRUE FI OD OD;
     { a field of a structure value whose uses all follow in its block reads the field inside the operand's storage (X3) }
-    REF [] BOOL fused_sel = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_sel[i] := FALSE OD;
+    REF [] BOOL fused_sel_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_sel_n[i] := FALSE OD;
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
-        IF op OF in = io_select AND nuses[i] > 0 AND uses_in_block[i] AND indirect_base[i] = 0 THEN
+        IF op OF in = io_select AND nuses_n[i] > 0 AND uses_in_block[i] AND indirect_base_n[i] = 0 THEN
           INT x = a OF in; INT am = mode OF instrs[x];
-          IF kd (am) = mk_struct AND NOT is_void (mode OF in) AND NOT fused_sel[x] AND NOT fused_deref[x] THEN
-            fused_sel[i] := (fused_ld[x] | slot_stable (b OF instrs[x], x + 1, last_use[i]) |: fused_st[x] > 0 | slot_stable (fused_st[x], x + 2, last_use[i]) | TRUE)
+          IF kd (am) = mk_struct AND NOT is_void (mode OF in) AND NOT fused_sel_n[x] AND NOT fused_deref_n[x] THEN
+            fused_sel_n[i] := (fused_ld_n[x] | slot_stable (b OF instrs[x], x + 1, last_use_n[i]) |: fused_st[x] > 0 | slot_stable (fused_st[x], x + 2, last_use_n[i]) | TRUE)
           FI
         FI
       OD
@@ -418,16 +525,16 @@ DEF
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i]; INT op = op OF in;
-        IF defines_value (op) AND op /= io_ld AND op /= io_spawn AND nuses[i] = 1 AND i < ni THEN
+        IF defines_value (op) AND op /= io_ld AND op /= io_spawn AND nuses_n[i] = 1 AND i < ni THEN
           Instr nx = instrs[i + 1];
           IF op OF nx = io_st AND a OF nx = 0 AND c OF nx = i THEN
             INT s = b OF nx;
             IF private_slot (r, s) THEN
-              IF (slot_type (r, s) /= 0 AND mode OF in /= 0 | cm (slot_type (r, s)) = cm (mode OF in) | FALSE) THEN
-                { an expansion may write its destination early: no operand may read the slot through a fused load (holes and the loop step store last) }
+              IF (slot_type_n (r, s) /= 0 AND mode OF in /= 0 | cm (slot_type_n (r, s)) = cm (mode OF in) | FALSE) THEN
+                { an expansion may write its destination early: no operand may read the slot through a fused_n load (holes and the loop step store last) }
                 BOOL self := FALSE; Instr cp := in;
-                remap_operands (cp, extra_name, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN IF fused_ld[v] THEN IF b OF instrs[v] = s THEN self := TRUE FI FI FI; v END);
-                IF (NOT self OR op = io_hole OR op = io_loop_step) AND NOT fused_sel[i] AND indirect_base[i] = 0 AND NOT fused_deref[i] AND NOT fused_slice[i] THEN fused_st[i] := s; fused[i + 1] := TRUE FI
+                remap_operands (cp, extra_name_n, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN IF fused_ld_n[v] THEN IF b OF instrs[v] = s THEN self := TRUE FI FI FI; v END);
+                IF (NOT self OR op = io_hole OR op = io_loop_step) AND NOT fused_sel_n[i] AND indirect_base_n[i] = 0 AND NOT fused_deref_n[i] AND NOT fused_slice_n[i] THEN fused_st[i] := s; fused_n[i + 1] := TRUE FI
               FI
             FI
           FI
@@ -436,103 +543,91 @@ DEF
     OD;
     { offsets: header 16, d 4 (+4 pad), marks and envs 8 each, jmp_buf 200 (glibc x86-64), then the slots }
     INT jmp_buf_size = jmp_buf_size OF tg;
-    REF [] INT slot_off = HEAP [1 : total_slots + 1] INT;     { declaration slot k of routine r: slot_off[slot_base[r] + k] }
-    REF [] INT value_off = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
-    [1 : nr] INT frame_size, marks_off, envs_off, jb_off, temp_off, big_off, big_size, values_start;   { temp_off: two 48-byte scratch areas of the expansions; big_off: the element of a DPAR FOR }
+    REF [] INT slot_off_n = HEAP [1 : total_slots + 1] INT;     { declaration slot k of routine r: slot_off_n[slot_base_n[r] + k] }
+    REF [] INT value_off_n = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
+    [1 : nr] INT frame_size_n, marks_off, envs_off, jb_off, temp_off_n, big_off_n, big_size_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions; big_off_n: the element of a DPAR FOR }
     FOR r TO nr DO
       Routine rt = routines[r]; INT off := 40;   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
       marks_off[r] := off; off +:= 8 * (max_depth[r] + 1);
       envs_off[r] := off; off +:= 8 * (max_depth[r] + 1);
       IF jump_target[r] THEN off := round_up (off, 16); jb_off[r] := off; off +:= jmp_buf_size ELSE jb_off[r] := 0 FI;
       FOR k TO nslots OF rt DO
-        INT m = slot_type (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
-        off := round_up (off, al); slot_off[slot_base[r] + k] := off; off +:= (sz = 0 | 8 | sz)
+        INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
+        off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
       OD;
-      values_start[r] := off;
+      values_start_n[r] := off;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
         INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);   { a spawn keeps its unit's result }
-        IF indirect_base[i] /= 0 OR fused_deref[i] THEN value_off[i] := 0   { read through a base register (X4) }
-        ELIF fused_ld[i] THEN value_off[i] := slot_off[slot_base[r] + b OF instrs[i]]   { the load reads its slot (X3) }
-        ELIF fused_st[i] > 0 THEN value_off[i] := slot_off[slot_base[r] + fused_st[i]]   { the value is computed into the slot it is stored to }
-        ELIF fused_sel[i] THEN value_off[i] := value_off[a OF instrs[i]] + field_offset (t, cm (mode OF instrs[a OF instrs[i]]), b OF instrs[i])   { the field inside its structure }
+        IF indirect_base_n[i] /= 0 OR fused_deref_n[i] THEN value_off_n[i] := 0   { read through a base register (X4) }
+        ELIF fused_ld_n[i] THEN value_off_n[i] := slot_off_n[slot_base_n[r] + b OF instrs[i]]   { the load reads its slot (X3) }
+        ELIF fused_st[i] > 0 THEN value_off_n[i] := slot_off_n[slot_base_n[r] + fused_st[i]]   { the value is computed into the slot it is stored to }
+        ELIF fused_sel_n[i] THEN value_off_n[i] := value_off_n[a OF instrs[i]] + offset_of_field (cm (mode OF instrs[a OF instrs[i]]), b OF instrs[i])   { the field inside its structure }
         ELIF NOT is_void (m) AND op OF instrs[i] /= io_label THEN
-          off := round_up (off, calign (m)); value_off[i] := off; off +:= csize (m)
-        ELSE value_off[i] := 0
+          off := round_up (off, calign (m)); value_off_n[i] := off; off +:= csize (m)
+        ELSE value_off_n[i] := 0
         FI
       OD;
-      off := round_up (off, 16); temp_off[r] := off; off +:= 96;
+      off := round_up (off, 16); temp_off_n[r] := off; off +:= 96;
       INT big := 0;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-        IF op OF instrs[i] = io_dpar_for THEN INT es = csize (child (t, cm (mode OF instrs[i]), 1)); IF es > big THEN big := es FI FI
+        IF op OF instrs[i] = io_dpar_for THEN INT es = csize (kid_of (cm (mode OF instrs[i]), 1)); IF es > big THEN big := es FI FI
       OD;
-      big_off[r] := off; big_size[r] := big; off +:= round_up (big, 16);
-      frame_size[r] := round_up (off, 16)
+      big_off_n[r] := off; big_size_n[r] := big; off +:= round_up (big, 16);
+      frame_size_n[r] := round_up (off, 16)
     OD;
 
     { ---- mode descriptors (rt/c/pa68desc.h) in .rodata: one per canonical mode ---- }
-    PROC desc = (INT m) STRING: "pa_desc_" + w (cm (m));
-    PROC pa_kind = (INT m) INT:
-      BEGIN INT k = kd (m);
-            (k = mk_int | 1 |: k = mk_real | 2 |: k = mk_bool | 3 |: k = mk_char | 4 |: k = mk_bits | 5 |: k = mk_ref | 6 |: k = mk_proc | 7
-             |: k = mk_fut | 8 |: k = mk_row | 9 |: k = mk_struct | 10 |: k = mk_union | 11 |: k = mk_void | 0 | 1)
-      END;
-    PROC has_scope = (INT m) BOOL:   { a name, routine or future inside }
-      BEGIN INT c = cm (m);
-            IF c = 0 THEN FALSE
-            ELIF scope_memo[c] = 0 THEN
-              INT k = kind OF modes[c]; BOOL f := FALSE;
-              IF k = mk_ref OR k = mk_proc OR k = mk_fut THEN f := TRUE
-              ELIF k = mk_row OR k = mk_struct OR k = mk_union THEN scope_memo[c] := 2; FOR i TO arity (t, c) DO IF has_scope (child (t, c, i)) THEN f := TRUE FI OD
-              FI;
-              scope_memo[c] := (f | 1 | 2); f
-            ELSE scope_memo[c] = 1
-            FI
-      END;
-    PROC is_flex = (INT m) BOOL: (kd (m) = mk_row | flags OF modes[cm (m)] = 1 | FALSE);
-    REF [] INT init_memo = HEAP [1 : nm + 1] INT; FOR m TO nm + 1 DO init_memo[m] := 0 OD;
-    PROC needs_init = (INT m) BOOL:   { a generator's storage needs more than zeroes: a row, a blank character, a structure with one }
-      BEGIN INT c = cm (m);
-            IF c = 0 THEN FALSE
-            ELIF init_memo[c] = 0 THEN
-              INT k = kind OF modes[c]; BOOL f := FALSE;
-              IF k = mk_char OR k = mk_row THEN f := TRUE
-              ELIF k = mk_struct THEN init_memo[c] := 2; FOR i TO arity (t, c) DO IF needs_init (child (t, c, i)) THEN f := TRUE FI OD
-              FI;
-              init_memo[c] := (f | 1 | 2); f
-            ELSE init_memo[c] = 1
-            FI
-      END;
-    PROC quoted = (STRING s) STRING:
+    PURE PROC quoted = (STRING s) STRING:
       BEGIN STRING r := ""; FOR q FROM LWB s TO UPB s DO CHAR c = s[q]; r +:= (c = REPR 34 OR c = "\\" | "\\" + c | STRING (c)) OD; r END;
     ro ("        .section " + relro_section OF tg);   { constants and the descriptors, whose pointers are relocated }
     FOR m TO nm DO
-      IF canon OF modes[m] = m THEN   { VOID too: a union's constituent or a routine's result refers to it }
-        INT k = kind OF modes[m]; INT n = (k = mk_row | count OF modes[m] |: k = mk_struct OR k = mk_union | arity (t, m) | 0);
+      IF canon OF modes_n[m] = m THEN   { VOID too: a union's constituent or a routine's result refers to it }
+        INT k = kind OF modes_n[m]; INT n = (k = mk_row | count OF modes_n[m] |: k = mk_struct OR k = mk_union | arity_of (m) | 0);
         INT fl = (flat (m) | 1 | 0) + (has_scope (m) | 2 | 0) + (is_flex (m) | 4 | 0);
         IF k = mk_struct OR k = mk_union THEN
-          ro ("pa_fields_" + w (m) + ":"); FOR i TO n DO ro ("        .quad " + desc (child (t, m, i))) OD;
-          IF k = mk_struct THEN ro ("pa_offsets_" + w (m) + ":"); FOR i TO n DO ro ("        .long " + w (field_offset (t, m, i))) OD FI
+          ro ("pa_fields_" + w (m) + ":"); FOR i TO n DO ro ("        .quad " + desc (kid_of (m, i))) OD;
+          IF k = mk_struct THEN ro ("pa_offsets_" + w (m) + ":"); FOR i TO n DO ro ("        .long " + w (offset_of_field (m, i))) OD FI
         ELIF k = mk_ref THEN   { the REF descriptors of the referent's element or fields, for the straightening of names }
-          INT rm = cm (child (t, m, 1)); INT rk = kind OF modes[rm];
-          IF rk = mk_row THEN ro ("pa_fields_" + w (m) + ":"); ro ("        .quad " + desc (intern_ref (t, child (t, rm, 1))))
-          ELIF rk = mk_struct THEN ro ("pa_fields_" + w (m) + ":"); FOR i TO arity (t, rm) DO ro ("        .quad " + desc (intern_ref (t, child (t, rm, i)))) OD
+          INT rm = cm (kid_of (m, 1)); INT rk = kind OF modes_n[rm];
+          IF rk = mk_row THEN ro ("pa_fields_" + w (m) + ":"); ro ("        .quad " + desc (intern_ref (t, kid_of (rm, 1))))
+          ELIF rk = mk_struct THEN ro ("pa_fields_" + w (m) + ":"); FOR i TO arity_of (rm) DO ro ("        .quad " + desc (intern_ref (t, kid_of (rm, i)))) OD
           FI
         FI;
         ro ("pa_name_" + w (m) + ":"); ro ("        .string " + REPR 34 + quoted (spell (t, symbols, m)) + REPR 34);
         ro ("        .balign 8"); ro ("        .globl " + desc (m)); ro (desc (m) + ":");
-        ro ("        .long " + w (pa_kind (m)) + ", " + w (csize (m)) + ", " + w (calign (m)) + ", " + w (n) + ", " + w (fl) + ", " + w ((k = mk_union | union_payload (t, m) | 0)));
-        ro ("        .quad " + (k = mk_row OR k = mk_ref | desc (child (t, m, 1)) | "0"));
-        ro ("        .quad " + (is_flex (m) | desc (deflex (t, m)) | "0"));
-        BOOL has_fields = k = mk_struct OR k = mk_union OR (k = mk_ref | kind OF modes[cm (child (t, m, 1))] = mk_row OR kind OF modes[cm (child (t, m, 1))] = mk_struct | FALSE);
+        ro ("        .long " + w (pa_kind (m)) + ", " + w (csize (m)) + ", " + w (calign (m)) + ", " + w (n) + ", " + w (fl) + ", " + w ((k = mk_union | payload_of_union (m) | 0)));
+        ro ("        .quad " + (k = mk_row OR k = mk_ref | desc (kid_of (m, 1)) | "0"));
+        ro ("        .quad " + (is_flex (m) | desc (deflexed_mode (m)) | "0"));
+        BOOL has_fields = k = mk_struct OR k = mk_union OR (k = mk_ref | kind OF modes_n[cm (kid_of (m, 1))] = mk_row OR kind OF modes_n[cm (kid_of (m, 1))] = mk_struct | FALSE);
         ro ("        .quad " + (has_fields | "pa_fields_" + w (m) | "0"));
         ro ("        .quad " + (k = mk_struct | "pa_offsets_" + w (m) | "0"));
         ro ("        .quad pa_name_" + w (m))
       FI
     OD;
-    IF nm OF t /= nm THEN ro ("        .error " + REPR 34 + "pa68: modes interned during descriptor emission" + REPR 34) FI;
+    IF nm OF t /= nm THEN ro ("        .error " + REPR 34 + "pa68: modes_n interned during descriptor emission" + REPR 34) FI;
 
     { ---- the text: prologue and epilogue of a routine ---- }
-    PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
+
+    { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
+    [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, big_off = big_off_n, big_size = big_size_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
+    [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
+    PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
+    PURE PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
+    PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
+    PURE PROC map_name = (INT r) STRING: "pa_map" + w (r);   { the collector's frame map of routine r (D35) }
+    Cpu cpu = cpu OF tg;   { the processor's facts (D45): loop heads aligned, the prefetch hint in subscript paths, short immediates }
+    INT align_power = (loop_align OF cpu >= 64 | 6 |: loop_align OF cpu >= 32 | 5 |: loop_align OF cpu >= 16 | 4 |: loop_align OF cpu >= 8 | 3 | 0);
+
+    { ---- one routine's chunk (text, thunks, rodata): a pure routine over the facts above, the body of the deterministic map
+           below (X9 step 4).  Everything the emission of a routine writes lives in this activation ---- }
+    PURE PROC emit_chunk = (INT r) RoutineText:
+    BEGIN
+    Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
+    PROC line = (STRING s) VOID: emit ((in_thunk | thunks | text), s);
+    PROC ro = (STRING s) VOID: emit (rodata, s);
+    { the fusion marks this routine's emission adds (a consumer fused into its producer): a copy of the range }
+    REF [] BOOL fused_l = BEGIN Routine rt = routines[r]; INT lo = first OF rt, hi = first OF rt + count OF rt + 1;
+                                REF [] BOOL f = HEAP [lo : hi] BOOL; FOR i FROM lo TO hi DO f[i] := (i >= 1 AND i <= ni + 1 | fused[i] | FALSE) OD; f END;
     INT base_one := 0, base_two := 0;   { the names whose referents r13 and r14 address during the current instruction }
     { result forwarding (X8): an integral or boolean value whose only use is the instruction that follows and that loads it
       first stays in rax: the producer stores nothing and the consumer's first load is a register move or nothing }
@@ -546,14 +641,10 @@ DEF
     PROC val = (INT i) STRING: (indirect_base[i] /= 0 | w (indirect_off[i]) + base_reg (i) | w (value_off[i]) + "(%r12)");
     PROC addr = (INT i, INT k) STRING:   { the operand form of the bytes k into the value of i: every address is formed here }
       (indirect_base[i] /= 0 | w (indirect_off[i] + k) + base_reg (i) | w (value_off[i] + k) + "(%r12)");
-    PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
-    PROC map_name = (INT r) STRING: "pa_map" + w (r);   { the collector's frame map of routine r (D35) }
-    Cpu cpu = cpu OF tg;   { the processor's facts (D45): loop heads aligned, the prefetch hint in subscript paths, short immediates }
-    INT align_power = (loop_align OF cpu >= 64 | 6 |: loop_align OF cpu >= 32 | 5 |: loop_align OF cpu >= 16 | 4 |: loop_align OF cpu >= 8 | 3 | 0);
     PROC fused_target = (INT r, INT i) STRING:   { the label the next instruction branches to when the value of i is false and i has no other use, else "" }
       IF (i < ni | nuses[i] = 1 | FALSE) THEN
         Instr nx = instrs[i + 1];
-        IF op OF nx = io_brfalse AND a OF nx = i THEN fused[i + 1] := TRUE; label (r, b OF nx) ELSE "" FI
+        IF op OF nx = io_brfalse AND a OF nx = i THEN fused_l[i + 1] := TRUE; label (r, b OF nx) ELSE "" FI
       ELSE ""
       FI;
     { an integral constant operand as an immediate ("$v", 32 bits), "" otherwise }
@@ -660,7 +751,7 @@ DEF
     { the result of a call: from the registers or the hidden buffer into the memory operand dst ("+off(%r12)" form, "" for none) }
     PROC store_result_at = (INT m, STRING dst) VOID:
       IF NOT is_void (m) AND dst /= "" THEN
-        ArgClass ac = classify (t, m); INT size = csize (m);
+        ArgClass ac = class_of_mode (m); INT size = csize (m);
         IF c1 OF ac = class_memory THEN SKIP   { written through the hidden pointer already }
         ELIF c1 OF ac /= class_x87 AND size /= 1 AND size /= 2 AND size /= 4 AND size /= 8 AND size /= 16 THEN
           { a small structure of another size: the eightbytes into the first temporary, then exactly its bytes }
@@ -684,12 +775,12 @@ DEF
       moves: rsi does) of modes ms, then the node number as an integer immediate when node >= 0; the result of mode rm into dst }
     PROC emit_call_at = (STRING target, BOOL with_link, STRING link_expr, [] STRING srcs, [] INT ms, INT node, INT rm, STRING dst) VOID:
       BEGIN INT na = UPB srcs; INT ni_ := 0, ns_ := 0;
-            ArgClass rc = classify (t, rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
+            ArgClass rc = class_of_mode (rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
             { stack arguments: MEMORY class values and the overflow; computed first so the stack is aligned at the call }
             INT stack_bytes := 0;
             [1 : (na > 0 | na | 1)] BOOL on_stack;
             FOR k TO na DO
-              ArgClass ac = classify (t, ms[k]); INT need_i = (c1 OF ac = class_integer | 1 | 0) + (c2 OF ac = class_integer | 1 | 0);
+              ArgClass ac = class_of_mode (ms[k]); INT need_i = (c1 OF ac = class_integer | 1 | 0) + (c2 OF ac = class_integer | 1 | 0);
               INT need_s = (c1 OF ac = class_sse | 1 | 0) + (c2 OF ac = class_sse | 1 | 0);
               INT avail_i = 6 - ni_ - (with_link | 1 | 0) - (hidden | 1 | 0) - (node >= 0 | 1 | 0);
               on_stack[k] := c1 OF ac = class_memory OR c1 OF ac = class_x87 OR need_i > avail_i OR ns_ + need_s > 8;
@@ -702,7 +793,7 @@ DEF
             FOR k TO na DO
               IF on_stack[k] THEN
                 INT size = csize (ms[k]);
-                IF c1 OF classify (t, ms[k]) = class_x87 THEN
+                IF c1 OF class_of_mode (ms[k]) = class_x87 THEN
                   line ("        fldt 0" + srcs[k]); line ("        fstpt " + w (sp) + "(%rsp)")
                 ELSE move (size, srcs[k], "+" + w (sp) + "(%rsp)")
                 FI;
@@ -715,7 +806,7 @@ DEF
             IF with_link THEN line ("        movq " + link_expr + ", " + int_regs[ni_ + 1]); ni_ +:= 1 FI;
             FOR k TO na DO
               IF NOT on_stack[k] THEN
-                ArgClass ac = classify (t, ms[k]); INT size = csize (ms[k]);
+                ArgClass ac = class_of_mode (ms[k]); INT size = csize (ms[k]);
                 IF c1 OF ac = class_sse AND size = 4 THEN line ("        movss 0" + srcs[k] + ", %xmm" + w (ns_)); ns_ +:= 1
                 ELIF c1 OF ac = class_integer AND size < 8 THEN
                   IF kd (ms[k]) = mk_int THEN line ("        " + (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq ") + "0" + srcs[k] + ", " + int_regs[ni_ + 1])
@@ -739,7 +830,7 @@ DEF
       emit_call_at (target, with_link, link_expr, srcs_of (args), ms, -1, rm, (value_off[i] > 0 | at_val (i) | ""));
 
     { ---- constants in .rodata ---- }
-    INT nconst := 0; INT chunk_r := 0;   { the routine whose chunk is being produced, 0 for the tail }
+    INT nconst := 0; INT chunk_r = r;   { the routine whose chunk is being produced }
     PROC const_label = STRING: BEGIN nconst +:= 1; ".LC" + w (chunk_r) + "_" + w (nconst) END;   { .L: assembler-local, so debuggers name frames after the routine symbols }
     PROC real_literal = (STRING sym) STRING:   { the C spelling of a real denotation }
       BEGIN STRING r := ""; BOOL point := FALSE;
@@ -766,14 +857,14 @@ DEF
     { ---- the body of every routine ---- }
     PROC ret_mode = (INT r) INT:
       BEGIN Routine rt = routines[r]; INT k = kind OF rt;
-            IF k = rk_routine OR k = rk_fmt_unit THEN (kd (mode OF rt) = mk_proc | child (t, cm (mode OF rt), arity (t, cm (mode OF rt))) | 0)
+            IF k = rk_routine OR k = rk_fmt_unit THEN (kd (mode OF rt) = mk_proc | kid_of (cm (mode OF rt), arity_of (cm (mode OF rt))) | 0)
             ELIF k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async THEN mode OF rt
             ELSE 0
             FI
       END;
     PROC param_mode = (INT r, INT i) INT:
       BEGIN Routine rt = routines[r];
-            IF kind OF rt = rk_routine AND kd (mode OF rt) = mk_proc THEN child (t, cm (mode OF rt), i) ELSE slot_type (r, i) FI
+            IF kind OF rt = rk_routine AND kd (mode OF rt) = mk_proc THEN kid_of (cm (mode OF rt), i) ELSE slot_type (r, i) FI
       END;
     PROC loc_of = (INT node) STRING:   { the .loc directive of a node (DWARF line table, S5), "" without a position }
       IF node < 1 OR node > nn THEN ""
@@ -793,14 +884,14 @@ DEF
             BOOL primal = k = rk_module OR (runtime_unit AND r = main OF u);
             line ("# routine " + w (r) + ": " + (k = rk_program | "program" |: k = rk_module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk_routine | "routine" + (sym OF rt > 0 | " " + symbols[sym OF rt] | "")
                   |: k = rk_dpar_unit | "DPAR unit" |: k = rk_dpar_for_body | "DPAR FOR body" |: k = rk_async | "ASYNC" |: k = rk_fmt_unit | "format unit" | "PAR unit") + (node OF rt > 0 | " at " + pos_of (node OF rt) | ""));
-            INT np = nparams OF rt; INT rm = ret_mode (r); ArgClass rc = classify (t, rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
+            INT np = nparams OF rt; INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
             emit_prologue (r);
             { the hidden result pointer is kept in rbx; the link is the first integer register after it }
             IF hidden THEN line ("        movq %rdi, %rbx"); line ("        movq %rsi, (%r12)") ELSE line ("        movq %rdi, (%r12)") FI;
             { parameters: from the registers (after the link) or the caller's stack (16(%rbp) up) }
             BEGIN INT ni_ := (hidden | 2 | 1), ns_ := 0, sp := 16;
                   FOR i TO np DO
-                    INT pm = param_mode (r, i); INT size = (pm = 0 | 8 | csize (pm)); ArgClass ac = (pm = 0 | ArgClass (class_integer, class_none) | classify (t, pm));
+                    INT pm = param_mode (r, i); INT size = (pm = 0 | 8 | csize (pm)); ArgClass ac = (pm = 0 | ArgClass (class_integer, class_none) | class_of_mode (pm));
                     INT need_i = (c1 OF ac = class_integer | 1 | 0) + (c2 OF ac = class_integer | 1 | 0), need_s = (c1 OF ac = class_sse | 1 | 0) + (c2 OF ac = class_sse | 1 | 0);
                     BOOL on_stack = c1 OF ac = class_memory OR c1 OF ac = class_x87 OR ni_ + need_i > 6 OR ns_ + need_s > 8;
                     IF on_stack THEN move (size, "+" + w (sp) + "(%rbp)", "+" + slot (r, i)); sp +:= round_up (size, 8)
@@ -856,7 +947,7 @@ DEF
             emit_return (r, 0); line ("        .cfi_endproc")
       END;
     PROC emit_return = (INT r, INT v) VOID:   { the result of instruction v (0: none) in the convention, the data stack released, the epilogue }
-      BEGIN INT rm = ret_mode (r); ArgClass rc = classify (t, rm);
+      BEGIN INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm);
             IF NOT is_void (rm) AND v > 0 THEN
               INT size = csize (rm);
               IF c1 OF rc = class_memory THEN move (size, at_val (v), "+0(%rbx)"); line ("        movq %rbx, %rax")
@@ -890,8 +981,8 @@ DEF
       END;
     PROC row_desc_of = (INT i, STRING reg) VOID:   { the address of the row descriptor of instruction i (a value: its slot; a name: the pointer) into reg }
       IF kd (mode OF instrs[i]) = mk_ref THEN line ("        movq " + val (i) + ", " + reg) ELSE lea_val (i, reg) FI;
-    PROC dims_of = (INT m) INT: (kd (m) = mk_ref | count OF modes[cm (child (t, cm (m), 1))] | count OF modes[cm (m)]);
-    PROC elem_of = (INT m) INT: (kd (m) = mk_ref | child (t, cm (child (t, cm (m), 1)), 1) | child (t, cm (m), 1));
+    PROC dims_of = (INT m) INT: (kd (m) = mk_ref | count OF modes[cm (kid_of (cm (m), 1))] | count OF modes[cm (m)]);
+    PROC elem_of = (INT m) INT: (kd (m) = mk_ref | kid_of (cm (kid_of (cm (m), 1)), 1) | kid_of (cm (m), 1));
     { the elements of the row whose descriptor address is in reg, into rax }
     PROC elements_into_rax = (INT nd, STRING reg) VOID:
       BEGIN line ("        movq $1, %rax");
@@ -908,20 +999,6 @@ DEF
             SKIP
       END;
 
-    PROC strip_sizes = (STRING s) STRING:
-      BEGIN STRING r := s; BOOL more := TRUE;
-            WHILE more DO
-              IF (UPB r >= 10 | r[1 : 10] = "shortshort" | FALSE) THEN r := r[11 : UPB r]
-              ELIF (UPB r >= 8 | r[1 : 8] = "longlong" | FALSE) THEN r := r[9 : UPB r]
-              ELIF (UPB r >= 5 | r[1 : 5] = "short" | FALSE) THEN r := r[6 : UPB r]
-              ELIF (UPB r >= 4 | r[1 : 4] = "long" | FALSE) THEN r := r[5 : UPB r]
-              ELIF (UPB r >= 4 | r[1 : 4] = "word" | FALSE) THEN r := r[5 : UPB r]
-              ELIF (UPB r >= 1 | r[1] = " " | FALSE) THEN r := r[2 : UPB r]
-              ELSE more := FALSE
-              FI
-            OD;
-            r
-      END;
     PROC prefix_size = (STRING s) INT:
       BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;
             WHILE more DO
@@ -937,28 +1014,14 @@ DEF
     PROC underscored = (STRING s) STRING: BEGIN STRING r := ""; FOR q FROM LWB s TO UPB s DO r +:= (s[q] = " " | "_" | s[q]) OD; r END;
     PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
     { the holes whose expansions never allocate: arithmetic, comparisons, conversions and enquiries of the plain modes }
-    PROC scalar_hole = (STRING raw) BOOL:
-      BEGIN STRING name = strip_sizes (raw); INT sp := 0;
-            FOR q FROM LWB name TO UPB name WHILE sp = 0 DO IF name[q] = " " THEN sp := q FI OD;
-            STRING head = (sp = 0 | name | name[LWB name : sp - 1]);
-            head = "int" OR head = "real" OR head = "bits" OR head = "bool" OR head = "char" OR head = "compl" OR head = "sema" OR head = "max" OR head = "min"
-            OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
-            OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
-            OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
-      END;
-    PROC has_trim = (INT f, INT n) BOOL:   { an indexer list with a trimmer }
-      BEGIN BOOL trim := FALSE; INT q := f;
-            WHILE q < f + n DO IF extra[q] = 1 THEN q +:= 2 ELSE trim := TRUE; q +:= 4 FI OD;
-            trim
-      END;
     { whether the expansion of instruction i may allocate on the heap, by the modes it works on (X2): a poll stands only before those }
     PROC may_allocate_instr = (INT i) BOOL:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in;
             IF op = io_deref OR op = io_snapshot THEN NOT flat (m)
-            ELIF op = io_assign THEN NOT flat (child (t, cm (m), 1))
+            ELIF op = io_assign THEN NOT flat (kid_of (cm (m), 1))
             ELIF op = io_select THEN
               INT am = mode OF instrs[a OF in];
-              (kd (am) = mk_ref | kd (child (t, cm (am), 1)) = mk_row | NOT flat (m))
+              (kd (am) = mk_ref | kd (kid_of (cm (am), 1)) = mk_row | NOT flat (m))
             ELIF op = io_slice THEN (kd (mode OF instrs[a OF in]) = mk_ref | has_trim (b OF in, c OF in) | FALSE)
             ELIF op = io_widen THEN kd (m) /= mk_real AND kd (m) /= mk_struct
             ELIF op = io_hole THEN NOT scalar_hole (symbols[a OF in])
@@ -984,7 +1047,7 @@ DEF
       END;
     PROC consumes_rax = (INT k, INT v) BOOL:   { instruction k loads v first, through a site that honours the forwarding }
       BEGIN Instr ck = instrs[k]; INT op = op OF ck;
-            IF may_allocate_instr (k) OR fused[k] THEN FALSE   { a poll clobbers rax; an absorbed instruction reads nothing }
+            IF may_allocate_instr (k) OR fused_l[k] THEN FALSE   { a poll clobbers rax; an absorbed instruction reads nothing }
             ELIF op = io_hole THEN (c OF ck >= 1 | extra[b OF ck] = v | FALSE) AND rax_hole (strip_sizes (symbols[a OF ck])) AND int_args_small (k) AND csize (mode OF ck) <= 8
             ELIF op = io_loop_test OR op = io_loop_more OR op = io_loop_step THEN a OF ck = v
             ELIF op = io_brfalse THEN a OF ck = v
@@ -1002,7 +1065,7 @@ DEF
             IF op = io_label THEN base_one := 0; base_two := 0 FI;
             IF op /= io_nop THEN
               Instr cp := in;
-              remap_operands (cp, extra_name, (INT v) INT:
+              visit_operands (cp, (INT q) INT: extra_name[q], (INT v) INT:
                 BEGIN IF v >= 1 AND v <= ni THEN INT bs = indirect_base[v];
                         IF bs /= 0 AND bs /= base_one AND bs /= base_two THEN
                           IF base_one = 0 OR base_two /= 0 THEN base_one := bs; line ("        movq " + w (value_off[bs]) + "(%r12), %r13")
@@ -1063,18 +1126,18 @@ DEF
               ELSE load_frame (a, "%rsi"); move (csize (m), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)", "+" + val (i)) FI
             ELIF op = io_st THEN
               INT tr = up_routine (r, a); INT vm = mode OF instrs[c];
-              IF is_void (vm) OR fused[i] THEN SKIP
+              IF is_void (vm) OR fused_l[i] THEN SKIP
               ELIF a = 0 AND c = incoming THEN store_rax (csize (vm), "+" + slot (r, b))   { forwarded: from rax }
               ELIF a = 0 THEN move (csize (vm), at_val (c), "+" + slot (r, b))
               ELSE load_frame (a, "%rsi"); move (csize (vm), at_val (c), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)") FI
             ELIF op = io_deref AND fused_deref[i] THEN check_nil (a, i, "dereferencing NIL")
             ELIF op = io_deref THEN
-              INT rm = child (t, cm (mode OF instrs[a]), 1);
+              INT rm = kid_of (cm (mode OF instrs[a]), 1);
               check_nil (a, i, "dereferencing NIL");
               IF flat (rm) THEN line ("        movq " + val (a) + ", %rsi"); move (csize (rm), "+0(%rsi)", "+" + val (i))
               ELSE line ("        leaq " + desc (rm) + "(%rip), %rdi"); line ("        movq " + val (a) + ", %rsi"); lea_val (i, "%rdx"); line ("        call pa_copy_d") FI
             ELIF op = io_assign THEN
-              INT rm = child (t, cm (m), 1); INT vm = mode OF instrs[b];
+              INT rm = kid_of (cm (m), 1); INT vm = mode OF instrs[b];
               check_nil (a, i, "assignment to NIL");
               IF is_void (vm) THEN SKIP
               ELIF kd (rm) = mk_row OR ((kd (rm) = mk_struct OR kd (rm) = mk_union) AND NOT flat (rm)) THEN
@@ -1094,18 +1157,18 @@ DEF
             ELIF op = io_select AND (fused_sel[i] OR indirect_base[i] /= 0) THEN SKIP
             ELIF op = io_select THEN
               INT am = mode OF instrs[a]; INT ak = kd (am);
-              IF ak = mk_struct THEN move (csize (m), "+" + addr (a, field_offset (t, am, b)), "+" + val (i))
+              IF ak = mk_struct THEN move (csize (m), "+" + addr (a, offset_of_field (am, b)), "+" + val (i))
               ELIF ak = mk_ref THEN
-                INT sm = child (t, cm (am), 1);
+                INT sm = kid_of (cm (am), 1);
                 check_nil (a, i, "selection from NIL");
                 IF kd (sm) = mk_struct THEN
-                  line ("        movq " + val (a) + ", %rax"); line ("        addq $" + w (field_offset (t, sm, b)) + ", %rax"); line ("        movq %rax, " + val (i));
+                  line ("        movq " + val (a) + ", %rax"); line ("        addq $" + w (offset_of_field (sm, b)) + ", %rax"); line ("        movq %rax, " + val (i));
                   line ("        movq " + addr (a, 8) + ", %rax"); line ("        movq %rax, " + addr (i, 8))
                 ELSE { a name of a row of structures: a descriptor of the fields over the same storage }
-                  INT em = child (t, cm (sm), 1); INT size = csize (sm);
+                  INT em = kid_of (cm (sm), 1); INT size = csize (sm);
                   line ("        movq $" + w (size) + ", %rdi"); line ("        call pa_x_heap"); line ("        movq %rax, %rdx");
                   line ("        movq " + val (a) + ", %rsi"); move (size, "+0(%rsi)", "+0(%rdx)");
-                  line ("        addq $" + w (field_offset (t, em, b)) + ", 8(%rdx)");
+                  line ("        addq $" + w (offset_of_field (em, b)) + ", 8(%rdx)");
                   line ("        movq %rdx, " + val (i)); line ("        movq " + addr (a, 8) + ", %rax"); line ("        movq %rax, " + addr (i, 8))
                 FI
               ELIF value_off[i] > 0 THEN   { a row of structures: the row of the fields, in fresh storage }
@@ -1130,7 +1193,7 @@ DEF
               line ("        cmpl $" + w (b) + ", 16(%r12)"); STRING ok = const_label; line ("        jle " + ok);
               line ("        movq " + w (marks_off[r] + 8 * (b + 1)) + "(%r12), %rax"); line ("        movq %rax, pa_ds_top(%rip)"); line ("        movl $" + w (b) + ", 16(%r12)"); line (ok + ":")
             ELIF op = io_br THEN line ("        jmp " + label (r, a))
-            ELIF op = io_brfalse THEN IF NOT fused[i] THEN line ((a = incoming | "        testb %al, %al" | "        cmpb $0, " + val (a))); line ("        je " + label (r, b)) FI
+            ELIF op = io_brfalse THEN IF NOT fused_l[i] THEN line ((a = incoming | "        testb %al, %al" | "        cmpb $0, " + val (a))); line ("        je " + label (r, b)) FI
             ELIF op = io_brcase THEN
               line ("        movq " + val (a) + ", %rax");
               FOR j TO c DO line ("        cmpq $" + w (j) + ", %rax"); line ("        je " + label (r, extra[b + j - 1])) OD
@@ -1201,7 +1264,7 @@ DEF
             STRING t1 = "+" + w (temp_off[r]) + "(%r12)", t2 = "+" + w (temp_off[r] + 48) + "(%r12)";
             IF op = io_call THEN call_routine_value (a, args_of (in), m, i)
             ELIF op = io_loc OR op = io_heap THEN
-              INT rm = child (t, cm (m), 1); BOOL on_heap = op = io_heap; INT size = csize (rm);
+              INT rm = kid_of (cm (m), 1); BOOL on_heap = op = io_heap; INT size = csize (rm);
               { the name: p the storage, env the current environ (0 on the heap) }
               IF on_heap THEN line ("        leaq " + desc (rm) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w ((size = 0 | 1 | size)) + ", %rdx"); line ("        call pa_x_heap_d")
               ELSE line ("        movq $" + w ((size = 0 | 1 | size)) + ", %rdi"); line ("        call pa_x_ds_alloc") FI;
@@ -1221,7 +1284,7 @@ DEF
             ELIF op = io_rowed THEN
               INT am = mode OF instrs[a];
               IF kd (m) = mk_ref THEN   { a name of a row over the storage the name a refers to }
-                INT rm = child (t, cm (m), 1); INT nd = count OF modes[cm (rm)]; INT e = child (t, cm (rm), 1); INT es = csize (e); INT sm = child (t, cm (am), 1);
+                INT rm = kid_of (cm (m), 1); INT nd = count OF modes[cm (rm)]; INT e = kid_of (cm (rm), 1); INT es = csize (e); INT sm = kid_of (cm (am), 1);
                 line ("        movq " + addr (a, 8) + ", %rax"); line ("        movq %rax, " + addr (i, 8)); line ("        movq $0, " + val (i));
                 STRING done = const_label; line ("        cmpq $0, " + val (a)); line ("        je " + done);
                 line ("        leaq " + desc (rm) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w (16 + 24 * nd) + ", %rdx"); line ("        call pa_x_heap_d"); line ("        movq %rax, " + val (i)); line ("        movq %rax, %rdi"); line ("        movq " + val (a) + ", %rsi");
@@ -1240,7 +1303,7 @@ DEF
                 FI;
                 line (done + ":")
               ELIF value_off[i] > 0 THEN
-                INT nd = count OF modes[cm (m)]; INT e = child (t, cm (m), 1); INT es = csize (e);
+                INT nd = count OF modes[cm (m)]; INT e = kid_of (cm (m), 1); INT es = csize (e);
                 IF kd (am) = mk_row AND nd > 1 THEN
                   INT sn = nd - 1;
                   move (16, at_val (a), "+" + val (i));
@@ -1258,8 +1321,8 @@ DEF
                 FI
               FI
             ELIF op = io_slice THEN
-              INT am = mode OF instrs[a]; BOOL named = kd (am) = mk_ref; INT rm = (named | child (t, cm (am), 1) | am);
-              INT nds = count OF modes[cm (rm)]; INT em = child (t, cm (rm), 1); INT es = csize (em);
+              INT am = mode OF instrs[a]; BOOL named = kd (am) = mk_ref; INT rm = (named | kid_of (cm (am), 1) | am);
+              INT nds = count OF modes[cm (rm)]; INT em = kid_of (cm (rm), 1); INT es = csize (em);
               IF named THEN check_nil (a, i, "slicing NIL") FI;
               PROC rowd = VOID: row_desc_of (a, "%rsi");   { the row descriptor's address into rsi }
               PROC lw_at = (INT j) STRING: w (16 + 8 * (j - 1)) + "(%rsi)";
@@ -1313,7 +1376,7 @@ DEF
                 FI
               ELIF value_off[i] > 0 THEN   { the trim's descriptor: in the slot of a value, on the heap (its address in the second temporary) for a name }
                 INT nt = ntrims;
-                IF named THEN line ("        leaq " + desc (child (t, cm (m), 1)) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w (16 + 24 * nt) + ", %rdx"); line ("        call pa_x_heap_d"); line ("        movq %rax, 0" + t2) FI;
+                IF named THEN line ("        leaq " + desc (kid_of (cm (m), 1)) + "(%rip), %rdi"); line ("        movq $1, %rsi"); line ("        movq $" + w (16 + 24 * nt) + ", %rdx"); line ("        call pa_x_heap_d"); line ("        movq %rax, 0" + t2) FI;
                 PROC fld = (INT off) STRING: IF named THEN line ("        movq 0" + t2 + ", %rdi"); w (off) + "(%rdi)" ELSE addr (i, off) FI;
                 rowd; line ("        movq (%rsi), %rax"); line ("        movq %rax, " + fld (0));
                 line ("        movq 0" + t1 + ", %rax"); line ("        movq %rax, " + fld (8));
@@ -1339,14 +1402,14 @@ DEF
               FOR j TO b DO INT rr = extra[a + j - 1]; [1 : 0] INT none; task_push ("PAR", i, j, t1); emit_call (rname (rr), TRUE, "%r12", none, none, 0, i); task_pop (t1) OD
             ELIF op = io_dpar THEN   { the results of the units: a structure or a row }
               IF is_void (m) THEN SKIP
-              ELIF kd (m) = mk_struct THEN FOR j TO b DO INT x = extra[a + j - 1]; INT fm = child (t, cm (m), j); IF NOT is_void (fm) THEN move (csize (fm), at_val (x), "+" + addr (i, field_offset (t, m, j))) FI OD
+              ELIF kd (m) = mk_struct THEN FOR j TO b DO INT x = extra[a + j - 1]; INT fm = kid_of (cm (m), j); IF NOT is_void (fm) THEN move (csize (fm), at_val (x), "+" + addr (i, offset_of_field (m, j))) FI OD
               ELIF value_off[i] > 0 THEN
-                INT e = child (t, cm (m), 1); INT es = csize (e);
+                INT e = kid_of (cm (m), 1); INT es = csize (e);
                 lea_val (i, "%rdi"); line ("        movq $" + w (b) + ", %rsi"); line ("        leaq " + desc (e) + "(%rip), %rdx"); line ("        call pa_n_row_d_into");
                 line ("        movq " + val (i) + ", %rsi"); FOR j TO b DO move (es, at_val (extra[a + j - 1]), "+" + w ((j - 1) * es) + "(%rsi)") OD
               FI
             ELIF op = io_dpar_for THEN   { the body a (link, control, captured values) once per control value, the results in a row }
-              INT e = child (t, cm (m), 1); INT es = csize (e); INT ncap = c - 3;
+              INT e = kid_of (cm (m), 1); INT es = csize (e); INT ncap = c - 3;
               INT from = extra[b], by = extra[b + 1], to = extra[b + 2];
               { the temporaries: sv at 0, k at 8, count at 16, control at 24, by at 32 }
               STRING sv = "+" + w (temp_off[r]) + "(%r12)", kk = w (temp_off[r] + 8) + "(%r12)", count = w (temp_off[r] + 16) + "(%r12)", control = "+" + w (temp_off[r] + 24) + "(%r12)", byv = w (temp_off[r] + 32) + "(%r12)";
@@ -1367,7 +1430,7 @@ DEF
                 line (loop + ":"); line ("        movq " + kk + ", %rax"); line ("        cmpq " + count + ", %rax"); line ("        jge " + finished);
                 line ("        incq %rax"); line ("        movq %rax, %rdx"); task_push_reg ("DPAR FOR", i, sv);
                 REF [] STRING srcs = HEAP [1 : ncap + 1] STRING; REF [] INT ms = HEAP [1 : ncap + 1] INT;
-                srcs[1] := control; ms[1] := int_mode OF t;
+                srcs[1] := control; ms[1] := int_mode;
                 FOR j TO ncap DO srcs[j + 1] := at_val (extra[b + 2 + j]); ms[j + 1] := mode OF instrs[extra[b + 2 + j]] OD;
                 emit_call_at (rname (a), TRUE, "%r12", srcs, ms, -1, e, (is_void (e) | "" | elem));
                 IF NOT is_void (e) AND value_off[i] > 0 THEN
@@ -1401,7 +1464,7 @@ DEF
               line ("        movq " + val (a) + ", %rdi"); line ("        movq " + nd_of (i) + ", %rsi"); line ("        call pa_x_await_run");
               IF NOT is_void (m) AND value_off[i] > 0 THEN line ("        movq " + val (a) + ", %rsi"); line ("        movq 40(%rsi), %rsi"); move (csize (m), "+0(%rsi)", "+" + val (i)) FI
             ELIF op = io_straighten THEN   { RR 10.3.2.3 through the descriptor routines: count, allocate, fill }
-              INT u = child (t, cm (m), 1); INT am = mode OF instrs[a]; INT es = csize (u); STRING names = (b = 1 | "1" | "0");
+              INT u = kid_of (cm (m), 1); INT am = mode OF instrs[a]; INT es = csize (u); STRING names = (b = 1 | "1" | "0");
               STRING rd = (value_off[i] > 0 | at_val (i) | t2);
               line ("        leaq " + desc (am) + "(%rip), %rdi"); line ("        leaq " + desc (u) + "(%rip), %rsi"); lea_val (a, "%rdx"); line ("        movl $" + names + ", %ecx"); line ("        call pa_straighten_count_d");
               line ("        movq %rax, 0" + t1);
@@ -1410,12 +1473,12 @@ DEF
               line ("        leaq " + desc (am) + "(%rip), %rdi"); line ("        leaq " + desc (u) + "(%rip), %rsi"); lea_val (a, "%rdx"); line ("        movl $" + names + ", %ecx"); line ("        movq 0" + rd + ", %r8"); line ("        leaq 0" + t1 + ", %r9");
               line ("        call pa_straighten_fill_d")
             ELIF op = io_splice THEN   { the elements of the rows and the single values, in order }
-              INT u = child (t, cm (m), 1); INT es = csize (u);
+              INT u = kid_of (cm (m), 1); INT es = csize (u);
               STRING rd = (value_off[i] > 0 | at_val (i) | t2);
               line ("        movq $0, 0" + t1);
               FOR j TO b DO
                 INT x = extra[a + j - 1];
-                IF equivalent (t, mode OF instrs[x], m) THEN
+                IF same_mode (mode OF instrs[x], m) THEN
                   line ("        movq " + addr (x, 24) + ", %rax"); line ("        subq " + addr (x, 16) + ", %rax"); line ("        incq %rax");
                   STRING pos = const_label; line ("        testq %rax, %rax"); line ("        jns " + pos); line ("        xorl %eax, %eax"); line (pos + ":"); line ("        addq %rax, 0" + t1)
                 ELSE line ("        incq 0" + t1) FI
@@ -1424,7 +1487,7 @@ DEF
               line ("        movq 0" + rd + ", %rdi");
               FOR j TO b DO
                 INT x = extra[a + j - 1];
-                IF equivalent (t, mode OF instrs[x], m) THEN
+                IF same_mode (mode OF instrs[x], m) THEN
                   line ("        movq " + val (x) + ", %rsi"); line ("        addq " + addr (x, 8) + ", %rsi"); line ("        movq " + addr (x, 32) + ", %r8");
                   line ("        movq " + addr (x, 24) + ", %rcx"); line ("        subq " + addr (x, 16) + ", %rcx"); line ("        incq %rcx");
                   STRING loop = const_label, done = const_label;
@@ -1493,7 +1556,7 @@ DEF
                 ELIF asize = 4 AND size = 16 THEN line ("        flds " + val (a)); line ("        fstpt " + val (i))
                 ELSE move (size, at_val (a), "+" + val (i)) FI
               ELIF k = mk_struct THEN   { a real becomes a complex number: re, im = 0 }
-                INT fm = child (t, cm (m), 1); INT fsize = csize (fm); INT off2 = field_offset (t, m, 2);
+                INT fm = kid_of (cm (m), 1); INT fsize = csize (fm); INT off2 = offset_of_field (m, 2);
                 IF kd (am) = mk_int THEN
                   line ("        movq " + val (a) + ", %rax");
                   IF fsize = 16 THEN line ("        pushq %rax"); line ("        fildq (%rsp)"); line ("        popq %rax"); line ("        fstpt " + val (i)) ELSE line ("        cvtsi2sdq %rax, %xmm0"); line ("        movsd %xmm0, " + val (i)) FI
@@ -1508,13 +1571,13 @@ DEF
               ELSE move (size, at_val (a), "+" + val (i))
               FI
             ELIF op = io_unite THEN
-              INT am = mode OF instrs[a]; INT payload = union_payload (t, m);
+              INT am = mode OF instrs[a]; INT payload = payload_of_union (m);
               zero (csize (m), "+" + val (i));
               IF kd (am) = mk_union THEN
-                INT apayload = union_payload (t, am); STRING done = const_label;
+                INT apayload = payload_of_union (am); STRING done = const_label;
                 line ("        movl " + val (a) + ", %eax");
-                FOR j TO arity (t, cm (am)) DO
-                  INT cj = child (t, cm (am), j); INT tj = constituent (m, cj);
+                FOR j TO arity_of (cm (am)) DO
+                  INT cj = kid_of (cm (am), j); INT tj = constituent (m, cj);
                   IF tj > 0 THEN
                     STRING next = const_label; line ("        cmpl $" + w (j) + ", %eax"); line ("        jne " + next);
                     line ("        movl $" + w (tj) + ", " + val (i));
@@ -1529,10 +1592,10 @@ DEF
               FI
             ELIF op = io_conforms THEN
               INT am = mode OF instrs[a];
-              IF kd (am) /= mk_union THEN line ("        movb $" + (equivalent (t, deflex (t, am), deflex (t, m)) | "1" | "0") + ", " + val (i))
+              IF kd (am) /= mk_union THEN line ("        movb $" + (same_mode (deflexed_mode (am), deflexed_mode (m)) | "1" | "0") + ", " + val (i))
               ELSE line ("        movl " + val (a) + ", %eax"); line ("        movb $0, %r8b");
                    IF kd (m) = mk_union THEN
-                     FOR j TO arity (t, cm (m)) DO INT tj = constituent (am, child (t, cm (m), j)); IF tj > 0 THEN line ("        cmpl $" + w (tj) + ", %eax"); STRING no = const_label; line ("        jne " + no); line ("        movb $1, %r8b"); line (no + ":") FI OD
+                     FOR j TO arity_of (cm (m)) DO INT tj = constituent (am, kid_of (cm (m), j)); IF tj > 0 THEN line ("        cmpl $" + w (tj) + ", %eax"); STRING no = const_label; line ("        jne " + no); line ("        movb $1, %r8b"); line (no + ":") FI OD
                    ELSE line ("        cmpl $" + w (constituent (am, m)) + ", %eax"); line ("        sete %r8b") FI;
                    line ("        movb %r8b, " + val (i))
               FI
@@ -1540,10 +1603,10 @@ DEF
               INT am = mode OF instrs[a];
               IF kd (am) /= mk_union THEN IF NOT is_void (m) THEN move (csize (m), at_val (a), "+" + val (i)) FI
               ELIF kd (m) = mk_union THEN
-                INT apayload = union_payload (t, am), payload = union_payload (t, m); STRING done = const_label;
+                INT apayload = payload_of_union (am), payload = payload_of_union (m); STRING done = const_label;
                 zero (csize (m), "+" + val (i)); line ("        movl " + val (a) + ", %eax");
-                FOR j TO arity (t, cm (am)) DO
-                  INT cj = child (t, cm (am), j); INT tj = constituent (m, cj);
+                FOR j TO arity_of (cm (am)) DO
+                  INT cj = kid_of (cm (am), j); INT tj = constituent (m, cj);
                   IF tj > 0 THEN
                     STRING next = const_label; line ("        cmpl $" + w (j) + ", %eax"); line ("        jne " + next); line ("        movl $" + w (tj) + ", " + val (i));
                     IF NOT is_void (cj) THEN move (csize (cj), "+" + addr (a, apayload), "+" + addr (i, payload)) FI;
@@ -1551,7 +1614,7 @@ DEF
                   FI
                 OD;
                 line (done + ":")
-              ELSE IF NOT is_void (m) THEN move (csize (m), "+" + addr (a, union_payload (t, am)), "+" + val (i)) FI
+              ELSE IF NOT is_void (m) THEN move (csize (m), "+" + addr (a, payload_of_union (am)), "+" + val (i)) FI
               FI
             ELIF op = io_snapshot THEN
               check_nil (a, i, "SNAPSHOT of NIL");
@@ -1559,9 +1622,9 @@ DEF
               ELSE line ("        leaq " + desc (m) + "(%rip), %rdi"); line ("        movq " + val (a) + ", %rsi"); lea_val (i, "%rdx"); line ("        call pa_copy_d") FI
             ELIF op = io_display THEN
               INT k = kd (m);
-              IF k = mk_struct THEN FOR j TO b DO INT x = extra[a + j - 1]; INT fm = child (t, cm (m), j); IF NOT is_void (fm) THEN move (csize (fm), at_val (x), "+" + addr (i, field_offset (t, m, j))) FI OD
+              IF k = mk_struct THEN FOR j TO b DO INT x = extra[a + j - 1]; INT fm = kid_of (cm (m), j); IF NOT is_void (fm) THEN move (csize (fm), at_val (x), "+" + addr (i, offset_of_field (m, j))) FI OD
               ELSE
-                INT nd = count OF modes[cm (m)]; INT e = child (t, cm (m), 1); INT es = csize (e);
+                INT nd = count OF modes[cm (m)]; INT e = kid_of (cm (m), 1); INT es = csize (e);
                 IF nd = 1 THEN
                   lea_val (i, "%rdi"); line ("        movq $" + w (b) + ", %rsi"); line ("        leaq " + desc (e) + "(%rip), %rdx"); line ("        call pa_n_row_d_into");
                   line ("        movq " + val (i) + ", %rsi");
@@ -1596,11 +1659,6 @@ DEF
               FI
             ELSE fail_call ("implementation", i, "instruction " + op_name[op] + " is not generated natively yet")
             FI
-      END;
-    PROC constituent = (INT um, INT m) INT:   { the index of a constituent (deflexed) in a union, 0 when absent }
-      BEGIN INT cu = cm (um); INT found := 0; INT dm = deflex (t, m);
-            FOR j TO arity (t, cu) WHILE found = 0 DO IF equivalent (t, deflex (t, child (t, cu, j)), dm) THEN found := j FI OD;
-            found
       END;
     { ---- the holes (NEST PA68 "name"): the same expansions as the C backend's, natively or through pa_x_ helpers ---- }
 
@@ -1783,7 +1841,7 @@ DEF
               FI;
             PROC wide_prefix = STRING: (size = 16 | "pa_x_w" | "pa_x_");
             { the name a1 refers to: its address into rsi and the referent's size }
-            INT ref1 = (kd (m1) = mk_ref | child (t, cm (m1), 1) | 0); INT rs = (ref1 > 0 | csize (ref1) | 8);
+            INT ref1 = (kd (m1) = mk_ref | kid_of (cm (m1), 1) | 0); INT rs = (ref1 > 0 | csize (ref1) | 8);
             PROC through_name = VOID: BEGIN check_nil (a1, i, "assignation to NIL"); line ("        movq " + val (a1) + ", %rsi") END;
             PROC yield_name = VOID: IF dst /= "" AND nuses[i] > 0 THEN move (16, at_val (a1), dst) FI;
             PROC int_const = (STRING v) VOID: IF dst /= "" THEN line ("        movabsq $" + v + ", %rax"); store_sized ("%rax", size, dst) FI;
@@ -1938,7 +1996,7 @@ DEF
                   OR compl_op ("plusab") OR compl_op ("minusab") OR compl_op ("timesab") OR compl_op ("divab")
                   OR name = "compl re" OR name = "compl im" OR name = "compl neg" OR name = "compl conj" OR name = "compl id" OR name = "compl abs" OR name = "compl arg"
                   OR name = "compl i" OR name = "compl pow" OR name = "compl parts") THEN
-              INT cmode = (kd (m) = mk_struct | m |: kd (m1) = mk_struct | m1 |: kd (m1) = mk_ref | child (t, cm (m1), 1) | m2);
+              INT cmode = (kd (m) = mk_struct | m |: kd (m1) = mk_struct | m1 |: kd (m1) = mk_ref | kid_of (cm (m1), 1) | m2);
               INT cs = csize (cmode); INT fs = cs OVER 2;   { the structure and its parts: 8 and 4 for SHORT, 16 and 8 for binary64, 32 and 16 for the x87 format }
               { the x87 format: the operands copied into the temporaries (re at 0, im at 16), the formulas on the x87 stack }
               PROC lc_load_to = (INT x, STRING tmp) VOID:
@@ -2038,24 +2096,24 @@ DEF
                  OR name = "string eq char" OR name = "char eq string" OR name = "string ne char" OR name = "char ne string" OR name = "string lt char" OR name = "char lt string"
                  OR name = "string le char" OR name = "char le string" OR name = "string gt char" OR name = "char gt string" OR name = "string ge char" OR name = "char ge string" THEN
               as_string (a1, t1); as_string (a2, t2);
-              emit_call_at ("pa68rt_stringcompare", FALSE, "", (t1, t2), (string_mode OF t, string_mode OF t), -1, int_mode OF t, t1);
+              emit_call_at ("pa68rt_stringcompare", FALSE, "", (t1, t2), (string_mode, string_mode), -1, int_mode, t1);
               line ("        movq 0" + t1 + ", %rax"); line ("        cmpq $0, %rax");
               STRING cc = (name[1 : 6] = "string" | name[8 : 9] | name[6 : 7]);
               setcc_bool ((cc = "eq" | "e" |: cc = "ne" | "ne" |: cc = "lt" | "l" |: cc = "le" | "le" |: cc = "gt" | "g" | "ge"))
             ELIF name = "string plus" OR name = "string plus char" OR name = "char plus string" OR name = "char plus char" THEN
-              as_string (a1, t1); as_string (a2, t2); emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, t2), (string_mode OF t, string_mode OF t), -1, m, dst)
-            ELIF name = "string times" OR name = "char times" THEN as_string (a1, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a2)), (string_mode OF t, int_mode OF t), -1, m, dst)
-            ELIF name = "int times string" OR name = "int times char" THEN as_string (a2, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a1)), (string_mode OF t, int_mode OF t), -1, m, dst)
+              as_string (a1, t1); as_string (a2, t2); emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, t2), (string_mode, string_mode), -1, m, dst)
+            ELIF name = "string times" OR name = "char times" THEN as_string (a1, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a2)), (string_mode, int_mode), -1, m, dst)
+            ELIF name = "int times string" OR name = "int times char" THEN as_string (a2, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a1)), (string_mode, int_mode), -1, m, dst)
             ELIF name = "char in string" THEN runtime ("charinstring") ELIF name = "string in string" THEN runtime ("stringinstring")
             ELIF name = "string plusab" OR name = "string plusab char" THEN
-              as_string (a2, t2); through_name; emit_call_at ("pa68rt_stringplus", FALSE, "", ("+0(%rsi)", t2), (string_mode OF t, string_mode OF t), -1, string_mode OF t, t1);
+              as_string (a2, t2); through_name; emit_call_at ("pa68rt_stringplus", FALSE, "", ("+0(%rsi)", t2), (string_mode, string_mode), -1, string_mode, t1);
               line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
             ELIF name = "string timesab" THEN
-              through_name; emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode OF t, int_mode OF t), -1, string_mode OF t, t1);
+              through_name; emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode, int_mode), -1, string_mode, t1);
               line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
             ELIF name = "string plusto" OR name = "char plusto" THEN   { the name is the second operand }
               as_string (a1, t1); check_nil (a2, i, "assignation to NIL"); line ("        movq " + val (a2) + ", %rsi");
-              emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, "+0(%rsi)"), (string_mode OF t, string_mode OF t), -1, string_mode OF t, t2);
+              emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, "+0(%rsi)"), (string_mode, string_mode), -1, string_mode, t2);
               line ("        movq " + val (a2) + ", %rsi"); move (40, t2, "+0(%rsi)"); IF dst /= "" THEN move (16, at_val (a2), dst) FI
             ELIF name = "whole" OR name = "fixed" OR name = "float" THEN runtime (name)
             { environment enquiries }
@@ -2103,13 +2161,13 @@ DEF
               STRING l = const_label; ro (l + ":"); ro ("        .string " + REPR 34 + "transput" + REPR 34);
               line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line ("        leaq " + l + "(%rip), %rdi"); line ("        movq $" + w (node) + ", %rsi"); line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
             ELIF name = "assert" THEN line ("        cmpb $0, " + val (a1)); STRING ok = const_label; line ("        jne " + ok); fail_call ("assertion", i, "assertion failed"); line (ok + ":")
-            ELIF name = "sema up" OR name = "sema down" THEN emit_call_at ("pa_x_sema_" + (name = "sema up" | "up" | "down"), FALSE, "", (at_val (a1)), (intern_ref (t, int_mode OF t)), node, void_mode OF t, "")
+            ELIF name = "sema up" OR name = "sema down" THEN emit_call_at ("pa_x_sema_" + (name = "sema up" | "up" | "down"), FALSE, "", (at_val (a1)), (ref_int), node, void_mode, "")
             ELIF name = "fopen" OR name = "fcreate" OR name = "fclose" OR name = "fsize" OR name = "lseek" OR name = "fputs" OR name = "fputc" OR name = "fgets" OR name = "fgetc"
                  OR name = "strerror" OR name = "perror" OR name = "argc" OR name = "argv" OR name = "getenv" OR name = "puts" OR name = "putchar" OR name = "posix exit" THEN
               { the system layer, pa_h_... of the ABI text, whose integers are pa_int: 128-bit operands pass their low limb, a 128-bit result is sign extended }
-              REF [] INT ms = modes_of (args); FOR k TO UPB ms DO IF kd (ms[k]) = mk_int AND csize (ms[k]) = 16 THEN ms[k] := int_mode OF t FI OD;
+              REF [] INT ms = modes_of (args); FOR k TO UPB ms DO IF kd (ms[k]) = mk_int AND csize (ms[k]) = 16 THEN ms[k] := int_mode FI OD;
               BOOL wide_result = kd (m) = mk_int AND size = 16;
-              emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (name = "fgets" OR name = "fgetc" | node | -1), (wide_result | int_mode OF t | m), (wide_result | "" | dst));
+              emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (name = "fgets" OR name = "fgetc" | node | -1), (wide_result | int_mode | m), (wide_result | "" | dst));
               IF wide_result AND dst /= "" THEN line ("        movq %rax, 0" + dst); line ("        sarq $63, %rax"); line ("        movq %rax, 8" + dst) FI
             ELSE fail_call ("implementation", i, "hole " + raw + " is not generated natively yet")
             FI
@@ -2138,16 +2196,14 @@ DEF
             IF big_size[r] > 0 THEN ro ("        .long " + w (big_off[r]) + ", " + w (round_up (big_size[r], 8) OVER 8)); ro ("        .quad 0") FI;
             ro (e + ":")
       END;
+      emit_routine (r); emit_map (r);
+      (text_of (text), text_of (thunks), text_of (rodata))
+    END;
     { the DWARF line table (S5): the units as files, every instruction with a node gets a .loc }
     FOR k TO UPB units DO line ("        .file " + w (k) + " " + REPR 34 + quoted (name OF units[k]) + REPR 34) OD;
     STRING head = text_of (text), head_ro = text_of (rodata), head_th = text_of (thunks);   { the descriptors and the file names so far }
-    REF [] RoutineText chunks = HEAP [1 : nr] RoutineText;
-    FOR r TO nr DO   { each routine's chunk from a fresh state: the map R0 will run in parallel }
-      start_chunk; chunk_r := r; nconst := 0; rax_value := 0; incoming := 0; base_one := 0; base_two := 0;
-      emit_routine (r); emit_map (r);
-      chunks[r] := (text_of (text), text_of (thunks), text_of (rodata))
-    OD;
-    start_chunk; chunk_r := 0; nconst := 0;
+    [] RoutineText chunks = DPAR FOR r TO nr DO emit_chunk (r) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
+    start_chunk;
     { the frames of the modules and the program stay as the globals; the collector reaches them through pa_native_globals }
     line ("        .bss");
     FOR r TO nr DO IF NOT is_activation (r) THEN line ("        .balign 16"); line ("pa_g" + w (r) + ":"); line ("        .zero " + w (frame_size[r])) FI OD;
