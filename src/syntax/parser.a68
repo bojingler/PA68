@@ -36,6 +36,7 @@ DEF
   PUB INT choice_brief = 0, choice_conditional = 1, choice_case = 2, choice_conformity = 3;
   PUB INT gen_none = 0, gen_loc = 1, gen_heap = 2;
   PUB INT coll_plain = 0, coll_par = 1, coll_dpar = 2;
+  PUB INT loop_plain = 0, loop_dpar = 1;   # aux of nk loop: a DPAR FOR loop #
   PUB INT serial_commas = 1, serial_semicolons = 2;   # bits in aux of nk serial #
   PUB PURE PROC has_bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
   PURE PROC set_bit = (REF INT flags, INT bit) VOID: IF NOT has_bit (flags, bit) THEN flags +:= bit FI;
@@ -577,7 +578,7 @@ DEF
       END;
 
     PROC parse_loop = (BOOL dpar) INT:
-      BEGIN INT t = tok; INT l = new_node (nk_loop, t, 0, (dpar | 1 | 0)); INT last := 0;
+      BEGIN INT t = tok; INT l = new_node (nk_loop, t, 0, (dpar | loop_dpar | loop_plain)); INT last := 0;
             IF kind = tk_for THEN advance; sym OF nodes[l] := sym; VOID (expect (tk_tag, "loop identifier")) FI;
             IF kind = tk_from THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
             IF kind = tk_by THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;

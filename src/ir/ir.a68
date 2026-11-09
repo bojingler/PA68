@@ -104,6 +104,60 @@ DEF
          OR op = io_jump OR op = io_stop OR op = io_check_scope OR op = io_check_yield OR op = io_par OR op = io_assert OR op = io_fail
          OR op = io_enter OR op = io_leave);
 
+  # ---- the operand shape of every operation: which fields and extra entries name values (the optimiser remaps and the
+    emitters visit the operands through it, the verifier checks them through it) ---- #
+  PUB INT sh_none = 0, sh_a = 1, sh_c = 2, sh_ab = 3, sh_list_ab = 4, sh_a_list_bc = 5, sh_list_bc = 6, sh_slice = 7, sh_a_opt_b = 8, sh_abc = 9,
+          sh_opt_a = 10, sh_ab_opt_c = 11;   # an optional operand is 0 when absent: a void ret, a loop-more without TO #
+  # (a routine, not a module-level row: ga68 drops the descriptor of such a row when another module's call reaches it) #
+  PUB PURE PROC shape_of = (INT op) INT:
+    CASE op + 1 IN
+      sh_none, sh_none, sh_none, sh_none, sh_none,                   # nop const nil skip ld #
+      sh_c, sh_list_ab, sh_list_ab,                                  # st loc heap #
+      sh_a, sh_a, sh_a, sh_a, sh_a, sh_a, sh_a, sh_a,                # deref deproc widen unite rowed void relax select #
+      sh_slice, sh_ab, sh_ab, sh_list_ab, sh_none,                   # slice assign identity display closure #
+      sh_a_list_bc, sh_list_bc, sh_opt_a, sh_none, sh_none,          # call hole ret label br #
+      sh_a, sh_a, sh_none, sh_none,                                  # brfalse brcase jump stop #
+      sh_a_opt_b, sh_a_opt_b, sh_a_opt_b, sh_ab, sh_a,               # lwb upb elems check-scope check-yield #
+      sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
+      sh_none, sh_a, sh_none, sh_none, sh_none, sh_none,             # par assert fail (44) enter leave #
+      sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab       # loop-test loop-step conforms unwrap loop-more straighten splice #
+    OUT sh_none
+    ESAC;
+
+  # f applied to every operand of the instruction that names a value (0 never does); extra entries in place #
+  PUB PURE PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
+    BEGIN PROC fa = VOID: IF a OF in /= 0 THEN a OF in := f (a OF in) FI;
+          PROC fb = VOID: IF b OF in /= 0 THEN b OF in := f (b OF in) FI;
+          PROC fc = VOID: IF c OF in /= 0 THEN c OF in := f (c OF in) FI;
+          PROC fl = (INT first, INT n) VOID:
+            FOR q FROM first TO first + n - 1 DO IF q >= LWB ext AND q <= UPB ext THEN IF ext[q] /= 0 THEN ext[q] := f (ext[q]) FI FI OD;
+          PROC indexers = VOID:   # 1 value, or 2 or 3 lower upper at (0 = omitted) #
+            BEGIN INT q := b OF in; INT stop = b OF in + c OF in;
+                  WHILE q < stop DO
+                    IF ext[q] = 1 THEN fl (q + 1, 1); q +:= 2 ELSE fl (q + 1, 3); q +:= 4 FI
+                  OD
+            END;
+          CASE shape_of (op OF in) + 1 IN
+            SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc),
+            fa, (fa; fb; fc)
+          ESAC
+    END;
+
+  # the operands of an instruction that name values, visited (not changed): the native backend's use counts over a value row #
+  PUB PURE PROC visit_operands = (Instr in, PROC (INT) INT ext, PROC (INT) INT f) VOID:
+    BEGIN PROC fa = VOID: IF a OF in /= 0 THEN VOID (f (a OF in)) FI;
+          PROC fb = VOID: IF b OF in /= 0 THEN VOID (f (b OF in)) FI;
+          PROC fc = VOID: IF c OF in /= 0 THEN VOID (f (c OF in)) FI;
+          PROC fl = (INT first, INT n) VOID: FOR q FROM first TO first + n - 1 DO IF ext (q) /= 0 THEN VOID (f (ext (q))) FI OD;
+          PROC indexers = VOID:
+            BEGIN INT q := b OF in; INT stop = b OF in + c OF in;
+                  WHILE q < stop DO IF ext (q) = 1 THEN fl (q + 1, 1); q +:= 2 ELSE fl (q + 1, 3); q +:= 4 FI OD
+            END;
+          CASE shape_of (op OF in) + 1 IN
+            SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc),
+            fa, (fa; fb; fc)
+          ESAC
+    END;
   # ---- the verifier: structural invariants of an IR unit (Foundation 7.3) ---- #
   # ---- the holes of the standard environment (X10): one catalogue for the three engines ----
     A hole is named by its size-free text (strip_sizes: "long int plus" is "int plus"; the size it carries is prefix_size);
@@ -188,56 +242,52 @@ DEF
             # labels: defined once #
             FOR i FROM lo TO hi DO
               Instr in = instrs[i]; INT op = op OF in;
-              # operands that are values must be earlier instructions of this routine that define a value #
+              # the value operands by the operation's shape (shape_of, what the optimiser and the emitters follow too):
+                earlier instructions of this routine that define a value; a required operand is never 0 #
               PROC operand = (INT x, STRING what) VOID:
-                IF x < lo OR x >= i THEN fault (i, op_name[op] + ": " + what + " " + whole (x, 0) + " is not an earlier instruction of routine " + whole (r, 0))
-                ELIF NOT defines_value (op OF instrs[x]) THEN fault (i, op_name[op] + ": " + what + " " + whole (x, 0) + " defines no value")
+                IF x = 0 THEN fault (i, join ((op_name[op], " lacks its ", what)))
+                ELIF x < lo OR x >= i THEN fault (i, join ((op_name[op], ": ", what, " ", whole (x, 0), " is not an earlier instruction of routine ", whole (r, 0))))
+                ELIF NOT defines_value (op OF instrs[x]) THEN fault (i, join ((op_name[op], ": ", what, " ", whole (x, 0), " defines no value")))
                 FI;
+              PROC optional = (INT x, STRING what) VOID: IF x /= 0 THEN operand (x, what) FI;
               PROC list = (INT f, INT n, STRING what) VOID:
                 IF n = 0 THEN SKIP
-                ELIF f < 1 OR f + n - 1 > UPB extra THEN fault (i, op_name[op] + ": " + what + " list outside the extra row")
-                ELSE FOR q FROM f TO f + n - 1 DO IF extra[q] /= 0 THEN operand (extra[q], what) FI OD
+                ELIF f < 1 OR f + n - 1 > UPB extra THEN fault (i, join ((op_name[op], ": ", what, " list outside the extra row")))
+                ELSE FOR q FROM f TO f + n - 1 DO optional (extra[q], what) OD
                 FI;
-              IF op = io_ld OR op = io_st THEN
-                IF a OF in < 0 THEN fault (i, "negative depth") FI;
-                IF a OF in = 0 AND (b OF in < 1 OR b OF in > nslots OF rt) THEN fault (i, op_name[op] + ": slot " + whole (b OF in, 0) + " outside the frame of routine " + whole (r, 0)) FI;
-                IF op = io_st THEN operand (c OF in, "value") FI
-              ELIF op = io_deref THEN
-                operand (a OF in, "operand");
-                IF kind (mode OF instrs[a OF in]) /= mk_ref THEN fault (i, "deref of a value that is not a name") FI
-              ELIF op = io_deproc OR op = io_widen OR op = io_unite OR op = io_rowed OR op = io_void OR op = io_relax OR op = io_await
-                   OR op = io_snapshot OR op = io_check_yield OR op = io_assert OR op = io_ret OR op = io_brfalse OR op = io_unwrap OR op = io_conforms THEN
-                IF a OF in /= 0 OR op /= io_ret THEN operand (a OF in, "operand") FI
-              ELIF op = io_select THEN operand (a OF in, "structure")
-              ELIF op = io_slice THEN
-                operand (a OF in, "row");
-                # indexer entries: 1 value, or 2 lower upper at (0 = omitted) #
+              PROC indexers = VOID:   # entries: 1 value, or 2 or 3 lower upper at (0 = omitted) #
                 IF b OF in < 1 OR b OF in + c OF in - 1 > UPB extra THEN fault (i, "slice: indexer list outside the extra row")
                 ELSE INT q := b OF in; INT stop = b OF in + c OF in;
                      WHILE q < stop DO
-                       IF extra[q] = 1 THEN IF q + 1 < stop THEN IF extra[q + 1] /= 0 THEN operand (extra[q + 1], "subscript") FI FI; q +:= 2
-                       ELIF extra[q] = 2 OR extra[q] = 3 THEN FOR j FROM q + 1 TO q + 3 DO IF j < stop THEN IF extra[j] /= 0 THEN operand (extra[j], "trimmer bound") FI FI OD; q +:= 4
+                       IF extra[q] = 1 THEN IF q + 1 < stop THEN optional (extra[q + 1], "subscript") FI; q +:= 2
+                       ELIF extra[q] = 2 OR extra[q] = 3 THEN FOR j FROM q + 1 TO q + 3 DO IF j < stop THEN optional (extra[j], "trimmer bound") FI OD; q +:= 4
                        ELSE fault (i, "slice: malformed indexer list"); q := stop
                        FI
                      OD
-                FI
-              ELIF op = io_assign THEN
-                operand (a OF in, "name"); operand (b OF in, "value");
-                IF kind (mode OF instrs[a OF in]) /= mk_ref THEN fault (i, "assign to a value that is not a name") FI
-              ELIF op = io_identity THEN operand (a OF in, "left"); operand (b OF in, "right")
-              ELIF op = io_display OR op = io_dpar OR op = io_splice THEN list (a OF in, b OF in, "element")
-              ELIF op = io_straighten THEN operand (a OF in, "operand")
-              ELIF op = io_call THEN operand (a OF in, "routine"); list (b OF in, c OF in, "argument")
-              ELIF op = io_hole OR op = io_spawn OR op = io_async OR op = io_dpar_for THEN list (b OF in, c OF in, "argument")
-              ELIF op = io_closure THEN
-                IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
-              ELIF op = io_loc OR op = io_heap THEN list (a OF in, b OF in, "bound")
-              ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN operand (a OF in, "row"); IF b OF in /= 0 THEN operand (b OF in, "dimension") FI
-              ELIF op = io_check_scope THEN operand (a OF in, "value"); operand (b OF in, "name")
-              ELIF op = io_loop_test THEN operand (a OF in, "control"); operand (b OF in, "by"); operand (c OF in, "to")
-              ELIF op = io_loop_more THEN operand (a OF in, "control"); operand (b OF in, "by"); IF c OF in /= 0 THEN operand (c OF in, "to") FI
-              ELIF op = io_loop_step THEN operand (a OF in, "control"); operand (b OF in, "by")
-              ELIF op = io_brcase THEN operand (a OF in, "value")
+                FI;
+              PROC operand_mode = (INT x) INT: (x >= lo AND x < i | mode OF instrs[x] | 0);
+              CASE shape_of (op) + 1 IN
+                SKIP,                                                                        # none #
+                operand (a OF in, "operand"),                                                # a #
+                operand (c OF in, "value"),                                                  # c #
+                (operand (a OF in, "first operand"); operand (b OF in, "second operand")),   # a b #
+                list (a OF in, b OF in, "element"),                                          # list a b #
+                (operand (a OF in, "routine"); list (b OF in, c OF in, "argument")),         # a, list b c #
+                list (b OF in, c OF in, "argument"),                                         # list b c #
+                (operand (a OF in, "row"); indexers),                                        # slice #
+                (operand (a OF in, "row"); optional (b OF in, "dimension")),                 # a, optional b #
+                (operand (a OF in, "control"); operand (b OF in, "by"); operand (c OF in, "to")),     # a b c #
+                optional (a OF in, "value"),                                                 # optional a #
+                (operand (a OF in, "control"); operand (b OF in, "by"); optional (c OF in, "to"))     # a b, optional c #
+              OUT fault (i, op_name[op] + ": unknown operand shape")
+              ESAC;
+              # what the shape does not say #
+              IF op = io_ld OR op = io_st THEN
+                IF a OF in < 0 THEN fault (i, "negative depth") FI;
+                IF a OF in = 0 AND (b OF in < 1 OR b OF in > nslots OF rt) THEN fault (i, join ((op_name[op], ": slot ", whole (b OF in, 0), " outside the frame of routine ", whole (r, 0)))) FI
+              ELIF op = io_deref THEN IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "deref of a value that is not a name") FI
+              ELIF op = io_assign THEN IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "assign to a value that is not a name") FI
+              ELIF op = io_closure THEN IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
               FI;
               IF defines_value (op) AND mode OF in = 0 AND op /= io_spawn THEN fault (i, op_name[op] + " defines a value without a mode") FI;
               IF mode OF in < 0 OR mode OF in > nm OF t THEN fault (i, op_name[op] + ": mode " + whole (mode OF in, 0) + " outside the mode table") FI

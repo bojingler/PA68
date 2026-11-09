@@ -564,105 +564,111 @@ DEF
             found_mode
       END;
 
-    # ---- the a priori mode of a unit, analysing its constituents in their own positions ---- #
-    PROC apriori_of = (INT n, INT s, INT m) INT:
-      BEGIN Node nd = nodes[n]; INT k = kind OF nd; INT a := error_mode;
-            BOOL tent = tentative; tentative := FALSE;   # only the alternative itself is tentative #
-            IF k = nk_int_den THEN a := intern_sized (t, mk_int, aux OF nd)
-            ELIF k = nk_real_den THEN a := intern_sized (t, mk_real, aux OF nd)
-            ELIF k = nk_bits_den THEN a := intern_sized (t, mk_bits, aux OF nd)
-            ELIF k = nk_char_den THEN a := char_mode
-            ELIF k = nk_string_den THEN a := intern_row (t, char_mode, 1, FALSE)
-            ELIF k = nk_true OR k = nk_false THEN a := bool_mode
-            ELIF k = nk_empty THEN a := void_mode
-            ELIF tent AND m = 0 AND k = nk_nil THEN a := nil_mode
-            ELIF tent AND m = 0 AND (k = nk_skip OR k = nk_jump OR k = nk_vacuum OR k = nk_async OR k = nk_hole OR
-                                      (k = nk_collateral AND aux OF nd /= coll_par)) THEN a := any_mode
-            ELIF k = nk_identifier AND tent AND m = 0 AND (binding[n] /= 0 | kind OF decls[binding[n]] = dk_label | FALSE) THEN a := any_mode
-            ELIF k = nk_skip THEN a := hip (n, s, m, "SKIP")
-            ELIF k = nk_nil THEN
-              a := hip (n, s, m, "NIL");
-              IF a /= error_mode AND kind (a) /= mk_ref AND kind (a) /= mk_void THEN error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); a := error_mode FI
-            ELIF k = nk_jump THEN a := hip (n, s, m, "a jump")
-            ELIF k = nk_identifier THEN
-              INT d = binding[n];
-              IF d = 0 THEN a := error_mode
-              ELIF kind OF decls[d] = dk_label THEN a := hip (n, s, m, "a jump")
-              ELSE a := mode_of_decl (d)
+    # ---- the a priori mode of a unit, analysing its constituents in their own positions: one routine per node kind,
+      selected through the row apriori_by_kind (filled below the handlers, before the units); a hip in a tentative
+      alternative is decided before the dispatch ---- #
+    PROC apriori_unexpected = (INT n, INT s, INT m) INT:
+      BEGIN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]); error_mode END;
+    PROC apriori_int_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_int, aux OF nodes[n]);
+    PROC apriori_real_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_real, aux OF nodes[n]);
+    PROC apriori_bits_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_bits, aux OF nodes[n]);
+    PROC apriori_char_den = (INT n, INT s, INT m) INT: char_mode;
+    PROC apriori_string_den = (INT n, INT s, INT m) INT: intern_row (t, char_mode, 1, FALSE);
+    PROC apriori_bool_den = (INT n, INT s, INT m) INT: bool_mode;
+    PROC apriori_empty = (INT n, INT s, INT m) INT: void_mode;
+    PROC apriori_omitted = (INT n, INT s, INT m) INT: error_mode;
+    PROC apriori_skip = (INT n, INT s, INT m) INT: hip (n, s, m, "SKIP");
+    PROC apriori_jump = (INT n, INT s, INT m) INT: hip (n, s, m, "a jump");
+    PROC apriori_nil = (INT n, INT s, INT m) INT:
+      BEGIN INT a = hip (n, s, m, "NIL");
+            IF a /= error_mode AND kind (a) /= mk_ref AND kind (a) /= mk_void THEN error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); error_mode
+            ELSE a
+            FI
+      END;
+    PROC apriori_identifier = (INT n, INT s, INT m) INT:
+      BEGIN INT d = binding[n];
+            (d = 0 | error_mode |: kind OF decls[d] = dk_label | hip (n, s, m, "a jump") | mode_of_decl (d))
+      END;
+    PROC apriori_format = (INT n, INT s, INT m) INT: BEGIN fmt_units (n); format_mode END;
+    PROC apriori_hole = (INT n, INT s, INT m) INT:
+      IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode ELSE m FI;
+    PROC apriori_assert = (INT n, INT s, INT m) INT: BEGIN VOID (unit (first OF nodes[n], strong, bool_mode)); void_mode END;
+    PROC apriori_generator = (INT n, INT s, INT m) INT:
+      BEGIN INT declarer = first OF nodes[n]; INT a = intern_ref (t, mode_of_node[declarer]); bounds_in_declarer (declarer); a END;
+    PROC apriori_cast = (INT n, INT s, INT m) INT:
+      BEGIN INT declarer = first OF nodes[n]; INT enclosed = next OF nodes[declarer];
+            INT target = mode_of_node[declarer]; bounds_in_declarer (declarer);
+            VOID (unit (enclosed, strong, target)); target
+      END;
+    PROC apriori_selection = (INT n, INT s, INT m) INT: selection (n);
+    PROC apriori_apply = (INT n, INT s, INT m) INT: application (n);
+    PROC apriori_formula = (INT n, INT s, INT m) INT: formula (n);
+    PROC apriori_assign = (INT n, INT s, INT m) INT:
+      BEGIN INT dest = first OF nodes[n]; INT src = next OF nodes[dest];
+            INT dm = unit (dest, soft, 0);
+            IF dm = error_mode THEN VOID (unit (src, strong, 0)); error_mode
+            ELIF kind (dm) = mk_proc AND proc_params (dm) = 0 AND kind (proc_result (dm)) = mk_ref THEN
+              # soft deproceduring of the destination #
+              INT rm = proc_result (dm); VOID (coerce_to (dest, rm, soft)); VOID (unit (src, strong, referent (rm))); rm
+            ELIF kind (dm) /= mk_ref THEN error (dest, "E-MODE-116", "the destination of an assignation must be a name, not " + sp (dm)); VOID (unit (src, strong, 0)); error_mode
+            ELSE VOID (unit (src, strong, referent (dm))); dm
+            FI
+      END;
+    PROC apriori_identity_relation = (INT n, INT s, INT m) INT:
+      # RR 5.2.2: one side soft, the other strong with the soft side's mode; a hip takes the other side's mode #
+      BEGIN INT l = first OF nodes[n]; INT r = next OF nodes[l];
+            BOOL lh = is_hip (l), rh = is_hip (r);
+            IF lh AND rh THEN error (n, "E-MODE-117", "an identity relation needs a name on at least one side")
+            ELIF lh OR rh THEN
+              INT name = (rh | l | r); INT other = (rh | r | l);
+              INT nm = unit (name, soft, 0);
+              IF nm = error_mode THEN SKIP
+              ELIF kind (nm) /= mk_ref THEN error (n, "E-MODE-117", "identity relation on " + sp (nm) + ", which is not a name")
+              ELSE VOID (unit (other, strong, nm))
               FI
-            ELIF k = nk_format THEN a := format_mode; fmt_units (n)
-            ELIF k = nk_hole THEN
-              IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); a := error_mode
-              ELSE a := m
+            ELSE
+              INT lm = unit (l, soft, 0); INT ra = apriori_of (r, soft, 0);
+              IF lm = error_mode OR ra = error_mode THEN VOID (settle (r, ra, soft))
+              ELIF (kind (lm) = mk_ref | coercible (ra, lm, strong) | FALSE) THEN VOID (coerce_to (r, lm, strong))
+              ELSE INT rm = settle (r, ra, soft);
+                   IF rm = error_mode THEN SKIP
+                   ELIF (kind (rm) = mk_ref | coercible (lm, rm, strong) | FALSE) THEN VOID (coerce_to (l, rm, strong))
+                   ELSE error (n, "E-MODE-117", "identity relation between " + sp (lm) + " and " + sp (rm))
+                   FI
               FI
-            ELIF k = nk_assert THEN VOID (unit (first OF nd, strong, bool_mode)); a := void_mode
-            ELIF k = nk_generator THEN a := intern_ref (t, mode_of_node[first OF nd]); bounds_in_declarer (first OF nd)
-            ELIF k = nk_cast THEN
-              INT declarer = first OF nd; INT enclosed = next OF nodes[declarer];
-              INT target = mode_of_node[declarer]; bounds_in_declarer (declarer);
-              VOID (unit (enclosed, strong, target)); a := target
-            ELIF k = nk_selection THEN a := selection (n)
-            ELIF k = nk_apply THEN a := application (n)
-            ELIF k = nk_assign THEN
-              INT dest = first OF nd; INT src = next OF nodes[dest];
-              INT dm = unit (dest, soft, 0);
-              IF dm = error_mode THEN VOID (unit (src, strong, 0)); a := error_mode
-              ELIF kind (dm) = mk_proc AND proc_params (dm) = 0 AND kind (proc_result (dm)) = mk_ref THEN
-                # soft deproceduring of the destination #
-                INT rm = proc_result (dm); VOID (coerce_to (dest, rm, soft)); VOID (unit (src, strong, referent (rm))); a := rm
-              ELIF kind (dm) /= mk_ref THEN error (dest, "E-MODE-116", "the destination of an assignation must be a name, not " + sp (dm)); VOID (unit (src, strong, 0)); a := error_mode
-              ELSE VOID (unit (src, strong, referent (dm))); a := dm
-              FI
-            ELIF k = nk_identity_relation THEN
-              # RR 5.2.2: one side soft, the other strong with the soft side's mode; a hip takes the other side's mode #
-              INT l = first OF nd; INT r = next OF nodes[l];
-              BOOL lh = is_hip (l), rh = is_hip (r);
-              IF lh AND rh THEN error (n, "E-MODE-117", "an identity relation needs a name on at least one side")
-              ELIF lh OR rh THEN
-                INT name = (rh | l | r); INT other = (rh | r | l);
-                INT nm = unit (name, soft, 0);
-                IF nm = error_mode THEN SKIP
-                ELIF kind (nm) /= mk_ref THEN error (n, "E-MODE-117", "identity relation on " + sp (nm) + ", which is not a name")
-                ELSE VOID (unit (other, strong, nm))
-                FI
-              ELSE
-                INT lm = unit (l, soft, 0); INT ra = apriori_of (r, soft, 0);
-                IF lm = error_mode OR ra = error_mode THEN VOID (settle (r, ra, soft))
-                ELIF (kind (lm) = mk_ref | coercible (ra, lm, strong) | FALSE) THEN VOID (coerce_to (r, lm, strong))
-                ELSE INT rm = settle (r, ra, soft);
-                     IF rm = error_mode THEN SKIP
-                     ELIF (kind (rm) = mk_ref | coercible (lm, rm, strong) | FALSE) THEN VOID (coerce_to (l, rm, strong))
-                     ELSE error (n, "E-MODE-117", "identity relation between " + sp (lm) + " and " + sp (rm))
-                     FI
-                FI
-              FI;
-              a := bool_mode
-            ELIF k = nk_routine_text THEN
-              BOOL pure = (m /= 0 AND s = strong | is_pure_proc (m) | pure_next); pure_next := FALSE;
-              a := routine_text (n, pure)
-            ELIF k = nk_dyadic OR k = nk_monadic THEN a := formula (n)
-            ELIF k = nk_closed THEN
-              # an empty closed clause in a strong row position is a vacuum (RR 3.1.1.e) #
-              IF (first OF nodes[first OF nd] = 0 AND m /= 0 AND s = strong | kind (m) = mk_row | FALSE) THEN a := m
-              ELSE a := serial (first OF nd, s, m)
-              FI
-            ELIF k = nk_serial THEN a := serial (n, s, m)
-            ELIF k = nk_collateral THEN a := collateral (n, s, m)
-            ELIF k = nk_vacuum THEN
-              IF m = 0 OR s < strong OR kind (m) /= mk_row THEN error (n, "E-MODE-118", "an empty display needs a strong row position"); a := error_mode ELSE a := m FI
-            ELIF k = nk_choice THEN a := choice (n, s, m)
-            ELIF k = nk_loop THEN a := loop (n, s, m)
-            ELIF k = nk_async THEN
-              IF m = 0 OR s < strong OR kind (m) /= mk_fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nd, strong, 0)); a := error_mode
-              ELSE VOID (unit (first OF nd, strong, referent (m))); a := m
-              FI
-            ELIF k = nk_access THEN
-              INT c := first OF nd; INT last := 0;
-              WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
-              a := (last = 0 | void_mode | unit (last, s, m))
-            ELIF k = nk_omitted THEN a := error_mode
-            ELSE error (n, "E-MODE-119", "unexpected construct " + node_name[k]); a := error_mode
             FI;
+            bool_mode
+      END;
+    PROC apriori_routine_text = (INT n, INT s, INT m) INT:
+      BEGIN BOOL pure = (m /= 0 AND s = strong | is_pure_proc (m) | pure_next); pure_next := FALSE; routine_text (n, pure) END;
+    PROC apriori_closed = (INT n, INT s, INT m) INT:
+      # an empty closed clause in a strong row position is a vacuum (RR 3.1.1.e) #
+      BEGIN INT clause = first OF nodes[n];
+            IF (first OF nodes[clause] = 0 AND m /= 0 AND s = strong | kind (m) = mk_row | FALSE) THEN m ELSE serial (clause, s, m) FI
+      END;
+    PROC apriori_vacuum = (INT n, INT s, INT m) INT:
+      IF m = 0 OR s < strong OR kind (m) /= mk_row THEN error (n, "E-MODE-118", "an empty display needs a strong row position"); error_mode ELSE m FI;
+    PROC apriori_async = (INT n, INT s, INT m) INT:
+      IF m = 0 OR s < strong OR kind (m) /= mk_fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nodes[n], strong, 0)); error_mode
+      ELSE VOID (unit (first OF nodes[n], strong, referent (m))); m
+      FI;
+    PROC apriori_access = (INT n, INT s, INT m) INT:
+      BEGIN INT c := first OF nodes[n]; INT last := 0;
+            WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
+            (last = 0 | void_mode | unit (last, s, m))
+      END;
+    # the mode of a hip in a tentative alternative (RR 3.2.1.e: it takes what the balance settles on), 0 for no hip #
+    PROC tentative_hip = (INT n, INT k) INT:
+      (k = nk_nil | nil_mode
+       |: k = nk_skip OR k = nk_jump OR k = nk_vacuum OR k = nk_async OR k = nk_hole | any_mode
+       |: k = nk_collateral | (aux OF nodes[n] /= coll_par | any_mode | 0)
+       |: k = nk_identifier | ((binding[n] /= 0 | kind OF decls[binding[n]] = dk_label | FALSE) | any_mode | 0)
+       | 0);
+    PROC apriori_of = (INT n, INT s, INT m) INT:
+      BEGIN INT k = kind OF nodes[n];
+            BOOL tent = tentative; tentative := FALSE;   # only the alternative itself is tentative #
+            INT hip_mode = (tent AND m = 0 | tentative_hip (n, k) | 0);
+            INT a = (hip_mode /= 0 | hip_mode | apriori_by_kind[k] (n, s, m));
             apriori[n] := a; IF is_balance (a) THEN add_carrier (a, n) FI; a
       END;
 
@@ -972,6 +978,40 @@ DEF
             FI
       END;
 
+    [0 : nk_count] PROC (INT, INT, INT) INT apriori_by_kind; FOR k FROM 0 TO nk_count DO apriori_by_kind[k] := apriori_unexpected OD;
+    apriori_by_kind[nk_int_den] := apriori_int_den;
+    apriori_by_kind[nk_real_den] := apriori_real_den;
+    apriori_by_kind[nk_bits_den] := apriori_bits_den;
+    apriori_by_kind[nk_char_den] := apriori_char_den;
+    apriori_by_kind[nk_string_den] := apriori_string_den;
+    apriori_by_kind[nk_true] := apriori_bool_den;
+    apriori_by_kind[nk_false] := apriori_bool_den;
+    apriori_by_kind[nk_empty] := apriori_empty;
+    apriori_by_kind[nk_omitted] := apriori_omitted;
+    apriori_by_kind[nk_skip] := apriori_skip;
+    apriori_by_kind[nk_nil] := apriori_nil;
+    apriori_by_kind[nk_jump] := apriori_jump;
+    apriori_by_kind[nk_identifier] := apriori_identifier;
+    apriori_by_kind[nk_format] := apriori_format;
+    apriori_by_kind[nk_hole] := apriori_hole;
+    apriori_by_kind[nk_assert] := apriori_assert;
+    apriori_by_kind[nk_generator] := apriori_generator;
+    apriori_by_kind[nk_cast] := apriori_cast;
+    apriori_by_kind[nk_selection] := apriori_selection;
+    apriori_by_kind[nk_apply] := apriori_apply;
+    apriori_by_kind[nk_dyadic] := apriori_formula;
+    apriori_by_kind[nk_monadic] := apriori_formula;
+    apriori_by_kind[nk_assign] := apriori_assign;
+    apriori_by_kind[nk_identity_relation] := apriori_identity_relation;
+    apriori_by_kind[nk_routine_text] := apriori_routine_text;
+    apriori_by_kind[nk_closed] := apriori_closed;
+    apriori_by_kind[nk_serial] := serial;
+    apriori_by_kind[nk_collateral] := collateral;
+    apriori_by_kind[nk_vacuum] := apriori_vacuum;
+    apriori_by_kind[nk_choice] := choice;
+    apriori_by_kind[nk_loop] := loop;
+    apriori_by_kind[nk_async] := apriori_async;
+    apriori_by_kind[nk_access] := apriori_access;
     # ---- the units: preludes' declarations, then the program ---- #
     [] Unit units = units OF p;
     FOR u TO UPB units DO

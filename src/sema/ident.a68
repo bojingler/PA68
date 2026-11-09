@@ -132,68 +132,89 @@ DEF
     PROC walk_serial = (INT n, BOOL keep_open) VOID:   # a range; keep open leaves it for the caller to pop #
       BEGIN push_range; collect (n); walk_children (n); IF NOT keep_open THEN pop_range FI END;
 
-    PROC walk = (INT n) VOID:
-      IF n /= 0 THEN
-        Node nd = nodes[n]; INT k = kind OF nd;
-        IF k = nk_serial THEN walk_serial (n, FALSE)
-        ELIF k = nk_identifier THEN
-          INT d := lookup (sym OF nd, FALSE);
-          IF d = 0 THEN d := lookup (sym OF nd, TRUE) FI;   # a bare label identifier is a jump #
-          IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sym OF nd] + " is not declared") ELSE binding[n] := d FI
-        ELIF k = nk_jump THEN
-          INT d = lookup (sym OF nd, TRUE);
-          IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sym OF nd] + " is not declared") ELSE binding[n] := d FI
-        ELIF k = nk_dyadic OR k = nk_monadic THEN
-          # visible operator declarations with this symbol, innermost first #
-          cand_first[n] := ncand + 1; INT n_cands := 0;
-          FOR q FROM sp BY -1 TO 1 DO
-            Decl d = decls[stack[q]];
-            IF kind OF d = dk_operator AND sym OF d = sym OF nd THEN add_candidate (stack[q]); n_cands +:= 1 FI
-          OD;
-          cand_count[n] := n_cands;
-          walk_children (n)
-        ELIF k = nk_routine_text THEN
-          push_range;
-          INT c := first OF nd;
-          FOR i TO aux OF nd DO
-            walk (first OF nodes[c]);   # bounds in the declarer #
-            VOID (declare (dk_identity, sym OF nodes[c], c, mode_of_node[first OF nodes[c]])); c := next OF nodes[c]
-          OD;
-          walk (c); walk (next OF nodes[c]);   # result declarer, body #
-          pop_range
-        ELIF k = nk_loop THEN
-          INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by];
-          INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
-          walk (from); walk (by); walk (to);
-          push_range;
-          IF sym OF nd /= 0 THEN VOID (declare (dk_identity, sym OF nd, n, int_mode OF t)) FI;
-          IF kind OF nodes[wh] = nk_serial THEN walk_serial (wh, TRUE) ELSE push_range FI;   # the enquiry encloses the body #
-          walk (body);
-          pop_range; pop_range
-        ELIF k = nk_choice THEN
-          INT enquiry = first OF nd;
-          walk_serial (enquiry, TRUE);
-          INT part := next OF nodes[enquiry];
-          WHILE part /= 0 DO walk (part); part := next OF nodes[part] OD;
-          pop_range
-        ELIF k = nk_conf_alt THEN
-          INT declarer = first OF nd; walk (declarer);
-          push_range;
-          IF sym OF nd /= 0 THEN VOID (declare (dk_identity, sym OF nd, n, mode_of_node[declarer])) FI;
-          walk (next OF nodes[declarer]);
-          pop_range
-        ELIF k = nk_module_def THEN
-          # access prefix (names only), prelude, postlude #
-          INT access = first OF nd; INT prelude = next OF nodes[access]; INT postlude = next OF nodes[prelude];
-          walk_serial (prelude, TRUE); walk (postlude); pop_range
-        ELIF k = nk_access THEN
-          # module names, then the controlled clause (absent in a module's access prefix) #
-          INT c := first OF nd; WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN walk (c) FI; c := next OF nodes[c] OD
-        ELIF k = nk_label OR k = nk_pragmat OR k = nk_module_name OR k = nk_omitted THEN SKIP
-        ELSE walk_children (n)
-        FI
-      FI;
+    # ---- the walk: one routine per node kind, selected through identify_by_kind (filled before the units below);
+      the default walks the children ---- #
+    PROC identify_none = (INT n) VOID: SKIP;
+    PROC identify_serial = (INT n) VOID: walk_serial (n, FALSE);
+    PROC identify_identifier = (INT n) VOID:
+      BEGIN INT sy = sym OF nodes[n]; INT d := lookup (sy, FALSE);
+            IF d = 0 THEN d := lookup (sy, TRUE) FI;   # a bare label identifier is a jump #
+            IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
+      END;
+    PROC identify_jump = (INT n) VOID:
+      BEGIN INT sy = sym OF nodes[n]; INT d = lookup (sy, TRUE);
+            IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
+      END;
+    PROC identify_formula = (INT n) VOID:
+      # visible operator declarations with this symbol, innermost first #
+      BEGIN INT sy = sym OF nodes[n]; cand_first[n] := ncand + 1; INT n_cands := 0;
+            FOR q FROM sp BY -1 TO 1 DO
+              Decl d = decls[stack[q]];
+              IF kind OF d = dk_operator AND sym OF d = sy THEN add_candidate (stack[q]); n_cands +:= 1 FI
+            OD;
+            cand_count[n] := n_cands;
+            walk_children (n)
+      END;
+    PROC identify_routine_text = (INT n) VOID:
+      BEGIN push_range;
+            INT c := first OF nodes[n];
+            FOR i TO aux OF nodes[n] DO
+              walk (first OF nodes[c]);   # bounds in the declarer #
+              VOID (declare (dk_identity, sym OF nodes[c], c, mode_of_node[first OF nodes[c]])); c := next OF nodes[c]
+            OD;
+            walk (c); walk (next OF nodes[c]);   # result declarer, body #
+            pop_range
+      END;
+    PROC identify_loop = (INT n) VOID:
+      BEGIN Node nd = nodes[n]; INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by];
+            INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
+            walk (from); walk (by); walk (to);
+            push_range;
+            IF sym OF nd /= 0 THEN VOID (declare (dk_identity, sym OF nd, n, int_mode OF t)) FI;
+            IF kind OF nodes[wh] = nk_serial THEN walk_serial (wh, TRUE) ELSE push_range FI;   # the enquiry encloses the body #
+            walk (body);
+            pop_range; pop_range
+      END;
+    PROC identify_choice = (INT n) VOID:
+      BEGIN INT enquiry = first OF nodes[n];
+            walk_serial (enquiry, TRUE);
+            INT part := next OF nodes[enquiry];
+            WHILE part /= 0 DO walk (part); part := next OF nodes[part] OD;
+            pop_range
+      END;
+    PROC identify_conf_alt = (INT n) VOID:
+      BEGIN Node nd = nodes[n]; INT declarer = first OF nd; walk (declarer);
+            push_range;
+            IF sym OF nd /= 0 THEN VOID (declare (dk_identity, sym OF nd, n, mode_of_node[declarer])) FI;
+            walk (next OF nodes[declarer]);
+            pop_range
+      END;
+    PROC identify_module_def = (INT n) VOID:
+      # access prefix (names only), prelude, postlude #
+      BEGIN INT access = first OF nodes[n]; INT prelude = next OF nodes[access]; INT postlude = next OF nodes[prelude];
+            walk_serial (prelude, TRUE); walk (postlude); pop_range
+      END;
+    PROC identify_access = (INT n) VOID:
+      # module names, then the controlled clause (absent in a module's access prefix) #
+      BEGIN INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN walk (c) FI; c := next OF nodes[c] OD END;
+    PROC walk = (INT n) VOID: IF n /= 0 THEN identify_by_kind[kind OF nodes[n]] (n) FI;
 
+    [0 : nk_count] PROC (INT) VOID identify_by_kind; FOR k FROM 0 TO nk_count DO identify_by_kind[k] := walk_children OD;
+    identify_by_kind[nk_serial] := identify_serial;
+    identify_by_kind[nk_identifier] := identify_identifier;
+    identify_by_kind[nk_jump] := identify_jump;
+    identify_by_kind[nk_dyadic] := identify_formula;
+    identify_by_kind[nk_monadic] := identify_formula;
+    identify_by_kind[nk_routine_text] := identify_routine_text;
+    identify_by_kind[nk_loop] := identify_loop;
+    identify_by_kind[nk_choice] := identify_choice;
+    identify_by_kind[nk_conf_alt] := identify_conf_alt;
+    identify_by_kind[nk_module_def] := identify_module_def;
+    identify_by_kind[nk_access] := identify_access;
+    identify_by_kind[nk_label] := identify_none;
+    identify_by_kind[nk_pragmat] := identify_none;
+    identify_by_kind[nk_module_name] := identify_none;
+    identify_by_kind[nk_omitted] := identify_none;
     # ---- units: every unit but the last is a prelude whose module range stays open ---- #
     [] Unit units = units OF p; INT nunits = UPB units;
     push_range;

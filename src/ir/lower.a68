@@ -200,69 +200,66 @@ DEF
     # ---- units ---- #
     PROC unit = (INT n) INT:   # the value of unit n after its coercions, 0 for void #
       IF n = 0 THEN 0 ELSE coerce (n, apriori_value (n)) FI;
-    PROC apriori_value = (INT n) INT:
-      BEGIN Node nd = nodes[n]; INT k = kind OF nd; INT m = apriori[n];
-            IF k = nk_int_den OR k = nk_real_den OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den THEN emit (io_const, m, sym OF nd, aux OF nd, 0, n)
-            ELIF k = nk_true THEN emit (io_const, bool_mode, 1, 0, 0, n)
-            ELIF k = nk_false THEN emit (io_const, bool_mode, 0, 0, 0, n)
-            ELIF k = nk_empty THEN emit (io_const, void_mode, 0, 0, 0, n)
-            ELIF k = nk_nil THEN emit (io_nil, mode_of_unit[n], 0, 0, 0, n)
-            ELIF k = nk_skip THEN emit (io_skip, mode_of_unit[n], 0, 0, 0, n)
-            ELIF k = nk_vacuum THEN emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n)
-            ELIF k = nk_hole THEN hole_call (n, hole_name (n), 0, 0)
-            ELIF k = nk_format THEN format_text (n)
-            ELIF k = nk_jump THEN jump_unit (n, binding[n])
-            ELIF k = nk_identifier THEN
-              INT d = binding[n];
-              IF d = 0 THEN emit (io_skip, m, 0, 0, 0, n)
-              ELIF kind OF decls[d] = dk_label THEN jump_unit (n, d)
-              ELSE load_decl (n, d, m)
-              FI
-            ELIF k = nk_generator THEN
-              INT declarer = first OF nd; INT f := 0, cnt := 0; bounds_of (declarer, f, cnt);
-              emit ((aux OF nd = gen_heap | io_heap | io_loc), m, f, cnt, 0, n)
-            ELIF k = nk_routine_text THEN emit (io_closure, m, routine_text (n), 0, 0, n)
-            ELIF k = nk_apply THEN application (n)
-            ELIF k = nk_selection THEN
-              INT sec = first OF nd; INT v = unit (sec); INT sm = mode_of_unit[sec];
-              INT st := (kind (sm) = mk_ref | referent (sm) | sm);
-              IF kind (st) = mk_row THEN st := referent (st) FI;
-              INT cs = canonical (t, st); INT field := 0;
-              FOR i TO arity (t, cs) WHILE field = 0 DO IF child_sym (t, cs, i) = sym OF nd THEN field := i FI OD;
-              emit (io_select, m, v, field, 0, n)
-            ELIF k = nk_cast THEN unit (next OF nodes[first OF nd])
-            ELIF k = nk_closed THEN
-              INT s = first OF nd;
-              IF first OF nodes[s] = 0 AND kind (mode_of_unit[n]) = mk_row THEN emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n)   # a vacuum #
-              ELSE serial (s)
-              FI
-            ELIF k = nk_serial THEN serial (n)
-            ELIF k = nk_choice THEN choice (n)
-            ELIF k = nk_collateral THEN collateral (n)
-            ELIF k = nk_assign THEN
-              INT dest = first OF nd; INT src = next OF nodes[dest];
-              INT dv = unit (dest); INT sv = unit (src);
-              IF (checks[n] OVER chk_assign) MOD 2 = 1 AND sv /= 0 AND dv /= 0 THEN VOID (emit (io_check_scope, 0, sv, dv, 0, n)) FI;
-              (sv = 0 OR dv = 0 | dv | emit (io_assign, m, dv, sv, 0, n))   # (a jump as the source never assigns) #
-            ELIF k = nk_identity_relation THEN
-              INT l = first OF nd; INT r = next OF nodes[l]; INT lv = unit (l); INT rv = unit (r);
-              emit (io_identity, bool_mode, lv, rv, aux OF nd, n)
-            ELIF k = nk_dyadic OR k = nk_monadic THEN formula (n)
-            ELIF k = nk_loop THEN loop (n)
-            ELIF k = nk_async THEN
-              INT clause = first OF nd; INT r = body_routine (clause, rk_async, 0);
-              INT f := 0, cnt := 0; capture_args (clause, f, cnt);
-              INT v = emit (io_async, m, r, f, cnt, n); v
-            ELIF k = nk_access THEN
-              INT ch := first OF nd; INT last := 0;
-              WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
-              (last = 0 | 0 | unit (last))
-            ELIF k = nk_assert THEN INT v = unit (first OF nd); VOID (emit (io_assert, 0, v, 0, 0, n)); 0
-            ELIF k = nk_declaration_group THEN declarations (n); 0
-            ELIF k = nk_omitted THEN 0
-            ELSE error (n, "E-IR-3", "cannot lower " + node_name[k]); 0
+    # ---- the value of a unit before its coercions: one routine per node kind, selected through lower_by_kind (filled
+      before the units below); serial, choice, collateral, loop, formula, application and format_text are in it directly ---- #
+    PROC apriori_value = (INT n) INT: lower_by_kind[kind OF nodes[n]] (n);
+    PROC lower_unexpected = (INT n) INT: BEGIN error (n, "E-IR-3", "cannot lower " + node_name[kind OF nodes[n]]); 0 END;
+    PROC lower_denotation = (INT n) INT: BEGIN Node nd = nodes[n]; emit (io_const, apriori[n], sym OF nd, aux OF nd, 0, n) END;
+    PROC lower_true = (INT n) INT: emit (io_const, bool_mode, 1, 0, 0, n);
+    PROC lower_false = (INT n) INT: emit (io_const, bool_mode, 0, 0, 0, n);
+    PROC lower_empty = (INT n) INT: emit (io_const, void_mode, 0, 0, 0, n);
+    PROC lower_nil = (INT n) INT: emit (io_nil, mode_of_unit[n], 0, 0, 0, n);
+    PROC lower_skip = (INT n) INT: emit (io_skip, mode_of_unit[n], 0, 0, 0, n);
+    PROC lower_vacuum = (INT n) INT: emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n);
+    PROC lower_hole = (INT n) INT: hole_call (n, hole_name (n), 0, 0);
+    PROC lower_jump = (INT n) INT: jump_unit (n, binding[n]);
+    PROC lower_omitted = (INT n) INT: 0;
+    PROC lower_declaration_group = (INT n) INT: BEGIN declarations (n); 0 END;
+    PROC lower_identifier = (INT n) INT:
+      BEGIN INT d = binding[n];
+            (d = 0 | emit (io_skip, apriori[n], 0, 0, 0, n) |: kind OF decls[d] = dk_label | jump_unit (n, d) | load_decl (n, d, apriori[n]))
+      END;
+    PROC lower_generator = (INT n) INT:
+      BEGIN Node nd = nodes[n]; INT declarer = first OF nd; INT f := 0, cnt := 0; bounds_of (declarer, f, cnt);
+            emit ((aux OF nd = gen_heap | io_heap | io_loc), apriori[n], f, cnt, 0, n)
+      END;
+    PROC lower_routine_text = (INT n) INT: emit (io_closure, apriori[n], routine_text (n), 0, 0, n);
+    PROC lower_selection = (INT n) INT:
+      BEGIN Node nd = nodes[n]; INT sec = first OF nd; INT v = unit (sec); INT sm = mode_of_unit[sec];
+            INT st := (kind (sm) = mk_ref | referent (sm) | sm);
+            IF kind (st) = mk_row THEN st := referent (st) FI;
+            INT cs = canonical (t, st); INT field := 0;
+            FOR i TO arity (t, cs) WHILE field = 0 DO IF child_sym (t, cs, i) = sym OF nd THEN field := i FI OD;
+            emit (io_select, apriori[n], v, field, 0, n)
+      END;
+    PROC lower_cast = (INT n) INT: unit (next OF nodes[first OF nodes[n]]);
+    PROC lower_closed = (INT n) INT:
+      BEGIN INT s = first OF nodes[n];
+            IF first OF nodes[s] = 0 AND kind (mode_of_unit[n]) = mk_row THEN emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n)   # a vacuum #
+            ELSE serial (s)
             FI
       END;
+    PROC lower_assign = (INT n) INT:
+      BEGIN INT dest = first OF nodes[n]; INT src = next OF nodes[dest];
+            INT dv = unit (dest); INT sv = unit (src);
+            IF (checks[n] OVER chk_assign) MOD 2 = 1 AND sv /= 0 AND dv /= 0 THEN VOID (emit (io_check_scope, 0, sv, dv, 0, n)) FI;
+            (sv = 0 OR dv = 0 | dv | emit (io_assign, apriori[n], dv, sv, 0, n))   # (a jump as the source never assigns) #
+      END;
+    PROC lower_identity_relation = (INT n) INT:
+      BEGIN INT l = first OF nodes[n]; INT r = next OF nodes[l]; INT lv = unit (l); INT rv = unit (r);
+            emit (io_identity, bool_mode, lv, rv, aux OF nodes[n], n)
+      END;
+    PROC lower_async = (INT n) INT:
+      BEGIN INT clause = first OF nodes[n]; INT r = body_routine (clause, rk_async, 0);
+            INT f := 0, cnt := 0; capture_args (clause, f, cnt);
+            emit (io_async, apriori[n], r, f, cnt, n)
+      END;
+    PROC lower_access = (INT n) INT:
+      BEGIN INT ch := first OF nodes[n]; INT last := 0;
+            WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
+            (last = 0 | 0 | unit (last))
+      END;
+    PROC lower_assert = (INT n) INT: BEGIN INT v = unit (first OF nodes[n]); VOID (emit (io_assert, 0, v, 0, 0, n)); 0 END;
 
     PROC jump_unit = (INT n, INT d) INT:
       IF kind (mode_of_unit[n]) = mk_proc THEN
@@ -542,7 +539,7 @@ DEF
       BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n];
             INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
             INT d = decl_of_node[n];   # the loop identifier #
-            IF aux OF nd = 1 THEN
+            IF aux OF nd = loop_dpar THEN
               INT fv = (kind OF nodes[from] = nk_omitted | emit (io_const, int_mode, 0, 0, 1, n) | unit (from));
               INT bv = (kind OF nodes[by] = nk_omitted | emit (io_const, int_mode, 0, 0, 1, n) | unit (by));
               INT tv = (kind OF nodes[to] = nk_omitted | emit (io_const, int_mode, 0, 0, 0, n) | unit (to));   # (an absent TO: unbounded, c = 0 and b = 1 marks it) #
@@ -655,7 +652,7 @@ DEF
           slot_range_first[n] := before + 1; slot_range_count[n] := nslots - before
         ELIF k = nk_routine_text OR k = nk_async OR k = nk_fmt_unit THEN SKIP
         ELIF k = nk_collateral AND (aux OF nd = coll_dpar OR aux OF nd = coll_par) THEN SKIP
-        ELIF k = nk_loop AND aux OF nd = 1 THEN
+        ELIF k = nk_loop AND aux OF nd = loop_dpar THEN
           INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to];
           prepare_slots (from); prepare_slots (by); prepare_slots (to); prepare_slots (wh)
         ELSE
@@ -722,6 +719,41 @@ DEF
             found
       END;
 
+    [0 : nk_count] PROC (INT) INT lower_by_kind; FOR k FROM 0 TO nk_count DO lower_by_kind[k] := lower_unexpected OD;
+    lower_by_kind[nk_int_den] := lower_denotation;
+    lower_by_kind[nk_real_den] := lower_denotation;
+    lower_by_kind[nk_bits_den] := lower_denotation;
+    lower_by_kind[nk_char_den] := lower_denotation;
+    lower_by_kind[nk_string_den] := lower_denotation;
+    lower_by_kind[nk_true] := lower_true;
+    lower_by_kind[nk_false] := lower_false;
+    lower_by_kind[nk_empty] := lower_empty;
+    lower_by_kind[nk_nil] := lower_nil;
+    lower_by_kind[nk_skip] := lower_skip;
+    lower_by_kind[nk_vacuum] := lower_vacuum;
+    lower_by_kind[nk_hole] := lower_hole;
+    lower_by_kind[nk_format] := format_text;
+    lower_by_kind[nk_jump] := lower_jump;
+    lower_by_kind[nk_identifier] := lower_identifier;
+    lower_by_kind[nk_generator] := lower_generator;
+    lower_by_kind[nk_routine_text] := lower_routine_text;
+    lower_by_kind[nk_apply] := application;
+    lower_by_kind[nk_selection] := lower_selection;
+    lower_by_kind[nk_cast] := lower_cast;
+    lower_by_kind[nk_closed] := lower_closed;
+    lower_by_kind[nk_serial] := serial;
+    lower_by_kind[nk_choice] := choice;
+    lower_by_kind[nk_collateral] := collateral;
+    lower_by_kind[nk_assign] := lower_assign;
+    lower_by_kind[nk_identity_relation] := lower_identity_relation;
+    lower_by_kind[nk_dyadic] := formula;
+    lower_by_kind[nk_monadic] := formula;
+    lower_by_kind[nk_loop] := loop;
+    lower_by_kind[nk_async] := lower_async;
+    lower_by_kind[nk_access] := lower_access;
+    lower_by_kind[nk_assert] := lower_assert;
+    lower_by_kind[nk_declaration_group] := lower_declaration_group;
+    lower_by_kind[nk_omitted] := lower_omitted;
     # ---- the units: preludes become module routines, the last unit the program ---- #
     [] Unit units = units OF p; INT main := 0; INT outer := 0;
     FOR u TO UPB units DO

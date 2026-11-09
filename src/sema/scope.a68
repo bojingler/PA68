@@ -288,106 +288,135 @@ DEF
             # the routine's own scope, its necessary environ, was accumulated by depend #
       END;
 
-    PROC walk = (INT n) VOID:
-      IF n /= 0 THEN
-        Node nd = nodes[n]; INT k = kind OF nd;
-        IF k = nk_identifier THEN
-          INT d = binding[n]; depend (d);
-          IF d = 0 THEN set (n, sc_primal, 0)
-          ELSE Decl dc = decls[d]; INT dn = node OF dc; INT dk = (dn = 0 | nk_omitted | kind OF nodes[dn]);
-               IF kind OF dc = dk_variable THEN
-                 IF (dk = nk_variable_decl | aux OF nodes[dn] = gen_heap | FALSE) THEN set (n, sc_primal, 0)
-                 ELSE set (n, sc_exact, local_env (decl_env (d)))
-                 FI
-               ELIF kind OF dc = dk_identity THEN
-                 IF dk = nk_identity_decl OR dk = nk_op_decl THEN
-                   IF dstate[d] = 2 THEN set (n, dsk[d], dse[d]) ELSE set (n, sc_atleast, decl_env (d)) FI
-                 ELIF dk = nk_param THEN set (n, sc_atleast, env_of_node[dn])
-                 ELIF dk = nk_omitted THEN set (n, sc_primal, 0)
-                 ELIF dk = nk_conf_alt THEN copy (n, dn)
+    # ---- the walk: one routine per node kind, selected through scope_by_kind (filled before the units below);
+      the default walks the children and makes the node primal ---- #
+    PROC scope_default = (INT n) VOID: BEGIN walk_children (n); set (n, sc_primal, 0); coerced (n) END;
+    PROC scope_identifier = (INT n) VOID:
+      BEGIN INT d = binding[n]; depend (d);
+            IF d = 0 THEN set (n, sc_primal, 0)
+            ELSE Decl dc = decls[d]; INT dn = node OF dc; INT dk = (dn = 0 | nk_omitted | kind OF nodes[dn]);
+                 IF kind OF dc = dk_variable THEN
+                   IF (dk = nk_variable_decl | aux OF nodes[dn] = gen_heap | FALSE) THEN set (n, sc_primal, 0)
+                   ELSE set (n, sc_exact, local_env (decl_env (d)))
+                   FI
+                 ELIF kind OF dc = dk_identity THEN
+                   IF dk = nk_identity_decl OR dk = nk_op_decl THEN
+                     IF dstate[d] = 2 THEN set (n, dsk[d], dse[d]) ELSE set (n, sc_atleast, decl_env (d)) FI
+                   ELIF dk = nk_param THEN set (n, sc_atleast, env_of_node[dn])
+                   ELIF dk = nk_omitted THEN set (n, sc_primal, 0)
+                   ELIF dk = nk_conf_alt THEN copy (n, dn)
+                   ELSE set (n, sc_primal, 0)
+                   FI
                  ELSE set (n, sc_primal, 0)
                  FI
-               ELSE set (n, sc_primal, 0)
-               FI
-          FI;
-          coerced (n)
-        ELIF k = nk_generator THEN
-          walk_children (n);
-          set (n, (aux OF nd = gen_heap | sc_primal | sc_exact), (aux OF nd = gen_heap | 0 | local_env (env_of_node[n])));
-          coerced (n)
-        ELIF k = nk_routine_text THEN routine_text (n); coerced (n)
-        ELIF k = nk_apply THEN
-          INT prim = first OF nd; walk_children (n);
-          IF apply_kind[n] = 1 THEN called (n, routine_of_primary (prim), next OF nodes[prim])
-          ELSE copy (n, prim); IF kind (mode_of_unit[prim]) /= mk_ref THEN weaken (n) FI
-          FI;
-          coerced (n)
-        ELIF k = nk_selection THEN
-          INT sec = first OF nd; walk (sec); copy (n, sec);
-          IF kind (mode_of_unit[sec]) /= mk_ref THEN weaken (n) FI;
-          coerced (n)
-        ELIF k = nk_cast THEN walk_children (n); copy (n, next OF nodes[first OF nd]); coerced (n)
-        ELIF k = nk_closed THEN walk (first OF nd); copy (n, first OF nd); coerced (n)
-        ELIF k = nk_serial THEN serial (n); coerced (n)
-        ELIF k = nk_choice THEN
-          INT enquiry = first OF nd; walk (enquiry);
-          INT part := next OF nodes[enquiry]; INT yk := sc_primal, ye := 0;
-          WHILE part /= 0 DO
-            IF kind OF nodes[part] = nk_serial THEN
-              # conformity alternatives take the united value of the enquiry #
-              INT alt := first OF nodes[part];
-              WHILE alt /= 0 DO IF kind OF nodes[alt] = nk_conf_alt THEN copy (alt, enquiry); weaken (alt) FI; alt := next OF nodes[alt] OD
             FI;
-            walk (part);
-            INT nk := 0, ne := 0; newest (yk, ye, skind[part], senv[part], nk, ne); yk := nk; ye := ne;
-            part := next OF nodes[part]
-          OD;
-          set (n, yk, ye); coerced (n)
-        ELIF k = nk_conf_alt THEN
-          INT declarer = first OF nd; INT u = next OF nodes[declarer]; walk (u); copy (n, u)
-        ELIF k = nk_collateral THEN
-          walk_children (n);
-          IF aux OF nd = coll_par THEN set (n, sc_primal, 0)
-          ELSE INT yk := 0, ye := 0; newest_of_children (n, yk, ye); set (n, yk, ye) FI;
-          coerced (n)
-        ELIF k = nk_assign THEN
-          INT dest = first OF nd; INT src = next OF nodes[dest]; walk (dest); walk (src);
-          check_assign (n, skind[dest], senv[dest], skind[src], senv[src], mode_of_unit[src]);
-          copy (n, dest); coerced (n)
-        ELIF k = nk_dyadic OR k = nk_monadic THEN
-          walk_children (n);
-          INT d = operator_of[n]; depend (d);
-          IF d < 0 THEN
-            INT tkind = kind OF toks[tok OF nd]; INT l = first OF nd;
-            IF tkind = tk_await OR tkind = tk_snapshot THEN copy (n, l); weaken (n) ELSE set (n, sc_primal, 0) FI
-          ELSE called (n, routine_of_decl (d), first OF nd)
-          FI;
-          coerced (n)
-        ELIF k = nk_loop THEN walk_children (n); set (n, sc_primal, 0)
-        ELIF k = nk_format THEN
-          # the routines of its replicators, width specifications and format patterns close over the environ
-            of the format text (RR 10.3.4.1.2.c): the format depends on what they apply #
-          set (n, sc_primal, 0); push_rt (n);
-          walk_children (n);
-          IF rtn > 0 THEN rtn -:= 1 FI;
-          coerced (n)
-        ELIF k = nk_async THEN
-          set (n, sc_primal, 0); push_rt (n);
-          walk_children (n);
-          IF rtn > 0 THEN rtn -:= 1 FI;
-          IF scoped (mode_of_unit[first OF nd]) THEN need (n, chk_publish) FI;   # Foundation 2.13.8 #
-          coerced (n)
-        ELIF k = nk_access THEN
-          walk_children (n); INT ch := first OF nd; INT last := 0;
-          WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
-          IF last /= 0 THEN copy (n, last) FI; coerced (n)
-        ELIF k = nk_declaration_group THEN declarations (n)
-        ELIF k = nk_module_def THEN walk_children (n)
-        ELIF k = nk_jump THEN depend (binding[n]); set (n, sc_primal, 0); coerced (n)
-        ELSE walk_children (n); set (n, sc_primal, 0); coerced (n)
-        FI
-      FI;
+            coerced (n)
+      END;
+    PROC scope_generator = (INT n) VOID:
+      BEGIN walk_children (n); BOOL heap = aux OF nodes[n] = gen_heap;
+            set (n, (heap | sc_primal | sc_exact), (heap | 0 | local_env (env_of_node[n])));
+            coerced (n)
+      END;
+    PROC scope_routine_text = (INT n) VOID: BEGIN routine_text (n); coerced (n) END;
+    PROC scope_apply = (INT n) VOID:
+      BEGIN INT prim = first OF nodes[n]; walk_children (n);
+            IF apply_kind[n] = 1 THEN called (n, routine_of_primary (prim), next OF nodes[prim])
+            ELSE copy (n, prim); IF kind (mode_of_unit[prim]) /= mk_ref THEN weaken (n) FI
+            FI;
+            coerced (n)
+      END;
+    PROC scope_selection = (INT n) VOID:
+      BEGIN INT sec = first OF nodes[n]; walk (sec); copy (n, sec);
+            IF kind (mode_of_unit[sec]) /= mk_ref THEN weaken (n) FI;
+            coerced (n)
+      END;
+    PROC scope_cast = (INT n) VOID: BEGIN walk_children (n); copy (n, next OF nodes[first OF nodes[n]]); coerced (n) END;
+    PROC scope_closed = (INT n) VOID: BEGIN INT clause = first OF nodes[n]; walk (clause); copy (n, clause); coerced (n) END;
+    PROC scope_serial = (INT n) VOID: BEGIN serial (n); coerced (n) END;
+    PROC scope_choice = (INT n) VOID:
+      BEGIN INT enquiry = first OF nodes[n]; walk (enquiry);
+            INT part := next OF nodes[enquiry]; INT yk := sc_primal, ye := 0;
+            WHILE part /= 0 DO
+              IF kind OF nodes[part] = nk_serial THEN
+                # conformity alternatives take the united value of the enquiry #
+                INT alt := first OF nodes[part];
+                WHILE alt /= 0 DO IF kind OF nodes[alt] = nk_conf_alt THEN copy (alt, enquiry); weaken (alt) FI; alt := next OF nodes[alt] OD
+              FI;
+              walk (part);
+              INT nk := 0, ne := 0; newest (yk, ye, skind[part], senv[part], nk, ne); yk := nk; ye := ne;
+              part := next OF nodes[part]
+            OD;
+            set (n, yk, ye); coerced (n)
+      END;
+    PROC scope_conf_alt = (INT n) VOID: BEGIN INT declarer = first OF nodes[n]; INT u = next OF nodes[declarer]; walk (u); copy (n, u) END;
+    PROC scope_collateral = (INT n) VOID:
+      BEGIN walk_children (n);
+            IF aux OF nodes[n] = coll_par THEN set (n, sc_primal, 0)
+            ELSE INT yk := 0, ye := 0; newest_of_children (n, yk, ye); set (n, yk, ye)
+            FI;
+            coerced (n)
+      END;
+    PROC scope_assign = (INT n) VOID:
+      BEGIN INT dest = first OF nodes[n]; INT src = next OF nodes[dest]; walk (dest); walk (src);
+            check_assign (n, skind[dest], senv[dest], skind[src], senv[src], mode_of_unit[src]);
+            copy (n, dest); coerced (n)
+      END;
+    PROC scope_formula = (INT n) VOID:
+      BEGIN walk_children (n);
+            INT d = operator_of[n]; depend (d);
+            IF d < 0 THEN
+              INT tkind = kind OF toks[tok OF nodes[n]]; INT l = first OF nodes[n];
+              IF tkind = tk_await OR tkind = tk_snapshot THEN copy (n, l); weaken (n) ELSE set (n, sc_primal, 0) FI
+            ELSE called (n, routine_of_decl (d), first OF nodes[n])
+            FI;
+            coerced (n)
+      END;
+    PROC scope_loop = (INT n) VOID: BEGIN walk_children (n); set (n, sc_primal, 0) END;
+    PROC scope_format = (INT n) VOID:
+      # the routines of its replicators, width specifications and format patterns close over the environ
+        of the format text (RR 10.3.4.1.2.c): the format depends on what they apply #
+      BEGIN set (n, sc_primal, 0); push_rt (n);
+            walk_children (n);
+            IF rtn > 0 THEN rtn -:= 1 FI;
+            coerced (n)
+      END;
+    PROC scope_async = (INT n) VOID:
+      BEGIN set (n, sc_primal, 0); push_rt (n);
+            walk_children (n);
+            IF rtn > 0 THEN rtn -:= 1 FI;
+            IF scoped (mode_of_unit[first OF nodes[n]]) THEN need (n, chk_publish) FI;   # Foundation 2.13.8 #
+            coerced (n)
+      END;
+    PROC scope_access = (INT n) VOID:
+      BEGIN walk_children (n); INT ch := first OF nodes[n]; INT last := 0;
+            WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
+            IF last /= 0 THEN copy (n, last) FI; coerced (n)
+      END;
+    PROC scope_jump = (INT n) VOID: BEGIN depend (binding[n]); set (n, sc_primal, 0); coerced (n) END;
+    PROC walk = (INT n) VOID: IF n /= 0 THEN scope_by_kind[kind OF nodes[n]] (n) FI;
 
+    [0 : nk_count] PROC (INT) VOID scope_by_kind; FOR k FROM 0 TO nk_count DO scope_by_kind[k] := scope_default OD;
+    scope_by_kind[nk_identifier] := scope_identifier;
+    scope_by_kind[nk_generator] := scope_generator;
+    scope_by_kind[nk_routine_text] := scope_routine_text;
+    scope_by_kind[nk_apply] := scope_apply;
+    scope_by_kind[nk_selection] := scope_selection;
+    scope_by_kind[nk_cast] := scope_cast;
+    scope_by_kind[nk_closed] := scope_closed;
+    scope_by_kind[nk_serial] := scope_serial;
+    scope_by_kind[nk_choice] := scope_choice;
+    scope_by_kind[nk_conf_alt] := scope_conf_alt;
+    scope_by_kind[nk_collateral] := scope_collateral;
+    scope_by_kind[nk_assign] := scope_assign;
+    scope_by_kind[nk_dyadic] := scope_formula;
+    scope_by_kind[nk_monadic] := scope_formula;
+    scope_by_kind[nk_loop] := scope_loop;
+    scope_by_kind[nk_format] := scope_format;
+    scope_by_kind[nk_async] := scope_async;
+    scope_by_kind[nk_access] := scope_access;
+    scope_by_kind[nk_declaration_group] := declarations;
+    scope_by_kind[nk_module_def] := walk_children;
+    scope_by_kind[nk_jump] := scope_jump;
     # ---- the units: a prelude's DEF range is older than the heap environ (RR 5.2.3.2.b), so its
       declarations are primal for the program; the last unit is the program ---- #
     [] Unit units = units OF p;

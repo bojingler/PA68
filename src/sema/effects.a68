@@ -348,59 +348,73 @@ DEF
         IF (step_count[n] > 0 | steps[step_first[n]] = cs_deproc | FALSE) THEN call_check (n, yield_unit (n), apriori[n]) FI
       FI;
 
+    # ---- the walk: one routine per node kind, selected through effects_by_kind (filled before the units below);
+      the default checks the node inside a body, walks the children and checks a deproceduring ---- #
+    PROC effects_default = (INT n) VOID: BEGIN inside_checks (n); walk_children (n); deproc_check (n) END;
+    PROC effects_collateral = (INT n) VOID:
+      IF aux OF nodes[n] /= coll_dpar THEN effects_default (n)
+      ELSE INT m = mode_of_unit[n];
+           IF kind (m) /= mk_void AND NOT shareable_mode (m) THEN error (n, "E-EFF-6", "the result of DPAR, " + sp (m) + ", is not shareable") FI;
+           INT ch := first OF nodes[n];
+           WHILE ch /= 0 DO enter_body (ch, body_dpar); walk (ch); leave_body; ch := next OF nodes[ch] OD
+      FI;
+    PROC effects_loop = (INT n) VOID:
+      IF aux OF nodes[n] /= loop_dpar THEN effects_default (n)
+      ELSE Node nd = nodes[n]; INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
+           walk (from); walk (by); walk (to); walk (wh);
+           INT m = mode_of_unit[n];
+           IF kind (m) = mk_row AND NOT shareable_mode (m) THEN error (n, "E-EFF-6", "the result of DPAR FOR, " + sp (m) + ", is not shareable") FI;
+           enter_body (body, body_dpar_for); walk (body); leave_body
+      FI;
+    PROC effects_async = (INT n) VOID:
+      BEGIN INT clause = first OF nodes[n]; INT m = mode_of_unit[n];
+            IF kind (m) = mk_fut AND NOT shareable_mode (referent (m)) THEN error (n, "E-EFF-6", "the result of ASYNC, " + sp (referent (m)) + ", is not shareable") FI;
+            enter_body (clause, body_async); walk (clause); leave_body
+      END;
+    PROC effects_routine_text = (INT n) VOID:
+      IF is_pure (mode_of_unit[n]) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
+    PROC effects_identifier = (INT n) VOID:
+      BEGIN inside_checks (n);
+            INT d = binding[n];
+            IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI;
+            deproc_check (n)
+      END;
+    PROC effects_jump = (INT n) VOID: BEGIN INT d = binding[n]; IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI END;
+    PROC effects_formula = (INT n) VOID:
+      BEGIN inside_checks (n); walk_children (n);
+            INT d = operator_of[n];
+            IF body_top /= 0 AND d > 0 THEN
+              check_family (n);
+              INT dn = decl_node_of (d);
+              IF in_prelude (d) THEN
+                IF is_sema (mode_of_unit[n]) THEN error (n, "E-EFF-3", "a SEMA operation inside " + body_name (body_top)) FI
+              ELIF NOT is_pure (mode_of_unit[first OF nodes[dn]]) THEN
+                error (n, "E-CAP-4", "operator " + symbols[sym OF nodes[n]] + " is neither PURE OP nor a deterministic primitive")
+              ELSE free_use (n, d)   # a PURE OP is a closure dependency too #
+              FI
+            FI;
+            deproc_check (n)
+      END;
+    PROC effects_apply = (INT n) VOID:
+      BEGIN inside_checks (n); walk_children (n);
+            IF apply_kind[n] = 1 THEN call_check (n, first OF nodes[n], mode_of_unit[first OF nodes[n]]) FI;
+            deproc_check (n)
+      END;
     PROC walk = (INT n) VOID:
       IF n /= 0 THEN
-        Node nd = nodes[n]; INT k = kind OF nd;
         IF body_kind[n] = 0 THEN body_of_node[n] := body_top FI;
-        IF k = nk_collateral AND aux OF nd = coll_dpar THEN
-          IF kind (mode_of_unit[n]) /= mk_void AND NOT shareable_mode (mode_of_unit[n]) THEN
-            error (n, "E-EFF-6", "the result of DPAR, " + sp (mode_of_unit[n]) + ", is not shareable")
-          FI;
-          INT ch := first OF nd;
-          WHILE ch /= 0 DO enter_body (ch, body_dpar); walk (ch); leave_body; ch := next OF nodes[ch] OD
-        ELIF k = nk_loop AND aux OF nd = 1 THEN
-          INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
-          walk (from); walk (by); walk (to); walk (wh);
-          IF kind (mode_of_unit[n]) = mk_row AND NOT shareable_mode (mode_of_unit[n]) THEN
-            error (n, "E-EFF-6", "the result of DPAR FOR, " + sp (mode_of_unit[n]) + ", is not shareable")
-          FI;
-          enter_body (body, body_dpar_for); walk (body); leave_body
-        ELIF k = nk_async THEN
-          INT clause = first OF nd;
-          IF kind (mode_of_unit[n]) = mk_fut AND NOT shareable_mode (referent (mode_of_unit[n])) THEN
-            error (n, "E-EFF-6", "the result of ASYNC, " + sp (referent (mode_of_unit[n])) + ", is not shareable")
-          FI;
-          enter_body (clause, body_async); walk (clause); leave_body
-        ELIF k = nk_routine_text AND is_pure (mode_of_unit[n]) THEN
-          inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body
-        ELIF k = nk_identifier THEN
-          inside_checks (n);
-          INT d = binding[n];
-          IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI;
-          deproc_check (n)
-        ELIF k = nk_jump THEN
-          INT d = binding[n]; IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI
-        ELIF k = nk_dyadic OR k = nk_monadic THEN
-          inside_checks (n); walk_children (n);
-          INT d = operator_of[n];
-          IF body_top /= 0 AND d > 0 THEN
-            check_family (n);
-            INT dn = decl_node_of (d); INT rm = (mode OF decls[d] > 0 | mode OF decls[d] | mode_of_unit[first OF nodes[dn]]);
-            IF in_prelude (d) THEN
-              IF is_sema (mode_of_unit[n]) THEN error (n, "E-EFF-3", "a SEMA operation inside " + body_name (body_top)) FI
-            ELIF NOT is_pure (mode_of_unit[first OF nodes[dn]]) THEN
-              error (n, "E-CAP-4", "operator " + symbols[sym OF nd] + " is neither PURE OP nor a deterministic primitive")
-            ELSE free_use (n, d)   # a PURE OP is a closure dependency too #
-            FI
-          FI;
-          deproc_check (n)
-        ELIF k = nk_apply THEN
-          inside_checks (n); walk_children (n);
-          IF apply_kind[n] = 1 THEN call_check (n, first OF nd, mode_of_unit[first OF nd]) FI;
-          deproc_check (n)
-        ELSE inside_checks (n); walk_children (n); deproc_check (n)
-        FI
+        effects_by_kind[kind OF nodes[n]] (n)
       FI;
+    [0 : nk_count] PROC (INT) VOID effects_by_kind; FOR k FROM 0 TO nk_count DO effects_by_kind[k] := effects_default OD;
+    effects_by_kind[nk_collateral] := effects_collateral;
+    effects_by_kind[nk_loop] := effects_loop;
+    effects_by_kind[nk_async] := effects_async;
+    effects_by_kind[nk_routine_text] := effects_routine_text;
+    effects_by_kind[nk_identifier] := effects_identifier;
+    effects_by_kind[nk_jump] := effects_jump;
+    effects_by_kind[nk_dyadic] := effects_formula;
+    effects_by_kind[nk_monadic] := effects_formula;
+    effects_by_kind[nk_apply] := effects_apply;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
   END;

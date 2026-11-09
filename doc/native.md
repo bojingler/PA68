@@ -207,7 +207,7 @@ elided and the labels' depths recomputed; a `brfalse` of a conjunction of pure c
 boolean connectives, field selections) becomes one `brfalse` per condition, so a condition ladder stops
 at its first false member; a compaction renumbers the instructions and
 remaps every operand through one visitor over the operand shape of each operation
-(`remap_operands`, shared with the emitter). Value lists in the extra row are unshared first
+(`remap_operands` of the `IR` module, shared with the emitter and the verifier). Value lists in the extra row are unshared first
 (several generators of one declaration share their bound list). The pass costs nothing measurable
 on the compiler's own sources and shrinks the C text by 10 %.
 

@@ -206,63 +206,63 @@ DEF
        |: word = "BYTES" | bytes_mode |: word = "SEMA" | sema_mode |: word = "FILE" | file_mode
        |: word = "CHANNEL" | channel_mode |: word = "FORMAT" | format_mode | 0);
 
-    # ---- modes of declarer nodes ---- #
+    # ---- modes of declarer nodes (RR 4.6): the declarer kinds have consecutive codes, one alternative each ---- #
+    PROC wrapping = (INT k, INT c, INT count, INT sy) INT:   # a mode of kind k over the one constituent c, already built #
+      BEGIN INT m = new_mode (t, k, 0, nk OF t + 1, count, sy); add_kid (t, c, 0); m END;
+    PROC constituents_mode = (INT n, INT k, INT sy) INT:   # a mode of kind k over the children of n, built first #
+      BEGIN INT count := 0; INT c := first OF nodes[n];
+            WHILE c /= 0 DO VOID (mode_of (c)); count +:= 1; c := next OF nodes[c] OD;
+            INT m = new_mode (t, k, 0, nk OF t + 1, count, sy);
+            c := first OF nodes[n];
+            WHILE c /= 0 DO add_kid (t, mode_of_node[c], 0); c := next OF nodes[c] OD;
+            m
+      END;
+    PROC indicant_mode = (INT n) INT:
+      BEGIN Node nd = nodes[n]; INT m = find_declared (sym OF nd, tok OF nd);
+            IF m /= 0 THEN
+              IF aux OF nd /= 0 THEN error (n, "E-MODE-101", "LONG or SHORT applies to no declared mode") FI;
+              m
+            ELSE INT s = standard_indicant (symbols[sym OF nd]);
+                 IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared"); error_mode
+                 ELIF aux OF nd = 0 THEN s
+                 ELIF s = bits_mode THEN sized (mk_bits, aux OF nd)
+                 ELIF s = bytes_mode THEN sized (mk_bytes, aux OF nd)
+                 ELIF s = compl_mode THEN
+                   INT r = sized (mk_real, aux OF nd);
+                   INT c = new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, r, symbol ("re")); add_kid (t, r, symbol ("im")); c
+                 ELSE error (n, "E-MODE-101", "LONG or SHORT applies to no such mode"); error_mode
+                 FI
+            FI
+      END;
+    PROC ref_mode = (INT n) INT: wrapping (mk_ref, mode_of (first OF nodes[n]), 1, 0);
+    PROC fut_mode = (INT n) INT: wrapping (mk_fut, mode_of (first OF nodes[n]), 1, 0);
+    PROC row_mode = (INT n) INT:
+      BEGIN Node nd = nodes[n]; INT last := first OF nd; WHILE next OF nodes[last] /= 0 DO last := next OF nodes[last] OD;
+            wrapping (mk_row, mode_of (last), aux OF nd, sym OF nd)
+      END;
+    PROC struct_mode = (INT n) INT:
+      BEGIN INT count := 0; INT f := first OF nodes[n];
+            WHILE f /= 0 DO VOID (mode_of (first OF nodes[f])); count +:= 1; f := next OF nodes[f] OD;
+            INT m = new_mode (t, mk_struct, 0, nk OF t + 1, count, 0);
+            f := first OF nodes[n];
+            WHILE f /= 0 DO add_kid (t, mode_of_node[first OF nodes[f]], sym OF nodes[f]); f := next OF nodes[f] OD;
+            m
+      END;
+    PROC union_mode = (INT n) INT: constituents_mode (n, mk_union, 0);
+    PROC proc_mode = (INT n) INT: constituents_mode (n, mk_proc, sym OF nodes[n]);   # count includes the result #
+    PROC declarer_mode = (INT n) INT:
+      BEGIN Node nd = nodes[n];
+            CASE kind OF nd - nk_d_int + 1 IN
+              sized (mk_int, aux OF nd), sized (mk_real, aux OF nd), bool_mode, char_mode, void_mode,   # INT REAL BOOL CHAR VOID #
+              indicant_mode (n), ref_mode (n), row_mode (n), error_mode,                                 # indicant REF row (a bound) #
+              struct_mode (n), error_mode, union_mode (n), proc_mode (n), fut_mode (n)                   # STRUCT (a field) UNION PROC FUT #
+            OUT (kind OF nd = nk_omitted | 0 | error_mode)
+            ESAC
+      END;
     PROC mode_of = (INT n) INT:
       IF n = 0 THEN error_mode
       ELIF mode_of_node[n] /= 0 THEN mode_of_node[n]
-      ELSE Node nd = nodes[n]; INT k = kind OF nd; INT result := error_mode;
-           IF k = nk_d_int THEN result := sized (mk_int, aux OF nd)
-           ELIF k = nk_d_real THEN result := sized (mk_real, aux OF nd)
-           ELIF k = nk_d_bool THEN result := bool_mode
-           ELIF k = nk_d_char THEN result := char_mode
-           ELIF k = nk_d_void THEN result := void_mode
-           ELIF k = nk_d_indicant THEN
-             INT m = find_declared (sym OF nd, tok OF nd);
-             IF m /= 0 THEN
-               IF aux OF nd /= 0 THEN error (n, "E-MODE-101", "LONG or SHORT applies to no declared mode") FI;
-               result := m
-             ELSE INT s = standard_indicant (symbols[sym OF nd]);
-                  IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared")
-                  ELIF aux OF nd = 0 THEN result := s
-                  ELIF s = bits_mode THEN result := sized (mk_bits, aux OF nd)
-                  ELIF s = bytes_mode THEN result := sized (mk_bytes, aux OF nd)
-                  ELIF s = compl_mode THEN
-                    INT r = sized (mk_real, aux OF nd);
-                    result := new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, r, symbol ("re")); add_kid (t, r, symbol ("im"))
-                  ELSE error (n, "E-MODE-101", "LONG or SHORT applies to no such mode")
-                  FI
-             FI
-           ELIF k = nk_d_ref THEN
-             INT c = mode_of (first OF nd);
-             result := new_mode (t, mk_ref, 0, nk OF t + 1, 1, 0); add_kid (t, c, 0)
-           ELIF k = nk_d_fut THEN
-             INT c = mode_of (first OF nd);
-             result := new_mode (t, mk_fut, 0, nk OF t + 1, 1, 0); add_kid (t, c, 0)
-           ELIF k = nk_d_row THEN
-             INT last := first OF nd; WHILE next OF nodes[last] /= 0 DO last := next OF nodes[last] OD;
-             INT c = mode_of (last);
-             result := new_mode (t, mk_row, 0, nk OF t + 1, aux OF nd, sym OF nd); add_kid (t, c, 0)
-           ELIF k = nk_d_struct THEN
-             INT count := 0; INT f := first OF nd;
-             WHILE f /= 0 DO VOID (mode_of (first OF nodes[f])); count +:= 1; f := next OF nodes[f] OD;
-             result := new_mode (t, mk_struct, 0, nk OF t + 1, count, 0);
-             f := first OF nd;
-             WHILE f /= 0 DO add_kid (t, mode_of_node[first OF nodes[f]], sym OF nodes[f]); f := next OF nodes[f] OD
-           ELIF k = nk_d_union THEN
-             INT count := 0; INT c := first OF nd;
-             WHILE c /= 0 DO VOID (mode_of (c)); count +:= 1; c := next OF nodes[c] OD;
-             result := new_mode (t, mk_union, 0, nk OF t + 1, count, 0);
-             c := first OF nd;
-             WHILE c /= 0 DO add_kid (t, mode_of_node[c], 0); c := next OF nodes[c] OD
-           ELIF k = nk_d_proc THEN
-             INT count := 0; INT c := first OF nd;
-             WHILE c /= 0 DO VOID (mode_of (c)); count +:= 1; c := next OF nodes[c] OD;
-             result := new_mode (t, mk_proc, 0, nk OF t + 1, count, sym OF nd);   # count includes the result #
-             c := first OF nd;
-             WHILE c /= 0 DO add_kid (t, mode_of_node[c], 0); c := next OF nodes[c] OD
-           ELIF k = nk_omitted THEN result := 0
-           FI;
-           mode_of_node[n] := result; result
+      ELSE INT result = declarer_mode (n); mode_of_node[n] := result; result
       FI;
 
     # (the source first: mode of may grow the table, and the destination must name the new row) #

@@ -94,10 +94,13 @@ the callee is statically known; their routine values (`closure`) exist for first
 ## Verifier
 
 `verify` checks: operand indices are earlier value-defining instructions of the same
-routine, slots lie within the frame, `deref` and `assign` act on names, lists lie inside
-the extra row, branches target labels of the routine, closures name routines, every
-value-defining instruction has a mode, and a routine ends in a transfer. Engines may
-assume these invariants; transformations must preserve them (§7.3).
+routine and no required operand is missing, slots lie within the frame, `deref` and `assign` act on
+names, lists lie inside the extra row, branches target labels of the routine (a `jump` a label anywhere
+in the unit), closures name routines, every value-defining instruction has a mode, and a routine ends
+in a transfer. Which operands of an operation name values is the operation's *shape* (`shape_of`,
+`sh_…` in `IR`): the verifier checks through it, the optimiser remaps through it (`remap_operands`)
+and the native backend counts uses through it (`visit_operands`), so the three never disagree on an
+operand. Engines may assume these invariants; transformations must preserve them (§7.3).
 
 ## Optimiser
 
@@ -112,8 +115,8 @@ pure values and of stores no load reaches, elision of environ brackets nothing o
 compaction that renumbers the instructions. The drivers run `verify` over the result. The optimiser's
 rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the
 value holds its last elaboration) and keep the verifier's "earlier instruction" rule.
-`remap_operands` applies a function to every operand of an instruction that names a value, by the
-operand shape of its operation; the native backend uses it for its use counts. The passes work on one
+`remap_operands` (in `IR`, with the shape table) applies a function to every operand of an instruction that
+names a value, by the operand shape of its operation; the native backend uses it for its use counts. The passes work on one
 routine at a time, on a copy of its code in local numbering with its own list row (`copy_instr_from`),
 and the unit is assembled from the codes in routine order. The map is a deterministic loop (`[] Code codes =
 DPAR FOR r TO nr DO routine_code (r) OD`) over a `PURE PROC` whose free dependencies are the unit's rows and the
