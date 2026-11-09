@@ -1,0 +1,16 @@
+COMMENT A choice clause whose alternatives are names is coerced as a whole where the position has no required mode:
+  the operand of a bounds enquiry (the name is kept, RR 10.2.3.1), a weak primary of a slice or a selection, a meek
+  operand of a generic operator. The lowering joined the alternatives under the coerced mode and the compiled engines
+  read a name as a row (found by the generated programs of WP V, 2026-11-09). COMMENT
+BEGIN
+  STRING v := "ageb", w := "xy"; INT i := 5, j := 7; BOOL b := FALSE;
+  [1 : 3] INT a1 := (1, 2, 3), a2 := (4, 5, 6);
+  STRUCT (INT x, y) p := (1, 2), q := (3, 4);
+  print ((whole (UPB (FALSE | v | v), 0), " ", whole (UPB (b | v | w), 0), " ", whole (UPB IF b THEN v ELSE w FI, 0), newline));
+  print ((whole (ABS (b | i | j), 0), " ", whole (- (b | i | j), 0), " ", whole (UPB (b | v | "pqrs"), 0), newline));
+  print ((whole (UPB (CASE 2 IN v, w OUT v ESAC), 0), " ", whole (LWB (b | a1 | a2), 0), " ", whole (UPB (b | a1 | a2), 0), newline));
+  print ((whole ((b | a1 | a2)[2], 0), " ", whole (x OF (b | p | q), 0), " ", (b | v | w)[1 : 2], newline));
+  STRING t = (b | v | w); print ((t, " ", whole (UPB t, 0), newline));
+  (b | i | j) := 9; print ((whole (i, 0), " ", whole (j, 0), newline));
+  (TRUE | a1 | a2)[3] := 30; x OF (TRUE | p | q) := 10; print ((whole (a1[3], 0), " ", whole (x OF p, 0), newline))
+END

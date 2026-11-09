@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""a68gen.py: a grammar-based generator of ALGOL 68 programs for differential testing (WP V, plan/v_design.md).
+
+Every program it writes is well-formed, deterministic and terminates: the generator keeps a symbol table so every
+applied identifier is declared with the right mode, bounds every loop, guards every division and index, and keeps
+integers below 2^31 and reals far from the exceptional values, so the program fails on no oracle and its output must
+be the same everywhere. The language is the Report's (UPPER stropping, no extensions): declarations of integers,
+booleans, characters, strings, reals, rows, structures, unions and procedures (recursive, with reference and routine
+parameters), the choice clauses in both forms, conformity clauses, loops, nested serial clauses, and the standard
+prelude's whole, fixed, REPR, ABS, ENTIER, ROUND, SIGN, ODD, UPB, LWB. Output goes through one procedure, show, declared
+per profile:
+  report  print and newline (Algol 68 Genie, PA/68)              pa68  report plus LONG INT, BITS and the elementary functions
+  ga68    puts (GNU Algol 68 has no Report transput), no reals (its REAL is binary32)
+Usage: a68gen.py --seed N [--profile report|ga68|pa68] [--size N] > program.a68
+One statement per line and SKIP as the last unit of every serial clause, so that a reducer may drop any line."""
+import argparse, random, sys
+
+INT, BOOL, CHAR, STRING, REAL, LONGINT, BITS = "INT", "BOOL", "CHAR", "STRING", "REAL", "LONG INT", "BITS"
+SCALARS = [INT, BOOL, CHAR, STRING, REAL]
+STRUCTS = {"PAIR": [("x", INT), ("y", INT)], "NAMED": [("name", STRING), ("value", INT)]}
+UNION_ALTS = [INT, BOOL, STRING]   # MODE CHOICE = UNION (INT, BOOL, STRING)
+
+class Decl:
+    def __init__(self, name, mode, var=False, extra=None):
+        self.name, self.mode, self.var, self.extra = name, mode, var, extra   # extra: row length, proc signature
+
+class Gen:
+    def __init__(self, seed, profile, size):
+        self.r = random.Random(seed); self.profile = profile; self.size = size
+        self.reals = profile != "ga68"; self.wide = profile == "pa68"
+        self.scopes = [[]]; self.counter = 0; self.lines = []; self.indent = 1; self.no_calls = False
+
+    # ---- helpers ----
+    def fresh(self, prefix):
+        self.counter += 1; return "%s%d" % (prefix, self.counter)
+    def emit(self, text): self.lines.append("  " * self.indent + text)
+    def pick(self, seq): return self.r.choice(seq)
+    def chance(self, p): return self.r.random() < p
+    def visible(self, pred):
+        return [d for scope in self.scopes for d in scope if pred(d)]
+    def declare(self, d): self.scopes[-1].append(d); return d
+
+    # ---- expressions: each yields text of the given mode, never failing at run time ----
+    def expr(self, mode, depth=0):
+        if mode == INT: return self.int_expr(depth)
+        if mode == BOOL: return self.bool_expr(depth)
+        if mode == CHAR: return self.char_expr(depth)
+        if mode == STRING: return self.string_expr(depth)
+        if mode == REAL: return self.real_expr(depth)
+        if mode == LONGINT: return self.longint_expr(depth)
+        if mode == BITS: return self.bits_expr(depth)
+        raise ValueError(mode)
+
+    def ident(self, mode):
+        """an applied identifier of the mode (a variable dereferences), or None"""
+        ds = self.visible(lambda d: d.mode == mode and d.extra is None)
+        return self.pick(ds).name if ds else None
+
+    def leaf_int(self):
+        name = self.ident(INT)
+        if name and self.chance(0.6): return name
+        return str(self.r.randint(0, 99))
+
+    def int_expr(self, depth):
+        if depth >= 3 or self.chance(0.25): return self.leaf_int()
+        d = depth + 1
+        k = self.r.randint(0, 21)
+        if k <= 2: return "(%s + %s)" % (self.int_expr(d), self.int_expr(d))
+        if k == 3: return "(%s - %s)" % (self.int_expr(d), self.int_expr(d))
+        if k == 4: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (self.int_expr(d), self.int_expr(d))   # a product of two values below 5001 in magnitude: every integer stays below 2^31
+        if k == 5:
+            a, b = self.int_expr(d), self.int_expr(d)
+            return "(%s = 0 | 0 | %s OVER %s)" % (b, a, b)
+        if k == 6:
+            a, b = self.int_expr(d), self.int_expr(d)
+            return "(%s = 0 | 0 | %s MOD %s)" % (b, a, b)
+        if k == 7: return "((%s MOD 100) ** (%s MOD 4))" % (self.int_expr(d), self.int_expr(d))
+        if k == 8: return "ABS %s" % self.char_expr(d)
+        if k == 9: return "ABS %s" % self.bool_expr(d)
+        if k == 10: return "SIGN %s" % self.int_expr(d)
+        if k == 11: return "- %s" % self.leaf_int()
+        if k == 12: return "(%s | %s | %s)" % (self.bool_expr(d), self.int_expr(d), self.int_expr(d))
+        if k == 13: return "CASE 1 + (%s MOD 3) IN %s, %s OUT %s ESAC" % (self.int_expr(d), self.int_expr(d), self.int_expr(d), self.int_expr(d))
+        if k == 14:
+            rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
+            if rows:
+                row = self.pick(rows)
+                return "%s[1 + (%s MOD %d)]" % (row.name, self.int_expr(d), row.mode[1])
+        if k == 15:
+            ss = self.visible(lambda dd: dd.mode in STRUCTS and dd.extra is None)
+            if ss:
+                s = self.pick(ss); fields = [f for f, m in STRUCTS[s.mode] if m == INT]
+                return "%s OF %s" % (self.pick(fields), s.name)
+        if k == 16: return "UPB %s" % self.string_expr(d)
+        if k == 17 and self.reals: return "%s %s" % (self.pick(["ENTIER", "ROUND"]), self.real_expr(d))
+        if k == 18 and not self.no_calls:
+            procs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == INT)
+            if procs: return self.call(self.pick(procs), d)
+        if k == 19:
+            us = self.visible(lambda dd: dd.mode == "CHOICE")
+            if us:
+                u = self.pick(us)
+                return "CASE %s IN (INT ci): ci, (BOOL cb): ABS cb, (STRING cs): UPB cs ESAC" % u.name
+        if k == 20:
+            v = self.fresh("t")
+            return "BEGIN INT %s = %s; %s + %s END" % (v, self.int_expr(d), v, self.int_expr(d))
+        if k == 21 and self.wide: return "SHORTEN (%s MOD LENG 1000000)" % self.longint_expr(d)
+        return self.leaf_int()
+
+    def bool_expr(self, depth):
+        if depth >= 3 or self.chance(0.2):
+            name = self.ident(BOOL)
+            return name if name and self.chance(0.6) else self.pick(["TRUE", "FALSE"])
+        d = depth + 1
+        k = self.r.randint(0, 9)
+        if k <= 2: return "(%s %s %s)" % (self.int_expr(d), self.pick(["<", "<=", "=", "/=", ">=", ">"]), self.int_expr(d))
+        if k == 3: return "(%s %s %s)" % (self.string_expr(d), self.pick(["<", "=", "/=", ">"]), self.string_expr(d))
+        if k == 4: return "(%s %s %s)" % (self.char_expr(d), self.pick(["<", "=", "/="]), self.char_expr(d))
+        if k == 5: return "NOT %s" % self.bool_expr(d)
+        if k == 6: return "(%s %s %s)" % (self.bool_expr(d), self.pick(["AND", "OR"]), self.bool_expr(d))
+        if k == 7: return "ODD %s" % self.int_expr(d)
+        if k == 8 and self.reals: return "(%s %s %s)" % (self.real_expr(d), self.pick(["<", ">", "<="]), self.real_expr(d))
+        if k == 9: return "(%s = %s)" % (self.bool_expr(d), self.bool_expr(d))
+        return "TRUE"
+
+    def char_expr(self, depth):
+        if depth >= 3 or self.chance(0.3):
+            name = self.ident(CHAR)
+            return name if name and self.chance(0.6) else '"%s"' % self.pick("abcdefxyzABC0123 +-*")
+        d = depth + 1
+        k = self.r.randint(0, 3)
+        if k == 0: return "REPR (33 + (%s MOD 94))" % self.int_expr(d)   # printable, never the quote's neighbours' control codes
+        if k == 1:
+            s = self.string_expr(d)
+            return "BEGIN STRING cs = %s; (UPB cs > 0 | cs[1 + (%s MOD UPB cs)] | \"?\") END" % (s, self.int_expr(d))
+        if k == 2: return "(%s | %s | %s)" % (self.bool_expr(d), self.char_expr(d), self.char_expr(d))
+        return '"%s"' % self.pick("abcxyz")
+
+    def string_expr(self, depth):
+        if depth >= 3 or self.chance(0.25):
+            name = self.ident(STRING)
+            if name and self.chance(0.6): return name
+            return '"%s"' % "".join(self.pick("abcdefgh xyz") for _ in range(self.pick([0, 2, 3, 4, 5, 6])))   # never one character: that is a CHAR denotation
+        d = depth + 1
+        k = self.r.randint(0, 9)
+        if k <= 1: return "(%s + %s)" % (self.string_expr(d), self.string_expr(d))
+        if k == 2: return "(%s + %s)" % (self.char_expr(d), self.string_expr(d))
+        if k == 3: return "(%s + %s)" % (self.string_expr(d), self.char_expr(d))
+        if k == 4: return "whole (%s, 0)" % self.int_expr(d)
+        if k == 5:
+            s = self.string_expr(d)
+            return "BEGIN STRING ss = %s; (UPB ss > 1 | ss[2 : UPB ss] | ss) END" % s
+        if k == 6: return "(%s | %s | %s)" % (self.bool_expr(d), self.string_expr(d), self.string_expr(d))
+        if k == 7:
+            ss = self.visible(lambda dd: dd.mode == "NAMED" and dd.extra is None)
+            if ss: return "name OF %s" % self.pick(ss).name
+        if k == 8 and not self.no_calls:
+            procs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == STRING)
+            if procs: return self.call(self.pick(procs), d)
+        if k == 9: return "((%s MOD 4) * %s)" % (self.int_expr(d), self.char_expr(d))
+        return '"st"'
+
+    def real_expr(self, depth):
+        if depth >= 3 or self.chance(0.3):
+            name = self.ident(REAL)
+            if name and self.chance(0.6): return name
+            return self.pick(["0.5", "2.25", "-1.5", "3.0", "0.125", "10.0", "7.75"])
+        d = depth + 1
+        k = self.r.randint(0, 9)
+        if k <= 1: return "clamp (%s + %s)" % (self.real_expr(d), self.real_expr(d))
+        if k == 2: return "clamp (%s - %s)" % (self.real_expr(d), self.real_expr(d))
+        if k == 3: return "clamp (%s * %s)" % (self.real_expr(d), self.real_expr(d))
+        if k == 4:
+            n, m = self.real_expr(d), self.real_expr(d)
+            return "BEGIN REAL dv = %s; (ABS dv < 0.001 | 0.0 | clamp (%s / dv)) END" % (m, n)
+        if k == 5: return "(%s / 8.0)" % self.int_expr(d)
+        if k == 6: return "ABS %s" % self.real_expr(d)
+        if k == 7: return "(%s | %s | %s)" % (self.bool_expr(d), self.real_expr(d), self.real_expr(d))
+        if k == 8: return "clamp (%s + %s)" % (self.int_expr(d), self.real_expr(d))   # the integer operand widened
+        if k == 9 and self.wide: return "%s (%s)" % (self.pick(["sin", "cos", "arctan"]), self.real_expr(d))
+        return "1.5"
+
+    def longint_expr(self, depth):
+        d = depth + 1
+        if depth >= 2 or self.chance(0.4): return "LENG %s" % self.int_expr(d)
+        k = self.r.randint(0, 2)
+        if k == 0: return "(%s * %s)" % (self.longint_expr(d), self.longint_expr(d))
+        if k == 1: return "(%s + %s)" % (self.longint_expr(d), self.longint_expr(d))
+        return "(%s - LENG 1)" % self.longint_expr(d)
+
+    def bits_expr(self, depth):
+        d = depth + 1
+        if depth >= 2 or self.chance(0.4): return "BIN (ABS %s)" % self.int_expr(d)
+        k = self.r.randint(0, 3)
+        if k == 0: return "(%s AND %s)" % (self.bits_expr(d), self.bits_expr(d))
+        if k == 1: return "(%s OR %s)" % (self.bits_expr(d), self.bits_expr(d))
+        if k == 2: return "(%s SHL %d)" % (self.bits_expr(d), self.r.randint(0, 7))
+        return "(%s SHR %d)" % (self.bits_expr(d), self.r.randint(0, 7))
+
+    def call(self, proc, depth):
+        params, result = proc.extra
+        args = []
+        for pm in params:
+            if pm == "REF INT":
+                vs = self.visible(lambda dd: dd.mode == INT and dd.var)
+                args.append(self.pick(vs).name if vs else None)
+            elif pm == "PROC":
+                fs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == [INT] and dd.extra[1] == INT and dd.name != proc.name)
+                args.append(self.pick(fs).name if fs else None)
+            elif pm == INT: args.append("(%s MOD 8)" % self.int_expr(depth))   # recursion depth stays small
+            else: args.append(self.expr(pm, depth))
+        if any(a is None for a in args): return self.leaf_int() if result == INT else ('"c"' if result == STRING else "TRUE")
+        return "%s (%s)" % (proc.name, ", ".join(args))
+
+    def bounded(self, mode, e):
+        """the value an assignation stores: integers wrapped into [-1000001, 1000001], reals clamped to 1.0e6"""
+        if mode == INT: return "wrap (%s)" % e
+        if mode == REAL: return "clamp (%s)" % e
+        if mode == LONGINT: return "(%s MOD LENG 1000000007)" % e
+        if mode == STRING: return "trim (%s)" % e   # strings stored stay short: a doubling in a loop would grow without bound
+        return e
+
+    # ---- showing values: one procedure, declared per profile ----
+    def show(self, mode, e):
+        if mode == INT: return "show (whole (%s, 0))" % e
+        if mode == BOOL: return "show ((%s | \"T\" | \"F\"))" % e
+        if mode == CHAR: return "show (%s)" % e
+        if mode == STRING: return "show (%s)" % e
+        if mode == REAL: return "show (fixed (%s, 0, 6))" % e
+        if mode == LONGINT: return "show (whole (%s, 0))" % e
+        if mode == BITS: return "show (whole (ABS %s, 0))" % e
+        raise ValueError(mode)
+
+    # ---- declarations ----
+    def declaration(self):
+        k = self.r.randint(0, 13)
+        if k <= 3:
+            mode = self.pick([INT, INT, BOOL, CHAR, STRING] + ([REAL] if self.reals else []) + ([LONGINT, BITS] if self.wide else []))
+            name = self.fresh("v" if self.chance(0.7) else "c"); var = name[0] == "v"
+            self.emit("%s %s %s %s;" % (mode, name, ":=" if var else "=", self.bounded(mode, self.expr(mode))))
+            self.declare(Decl(name, mode, var))
+        elif k == 4:
+            n = self.r.randint(2, 5); name = self.fresh("a")
+            self.emit("[1 : %d] INT %s := (%s);" % (n, name, ", ".join(self.int_expr(1) for _ in range(n))))
+            self.declare(Decl(name, ("ROW", n), True))
+        elif k == 5:
+            s = self.pick(list(STRUCTS)); name = self.fresh("p")
+            self.emit("%s %s := (%s);" % (s, name, ", ".join(self.expr(m, 1) for f, m in STRUCTS[s])))
+            self.declare(Decl(name, s, True))
+        elif k == 6:
+            name = self.fresh("u"); mode = self.pick(UNION_ALTS)
+            self.emit("CHOICE %s := %s;" % (name, self.union_value(mode)))
+            self.declare(Decl(name, "CHOICE", True))
+        elif k == 7:   # a recursive function of one integer
+            name = self.fresh("f"); self.scopes.append([Decl("n", INT)]); self.no_calls = True
+            self.declare_in_outer(Decl(name, "PROC", False, ([INT], INT)))
+            body = "IF n <= 0 THEN %s ELSE wrap (%s + %s (n - 1)) FI" % (self.int_expr(1), self.int_expr(1), name)
+            self.scopes.pop(); self.no_calls = False
+            self.emit("PROC %s = (INT n) INT: %s;" % (name, body))
+        elif k == 8:   # a procedure writing through a reference parameter
+            name = self.fresh("g"); self.scopes.append([Decl("r", INT, True), Decl("k", INT)]); self.no_calls = True
+            self.declare_in_outer(Decl(name, "PROC", False, (["REF INT", INT], "VOID")))
+            body = "(r := wrap (%s); SKIP)" % self.int_expr(1)
+            self.scopes.pop(); self.no_calls = False
+            self.emit("PROC %s = (REF INT r, INT k) VOID: %s;" % (name, body))
+        elif k == 9:   # a higher-order procedure
+            name = self.fresh("h"); self.scopes.append([Decl("n", INT)]); self.no_calls = True
+            self.declare_in_outer(Decl(name, "PROC", False, (["PROC", INT], INT)))
+            body = "wrap (p (n MOD 8) + %s)" % self.int_expr(1)
+            self.scopes.pop(); self.no_calls = False
+            self.emit("PROC %s = (PROC (INT) INT p, INT n) INT: %s;" % (name, body))
+        elif k == 10:   # a string function
+            name = self.fresh("s"); self.scopes.append([Decl("t", STRING), Decl("k", INT)]); self.no_calls = True
+            self.declare_in_outer(Decl(name, "PROC", False, ([STRING, INT], STRING)))
+            body = self.string_expr(1)
+            self.scopes.pop(); self.no_calls = False
+            self.emit("PROC %s = (STRING t, INT k) STRING: %s;" % (name, body))
+        elif k == 11:
+            vs = self.visible(lambda dd: dd.mode == INT and dd.var)
+            if vs:
+                name = self.fresh("rf")
+                self.emit("REF INT %s = %s;" % (name, self.pick(vs).name))
+                self.declare(Decl(name, INT, True))
+            else: self.declaration()
+        elif k == 12:
+            name = self.fresh("pv")
+            fs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == [INT] and dd.extra[1] == INT)
+            if fs:
+                self.emit("PROC (INT) INT %s := %s;" % (name, self.pick(fs).name))
+                self.declare(Decl(name, "PROC", True, ([INT], INT)))
+            else: self.declaration()
+        else:
+            name = self.fresh("fl")
+            self.emit("FLEX [1 : 0] INT %s := (%s, %s);" % (name, self.int_expr(1), self.int_expr(1)))
+            self.declare(Decl(name, "FLEX", True))
+
+    def declare_in_outer(self, d): self.scopes[-2].append(d)
+
+    def union_value(self, mode):
+        if mode == STRING:
+            name = self.ident(STRING)
+            return name if name else '"united"'
+        return self.expr(mode, 1)
+
+    # ---- statements ----
+    def statement(self, depth):
+        k = self.r.randint(0, 17)
+        d = depth + 1
+        if k <= 3:
+            vs = self.visible(lambda dd: dd.var and dd.mode in SCALARS + [LONGINT, BITS])
+            if vs:
+                v = self.pick(vs); self.emit("%s := %s;" % (v.name, self.bounded(v.mode, self.expr(v.mode, 1)))); return
+        if k == 4:
+            mode = self.pick(SCALARS + ([LONGINT, BITS] if self.wide else [])) if self.reals else self.pick([INT, BOOL, CHAR, STRING])
+            self.emit(self.show(mode, self.expr(mode, 1)) + ";"); return
+        if k == 5 and depth < 3:
+            self.emit("IF %s THEN" % self.bool_expr(1)); self.block(d)
+            if self.chance(0.4): self.emit("ELIF %s THEN" % self.bool_expr(1)); self.block(d)
+            if self.chance(0.6): self.emit("ELSE"); self.block(d)
+            self.emit("FI;"); return
+        if k == 6 and depth < 3:   # the alternatives are units (RR 9.4.1.c): enclosed clauses here, the out part a serial clause
+            self.emit("CASE 1 + (%s MOD 3) IN" % self.int_expr(1))
+            self.emit("BEGIN"); self.block(d); self.emit("END,")
+            self.emit("BEGIN"); self.block(d); self.emit("END")
+            if self.chance(0.5): self.emit("OUT"); self.block(d)
+            self.emit("ESAC;"); return
+        if k == 7 and depth < 3:
+            i = self.fresh("i"); lo = self.int_expr(1); span = self.r.randint(0, 5)
+            if self.chance(0.5): self.emit("FOR %s FROM %s TO %s + %d DO" % (i, lo, lo, span))
+            else: self.emit("FOR %s FROM %s BY -1 TO %s - %d DO" % (i, lo, lo, span))
+            self.scopes.append([Decl(i, INT)]); self.block(d, new_scope=False); self.scopes.pop(); self.emit("OD;"); return
+        if k == 8 and depth < 3:
+            c = self.fresh("w")
+            self.emit("BEGIN INT %s := 0;" % c); self.indent += 1
+            self.emit("WHILE %s < %d AND %s DO" % (c, self.r.randint(1, 5), self.bool_expr(1))); self.indent += 1
+            self.emit("%s +:= 1;" % c); self.indent -= 1
+            self.scopes.append([Decl(c, INT)]); self.block(d, new_scope=False); self.scopes.pop()   # the counter is read only inside: the loop ends
+            self.emit("OD"); self.indent -= 1; self.emit("END;"); return
+        if k == 9 and depth < 3:
+            self.emit("BEGIN"); self.block(d, declarations=True); self.emit("END;"); return
+        if k == 10:
+            rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
+            if rows:
+                row = self.pick(rows); n = row.mode[1]
+                c = self.r.randint(0, 3)
+                if c == 0: self.emit("%s[1 + (%s MOD %d)] := %s;" % (row.name, self.int_expr(1), n, self.int_expr(1)))
+                elif c == 1: self.emit("%s := (%s);" % (row.name, ", ".join(self.int_expr(1) for _ in range(n))))
+                elif c == 2:
+                    i = self.fresh("i")
+                    self.emit("FOR %s TO UPB %s DO %s[%s] := wrap (%s[%s] + %s) OD;" % (i, row.name, row.name, i, row.name, i, i))
+                else:
+                    i = self.fresh("i")
+                    self.emit("FOR %s FROM LWB %s TO UPB %s DO show (whole (%s[%s], 0)) OD;" % (i, row.name, row.name, row.name, i))
+                return
+        if k == 11:
+            ss = self.visible(lambda dd: dd.mode in STRUCTS and dd.var)
+            if ss:
+                s = self.pick(ss); f, m = self.pick(STRUCTS[s.mode])
+                if self.chance(0.6): self.emit("%s OF %s := %s;" % (f, s.name, self.expr(m, 1)))
+                else: self.emit(self.show(m, "%s OF %s" % (f, s.name)) + ";")
+                return
+        if k == 12:
+            us = self.visible(lambda dd: dd.mode == "CHOICE")
+            if us:
+                u = self.pick(us)
+                if self.chance(0.5): self.emit("%s := %s;" % (u.name, self.union_value(self.pick(UNION_ALTS)))); return
+                self.emit("CASE %s IN" % u.name); self.indent += 1
+                self.emit("(INT ci): show (\"int \" + whole (ci, 0)),")
+                self.emit("(BOOL cb): show ((cb | \"bool T\" | \"bool F\")),")
+                self.emit("(STRING cs): show (\"string \" + cs)")
+                self.indent -= 1; self.emit("ESAC;"); return
+        if k == 13:
+            gs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == "VOID")
+            vs = self.visible(lambda dd: dd.mode == INT and dd.var)
+            if gs and vs: self.emit("%s (%s, %s);" % (self.pick(gs).name, self.pick(vs).name, self.int_expr(1))); return
+        if k == 14:
+            hs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == ["PROC", INT])
+            if hs: self.emit(self.show(INT, self.call(self.pick(hs), 1)) + ";"); return
+        if k == 15:
+            fls = self.visible(lambda dd: dd.mode == "FLEX")
+            if fls:
+                f = self.pick(fls); c = self.r.randint(0, 2)
+                if c == 0: self.emit("%s := (%s, %s, %s);" % (f.name, self.int_expr(1), self.int_expr(1), self.int_expr(1)))
+                elif c == 1: self.emit("IF UPB %s > 1 THEN %s := %s[2 : UPB %s] FI;" % (f.name, f.name, f.name, f.name))
+                else: self.emit("show (whole (UPB %s, 0) + \":\" + whole ((UPB %s > 0 | %s[UPB %s] | -1), 0));" % (f.name, f.name, f.name, f.name))
+                return
+        if k == 16:
+            pvs = self.visible(lambda dd: dd.mode == "PROC" and dd.var)
+            fs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == [INT] and dd.extra[1] == INT and not dd.var)
+            if pvs and fs: self.emit("%s := %s;" % (self.pick(pvs).name, self.pick(fs).name)); return
+        if k == 17:
+            vs = self.visible(lambda dd: dd.mode == STRING and dd.var)
+            if vs: self.emit("%s +:= %s;" % (self.pick(vs).name, self.char_expr(1))); return
+        # the default: show something
+        mode = self.pick([INT, BOOL, STRING])
+        self.emit(self.show(mode, self.expr(mode, 1)) + ";")
+
+    def block(self, depth, declarations=False, new_scope=True):
+        """a serial clause on its own lines: declarations first, then statements, SKIP last"""
+        if new_scope: self.scopes.append([])
+        self.indent += 1
+        if declarations:
+            for _ in range(self.r.randint(1, 3)): self.declaration()
+        for _ in range(self.r.randint(1, 3 if depth > 1 else 4)): self.statement(depth)
+        self.emit("SKIP")
+        self.indent -= 1
+        if new_scope: self.scopes.pop()
+
+    def program(self):
+        self.emit("PROC show = (STRING s) VOID: %s;" % ("puts (s + REPR 10)" if self.profile == "ga68" else "print ((s, newline))"))
+        self.emit("PROC wrap = (INT x) INT: (x MOD 2000003) - 1000001;")
+        self.emit("PROC trim = (STRING s) STRING: (UPB s > 40 | s[1 : 40] | s);")
+        if self.reals: self.emit("PROC clamp = (REAL x) REAL: (ABS x > 1.0e6 | SIGN x * 1.0e6 | x);")
+        self.emit("MODE PAIR = STRUCT (INT x, y), NAMED = STRUCT (STRING name, INT value), CHOICE = UNION (INT, BOOL, STRING);")
+        for _ in range(self.r.randint(3, 3 + self.size // 3)): self.declaration()
+        for _ in range(self.size): self.statement(0)
+        self.emit("SKIP")
+        return "BEGIN\n" + "\n".join(self.lines) + "\nEND\n"
+
+def generate(seed, profile="report", size=12):
+    return Gen(seed, profile, size).program()
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, required=True); ap.add_argument("--profile", default="report", choices=["report", "ga68", "pa68"])
+    ap.add_argument("--size", type=int, default=12)
+    a = ap.parse_args()
+    sys.stdout.write(generate(a.seed, a.profile, a.size))
+
+if __name__ == "__main__": main()

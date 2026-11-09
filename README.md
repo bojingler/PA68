@@ -13,7 +13,8 @@ Pre-alpha, self-hosting. The compiler is written in PA/68 and bootstrapped throu
 part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0, and stage 1 reproduces itself through
 both compiled paths (`make stage1 check-fixpoint` natively, `make stage1-c check-fixpoint-c` through C).
 
-Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus (`make check`):
+Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus, and with Algol 68 Genie and
+GNU Algol 68 on generated programs (`make check`, `make fuzz`; `doc/validation.md`):
 
 | Engine | Tools | Notes |
 |---|---|---|

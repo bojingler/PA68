@@ -454,7 +454,10 @@ DEF
       END;
 
     PROC choice = (INT n) INT:
-      BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n]; BOOL yields_value = m /= 0 AND kind (m) /= mk_void;
+      # the value joined in tmp has the clause's a priori mode: the coercions of the clause as a whole (a balance of names
+        dereferenced for a bounds enquiry or a weak primary, 2026-11-09, found by the generated programs) follow the load #
+      BEGIN Node nd = nodes[n]; INT rm = mode_of_unit[n]; BOOL yields_value = rm /= 0 AND kind (rm) /= mk_void;
+            INT m = (yields_value AND apriori[n] > 0 | apriori[n] | rm);
             INT enquiry = first OF nd; INT ev = unit (enquiry); INT em = mode_of_unit[enquiry]; INT ek = kind (em);
             INT tmp = (yields_value | new_slot | 0); INT lend = new_label;
             PROC part_value = (INT part) VOID:

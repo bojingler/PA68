@@ -39,3 +39,4 @@ floor-1.a68                deliberate: undeclared indicant
 program-5.a68              priority imported from a module (interfaces are not read yet)
 program-7.a68              operator imported from a module (interfaces are not read yet)
 oper12.a68                 the second operator line is the deliberately bad version
+error-radix-3.a68          a declaration among comma-separated units (a deliberate error test): E-SYN-34

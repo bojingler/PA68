@@ -1,0 +1,12 @@
+COMMENT A serial clause may not mix commas with semicolons, declarations, labels or completers: the constituents of a
+  collateral clause and the alternatives of a case clause are units (RR 3.1.1, 9.4.1). Found by the generated programs
+  of WP V (doc/validation.md). COMMENT
+BEGIN
+  INT a := 1, b := 2;
+  CASE a IN
+    b := 3; a := 4,
+    b := 5
+  ESAC;
+  (a := 1; b := 2, a := 3);
+  CASE a IN (a := 1; 2), b OUT a := 7; b := 8 ESAC
+END

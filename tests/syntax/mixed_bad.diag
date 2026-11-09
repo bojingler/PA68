@@ -1,0 +1,2 @@
+mixed_bad.a68:7:19: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+mixed_bad.a68:10:18: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them

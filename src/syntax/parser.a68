@@ -458,7 +458,7 @@ DEF
       END;
 
     PROC parse_serial = INT:
-      BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0;
+      BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0; INT comma_pos := -1;
             BOOL more := NOT is_closer_kind (kind);
             WHILE more DO
               # labels #
@@ -474,7 +474,7 @@ DEF
                 IF pos = before THEN error (pos, "E-SYN-19", "cannot parse " + kind_name[kind]); advance FI;
                 INT k = kind;
                 IF k = tk_semicolon THEN advance; set_bit (flags, 2)
-                ELIF k = tk_comma THEN advance; set_bit (flags, 1)
+                ELIF k = tk_comma THEN comma_pos := pos; advance; set_bit (flags, 1)
                 ELIF k = tk_exit THEN advance; add_child (s, last, new_node (nk_completer, tok, 0, 0)); set_bit (flags, 2)
                 ELIF is_closer_kind (k) OR k = tk_do THEN more := FALSE
                 ELSE error (pos, "E-SYN-20", "unexpected " + kind_name[k] + " after a unit"); recover;
@@ -483,6 +483,9 @@ DEF
                 IF more AND is_closer_kind (kind) THEN more := FALSE FI
               FI
             OD;
+            IF has_bit (flags, 1) AND has_bit (flags, 2) THEN   # found by the generated programs of WP V: Genie rejects the text #
+              error (comma_pos, "E-SYN-34", "units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them")
+            FI;
             aux OF nodes[s] := flags;
             s
       END;
