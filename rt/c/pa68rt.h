@@ -107,7 +107,8 @@ extern void pa68_gc_root_range(const void *p, size_t n);
 extern void pa68_gc_begin(void); extern void pa68_gc_mark_words(const void *p, size_t n);
 extern void pa68_gc_mark_value(const void *p, const void *desc); extern void pa68_gc_end(void);
 extern int32_t pa68_gc_in_use(const void *p); extern void pa68_gc_stats(int64_t *out); extern void pa68_gc_report(void);
-extern volatile uint8_t pa_gc_pending;   /* a collection is due, or a cancellation is outstanding (R0.4): polls call pa_x_collect */
+extern volatile uint8_t pa_gc_pending;
+extern size_t pa68_gc_capacity(const void *p);   /* the usable bytes of the block starting at p, 0 for any other address */   /* a collection is due, or a cancellation is outstanding (R0.4): polls call pa_x_collect */
 static inline void *pa_heap(size_t n) { return pa68_gc_alloc(n, 2, 0); }
 static inline void *pa_heap_raw(size_t n) { return pa68_gc_alloc(n, 1, 0); }
 static inline void *pa_heap_d(const void *desc, size_t count, size_t elem_size) { return pa68_gc_alloc(count * elem_size, (uintptr_t)desc, count); }
@@ -397,6 +398,34 @@ extern int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_t
 static pa_ref pa_sema_level(pa_int n) { pa_int *cell = (pa_int *)pa_heap_raw(sizeof(pa_int)); *cell = n; pa_ref r; r.p = cell; r.env = 0; return r; }
 static void pa_sema_up(pa_ref f, int64_t node) { pa_check_nil(f, node, "UP of NIL"); pa_x_sema_signal((pa_int *)f.p); }
 static void pa_sema_down(pa_ref f, int64_t node) { pa_check_nil(f, node, "DOWN of NIL"); pa_x_sema_wait((pa_int *)f.p, node); }
+
+/* ---- strings (slice S, plan/s_design.md): s +:= t appends in place while the name's element storage has room.  A flexible
+        name owns its storage (values are copied out of it and into it; the other descriptors over it are transient names, RR
+        2.1.3.2), so growing it in place is unobservable; the capacity is the block's class size.  The result keeps the
+        bounds s + t would have: in place only from lower bound 1, with contiguous storage at the block start ---- */
+static pa_ref pa_string_append_chars(pa_ref name, const pa_char *src, int64_t m, int64_t node) {
+  pa_check_nil(name, node, "assignation to NIL");
+  pa_row1 *d = (pa_row1 *)name.p; int64_t n = pa_elems(d->lw[0], d->up[0]);
+  size_t need = (size_t)(n + m) * sizeof(pa_char);
+  if (m > 0 && d->off == 0 && d->lw[0] == 1 && d->st[0] == (int64_t)sizeof(pa_char) && d->data != NULL && pa68_gc_capacity(d->data) >= need) {
+    memmove(d->data + (size_t)n * sizeof(pa_char), src, (size_t)m * sizeof(pa_char)); d->up[0] = n + m;
+  } else {
+    size_t cap = need * 2 < 64 ? 64 : need * 2;
+    char *p = (char *)pa_heap_raw(cap);
+    for (int64_t k = 0; k < n; k++) *(pa_char *)(p + (size_t)k * sizeof(pa_char)) = *(const pa_char *)(d->data + d->off + k * d->st[0]);
+    if (m > 0) memmove(p + (size_t)n * sizeof(pa_char), src, (size_t)m * sizeof(pa_char));
+    d->data = p; d->off = 0; d->lw[0] = 1; d->up[0] = n + m; d->st[0] = (int64_t)sizeof(pa_char);
+  }
+  return name;
+}
+static pa_ref pa_string_append(pa_ref name, pa_row1 t, int64_t node) {
+  int64_t m = pa_elems(t.lw[0], t.up[0]);
+  if (m <= 0 || t.st[0] == (int64_t)sizeof(pa_char)) return pa_string_append_chars(name, (const pa_char *)(t.data + t.off), m, node);
+  char *mark = pa_ds_top; pa_char *tmp = (pa_char *)pa_ds_alloc((size_t)m * sizeof(pa_char));   /* a strided operand, made contiguous */
+  for (int64_t k = 0; k < m; k++) tmp[k] = *(const pa_char *)(t.data + t.off + k * t.st[0]);
+  pa_ref r = pa_string_append_chars(name, tmp, m, node); pa_ds_top = mark; return r;
+}
+static pa_ref pa_string_append_char(pa_ref name, pa_char c, int64_t node) { return pa_string_append_chars(name, &c, 1, node); }
 
 /* ---- futures: the C backend's spellings (the native backend calls pa_n_new_fut and pa_x_await_run) ---- */
 static pa_fut *pa_new_fut(void (*run)(pa_fut *), pa_frame *env, void *args, int64_t scope, int64_t node) { return pa_x_async(run, env, args, scope, node); }

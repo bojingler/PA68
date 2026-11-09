@@ -1,0 +1,15 @@
+COMMENT a string kernel (slice S): appending characters and short strings to flexible names, concatenation into fresh
+  values, and a search; the checksum is the same on every engine COMMENT
+BEGIN
+  INT n = 200000;
+  STRING s := "";
+  FOR i TO n DO s +:= REPR (97 + i MOD 26) OD;                     { characters, one at a time }
+  STRING t := "";
+  FOR i TO n OVER 10 DO t +:= "abcdefghij" OD;                      { short strings }
+  INT sum := 0;
+  FOR i FROM 1 BY 997 TO UPB s DO sum +:= ABS s[i] OD;
+  STRING u := "";
+  FOR i TO 2000 DO u := u + "xy" OD;                                 { fresh values }
+  INT pos := 0; BOOL found = string_in_string ("zab", pos, s);
+  print ((UPB s, UPB t, UPB u, sum, found, pos, newline))
+END

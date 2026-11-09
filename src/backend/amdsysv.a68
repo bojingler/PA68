@@ -2540,8 +2540,8 @@ DEF
               BEGIN runtime ("charinstring") END,
               BEGIN runtime ("stringinstring") END,
               BEGIN
-                as_string (a2, t2); through_name; emit_call_at ("pa68rt_stringplus", FALSE, "", ("+0(%rsi)", t2), (string_mode, string_mode), -1, string_mode, t1);
-                line ("        movq " + val (a1) + ", %rsi"); move (40, t1, "+0(%rsi)"); yield_name
+                { in place while the name's storage has room (slice S): the runtime checks NIL, grows and yields the name }
+                emit_call_at ((kd (m2) = mk_char | "pa_x_string_append_char" | "pa_x_string_append"), FALSE, "", (at_val (a1), at_val (a2)), (m1, m2), node, m, dst)
               END,
               BEGIN
                 through_name; emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode, int_mode), -1, string_mode, t1);

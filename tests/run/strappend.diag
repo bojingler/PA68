@@ -1,0 +1,1 @@
+strappend.a68:25:11: error F-nil-dereference: assignation to NIL in task main

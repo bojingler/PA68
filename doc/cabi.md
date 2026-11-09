@@ -147,6 +147,16 @@ D37; `doc/floating.md`). `pa68c --check=LIST` sets them, the pragmat `PR real ex
 the real check; the runtime core is compiled with the defaults. `pa_round` rounds halfway cases away
 from zero (D26).
 
+## Strings
+
+A `STRING` is a `FLEX [] CHAR` row: a `pa_row1` descriptor over element storage of 4-byte characters, copied on
+dereference. Denotations are static (the characters in read-only data, the instruction copies a descriptor).
+`s +:= t` and `s +:= c` go through `pa_string_append`/`pa_string_append_char` (`pa_x_…` natively): the name's
+storage grows in place while the block has room (`pa68_gc_capacity`, the class size less the header), from
+lower bound 1 with contiguous storage at the block start, otherwise a block of twice the needed size replaces
+it; the result has the bounds of `s + t`. This is unobservable because a flexible name owns its storage and
+the only other descriptors over it are transient names (spec 2.2). `+`, `*` and `PLUSTO` build fresh rows.
+
 ## Failures and tasks
 
 `pa_fail(class, node, message)` formats the failure outcome in the observability form

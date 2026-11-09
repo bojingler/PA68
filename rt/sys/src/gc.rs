@@ -380,6 +380,23 @@ pub extern "C" fn pa68_gc_due() -> i32 {
     (g.mode == Mode::Stress || (g.mode != Mode::Off && g.allocated_since >= g.threshold)) as i32
 }
 
+/// The usable bytes of the live block whose user address is exactly `p` (its class size less the header), 0 for any other
+/// address: the runtime grows a flexible row's element storage in place up to this (slice S). No lock: the span exists.
+#[no_mangle]
+pub extern "C" fn pa68_gc_capacity(p: *const u8) -> usize {
+    let addr = p as usize;
+    if addr < SPAN_SIZE + HEADER || addr >= (1usize << ADDRESS_BITS) { return 0; }
+    let g = gc();
+    let sp = g.lookup(addr);
+    if sp.is_null() { return 0; }
+    let s = unsafe { &*sp };
+    let block = addr - HEADER;
+    if block < s.base || (block - s.base) % s.block != 0 { return 0; }
+    let i = (block - s.base) / s.block;
+    if i >= s.nblocks || s.in_use[i] == 0 { return 0; }
+    s.block - HEADER
+}
+
 /// Worker threads exist from now on: allocation takes the lock (rt/c/pa68par.c starts them).
 #[no_mangle]
 pub extern "C" fn pa68_gc_multi() { MULTI.store(true, Ordering::SeqCst); }

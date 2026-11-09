@@ -694,7 +694,7 @@ DEF
               ("pa68rt_stringplus(" + as_string (args[1]) + ", " + as_string (args[2]) + ")"),
               ("pa68rt_stringtimes(" + as_string (args[1]) + ", " + a2 + ")"),
               ("pa68rt_stringtimes(" + as_string (args[2]) + ", " + a1 + ")"),
-              (store ("pa_row1", "pa68rt_stringplus(*(pa_row1 *)" + a1 + ".p, " + as_string (args[2]) + ")")),
+              ((kd (m2) = mk_char | "pa_string_append_char(" | "pa_string_append(") + a1 + ", " + a2 + ", " + nd + ")"),   # in place while the storage has room (slice S) #
               (store ("pa_row1", "pa68rt_stringtimes(*(pa_row1 *)" + a1 + ".p, " + a2 + ")")),
               (
                 "(pa_check_nil(" + a2 + ", " + nd + ", " + q ("assignation to NIL") + "), *(pa_row1 *)" + a2 + ".p = pa68rt_stringplus(" + as_string (args[1]) + ", *(pa_row1 *)" + a2 + ".p), " + a2 + ")"
