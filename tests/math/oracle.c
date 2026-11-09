@@ -1,0 +1,86 @@
+/* oracle.c - the correctly rounded elementary functions by MPFR (300 bits, rounded once to the target format), for
+   tests/tools/math-check.py (WP L2, plan/l_design.md).  Reads lines "f x" with f a function name and x the binary64
+   bit pattern of the argument (hexadecimal, or two patterns for arctan2 and pow), writes "f x r" with r the bit
+   pattern of the correctly rounded result in the format named by the first argument (64, 32 or 80 bits).
+   Build: cc -I <mpfr source>/src -I <gmp source> oracle.c -lmpfr -lgmp -o oracle (the library of the system, the
+   headers of the source tree when the system has none). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <math.h>
+#include <gmp.h>
+#include <mpfr.h>
+
+static double of_bits(uint64_t b) { double d; memcpy(&d, &b, 8); return d; }
+static uint64_t bits_of(double d) { uint64_t b; memcpy(&b, &d, 8); return b; }
+static uint32_t bits_of_f(float f) { uint32_t b; memcpy(&b, &f, 4); return b; }
+
+/* the bit pattern of r correctly rounded to the format: the mantissa taken as an integer from MPFR at the format's precision
+   (fewer bits for a subnormal), composed by hand, since this library's conversions to double flush subnormals */
+static void put_bits(mpfr_t r, int fmt) {
+  int prec = fmt == 32 ? 24 : fmt == 80 ? 64 : 53, emin = fmt == 32 ? -125 : fmt == 80 ? -16381 : -1021;   /* MPFR exponents of the smallest normal */
+  int bias = fmt == 32 ? 127 : fmt == 80 ? 16383 : 1023, emax = fmt == 32 ? 128 : fmt == 80 ? 16384 : 1024;
+  int neg = mpfr_signbit(r) != 0;
+  unsigned long long mant = 0; long bexp = 0;   /* the mantissa field and the biased exponent field */
+  if (mpfr_nan_p(r)) { bexp = 2 * bias + 1; mant = 1ULL << (prec - 2); }
+  else if (mpfr_inf_p(r)) { bexp = 2 * bias + 1; mant = 0; }
+  else if (mpfr_zero_p(r)) { bexp = 0; mant = 0; }
+  else {
+    mpfr_t a, d; mpfr_init2(a, mpfr_get_prec(r)); mpfr_abs(a, r, MPFR_RNDN);
+    long e = mpfr_get_exp(a);   /* a in [2^(e-1), 2^e) */
+    if (e >= emin) {
+      mpfr_init2(d, prec); mpfr_set(d, a, MPFR_RNDN);   /* rounded to the format's precision, ties to even */
+      mpz_t z; mpz_init(z); long ex = mpfr_get_z_2exp(z, d);   /* d = z * 2^ex, z of prec bits */
+      mant = mpz_get_ui(z); bexp = ex + prec - 1 + bias;
+      if (fmt != 80) mant &= (1ULL << (prec - 1)) - 1;   /* the hidden bit */
+      if (bexp >= 2 * bias + 1) { bexp = 2 * bias + 1; mant = 0; }   /* overflow after rounding */
+      mpz_clear(z); mpfr_clear(d);
+    } else {   /* subnormal: the integer nearest to a * 2^(1 - emin + prec - 2) ... scaled to the format's subnormal grid */
+      mpfr_init2(d, mpfr_get_prec(a)); mpfr_mul_2si(d, a, bias - 2 + prec, MPFR_RNDN); mpfr_rint(d, d, MPFR_RNDN);
+      mant = (unsigned long long)mpfr_get_uj(d, MPFR_RNDN);
+      if (fmt != 80 && mant == (1ULL << (prec - 1))) { mant = 0; bexp = 1; } else bexp = 0;   /* rounded up to the smallest normal */
+      if (fmt == 80 && mant == (1ULL << (prec - 1))) bexp = 1;
+      mpfr_clear(d);
+    }
+    mpfr_clear(a);
+  }
+  if (fmt == 32) printf("%08llx\n", ((unsigned long long)neg << 31) | ((unsigned long long)bexp << 23) | mant);
+  else if (fmt == 80) printf("%04llx%016llx\n", ((unsigned long long)neg << 15) | (unsigned long long)bexp, mant);
+  else printf("%016llx\n", ((unsigned long long)neg << 63) | ((unsigned long long)bexp << 52) | mant);
+}
+/* the binary64 a bit pattern denotes, exactly: mantissa times a power of two */
+static void set_bits(mpfr_t x, unsigned long long b) {
+  int e = (int)((b >> 52) & 0x7ff); unsigned long long m = b & 0xfffffffffffffULL;
+  if (e == 0x7ff) { if (m) mpfr_set_nan(x); else mpfr_set_inf(x, (b >> 63) ? -1 : 1); return; }
+  if (e) m |= 1ULL << 52; else e = 1;
+  mpfr_set_uj_2exp(x, (uintmax_t)m, e - 1075, MPFR_RNDN);
+  if (b >> 63) mpfr_neg(x, x, MPFR_RNDN);
+}
+int main(int argc, char **argv) {
+  int fmt = argc > 1 ? atoi(argv[1]) : 64;
+  mpfr_t x, y, r; mpfr_init2(x, 64); mpfr_init2(y, 64); mpfr_init2(r, 300);
+  char f[32]; unsigned long long bx, by;
+  while (scanf("%31s %llx", f, &bx) == 2) {
+    int two = strcmp(f, "arctan2") == 0 || strcmp(f, "pow") == 0;
+    if (two && scanf("%llx", &by) != 1) break;
+    set_bits(x, bx);
+    if (two) set_bits(y, by);
+    if (!strcmp(f, "exp")) mpfr_exp(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "ln")) mpfr_log(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "log")) mpfr_log10(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "sin")) mpfr_sin(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "cos")) mpfr_cos(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "tan")) mpfr_tan(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "arcsin")) mpfr_asin(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "arccos")) mpfr_acos(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "arctan")) mpfr_atan(r, x, MPFR_RNDN);
+    else if (!strcmp(f, "arctan2")) mpfr_atan2(r, x, y, MPFR_RNDN);
+    else if (!strcmp(f, "pow")) mpfr_pow(r, x, y, MPFR_RNDN);
+    else if (!strcmp(f, "sqrt")) mpfr_sqrt(r, x, MPFR_RNDN);
+    else { fprintf(stderr, "oracle: unknown function %s\n", f); return 2; }
+    if (two) printf("%s %llx %llx ", f, bx, by); else printf("%s %llx ", f, bx);
+    put_bits(r, fmt);
+  }
+  return 0;
+}

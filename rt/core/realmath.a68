@@ -1,0 +1,641 @@
+COMMENT REALMATH - the elementary functions, correctly rounded (WP L2, plan/l_design.md; Foundation 5.12.3 item 4).
+  One implementation for every engine: this text, compiled into the runtime core for E2 and E3 and interpreted by E1,
+  computing in TREAL (binary64 on every host, PLATFORM).  Each function has a fast path in double-double arithmetic
+  (two binary64 words; Dekker's exact products, no fused multiply-add) with a relative error below 2^-96 after the
+  argument reduction, and the rounding test of Ziv's strategy: when the double-double value lies within that error of
+  a rounding boundary of the target format, a slow path evaluates the function in fixed-point arithmetic over BIGNUM's
+  natural numbers at 400 bits (exact reduction, Taylor and arctanh series), which is correct for every argument.  The
+  results are the correctly rounded values in binary64 (the _64 routines) and binary32 (the _32 routines, yielded as
+  the binary64 value they are).  The routines never create an infinity or a NaN themselves: a status tells the caller
+  what IEEE 754 would have signalled (0 a finite result, 1 overflow, 2 invalid operation, 3 division by zero: ln of
+  zero, 4 a result that underflowed to zero), and the caller (the engine's hole) applies the program's real exception
+  policy.  Positive arguments only where a function is undefined otherwise; the tables of 2^(j/64), ln (1 + j/64) and
+  arctan (j/8) were computed with MPFR at 300 bits (tests/math/tables.c keeps the generator). COMMENT
+
+MODULE REALMATH =
+ACCESS PLATFORM, BIGNUM
+DEF
+
+  # ---- double-double arithmetic: (hi, lo) with |lo| <= ulp (hi) / 2 after normalisation ---- #
+  PUB MODE Dd = STRUCT (TREAL hi, lo);
+  TREAL zero = treal_zero, one = treal_one, half = treal_half, two = treal_one + treal_one;
+  TREAL splitter = treal_of_int (134217729);   # 2^27 + 1: Veltkamp's splitting of a binary64 into two 26-bit halves #
+  PROC two_sum = (TREAL a, b) Dd:   # a + b exactly as a sum of two binary64 (Knuth) #
+    BEGIN TREAL s = a + b; TREAL bb = s - a; (s, (a - (s - bb)) + (b - bb)) END;
+  PROC quick_two_sum = (TREAL a, b) Dd:   # the same when |a| >= |b| #
+    BEGIN TREAL s = a + b; (s, b - (s - a)) END;
+  PROC split = (TREAL a) Dd:   # a = hi + lo with 26 bits each, |a| < 2^996 #
+    BEGIN TREAL t = splitter * a; TREAL h = t - (t - a); (h, a - h) END;
+  PROC two_prod = (TREAL a, b) Dd:   # a * b exactly (Dekker) #
+    BEGIN TREAL p = a * b; Dd sa = split (a), sb = split (b);
+          (p, ((hi OF sa * hi OF sb - p) + hi OF sa * lo OF sb + lo OF sa * hi OF sb) + lo OF sa * lo OF sb)
+    END;
+  PUB PROC dd_of = (TREAL x) Dd: (x, zero);
+  PUB PROC dd_add = (Dd a, b) Dd:
+    BEGIN Dd s = two_sum (hi OF a, hi OF b), t = two_sum (lo OF a, lo OF b);
+          Dd u = quick_two_sum (hi OF s, lo OF s + hi OF t);
+          quick_two_sum (hi OF u, lo OF u + lo OF t)
+    END;
+  PUB PROC dd_neg = (Dd a) Dd: (-hi OF a, -lo OF a);
+  PUB PROC dd_sub = (Dd a, b) Dd: dd_add (a, dd_neg (b));
+  PUB PROC dd_mul = (Dd a, b) Dd:
+    BEGIN Dd p = two_prod (hi OF a, hi OF b); quick_two_sum (hi OF p, lo OF p + (hi OF a * lo OF b + lo OF a * hi OF b)) END;
+  PUB PROC dd_mul_d = (Dd a, TREAL b) Dd:
+    BEGIN Dd p = two_prod (hi OF a, b); quick_two_sum (hi OF p, lo OF p + lo OF a * b) END;
+  PUB PROC dd_div = (Dd a, b) Dd:   # three quotient words #
+    BEGIN TREAL q1 = hi OF a / hi OF b; Dd r := dd_sub (a, dd_mul_d (b, q1));
+          TREAL q2 = hi OF r / hi OF b; r := dd_sub (r, dd_mul_d (b, q2));
+          TREAL q3 = hi OF r / hi OF b;
+          dd_add (quick_two_sum (q1, q2), dd_of (q3))
+    END;
+  PUB PROC dd_sqrt = (Dd a) Dd:   # a > 0: the binary64 root refined by one Newton step #
+    BEGIN TREAL s = treal_sqrt (hi OF a); Dd r = dd_sub (a, two_prod (s, s));
+          dd_add (dd_of (s), dd_of (hi OF r / (two * s)))
+    END;
+  PROC dd_scale = (Dd a, TREAL p) Dd: (hi OF a * p, lo OF a * p);   # p a power of two #
+
+  # ---- binary64 exponents and scaling, by arithmetic alone (the text runs on two hosts) ---- #
+  TREAL two64 = treal_of_int (65536) * treal_of_int (65536) * treal_of_int (65536) * treal_of_int (65536);
+  TREAL two_m64 = one / two64;
+  PROC frexp = (TREAL x, REF INT e) TREAL:   # x > 0 finite: m in [1, 2) with x = m * 2^e #
+    BEGIN TREAL m := x; INT k := 0;
+          WHILE m >= two64 DO m := m * two_m64; k +:= 64 OD;
+          WHILE m < two_m64 DO m := m * two64; k -:= 64 OD;
+          WHILE m >= two DO m := m * half; k +:= 1 OD;
+          WHILE m < one DO m := m * two; k -:= 1 OD;
+          e := k; m
+    END;
+  PROC two_pow = (INT k) TREAL:   # 2^k, -1074 <= k <= 1023 #
+    BEGIN TREAL r := one; INT n := k;
+          WHILE n >= 64 DO r := r * two64; n -:= 64 OD;
+          WHILE n <= -64 DO r := r * two_m64; n +:= 64 OD;
+          WHILE n > 0 DO r := r * two; n -:= 1 OD;
+          WHILE n < 0 DO r := r * half; n +:= 1 OD;
+          r
+    END;
+  PROC ldexp = (TREAL x, INT k) TREAL:   # x * 2^k in steps that never overflow the scale #
+    BEGIN TREAL r := x; INT n := k;
+          WHILE n >= 64 DO r := r * two64; n -:= 64 OD;
+          WHILE n <= -64 DO r := r * two_m64; n +:= 64 OD;
+          r * two_pow (n)
+    END;
+  PROC is_power_of_two = (TREAL x) BOOL: BEGIN INT e; frexp (ABS x, e) = one END;
+
+  # ---- the rounding test (Ziv): the double-double v = hi + lo with a relative error bound b * |hi| decides the correctly
+         rounded value of the target format when no rounding boundary lies within the bound ---- #
+  TREAL fast_bound = two_pow (-96);
+  TREAL huge = ldexp (one, 1023) * (two - two_pow (-52));   # the largest binary64 #
+  TREAL max_float = two_pow (127) * (two - two_pow (-23));   # the largest binary32 #
+  PROC decided_64 = (Dd v, REF TREAL result) BOOL:   # the binary64 value, when decided #
+    BEGIN TREAL h = hi OF v, l = lo OF v;
+          IF h = zero OR h /= h OR ABS h > huge THEN FALSE   # zero, NaN or infinite: the slow path decides #
+          ELSE INT e; frexp (ABS h, e);
+               IF e < -1022 THEN FALSE   # a subnormal result: the slow path rounds it #
+               ELSE TREAL ulp_half = two_pow (e - 53);   # half an ulp of h #
+                    TREAL margin = (is_power_of_two (h) AND (l < zero) = (h > zero) | ulp_half * half | ulp_half);   # the ulp below a power of two is smaller #
+                    IF ABS l + fast_bound * ABS h < margin THEN result := h; TRUE ELSE FALSE FI
+               FI
+          FI
+    END;
+  PROC decided_32 = (Dd v, REF TREAL result) BOOL:   # the binary32 value (as the binary64 it is), when decided #
+    BEGIN TREAL h = hi OF v, l = lo OF v;
+          IF h = zero OR h /= h OR ABS h > huge THEN FALSE
+          ELSE TREAL c = LENG SHORTEN h;   # h rounded to binary32 #
+               IF c = zero OR ABS c > max_float THEN FALSE   # a result outside the binary32 range: the slow path rounds it #
+               ELSE INT e; frexp (ABS c, e);
+               IF e < -126 OR e > 127 THEN FALSE
+               ELSE TREAL ulp_half = two_pow (e - 24);
+                    Dd d = dd_add (dd_of (h - c), dd_of (l));   # v - c, exactly enough #
+                    TREAL margin = (is_power_of_two (c) AND (hi OF d < zero) = (c > zero) | ulp_half * half | ulp_half);
+                    IF ABS hi OF d + ABS lo OF d + fast_bound * ABS h < margin THEN result := c; TRUE ELSE FALSE FI
+               FI
+               FI
+          FI
+    END;
+
+  # ---- constants and tables in double-double ---- #
+  Dd ln2 = (treal_of (LONG 6.93147180559945286e-1), treal_of (LONG 2.31904681384629956e-17)), pio2 = (treal_of (LONG 1.57079632679489656e0), treal_of (LONG 6.12323399573676604e-17)), pi_dd = (treal_of (LONG 3.14159265358979312e0), treal_of (LONG 1.22464679914735321e-16)), inv_ln2 = (treal_of (LONG 1.44269504088896339e0), treal_of (LONG 2.03552737409310331e-17)), ln10 = (treal_of (LONG 2.30258509299404590e0), -treal_of (LONG 2.17075622338224935e-16));
+  [] Dd exp_table = (
+    (treal_of (LONG 1.00000000000000000e0), treal_of (LONG 0.00000000000000000e0)), (treal_of (LONG 1.01088928605170048e0), -treal_of (LONG 1.52347786033685772e-17)), (treal_of (LONG 1.02189714865411663e0), treal_of (LONG 5.10922502897344389e-17)),
+    (treal_of (LONG 1.03302487902122841e0), treal_of (LONG 7.60083887402708849e-18)), (treal_of (LONG 1.04427378242741375e0), treal_of (LONG 8.55188970553796489e-17)), (treal_of (LONG 1.05564517836055716e0), treal_of (LONG 1.75932573877209198e-18)),
+    (treal_of (LONG 1.06714040067682370e0), -treal_of (LONG 7.89985396684158212e-17)), (treal_of (LONG 1.07876079775711986e0), -treal_of (LONG 6.65666043605659260e-17)), (treal_of (LONG 1.09050773266525769e0), -treal_of (LONG 3.04678207981247115e-17)),
+    (treal_of (LONG 1.10238258330784089e0), treal_of (LONG 5.26603687157069439e-17)), (treal_of (LONG 1.11438674259589243e0), treal_of (LONG 1.04102784568455710e-16)), (treal_of (LONG 1.12652161860824185e0), treal_of (LONG 5.16585675879545674e-17)),
+    (treal_of (LONG 1.13878863475669156e0), treal_of (LONG 8.91281267602540778e-17)), (treal_of (LONG 1.15118922995298267e0), treal_of (LONG 3.25071021886382721e-17)), (treal_of (LONG 1.16372485877757748e0), treal_of (LONG 3.82920483692409350e-17)),
+    (treal_of (LONG 1.17639699165028122e0), treal_of (LONG 5.55420325421807896e-17)), (treal_of (LONG 1.18920711500272103e0), treal_of (LONG 3.98201523146564611e-17)), (treal_of (LONG 1.20215673145270308e0), treal_of (LONG 6.64498149925230124e-17)),
+    (treal_of (LONG 1.21524735998046896e0), -treal_of (LONG 7.71263069268148813e-17)), (treal_of (LONG 1.22848053610687002e0), -treal_of (LONG 1.89878163130252995e-17)), (treal_of (LONG 1.24185781207348400e0), treal_of (LONG 4.65802759183693679e-17)),
+    (treal_of (LONG 1.25538075702469110e0), -treal_of (LONG 6.71138982129687842e-18)), (treal_of (LONG 1.26905095719173322e0), treal_of (LONG 2.66793213134218610e-18)), (treal_of (LONG 1.28287001607877826e0), treal_of (LONG 1.71359491824356097e-17)),
+    (treal_of (LONG 1.29683955465100964e0), treal_of (LONG 2.53825027948883150e-17)), (treal_of (LONG 1.31096121152476441e0), -treal_of (LONG 7.18153613551945386e-17)), (treal_of (LONG 1.32523664315974132e0), -treal_of (LONG 2.85873121003886137e-17)),
+    (treal_of (LONG 1.33966752405330292e0), treal_of (LONG 8.92728259483173198e-17)), (treal_of (LONG 1.35425554693689265e0), treal_of (LONG 7.70094837980298946e-17)), (treal_of (LONG 1.36900242297459052e0), treal_of (LONG 9.59379791911884877e-17)),
+    (treal_of (LONG 1.38390988196383202e0), -treal_of (LONG 6.77051165879478629e-17)), (treal_of (LONG 1.39897967253831124e0), -treal_of (LONG 9.61421320905132307e-17)), (treal_of (LONG 1.41421356237309515e0), -treal_of (LONG 9.66729331345291345e-17)),
+    (treal_of (LONG 1.42961333839197002e0), -treal_of (LONG 1.20316424890536552e-17)), (treal_of (LONG 1.44518080697704665e0), -treal_of (LONG 3.02375813499398732e-17)), (treal_of (LONG 1.46091779418064704e0), -treal_of (LONG 5.60037718607521580e-17)),
+    (treal_of (LONG 1.47682614593949935e0), -treal_of (LONG 3.48399455689279580e-17)), (treal_of (LONG 1.49290772829126484e0), treal_of (LONG 1.41929201542840358e-17)), (treal_of (LONG 1.50916442759342284e0), -treal_of (LONG 1.01645532775429504e-16)),
+    (treal_of (LONG 1.52559815074453842e0), -treal_of (LONG 1.10249417123425609e-16)), (treal_of (LONG 1.54221082540794074e0), treal_of (LONG 7.94983480969762086e-17)), (treal_of (LONG 1.55900440023783693e0), treal_of (LONG 3.78120705335752750e-17)),
+    (treal_of (LONG 1.57598084510788650e0), -treal_of (LONG 1.01369164712783040e-17)), (treal_of (LONG 1.59314215134226700e0), -treal_of (LONG 1.00944065423119637e-16)), (treal_of (LONG 1.61049033194925428e0), treal_of (LONG 2.47071925697978879e-17)),
+    (treal_of (LONG 1.62802742185734783e0), -treal_of (LONG 6.71295508470708409e-17)), (treal_of (LONG 1.64575547815396495e0), -treal_of (LONG 1.01256799136747726e-16)), (treal_of (LONG 1.66367658032673638e0), treal_of (LONG 5.89099269671309967e-17)),
+    (treal_of (LONG 1.68179283050742900e0), treal_of (LONG 8.19901002058149652e-17)), (treal_of (LONG 1.70010635371852348e0), -treal_of (LONG 8.02371937039770025e-18)), (treal_of (LONG 1.71861929812247793e0), -treal_of (LONG 1.85138041826311099e-17)),
+    (treal_of (LONG 1.73733383527370622e0), treal_of (LONG 3.16438929929295695e-17)), (treal_of (LONG 1.75625216037329945e0), treal_of (LONG 2.96014069544887331e-17)), (treal_of (LONG 1.77537649252652119e0), treal_of (LONG 6.42973179655657203e-17)),
+    (treal_of (LONG 1.79470907500310717e0), treal_of (LONG 1.82274584279120868e-17)), (treal_of (LONG 1.81425217550039886e0), -treal_of (LONG 9.96953153892034882e-17)), (treal_of (LONG 1.83400808640934243e0), treal_of (LONG 3.28310722424562720e-17)),
+    (treal_of (LONG 1.85397912508338547e0), treal_of (LONG 9.76188749072759354e-17)), (treal_of (LONG 1.87416763411029996e0), -treal_of (LONG 6.12276341300414256e-17)), (treal_of (LONG 1.89457598158696561e0), treal_of (LONG 3.40340353521652967e-17)),
+    (treal_of (LONG 1.91520656139714740e0), -treal_of (LONG 1.06199460561959626e-16)), (treal_of (LONG 1.93606179349229435e0), treal_of (LONG 1.03323859606763257e-16)), (treal_of (LONG 1.95714412417540018e0), treal_of (LONG 8.96076779103666777e-17)),
+    (treal_of (LONG 1.97845602638795093e0), treal_of (LONG 4.03887531092781666e-17)));
+  [] Dd ln_table = (
+    (treal_of (LONG 0.00000000000000000e0), treal_of (LONG 0.00000000000000000e0)), (treal_of (LONG 1.55041865359652545e-2), -treal_of (LONG 3.27832102289242913e-19)), (treal_of (LONG 3.07716586667536873e-2), treal_of (LONG 1.04317320290059678e-18)),
+    (treal_of (LONG 4.58095360312942013e-2), treal_of (LONG 1.90295986647425706e-18)), (treal_of (LONG 6.06246218164348399e-2), treal_of (LONG 2.64240259387269342e-18)), (treal_of (LONG 7.52234212375875316e-2), -treal_of (LONG 5.93060419629324072e-18)),
+    (treal_of (LONG 8.96121586896871380e-2), -treal_of (LONG 5.42681293366471353e-18)), (treal_of (LONG 1.03796793681643559e-1), treal_of (LONG 5.47772415726659013e-18)), (treal_of (LONG 1.17783035656383456e-1), -treal_of (LONG 1.19716857475936773e-18)),
+    (treal_of (LONG 1.31576357788719261e-1), treal_of (LONG 1.11230008797295880e-17)), (treal_of (LONG 1.45182009844497889e-1), treal_of (LONG 8.24241878302247539e-18)), (treal_of (LONG 1.58605030176638573e-1), treal_of (LONG 1.12570038721825922e-17)),
+    (treal_of (LONG 1.71850256926659228e-1), -treal_of (LONG 6.02245382101137048e-18)), (treal_of (LONG 1.84922338494011990e-1), treal_of (LONG 3.02366141535740643e-18)), (treal_of (LONG 1.97825743329919868e-1), treal_of (LONG 1.28211943729801419e-17)),
+    (treal_of (LONG 2.10564769107349642e-1), -treal_of (LONG 4.24940531472989533e-18)), (treal_of (LONG 2.23143551314209765e-1), -treal_of (LONG 9.09127059732479905e-18)), (treal_of (LONG 2.35566071312766911e-1), -treal_of (LONG 2.39433714951873546e-18)),
+    (treal_of (LONG 2.47836163904581269e-1), -treal_of (LONG 1.24322095787025232e-17)), (treal_of (LONG 2.59957524436926046e-1), treal_of (LONG 2.06980693897893503e-17)), (treal_of (LONG 2.71933715483641758e-1), treal_of (LONG 7.83319637697442012e-19)),
+    (treal_of (LONG 2.83768173130644619e-1), -treal_of (LONG 2.03266558112665612e-17)), (treal_of (LONG 2.95464212893835898e-1), -treal_of (LONG 2.16461086040598997e-17)), (treal_of (LONG 3.07025035294911874e-1), -treal_of (LONG 1.23199162001019643e-17)),
+    (treal_of (LONG 3.18453731118534589e-1), treal_of (LONG 2.71147793673262360e-17)), (treal_of (LONG 3.29753286372467980e-1), treal_of (LONG 2.12202061619694602e-18)), (treal_of (LONG 3.40926586970593193e-1), treal_of (LONG 1.74671364435447471e-17)),
+    (treal_of (LONG 3.51976423157178198e-1), -treal_of (LONG 1.29538930301919629e-17)), (treal_of (LONG 3.62905493689368475e-1), -treal_of (LONG 2.14923614553109720e-17)), (treal_of (LONG 3.73716409793584059e-1), treal_of (LONG 2.18362112811981843e-17)),
+    (treal_of (LONG 3.84411698910332056e-1), -treal_of (LONG 1.61214970076467292e-17)), (treal_of (LONG 3.94993808240868993e-1), -treal_of (LONG 1.51137244183361680e-17)), (treal_of (LONG 4.05465108108164385e-1), -treal_of (LONG 2.88113802596264264e-18)),
+    (treal_of (LONG 4.15827895143710990e-1), -treal_of (LONG 2.48753990369597002e-17)), (treal_of (LONG 4.26084395310900088e-1), -treal_of (LONG 2.49917677654746604e-17)), (treal_of (LONG 4.36236766774918072e-1), -treal_of (LONG 1.83796482306204566e-18)),
+    (treal_of (LONG 4.46287102628419530e-1), -treal_of (LONG 1.81825411946495981e-17)), (treal_of (LONG 4.56237433481587573e-1), treal_of (LONG 2.12222278406231800e-17)), (treal_of (LONG 4.66089729924599239e-1), -treal_of (LONG 1.41165232399044064e-17)),
+    (treal_of (LONG 4.75845904869963920e-1), -treal_of (LONG 6.18195272254221888e-18)), (treal_of (LONG 4.85507815781700824e-1), -treal_of (LONG 1.66183506938520484e-17)), (treal_of (LONG 4.95077266797851523e-1), -treal_of (LONG 8.30795095962735617e-18)),
+    (treal_of (LONG 5.04556010752395312e-1), -treal_of (LONG 2.48885188735979048e-17)), (treal_of (LONG 5.13945751102234283e-1), treal_of (LONG 3.39754855933214217e-17)), (treal_of (LONG 5.23248143764547868e-1), -treal_of (LONG 3.18338822163509250e-17)),
+    (treal_of (LONG 5.32464798869471845e-1), -treal_of (LONG 9.14923924118080424e-19)), (treal_of (LONG 5.41597282432744409e-1), -treal_of (LONG 3.74876424612563901e-17)), (treal_of (LONG 5.50647117952662302e-1), -treal_of (LONG 2.23942948585690808e-17)),
+    (treal_of (LONG 5.59615787935422659e-1), treal_of (LONG 2.68549258021230796e-17)), (treal_of (LONG 5.68504735352668766e-1), -treal_of (LONG 5.42673460294827735e-17)), (treal_of (LONG 5.77315365034823613e-1), -treal_of (LONG 8.90359184697401311e-18)),
+    (treal_of (LONG 5.86049045003578239e-1), -treal_of (LONG 3.05836320526357680e-17)), (treal_of (LONG 5.94707107746692776e-1), treal_of (LONG 1.37516899643236755e-17)), (treal_of (LONG 6.03290851438084252e-1), treal_of (LONG 9.94005634701749929e-18)),
+    (treal_of (LONG 6.11801541105992941e-1), -treal_of (LONG 3.73977594487260014e-17)), (treal_of (LONG 6.20240409751857569e-1), -treal_of (LONG 3.98916106430765127e-17)), (treal_of (LONG 6.28608659422374094e-1), treal_of (LONG 4.35387426079703869e-17)),
+    (treal_of (LONG 6.36907462237069177e-1), treal_of (LONG 5.42295587346524719e-17)), (treal_of (LONG 6.45137961373584701e-1), treal_of (LONG 9.34696092012090559e-19)), (treal_of (LONG 6.53301272012745682e-1), -treal_of (LONG 4.30689232202940824e-17)),
+    (treal_of (LONG 6.61398482245365016e-1), -treal_of (LONG 7.60333378563400294e-18)), (treal_of (LONG 6.69430653942629239e-1), treal_of (LONG 2.82373394392834330e-17)), (treal_of (LONG 6.77398823591806143e-1), -treal_of (LONG 2.09781838826520053e-18)),
+    (treal_of (LONG 6.85304003098919368e-1), treal_of (LONG 4.89348494627026124e-17)));
+  [] Dd atan_table = (
+    (treal_of (LONG 0.00000000000000000e0), treal_of (LONG 0.00000000000000000e0)), (treal_of (LONG 1.24354994546761438e-1), -treal_of (LONG 3.12532414245393831e-18)), (treal_of (LONG 2.44978663126864143e-1), treal_of (LONG 1.06987556187344514e-17)),
+    (treal_of (LONG 3.58770670270572245e-1), -treal_of (LONG 2.46238155826386349e-17)), (treal_of (LONG 4.63647609000806094e-1), treal_of (LONG 2.26987774529616871e-17)), (treal_of (LONG 5.58599315343562441e-1), -treal_of (LONG 5.45563054859162639e-18)),
+    (treal_of (LONG 6.43501108793284371e-1), treal_of (LONG 1.58347850514442862e-17)), (treal_of (LONG 7.18829999621624527e-1), -treal_of (LONG 2.14783884444569830e-17)), (treal_of (LONG 7.85398163397448279e-1), treal_of (LONG 3.06161699786838302e-17)));
+
+  # the reduction constants in parts with trailing zero bits, so that a small integer times a part is exact (MPFR, tests/math/tables.c):
+    ln 2 / 64 as 32 + 32 + 53 bits (|N| < 2^17 in exp), pi / 2 as 33 + 33 + 33 + 53 bits (|N| < 2^20 in the trigonometric functions) #
+  TREAL ln2_64_a = treal_of (LONG 1.08304246969055384e-2), ln2_64_b = -treal_of (LONG 6.56392980139140964e-13), ln2_64_c = treal_of (LONG 3.27214754573448824e-23);
+  TREAL pio2_a = treal_of (LONG 1.57079632673412561e0), pio2_b = treal_of (LONG 6.07710050630396598e-11), pio2_c = treal_of (LONG 2.02226624871116646e-21), pio2_d = treal_of (LONG 8.47842766036889957e-32);
+  Dd inv_ln10 = (treal_of (LONG 4.34294481903251817e-1), treal_of (LONG 1.09831965021676507e-17));
+  TREAL two52 = two_pow (52);
+  PROC rint = (TREAL t) TREAL: (t >= zero | (t + two52) - two52 | (t - two52) + two52);   # the nearest integer, |t| < 2^51 #
+
+  # the reciprocals the series need, in double-double, computed once (a division per term cost a third of a call) #
+  [] Dd inv_int = BEGIN [1 : 40] Dd r; FOR k TO 40 DO r[k] := dd_div (dd_of (one), dd_of (treal_of_int (k))) OD; r END;   # 1 / k #
+  [] Dd inv_fact = BEGIN [1 : 12] Dd r; Dd f := dd_of (one); FOR k TO 12 DO f := dd_div (f, dd_of (treal_of_int (k))); r[k] := f OD; r END;   # 1 / k! #
+  [] Dd inv_pair = BEGIN [1 : 28] Dd r; FOR k TO 28 DO r[k] := dd_div (dd_of (one), dd_of (treal_of_int (k * (k + 1)))) OD; r END;   # 1 / (k (k + 1)) #
+
+  # ---- the fast paths: double-double values with a relative error below 2^-96 (the bound of the rounding test) ---- #
+  PROC exp_dd = (TREAL x) Dd:   # |x| < 746 #
+    BEGIN TREAL nn = rint (x * (hi OF inv_ln2 * treal_of_int (64))); INT nnn = treal_entier (nn);
+          INT n = (nnn >= 0 | nnn OVER 64 | -((-nnn + 63) OVER 64)); INT j = nnn - 64 * n;   # N = 64 n + j, 0 <= j < 64 #
+          TREAL t1 = x - nn * ln2_64_a;   # exact (Sterbenz), as is nn times each of the first two parts #
+          Dd s := two_sum (t1, -nn * ln2_64_b); s := dd_add (s, dd_of (-nn * ln2_64_c));   # |s| <= ln 2 / 128 #
+          # exp (s) by its series to the tenth power: the eleventh is below 2^-108 (|s| <= 0.0055) #
+          Dd power := s, sum := dd_add (dd_of (one), s);
+          FOR k FROM 2 TO 10 DO power := dd_mul (power, s); sum := dd_add (sum, dd_mul (power, inv_fact[k])) OD;
+          Dd v = dd_mul (exp_table[j + 1], sum);
+          # times 2^n in two steps, so that the scale itself stays representable #
+          IF n >= 1023 THEN dd_scale (dd_scale (v, two_pow (n - 1)), two)
+          ELIF n <= -1022 THEN dd_scale (dd_scale (v, two_pow (n + 1)), half)
+          ELSE dd_scale (v, two_pow (n)) FI
+    END;
+  PROC exp_dd2 = (Dd a) Dd:   # exp of a double-double argument with |lo| small: exp (hi) (1 + lo + lo^2 / 2 + lo^3 / 6) #
+    BEGIN TREAL l = lo OF a; Dd f = dd_add (dd_of (one), dd_add (dd_of (l), dd_of (l * l * half + l * l * l / treal_of_int (6))));
+          dd_mul (exp_dd (hi OF a), f) END;
+  PROC ln1p_series = (Dd u) Dd:   # ln (1 + u) = 2 artanh (u / (2 + u)) #
+    BEGIN Dd z = dd_div (u, dd_add (dd_of (two), u)); Dd z2 = dd_mul (z, z);
+          Dd term := z, sum := z; INT k := 1; TREAL bound = fast_bound * half * ABS hi OF z;
+          WHILE term := dd_mul (term, z2); k +:= 2; Dd t = dd_mul (term, inv_int[k]); sum := dd_add (sum, t); ABS hi OF t > bound AND k < 39 DO SKIP OD;
+          dd_scale (sum, two)
+    END;
+  PROC ln_dd = (TREAL x) Dd:   # x > 0 finite #
+    IF x > treal_of (LONG 0.75) AND x < treal_of (LONG 1.5) THEN ln1p_series (dd_of (x - one))   # exact u: no cancellation #
+    ELSE INT e; TREAL m := frexp (x, e); INT j := treal_entier (rint ((m - one) * treal_of_int (64)));
+         IF j >= 64 THEN m := m * half; e +:= 1; j := 0 FI;   # m in [1, 2) stays, the breakpoint 2 is 1 of the next binade #
+         TREAL c = one + treal_of_int (j) / treal_of_int (64);
+         Dd u = dd_div (dd_of (m - c), dd_of (c));
+         dd_add (dd_add (dd_mul_d (ln2, treal_of_int (e)), ln_table[j + 1]), ln1p_series (u))
+    FI;
+  PROC sin_series = (Dd r) Dd:   # |r| <= pi / 4 + a little, to the 27th power #
+    BEGIN Dd r2 = dd_mul (r, r); Dd term := r, sum := r;
+          FOR k TO 13 DO term := dd_neg (dd_mul (dd_mul (term, r2), inv_pair[2 * k])); sum := dd_add (sum, term) OD;
+          sum
+    END;
+  PROC cos_series = (Dd r) Dd:
+    BEGIN Dd r2 = dd_mul (r, r); Dd term := dd_of (one), sum := dd_of (one);
+          FOR k TO 13 DO term := dd_neg (dd_mul (dd_mul (term, r2), inv_pair[2 * k - 1])); sum := dd_add (sum, term) OD;
+          sum
+    END;
+  MODE Reduced = STRUCT (Dd r, INT quadrant, BOOL exact_enough);   # x = N pi / 2 + r, |r| <= pi / 4; the flag is FALSE when r is too small for the fast path #
+  PROC reduce_trig = (TREAL x) Reduced:   # |x| < 2^20 pi / 2 #
+    BEGIN TREAL nn = rint (x * (two / hi OF pi_dd)); INT n = treal_entier (nn);
+          IF n = 0 THEN (dd_of (x), 0, TRUE)
+          ELSE TREAL t1 = x - nn * pio2_a;   # exact #
+               Dd r := two_sum (t1, -nn * pio2_b); r := dd_add (r, dd_of (-nn * pio2_c)); r := dd_add (r, dd_of (-nn * pio2_d));
+               INT q = n MOD 4;
+               (r, (q < 0 | q + 4 | q), ABS hi OF r >= two_pow (-36))
+          FI
+    END;
+  TREAL two60 = two_pow (60);
+  PROC atan_dd = (TREAL x) Dd:   # finite #
+    IF ABS x > two60 THEN Dd v = dd_sub (pio2, dd_of (one / ABS x)); (x < zero | dd_neg (v) | v)   # pi / 2 - 1 / x: the next term is below 2^-180 #
+    ELSE TREAL a = ABS x; BOOL big = a > one; Dd y = (big | dd_div (dd_of (one), dd_of (a)) | dd_of (a));   # y in [0, 1] #
+          INT j = treal_entier (rint (hi OF y * treal_of_int (8))); TREAL c = treal_of_int (j) / treal_of_int (8);
+          Dd t = dd_div (dd_sub (y, dd_of (c)), dd_add (dd_of (one), dd_mul_d (y, c)));   # |t| <= 1 / 16 or so #
+          Dd t2 = dd_mul (t, t); Dd term := t, sum := t;
+          FOR k TO 13 DO term := dd_neg (dd_mul (term, t2)); sum := dd_add (sum, dd_mul (term, inv_int[2 * k + 1])) OD;
+          Dd v := dd_add (atan_table[j + 1], sum);
+          IF big THEN v := dd_sub (pio2, v) FI;
+          (x < zero | dd_neg (v) | v)
+    FI;
+  PROC atan_dd2 = (Dd y) Dd:   # arctan of a double-double in [0, 1]: as above with the low word carried into t #
+    BEGIN INT j = treal_entier (rint (hi OF y * treal_of_int (8))); TREAL c = treal_of_int (j) / treal_of_int (8);
+          Dd t = dd_div (dd_sub (y, dd_of (c)), dd_add (dd_of (one), dd_mul_d (y, c)));
+          Dd t2 = dd_mul (t, t); Dd term := t, sum := t;
+          FOR k TO 13 DO term := dd_neg (dd_mul (term, t2)); sum := dd_add (sum, dd_mul (term, inv_int[2 * k + 1])) OD;
+          dd_add (atan_table[j + 1], sum)
+    END;
+  PROC atan_of_dd = (Dd y) Dd:   # arctan of any finite double-double #
+    BEGIN Dd a = (hi OF y < zero | dd_neg (y) | y);
+          Dd v = (hi OF a > two60 | dd_sub (pio2, dd_of (one / hi OF a)) |: hi OF a > one | dd_sub (pio2, atan_dd2 (dd_div (dd_of (one), a))) | atan_dd2 (a));
+          (hi OF y < zero | dd_neg (v) | v)
+    END;
+  PROC asin_dd = (TREAL x) Dd:   # |x| < 1 #
+    BEGIN TREAL a = ABS x;
+          Dd v = IF a <= half THEN atan_of_dd (dd_div (dd_of (a), dd_sqrt (dd_sub (dd_of (one), two_prod (a, a)))))
+                 ELSE dd_sub (pio2, dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_of (one - a), dd_of (one + a)))), two)) FI;
+          (x < zero | dd_neg (v) | v)
+    END;
+  PROC acos_dd = (TREAL x) Dd: dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_of (one - x), dd_of (one + x)))), two);   # |x| < 1 #
+
+  # ---- the slow path: fixed-point values (-1)^neg mant 2^exp over the naturals, 400 bits kept ---- #
+  MODE Fx = STRUCT (BOOL neg, Big mant, INT exp);
+  INT fx_bits = 400;
+  PROC big_mul = (Big a, b) Big:   # schoolbook over 15-bit limbs: every intermediate fits 32 bits #
+    BEGIN INT na = n OF a, nb = n OF b; [1 : na + nb] INT r; FOR i TO na + nb DO r[i] := 0 OD;
+          FOR i TO na DO
+            INT ai = (limb OF a)[i]; INT carry := 0;
+            FOR j TO nb DO INT t = r[i + j - 1] + ai * (limb OF b)[j] + carry; r[i + j - 1] := t MOD big_base; carry := t OVER big_base OD;
+            INT k := i + nb; WHILE carry > 0 DO INT t = r[k] + carry; r[k] := t MOD big_base; carry := t OVER big_base; k +:= 1 OD
+          OD;
+          INT nn := na + nb; WHILE nn > 1 AND r[nn] = 0 DO nn -:= 1 OD;
+          (nn, HEAP [1 : nn] INT := r[1 : nn])
+    END;
+  PROC fx_norm = (Fx a) Fx:
+    BEGIN INT nb = big_bits (mant OF a); (nb > fx_bits | (neg OF a, big_shift_right (mant OF a, nb - fx_bits), exp OF a + nb - fx_bits) | a) END;
+  Fx fx_zero = (FALSE, big_zero, 0);
+  PROC fx_is_zero = (Fx a) BOOL: big_is_zero (mant OF a);
+  PROC fx_of_int = (INT k) Fx: (k < 0, big_of_long (LENG ABS k), 0);
+  PROC fx_of_treal = (TREAL x) Fx:   # exact #
+    IF x = zero THEN fx_zero
+    ELSE INT e; TREAL m = frexp (ABS x, e); TREAL m26 = m * two_pow (26);
+         INT h = treal_entier (m26); INT l = treal_entier ((m26 - treal_of_int (h)) * two_pow (27));
+         (x < zero, big_add (big_shift_left (big_of_long (LENG h), 27), big_of_long (LENG l)), e - 53)
+    FI;
+  PROC fx_lead = (Fx a) INT: exp OF a + big_bits (mant OF a);   # the value lies in [2^(lead - 1), 2^lead) #
+  PROC fx_add = (Fx a, b) Fx:
+    IF fx_is_zero (a) THEN b ELIF fx_is_zero (b) THEN a
+    ELSE INT d = exp OF a - exp OF b;
+         Big ma = (d >= 0 | big_shift_left (mant OF a, d) | mant OF a), mb = (d >= 0 | mant OF b | big_shift_left (mant OF b, -d));
+         INT e = (d >= 0 | exp OF b | exp OF a);
+         IF neg OF a = neg OF b THEN fx_norm ((neg OF a, big_add (ma, mb), e))
+         ELSE INT c = big_compare (ma, mb);
+              (c = 0 | fx_zero |: c > 0 | fx_norm ((neg OF a, big_sub (ma, mb), e)) | fx_norm ((neg OF b, big_sub (mb, ma), e)))
+         FI
+    FI;
+  PROC fx_neg = (Fx a) Fx: (NOT neg OF a, mant OF a, exp OF a);
+  PROC fx_sub = (Fx a, b) Fx: fx_add (a, fx_neg (b));
+  PROC fx_mul = (Fx a, b) Fx: fx_norm ((neg OF a /= neg OF b, big_mul (mant OF a, mant OF b), exp OF a + exp OF b));
+  PROC fx_mul_small = (Fx a, INT m) Fx: fx_norm ((neg OF a /= (m < 0), big_mul_small (mant OF a, ABS m), exp OF a));   # |m| < 32768 #
+  PROC fx_div_small = (Fx a, INT d) Fx:   # a / d, 0 < d < 32768 #
+    BEGIN INT nb = big_bits (mant OF a); INT sh = (nb < fx_bits + 16 | fx_bits + 16 - nb | 0); INT rem;
+          fx_norm ((neg OF a, big_div_small (big_shift_left (mant OF a, sh), d, rem), exp OF a - sh)) END;
+  PROC fx_div = (Fx a, b) Fx:   # a / b, b nonzero #
+    IF fx_is_zero (a) THEN fx_zero
+    ELSE INT na = big_bits (mant OF a), nb = big_bits (mant OF b); INT sh = fx_bits + 16 + nb - na; INT s = (sh > 0 | sh | 0);
+         Big rem; Big q = big_divmod (big_shift_left (mant OF a, s), mant OF b, rem);
+         fx_norm ((neg OF a /= neg OF b, q, exp OF a - s - exp OF b))
+    FI;
+  PROC fx_shift = (Fx a, INT k) Fx: (neg OF a, mant OF a, exp OF a + k);
+  PROC fx_abs = (Fx a) Fx: (FALSE, mant OF a, exp OF a);
+  PROC fx_cmp_abs = (Fx a, b) INT:   # -1, 0, 1 for |a| against |b| #
+    IF fx_is_zero (a) THEN (fx_is_zero (b) | 0 | -1) ELIF fx_is_zero (b) THEN 1
+    ELSE INT la = fx_lead (a), lb = fx_lead (b);
+         IF la /= lb THEN (la < lb | -1 | 1)
+         ELSE INT d = exp OF a - exp OF b;
+              big_compare ((d >= 0 | big_shift_left (mant OF a, d) | mant OF a), (d >= 0 | mant OF b | big_shift_left (mant OF b, -d)))
+         FI
+    FI;
+  PROC fx_negligible = (Fx t, Fx against) BOOL: fx_is_zero (t) OR fx_lead (t) < fx_lead (against) - fx_bits - 8;   # below the precision kept #
+  PROC treal_of_big_small = (Big q) TREAL:   # q < 2^53: exact #
+    BEGIN TREAL r := zero; FOR i FROM n OF q BY -1 TO 1 DO r := r * treal_of_int (big_base) + treal_of_int ((limb OF q)[i]) OD; r END;
+  PROC treal_of_fx = (Fx a) TREAL:   # an estimate (the top 53 bits truncated), for choosing reductions #
+    IF fx_is_zero (a) THEN zero
+    ELSE INT nb = big_bits (mant OF a); INT sh = (nb > 53 | nb - 53 | 0);
+         TREAL m = treal_of_big_small (big_shift_right (mant OF a, sh)); TREAL v = ldexp (m, exp OF a + sh);
+         (neg OF a | -v | v)
+    FI;
+  PROC fx_sqrt = (Fx a) Fx:   # a > 0: Newton from the binary64 root, four steps #
+    BEGIN Fx x := fx_of_treal (treal_sqrt (treal_of_fx (a)));
+          FOR it TO 4 DO x := fx_shift (fx_add (x, fx_div (a, x)), -1) OD;
+          x
+    END;
+  # the correctly rounded value of a format: prec significant bits, emin the smallest normal exponent (the value in [2^emin, 2^(emin + 1))),
+    emax the largest; status 1 for overflow, 4 when the value rounds to zero #
+  PROC round_fx = (Fx v, INT prec, INT emin, INT emax, REF INT status) TREAL:
+    IF fx_is_zero (v) THEN status := 4; zero
+    ELSE INT nb = big_bits (mant OF v); INT lead = exp OF v + nb - 1;   # 2^lead <= |v| < 2^(lead + 1) #
+         INT p = (lead >= emin | prec | prec - (emin - lead));   # the bits a subnormal has #
+         INT shift = nb - p;
+         Big q := (shift > 0 | big_shift_right (mant OF v, shift) | big_shift_left (mant OF v, -shift)); INT e := exp OF v + shift;
+         IF shift > 0 THEN   # round half to even on the dropped bits #
+           BOOL round_bit = big_bit (mant OF v, shift - 1), sticky = big_any_below (mant OF v, shift - 1);
+           BOOL odd = (n OF q > 0 | ODD (limb OF q)[1] | FALSE);
+           IF round_bit AND (sticky OR odd) THEN q := big_add_small (q, 1) FI
+         FI;
+         IF big_is_zero (q) THEN status := 4; zero
+         ELSE INT qb = big_bits (q);
+              IF e + qb - 1 > emax THEN status := 1; (neg OF v | -one | one)   # the sign of the infinity #
+              ELSE status := 0; TREAL r = ldexp (treal_of_big_small (q), e); (neg OF v | -r | r) FI
+         FI
+    FI;
+
+  # ---- the constants of the slow path, computed once from series over the naturals ---- #
+  PROC artanh_recip_big = (INT q, INT bits) Big:   # artanh (1 / q) 2^bits: sum of 2^bits / ((2k + 1) q^(2k + 1)), q < 182 #
+    BEGIN INT rem; Big t := big_div_small (big_shift_left (big_of_long (LENG 1), bits + 8), q, rem); Big sum := t; INT k := 1;
+          WHILE t := big_div_small (big_div_small (t, q, rem), q, rem); NOT big_is_zero (t) DO sum := big_add (sum, big_div_small (t, 2 * k + 1, rem)); k +:= 1 OD;
+          big_shift_right (sum, 8)
+    END;
+  PROC atan_recip_big = (INT q, INT bits) Big:   # arctan (1 / q) 2^bits for q > 1: the alternating series, positive and negative parts apart #
+    BEGIN INT rem; Big t := big_div_small (big_shift_left (big_of_long (LENG 1), bits + 8), q, rem); Big pos := t, negs := big_zero; INT k := 1;
+          WHILE t := big_div_small (big_div_small (t, q, rem), q, rem); NOT big_is_zero (t) DO
+            Big term = big_div_small (t, 2 * k + 1, rem);
+            IF ODD k THEN negs := big_add (negs, term) ELSE pos := big_add (pos, term) FI;
+            k +:= 1
+          OD;
+          big_shift_right (big_sub (pos, negs), 8)
+    END;
+  INT pi_bits = 1400;
+  Big pi_big = BEGIN Big a = atan_recip_big (5, pi_bits), b = atan_recip_big (239, pi_bits);   # Machin: pi = 16 arctan (1 / 5) - 4 arctan (1 / 239) #
+                     big_sub (big_shift_left (a, 4), big_shift_left (b, 2)) END;
+  Fx pio2_fx = fx_norm ((FALSE, pi_big, -pi_bits - 1)), pi_fx = fx_norm ((FALSE, pi_big, -pi_bits));
+  Fx ln2_fx = fx_norm ((FALSE, big_shift_left (artanh_recip_big (3, fx_bits + 8), 1), -(fx_bits + 8)));   # ln 2 = 2 artanh (1 / 3) #
+  Fx ln10_fx = fx_add (fx_mul_small (ln2_fx, 3), fx_norm ((FALSE, big_shift_left (artanh_recip_big (9, fx_bits + 8), 1), -(fx_bits + 8))));   # ln 10 = 3 ln 2 + 2 artanh (1 / 9) #
+
+  # ---- the slow-path functions ---- #
+  PROC exp_fx = (Fx x) Fx:
+    BEGIN TREAL est = treal_of_fx (x) * hi OF inv_ln2; INT n = treal_entier (rint (est));
+          Fx r = fx_sub (x, fx_mul_small (ln2_fx, n));   # |r| <= 0.35 #
+          Fx term := fx_of_int (1), sum := fx_of_int (1); INT k := 1;
+          WHILE term := fx_div_small (fx_mul (term, r), k); NOT fx_negligible (term, sum) DO sum := fx_add (sum, term); k +:= 1 OD;
+          fx_shift (sum, n)
+    END;
+  PROC ln_fx = (Fx x) Fx:   # x > 0 #
+    BEGIN INT lead = fx_lead (x); Fx m := fx_shift (x, 1 - lead); INT e := lead - 1;   # m in [1, 2) #
+          IF fx_cmp_abs (m, fx_of_treal (treal_of_int (3) * half)) >= 0 THEN m := fx_shift (m, -1); e +:= 1 FI;   # m in [0.75, 1.5) #
+          Fx z = fx_div (fx_sub (m, fx_of_int (1)), fx_add (m, fx_of_int (1))); Fx z2 = fx_mul (z, z);   # |z| <= 0.2 #
+          Fx term := z, sum := z; INT k := 1;
+          WHILE term := fx_mul (term, z2); k +:= 2; NOT fx_negligible (term, sum) DO sum := fx_add (sum, fx_div_small (term, k)) OD;
+          fx_add (fx_shift (sum, 1), fx_mul_small (ln2_fx, e))
+    END;
+  MODE ReducedFx = STRUCT (Fx r, INT quadrant);
+  PROC reduce_trig_fx = (TREAL x) ReducedFx:   # x = q pi / 2 + r exactly enough: pi at 1400 bits #
+    BEGIN INT sh = pi_bits + 60;   # everything scaled by 2^sh: integers (x is not zero) #
+          Fx xf = fx_of_treal (ABS x);   # mant 2^exp #
+          Big xi = big_shift_left (mant OF xf, exp OF xf + sh);   # exp + sh >= 0 since |x| >= 2^-1074 and sh > 1074 #
+          Big pio2_i = big_shift_left (pi_big, sh - pi_bits - 1);   # pi / 2 times 2^sh #
+          Big rem; Big q = big_divmod (xi, pio2_i, rem);
+          Fx r := fx_norm ((FALSE, rem, -sh)); INT quad := SHORTEN big_low_long (q, 2);
+          IF fx_cmp_abs (r, fx_shift (pio2_fx, -1)) > 0 THEN r := fx_sub (r, pio2_fx); quad := (quad + 1) MOD 4 FI;   # r in (-pi / 4, pi / 4] #
+          IF x < zero THEN r := fx_neg (r); quad := (4 - quad) MOD 4 FI;
+          (r, quad)
+    END;
+  PROC sin_fx = (Fx r) Fx:
+    BEGIN Fx r2 = fx_mul (r, r); Fx term := r, sum := r; INT k := 1;
+          WHILE term := fx_neg (fx_div_small (fx_div_small (fx_mul (term, r2), 2 * k), 2 * k + 1)); NOT fx_negligible (term, sum) DO sum := fx_add (sum, term); k +:= 1 OD;
+          sum
+    END;
+  PROC cos_fx = (Fx r) Fx:
+    BEGIN Fx r2 = fx_mul (r, r); Fx term := fx_of_int (1), sum := fx_of_int (1); INT k := 1;
+          WHILE term := fx_neg (fx_div_small (fx_div_small (fx_mul (term, r2), 2 * k - 1), 2 * k)); NOT fx_negligible (term, sum) DO sum := fx_add (sum, term); k +:= 1 OD;
+          sum
+    END;
+  PROC sin_at = (ReducedFx rq) Fx: CASE quadrant OF rq + 1 IN sin_fx (r OF rq), cos_fx (r OF rq), fx_neg (sin_fx (r OF rq)), fx_neg (cos_fx (r OF rq)) ESAC;
+  PROC cos_at = (ReducedFx rq) Fx: CASE quadrant OF rq + 1 IN cos_fx (r OF rq), fx_neg (sin_fx (r OF rq)), fx_neg (cos_fx (r OF rq)), sin_fx (r OF rq) ESAC;
+  PROC atan_fx = (Fx x) Fx:   # any finite #
+    IF fx_is_zero (x) THEN x
+    ELSE BOOL neg = neg OF x; Fx a := fx_abs (x); BOOL big = fx_cmp_abs (a, fx_of_int (1)) > 0;
+         IF big THEN a := fx_div (fx_of_int (1), a) FI;
+         FOR h TO 3 DO a := fx_div (a, fx_add (fx_of_int (1), fx_sqrt (fx_add (fx_of_int (1), fx_mul (a, a))))) OD;   # three halvings: |a| < 0.14 #
+         Fx a2 = fx_mul (a, a); Fx term := a, sum := a; INT k := 1;
+         WHILE term := fx_neg (fx_mul (term, a2)); k +:= 2; NOT fx_negligible (term, sum) DO sum := fx_add (sum, fx_div_small (term, k)) OD;
+         Fx v := fx_shift (sum, 3);
+         IF big THEN v := fx_sub (pio2_fx, v) FI;
+         (neg | fx_neg (v) | v)
+    FI;
+  PROC asin_fx = (Fx x) Fx: atan_fx (fx_div (x, fx_sqrt (fx_sub (fx_of_int (1), fx_mul (x, x)))));   # |x| < 1 #
+  PROC acos_fx = (Fx x) Fx: fx_shift (atan_fx (fx_sqrt (fx_div (fx_sub (fx_of_int (1), x), fx_add (fx_of_int (1), x)))), 1);   # |x| < 1 #
+
+  # ---- the public functions: the status is 0 for a finite result, 1 overflow (the value is the sign of the infinity), 2 invalid, 3 division by
+         zero (the sign of the infinity), 4 the result rounds to zero (the value is the signed zero) ---- #
+  PUB INT realmath_prec_64 = 53, realmath_emin_64 = -1022, realmath_emax_64 = 1023, realmath_prec_32 = 24, realmath_emin_32 = -126, realmath_emax_32 = 127;
+  BOOL slow_always := FALSE;   # tests: every result through the slow path #
+  PUB PROC realmath_force_slow = (BOOL on) VOID: slow_always := on;
+  PROC decided = (Dd v, INT prec, REF TREAL result) BOOL: NOT slow_always AND (prec = 53 | decided_64 (v, result) | decided_32 (v, result));
+  PROC emax_of = (INT prec) INT: (prec = 53 | realmath_emax_64 | realmath_emax_32);
+  PROC emin_of = (INT prec) INT: (prec = 53 | realmath_emin_64 | realmath_emin_32);
+  PROC rounded = (Fx v, INT prec, REF INT status) TREAL: round_fx (v, prec, emin_of (prec), emax_of (prec), status);
+  # a result known to be the argument x itself to within far less than a binary64 ulp (sin x, tan x, arcsin x, arctan x for tiny x): x in
+    binary64; for binary32 the general path runs, since x may lie on a binary32 rounding boundary #
+  PROC tiny_argument = (TREAL x, INT prec) BOOL: prec = 53 AND ABS x < two_pow (-26);
+  # a constant result: its double-double decides, else its fixed-point value #
+  PROC constant = (Dd c, Fx cf, INT prec, REF INT status) TREAL: BEGIN TREAL r; (decided (c, prec, r) | r | rounded (cf, prec, status)) END;
+  Fx pio4_fx = fx_shift (pio2_fx, -1), pi3o4_fx = fx_mul_small (pio4_fx, 3); Dd pio4 = dd_scale (pio2, half), pi3o4 = dd_scale (dd_mul_d (pio2, treal_of_int (3)), half);
+  PROC is_nan = (TREAL x) BOOL: x /= x;
+  PROC is_inf = (TREAL x) BOOL: ABS x > huge;
+  # beyond these the result certainly overflows or rounds to zero; between them and the true boundaries the slow path's rounding decides #
+  TREAL exp_over_64 = treal_of (LONG 709.8), exp_under_64 = -treal_of (LONG 745.2), exp_over_32 = treal_of (LONG 88.8), exp_under_32 = -treal_of (LONG 104.0);
+
+  PUB PROC exp_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF x > (prec = 53 | exp_over_64 | exp_over_32) THEN status := 1; one
+    ELIF x < (prec = 53 | exp_under_64 | exp_under_32) THEN status := 4; zero
+    ELSE status := 0; TREAL r;
+         IF x = zero THEN one
+         ELIF decided (exp_dd (x), prec, r) THEN r
+         ELSE rounded (exp_fx (fx_of_treal (x)), prec, status) FI
+    FI;
+  PUB PROC ln_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF x < zero THEN status := 2; zero
+    ELIF x = zero THEN status := 3; -one
+    ELIF is_inf (x) THEN status := 1; one
+    ELIF x = one THEN status := 0; zero
+    ELSE status := 0; TREAL r; (decided (ln_dd (x), prec, r) | r | rounded (ln_fx (fx_of_treal (x)), prec, status))
+    FI;
+  PUB PROC log_fmt = (TREAL x, INT prec, REF INT status) TREAL:   # base 10 #
+    IF is_nan (x) THEN status := 2; x
+    ELIF x < zero THEN status := 2; zero
+    ELIF x = zero THEN status := 3; -one
+    ELIF is_inf (x) THEN status := 1; one
+    ELIF x = one THEN status := 0; zero
+    ELSE status := 0; TREAL r;
+         (decided (dd_mul (ln_dd (x), inv_ln10), prec, r) | r | rounded (fx_div (ln_fx (fx_of_treal (x)), ln10_fx), prec, status))
+    FI;
+  TREAL trig_fast_limit = ldexp (one, 20) * hi OF pio2;   # the Cody-Waite reduction holds below it #
+  PUB PROC sin_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF is_inf (x) THEN status := 2; zero
+    ELSE status := 0;
+         IF x = zero OR tiny_argument (x, prec) THEN x   # sin x rounds to x #
+         ELSE TREAL r; BOOL done := FALSE;
+              IF ABS x < trig_fast_limit THEN
+                Reduced rd = reduce_trig (x);
+                IF exact_enough OF rd THEN
+                  Dd v = CASE quadrant OF rd + 1 IN sin_series (r OF rd), cos_series (r OF rd), dd_neg (sin_series (r OF rd)), dd_neg (cos_series (r OF rd)) ESAC;
+                  done := decided (v, prec, r)
+                FI
+              FI;
+              (done | r | rounded (sin_at (reduce_trig_fx (x)), prec, status))
+         FI
+    FI;
+  PUB PROC cos_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF is_inf (x) THEN status := 2; zero
+    ELSE status := 0;
+         IF prec = 53 AND ABS x < two_pow (-27) THEN one   # cos x rounds to 1 #
+         ELSE TREAL r; BOOL done := FALSE;
+              IF ABS x < trig_fast_limit THEN
+                Reduced rd = reduce_trig (x);
+                IF exact_enough OF rd THEN
+                  Dd v = CASE quadrant OF rd + 1 IN cos_series (r OF rd), dd_neg (sin_series (r OF rd)), dd_neg (cos_series (r OF rd)), sin_series (r OF rd) ESAC;
+                  done := decided (v, prec, r)
+                FI
+              FI;
+              (done | r | rounded (cos_at (reduce_trig_fx (x)), prec, status))
+         FI
+    FI;
+  PUB PROC tan_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF is_inf (x) THEN status := 2; zero
+    ELSE status := 0;
+         IF x = zero OR tiny_argument (x, prec) THEN x
+         ELSE TREAL r; BOOL done := FALSE;
+              IF ABS x < trig_fast_limit THEN
+                Reduced rd = reduce_trig (x);
+                IF exact_enough OF rd THEN
+                  Dd s = sin_series (r OF rd), c = cos_series (r OF rd);
+                  Dd v = (ODD quadrant OF rd | dd_neg (dd_div (c, s)) | dd_div (s, c));
+                  done := decided (v, prec, r)
+                FI
+              FI;
+              IF done THEN r ELSE ReducedFx rq = reduce_trig_fx (x); rounded (fx_div (sin_at (rq), cos_at (rq)), prec, status) FI
+         FI
+    FI;
+  PUB PROC arctan_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELSE status := 0;
+         IF is_inf (x) THEN TREAL v = constant (pio2, pio2_fx, prec, status); (x < zero | -v | v)
+         ELIF x = zero OR tiny_argument (x, prec) THEN x
+         ELSE TREAL r; (decided (atan_dd (x), prec, r) | r | rounded (atan_fx (fx_of_treal (x)), prec, status)) FI
+    FI;
+  PUB PROC arcsin_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF ABS x > one THEN status := 2; zero
+    ELSE status := 0;
+         IF ABS x = one THEN TREAL v = constant (pio2, pio2_fx, prec, status); (x < zero | -v | v)
+         ELIF x = zero OR tiny_argument (x, prec) THEN x
+         ELSE TREAL r; (decided (asin_dd (x), prec, r) | r | rounded (asin_fx (fx_of_treal (x)), prec, status)) FI
+    FI;
+  PUB PROC arccos_fmt = (TREAL x, INT prec, REF INT status) TREAL:
+    IF is_nan (x) THEN status := 2; x
+    ELIF ABS x > one THEN status := 2; zero
+    ELSE status := 0;
+         IF x = one THEN zero
+         ELIF x = -one THEN constant (pi_dd, pi_fx, prec, status)
+         ELSE TREAL r; (decided (acos_dd (x), prec, r) | r | rounded (acos_fx (fx_of_treal (x)), prec, status)) FI
+    FI;
+  PUB PROC arctan2_fmt = (TREAL y, x, INT prec, REF INT status) TREAL:   # the quadrant-aware arctan of y / x, IEEE 754's special cases #
+    IF is_nan (x) OR is_nan (y) THEN status := 2; x + y
+    ELSE status := 0;
+         BOOL yneg = y < zero OR (y = zero AND one / (y + one) < zero);   # (the sign of a zero is not observable here: y = 0 counts as +0 unless y < 0) #
+         IF y = zero THEN (x < zero | constant (pi_dd, pi_fx, prec, status) | zero)   # y = 0: 0 for x >= 0, pi for x < 0 #
+         ELIF x = zero THEN TREAL v = constant (pio2, pio2_fx, prec, status); (y < zero | -v | v)
+         ELIF is_inf (y) THEN
+           TREAL w = (is_inf (x) | (x < zero | constant (pi3o4, pi3o4_fx, prec, status) | constant (pio4, pio4_fx, prec, status)) | constant (pio2, pio2_fx, prec, status));
+           (y < zero | -w | w)
+         ELIF is_inf (x) THEN (x < zero | TREAL v = constant (pi_dd, pi_fx, prec, status); (y < zero | -v | v) | (y < zero | -zero | zero))
+         ELSE TREAL r; BOOL done;
+              # atan (y / x) with the ratio kept at most 1 in magnitude, the operands scaled by one power of two into the
+                range of the exact products (the ratio is unchanged) #
+              INT e; frexp ((ABS x > ABS y | ABS x | ABS y), e); TREAL ax = ldexp (ABS x, -e), ay = ldexp (ABS y, -e);
+              Dd v := IF ay <= ax THEN atan_of_dd (dd_div (dd_of (ay), dd_of (ax)))
+                      ELSE dd_sub (pio2, atan_of_dd (dd_div (dd_of (ax), dd_of (ay)))) FI;
+              IF x < zero THEN v := dd_sub (pi_dd, v) FI;
+              IF y < zero THEN v := dd_neg (v) FI;
+              done := decided (v, prec, r);
+              IF done THEN r
+              ELSE Fx a := atan_fx (fx_div (fx_of_treal (ABS y), fx_of_treal (ABS x)));
+                   IF x < zero THEN a := fx_sub (pi_fx, a) FI;
+                   IF y < zero THEN a := fx_neg (a) FI;
+                   rounded (a, prec, status)
+              FI
+         FI
+    FI;
+  PROC is_integer = (TREAL y) BOOL: ABS y >= two52 OR rint (y) = y;
+  PROC is_odd_integer = (TREAL y) BOOL: is_integer (y) AND ABS y < two52 * two AND NOT is_integer (y * half);
+  PUB PROC pow_fmt = (TREAL x, y, INT prec, REF INT status) TREAL:   # x to the power y, IEEE 754 pow's special cases #
+    IF x = one OR y = zero THEN status := 0; one
+    ELIF is_nan (x) OR is_nan (y) THEN status := 2; x + y
+    ELIF is_inf (y) THEN status := 0;
+         IF ABS x = one THEN one
+         ELIF (ABS x < one) = (y > zero) THEN status := 4; zero
+         ELSE status := 1; one FI
+    ELIF is_inf (x) THEN
+         IF y > zero THEN status := 1; (x < zero AND is_odd_integer (y) | -one | one)
+         ELSE status := 4; (x < zero AND is_odd_integer (y) | -zero | zero) FI
+    ELIF x = zero THEN
+         IF y < zero THEN status := 3; (is_odd_integer (y) AND one / (x + one) < zero | -one | one)
+         ELSE status := 4; zero FI
+    ELIF x < zero AND NOT is_integer (y) THEN status := 2; zero
+    ELSE status := 0; BOOL negate = x < zero AND is_odd_integer (y); TREAL a = ABS x;
+         TREAL r;
+         IF ABS y > two_pow (62) THEN   # |y ln x| >= 2^9 for every x other than 1: overflow or underflow by the signs alone #
+           IF (a > one) = (y > zero) THEN status := 1; (negate | -one | one) ELSE status := 4; (negate | -zero | zero) FI
+         ELSE
+         Dd l = dd_mul_d (ln_dd (a), y);   # y ln |x| #
+         IF hi OF l > (prec = 53 | exp_over_64 | exp_over_32) + one THEN status := 1; (negate | -one | one)
+         ELIF hi OF l < (prec = 53 | exp_under_64 | exp_under_32) - one THEN status := 4; (negate | -zero | zero)
+         ELSE TREAL v = IF decided (exp_dd2 (l), prec, r) THEN r
+                        ELSE rounded (exp_fx (fx_mul (ln_fx (fx_of_treal (a)), fx_of_treal (y))), prec, status) FI;
+              (negate | -v | v)
+         FI
+         FI
+    FI;
+
+  # the IEEE 754 value a status stands for: the infinity of the value's sign, a NaN, or the (signed) zero the value already is #
+  PUB TREAL realmath_infinity = huge * two, realmath_nan = huge * two - huge * two;
+  PUB PROC realmath_outcome = (TREAL v, INT status) TREAL:
+    (status = 0 OR status = 4 | v |: status = 2 | realmath_nan |: v < zero | -realmath_infinity | realmath_infinity);
+
+  # the binary64 and binary32 forms, as the engines' holes call them #
+  PUB PROC exp_64 = (TREAL x, REF INT status) TREAL: exp_fmt (x, 53, status);
+  PUB PROC exp_32 = (TREAL x, REF INT status) TREAL: exp_fmt (x, 24, status);
+  PUB PROC ln_64 = (TREAL x, REF INT status) TREAL: ln_fmt (x, 53, status);
+  PUB PROC ln_32 = (TREAL x, REF INT status) TREAL: ln_fmt (x, 24, status);
+  PUB PROC log_64 = (TREAL x, REF INT status) TREAL: log_fmt (x, 53, status);
+  PUB PROC log_32 = (TREAL x, REF INT status) TREAL: log_fmt (x, 24, status);
+  PUB PROC sin_64 = (TREAL x, REF INT status) TREAL: sin_fmt (x, 53, status);
+  PUB PROC sin_32 = (TREAL x, REF INT status) TREAL: sin_fmt (x, 24, status);
+  PUB PROC cos_64 = (TREAL x, REF INT status) TREAL: cos_fmt (x, 53, status);
+  PUB PROC cos_32 = (TREAL x, REF INT status) TREAL: cos_fmt (x, 24, status);
+  PUB PROC tan_64 = (TREAL x, REF INT status) TREAL: tan_fmt (x, 53, status);
+  PUB PROC tan_32 = (TREAL x, REF INT status) TREAL: tan_fmt (x, 24, status);
+  PUB PROC arcsin_64 = (TREAL x, REF INT status) TREAL: arcsin_fmt (x, 53, status);
+  PUB PROC arcsin_32 = (TREAL x, REF INT status) TREAL: arcsin_fmt (x, 24, status);
+  PUB PROC arccos_64 = (TREAL x, REF INT status) TREAL: arccos_fmt (x, 53, status);
+  PUB PROC arccos_32 = (TREAL x, REF INT status) TREAL: arccos_fmt (x, 24, status);
+  PUB PROC arctan_64 = (TREAL x, REF INT status) TREAL: arctan_fmt (x, 53, status);
+  PUB PROC arctan_32 = (TREAL x, REF INT status) TREAL: arctan_fmt (x, 24, status);
+  PUB PROC arctan2_64 = (TREAL y, x, REF INT status) TREAL: arctan2_fmt (y, x, 53, status);
+  PUB PROC arctan2_32 = (TREAL y, x, REF INT status) TREAL: arctan2_fmt (y, x, 24, status);
+  PUB PROC pow_64 = (TREAL x, y, REF INT status) TREAL: pow_fmt (x, y, 53, status);
+  PUB PROC pow_32 = (TREAL x, y, REF INT status) TREAL: pow_fmt (x, y, 24, status);
+
+  SKIP
+FED

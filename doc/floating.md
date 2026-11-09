@@ -21,13 +21,22 @@ native backend emits scalar SSE2 and x87 instructions in source order. Neither r
 
 ## Elementary functions
 
-One implementation per function and format: `sqrt`/`sqrtl` of the C library (correctly rounded, as IEEE
-754 requires) and the C library's `exp`, `log`, `log10`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
-`atan2`, `pow` with their `l` forms for the x87 format. The reference engine (stage 1, compiled by PA/68)
-calls the same functions through the runtime holes; the stage-0 engine compiled by ga68 computes the
-`LONG` formats in its host's binary64 and is not the reference for them (manifest §12). Correctly rounded
-implementations of our own belong to the decoupling work (WP L) and would replace the library's as "the
-one implementation" in a documented version step.
+One implementation per function and format, in PA/68: the module `REALMATH` (`rt/core/realmath.a68`, WP L2, D51)
+computes `exp`, `ln`, `log`, `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, the argument of a complex number and
+the real power correctly rounded in binary64 and binary32, by Ziv's strategy: a fast path in double-double arithmetic
+(two binary64 words, Dekker's exact products, no fused multiply-add; relative error below 2^-96 after the argument
+reduction), the rounding test against the target format's rounding boundaries, and, when the test cannot decide, a
+slow path in 400-bit fixed-point arithmetic over the naturals of `BIGNUM` (exact reduction with a 1400-bit pi, Taylor
+and artanh series) that is correct for every argument. The module is compiled into the runtime core for the C and the
+native backend (`pa68rt_real...`, reached through `pa_rm_...` of `rt/c/pa68rt.h`) and interpreted by the reference
+engine, so the three engines run one text; the module never makes an infinity or a NaN itself but reports what IEEE 754
+would have signalled, and each engine's result check applies the program's real exception policy (D37). The FP8 and
+FP4 formats take the binary64 result rounded to their format; the x87 format (`LONG REAL`) still takes the C library's
+`expl`, `sinl` and the others, and the stage-0 engine compiled by ga68 computes the `LONG` formats in its host's
+binary64 and is not the reference for them (manifest §12). `sqrt` and `sqrtl` are the hardware's, correctly rounded as
+IEEE 754 requires. The module is validated against MPFR (`tests/math/oracle.c`, `tests/tools/math-check.py`, `make
+check-math`: random, special and boundary arguments, the fast and the slow path, both formats, on the interpreter and
+the native engine) and its tables were computed with MPFR at 300 bits (`tests/math/tables.c`).
 
 ## Conversions
 

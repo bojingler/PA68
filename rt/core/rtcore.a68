@@ -7,8 +7,22 @@ COMMENT RTCORE - the runtime core of PA/68 programs compiled by the C backend: t
   none uses the operation it implements (string plus is built by index loops). COMMENT
 
 MODULE RTCORE =
-ACCESS PLATFORM, NUMTEXT
+ACCESS PLATFORM, NUMTEXT, REALMATH
 DEF
+
+  # ---- the elementary functions (REALMATH, WP L2): correctly rounded; the status tells the caller what IEEE 754 would have signalled
+         (0 finite, 1 overflow with the value's sign, 2 invalid, 3 division by zero with the value's sign, 4 a zero result) ---- #
+  PUB PROC real_exp = (REAL x, REF INT status) REAL: exp_64 (x, status), real_exp32 = (REAL x, REF INT status) REAL: exp_32 (x, status),
+           real_ln = (REAL x, REF INT status) REAL: ln_64 (x, status), real_ln32 = (REAL x, REF INT status) REAL: ln_32 (x, status),
+           real_log = (REAL x, REF INT status) REAL: log_64 (x, status), real_log32 = (REAL x, REF INT status) REAL: log_32 (x, status),
+           real_sin = (REAL x, REF INT status) REAL: sin_64 (x, status), real_sin32 = (REAL x, REF INT status) REAL: sin_32 (x, status),
+           real_cos = (REAL x, REF INT status) REAL: cos_64 (x, status), real_cos32 = (REAL x, REF INT status) REAL: cos_32 (x, status),
+           real_tan = (REAL x, REF INT status) REAL: tan_64 (x, status), real_tan32 = (REAL x, REF INT status) REAL: tan_32 (x, status),
+           real_arcsin = (REAL x, REF INT status) REAL: arcsin_64 (x, status), real_arcsin32 = (REAL x, REF INT status) REAL: arcsin_32 (x, status),
+           real_arccos = (REAL x, REF INT status) REAL: arccos_64 (x, status), real_arccos32 = (REAL x, REF INT status) REAL: arccos_32 (x, status),
+           real_arctan = (REAL x, REF INT status) REAL: arctan_64 (x, status), real_arctan32 = (REAL x, REF INT status) REAL: arctan_32 (x, status),
+           real_arctan2 = (REAL y, x, REF INT status) REAL: arctan2_64 (y, x, status), real_arctan232 = (REAL y, x, REF INT status) REAL: arctan2_32 (y, x, status),
+           real_pow = (REAL x, y, REF INT status) REAL: pow_64 (x, y, status), real_pow32 = (REAL x, y, REF INT status) REAL: pow_32 (x, y, status);
 
   # ---- strings ---- #
   PUB PROC string_compare = ([] CHAR a, [] CHAR b) INT:   # -1, 0, 1: lexicographic on code points #

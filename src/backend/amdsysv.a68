@@ -2346,7 +2346,7 @@ DEF
               BEGIN
                 IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
               END,
-              BEGIN IF lreal THEN helper ("powl", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pow"); store_real_result FI END,
+              BEGIN IF lreal THEN helper ("powl", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pa_x_rm_pow" + (size = 4 | "f" | "")); store_real_result FI END,
               BEGIN real_cmp ("e") END,
               BEGIN real_cmp ("ne") END,
               BEGIN real_cmp ("b") END,
@@ -2392,7 +2392,9 @@ DEF
                 BOOL checked = name = "sqrt" OR name = "ln" OR name = "log";   { the runtime's checked forms take the node }
                 STRING fn = (name = "arcsin" | "asin" |: name = "arccos" | "acos" |: name = "arctan" | "atan" |: name = "log" | "log10" | name);
                 IF lreal THEN helper ((checked | "pa_x_l" + fn | fn + "l"), checked); checked_lreal_dst
-                ELSE load_real (a1, "%xmm0"); IF checked THEN line ("        movq $" + w (node) + ", %rdi") FI; line ("        call " + (checked | "pa_x_" | "") + fn); store_real_result FI
+                ELSE { binary64 and binary32: REALMATH through the runtime (pa_rm_..., L2), sqrt the hardware's; the f forms take and yield doubles }
+                     STRING sym = (name = "sqrt" | "pa_x_sqrt" |: checked | "pa_x_" + fn + (size = 4 | "f" | "") | "pa_x_rm_" + fn + (size = 4 | "f" | ""));
+                     load_real (a1, "%xmm0"); IF checked THEN line ("        movq $" + w (node) + ", %rdi") FI; line ("        call " + sym); store_real_result FI
               END,
               { booleans and characters }
               BEGIN
@@ -2543,7 +2545,7 @@ DEF
                     STRING nonzero = const_label, done = const_label;
                     line ("        xorpd %xmm4, %xmm4"); line ("        ucomisd %xmm4, %xmm0"); line ("        jne " + nonzero); line ("        jp " + nonzero);
                     line ("        ucomisd %xmm4, %xmm1"); line ("        jne " + nonzero); line ("        jp " + nonzero); line ("        jmp " + done);
-                    line (nonzero + ":"); line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_arctan2"); line ("        movapd %xmm0, %xmm4");
+                    line (nonzero + ":"); line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); line ("        movapd %xmm0, %xmm4");
                     line (done + ":"); line ("        movapd %xmm4, %xmm0"); store_real_result
                   ELSE { compl pow: re, im, the integral exponent and the result's address (binary64 parts) }
                     load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_cpow"); line ("        movsd 0" + t1 + ", %xmm0"); line ("        movsd 8" + t1 + ", %xmm1"); store_c

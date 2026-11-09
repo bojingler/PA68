@@ -5,7 +5,7 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
   controllable scheduler.  Stage 0 runs one worker: deterministic bodies run inline in index
   order, futures run when first awaited, PAR constituents are interleaved at blocking points. COMMENT
 MODULE INTERP =
-ACCESS SYSIO, PLATFORM, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES
+ACCESS SYSIO, PLATFORM, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES, REALMATH
 DEF
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
@@ -1709,16 +1709,19 @@ DEF
     PROC r_sub = (BOOL long, LONG REAL x, y) LONG REAL: (long | x - y | long_of_treal (treal_of (x) - treal_of (y)));
     PROC r_mul = (BOOL long, LONG REAL x, y) LONG REAL: (long | x * y | long_of_treal (treal_of (x) * treal_of (y)));
     PROC r_div = (BOOL long, LONG REAL x, y) LONG REAL: (long | x / y | long_of_treal (treal_of (x) / treal_of (y)));
-    PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL: (long | long_pow (x, y) | long_of_treal (treal_pow (treal_of (x), treal_of (y))));
+    PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL:
+      (long | long_pow (x, y) | BEGIN INT st := 0; TREAL r = pow_64 (treal_of (x), treal_of (y), st); long_of_treal (realmath_outcome (r, st)) END);
     PROC r_fun = (BOOL long, STRING f, LONG REAL x) LONG REAL:
       IF long THEN
         (f = "sqrt" | long_sqrt (x) |: f = "exp" | long_exp (x) |: f = "ln" | long_ln (x) |: f = "log" | long_log10 (x) |: f = "cos" | long_cos (x) |: f = "sin" | long_sin (x)
          |: f = "tan" | long_tan (x) |: f = "arccos" | long_arccos (x) |: f = "arcsin" | long_arcsin (x) | long_arctan (x))
-      ELSE TREAL v = treal_of (x);
-           long_of_treal ((f = "sqrt" | treal_sqrt (v) |: f = "exp" | treal_exp (v) |: f = "ln" | treal_ln (v) |: f = "log" | treal_log10 (v) |: f = "cos" | treal_cos (v) |: f = "sin" | treal_sin (v)
-                           |: f = "tan" | treal_tan (v) |: f = "arccos" | treal_arccos (v) |: f = "arcsin" | treal_arcsin (v) | treal_arctan (v)))
+      ELSE TREAL v = treal_of (x); INT st := 0;   # binary64: the one implementation (REALMATH, WP L2); the result check below applies the policy #
+           TREAL r = (f = "sqrt" | treal_sqrt (v) |: f = "exp" | exp_64 (v, st) |: f = "ln" | ln_64 (v, st) |: f = "log" | log_64 (v, st) |: f = "cos" | cos_64 (v, st)
+                      |: f = "sin" | sin_64 (v, st) |: f = "tan" | tan_64 (v, st) |: f = "arccos" | arccos_64 (v, st) |: f = "arcsin" | arcsin_64 (v, st) | arctan_64 (v, st));
+           long_of_treal (realmath_outcome (r, st))
       FI;
-    PROC arctan2 = (BOOL long, LONG REAL y, LONG REAL x) LONG REAL: (long | long_arctan2 (y, x) | long_of_treal (treal_arctan2 (treal_of (y), treal_of (x))));
+    PROC arctan2 = (BOOL long, LONG REAL y, LONG REAL x) LONG REAL:
+      (long | long_arctan2 (y, x) | BEGIN INT st := 0; TREAL r = arctan2_64 (treal_of (y), treal_of (x), st); long_of_treal (realmath_outcome (r, st)) END);
     LONG REAL random_state := LONG 0.5;
     PROC next_random = LONG REAL: BEGIN random_state := (random_state * LONG 9821.0 + LONG 0.211327); random_state := random_state - ENTIER random_state; random_state END;
 

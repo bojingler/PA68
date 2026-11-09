@@ -83,9 +83,34 @@ pa_bits pa_x_shl(pa_bits b, pa_int n) { return pa_shl(b, n); }
 pa_bits pa_x_shr(pa_bits b, pa_int n) { return pa_shr(b, n); }
 pa_bool pa_x_elem(pa_int i, pa_bits b) { return pa_elem(i, b); }
 pa_bits pa_x_bit(pa_int i) { return pa_bit(i); }
+pa_real pa_x_rm_outcome(pa_real v, pa_int st) { return pa_rm_outcome(v, st); }
+pa_real pa_x_rm_exp(pa_real x) { return pa_rm_exp(x); }
+pa_real pa_x_rm_expf(pa_real x) { return pa_rm_expf(x); }
+pa_real pa_x_rm_ln(pa_real x) { return pa_rm_ln(x); }
+pa_real pa_x_rm_lnf(pa_real x) { return pa_rm_lnf(x); }
+pa_real pa_x_rm_log10(pa_real x) { return pa_rm_log10(x); }
+pa_real pa_x_rm_log10f(pa_real x) { return pa_rm_log10f(x); }
+pa_real pa_x_rm_sin(pa_real x) { return pa_rm_sin(x); }
+pa_real pa_x_rm_sinf(pa_real x) { return pa_rm_sinf(x); }
+pa_real pa_x_rm_cos(pa_real x) { return pa_rm_cos(x); }
+pa_real pa_x_rm_cosf(pa_real x) { return pa_rm_cosf(x); }
+pa_real pa_x_rm_tan(pa_real x) { return pa_rm_tan(x); }
+pa_real pa_x_rm_tanf(pa_real x) { return pa_rm_tanf(x); }
+pa_real pa_x_rm_asin(pa_real x) { return pa_rm_asin(x); }
+pa_real pa_x_rm_asinf(pa_real x) { return pa_rm_asinf(x); }
+pa_real pa_x_rm_acos(pa_real x) { return pa_rm_acos(x); }
+pa_real pa_x_rm_acosf(pa_real x) { return pa_rm_acosf(x); }
+pa_real pa_x_rm_atan(pa_real x) { return pa_rm_atan(x); }
+pa_real pa_x_rm_atanf(pa_real x) { return pa_rm_atanf(x); }
+pa_real pa_x_rm_arctan2(pa_real x, pa_real y) { return pa_rm_arctan2(x, y); }
+pa_real pa_x_rm_arctan2f(pa_real x, pa_real y) { return pa_rm_arctan2f(x, y); }
+pa_real pa_x_rm_pow(pa_real x, pa_real y) { return pa_rm_pow(x, y); }
+pa_real pa_x_rm_powf(pa_real x, pa_real y) { return pa_rm_powf(x, y); }
 pa_real pa_x_sqrt(pa_real x, int64_t node) { return pa_sqrt(x, node); }
 pa_real pa_x_ln(pa_real x, int64_t node) { return pa_ln(x, node); }
 pa_real pa_x_log10(pa_real x, int64_t node) { return pa_log10(x, node); }
+pa_real pa_x_lnf(pa_real x, int64_t node) { return pa_lnf(x, node); }
+pa_real pa_x_log10f(pa_real x, int64_t node) { return pa_log10f(x, node); }
 pa_real pa_x_random(void) { return pa_random(); }
 pa_real pa_x_arctan2(pa_real y, pa_real x) { return pa_arctan2(y, x); }
 pa_fdbuf * pa_x_fdbuf_of(int32_t fd) { return pa_fdbuf_of(fd); }

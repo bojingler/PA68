@@ -30,7 +30,7 @@ processor's settings in, and `PA68_GC=sites` reports a run's allocation by mode 
 The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.
 Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`
 sizes (8, 16, 32) and `LONG` = 128 bits for integers and bits, binary32 / binary64 / FP80 and the FP8 and FP4
-formats for reals (`doc/floating.md`).
+formats for reals; the elementary functions are PA/68 text, correctly rounded and identical on every machine (`doc/floating.md`).
 
 ## Building the bootstrap stage
 
