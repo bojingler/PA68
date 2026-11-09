@@ -25,7 +25,8 @@ Four engines run the same typed IR (`doc/ir.md`) and agree on every test program
 The Report's transput, formats and binary transput are PA/68 text of the prelude (`rt/prelude`); storage is
 reclaimed by a precise collector; the parallel runtime runs `DPAR`, `DPAR FOR`, `ASYNC`/`AWAIT` on a worker pool
 (`PA68_WORKERS`) and the Report's parallel clauses as fibers, with the failure outcomes and task paths of the
-specification (`doc/cabi.md`); `--opt` selects the IR optimiser and `pa68tune` measures the processor's settings in.
+specification (`doc/cabi.md`); `--opt` selects the IR optimiser (`--explain-opt` reports what it did, with positions), `pa68tune` measures the
+processor's settings in, and `PA68_GC=sites` reports a run's allocation by mode and size.
 The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.
 Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`
 sizes (8, 16, 32) and `LONG` = 128 bits for integers and bits, binary32 / binary64 / FP80 and the FP8 and FP4

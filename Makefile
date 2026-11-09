@@ -201,6 +201,7 @@ check-diff-native: runtime
 # under --opt on the three engines with the goldens of the unoptimised runs
 check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68 --opt" tests/opt
+> ulimit -s unlimited; $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/opt/*.a68 --jobs 32 --timeout 300
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \

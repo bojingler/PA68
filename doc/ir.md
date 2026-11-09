@@ -120,3 +120,11 @@ DPAR FOR r TO nr DO routine_code (r) OD`) over a `PURE PROC` whose free dependen
 mode facts as plain rows (canonical index and kind per mode): the runtime runs its bodies in parallel once it has
 workers, the neutraliser runs it serially under ga68. Design and measurements:
 `plan/x_design.md`, `doc/native.md`.
+
+## The optimiser's account: `--explain-opt`
+
+`pa68c --explain-opt` runs the optimiser as `--opt` does and writes its account to standard error, one line per note
+with the source position of the node it names: a call inlined (callee, caller, depth), a local generator replaced by its
+value, and per routine the loads forwarded or promoted, the stores and pure values deleted, the branches split and the
+environ brackets elided. The notes come from the passes in the order they ran (`OPT`'s `optimise_explained`); the last
+line counts them. The account is the observability item of Milestone E (`plan/x5b_design.md`).

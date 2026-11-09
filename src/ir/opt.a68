@@ -105,13 +105,26 @@ DEF
   PURE PROC same_label = (INT l) INT: l;
   # one routine's code in local numbering: operands 1 .. n, lists in its own extra row (X9); a shareable value, the
     result of a deterministic body #
-  MODE Code = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] INT extra, INT n, INT nx, INT nslots);
+  MODE Code = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] INT extra, INT n, INT nx, INT nslots,
+                      INT n_forwarded, INT n_deleted, INT n_split, INT n_elided);   # the pass's account for --explain-opt #
+  # ---- the optimiser's account (--explain-opt, X5b): what the passes did, reported by the driver with positions.  A note
+         names the routine, a node, the kind, a count and, for an inlined call, the callee ---- #
+  PUB MODE OptNote = STRUCT (INT routine, INT node, INT kind, INT count, INT other);
+  PUB INT on_inlined = 1, on_replaced = 2, on_forwarded = 3, on_deleted = 4, on_split = 5, on_elided = 6;
+  MODE Notes = STRUCT (REF [] OptNote buf, INT cap, INT n);
+  PROC new_notes = Notes: (HEAP [1 : 64] OptNote, 64, 0);
+  PROC note = (REF Notes ns, INT r, INT node, INT kind, INT count, INT other) VOID:
+    BEGIN IF n OF ns = cap OF ns THEN
+            cap OF ns := 2 * cap OF ns; REF [] OptNote bigger = HEAP [1 : cap OF ns] OptNote; FOR q TO n OF ns DO bigger[q] := (buf OF ns)[q] OD; buf OF ns := bigger
+          FI;
+          (buf OF ns)[n OF ns +:= 1] := (r, node, kind, count, other)
+    END;
 
   # ---- X5: the inliner.  A call of a known small routine is replaced by the routine's instructions: the
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
          operands, labels, slots and static-link depths remapped, and the yield of its ret replaces the call's value.  A
          callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation. ---- #
-  PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth) IrUnit:
+  PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
           REF [] Instr old = HEAP [1 : ni] Instr := instrs OF u;
@@ -250,6 +263,7 @@ DEF
             site's environ depth, and a call inside the copy whose callee is known is copied recursively; yields the value
             of the ret, 0 for a void routine #
           PROC emit_body = (INT callee, INT link_depth, INT env_at_site, INT level, [] INT args, INT call_mode, INT site_node) INT:
+            BEGIN note (notes, cur_r, site_node, on_inlined, level, callee);
             BEGIN Routine ct = routines[callee]; INT clo = first OF ct; INT chi = clo + count OF ct - 1;
                   INT base = cur_nslots; cur_nslots +:= nslots OF ct;
                   BOOL bracket = has_loc (callee); INT env_depth := env_at_site;
@@ -260,9 +274,11 @@ DEF
                   INT result_slot = (single OR is_void_mode (call_mode) | 0 | (cur_nslots +:= 1));
                   INT lend = (single | 0 | new_label);
                   REF [] INT cmap = HEAP [clo : chi] INT; FOR k FROM clo TO chi DO cmap[k] := 0 OD;
-                  REF [] INT lmap = HEAP [0 : maxl] INT; FOR l FROM 0 TO maxl DO lmap[l] := 0 OD;
-                  FOR k FROM clo TO chi DO IF op OF old[k] = io_label THEN lmap[a OF old[k]] := new_label FI OD;
-                  PROC lab = (INT l) INT: (l >= 0 AND l <= UPB lmap | (lmap[l] /= 0 | lmap[l] | l) | l);
+                  # the callee's labels and their fresh ids as a short list (labels are numbered unit-wide: a map cost 96 KB per site, X5b) #
+                  INT nlab := 0; FOR k FROM clo TO chi DO IF op OF old[k] = io_label THEN nlab +:= 1 FI OD;
+                  REF [] INT lab_old = HEAP [1 : nlab + 1] INT, lab_new = HEAP [1 : nlab + 1] INT; INT nl := 0;
+                  FOR k FROM clo TO chi DO IF op OF old[k] = io_label THEN lab_old[nl +:= 1] := a OF old[k]; lab_new[nl] := new_label FI OD;
+                  PROC lab = (INT l) INT: BEGIN INT r := l; FOR q TO nl WHILE r = l DO IF lab_old[q] = l THEN r := lab_new[q] FI OD; r END;
                   PROC cf = (INT v) INT: (v >= clo AND v <= chi | cmap[v] | v);
                   INT yielded := 0; INT depth_here := 0;
                   isp +:= 1; istack[isp] := callee;
@@ -300,6 +316,7 @@ DEF
                   FI;
                   IF bracket THEN VOID (emit ((io_leave, 0, 0, 0, 0, site_node))) FI;
                   yielded
+            END
             END;
           FOR r TO nr DO
             Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
@@ -330,11 +347,18 @@ DEF
     END;
 
   # the passes over one unit: forwarding, promotion, dead values, environs, branch splitting, compaction #
-  PROC rewrite_unit = (IrUnit u, ModeTable t, [] STRING symbols) IrUnit:
+  PROC rewrite_unit = (IrUnit u, ModeTable t, [] STRING symbols, REF Notes notes) IrUnit:
     BEGIN
       [] Routine routines = routines OF u; INT nr = UPB routines;
       INT ni = UPB instrs OF u; INT nx = UPB extra OF u;
       [] Instr uins = instrs OF u;                               # the unit's rows, read only: every routine works on its own copy #
+      # the position of every label of the unit (labels are numbered unit-wide: a row per routine cost 96 KB each, X5b) #
+      [] INT lab_pos_u =
+        BEGIN INT maxl := 0; FOR i TO ni DO IF op OF uins[i] = io_label THEN IF a OF uins[i] > maxl THEN maxl := a OF uins[i] FI FI OD;
+              [0 : maxl] INT p; FOR l FROM 0 TO maxl DO p[l] := 0 OD;
+              FOR i TO ni DO IF op OF uins[i] = io_label THEN p[a OF uins[i]] := i FI OD;
+              p
+        END;
       [] INT uext = BEGIN [1 : nx + 1] INT e; FOR q TO nx DO e[q] := (extra OF u)[q] OD; e[nx + 1] := 0; e END;
       # ---- the mode facts the passes ask: the canonical index and the kind of every mode, as rows ---- #
       INT nm = nm OF t;
@@ -391,6 +415,7 @@ DEF
              A pure routine over the unit's facts: the body of the deterministic map below ---- #
       PURE PROC routine_code = (INT r) Code:
         BEGIN Routine rt = routines[r]; INT glo = first OF rt; INT n = count OF rt; INT lo = 1; INT hi = n; INT ns = nslots OF rt;
+              INT c_forwarded := 0, c_deleted := 0, c_split := 0, c_elided := 0;   # the account #
               PROC kind = (INT m) INT: (m < 1 OR m > nm | mk_error | kind_of[m]);
               INT lcap := 64 + 4 * n; INT lnx := 0; REF [] INT lext := HEAP [1 : lcap] INT;
               PROC lpush = (INT v) INT:
@@ -423,7 +448,7 @@ DEF
                             ELIF depth = 0 THEN blocked := observes_environ (ok)
                             FI
                           OD;
-                          IF NOT blocked THEN nop_at (e); nop_at (i) FI
+                          IF NOT blocked THEN nop_at (e); nop_at (i); c_elided +:= 1 FI
                         FI
                       FI
                     OD;
@@ -441,8 +466,6 @@ DEF
               # -- branch splitting: brfalse of a conjunction of pure conditions becomes one brfalse per condition; the
                    conditions between stay evaluated only as far as needed (both operands are pure, so nothing is lost) -- #
               BEGIN REF [] INT uses = HEAP [lo : hi] INT, last = HEAP [lo : hi] INT;
-                    INT maxl_of_routine := 0;
-                    FOR i FROM lo TO hi DO IF op OF ins[i] = io_label THEN IF a OF ins[i] > maxl_of_routine THEN maxl_of_routine := a OF ins[i] FI FI OD;
                     FOR i FROM lo TO hi DO uses[i] := 0; last[i] := 0 OD;
                     FOR i FROM lo TO hi DO
                       INT at = i;
@@ -457,12 +480,11 @@ DEF
                             FI
                       END;
                     PROC conjunction = (INT v) BOOL: (op OF ins[v] = io_hole | symbols[a OF ins[v]] = "bool and" | FALSE);
-                    REF [] INT lab_pos = HEAP [0 : maxl_of_routine] INT;
-                    FOR l FROM 0 TO UPB lab_pos DO lab_pos[l] := hi + 1 OD;
-                    FOR i FROM lo TO hi DO IF op OF ins[i] = io_label THEN IF a OF ins[i] <= UPB lab_pos THEN lab_pos[a OF ins[i]] := i FI FI OD;
+                    PROC lab_target = (INT l) INT:   # the position of a label of this routine in its own numbering, past its end for any other #
+                      BEGIN INT p = (l >= 0 AND l <= UPB lab_pos_u | lab_pos_u[l] | 0); (p >= glo AND p < glo + n | p - glo + 1 | hi + 1) END;
                     PROC splittable = (INT v, INT q) BOOL:   # the conjunction at v, used only by the branch at q, with nothing but pure values between
                                                               whose uses lie before the branch's target (skipped on the taken path, which jumps past them) #
-                      BEGIN BOOL ok := conjunction (v) AND uses[v] = 1; INT target = (b OF ins[q] <= UPB lab_pos | lab_pos[b OF ins[q]] | 0);
+                      BEGIN BOOL ok := conjunction (v) AND uses[v] = 1; INT target = lab_target (b OF ins[q]);
                             FOR k FROM v + 1 TO q - 1 WHILE ok DO ok := pure_at (k) AND (last[k] <= q OR last[k] < target) OD;
                             ok
                       END;
@@ -474,7 +496,7 @@ DEF
                           INT v = a OF ins[q];
                           IF (v >= lo AND v < q | splittable (v, q) | FALSE) THEN
                             INT x = ext[b OF ins[v]], y = ext[b OF ins[v] + 1]; INT lab = b OF ins[q];
-                            ins[v] := (io_brfalse, 0, x, lab, 0, node OF ins[v]); a OF ins[q] := y;
+                            ins[v] := (io_brfalse, 0, x, lab, 0, node OF ins[v]); a OF ins[q] := y; c_split +:= 1;
                             uses[v] := 0; uses[x] +:= 0; last[x] := (last[x] > v | last[x] | v); last[y] := (last[y] > q | last[y] | q);
                             again := TRUE
                           FI
@@ -607,9 +629,9 @@ DEF
                       INT s = b OF in;
                       IF private (s) THEN
                         INT k = known[s];
-                        IF (k /= 0 | same_mode (i, k) | FALSE) THEN repl[i] := k; nop_at (i)
+                        IF (k /= 0 | same_mode (i, k) | FALSE) THEN repl[i] := k; nop_at (i); c_forwarded +:= 1
                         ELSE INT v = promoted (i, s);
-                             IF v /= 0 THEN repl[i] := v; nop_at (i) ELSE known[s] := i FI
+                             IF v /= 0 THEN repl[i] := v; nop_at (i); c_forwarded +:= 1 ELSE known[s] := i FI
                         FI
                       FI
                     FI
@@ -648,11 +670,11 @@ DEF
                   IF op /= io_nop AND op /= io_void THEN remap_operands (ins[i], ext, mark) FI;
                   IF op = io_ld THEN IF a OF in = 0 AND b OF in >= 1 AND b OF in <= ns THEN loaded_here[b OF in] := TRUE FI FI
                 OD;
-                FOR i FROM lo TO hi DO IF op OF ins[i] = io_st THEN IF dead_store (i) THEN nop_at (i); again := TRUE FI FI OD;
+                FOR i FROM lo TO hi DO IF op OF ins[i] = io_st THEN IF dead_store (i) THEN nop_at (i); again := TRUE; c_deleted +:= 1 FI FI OD;
                 FOR i FROM lo TO hi DO
                   INT op = op OF ins[i];
                   IF op /= io_nop AND op /= io_void THEN
-                    IF defines_value (op) AND NOT used[i] THEN IF deletable (i) THEN nop_at (i); again := TRUE FI FI
+                    IF defines_value (op) AND NOT used[i] THEN IF deletable (i) THEN nop_at (i); again := TRUE; c_deleted +:= 1 FI FI
                   FI
                 OD;
                 FOR i FROM lo TO hi DO
@@ -667,12 +689,19 @@ DEF
               PROC renumber = (INT v) INT: (v >= 1 AND v <= n | nmap[v] | v);
               REF [] Instr out = HEAP [1 : (nn > 0 | nn | 1)] Instr;
               FOR i TO n DO IF nmap[i] /= 0 THEN remap_operands (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
-              (out, lext[1 : lnx], nn, lnx, ns)
+              (out, lext[1 : lnx], nn, lnx, ns, c_forwarded, c_deleted, c_split, c_elided)
         END;
 
       # ---- every routine's code: a deterministic map over the unit's facts (X9 step 4; R0 runs it in parallel, the
              neutraliser runs it serially under ga68) ---- #
       [] Code codes = DPAR FOR r TO nr DO routine_code (r) OD;
+      FOR r TO nr DO   # the account of every routine #
+        Code cd = codes[r]; INT nd = node OF routines[r];
+        IF n_forwarded OF cd > 0 THEN note (notes, r, nd, on_forwarded, n_forwarded OF cd, 0) FI;
+        IF n_deleted OF cd > 0 THEN note (notes, r, nd, on_deleted, n_deleted OF cd, 0) FI;
+        IF n_split OF cd > 0 THEN note (notes, r, nd, on_split, n_split OF cd, 0) FI;
+        IF n_elided OF cd > 0 THEN note (notes, r, nd, on_elided, n_elided OF cd, 0) FI
+      OD;
 
       # ---- the unit assembled from the codes: the ranges in routine order, operands and lists rebased ---- #
       INT ntot := 0; FOR r TO nr DO ntot +:= n OF codes[r] OD;
@@ -699,7 +728,7 @@ DEF
          operation and a store.  No data-stack allocation, no copy on dereferencing, and the slot is a candidate for the
          forwarding and the register homes.  Runs between the two rewrites, when the identities of such names have been
          promoted to the generator's value, and rebuilds the unit with the instructions it adds. ---- #
-  PROC replace_locals = (IrUnit u, ModeTable t, [] STRING symbols) IrUnit:
+  PROC replace_locals = (IrUnit u, ModeTable t, [] STRING symbols, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
           [] Instr old = instrs OF u;
@@ -707,9 +736,12 @@ DEF
           PROC referent = (INT m) INT: (kind (m) = mk_ref | child (t, canonical (t, m), 1) | 0);
           PROC replaceable = (INT m) BOOL:   # a scalar, or a flexible row: assigned whole, never sliced through the name #
             BEGIN INT k = kind (m); k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR (k = mk_row | flags OF (modes OF t)[canonical (t, m)] = 1 | FALSE) END;
-          # the plain operation of an assigning operator: "int plusab" is "int plus", "string plusab char" is "string plus char" #
+          # the plain operation of an assigning operator: "int plusab" is "int plus"; not for strings, whose +:= grows the name's
+            storage in place (D48) where a chain of + would copy the whole text at every step (the yardstick of X5b: 4 GB of
+            copies in the compiler on itself through quoted and the mode speller, 2026-11-09) #
           PROC plain_name = (STRING s) STRING:
-            BEGIN STRING r := ""; INT i := LWB s; BOOL found := FALSE;
+            IF (UPB s - LWB s + 1 >= 7 | s[LWB s : LWB s + 6] = "string " | FALSE) THEN ""
+            ELSE STRING r := ""; INT i := LWB s; BOOL found := FALSE;
                   WHILE i <= UPB s DO
                     INT j := i; WHILE (j <= UPB s | s[j] /= " " | FALSE) DO j +:= 1 OD;   # the word s[i : j - 1] #
                     STRING word = s[i : j - 1];
@@ -719,7 +751,7 @@ DEF
                     i := j + 1; IF i <= UPB s THEN r +:= " " FI
                   OD;
                   (found | r | "")
-            END;
+            FI;
           INT nsym = UPB symbols;
           REF [] INT plain_of = HEAP [0 : nsym] INT;   # the symbol of the plain operation, 0 for none #
           FOR q FROM 0 TO nsym DO plain_of[q] := 0 OD;
@@ -784,7 +816,7 @@ DEF
               IF op OF in = io_loc THEN
                 INT rm = referent (mode OF in);
                 IF (rm > 0 | replaceable (rm) | FALSE) THEN
-                  IF stays_private (g, b OF in > 0) THEN ns +:= 1; slot_of[g] := ns FI
+                  IF stays_private (g, b OF in > 0) THEN ns +:= 1; slot_of[g] := ns; note (notes, r, node OF in, on_replaced, 0, 0) FI
                 FI
               FI
             OD;
@@ -819,11 +851,19 @@ DEF
   # the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;
     the budget is judged on bodies the passes have already reduced), then the passes over the result #
   PUB PROC optimise = (IrUnit u0, ModeTable t, [] STRING symbols, INT level, INT inline_budget, INT inline_depth, INT inline_growth) IrUnit:
+    BEGIN FLEX [1 : 0] OptNote none; optimise_explained (u0, t, symbols, level, inline_budget, inline_depth, inline_growth, none) END;
+  # the same, with the account of the passes left in account (--explain-opt): the notes in the order the passes made them #
+  PUB PROC optimise_explained = (IrUnit u0, ModeTable t, [] STRING symbols, INT level, INT inline_budget, INT inline_depth, INT inline_growth, REF FLEX [] OptNote account) IrUnit:
     IF level <= 0 THEN u0
-    ELIF inline_budget <= 0 THEN rewrite_unit (replace_locals (rewrite_unit (u0, t, symbols), t, symbols), t, symbols)
-    ELSE IrUnit u1 = replace_locals (rewrite_unit (u0, t, symbols), t, symbols);
-         IrUnit u2 = inline_calls (u1, t, inline_budget, inline_depth, inline_growth);
-         rewrite_unit (u2, t, symbols)
+    ELSE Notes notes := new_notes;
+         IrUnit result =
+           IF inline_budget <= 0 THEN rewrite_unit (replace_locals (rewrite_unit (u0, t, symbols, notes), t, symbols, notes), t, symbols, notes)
+           ELSE IrUnit u1 = replace_locals (rewrite_unit (u0, t, symbols, notes), t, symbols, notes);
+                IrUnit u2 = inline_calls (u1, t, inline_budget, inline_depth, inline_growth, notes);
+                rewrite_unit (u2, t, symbols, notes)
+           FI;
+         account := (buf OF notes)[1 : n OF notes];
+         result
     FI;
 
   SKIP

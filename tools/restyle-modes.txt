@@ -68,3 +68,5 @@ BIG Big
 DECIMAL Decimal
 Rec
 SessionFrames
+OptNote
+Notes

@@ -95,7 +95,10 @@ DEF
 
   { ---- the text ---- }
   MODE Text = STRUCT (REF [] CHAR buf, INT cap, INT n);   { the capacity is kept apart: UPB of the buffer through the name would copy it at every call }
-  PURE PROC new_text = Text: (HEAP [1 : 65536] CHAR, 65536, 0);
+  { a small start: three buffers per routine's chunk at 65536 characters each made 9000 blocks of 256 KB (2.3 GB of the
+    compiler's 15 GB on itself, X5b yardstick); they double as needed, the final text is sized in advance }
+  PURE PROC new_text = Text: (HEAP [1 : 1024] CHAR, 1024, 0);
+  PURE PROC new_text_sized = (INT cap) Text: BEGIN INT c = (cap < 1024 | 1024 | cap); (HEAP [1 : c] CHAR, c, 0) END;
   PURE PROC emit = (REF Text tx, STRING s) VOID:
     BEGIN INT need = n OF tx + UPB s + 1;
           IF need > cap OF tx THEN
@@ -2805,7 +2808,9 @@ DEF
     line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
     IF stack_note OF tg /= "" THEN ro ("        .section " + stack_note OF tg + "," + REPR 34 + REPR 34 + ",@progbits") FI;
     { the chunks in routine order, the tail after them: text, then the thunks, then the read-only data }
-    BEGIN Text all := new_text; append (all, head);   { through one growing buffer: a STRING +:= per chunk is quadratic }
+    BEGIN INT total := UPB head + UPB head_th + UPB head_ro + n OF text + n OF thunks + n OF rodata;
+          FOR r TO nr DO total +:= UPB text OF chunks[r] + UPB thunks OF chunks[r] + UPB rodata OF chunks[r] OD;
+          Text all := new_text_sized (total + 16); append (all, head);   { one buffer of the final size: a STRING +:= per chunk is quadratic, doublings cost a gigabyte }
           FOR r TO nr DO append (all, text OF chunks[r]) OD; append (all, text_of (text));
           append (all, head_th); FOR r TO nr DO append (all, thunks OF chunks[r]) OD; append (all, text_of (thunks));
           append (all, head_ro); FOR r TO nr DO append (all, rodata OF chunks[r]) OD; append (all, text_of (rodata));

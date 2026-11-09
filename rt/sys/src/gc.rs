@@ -80,6 +80,7 @@ struct Gc {
     verbose: bool,
     started: Option<std::time::Instant>,
     gc_time: std::time::Duration,
+    sites: Option<std::collections::HashMap<usize, (usize, usize)>>,   // PA68_GC=sites: (bytes, blocks) per layout
 }
 
 /// Set when a collection is due; compiled code polls it at its safepoints.
@@ -95,12 +96,13 @@ fn gc() -> &'static mut Gc {
         if GC.is_null() {
             let mut mode = Mode::Normal;
             let mut verbose = false;
+            let mut sites = false;   // PA68_GC=sites: bytes and blocks allocated per layout, reported at exit (the escape analysis's yardstick, X5)
             let mut growth = 2usize;   // measured 2026-11-07 on the compiler: half the collections for a fifth more memory
             if let Ok(v) = std::env::var("PA68_GC") {
                 for w in v.split(',') {
                     let w = w.trim();
                     match w {
-                        "off" => mode = Mode::Off, "stress" => mode = Mode::Stress, "verbose" => verbose = true,
+                        "off" => mode = Mode::Off, "stress" => mode = Mode::Stress, "verbose" => verbose = true, "sites" => sites = true,
                         _ => if let Some(n) = w.strip_prefix("growth=") { if let Ok(g) = n.parse::<usize>() { if g >= 1 { growth = g; } } },
                     }
                 }
@@ -109,6 +111,7 @@ fn gc() -> &'static mut Gc {
                 caches: Vec::new(), map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
                 allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0,
                 mode, verbose, started: None, gc_time: std::time::Duration::ZERO,
+                sites: if sites { Some(std::collections::HashMap::new()) } else { None },
             }));
         }
         &mut *GC
@@ -370,7 +373,10 @@ impl Gc {
 /// or a descriptor pointer with `count` values).
 #[no_mangle]
 pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mut u8 {
-    if MULTI.load(Ordering::Relaxed) { gc().alloc_cached(size, layout, count) } else { gc().alloc(size, layout, count) }
+    let g = gc();
+    // PA68_GC=sites: bytes and blocks per layout (descriptors are 8-aligned pointers; raw and word blocks carry their size); single-threaded statistics, a yardstick
+    if let Some(m) = g.sites.as_mut() { let bucket = (usize::BITS - size.max(1).leading_zeros()) as usize; let key = if layout <= 2 { (bucket << 2) | layout } else { layout | (bucket << 56) }; let e = m.entry(key).or_insert((0usize, 0usize)); e.0 += size; e.1 += 1; }
+    if MULTI.load(Ordering::Relaxed) { g.alloc_cached(size, layout, count) } else { g.alloc(size, layout, count) }
 }
 
 /// Whether a collection is due by the allowance (or stress mode): the runtime asks at a poll it raised for a cancellation.
@@ -444,4 +450,21 @@ pub extern "C" fn pa68_gc_stats(out: *mut i64) {
 
 /// The report at exit (`PA68_GC=verbose`).
 #[no_mangle]
-pub extern "C" fn pa68_gc_report() { unsafe { if !GC.is_null() { (*GC).report(); } } }
+pub extern "C" fn pa68_gc_report() {
+    unsafe {
+        if GC.is_null() { return; }
+        (*GC).report();
+        if let Some(m) = (*GC).sites.as_ref() {   // the thirty heaviest layouts by bytes: a descriptor's mode spelling (its name field), or raw / words
+            let mut v: Vec<(usize, usize, usize)> = m.iter().map(|(k, (b, n))| (*k, *b, *n)).collect();
+            v.sort_by(|a, b| b.1.cmp(&a.1));
+            eprintln!("pa68 gc: allocation by layout ({} layouts)", v.len());
+            for (k, b, n) in v.iter().take(30) {
+                let name = match *k & 3 { 1 | 2 => format!("{} (blocks under {} bytes)", if *k & 3 == 1 { "raw" } else { "words" }, 1usize << (*k >> 2)), _ => { let d = *k & ((1usize << 56) - 1); let bucket = *k >> 56;
+                    let p = *((d + 56) as *const *const std::os::raw::c_char);
+                    let nm = if p.is_null() { format!("descriptor {:x}", d) } else { std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned() };
+                    format!("{} (blocks under {} bytes)", nm, 1usize << bucket) } };
+                eprintln!("pa68 gc:   {:>12} KiB {:>10} blocks  {}", b / 1024, n, name);
+            }
+        }
+    }
+}

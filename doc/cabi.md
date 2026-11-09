@@ -92,7 +92,9 @@ descriptors, and the scratch areas as words), the module and program frames thro
 file buffers and the module frames of the runtime core). The runtime core never holds the only
 reference to a heap block across a call into compiled code; `PA68_GC=stress` collects after every
 allocation to find violations, `PA68_GC=verbose` reports every collection and the peak heap at exit,
-`PA68_GC=off` never collects, `PA68_GC=growth=N` sets the allowance between collections to N live heaps
+`PA68_GC=off` never collects, `PA68_GC=sites` reports at exit the bytes and blocks allocated per layout (a
+descriptor's mode spelling, or raw and word blocks) by block size, the yardstick of the allocation work of X5b
+(`plan/x5b_design.md`: the compiler's own run on itself went from 17 GB to 6 GB), `PA68_GC=growth=N` sets the allowance between collections to N live heaps
 (two by default: measured on the compiler, half the collections of one for a fifth more peak memory). Programs of the C backend never poll, so their heap is never reclaimed.
 
 ## Frames and routines

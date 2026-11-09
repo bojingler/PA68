@@ -172,9 +172,14 @@ DEF
   PUB PURE PROC digits_of = (LONG INT x) STRING:   # the decimal digits of ABS x #
     # computed on the negative value, so that the most negative integer (whose ABS wraps, D27) has
       digits too; OVER truncates toward zero, so the remainder is 0 to -9 #
-    BEGIN LONG INT v := (x < LENG 0 | x | -x); STRING s := "";
+    BEGIN LONG INT v := (x < LENG 0 | x | -x);
           IF v = LENG 0 THEN "0"
-          ELSE WHILE v < LENG 0 DO LONG INT q = v OVER LENG 10; s := REPR (ABS "0" + SHORTEN (q * LENG 10 - v)) + s; v := q OD; s
+          ELSE # the digits counted, then into a local row of that length from the right; its yield is the one
+                 allocation (a string per digit cost the compiler fifty million allocations on itself, X5b 2026-11-09) #
+               INT n := 0; LONG INT t := v; WHILE t < LENG 0 DO n +:= 1; t := t OVER LENG 10 OD;
+               [1 : n] CHAR buf; INT k := n;
+               WHILE v < LENG 0 DO LONG INT q = v OVER LENG 10; buf[k] := REPR (ABS "0" + SHORTEN (q * LENG 10 - v)); k -:= 1; v := q OD;
+               buf
           FI
     END;
   # whole (RR 10.3.2.1.b): width > 0 gives a sign always, width < 0 only for negative values,
