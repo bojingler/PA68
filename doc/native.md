@@ -102,10 +102,10 @@ failure (`make check-native-run` for the own tests, part of `check`; `make check
 of them). 
 ## Slice S6: the native stage ladder
 
-`make stage1-native` compiles the stage-1 programs (`pa68c`, `pa68run`, `pa68lex`, `pa68ir`) with the
-native backend into `build/stage1-native`; `make check-fixpoint-native` compares, for every source of
+`make stage1` compiles the stage-1 programs (`pa68c`, `pa68run`, `pa68lex`, `pa68ir`) with the
+native backend into `build/stage1` (the default ladder since D50; `stage1-c` is the C path); `make check-fixpoint` compares, for every source of
 the toolchain, the C the natively built compiler emits and the IR dump of the natively built `pa68ir`
-with stage 0's (`tests/tools/fixpoint-check.py`, the same tool as `check-fixpoint`). The natively
+with stage 0's (`tests/tools/fixpoint-check.py`, the same tool as `check-fixpoint-c`). The natively
 built tools reproduce stage 0 (see the journal of 2026-11-06 for the run). Small structures of 3, 5,
 6 or 7 bytes (and 9 to 15) travel in integer registers as the ABI prescribes: the emitter loads them
 with an over-read and stores exactly their bytes through a temporary, which the compiler's own

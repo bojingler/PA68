@@ -3,15 +3,15 @@
 #   make              build stage 0 into $(O) (default ../build)
 #   make check        run the test suites against stage 0
 #   make check-self-run   the interpreted compiler against the compiled one (minutes)
-#   make stage1       the compiler built by itself through the C backend (into $(O)/stage1)
-#   make check-fixpoint   stage 1 compiles the compiler again; the C texts must agree
+#   make stage1       the compiler built by itself through the native backend (into $(O)/stage1); stage1-c the C path
+#   make check-fixpoint   stage 1 compiles the compiler again; the texts must agree (check-fixpoint-c for the C path)
 #   make O=/dir       choose another build directory
 #
 .RECIPEPREFIX := >
 SHELL := /bin/bash
 
 GA68      ?= ga68
-GA68FLAGS ?= -fstropping=upper -std=gnu68 -O1 -g -fcheck=all
+GA68FLAGS ?= -fstropping=upper -std=gnu68 -O1 -g -fcheck=all -ffp-contract=off   # no fused multiply-add: the stage-0 engines' reals agree with PA/68's (L1)
 O         ?= $(abspath $(CURDIR)/../build)
 override O := $(abspath $(O))
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
@@ -228,8 +228,8 @@ check-diff-engines: runtime $(S0)/pa68run
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt tests/c/corpus-allow.txt tests/c/diff-allow.txt \
 >   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 600
-# ---- stage 1: the compiler compiled by itself through the C backend; the fixpoint check compiles the
-#      compiler once more with stage 1 and compares the C texts (the First Outcome's criterion) ----
+# ---- stage 1: the compiler compiled by itself, natively (the default toolchain since L1, plan/l_design.md); the fixpoint
+#      check compiles the compiler once more with stage 1 and compares the texts (the First Outcome's criterion) ----
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
@@ -240,26 +240,25 @@ ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
 # the stage-1 builds take the optimised IR (four clean differential runs and the fixpoints, 2026-11-07); PA68_OPT= turns it off
 PA68_OPT ?= --opt
-.PHONY: stage1 check-fixpoint
+.PHONY: stage1 check-fixpoint stage1-c check-fixpoint-c
 stage1: $(addprefix $(S1)/,$(STAGE1_PROGRAMS))
 $(S1):
 > mkdir -p $@
-$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1)
-> $(S0)/pa68cc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
-# the native stage ladder (doc/native.md, plan/e3_design.md S6): the same programs compiled by the native backend,
-# and the fixpoint over the C they emit and their IR dumps against stage 0
-S1N         := $(O)/stage1-native
-$(S1N):
-> mkdir -p $@
-$(S1N)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1N)
+$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1)
 > $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
-.PHONY: stage1-native check-fixpoint-native
-stage1-native: $(addprefix $(S1N)/,$(STAGE1_PROGRAMS))
-check-fixpoint-native: $(S1N)/pa68c $(S1N)/pa68ir
-> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1N) --out $(S1N)/fixpoint --modules $(ALL_MODULES)
-# (the stage-0 tools need a stack that grows with their input: ulimit as in pa68cc)
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 > ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --modules $(ALL_MODULES)
+# the C path (the second compiled engine of the differential, needs a C compiler): the same programs through pa68cc,
+# and the fixpoint over the C texts and IR dumps against stage 0
+S1C         := $(O)/stage1-c
+$(S1C):
+> mkdir -p $@
+$(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1C)
+> $(S0)/pa68cc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
+stage1-c: $(addprefix $(S1C)/,$(STAGE1_PROGRAMS))
+check-fixpoint-c: $(S1C)/pa68c $(S1C)/pa68ir
+> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --modules $(ALL_MODULES)
+# (the stage-0 tools need a stack that grows with their input: ulimit as in pa68cc)
 
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
 $(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)

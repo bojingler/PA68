@@ -4,7 +4,7 @@ COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it 
   --opt: the IR optimiser (OPT, plan/x_design.md) before code generation; --explain-opt: the same, with its account on standard error;
   --cpu=NAME: the processor whose facts tune the code (TARGETS: generic, zen5); --tune=ITEM,...: changes to them
   (prefetch, no-prefetch, prefetch=HINT, distance=N, loop-align=N, inline-budget=N, inline-depth=N, inline-growth=N, latency=N);
-  --native: assembly for the target (the native backend E3, doc/native.md) instead of C;
+  --native: assembly for the target (the native backend E3, doc/native.md) instead of C (an output named .s selects it too);
   --target=T: a GNU triple (x86_64-linux-gnu, the default: the host).
   --runtime: the file is a module of the runtime core; its top-level routines are exported.
   --check=LIST: the check set (observability O-4.1): all, none, bounds, overflow, no-bounds, ...;
@@ -44,6 +44,7 @@ BEGIN
     FI;
     k +:= 1
   OD;
+  IF NOT native AND (UPB output >= 2 | output[UPB output - 1 : UPB output] = ".s" | FALSE) THEN native := TRUE FI;   # the output's extension chooses the backend (L1) #
   IF program = "" OR output = "" THEN write_stderr ("usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file" + newline_char); terminate (2) FI;
   Target tg := target_named (target_name);
   IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;

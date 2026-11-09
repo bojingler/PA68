@@ -11,7 +11,7 @@ The normative basis is the Foundation Specification in `spec/`.
 
 Pre-alpha, self-hosting. The compiler is written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`,
 part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0, and stage 1 reproduces itself through
-both compiled paths (`make stage1 check-fixpoint`, `make stage1-native check-fixpoint-native`).
+both compiled paths (`make stage1 check-fixpoint` natively, `make stage1-c check-fixpoint-c` through C).
 
 Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus (`make check`):
 
@@ -19,7 +19,7 @@ Four engines run the same typed IR (`doc/ir.md`) and agree on every test program
 |---|---|---|
 | E1, the reference interpreter | `pa68run` | the authority for failures, task paths and checks |
 | E2, the C backend | `pa68c`, `pa68cc`, `pa68crun` | one C translation unit per program, the shared runtime `rt/` |
-| E3, the native x86-64 backend | `pa68c --native`, `pa68nc`, `pa68nrun` | no C compiler needed; DWARF line tables (`doc/native.md`) |
+| E3, the native x86-64 backend | `pa68c --native`, `pa68nc`, `pa68nrun` | the default toolchain (D50): no C compiler needed beyond assembling and linking; DWARF line tables (`doc/native.md`) |
 | E4, the interactive engine | `pa68i`, `pa68i --native`, `pa68jrun` | a session of inputs on E1 or compiled and loaded into the process (`doc/repl.md`) |
 
 The Report's transput, formats and binary transput are PA/68 text of the prelude (`rt/prelude`); storage is
@@ -44,8 +44,8 @@ contrib/download_prerequisites        # once; fetches and builds Algol 68 Genie,
 make                                   # builds stage 0 into ../build (override with O=dir)
 make check                             # runs the test suites (house style, every phase, the four engines, the collector, the
                                        # floating-point determinism suite, the extension libraries, the dispatch tables)
-make stage1 check-fixpoint             # the compiler compiled by itself, compared with its own output (C path)
-make stage1-native check-fixpoint-native   # the same through the native backend
+make stage1 check-fixpoint             # the compiler compiled by itself natively, compared with its own output
+make stage1-c check-fixpoint-c         # the same through the C backend (needs a C compiler)
 make check-workers                     # the parallel runtime at 1, 4 and 128 workers; check-gc stresses the collector
 ```
 
