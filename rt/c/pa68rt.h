@@ -293,14 +293,31 @@ static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 12
 static inline pa_wide pa_wentier(pa_lreal x) { return (pa_wide)floorl(x); }
 static inline pa_wide pa_wround(pa_lreal x) { return (pa_wide)roundl(x); }
 /* ---- LONG REAL: the same helpers on the x87 format ---- */
+/* the x87 forms of the elementary functions: REALMATHL through the runtime core (L2f); the status becomes the format's value here */
+extern pa_lreal pa68rt_lrealexp(pa_lreal x, pa_ref status), pa68rt_lrealln(pa_lreal x, pa_ref status), pa68rt_lreallog(pa_lreal x, pa_ref status),
+                pa68rt_lrealsin(pa_lreal x, pa_ref status), pa68rt_lrealcos(pa_lreal x, pa_ref status), pa68rt_lrealtan(pa_lreal x, pa_ref status),
+                pa68rt_lrealarcsin(pa_lreal x, pa_ref status), pa68rt_lrealarccos(pa_lreal x, pa_ref status), pa68rt_lrealarctan(pa_lreal x, pa_ref status),
+                pa68rt_lrealarctan2(pa_lreal y, pa_lreal x, pa_ref status), pa68rt_lrealpow(pa_lreal x, pa_lreal y, pa_ref status);
+static inline pa_lreal pa_rml_outcome(pa_lreal v, pa_int st) { return st == 0 || st == 4 ? v : st == 2 ? (pa_lreal)NAN : v < 0.0L ? -(pa_lreal)INFINITY : (pa_lreal)INFINITY; }
+static inline pa_lreal pa_rml_exp(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealexp(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_ln(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealln(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_log10(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lreallog(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_sin(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealsin(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_cos(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealcos(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_tan(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealtan(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_asin(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealarcsin(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_acos(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealarccos(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_atan(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealarctan(x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_arctan2(pa_lreal y, pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealarctan2(y, x, r); return pa_rml_outcome(v, st); }
+static inline pa_lreal pa_rml_pow(pa_lreal x, pa_lreal y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealpow(x, y, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (PA_CHECK_REAL && b == 0.0L) pa_fail("division by zero", node, "real division by zero"); return a / b; }
 static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0L)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
 static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0L / q : q; }
 static inline pa_int pa_lsign_r(pa_lreal a) { return a > 0.0L ? 1 : a < 0.0L ? -1 : 0; }
 static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x < 0.0L) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
-static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return logl(x); }
-static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return log10l(x); }
-static inline pa_lreal pa_larctan2(pa_lreal y, pa_lreal x) { return atan2l(y, x); }
+static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_ln(x); }
+static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_log10(x); }
+static inline pa_lreal pa_larctan2(pa_lreal y, pa_lreal x) { return pa_rml_arctan2(y, x); }
 /* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
    exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
 static inline pa_real pa_round_fmt(pa_real x, int sig, int emin, pa_real max, int64_t node) {

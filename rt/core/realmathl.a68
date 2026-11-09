@@ -1,0 +1,249 @@
+COMMENT REALMATHL - the elementary functions of the x87 format (LONG REAL, 64-bit significand), correctly rounded (WP L2f,
+  plan/l_design.md): the double-double fast paths of REALMATH taken on the argument split exactly into two binary64 words,
+  the rounding test against the 64-bit boundaries in x87 arithmetic, and REALMATH's fixed-point slow path with the rounding
+  to the x87 format.  PA/68 text for the PA/68 hosts only (LONG REAL is the x87 format there): compiled into the runtime
+  core, the engines' x87 holes reach it through pa_rml_... of rt/c/pa68rt.h.  The status is REALMATH's. COMMENT
+
+MODULE REALMATHL =
+ACCESS PLATFORM, BIGNUM, REALMATH
+DEF
+
+  LONG REAL lzero = LONG 0.0, lone = LONG 1.0, ltwo = LONG 2.0, lhalf = LONG 0.5;
+  REAL zero = 0.0, one = 1.0, two = 2.0;
+  LONG REAL ltwo64 = LENG (65536.0 * 65536.0 * 65536.0 * 65536.0), ltwo_m64 = lone / ltwo64;
+  PROC lfrexp = (LONG REAL x, REF INT e) LONG REAL:   # x > 0 finite: m in [1, 2) with x = m 2^e #
+    BEGIN LONG REAL m := x; INT k := 0;
+          WHILE m >= ltwo64 DO m := m * ltwo_m64; k +:= 64 OD;
+          WHILE m < ltwo_m64 DO m := m * ltwo64; k -:= 64 OD;
+          WHILE m >= ltwo DO m := m * lhalf; k +:= 1 OD;
+          WHILE m < lone DO m := m * ltwo; k -:= 1 OD;
+          e := k; m
+    END;
+  PROC lldexp = (LONG REAL x, INT k) LONG REAL:   # x 2^k in steps the scale survives #
+    BEGIN LONG REAL r := x; INT n := k;
+          WHILE n >= 64 DO r := r * ltwo64; n -:= 64 OD;
+          WHILE n <= -64 DO r := r * ltwo_m64; n +:= 64 OD;
+          WHILE n > 0 DO r := r * ltwo; n -:= 1 OD;
+          WHILE n < 0 DO r := r * lhalf; n +:= 1 OD;
+          r
+    END;
+  PROC lis_power_of_two = (LONG REAL x) BOOL: BEGIN INT e; lfrexp (ABS x, e) = lone END;
+  LONG REAL lhuge = lldexp (lone, 16383) * (ltwo - lldexp (lone, -63));   # the largest x87 value #
+  PROC lis_nan = (LONG REAL x) BOOL: x /= x;
+  PROC lis_inf = (LONG REAL x) BOOL: ABS x > lhuge;
+  PUB LONG REAL lreal_infinity = lhuge * ltwo, lreal_nan = lhuge * ltwo - lhuge * ltwo;
+  PUB PROC lreal_outcome = (LONG REAL v, INT status) LONG REAL:
+    (status = 0 OR status = 4 | v |: status = 2 | lreal_nan |: v < lzero | -lreal_infinity | lreal_infinity);
+
+  # ---- the argument as two binary64 words, exactly: hi the rounding of x, lo the rest (at most eleven bits) ---- #
+  PROC dd_of_lreal = (LONG REAL x) Dd: BEGIN REAL h = SHORTEN x; (h, SHORTEN (x - LENG h)) END;
+
+  # ---- the rounding test for the x87 format: the double-double v = hi + lo with a relative error below fast_bound ---- #
+  PROC decided_80 = (Dd v, REF LONG REAL result) BOOL:
+    BEGIN LONG REAL a = LENG hi OF v, b = LENG lo OF v; LONG REAL c = a + b;   # the x87 rounding of hi + lo #
+          LONG REAL bb = c - a; LONG REAL err = (a - (c - bb)) + (b - bb);   # exactly c - (hi + lo) #
+          IF c = lzero OR c /= c OR ABS c > lhuge THEN FALSE
+          ELSE INT e; lfrexp (ABS c, e);
+               IF e < -960 THEN FALSE   # a subnormal result, or one below binary64's precise range (lo cannot carry the bits): the slow path rounds it #
+               ELSE LONG REAL ulp_half = lldexp (lone, e - 64);
+                    LONG REAL margin = (lis_power_of_two (c) AND (err > lzero) = (c > lzero) | ulp_half * lhalf | ulp_half);   # below a power of two the ulp is smaller #
+                    LONG REAL bound = LENG (fast_bound * ABS hi OF v);
+                    IF ABS err + bound < margin THEN result := c; TRUE ELSE FALSE FI
+               FI
+          FI
+    END;
+
+  # ---- the slow path's values from and to the x87 format ---- #
+  PROC fx_of_lreal = (LONG REAL x) Fx:   # exact: the 64-bit significand in two halves #
+    IF x = lzero THEN fx_of_int (0)
+    ELSE INT e; LONG REAL m = lfrexp (ABS x, e); LONG REAL m32 = m * lldexp (lone, 32);
+         INT h = SHORTEN ENTIER m32; INT l = SHORTEN ENTIER ((m32 - LENG h) * lldexp (lone, 31));   # 33 and 31 bits #
+         Fx v = fx_add (fx_shift (fx_of_int (h), 31), fx_of_int (l));
+         (x < lzero, mant OF v, exp OF v + e - 63)
+    FI;
+  PROC lreal_of_big_small = (Big q) LONG REAL:   # q < 2^64: exact #
+    BEGIN LONG REAL r := lzero; FOR i FROM n OF q BY -1 TO 1 DO r := r * LENG (big_base) + LENG ((limb OF q)[i]) OD; r END;
+  PROC round_fx_80 = (Fx v, REF INT status) LONG REAL:   # the correctly rounded x87 value: 64 bits, exponents -16382 to 16383 #
+    IF fx_is_zero (v) THEN status := 4; (neg OF v | -lzero | lzero)   # a zero with the value's sign #
+    ELSE INT nb = big_bits (mant OF v); INT lead = exp OF v + nb - 1; INT emin = -16382, emax = 16383, prec = 64;
+         INT p = (lead >= emin | prec | prec - (emin - lead)); INT shift = nb - p;
+         Big q := (shift > 0 | big_shift_right (mant OF v, shift) | big_shift_left (mant OF v, -shift)); INT e = exp OF v + shift;
+         IF shift > 0 THEN
+           BOOL round_bit = big_bit (mant OF v, shift - 1), sticky = big_any_below (mant OF v, shift - 1);
+           BOOL odd = (n OF q > 0 | ODD (limb OF q)[1] | FALSE);
+           IF round_bit AND (sticky OR odd) THEN q := big_add_small (q, 1) FI
+         FI;
+         IF big_is_zero (q) THEN status := 4; (neg OF v | -lzero | lzero)   # rounds to zero: the sign carrier #
+         ELSE INT qb = big_bits (q);
+              IF e + qb - 1 > emax THEN status := 1; (neg OF v | -lone | lone)
+              ELSE status := 0; LONG REAL r = lldexp (lreal_of_big_small (q), e); (neg OF v | -r | r) FI
+         FI
+    FI;
+  PROC rounded = (Fx v, REF INT status) LONG REAL: round_fx_80 (v, status);
+
+  # ---- the fast paths on a two-word argument: the function of the high word, the low word by the derivative (the second order
+         term is below 2^-106 relative and within the bound) ---- #
+  PROC ln_dd2 = (Dd x) Dd: dd_add (ln_dd (hi OF x), dd_div (dd_of (lo OF x), dd_of (hi OF x)));   # hi > 0 #
+  MODE SinCos = STRUCT (Dd s, c, BOOL ok);
+  PROC sincos_dd2 = (Dd x) SinCos:   # |hi| below the Cody-Waite limit #
+    BEGIN Reduced rd = reduce_trig (hi OF x);
+          IF NOT exact_enough OF rd THEN (dd_of (zero), dd_of (zero), FALSE)
+          ELSE Dd sr = sin_series (r OF rd), cr = cos_series (r OF rd);
+               Dd s0 = CASE quadrant OF rd + 1 IN sr, cr, dd_neg (sr), dd_neg (cr) ESAC;
+               Dd c0 = CASE quadrant OF rd + 1 IN cr, dd_neg (sr), dd_neg (cr), sr ESAC;
+               # sin (h + l) = sin h + l cos h, cos (h + l) = cos h - l sin h #
+               (dd_add (s0, dd_mul_d (c0, lo OF x)), dd_sub (c0, dd_mul_d (s0, lo OF x)), TRUE)
+          FI
+    END;
+
+  # ---- the public functions ---- #
+  PROC tiny = (LONG REAL x) BOOL: ABS x < lldexp (lone, -33);   # sin x, tan x, arcsin x, arctan x round to x: the cube term is below the half ulp #
+  PUB PROC lexp = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF x > LONG 11356.6 THEN status := 1; lone   # beyond ln (max) #
+    ELIF x < -LONG 11399.6 THEN status := 4; lzero   # below ln (min subnormal / 2) #
+    ELSE status := 0; LONG REAL r;
+         IF x = lzero THEN lone
+         ELIF x > LONG 709.0 OR x < -LONG 708.0 THEN rounded (exp_fx (fx_of_lreal (x)), status)   # beyond binary64's normal range: the slow path throughout #
+         ELIF decided_80 (exp_dd2 (dd_of_lreal (x)), r) THEN r
+         ELSE rounded (exp_fx (fx_of_lreal (x)), status) FI
+    FI;
+  PUB PROC lln = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF x < lzero THEN status := 2; lzero
+    ELIF x = lzero THEN status := 3; -lone
+    ELIF lis_inf (x) THEN status := 1; lone
+    ELIF x = lone THEN status := 0; lzero
+    ELSE status := 0; LONG REAL r;
+         IF x > LENG (0.5 * 2.2250738585072014e-308) AND x < LENG 1.7976931348623157e308 THEN
+           (decided_80 (ln_dd2 (dd_of_lreal (x)), r) | r | rounded (ln_fx (fx_of_lreal (x)), status))
+         ELSE rounded (ln_fx (fx_of_lreal (x)), status) FI
+    FI;
+  PUB PROC llog = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF x < lzero THEN status := 2; lzero
+    ELIF x = lzero THEN status := 3; -lone
+    ELIF lis_inf (x) THEN status := 1; lone
+    ELIF x = lone THEN status := 0; lzero
+    ELSE status := 0; LONG REAL r;
+         IF x > LENG (0.5 * 2.2250738585072014e-308) AND x < LENG 1.7976931348623157e308 THEN
+           (decided_80 (dd_mul (ln_dd2 (dd_of_lreal (x)), inv_ln10), r) | r | rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status))
+         ELSE rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status) FI
+    FI;
+  PUB PROC lsin = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF lis_inf (x) THEN status := 2; lzero
+    ELSE status := 0;
+         IF x = lzero OR tiny (x) THEN x
+         ELSE LONG REAL r; BOOL done := FALSE;
+              IF ABS x < LENG trig_fast_limit THEN SinCos sc = sincos_dd2 (dd_of_lreal (x)); IF ok OF sc THEN done := decided_80 (s OF sc, r) FI FI;
+              (done | r | rounded (sin_at (reduce_trig_fx_l (x)), status))
+         FI
+    FI;
+  PUB PROC lcos = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF lis_inf (x) THEN status := 2; lzero
+    ELSE status := 0;
+         IF ABS x < lldexp (lone, -33) THEN lone
+         ELSE LONG REAL r; BOOL done := FALSE;
+              IF ABS x < LENG trig_fast_limit THEN SinCos sc = sincos_dd2 (dd_of_lreal (x)); IF ok OF sc THEN done := decided_80 (c OF sc, r) FI FI;
+              (done | r | rounded (cos_at (reduce_trig_fx_l (x)), status))
+         FI
+    FI;
+  PUB PROC ltan = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF lis_inf (x) THEN status := 2; lzero
+    ELSE status := 0;
+         IF x = lzero OR tiny (x) THEN x
+         ELSE LONG REAL r; BOOL done := FALSE;
+              IF ABS x < LENG trig_fast_limit THEN SinCos sc = sincos_dd2 (dd_of_lreal (x)); IF ok OF sc THEN done := decided_80 (dd_div (s OF sc, c OF sc), r) FI FI;
+              IF done THEN r ELSE ReducedFx rq = reduce_trig_fx_l (x); rounded (fx_div (sin_at (rq), cos_at (rq)), status) FI
+         FI
+    FI;
+  # the exact reduction of an x87 argument: REALMATH's on the argument as a fixed-point value (pi at 1400 bits: arguments beyond
+    2^1300 are reduced with the bits that remain, deterministic but not correctly rounded there; documented in doc/floating.md) #
+  PROC reduce_trig_fx_l = (LONG REAL x) ReducedFx: reduce_trig_fx_of (fx_of_lreal (ABS x), x < lzero);
+  PROC lreal_of_fx = (Fx a) LONG REAL:   # an estimate for the reduction #
+    IF fx_is_zero (a) THEN lzero
+    ELSE INT nb = big_bits (mant OF a); INT sh = (nb > 63 | nb - 63 | 0);
+         LONG REAL m = lreal_of_big_small (big_shift_right (mant OF a, sh)); LONG REAL v = lldexp (m, exp OF a + sh);
+         (neg OF a | -v | v)
+    FI;
+  PUB PROC larctan = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELSE status := 0;
+         IF lis_inf (x) THEN LONG REAL v = lconstant (pio2_fx, status); (x < lzero | -v | v)
+         ELIF x = lzero OR tiny (x) THEN x
+         ELSE LONG REAL r; Dd xd = dd_of_lreal (ABS x); REAL h = hi OF xd;   # h > 0: tiny arguments left above #
+              Dd v = IF h > 1.0e300 THEN dd_sub (dd_scale_pio2, dd_of (one / h))   # arctan a = pi/2 - 1/a + O (a^-3) #
+                     ELSE dd_add (atan_of_dd (dd_of (h)), dd_div (dd_of (lo OF xd), dd_add (dd_of (one), dd_mul (dd_of (h), dd_of (h))))) FI;
+              (decided_80 ((x < lzero | dd_neg (v) | v), r) | r | rounded (atan_fx (fx_of_lreal (x)), status))
+         FI
+    FI;
+  Dd dd_scale_pio2 = (1.5707963267948966, 6.123233995736766e-17);
+  PROC lconstant = (Fx c, REF INT status) LONG REAL: rounded (c, status);
+  PUB PROC larcsin = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF ABS x > lone THEN status := 2; lzero
+    ELSE status := 0;
+         IF ABS x = lone THEN LONG REAL v = lconstant (pio2_fx, status); (x < lzero | -v | v)
+         ELIF x = lzero OR tiny (x) THEN x
+         ELIF ABS x > LONG 0.999 THEN rounded (asin_fx (fx_of_lreal (x)), status)   # the derivative is steep: the slow path #
+         ELSE LONG REAL r; Dd xd = dd_of_lreal (x); REAL h = hi OF xd;
+              Dd base = atan_of_dd (dd_div (dd_of (h), dd_sqrt (dd_sub (dd_of (one), dd_mul (dd_of (h), dd_of (h))))));
+              Dd v = dd_add (base, dd_div (dd_of (lo OF xd), dd_sqrt (dd_sub (dd_of (one), dd_mul (dd_of (h), dd_of (h))))));
+              (decided_80 (v, r) | r | rounded (asin_fx (fx_of_lreal (x)), status))
+         FI
+    FI;
+  PUB PROC larccos = (LONG REAL x, REF INT status) LONG REAL:
+    IF lis_nan (x) THEN status := 2; x
+    ELIF ABS x > lone THEN status := 2; lzero
+    ELSE status := 0;
+         IF x = lone THEN lzero
+         ELIF x = -lone THEN lconstant (pi_fx, status)
+         ELSE rounded (acos_fx (fx_of_lreal (x)), status)   # arccos: the slow path throughout (its fast path would need the two-word identity near 1) #
+         FI
+    FI;
+  PUB PROC larctan2 = (LONG REAL y, x, REF INT status) LONG REAL:
+    IF lis_nan (x) OR lis_nan (y) THEN status := 2; x + y
+    ELSE status := 0;
+         IF y = lzero THEN BOOL left = x < lzero OR (x = lzero AND lnegative_zero (x));   # the signed zeros as in arctan2_fmt #
+              LONG REAL v = (left | lconstant (pi_fx, status) | lzero); (lnegative_zero (y) | -v | v)
+         ELIF x = lzero THEN LONG REAL v = lconstant (pio2_fx, status); (y < lzero | -v | v)
+         ELIF lis_inf (y) THEN
+           LONG REAL w = (lis_inf (x) | (x < lzero | lconstant (fx_mul (pio2_fx, fx_of_treal (1.5)), status) | lconstant (fx_shift (pio2_fx, -1), status)) | lconstant (pio2_fx, status));
+           (y < lzero | -w | w)
+         ELIF lis_inf (x) THEN (x < lzero | LONG REAL v = lconstant (pi_fx, status); (y < lzero | -v | v) | (y < lzero | -lzero | lzero))
+         ELSE Fx a := atan_fx (fx_div (fx_of_lreal (ABS y), fx_of_lreal (ABS x)));   # the slow path throughout: rare in programs #
+              IF x < lzero THEN a := fx_sub (pi_fx, a) FI;
+              IF y < lzero THEN a := fx_neg (a) FI;
+              rounded (a, status)
+         FI
+    FI;
+  LONG REAL ltwo63 = lldexp (lone, 63);
+  PROC lrint = (LONG REAL t) LONG REAL: (t >= lzero | (t + ltwo63) - ltwo63 | (t - ltwo63) + ltwo63);   # |t| < 2^62 #
+  PROC lis_integer = (LONG REAL y) BOOL: ABS y >= ltwo63 OR lrint (y) = y;
+  PROC lis_odd_integer = (LONG REAL y) BOOL: lis_integer (y) AND ABS y < lldexp (lone, 64) AND NOT lis_integer (y * lhalf);
+  PROC lnegative_zero = (LONG REAL x) BOOL: lone / x < lzero;   # x a zero: its sign is its reciprocal's #
+  PUB PROC lpow = (LONG REAL x, y, REF INT status) LONG REAL:
+    IF x = lone OR y = lzero THEN status := 0; lone
+    ELIF lis_nan (x) OR lis_nan (y) THEN status := 2; x + y
+    ELIF lis_inf (y) THEN status := 0;
+         IF ABS x = lone THEN lone ELIF (ABS x < lone) = (y > lzero) THEN status := 4; lzero ELSE status := 1; lone FI
+    ELIF lis_inf (x) THEN
+         IF y > lzero THEN status := 1; (x < lzero AND lis_odd_integer (y) | -lone | lone)
+         ELSE status := 4; (x < lzero AND lis_odd_integer (y) | -lzero | lzero) FI
+    ELIF x = lzero THEN
+         IF y < lzero THEN status := 3; (lis_odd_integer (y) AND lnegative_zero (x) | -lone | lone)
+         ELSE status := 0; (lis_odd_integer (y) | x | lzero) FI   # an exact zero, with x's sign for odd integral y #
+    ELIF x < lzero AND NOT lis_integer (y) THEN status := 2; lzero
+    ELSE status := 0; BOOL negate = x < lzero AND lis_odd_integer (y); LONG REAL a = ABS x;
+         Fx l = fx_mul (ln_fx (fx_of_lreal (a)), fx_of_lreal (y));   # y ln |x| exactly enough: the slow path throughout #
+         LONG REAL est = lreal_of_fx (l);
+         IF est > LONG 11357.0 THEN status := 1; (negate | -lone | lone)
+         ELIF est < -LONG 11400.0 THEN status := 4; (negate | -lzero | lzero)
+         ELSE LONG REAL v = rounded (exp_fx (l), status); (negate | -v | v) FI
+    FI;
+
+  SKIP
+FED

@@ -57,7 +57,7 @@ DEF
   # ---- binary64 exponents and scaling, by arithmetic alone (the text runs on two hosts) ---- #
   TREAL two64 = treal_of_int (65536) * treal_of_int (65536) * treal_of_int (65536) * treal_of_int (65536);
   TREAL two_m64 = one / two64;
-  PROC frexp = (TREAL x, REF INT e) TREAL:   # x > 0 finite: m in [1, 2) with x = m * 2^e #
+  PUB PROC frexp = (TREAL x, REF INT e) TREAL:   # x > 0 finite: m in [1, 2) with x = m * 2^e #
     BEGIN TREAL m := x; INT k := 0;
           WHILE m >= two64 DO m := m * two_m64; k +:= 64 OD;
           WHILE m < two_m64 DO m := m * two64; k -:= 64 OD;
@@ -65,7 +65,7 @@ DEF
           WHILE m < one DO m := m * two; k -:= 1 OD;
           e := k; m
     END;
-  PROC two_pow = (INT k) TREAL:   # 2^k, -1074 <= k <= 1023 #
+  PUB PROC two_pow = (INT k) TREAL:   # 2^k, -1074 <= k <= 1023 #
     BEGIN TREAL r := one; INT n := k;
           WHILE n >= 64 DO r := r * two64; n -:= 64 OD;
           WHILE n <= -64 DO r := r * two_m64; n +:= 64 OD;
@@ -73,17 +73,17 @@ DEF
           WHILE n < 0 DO r := r * half; n +:= 1 OD;
           r
     END;
-  PROC ldexp = (TREAL x, INT k) TREAL:   # x * 2^k in steps that never overflow the scale #
+  PUB PROC ldexp = (TREAL x, INT k) TREAL:   # x * 2^k in steps that never overflow the scale #
     BEGIN TREAL r := x; INT n := k;
           WHILE n >= 64 DO r := r * two64; n -:= 64 OD;
           WHILE n <= -64 DO r := r * two_m64; n +:= 64 OD;
           r * two_pow (n)
     END;
-  PROC is_power_of_two = (TREAL x) BOOL: BEGIN INT e; frexp (ABS x, e) = one END;
+  PUB PROC is_power_of_two = (TREAL x) BOOL: BEGIN INT e; frexp (ABS x, e) = one END;
 
   # ---- the rounding test (Ziv): the double-double v = hi + lo with a relative error bound b * |hi| decides the correctly
          rounded value of the target format when no rounding boundary lies within the bound ---- #
-  TREAL fast_bound = two_pow (-96);
+  PUB TREAL fast_bound = two_pow (-96);
   TREAL huge = ldexp (one, 1023) * (two - two_pow (-52));   # the largest binary64 #
   TREAL max_float = two_pow (127) * (two - two_pow (-23));   # the largest binary32 #
   PROC decided_64 = (Dd v, REF TREAL result) BOOL:   # the binary64 value, when decided #
@@ -114,7 +114,7 @@ DEF
     END;
 
   # ---- constants and tables in double-double ---- #
-  Dd ln2 = (treal_of (LONG 6.93147180559945286e-1), treal_of (LONG 2.31904681384629956e-17)), pio2 = (treal_of (LONG 1.57079632679489656e0), treal_of (LONG 6.12323399573676604e-17)), pi_dd = (treal_of (LONG 3.14159265358979312e0), treal_of (LONG 1.22464679914735321e-16)), inv_ln2 = (treal_of (LONG 1.44269504088896339e0), treal_of (LONG 2.03552737409310331e-17)), ln10 = (treal_of (LONG 2.30258509299404590e0), -treal_of (LONG 2.17075622338224935e-16));
+  PUB Dd ln2 = (treal_of (LONG 6.93147180559945286e-1), treal_of (LONG 2.31904681384629956e-17)), pio2 = (treal_of (LONG 1.57079632679489656e0), treal_of (LONG 6.12323399573676604e-17)), pi_dd = (treal_of (LONG 3.14159265358979312e0), treal_of (LONG 1.22464679914735321e-16)), inv_ln2 = (treal_of (LONG 1.44269504088896339e0), treal_of (LONG 2.03552737409310331e-17)), ln10 = (treal_of (LONG 2.30258509299404590e0), -treal_of (LONG 2.17075622338224935e-16));
   [] Dd exp_table = (
     (treal_of (LONG 1.00000000000000000e0), treal_of (LONG 0.00000000000000000e0)), (treal_of (LONG 1.01088928605170048e0), -treal_of (LONG 1.52347786033685772e-17)), (treal_of (LONG 1.02189714865411663e0), treal_of (LONG 5.10922502897344389e-17)),
     (treal_of (LONG 1.03302487902122841e0), treal_of (LONG 7.60083887402708849e-18)), (treal_of (LONG 1.04427378242741375e0), treal_of (LONG 8.55188970553796489e-17)), (treal_of (LONG 1.05564517836055716e0), treal_of (LONG 1.75932573877209198e-18)),
@@ -170,7 +170,7 @@ DEF
     ln 2 / 64 as 32 + 32 + 53 bits (|N| < 2^17 in exp), pi / 2 as 33 + 33 + 33 + 53 bits (|N| < 2^20 in the trigonometric functions) #
   TREAL ln2_64_a = treal_of (LONG 1.08304246969055384e-2), ln2_64_b = -treal_of (LONG 6.56392980139140964e-13), ln2_64_c = treal_of (LONG 3.27214754573448824e-23);
   TREAL pio2_a = treal_of (LONG 1.57079632673412561e0), pio2_b = treal_of (LONG 6.07710050630396598e-11), pio2_c = treal_of (LONG 2.02226624871116646e-21), pio2_d = treal_of (LONG 8.47842766036889957e-32);
-  Dd inv_ln10 = (treal_of (LONG 4.34294481903251817e-1), treal_of (LONG 1.09831965021676507e-17));
+  PUB Dd inv_ln10 = (treal_of (LONG 4.34294481903251817e-1), treal_of (LONG 1.09831965021676507e-17));
   TREAL two52 = two_pow (52);
   PROC rint = (TREAL t) TREAL: (t >= zero | (t + two52) - two52 | (t - two52) + two52);   # the nearest integer, |t| < 2^51 #
 
@@ -180,7 +180,7 @@ DEF
   [] Dd inv_pair = BEGIN [1 : 28] Dd r; FOR k TO 28 DO r[k] := dd_div (dd_of (one), dd_of (treal_of_int (k * (k + 1)))) OD; r END;   # 1 / (k (k + 1)) #
 
   # ---- the fast paths: double-double values with a relative error below 2^-96 (the bound of the rounding test) ---- #
-  PROC exp_dd = (TREAL x) Dd:   # |x| < 746 #
+  PUB PROC exp_dd = (TREAL x) Dd:   # |x| < 746 #
     BEGIN TREAL nn = rint (x * (hi OF inv_ln2 * treal_of_int (64))); INT nnn = treal_entier (nn);
           INT n = (nnn >= 0 | nnn OVER 64 | -((-nnn + 63) OVER 64)); INT j = nnn - 64 * n;   # N = 64 n + j, 0 <= j < 64 #
           TREAL t1 = x - nn * ln2_64_a;   # exact (Sterbenz), as is nn times each of the first two parts #
@@ -194,7 +194,7 @@ DEF
           ELIF n <= -1022 THEN dd_scale (dd_scale (v, two_pow (n + 1)), half)
           ELSE dd_scale (v, two_pow (n)) FI
     END;
-  PROC exp_dd2 = (Dd a) Dd:   # exp of a double-double argument with |lo| small: exp (hi) (1 + lo + lo^2 / 2 + lo^3 / 6) #
+  PUB PROC exp_dd2 = (Dd a) Dd:   # exp of a double-double argument with |lo| small: exp (hi) (1 + lo + lo^2 / 2 + lo^3 / 6) #
     BEGIN TREAL l = lo OF a; Dd f = dd_add (dd_of (one), dd_add (dd_of (l), dd_of (l * l * half + l * l * l / treal_of_int (6))));
           dd_mul (exp_dd (hi OF a), f) END;
   PROC ln1p_series = (Dd u) Dd:   # ln (1 + u) = 2 artanh (u / (2 + u)) #
@@ -203,7 +203,7 @@ DEF
           WHILE term := dd_mul (term, z2); k +:= 2; Dd t = dd_mul (term, inv_int[k]); sum := dd_add (sum, t); ABS hi OF t > bound AND k < 39 DO SKIP OD;
           dd_scale (sum, two)
     END;
-  PROC ln_dd = (TREAL x) Dd:   # x > 0 finite #
+  PUB PROC ln_dd = (TREAL x) Dd:   # x > 0 finite #
     IF x > treal_of (LONG 0.75) AND x < treal_of (LONG 1.5) THEN ln1p_series (dd_of (x - one))   # exact u: no cancellation #
     ELSE INT e; TREAL m := frexp (x, e); INT j := treal_entier (rint ((m - one) * treal_of_int (64)));
          IF j >= 64 THEN m := m * half; e +:= 1; j := 0 FI;   # m in [1, 2) stays, the breakpoint 2 is 1 of the next binade #
@@ -211,18 +211,18 @@ DEF
          Dd u = dd_div (dd_of (m - c), dd_of (c));
          dd_add (dd_add (dd_mul_d (ln2, treal_of_int (e)), ln_table[j + 1]), ln1p_series (u))
     FI;
-  PROC sin_series = (Dd r) Dd:   # |r| <= pi / 4 + a little, to the 27th power #
+  PUB PROC sin_series = (Dd r) Dd:   # |r| <= pi / 4 + a little, to the 27th power #
     BEGIN Dd r2 = dd_mul (r, r); Dd term := r, sum := r;
           FOR k TO 13 DO term := dd_neg (dd_mul (dd_mul (term, r2), inv_pair[2 * k])); sum := dd_add (sum, term) OD;
           sum
     END;
-  PROC cos_series = (Dd r) Dd:
+  PUB PROC cos_series = (Dd r) Dd:
     BEGIN Dd r2 = dd_mul (r, r); Dd term := dd_of (one), sum := dd_of (one);
           FOR k TO 13 DO term := dd_neg (dd_mul (dd_mul (term, r2), inv_pair[2 * k - 1])); sum := dd_add (sum, term) OD;
           sum
     END;
-  MODE Reduced = STRUCT (Dd r, INT quadrant, BOOL exact_enough);   # x = N pi / 2 + r, |r| <= pi / 4; the flag is FALSE when r is too small for the fast path #
-  PROC reduce_trig = (TREAL x) Reduced:   # |x| < 2^20 pi / 2 #
+  PUB MODE Reduced = STRUCT (Dd r, INT quadrant, BOOL exact_enough);   # x = N pi / 2 + r, |r| <= pi / 4; the flag is FALSE when r is too small for the fast path #
+  PUB PROC reduce_trig = (TREAL x) Reduced:   # |x| < 2^20 pi / 2 #
     BEGIN TREAL nn = rint (x * (two / hi OF pi_dd)); INT n = treal_entier (nn);
           IF n = 0 THEN (dd_of (x), 0, TRUE)
           ELSE TREAL t1 = x - nn * pio2_a;   # exact #
@@ -250,7 +250,7 @@ DEF
           FOR k TO 13 DO term := dd_neg (dd_mul (term, t2)); sum := dd_add (sum, dd_mul (term, inv_int[2 * k + 1])) OD;
           dd_add (atan_table[j + 1], sum)
     END;
-  PROC atan_of_dd = (Dd y) Dd:   # arctan of any finite double-double #
+  PUB PROC atan_of_dd = (Dd y) Dd:   # arctan of any finite double-double #
     BEGIN Dd a = (hi OF y < zero | dd_neg (y) | y);
           Dd v = (hi OF a > two60 | dd_sub (pio2, dd_of (one / hi OF a)) |: hi OF a > one | dd_sub (pio2, atan_dd2 (dd_div (dd_of (one), a))) | atan_dd2 (a));
           (hi OF y < zero | dd_neg (v) | v)
@@ -264,7 +264,7 @@ DEF
   PROC acos_dd = (TREAL x) Dd: dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_of (one - x), dd_of (one + x)))), two);   # |x| < 1 #
 
   # ---- the slow path: fixed-point values (-1)^neg mant 2^exp over the naturals, 400 bits kept ---- #
-  MODE Fx = STRUCT (BOOL neg, Big mant, INT exp);
+  PUB MODE Fx = STRUCT (BOOL neg, Big mant, INT exp);
   INT fx_bits = 400;
   PROC big_mul = (Big a, b) Big:   # schoolbook over 15-bit limbs: every intermediate fits 32 bits #
     BEGIN INT na = n OF a, nb = n OF b; [1 : na + nb] INT r; FOR i TO na + nb DO r[i] := 0 OD;
@@ -276,19 +276,19 @@ DEF
           INT nn := na + nb; WHILE nn > 1 AND r[nn] = 0 DO nn -:= 1 OD;
           (nn, HEAP [1 : nn] INT := r[1 : nn])
     END;
-  PROC fx_norm = (Fx a) Fx:
+  PUB PROC fx_norm = (Fx a) Fx:
     BEGIN INT nb = big_bits (mant OF a); (nb > fx_bits | (neg OF a, big_shift_right (mant OF a, nb - fx_bits), exp OF a + nb - fx_bits) | a) END;
   Fx fx_zero = (FALSE, big_zero, 0);
-  PROC fx_is_zero = (Fx a) BOOL: big_is_zero (mant OF a);
-  PROC fx_of_int = (INT k) Fx: (k < 0, big_of_long (LENG ABS k), 0);
-  PROC fx_of_treal = (TREAL x) Fx:   # exact #
+  PUB PROC fx_is_zero = (Fx a) BOOL: big_is_zero (mant OF a);
+  PUB PROC fx_of_int = (INT k) Fx: (k < 0, big_of_long (LENG ABS k), 0);
+  PUB PROC fx_of_treal = (TREAL x) Fx:   # exact #
     IF x = zero THEN fx_zero
     ELSE INT e; TREAL m = frexp (ABS x, e); TREAL m26 = m * two_pow (26);
          INT h = treal_entier (m26); INT l = treal_entier ((m26 - treal_of_int (h)) * two_pow (27));
          (x < zero, big_add (big_shift_left (big_of_long (LENG h), 27), big_of_long (LENG l)), e - 53)
     FI;
-  PROC fx_lead = (Fx a) INT: exp OF a + big_bits (mant OF a);   # the value lies in [2^(lead - 1), 2^lead) #
-  PROC fx_add = (Fx a, b) Fx:
+  PUB PROC fx_lead = (Fx a) INT: exp OF a + big_bits (mant OF a);   # the value lies in [2^(lead - 1), 2^lead) #
+  PUB PROC fx_add = (Fx a, b) Fx:
     IF fx_is_zero (a) THEN b ELIF fx_is_zero (b) THEN a
     ELSE INT d = exp OF a - exp OF b;
          Big ma = (d >= 0 | big_shift_left (mant OF a, d) | mant OF a), mb = (d >= 0 | mant OF b | big_shift_left (mant OF b, -d));
@@ -298,22 +298,22 @@ DEF
               (c = 0 | fx_zero |: c > 0 | fx_norm ((neg OF a, big_sub (ma, mb), e)) | fx_norm ((neg OF b, big_sub (mb, ma), e)))
          FI
     FI;
-  PROC fx_neg = (Fx a) Fx: (NOT neg OF a, mant OF a, exp OF a);
-  PROC fx_sub = (Fx a, b) Fx: fx_add (a, fx_neg (b));
-  PROC fx_mul = (Fx a, b) Fx: fx_norm ((neg OF a /= neg OF b, big_mul (mant OF a, mant OF b), exp OF a + exp OF b));
+  PUB PROC fx_neg = (Fx a) Fx: (NOT neg OF a, mant OF a, exp OF a);
+  PUB PROC fx_sub = (Fx a, b) Fx: fx_add (a, fx_neg (b));
+  PUB PROC fx_mul = (Fx a, b) Fx: fx_norm ((neg OF a /= neg OF b, big_mul (mant OF a, mant OF b), exp OF a + exp OF b));
   PROC fx_mul_small = (Fx a, INT m) Fx: fx_norm ((neg OF a /= (m < 0), big_mul_small (mant OF a, ABS m), exp OF a));   # |m| < 32768 #
   PROC fx_div_small = (Fx a, INT d) Fx:   # a / d, 0 < d < 32768 #
     BEGIN INT nb = big_bits (mant OF a); INT sh = (nb < fx_bits + 16 | fx_bits + 16 - nb | 0); INT rem;
           fx_norm ((neg OF a, big_div_small (big_shift_left (mant OF a, sh), d, rem), exp OF a - sh)) END;
-  PROC fx_div = (Fx a, b) Fx:   # a / b, b nonzero #
+  PUB PROC fx_div = (Fx a, b) Fx:   # a / b, b nonzero #
     IF fx_is_zero (a) THEN fx_zero
     ELSE INT na = big_bits (mant OF a), nb = big_bits (mant OF b); INT sh = fx_bits + 16 + nb - na; INT s = (sh > 0 | sh | 0);
          Big rem; Big q = big_divmod (big_shift_left (mant OF a, s), mant OF b, rem);
          fx_norm ((neg OF a /= neg OF b, q, exp OF a - s - exp OF b))
     FI;
-  PROC fx_shift = (Fx a, INT k) Fx: (neg OF a, mant OF a, exp OF a + k);
+  PUB PROC fx_shift = (Fx a, INT k) Fx: (neg OF a, mant OF a, exp OF a + k);
   PROC fx_abs = (Fx a) Fx: (FALSE, mant OF a, exp OF a);
-  PROC fx_cmp_abs = (Fx a, b) INT:   # -1, 0, 1 for |a| against |b| #
+  PUB PROC fx_cmp_abs = (Fx a, b) INT:   # -1, 0, 1 for |a| against |b| #
     IF fx_is_zero (a) THEN (fx_is_zero (b) | 0 | -1) ELIF fx_is_zero (b) THEN 1
     ELSE INT la = fx_lead (a), lb = fx_lead (b);
          IF la /= lb THEN (la < lb | -1 | 1)
@@ -330,7 +330,7 @@ DEF
          TREAL m = treal_of_big_small (big_shift_right (mant OF a, sh)); TREAL v = ldexp (m, exp OF a + sh);
          (neg OF a | -v | v)
     FI;
-  PROC fx_sqrt = (Fx a) Fx:   # a > 0: Newton from the binary64 root, four steps #
+  PUB PROC fx_sqrt = (Fx a) Fx:   # a > 0: Newton from the binary64 root, four steps #
     BEGIN Fx x := fx_of_treal (treal_sqrt (treal_of_fx (a)));
           FOR it TO 4 DO x := fx_shift (fx_add (x, fx_div (a, x)), -1) OD;
           x
@@ -338,7 +338,7 @@ DEF
   # the correctly rounded value of a format: prec significant bits, emin the smallest normal exponent (the value in [2^emin, 2^(emin + 1))),
     emax the largest; status 1 for overflow, 4 when the value rounds to zero #
   PROC round_fx = (Fx v, INT prec, INT emin, INT emax, REF INT status) TREAL:
-    IF fx_is_zero (v) THEN status := 4; zero
+    IF fx_is_zero (v) THEN status := 4; (neg OF v | -zero | zero)   # a zero with the value's sign #
     ELSE INT nb = big_bits (mant OF v); INT lead = exp OF v + nb - 1;   # 2^lead <= |v| < 2^(lead + 1) #
          INT p = (lead >= emin | prec | prec - (emin - lead));   # the bits a subnormal has #
          INT shift = nb - p;
@@ -348,7 +348,7 @@ DEF
            BOOL odd = (n OF q > 0 | ODD (limb OF q)[1] | FALSE);
            IF round_bit AND (sticky OR odd) THEN q := big_add_small (q, 1) FI
          FI;
-         IF big_is_zero (q) THEN status := 4; zero
+         IF big_is_zero (q) THEN status := 4; (neg OF v | -zero | zero)   # rounds to zero: the sign carrier #
          ELSE INT qb = big_bits (q);
               IF e + qb - 1 > emax THEN status := 1; (neg OF v | -one | one)   # the sign of the infinity #
               ELSE status := 0; TREAL r = ldexp (treal_of_big_small (q), e); (neg OF v | -r | r) FI
@@ -373,19 +373,19 @@ DEF
   INT pi_bits = 1400;
   Big pi_big = BEGIN Big a = atan_recip_big (5, pi_bits), b = atan_recip_big (239, pi_bits);   # Machin: pi = 16 arctan (1 / 5) - 4 arctan (1 / 239) #
                      big_sub (big_shift_left (a, 4), big_shift_left (b, 2)) END;
-  Fx pio2_fx = fx_norm ((FALSE, pi_big, -pi_bits - 1)), pi_fx = fx_norm ((FALSE, pi_big, -pi_bits));
-  Fx ln2_fx = fx_norm ((FALSE, big_shift_left (artanh_recip_big (3, fx_bits + 8), 1), -(fx_bits + 8)));   # ln 2 = 2 artanh (1 / 3) #
-  Fx ln10_fx = fx_add (fx_mul_small (ln2_fx, 3), fx_norm ((FALSE, big_shift_left (artanh_recip_big (9, fx_bits + 8), 1), -(fx_bits + 8))));   # ln 10 = 3 ln 2 + 2 artanh (1 / 9) #
+  PUB Fx pio2_fx = fx_norm ((FALSE, pi_big, -pi_bits - 1)), pi_fx = fx_norm ((FALSE, pi_big, -pi_bits));
+  PUB Fx ln2_fx = fx_norm ((FALSE, big_shift_left (artanh_recip_big (3, fx_bits + 8), 1), -(fx_bits + 8)));   # ln 2 = 2 artanh (1 / 3) #
+  PUB Fx ln10_fx = fx_add (fx_mul_small (ln2_fx, 3), fx_norm ((FALSE, big_shift_left (artanh_recip_big (9, fx_bits + 8), 1), -(fx_bits + 8))));   # ln 10 = 3 ln 2 + 2 artanh (1 / 9) #
 
   # ---- the slow-path functions ---- #
-  PROC exp_fx = (Fx x) Fx:
+  PUB PROC exp_fx = (Fx x) Fx:
     BEGIN TREAL est = treal_of_fx (x) * hi OF inv_ln2; INT n = treal_entier (rint (est));
           Fx r = fx_sub (x, fx_mul_small (ln2_fx, n));   # |r| <= 0.35 #
           Fx term := fx_of_int (1), sum := fx_of_int (1); INT k := 1;
           WHILE term := fx_div_small (fx_mul (term, r), k); NOT fx_negligible (term, sum) DO sum := fx_add (sum, term); k +:= 1 OD;
           fx_shift (sum, n)
     END;
-  PROC ln_fx = (Fx x) Fx:   # x > 0 #
+  PUB PROC ln_fx = (Fx x) Fx:   # x > 0 #
     BEGIN INT lead = fx_lead (x); Fx m := fx_shift (x, 1 - lead); INT e := lead - 1;   # m in [1, 2) #
           IF fx_cmp_abs (m, fx_of_treal (treal_of_int (3) * half)) >= 0 THEN m := fx_shift (m, -1); e +:= 1 FI;   # m in [0.75, 1.5) #
           Fx z = fx_div (fx_sub (m, fx_of_int (1)), fx_add (m, fx_of_int (1))); Fx z2 = fx_mul (z, z);   # |z| <= 0.2 #
@@ -393,18 +393,20 @@ DEF
           WHILE term := fx_mul (term, z2); k +:= 2; NOT fx_negligible (term, sum) DO sum := fx_add (sum, fx_div_small (term, k)) OD;
           fx_add (fx_shift (sum, 1), fx_mul_small (ln2_fx, e))
     END;
-  MODE ReducedFx = STRUCT (Fx r, INT quadrant);
-  PROC reduce_trig_fx = (TREAL x) ReducedFx:   # x = q pi / 2 + r exactly enough: pi at 1400 bits #
-    BEGIN INT sh = pi_bits + 60;   # everything scaled by 2^sh: integers (x is not zero) #
-          Fx xf = fx_of_treal (ABS x);   # mant 2^exp #
-          Big xi = big_shift_left (mant OF xf, exp OF xf + sh);   # exp + sh >= 0 since |x| >= 2^-1074 and sh > 1074 #
-          Big pio2_i = big_shift_left (pi_big, sh - pi_bits - 1);   # pi / 2 times 2^sh #
-          Big rem; Big q = big_divmod (xi, pio2_i, rem);
-          Fx r := fx_norm ((FALSE, rem, -sh)); INT quad := SHORTEN big_low_long (q, 2);
-          IF fx_cmp_abs (r, fx_shift (pio2_fx, -1)) > 0 THEN r := fx_sub (r, pio2_fx); quad := (quad + 1) MOD 4 FI;   # r in (-pi / 4, pi / 4] #
-          IF x < zero THEN r := fx_neg (r); quad := (4 - quad) MOD 4 FI;
-          (r, quad)
-    END;
+  PUB MODE ReducedFx = STRUCT (Fx r, INT quadrant);
+  PUB PROC reduce_trig_fx_of = (Fx xf, BOOL negative) ReducedFx:   # |x| = q pi / 2 + r exactly enough for arguments below 2^1300: pi at 1400 bits #
+    IF fx_lead (xf) < -60 THEN ((negative | fx_neg (xf) | xf), 0)   # too small to reach pi / 4: q = 0 #
+    ELSE INT sh = pi_bits + 60;   # everything scaled by 2^sh: integers #
+         INT shift = exp OF xf + sh;
+         Big xi = (shift >= 0 | big_shift_left (mant OF xf, shift) | big_shift_right (mant OF xf, -shift));   # (the lead is above -60: no bit of weight lost) #
+         Big pio2_i = big_shift_left (pi_big, sh - pi_bits - 1);   # pi / 2 times 2^sh #
+         Big rem; Big q = big_divmod (xi, pio2_i, rem);
+         Fx r := fx_norm ((FALSE, rem, -sh)); INT quad := SHORTEN big_low_long (q, 2);
+         IF fx_cmp_abs (r, fx_shift (pio2_fx, -1)) > 0 THEN r := fx_sub (r, pio2_fx); quad := (quad + 1) MOD 4 FI;   # r in (-pi / 4, pi / 4] #
+         IF negative THEN r := fx_neg (r); quad := (4 - quad) MOD 4 FI;
+         (r, quad)
+    FI;
+  PUB PROC reduce_trig_fx = (TREAL x) ReducedFx: reduce_trig_fx_of (fx_of_treal (ABS x), x < zero);
   PROC sin_fx = (Fx r) Fx:
     BEGIN Fx r2 = fx_mul (r, r); Fx term := r, sum := r; INT k := 1;
           WHILE term := fx_neg (fx_div_small (fx_div_small (fx_mul (term, r2), 2 * k), 2 * k + 1)); NOT fx_negligible (term, sum) DO sum := fx_add (sum, term); k +:= 1 OD;
@@ -415,9 +417,9 @@ DEF
           WHILE term := fx_neg (fx_div_small (fx_div_small (fx_mul (term, r2), 2 * k - 1), 2 * k)); NOT fx_negligible (term, sum) DO sum := fx_add (sum, term); k +:= 1 OD;
           sum
     END;
-  PROC sin_at = (ReducedFx rq) Fx: CASE quadrant OF rq + 1 IN sin_fx (r OF rq), cos_fx (r OF rq), fx_neg (sin_fx (r OF rq)), fx_neg (cos_fx (r OF rq)) ESAC;
-  PROC cos_at = (ReducedFx rq) Fx: CASE quadrant OF rq + 1 IN cos_fx (r OF rq), fx_neg (sin_fx (r OF rq)), fx_neg (cos_fx (r OF rq)), sin_fx (r OF rq) ESAC;
-  PROC atan_fx = (Fx x) Fx:   # any finite #
+  PUB PROC sin_at = (ReducedFx rq) Fx: CASE quadrant OF rq + 1 IN sin_fx (r OF rq), cos_fx (r OF rq), fx_neg (sin_fx (r OF rq)), fx_neg (cos_fx (r OF rq)) ESAC;
+  PUB PROC cos_at = (ReducedFx rq) Fx: CASE quadrant OF rq + 1 IN cos_fx (r OF rq), fx_neg (sin_fx (r OF rq)), fx_neg (cos_fx (r OF rq)), sin_fx (r OF rq) ESAC;
+  PUB PROC atan_fx = (Fx x) Fx:   # any finite #
     IF fx_is_zero (x) THEN x
     ELSE BOOL neg = neg OF x; Fx a := fx_abs (x); BOOL big = fx_cmp_abs (a, fx_of_int (1)) > 0;
          IF big THEN a := fx_div (fx_of_int (1), a) FI;
@@ -428,8 +430,8 @@ DEF
          IF big THEN v := fx_sub (pio2_fx, v) FI;
          (neg | fx_neg (v) | v)
     FI;
-  PROC asin_fx = (Fx x) Fx: atan_fx (fx_div (x, fx_sqrt (fx_sub (fx_of_int (1), fx_mul (x, x)))));   # |x| < 1 #
-  PROC acos_fx = (Fx x) Fx: fx_shift (atan_fx (fx_sqrt (fx_div (fx_sub (fx_of_int (1), x), fx_add (fx_of_int (1), x)))), 1);   # |x| < 1 #
+  PUB PROC asin_fx = (Fx x) Fx: atan_fx (fx_div (x, fx_sqrt (fx_sub (fx_of_int (1), fx_mul (x, x)))));   # |x| < 1 #
+  PUB PROC acos_fx = (Fx x) Fx: fx_shift (atan_fx (fx_sqrt (fx_div (fx_sub (fx_of_int (1), x), fx_add (fx_of_int (1), x)))), 1);   # |x| < 1 #
 
   # ---- the public functions: the status is 0 for a finite result, 1 overflow (the value is the sign of the infinity), 2 invalid, 3 division by
          zero (the sign of the infinity), 4 the result rounds to zero (the value is the signed zero) ---- #
@@ -477,7 +479,7 @@ DEF
     ELSE status := 0; TREAL r;
          (decided (dd_mul (ln_dd (x), inv_ln10), prec, r) | r | rounded (fx_div (ln_fx (fx_of_treal (x)), ln10_fx), prec, status))
     FI;
-  TREAL trig_fast_limit = ldexp (one, 20) * hi OF pio2;   # the Cody-Waite reduction holds below it #
+  PUB TREAL trig_fast_limit = ldexp (one, 20) * hi OF pio2;   # the Cody-Waite reduction holds below it #
   PUB PROC sin_fmt = (TREAL x, INT prec, REF INT status) TREAL:
     IF is_nan (x) THEN status := 2; x
     ELIF is_inf (x) THEN status := 2; zero
@@ -553,8 +555,9 @@ DEF
   PUB PROC arctan2_fmt = (TREAL y, x, INT prec, REF INT status) TREAL:   # the quadrant-aware arctan of y / x, IEEE 754's special cases #
     IF is_nan (x) OR is_nan (y) THEN status := 2; x + y
     ELSE status := 0;
-         BOOL yneg = y < zero OR (y = zero AND one / (y + one) < zero);   # (the sign of a zero is not observable here: y = 0 counts as +0 unless y < 0) #
-         IF y = zero THEN (x < zero | constant (pi_dd, pi_fx, prec, status) | zero)   # y = 0: 0 for x >= 0, pi for x < 0 #
+         IF y = zero THEN   # y a zero: 0 for x > 0 or x = +0, pi for x < 0 or x = -0, with the sign of y #
+           BOOL left = x < zero OR (x = zero AND negative_zero (x));
+           TREAL v = (left | constant (pi_dd, pi_fx, prec, status) | zero); (negative_zero (y) | -v | v)
          ELIF x = zero THEN TREAL v = constant (pio2, pio2_fx, prec, status); (y < zero | -v | v)
          ELIF is_inf (y) THEN
            TREAL w = (is_inf (x) | (x < zero | constant (pi3o4, pi3o4_fx, prec, status) | constant (pio4, pio4_fx, prec, status)) | constant (pio2, pio2_fx, prec, status));
@@ -579,6 +582,7 @@ DEF
     FI;
   PROC is_integer = (TREAL y) BOOL: ABS y >= two52 OR rint (y) = y;
   PROC is_odd_integer = (TREAL y) BOOL: is_integer (y) AND ABS y < two52 * two AND NOT is_integer (y * half);
+  PROC negative_zero = (TREAL x) BOOL: one / x < zero;   # x a zero: its sign is its reciprocal's (the module runs without the real check) #
   PUB PROC pow_fmt = (TREAL x, y, INT prec, REF INT status) TREAL:   # x to the power y, IEEE 754 pow's special cases #
     IF x = one OR y = zero THEN status := 0; one
     ELIF is_nan (x) OR is_nan (y) THEN status := 2; x + y
@@ -590,8 +594,8 @@ DEF
          IF y > zero THEN status := 1; (x < zero AND is_odd_integer (y) | -one | one)
          ELSE status := 4; (x < zero AND is_odd_integer (y) | -zero | zero) FI
     ELIF x = zero THEN
-         IF y < zero THEN status := 3; (is_odd_integer (y) AND one / (x + one) < zero | -one | one)
-         ELSE status := 4; zero FI
+         IF y < zero THEN status := 3; (is_odd_integer (y) AND negative_zero (x) | -one | one)
+         ELSE status := 0; (is_odd_integer (y) | x | zero) FI   # an exact zero, with x's sign for odd integral y #
     ELIF x < zero AND NOT is_integer (y) THEN status := 2; zero
     ELSE status := 0; BOOL negate = x < zero AND is_odd_integer (y); TREAL a = ABS x;
          TREAL r;

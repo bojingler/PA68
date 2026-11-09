@@ -1477,7 +1477,7 @@ DEF
                      BEGIN r := a1 END,
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai) END,
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, "sqrt", r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai))) END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := (ar = LONG 0.0 AND ai = LONG 0.0 | LONG 0.0 | arctan2 (lr, ai, ar)) END,
+                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, ai, ar) END,   # the zeros keep their signs (IEEE 754 atan2) #
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar END,
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ai END,
                      BEGIN r := mk_compl (act, real_of (a1), real_of (a2)) END,

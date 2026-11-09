@@ -125,14 +125,14 @@ CARGO       ?= cargo
 CC          ?= gcc
 # floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
 PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
-RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/numtext.a68
+RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
 runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
 $(RT):
 > mkdir -p $@
 $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cd rt/sys && $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
 > cp $(RT)/sys/release/libpa68sys.a $@
-$(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/core/realmath.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
+$(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
 > ulimit -s unlimited; $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need the raised limit)
 $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h
 > $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
@@ -234,7 +234,7 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
@@ -330,7 +330,7 @@ check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 # the elementary functions against MPFR (WP L2, plan/l_design.md): needs MPFR and GMP; MPFR_CFLAGS and MPFR_LIBS say where
 MPFR_CFLAGS ?= -I $(HOME)/dev/mpfr/src -I $(HOME)/dev/gmp
 MPFR_LIBS   ?= /usr/lib/x86_64-linux-gnu/libmpfr.so.6 /usr/lib/x86_64-linux-gnu/libgmp.so.10
-MATH_PRELUDES := --check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68
+MATH_PRELUDES := --check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68
 $(RT)/oracle: tests/math/oracle.c | $(RT)
 > $(CC) $(MPFR_CFLAGS) $< $(MPFR_LIBS) -lm -o $@
 check-math: $(RT)/oracle runtime
@@ -338,6 +338,10 @@ check-math: $(RT)/oracle runtime
 > ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 200 --format 32 --seed 2
 > ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 60 --slow --seed 3
 > ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68run --preludes "$(MATH_PRELUDES)" --count 40 --seed 4
+> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 150 --format 80 --seed 5
+> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "$(MATH_PRELUDES)" --count 40 --format 80 --seed 6
+> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 60 --prelude --seed 7
+> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 40 --prelude --seed 8
 check-jit-corpus: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 16 --timeout 900

@@ -4,7 +4,7 @@ for every function, the oracle's bit patterns against the engine's.  Usage:
   math-check.py --oracle BIN --engine ENGINE --preludes "..." [--format 64|32] [--count N] [--functions f,g] [--slow] [--seed S]
 ENGINE runs a PA/68 program (pa68run, pa68crun, pa68nrun): the tool writes tests/math/eval_gen.a68 holding the cases as BITS
 denotations, runs it, and compares line by line.  --slow makes the program take every result through the slow path."""
-import argparse, os, random, struct, subprocess, sys, tempfile
+import math, argparse, os, random, re, struct, subprocess, sys, tempfile
 
 ONE_ARG = ["exp", "ln", "log", "sin", "cos", "tan", "arcsin", "arccos", "arctan"]
 TWO_ARG = ["arctan2", "pow"]
@@ -28,12 +28,34 @@ def arguments(f, n, rnd):
 
 def pairs(f, n, rnd):
     out = [(bits(a), bits(b)) for a, b in [(1.0, 1.0), (2.0, 0.5), (2.0, 3.0), (-8.0, 1.0 / 3.0), (0.0, -1.0), (-2.0, 3.0), (10.0, -2.0), (1.0, 1e300),
-                                            (0.0, 0.0), (-0.0, 1.0), (1.0, -1.0), (3.0, 4.0), (-1.0, -1.0), (1e308, 1e308)]]
+                                            (0.0, 0.0), (-0.0, 1.0), (1.0, -1.0), (3.0, 4.0), (-1.0, -1.0), (1e308, 1e308),
+                                            (-0.0, -3.0), (-0.0, -2.0), (0.0, -3.0), (-0.0, 0.0), (0.0, -0.0), (-0.0, -0.0), (-0.0, -1.0), (-0.0, 3.0), (-1.0, -0.0)]]   # the signed zeros
     while len(out) < n:
         if f == "pow": a = rnd.uniform(0.01, 100.0) if rnd.random() < 0.8 else of_bits(rnd.getrandbits(64)); b = rnd.uniform(-20.0, 20.0) if rnd.random() < 0.8 else float(rnd.randint(-50, 50))
         else: a, b = (rnd.uniform(-10.0, 10.0), rnd.uniform(-10.0, 10.0)) if rnd.random() < 0.8 else (of_bits(rnd.getrandbits(64)), of_bits(rnd.getrandbits(64)))
         out.append((bits(a), bits(b)))
     return out[:n]
+
+PRELUDE_NAME = {"exp": "exp", "ln": "ln", "log": "log", "sin": "sin", "cos": "cos", "tan": "tan", "arcsin": "arcsin", "arccos": "arccos", "arctan": "arctan"}
+def program_prelude(cases, fmt):
+    """the same cases through the standard prelude's functions (the holes of the engines, the runtime core's compiled module): status 0"""
+    lines = ["BEGIN", "  FILE scratch; INT dummy = create (scratch, stand_back_channel);",
+             "  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;",
+             "  PROC ldexp = (REAL x, INT k) REAL: BEGIN REAL r := x; INT n := k; REAL two64 = 65536.0 * 65536.0 * 65536.0 * 65536.0;",
+             "    WHILE n >= 64 DO r := r * two64; n -:= 64 OD; WHILE n <= -64 DO r := r / two64; n +:= 64 OD;",
+             "    WHILE n > 0 DO r := r * 2.0; n -:= 1 OD; WHILE n < 0 DO r := r * 0.5; n +:= 1 OD; r END;",
+             "  PROC real_of = (BITS b) REAL:",
+             "    BEGIN INT e = ABS ((b SHR 52) AND 16r7ff); INT m = ABS (b AND 16rfffffffffffff); BOOL neg = ABS (b SHR 63) = 1;",
+             "          REAL v = (e = 0 | ldexp (m, -1074) |: e = 2047 | (m = 0 | ldexp (1.0, 1023) * 2.0 | 0.0 / 0.0) | ldexp (m + 4503599627370496, e - 1075));",
+             "          (neg | -v | v) END;",
+             "  PROC hex = (BITS b) STRING: BEGIN STRING s := \"\"; FOR k FROM 60 BY -4 TO 0 DO s +:= \"0123456789abcdef\"[ABS ((b SHR k) AND 16rf) + 1] OD; s END;"]
+    for f, args in cases:
+        for a in args:
+            if f == "pow": lines.append("  print ((\"pow \", hex (16r%016x), \" \", hex (16r%016x), \" \", hex (bits_of (real_of (16r%016x) ** real_of (16r%016x))), \" 0\", newline));" % (a[0], a[1], a[0], a[1]))
+            elif f == "arctan2": lines.append("  print ((\"arctan2 \", hex (16r%016x), \" \", hex (16r%016x), \" \", hex (bits_of (ARG (real_of (16r%016x) I real_of (16r%016x)))), \" 0\", newline));" % (a[0], a[1], a[1], a[0]))
+            else: lines.append("  print ((\"%s \", hex (16r%016x), \" \", hex (bits_of (%s (real_of (16r%016x)))), \" 0\", newline));" % (f, a, PRELUDE_NAME[f], a))
+    lines.append("END")
+    return "\n".join(lines) + "\n"
 
 def program(cases, fmt, slow):
     """the PA/68 program: for every case the function's bit pattern through REALMATH"""
@@ -58,30 +80,90 @@ def program(cases, fmt, slow):
     lines.append("END")
     return "\n".join(lines) + "\n"
 
+def program80(cases, slow):
+    """the PA/68 program for the x87 format: the prelude's long functions on arguments given as binary64 bit patterns, the results as
+    x87 bit patterns (sign and exponent in four hexadecimal digits, the 64-bit significand in sixteen)"""
+    lines = ["BEGIN",
+             "  PROC ldexp = (REAL x, INT k) REAL: BEGIN REAL r := x; INT n := k; REAL two64 = 65536.0 * 65536.0 * 65536.0 * 65536.0;",
+             "    WHILE n >= 64 DO r := r * two64; n -:= 64 OD; WHILE n <= -64 DO r := r / two64; n +:= 64 OD;",
+             "    WHILE n > 0 DO r := r * 2.0; n -:= 1 OD; WHILE n < 0 DO r := r * 0.5; n +:= 1 OD; r END;",
+             "  PROC real_of = (BITS b) REAL:",
+             "    BEGIN INT e = ABS ((b SHR 52) AND 16r7ff); INT m = ABS (b AND 16rfffffffffffff); BOOL neg = ABS (b SHR 63) = 1;",
+             "          REAL v = (e = 0 | ldexp (m, -1074) |: e = 2047 | (m = 0 | ldexp (1.0, 1023) * 2.0 | 0.0 / 0.0) | ldexp (m + 4503599627370496, e - 1075));",
+             "          (neg | -v | v) END;",
+             "  PROC lldexp = (LONG REAL x, INT k) LONG REAL: BEGIN LONG REAL r := x; INT n := k; LONG REAL two64 = LENG (65536.0 * 65536.0 * 65536.0 * 65536.0);",
+             "    WHILE n >= 64 DO r := r * two64; n -:= 64 OD; WHILE n <= -64 DO r := r / two64; n +:= 64 OD;",
+             "    WHILE n > 0 DO r := r * LONG 2.0; n -:= 1 OD; WHILE n < 0 DO r := r * LONG 0.5; n +:= 1 OD; r END;",
+             "  PROC hex = (BITS b) STRING: BEGIN STRING s := \"\"; FOR k FROM 60 BY -4 TO 0 DO s +:= \"0123456789abcdef\"[ABS ((b SHR k) AND 16rf) + 1] OD; s END;",
+             "  PROC hex4 = (INT v) STRING: BEGIN STRING s := \"\"; INT w := v; FOR k TO 4 DO s := \"0123456789abcdef\"[w MOD 16 + 1] + s; w := w OVER 16 OD; s END;",
+             "  PROC hex16 = (LONG INT v) STRING: BEGIN STRING s := \"\"; LONG INT w := v; FOR k TO 16 DO s := \"0123456789abcdef\"[SHORTEN (w MOD LENG 16) + 1] + s; w := w OVER LENG 16 OD; s END;",
+             "  PROC bits80 = (LONG REAL x) STRING:   # sign and exponent, then the significand with its integer bit #",
+             "    IF x /= x THEN \"7fffc000000000000000\"",
+             "    ELIF x = LONG 0.0 THEN (LONG 1.0 / x < LONG 0.0 | \"8000\" | \"0000\") + \"0000000000000000\"",   # the sign of a zero: its reciprocal's (--check=no-real)
+             "    ELSE BOOL neg = x < LONG 0.0; LONG REAL a = ABS x; INT sign = (neg | 32768 | 0);",
+             "         IF a > lldexp (LONG 1.0, 16383) * (LONG 2.0 - lldexp (LONG 1.0, -63)) THEN hex4 (sign + 32767) + \"8000000000000000\"",
+             "         ELSE LONG REAL m := a; INT e := 0;",
+             "              WHILE m >= LONG 2.0 DO m := m * LONG 0.5; e +:= 1 OD; WHILE m < LONG 1.0 AND e > -16382 DO m := m * LONG 2.0; e -:= 1 OD;",
+             "              INT biased = (m < LONG 1.0 | 0 | e + 16383);",
+             "              LONG INT mant = ENTIER (m * lldexp (LONG 1.0, 63));",
+             "              hex4 (sign + biased) + hex16 (mant) FI FI;",
+             "  INT st;"]
+    for f, args in cases:
+        for a in args:
+            if f in TWO_ARG:
+                lines.append("  print ((\"%s \", hex (16r%016x), \" \", hex (16r%016x), \" \", bits80 (long %s (LENG real_of (16r%016x), LENG real_of (16r%016x))), \" 0\", newline));" % (f, a[0], a[1], f, a[0], a[1]))
+            else:
+                lines.append("  print ((\"%s \", hex (16r%016x), \" \", bits80 (long %s (LENG real_of (16r%016x))), \" 0\", newline));" % (f, a, f, a))
+    lines.append("END")
+    return "\n".join(lines) + "\n"
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--oracle", required=True); ap.add_argument("--engine", required=True); ap.add_argument("--preludes", required=True)
     ap.add_argument("--format", type=int, default=64); ap.add_argument("--count", type=int, default=200); ap.add_argument("--functions", default="")
     ap.add_argument("--slow", action="store_true"); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--prelude", action="store_true", help="through the standard prelude's functions (the engines' holes and the runtime core) instead of the module directly")
     a = ap.parse_args(); rnd = random.Random(a.seed)
     funcs = a.functions.split(",") if a.functions else ONE_ARG + TWO_ARG
     cases = [(f, pairs(f, a.count, rnd) if f in TWO_ARG else arguments(f, a.count, rnd)) for f in funcs]
-    src = os.path.join("tests", "math", "eval_gen.a68"); open(src, "w").write(program(cases, a.format, a.slow))
+    src = os.path.join("tests", "math", "eval_gen.a68")
+    open(src, "w").write(program80(cases, a.slow) if a.format == 80 else program_prelude(cases, a.format) if a.prelude else program(cases, a.format, a.slow))
     oracle_in = "".join(("%s %x %x\n" % (f, x[0], x[1]) if f in TWO_ARG else "%s %x\n" % (f, x)) for f, args in cases for x in args)
     want = subprocess.run([a.oracle, str(a.format)], input=oracle_in, capture_output=True, text=True).stdout.split("\n")
     got = subprocess.run([a.engine] + a.preludes.split() + [src], capture_output=True, text=True)
+    noise = lambda line: ("note:" in line or "retrying without" in line or "In function" in line or line.lstrip().startswith(("|", "^", "~"))
+                          or re.match(r"\s*\d+\s*\|", line) is not None or not line.strip())   # cc's variable-tracking notes on a large program
+    got.stderr = "\n".join(line for line in got.stderr.split("\n") if not noise(line))
     if got.returncode != 0 or got.stderr.strip():
         print("the program failed:", got.stderr.strip()[:600]); sys.exit(1)
     gl = got.stdout.split("\n"); bad = 0; total = 0
     def value(h, fmt):   # the real a hexadecimal pattern of the oracle denotes
         if fmt == 32: return struct.unpack("<f", struct.pack("<I", int(h, 16)))[0]
         return of_bits(int(h, 16))
+    def special80(h):   # "+inf", "-inf", "nan" for an x87 pattern with the exponent field all ones (the integer bit may be absent), None otherwise
+        h = h.lower()
+        if h[:4] not in ("7fff", "ffff"): return None
+        if h[4:] in ("0000000000000000", "8000000000000000"): return "-inf" if h[0] == "f" else "+inf"
+        return "nan"
+    if a.format == 80:   # the patterns compared as text (the program prints the prelude's result, infinities and NaNs as their patterns)
+        for w, g in zip(want, gl):
+            if not w.strip(): continue
+            total += 1
+            wf = w.split(); gf = g.split()
+            same = len(gf) == len(wf) + 1 and wf[0] == gf[0] and all(int(x, 16) == int(y, 16) for x, y in zip(wf[1:-1], gf[1:-2])) and wf[-1].lower() == gf[-2].lower()
+            if not same and len(gf) == len(wf) + 1 and special80(wf[-1]) is not None and special80(wf[-1]) == special80(gf[-2]): same = True   # an infinity of the same sign, or NaNs
+            if not same:
+                bad += 1
+                if bad <= 40: print("MISMATCH", w.strip(), "| got", g.strip())
+        print(f"math: {total} cases, {bad} mismatches (format 80, engine {os.path.basename(a.engine)})")
+        if not a.keep: os.remove(src)
+        sys.exit(1 if bad else 0)
     def agrees(expected, got_hex, status):   # the oracle's value against the engine's value and status
         g = of_bits(int(got_hex, 16))
-        if status == 0: return expected == g or (expected != expected and g != g)
+        if status == 0: return (expected == g and (g != 0.0 or math.copysign(1.0, expected) == math.copysign(1.0, g))) or (expected != expected and g != g)   # zeros with their signs
         if status in (1, 3): return expected == float("inf") * (1 if g >= 0 else -1) or (expected == float("inf") and g >= 0) or (expected == float("-inf") and g < 0)
         if status == 2: return expected != expected
-        if status == 4: return expected == 0.0
+        if status == 4: return expected == 0.0 and math.copysign(1.0, expected) == math.copysign(1.0, g)
         return False
     for w, g in zip(want, gl):
         if not w.strip(): continue

@@ -7,7 +7,7 @@ COMMENT RTCORE - the runtime core of PA/68 programs compiled by the C backend: t
   none uses the operation it implements (string plus is built by index loops). COMMENT
 
 MODULE RTCORE =
-ACCESS PLATFORM, NUMTEXT, REALMATH
+ACCESS PLATFORM, NUMTEXT, REALMATH, REALMATHL
 DEF
 
   # ---- the elementary functions (REALMATH, WP L2): correctly rounded; the status tells the caller what IEEE 754 would have signalled
@@ -23,6 +23,14 @@ DEF
            real_arctan = (REAL x, REF INT status) REAL: arctan_64 (x, status), real_arctan32 = (REAL x, REF INT status) REAL: arctan_32 (x, status),
            real_arctan2 = (REAL y, x, REF INT status) REAL: arctan2_64 (y, x, status), real_arctan232 = (REAL y, x, REF INT status) REAL: arctan2_32 (y, x, status),
            real_pow = (REAL x, y, REF INT status) REAL: pow_64 (x, y, status), real_pow32 = (REAL x, y, REF INT status) REAL: pow_32 (x, y, status);
+
+  # the x87 format (REALMATHL, L2f) #
+  PUB PROC lreal_exp = (LONG REAL x, REF INT status) LONG REAL: lexp (x, status), lreal_ln = (LONG REAL x, REF INT status) LONG REAL: lln (x, status),
+           lreal_log = (LONG REAL x, REF INT status) LONG REAL: llog (x, status), lreal_sin = (LONG REAL x, REF INT status) LONG REAL: lsin (x, status),
+           lreal_cos = (LONG REAL x, REF INT status) LONG REAL: lcos (x, status), lreal_tan = (LONG REAL x, REF INT status) LONG REAL: ltan (x, status),
+           lreal_arcsin = (LONG REAL x, REF INT status) LONG REAL: larcsin (x, status), lreal_arccos = (LONG REAL x, REF INT status) LONG REAL: larccos (x, status),
+           lreal_arctan = (LONG REAL x, REF INT status) LONG REAL: larctan (x, status), lreal_arctan2 = (LONG REAL y, x, REF INT status) LONG REAL: larctan2 (y, x, status),
+           lreal_pow = (LONG REAL x, y, REF INT status) LONG REAL: lpow (x, y, status);
 
   # ---- strings ---- #
   PUB PROC string_compare = ([] CHAR a, [] CHAR b) INT:   # -1, 0, 1: lexicographic on code points #

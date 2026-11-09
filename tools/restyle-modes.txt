@@ -74,3 +74,4 @@ Dd
 Fx
 Reduced
 ReducedFx
+SinCos

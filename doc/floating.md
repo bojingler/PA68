@@ -31,12 +31,26 @@ and artanh series) that is correct for every argument. The module is compiled in
 native backend (`pa68rt_real...`, reached through `pa_rm_...` of `rt/c/pa68rt.h`) and interpreted by the reference
 engine, so the three engines run one text; the module never makes an infinity or a NaN itself but reports what IEEE 754
 would have signalled, and each engine's result check applies the program's real exception policy (D37). The FP8 and
-FP4 formats take the binary64 result rounded to their format; the x87 format (`LONG REAL`) still takes the C library's
-`expl`, `sinl` and the others, and the stage-0 engine compiled by ga68 computes the `LONG` formats in its host's
-binary64 and is not the reference for them (manifest §12). `sqrt` and `sqrtl` are the hardware's, correctly rounded as
-IEEE 754 requires. The module is validated against MPFR (`tests/math/oracle.c`, `tests/tools/math-check.py`, `make
-check-math`: random, special and boundary arguments, the fast and the slow path, both formats, on the interpreter and
-the native engine) and its tables were computed with MPFR at 300 bits (`tests/math/tables.c`).
+FP4 formats take the binary64 result rounded to their format. The x87 format (`LONG REAL`) has its own module
+`REALMATHL` (`rt/core/realmathl.a68`, L2f, D52) on the same strategy: the argument is split exactly into two binary64
+words, the double-double fast path of `REALMATH` serves the high word and the function's derivative corrects for the
+low one, the rounding test is taken against the x87 format's 64-bit boundaries (a result below 2^-960 always takes the
+slow path, since the low word cannot carry its bits), and the 400-bit slow path is rounded to 64 bits over the format's
+exponent range. It is compiled into the runtime core (`pa68rt_lreal...`, `pa_rml_...`) and reached by the compiled
+engines and by the stage-1 reference engine through the standard prelude's `long` functions. One documented limit: the
+slow path reduces trigonometric arguments with the 1400-bit pi, enough for every binary64 argument but not for x87
+arguments beyond about 2^1300, where `long sin`, `long cos` and `long tan` are deterministic but not guaranteed
+correctly rounded. The stage-0 engine compiled by ga68 computes the `LONG` formats in its host's binary64 and is not
+the reference for them (manifest §12). Signed zeros follow IEEE 754 throughout: `sin`, `tan`, `arcsin` and `arctan`
+yield `-0` for `-0`, `(-0) ** 3` is `-0` and `(-0) ** -3` the negative division by zero, `ARG` distinguishes
+`-0 I -1` (minus pi) from `0 I -1` (pi), since the engines' former shortcut for a zero complex number is gone, and
+binary transput writes the sign of a zero. `sqrt` and `sqrtl` are the hardware's, correctly rounded as IEEE 754
+requires; besides them the runtime imports only `round`, `ldexp` and `frexp` from the C library, operations that are
+exact by definition, so `-lm` brings no rounding choice into a program. The modules are validated against MPFR
+(`tests/math/oracle.c`, `tests/tools/math-check.py`, `make check-math`: random, special and boundary arguments, the
+signed zeros, the fast and the slow path, the three formats, on the interpreter and both compiled engines, the module
+directly and through the prelude's functions) and their tables were computed with MPFR at 300 bits
+(`tests/math/tables.c`).
 
 ## Conversions
 

@@ -23,8 +23,8 @@ static void put_bits(mpfr_t r, int fmt) {
   int bias = fmt == 32 ? 127 : fmt == 80 ? 16383 : 1023, emax = fmt == 32 ? 128 : fmt == 80 ? 16384 : 1024;
   int neg = mpfr_signbit(r) != 0;
   unsigned long long mant = 0; long bexp = 0;   /* the mantissa field and the biased exponent field */
-  if (mpfr_nan_p(r)) { bexp = 2 * bias + 1; mant = 1ULL << (prec - 2); }
-  else if (mpfr_inf_p(r)) { bexp = 2 * bias + 1; mant = 0; }
+  if (mpfr_nan_p(r)) { bexp = 2 * bias + 1; mant = 1ULL << (prec - 2); neg = 0; if (fmt == 80) mant |= 1ULL << 63; }   /* the canonical quiet NaN (the sign of a NaN is not compared) */
+  else if (mpfr_inf_p(r)) { bexp = 2 * bias + 1; mant = fmt == 80 ? 1ULL << 63 : 0; }   /* x87 infinities carry the integer bit */
   else if (mpfr_zero_p(r)) { bexp = 0; mant = 0; }
   else {
     mpfr_t a, d; mpfr_init2(a, mpfr_get_prec(r)); mpfr_abs(a, r, MPFR_RNDN);
@@ -34,7 +34,7 @@ static void put_bits(mpfr_t r, int fmt) {
       mpz_t z; mpz_init(z); long ex = mpfr_get_z_2exp(z, d);   /* d = z * 2^ex, z of prec bits */
       mant = mpz_get_ui(z); bexp = ex + prec - 1 + bias;
       if (fmt != 80) mant &= (1ULL << (prec - 1)) - 1;   /* the hidden bit */
-      if (bexp >= 2 * bias + 1) { bexp = 2 * bias + 1; mant = 0; }   /* overflow after rounding */
+      if (bexp >= 2 * bias + 1) { bexp = 2 * bias + 1; mant = fmt == 80 ? 1ULL << 63 : 0; }   /* overflow after rounding */
       mpz_clear(z); mpfr_clear(d);
     } else {   /* subnormal: the integer nearest to a * 2^(1 - emin + prec - 2) ... scaled to the format's subnormal grid */
       mpfr_init2(d, mpfr_get_prec(a)); mpfr_mul_2si(d, a, bias - 2 + prec, MPFR_RNDN); mpfr_rint(d, d, MPFR_RNDN);

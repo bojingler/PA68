@@ -68,6 +68,18 @@ pa_uwide pa_x_wshr(pa_uwide b, pa_int n) { return pa_wshr(b, n); }
 pa_bool pa_x_welem(pa_int i, pa_uwide b) { return pa_welem(i, b); }
 pa_wide pa_x_wentier(pa_lreal x) { return pa_wentier(x); }
 pa_wide pa_x_wround(pa_lreal x) { return pa_wround(x); }
+pa_lreal pa_x_rml_outcome(pa_lreal v, pa_int st) { return pa_rml_outcome(v, st); }
+pa_lreal pa_x_rml_exp(pa_lreal x) { return pa_rml_exp(x); }
+pa_lreal pa_x_rml_ln(pa_lreal x) { return pa_rml_ln(x); }
+pa_lreal pa_x_rml_log10(pa_lreal x) { return pa_rml_log10(x); }
+pa_lreal pa_x_rml_sin(pa_lreal x) { return pa_rml_sin(x); }
+pa_lreal pa_x_rml_cos(pa_lreal x) { return pa_rml_cos(x); }
+pa_lreal pa_x_rml_tan(pa_lreal x) { return pa_rml_tan(x); }
+pa_lreal pa_x_rml_asin(pa_lreal x) { return pa_rml_asin(x); }
+pa_lreal pa_x_rml_acos(pa_lreal x) { return pa_rml_acos(x); }
+pa_lreal pa_x_rml_atan(pa_lreal x) { return pa_rml_atan(x); }
+pa_lreal pa_x_rml_arctan2(pa_lreal y, pa_lreal x) { return pa_rml_arctan2(y, x); }
+pa_lreal pa_x_rml_pow(pa_lreal x, pa_lreal y) { return pa_rml_pow(x, y); }
 pa_lreal pa_x_ldiv(pa_lreal a, pa_lreal b, int64_t node) { return pa_ldiv(a, b, node); }
 pa_lreal pa_x_lrchk(pa_lreal x, int64_t node) { return pa_lrchk(x, node); }
 pa_lreal pa_x_lrpow(pa_lreal a, pa_int b) { return pa_lrpow(a, b); }

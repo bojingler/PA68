@@ -2346,7 +2346,7 @@ DEF
               BEGIN
                 IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
               END,
-              BEGIN IF lreal THEN helper ("powl", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pa_x_rm_pow" + (size = 4 | "f" | "")); store_real_result FI END,
+              BEGIN IF lreal THEN helper ("pa_x_rml_pow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ("        call pa_x_rm_pow" + (size = 4 | "f" | "")); store_real_result FI END,
               BEGIN real_cmp ("e") END,
               BEGIN real_cmp ("ne") END,
               BEGIN real_cmp ("b") END,
@@ -2391,7 +2391,7 @@ DEF
               BEGIN
                 BOOL checked = name = "sqrt" OR name = "ln" OR name = "log";   { the runtime's checked forms take the node }
                 STRING fn = (name = "arcsin" | "asin" |: name = "arccos" | "acos" |: name = "arctan" | "atan" |: name = "log" | "log10" | name);
-                IF lreal THEN helper ((checked | "pa_x_l" + fn | fn + "l"), checked); checked_lreal_dst
+                IF lreal THEN helper ((checked | "pa_x_l" + fn | "pa_x_rml_" + fn), checked); checked_lreal_dst   { the x87 format through REALMATHL (L2f) }
                 ELSE { binary64 and binary32: REALMATH through the runtime (pa_rm_..., L2), sqrt the hardware's; the f forms take and yield doubles }
                      STRING sym = (name = "sqrt" | "pa_x_sqrt" |: checked | "pa_x_" + fn + (size = 4 | "f" | "") | "pa_x_rm_" + fn + (size = 4 | "f" | ""));
                      load_real (a1, "%xmm0"); IF checked THEN line ("        movq $" + w (node) + ", %rdi") FI; line ("        call " + sym); store_real_result FI
@@ -2502,12 +2502,9 @@ DEF
                     line ("        fldt " + val (a1)); IF name = "compl neg" THEN line ("        fchs") FI; lc_store_dst (0); line ("        fldt " + addr (a1, 16)); line ("        fchs"); lc_store_dst (1)
                   ELIF name = "compl abs" THEN
                     line ("        fldt " + val (a1)); line ("        fmul %st(0), %st"); line ("        fldt " + addr (a1, 16)); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line ("        fsqrt"); x87_store
-                  ELIF name = "compl arg" THEN   { 0 for 0, else arctan2 (im, re) on the stack }
-                    STRING nz = const_label, done = const_label;
-                    line ("        fldz"); line ("        fldt " + val (a1)); line ("        fucomip %st(1), %st"); line ("        jne " + nz); line ("        jp " + nz);
-                    line ("        fldt " + addr (a1, 16)); line ("        fucomip %st(1), %st"); line ("        jne " + nz); line ("        jp " + nz); line ("        jmp " + done);
-                    line (nz + ":"); line ("        fstp %st(0)"); line ("        subq $32, %rsp"); move (16, "+" + addr (a1, 16), "+0(%rsp)"); move (16, at_val (a1), "+16(%rsp)");
-                    line ("        call pa_x_larctan2"); line ("        addq $32, %rsp"); line (done + ":"); x87_store
+                  ELIF name = "compl arg" THEN   { arctan2 (im, re) on the stack; the zeros keep their signs (IEEE 754 atan2) }
+                    line ("        subq $32, %rsp"); move (16, "+" + addr (a1, 16), "+0(%rsp)"); move (16, at_val (a1), "+16(%rsp)");
+                    line ("        call pa_x_larctan2"); line ("        addq $32, %rsp"); x87_store
                   ELSE { compl pow: the parts on the stack, the exponent, the result's address }
                     line ("        subq $32, %rsp"); move (32, at_val (a1), "+0(%rsp)"); load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_lcpow"); line ("        addq $32, %rsp");
                     IF dst /= "" THEN move (32, t1, dst) FI
@@ -2541,12 +2538,8 @@ DEF
                     IF name = "compl neg" THEN line ("        xorpd %xmm2, %xmm0") FI; line ("        xorpd %xmm2, %xmm1"); store_c
                   ELIF name = "compl abs" THEN
                     line ("        mulsd %xmm0, %xmm0"); line ("        mulsd %xmm1, %xmm1"); line ("        addsd %xmm1, %xmm0"); line ("        movq $" + w (node) + ", %rdi"); line ("        call pa_x_sqrt"); store_real_result
-                  ELIF name = "compl arg" THEN   { 0 for 0, else arctan2 (im, re) }
-                    STRING nonzero = const_label, done = const_label;
-                    line ("        xorpd %xmm4, %xmm4"); line ("        ucomisd %xmm4, %xmm0"); line ("        jne " + nonzero); line ("        jp " + nonzero);
-                    line ("        ucomisd %xmm4, %xmm1"); line ("        jne " + nonzero); line ("        jp " + nonzero); line ("        jmp " + done);
-                    line (nonzero + ":"); line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); line ("        movapd %xmm0, %xmm4");
-                    line (done + ":"); line ("        movapd %xmm4, %xmm0"); store_real_result
+                  ELIF name = "compl arg" THEN   { arctan2 (im, re); the zeros keep their signs (IEEE 754 atan2) }
+                    line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result
                   ELSE { compl pow: re, im, the integral exponent and the result's address (binary64 parts) }
                     load_int (a2, "%rdi"); line ("        leaq 0" + t1 + ", %rsi"); line ("        call pa_n_cpow"); line ("        movsd 0" + t1 + ", %xmm0"); line ("        movsd 8" + t1 + ", %xmm1"); store_c
                   FI

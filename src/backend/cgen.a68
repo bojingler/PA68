@@ -654,7 +654,7 @@ DEF
               ("(" + r1 + " * " + r2 + ")"),
               (rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"),
               (rp + "rpow(" + r1 + ", " + a2 + ")"),
-              ((lreal | "powl(" | "pa_rm_pow" + ff + "(") + r1 + ", " + r2 + ")"),
+              ((lreal | "pa_rml_pow(" | "pa_rm_pow" + ff + "(") + r1 + ", " + r2 + ")"),
               ("(" + r1 + " == " + r2 + ")"),
               ("(" + r1 + " != " + r2 + ")"),
               ("(" + r1 + " < " + r2 + ")"),
@@ -739,7 +739,7 @@ DEF
               (a1),
               (mk_compl (ar, "-" + ai)),
               ("sqrt" + fl + "(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"),
-              ("((" + ar + " == 0.0 && " + ai + " == 0.0) ? 0.0 : " + rp + "arctan2(" + ai + ", " + ar + "))"   # the x87 form for LONG COMPL #),
+              (rp + "arctan2(" + ai + ", " + ar + ")"   # the x87 form for LONG COMPL; the zeros keep their signs (IEEE 754 atan2) #),
               (ar),
               (ai),
               (mk_compl (r1, r2)),
@@ -756,17 +756,17 @@ DEF
                 + compl_store ("(" + cr + " * dr + " + ci + " * di) / d", "(" + ci + " * dr - " + cr + " * di) / d") + "; })"
               ),
               # mathematical #
-              # (binary64 and binary32 through REALMATH, pa_rm_... of the runtime, correctly rounded (L2); the x87 format keeps the C library's) #
+              # (binary64 and binary32 through REALMATH, the x87 format through REALMATHL: pa_rm_... and pa_rml_... of the runtime, correctly rounded (L2)) #
               (rp + "sqrt(" + r1 + ", " + nd + ")"),
-              ((lreal | "expl(" | "pa_rm_exp" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_exp(" | "pa_rm_exp" + ff + "(") + r1 + ")"),
               (rp + "ln" + ff + "(" + r1 + ", " + nd + ")"),
               (rp + "log10" + ff + "(" + r1 + ", " + nd + ")"),
-              ((lreal | "cosl(" | "pa_rm_cos" + ff + "(") + r1 + ")"),
-              ((lreal | "sinl(" | "pa_rm_sin" + ff + "(") + r1 + ")"),
-              ((lreal | "tanl(" | "pa_rm_tan" + ff + "(") + r1 + ")"),
-              ((lreal | "acosl(" | "pa_rm_acos" + ff + "(") + r1 + ")"),
-              ((lreal | "asinl(" | "pa_rm_asin" + ff + "(") + r1 + ")"),
-              ((lreal | "atanl(" | "pa_rm_atan" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_cos(" | "pa_rm_cos" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_sin(" | "pa_rm_sin" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_tan(" | "pa_rm_tan" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_acos(" | "pa_rm_acos" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_asin(" | "pa_rm_asin" + ff + "(") + r1 + ")"),
+              ((lreal | "pa_rml_atan(" | "pa_rm_atan" + ff + "(") + r1 + ")"),
               ((psize > 0 | "3.141592653589793238462643383279502884L" | "3.14159265358979323846")),
               ("pa_random()"),
               # environment enquiries #

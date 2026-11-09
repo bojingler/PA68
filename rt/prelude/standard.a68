@@ -1872,7 +1872,7 @@ DEF
     emin the smallest normal exponent, ebits exponent bits; explicit: the leading bit is stored, as in the x87
     format), by exact scaling; the inverse below.  binary64 is (53, -1022, 11, FALSE), FP80 (64, -16382, 15, TRUE). #
   PROC pa68_real_image = (LONG REAL x, INT sig, INT emin, INT ebits, BOOL explicit) LONG BITS:
-    IF x = LONG 0.0 THEN LENG 2r0
+    IF x = LONG 0.0 THEN (ARG (-LONG 1.0 I x) < LONG 0.0 | BIN (LENG 1) SHL (ebits + (explicit | sig | sig - 1)) | LENG 2r0)   # a zero keeps its sign: arctan2 (+-0, -1) = +-pi reveals it without a division #
     ELIF x /= x OR x - x /= LONG 0.0 THEN   # a NaN or an infinity: the exponent all ones, a NaN with the quiet bit, the x87 integer bit set #
       INT mbits = (explicit | sig | sig - 1); LONG BITS ones = BIN (pa68_two_to_int (ebits) - LENG 1);
       LONG INT quiet = (x /= x | pa68_two_to_int (mbits - (explicit | 2 | 1)) | LENG 0);
