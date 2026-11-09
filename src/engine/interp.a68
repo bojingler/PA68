@@ -252,13 +252,14 @@ DEF
       END;
 
     # ---- one instruction ---- #
-    PROC step = (REF Task task) VOID:
-      BEGIN REF Act act = (stack OF task)[depth OF task];
-            INT pc = pc OF act; Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            pc OF act := pc + 1;
-            IF trace THEN write_stderr (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
-            IF op = io_nop OR op = io_label THEN SKIP
-            ELIF op = io_const THEN
+    # ---- the instruction handlers (X10): one routine per opcode group, selected through the row exec_op ---- #
+    PROC op_unexpected = (REF Task task, REF Act act, INT pc) VOID: BEGIN Instr in = instrs[pc]; INT op = op OF in; fail (task, "implementation", node OF in, "unknown instruction " + op_name[op]) END;
+    PROC op_nop_label = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            SKIP
+      END;
+    PROC op_const = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT k = kind (m);
               BOOL wide_const = m > 0 AND (k = mk_int OR k = mk_bits) AND size OF modes[canonical (t, m)] > 0;
               set_reg (act, pc, fit (m,
@@ -268,18 +269,32 @@ DEF
                  |: k = mk_row | Value (string_value (symbols[a], char_mode, 0))
                  |: k = mk_void | Value (EMPTY) | Value (undefined))));
               narrowed := FALSE; real_overflowed := FALSE   # (a denotation is taken as written, wrapped to its size) #
-            ELIF op = io_nil THEN set_reg (act, pc, nil_cell)
-            ELIF op = io_skip THEN set_reg (act, pc, skip_value (m))
-            ELIF op = io_ld THEN
+      END;
+    PROC op_nil = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, nil_cell)
+      END;
+    PROC op_skip = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, skip_value (m))
+      END;
+    PROC op_ld = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               REF Frame f = frame_up (act, a);
               Value v = (f ISNT REF Frame (NIL) | (slots OF f)[b] | Value (undefined));
               set_reg (act, pc, (is_undefined (v) | skip_value (m) | v))   # storage starts as the zero pattern of its mode #
-            ELIF op = io_st THEN
-              REF Frame f = frame_up (act, a); IF f ISNT REF Frame (NIL) THEN (slots OF f)[b] := reg (act, c) FI
-            ELIF op = io_loc OR op = io_heap THEN
+      END;
+    PROC op_st = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            REF Frame f = frame_up (act, a); IF f ISNT REF Frame (NIL) THEN (slots OF f)[b] := reg (act, c) FI
+      END;
+    PROC op_loc_heap = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT env = (op = io_heap | 0 | current_env (act));
               set_reg (act, pc, new_cell (initial_value (act, referent (m), a, b, env), env))
-            ELIF op = io_deref THEN
+      END;
+    PROC op_deref = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
               CASE v IN
                 (REF Cell cell): IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "dereferencing NIL")
@@ -287,15 +302,34 @@ DEF
                                  ELSE set_reg (act, pc, copy_value (v OF cell, current_env (act))) FI
               OUT fail (task, "implementation", node OF in, "dereferencing a value that is not a name")
               ESAC
-            ELIF op = io_deproc THEN call_value (task, act, pc, reg (act, a), HEAP [1 : 0] Value, node OF in)
-            ELIF op = io_widen THEN set_reg (act, pc, widened (act, reg (act, a), m, mode OF instrs[a]))
-            ELIF op = io_unite THEN
+      END;
+    PROC op_deproc = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            call_value (task, act, pc, reg (act, a), HEAP [1 : 0] Value, node OF in)
+      END;
+    PROC op_widen = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, widened (act, reg (act, a), m, mode OF instrs[a]))
+      END;
+    PROC op_unite = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT am = mode OF instrs[a]; Value v = reg (act, a);
               set_reg (act, pc, (kind (am) = mk_union | v | Value (HEAP United := (deflex (t, am), new_cell (v, current_env (act))))))
-            ELIF op = io_rowed THEN set_reg (act, pc, rowed (act, reg (act, a), m))
-            ELIF op = io_void THEN SKIP
-            ELIF op = io_relax THEN set_reg (act, pc, reg (act, a))
-            ELIF op = io_select THEN
+      END;
+    PROC op_rowed = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, rowed (act, reg (act, a), m))
+      END;
+    PROC op_void = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            SKIP
+      END;
+    PROC op_relax = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, reg (act, a))
+      END;
+    PROC op_select = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
               CASE v IN
                 (REF StructVal s): BEGIN Value fv = v OF (fields OF s)[b]; set_reg (act, pc, (is_undefined (fv) | skip_value (m) | fv)) END,
@@ -309,30 +343,61 @@ DEF
                 (REF RowVal r): set_reg (act, pc, select_from_row (act, r, b, FALSE))
               OUT fail (task, "implementation", node OF in, "selection from a value that is not a structure")
               ESAC
-            ELIF op = io_slice THEN slice (task, act, pc, in)
-            ELIF op = io_assign THEN assign (task, act, pc, in)
-            ELIF op = io_identity THEN
+      END;
+    PROC op_slice = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            slice (task, act, pc, in)
+      END;
+    PROC op_assign = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            assign (task, act, pc, in)
+      END;
+    PROC op_identity = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value l = reg (act, a), r = reg (act, b); BOOL same = cell_of (l) IS cell_of (r);
               set_reg (act, pc, (c = 2 | NOT same | same))
-            ELIF op = io_display THEN set_reg (act, pc, display (act, m, a, b))
-            ELIF op = io_closure THEN
+      END;
+    PROC op_display = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, display (act, m, a, b))
+      END;
+    PROC op_closure = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT sc = (c < 0 | 0 |: c = 0 | env OF frame_up (act, b) | closure_scope (act, b, c));
               set_reg (act, pc, HEAP Closure := (a, frame OF act, sc))
-            ELIF op = io_call THEN call_value (task, act, pc, reg (act, a), arguments (act, b, c), node OF in)
-            ELIF op = io_hole THEN hole (task, act, pc, a, arguments (act, b, c), m, node OF in)
-            ELIF op = io_ret THEN
+      END;
+    PROC op_call = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            call_value (task, act, pc, reg (act, a), arguments (act, b, c), node OF in)
+      END;
+    PROC op_hole = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            hole (task, act, pc, a, arguments (act, b, c), m, node OF in)
+      END;
+    PROC op_ret = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = (a = 0 | Value (EMPTY) | reg (act, a));
               INT caller = caller_instr OF act;
               depth OF task -:= 1;
               IF depth OF task = 0 THEN result OF task := new_cell (v, 0); state OF task := ts_done
               ELIF caller > 0 THEN set_reg ((stack OF task)[depth OF task], caller, v)
               FI
-            ELIF op = io_br THEN branch (act, a)
-            ELIF op = io_brfalse THEN IF NOT bool_of (reg (act, a)) THEN branch (act, b) FI
-            ELIF op = io_brcase THEN
+      END;
+    PROC op_br = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            branch (act, a)
+      END;
+    PROC op_brfalse = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            IF NOT bool_of (reg (act, a)) THEN branch (act, b) FI
+      END;
+    PROC op_brcase = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               LONG INT v = int_of (reg (act, a));
               IF v >= LENG 1 AND v <= LENG c THEN branch (act, extra[b + SHORTEN v - 1]) FI
-            ELIF op = io_jump THEN
+      END;
+    PROC op_jump = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               # the target activation is the one whose frame is a static links up: routines of other
                 texts (the prelude's transput calling an event routine) may lie between on the stack #
               REF Frame target = frame_up (act, a); INT d := depth OF task;
@@ -340,68 +405,179 @@ DEF
               IF d = 0 THEN jump_up OF task := a - depth OF task + 1; jump_label OF task := b; jump_frame OF task := target; state OF task := ts_jumped; depth OF task := 0
               ELSE depth OF task := d; branch ((stack OF task)[d], b)
               FI
-            ELIF op = io_stop THEN state OF task := ts_done; depth OF task := 0; finished := TRUE
-            ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN
+      END;
+    PROC op_stop = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            state OF task := ts_done; depth OF task := 0; finished := TRUE
+      END;
+    PROC op_lwb_upb_elems = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               REF RowVal r = row_of (reg (act, a)); INT d = (b = 0 | 1 | SHORTEN int_of (reg (act, b)));
               IF r IS REF RowVal (NIL) THEN fail (task, "nil dereference", node OF in, "bounds of NIL")
               ELIF d < 1 OR d > dims OF r THEN fail (task, "bounds", node OF in, "dimension " + whole (d, 0) + " of a row of " + whole (dims OF r, 0))
               ELSE INT lw = (lwb OF r)[d], up = (upb OF r)[d];
                    set_reg (act, pc, LENG (op = io_lwb | lw |: op = io_upb | up | (up >= lw | up - lw + 1 | 0)))
               FI
-            ELIF op = io_check_scope THEN
+      END;
+    PROC op_check_scope = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT vs = scope_of (reg (act, a)); INT ns = scope_of (reg (act, b));
               IF vs > ns THEN fail (task, "scope", node OF in, "a value is assigned to a name of an older scope") FI
-            ELIF op = io_check_yield THEN
-              IF scope_of (reg (act, a)) > current_env (act) THEN fail (task, "scope", node OF in, "a yield is newer than the environ it leaves") FI
-            ELIF op = io_spawn THEN
-              set_reg (act, pc, new_task (a, frame OF act, arguments (act, b, c), task, path OF task + "/DPAR@" + position (node OF in)))
-            ELIF op = io_dpar THEN dpar (task, act, pc, in)
-            ELIF op = io_dpar_for THEN dpar_for (task, act, pc, in)
-            ELIF op = io_async THEN
+      END;
+    PROC op_check_yield = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            IF scope_of (reg (act, a)) > current_env (act) THEN fail (task, "scope", node OF in, "a yield is newer than the environ it leaves") FI
+      END;
+    PROC op_spawn = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, new_task (a, frame OF act, arguments (act, b, c), task, path OF task + "/DPAR@" + position (node OF in)))
+      END;
+    PROC op_dpar = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            dpar (task, act, pc, in)
+      END;
+    PROC op_dpar_for = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            dpar_for (task, act, pc, in)
+      END;
+    PROC op_async = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               REF Task child = new_task (a, frame OF act, arguments (act, b, c), task, path OF task + "/ASYNC@" + position (node OF in));
               set_reg (act, pc, HEAP Future := (fs_pending, nil_cell, NIL, child, current_env (act)))
-            ELIF op = io_await THEN await (task, act, pc, reg (act, a), node OF in)
-            ELIF op = io_snapshot THEN
+      END;
+    PROC op_await = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            await (task, act, pc, reg (act, a), node OF in)
+      END;
+    PROC op_snapshot = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               REF Cell cell = cell_of (reg (act, a));
               IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "SNAPSHOT of NIL") ELSE set_reg (act, pc, copy_value (v OF cell, current_env (act))) FI
-            ELIF op = io_par THEN
+      END;
+    PROC op_par = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               REF [] REF Task children = HEAP [1 : b] REF Task;
               FOR i TO b DO children[i] := new_task (extra[a + i - 1], frame OF act, HEAP [1 : 0] Value, task, path OF task + "/PAR@" + position (node OF in) + "[" + whole (i, 0) + "]") OD;
               run_par (task, children, node OF in)
-            ELIF op = io_assert THEN
-              IF NOT bool_of (reg (act, a)) THEN fail (task, "assertion", node OF in, "assertion failed") FI
-            ELIF op = io_fail THEN fail (task, "implementation", node OF in, "fail")
-            ELIF op = io_enter THEN
+      END;
+    PROC op_assert = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            IF NOT bool_of (reg (act, a)) THEN fail (task, "assertion", node OF in, "assertion failed") FI
+      END;
+    PROC op_fail = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            fail (task, "implementation", node OF in, "fail")
+      END;
+    PROC op_enter = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               push_env (act);
               FOR s FROM a TO a + b - 1 DO IF s >= 1 AND s <= UPB slots OF frame OF act THEN (slots OF frame OF act)[s] := undefined FI OD
-            ELIF op = io_leave THEN IF nenvs OF act > 0 THEN nenvs OF act -:= 1 FI
-            ELIF op = io_loop_test THEN
+      END;
+    PROC op_leave = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            IF nenvs OF act > 0 THEN nenvs OF act -:= 1 FI
+      END;
+    PROC op_loop_test = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               LONG INT i = int_of (reg (act, a)), by = int_of (reg (act, b)), to = int_of (reg (act, c));
               set_reg (act, pc, (by > LENG 0 | i <= to |: by < LENG 0 | i >= to | TRUE))
-            ELIF op = io_loop_step THEN
+      END;
+    PROC op_loop_step = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               LONG INT i = int_of (reg (act, a)), by = int_of (reg (act, b));
               # (brief conditionals: AND would evaluate max long - by for a negative step, which overflows) #
               set_reg (act, pc, (by > LENG 0 | (i > max_long - by | i | i + by) |: by < LENG 0 | (i < -max_long - LENG 1 - by | i | i + by) | i))
-            ELIF op = io_loop_more THEN
+      END;
+    PROC op_loop_more = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               LONG INT i = int_of (reg (act, a)), by = int_of (reg (act, b));
               BOOL fits = (by > LENG 0 | i <= max_long - by |: by < LENG 0 | i >= -max_long - LENG 1 - by | TRUE);
               IF c = 0 THEN set_reg (act, pc, fits)
               ELSE LONG INT to = int_of (reg (act, c));
                    set_reg (act, pc, fits AND (by > LENG 0 | i <= to - by |: by < LENG 0 | i >= to - by | TRUE))
               FI
-            ELIF op = io_straighten THEN set_reg (act, pc, straightened (act, reg (act, a), mode OF instrs[a], m, b = 1))
-            ELIF op = io_splice THEN set_reg (act, pc, spliced (act, m, a, b))
-            ELIF op = io_conforms THEN
+      END;
+    PROC op_straighten = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, straightened (act, reg (act, a), mode OF instrs[a], m, b = 1))
+      END;
+    PROC op_splice = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, spliced (act, m, a, b))
+      END;
+    PROC op_conforms = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
               CASE v IN
                 (REF United un): set_reg (act, pc, (kind (m) = mk_union | union_has (m, mode OF un) | equivalent (t, deflex (t, m), deflex (t, mode OF un))))
               OUT set_reg (act, pc, FALSE)
               ESAC
-            ELIF op = io_unwrap THEN
+      END;
+    PROC op_unwrap = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
               CASE v IN (REF United un): set_reg (act, pc, (kind (m) = mk_union | v | v OF payload OF un)) OUT set_reg (act, pc, v) ESAC
-            ELSE fail (task, "implementation", node OF in, "unknown instruction " + op_name[op])
-            FI
+      END;
+    [0 : io_count] PROC (REF Task, REF Act, INT) VOID exec_op; FOR k FROM 0 TO io_count DO exec_op[k] := op_unexpected OD;
+    exec_op[io_nop] := op_nop_label;
+    exec_op[io_label] := op_nop_label;
+    exec_op[io_const] := op_const;
+    exec_op[io_nil] := op_nil;
+    exec_op[io_skip] := op_skip;
+    exec_op[io_ld] := op_ld;
+    exec_op[io_st] := op_st;
+    exec_op[io_loc] := op_loc_heap;
+    exec_op[io_heap] := op_loc_heap;
+    exec_op[io_deref] := op_deref;
+    exec_op[io_deproc] := op_deproc;
+    exec_op[io_widen] := op_widen;
+    exec_op[io_unite] := op_unite;
+    exec_op[io_rowed] := op_rowed;
+    exec_op[io_void] := op_void;
+    exec_op[io_relax] := op_relax;
+    exec_op[io_select] := op_select;
+    exec_op[io_slice] := op_slice;
+    exec_op[io_assign] := op_assign;
+    exec_op[io_identity] := op_identity;
+    exec_op[io_display] := op_display;
+    exec_op[io_closure] := op_closure;
+    exec_op[io_call] := op_call;
+    exec_op[io_hole] := op_hole;
+    exec_op[io_ret] := op_ret;
+    exec_op[io_br] := op_br;
+    exec_op[io_brfalse] := op_brfalse;
+    exec_op[io_brcase] := op_brcase;
+    exec_op[io_jump] := op_jump;
+    exec_op[io_stop] := op_stop;
+    exec_op[io_lwb] := op_lwb_upb_elems;
+    exec_op[io_upb] := op_lwb_upb_elems;
+    exec_op[io_elems] := op_lwb_upb_elems;
+    exec_op[io_check_scope] := op_check_scope;
+    exec_op[io_check_yield] := op_check_yield;
+    exec_op[io_spawn] := op_spawn;
+    exec_op[io_dpar] := op_dpar;
+    exec_op[io_dpar_for] := op_dpar_for;
+    exec_op[io_async] := op_async;
+    exec_op[io_await] := op_await;
+    exec_op[io_snapshot] := op_snapshot;
+    exec_op[io_par] := op_par;
+    exec_op[io_assert] := op_assert;
+    exec_op[io_fail] := op_fail;
+    exec_op[io_enter] := op_enter;
+    exec_op[io_leave] := op_leave;
+    exec_op[io_loop_test] := op_loop_test;
+    exec_op[io_loop_step] := op_loop_step;
+    exec_op[io_loop_more] := op_loop_more;
+    exec_op[io_straighten] := op_straighten;
+    exec_op[io_splice] := op_splice;
+    exec_op[io_conforms] := op_conforms;
+    exec_op[io_unwrap] := op_unwrap;
+    PROC step = (REF Task task) VOID:
+      BEGIN REF Act act = (stack OF task)[depth OF task];
+            INT pc = pc OF act; Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            pc OF act := pc + 1;
+            IF trace THEN write_stderr (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
+            exec_op[op] (task, act, pc)
       END;
     # straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
       united into the transput union that is the element mode of m; the traversal follows the static mode #
