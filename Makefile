@@ -80,7 +80,7 @@ $(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o $(S0)/bignum.o $(S0)
 $(S0)/cheader.o:
 $(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o
 $(S0)/targets.o:
-$(S0)/amdsysv.o: $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
+$(S0)/amdsysv.o: $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)

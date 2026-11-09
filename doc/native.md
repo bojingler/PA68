@@ -265,6 +265,8 @@ parallel once it has workers (R0); the neutraliser runs the loop serially under 
 small routines the compiler calls millions of times (`cm`, `canonical`, `kind`): 8.8 → 8.1 s. The collector's
 allowance between collections is two live heaps (`PA68_GC=growth=N`, `doc/cabi.md`): 35 collections instead of 69
 over a compiler run, 7.9 s. The stage-1 builds take the optimised IR (`PA68_OPT`, `--opt` by default). Every operand
+text of a line is given to `line` as a display of pieces, `line (("        movq ", val (a), ", %rax"))`, which `emit` appends
+in place: no concatenation per line (X11; one native emission of the interpreter allocated 7.5 million short strings before). The
 address of the emitter is formed by `val`/`addr`, which know the indirect values; a hand-formed `value_off + k`
 once read the high eightbyte of a 128-bit field past the frame instead of the base register. The harness scripts `pa68nc` and `pa68cc` run the compiler through
 `$PA68_TOOL_WRAP` when it is set (a backtrace or memory-checker wrapper for whole harness runs). Next: the
