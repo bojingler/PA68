@@ -11,16 +11,21 @@ generated serial clause ends in SKIP, so dropping a statement line keeps the pro
 rejects or fails is a generator bug and is reported as "invalid".
 Usage: fuzz-check.py --seed N --count N [--profile report|ga68|pa68] [--size N] --engine NAME=CMD ... [--a68g PATH]
        [--ga68] [--out DIR] [--reduce] [--timeout S] [--jobs N] [--only K]"""
-import argparse, os, re, subprocess, sys, tempfile
+import argparse, os, re, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import a68gen
 
 def run(cmd, cwd, timeout):
+    """(status, stdout, stderr); on a timeout the whole process group dies (the wrappers run the compiled program as a grandchild)"""
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout, p.stderr
+        out, err = p.communicate(timeout=timeout)
+        return p.returncode, out, err
     except subprocess.TimeoutExpired:
+        try: os.killpg(p.pid, signal.SIGKILL)
+        except OSError: pass
+        p.communicate()
         return "timeout", "", "timeout"
 
 NOISE = re.compile(r"note:|retrying without|In function|^\s*\d+\s*\||^\s*[|^~]")   # the C compiler's notes on large programs

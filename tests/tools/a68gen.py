@@ -18,6 +18,7 @@ import argparse, random, sys
 INT, BOOL, CHAR, STRING, REAL, LONGINT, BITS = "INT", "BOOL", "CHAR", "STRING", "REAL", "LONG INT", "BITS"
 SCALARS = [INT, BOOL, CHAR, STRING, REAL]
 STRUCTS = {"PAIR": [("x", INT), ("y", INT)], "NAMED": [("name", STRING), ("value", INT)]}
+MATRIX = ("MATRIX", 2, 3)   # [1 : 2, 1 : 3] INT
 UNION_ALTS = [INT, BOOL, STRING]   # MODE CHOICE = UNION (INT, BOOL, STRING)
 
 class Decl:
@@ -64,7 +65,7 @@ class Gen:
     def int_expr(self, depth):
         if depth >= 3 or self.chance(0.25): return self.leaf_int()
         d = depth + 1
-        k = self.r.randint(0, 21)
+        k = self.r.randint(0, 30)
         if k <= 2: return "(%s + %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 3: return "(%s - %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 4: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (self.int_expr(d), self.int_expr(d))   # a product of two values below 5001 in magnitude: every integer stays below 2^31
@@ -104,6 +105,38 @@ class Gen:
         if k == 20:
             v = self.fresh("t")
             return "BEGIN INT %s = %s; %s + %s END" % (v, self.int_expr(d), v, self.int_expr(d))
+        if k == 22:
+            ms = self.visible(lambda dd: dd.mode == MATRIX)
+            if ms: return "%s[1 + (%s MOD 2), 1 + (%s MOD 3)]" % (self.pick(ms).name, self.int_expr(d), self.int_expr(d))
+        if k == 23:
+            ms = self.visible(lambda dd: dd.mode == MATRIX)
+            if ms: return "(%s UPB %s)" % (self.pick([1, 2]), self.pick(ms).name)   # parenthesised: a monadic operator in front binds tighter
+        if k == 24:
+            rs = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROWS")
+            if rs:
+                r = self.pick(rs); return "UPB %s[1 + (%s MOD %d)]" % (r.name, self.int_expr(d), r.mode[1])
+        if k == 25:
+            ls = self.visible(lambda dd: dd.mode == "LIST")
+            if ls: return "sum (%s)" % self.pick(ls).name
+        if k == 26:
+            pps = self.visible(lambda dd: dd.mode == "PROCINT")
+            if pps and not self.no_calls: return self.pick(pps).name   # deprocedured
+        if k == 27:
+            ps = self.visible(lambda dd: dd.mode == "PAIR" and dd.extra is None)
+            if len(ps) >= 1:
+                a, b = self.pick(ps).name, self.pick(ps).name
+                return self.pick(["NORM (%s PLUSP %s)" % (a, b), "x OF (%s MAXP %s)" % (a, b), "NORM %s" % a])
+        if k == 28:
+            rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
+            if rows: return "rowsum (%s)" % self.pick(rows).name
+        if k == 29:
+            rp = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROWP")
+            if rp:
+                r = self.pick(rp); return "%s OF %s[1 + (%s MOD %d)]" % (self.pick(["x", "y"]), r.name, self.int_expr(d), r.mode[1])
+        if k == 30:
+            rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
+            if rows:
+                row = self.pick(rows); return "rowsum (%s[2 : %d])" % (row.name, row.mode[1]) if row.mode[1] >= 2 else "rowsum (%s)" % row.name
         if k == 21 and self.wide: return "SHORTEN (%s MOD LENG 1000000)" % self.longint_expr(d)
         return self.leaf_int()
 
@@ -142,11 +175,11 @@ class Gen:
             if name and self.chance(0.6): return name
             return '"%s"' % "".join(self.pick("abcdefgh xyz") for _ in range(self.pick([0, 2, 3, 4, 5, 6])))   # never one character: that is a CHAR denotation
         d = depth + 1
-        k = self.r.randint(0, 9)
+        k = self.r.randint(0, 11)
         if k <= 1: return "(%s + %s)" % (self.string_expr(d), self.string_expr(d))
         if k == 2: return "(%s + %s)" % (self.char_expr(d), self.string_expr(d))
         if k == 3: return "(%s + %s)" % (self.string_expr(d), self.char_expr(d))
-        if k == 4: return "whole (%s, 0)" % self.int_expr(d)
+        if k == 4: return "whole (%s, %s)" % (self.int_expr(d), self.pick(["0", "0", "0", "8", "-8"]))
         if k == 5:
             s = self.string_expr(d)
             return "BEGIN STRING ss = %s; (UPB ss > 1 | ss[2 : UPB ss] | ss) END" % s
@@ -158,6 +191,15 @@ class Gen:
             procs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == STRING)
             if procs: return self.call(self.pick(procs), d)
         if k == 9: return "((%s MOD 4) * %s)" % (self.int_expr(d), self.char_expr(d))
+        if k == 10:
+            rs = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROWS")
+            if rs:
+                r = self.pick(rs); return "%s[1 + (%s MOD %d)]" % (r.name, self.int_expr(d), r.mode[1])
+        if k == 11:   # trimmers: from, up to, and revised lower bound
+            s = self.string_expr(d); c = self.r.randint(0, 2)
+            if c == 0: return "BEGIN STRING tr = %s; (UPB tr > 2 | tr[2 : ] | tr) END" % s
+            if c == 1: return "BEGIN STRING tr = %s; (UPB tr > 2 | tr[ : 2] | tr) END" % s
+            return "BEGIN STRING tr = %s; (UPB tr > 2 | tr[2 : UPB tr AT 1] | tr) END" % s
         return '"st"'
 
     def real_expr(self, depth):
@@ -166,7 +208,7 @@ class Gen:
             if name and self.chance(0.6): return name
             return self.pick(["0.5", "2.25", "-1.5", "3.0", "0.125", "10.0", "7.75"])
         d = depth + 1
-        k = self.r.randint(0, 9)
+        k = self.r.randint(0, 12)
         if k <= 1: return "clamp (%s + %s)" % (self.real_expr(d), self.real_expr(d))
         if k == 2: return "clamp (%s - %s)" % (self.real_expr(d), self.real_expr(d))
         if k == 3: return "clamp (%s * %s)" % (self.real_expr(d), self.real_expr(d))
@@ -178,6 +220,13 @@ class Gen:
         if k == 7: return "(%s | %s | %s)" % (self.bool_expr(d), self.real_expr(d), self.real_expr(d))
         if k == 8: return "clamp (%s + %s)" % (self.int_expr(d), self.real_expr(d))   # the integer operand widened
         if k == 9 and self.wide: return "%s (%s)" % (self.pick(["sin", "cos", "arctan"]), self.real_expr(d))
+        if k == 10: return "(%s | %s | %s)" % (self.bool_expr(d), self.int_expr(d), self.real_expr(d))   # balanced by widening the integer
+        if k == 11: return "clamp (SIGN %s * %s)" % (self.real_expr(d), self.real_expr(d))
+        if k == 12:
+            zs = self.visible(lambda dd: dd.mode == "COMPL")
+            if zs:
+                a, b = self.pick(zs).name, self.pick(zs).name
+                return "clamp (%s)" % self.pick(["RE (%s + %s)" % (a, b), "IM (%s - %s)" % (a, b), "RE (%s * %s)" % (a, b), "IM %s" % a, "ABS %s" % a])
         return "1.5"
 
     def longint_expr(self, depth):
@@ -233,7 +282,7 @@ class Gen:
 
     # ---- declarations ----
     def declaration(self):
-        k = self.r.randint(0, 13)
+        k = self.r.randint(0, 21)
         if k <= 3:
             mode = self.pick([INT, INT, BOOL, CHAR, STRING] + ([REAL] if self.reals else []) + ([LONGINT, BITS] if self.wide else []))
             name = self.fresh("v" if self.chance(0.7) else "c"); var = name[0] == "v"
@@ -289,10 +338,47 @@ class Gen:
                 self.emit("PROC (INT) INT %s := %s;" % (name, self.pick(fs).name))
                 self.declare(Decl(name, "PROC", True, ([INT], INT)))
             else: self.declaration()
-        else:
+        elif k == 13:
             name = self.fresh("fl")
             self.emit("FLEX [1 : 0] INT %s := (%s, %s);" % (name, self.int_expr(1), self.int_expr(1)))
             self.declare(Decl(name, "FLEX", True))
+        elif k == 14:   # a matrix with static bounds
+            name = self.fresh("m")
+            rows = ", ".join("(%s)" % ", ".join(self.int_expr(1) for _ in range(3)) for _ in range(2))
+            self.emit("[1 : 2, 1 : 3] INT %s := (%s);" % (name, rows))
+            self.declare(Decl(name, MATRIX, True))
+        elif k == 15:   # a row of strings
+            n = self.r.randint(2, 4); name = self.fresh("rs")
+            self.emit("[1 : %d] STRING %s := (%s);" % (n, name, ", ".join(self.string_expr(1) for _ in range(n))))
+            self.declare(Decl(name, ("ROWS", n), True))
+        elif k == 16:   # a heap name
+            name = self.fresh("hp")
+            self.emit("REF INT %s = HEAP INT := %s;" % (name, self.bounded(INT, self.int_expr(1))))
+            self.declare(Decl(name, INT, True))
+        elif k == 18:   # a list on the heap
+            name = self.fresh("ls")
+            self.emit("REF NODE %s = list (%s MOD 6);" % (name, self.int_expr(1))); self.declare(Decl(name, "LIST"))
+        elif k == 19:   # a parameterless procedure over the variables in scope, deprocedured where it is applied
+            name = self.fresh("pp"); self.no_calls = True
+            body = self.int_expr(1); self.no_calls = False
+            self.emit("PROC %s = INT: wrap (%s);" % (name, body)); self.declare(Decl(name, "PROCINT"))
+        elif k == 20 and self.reals:
+            name = self.fresh("z")
+            self.emit("COMPL %s := %s I %s;" % (name, self.real_expr(1), self.real_expr(1))); self.declare(Decl(name, "COMPL", True))
+        elif k == 21:
+            n = self.r.randint(2, 3); name = self.fresh("ps")
+            self.emit("[1 : %d] PAIR %s := (%s);" % (n, name, ", ".join("(%s, %s)" % (self.int_expr(1), self.int_expr(1)) for _ in range(n))))
+            self.declare(Decl(name, ("ROWP", n), True))
+        else:   # a real or a boolean through a cast, an identity relation as a boolean
+            vs = self.visible(lambda dd: dd.mode == INT and dd.var)
+            name = self.fresh("c")
+            if vs and self.chance(0.5):
+                a, b = self.pick(vs).name, self.pick(vs).name
+                self.emit("BOOL %s = %s %s %s;" % (name, a, self.pick(["IS", "ISNT"]), b)); self.declare(Decl(name, BOOL))
+            elif self.reals:
+                self.emit("REAL %s = REAL (%s);" % (name, self.int_expr(1))); self.declare(Decl(name, REAL))
+            else:
+                self.emit("INT %s = INT (%s);" % (name, self.int_expr(1))); self.declare(Decl(name, INT))
 
     def declare_in_outer(self, d): self.scopes[-2].append(d)
 
@@ -304,7 +390,7 @@ class Gen:
 
     # ---- statements ----
     def statement(self, depth):
-        k = self.r.randint(0, 17)
+        k = self.r.randint(0, 29)
         d = depth + 1
         if k <= 3:
             vs = self.visible(lambda dd: dd.var and dd.mode in SCALARS + [LONGINT, BITS])
@@ -391,6 +477,74 @@ class Gen:
         if k == 17:
             vs = self.visible(lambda dd: dd.mode == STRING and dd.var)
             if vs: self.emit("%s +:= %s;" % (self.pick(vs).name, self.char_expr(1))); return
+        if k == 18:   # a bounded backward jump: a counter, a label, the jump while the counter is low
+            vs = self.visible(lambda dd: dd.mode == INT and dd.var)
+            c = self.fresh("j"); lab = self.fresh("back")
+            self.emit("BEGIN INT %s := 0;" % c); self.indent += 1
+            self.emit("%s:" % lab)
+            self.scopes.append([Decl(c, INT)]); self.block(d, new_scope=False); self.scopes.pop()
+            self.emit("; %s +:= 1; IF %s < %d THEN GOTO %s FI" % (c, c, self.r.randint(1, 3), lab))
+            self.indent -= 1; self.emit("END;"); return
+        if k == 19:   # a forward jump over statements
+            lab = self.fresh("fwd")
+            self.emit("IF %s THEN GOTO %s FI;" % (self.bool_expr(1), lab))
+            self.statement(d)
+            self.emit("%s: SKIP;" % lab); return
+        if k == 20:
+            vs = self.visible(lambda dd: dd.mode == INT and dd.var)
+            if vs:
+                v = self.pick(vs); op = self.pick(["+:=", "-:=", "*:="])
+                self.emit("%s %s (%s MOD %d);" % (v.name, op, self.int_expr(1), 7 if op == "*:=" else 1000)); self.emit("%s := wrap (%s);" % (v.name, v.name)); return
+        if k == 21:
+            ms = self.visible(lambda dd: dd.mode == MATRIX)
+            if ms:
+                m = self.pick(ms); c = self.r.randint(0, 2)
+                if c == 0: self.emit("%s[1 + (%s MOD 2), 1 + (%s MOD 3)] := %s;" % (m.name, self.int_expr(1), self.int_expr(1), self.int_expr(1)))
+                elif c == 1: self.emit("%s[%d, ] := (%s, %s, %s);" % (m.name, self.r.randint(1, 2), self.int_expr(1), self.int_expr(1), self.int_expr(1)))
+                else:
+                    i, j = self.fresh("i"), self.fresh("i")
+                    self.emit("FOR %s TO 2 DO FOR %s TO 3 DO show (whole (%s[%s, %s], 0)) OD OD;" % (i, j, m.name, i, j))
+                return
+        if k == 22:
+            rs = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROWS")
+            if rs:
+                r = self.pick(rs)
+                if self.chance(0.5): self.emit("%s[1 + (%s MOD %d)] := %s;" % (r.name, self.int_expr(1), r.mode[1], self.bounded(STRING, self.string_expr(1))))
+                else:
+                    i = self.fresh("i"); self.emit("FOR %s TO UPB %s DO show (%s[%s]) OD;" % (i, r.name, r.name, i))
+                return
+        if k == 23:
+            rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW" and dd.mode[1] >= 3)
+            if rows:
+                row = self.pick(rows); self.emit("%s[2 : 3] := (%s, %s);" % (row.name, self.int_expr(1), self.int_expr(1))); return
+        if k == 24 and depth < 3:   # loop forms: TO n, FOR i WHILE
+            i = self.fresh("i")
+            if self.chance(0.5): self.emit("TO %d DO" % self.r.randint(1, 4)); self.block(d); self.emit("OD;"); return
+            self.emit("FOR %s WHILE %s < %d DO" % (i, i, self.r.randint(1, 5)))
+            self.scopes.append([Decl(i, INT)]); self.block(d, new_scope=False); self.scopes.pop(); self.emit("OD;"); return
+        if k == 25:
+            rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
+            if rows: self.emit("bump (%s, %s MOD 100);" % (self.pick(rows).name, self.int_expr(1))); return
+        if k == 26:
+            zs = self.visible(lambda dd: dd.mode == "COMPL")
+            if zs:
+                z = self.pick(zs)
+                if self.chance(0.5): self.emit("%s := %s I %s;" % (z.name, self.real_expr(1), self.real_expr(1)))
+                else: self.emit("show (fixed (RE %s, 0, 6) + \" \" + fixed (IM %s, 0, 6));" % (z.name, z.name))
+                return
+        if k == 27:
+            rp = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROWP")
+            if rp:
+                r = self.pick(rp)
+                if self.chance(0.5): self.emit("%s[1 + (%s MOD %d)] := (%s, %s);" % (r.name, self.int_expr(1), r.mode[1], self.int_expr(1), self.int_expr(1)))
+                else: self.emit("x OF %s[1 + (%s MOD %d)] := %s;" % (r.name, self.int_expr(1), r.mode[1], self.int_expr(1)))
+                return
+        if k == 28 and depth < 3:   # a case chain with OUSE
+            self.emit("CASE 1 + (%s MOD 3) IN" % self.int_expr(1)); self.emit("BEGIN"); self.block(d); self.emit("END,"); self.emit("BEGIN"); self.block(d); self.emit("END")
+            self.emit("OUSE 1 + (%s MOD 2) IN" % self.int_expr(1)); self.emit("BEGIN"); self.block(d); self.emit("END,"); self.emit("BEGIN"); self.block(d); self.emit("END")
+            self.emit("OUT"); self.block(d); self.emit("ESAC;"); return
+        if k == 29 and self.reals:
+            self.emit("show (fixed (%s, %s, 3));" % (self.real_expr(1), self.pick(["12", "-12", "0"]))); return
         # the default: show something
         mode = self.pick([INT, BOOL, STRING])
         self.emit(self.show(mode, self.expr(mode, 1)) + ";")
@@ -412,6 +566,15 @@ class Gen:
         self.emit("PROC trim = (STRING s) STRING: (UPB s > 40 | s[1 : 40] | s);")
         if self.reals: self.emit("PROC clamp = (REAL x) REAL: (ABS x > 1.0e6 | SIGN x * 1.0e6 | x);")
         self.emit("MODE PAIR = STRUCT (INT x, y), NAMED = STRUCT (STRING name, INT value), CHOICE = UNION (INT, BOOL, STRING);")
+        self.emit("MODE NODE = STRUCT (INT v, REF NODE next);")
+        self.emit("PRIO PLUSP = 6, MAXP = 7;")
+        self.emit("OP PLUSP = (PAIR a, b) PAIR: (wrap (x OF a + x OF b), wrap (y OF a + y OF b));")
+        self.emit("OP MAXP = (PAIR a, b) PAIR: (x OF a > x OF b | a | b);")
+        self.emit("OP NORM = (PAIR a) INT: wrap (ABS x OF a + ABS y OF a);")
+        self.emit("PROC list = (INT n) REF NODE: BEGIN REF NODE h := NIL; FOR k FROM n BY -1 TO 1 DO h := HEAP NODE := (k, h) OD; h END;")
+        self.emit("PROC sum = (REF NODE h) INT: BEGIN INT t := 0; REF NODE p := h; WHILE p ISNT REF NODE (NIL) DO t := wrap (t + v OF p); p := next OF p OD; t END;")
+        self.emit("PROC rowsum = ([] INT a) INT: BEGIN INT t := 0; FOR k FROM LWB a TO UPB a DO t := wrap (t + a[k]) OD; t END;")
+        self.emit("PROC bump = (REF [] INT a, INT k) VOID: FOR i FROM LWB a TO UPB a DO a[i] := wrap (a[i] + k) OD;")
         for _ in range(self.r.randint(3, 3 + self.size // 3)): self.declaration()
         for _ in range(self.size): self.statement(0)
         self.emit("SKIP")

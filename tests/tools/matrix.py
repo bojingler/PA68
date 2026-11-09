@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""matrix.py: the validation matrix in one run, with a report (WP V, plan/v_design.md, doc/validation.md).
+
+Runs the steps of the matrix one after another (each step is parallel inside): the check suites of `make check` (read
+from the Makefile's check target so that the list stays in step), the longer differentials over the corpora, the worker
+matrix, the MPFR comparison, both fixpoints (which build the stage-1 compilers), the determinism suite on the stage-1
+interpreter, and the generated programs of the three profiles with a seed taken from the date across every engine, the
+optimiser, the worker counts and the oracles. Every step's output goes to OUT/<date>/<step>.log; the report
+OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
+and `latest.md` points at the newest report. Exit status 1 when a step failed.
+Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
+The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68."""
+import argparse, datetime, os, re, shutil, subprocess, sys, time
+
+SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
+                                    r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*")]
+EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
+         "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1"]
+
+def check_targets(makefile):
+    """the sub-targets of the Makefile's check target"""
+    for line in open(makefile):
+        if line.startswith("check:"): return line.split(":", 1)[1].split()
+    return []
+
+def summarise(text):
+    """the last line of each summary kind found in a log"""
+    found = {}
+    for line in text.split("\n"):
+        line = line.strip()
+        for i, p in enumerate(SUMMARY):
+            if p.match(line): found[i] = line
+    return "; ".join(found[i] for i in sorted(found)) or "-"
+
+def run_step(name, cmd, logdir, timeout):
+    """(status, summary, seconds) of one step, its output in logdir/name.log"""
+    log = os.path.join(logdir, name + ".log"); t0 = time.time()
+    with open(log, "w") as f:
+        f.write("$ " + " ".join(cmd) + "\n")
+        try:
+            p = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, text=True, timeout=timeout)
+            status = "ok" if p.returncode == 0 else "FAIL (exit %d)" % p.returncode
+        except subprocess.TimeoutExpired:
+            status = "FAIL (timeout)"
+    text = open(log, errors="replace").read()
+    return status, summarise(text), time.time() - t0, log
+
+def versions(repo):
+    def out(cmd):
+        try: return subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout.strip().split("\n")[0]
+        except Exception: return "-"
+    a68g = os.path.join(repo, "..", "tmp", "a68g", "bin", "a68g")
+    return [("commit", out(["git", "-C", repo, "rev-parse", "--short", "HEAD"]) + (" (modified)" if out(["git", "-C", repo, "status", "--short"]) else "")),
+            ("ga68", out(["ga68", "--version"])), ("a68g", out([a68g, "--version"]) if os.path.exists(a68g) else "absent"),
+            ("machine", out(["uname", "-m"]) + ", " + out(["nproc"]) + " processors")]
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=None, help="the report directory (default: ../build/nightly next to the repository)")
+    ap.add_argument("--date", default=datetime.date.today().isoformat()); ap.add_argument("--only"); ap.add_argument("--skip", default="")
+    ap.add_argument("--count", type=int, default=300, help="generated programs per profile"); ap.add_argument("--seed", type=int)
+    ap.add_argument("--timeout", type=float, default=7200.0, help="seconds per step")
+    a = ap.parse_args()
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    out = os.path.abspath(a.out or os.path.join(repo, "..", "build", "nightly")); logdir = os.path.join(out, a.date); os.makedirs(logdir, exist_ok=True)
+    seed = a.seed if a.seed is not None else int(a.date.replace("-", "")) % 100000
+    make = ["make", "-C", repo]
+    steps = [("stage0", make + ["-j8", "stage0", "runtime"])]
+    steps += [(t, make + [t]) for t in check_targets(os.path.join(repo, "Makefile"))]
+    steps += [(t, make + [t]) for t in EXTRA]
+    fuzz_out = lambda prof: os.path.join(logdir, "fuzz-" + prof)
+    steps += [("fuzz-" + prof, make + ["fuzz", "SEED=%d" % (seed + k), "COUNT=%d" % a.count, "PROFILE=" + prof, "FUZZ_OUT=" + fuzz_out(prof)])
+              for k, prof in enumerate(["report", "pa68", "ga68"])]
+    only = set(a.only.split(",")) if a.only else None; skip = set(a.skip.split(",")) if a.skip else set()
+    steps = [(n, c) for n, c in steps if (only is None or n in only) and n not in skip]
+    rows = []; failed = []
+    print("matrix %s: %d steps, logs in %s" % (a.date, len(steps), logdir), flush=True)
+    for name, cmd in steps:
+        status, summary, secs, log = run_step(name, cmd, logdir, a.timeout)
+        rows.append((name, status, summary, secs)); print("%-22s %-16s %7.0f s  %s" % (name, status, secs, summary), flush=True)
+        if status != "ok": failed.append((name, log))
+    report = os.path.join(out, a.date + ".md")
+    with open(report, "w") as f:
+        f.write("# PA/68 validation matrix, %s\n\n" % a.date)
+        f.write("%d steps, %d failed, %.0f minutes.\n\n" % (len(rows), len(failed), sum(r[3] for r in rows) / 60))
+        f.write("| Step | Status | Summary | Time |\n|---|---|---|---|\n")
+        for name, status, summary, secs in rows: f.write("| %s | %s | %s | %.0f s |\n" % (name, status, summary.replace("|", "/"), secs))
+        f.write("\n## Versions\n\n" + "".join("- %s: %s\n" % v for v in versions(repo)))
+        f.write("\nGenerated programs: seed %d (report), %d (pa68), %d (ga68), %d each; disagreements, if any, under `%s/fuzz-<profile>/`.\n" % (seed, seed + 1, seed + 2, a.count, logdir))
+        if failed:
+            f.write("\n## Failures\n")
+            for name, log in failed:
+                tail = open(log, errors="replace").read().split("\n")[-40:]
+                f.write("\n### %s\n\n```\n%s\n```\n" % (name, "\n".join(tail)))
+    shutil.copyfile(report, os.path.join(out, "latest.md"))
+    print("report: %s (%d failed)" % (report, len(failed)))
+    sys.exit(1 if failed else 0)
+
+if __name__ == "__main__": main()

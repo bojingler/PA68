@@ -348,7 +348,7 @@ check-jit-corpus: $(S0)/pa68i $(S0)/pa68jrun runtime
 # generated programs across the engines and the external oracles (WP V, plan/v_design.md, doc/validation.md):
 # check-fuzz is the quick slice in make check; fuzz runs SEED/COUNT/PROFILE/SIZE across every engine, the worker counts and Genie
 A68G ?= $(firstword $(wildcard $(PREREQ)/a68g/bin/a68g) $(shell which a68g 2>/dev/null))
-FUZZ_P := --prelude rt/prelude/standard.a68
+FUZZ_P = --prelude rt/prelude/standard.a68 $(if $(filter ga68,$(PROFILE)),--prelude rt/prelude/ga68compat.a68,)
 FUZZ_A68G = $(if $(A68G),--a68g $(A68G),)
 check-fuzz: runtime $(S0)/pa68run
 > ulimit -s unlimited; python3 tests/tools/fuzz-check.py --seed 1 --count 40 --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" \
@@ -357,13 +357,19 @@ SEED ?= 7
 COUNT ?= 200
 PROFILE ?= report
 SIZE ?= 12
+FUZZ_OUT ?= $(O)/fuzz
 fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > ulimit -s unlimited; python3 tests/tools/fuzz-check.py --seed $(SEED) --count $(COUNT) --profile $(PROFILE) --size $(SIZE) \
 >   --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" --engine e3="$(S0)/pa68nrun $(FUZZ_P)" \
 >   --engine e2opt="$(S0)/pa68crun --opt $(FUZZ_P)" --engine e3opt="$(S0)/pa68nrun --opt $(FUZZ_P)" --engine e4="$(S0)/pa68jrun $(FUZZ_P)" \
 >   --engine e3w4="env PA68_WORKERS=4 $(S0)/pa68nrun $(FUZZ_P)" --engine e3w128="env PA68_WORKERS=128 $(S0)/pa68nrun --opt $(FUZZ_P)" \
->   $(if $(filter report,$(PROFILE)),$(FUZZ_A68G),) $(if $(filter ga68,$(PROFILE)),--ga68 --engine e1gnu="$(S0)/pa68run $(FUZZ_P) --prelude rt/prelude/ga68compat.a68",) \
->   --out $(O)/fuzz --reduce --jobs 24
+>   $(if $(filter report,$(PROFILE)),$(FUZZ_A68G),) $(if $(filter ga68,$(PROFILE)),--ga68,) \
+>   --out $(FUZZ_OUT) --reduce --reduce-rounds 1 --jobs 24
+# the whole validation matrix with a report (doc/validation.md): the check suites, the long differentials, the worker matrix,
+# MPFR, both fixpoints, the stage-1 determinism suite and the generated programs of the three profiles with the date's seed
+NIGHTLY_FLAGS ?=
+nightly:
+> ulimit -s unlimited; python3 tests/tools/matrix.py --out $(O)/nightly $(NIGHTLY_FLAGS)
 # the dispatch tables of the three engines (X10): every opcode has a handler, every table entry names a known opcode or hole
 check-dispatch:
 > python3 tests/tools/dispatch-check.py

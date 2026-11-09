@@ -58,3 +58,15 @@ Triage: a disagreement between the PA/68 engines is a bug in one of them (E1 is 
 that is wrong against the Report); a disagreement with an oracle is read against the Report first, then against the
 known differences (`doc/transput.md` for Genie; GNU Algol 68's integer width and lack of transput are avoided by
 construction), and what remains is a bug on one side, reported upstream when it is theirs.
+
+## The whole matrix (`make nightly`)
+
+`tests/tools/matrix.py` runs the matrix in one go and leaves a report: the suites of `make check` (read from the
+Makefile so that the list stays in step), the long differentials over the corpora, the worker matrix, the MPFR
+comparison, both fixpoints (building the stage-1 compilers), the determinism suite on the stage-1 interpreter, and the
+generated programs of the three profiles with a seed taken from the date, across every engine, the optimiser, the worker
+counts and the oracles. Each step's output goes to `build/nightly/<date>/<step>.log`; the report `build/nightly/<date>.md`
+(also `latest.md`) holds one table of steps with status, summary and time, the versions involved and the tail of every
+failing log; the disagreeing generated programs lie under `build/nightly/<date>/fuzz-<profile>/`. `--only` and `--skip`
+select steps, `--count` the programs per profile, `--seed` overrides the date's seed. `tools/nightly.sh` is the wrapper
+for cron (it keeps the last thirty reports); scheduling it is the operator's choice, the repository installs nothing.
