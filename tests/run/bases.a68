@@ -1,0 +1,20 @@
+COMMENT Two operands of one instruction read through the base registers of indirect values (X4): the field of an element
+  reached by a slice is read in place through a base register. When both registers already hold bases from earlier
+  instructions and the instruction needs one of them and a third, the emitter must evict the register the instruction does
+  not need; it evicted the needed one and both operands read through one base (found by check-fp-stage1 through the
+  optimised stage-1 interpreter, 2026-11-09: a widening took the source mode for the target). COMMENT
+BEGIN
+  MODE Instr = STRUCT (INT op, mode, a, b);
+  [] Instr ins = ((1, 10, 2, 0), (2, 20, 3, 0), (3, 30, 1, 0), (4, 40, 2, 0));
+  PROC widened = (INT target, source) INT: target * 100 + source;
+  PROC (INT, INT) INT pw := widened;   { called through a name: never inlined }
+  PROC run = (INT pc) INT:
+    BEGIN Instr in = ins[pc]; INT a = a OF in; INT other = (pc MOD 4) + 1; Instr oth = ins[other];
+          INT t = op OF in + op OF oth;                        { two bases loaded: the elements in and oth }
+          t + pw (mode OF in, mode OF ins[a])                  { in again and a third base: the element a }
+    END;
+  FOR pc TO 4 DO print ((whole (run (pc), 0), " ")) OD; print ((newline));
+  PROC pair = (INT x, y, z) INT: x * 10000 + y * 100 + z; PROC (INT, INT, INT) INT pp := pair;
+  FOR pc TO 4 DO Instr in = ins[pc]; INT a = a OF in; Instr oth = ins[(a MOD 4) + 1]; INT q = b OF in + op OF oth;
+    print ((whole (q + pp (mode OF in, mode OF ins[a], op OF oth), 0), " ")) OD; print ((newline))
+END
