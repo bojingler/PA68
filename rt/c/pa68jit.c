@@ -1,0 +1,111 @@
+/* pa68jit.c - the host side of the JIT (engine E4, plan/x6_design.md X6b): a session's inputs, emitted by the native
+   backend in its PIC mode, are built into shared objects, loaded into the running process and entered.  The runtime
+   state is the process's: declarations of earlier inputs live in the frames of their objects, which are never
+   unloaded.  Linked from libpa68rt.a; pa68i reaches these through the JIT module (src/sysio/jit.a68, jit_pa68.a68). */
+#define _GNU_SOURCE
+#include "pa68rt.h"
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+extern void pa68rt_init(void);
+extern int64_t pa_native_checks;
+extern void pa_x_session_begin(void);
+extern void pa_x_session_reset(void *frame_top, int path_len);
+static char jit_dir[300]; static int jit_ready = 0; static int64_t jit_last = -1;
+/* the session's data stack: the LOC storage of the loaded modules lives for the session, above every mark the host's own
+   routines keep (a PA/68-compiled host restores its marks when its routines return: the session's storage must not lie
+   between them).  It is the thread's data stack while an input runs; the host's is saved and scanned meanwhile */
+static char *sess_base = NULL, *sess_top, *sess_limit;
+static char *host_base, *host_top, *host_limit; static int session_active = 0;
+int pa_x_jit_roots(int k, char **base, char **top) {   /* the data stack that is not the thread's at a collection (0 beyond) */
+  if (k != 0 || sess_base == NULL) return 0;
+  if (session_active) { *base = host_base; *top = host_top; } else { *base = sess_base; *top = sess_top; }
+  return 1;
+}
+/* at exit the objects go (they stay mapped until the process ends, so the files may vanish); PA68I_KEEP keeps them for a debugger */
+static void jit_cleanup(void) {
+  if (!jit_ready || getenv("PA68I_KEEP")) return;
+  char path[360];
+  for (int64_t k = 0; k <= jit_last; k++) {
+    snprintf(path, sizeof path, "%s/a%lld.s", jit_dir, (long long)k); unlink(path);
+    snprintf(path, sizeof path, "%s/a%lld.o", jit_dir, (long long)k); unlink(path);
+    snprintf(path, sizeof path, "%s/a%lld.so", jit_dir, (long long)k); unlink(path);
+  }
+  rmdir(jit_dir);
+}
+
+/* the runtime started once (a stage-1 pa68i is itself a PA/68 program whose main did it), the session's check set, the
+   directory of the objects; 0, or -1 when the directory cannot be made */
+int64_t pa_x_jit_init(int64_t checks) {
+  if (!jit_ready) {
+    if (pa_ds_base == NULL) { pa_init(); pa_pos_hook = pa_x_pos; pa68rt_init(); }
+    const char *tmp = getenv("TMPDIR"); if (!tmp || !*tmp) tmp = "/tmp";
+    snprintf(jit_dir, sizeof jit_dir, "%s/pa68i.XXXXXX", tmp);
+    if (!mkdtemp(jit_dir)) return -1;
+    size_t ds = (size_t)1 << 30;   /* lazily mapped zero pages, as the thread's own (pa_init) */
+    sess_base = (char *)pa68_sys_alloc_zeroed(ds); sess_top = sess_base; sess_limit = sess_base + ds;
+    pa_x_session_begin(); jit_ready = 1; atexit(jit_cleanup);
+  }
+  pa_native_checks = checks;
+  return 0;
+}
+static void put_chars(FILE *f, const uint32_t *s, size_t len, size_t stride) {   /* UCS-4 characters as UTF-8 */
+  for (size_t k = 0; k < len; k++) { uint8_t b[4]; size_t n = 0; pa_utf8_put(b, &n, *(const uint32_t *)((const char *)s + k * stride)); fwrite(b, 1, n, f); }
+}
+static void cstr_of(char *dst, size_t cap, const uint32_t *s, size_t len, size_t stride) {
+  size_t k = 0; for (; k < len && k + 1 < cap; k++) dst[k] = (char)*(const uint32_t *)((const char *)s + k * stride); dst[k] = 0;
+}
+/* the entry of a loaded object run as one input: a failure of the main thread unwinds here (raise_failure in the session,
+   rt/c/pa68par.c), the fibers it left end, the frame chain, data stack and task path are restored; the status is the input's */
+static int64_t run_entry(void (*entry)(void)) {
+  jmp_buf saved; memcpy(&saved, &pa_stop_jb, sizeof(jmp_buf));   /* a PA/68-compiled host has its own */
+  int saved_status = pa_status; pa_status = 0;
+  void *frame_top = pa_gc_frame_top; int path_len = pa_task_path_len;
+  host_base = pa_ds_base; host_top = pa_ds_top; host_limit = pa_ds_limit; session_active = 1;
+  pa_ds_base = sess_base; pa_ds_top = sess_top; pa_ds_limit = sess_limit;
+  if (setjmp(pa_stop_jb) == 0) entry(); else pa_x_session_reset(frame_top, path_len);
+  if (pa_ds_top > sess_top) sess_top = pa_ds_top;   /* the modules' storage stays; a failed input's activations leak into it */
+  pa_ds_base = host_base; pa_ds_top = host_top; pa_ds_limit = host_limit; session_active = 0;
+  pa68_sys_flush(1); pa68_sys_flush(2);
+  int64_t status = pa_status; pa_status = saved_status; memcpy(&pa_stop_jb, &saved, sizeof(jmp_buf));
+  return status;
+}
+/* the assembly text written as a<serial>.s, assembled and linked into a<serial>.so (-Bsymbolic: the object's own symbols
+   bind locally), loaded for the later objects to resolve against (RTLD_GLOBAL), and entered: the input's status, -1 when the
+   build fails (the assembler's or linker's diagnostics went to standard error), -2 when the object cannot be loaded */
+int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_t serial, const uint32_t *e, size_t elen, size_t estride) {
+  char base[340], path[360], entry[256];
+  if (!jit_ready) return -2;
+  snprintf(base, sizeof base, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;
+  snprintf(path, sizeof path, "%s.s", base);
+  FILE *f = fopen(path, "w"); if (!f) return -1;
+  put_chars(f, s, len, stride); if (fclose(f) != 0) return -1;
+  char cmd[1600]; snprintf(cmd, sizeof cmd, "cc -c %s.s -o %s.o && cc -shared -Wl,-Bsymbolic %s.o -o %s.so", base, base, base, base);
+  pa68_sys_flush(1); pa68_sys_flush(2);
+  if (system(cmd) != 0) return -1;
+  if (!getenv("PA68I_KEEP")) { snprintf(path, sizeof path, "%s.s", base); unlink(path); snprintf(path, sizeof path, "%s.o", base); unlink(path); }
+  snprintf(path, sizeof path, "%s.so", base);
+  void *h = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
+  if (!h) { pa_write_cstr(2, "pa68i: "); pa_write_cstr(2, dlerror()); pa_write_cstr(2, "\n"); return -2; }
+  cstr_of(entry, sizeof entry, e, elen, estride);
+  void (*fn)(void) = (void (*)(void))dlsym(h, entry);
+  if (!fn) { pa_write_cstr(2, "pa68i: no entry "); pa_write_cstr(2, entry); pa_write_cstr(2, "\n"); return -2; }
+  return run_entry(fn);
+}
+
+/* the arguments the loaded program sees through argc and argv (rt/sys/src/lib.rs): the strings of one text separated by
+   the null character, the first the program's name; an empty text restores the process's own */
+extern void pa68_sys_set_args(int64_t n, const uint8_t *const *ptrs, const size_t *lens);
+int64_t pa_x_jit_args_chars(const uint32_t *s, size_t len, size_t stride) {
+  if (len == 0) { pa68_sys_set_args(-1, NULL, NULL); return 0; }
+  uint8_t *bytes = (uint8_t *)malloc(4 * len + 1); size_t nb = 0; int64_t n = 1;
+  for (size_t k = 0; k < len; k++) { uint32_t c = *(const uint32_t *)((const char *)s + k * stride); if (c == 0) { bytes[nb++] = 0; n++; } else pa_utf8_put(bytes, &nb, c); }
+  const uint8_t **ptrs = (const uint8_t **)malloc((size_t)n * sizeof *ptrs); size_t *lens = (size_t *)malloc((size_t)n * sizeof *lens);
+  size_t start = 0; int64_t j = 0;
+  for (size_t k = 0; k <= nb; k++) if (k == nb || bytes[k] == 0) { ptrs[j] = bytes + start; lens[j] = k - start; j++; start = k + 1; }
+  pa68_sys_set_args(j, ptrs, lens);
+  free(ptrs); free(lens); free(bytes);   /* the system layer copied them */
+  return 0;
+}

@@ -17,17 +17,19 @@ override O := $(abspath $(O))
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
 PA68_TARGET ?= x86_64-linux-gnu   # the native backend's target (doc/native.md, D36); pa68nc assembles and links for it
 S0        := $(O)/stage0
+# the runtime (libraries, program units); defined here since pa68i's link rule names it
+RT        := $(O)/rt
 
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs and write their indicants in capitals (doc/bootstrap.md). Everything else is
 # lowered by pa68neutralize first (extensions, capitalised type names, Markdown units).
-BASE_UNITS   := sysio platform lexer neutralize pa68lex pa68neutralize pa68restyle
+BASE_UNITS   := sysio platform jit lexer neutralize pa68lex pa68neutralize pa68restyle
 PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68i pa68c pa68restyle
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-dispatch check-repl check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check check-dispatch check-repl check-jit check-jit-corpus check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -83,7 +85,7 @@ $(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68run.o: $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
-$(S0)/pa68i.o: $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68i.o: $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o
 $(S0)/pa68c.o: $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
@@ -111,19 +113,19 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
-> $(GA68) $(GA68FLAGS) $^ -o $@
+# the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+> $(GA68) $(GA68FLAGS) $(filter-out %.a,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a -lm -lpthread -ldl -rdynamic -o $@
 $(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 
 # ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
-RT          := $(O)/rt
 CARGO       ?= cargo
 CC          ?= gcc
 # floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
 PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
 RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/numtext.a68
-runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68tune
+runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
 $(RT):
 > mkdir -p $@
 $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
@@ -131,16 +133,20 @@ $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cp $(RT)/sys/release/libpa68sys.a $@
 $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
 > $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68rt.h rt/c/pa68desc.h
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h
 > $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o
+> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
 > $(CC) $(PA68_CFLAGS) -I rt/c -c $< -o $@
+# the JIT host's program unit: the shared state without main (X6b), linked into pa68i
+$(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
+> $(CC) $(PA68_CFLAGS) -DPA_HOST -I rt/c -c $< -o $@
 # the native backend (plan/e3_design.md, doc/native.md): the descriptor routines unit-tested from C, the own tests
 # run natively (check-native-run, part of check), the corpora natively (check-native-corpus, on demand: ~10 minutes)
 check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a
@@ -226,7 +232,7 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 rt/core/bignum.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
@@ -264,6 +270,9 @@ $(S0)/pa68nc: tools/pa68nc.in Makefile | $(S0)
 $(S0)/pa68nrun: tools/pa68nrun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
+$(S0)/pa68jrun: tools/pa68jrun.in Makefile | $(S0)
+> sed -e 's|@S0@|$(S0)|g' $< > $@
+> chmod +x $@
 $(S0)/pa68tune: tools/pa68tune.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
@@ -271,10 +280,10 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-style check-dispatch check-repl check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt
+check: check-style check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
-STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
+STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68)
 check-style: $(S0)/pa68restyle
@@ -309,8 +318,17 @@ check-run: $(S0)/pa68run
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68
 
 # the interactive engine (X6, plan/x6_design.md): transcripts of sessions
-check-repl: $(S0)/pa68i
-> python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+# (the stage-0 engine's stack grows with the session it compiles: the limit is raised as the wrappers do)
+check-repl: $(S0)/pa68i runtime
+> ulimit -s unlimited; python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+> ulimit -s unlimited; python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+# the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
+check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+>     --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 16 --timeout 900
+check-jit-corpus: $(S0)/pa68i $(S0)/pa68jrun runtime
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+>     --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 16 --timeout 900
 # the dispatch tables of the three engines (X10): every opcode has a handler, every table entry names a known opcode or hole
 check-dispatch:
 > python3 tests/tools/dispatch-check.py

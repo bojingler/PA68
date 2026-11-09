@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 MODULES = ["rt/prelude/standard.a68", "rt/prelude/ga68compat.a68", "src/sysio/sysio.a68", "src/lex/lexer.a68",
            "src/boot/neutralize.a68", "src/syntax/skeleton.a68", "src/syntax/parser.a68", "src/syntax/compilation.a68",
            "src/sema/modes.a68", "src/sema/ident.a68", "src/sema/coerce.a68", "src/sema/scope.a68", "src/sema/primitives.a68", "src/sema/effects.a68",
-           "src/ir/ir.a68", "src/ir/lower.a68", "src/ir/opt.a68", "src/sysio/platform_pa68.a68", "rt/core/bignum.a68", "rt/core/numtext.a68", "src/engine/widenum.a68", "src/engine/values.a68", "src/engine/interp.a68",
+           "src/ir/ir.a68", "src/ir/lower.a68", "src/ir/opt.a68", "src/sysio/platform_pa68.a68", "rt/prelude/jit_pa68.a68", "rt/core/bignum.a68", "rt/core/numtext.a68", "src/engine/widenum.a68", "src/engine/values.a68", "src/engine/interp.a68",
            "src/backend/cheader.a68", "src/backend/cgen.a68", "src/backend/targets.a68", "src/backend/amdsysv.a68", "src/backend/native.a68"]
 STD = ["--prelude", "rt/prelude/standard.a68"]
 GNU = STD + ["--gnu", "--prelude", "rt/prelude/ga68compat.a68"]

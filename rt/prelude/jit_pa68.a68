@@ -1,0 +1,16 @@
+COMMENT JIT - the host of the compiled interactive engine (E4, plan/x6_design.md X6b; PA/68 variant, same
+  interface as src/sysio/jit.a68; under rt/prelude like ga68compat.a68: a text with PA68 holes is PA/68 text, not a GNU-dialect program).  The host lives in the runtime (rt/c/pa68jit.c) and is reached through two holes. COMMENT
+
+MODULE JIT =
+DEF
+  # the runtime started (once) with the session's check set (bit 1 bounds, 2 overflow, 4 real); 0, or -1 without a directory for the objects #
+  PUB PROC jit_init = (INT checks) INT: NEST PA68 "jit init";
+
+  # the assembly text of attempt serial built, loaded and entered at entry: the input's status, -1 when the build fails, -2 when the object cannot be loaded #
+  PUB PROC jit_load = (STRING text, INT serial, STRING entry) INT: NEST PA68 "jit load";
+
+  # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
+  PUB PROC jit_args = (STRING joined) INT: NEST PA68 "jit args";
+
+  SKIP
+FED

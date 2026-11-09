@@ -26,13 +26,39 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   diagnostics, or whose elaboration fails, is dropped from the session, and the session continues (the side
   effects it had on earlier declarations before failing remain, as in any interactive system).
 
+## The compiled mode: `--native` (the JIT, engine E4)
+
+With `--native` the inputs run compiled. The preludes are emitted first (attempt 0); every input is then an *attempt*:
+the whole session is analysed as above, but only the new module (and the trivial program unit) is emitted, as
+position-independent assembly by the native backend (`doc/native.md`, PIC mode), assembled and linked into a shared
+object (`cc -c`, `cc -shared -Wl,-Bsymbolic`), loaded into the running `pa68i` with `dlopen` (`RTLD_GLOBAL`, so the
+later objects resolve against it) and entered. The runtime state is the process's: workers, the collector, the files
+and the frames of the earlier modules persist across inputs; the modules' LOC storage lives on a data stack of the
+session's own, so a host that is itself a PA/68 program keeps its marks apart from it. An input that fails ends at the failure: its object stays
+loaded (a routine stored into an earlier declaration before the failure keeps working), the session continues. The
+objects live in a directory under `$TMPDIR` (`/tmp`) that goes at exit; `PA68I_KEEP=1` keeps it, for `gdb`, which
+reads the loaded objects' line tables.
+
+The transcript of a session is the same on both engines (`make check-repl` runs `tests/repl/*.in` on both). An input
+on the compiled engine costs the analysis of the session plus the build of its object, about 0.3 s; the preludes'
+object at the start about 1.5 s.
+
+## A program as one input: `pa68i [options] FILE`
+
+With a FILE the whole file is one input named after it: no prompts, no value display, and the input's status is the
+exit status. `pa68jrun` (`build/stage0/pa68jrun`) is `pa68i --native` in this form, the JIT as an engine of the test
+tools: `make check-jit` runs the own tests through it against the goldens of the other engines.
+
 ## Options
 
-`--prelude F` (repeatable), `--gnu`, `--supper`, `--check=LIST` as for `pa68run`; `--prompt=TEXT` and
+`--native` (the compiled engine); `--prelude F` (repeatable), `--gnu`, `--supper`, `--check=LIST` as for `pa68run`
+(under `--native` the check set also becomes the shared runtime's, `pa_native_checks`); `--prompt=TEXT` and
 `--more=TEXT` set the two prompts (`> ` and `. `).
 
-## Limits of this first version
+## Limits of this version
 
-The analysis of the standard prelude is repeated for every input (about a second per input); the files an input
-opens are closed when the input ends; the JIT (compiled inputs loaded into the process, `plan/x6_design.md`,
-X6b) is not there yet. `make check-repl` runs the transcripts of `tests/repl/*.in` against their `.out` files.
+The analysis of the standard prelude is repeated for every input (about half a second); the files an input opens are
+closed when the input ends on the interpreter, and stay open on the compiled engine; a failed input's tasks still
+running on workers finish on their own. `--opt` is not applied in sessions: the inliner may change the frame layout of
+an earlier unit between attempts. The interpreter and the compiled engine read standard input through the same
+descriptor, one character at a time, so a program's `read` after the input's lines sees what follows them.

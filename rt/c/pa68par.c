@@ -139,9 +139,13 @@ static pa_failure *new_failure(int status, const char *text, const char *note) {
 }
 static void free_failure(pa_failure *f) { if (f) { free(f->text); free(f); } }
 /* raises f in the current context: recorded in the running task, which unwinds; or the program ends (8.8) */
+static int session = 0;   /* a JIT session (X6b): a failure of the main thread ends the input, not the process (pa_x_jit_load runs the entry under pa_stop_jb) */
+void pa_x_session_begin(void) { session = 1; }
 static void raise_failure(pa_failure *f) {
   if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; longjmp(pa_task_jb, 1); }
-  pa68_sys_flush(1); pa_write_cstr(2, f->text); pa68_sys_exit(f->status);
+  pa68_sys_flush(1); pa_write_cstr(2, f->text);
+  if (session) { pa_status = f->status; free_failure(f); longjmp(pa_stop_jb, 1); }
+  pa68_sys_exit(f->status);
 }
 void pa_x_raise_text(int status, const char *text) { raise_failure(new_failure(status, text, NULL)); }
 static pa_failure *with_note(const pa_failure *f, int64_t node) {   /* the outcome propagated through an AWAIT at node (5.11.3) */
@@ -567,6 +571,20 @@ void pa_x_jump(void *jb, void *frame, int label) {
     /* this fiber's stack stays mapped until another switch reaps it; the target's data stack top is set by the label */
   }
   longjmp(*(jmp_buf *)jb, label);
+}
+/* after a failed input of a JIT session (rt/c/pa68jit.c): the fibers the input left end, the main thread is the root fiber again
+   with the frame chain and task path it had before the input (the host's data stack is the caller's to restore); tasks of the input still running on workers finish
+   on their own (their results go to frames nobody reads) */
+void pa_x_session_reset(void *frame_top, int path_len) {
+  for (pa_fiber *f = all_fibers, *nx; f; f = nx) {
+    nx = f->next;
+    if (f != &root_fiber) { unlink_fiber(f); f->state = FB_DONE; f->next = reap_list; reap_list = f; }
+  }
+  if (root_fiber.waiting) { free(root_fiber.waiting->children); free(root_fiber.waiting); root_fiber.waiting = NULL; }
+  root_fiber.state = FB_RUNNABLE;
+  if (cur_fiber != &root_fiber) { cur_fiber = &root_fiber; load_context(&root_fiber); }
+  pa_gc_frame_top = frame_top; pa_task_path_len = path_len; pa_task_path[path_len] = 0;   /* the data stack: the host's, restored by the caller */
+  reap();
 }
 void pa_x_fiber_mark(void) { for (pa_fiber *f = all_fibers; f; f = f->next) if (f->sema) pa68_gc_mark_words(&f->sema, sizeof f->sema); }   /* the semaphores halted fibers wait on */
 /* the suspended fibers' roots for the collector: the kth one, 0 beyond */

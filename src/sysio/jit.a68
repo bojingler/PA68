@@ -1,0 +1,23 @@
+COMMENT JIT - the host of the compiled interactive engine (E4, plan/x6_design.md X6b; ga68 bootstrap variant).
+  The native backend emits a session input as position-independent assembly; the host (rt/c/pa68jit.c, in
+  libpa68rt.a) builds it into a shared object, loads it into this process and enters it.  Under ga68 the host
+  is reached through the C interface; the PA/68 variant (jit_pa68.a68, same interface) uses the holes
+  jit init and jit load.  Strings cross as characters, lengths and strides. COMMENT
+
+MODULE JIT =
+DEF
+  PROC (LONG INT) LONG INT c_jit_init = NEST C "pa_x_jit_init";
+  PROC (STRING, LONG INT, STRING) LONG INT c_jit_load = NEST C "pa_x_jit_load_chars";
+
+  # the runtime started (once) with the session's check set (bit 1 bounds, 2 overflow, 4 real); 0, or -1 without a directory for the objects #
+  PUB PROC jit_init = (INT checks) INT: SHORTEN c_jit_init (LENG checks);
+
+  # the assembly text of attempt serial built, loaded and entered at entry: the input's status, -1 when the build fails, -2 when the object cannot be loaded #
+  PUB PROC jit_load = (STRING text, INT serial, STRING entry) INT: SHORTEN c_jit_load (text, LENG serial, entry);
+
+  PROC (STRING) LONG INT c_jit_args = NEST C "pa_x_jit_args_chars";
+  # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
+  PUB PROC jit_args = (STRING joined) INT: SHORTEN c_jit_args (joined);
+
+  SKIP
+FED

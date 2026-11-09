@@ -9,14 +9,27 @@ The normative basis is the Foundation Specification in `spec/`.
 
 ## Status
 
-Pre-alpha. The compiler is written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`,
-part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0 through the C
-backend, and stage 1 reproduces itself (`make stage1 check-fixpoint`). Two engines run the
-same typed IR, the reference interpreter (`pa68run`) and the C backend (`pa68c`, `pa68cc`);
-the Report's transput, formats and binary transput are PA/68 text of the prelude. A third engine,
-the native x86-64 backend (`pa68c --native`, `pa68nc`, `pa68nrun`, `doc/native.md`; `--opt` selects the IR optimiser, `doc/ir.md`; `pa68tune` measures the processor's settings in), runs the same
-programs without a C compiler and reclaims storage with a precise collector (`doc/cabi.md`); the parallel
-runtime is not there yet (`doc/`, `spec/`).
+Pre-alpha, self-hosting. The compiler is written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`,
+part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0, and stage 1 reproduces itself through
+both compiled paths (`make stage1 check-fixpoint`, `make stage1-native check-fixpoint-native`).
+
+Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus (`make check`):
+
+| Engine | Tools | Notes |
+|---|---|---|
+| E1, the reference interpreter | `pa68run` | the authority for failures, task paths and checks |
+| E2, the C backend | `pa68c`, `pa68cc`, `pa68crun` | one C translation unit per program, the shared runtime `rt/` |
+| E3, the native x86-64 backend | `pa68c --native`, `pa68nc`, `pa68nrun` | no C compiler needed; DWARF line tables (`doc/native.md`) |
+| E4, the interactive engine | `pa68i`, `pa68i --native`, `pa68jrun` | a session of inputs on E1 or compiled and loaded into the process (`doc/repl.md`) |
+
+The Report's transput, formats and binary transput are PA/68 text of the prelude (`rt/prelude`); storage is
+reclaimed by a precise collector; the parallel runtime runs `DPAR`, `DPAR FOR`, `ASYNC`/`AWAIT` on a worker pool
+(`PA68_WORKERS`) and the Report's parallel clauses as fibers, with the failure outcomes and task paths of the
+specification (`doc/cabi.md`); `--opt` selects the IR optimiser and `pa68tune` measures the processor's settings in.
+The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.
+Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`
+sizes (8, 16, 32) and `LONG` = 128 bits for integers and bits, binary32 / binary64 / FP80 and the FP8 and FP4
+formats for reals (`doc/floating.md`).
 
 ## Building the bootstrap stage
 
@@ -28,9 +41,18 @@ for the test tools, a Rust toolchain for the system layer (`rt/sys`). Third-part
 ```
 contrib/download_prerequisites        # once; fetches and builds Algol 68 Genie, clones corpora
 make                                   # builds stage 0 into ../build (override with O=dir)
-make check                             # runs the test suites (house style, every phase, the three engines, the collector, the
-                                       # floating-point determinism suite, the extension libraries)
-make stage1 check-fixpoint             # the compiler compiled by itself, compared with its own output
+make check                             # runs the test suites (house style, every phase, the four engines, the collector, the
+                                       # floating-point determinism suite, the extension libraries, the dispatch tables)
+make stage1 check-fixpoint             # the compiler compiled by itself, compared with its own output (C path)
+make stage1-native check-fixpoint-native   # the same through the native backend
+make check-workers                     # the parallel runtime at 1, 4 and 128 workers; check-gc stresses the collector
+```
+
+A first program, compiled natively or typed into the interactive engine:
+
+```
+build/stage0/pa68nc --prelude rt/prelude/standard.a68 hello.a68 -o hello && ./hello
+build/stage0/pa68i --native --prelude rt/prelude/standard.a68
 ```
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
@@ -42,11 +64,10 @@ decision D30 in the manifest's companions): `make check-style` verifies it, `mak
 |---|---|
 | `spec/` | Foundation Specification and its companion documents |
 | `doc/` | implementation documentation (architecture, bootstrap) |
-| `src/` | the compiler, in PA/68 |
-| `rt/` | the runtime, in PA/68 |
-| `sys/` | hardware-level runtime layer, in Rust |
-| `boot/` | bootstrap tooling |
-| `tests/` | own test programs and tools |
+| `src/` | the compiler, in PA/68: `lex`, `syntax`, `sema`, `ir`, `engine` (E1), `backend` (E2, E3), `driver`, `sysio`, `boot` |
+| `rt/` | the runtime: the prelude and libraries in PA/68 (`prelude`, `core`, `lib`), the C ABI and the parallel runtime (`c`), the system layer in Rust (`sys`) |
+| `tests/` | own test programs and the test tools |
+| `tools/` | the wrapper scripts (`pa68cc`, `pa68nc`, `pa68jrun`, ...) and the house-style spellings |
 | `contrib/` | helper scripts |
 
 ## Licence

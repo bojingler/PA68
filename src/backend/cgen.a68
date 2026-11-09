@@ -428,6 +428,9 @@ DEF
     hole_grp1 ("sema up", 188);
     hole_grp1 ("sema down", 189);
     hole_grp (("whole", "fixed", "float"), 190);
+    hole_grp1 ("jit init", 191);
+    hole_grp1 ("jit load", 192);
+    hole_grp1 ("jit args", 193);
     # a label some later branch targets heads a loop: a cancellation poll stands there (R0.4; C programs never collect) #
     INT maxlab_n := 0; FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > maxlab_n THEN maxlab_n := a OF instrs[i] FI FI OD;
     REF [] INT lab_pos_n = HEAP [0 : maxlab_n + 1] INT; FOR l FROM 0 TO maxlab_n + 1 DO lab_pos_n[l] := 0 OD;
@@ -836,7 +839,11 @@ DEF
               ("(*(pa_int *)" + a1 + ".f1.p)"),
               ("pa_sema_up(" + a1 + ".f1, " + nd + ")"),
               ("pa_sema_down(" + a1 + ".f1, " + nd + ")"),
-              ("")
+              (""),
+              # the JIT host (X6b, rt/c/pa68jit.c) #
+              ("pa_h_jit_init(" + a1 + ")"),
+              ("pa_h_jit_load(" + a1 + ", " + a2 + ", " + a3 + ")"),
+              ("pa_h_jit_args(" + a1 + ")")
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;

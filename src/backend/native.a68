@@ -6,9 +6,14 @@ MODULE NATIVE =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, TARGETS, AMDSYSV
 DEF
 
+  { a whole program: every routine, the prefix pa_, the entry pa_native_entry }
   PUB PROC generate_native = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) STRING:
+    BEGIN [1 : 0] STRING none; generate_native_pic (tg, p, t, u, runtime_unit, checks, FALSE, "pa_", 1, none) END;
+  { an attempt of a session (X6b): in pic mode the routines of the units from first_unit on under prefix, the others by the prefixes of
+    the attempts that defined them; the entry prefix + "entry" }
+  PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) STRING:
     CASE emitter OF tg IN
-      generate_amd64_sysv (tg, p, t, u, runtime_unit, checks)
+      generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, pic, prefix, first_unit, unit_prefix)
     OUT ""
     ESAC;
 

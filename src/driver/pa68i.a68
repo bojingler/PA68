@@ -1,15 +1,20 @@
 COMMENT pa68i - the interactive engine (X6, plan/x6_design.md): a session of inputs read from standard input.  Each input
   becomes a module of the session (MODULE Session k = DEF input; SKIP FED), the whole session is analysed again for every
-  input, and the reference interpreter runs the new module with the frames of the earlier modules kept, so declarations
-  persist.  An input that is one unit of a printable mode is shown through print; a unit of another mode shows its mode.
-  An input with diagnostics or a failure is dropped from the session.  Lines are read until their brackets balance.
-  Usage: pa68i [--prelude F]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT] COMMENT
+  input, and the engine runs the new module with the frames of the earlier modules kept, so declarations persist: the
+  reference interpreter (E1) keeps them in its frame table; the compiled mode (--native, the JIT E4) emits the new module
+  position independent, builds it into a shared object, loads it into this process and enters it (X6b).  An input that is
+  one unit of a printable mode is shown through print; a unit of another mode shows its mode.  An input with diagnostics or
+  a failure is dropped from the session.  Lines are read until their brackets balance.  With a FILE the file is the
+  program unit of the session (no module wrapper: a Markdown source or a pragmat at its head are read as in any program),
+  run once; its status is the exit status: a program run under the JIT (pa68jrun).
+  Usage: pa68i [--native] [--prelude F]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT] [FILE] COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, TARGETS, VALUES, INTERP
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, TARGETS, VALUES, INTERP, NATIVE, JIT
 BEGIN
   [] STRING args = arguments; CheckSet checks := all_checks;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes; STRING prompt := "> ", more_prompt := ". ";
+  BOOL native := FALSE; STRING file := ""; FLEX [1 : 0] STRING program_args;   { the compiled mode; the program FILE and its arguments }
   PROC read_or_die = (STRING name) STRING:
     CASE read_text_file (name) IN
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2); "" END,
@@ -18,6 +23,7 @@ BEGIN
   INT k := 2;
   WHILE k <= UPB args DO
     IF args[k] = "--gnu" THEN gnu OF options := TRUE
+    ELIF args[k] = "--native" THEN native := TRUE
     ELIF args[k] = "--supper" THEN regime OF options := regime_supper
     ELIF (UPB args[k] >= 9 | args[k][1 : 9] = "--prompt=" | FALSE) THEN prompt := args[k][10 : UPB args[k]]
     ELIF (UPB args[k] >= 7 | args[k][1 : 7] = "--more=" | FALSE) THEN more_prompt := args[k][8 : UPB args[k]]
@@ -25,7 +31,9 @@ BEGIN
       IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68i: unknown check in " + args[k] + newline_char); terminate (2) FI
     ELIF args[k] = "--prelude" AND k < UPB args THEN
       [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
-    ELSE write_stderr ("usage: pa68i [--prelude F]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT]" + newline_char); terminate (2)
+    ELIF file /= "" THEN [1 : UPB program_args + 1] STRING more; more[1 : UPB program_args] := program_args; more[UPB program_args + 1] := args[k]; program_args := more
+    ELIF (UPB args[k] >= 1 | args[k][1] /= "-" | FALSE) THEN file := args[k]
+    ELSE write_stderr ("usage: pa68i [--native] [--prelude F]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT] [FILE [ARG]...]" + newline_char); terminate (2)
     FI;
     k +:= 1
   OD;
@@ -35,11 +43,36 @@ BEGIN
   { ---- the session: the accepted inputs as module texts, the frames their modules left ---- }
   FLEX [1 : 0] STRING session_texts; INT accepted := 0;
   REF SessionFrames session = new_session;
+  { the compiled mode (X6b): every input is an attempt with a symbol prefix of its own, whether it is accepted or not (its object stays
+    loaded); unit_prefix[u] names the attempt that defined unit u, so a later attempt reaches its routines and frames }
+  INT attempt := 0; FLEX [1 : 0] STRING unit_prefix;
+  Target tg = host_target;
+  PROC attempt_prefix = (INT k) STRING: "pa_a" + whole (k, 0) + "_";
+  PROC note_unit = (INT u, STRING pfx) VOID:
+    BEGIN IF u > UPB unit_prefix THEN [1 : u] STRING more; more[1 : UPB unit_prefix] := unit_prefix; FOR q FROM UPB unit_prefix + 1 TO u DO more[q] := "" OD; unit_prefix := more FI;
+          unit_prefix[u] := pfx
+    END;
+  PROC check_bits = INT: (bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0);   { the shared runtime's check set }
+  { the units from first_unit on of a compiled session emitted under a fresh prefix, built, loaded and run: the input's status }
+  PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
+    BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
+          STRING text = generate_native_pic (tg, p, t, u, FALSE, checks, TRUE, pfx, first_unit, unit_prefix);
+          INT status = jit_load (text, attempt, pfx + "entry");
+          IF status = -1 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be built" + newline_char)
+          ELIF status = -2 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be loaded" + newline_char) FI;
+          IF status = 0 THEN FOR q FROM first_unit TO UPB units OF p DO note_unit (q, pfx) OD FI;
+          status
+    END;
+  PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
+    BEGIN apply_pragmats (p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
+          IF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit) ELSE run_program (p, t, u, FALSE, overflow OF checks, real OF checks, argv, session) FI
+    END;
   PROC module_text = (INT n, STRING body) STRING:   { the input as a module: its text starts on line 2 }
     "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + body + ";" + newline_char + "SKIP" + newline_char + "FED" + newline_char;
   PROC shown_text = (INT n, STRING body) STRING:   { the input shown through print: its text starts on line 3 }
     "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + "print ((" + newline_char + body + newline_char + ", newline));" + newline_char + "SKIP" + newline_char + "FED" + newline_char;
-  STRING program_text = "BEGIN SKIP END" + newline_char;
+  { the program unit: trivial (in the dialect of the options: the last unit takes them), or the FILE }
+  STRING program_text := (regime OF options = regime_supper | "begin skip end" | "BEGIN SKIP END") + newline_char, program_name := "pa68i";
 
   { ---- reading an input: lines until the brackets balance ---- }
   PROC balance = (STRING text) INT:   { open brackets minus closed ones, by the lexer's tokens }
@@ -78,14 +111,14 @@ BEGIN
 
   { ---- one compilation of the session with a candidate input: diagnostics shown unless quiet ---- }
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
-  PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's }
-    BEGIN INT n = np + accepted + 2;
+  PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
+    BEGIN BOOL with_candidate = candidate /= ""; INT n = np + accepted + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
           FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q] OD;
-          names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate;
-          names[n] := "pa68i"; texts[n] := program_text;
-          Program p = link_shifted (names, texts, options, n - 1, shift);
+          IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate FI;
+          names[n] := program_name; texts[n] := program_text;
+          Program p = (with_candidate | link_shifted (names, texts, options, n - 1, shift) | link (names, texts, options));
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
@@ -108,7 +141,7 @@ BEGIN
           FOR q TO UPB faults DO IF NOT quiet THEN write_stderr ("IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) FI OD;
           { the input is one unit when the module's serial clause holds it and the SKIP alone, and it is no declaration or assignation }
           INT expr_node := 0, expr_mode := 0;
-          IF errors = 0 THEN
+          IF errors = 0 AND with_candidate THEN
             [] Node nodes = nodes OF p; INT root = root OF (units OF p)[n - 1];
             INT md := 0; INT ch := first OF nodes[root]; WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_module_def THEN md := ch FI; ch := next OF nodes[ch] OD;
             IF md /= 0 THEN
@@ -144,31 +177,51 @@ BEGIN
           yes
     END;
 
+  { ---- the compiled mode starts with the preludes: attempt 0, every unit of the empty session ---- }
+  IF native THEN
+    IF jit_init (check_bits) /= 0 THEN write_stderr ("pa68i: the JIT cannot start (no directory for the objects)" + newline_char); terminate (2) FI;
+    { the program's arguments (argc, argv): the file and the arguments after it, or the engine's name in a session }
+    BEGIN STRING joined := (file /= "" | file | "pa68i"); FOR q TO UPB program_args DO joined +:= null_char + program_args[q] OD; VOID (jit_args (joined)) END;
+    Compiled base = compile ("", 0, FALSE);
+    IF NOT ok OF base THEN terminate (2) FI;
+    attempt := -1;   { the preludes are attempt 0 }
+    IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2) FI
+  FI;
+  { ---- one input: compiled, run, kept when it succeeded; yields its status ---- }
+  PROC one_input = (STRING input, BOOL show) INT:
+    BEGIN STRING plain = module_text (accepted + 1, input);
+          BOOL expression = show AND looks_like_expression (plain);
+          BOOL ran := FALSE; INT status := 0; INT first_unit = np + accepted + 1;
+          IF expression THEN   { shown through print when its mode allows: the wrapped text is tried first, quietly }
+            Compiled shown = compile (shown_text (accepted + 1, input), -2, TRUE);
+            IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE FI
+          FI;
+          IF NOT ran THEN
+            Compiled first = compile (plain, -1, FALSE);
+            IF ok OF first THEN
+              status := run (p OF first, t OF first, u OF first, first_unit, ("pa68i"));
+              IF status = 0 AND expression AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
+                write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
+              FI
+            ELSE status := 1
+            FI
+          FI;
+          IF status = 0 THEN
+            [1 : accepted + 1] STRING more; more[1 : accepted] := session_texts; more[accepted + 1] := plain; session_texts := more; accepted +:= 1
+          FI;
+          status
+    END;
+  IF file /= "" THEN   { the file as the program unit: a program run on the engine }
+    program_text := read_or_die (file); program_name := file;
+    Compiled whole = compile ("", 0, FALSE);
+    [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
+    INT status = (ok OF whole | run (p OF whole, t OF whole, u OF whole, np + 1, argv) | 1);
+    terminate ((status < 0 | 3 | status))
+  FI;
   { ---- the loop ---- }
   WHILE NOT eof DO
     STRING input = read_input;
-    IF NOT eof AND NOT blank (input) THEN
-      STRING plain = module_text (accepted + 1, input);
-      BOOL expression = looks_like_expression (plain);
-      BOOL ran := FALSE; INT status := 0;
-      IF expression THEN   { shown through print when its mode allows: the wrapped text is tried first, quietly }
-        Compiled shown = compile (shown_text (accepted + 1, input), -2, TRUE);
-        IF ok OF shown THEN status := run_program (p OF shown, t OF shown, u OF shown, FALSE, overflow OF checks, real OF checks, ("pa68i"), session); ran := TRUE FI
-      FI;
-      IF NOT ran THEN
-        Compiled first = compile (plain, -1, FALSE);
-        IF ok OF first THEN
-          status := run_program (p OF first, t OF first, u OF first, FALSE, overflow OF checks, real OF checks, ("pa68i"), session);
-          IF status = 0 AND expression AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
-            write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
-          FI
-        ELSE status := 1
-        FI
-      FI;
-      IF status = 0 THEN
-        [1 : accepted + 1] STRING more; more[1 : accepted] := session_texts; more[accepted + 1] := plain; session_texts := more; accepted +:= 1
-      FI
-    FI
+    IF NOT eof AND NOT blank (input) THEN VOID (one_input (input, TRUE)) FI
   OD;
   write_stdout (newline_char);
   terminate (0)

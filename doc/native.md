@@ -268,3 +268,26 @@ address of the emitter is formed by `val`/`addr`, which know the indirect values
 once read the high eightbyte of a 128-bit field past the frame instead of the base register. The harness scripts `pa68nc` and `pa68cc` run the compiler through
 `$PA68_TOOL_WRAP` when it is set (a backtrace or memory-checker wrapper for whole harness runs). Next: the
 same fusion for slices of row values, register homes for scalars, the collector's thresholds.
+
+## Position-independent mode (the JIT's objects, X6b)
+
+`generate_native_pic` (module `NATIVE`) emits an *attempt* of a session (`doc/repl.md`): the routines of the units from
+`first_unit` on, under the attempt's symbol prefix (`pa_a<k>_` instead of `pa_`), position independent. The whole-program
+text is unchanged: the prefix `pa_`, local-exec thread-local accesses, `pa_native_entry`, the exported tables.
+
+- Exported symbols are the routines (`<prefix>r<N>_<tag>`) and the frames of modules (`<prefix>g<N>`, `.globl` in this
+  mode); thunks, frame maps, descriptors, constants and the position table are local to the object (no `.globl`).
+  Routine numbers are prefix-stable across a session (the lowering numbers unit by unit) and frame layouts are recomputed
+  identically from the unchanged IR of the earlier units, so an earlier attempt's declarations are addressed by its prefix
+  and the same numbers; the driver passes the prefix of every earlier unit (`unit_prefix`).
+- Calls need no change (the assembler emits `R_X86_64_PLT32` for `call sym`). The *address* of another attempt's routine or
+  frame and of the runtime's variables (`pa_file_*`, `pa_gc_pending`, `pa_posix_errno`, `pa_column`) goes through the GOT
+  (`movq sym@GOTPCREL(%rip), reg`: `lea_routine`, `lea_frame`, `lea_runtime`); own symbols stay PC-relative, the object is
+  linked `-Bsymbolic`. Thread-local state uses the initial-exec model: `tls_addr (name, scratch)` emits
+  `movq name@gottpoff(%rip), scratch` and yields `%fs:(scratch)`; each site names a register that is free there (`r11` in
+  prologues and epilogue chains, `rcx` where `r11` is busy).
+- The entry `<prefix>entry` registers the object's globals table, position table and unit names with the runtime
+  (`pa_x_register_unit`, `rt/c/pa68native.c`: the collector scans every registered table, `pa_x_pos` searches the newest
+  first) and runs the attempt's modules in order, each linked to the previous module's frame (a GOT load for a frame of
+  an earlier attempt), then the program unit. The host (`rt/c/pa68jit.c`) builds and loads the object and runs the entry
+  under `pa_stop_jb`; in a session a failure of the main thread sets the status and unwinds there instead of exiting.

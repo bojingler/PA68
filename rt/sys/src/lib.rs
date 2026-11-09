@@ -150,12 +150,33 @@ pub extern "C" fn pa68_sys_exit(code: i32) -> ! {
 }
 
 #[no_mangle]
-pub extern "C" fn pa68_sys_argc() -> i32 { std::env::args_os().count() as i32 }
+pub extern "C" fn pa68_sys_argc() -> i32 {
+    if let Some(a) = set_args().lock().unwrap().as_ref() { return a.len() as i32; }
+    std::env::args_os().count() as i32
+}
+/// The arguments a host (the interactive engine running a program, rt/c/pa68jit.c) sets in place of the process's own:
+/// n UTF-8 strings given by pointers and lengths; n < 0 restores the process's.
+static SET_ARGS: std::sync::OnceLock<std::sync::Mutex<Option<Vec<Vec<u8>>>>> = std::sync::OnceLock::new();
+fn set_args() -> &'static std::sync::Mutex<Option<Vec<Vec<u8>>>> { SET_ARGS.get_or_init(|| std::sync::Mutex::new(None)) }
+#[no_mangle]
+pub extern "C" fn pa68_sys_set_args(n: i64, ptrs: *const *const u8, lens: *const usize) {
+    let mut g = set_args().lock().unwrap();
+    if n < 0 { *g = None; return; }
+    let mut v = Vec::new();
+    for k in 0..n as usize {
+        let (p, l) = unsafe { (*ptrs.add(k), *lens.add(k)) };
+        v.push(unsafe { std::slice::from_raw_parts(p, l) }.to_vec());
+    }
+    *g = Some(v);
+}
 
 /// The i-th argument (0 = the program name) as UTF-8; length needed, copied when it fits; -1 if absent.
 #[no_mangle]
 pub extern "C" fn pa68_sys_arg(i: i32, buf: *mut u8, cap: usize) -> i64 {
     use std::os::unix::ffi::OsStrExt;
+    if let Some(a) = set_args().lock().unwrap().as_ref() {
+        return match a.get(i.max(0) as usize) { Some(b) => copy_out(b, buf, cap), None => -1 };
+    }
     match std::env::args_os().nth(i.max(0) as usize) {
         Some(a) => copy_out(a.as_bytes(), buf, cap),
         None => -1,

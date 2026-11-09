@@ -6,6 +6,7 @@ extern int64_t pa_native_checks;   /* the native program's check set: bit 1 boun
 #define PA_CHECK_OVERFLOW ((pa_native_checks & 2) != 0)
 #define PA_CHECK_REAL ((pa_native_checks & 4) != 0)
 #include "pa68rt.h"
+#include <stdlib.h>
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 
 /* a character as a one-element string, into *out */
@@ -98,4 +99,62 @@ void pa_n_lcpow(pa_lreal cr, pa_lreal ci, pa_int e, pa_lreal *out) {
   for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_lreal nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; }
   if (e < 0) { pa_lreal d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; }
   out[0] = xr; out[1] = xi;
+}
+
+/* ---- the unit registry (X6b, plan/x6_design.md): every loaded object's globals table (frame, map pairs), position
+        table and unit names.  An AOT program registers its one table from main (rt/c/pa68main.c); the JIT host
+        registers one per attempt and never unregisters (an attempt that failed keeps the closures stored into
+        earlier frames valid).  pa_x_pos searches the newest table first; pa_x_collect scans every table ---- */
+typedef struct { const void *const *globals; int64_t nglobals; const int32_t (*npos)[4]; int64_t npos_count; const char *const *unit_name; } pa_unit_rec;
+static pa_unit_rec *pa_units = NULL; static int pa_nunits = 0, pa_units_cap = 0;
+void pa_x_register_unit(const void *const *globals, int64_t nglobals, const int32_t (*npos)[4], int64_t npos_count, const char *const *unit_name) {
+  if (pa_nunits == pa_units_cap) { pa_units_cap = pa_units_cap ? 2 * pa_units_cap : 16; pa_units = (pa_unit_rec *)realloc(pa_units, (size_t)pa_units_cap * sizeof *pa_units); }
+  pa_unit_rec r = { globals, nglobals, npos, npos_count, unit_name }; pa_units[pa_nunits++] = r;
+}
+const char *pa_x_pos(int64_t node) {   /* "unit:line:column" of a source node, "?" for none */
+  static __thread char b[600];   /* per worker: tasks format their paths */
+  for (int u = pa_nunits - 1; u >= 0; u--) {
+    const pa_unit_rec *r = &pa_units[u]; int64_t lo = 0, hi = r->npos_count - 1;
+    while (lo <= hi) {
+      int64_t mid = (lo + hi) / 2; int32_t n = r->npos[mid][0];
+      if (n == node) {
+        b[0] = 0; pa_append_cstr(b, sizeof b, r->unit_name[r->npos[mid][1]]); pa_append_cstr(b, sizeof b, ":");
+        pa_append_int(b, sizeof b, r->npos[mid][2]); pa_append_cstr(b, sizeof b, ":"); pa_append_int(b, sizeof b, r->npos[mid][3]);
+        return b;
+      }
+      if (n < node) lo = mid + 1; else hi = mid - 1;
+    }
+  }
+  return "?";
+}
+/* the collector's roots (plan/g_design.md, D34; R0.3): the pool's task records, every worker's native frames by its dynamic chain (caller
+   at 24, frame map at 32) and its data stack as words, the module and program frames by the registered tables; the registered ranges the
+   collector scans itself.  The world is stopped around the scan (pa_x_stop_world, rt/c/pa68par.c) */
+extern int pa_x_jit_roots(int k, char **base, char **top);
+typedef struct { int32_t off, words; const void *desc; } pa_map_entry;
+typedef struct { int64_t n; pa_map_entry e[]; } pa_map;
+static void pa_scan_frame(const char *fp, const pa_map *map) {
+  for (int64_t k = 0; k < map->n; k++) {
+    const pa_map_entry *e = &map->e[k];
+    if (e->desc) pa68_gc_mark_value(fp + e->off, e->desc); else pa68_gc_mark_words(fp + e->off, (size_t)e->words * 8);
+  }
+}
+void pa_x_collect(void) {
+  if (!pa_x_stop_world()) return;   /* another worker collected while this one stopped, or the request is over */
+  pa68_gc_begin();
+  pa_x_pool_mark();
+  void *ft; char *db, *dt;
+  for (int w = 0; pa_x_worker_roots(w, &ft, &db, &dt); w++) {
+    for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+    if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
+  }
+  for (int k = 0; pa_x_fiber_roots(k, &ft, &db, &dt); k++) {   /* the suspended constituents of parallel clauses (R1) */
+    for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+    if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
+  }
+  for (int k = 0; pa_x_jit_roots(k, &db, &dt); k++) if (db) pa68_gc_mark_words(db, (size_t)(dt - db));   /* the inactive data stack of a JIT session (rt/c/pa68jit.c) */
+  for (int u = 0; u < pa_nunits; u++)
+    for (int64_t k = 0; k < pa_units[u].nglobals; k++) pa_scan_frame((const char *)pa_units[u].globals[2 * k], (const pa_map *)pa_units[u].globals[2 * k + 1]);
+  pa68_gc_end();
+  pa_x_resume_world();
 }

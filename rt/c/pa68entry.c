@@ -18,6 +18,7 @@ void pa_x_linearize(char *dst, const char *src, int64_t off, int dims, const int
 pa_row1 pa_x_new_row1(int64_t n, size_t es) { return pa_new_row1(n, es); }
 pa_row1 pa_x_new_row_d(int64_t n, const void *desc, size_t es) { return pa_new_row_d(n, desc, es); }
 void pa_x_utf8_put(uint8_t *out, size_t *n, pa_char c) { pa_utf8_put(out, n, c); }
+void pa_x_before_stderr(int32_t fd) { pa_before_stderr(fd); }
 int64_t pa_x_write_string(int32_t fd, pa_row1 s) { return pa_write_string(fd, s); }
 void pa_x_write_cstr(int32_t fd, const char *s) { pa_write_cstr(fd, s); }
 pa_row1 pa_x_new_string(int64_t n) { return pa_new_string(n); }
@@ -112,6 +113,9 @@ void pa_x_h_puts(pa_row1 s) { pa_h_puts(s); }
 pa_char pa_x_h_putchar(pa_char c) { return pa_h_putchar(c); }
 void pa_x_h_posix_exit(pa_int code) { pa_h_posix_exit(code); }
 void pa_x_stop(void) { pa_stop(); }
+pa_int pa_x_h_jit_init(pa_int checks) { return pa_h_jit_init(checks); }
+pa_int pa_x_h_jit_args(pa_row1 text) { return pa_h_jit_args(text); }
+pa_int pa_x_h_jit_load(pa_row1 text, pa_int serial, pa_row1 entry) { return pa_h_jit_load(text, serial, entry); }
 pa_ref pa_x_sema_level(pa_int n) { return pa_sema_level(n); }
 void pa_x_sema_up(pa_ref f, int64_t node) { pa_sema_up(f, node); }
 void pa_x_sema_down(pa_ref f, int64_t node) { pa_sema_down(f, node); }
