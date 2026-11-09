@@ -207,6 +207,18 @@ DEF
   END;
 
   # write diagnostics in the observability form, naming the unit's file #
+  # the lines of a unit's tokens moved by delta: a unit whose text begins with a header line the user did not write
+    (the interactive engine's module wrapper) reports its positions as the user sees them, in every engine #
+  PUB PROC shift_unit_lines = (REF Program p, INT unit, INT delta) VOID:
+    IF unit >= 1 AND unit <= UPB units OF p THEN
+      Unit un = (units OF p)[unit];
+      FOR tk FROM token_base OF un + 1 TO token_base OF un + token_count OF un DO   # an assignation: the element of a flexible row is a transient name #
+        line OF (tokens OF p)[tk] := line OF (tokens OF p)[tk] + delta
+      OD
+    FI;
+  # link, then the lines of one unit moved (built here: ga68 crashes on a variable of mode Program in another module) #
+  PUB PROC link_shifted = ([] STRING names, [] STRING texts, LEXOPTIONS options, INT unit, INT delta) Program:
+    BEGIN Program p := link (names, texts, options); shift_unit_lines (p, unit, delta); p END;
   PUB PROC format_diagnostic = (Program p, DIAGNOSTIC d) STRING:
     BEGIN INT u = unit_of_token (units OF p, tok OF d);
           (u > 0 | name OF (units OF p)[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "

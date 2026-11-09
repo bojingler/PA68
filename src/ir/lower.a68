@@ -735,7 +735,11 @@ DEF
           FI;
           ch := next OF nodes[ch]
         OD
-      FI
+      FI;
+      # the unit's routines are lowered, and so numbered, before the next unit's module is defined: the numbering is
+        unit-ordered, so a session of the interactive engine (X6) keeps the indices of its earlier units #
+      cur := 0;
+      WHILE next_work < nwork DO next_work +:= 1; lower_routine (work[next_work]) OD
     OD;
     cur := 0;
     WHILE next_work < nwork DO next_work +:= 1; lower_routine (work[next_work]) OD;

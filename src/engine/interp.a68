@@ -7,8 +7,9 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
 MODULE INTERP =
 ACCESS SYSIO, PLATFORM, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES
 DEF
-  PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args) INT:   # the exit status #
-  # program args: the command line of the interpreted program, element 1 its name #
+  PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
+  # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
+    an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's #
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -1725,11 +1726,18 @@ DEF
     REF Frame outer := NIL; REF Task main_task := NIL;
     main_task := new_task (main OF u, NIL, HEAP [1 : 0] Value, NIL, "main");
     # modules run in the main task, each framed on the previous one #
+    INT mi := 0;
     FOR r TO UPB routines DO
       IF kind OF routines[r] = rk_module THEN
-        REF Frame f = new_frame (r, outer); depth OF main_task := 0; push_act (main_task, r, f, 0);
-        run (main_task); outer := f;
-        IF state OF main_task = ts_failed THEN report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE FI
+        mi +:= 1;
+        IF mi <= UPB frames OF session THEN outer := (frames OF session)[mi]   # an earlier input's module: its frame lives on (X6) #
+        ELIF NOT finished THEN
+          REF Frame f = new_frame (r, outer); depth OF main_task := 0; push_act (main_task, r, f, 0);
+          run (main_task); outer := f;
+          IF state OF main_task = ts_failed THEN report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE
+          ELSE [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
+          FI
+        FI
       FI
     OD;
     IF NOT finished THEN

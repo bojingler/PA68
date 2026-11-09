@@ -22,12 +22,12 @@ S0        := $(O)/stage0
 # constructs and write their indicants in capitals (doc/bootstrap.md). Everything else is
 # lowered by pa68neutralize first (extensions, capitalised type names, Markdown units).
 BASE_UNITS   := sysio platform lexer neutralize pa68lex pa68neutralize pa68restyle
-PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68c pa68restyle
+PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68i pa68c pa68restyle
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-dispatch check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check check-dispatch check-repl check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -83,6 +83,7 @@ $(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68run.o: $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68i.o: $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
 $(S0)/pa68c.o: $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
@@ -109,6 +110,8 @@ $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/
 $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
+> $(GA68) $(GA68FLAGS) $^ -o $@
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -268,7 +271,7 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-style check-dispatch check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt
+check: check-style check-dispatch check-repl check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
@@ -305,6 +308,9 @@ check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68
 
+# the interactive engine (X6, plan/x6_design.md): transcripts of sessions
+check-repl: $(S0)/pa68i
+> python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
 # the dispatch tables of the three engines (X10): every opcode has a handler, every table entry names a known opcode or hole
 check-dispatch:
 > python3 tests/tools/dispatch-check.py

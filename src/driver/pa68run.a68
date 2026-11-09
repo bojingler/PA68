@@ -70,5 +70,6 @@ BEGIN
   IF errors > 0 THEN terminate (3) FI;
   [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
   apply_pragmats (p, checks);
-  terminate (run_program (p, t, u, trace, overflow OF checks, real OF checks, command_line))
+  REF SessionFrames session = new_session;
+  terminate (run_program (p, t, u, trace, overflow OF checks, real OF checks, command_line, session))
 END

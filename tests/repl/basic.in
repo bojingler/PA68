@@ -1,0 +1,22 @@
+INT x := 3
+x + 4
+PROC f = (INT n) INT: n * x
+f (5)
+x := 10
+f (5)
+MODE Pt = STRUCT (REAL a, b); Pt p := (1.5, 2.5)
+a OF p + b OF p
+STRING s := "ab"
+FOR i TO 3 DO s +:= "c" OD
+s
+undefined identifier
+1 % 0
+x
+[] INT r = (1, 2, 3)
+r
+(x > 5 | "big" | "small")
+f
+IF x > 5 THEN
+  print (("yes", newline))
+FI
+print (("no newline here"))

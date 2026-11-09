@@ -1,0 +1,175 @@
+COMMENT pa68i - the interactive engine (X6, plan/x6_design.md): a session of inputs read from standard input.  Each input
+  becomes a module of the session (MODULE Session k = DEF input; SKIP FED), the whole session is analysed again for every
+  input, and the reference interpreter runs the new module with the frames of the earlier modules kept, so declarations
+  persist.  An input that is one unit of a printable mode is shown through print; a unit of another mode shows its mode.
+  An input with diagnostics or a failure is dropped from the session.  Lines are read until their brackets balance.
+  Usage: pa68i [--prelude F]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT] COMMENT
+
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, TARGETS, VALUES, INTERP
+BEGIN
+  [] STRING args = arguments; CheckSet checks := all_checks;
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  FLEX [1 : 0] STRING preludes; STRING prompt := "> ", more_prompt := ". ";
+  PROC read_or_die = (STRING name) STRING:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2); "" END,
+      (STRING text): text
+    ESAC;
+  INT k := 2;
+  WHILE k <= UPB args DO
+    IF args[k] = "--gnu" THEN gnu OF options := TRUE
+    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
+    ELIF (UPB args[k] >= 9 | args[k][1 : 9] = "--prompt=" | FALSE) THEN prompt := args[k][10 : UPB args[k]]
+    ELIF (UPB args[k] >= 7 | args[k][1 : 7] = "--more=" | FALSE) THEN more_prompt := args[k][8 : UPB args[k]]
+    ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
+      IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68i: unknown check in " + args[k] + newline_char); terminate (2) FI
+    ELIF args[k] = "--prelude" AND k < UPB args THEN
+      [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
+    ELSE write_stderr ("usage: pa68i [--prelude F]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT]" + newline_char); terminate (2)
+    FI;
+    k +:= 1
+  OD;
+  INT np = UPB preludes;
+  [1 : np] STRING prelude_texts; FOR q TO np DO prelude_texts[q] := read_or_die (preludes[q]) OD;
+
+  { ---- the session: the accepted inputs as module texts, the frames their modules left ---- }
+  FLEX [1 : 0] STRING session_texts; INT accepted := 0;
+  REF SessionFrames session = new_session;
+  PROC module_text = (INT n, STRING body) STRING:   { the input as a module: its text starts on line 2 }
+    "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + body + ";" + newline_char + "SKIP" + newline_char + "FED" + newline_char;
+  PROC shown_text = (INT n, STRING body) STRING:   { the input shown through print: its text starts on line 3 }
+    "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + "print ((" + newline_char + body + newline_char + ", newline));" + newline_char + "SKIP" + newline_char + "FED" + newline_char;
+  STRING program_text = "BEGIN SKIP END" + newline_char;
+
+  { ---- reading an input: lines until the brackets balance ---- }
+  PROC balance = (STRING text) INT:   { open brackets minus closed ones, by the lexer's tokens }
+    BEGIN LEXRESULT lr = lex (text, options); INT depth := 0;
+          FOR q FROM LWB tokens OF lr TO UPB tokens OF lr DO
+            INT kd = kind OF (tokens OF lr)[q];
+            IF kd = tk_begin OR kd = tk_if OR kd = tk_case OR kd = tk_do OR kd = tk_open OR kd = tk_sub THEN depth +:= 1
+            ELIF kd = tk_end OR kd = tk_fi OR kd = tk_esac OR kd = tk_od OR kd = tk_close OR kd = tk_bus THEN depth -:= 1
+            FI
+          OD;
+          depth
+    END;
+  PROC blank = (STRING s) BOOL: BEGIN BOOL b := TRUE; FOR q FROM LWB s TO UPB s DO IF s[q] /= " " AND s[q] /= newline_char AND s[q] /= REPR 9 AND s[q] /= REPR 13 THEN b := FALSE FI OD; b END;
+  BOOL eof := FALSE;
+  PROC read_line = STRING:   { one line, newline included; "" at the end of the input (fgets reads counts, not lines) }
+    BEGIN STRING line := ""; BOOL done := FALSE;
+          WHILE NOT done DO
+            CHAR c = fgetc (0);
+            IF ABS c < 0 OR ABS c = 65535 THEN eof := TRUE; done := TRUE
+            ELSE line +:= c; IF c = newline_char THEN done := TRUE FI
+            FI
+          OD;
+          line
+    END;
+  PROC read_input = STRING:   { lines until the brackets balance; "" at the end of the input }
+    BEGIN STRING text := ""; BOOL done := FALSE; BOOL first := TRUE;
+          WHILE NOT done DO
+            write_stdout ((first | prompt | more_prompt)); first := FALSE;
+            STRING line = read_line;
+            IF eof AND UPB line < LWB line THEN done := TRUE
+            ELSE text +:= line; IF eof OR balance (text) <= 0 THEN done := TRUE FI
+            FI
+          OD;
+          text
+    END;
+
+  { ---- one compilation of the session with a candidate input: diagnostics shown unless quiet ---- }
+  MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
+  PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's }
+    BEGIN INT n = np + accepted + 2;
+          [1 : n] STRING names, texts;
+          FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
+          FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q] OD;
+          names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate;
+          names[n] := "pa68i"; texts[n] := program_text;
+          Program p = link_shifted (names, texts, options, n - 1, shift);
+          ModeTable t = build_modes (p);
+          IdentResult id = identify (p, t);
+          CoerceResult c = analyse (p, t, id);
+          ScopeResult sc = analyse_scopes (p, t, id, c);
+          EffectsResult e = analyse_effects (p, t, id, c);
+          IrUnit u = lower (p, t, id, c, sc, e);
+          [] DIAGNOSTIC faults = verify (u, t);
+          INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
+          PROC show = (DIAGNOSTIC d) VOID:
+            IF NOT quiet THEN
+              write_stderr (format_diagnostic (p, d) + newline_char)
+            FI;
+          FOR q TO UPB diagnostics OF p DO show ((diagnostics OF p)[q]) OD;
+          FOR q TO nd OF t DO show ((diags OF t)[q]) OD;
+          FOR q TO UPB diagnostics OF id DO show ((diagnostics OF id)[q]) OD;
+          FOR q TO UPB diagnostics OF c DO show ((diagnostics OF c)[q]) OD;
+          FOR q TO UPB diagnostics OF e DO show ((diagnostics OF e)[q]) OD;
+          FOR q TO UPB diagnostics OF sc DO show ((diagnostics OF sc)[q]) OD;
+          FOR q TO UPB diagnostics OF u DO show ((diagnostics OF u)[q]) OD;
+          FOR q TO UPB faults DO IF NOT quiet THEN write_stderr ("IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) FI OD;
+          { the input is one unit when the module's serial clause holds it and the SKIP alone, and it is no declaration or assignation }
+          INT expr_node := 0, expr_mode := 0;
+          IF errors = 0 THEN
+            [] Node nodes = nodes OF p; INT root = root OF (units OF p)[n - 1];
+            INT md := 0; INT ch := first OF nodes[root]; WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_module_def THEN md := ch FI; ch := next OF nodes[ch] OD;
+            IF md /= 0 THEN
+              INT serial = next OF nodes[first OF nodes[md]];
+              IF kind OF nodes[serial] = nk_serial THEN
+                INT ph = first OF nodes[serial]; INT count := 0; INT q := ph; WHILE q /= 0 DO count +:= 1; q := next OF nodes[q] OD;
+                IF count = 2 AND ph /= 0 THEN
+                  INT kd = kind OF nodes[ph];
+                  { the a priori mode: as a phrase before the SKIP the unit itself is voided }
+                  IF kd /= nk_declaration_group AND kd /= nk_assign AND kd /= nk_pragmat THEN
+                    expr_node := ph; expr_mode := (apriori OF c)[ph]; IF expr_mode = 0 THEN expr_mode := (mode_of_unit OF c)[ph] FI
+                  FI
+                FI
+              FI
+            FI
+          FI;
+          (errors = 0, p, t, u, expr_node, expr_mode)
+    END;
+  PROC is_void = (ModeTable t, INT m) BOOL: m = 0 OR canonical (t, m) = canonical (t, void_mode OF t);
+  PROC looks_like_expression = (STRING plain) BOOL:   { one phrase before the SKIP, no declaration, assignation or pragmat: a parse of the module alone }
+    BEGIN Program q = link (("input"), (plain), options); BOOL yes := FALSE;
+          IF UPB diagnostics OF q = 0 THEN
+            [] Node nodes = nodes OF q; INT root = root OF (units OF q)[1];
+            INT md := 0; INT ch := first OF nodes[root]; WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_module_def THEN md := ch FI; ch := next OF nodes[ch] OD;
+            IF md /= 0 THEN
+              INT serial = next OF nodes[first OF nodes[md]];
+              IF kind OF nodes[serial] = nk_serial THEN
+                INT ph = first OF nodes[serial]; INT count := 0; INT w := ph; WHILE w /= 0 DO count +:= 1; w := next OF nodes[w] OD;
+                IF count = 2 AND ph /= 0 THEN INT kd = kind OF nodes[ph]; yes := kd /= nk_declaration_group AND kd /= nk_assign AND kd /= nk_pragmat FI
+              FI
+            FI
+          FI;
+          yes
+    END;
+
+  { ---- the loop ---- }
+  WHILE NOT eof DO
+    STRING input = read_input;
+    IF NOT eof AND NOT blank (input) THEN
+      STRING plain = module_text (accepted + 1, input);
+      BOOL expression = looks_like_expression (plain);
+      BOOL ran := FALSE; INT status := 0;
+      IF expression THEN   { shown through print when its mode allows: the wrapped text is tried first, quietly }
+        Compiled shown = compile (shown_text (accepted + 1, input), -2, TRUE);
+        IF ok OF shown THEN status := run_program (p OF shown, t OF shown, u OF shown, FALSE, overflow OF checks, real OF checks, ("pa68i"), session); ran := TRUE FI
+      FI;
+      IF NOT ran THEN
+        Compiled first = compile (plain, -1, FALSE);
+        IF ok OF first THEN
+          status := run_program (p OF first, t OF first, u OF first, FALSE, overflow OF checks, real OF checks, ("pa68i"), session);
+          IF status = 0 AND expression AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
+            write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
+          FI
+        ELSE status := 1
+        FI
+      FI;
+      IF status = 0 THEN
+        [1 : accepted + 1] STRING more; more[1 : accepted] := session_texts; more[accepted + 1] := plain; session_texts := more; accepted +:= 1
+      FI
+    FI
+  OD;
+  write_stdout (newline_char);
+  terminate (0)
+END
