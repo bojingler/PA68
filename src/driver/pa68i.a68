@@ -160,7 +160,7 @@ BEGIN
           FI;
           (errors = 0, p, t, u, expr_node, expr_mode)
     END;
-  PROC is_void = (ModeTable t, INT m) BOOL: m = 0 OR canonical (t, m) = canonical (t, void_mode OF t);
+  PROC is_void = (ModeTable t, INT m) BOOL: (m = 0 | TRUE | canonical (t, m) = canonical (t, void_mode OF t));
   PROC looks_like_expression = (STRING plain) BOOL:   { one phrase before the SKIP, no declaration, assignation or pragmat: a parse of the module alone }
     BEGIN Program q = link (("input"), (plain), options); BOOL yes := FALSE;
           IF UPB diagnostics OF q = 0 THEN

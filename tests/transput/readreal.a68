@@ -1,0 +1,6 @@
+COMMENT Formatless input of reals (RR 10.3.3.2): every read of a REAL failed with F-bounds, since the digit loop of
+  to_real guarded its index with AND (both operands are elaborated). The values come from readreal.in. COMMENT
+BEGIN
+  REAL x, y, z; INT i; read ((x, y, z, i));
+  print ((fixed (x, 0, 3), " ", fixed (y, 0, 3), " ", fixed (z, 0, 6), " ", whole (i, 0), newline))
+END

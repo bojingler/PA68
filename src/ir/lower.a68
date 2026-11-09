@@ -330,21 +330,23 @@ DEF
               FI;
               check_yield (n, v); v
             ELSE INT rv = unit (prim);
-                 [1 : 128] INT ent; INT ne := 0; INT c := next OF nodes[prim];
+                 INT ecap := 128; REF [] INT ent := HEAP [1 : ecap] INT; INT ne := 0; INT c := next OF nodes[prim];
+                 PROC push_ent = (INT v) VOID:   # grows, never drops #
+                   BEGIN IF ne = ecap THEN REF [] INT bigger = HEAP [1 : 2 * ecap] INT; FOR q TO ne DO bigger[q] := ent[q] OD; ent := bigger; ecap *:= 2 FI; ent[ne +:= 1] := v END;
                  WHILE c /= 0 DO
                    IF kind OF nodes[c] = nk_trimmer THEN
                      INT lo = first OF nodes[c]; INT hi = next OF nodes[lo]; INT at = next OF nodes[hi];
                      INT lv = (kind OF nodes[lo] = nk_omitted | 0 | unit (lo)); INT hv = (kind OF nodes[hi] = nk_omitted | 0 | unit (hi));
                      INT av = (kind OF nodes[at] = nk_omitted | 0 | unit (at));
                      INT tk = (has_bit (aux OF nodes[c], 8) OR has_bit (aux OF nodes[c], 4) | 2 | 3);
-                     IF ne < 124 THEN ent[ne +:= 1] := tk; ent[ne +:= 1] := lv; ent[ne +:= 1] := hv; ent[ne +:= 1] := av FI
-                   ELSE INT iv = unit (c); IF ne < 126 THEN ent[ne +:= 1] := 1; ent[ne +:= 1] := iv FI
+                     push_ent (tk); push_ent (lv); push_ent (hv); push_ent (av)
+                   ELSE INT iv = unit (c); push_ent (1); push_ent (iv)
                    FI;
                    c := next OF nodes[c]
                  OD;
                  IF ne = 0 THEN
                    INT pm = mode_of_unit[prim]; INT rowm = (kind (pm) = mk_ref | referent (pm) | pm); INT dims = count OF modes[canonical (t, rowm)];
-                   FOR d TO dims DO IF ne < 124 THEN ent[ne +:= 1] := 3; ent[ne +:= 1] := 0; ent[ne +:= 1] := 0; ent[ne +:= 1] := 0 FI OD
+                   FOR d TO dims DO push_ent (3); push_ent (0); push_ent (0); push_ent (0) OD
                  FI;
                  INT f = nx + 1; FOR q TO ne DO VOID (push_extra (ent[q])) OD;
                  emit (io_slice, m, rv, f, ne, n)

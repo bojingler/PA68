@@ -442,7 +442,7 @@
             END;
           PROC to_real = (STRING s, REF REAL x) BOOL:
             BEGIN BOOL neg = s[1] = "-"; REAL v := 0; INT e := 0; INT scale := 0; BOOL in_fraction := FALSE; INT q := 2;
-                  WHILE q <= UPB s AND (s[q] = "." OR (s[q] >= "0" AND s[q] <= "9")) DO
+                  WHILE (q <= UPB s | s[q] = "." OR (s[q] >= "0" AND s[q] <= "9") | FALSE) DO
                     IF s[q] = "." THEN in_fraction := TRUE
                     ELSE v := v * 10 + (ABS s[q] - ABS "0"); IF in_fraction THEN scale +:= 1 FI
                     FI;

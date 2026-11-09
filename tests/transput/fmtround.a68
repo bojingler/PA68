@@ -1,0 +1,11 @@
+COMMENT The picture editor's digits are the exact rounding of fixed (D37, 5.12.3 item 5): the Report's own text added half
+  a unit in binary and printed 2.6675 as 2.668 where fixed prints 2.667 (2.6675 is below the tie in binary64). The carry of
+  a float pattern is decided on the exact digits as well. COMMENT
+BEGIN
+  [] REAL xs = (2.6675, 8.1235, 0.125, 1.005, 2.675, 9.9995, 0.0005, 12.3455);
+  FOR k TO UPB xs DO
+    REAL x = xs[k];
+    print ((fixed (x, 0, 3), " ")); printf (($zd.3d$, x)); print ((" ")); printf (($d.2de+dd$, x)); print ((" ", float (x, 9, 2, 2), newline))
+  OD;
+  LONG REAL lx = LONG 2.66751; print ((fixed (lx, 0, 3), " ")); printf (($zd.3d$, lx)); print ((newline))   { not a tie: the stage-0 interpreter computes LONG in its host's binary64 (manifest 12) }
+END

@@ -83,6 +83,16 @@ takes it:
 * a format that has no picture with a pattern for a value is repeated once and then reported
   (`the format has no picture for a value`), where the Report's model would loop forever.
 
+### The digits of pictures
+
+The picture editor takes the digits of a real from `fixed` (RR 10.3.2.1.c, exact decimal conversion, D37) instead of
+the Report's own text for `subfixed`, which adds half a unit in binary before taking digits and so printed `2.6675`
+as `2.668` under `$zd.3d$` where `fixed` prints `2.667` (the binary64 value lies below the tie). The carry of a float
+pattern (`standardize`, RR 10.3.2.1.g) is decided on the exact digit count as well. A true tie, such as `2.25` under
+`d.1d`, rounds away from zero in both (`fixed`'s rule); formatted and formatless output of one value agree digit for
+digit (`tests/transput/fmtround.a68`). Formatless input of reals reads its digits with the brief conditional
+(`tests/transput/readreal.a68`, with `readreal.in` as standard input: a `FILE.in` beside a test program is fed to it).
+
 ### Where Genie differs
 
 Algol 68 Genie is the development oracle; these are deliberate differences, each decided for

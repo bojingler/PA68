@@ -39,7 +39,9 @@ def main():
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
         # the engine runs in its own process group so that a timeout also ends the program a wrapper script started
         def run_once():
-            proc = subprocess.Popen([a.engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+            stdin_path = os.path.splitext(path)[0] + ".in"   # a FILE.in beside a program is its standard input
+            stdin = open(stdin_path) if os.path.exists(stdin_path) else subprocess.DEVNULL
+            proc = subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
             try:
                 out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
             except subprocess.TimeoutExpired:

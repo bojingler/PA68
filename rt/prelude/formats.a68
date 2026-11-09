@@ -391,46 +391,33 @@
           WHILE pa68_dig_char (SHORTEN (n MOD LENG 10)) +=: s; n := n OVER LENG 10; n /= LENG 0 DO SKIP OD;
           (UPB s > width | width * errorchar | s)
     END;
-  # a rounded decimal representation of a positive real number with after digits after the point #
+  # a rounded decimal representation of a positive real number with after digits after the point: the digits of fixed, which
+    are exact (D37); the Report's own text added half a unit in binary and rounded 2.6675 to 2.668 #
   PROC pa68_subfixed = (LONG REAL v, INT width, INT after) STRING:
-    BEGIN STRING s := ""; INT before := 0; LONG REAL y := v + LONG 0.5 * pa68_tenpow (-after);
-          PROC choosedig = CHAR:
-            BEGIN INT c := SHORTEN ENTIER (y *:= LONG 10.0); IF c > 9 THEN c := 9 FI; y -:= LENG c; pa68_dig_char (c) END;
-          WHILE y >= pa68_tenpow (before) DO before +:= 1 OD;
-          y /:= pa68_tenpow (before);
-          TO before DO s +:= choosedig OD;
-          IF after > 0 THEN s +:= "." FI;
-          TO after DO s +:= choosedig OD;
-          (UPB s > width | width * errorchar | s)
-    END;
+    BEGIN STRING s = fixed (v, 0, after); (UPB s > width | width * errorchar | s) END;
+  # the digits before the point of that representation: one more than asked means the rounding carried #
+  PROC pa68_digits_before = (LONG REAL y, INT after) INT:
+    BEGIN STRING s = fixed (y, 0, after); INT i; (char_in_string (".", i, s) | i - 1 | UPB s) END;
   # y is scaled to before digits before the point; p counts the powers of ten taken out #
   PROC pa68_standardize = (REF LONG REAL y, INT before, INT after, REF INT p) VOID:
     BEGIN LONG REAL g = pa68_tenpow (before); LONG REAL h = g * LONG 0.1;
           WHILE y >= g DO y *:= LONG 0.1; p +:= 1 OD;
           IF y /= LONG 0.0 THEN WHILE y < h DO y *:= LONG 10.0; p -:= 1 OD FI;
-          IF y + LONG 0.5 * pa68_tenpow (-after) >= g THEN y := h; p +:= 1 FI
+          IF pa68_digits_before (y, after) > before THEN y := h; p +:= 1 FI
     END;
   # the same conversions in binary64, for REAL and the shorter sizes (the Report defines them for each L) #
   PROC pa68_tenpow_d = (INT n) REAL:
     BEGIN REAL r := 1.0; IF n >= 0 THEN TO n DO r *:= 10.0 OD ELSE TO -n DO r /:= 10.0 OD FI; r END;
-  # a rounded decimal representation of a positive real number with after digits after the point #
   PROC pa68_subfixed_d = (REAL v, INT width, INT after) STRING:
-    BEGIN STRING s := ""; INT before := 0; REAL y := v + 0.5 * pa68_tenpow_d (-after);
-          PROC choosedig = CHAR:
-            BEGIN INT c := ENTIER (y *:= 10.0); IF c > 9 THEN c := 9 FI; y -:= c; pa68_dig_char (c) END;
-          WHILE y >= pa68_tenpow_d (before) DO before +:= 1 OD;
-          y /:= pa68_tenpow_d (before);
-          TO before DO s +:= choosedig OD;
-          IF after > 0 THEN s +:= "." FI;
-          TO after DO s +:= choosedig OD;
-          (UPB s > width | width * errorchar | s)
-    END;
+    BEGIN STRING s = fixed (v, 0, after); (UPB s > width | width * errorchar | s) END;
+  PROC pa68_digits_before_d = (REAL y, INT after) INT:
+    BEGIN STRING s = fixed (y, 0, after); INT i; (char_in_string (".", i, s) | i - 1 | UPB s) END;
   # y is scaled to before digits before the point; p counts the powers of ten taken out #
   PROC pa68_standardize_d = (REF REAL y, INT before, INT after, REF INT p) VOID:
     BEGIN REAL g = pa68_tenpow_d (before); REAL h = g * 0.1;
           WHILE y >= g DO y *:= 0.1; p +:= 1 OD;
           IF y /= 0.0 THEN WHILE y < h DO y *:= 10.0; p -:= 1 OD FI;
-          IF y + 0.5 * pa68_tenpow_d (-after) >= g THEN y := h; p +:= 1 FI
+          IF pa68_digits_before_d (y, after) > before THEN y := h; p +:= 1 FI
     END;
   # a sign and digits in the radix to an integer: TRUE when it is in range #
   PROC pa68_string_to_int = (STRING s, INT radix, REF LONG INT i) BOOL:

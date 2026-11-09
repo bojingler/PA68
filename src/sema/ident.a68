@@ -52,8 +52,11 @@ DEF
 
     # ---- the range stack: declarations in force, innermost last ---- #
     FLEX [1 : 0] INT stack; INT sp := 0;        # decl indices #
-    [1 : 4096] INT range_mark; INT depth := 0;  # stack height at the start of each range #
-    PROC push_range = VOID: BEGIN depth +:= 1; range_mark[depth] := sp END;
+    INT range_cap := 4096; REF [] INT range_mark := HEAP [1 : range_cap] INT; INT depth := 0;  # stack height at the start of each range; grows, never drops #
+    PROC push_range = VOID:
+      BEGIN IF depth = range_cap THEN REF [] INT bigger = HEAP [1 : 2 * range_cap] INT; FOR q TO depth DO bigger[q] := range_mark[q] OD; range_mark := bigger; range_cap *:= 2 FI;
+            depth +:= 1; range_mark[depth] := sp
+      END;
     PROC pop_range = VOID: BEGIN sp := range_mark[depth]; depth -:= 1 END;
     PROC declare = (INT kind, INT sym, INT node, INT mode) INT:
       BEGIN # RR 4.8.1: one declaration per identifier per range (operators may overload) #

@@ -243,12 +243,16 @@ DEF
               IF mode OF in < 0 OR mode OF in > nm OF t THEN fault (i, op_name[op] + ": mode " + whole (mode OF in, 0) + " outside the mode table") FI
             OD;
             # branches target labels of this routine #
+            PROC has_label = (INT from, INT to, INT target) BOOL:
+              BEGIN BOOL found := FALSE; FOR j FROM from TO to WHILE NOT found DO found := (op OF instrs[j] = io_label | a OF instrs[j] = target | FALSE) OD; found END;
+            PROC check_label = (INT i, INT target, BOOL anywhere) VOID:   # a jump's label lies in an enclosing routine: anywhere in the unit #
+              IF NOT has_label ((anywhere | 1 | lo), (anywhere | UPB instrs | hi), target) THEN fault (i, join ((op_name[op OF instrs[i]], " to an unknown label ", whole (target, 0)))) FI;
             FOR i FROM lo TO hi DO
-              Instr in = instrs[i]; INT op = op OF in; INT target = (op = io_br | a OF in |: op = io_brfalse | b OF in | 0);
-              IF target /= 0 THEN
-                BOOL found := FALSE;
-                FOR j FROM lo TO hi WHILE NOT found DO IF op OF instrs[j] = io_label THEN IF a OF instrs[j] = target THEN found := TRUE FI FI OD;
-                IF NOT found THEN fault (i, op_name[op] + " to an unknown label " + whole (target, 0)) FI
+              Instr in = instrs[i]; INT op = op OF in;
+              IF op = io_br THEN check_label (i, a OF in, FALSE)
+              ELIF op = io_brfalse THEN check_label (i, b OF in, FALSE)
+              ELIF op = io_jump THEN check_label (i, b OF in, TRUE)
+              ELIF op = io_brcase THEN FOR q FROM b OF in TO b OF in + c OF in - 1 DO check_label (i, extra[q], FALSE) OD
               FI
             OD;
             IF count OF rt = 0 THEN fault (r, "empty routine")
@@ -262,37 +266,75 @@ DEF
 
   # ---- a dump, one line per instruction ---- #
   # (names, not values: ga68 copies a value parameter whole, and this is called per instruction) #
+  # the pieces as one string, allocated once: the style rule "pieces, not products" #
+  PUB PROC join = ([] STRING pieces) STRING:
+    BEGIN INT n := 0; FOR p FROM LWB pieces TO UPB pieces DO n +:= UPB pieces[p] - LWB pieces[p] + 1 OD;
+          [1 : n] CHAR r; INT k := 0;
+          FOR p FROM LWB pieces TO UPB pieces DO FOR q FROM LWB pieces[p] TO UPB pieces[p] DO r[k +:= 1] := pieces[p][q] OD OD;
+          r
+    END;
+  # ---- the text of an instruction's operands, one routine per opcode in a row (X10): dump_instr joins the pieces ---- #
+  PUB MODE OperandText = PROC (Instr, REF [] INT, ModeTable, REF [] STRING) STRING;   # (PUB like op_name: a module-level row that is not PUB has a dangling descriptor under ga68 when a routine called from another module reaches it) #
+  PROC w0 = (INT v) STRING: whole (v, 0);
+  PROC operands_none = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: "";
+  PROC operands_a = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # the default: the one operand #
+    (a OF in /= 0 | join ((" %", w0 (a OF in))) | "");
+  PROC operands_const = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    BEGIN INT k = kind_of_mode (t, canonical (t, mode OF in));
+          join ((" ", (k = mk_bool | (a OF in = 1 | "TRUE" | "FALSE") |: k = mk_void | "EMPTY" |: a OF in > 0 | printable (symbols[a OF in]) | w0 (c OF in)),
+                 (b OF in /= 0 | " size " | ""), (b OF in /= 0 | w0 (b OF in) | "")))
+    END;
+  PROC operands_hole = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" ", (a OF in > 0 | symbols[a OF in] | "?"), " (", list_text (extra, b OF in, c OF in), ")"));
+  PROC operands_slot = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # ld, st #
+    join ((" [", w0 (a OF in), ":", w0 (b OF in), "]", (op OF in = io_st | " %" | ""), (op OF in = io_st | w0 (c OF in) | "")));
+  PROC operands_bounds = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # loc, heap #
+    (b OF in > 0 | join ((" (", list_text (extra, a OF in, b OF in), ")")) | "");
+  PROC operands_slice = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), " [", list_text (extra, b OF in, c OF in), "]"));
+  PROC operands_call = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), " (", list_text (extra, b OF in, c OF in), ")"));
+  PROC operands_routine_list = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # spawn, async, dpar for #
+    join ((" routine ", w0 (a OF in), " (", list_text (extra, b OF in, c OF in), ")"));
+  PROC operands_list = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # display, dpar, par, splice #
+    join ((" (", list_text (extra, a OF in, b OF in), ")"));
+  PROC operands_straighten = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), (b OF in = 1 | " names" | "")));
+  PROC operands_routine = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" routine ", w0 (a OF in)));
+  PROC operands_select = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " field ", w0 (b OF in)));
+  PROC operands_ab = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " %", w0 (b OF in)));
+  PROC operands_identity = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), (c OF in = 2 | " isnt " | " is "), "%", w0 (b OF in)));
+  PROC operands_label = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" L", w0 (a OF in)));
+  PROC operands_brfalse = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " L", w0 (b OF in)));
+  PROC operands_brcase = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), " (", label_list_text (extra, b OF in, c OF in), ")"));
+  PROC operands_jump = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" up ", w0 (a OF in), " L", w0 (b OF in)));
+  PROC operands_abc = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), " %", w0 (b OF in), " %", w0 (c OF in)));
+  PROC operands_dim = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # lwb, upb, elems #
+    join ((" %", w0 (a OF in), (b OF in /= 0 | " dim %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
+  PROC operands_class = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" class ", w0 (a OF in)));
+  PUB [0 : io_count] OperandText operand_text;
+  FOR k FROM 0 TO io_count DO operand_text[k] := operands_a OD;
+  operand_text[io_nop] := operands_none; operand_text[io_nil] := operands_none; operand_text[io_skip] := operands_none;
+  operand_text[io_stop] := operands_none; operand_text[io_enter] := operands_none; operand_text[io_leave] := operands_none;
+  operand_text[io_const] := operands_const; operand_text[io_hole] := operands_hole;
+  operand_text[io_ld] := operands_slot; operand_text[io_st] := operands_slot;
+  operand_text[io_loc] := operands_bounds; operand_text[io_heap] := operands_bounds;
+  operand_text[io_slice] := operands_slice; operand_text[io_call] := operands_call;
+  operand_text[io_spawn] := operands_routine_list; operand_text[io_async] := operands_routine_list; operand_text[io_dpar_for] := operands_routine_list;
+  operand_text[io_display] := operands_list; operand_text[io_dpar] := operands_list; operand_text[io_par] := operands_list; operand_text[io_splice] := operands_list;
+  operand_text[io_straighten] := operands_straighten; operand_text[io_closure] := operands_routine; operand_text[io_select] := operands_select;
+  operand_text[io_assign] := operands_ab; operand_text[io_check_scope] := operands_ab; operand_text[io_loop_step] := operands_ab;
+  operand_text[io_identity] := operands_identity; operand_text[io_label] := operands_label; operand_text[io_br] := operands_label;
+  operand_text[io_brfalse] := operands_brfalse; operand_text[io_brcase] := operands_brcase; operand_text[io_jump] := operands_jump;
+  operand_text[io_loop_test] := operands_abc; operand_text[io_loop_more] := operands_abc;
+  operand_text[io_lwb] := operands_dim; operand_text[io_upb] := operands_dim; operand_text[io_elems] := operands_dim;
+  operand_text[io_fail] := operands_class;
   PUB PROC dump_instr = (REF [] Instr instrs, REF [] INT extra, ModeTable t, REF [] STRING symbols, INT i) STRING:
-    BEGIN Instr in = instrs[i]; INT op = op OF in; STRING s := whole (i, 0) + ": " + op_name[op];
-          IF mode OF in /= 0 THEN s +:= " " + spell (t, symbols, mode OF in) FI;
-          IF op = io_const THEN
-            INT k = kind_of_mode (t, canonical (t, mode OF in));
-            s +:= " " + (k = mk_bool | (a OF in = 1 | "TRUE" | "FALSE") |: k = mk_void | "EMPTY" |: a OF in > 0 | printable (symbols[a OF in]) | whole (c OF in, 0))
-                 + (b OF in /= 0 | " size " + whole (b OF in, 0) | "")
-          ELIF op = io_hole THEN s +:= " " + (a OF in > 0 | symbols[a OF in] | "?") + " (" + list_text (extra, b OF in, c OF in) + ")"
-          ELIF op = io_ld OR op = io_st THEN s +:= " [" + whole (a OF in, 0) + ":" + whole (b OF in, 0) + "]" + (op = io_st | " %" + whole (c OF in, 0) | "")
-          ELIF op = io_loc OR op = io_heap THEN s +:= (b OF in > 0 | " (" + list_text (extra, a OF in, b OF in) + ")" | "")
-          ELIF op = io_slice THEN s +:= " %" + whole (a OF in, 0) + " [" + list_text (extra, b OF in, c OF in) + "]"
-          ELIF op = io_call THEN s +:= " %" + whole (a OF in, 0) + " (" + list_text (extra, b OF in, c OF in) + ")"
-          ELIF op = io_spawn OR op = io_async OR op = io_dpar_for THEN s +:= " routine " + whole (a OF in, 0) + " (" + list_text (extra, b OF in, c OF in) + ")"
-          ELIF op = io_display OR op = io_dpar OR op = io_par OR op = io_splice THEN s +:= " (" + list_text (extra, a OF in, b OF in) + ")"
-          ELIF op = io_straighten THEN s +:= " %" + whole (a OF in, 0) + (b OF in = 1 | " names" | "")
-          ELIF op = io_closure THEN s +:= " routine " + whole (a OF in, 0)
-          ELIF op = io_select THEN s +:= " %" + whole (a OF in, 0) + " field " + whole (b OF in, 0)
-          ELIF op = io_assign OR op = io_check_scope OR op = io_loop_step THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0)
-          ELIF op = io_identity THEN s +:= " %" + whole (a OF in, 0) + (c OF in = 2 | " isnt " | " is ") + "%" + whole (b OF in, 0)
-          ELIF op = io_label THEN s +:= " L" + whole (a OF in, 0)
-          ELIF op = io_br THEN s +:= " L" + whole (a OF in, 0)
-          ELIF op = io_brfalse THEN s +:= " %" + whole (a OF in, 0) + " L" + whole (b OF in, 0)
-          ELIF op = io_brcase THEN s +:= " %" + whole (a OF in, 0) + " (" + label_list_text (extra, b OF in, c OF in) + ")"
-          ELIF op = io_jump THEN s +:= " up " + whole (a OF in, 0) + " L" + whole (b OF in, 0)
-          ELIF op = io_loop_test OR op = io_loop_more THEN s +:= " %" + whole (a OF in, 0) + " %" + whole (b OF in, 0) + " %" + whole (c OF in, 0)
-          ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN s +:= " %" + whole (a OF in, 0) + (b OF in /= 0 | " dim %" + whole (b OF in, 0) | "")
-          ELIF op = io_fail THEN s +:= " class " + whole (a OF in, 0)
-          ELIF op = io_nil OR op = io_skip OR op = io_stop OR op = io_enter OR op = io_leave OR op = io_nop THEN SKIP
-          ELIF a OF in /= 0 THEN s +:= " %" + whole (a OF in, 0)
-          FI;
-          s
+    BEGIN Instr in = instrs[i]; INT op = op OF in;
+          join ((w0 (i), ": ", op_name[op], (mode OF in /= 0 | " " | ""), (mode OF in /= 0 | spell (t, symbols, mode OF in) | ""), operand_text[op] (in, extra, t, symbols)))
     END;
   PROC printable = (STRING s) STRING:   # control characters of a denotation shown as escapes #
     BEGIN STRING r := "";

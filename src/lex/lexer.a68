@@ -235,15 +235,20 @@ DEF
 
     # ---- format text state ---- #
     # 0 = normal text, 1 = inside a format text, 2 = inside a unit embedded in a format #
-    [1 : 64] INT state_stack; [1 : 64] INT depth_stack; INT sp := 0;
+    INT state_cap := 64; REF [] INT state_stack := HEAP [1 : state_cap] INT, depth_stack := HEAP [1 : state_cap] INT; INT sp := 0;
+    REF [] CHAR unit_letter := HEAP [1 : state_cap] CHAR; REF [] INT unit_count := HEAP [1 : state_cap] INT, unit_base := HEAP [1 : state_cap] INT;
+    PROC grow_states = VOID:   # the rows indexed by sp grow together: nesting is never dropped #
+      BEGIN INT c = 2 * state_cap; REF [] INT s2 = HEAP [1 : c] INT, d2 = HEAP [1 : c] INT, uc2 = HEAP [1 : c] INT, ub2 = HEAP [1 : c] INT; REF [] CHAR ul2 = HEAP [1 : c] CHAR;
+            FOR q TO sp DO s2[q] := state_stack[q]; d2[q] := depth_stack[q]; uc2[q] := unit_count[q]; ub2[q] := unit_base[q]; ul2[q] := unit_letter[q] OD;
+            state_stack := s2; depth_stack := d2; unit_count := uc2; unit_base := ub2; unit_letter := ul2; state_cap := c
+      END;
     PROC state = INT: (sp = 0 | 0 | state_stack[sp]);
-    PROC push_state = (INT s) VOID: (sp < 64 | state_stack[sp +:= 1] := s; depth_stack[sp] := 0);
+    PROC push_state = (INT s) VOID: BEGIN IF sp = state_cap THEN grow_states FI; state_stack[sp +:= 1] := s; depth_stack[sp] := 0 END;
     PROC pop_state = VOID: (sp > 0 | sp -:= 1);
     CHAR prev_fmt_letter := " ";
     # the canonical text of each open format text (nested through units): blanks and comments gone, a
       dynamic replicator n, a width specification g(k) with the number k of its units, a format pattern f #
-    [1 : 16] STRING fmt_texts; INT fmt_depth := 0;
-    [1 : 64] CHAR unit_letter; [1 : 64] INT unit_count, unit_base;
+    INT fmt_cap := 16; REF [] STRING fmt_texts := HEAP [1 : fmt_cap] STRING; INT fmt_depth := 0;
     PROC note_fmt = (STRING s) VOID: IF fmt_depth >= 1 THEN fmt_texts[fmt_depth] +:= s FI;
     PROC quoted = (STRING s) STRING:
       BEGIN STRING r := STRING (quote);
@@ -347,7 +352,7 @@ DEF
     # a fence names program text when its info is empty or a68, algol68, pa68 #
     PROC code_fence = (INT j) BOOL:
       BEGIN STRING info = fence_info (j); info = "" OR info = "a68" OR info = "algol68" OR info = "pa68" END;
-    PROC next_line = (INT j) INT: BEGIN INT k := j; WHILE k <= n AND src[k] /= newline DO k +:= 1 OD; k + 1 END;
+    PROC next_line = (INT j) INT: BEGIN INT k := j; WHILE (k <= n | src[k] /= newline | FALSE) DO k +:= 1 OD; k + 1 END;   # the brief form: AND read past the end of a text without a final newline #
     # from a line start, skip prose until the line after an opening code fence (closing: the line at i
       is the closing fence of the block just lexed) #
     PROC skip_prose = (BOOL closing) VOID:
@@ -722,7 +727,8 @@ DEF
         ELIF c = quote THEN scan_string (tk_string_denotation)
         ELIF c = "$" THEN
           emit (tk_fmt_open, 0, i, i + 1); push_state (1); prev_fmt_letter := " ";
-          IF fmt_depth < 16 THEN fmt_depth +:= 1; fmt_texts[fmt_depth] := "" FI
+          IF fmt_depth = fmt_cap THEN REF [] STRING f2 = HEAP [1 : 2 * fmt_cap] STRING; FOR q TO fmt_depth DO f2[q] := fmt_texts[q] OD; fmt_texts := f2; fmt_cap *:= 2 FI;
+          fmt_depth +:= 1; fmt_texts[fmt_depth] := ""
         ELIF c = "(" THEN
           IF state = 2 THEN depth_stack[sp] +:= 1 FI;
           emit (tk_open, 0, i, i + 1)

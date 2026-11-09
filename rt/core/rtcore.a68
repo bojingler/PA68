@@ -80,11 +80,16 @@ DEF
       (SHORT SHORT SHORT INT i): LENG LENG LENG LENG i, (SHORT SHORT INT i): LENG LENG LENG i, (SHORT INT i): LENG LENG i, (INT i): LENG i, (LONG INT i): i, (LONG LONG INT i): SHORTEN i,
       (SHORT SHORT SHORT REAL x): LENG LENG LENG LENG x, (SHORT SHORT REAL x): LENG LENG LENG x, (SHORT REAL x): LENG LENG x, (REAL x): LENG x, (LONG REAL x): x, (LONG LONG REAL x): SHORTEN x
     ESAC;
-  PROC is_integral = (NUMBER v) BOOL:
-    CASE v IN (SHORT SHORT INT i): TRUE, (SHORT INT i): TRUE, (INT i): TRUE, (LONG INT i): TRUE, (LONG LONG INT i): TRUE OUT FALSE ESAC;
+  PROC is_integral = (NUMBER v) BOOL:   # every constituent named: a missing size was routed through the real path (the review of 2026-11-09) #
+    CASE v IN (SHORT SHORT SHORT INT i): TRUE, (SHORT SHORT INT i): TRUE, (SHORT INT i): TRUE, (INT i): TRUE, (LONG INT i): TRUE, (LONG LONG INT i): TRUE,
+              (SHORT SHORT SHORT REAL x): FALSE, (SHORT SHORT REAL x): FALSE, (SHORT REAL x): FALSE, (REAL x): FALSE, (LONG REAL x): FALSE, (LONG LONG REAL x): FALSE
+    ESAC;
   # the LONG sizes convert in LONG REAL, every other size in binary64 (RR 10.3.2.1 defines the conversions for each L) #
   PROC is_long = (NUMBER v) BOOL:
-    CASE v IN (LONG INT i): TRUE, (LONG LONG INT i): TRUE, (LONG REAL x): TRUE, (LONG LONG REAL x): TRUE OUT FALSE ESAC;
+    CASE v IN (LONG INT i): TRUE, (LONG LONG INT i): TRUE, (LONG REAL x): TRUE, (LONG LONG REAL x): TRUE,
+              (SHORT SHORT SHORT INT i): FALSE, (SHORT SHORT INT i): FALSE, (SHORT INT i): FALSE, (INT i): FALSE,
+              (SHORT SHORT SHORT REAL x): FALSE, (SHORT SHORT REAL x): FALSE, (SHORT REAL x): FALSE, (REAL x): FALSE
+    ESAC;
   PROC real_value_d = (NUMBER v) TREAL: treal_of (real_value (v));
   PUB PROC whole = (NUMBER v, INT width) STRING:
     (is_integral (v) | whole_int (int_value (v), width) |: is_long (v) | fixed_real (real_value (v), width, 0) | fixed_real_d (real_value_d (v), width, 0));

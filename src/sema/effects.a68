@@ -115,7 +115,7 @@ DEF
     # the eligible standard routines (Foundation 5.12.1) come from PRIMITIVES, generated with doc/purity.md (9.3) #
 
     # ---- bodies ---- #
-    [1 : 64] INT body_stack; [1 : 64] INT body_decl;   # the declaration whose unit a pure text is, for group links #
+    INT body_cap := 64; REF [] INT body_stack := HEAP [1 : body_cap] INT;   # the bodies being walked, outermost first; grows, never drops #
     INT nbodies := 0;
     PROC body_top = INT: (nbodies > 0 | body_stack[nbodies] | 0);
     PROC body_name = (INT b) STRING:
@@ -298,7 +298,8 @@ DEF
       BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO walk (ch); ch := next OF nodes[ch] OD END;
     PROC enter_body = (INT n, INT k) VOID:
       BEGIN body_kind[n] := k; body_of_node[n] := body_top;   # a body lies in the body enclosing it, not in itself #
-            IF nbodies < 64 THEN body_stack[nbodies +:= 1] := n FI
+            IF nbodies = body_cap THEN REF [] INT bigger = HEAP [1 : 2 * body_cap] INT; FOR q TO nbodies DO bigger[q] := body_stack[q] OD; body_stack := bigger; body_cap *:= 2 FI;
+            body_stack[nbodies +:= 1] := n
       END;
     PROC leave_body = VOID: IF nbodies > 0 THEN nbodies -:= 1 FI;
     # checks on every node inside a body or pure text #

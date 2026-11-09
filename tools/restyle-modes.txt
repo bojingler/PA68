@@ -75,3 +75,4 @@ Fx
 Reduced
 ReducedFx
 SinCos
+OperandText

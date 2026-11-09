@@ -262,7 +262,7 @@ DEF
     PROC op_const = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT k = kind (m);
-              BOOL wide_const = m > 0 AND (k = mk_int OR k = mk_bits) AND size OF modes[canonical (t, m)] > 0;
+              BOOL wide_const = (m > 0 | (k = mk_int OR k = mk_bits) AND size OF modes[canonical (t, m)] > 0 | FALSE);
               set_reg (act, pc, fit (m,
                 (k = mk_int | (a > 0 | (wide_const | Value (wide_of_text (symbols[a])) | Value (int_of_text (symbols[a]))) | Value (LENG c)) |: k = mk_real | Value (real_denotation (symbols[a], m))
                  |: k = mk_bool | Value (a = 1) |: k = mk_char | Value (char_of_text (symbols[a]))
@@ -1139,7 +1139,7 @@ DEF
         (BOOL b): out ((b | "T" | "F")),
         (CHAR c): out (STRING (c)),
         (LONG BITS b): BEGIN STRING s := ""; FOR i TO 64 DO s +:= ((i ELEM b) | "T" | "F") OD; out (s) END,
-        (REF RowVal r): IF kind (m) = mk_row AND kind (child (t, canonical (t, m), 1)) = mk_char THEN out (string_of (r)) ELSE FOR q TO row_elements (r) DO put_item (task, v OF nth_cell (r, q), node) OD FI,
+        (REF RowVal r): IF (kind (m) = mk_row | kind (child (t, canonical (t, m), 1)) = mk_char | FALSE) THEN out (string_of (r)) ELSE FOR q TO row_elements (r) DO put_item (task, v OF nth_cell (r, q), node) OD FI,
         (REF StructVal s): BEGIN LONG REAL re := LONG 0.0, im := LONG 0.0; compl_parts (v, re, im);
                                  out ((column > 0 | " " | "") + float_real (re, real_width + exp_width + 4, real_width - 1, exp_width + 1) + "I" + float_real (im, real_width + exp_width + 4, real_width - 1, exp_width + 1)) END,
         (REF Closure cl): BEGIN # a layout routine: newline, space ... #
@@ -1235,8 +1235,8 @@ DEF
                           "int plusab", "int minusab", "int timesab", "int overab", "int modab",
                           "bits and", "bits or", "bits xor", "bits not", "bits eq", "bits ne", "bits le", "bits ge", "bits abs", "bits leng",
                           "bits shorten", "bits shl", "bits shr", "bits elem", "real entier", "real floor", "real round");
-    PROC is_wide_op = (STRING name) BOOL:
-      BEGIN BOOL found := FALSE; FOR k TO UPB wide_ops WHILE NOT found DO found := wide_ops[k] = name OD; found END;
+    [0 : UPB hole_names] BOOL wide_op; FOR k FROM 0 TO UPB hole_names DO wide_op[k] := FALSE OD;   # by hole code: no name scan at execution #
+    FOR k TO UPB wide_ops DO INT c = hole_index (wide_ops[k]); IF c > 0 THEN wide_op[c] := TRUE FI OD;
     # ROUND in the reals: halfway cases away from zero (D26), as a real, for the 128-bit results #
     PROC round_away_real = (LONG REAL x) LONG REAL:
       IF ABS x >= LONG 4503599627370496.0 THEN x   # 2^52: a binary64 this large is an integer already (ENTIER would overflow the host) #
@@ -1317,7 +1317,7 @@ DEF
                          res
                    END;
                  # integral #
-                 IF psize > 0 AND is_wide_op (name) THEN r := wide_result
+                 IF (psize > 0 | wide_op[code] | FALSE) THEN r := wide_result
                  ELSE
                    CASE (code > 0 | hole_group[code] | 0) IN
                      BEGIN r := add_checked (int_of (a1), int_of (a2)) END,

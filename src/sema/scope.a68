@@ -133,7 +133,9 @@ DEF
     FOR d TO ndecls DO INT dn = node OF decls[d]; IF dn > 0 THEN decl_of_node[dn] := d FI OD;
     [1 : nn] INT rt_yield_kind, rt_yield_env, rt_state;   # routine texts: the scope of their yield #
     FOR q TO nn DO rt_yield_kind[q] := sc_dynamic; rt_yield_env[q] := 0; rt_state[q] := 0 OD;
-    [1 : 128] INT rt_stack; INT rtn := 0;   # the routine texts (and tasks) being walked, for their necessary environs #
+    INT rt_cap := 128; REF [] INT rt_stack := HEAP [1 : rt_cap] INT; INT rtn := 0;   # the routine texts (and tasks) being walked, for their necessary environs #
+    PROC push_rt = (INT n) VOID:   # grows, never drops #
+      BEGIN IF rtn = rt_cap THEN REF [] INT bigger = HEAP [1 : 2 * rt_cap] INT; FOR q TO rtn DO bigger[q] := rt_stack[q] OD; rt_stack := bigger; rt_cap *:= 2 FI; rt_stack[rtn +:= 1] := n END;
 
     # an applied identifier or operator declared outside an enclosing routine text makes that
       environ necessary for the routine (RR 7.2.2.c) #
@@ -268,7 +270,7 @@ DEF
     PROC routine_text = (INT n) VOID:
       BEGIN Node nd = nodes[n]; INT np = aux OF nd; INT ch := first OF nd;
             rt_state[n] := 1; set (n, sc_primal, 0);
-            IF rtn < 128 THEN rt_stack[rtn +:= 1] := n FI;
+            push_rt (n);
             FOR i TO np DO walk (first OF nodes[ch]); ch := next OF nodes[ch] OD;   # formal declarers #
             INT result = ch; INT body = next OF nodes[ch]; walk (result); walk (body);
             IF rtn > 0 THEN rtn -:= 1 FI;
@@ -365,12 +367,12 @@ DEF
         ELIF k = nk_format THEN
           # the routines of its replicators, width specifications and format patterns close over the environ
             of the format text (RR 10.3.4.1.2.c): the format depends on what they apply #
-          set (n, sc_primal, 0); IF rtn < 128 THEN rt_stack[rtn +:= 1] := n FI;
+          set (n, sc_primal, 0); push_rt (n);
           walk_children (n);
           IF rtn > 0 THEN rtn -:= 1 FI;
           coerced (n)
         ELIF k = nk_async THEN
-          set (n, sc_primal, 0); IF rtn < 128 THEN rt_stack[rtn +:= 1] := n FI;
+          set (n, sc_primal, 0); push_rt (n);
           walk_children (n);
           IF rtn > 0 THEN rtn -:= 1 FI;
           IF scoped (mode_of_unit[first OF nd]) THEN need (n, chk_publish) FI;   # Foundation 2.13.8 #
