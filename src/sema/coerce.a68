@@ -778,9 +778,17 @@ DEF
             FI
       END;
 
+    # the operators the pass treats itself, by symbol index (ST1: no spelling compared per formula) #
+    INT bi_lwb = 1, bi_upb = 2, bi_elems = 3, bi_await = 4, bi_snapshot = 5;
+    [0 : UPB symbols] INT builtin_of; FOR q FROM 0 TO UPB symbols DO builtin_of[q] := 0 OD;
+    FOR q FROM LWB symbols TO UPB symbols DO
+      STRING s = symbols[q];
+      builtin_of[q] := (s = "LWB" | bi_lwb |: s = "UPB" | bi_upb |: s = "ELEMS" | bi_elems |: s = "AWAIT" | bi_await |: s = "SNAPSHOT" | bi_snapshot | 0)
+    OD;
     PROC formula = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT sym = sym OF nd; INT tkind = kind OF toks[tok OF nd];
-            STRING op = (sym > 0 | symbols[sym] |: tkind = tk_await | "AWAIT" |: tkind = tk_snapshot | "SNAPSHOT" | "");
+            INT builtin = (sym > 0 | builtin_of[sym] |: tkind = tk_await | bi_await |: tkind = tk_snapshot | bi_snapshot | 0);
+            PROC op = STRING: (sym > 0 | symbols[sym] |: tkind = tk_await | "AWAIT" |: tkind = tk_snapshot | "SNAPSHOT" | "");   # for the messages #
             INT l = first OF nd; INT r = next OF nodes[l]; BOOL dyadic = kind OF nd = nk_dyadic;
             INT al = apriori_of (l, firm, 0); INT ar = (dyadic | apriori_of (r, firm, 0) | 0);
             IF al = error_mode OR (dyadic AND ar = error_mode) THEN error_mode
@@ -806,10 +814,10 @@ DEF
                    IF kind (target) = want AND op = "SNAPSHOT" AND NOT (shareable OF t)[canonical (t, referent (target))] THEN
                      error (n, "E-CAP-2", "SNAPSHOT of a name whose referent " + sp (referent (target)) + " is not shareable"); error_mode
                    ELIF kind (target) = want THEN operator_of[n] := -1; VOID (coerce_to (l, target, firm)); referent (target)
-                   ELIF op = "AWAIT" THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error_mode
+                   ELIF builtin = bi_await THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error_mode
                    ELSE error (n, "E-CAP-2", "SNAPSHOT of " + sp (alc) + ", which is not a name"); error_mode
                    FI
-                 ELIF (op = "LWB" OR op = "UPB" OR op = "ELEMS" | row_operand (dyadic, l, r, settle (l, al, firm), (dyadic | settle (r, ar, firm) | 0)) | FALSE) THEN
+                 ELIF (builtin >= bi_lwb AND builtin <= bi_elems | row_operand (dyadic, l, r, settle (l, al, firm), (dyadic | settle (r, ar, firm) | 0)) | FALSE) THEN
                    operator_of[n] := -1; int_mode
                  ELSE error (n, "E-MODE-127", "no declaration of operator " + op + " applies to " + sp (al) + (dyadic | " and " + sp (ar) | "")); error_mode
                  FI

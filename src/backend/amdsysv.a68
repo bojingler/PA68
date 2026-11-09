@@ -178,10 +178,15 @@ DEF
     { the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of emit_hole that expands it }
     INT nsym_h = UPB symbols;
     REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := 0; hole_psize_n[q] := 0 OD;
+    REF [] BOOL scalar_sym_n = HEAP [1 : nsym_h + 1] BOOL, rax_sym_n = HEAP [1 : nsym_h + 1] BOOL;   { the name sets decided once per symbol (ST1) }
+    FOR q TO nsym_h + 1 DO scalar_sym_n[q] := FALSE; rax_sym_n[q] := FALSE OD;
     FOR i TO ni DO
       IF op OF instrs[i] = io_hole THEN
         INT sy = a OF instrs[i];
-        IF (sy >= 1 AND sy <= nsym_h | hole_code_n[sy] = 0 | FALSE) THEN hole_code_n[sy] := hole_index (strip_sizes (symbols[sy])); hole_psize_n[sy] := prefix_size (symbols[sy]) FI
+        IF (sy >= 1 AND sy <= nsym_h | hole_code_n[sy] = 0 | FALSE) THEN
+          hole_code_n[sy] := hole_index (strip_sizes (symbols[sy])); hole_psize_n[sy] := prefix_size (symbols[sy]);
+          scalar_sym_n[sy] := scalar_hole (symbols[sy]); rax_sym_n[sy] := rax_hole (strip_sizes (symbols[sy]))
+        FI
       FI
     OD;
     REF [] INT hole_group_n = HEAP [0 : UPB hole_names] INT; FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := 0 OD;
@@ -423,6 +428,10 @@ DEF
             OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
             OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
       END;
+    { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
+    PURE PROC rax_hole = (STRING name) BOOL:
+      name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
+      OR name = "int eq" OR name = "int ne" OR name = "int lt" OR name = "int le" OR name = "int gt" OR name = "int ge";
     PURE PROC has_trim = (INT f, INT n) BOOL:   { an indexer list with a trimmer }
       BEGIN BOOL trim := FALSE; INT q := f;
             WHILE q < f + n DO IF extra[q] = 1 THEN q +:= 2 ELSE trim := TRUE; q +:= 4 FI OD;
@@ -514,7 +523,7 @@ DEF
     PROC changes_memory = (INT k) BOOL:   { an instruction after which a referent may differ }
       BEGIN INT op = op OF instrs[k];
             op = io_assign OR op = io_call OR op = io_deproc OR op = io_await OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
-            OR op = io_par OR op = io_jump OR op = io_stop OR op = io_straighten OR (op = io_hole | NOT scalar_hole (symbols[a OF instrs[k]]) | FALSE)
+            OR op = io_par OR op = io_jump OR op = io_stop OR op = io_straighten OR (op = io_hole | NOT scalar_sym_n[a OF instrs[k]] | FALSE)
       END;
     { the labels' branch sources: a span of instructions is closed when every label inside it is reached only from inside it }
     INT maxlab := 0;
@@ -733,6 +742,7 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
+    [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n;
     [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
@@ -1206,16 +1216,12 @@ DEF
               (kd (am) = mk_ref | kd (kid_of (cm (am), 1)) = mk_row | NOT flat (m))
             ELIF op = io_slice THEN (kd (mode OF instrs[a OF in]) = mk_ref | has_trim (b OF in, c OF in) | FALSE)
             ELIF op = io_widen THEN kd (m) /= mk_real AND kd (m) /= mk_struct
-            ELIF op = io_hole THEN NOT scalar_hole (symbols[a OF in])
+            ELIF op = io_hole THEN NOT scalar_sym[a OF in]
             ELSE may_allocate (op)
             FI
       END;
     PROC allocates_between = (INT lo, INT hi) BOOL:   { some instruction of lo .. hi may allocate (and so polls) }
       BEGIN BOOL found := FALSE; FOR k FROM lo TO hi WHILE NOT found DO found := may_allocate_instr (k) OD; found END;
-    { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
-    PROC rax_hole = (STRING name) BOOL:
-      name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
-      OR name = "int eq" OR name = "int ne" OR name = "int lt" OR name = "int le" OR name = "int gt" OR name = "int ge";
     PROC int_args_small = (INT k) BOOL:   { the arguments of hole k are integers of at most 8 bytes }
       BEGIN BOOL ok := TRUE;
             FOR q FROM b OF instrs[k] TO b OF instrs[k] + c OF instrs[k] - 1 DO INT am = mode OF instrs[extra[q]]; IF kd (am) /= mk_int OR csize (am) > 8 THEN ok := FALSE FI OD;
@@ -1223,7 +1229,7 @@ DEF
       END;
     PROC produces_rax = (INT i) BOOL:   { the value of i is left in rax by its expansion (and is at most 8 bytes) }
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in;
-            IF op = io_hole THEN rax_hole (strip_sizes (symbols[a OF in])) AND csize (m) <= 8 AND int_args_small (i)
+            IF op = io_hole THEN rax_sym[a OF in] AND csize (m) <= 8 AND int_args_small (i)
             ELIF op = io_loop_step THEN TRUE
             ELIF op = io_const THEN kd (m) = mk_int AND csize (m) <= 8 AND (a OF in = 0 OR imm_of (i) /= "")
             ELSE FALSE
@@ -1232,7 +1238,7 @@ DEF
     PROC consumes_rax = (INT k, INT v) BOOL:   { instruction k loads v first, through a site that honours the forwarding }
       BEGIN Instr ck = instrs[k]; INT op = op OF ck;
             IF may_allocate_instr (k) OR fused_l[k] THEN FALSE   { a poll clobbers rax; an absorbed instruction reads nothing }
-            ELIF op = io_hole THEN (c OF ck >= 1 | extra[b OF ck] = v | FALSE) AND rax_hole (strip_sizes (symbols[a OF ck])) AND int_args_small (k) AND csize (mode OF ck) <= 8
+            ELIF op = io_hole THEN (c OF ck >= 1 | extra[b OF ck] = v | FALSE) AND rax_sym[a OF ck] AND int_args_small (k) AND csize (mode OF ck) <= 8
             ELIF op = io_loop_test OR op = io_loop_more OR op = io_loop_step THEN a OF ck = v
             ELIF op = io_brfalse THEN a OF ck = v
             ELIF op = io_st THEN c OF ck = v AND a OF ck = 0 AND csize (mode OF instrs[v]) <= 8
@@ -2684,7 +2690,7 @@ DEF
             BEGIN Instr in = instrs[i]; INT op = op OF in;
                   IF op = io_const OR op = io_loop_step OR op = io_lwb OR op = io_upb OR op = io_elems OR op = io_call THEN TRUE
                   ELIF op = io_ld THEN NOT fused_ld[i]
-                  ELIF op = io_hole THEN rax_hole (strip_sizes (symbols[a OF in])) AND int_args_small (i)
+                  ELIF op = io_hole THEN rax_sym[a OF in] AND int_args_small (i)
                   ELIF op = io_select THEN kd (mode OF instrs[a OF in]) = mk_struct
                   ELIF op = io_deref THEN NOT fused_deref[i]
                   ELIF op = io_slice THEN kd (mode OF instrs[a OF in]) /= mk_ref AND NOT fused_slice[i]
@@ -2693,7 +2699,7 @@ DEF
             END;
           PROC home_reader = (INT k, INT v) BOOL:   { instruction k reads v as a plain 64-bit operand }
             BEGIN Instr ck = instrs[k]; INT op = op OF ck;
-                  IF op = io_hole THEN rax_hole (strip_sizes (symbols[a OF ck])) AND int_args_small (k)
+                  IF op = io_hole THEN rax_sym[a OF ck] AND int_args_small (k)
                   ELIF op = io_st THEN c OF ck = v
                   ELIF op = io_assign THEN b OF ck = v
                   ELIF op = io_unite THEN a OF ck = v

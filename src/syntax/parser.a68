@@ -177,8 +177,11 @@ DEF
             k = tk_operator OR k = tk_equals OR k = tk_await OR k = tk_snapshot OR is_bold_operator (p)
       END;
     PROC is_primitive = (INT k) BOOL: k = tk_int OR k = tk_real OR k = tk_bool OR k = tk_char OR k = tk_void;
+    PROC find_symbol = (STRING s) INT:   # the index of a spelling in the symbol table, 0 when the program never uses it #
+      BEGIN INT f := 0; FOR q FROM LWB symbols TO UPB symbols WHILE f = 0 DO IF symbols[q] = s THEN f := q FI OD; f END;
+    INT sym_word = find_symbol ("WORD"), sym_tilde = find_symbol ("~"), sym_assert = find_symbol ("ASSERT");   # compared as indices, never as text (ST1) #
     PROC is_word = (INT p) BOOL:   # ga68's WORD size prefix, unless the program declares WORD #
-      (gnu AND kind_at (p) = tk_bold_tag | symbols[sym_at (p)] = "WORD" AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
+      (gnu AND kind_at (p) = tk_bold_tag | sym_at (p) = sym_word AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
     PROC is_sizety = (INT p) BOOL: kind_at (p) = tk_long OR kind_at (p) = tk_short OR is_word (p);
     PROC starts_declarer = (INT p) BOOL:
       BEGIN INT k = kind_at (p);
@@ -693,7 +696,7 @@ DEF
             ELIF k = tk_empty THEN advance; result := new_node (nk_empty, t, 0, 0)
             ELIF k = tk_skip THEN advance; result := new_node (nk_skip, t, 0, 0)
             ELIF k = tk_nil THEN advance; result := new_node (nk_nil, t, 0, 0)
-            ELIF (k = tk_operator | symbols[sym] = "~" | FALSE) THEN advance; result := new_node (nk_skip, t, 0, 0)
+            ELIF (k = tk_operator | sym = sym_tilde | FALSE) THEN advance; result := new_node (nk_skip, t, 0, 0)
             ELIF k = tk_tag THEN advance; result := new_node (nk_identifier, t, sym_at (pos - 1), 0)
             ELIF k = tk_fmt_open THEN result := parse_format
             ELIF k = tk_nest THEN
@@ -702,7 +705,7 @@ DEF
               IF kind = tk_string_denotation OR kind = tk_char_denotation THEN add_child (result, hl, new_node (nk_string_den, tok, sym, 0)); advance
               ELSE error (pos, "E-SYN-26", "symbol name expected in hole")
               FI
-            ELIF (k = tk_bold_tag AND gnu | symbols[sym] = "ASSERT" | FALSE) THEN
+            ELIF (k = tk_bold_tag AND gnu | sym = sym_assert | FALSE) THEN
               # ga68's ASSERT contract, accepted for the corpora #
               advance; result := new_node (nk_assert, t, 0, 0); INT al := 0; add_child (result, al, parse_enclosed)
             ELIF is_sizety (pos) THEN
@@ -749,7 +752,7 @@ DEF
       END;
 
     PROC parse_operand = INT:   # monadic operators then a secondary #
-      IF (kind = tk_operator | symbols[sym] = "~" | FALSE) AND
+      IF (kind = tk_operator | sym = sym_tilde | FALSE) AND
          (is_closer_kind (kind_at (pos + 1)) OR is_separator_kind (kind_at (pos + 1)) OR kind_at (pos + 1) = tk_do) THEN
         INT t = tok; advance; new_node (nk_skip, t, 0, 0)
       ELIF is_operator_at (pos) AND kind /= tk_equals THEN

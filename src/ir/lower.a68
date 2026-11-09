@@ -23,9 +23,9 @@ DEF
     PROC proc_result = (INT m) INT: BEGIN INT cm = canonical (t, m); (arity (t, cm) > 0 | child (t, cm, arity (t, cm)) | 0) END;
 
     # ---- the unit under construction ---- #
-    FLEX [1 : 0] Instr instrs; INT ni := 0;
-    FLEX [1 : 0] INT extra; INT nx := 0;
-    FLEX [1 : 0] Routine routines; INT nr := 0;
+    INT icap := 1024; REF [] Instr instrs := HEAP [1 : icap] Instr; INT ni := 0;   { HEAP buffers with a capacity beside them: the FLEX form copied the row at every growth (ST1) }
+    INT xcap := 256; REF [] INT extra := HEAP [1 : xcap] INT; INT nx := 0;
+    INT rcap := 64; REF [] Routine routines := HEAP [1 : rcap] Routine; INT nr := 0;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC error = (INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
@@ -33,15 +33,15 @@ DEF
             IF nd < 100 THEN diags[nd +:= 1] := (severity_error, line OF tt, column OF tt, code, message, tk) FI
       END;
     PROC emit = (INT op, INT mode, INT a, INT b, INT cc, INT node) INT:
-      BEGIN IF ni = UPB instrs THEN [1 : 2 * ni + 1024] Instr bigger; bigger[1 : ni] := instrs[1 : ni]; instrs := bigger FI;
+      BEGIN IF ni = icap THEN REF [] Instr bigger = HEAP [1 : 2 * icap] Instr; FOR q TO ni DO bigger[q] := instrs[q] OD; instrs := bigger; icap *:= 2 FI;
             instrs[ni +:= 1] := (op, mode, a, b, cc, node); ni
       END;
     PROC push_extra = (INT v) INT:
-      BEGIN IF nx = UPB extra THEN [1 : 2 * nx + 256] INT bigger; bigger[1 : nx] := extra[1 : nx]; extra := bigger FI;
+      BEGIN IF nx = xcap THEN REF [] INT bigger = HEAP [1 : 2 * xcap] INT; FOR q TO nx DO bigger[q] := extra[q] OD; extra := bigger; xcap *:= 2 FI;
             extra[nx +:= 1] := v; nx
       END;
     PROC new_routine = (INT kind, INT sym, INT node, INT mode, INT parent) INT:
-      BEGIN IF nr = UPB routines THEN [1 : 2 * nr + 64] Routine bigger; bigger[1 : nr] := routines[1 : nr]; routines := bigger FI;
+      BEGIN IF nr = rcap THEN REF [] Routine bigger = HEAP [1 : 2 * rcap] Routine; FOR q TO nr DO bigger[q] := routines[q] OD; routines := bigger; rcap *:= 2 FI;
             routines[nr +:= 1] := (kind, sym, node, 0, 0, 0, 0, mode, parent); nr
       END;
 
@@ -56,9 +56,9 @@ DEF
     INT nlabels := 0;
     PROC new_label = INT: (nlabels +:= 1);
     # the worklist of routines still to be lowered #
-    FLEX [1 : 0] INT work; INT nwork := 0; INT next_work := 0;
+    INT wcap := 64; REF [] INT work := HEAP [1 : wcap] INT; INT nwork := 0; INT next_work := 0;
     PROC queue = (INT r) VOID:
-      BEGIN IF nwork = UPB work THEN [1 : 2 * nwork + 64] INT bigger; bigger[1 : nwork] := work[1 : nwork]; work := bigger FI;
+      BEGIN IF nwork = wcap THEN REF [] INT bigger = HEAP [1 : 2 * wcap] INT; FOR q TO nwork DO bigger[q] := work[q] OD; work := bigger; wcap *:= 2 FI;
             work[nwork +:= 1] := r
       END;
 
