@@ -126,14 +126,31 @@ static inline int64_t pa_row_offset(int64_t k, int dims, const int64_t *lw, cons
   for (int d = dims - 1; d >= 0; d--) { int64_t ext = pa_elems(lw[d], up[d]); if (ext <= 0) return off; int64_t i = k % ext; k /= ext; off += i * st[d]; }
   return off;
 }
+/* a copy of n bytes between ranges that do not overlap: a long one runs on several workers (pa_x_long_copy in rt/c/pa68par.c, X13) */
+extern void pa_x_long_copy(void *dst, const void *src, size_t n);
+static inline void pa_mem_copy(void *dst, const void *src, size_t n) { if (n < 65536) memcpy(dst, src, n); else pa_x_long_copy(dst, src, n); }
+/* the elements of a row lie in row-major order without gaps: its strides are those of fresh storage */
+static inline int pa_contiguous(int dims, const int64_t *lw, const int64_t *up, const int64_t *st, size_t es) {
+  int c = st[dims - 1] == (int64_t)es;
+  for (int d = dims - 2; d >= 0 && c; d--) c = st[d] == st[d + 1] * pa_elems(lw[d + 1], up[d + 1]);
+  return c;
+}
 /* copies the elements of a row in row-major order into contiguous storage */
 static void pa_linearize(char *dst, const char *src, int64_t off, int dims, const int64_t *lw, const int64_t *up, const int64_t *st, size_t es) {
   int64_t n = 1; for (int d = 0; d < dims; d++) n *= pa_elems(lw[d], up[d]);
   if (n <= 0) return;
-  int contiguous = st[dims - 1] == (int64_t)es;
-  for (int d = dims - 2; d >= 0 && contiguous; d--) contiguous = st[d] == st[d + 1] * pa_elems(lw[d + 1], up[d + 1]);
-  if (contiguous) { memcpy(dst, src + off, (size_t)n * es); return; }
+  if (pa_contiguous(dims, lw, up, st, es)) { pa_mem_copy(dst, src + off, (size_t)n * es); return; }
   for (int64_t k = 0; k < n; k++) memcpy(dst + (size_t)k * es, src + off + pa_row_offset(k, dims, lw, up, st), es);
+}
+/* the assignation (RR 5.2.1.2.b) of a row of n elements that are copied as bytes to the storage of a name, where both lie
+   without gaps and hold as many elements: the elements are moved at once (as if through a copy in between: the ranges may
+   overlap); 0 where the rows have to be taken element by element */
+static inline int pa_assign_flat(char *dst, const int64_t *dlw, const int64_t *dup, const int64_t *dst_st, const char *src, const int64_t *lw, const int64_t *up, const int64_t *st, int dims, size_t es, int64_t n) {
+  int64_t dn = 1; for (int d = 0; d < dims; d++) dn *= pa_elems(dlw[d], dup[d]);
+  if (dn != n || n <= 0 || !pa_contiguous(dims, dlw, dup, dst_st, es) || !pa_contiguous(dims, lw, up, st, es)) return 0;
+  size_t bytes = (size_t)n * es;
+  if (dst + bytes <= src || src + bytes <= dst) pa_mem_copy(dst, src, bytes); else memmove(dst, src, bytes);
+  return 1;
 }
 /* a fresh one-dimensional row [1 : n] of elements of es bytes */
 static pa_row1 pa_new_row1(int64_t n, size_t es) {

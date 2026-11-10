@@ -29,7 +29,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check check-dispatch check-repl check-jit check-jit-corpus check-math check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check check-generated check-dispatch check-repl check-jit check-jit-corpus check-math check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -191,12 +191,17 @@ check-gc: runtime
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
 # the worker matrix (WP R0, plan/r0_design.md): the programs with tasks (the own run tests, the memory tests, the libraries)
 # under 1, 4 and 128 workers on both compiled engines; results and diagnostics must not depend on the worker count
-WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/lib/parallel.a68 tests/lib/rows.a68
+# the long copy (X13): the lengths that count as long are forced low for those programs, so that their rows take its paths;
+# tests/gc/longrows.a68 then runs with the lengths as they are (the number of participants measured in) and with the
+# number fixed and small slabs (every copy by several workers, thousands of slabs each)
+WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/lib/parallel.a68 tests/lib/rows.a68
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
->   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
+>   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
-> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 900 || exit 1; done
+> for s in "PA68_WORKERS=4" "PA68_WORKERS=128" "PA68_WORKERS=16 PA68_MEM_WORKERS=8 PA68_MEM_SLAB=8192" "PA68_WORKERS=128 PA68_MEM_WORKERS=32 PA68_MEM_SLAB=65536"; do for e in pa68crun pa68nrun; do echo "== $$e, long rows, $$s"; \
+>   env $$s python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/longrows.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/longcopy.a68 --jobs 8 --timeout 900 || exit 1; done
 check-diff-native: runtime
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \
@@ -284,7 +289,7 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-style check-prelude check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
+check: check-style check-prelude check-generated check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
@@ -300,6 +305,14 @@ check-prelude: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt $(S0)/standard.check.a68 > /dev/null
 > cmp -s $(S0)/standard.check.a68 rt/prelude/standard.a68 || { echo "check-prelude: rt/prelude/standard.a68 is not the generated prelude, run make prelude"; exit 1; }
 > echo "check-prelude: rt/prelude/standard.a68 is current"
+# the two texts generated from the ABI text rt/c/pa68rt.h (the C backend's copy of it, the entry points of the native
+# backend) are those of the header as it stands: an edit of the header that skips a generator is caught here
+check-generated:
+> python3 rt/c/gen_cheader.py $(S0)/cheader.check.a68 > /dev/null
+> cmp -s $(S0)/cheader.check.a68 src/backend/cheader.a68 || { echo "check-generated: src/backend/cheader.a68 is not generated from rt/c/pa68rt.h, run rt/c/gen_cheader.py"; exit 1; }
+> python3 rt/c/gen_entry.py $(S0)/pa68entry.check.c > /dev/null
+> cmp -s $(S0)/pa68entry.check.c rt/c/pa68entry.c || { echo "check-generated: rt/c/pa68entry.c is not generated from rt/c/pa68rt.h, run rt/c/gen_entry.py"; exit 1; }
+> echo "check-generated: the texts generated from rt/c/pa68rt.h are current"
 # the standard prelude is generated, then written in house style
 prelude: $(S0)/pa68restyle
 > python3 rt/prelude/gen_standard.py > rt/prelude/standard.a68

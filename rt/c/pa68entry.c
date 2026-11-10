@@ -14,7 +14,10 @@ void * pa_x_heap_d(const void *desc, size_t count, size_t elem_size) { return pa
 void * pa_x_ds_alloc(size_t n) { return pa_ds_alloc(n); }
 int64_t pa_x_elems(int64_t lw, int64_t up) { return pa_elems(lw, up); }
 int64_t pa_x_row_offset(int64_t k, int dims, const int64_t *lw, const int64_t *up, const int64_t *st) { return pa_row_offset(k, dims, lw, up, st); }
+void pa_x_mem_copy(void *dst, const void *src, size_t n) { pa_mem_copy(dst, src, n); }
+int pa_x_contiguous(int dims, const int64_t *lw, const int64_t *up, const int64_t *st, size_t es) { return pa_contiguous(dims, lw, up, st, es); }
 void pa_x_linearize(char *dst, const char *src, int64_t off, int dims, const int64_t *lw, const int64_t *up, const int64_t *st, size_t es) { pa_linearize(dst, src, off, dims, lw, up, st, es); }
+int pa_x_assign_flat(char *dst, const int64_t *dlw, const int64_t *dup, const int64_t *dst_st, const char *src, const int64_t *lw, const int64_t *up, const int64_t *st, int dims, size_t es, int64_t n) { return pa_assign_flat(dst, dlw, dup, dst_st, src, lw, up, st, dims, es, n); }
 pa_row1 pa_x_new_row1(int64_t n, size_t es) { return pa_new_row1(n, es); }
 pa_row1 pa_x_new_row_d(int64_t n, const void *desc, size_t es) { return pa_new_row_d(n, desc, es); }
 void pa_x_utf8_put(uint8_t *out, size_t *n, pa_char c) { pa_utf8_put(out, n, c); }
@@ -30,6 +33,7 @@ void pa_x_append_cstr(char *buf, size_t cap, const char *s) { pa_append_cstr(buf
 void pa_x_append_int(char *buf, size_t cap, int64_t v) { pa_append_int(buf, cap, v); }
 int pa_x_status_of_class(const char *cls) { return pa_status_of_class(cls); }
 void pa_x_fail_string(const char *cls, int64_t node, pa_row1 msg) { pa_fail_string(cls, node, msg); }
+void pa_x_task_path_sync(void) { pa_task_path_sync(); }
 void pa_x_fail(const char *cls, int64_t node, const char *msg) { pa_fail(cls, node, msg); }
 void pa_x_check_nil(pa_ref r, int64_t node, const char *what) { pa_check_nil(r, node, what); }
 void pa_x_check_index(int64_t i, int64_t lw, int64_t up, int64_t node) { pa_check_index(i, lw, up, node); }

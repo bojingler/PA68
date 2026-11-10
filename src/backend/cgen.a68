@@ -963,6 +963,7 @@ DEF
             FOR i TO nd DO put (((i > 1 | " || " | ""), "d->lw[", w (i - 1), "] != v.lw[", w (i - 1), "] || d->up[", w (i - 1), "] != v.up[", w (i - 1), "]")) OD;
             line ((")) pa_fail(", q ("bounds"), ", node, ", q ("the bounds of the assigned row differ from those of the name"), ");"));
             line ("  int64_t n = 1;"); FOR i TO nd DO line (("  n *= pa_elems(v.lw[", w (i - 1), "], v.up[", w (i - 1), "]);")) OD;
+            IF flat (e) THEN line (("  if (pa_assign_flat(d->data + d->off, d->lw, d->up, d->st, v.data + v.off, v.lw, v.up, v.st, ", w (nd), ", ", es, ", n)) return;")) FI;
             line (("  char *mark = pa_ds_top; char *tmp = (char *)pa_ds_alloc((size_t)n * ", es, ");"));
             line (("  pa_linearize(tmp, v.data, v.off, ", w (nd), ", v.lw, v.up, v.st, ", es, ");"));
             line (("  for (int64_t k = 0; k < n; k++) { char *dst = d->data + d->off + pa_row_offset(k, ", w (nd), ", d->lw, d->up, d->st);"));

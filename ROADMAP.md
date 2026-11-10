@@ -60,6 +60,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | C2 | a variable captured by a deterministic body is a value inside it (5.3.1 rule C2, 5.3.2b): the coercion pass gives the identifier the value's mode, so a slice, a trim, a selection or a balance of it works, through nested bodies too. Until now `a[i]` and `x OF p` inside `DPAR`, `DPAR FOR` and `ASYNC` failed at run time on every engine (the specification's own example `ASYNC (sum (buf [1 : k]) / k)` among them) and `(r OF p)[i]` was rejected. A `DPAR FOR` may be the yield of a serial clause (the body of another). The program generator writes deterministic bodies | landed fae1c98 |
 | CW | the warning `W-conformity` (decided 2026-11-10): a conformity clause without an `OUT` part that names no alternative for a constituent of its union yields `SKIP` for such a value, silently until now; the warning says whether that is an undefined value or, in a void position, nothing done, and follows an `OUSE` chain over the same value. A warning never stops a tool | landed 87946cc |
 | X12 | the logical path of a task in the runtime. A defect: after a body awaited a pending future, which one worker runs in place, a later failure of the body was reported under the future's path (the path is saved and restored as text now). The cost: a `DPAR FOR` chunk formatted the index of every iteration into the path; it is completed when it is read, and an iteration of `map_real` costs half (35 to 17 ns an element, a loop 5 ns) | landed 9d10ca7 |
+| X13 | the long copy, and what the runtime says about where threads run. A copy of 8 MiB or more is done by several workers, their number measured in while the copy runs; each is bound to a chiplet of its own for as long as it runs (a chiplet's path to memory is what a copy exhausts): a gibibyte in 13 ms, against 27 ms with the same threads placed by the scheduler and 38 ms for the C library on one core. The workers themselves stay unbound (bound for good they meet every other program's workers: measured, and withdrawn); idle ones are woken singly. An assignation of rows without gaps moves the elements at once | validating |
 
 ## Next
 
@@ -68,9 +69,10 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
   loop, and do not catch up at 16 workers. X12 halved the map; a chunk as one routine with the
   body inlined, the leaves of the reduction tree and the cost of a call come next.
-- Worker placement (X13, in work): the runtime places its workers itself, one a chiplet first,
-  and measures in how many of them a memory-bound kernel can use on the machine it runs on; the
-  first consumers are a chunked copy and fill for long rows.
+- Found while measuring X13, each an item of its own: fresh storage for a long row is zeroed by
+  hand, serially (it should come as mapped pages, touched by whoever writes first); the
+  assignation `a := b` of two row names copies `b` twice (a snapshot, then the assignation); the
+  task queue is one lock with a linear search (a reduction gets slower beyond 16 workers).
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Generates rt/c/pa68entry.c: every helper of the ABI text (rt/c/pa68rt.h) as a linkable function
 pa_x_<name> with the same signature, so that the native backend (E3) calls by symbol what the C backend
-(E2) inlines (plan/e3_design.md, slice S1). Run after editing the header; the output is committed."""
-import os, re
+(E2) inlines (plan/e3_design.md, slice S1). Run after editing the header; the output is committed. With a path as
+argument the text goes there instead (make check-generated compares it with the committed one)."""
+import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
-src = os.path.join(here, "pa68rt.h"); dst = os.path.join(here, "pa68entry.c")
+src = os.path.join(here, "pa68rt.h"); dst = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "pa68entry.c")
 text = open(src).read()
 # a definition: static [inline] <type> pa_<name>(<params>) { ... } on one line start
 pat = re.compile(r"^static (?:inline )?([A-Za-z_][\w \*]*?)\s*\b(pa_[a-z0-9_]+)\(([^)]*)\)\s*\{", re.M)

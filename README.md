@@ -26,7 +26,8 @@ GNU Algol 68 on generated programs (`make check`, `make fuzz`, the whole matrix 
 The Report's transput, formats and binary transput are PA/68 text of the prelude (`rt/prelude`); storage is
 reclaimed by a precise collector; the parallel runtime runs `DPAR`, `DPAR FOR`, `ASYNC`/`AWAIT` on a worker pool
 (`PA68_WORKERS`) and the Report's parallel clauses as fibers, with the failure outcomes and task paths of the
-specification (`doc/cabi.md`); `--opt` selects the IR optimiser (`--explain-opt` reports what it did, with positions), `pa68tune` measures the
+specification (`doc/cabi.md`); a long row is copied by several workers, each in a chiplet of its own, their number
+measured in while the copy runs; `--opt` selects the IR optimiser (`--explain-opt` reports what it did, with positions), `pa68tune` measures the
 processor's settings in, and `PA68_GC=sites` reports a run's allocation by mode and size.
 The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.
 Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`

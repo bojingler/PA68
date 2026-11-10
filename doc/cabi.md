@@ -215,6 +215,35 @@ globals, sweeps and releases them (`pa_x_resume_world`). Loops whose bodies neve
 head so that a request is not held up. Allocation under workers takes small blocks from a per-thread cache
 refilled under the allocator's lock; the sweep empties the caches.
 
+Idle workers. An idle worker waits on a condition of its own and is woken singly, one for each queued task,
+the lowest numbers first; nothing is broadcast to the pool. The workers are not bound to cores: the scheduler
+balances between programs, and a bound worker cannot follow (measured: 16 programs of four workers at once
+took 6.4 s with the workers bound to the first four cores, 1.5 s bound to the chiplet each program had
+started in, 0.67 s unbound).
+
+The long copy. A copy of a row whose elements are copied as bytes (`pa_mem_copy`: the copy of a row value,
+the assignation to a name whose storage lies without gaps) goes to `pa_x_long_copy` from 64 KiB on, which
+from 8 MiB on (`PA68_MEM_LONG`) cuts it into slabs of 2 MiB (`PA68_MEM_SLAB`) and does it in rounds: every
+participant, the caller and the workers it called, takes one slab. The number of participants is measured
+in while the copy runs. The caller times the rounds: one more worker is tried and kept while the bytes a
+second rise by more than a sixteenth; where a step up does not pay, one fewer is tried and dropped if
+nothing is lost; the count is kept for the next long copy, which starts from it. Here the runtime does say
+where a thread runs. A chiplet is the group of cores that share the third-level cache, as the system
+reports it, and a chiplet's path to memory is what a copy exhausts (measured on eight chiplets of eight
+cores: 25 GiB a second on one core, 32 on the eight cores of one chiplet, 70 on five cores of five chiplets
+and no more on all). So each participant is bound to a chiplet for as long as the copy runs, a new one to
+the chiplet with the fewest so far, and is free again afterwards; which core of the chiplet is the
+scheduler's choice. With that the count settles at four to five and a gibibyte is copied in 13 ms; with the
+same threads placed by the scheduler (`PA68_PLACES=0`) in 27 ms, by the C library on one core in 38 ms. A
+copy of three quarters of the shared cache or more (`PA68_MEM_PAST_CACHE`) is stored past the caches.
+Nothing but time depends on any of this: the helpers run no compiled code and touch only the two ranges, the
+caller never parks (so no collection starts while a copy runs), and the worker tests run with the lengths
+forced low and, on rows of 32 MiB, with the lengths as they are and with the number of participants fixed
+(`PA68_MEM_WORKERS=n`: every long copy by n workers, nothing measured). `PA68_MEM_VERBOSE=1` reports every
+long copy on the error stream. An assignation of rows that
+lie without gaps and hold as many elements moves them at once (`pa_assign_flat`, as if through a copy in
+between where the ranges overlap) instead of through a copy on the data stack.
+
 ## Shared state
 
 State shared by the program unit and the runtime core (the output column, the POSIX errno and descriptor

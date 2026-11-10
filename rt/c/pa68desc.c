@@ -109,6 +109,7 @@ void pa_assign_d(const pa_desc *d, void *name, const void *v, int64_t node) {
       const int64_t *lw = pa_rd_lw((void *)v, nd), *up = pa_rd_up((void *)v, nd), *st = pa_rd_st((void *)v, nd);
       if (PA_CHECK_BOUNDS) for (int i = 0; i < nd; i++) if (dlw[i] != lw[i] || dup[i] != up[i]) pa_fail("bounds", node, "the bounds of the assigned row differ from those of the name");
       int64_t n = pa_elements_d(d, v);
+      if ((e->flags & PA_F_FLAT) && pa_assign_flat(*pa_rd_data(name) + *pa_rd_off(name), dlw, dup, dst, *pa_rd_data((void *)v) + *pa_rd_off((void *)v), lw, up, st, nd, es, n)) return;
       char *mark = pa_ds_top; char *tmp = (char *)pa_ds_alloc((size_t)n * es);
       pa_linearize(tmp, *pa_rd_data((void *)v), *pa_rd_off((void *)v), nd, lw, up, st, es);
       char *base = *pa_rd_data(name) + *pa_rd_off(name);

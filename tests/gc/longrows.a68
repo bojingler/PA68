@@ -1,0 +1,28 @@
+COMMENT Rows long enough to be copied by several workers at the lengths as they are (X13): 32 MiB a row, which is
+  stored past the caches, and 12 MiB, which is not. The outcome is that of the assignation element by element whatever
+  the number of workers. The worker tests run it with the lengths as they are and with slabs of 8 KiB (thousands of
+  rounds a copy). It is too long for the reference interpreter: the values in the .out file are those of
+  tests/tools/longrows.py, which computes the same sums. COMMENT
+BEGIN
+  INT n = 4000000, p = 1000003, q = 1000000007;
+  PROC check = ([] INT v) INT:   { the sum of v[i] * (i MOD 7 + 1), modulo q; the parameter is a copy of the row }
+    BEGIN INT s := 0; FOR i FROM LWB v TO UPB v DO s := (s + v[i] * (i MOD 7 + 1)) MOD q OD; s END;
+  PROC show = (STRING what, INT s) VOID: print ((what, " ", whole (s, 0), new_line));
+
+  REF [] INT a = HEAP [1 : n] INT; FOR i TO n DO a[i] := i * 7 MOD p OD;
+  REF [] INT c = HEAP [1 : n] INT;
+  c := a; show ("assign", check (c));
+  [] INT b = a; a[1] := -5; show ("copy", check (b)); show ("changed", check (a));
+  c[1 : n OVER 2] := a[n OVER 2 + 1 : n]; show ("halves", check (c));
+  c[2 : n] := c[1 : n - 1]; show ("shifted", check (c));
+  FLEX [1 : 0] INT f; f := c; f := f[n OVER 4 : 3 * n OVER 4]; show ("flex", check (f) + UPB f);
+
+  { 12 MiB: long, and through the caches }
+  REF [] INT d = HEAP [1 : 1500000] INT; d := a[2 : 1500001]; show ("shorter", check (d));
+
+  { two dimensions: whole, and the lower half from the upper }
+  REF [, ] INT m = HEAP [1 : 2000, 1 : 2000] INT; FOR i TO 2000 DO FOR j TO 2000 DO m[i, j] := (i * 2001 + j) MOD p OD OD;
+  REF [, ] INT k = HEAP [1 : 2000, 1 : 2000] INT; k := m; k[1 : 1000, ] := m[1001 : 2000, ];
+  INT s := 0; FOR i TO 2000 DO s := (s + k[i, i] * i + k[i, 2001 - i]) MOD q OD;
+  show ("matrix", s)
+END

@@ -17,11 +17,17 @@
    parked or has stopped at a poll with its roots published, scans them all (pa_x_collect in rt/c/pa68main.c) and
    releases them. */
 #define _GNU_SOURCE
+#include <fcntl.h>
+#include <time.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#if defined(__x86_64__)
+#include <emmintrin.h>
+#endif
 #include "pa68rt.h"
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 
@@ -47,8 +53,11 @@ static __thread int pa_worker = 0;              /* the worker number, 0 the main
 
 /* ---- the pool ---- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t work_cv = PTHREAD_COND_INITIALIZER;   /* a task was queued */
 static pthread_cond_t done_cv = PTHREAD_COND_INITIALIZER;   /* a task completed */
+static pthread_cond_t *idle_cv = NULL;                      /* per worker: there is work for it (a queued task, a call to a long copy) */
+static uint8_t *idle = NULL;                                /* per worker: parked in its loop with nothing to do (under mu) */
+static int nidle = 0;
+static void mem_init(void);                                 /* the long copy, below */
 static int nworkers = 1, threads_started = 0;
 static pa_task *qhead = NULL, *qtail = NULL;
 static int64_t nqueued = 0, nrunning = 0;                  /* queued tasks; tasks the worker threads took */
@@ -92,6 +101,9 @@ void pa_x_pool_init(void) {
   if (n > 4096) n = 4096;
   nworkers = (int)n;
   waits_on = (pa_task **)calloc((size_t)nworkers, sizeof *waits_on); roots = (pa_roots *)calloc((size_t)nworkers, sizeof *roots);
+  idle = (uint8_t *)calloc((size_t)nworkers, 1); idle_cv = (pthread_cond_t *)calloc((size_t)nworkers, sizeof *idle_cv);
+  for (int w = 0; w < nworkers; w++) pthread_cond_init(&idle_cv[w], NULL);
+  mem_init();
   memset(&main_task, 0, sizeof main_task); main_task.state = PA_FUT_RUNNING; main_task.worker = 0; main_task.path = "main";
 }
 /* the collector's roots inside the pool (8.4): every worker's running tasks (a task record is referenced from the worker's
@@ -237,21 +249,260 @@ static void run_task(pa_task *t) {
   complete(t, failed);
 }
 
+/* ---- chiplets (X13): where the runtime says which threads belong where, and where it does not ----
+   A chiplet is the group of cores sharing the third-level cache, as the system reports it
+   (cpuN/cache/index3/shared_cpu_list).  What was measured on eight chiplets of eight cores (2026-11-10):
+   - a chiplet's path to memory is what a long copy exhausts: 25 GiB a second on one core, 32 on the eight cores of
+     one chiplet, 70 on five cores of five chiplets, and no more on all; left to the scheduler, eight threads copied
+     at anything between the two;
+   - workers bound for good, to cores or to chiplets, meet the workers of every other PA/68 program there: 16 programs
+     of four workers at once took 6.4 s bound to the first four cores, 1.5 s bound to the chiplet each had started in,
+     and 0.67 s unbound (the scheduler balances between programs, a bound worker cannot follow).
+   So the workers are not bound.  A long copy (below) binds its participants, for as long as it runs, each to a
+   chiplet of its own while there are chiplets, because there the runtime knows what the scheduler cannot: that these
+   threads must not share a path to memory.  Which core of the chiplet is free stays the scheduler's knowledge.
+   PA68_PLACES=0 leaves that to the scheduler too. */
+static cpu_set_t *chiplet_cpus = NULL;   /* per chiplet: those of the cpus the process may use that it holds */
+static int nchiplets = -1;               /* -1: not looked up yet */
+static cpu_set_t free_cpus;              /* the cpus the caller of the copy under way may use: its participants are bound inside them and return to them */
+static pthread_t *threads = NULL;                      /* per worker: its thread */
+static int first_number_in(const char *dir, int cpu, const char *file) {   /* of a list file of the system's cpu directory; -1 when unreadable */
+  char path[160]; path[0] = 0;
+  pa_append_cstr(path, sizeof path, dir); pa_append_int(path, sizeof path, cpu); pa_append_cstr(path, sizeof path, file);
+  int fd = open(path, O_RDONLY); if (fd < 0) return -1;
+  char text[32]; ssize_t n = read(fd, text, sizeof text - 1); close(fd);
+  if (n <= 0 || text[0] < '0' || text[0] > '9') return -1;
+  int v = 0; for (ssize_t i = 0; i < n && text[i] >= '0' && text[i] <= '9'; i++) v = v * 10 + (text[i] - '0');
+  return v;
+}
+static void find_chiplets(void) {   /* under mu, once: at the first long copy that calls helpers */
+  nchiplets = 0;
+  cpu_set_t allowed_cpus; CPU_ZERO(&allowed_cpus);
+  if (env_int("PA68_PLACES", 1) == 0 || sched_getaffinity(0, sizeof allowed_cpus, &allowed_cpus) != 0) return;
+  int ids[CPU_SETSIZE];   /* the chiplets are numbered from 0 as they are met */
+  chiplet_cpus = (cpu_set_t *)calloc(CPU_SETSIZE, sizeof *chiplet_cpus);
+  for (int c = 0; c < CPU_SETSIZE; c++) if (CPU_ISSET(c, &allowed_cpus)) {
+    int id = first_number_in("/sys/devices/system/cpu/cpu", c, "/cache/index3/shared_cpu_list"); if (id < 0) id = 0;
+    int k = 0; while (k < nchiplets && ids[k] != id) k++;
+    if (k == nchiplets) { ids[nchiplets++] = id; CPU_ZERO(&chiplet_cpus[k]); }
+    CPU_SET(c, &chiplet_cpus[k]);
+  }
+  if (nchiplets == 1) nchiplets = 0;   /* one chiplet: nothing to say */
+}
+static int chiplet_here(void) {   /* the number of the chiplet the calling thread runs in */
+  int c = sched_getcpu();
+  for (int k = 0; k < nchiplets; k++) if (c >= 0 && CPU_ISSET(c, &chiplet_cpus[k])) return k;
+  return 0;
+}
+static void bind(int w, int chiplet) {   /* worker w into a chiplet, as far as the caller may use it */
+  cpu_set_t s;
+  if (nchiplets > 0) { CPU_AND(&s, &chiplet_cpus[chiplet], &free_cpus); if (CPU_COUNT(&s) > 0) pthread_setaffinity_np(threads[w], sizeof s, &s); }
+}
+static void release(int w) { if (nchiplets > 0) pthread_setaffinity_np(threads[w], sizeof free_cpus, &free_cpus); }   /* and free again */
+
+/* ---- the long copy (X13): several workers, their number measured in while it runs ----
+   A copy of mem_long bytes or more is cut into slabs and done in rounds: in a round every participant (the caller and
+   the workers it called) takes one slab.  The caller times the rounds and decides by them: one more worker is tried,
+   in the chiplet that has the fewest participants so far, and kept while the bytes a second rise by more than a
+   sixteenth; where a step up does not pay, one worker fewer is tried and dropped if nothing is lost.  The count is
+   kept for the next copy, which starts from it and tries its own step: nothing is derived from the topology, and what
+   the memory system yields today (its channels, what else runs) is found again by every long copy.  Once a copy has
+   tried both directions the rest runs without rounds.  The participants are bound to their chiplets while the copy
+   runs and free again after it.
+
+   Nothing but time depends on any of it.  The helpers run no compiled code and touch no heap structure, only the two
+   ranges: the caller stays active (it never parks here), so no collection starts while a copy runs, and a helper held
+   at its wake-up by a collection that is waiting for the caller is not waited for.  One long copy at a time uses
+   helpers; a second one meanwhile is done by its caller alone. */
+enum { PA_MEM_MAX = 256 };
+static struct {
+  char *dst; const char *src; size_t n, slab;   /* the copy under way; slab i is the bytes from i * slab on */
+  int past_cache;                               /* its stores bypass the caches */
+  _Atomic int64_t next, done, limit;            /* slabs taken; slabs finished; slabs that may be taken (raised by the caller, round by round) */
+  _Atomic int allowed, keep;                    /* helpers of a rank below allowed take slabs; those of rank keep and above leave */
+  _Atomic int joined, left;                     /* helpers that came (their ranks are 1 .. joined) and that left */
+  int ncalled, called[PA_MEM_MAX], chiplet[PA_MEM_MAX];   /* under mu: the participants called (0 is the caller), their workers and chiplets */
+} mem;
+static _Atomic int mem_busy = 0;       /* a long copy with helpers is under way */
+static uint8_t *mem_called = NULL;     /* per worker: called to the copy under way and not yet there (under mu) */
+static int mem_workers = 1;            /* the participants the last long copy ended with: measured in, where the next one starts */
+static size_t mem_long = (size_t)8 << 20, mem_slab = (size_t)2 << 20;
+static int mem_fixed = 0;              /* PA68_MEM_WORKERS: the participants of every long copy, nothing measured (0: measured in) */
+static size_t mem_past_cache = (size_t)24 << 20;   /* a copy of this length or more is stored past the caches: three quarters of the shared cache the system reports */
+static int mem_verbose = 0;
+static void mem_init(void) {
+  mem_called = (uint8_t *)calloc((size_t)nworkers, 1);
+#ifdef _SC_LEVEL3_CACHE_SIZE
+  long shared = sysconf(_SC_LEVEL3_CACHE_SIZE); if (shared > 0) mem_past_cache = (size_t)shared / 4 * 3;
+#endif
+  int64_t v = env_int("PA68_MEM_LONG", 0); if (v > 0) mem_long = (size_t)v;   /* the tests force the lengths low */
+  v = env_int("PA68_MEM_SLAB", 0); if (v > 0) mem_slab = (size_t)v;
+  v = env_int("PA68_MEM_WORKERS", 0); if (v > 0) mem_fixed = v > PA_MEM_MAX ? PA_MEM_MAX : (int)v;
+  v = env_int("PA68_MEM_PAST_CACHE", 0); if (v > 0) mem_past_cache = (size_t)v;
+  mem_verbose = env_int("PA68_MEM_VERBOSE", 0) != 0;
+}
+/* a slab of a copy longer than the caches: the stores bypass them (no line of the destination is read first, none
+   displaces what the caches hold); the C library does the same from its own threshold on, which a slab does not reach */
+static void mem_copy_slab(char *dst, const char *src, size_t n) {
+#if defined(__x86_64__)
+  if (mem.past_cache) {
+    size_t head = (size_t)(-(uintptr_t)dst & 63); if (head > n) head = n;
+    memcpy(dst, src, head); dst += head; src += head; n -= head;
+    for (; n >= 64; dst += 64, src += 64, n -= 64) {
+      __m128i a = _mm_loadu_si128((const __m128i *)src), b = _mm_loadu_si128((const __m128i *)(src + 16));
+      __m128i c = _mm_loadu_si128((const __m128i *)(src + 32)), d = _mm_loadu_si128((const __m128i *)(src + 48));
+      _mm_stream_si128((__m128i *)dst, a); _mm_stream_si128((__m128i *)(dst + 16), b);
+      _mm_stream_si128((__m128i *)(dst + 32), c); _mm_stream_si128((__m128i *)(dst + 48), d);
+    }
+    _mm_sfence();
+  }
+#endif
+  memcpy(dst, src, n);
+}
+static inline void mem_relax(int *spins) {   /* waiting for another participant: briefly in place, then the core is offered to others */
+  if (++*spins < 4096) {
+#if defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#endif
+  } else sched_yield();
+}
+static int mem_take(void) {   /* one slab, if one may be taken */
+  int64_t i = atomic_load(&mem.next);
+  while (i < atomic_load(&mem.limit)) if (atomic_compare_exchange_weak(&mem.next, &i, i + 1)) {
+    size_t at = (size_t)i * mem.slab, len = mem.n - at < mem.slab ? mem.n - at : mem.slab;
+    mem_copy_slab(mem.dst + at, mem.src + at, len);
+    atomic_fetch_add(&mem.done, 1);
+    return 1;
+  }
+  return 0;
+}
+static void mem_help(int rank) {   /* a called worker, until the caller lets it go */
+  int spins = 0;
+  while (rank < atomic_load(&mem.keep)) {
+    if (rank < atomic_load(&mem.allowed) && mem_take()) spins = 0; else mem_relax(&spins);
+  }
+  atomic_fetch_add(&mem.left, 1);
+}
+/* under mu: one more idle worker is called, the nearest after the caller, into the chiplet with the fewest participants
+   so far (the next after the caller's among equals); 0 when none is idle */
+static int mem_call(void) {
+  if (mem.ncalled == PA_MEM_MAX || nidle == 0) return 0;
+  int target = 0, least = -1;
+  for (int i = 1; i <= nchiplets; i++) {
+    int c = (mem.chiplet[0] + i) % nchiplets, load = 0;
+    for (int j = 0; j < mem.ncalled; j++) if (mem.chiplet[j] == c) load++;
+    if (least < 0 || load < least) { target = c; least = load; }
+  }
+  int best = -1;
+  for (int i = 1; i < nworkers && best < 0; i++) { int w = (pa_worker + i) % nworkers; if (idle[w]) best = w; }
+  if (best < 0) return 0;
+  bind(best, target);
+  idle[best] = 0; nidle--; mem_called[best] = 1;
+  mem.called[mem.ncalled] = best; mem.chiplet[mem.ncalled] = target; mem.ncalled++;
+  pthread_cond_signal(&idle_cv[best]);
+  return 1;
+}
+static int64_t mem_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; }
+static void start_threads(void);
+void pa_x_long_copy(void *dst, const void *src, size_t n) {   /* n bytes; the ranges do not overlap */
+  int expect = 0;
+  if (n < mem_long || nworkers == 1 || !atomic_compare_exchange_strong(&mem_busy, &expect, 1)) { memcpy(dst, src, n); return; }
+  int64_t nslabs = (int64_t)((n + mem_slab - 1) / mem_slab);
+  lock();
+  if (!threads_started) start_threads();   /* (16 workers start in under a millisecond, 128 in three: a long copy or two earn that back) */
+  mem.dst = (char *)dst; mem.src = (const char *)src; mem.n = n; mem.slab = mem_slab; mem.past_cache = n >= mem_past_cache;
+  atomic_store(&mem.next, 0); atomic_store(&mem.done, 0); atomic_store(&mem.limit, 0);
+  atomic_store(&mem.allowed, 1); atomic_store(&mem.keep, PA_MEM_MAX + 1); atomic_store(&mem.joined, 0); atomic_store(&mem.left, 0);
+  if (nchiplets < 0) find_chiplets();
+  if (nchiplets > 0 && pthread_getaffinity_np(pthread_self(), sizeof free_cpus, &free_cpus) != 0) nchiplets = 0;   /* (no binding without knowing what to return to) */
+  mem.ncalled = 1; mem.called[0] = pa_worker; mem.chiplet[0] = chiplet_here(); bind(pa_worker, mem.chiplet[0]);
+  int fixed = mem_fixed > 0;
+  int settled = fixed ? (mem_fixed < nworkers ? mem_fixed : nworkers) : mem_workers;   /* the participants this copy holds */
+  unlock();
+  int trying = 0, tried_up = 0, tried_down = 0, waited = 0, rounds = 0, first = settled;
+  double base = 0; int64_t limit = 0, started = mem_verbose ? mem_now() : 0;
+  while (limit < nslabs) {
+    int want = settled + (!fixed && !tried_up);   /* participants to have called: those it holds, and one more for the step up */
+    if (mem.ncalled < want && nslabs - limit > mem.ncalled) {   /* some are missing (busy, or the workers are only starting): called when idle */
+      lock(); while (mem.ncalled < want && nslabs - limit > mem.ncalled && mem_call()) ; unlock();
+    }
+    int have = 1 + atomic_load(&mem.joined);
+    int parts = settled + trying; if (parts > have) parts = have;
+    int64_t lim = limit + parts;
+    int rest = !fixed && tried_up && (tried_down || settled == 1);   /* nothing left to try: the rest without rounds */
+    if (rest || lim > nslabs) lim = nslabs;
+    atomic_store(&mem.allowed, rest ? settled : parts);   /* (the rest: a helper that comes late still takes part) */
+    int64_t t0 = mem_now();
+    atomic_store(&mem.limit, lim);
+    while (mem_take()) ;
+    for (int spins = 0; atomic_load(&mem.done) < lim; ) mem_relax(&spins);
+    int64_t t1 = mem_now(); rounds++;
+    if (!fixed && !rest && lim - limit == parts && t1 > t0) {   /* a whole round: the bytes a nanosecond at this number of participants */
+      double rate = (double)((size_t)parts * mem_slab) / (double)(t1 - t0);
+      if (trying == 0) {
+        if (parts == settled) {
+          base = rate;
+          if (!tried_up && settled < nworkers && settled < PA_MEM_MAX) { trying = 1; waited = 0; }
+          else { tried_up = 1; if (!tried_down && settled > 1) trying = -1; }
+        }
+      } else if (trying > 0) {
+        if (parts == settled + 1) {
+          if (rate > base * 1.0625) {   /* it pays: kept, and one more is called */
+            settled++; base = rate; tried_down = 1; waited = 0;
+            if (settled == PA_MEM_MAX || settled == nworkers) { trying = 0; tried_up = 1; }
+          } else { trying = 0; tried_up = 1; atomic_store(&mem.keep, settled); }
+        } else if (parts == settled) {   /* the helper for the step has not come yet: not waited for beyond a few rounds */
+          base = rate;
+          if (++waited == 4) { trying = 0; tried_up = 1; atomic_store(&mem.keep, settled); }
+        }
+      } else if (parts == settled - 1) {
+        if (rate >= base * 0.97) { settled--; base = rate; atomic_store(&mem.keep, settled); if (settled == 1) { trying = 0; tried_down = 1; } }
+        else { trying = 0; tried_down = 1; }
+      }
+    }
+    limit = lim;
+  }
+  atomic_store(&mem.keep, 0);
+  lock();
+  for (int j = 1; j < mem.ncalled; j++) mem_called[mem.called[j]] = 0;   /* a called worker that has not come stays away */
+  int joined = atomic_load(&mem.joined);
+  if (!fixed) mem_workers = settled;
+  unlock();
+  for (int spins = 0; atomic_load(&mem.left) < joined; ) mem_relax(&spins);
+  for (int j = 0; j < mem.ncalled; j++) release(mem.called[j]);
+  if (mem_verbose) {
+    char line[256]; line[0] = 0; int64_t ns = mem_now() - started;
+    pa_append_cstr(line, sizeof line, "pa68: long copy: "); pa_append_int(line, sizeof line, (int64_t)(n >> 10)); pa_append_cstr(line, sizeof line, " KiB, ");
+    pa_append_int(line, sizeof line, rounds); pa_append_cstr(line, sizeof line, " rounds, participants "); pa_append_int(line, sizeof line, first);
+    pa_append_cstr(line, sizeof line, " to "); pa_append_int(line, sizeof line, settled); pa_append_cstr(line, sizeof line, " (");
+    pa_append_int(line, sizeof line, joined); pa_append_cstr(line, sizeof line, " helpers came), ");
+    pa_append_int(line, sizeof line, ns > 0 ? (int64_t)((double)n * 1000.0 / (double)ns) : 0); pa_append_cstr(line, sizeof line, " MB/s\n");
+    pa68_sys_write(2, (const uint8_t *)line, strlen(line));
+  }
+  atomic_store(&mem_busy, 0);
+}
+
 /* ---- the queue ---- */
 static void *worker_main(void *arg);
 static void start_threads(void) {   /* under mu, once */
   pa68_gc_multi();
+  threads = (pthread_t *)calloc((size_t)nworkers, sizeof *threads); threads[0] = pthread_self();
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)256 << 20);
-  for (int w = 1; w < nworkers; w++) { pthread_t th; if (pthread_create(&th, &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(th); active++; } }
+  for (int w = 1; w < nworkers; w++) if (pthread_create(&threads[w], &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(threads[w]); active++; }
   pthread_attr_destroy(&attr);
   threads_started = 1;
+}
+/* under mu: up to n idle workers are woken, one a task, the lowest numbers first (few tasks keep to few threads); the
+   waker takes a worker off the idle ones, so that the next task wakes another */
+static void wake_idle(int64_t n) {
+  for (int w = 1; w < nworkers && n > 0 && nidle > 0; w++) if (idle[w]) { idle[w] = 0; nidle--; pthread_cond_signal(&idle_cv[w]); n--; }
 }
 static void enqueue_list(pa_task *first, pa_task *last, int64_t n) {   /* a chain of n tasks, linked by next */
   lock();
   if (!threads_started && nworkers > 1) start_threads();
   if (qtail) qtail->next = first; else qhead = first;
   qtail = last; nqueued += n;
-  if (n == 1) pthread_cond_signal(&work_cv); else pthread_cond_broadcast(&work_cv);
+  wake_idle(n);
   unlock();
 }
 static pa_task *unlink_task(pa_task *prev, pa_task *t) {   /* under mu: t, after prev (NULL: the head), leaves the queue */
@@ -289,7 +540,14 @@ static void *worker_main(void *arg) {
   pa_env_counter = 0; pa_gc_frame_top = NULL; set_path("main");
   for (;;) {
     lock();
-    while (!qhead) park(&work_cv);
+    while (!qhead && !mem_called[pa_worker]) { if (!idle[pa_worker]) { idle[pa_worker] = 1; nidle++; } park(&idle_cv[pa_worker]); }
+    if (idle[pa_worker]) { idle[pa_worker] = 0; nidle--; }
+    if (mem_called[pa_worker]) {   /* a long copy first: it is short */
+      mem_called[pa_worker] = 0; int rank = atomic_fetch_add(&mem.joined, 1) + 1;
+      unlock();
+      mem_help(rank);
+      continue;
+    }
     pa_task *t = pop(); nrunning++;
     unlock();
     run_popped(t);

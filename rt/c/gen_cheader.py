@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Turns rt/c/pa68rt.h into the PA/68 module src/backend/cheader.a68, a row of lines the C backend
-copies into every emitted file. Run after editing the header; the output is committed."""
+copies into every emitted file. Run after editing the header; the output is committed. With a path as argument
+the text goes there instead (make check-generated compares it with the committed one)."""
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
-src = os.path.join(here, "pa68rt.h"); dst = os.path.join(here, "..", "..", "src", "backend", "cheader.a68")
+src = os.path.join(here, "pa68rt.h"); dst = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "src", "backend", "cheader.a68")
 lines = open(src).read().split("\n")
 if lines and lines[-1] == "": lines.pop()
 def den(l):

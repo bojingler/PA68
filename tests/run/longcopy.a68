@@ -1,0 +1,58 @@
+COMMENT Long rows copied and assigned (X13). A copy of many bytes is done by several workers at once; the outcome is
+  that of the assignation element by element (RR 5.2.1.2.b) whatever their number: a row value from a name, a name with
+  storage, ranges that overlap, a flexible name, two dimensions with and without gaps, characters and structures. The
+  worker tests run it with the lengths that count as long forced low. COMMENT
+BEGIN
+  MODE Point = STRUCT (INT x, REAL y);
+  INT n = 20000;
+  PROC check = ([] INT v) INT: BEGIN INT s := 0; FOR i FROM LWB v TO UPB v DO s := (s * 31 + v[i]) MOD 1000000007 OD; s END;
+  PROC show = (STRING what, INT s) VOID: print ((what, " ", whole (s, 0), new_line));
+
+  [1 : n] INT a; FOR i TO n DO a[i] := i * i MOD 9973 OD;
+
+  { a row value from a name; an assignation to a name with storage }
+  [] INT b = a; show ("copy", check (b));
+  [1 : n] INT c; c := a; show ("assign", check (c));
+  a[1] := -1; show ("apart", check (b) - check (c));
+
+  { ranges that overlap: as if through a copy in between }
+  c[2 : n] := c[1 : n - 1]; show ("up", check (c));
+  c[1 : n - 1] := c[2 : n]; show ("down", check (c));
+  c[1 : n OVER 2] := c[n OVER 2 + 1 : n]; show ("halves", check (c));
+
+  { a flexible name takes the bounds of the row }
+  FLEX [1 : 0] INT f; f := b; show ("flex", check (f) + UPB f);
+  f := b[n OVER 4 : 3 * n OVER 4]; show ("trim", check (f) + UPB f);
+
+  { a shorter row, filled element by element }
+  [1 : n OVER 2] INT h; FOR i TO n OVER 2 DO h[i] := b[2 * i] OD;
+  [1 : n OVER 2] INT g; g := h; show ("dense", check (g));
+
+  { two dimensions: whole, by rows (no gaps), by columns (gaps) }
+  [1 : 120, 1 : 100] INT m; FOR i TO 120 DO FOR j TO 100 DO m[i, j] := i * 1000 + j OD OD;
+  [1 : 120, 1 : 100] INT k; k := m;
+  PROC check_two = ([, ] INT v) INT:
+    BEGIN INT s := 0; FOR i FROM 1 LWB v TO 1 UPB v DO FOR j FROM 2 LWB v TO 2 UPB v DO s := (s * 31 + v[i, j]) MOD 1000000007 OD OD; s END;
+  show ("whole", check_two (k));
+  k[1 : 60, ] := m[61 : 120, ]; show ("rows", check_two (k));
+  k[, 1 : 50] := m[, 51 : 100]; show ("columns", check_two (k));
+  k[2 : 120, ] := k[1 : 119, ]; show ("shifted", check_two (k));
+
+  { characters }
+  STRING s := n * "pa"; [1 : 2 * n] CHAR t; t := s;
+  INT letters := 0; FOR i TO UPB t DO IF t[i] = "a" THEN letters +:= 1 FI OD;
+  show ("chars", letters + UPB s);
+  s := s + "!"; show ("longer", UPB s + ABS s[UPB s]);
+
+  { structures without rows inside }
+  [1 : n] Point p; FOR i TO n DO p[i] := (i, i / 2) OD;
+  [1 : n] Point q; q := p;
+  INT xs := 0; REAL ys := 0; FOR i TO n DO xs +:= x OF q[i]; ys +:= y OF q[i] OD;
+  show ("points", xs + ENTIER ys);
+
+  { real numbers through a routine: the parameter is a copy }
+  PROC last = ([] REAL v) REAL: v[UPB v];
+  [1 : n] REAL r; FOR i TO n DO r[i] := i / 4 OD;
+  [] REAL r_copy = r; r[n] := 0;
+  print ((fixed (last (r_copy), 0, 2), " ", fixed (last (r), 0, 2), new_line))
+END
