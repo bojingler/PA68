@@ -12,17 +12,31 @@ hidden fields of `FORMAT`, and `transput error` (the Report's `undefined`).
 ## Books, channels, files (RR 10.3.1)
 
 A `FILE` is an opaque value holding one `INT`, a handle into the prelude's file table
-(`PA68FILE`); a `CHANNEL` is a channel number (1 stand in, 2 stand out, 3 stand back, 4
-associated string). A book is the Report's: lines of characters with a current position
-`cpos` (page, line, char), a logical end `lpos`, moods, possibilities, the `term` string and
-the seven event routines. Three kinds exist:
+(`Pa68File`); a `CHANNEL` is a channel number (1 stand in, 2 stand out, 3 stand back, 4
+associated string). A book is the Report's: pages of lines of characters, with a current
+position and a logical end, moods, possibilities, the `term` string and the seven event
+routines. The record keeps the positions under the Report's names: `cpos` (RR 10.3.1.3.a) and
+`lpos` (RR 10.3.1.1.a) are values of `Pa68Pos`, the Report's `STRUCT (INT p, l, c)`, and are
+compared with its operator `BEYOND` (RR 10.3.1.1.d), page first: the logical file has ended when
+`lpos` is not beyond `cpos`, writing moves `lpos` when `cpos` gets beyond it, and `set` refuses
+a position beyond `lpos`. Three kinds exist:
 
 * output streams (stand out, `establish`/`open` for writing): characters are written
   through the descriptor as they are put; positions are counted;
 * input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
   position advances, so standard input works interactively;
 * memory books (`create`, `associate`, and stand back, the Report's scratch book): random
-  access over an array of lines; an associated string is written back when the file is closed.
+  access over the lines of the text in page order, with the index of each page's first line;
+  an associated string is written back when the file is closed.
+
+A memory book keeps its pages. `newpage` while writing on the last page completes it and begins
+the next behind it (RR 10.3.1.6.d); on a page inside the text it moves to the page that follows;
+while reading on the last page it moves to the logical end. The end of a page inside the text
+is the page-end event, whose default action is `newpage`. In an associated string a form feed
+ends a page and a newline a line: the lines of a completed page each end in a newline and the
+page in a form feed, which is the text an output stream writes for the same calls
+(`tests/transput/pages.a68`). Until 2026-11-10 a memory book had one page, and writing after
+`newpage` began again at its first line.
 
 The Report's distinction between a line's content and its room matters for memory books:
 reading stops at the content, writing may fill the room (`maxc`). `check pos` performs the

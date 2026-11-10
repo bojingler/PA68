@@ -43,7 +43,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | ST4a | the `DRIVER` module: what the twelve command-line tools shared by copy, options as tables | landed d9d59bd |
 | ST4b | the prelude's real formats as values, one routine for edited pictures, 105 `COMMENT` headers | landed 2dbf18a |
 | ST4c | names that take one value take it in one chained assignation; `make check-prelude` in the full check | landed 7e7608f |
-| ST5a | the file record's positions under the Report's names: `cpos` and `lpos` (RR 10.3.1.3, 10.3.1.1), compared with `BEYOND` | next (decided 2026-11-10) |
+| ST5a | the file record's positions under the Report's names: `cpos` and `lpos` (RR 10.3.1.3, 10.3.1.1), compared with `BEYOND`; a book in memory keeps its pages (writing after `newpage` overwrote the first page) | validating on a worktree |
 | ST5d | the picture editor's result as a union | planned (decided 2026-11-10) |
 | ST5c | the coercer's tentative mode as a union: a forgotten case becomes a compile-time error | planned (decided 2026-11-10) |
 

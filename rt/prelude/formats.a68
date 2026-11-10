@@ -783,7 +783,7 @@
   # a choice pattern on input (RR 10.3.5.2.a): the literals are searched for in turn #
   PROC pa68_get_choice = (REF FILE f, REF Pa68File r, REF Pa68Picture p, SIMPLIN y, REF BOOL incomp) VOID:
     BEGIN pa68_get_insertion (f, p, pat_first OF p, pat_n OF p);
-          INT c = c OF r; INT k := 0; BOOL found := FALSE;
+          INT c = c OF cpos OF r; INT k := 0; BOOL found := FALSE;
           WHILE k < nlits OF p AND NOT found DO
             k +:= 1; STRING lit = (lits OF p)[k]; BOOL same := TRUE;
             FOR jj TO UPB lit WHILE same := same AND NOT pa68_line_ended (r) AND NOT pa68_logical_file_ended (r) DO

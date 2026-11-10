@@ -37,9 +37,16 @@
 
   # ---- the file table (RR 10.3.1.3) ---- #
   INT pa68_stream_out = 1, pa68_stream_in = 2, pa68_memory = 3;
+  MODE Pa68Pos = STRUCT (INT p, INT l, INT c);   # RR 10.3.1.1.c: page, line and character #
+  PRIO BEYOND = 5;
+  OP BEYOND = (Pa68Pos a, b) BOOL:   # RR 10.3.1.1.d #
+    (p OF a < p OF b | FALSE |: p OF a > p OF b | TRUE |: l OF a < l OF b | FALSE |: l OF a > l OF b | TRUE | c OF a > c OF b);
+  COMMENT The record of a file holds what RR 10.3.1.3.a keeps in the file and RR 10.3.1.1.a in its book, under the
+    Report's names: cpos is the current position, lpos the logical end of the book.  The text of the book is its lines
+    in page order; page_first holds the index of the first line of each page (a stream has one page) COMMENT
   MODE Pa68File = STRUCT (BOOL opened, INT chan, STRING idf, INT kind, INT fd, REF STRING assoc,
-                          FLEX [1 : 0] STRING lines, INT nlines, BOOL ended,
-                          INT p, INT l, INT c, INT lp, INT ll, INT lc, INT maxl, INT maxc,
+                          FLEX [1 : 0] STRING lines, INT nlines, FLEX [1 : 0] INT page_first, INT npages, BOOL ended,
+                          Pa68Pos cpos, Pa68Pos lpos, INT maxl, INT maxc,
                           BOOL read_mood, BOOL write_mood, BOOL char_mood, BOOL bin_mood,
                           BOOL get_possible, BOOL put_possible, BOOL bin_possible, BOOL set_possible,
                           BOOL reset_possible, BOOL reidf_possible, BOOL compressible,
@@ -58,7 +65,7 @@
             REF [] Pa68File bigger = HEAP [1 : 2 * pa68_nfiles] Pa68File; FOR i TO pa68_nfiles DO bigger[i] := pa68_files[i] OD; pa68_files := bigger
           FI;
           pa68_files[pa68_nfiles +:= 1] :=
-            (TRUE, chan, idf, kind, fd, assoc, (), 0, kind /= pa68_stream_in, 1, 1, 1, 1, 1, 1, max_int, max_int,
+            (TRUE, chan, idf, kind, fd, assoc, (), 0, 1, 1, kind /= pa68_stream_in, (1, 1, 1), (1, 1, 1), max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put, "",
              pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, (), 0, 0, pa68_new_picture, FALSE, 0);
           pa68_nfiles
@@ -111,11 +118,49 @@
     END;
   PROC pa68_join_lines = ([] STRING lines) STRING:
     BEGIN STRING s := ""; FOR i FROM LWB lines TO UPB lines DO s +:= (i > LWB lines | REPR 10 | "") + lines[i] OD; s END;
+  # the text grows by lines and by pages: a page begins behind the lines so far #
+  PROC pa68_add_line = (REF Pa68File r, STRING line) VOID:
+    BEGIN IF nlines OF r = UPB lines OF r THEN
+            [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger
+          FI;
+          (lines OF r)[nlines OF r +:= 1] := line
+    END;
+  PROC pa68_add_page = (REF Pa68File r) VOID:
+    BEGIN IF npages OF r = UPB page_first OF r THEN
+            [1 : 2 * npages OF r + 4] INT bigger; bigger[1 : npages OF r] := (page_first OF r)[1 : npages OF r]; page_first OF r := bigger
+          FI;
+          (page_first OF r)[npages OF r +:= 1] := nlines OF r + 1
+    END;
+  # where a position's line stands in the text, and the last line of a page #
+  PROC pa68_line_index = (REF Pa68File r, Pa68Pos at) INT: (page_first OF r)[p OF at] + l OF at - 1;
+  PROC pa68_page_last = (REF Pa68File r, INT p) INT: (p < npages OF r | (page_first OF r)[p + 1] - 1 | nlines OF r);
+  # a memory book from a text: pages end at form feeds, their lines are split at newlines #
+  PROC pa68_take_text = (REF Pa68File r, STRING s) VOID:
+    BEGIN INT start := LWB s;
+          nlines OF r := npages OF r := 0;
+          FOR i FROM LWB s TO UPB s + 1 DO
+            IF (i > UPB s | TRUE | s[i] = REPR 12) THEN
+              [] STRING page = pa68_split_lines (s[start : i - 1]);
+              pa68_add_page (r);
+              FOR k FROM LWB page TO UPB page DO pa68_add_line (r, page[k]) OD;
+              start := i + 1
+            FI
+          OD
+    END;
+  # the text of a memory book: the lines of a completed page each end in a newline and the page in a form feed, as a stream writes them #
+  PROC pa68_text_of = (REF Pa68File r) STRING:
+    BEGIN STRING s := "";
+          FOR p TO npages OF r - 1 DO
+            FOR i FROM (page_first OF r)[p] TO pa68_page_last (r, p) DO s +:= (lines OF r)[i] + REPR 10 OD;
+            s +:= REPR 12
+          OD;
+          s + pa68_join_lines ((lines OF r)[(page_first OF r)[npages OF r] : nlines OF r])
+    END;
   PROC pa68_link = (REF FILE f, INT h) VOID:
     BEGIN REF Pa68File r = pa68_files[h];
-          IF kind OF r = pa68_memory THEN
-            INT n = UPB lines OF r; nlines OF r := n;
-            lp OF r := 1; ll OF r := (n > 0 | n | 1); lc OF r := (n > 0 | UPB (lines OF r)[n] + 1 | 1)
+          IF kind OF r = pa68_memory THEN   # the logical end stands behind the last character of the text #
+            INT n = nlines OF r; INT last = n - (page_first OF r)[npages OF r] + 1;
+            lpos OF r := (npages OF r, (last > 0 | last | 1), (last > 0 | UPB (lines OF r)[n] + 1 | 1))
           FI;
           pa68_set_file_handle (f, h)
     END;
@@ -151,14 +196,14 @@
     ESAC;
   PUB PROC associate = (REF FILE f, REF STRING s) VOID:
     BEGIN INT h = pa68_new_file (4, "", pa68_memory, -1, pa68_primal_name (s), TRUE, TRUE, TRUE);
-          lines OF pa68_files[h] := pa68_split_lines (s); pa68_link (f, h)
+          pa68_take_text (pa68_files[h], s); pa68_link (f, h)
     END;
   PROC pa68_unlink = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           CASE kind OF r IN
             (fd OF r > 2 | VOID (pa68_fclose (fd OF r))),
             (fd OF r > 2 | VOID (pa68_fclose (fd OF r))),
-            IF assoc OF r ISNT REF STRING (NIL) THEN REF STRING target = assoc OF r; target := pa68_join_lines ((lines OF r)[1 : nlines OF r]) FI
+            IF assoc OF r ISNT REF STRING (NIL) THEN REF STRING target = assoc OF r; target := pa68_text_of (r) FI
           ESAC;
           IF fd OF r > 2 OR kind OF r = pa68_memory THEN opened OF r := FALSE FI;
           pa68_set_file_handle (f, 0)
@@ -168,41 +213,38 @@
            scratch = (REF FILE f) VOID: pa68_unlink (f);
 
   # ---- position enquiries and layout (RR 10.3.1.5, 10.3.1.6) ---- #
-  PUB PROC char_number = (REF FILE f) INT: c OF pa68_rec (f),
-           line_number = (REF FILE f) INT: l OF pa68_rec (f),
-           page_number = (REF FILE f) INT: p OF pa68_rec (f);
+  PUB PROC char_number = (REF FILE f) INT: c OF cpos OF pa68_rec (f),
+           line_number = (REF FILE f) INT: l OF cpos OF pa68_rec (f),
+           page_number = (REF FILE f) INT: p OF cpos OF pa68_rec (f);
   # input streams fetch their lines as the position advances; TRUE when line l exists #
   PROC pa68_have_line = (REF Pa68File r, INT l) BOOL:
     BEGIN WHILE nlines OF r < l AND NOT ended OF r DO
             STRING got = pa68_fgets (fd OF r, 0);
             IF UPB got = 0 THEN ended OF r := TRUE
-            ELSE STRING line = (got[UPB got] = REPR 10 | got[1 : UPB got - 1] | got);
-                 IF nlines OF r = UPB lines OF r THEN
-                   [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger
-                 FI;
-                 (lines OF r)[nlines OF r +:= 1] := line; ll OF r := nlines OF r + 1; lc OF r := 1
+            ELSE pa68_add_line (r, (got[UPB got] = REPR 10 | got[1 : UPB got - 1] | got)); lpos OF r := (1, nlines OF r + 1, 1)
             FI
           OD;
           l <= nlines OF r
     END;
-  # the characters of line l (what reading may consume) and the room of a line (what writing may fill) #
-  PROC pa68_line_length = (REF Pa68File r, INT l) INT:
+  # the characters of the line at a position (what reading may consume) and the room of that line (what writing may fill) #
+  PROC pa68_line_length = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN
       0,
-      (pa68_have_line (r, l) | UPB (lines OF r)[l] | 0),
-      (l <= nlines OF r | UPB (lines OF r)[l] | 0)
+      (pa68_have_line (r, l OF at) | UPB (lines OF r)[l OF at] | 0),
+      (INT i = pa68_line_index (r, at); (i <= pa68_page_last (r, p OF at) | UPB (lines OF r)[i] | 0))
     ESAC;
-  PROC pa68_line_room = (REF Pa68File r, INT l) INT: CASE kind OF r IN maxc OF r, pa68_line_length (r, l), maxc OF r ESAC;
+  PROC pa68_line_room = (REF Pa68File r, Pa68Pos at) INT: CASE kind OF r IN maxc OF r, pa68_line_length (r, at), maxc OF r ESAC;
   PROC pa68_line_ended = (REF Pa68File r) BOOL:
-    c OF r > (read_mood OF r | pa68_line_length (r, l OF r) | pa68_line_room (r, l OF r));
+    c OF cpos OF r > (read_mood OF r | pa68_line_length (r, cpos OF r) | pa68_line_room (r, cpos OF r));
+  # a page inside the text of a memory book ends behind its last line; the last page ends where the book does #
   PROC pa68_page_ended = (REF Pa68File r) BOOL:
-    CASE kind OF r IN l OF r > maxl OF r, NOT pa68_have_line (r, l OF r), FALSE ESAC;
-  PROC pa68_logical_file_ended = (REF Pa68File r) BOOL:
     CASE kind OF r IN
-      FALSE,
-      NOT pa68_have_line (r, l OF r),
-      l OF r > ll OF r OR (l OF r = ll OF r AND c OF r >= lc OF r)
+      l OF cpos OF r > maxl OF r,
+      NOT pa68_have_line (r, l OF cpos OF r),
+      (p OF cpos OF r < npages OF r | pa68_line_index (r, cpos OF r) > pa68_page_last (r, p OF cpos OF r) | FALSE)
     ESAC;
+  PROC pa68_logical_file_ended = (REF Pa68File r) BOOL:   # RR 10.3.1.5.i for a book in memory #
+    CASE kind OF r IN FALSE, NOT pa68_have_line (r, l OF cpos OF r), NOT (lpos OF r BEYOND cpos OF r) ESAC;
   # the moods #
   PROC pa68_set_write_mood = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
@@ -222,17 +264,18 @@
   # writing through: a stream gets its characters at once, a memory book stores them in its lines #
   PROC pa68_emit = (REF Pa68File r, STRING s) VOID: VOID (pa68_fputs (fd OF r, s));
   PROC pa68_store_char = (REF Pa68File r, CHAR k) VOID:
-    BEGIN INT l = l OF r; INT c = c OF r;
-          WHILE nlines OF r < l DO
-            IF nlines OF r = UPB lines OF r THEN
-              [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger
-            FI;
-            (lines OF r)[nlines OF r +:= 1] := ""
-          OD;
-          STRING line = (lines OF r)[l];
-          IF c <= UPB line THEN (lines OF r)[l][c] := k
-          ELSE STRING padded := line; WHILE UPB padded < c - 1 DO padded +:= " " OD; (lines OF r)[l] := padded + k
+    BEGIN INT i = pa68_line_index (r, cpos OF r); INT c = c OF cpos OF r;
+          WHILE nlines OF r < i DO pa68_add_line (r, "") OD;
+          STRING line = (lines OF r)[i];
+          IF c <= UPB line THEN (lines OF r)[i][c] := k
+          ELSE STRING padded := line; WHILE UPB padded < c - 1 DO padded +:= " " OD; (lines OF r)[i] := padded + k
           FI
+    END;
+  # the page the logical end is in is complete: its lines stand in the text (the line of the logical end when it holds a character), the next page begins behind them #
+  PROC pa68_end_page = (REF Pa68File r) VOID:
+    BEGIN INT last = pa68_line_index (r, lpos OF r) - (c OF lpos OF r = 1 | 1 | 0);
+          WHILE nlines OF r < last DO pa68_add_line (r, "") OD;
+          pa68_add_page (r)
     END;
   # the current position must be good before a character is transput (RR 10.3.1.6.dd) #
   PROC pa68_get_good_line = (REF FILE f, BOOL reading) BOOL:
@@ -265,63 +308,57 @@
           IF NOT reading THEN
             CASE kind OF r IN pa68_emit (r, " "), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")) ESAC
           FI;
-          c OF r +:= 1;
-          IF NOT reading THEN IF l OF r > ll OF r OR (l OF r = ll OF r AND c OF r > lc OF r) THEN ll OF r := l OF r; lc OF r := c OF r FI FI
+          c OF cpos OF r +:= 1;
+          IF NOT reading THEN (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r) FI
     END;
   PUB PROC backspace = (REF FILE f) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f); IF c OF r > 1 THEN c OF r -:= 1 ELSE pa68_undefined ("backspace at the start of a line") FI END;
-  PUB PROC newline = (REF FILE f) VOID:
+    BEGIN REF Pa68File r = pa68_rec (f);
+          IF c OF cpos OF r > 1 THEN c OF cpos OF r -:= 1 ELSE pa68_undefined ("backspace at the start of a line") FI
+    END;
+  PUB PROC newline = (REF FILE f) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
           IF NOT pa68_get_good_page (f, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
+          Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
-            CASE kind OF r IN
-              pa68_emit (r, REPR 10),
-              SKIP,
-              IF l OF r >= ll OF r THEN   # the logical end moves: this line is complete #
-                IF l OF r = ll OF r THEN lc OF r := c OF r FI; ll OF r := l OF r + 1; lc OF r := 1
-              FI
-            ESAC
+            (kind OF r = pa68_stream_out | pa68_emit (r, REPR 10));
+            (next BEYOND lpos OF r | lpos OF r := next)
           FI;
-          l OF r +:= 1; c OF r := 1
+          cpos OF r := next
     END;
-  PUB PROC newpage = (REF FILE f) VOID:
+  PUB PROC newpage = (REF FILE f) VOID:   # RR 10.3.1.6.d #
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
           IF NOT pa68_get_good_file (f, reading) THEN pa68_undefined ("newpage beyond the end of the file") FI;
-          IF NOT reading THEN
-            CASE kind OF r IN
-              pa68_emit (r, (c OF r > 1 | REPR 10 | "") + REPR 12),
-              SKIP,
-              BEGIN l OF r := ll OF r; c OF r := lc OF r; ll OF r +:= 1; lc OF r := 1 END
-            ESAC;
-            p OF r +:= 1; l OF r := c OF r := 1
-          ELSE # reading: the one page of a book ends at its logical end #
-            l OF r := ll OF r; c OF r := lc OF r
+          Pa68Pos next = (p OF cpos OF r + 1, 1, 1);
+          IF p OF cpos OF r < p OF lpos OF r THEN cpos OF r := next   # a page inside the text: the next one stands behind it #
+          ELIF reading THEN cpos OF r := lpos OF r   # the last page ends at the logical end #
+          ELSE CASE kind OF r IN pa68_emit (r, (c OF cpos OF r > 1 | REPR 10 | "") + REPR 12), SKIP, pa68_end_page (r) ESAC;
+               cpos OF r := lpos OF r := next
           FI
     END;
-  PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
+  PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:   # RR 10.3.1.6.i: no position beyond the logical end #
+    BEGIN REF Pa68File r = pa68_rec (f); Pa68Pos to = (p, l, c);
           IF NOT set_possible OF r THEN pa68_undefined ("the file cannot be set")
-          ELIF l < 1 OR c < 1 OR l > ll OF r OR (l = ll OF r AND c > lc OF r) THEN
+          ELIF p < 1 OR l < 1 OR c < 1 OR to BEYOND lpos OF r THEN
             IF NOT (on_lfe OF r) (f) THEN pa68_undefined ("set beyond the logical end of the file") FI
-          ELSE p OF r := 1; l OF r := l; c OF r := c
+          ELSE cpos OF r := to
           FI
     END;
   PUB PROC reset = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           IF NOT reset_possible OF r THEN pa68_undefined ("the file cannot be reset")
-          ELSE read_mood OF r := write_mood OF r := FALSE; p OF r := l OF r := c OF r := 1 FI
+          ELSE read_mood OF r := write_mood OF r := FALSE; cpos OF r := (1, 1, 1) FI
     END;
   PUB PROC set_char_number = (REF FILE f, INT c) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); INT guard := 0;
-          WHILE c OF r /= c AND guard < 1000000 DO guard +:= 1; IF c > c OF r THEN space (f) ELSE backspace (f) FI OD
+          WHILE c OF cpos OF r /= c AND guard < 1000000 DO guard +:= 1; IF c > c OF cpos OF r THEN space (f) ELSE backspace (f) FI OD
     END;
 
   # ---- formatless output (RR 10.3.3.1) ---- #
   PROC pa68_put_char = (REF FILE f, CHAR k) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           CASE kind OF r IN pa68_emit (r, k), SKIP, pa68_store_char (r, k) ESAC;
-          c OF r +:= 1;
-          IF l OF r > ll OF r OR (l OF r = ll OF r AND c OF r > lc OF r) THEN ll OF r := l OF r; lc OF r := c OF r FI
+          c OF cpos OF r +:= 1;
+          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   PROC pa68_next_pos = (REF FILE f) VOID:
     IF NOT pa68_get_good_line (f, pa68_reading (f)) THEN pa68_undefined ("no good position for transput") FI;
@@ -340,12 +377,12 @@
   PROC pa68_put_item = (REF FILE f, STRING s) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); INT n = UPB s; INT guard := 0;
           WHILE pa68_next_pos (f);
-                c OF r + (c OF r = 1 | n | n + 1) - 1 > pa68_line_room (r, l OF r) AND guard < 100 DO
+                c OF cpos OF r + (c OF cpos OF r = 1 | n | n + 1) - 1 > pa68_line_room (r, cpos OF r) AND guard < 100 DO
             guard +:= 1;
             IF NOT (on_line OF r) (f) THEN newline (f) FI;
             pa68_set_write_mood (f)
           OD;
-          IF c OF r /= 1 THEN pa68_put_char (f, " ") FI;
+          IF c OF cpos OF r /= 1 THEN pa68_put_char (f, " ") FI;
           FOR k TO n DO pa68_put_char (f, s[k]) OD
     END;
   # a real of any size in the Report's form for print (RR 10.3.3.1.a): the widths of its own size #
@@ -394,7 +431,7 @@
   PROC pa68_get_char = (REF FILE f, REF CHAR k) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           IF pa68_line_ended (r) OR pa68_logical_file_ended (r) THEN pa68_undefined ("reading beyond the end of the line")
-          ELSE k := (lines OF r)[l OF r][c OF r]; c OF r +:= 1
+          ELSE k := (lines OF r)[pa68_line_index (r, cpos OF r)][c OF cpos OF r]; c OF cpos OF r +:= 1
           FI
     END;
   PUB PROC get = (REF FILE f, [] SIMPLIN x) VOID:

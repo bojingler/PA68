@@ -1,0 +1,85 @@
+COMMENT Positions and pages (RR 10.3.1.1, 10.3.1.5, 10.3.1.6): a book in memory keeps its pages, the current position and
+  the logical end are compared page first, and the end of a page inside the text is an event whose default is the next page. COMMENT
+BEGIN
+  PROC where = (REF FILE f) STRING: whole (page_number (f), 0) + "." + whole (line_number (f), 0) + "." + whole (char_number (f), 0);
+  PROC visible = (STRING s) STRING:   { a newline as a stroke, a form feed as a caret }
+    BEGIN STRING t := ""; FOR i FROM LWB s TO UPB s DO t +:= (s[i] = REPR 10 | "/" |: s[i] = REPR 12 | "^" | s[i]) OD; t END;
+  { two pages written to an associated string: the second page leaves the first alone }
+  STRING s := "";
+  FILE f;
+  associate (f, s);
+  put (f, ("first", new_line, "second"));
+  print ((where (f), " "));
+  new_page (f);
+  print ((where (f), " "));
+  put (f, ("third", new_line, "fourth"));
+  print ((where (f), new_line));
+  close (f);
+  print ((visible (s), new_line));
+  { read back: a string ends with its line and turns no page (RR 10.3.3.2); new page does }
+  FILE g;
+  associate (g, s);
+  STRING a, b, c, d;
+  get (g, (a, new_line, b, new_page, c, new_line, d));
+  print ((a, " ", b, " ", c, " ", d, " ", where (g), new_line));
+  { set takes a page; a position beyond the logical end is the logical file end event }
+  CHAR k;
+  set (g, 1, 2, 3);
+  get (g, k);
+  print ((k, " ", where (g), " "));
+  set (g, 2, 1, 1);
+  get (g, c);
+  print ((c, " ", where (g), " "));
+  BOOL beyond := FALSE;
+  on_logical_file_end (g, (REF FILE h) BOOL: beyond := TRUE);
+  set (g, 2, 2, 7);
+  print ((beyond, " "));
+  set (g, 2, 2, 8);
+  set (g, 3, 1, 1);
+  print ((beyond, " ", where (g), " "));
+  reset (g);
+  print ((where (g), new_line));
+  { a new page while reading: the next page inside the text, the logical end on the last }
+  get (g, k);
+  new_page (g);
+  print ((where (g), " "));
+  new_page (g);
+  print ((where (g), new_line));
+  close (g);
+  { rewriting the first page and turning it does not disturb the second; empty lines before a page's end stay }
+  FILE u;
+  associate (u, s);
+  put (u, "FIRST");
+  new_page (u);
+  print ((where (u), " "));
+  put (u, "THIRD");
+  close (u);
+  print ((visible (s), new_line));
+  STRING t := "";
+  FILE v;
+  associate (v, t);
+  put (v, ("a", new_line, new_line, new_page, "b", new_page, new_page, "c"));
+  print ((where (v), " "));
+  close (v);
+  print ((visible (t), new_line));
+  { numbers find the next good position: the end of a page inside the text is an event, and its default action turns the page }
+  STRING numbers := "";
+  FILE w;
+  associate (w, numbers);
+  put (w, (1, 2, new_page, 3, new_page, 4));
+  close (w);
+  FILE r;
+  associate (r, numbers);
+  INT turned := 0;
+  on_page_end (r, (REF FILE h) BOOL: BEGIN turned +:= 1; FALSE END);
+  INT i1, i2, i3, i4;
+  get (r, (i1, i2, i3, i4));
+  print ((whole (i1 + i2 + i3 + i4, 0), " ", whole (turned, 0), " ", where (r), new_line));
+  close (r);
+  { the scratch book of stand back has pages too }
+  put (stand_back, ("one", new_page, "two", new_line, "three"));
+  reset (stand_back);
+  STRING x, y, z;
+  get (stand_back, (x, new_page, y, new_line, z));
+  print ((x, " ", y, " ", z, " ", where (stand_back), new_line))
+END

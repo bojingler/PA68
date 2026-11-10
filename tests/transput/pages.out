@@ -1,0 +1,9 @@
+1.2.7 2.1.1 2.2.7
+first/second/^third/fourth
+first second third fourth 2.2.7
+c 1.2.4 third 2.1.6 F T 2.2.7 1.1.1
+2.1.1 2.2.7
+2.1.1 FIRST/second/^THIRD/fourth
+4.1.2 a//^b/^^c
+10 2 3.1.21
+one two three 2.2.6
