@@ -58,22 +58,29 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | Slice | Content | State |
 |---|---|---|
 | C2 | a variable captured by a deterministic body is a value inside it (5.3.1 rule C2, 5.3.2b): the coercion pass gives the identifier the value's mode, so a slice, a trim, a selection or a balance of it works, through nested bodies too. Until now `a[i]` and `x OF p` inside `DPAR`, `DPAR FOR` and `ASYNC` failed at run time on every engine (the specification's own example `ASYNC (sum (buf [1 : k]) / k)` among them) and `(r OF p)[i]` was rejected. A `DPAR FOR` may be the yield of a serial clause (the body of another). The program generator writes deterministic bodies | landed fae1c98 |
-| CW | the warning `W-conformity` (decided 2026-11-10): a conformity clause without an `OUT` part that names no alternative for a constituent of its union yields `SKIP` for such a value, silently until now; the warning says whether that is an undefined value or, in a void position, nothing done, and follows an `OUSE` chain over the same value. A warning never stops a tool | validating in the repository |
-| X12 | the logical path of a task in the runtime. A defect: after a body awaited a pending future, which one worker runs in place, a later failure of the body was reported under the future's path (the path is saved and restored as text now). The cost: a `DPAR FOR` chunk formatted the index of every iteration into the path; it is completed when it is read, and an iteration of `map_real` costs half (35 to 17 ns an element, a loop 5 ns) | validating in the repository |
+| CW | the warning `W-conformity` (decided 2026-11-10): a conformity clause without an `OUT` part that names no alternative for a constituent of its union yields `SKIP` for such a value, silently until now; the warning says whether that is an undefined value or, in a void position, nothing done, and follows an `OUSE` chain over the same value. A warning never stops a tool | landed 87946cc |
+| X12 | the logical path of a task in the runtime. A defect: after a body awaited a pending future, which one worker runs in place, a later failure of the body was reported under the future's path (the path is saved and restored as text now). The cost: a `DPAR FOR` chunk formatted the index of every iteration into the path; it is completed when it is read, and an iteration of `map_real` costs half (35 to 17 ns an element, a loop 5 ns) | landed 9d10ca7 |
 
 ## Next
 
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision. Measured 2026-11-10: with a body of two
   operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
-  loop, and do not catch up at 16 workers; chunked `DPAR FOR` bodies and the leaves of the
-  reduction tree come first.
+  loop, and do not catch up at 16 workers. X12 halved the map; a chunk as one routine with the
+  body inlined, the leaves of the reduction tree and the cost of a call come next.
+- Worker placement (X13, in work): the runtime places its workers itself, one a chiplet first,
+  and measures in how many of them a memory-bound kernel can use on the machine it runs on; the
+  first consumers are a chunked copy and fill for long rows.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the
   Foundation Specification.
-- The Standard Library Corpus; with it every operator and standard function for the double-double
-  types of the math modules (decided 2026-11-10: all of them, not piecemeal).
+- The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
+  through an `ACCESS` declaration and never linked implicitly, with the C library as the map of
+  what to offer and not as its implementation. Its routines choose serial, parallel or concurrent
+  execution from the size and shape of their arguments; those that gain from the parallel
+  extensions come first (kernels over rows, texts and POSIX patterns, full Unicode). With it every
+  operator and standard function for the double-double types of the math modules.
 
 ## How a change lands
 
