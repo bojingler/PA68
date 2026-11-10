@@ -45,7 +45,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | ST4c | names that take one value take it in one chained assignation; `make check-prelude` in the full check | landed 7e7608f |
 | ST5a | the file record's positions under the Report's names: `cpos` and `lpos` (RR 10.3.1.3, 10.3.1.1), compared with `BEYOND`; a book in memory keeps its pages (writing after `newpage` overwrote the first page) | landed a3b36cf |
 | ST5d | the picture editor yields the edited string or nothing, a union in place of a flag and an out-parameter; its six callers are one routine | landed 0ae86c9 |
-| ST5c | the coercer's a priori mode as a union: a mode, the balance of a clause that awaits one, or the tentative mode of a hip; the reserved negative codes are gone, and a routine that works on a mode cannot be handed the other cases | validating in the repository |
+| ST5c | the coercer's a priori mode as a union: a mode, the balance of a clause that awaits one, or the tentative mode of a hip; the reserved negative codes are gone, and a routine that works on a mode cannot be handed the other cases | landed e1fa718 |
 
 ## Completing the Report's standard environment
 
