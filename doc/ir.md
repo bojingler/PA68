@@ -39,7 +39,12 @@ static link points to (the frame in which the closure was created).
 Deterministic bodies take their captured values as parameters, in the order the effects
 pass recorded them (C1 the value, C2 the name dereferenced once at initiation, which the
 creating task performs before `spawn`, `async` or `dpar for`). Inside the body the
-captured identifier is that parameter. `DPAR FOR` bodies take the control value first.
+captured identifier is that parameter, and it has the mode of the value: the coercion pass
+gives a variable captured under C2 its value's mode there (Foundation 5.3.2b), so a slice,
+a trim or a selection of it is of a value and no dereference follows; a use that needs the
+name is `E-EFF-1`. The effects pass records with every capture the mode of the value the
+body holds, and a body inside a body takes the value from the body around it.
+`DPAR FOR` bodies take the control value first.
 
 **Environs are explicit.** A serial clause with declarations (a *local* clause, RR 3.2.2.b)
 is bracketed by `enter` and `leave`; frames start an environ too. `loc` tags the new name

@@ -10,8 +10,9 @@ parameters), the choice clauses in both forms, conformity clauses, loops, nested
 prelude's whole, fixed, REPR, ABS, ENTIER, ROUND, SIGN, ODD, UPB, LWB, and BYTES values through bytes pack, their
 comparisons, ELEM and the widening to the row (never past the packed text: the oracles print a null character
 differently). Output goes through one procedure, show, declared per profile:
-  report  print and newline (Algol 68 Genie, PA/68)              pa68  report plus LONG INT, BITS and the elementary functions
-  ga68    puts (GNU Algol 68 has no Report transput), no reals (its REAL is binary32)
+  report  print and newline (Algol 68 Genie, PA/68)              pa68  report plus LONG INT, BITS, the elementary functions and
+  ga68    puts (GNU Algol 68 has no Report transput), no reals         deterministic bodies (DPAR FOR, DPAR, ASYNC) whose free
+          (its REAL is binary32)                                       variables, rows and structures are captured by value
 Usage: a68gen.py --seed N [--profile report|ga68|pa68] [--size N] > program.a68
 One statement per line and SKIP as the last unit of every serial clause, so that a reducer may drop any line."""
 import argparse, random, sys
@@ -400,7 +401,64 @@ class Gen:
         return self.expr(mode, 1)
 
     # ---- statements ----
+    # ---- deterministic bodies (profile pa68; Foundation 5.3): DPAR FOR, DPAR and ASYNC over the visible integers ----
+    def body_int(self, depth, idx):
+        """an integer expression that may stand in a deterministic body: no call of a declared routine or operator and
+        no transput. The identifiers it applies are captured, variables by value (rule C2), so rows and structures
+        are sliced and selected as values, through parentheses and trims too; a body may hold a body. idx is the
+        control identifier of the enclosing DPAR FOR, or None."""
+        def leaf():
+            if idx and self.chance(0.3): return idx
+            name = self.ident(INT)
+            return name if name and self.chance(0.7) else str(self.r.randint(0, 99))
+        if depth >= 3 or self.chance(0.2): return leaf()
+        d = depth + 1; k = self.r.randint(0, 13)
+        sub = lambda: self.body_int(d, idx)
+        rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
+        if k <= 1: return "(%s + %s)" % (sub(), sub())
+        if k == 2: return "(%s - %s)" % (sub(), sub())
+        if k == 3: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (sub(), sub())
+        if k == 4: return "(%s > %s | %s | %s)" % (sub(), sub(), sub(), sub())
+        if k == 5 and rows:
+            row = self.pick(rows); return "%s[1 + (%s MOD %d)]" % (row.name, sub(), row.mode[1])
+        if k == 6 and rows:
+            row = self.pick(rows)
+            if row.mode[1] >= 2: return "(%s[2 : %d])[1 + (%s MOD %d)]" % (row.name, row.mode[1], sub(), row.mode[1] - 1)
+            return "(%s)[1]" % row.name
+        if k == 7:
+            ss = self.visible(lambda dd: dd.mode == "PAIR" and dd.extra is None)
+            if ss: return "%s OF %s" % (self.pick(["x", "y"]), self.pick(ss).name)
+        if k == 8:
+            ms = self.visible(lambda dd: dd.mode == MATRIX)
+            if ms: return "%s[1 + (%s MOD 2), 1 + (%s MOD 3)]" % (self.pick(ms).name, sub(), sub())
+        if k == 9:
+            rp = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROWP")
+            if rp:
+                r = self.pick(rp); return "%s OF %s[1 + (%s MOD %d)]" % (self.pick(["x", "y"]), r.name, sub(), r.mode[1])
+        if k == 10 and rows: return "UPB %s" % self.pick(rows).name
+        if k == 11:
+            v = self.fresh("t"); return "BEGIN INT %s = %s; %s + %s END" % (v, sub(), v, sub())
+        if k == 12 and depth <= 1:   # a body inside the body: it captures the values this one holds
+            v, j, n = self.fresh("d"), self.fresh("i"), self.r.randint(1, 4)
+            return "BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; %s[1 + (%s MOD %d)] END" % (v, j, n, self.body_int(d, j), v, sub(), n)
+        if k == 13 and depth <= 1:
+            v = self.fresh("f"); return "BEGIN FUT INT %s = ASYNC (%s); AWAIT %s END" % (v, sub(), v)
+        return leaf()
+
+    def det_statement(self):
+        """a deterministic body and the values it yields, on one line"""
+        k = self.r.randint(0, 2); v = self.fresh("d")
+        if k == 0:
+            i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
+            self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; FOR %s TO %d DO %s OD END;" % (v, i, n, self.body_int(0, i), j, n, self.show(INT, "%s[%s]" % (v, j))))
+        elif k == 1:
+            es = [self.body_int(0, None) for _ in range(3)]
+            self.emit("BEGIN [] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((v,) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
+        else:
+            self.emit("BEGIN FUT INT %s = ASYNC (%s); %s END;" % (v, self.body_int(0, None), self.show(INT, "AWAIT %s" % v)))
+
     def statement(self, depth):
+        if self.wide and self.chance(0.1): self.det_statement(); return
         k = self.r.randint(0, 29)
         d = depth + 1
         if k <= 3:

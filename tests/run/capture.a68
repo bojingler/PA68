@@ -1,0 +1,55 @@
+COMMENT A variable captured by a deterministic body is a value inside it (Foundation 5.3.1 rule C2, 5.3.2b): selection,
+  slicing, trimming, balancing and the coercions work on that value, in DPAR, DPAR FOR and ASYNC bodies, through nested
+  bodies and through parentheses; the value is the one the name had when the body was initiated. COMMENT
+BEGIN
+  MODE Point = STRUCT (REAL x, [1 : 3] INT r);
+  INT n = 5;
+  [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  Point p; x OF p := 2.5; FOR i TO 3 DO (r OF p)[i] := 10 * i OD;
+  [1 : 2, 1 : 3] INT grid; FOR i TO 2 DO FOR j TO 3 DO grid[i, j] := 10 * i + j OD OD;
+  INT k := 3; REAL y := 1.5; STRING s := "captured";
+  PROC show = ([] REAL v) VOID: BEGIN FOR i FROM LWB v TO UPB v DO print ((fixed (v[i], 0, 1), " ")) OD; print (new_line) END;
+  PROC show_int = ([] INT v) VOID: BEGIN FOR i FROM LWB v TO UPB v DO print ((whole (v[i], 0), " ")) OD; print (new_line) END;
+  PURE PROC total = ([] REAL v) REAL: BEGIN REAL t := 0; FOR i FROM LWB v TO UPB v DO t +:= v[i] OD; t END;
+
+  { the identifier itself, a slice, a selection, a slice of a selection, a trim }
+  show (DPAR FOR i TO n DO y * k OD);
+  show (DPAR FOR i TO n DO a[i] * 2 + 1 OD);
+  show (DPAR FOR i TO n DO x OF p + i OD);
+  show_int (DPAR FOR i TO 3 DO (r OF p)[i] + (r OF p)[4 - i] OD);
+  show (DPAR FOR i TO n - 1 DO (a[i : i + 1])[2] OD);
+  show (DPAR FOR i TO n DO (a)[n + 1 - i] OD);
+  show_int (DPAR FOR i TO 2 DO grid[i, 2] + UPB grid[i, ] OD);
+  show_int (DPAR FOR i TO 3 DO UPB s + ABS s[i] + UPB a OD);
+
+  { a balance of two captured rows, a row copied into the body's own storage, a loop inside the body }
+  [1 : n] REAL b; FOR i TO n DO b[i] := 10 * i OD;
+  show (DPAR FOR i TO n DO (ODD i | a | b)[i] OD);
+  show (DPAR FOR i TO n DO ([1 : n] REAL mine := a; mine[i] *:= 3; mine[i] + a[i]) OD);
+  show (DPAR FOR i TO n DO (REAL t := 0; FOR j TO i DO t +:= a[j] OD; t) OD);
+
+  { DPAR and ASYNC; the specification's own example (5.3.3) }
+  show (DPAR (a[2], a[3] + x OF p, total (a[2 : 4])));
+  FUT REAL mean = ASYNC (total (a[1 : k]) / k);
+  k := 0; a[1] := 100;                                   { does not affect the future: it holds the values of its initiation }
+  print ((fixed (AWAIT mean, 0, 1), new_line));
+  a[1] := 1; k := 3;
+
+  { nested bodies: the inner one captures the value the outer one holds }
+  [] [] REAL nested = DPAR FOR i TO 2 DO DPAR FOR j TO 3 DO a[i + j] * y + k OD OD;
+  show (nested[1]); show (nested[2]);
+  show (DPAR FOR i TO 2 DO (FUT REAL f = ASYNC (a[i] + x OF p); AWAIT f) OD);
+  [] [] [] INT deep = DPAR FOR i TO 2 DO DPAR FOR j TO 2 DO DPAR FOR m TO 2 DO k + (r OF p)[i] + grid[j, m] OD OD OD;
+  show_int (deep[1][1]); show_int (deep[2][2]);
+
+  { a reference parameter and a name ascribed by an identity declaration are captured the same way }
+  PROC scaled = (REF [] REAL v, REF REAL f) [] REAL: DPAR FOR i FROM LWB v TO UPB v DO v[i] * f OD;
+  show (scaled (a, y));
+  REF [] REAL alias = a;
+  show (DPAR FOR i TO n DO alias[i] - 1 OD);
+
+  { the values are those of the initiation: assignments afterwards do not reach a body already created }
+  [] REAL before = DPAR FOR i TO n DO a[i] OD;
+  FOR i TO n DO a[i] := - i OD;
+  show (before); show (DPAR FOR i TO n DO a[i] OD)
+END

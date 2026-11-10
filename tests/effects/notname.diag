@@ -1,0 +1,10 @@
+notname.a68:4:49: error E-EFF-1: a is captured by value (rule C2): inside DPAR FOR it is not a name
+notname.a68:5:56: error E-EFF-1: p is captured by value (rule C2): inside DPAR FOR it is not a name
+notname.a68:6:36: error E-EFF-1: a is captured by value (rule C2): inside DPAR FOR it is not a name
+notname.a68:7:41: error E-EFF-1: p is captured by value (rule C2): inside DPAR FOR it is not a name
+notname.a68:8:36: error E-EFF-1: y is captured by value (rule C2): inside DPAR FOR it is not a name
+notname.a68:9:22: error E-EFF-1: k is captured by value (rule C2): inside DPAR it is not a name
+notname.a68:9:28: error E-EFF-1: k is captured by value (rule C2): inside DPAR it is not a name
+notname.a68:10:30: error E-EFF-1: k is captured by value (rule C2): inside DPAR it is not a name
+notname.a68:11:25: error E-EFF-1: a is captured by value (rule C2): inside ASYNC it is not a name
+notname.a68:12:46: error E-MODE-110: REAL cannot be coerced to BOOL in a strong position

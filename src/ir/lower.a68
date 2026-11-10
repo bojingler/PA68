@@ -14,7 +14,7 @@ DEF
     [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     [] BOOL env_local_flag = env_local OF sc; [] INT checks = checks OF sc;
-    [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e;
+    [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
     INT int_mode = int_mode OF t, bool_mode = bool_mode OF t, void_mode = void_mode OF t, error_mode = error_mode OF t;
@@ -90,19 +90,17 @@ DEF
             OD;
             q
       END;
-    PROC captured_load = (INT n, INT q, INT bn, INT dm) INT:
+    # capture q of body bn, a value of mode vm: the body's parameter #
+    PROC captured_load = (INT n, INT q, INT bn, INT vm) INT:
       BEGIN INT r = routine_of_node[bn]; INT slot = q - cap_first[bn] + (body_kind[bn] = body_dpar_for | 2 | 1);
-            emit (io_ld, (cap_rule[q] = cap_deref | referent (dm) | dm), depth_to (r), slot, 0, n)
+            emit (io_ld, vm, depth_to (r), slot, 0, n)
       END;
     PROC siblings = (INT first) INT: BEGIN INT n := 0; INT c := first; WHILE c /= 0 DO n +:= 1; c := next OF nodes[c] OD; n END;
-    INT skip_deref_at := 0;   # a C2-captured identifier is a value inside the body: its first dereference is already done #
     INT keep_name_at := 0;    # a bounds enquiry takes the name itself: its last dereference would copy the whole row #
     # the value of declaration d applied at node n #
     PROC load_decl = (INT n, INT d, INT mode) INT:
       BEGIN INT bn := 0; INT q = capture_of ((body_kind[n] /= 0 | n | body_of_node[n]), d, bn);
-            IF q > 0 THEN
-              IF cap_rule[q] = cap_deref THEN skip_deref_at := n FI;
-              captured_load (n, q, bn, mode)
+            IF q > 0 THEN captured_load (n, q, bn, mode)   # (inside the body the identifier has the value's mode, Foundation 5.3.2b) #
             ELSE INT r = routine_of_decl[d];
                  IF r = 0 OR slot_of_decl[d] = 0 THEN error (n, "E-IR-2", "identifier " + symbols[sym OF decls[d]] + " has no slot yet"); emit (io_skip, mode, 0, 0, 0, n)
                  ELSE emit (io_ld, mode, depth_to (r), slot_of_decl[d], 0, n)
@@ -113,11 +111,9 @@ DEF
     # ---- coercions recorded at a node ---- #
     PROC coerce = (INT n, INT v) INT:
       BEGIN INT i := step_first[n]; INT stop = step_first[n] + step_count[n]; INT val := v; INT vm := apriori[n];
-            BOOL skip_deref := skip_deref_at = n; skip_deref_at := 0;
             COMMENT (reset only when this node is the one: a selection or slice coerces its primary first, and the reset there
                once lost the mark, so UPB of a row field through a name copied the row at every call, 2026-11-08) COMMENT
             BOOL keep_name = keep_name_at = n; IF keep_name THEN keep_name_at := 0 FI;
-            IF skip_deref AND i < stop THEN IF steps[i] = cs_deref THEN vm := referent (vm); i +:= 1 FI FI;
             WHILE i < stop DO
               INT s = steps[i];
               INT target := 0;
@@ -637,7 +633,7 @@ DEF
     # the value of d in the context that creates body bn (outside it) #
     PROC load_for_capture = (INT bn, INT d, INT dm) INT:
       BEGIN INT ob := 0; INT q = capture_of (body_of_node[bn], d, ob);
-            IF q /= 0 THEN captured_load (bn, q, ob, dm) ELSE plain_load (bn, d, dm) FI
+            IF q /= 0 THEN captured_load (bn, q, ob, cap_mode[q]) ELSE plain_load (bn, d, dm) FI
       END;
     PROC plain_load = (INT n, INT d, INT dm) INT:
       BEGIN INT r = routine_of_decl[d];

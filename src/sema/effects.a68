@@ -7,7 +7,8 @@ COMMENT EFFECTS - eligibility of deterministic bodies and pure routine texts (Fo
   C1-C6 of 5.3.1 (bodies) or must be shareable values (pure texts, 6.2.1), bindings must be
   ready (5.3.2a, 6.2.2), labels may not be left (C4), operators must be PURE OP or primitive
   (C6), calls must be of PURE PROC values or eligible standard routines (E-EFF-4), transput,
-  semaphores and PAR are excluded (E-EFF-2, 3, 5), captured identifiers are values (E-EFF-1),
+  semaphores and PAR are excluded (E-EFF-2, 3, 5), captured identifiers are values (the coercion
+  pass gives them the value's mode and reports E-EFF-1 where the name was needed, 5.3.2b),
   results must be shareable (E-EFF-6), and reference-distinguished operator families are
   rejected (E-PURE-4).  The pass records the captures of every body for lowering. COMMENT
 MODULE EFFECTS =
@@ -18,6 +19,7 @@ DEF
   PUB MODE EffectsResult = STRUCT (FLEX [1 : 0] INT body_kind,          # per node: body dpar .. body pure for the construct, else 0 #
                                    FLEX [1 : 0] INT cap_first, FLEX [1 : 0] INT cap_count,   # per body node: its captures #
                                    FLEX [1 : 0] INT cap_decl, FLEX [1 : 0] INT cap_rule,     # the captures: declaration, rule #
+                                   FLEX [1 : 0] INT cap_mode,           # and the mode of the value the body holds #
                                    FLEX [1 : 0] INT captured_of_node,   # per identifier node: the capture it applies, else 0 #
                                    FLEX [1 : 0] INT body_of_node,       # per node: the innermost body containing it, else 0 #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
@@ -36,23 +38,25 @@ DEF
     # ---- results ---- #
     [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
     FOR q TO nn DO body_kind[q] := cap_first[q] := 0; cap_count[q] := captured_of_node[q] := 0; body_of_node[q] := parent[q] := 0; dfs_in[q] := dfs_out[q] := 0 OD;
-    FLEX [1 : 0] INT cap_decl, cap_rule; INT ncaps := 0;
+    FLEX [1 : 0] INT cap_decl, cap_rule, cap_mode; INT ncaps := 0;
     COMMENT the captures of body b are the contiguous run cap_first[b] .. cap_first[b] + cap_count[b] - 1 of these rows: a new
       capture goes to the end of b's run, so when another body's run follows (a nested body already holds captures) the
       rows after it move up one place, as do the starts of those runs and the entries nodes point to COMMENT
-    PROC push_capture = (INT b, INT d, INT rule) INT:
+    PROC push_capture = (INT b, INT d, INT rule, INT mode) INT:
       BEGIN IF ncaps = UPB cap_decl THEN
-              [1 : 2 * ncaps + 32] INT b1, b2; b1[1 : ncaps] := cap_decl[1 : ncaps]; b2[1 : ncaps] := cap_rule[1 : ncaps]; cap_decl := b1; cap_rule := b2
+              [1 : 2 * ncaps + 32] INT b1, b2, b3;
+              b1[1 : ncaps] := cap_decl[1 : ncaps]; b2[1 : ncaps] := cap_rule[1 : ncaps]; b3[1 : ncaps] := cap_mode[1 : ncaps];
+              cap_decl := b1; cap_rule := b2; cap_mode := b3
             FI;
             INT pos = (cap_count[b] = 0 | ncaps + 1 | cap_first[b] + cap_count[b]);
             IF pos <= ncaps THEN
-              FOR q FROM ncaps BY -1 TO pos DO cap_decl[q + 1] := cap_decl[q]; cap_rule[q + 1] := cap_rule[q] OD;
+              FOR q FROM ncaps BY -1 TO pos DO cap_decl[q + 1] := cap_decl[q]; cap_rule[q + 1] := cap_rule[q]; cap_mode[q + 1] := cap_mode[q] OD;
               FOR q TO nn DO
                 IF cap_count[q] > 0 AND cap_first[q] >= pos AND q /= b THEN cap_first[q] +:= 1 FI;
                 IF captured_of_node[q] >= pos THEN captured_of_node[q] +:= 1 FI
               OD
             FI;
-            ncaps +:= 1; cap_decl[pos] := d; cap_rule[pos] := rule;
+            ncaps +:= 1; cap_decl[pos] := d; cap_rule[pos] := rule; cap_mode[pos] := mode;
             IF cap_count[b] = 0 THEN cap_first[b] := pos FI;
             cap_count[b] +:= 1;
             pos
@@ -166,20 +170,6 @@ DEF
             FI
       END;
 
-    COMMENT does a use of a name at node n need the name itself (an assignation, identity relation,
-      a reference parameter, ...) rather than its value?  Subnames of it are followed. COMMENT
-    PROC name_needed = (INT n) BOOL:
-      BEGIN INT s1 = (step_count[n] > 0 | steps[step_first[n]] | 0);
-      IF s1 = cs_deref OR s1 = cs_void THEN FALSE
-      ELSE INT pn = parent[n];
-           IF pn = 0 THEN FALSE
-           ELIF kind OF nodes[pn] = nk_selection THEN (kind (mode_of_unit[pn]) = mk_ref | name_needed (pn) | FALSE)
-           ELIF kind OF nodes[pn] = nk_apply AND first OF nodes[pn] = n AND apply_kind[pn] = 2 THEN (kind (mode_of_unit[pn]) = mk_ref | name_needed (pn) | FALSE)
-           ELSE TRUE
-           FI
-      FI
-      END;
-
     COMMENT a free identifier d applied at node n: every enclosing body it is declared outside of
       captures it, the outermost from the real binding under C1-C6, the inner ones as the value
       the enclosing body holds; a pure text freezes the dependency instead COMMENT
@@ -232,13 +222,11 @@ DEF
                   # record the capture once per body #
                   INT found := 0;
                   FOR q FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 WHILE found = 0 DO IF cap_decl[q] = d THEN found := q FI OD;
-                  IF found = 0 THEN found := push_capture (b, d, (i = outer | rule | cap_value)) FI;
+                  # (an inner body captures the value the body around it holds: the same value, under C1) #
+                  IF found = 0 THEN found := push_capture (b, d, (i = outer | rule | cap_value), (rule = cap_deref | referent (dm) | dm)) FI;
                   last := found
                 OD;
-                captured_of_node[n] := last;
-                IF rule = cap_deref AND name_needed (n) THEN
-                  error (n, "E-EFF-1", decl_name (d) + " is captured by value (rule C2): inside " + body_name (b0) + " it is not a name")
-                FI
+                captured_of_node[n] := last   # (a use that needs the name is reported by the coercion pass: E-EFF-1) #
               FI
             FI
       END;
@@ -415,7 +403,7 @@ DEF
     effects_by_kind[nk_dyadic] := effects_by_kind[nk_monadic] := effects_formula;
     effects_by_kind[nk_apply] := effects_apply;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
-    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
+    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
   END;
   SKIP
 FED

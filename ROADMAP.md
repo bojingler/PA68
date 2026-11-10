@@ -26,7 +26,7 @@ each fixpoint in about 23 min; the compiler compiles itself in 10 s at one worke
 | L | decoupling: the native ladder as the default, the Boehm collector closed, the elementary functions of every format as PA/68 text, correctly rounded (`doc/floating.md`) | 2026-11-09 |
 | V | the validation matrix: engines × workers × seeds × optimiser, the fuzzing harness over the four oracles, `make nightly` with a report | 2026-11-09 |
 
-## In progress: the style review
+## The style review (complete 2026-11-10)
 
 A review of the sources against the house style (`doc/bootstrap.md`, the `algol68-style` skill)
 found eight bugs and eight recurring patterns; the fixes land slice by slice, each verified by an
@@ -53,10 +53,19 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 |---|---|---|
 | `BYTES` | `L BYTES` as the structure of RR 10.2.2.h in five lengths (8 to 128 characters): widening to the row, the operations of RR 10.2.3.9 as prelude text, transput by straightening; no engine has code of its own for it | landed 44548eb |
 
+## Conformance and diagnostics
+
+| Slice | Content | State |
+|---|---|---|
+| C2 | a variable captured by a deterministic body is a value inside it (5.3.1 rule C2, 5.3.2b): the coercion pass gives the identifier the value's mode, so a slice, a trim, a selection or a balance of it works, through nested bodies too. Until now `a[i]` and `x OF p` inside `DPAR`, `DPAR FOR` and `ASYNC` failed at run time on every engine (the specification's own example `ASYNC (sum (buf [1 : k]) / k)` among them) and `(r OF p)[i]` was rejected. A `DPAR FOR` may be the yield of a serial clause (the body of another). The program generator writes deterministic bodies | validating in the repository |
+
 ## Next
 
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
-  under the floating-point policy, atomic elision.
+  under the floating-point policy, atomic elision. Measured 2026-11-10: with a body of two
+  operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
+  loop, and do not catch up at 16 workers; chunked `DPAR FOR` bodies and the leaves of the
+  reduction tree come first.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the

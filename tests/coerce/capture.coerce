@@ -1,0 +1,26 @@
+2:1 serial: VOID
+3:3 serial: VOID
+3:4 int 1: INT
+3:8 int 3: INT
+3:55 real 1.5: REAL
+4:20 loop i: [] REAL
+4:29 int 3: INT
+4:34 serial: REAL
+4:34 id a: [] REAL
+4:35 apply: REAL [slice]
+4:36 id i: INT
+4:39 dyadic *: REAL [prelude PROC (REAL, REAL) REAL]
+4:41 id y: REAL
+4:43 dyadic +: REAL [prelude PROC (REAL, REAL) REAL]
+4:45 selection x: REAL
+4:50 id p: STRUCT (REAL x, INT n)
+5:18 id a: REF [] REAL
+5:19 apply: REF REAL -> deref REAL [slice]
+5:20 int 1: INT
+5:23 dyadic *: REAL [prelude PROC (REAL, REAL) REAL]
+5:25 id y: REF REAL -> deref REAL
+5:27 dyadic +: REAL [prelude PROC (REAL, REAL) REAL]
+5:29 selection x: REF REAL -> deref REAL
+5:34 id p: REF STRUCT (REAL x, INT n)
+6:3 SKIP: VOID -> hip VOID
+2:1 closed: VOID

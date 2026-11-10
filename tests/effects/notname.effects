@@ -1,0 +1,14 @@
+4:35 DPAR FOR body: captures a (C2 dereferenced)
+5:35 DPAR FOR body: captures p (C2 dereferenced)
+6:35 DPAR FOR body: captures a (C2 dereferenced)
+7:35 DPAR FOR body: captures p (C2 dereferenced)
+8:35 DPAR FOR body: captures y (C2 dereferenced)
+9:24 DPAR unit: captures k (C2 dereferenced)
+9:31 DPAR unit
+10:21 DPAR unit: captures k (C2 dereferenced)
+10:33 DPAR unit
+11:23 ASYNC clause: captures a (C2 dereferenced)
+12:35 DPAR FOR body: captures a (C2 dereferenced)
+13:35 DPAR FOR body: captures k (C2 dereferenced) p (C2 dereferenced)
+14:25 DPAR unit: captures k (C2 dereferenced)
+14:36 DPAR unit: captures y (C2 dereferenced) a (C2 dereferenced) p (C2 dereferenced)
