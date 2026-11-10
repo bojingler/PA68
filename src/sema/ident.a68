@@ -35,7 +35,7 @@ DEF
     # ---- results ---- #
     FLEX [1 : 0] Decl decls; INT ndecl := 0;
     [1 : nn] INT binding; FOR q TO nn DO binding[q] := 0 OD;
-    [1 : nn] INT cand_first, cand_count; FOR q TO nn DO cand_first[q] := 0; cand_count[q] := 0 OD;
+    [1 : nn] INT cand_first, cand_count; FOR q TO nn DO cand_first[q] := cand_count[q] := 0 OD;
     FLEX [1 : 0] INT cands; INT ncand := 0;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC error = (INT node, STRING code, STRING message) VOID:
@@ -203,18 +203,14 @@ DEF
     identify_by_kind[nk_serial] := identify_serial;
     identify_by_kind[nk_identifier] := identify_identifier;
     identify_by_kind[nk_jump] := identify_jump;
-    identify_by_kind[nk_dyadic] := identify_formula;
-    identify_by_kind[nk_monadic] := identify_formula;
+    identify_by_kind[nk_dyadic] := identify_by_kind[nk_monadic] := identify_formula;
     identify_by_kind[nk_routine_text] := identify_routine_text;
     identify_by_kind[nk_loop] := identify_loop;
     identify_by_kind[nk_choice] := identify_choice;
     identify_by_kind[nk_conf_alt] := identify_conf_alt;
     identify_by_kind[nk_module_def] := identify_module_def;
     identify_by_kind[nk_access] := identify_access;
-    identify_by_kind[nk_label] := identify_none;
-    identify_by_kind[nk_pragmat] := identify_none;
-    identify_by_kind[nk_module_name] := identify_none;
-    identify_by_kind[nk_omitted] := identify_none;
+    identify_by_kind[nk_label] := identify_by_kind[nk_pragmat] := identify_by_kind[nk_module_name] := identify_by_kind[nk_omitted] := identify_none;
     # ---- units: every unit but the last is a prelude whose module range stays open ---- #
     [] Unit units = units OF p; INT nunits = UPB units;
     push_range;

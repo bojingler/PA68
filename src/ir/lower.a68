@@ -47,9 +47,9 @@ DEF
 
     # ---- bookkeeping across routines ---- #
     [1 : ndecls + 1] INT slot_of_decl, routine_of_decl, label_of_decl;
-    FOR q TO ndecls + 1 DO slot_of_decl[q] := 0; routine_of_decl[q] := 0; label_of_decl[q] := 0 OD;
+    FOR q TO ndecls + 1 DO slot_of_decl[q] := routine_of_decl[q] := label_of_decl[q] := 0 OD;
     [1 : nn] INT decl_of_node, routine_of_node, bounds_first, bounds_count;   # routine of node: the routine a routine text or body node became #
-    FOR q TO nn DO decl_of_node[q] := 0; routine_of_node[q] := 0; bounds_first[q] := 0; bounds_count[q] := 0 OD;
+    FOR q TO nn DO decl_of_node[q] := routine_of_node[q] := 0; bounds_first[q] := bounds_count[q] := 0 OD;
     FOR d TO ndecls DO INT dn = node OF decls[d]; IF dn > 0 THEN decl_of_node[dn] := d FI OD;
     [1 : nn] INT depth_of_routine;   # indexed by routine index (bounded by nn) #
     FOR q TO nn DO depth_of_routine[q] := 0 OD;
@@ -80,7 +80,7 @@ DEF
       at body node bn (pure routine texts are closures over static links and capture nothing here);
       yields the capture index, 0 when d is reached through its slot COMMENT
     PROC capture_of = (INT start, INT d, REF INT found_body) INT:
-      BEGIN INT bn := start; INT q := 0; INT guard := 0; found_body := 0;
+      BEGIN INT bn := start; INT q := 0; INT guard := found_body := 0;
             WHILE bn /= 0 AND q = 0 AND guard < 64 DO
               guard +:= 1;
               IF body_kind[bn] = body_pure THEN bn := body_of_node[bn]
@@ -147,7 +147,7 @@ DEF
     # ---- bounds of an actual declarer, elaborated once per declarer node ---- #
     [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;   # mode declarations whose bounds are being collected #
     PROC bounds_of = (INT declarer, REF INT first, REF INT count) VOID:
-      IF declarer = 0 THEN first := 0; count := 0
+      IF declarer = 0 THEN first := count := 0
       ELIF bounds_count[declarer] > 0 THEN first := bounds_first[declarer]; count := bounds_count[declarer]
       ELSE # collect the bound values first (they are units), then the list #
            REF [] INT vals := HEAP [1 : 64] INT; INT nv := 0;
@@ -642,7 +642,7 @@ DEF
     COMMENT the declarations of a routine get their slots before its code: an applied occurrence may
       precede the declaration in its range (RR 7.2.2); nested routines and bodies keep their own COMMENT
     [1 : nn] INT slot_range_first, slot_range_count;   # per serial clause: the slots its declarations (and nested ones) take #
-    FOR q TO nn DO slot_range_first[q] := 0; slot_range_count[q] := 0 OD;
+    FOR q TO nn DO slot_range_first[q] := slot_range_count[q] := 0 OD;
     PROC prepare_slots = (INT n) VOID:
       IF n /= 0 THEN
         Node nd = nodes[n]; INT k = kind OF nd;
@@ -668,7 +668,7 @@ DEF
     PROC lower_routine = (INT r) VOID:
       BEGIN Routine rt = routines[r]; INT n = node OF rt; INT k = kind OF rt;
             INT saved_cur = cur, saved_slots = nslots, saved_env = env_depth, saved_body = cur_body;
-            cur := r; nslots := 0; env_depth := 0;
+            cur := r; nslots := env_depth := 0;
             INT first = ni + 1; INT np := 0;
             IF k = rk_routine AND (kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier) THEN
               # a routine made from a jump: it performs the jump out of its own frame #
@@ -720,11 +720,7 @@ DEF
       END;
 
     [0 : nk_count] PROC (INT) INT lower_by_kind; FOR k FROM 0 TO nk_count DO lower_by_kind[k] := lower_unexpected OD;
-    lower_by_kind[nk_int_den] := lower_denotation;
-    lower_by_kind[nk_real_den] := lower_denotation;
-    lower_by_kind[nk_bits_den] := lower_denotation;
-    lower_by_kind[nk_char_den] := lower_denotation;
-    lower_by_kind[nk_string_den] := lower_denotation;
+    lower_by_kind[nk_int_den] := lower_by_kind[nk_real_den] := lower_by_kind[nk_bits_den] := lower_by_kind[nk_char_den] := lower_by_kind[nk_string_den] := lower_denotation;
     lower_by_kind[nk_true] := lower_true;
     lower_by_kind[nk_false] := lower_false;
     lower_by_kind[nk_empty] := lower_empty;
@@ -746,8 +742,7 @@ DEF
     lower_by_kind[nk_collateral] := collateral;
     lower_by_kind[nk_assign] := lower_assign;
     lower_by_kind[nk_identity_relation] := lower_identity_relation;
-    lower_by_kind[nk_dyadic] := formula;
-    lower_by_kind[nk_monadic] := formula;
+    lower_by_kind[nk_dyadic] := lower_by_kind[nk_monadic] := formula;
     lower_by_kind[nk_loop] := loop;
     lower_by_kind[nk_async] := lower_async;
     lower_by_kind[nk_access] := lower_access;

@@ -61,3 +61,6 @@ A slice is built on a worktree of the last commit, verified there (style, golden
 A/B against the previous build, `make check`, both fixpoints, a fuzz run), applied to the
 repository and verified again before it is committed and pushed. The refactorings of the style
 review change spelling, never elaboration: their emitted text is byte-identical before and after.
+A restyle of the prelude text itself renumbers the IR goldens (identical once every number is masked)
+and is verified by the fixpoints and the full check instead; `make check-prelude` guards that the
+generated prelude is the regeneration of its sources.

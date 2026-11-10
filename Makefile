@@ -284,7 +284,7 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 > sed -e 's|@S0@|$(S0)|g' $< > $@
 > chmod +x $@
 
-check: check-style check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
+check: check-style check-prelude check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
@@ -294,6 +294,12 @@ check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
 restyle: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt $(STYLED_SOURCES)
+# the generated prelude is what every check compiles: it must be the regeneration of its sources (2026-11-10)
+check-prelude: $(S0)/pa68restyle
+> python3 rt/prelude/gen_standard.py > $(S0)/standard.check.a68
+> $(S0)/pa68restyle --modes tools/restyle-modes.txt $(S0)/standard.check.a68 > /dev/null
+> cmp -s $(S0)/standard.check.a68 rt/prelude/standard.a68 || { echo "check-prelude: rt/prelude/standard.a68 is not the generated prelude, run make prelude"; exit 1; }
+> echo "check-prelude: rt/prelude/standard.a68 is current"
 # the standard prelude is generated, then written in house style
 prelude: $(S0)/pa68restyle
 > python3 rt/prelude/gen_standard.py > rt/prelude/standard.a68

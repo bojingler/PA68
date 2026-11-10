@@ -177,12 +177,12 @@ DEF
         FI
       OD
     OD;
-    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
+    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := spawn_group_n[i] := 0 OD;
     { the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of emit_hole that expands it }
     INT nsym_h = UPB symbols;
-    REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := 0; hole_psize_n[q] := 0 OD;
+    REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := hole_psize_n[q] := 0 OD;
     REF [] BOOL scalar_sym_n = HEAP [1 : nsym_h + 1] BOOL, rax_sym_n = HEAP [1 : nsym_h + 1] BOOL;   { the name sets decided once per symbol (ST1) }
-    FOR q TO nsym_h + 1 DO scalar_sym_n[q] := FALSE; rax_sym_n[q] := FALSE OD;
+    FOR q TO nsym_h + 1 DO scalar_sym_n[q] := rax_sym_n[q] := FALSE OD;
     FOR i TO ni DO
       IF op OF instrs[i] = io_hole THEN
         INT sy = a OF instrs[i];
@@ -193,7 +193,7 @@ DEF
       FI
     OD;
     REF [] INT hole_group_n = HEAP [0 : UPB hole_names] INT, hole_variant_n = HEAP [0 : UPB hole_names] INT;
-    FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := 0; hole_variant_n[q] := 0 OD;
+    FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := hole_variant_n[q] := 0 OD;
     { a hole's group selects the alternative of emit_hole, its variant is the position of its name in the group's list }
     PROC hole_grp = ([] STRING names, INT g) VOID:
       FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group_n[c] = 0 THEN hole_group_n[c] := g; hole_variant_n[c] := k - LWB names + 1 FI OD;
@@ -347,7 +347,7 @@ DEF
     INT ref_int = intern_ref (t, int_mode OF t);   { the name mode a semaphore operation passes: interned before the count is taken }
     INT nm = nm OF t;   { the table's count: the row's capacity beyond it is uninitialised (the stage-0 flake of 2026-11-07) }
     REF [] INT flat_memo = HEAP [1 : nm + 1] INT, scope_memo = HEAP [1 : nm + 1] INT;
-    FOR m TO nm + 1 DO flat_memo[m] := 0; scope_memo[m] := 0 OD;
+    FOR m TO nm + 1 DO flat_memo[m] := scope_memo[m] := 0 OD;
     PROC flat_t = (INT m) BOOL:   { a plain store copies the value: no row inside }
       BEGIN INT c = cm_t (m);
             IF c = 0 THEN TRUE
@@ -479,7 +479,7 @@ DEF
           block_id_n[ni + 1] := 0
     END;
     REF [] INT nuses_n = HEAP [1 : ni + 1] INT, last_use_n = HEAP [1 : ni + 1] INT; REF [] BOOL uses_in_block_n = HEAP [1 : ni + 1] BOOL;
-    FOR i TO ni + 1 DO nuses_n[i] := 0; last_use_n[i] := 0; uses_in_block_n[i] := TRUE OD;
+    FOR i TO ni + 1 DO nuses_n[i] := last_use_n[i] := 0; uses_in_block_n[i] := TRUE OD;
     REF [] INT extra_name_n = HEAP [1 : UPB extra + 1] INT; FOR q TO UPB extra DO extra_name_n[q] := extra[q] OD;
     FOR i TO ni DO
       Instr in := instrs[i]; INT at = i;
@@ -590,7 +590,7 @@ DEF
       END;
     REF [] BOOL fused_deref_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_deref_n[i] := FALSE OD;
     REF [] INT indirect_base_n = HEAP [1 : ni + 1] INT, indirect_off_n = HEAP [1 : ni + 1] INT;   { of a select: the name instruction read through, the field's offset }
-    FOR i TO ni + 1 DO indirect_base_n[i] := 0; indirect_off_n[i] := 0 OD;
+    FOR i TO ni + 1 DO indirect_base_n[i] := indirect_off_n[i] := 0 OD;
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
@@ -660,10 +660,10 @@ DEF
       IF third THEN
         Instr cq := instrs[i];
         remap_operands (cq, extra_name_n, (INT v) INT:
-          BEGIN IF v >= 1 AND v <= ni THEN IF indirect_base_n[v] /= 0 THEN INT d = a OF instrs[v]; fused_deref_n[d] := FALSE; fused_slice_n[d] := FALSE FI FI; v END)
+          BEGIN IF v >= 1 AND v <= ni THEN IF indirect_base_n[v] /= 0 THEN INT d = a OF instrs[v]; fused_deref_n[d] := fused_slice_n[d] := FALSE FI FI; v END)
       FI
     OD;
-    FOR i TO ni DO IF indirect_base_n[i] /= 0 THEN IF NOT (fused_deref_n[a OF instrs[i]] OR fused_slice_n[a OF instrs[i]]) THEN indirect_base_n[i] := 0; indirect_off_n[i] := 0 FI FI OD;
+    FOR i TO ni DO IF indirect_base_n[i] /= 0 THEN IF NOT (fused_deref_n[a OF instrs[i]] OR fused_slice_n[a OF instrs[i]]) THEN indirect_base_n[i] := indirect_off_n[i] := 0 FI FI OD;
     REF [] BOOL uses_bases_n = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO uses_bases_n[r] := FALSE OD;
     FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO IF fused_deref_n[i] OR fused_slice_n[i] THEN uses_bases_n[r] := TRUE FI OD OD;
     { a field of a structure value whose uses all follow in its block reads the field inside the operand's storage (X3) }
@@ -767,7 +767,7 @@ DEF
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
     REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;
-    FOR q TO total_slots + 1 DO slot_closure_n[q] := 0; slot_stores_n[q] := 0 OD;
+    FOR q TO total_slots + 1 DO slot_closure_n[q] := slot_stores_n[q] := 0 OD;
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
@@ -1027,7 +1027,7 @@ DEF
               FI
             OD;
             { the register arguments }
-            ni_ := 0; ns_ := 0;
+            ni_ := ns_ := 0;
             IF hidden THEN line (("        leaq 0", dst, ", ", int_regs[1])); ni_ := 1 FI;
             IF with_link THEN line (("        movq ", link_expr, ", ", int_regs[ni_ + 1])); ni_ +:= 1 FI;
             FOR k TO na DO
@@ -2002,7 +2002,7 @@ DEF
             incoming := rax_value; rax_value := 0; first_load := TRUE;
             forwarded := (nuses[i] = 1 AND last_use[i] = i + 1 AND i < ni AND value_off[i] >= values_start[r] | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);
             { the bases of the indirect operands into r13 and r14 (X4); they stay loaded within a block (nothing else writes them) }
-            IF op = io_label THEN base_one := 0; base_two := 0 FI;
+            IF op = io_label THEN base_one := base_two := 0 FI;
             IF op /= io_nop THEN
               { the bases this instruction needs (at most two, the prepass copies a third); a base already loaded stays where it is, a
                 missing one goes into the register whose base the instruction does not need (evicting the base of a needed operand

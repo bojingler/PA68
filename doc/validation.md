@@ -19,7 +19,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-math` | the elementary functions against MPFR, in every format, fast and slow path, directly and through the prelude (`doc/floating.md`) |
 | `check-fuzz`, `fuzz` | generated programs across the engines and the oracles (below) |
 | `check-fixpoint`, `check-fixpoint-c` | the compiler compiled by itself, natively and through C: stage 1 and stage 2 byte-identical |
-| `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style |
+| `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style`, `check-prelude` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style, the generated prelude current |
 
 The litmus programs of §4.4.6 (L1–L4) are own tests (`tests/run/par_l*.a68`) with the specification's outcomes as
 goldens, run by every engine target and by `check-workers`.

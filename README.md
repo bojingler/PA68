@@ -59,6 +59,8 @@ build/stage0/pa68i --native --prelude rt/prelude/standard.a68
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
 decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.
+The standard prelude `rt/prelude/standard.a68` is generated from the texts beside it by `make prelude`;
+`make check-prelude` verifies that it is current.
 
 ## Layout
 

@@ -48,8 +48,8 @@ DEF
     [1 : nn] INT skind, senv, env_of_node, env_parent, env_depth, checks;
     [1 : nn] BOOL env_local, is_env;
     FOR q TO nn DO
-      skind[q] := sc_primal; senv[q] := 0; env_of_node[q] := 0; env_parent[q] := 0; env_depth[q] := 0; checks[q] := 0;
-      env_local[q] := FALSE; is_env[q] := FALSE
+      skind[q] := sc_primal; senv[q] := env_of_node[q] := 0; env_parent[q] := env_depth[q] := checks[q] := 0;
+      env_local[q] := is_env[q] := FALSE
     OD;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC warn = (INT node, STRING code, STRING message) VOID:
@@ -128,11 +128,11 @@ DEF
 
     # ---- pass 2: scopes ---- #
     [1 : ndecls + 1] INT dsk, dse, dstate;   # identity declarations: the scope of the ascribed value; 0 pending, 1 in progress, 2 done #
-    FOR q TO ndecls + 1 DO dsk[q] := sc_primal; dse[q] := 0; dstate[q] := 0 OD;
+    FOR q TO ndecls + 1 DO dsk[q] := sc_primal; dse[q] := dstate[q] := 0 OD;
     [1 : nn] INT decl_of_node; FOR q TO nn DO decl_of_node[q] := 0 OD;   # the declaration a declaring node makes #
     FOR d TO ndecls DO INT dn = node OF decls[d]; IF dn > 0 THEN decl_of_node[dn] := d FI OD;
     [1 : nn] INT rt_yield_kind, rt_yield_env, rt_state;   # routine texts: the scope of their yield #
-    FOR q TO nn DO rt_yield_kind[q] := sc_dynamic; rt_yield_env[q] := 0; rt_state[q] := 0 OD;
+    FOR q TO nn DO rt_yield_kind[q] := sc_dynamic; rt_yield_env[q] := rt_state[q] := 0 OD;
     INT rt_cap := 128; REF [] INT rt_stack := HEAP [1 : rt_cap] INT; INT rtn := 0;   # the routine texts (and tasks) being walked, for their necessary environs #
     PROC push_rt = (INT n) VOID:   # grows, never drops #
       BEGIN IF rtn = rt_cap THEN REF [] INT bigger = HEAP [1 : 2 * rt_cap] INT; FOR q TO rtn DO bigger[q] := rt_stack[q] OD; rt_stack := bigger; rt_cap *:= 2 FI; rt_stack[rtn +:= 1] := n END;
@@ -408,8 +408,7 @@ DEF
     scope_by_kind[nk_conf_alt] := scope_conf_alt;
     scope_by_kind[nk_collateral] := scope_collateral;
     scope_by_kind[nk_assign] := scope_assign;
-    scope_by_kind[nk_dyadic] := scope_formula;
-    scope_by_kind[nk_monadic] := scope_formula;
+    scope_by_kind[nk_dyadic] := scope_by_kind[nk_monadic] := scope_formula;
     scope_by_kind[nk_loop] := scope_loop;
     scope_by_kind[nk_format] := scope_format;
     scope_by_kind[nk_async] := scope_async;

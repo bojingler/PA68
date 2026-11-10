@@ -39,7 +39,7 @@ DEF
 
     # ---- results ---- #
     [1 : nn] INT apriori, result_mode, step_first, step_count, operator_of, apply_kind;
-    FOR q TO nn DO apriori[q] := 0; result_mode[q] := 0; step_first[q] := 0; step_count[q] := 0; operator_of[q] := 0; apply_kind[q] := 0 OD;
+    FOR q TO nn DO apriori[q] := result_mode[q] := 0; step_first[q] := step_count[q] := 0; operator_of[q] := apply_kind[q] := 0 OD;
     FLEX [1 : 0] INT steps; INT nsteps := 0;
     [1 : nn] INT decl_mode; FOR q TO nn DO decl_mode[q] := 0 OD;   # modes of declarations supplied here #
     [1 : nn] BOOL bounds_done; FOR q TO nn DO bounds_done[q] := FALSE OD;   # (a declarer is shared by joined declarations) #
@@ -984,8 +984,7 @@ DEF
     apriori_by_kind[nk_bits_den] := apriori_bits_den;
     apriori_by_kind[nk_char_den] := apriori_char_den;
     apriori_by_kind[nk_string_den] := apriori_string_den;
-    apriori_by_kind[nk_true] := apriori_bool_den;
-    apriori_by_kind[nk_false] := apriori_bool_den;
+    apriori_by_kind[nk_true] := apriori_by_kind[nk_false] := apriori_bool_den;
     apriori_by_kind[nk_empty] := apriori_empty;
     apriori_by_kind[nk_omitted] := apriori_omitted;
     apriori_by_kind[nk_skip] := apriori_skip;
@@ -999,8 +998,7 @@ DEF
     apriori_by_kind[nk_cast] := apriori_cast;
     apriori_by_kind[nk_selection] := apriori_selection;
     apriori_by_kind[nk_apply] := apriori_apply;
-    apriori_by_kind[nk_dyadic] := apriori_formula;
-    apriori_by_kind[nk_monadic] := apriori_formula;
+    apriori_by_kind[nk_dyadic] := apriori_by_kind[nk_monadic] := apriori_formula;
     apriori_by_kind[nk_assign] := apriori_assign;
     apriori_by_kind[nk_identity_relation] := apriori_identity_relation;
     apriori_by_kind[nk_routine_text] := apriori_routine_text;

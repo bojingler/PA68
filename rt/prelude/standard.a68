@@ -797,7 +797,7 @@ DEF
               SKIP,
               BEGIN l OF r := ll OF r; c OF r := lc OF r; ll OF r +:= 1; lc OF r := 1 END
             ESAC;
-            p OF r +:= 1; l OF r := 1; c OF r := 1
+            p OF r +:= 1; l OF r := c OF r := 1
           ELSE # reading: the one page of a book ends at its logical end #
             l OF r := ll OF r; c OF r := lc OF r
           FI
@@ -813,7 +813,7 @@ DEF
   PUB PROC reset = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           IF NOT reset_possible OF r THEN pa68_undefined ("the file cannot be reset")
-          ELSE read_mood OF r := FALSE; write_mood OF r := FALSE; p OF r := 1; l OF r := 1; c OF r := 1 FI
+          ELSE read_mood OF r := write_mood OF r := FALSE; p OF r := l OF r := c OF r := 1 FI
     END;
   PUB PROC set_char_number = (REF FILE f, INT c) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); INT guard := 0;
@@ -1196,7 +1196,7 @@ DEF
   # the picture at the cursor, staticized (RR 10.3.4.1.1.dd): its routines are called in textual order #
   PROC pa68_scan_picture = (REF Pa68FState s, REF Pa68Picture p) VOID:
     BEGIN INT i := pos OF s; BOOL more := TRUE;
-          type OF p := pa68_void_pattern; radix OF p := 10; nframes OF p := 0; nsins OF p := 0; nlits OF p := 0; nspec OF p := 0; fmt OF p := 0;
+          type OF p := pa68_void_pattern; radix OF p := 10; nframes OF p := nsins OF p := 0; nlits OF p := nspec OF p := fmt OF p := 0;
           pat_first OF p := 1; pat_n OF p := 0; pic_first OF p := 1; pic_n OF p := 0;
           WHILE more DO
             INT sif = nsins OF p + 1; pa68_scan_insertion (s, p, i); INT nsi = nsins OF p - sif + 1;
@@ -1281,13 +1281,13 @@ DEF
                  IF c = REPR 0 THEN   # this format is exhausted #
                    IF depth OF s > 0 THEN pa68_undefined ("a collection of the format is not closed"); found := TRUE
                    ELIF fdepth OF r > 1 THEN   # the format of a format pattern, without a picture: back to the caller #
-                     nsins OF scratch := 0; pic_n OF scratch := 0; pa68_take_after (s, scratch); fdepth OF r -:= 1;
+                     nsins OF scratch := pic_n OF scratch := 0; pa68_take_after (s, scratch); fdepth OF r -:= 1;
                      pa68_perform (f, read, scratch, 1, nsins OF scratch)
                    ELIF flush THEN type OF p := -1; found := TRUE
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
                         IF NOT (on_format OF r) (f) THEN
                           IF UPB text OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
-                          ELSE pos OF s := 1; q OF s := 1; r OF s := 1; depth OF s := 0; frestarts OF r +:= 1
+                          ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0; frestarts OF r +:= 1
                           FI
                         ELIF fgen OF r = gen THEN pa68_undefined ("the format is exhausted"); found := TRUE
                         FI

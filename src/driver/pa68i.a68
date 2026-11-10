@@ -84,7 +84,7 @@ BEGIN
     BEGIN STRING line := ""; BOOL done := FALSE;
           WHILE NOT done DO
             CHAR c = fgetc (0);
-            IF ABS c < 0 OR ABS c = 65535 THEN eof := TRUE; done := TRUE
+            IF ABS c < 0 OR ABS c = 65535 THEN eof := done := TRUE
             ELSE line +:= c; IF c = newline_char THEN done := TRUE FI
             FI
           OD;

@@ -37,7 +37,7 @@ DEF
 
     # ---- labels ---- #
     INT nlabels := 0; FOR i TO UPB instrs DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > nlabels THEN nlabels := a OF instrs[i] FI FI OD;
-    [1 : nlabels + 1] INT label_pc, label_depth; FOR q TO nlabels + 1 DO label_pc[q] := 0; label_depth[q] := 0 OD;
+    [1 : nlabels + 1] INT label_pc, label_depth; FOR q TO nlabels + 1 DO label_pc[q] := label_depth[q] := 0 OD;
     FOR i TO UPB instrs DO IF op OF instrs[i] = io_label THEN label_pc[a OF instrs[i]] := i; label_depth[a OF instrs[i]] := b OF instrs[i] FI OD;
 
     # ---- environs, output position, the clock of scheduling ---- #
@@ -268,7 +268,7 @@ DEF
                  |: k = mk_bits | (wide_const | Value (wide_of_text (symbols[a])) | Value (bits_of_text (symbols[a])))
                  |: k = mk_row | Value (string_value (symbols[a], char_mode, 0))
                  |: k = mk_void | Value (EMPTY) | Value (undefined))));
-              narrowed := FALSE; real_overflowed := FALSE   # (a denotation is taken as written, wrapped to its size) #
+              narrowed := real_overflowed := FALSE   # (a denotation is taken as written, wrapped to its size) #
       END;
     PROC op_nil = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -519,15 +519,13 @@ DEF
               CASE v IN (REF United un): set_reg (act, pc, (kind (m) = mk_union | v | v OF payload OF un)) OUT set_reg (act, pc, v) ESAC
       END;
     [0 : io_count] PROC (REF Task, REF Act, INT) VOID exec_op; FOR k FROM 0 TO io_count DO exec_op[k] := op_unexpected OD;
-    exec_op[io_nop] := op_nop_label;
-    exec_op[io_label] := op_nop_label;
+    exec_op[io_nop] := exec_op[io_label] := op_nop_label;
     exec_op[io_const] := op_const;
     exec_op[io_nil] := op_nil;
     exec_op[io_skip] := op_skip;
     exec_op[io_ld] := op_ld;
     exec_op[io_st] := op_st;
-    exec_op[io_loc] := op_loc_heap;
-    exec_op[io_heap] := op_loc_heap;
+    exec_op[io_loc] := exec_op[io_heap] := op_loc_heap;
     exec_op[io_deref] := op_deref;
     exec_op[io_deproc] := op_deproc;
     exec_op[io_widen] := op_widen;
@@ -549,9 +547,7 @@ DEF
     exec_op[io_brcase] := op_brcase;
     exec_op[io_jump] := op_jump;
     exec_op[io_stop] := op_stop;
-    exec_op[io_lwb] := op_lwb_upb_elems;
-    exec_op[io_upb] := op_lwb_upb_elems;
-    exec_op[io_elems] := op_lwb_upb_elems;
+    exec_op[io_lwb] := exec_op[io_upb] := exec_op[io_elems] := op_lwb_upb_elems;
     exec_op[io_check_scope] := op_check_scope;
     exec_op[io_check_yield] := op_check_yield;
     exec_op[io_spawn] := op_spawn;
@@ -709,7 +705,7 @@ DEF
       are the original name or its subnames COMMENT
     PROC add_dimension = (REF RowVal inner, INT elem) REF RowVal:
       BEGIN INT nd = dims OF inner + 1; REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
-            lw[1] := 1; up[1] := 1; st[1] := row_elements (inner);
+            lw[1] := up[1] := 1; st[1] := row_elements (inner);
             FOR d TO dims OF inner DO lw[d + 1] := (lwb OF inner)[d]; up[d + 1] := (upb OF inner)[d]; st[d + 1] := (stride OF inner)[d] OD;
             HEAP RowVal := (nd, lw, up, st, offset OF inner, cells OF inner, elem)
       END;
@@ -722,7 +718,7 @@ DEF
                   IF cell IS nil_cell THEN Value (nil_cell)
                   ELSE REF RowVal inner = row_of (v OF cell);
                        IF (dims > 1 | inner ISNT REF RowVal (NIL) | FALSE) THEN new_cell (add_dimension (inner, elem), env OF cell)
-                       ELSE [1 : 2] INT b; b[1] := 1; b[2] := 1; REF RowVal r = new_row (1, b, elem, env);
+                       ELSE [1 : 2] INT b; b[1] := b[2] := 1; REF RowVal r = new_row (1, b, elem, env);
                             (cells OF r)[1] := cell; new_cell (r, env OF cell)
                        FI
                   FI
@@ -731,8 +727,8 @@ DEF
             ELSE INT dims = dims_of_mode (m); INT elem = child (t, canonical (t, m), 1);
                  CASE v IN
                    (REF RowVal inner): IF dims > 1 THEN Value (add_dimension (inner, elem))
-                                       ELSE [1 : 2] INT b; b[1] := 1; b[2] := 1; REF RowVal r = new_row (1, b, elem, env); v OF (cells OF r)[1] := v; Value (r) FI
-                 OUT [1 : 2 * dims] INT b; FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 1 OD;
+                                       ELSE [1 : 2] INT b; b[1] := b[2] := 1; REF RowVal r = new_row (1, b, elem, env); v OF (cells OF r)[1] := v; Value (r) FI
+                 OUT [1 : 2 * dims] INT b; FOR d TO dims DO b[2 * d - 1] := b[2 * d] := 1 OD;
                      REF RowVal r = new_row (dims, b, elem, env); v OF (cells OF r)[1] := v; Value (r)
                  ESAC
             FI
@@ -937,7 +933,7 @@ DEF
             hole_code[sym]
       END;
     # the groups of hole (X10): per catalogue code, the alternative that implements it #
-    [0 : UPB hole_names] INT hole_group, hole_variant; FOR q FROM 0 TO UPB hole_names DO hole_group[q] := 0; hole_variant[q] := 0 OD;
+    [0 : UPB hole_names] INT hole_group, hole_variant; FOR q FROM 0 TO UPB hole_names DO hole_group[q] := hole_variant[q] := 0 OD;
     # a hole's group selects the alternative of the hole routine, its variant is the position of its name in the group's list #
     PROC hole_grp = ([] STRING names, INT g) VOID:
       FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group[c] = 0 THEN hole_group[c] := g; hole_variant[c] := k - LWB names + 1 FI OD;

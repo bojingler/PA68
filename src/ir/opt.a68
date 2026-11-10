@@ -123,7 +123,7 @@ DEF
           [1 : nr + 1] INT slot_base; INT total := 0;
           FOR r TO nr DO slot_base[r] := total; total +:= nslots OF routines[r] OD;
           REF [] INT slot_closure = HEAP [1 : total + 1] INT, slot_stores = HEAP [1 : total + 1] INT;
-          FOR q TO total + 1 DO slot_closure[q] := 0; slot_stores[q] := 0 OD;
+          FOR q TO total + 1 DO slot_closure[q] := slot_stores[q] := 0 OD;
           PROC owner = (INT r, INT depth) INT: BEGIN INT q := r; FOR k TO depth DO IF q > 0 THEN q := parent OF routines[q] FI OD; q END;
           FOR r TO nr DO
             Routine rt = routines[r];
@@ -416,7 +416,7 @@ DEF
               # -- branch splitting: brfalse of a conjunction of pure conditions becomes one brfalse per condition; the
                    conditions between stay evaluated only as far as needed (both operands are pure, so nothing is lost) -- #
               BEGIN REF [] INT uses = HEAP [lo : hi] INT, last = HEAP [lo : hi] INT;
-                    FOR i FROM lo TO hi DO uses[i] := 0; last[i] := 0 OD;
+                    FOR i FROM lo TO hi DO uses[i] := last[i] := 0 OD;
                     FOR i FROM lo TO hi DO
                       INT at = i;
                       IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN uses[v] +:= 1; last[v] := at FI; v END) FI
@@ -505,9 +505,9 @@ DEF
               # reverse postorder from the entry block #
               REF [] INT rpo_index = HEAP [1 : nb] INT, rpo = HEAP [1 : nb] INT, cursor = HEAP [1 : nb] INT, dstack = HEAP [1 : nb + 1] INT;
               REF [] BOOL seen = HEAP [1 : nb] BOOL;
-              FOR bl TO nb DO seen[bl] := FALSE; rpo_index[bl] := 0; cursor[bl] := 0 OD;
+              FOR bl TO nb DO seen[bl] := FALSE; rpo_index[bl] := cursor[bl] := 0 OD;
               INT npost := 0; REF [] INT post = HEAP [1 : nb] INT;
-              BEGIN INT sp := 1; dstack[1] := 1; seen[1] := TRUE; cursor[1] := succ_first[1];
+              BEGIN INT sp := dstack[1] := 1; seen[1] := TRUE; cursor[1] := succ_first[1];
                     WHILE sp > 0 DO
                       INT bl = dstack[sp];
                       IF cursor[bl] < succ_first[bl + 1] THEN
@@ -552,7 +552,7 @@ DEF
 
               # -- the stores of the private slots -- #
               REF [] INT store_count = HEAP [1 : ns + 1] INT, the_store = HEAP [1 : ns + 1] INT, known = HEAP [1 : ns + 1] INT;
-              FOR s TO ns + 1 DO store_count[s] := 0; the_store[s] := 0 OD;
+              FOR s TO ns + 1 DO store_count[s] := the_store[s] := 0 OD;
               FOR i FROM lo TO hi DO
                 Instr in = ins[i];
                 IF op OF in = io_st THEN IF a OF in = 0 THEN IF b OF in >= 1 AND b OF in <= ns THEN store_count[b OF in] +:= 1; the_store[b OF in] := i FI FI FI
@@ -730,7 +730,7 @@ DEF
           FOR r TO nr DO
             Routine rt = routines[r]; INT f = first OF rt; INT l = f + count OF rt - 1; INT ns := nslots OF rt;
             REF [] INT uses = HEAP [f : l + 1] INT, slot_of = HEAP [f : l + 1] INT;
-            FOR i FROM f TO l + 1 DO uses[i] := 0; slot_of[i] := 0 OD;
+            FOR i FROM f TO l + 1 DO uses[i] := slot_of[i] := 0 OD;
             FOR i FROM f TO l DO
               IF op OF old[i] /= io_void THEN Instr cp := old[i]; remap_operands (cp, ext, (INT v) INT: BEGIN IF v >= f AND v <= l THEN uses[v] +:= 1 FI; v END) FI
             OD;

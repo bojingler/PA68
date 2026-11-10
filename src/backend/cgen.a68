@@ -136,7 +136,7 @@ DEF
             FI
       END;
     # memoised structural properties: 0 unknown, 1 yes, 2 no #
-    [1 : nm] INT flat_memo, init_memo, scope_memo; FOR m TO nm DO flat_memo[m] := 0; init_memo[m] := 0; scope_memo[m] := 0 OD;
+    [1 : nm] INT flat_memo, init_memo, scope_memo; FOR m TO nm DO flat_memo[m] := init_memo[m] := scope_memo[m] := 0 OD;
     # a flat value is copied by a plain store: it owns no element storage #
     PROC flat_t = (INT m) BOOL:
       BEGIN INT c = cm (m);
@@ -207,7 +207,7 @@ DEF
       IF r > 0 AND k >= 1 AND m /= 0 THEN
         IF k <= nslots OF routines[r] THEN IF slot_mode_n[slot_base_n[r] + k] = 0 THEN slot_mode_n[slot_base_n[r] + k] := m FI FI
       FI;
-    [1 : nr] INT max_depth_n, jump_target_n; FOR r TO nr DO max_depth_n[r] := 0; jump_target_n[r] := 0 OD;
+    [1 : nr] INT max_depth_n, jump_target_n; FOR r TO nr DO max_depth_n[r] := jump_target_n[r] := 0 OD;
     FLEX [1 : 0] INT jt_routine_n, jt_label_n; INT njt_n := 0;
     PROC note_jump_target = (INT r, INT label) VOID:
       BEGIN BOOL seen := FALSE;
@@ -219,10 +219,10 @@ DEF
               njt_n +:= 1; jt_routine_n[njt_n] := r; jt_label_n[njt_n] := label; jump_target_n[r] := 1
             FI
       END;
-    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := 0; spawn_group_n[i] := 0 OD;
+    REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := spawn_group_n[i] := 0 OD;
     # the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of raw_hole that writes it #
     INT nsym_h = UPB symbols;
-    REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := 0; hole_psize_n[q] := 0 OD;
+    REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := hole_psize_n[q] := 0 OD;
     FOR i TO ni DO
       IF op OF instrs[i] = io_hole THEN
         INT sy = a OF instrs[i];
@@ -230,7 +230,7 @@ DEF
       FI
     OD;
     REF [] INT hole_group_n = HEAP [0 : UPB hole_names] INT, hole_variant_n = HEAP [0 : UPB hole_names] INT;
-    FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := 0; hole_variant_n[q] := 0 OD;
+    FOR q FROM 0 TO UPB hole_names DO hole_group_n[q] := hole_variant_n[q] := 0 OD;
     # a hole's group selects the alternative of raw_hole, its variant is the position of its name in the group's list #
     PROC hole_grp = ([] STRING names, INT g) VOID:
       FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group_n[c] = 0 THEN hole_group_n[c] := g; hole_variant_n[c] := k - LWB names + 1 FI OD;

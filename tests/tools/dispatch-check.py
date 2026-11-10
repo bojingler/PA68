@@ -17,7 +17,10 @@ def main():
     for path, table in engines:
         text = open(path).read()
         # the interpreter fills a row; the emitters (pure texts) dispatch with a case clause in opcode order
-        handled = re.findall(r"\b" + table + r"\[(io_\w+)\] := (op_\w+);", text)
+        handled = []   # a line fills one or several codes with one handler: a chained assignation (the house rule)
+        for line in text.split("\n"):
+            m = re.search(r"\b" + table + r"\[io_\w+\](?: := " + table + r"\[io_\w+\])* := (op_\w+);", line)
+            if m: handled += [(code, m.group(1)) for code in re.findall(r"\b" + table + r"\[(io_\w+)\]", line)]
         m = re.search(r"PROC " + table + r" = \(INT (?:r, INT )?i\) VOID:\s*CASE op OF instrs\[i\] \+ 1 IN(.*?)OUT op_unexpected", text, re.S)
         if m:
             alts = [a.strip().split(" ")[0] for a in re.split(r",\s*\n", m.group(1).strip())]
