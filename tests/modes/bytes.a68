@@ -1,0 +1,8 @@
+COMMENT L BYTES (RR 10.2.2.h, manifest 2.2): a structure of its own for each of five lengths, shareable; further LONGs and
+  SHORTs name the longest and the shortest; a structure a program declares over a character row is another mode. COMMENT
+BEGIN
+  MODE B = BYTES, LB = LONG BYTES, LLB = LONG LONG BYTES, L3B = LONG LONG LONG BYTES;
+  MODE SB = SHORT BYTES, SSB = SHORT SHORT BYTES, S3B = SHORT SHORT SHORT BYTES;
+  MODE Own = STRUCT ([1 : 32] CHAR f), RB = REF BYTES, PB = PROC (BYTES) LONG BYTES, UB = UNION (BYTES, [] CHAR), TB = [] SHORT BYTES;
+  SKIP
+END

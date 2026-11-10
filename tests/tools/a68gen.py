@@ -7,8 +7,9 @@ integers below 2^31 and reals far from the exceptional values, so the program fa
 be the same everywhere. The language is the Report's (UPPER stropping, no extensions): declarations of integers,
 booleans, characters, strings, reals, rows, structures, unions and procedures (recursive, with reference and routine
 parameters), the choice clauses in both forms, conformity clauses, loops, nested serial clauses, and the standard
-prelude's whole, fixed, REPR, ABS, ENTIER, ROUND, SIGN, ODD, UPB, LWB. Output goes through one procedure, show, declared
-per profile:
+prelude's whole, fixed, REPR, ABS, ENTIER, ROUND, SIGN, ODD, UPB, LWB, and BYTES values through bytes pack, their
+comparisons, ELEM and the widening to the row (never past the packed text: the oracles print a null character
+differently). Output goes through one procedure, show, declared per profile:
   report  print and newline (Algol 68 Genie, PA/68)              pa68  report plus LONG INT, BITS and the elementary functions
   ga68    puts (GNU Algol 68 has no Report transput), no reals (its REAL is binary32)
 Usage: a68gen.py --seed N [--profile report|ga68|pa68] [--size N] > program.a68
@@ -28,7 +29,7 @@ class Decl:
 class Gen:
     def __init__(self, seed, profile, size):
         self.r = random.Random(seed); self.profile = profile; self.size = size
-        self.reals = profile != "ga68"; self.wide = profile == "pa68"
+        self.reals = profile != "ga68"; self.wide = profile == "pa68"; self.bytes = profile != "ga68"
         self.scopes = [[]]; self.counter = 0; self.lines = []; self.indent = 1; self.no_calls = False
 
     # ---- helpers ----
@@ -145,8 +146,10 @@ class Gen:
             name = self.ident(BOOL)
             return name if name and self.chance(0.6) else self.pick(["TRUE", "FALSE"])
         d = depth + 1
-        k = self.r.randint(0, 9)
+        k = self.r.randint(0, 10)
         if k <= 2: return "(%s %s %s)" % (self.int_expr(d), self.pick(["<", "<=", "=", "/=", ">=", ">"]), self.int_expr(d))
+        if k == 10 and self.bytes:   # two packed texts compare as their rows do (RR 10.2.3.9.a)
+            return "(%s %s %s)" % (self.packed(d), self.pick(["<", "<=", "=", "/=", ">=", ">"]), self.packed(d))
         if k == 3: return "(%s %s %s)" % (self.string_expr(d), self.pick(["<", "=", "/=", ">"]), self.string_expr(d))
         if k == 4: return "(%s %s %s)" % (self.char_expr(d), self.pick(["<", "=", "/="]), self.char_expr(d))
         if k == 5: return "NOT %s" % self.bool_expr(d)
@@ -161,13 +164,19 @@ class Gen:
             name = self.ident(CHAR)
             return name if name and self.chance(0.6) else '"%s"' % self.pick("abcdefxyzABC0123 +-*")
         d = depth + 1
-        k = self.r.randint(0, 3)
+        k = self.r.randint(0, 4)
         if k == 0: return "REPR (33 + (%s MOD 94))" % self.int_expr(d)   # printable, never the quote's neighbours' control codes
+        if k == 4 and self.bytes:   # a character of a packed text (RR 10.2.3.9.b), inside the text
+            return "BEGIN STRING es = %s; INT en = (UPB es > 32 | 32 | UPB es); (en > 0 | (1 + (%s MOD en)) ELEM bytes pack (es[1 : en]) | \"?\") END" % (self.string_expr(d), self.int_expr(d))
         if k == 1:
             s = self.string_expr(d)
             return "BEGIN STRING cs = %s; (UPB cs > 0 | cs[1 + (%s MOD UPB cs)] | \"?\") END" % (s, self.int_expr(d))
         if k == 2: return "(%s | %s | %s)" % (self.bool_expr(d), self.char_expr(d), self.char_expr(d))
         return '"%s"' % self.pick("abcxyz")
+
+    def packed(self, depth):
+        """a BYTES value: at most bytes width (32 on every oracle) characters of a string, packed"""
+        return "BEGIN STRING ps = %s; bytes pack ((UPB ps > 32 | ps[1 : 32] | ps)) END" % self.string_expr(depth)
 
     def string_expr(self, depth):
         if depth >= 3 or self.chance(0.25):
@@ -175,8 +184,10 @@ class Gen:
             if name and self.chance(0.6): return name
             return '"%s"' % "".join(self.pick("abcdefgh xyz") for _ in range(self.pick([0, 2, 3, 4, 5, 6])))   # never one character: that is a CHAR denotation
         d = depth + 1
-        k = self.r.randint(0, 11)
+        k = self.r.randint(0, 12)
         if k <= 1: return "(%s + %s)" % (self.string_expr(d), self.string_expr(d))
+        if k == 12 and self.bytes:   # through BYTES and back: the widening yields the row, cut to the packed text
+            return "BEGIN STRING bs = %s; INT bn = (UPB bs > 32 | 32 | UPB bs); BYTES bb = bytes pack (bs[1 : bn]); STRING wide = bb; wide[1 : bn] END" % self.string_expr(d)
         if k == 2: return "(%s + %s)" % (self.char_expr(d), self.string_expr(d))
         if k == 3: return "(%s + %s)" % (self.string_expr(d), self.char_expr(d))
         if k == 4: return "whole (%s, %s)" % (self.int_expr(d), self.pick(["0", "0", "0", "8", "-8"]))

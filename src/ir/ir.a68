@@ -213,6 +213,8 @@ DEF
           OD;
           r
     END;
+  # L bytes width (manifest 2.2): 8, 16, 32, 64, 128 characters from SHORT SHORT to LONG LONG; the lowering and every engine ask here #
+  PUB PURE PROC bytes_width_of_size = (INT size) INT: (size = 100 | 32 |: size <= -2 | 8 |: size = -1 | 16 |: size = 0 | 32 |: size = 1 | 64 | 128);
   # the size a hole name carries: LONG words count +1, SHORT words -1 (shortshortint plus, short short max int) #
   PUB PURE PROC prefix_size = (STRING s) INT:
     BEGIN INT size := 0; INT i := LWB s; BOOL more := TRUE;

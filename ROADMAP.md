@@ -43,17 +43,26 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | ST4a | the `DRIVER` module: what the twelve command-line tools shared by copy, options as tables | landed d9d59bd |
 | ST4b | the prelude's real formats as values, one routine for edited pictures, 105 `COMMENT` headers | landed 2dbf18a |
 | ST4c | names that take one value take it in one chained assignation; `make check-prelude` in the full check | landed 7e7608f |
-| ST5 | judgment calls: the Report's names in the file record, operators for the double-double types, the tentative mode and the picture editor's result as unions | to be decided with the author |
+| ST5a | the file record's positions under the Report's names: `cpos` and `lpos` (RR 10.3.1.3, 10.3.1.1), compared with `BEYOND` | next (decided 2026-11-10) |
+| ST5d | the picture editor's result as a union | planned (decided 2026-11-10) |
+| ST5c | the coercer's tentative mode as a union: a forgotten case becomes a compile-time error | planned (decided 2026-11-10) |
+
+## Completing the Report's standard environment
+
+| Slice | Content | State |
+|---|---|---|
+| `BYTES` | `L BYTES` as the structure of RR 10.2.2.h in five lengths (8 to 128 characters): widening to the row, the operations of RR 10.2.3.9 as prelude text, transput by straightening; no engine has code of its own for it | validating in the repository |
 
 ## Next
 
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision.
-- `BYTES`.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the
   Foundation Specification.
+- The Standard Library Corpus; with it every operator and standard function for the double-double
+  types of the math modules (decided 2026-11-10: all of them, not piecemeal).
 
 ## How a change lands
 

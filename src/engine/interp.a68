@@ -688,7 +688,7 @@ DEF
             ELIF k = mk_struct THEN   # REAL to COMPL #
               REF [] REF Cell fs = new_cells (2, current_env (act)); v OF fs[1] := real_of (v); v OF fs[2] := LONG 0.0;
               HEAP StructVal := (fs, canonical (t, m))
-            ELIF k = mk_row THEN   # BITS to [] BOOL, BYTES to [] CHAR #
+            ELIF k = mk_row THEN   # BITS to [] BOOL (BYTES to [] CHAR is a selection: the lowering) #
               CASE v IN
                 (LONG BITS bb): BEGIN INT wd = width_of_size ((sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)])));   # the row has L bits width elements #
                                       [1 : 2] INT b; b[1] := 1; b[2] := wd; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
@@ -1520,7 +1520,7 @@ DEF
                      BEGIN r := LENG (psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | real_width) END,
                      BEGIN r := LENG (psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | exp_width) END,
                      BEGIN r := LENG width_of_size (psize) END,
-                     BEGIN r := LENG 32 END,
+                     BEGIN r := LENG bytes_width_of_size (psize) END,
                      BEGIN r := LENG 2 END,
                      BEGIN r := LENG 3 END,
                      BEGIN r := LENG 4 END,

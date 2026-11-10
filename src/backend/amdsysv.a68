@@ -2640,7 +2640,7 @@ DEF
               BEGIN int_const (w ((psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | 15))) END,
               BEGIN int_const (w ((psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | 3))) END,
               BEGIN int_const (w (width_of_size (psize))) END,
-              BEGIN int_const ("32") END,
+              BEGIN int_const (w (bytes_width_of_size (psize))) END,
               BEGIN int_const ("2") END,
               BEGIN int_const ("4") END,
               BEGIN int_const ("3") END,

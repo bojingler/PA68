@@ -16,7 +16,7 @@ DEF
                                INT flags,     # bit 1: FLEX row or PURE proc #
                                INT canon,     # representative of the equivalence class #
                                INT decl);     # declaring node of an indicant placeholder, else 0 #
-  PUB INT mk_int = 1, mk_real = 2, mk_bool = 3, mk_char = 4, mk_bits = 5, mk_bytes = 6, mk_void = 7,
+  PUB INT mk_int = 1, mk_real = 2, mk_bool = 3, mk_char = 4, mk_bits = 5, mk_bytes = 6, mk_void = 7,   # no mode has mk_bytes: L BYTES is a structure (below) #
           mk_format = 8, mk_file = 9, mk_channel = 10,
           mk_ref = 11, mk_row = 12, mk_struct = 13, mk_union = 14, mk_proc = 15, mk_fut = 16,
           mk_alias = 17,      # an indicant: first is the mode it stands for (0 while unresolved) #
@@ -125,6 +125,18 @@ DEF
     END;
   PUB PROC intern_sized = (ModeTable t, INT base_kind, INT size) INT:
     BEGIN [1 : 0] INT none, nosyms; find_or_add (t, base_kind, size, 0, none, nosyms) END;
+  COMMENT L BYTES (RR 10.2.2.h) is a structure with one field, a row of L bytes width characters, whose selector no
+    program can write: a negative code per length, as for the fields of FORMAT.  The lengths are those of manifest 2.2:
+    SHORT SHORT to LONG LONG, further SHORTs and LONGs change nothing COMMENT
+  PUB PROC bytes_level = (INT size) INT: (size = 100 | 0 |: size < -2 | -2 |: size > 2 | 2 | size);
+  PUB PROC bytes_sym = (INT size) INT: - (13 + bytes_level (size));   # -11 (SHORT SHORT) to -15 (LONG LONG) #
+  PUB PROC intern_bytes = (ModeTable t, INT size) INT:
+    BEGIN [1 : 1] INT c, s; c[1] := intern_row (t, char_mode OF t, 1, FALSE); s[1] := bytes_sym (size); find_or_add (t, mk_struct, 0, 0, c, s) END;
+  PUB PROC is_bytes = (ModeTable t, INT m) BOOL:
+    BEGIN INT c = canonical (t, m); ModeEntry e = (modes OF t)[c];
+          (kind OF e = mk_struct AND count OF e = 1 | INT sy = (kid_syms OF t)[first OF e]; sy <= -11 AND sy >= -15 | FALSE)
+    END;
+  PUB PROC bytes_size_of = (ModeTable t, INT m) INT: - child_sym (t, canonical (t, m), 1) - 13;   # the length of a mode is_bytes holds for: -2 to 2 #
   PUB PROC deflex = (ModeTable t, INT m) INT:   # the deflexed mode (RR 4.6): FLEX [] M -> [] M #
     BEGIN INT r = canonical (t, m);
           IF kind OF (modes OF t)[r] = mk_row AND flags OF (modes OF t)[r] = 1 THEN
@@ -156,7 +168,7 @@ DEF
     INT error_mode = new_mode (t, mk_error, 0, 0, 0, 0);                                        # 1 #
     INT int_mode = new_mode (t, mk_int, 0, 0, 0, 0), real_mode = new_mode (t, mk_real, 0, 0, 0, 0);   # 2 3 #
     INT bool_mode = new_mode (t, mk_bool, 0, 0, 0, 0), char_mode = new_mode (t, mk_char, 0, 0, 0, 0); # 4 5 #
-    INT bits_mode = new_mode (t, mk_bits, 0, 0, 0, 0), bytes_mode = new_mode (t, mk_bytes, 0, 0, 0, 0); # 6 7 #
+    INT bits_mode = new_mode (t, mk_bits, 0, 0, 0, 0), bytes_mode = new_mode (t, mk_struct, 0, 0, 1, 0); # 6 7 (the field of BYTES follows) #
     INT void_mode = new_mode (t, mk_void, 0, 0, 0, 0);                                           # 8 #
     INT format_mode = new_mode (t, mk_struct, 0, 0, 3, 0), file_mode = new_mode (t, mk_file, 0, 0, 0, 0); # 9 10 (the fields of FORMAT follow) #
     INT channel_mode = new_mode (t, mk_channel, 0, 0, 0, 0);                                     # 11 #
@@ -174,6 +186,8 @@ DEF
     INT row_proc_format = new_mode (t, mk_row, 0, nk OF t + 1, 1, 0); add_kid (t, proc_format, 0);         # 19 #
     first OF (modes OF t)[format_mode] := nk OF t + 1;
     add_kid (t, string_mode, -1); add_kid (t, row_proc_int, -2); add_kid (t, row_proc_format, -3);
+    INT row_char = new_mode (t, mk_row, 0, nk OF t + 1, 1, 0); add_kid (t, char_mode, 0);                   # 20 #
+    first OF (modes OF t)[bytes_mode] := nk OF t + 1; add_kid (t, row_char, bytes_sym (0));
     PROC sized = (INT base_kind, INT size) INT: intern_sized (t, base_kind, size);
 
     # ---- declared mode indicants: a placeholder per MODE declaration, found by (symbol, range) ---- #
@@ -226,7 +240,7 @@ DEF
                  IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared"); error_mode
                  ELIF aux OF nd = 0 THEN s
                  ELIF s = bits_mode THEN sized (mk_bits, aux OF nd)
-                 ELIF s = bytes_mode THEN sized (mk_bytes, aux OF nd)
+                 ELIF s = bytes_mode THEN intern_bytes (t, aux OF nd)
                  ELIF s = compl_mode THEN
                    INT r = sized (mk_real, aux OF nd);
                    INT c = new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, r, symbol ("re")); add_kid (t, r, symbol ("im")); c
@@ -445,7 +459,7 @@ DEF
                 ELIF k = mk_real THEN s := sizety (size OF modes[m]) + "REAL"
                 ELIF k = mk_bool THEN s := "BOOL" ELIF k = mk_char THEN s := "CHAR"
                 ELIF k = mk_bits THEN s := sizety (size OF modes[m]) + "BITS"
-                ELIF k = mk_bytes THEN s := sizety (size OF modes[m]) + "BYTES"
+                ELIF is_bytes (t, m) THEN s := sizety (bytes_size_of (t, m)) + "BYTES"
                 ELIF k = mk_void THEN s := "VOID" ELIF m = canon OF modes[format_mode OF t] THEN s := "FORMAT"
                 ELIF k = mk_file THEN s := "FILE" ELIF k = mk_channel THEN s := "CHANNEL"
                 ELIF k = mk_error THEN s := "?"

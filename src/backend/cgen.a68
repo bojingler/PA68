@@ -766,7 +766,7 @@ DEF
               ((psize = -1 | "7" |: psize < -1 | "1" |: psize > 0 | "19" | "15")),
               ((psize = -1 | "2" |: psize < -1 | "1" |: psize > 0 | "4" | "3")),
               (w (width_of_size (psize))),
-              ("32"),
+              (w (bytes_width_of_size (psize))),
               ((v <= 2 | "3" |: v <= 5 | "2" | "4")),   # bytes lengths, bytes shorths, the lengths of int real bits, their shorths #
               ("1114111"),
               ("0"),

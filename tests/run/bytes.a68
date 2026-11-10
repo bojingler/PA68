@@ -1,0 +1,59 @@
+COMMENT BYTES (RR 10.2.2.h, 10.2.3.9; manifest 2.2): the structure of one row of L bytes width characters, its
+  widening to that row (RR 6.5.1.d), the operations of the prelude and the five lengths. COMMENT
+BEGIN
+  { the enquiries }
+  print ((whole (short_short_bytes_width, 0), " ", whole (short_bytes_width, 0), " ", whole (bytes_width, 0), " ", whole (long_bytes_width, 0), " ",
+          whole (long_long_bytes_width, 0), " ", whole (bytes_lengths, 0), " ", whole (bytes_shorths, 0), new_line));
+  { packing pads with null characters; ELEM reads a character }
+  BYTES b = bytes_pack ("abc");
+  print ((1 ELEM b, 2 ELEM b, 3 ELEM b, " ", whole (ABS (4 ELEM b), 0), " ", whole (ABS (bytes_width ELEM b), 0), new_line));
+  { the six comparisons are those of the strings (RR 10.2.3.9.a), with their bold forms }
+  BYTES c = bytes_pack ("abd"), e = bytes_pack ("");
+  print ((b = b, b = c, b /= c, b < c, b <= c, b > c, b >= c, e < b, " ", b EQ b, b NE b, b LT c, b LE b, b GT c, b GE c, new_line));
+  { a value widens to its row in a strong position: 1 to bytes width }
+  [] CHAR r = b;
+  STRING s = b;
+  PROC count = ([] CHAR x) INT: (INT n := 0; FOR i FROM LWB x TO UPB x DO IF x[i] /= null_character THEN n +:= 1 FI OD; n);
+  print ((whole (LWB r, 0), " ", whole (UPB r, 0), " ", whole (UPB s, 0), " ", whole (count (b), 0), " ", s[1 : 3], new_line));
+  { names: an assignment copies the value; a field, an element, a heap name }
+  BYTES v;
+  v := b;
+  BYTES w := v;
+  v := c;
+  print ((w = b, v = c, new_line));
+  STRUCT (BYTES name, INT n) rec := (bytes_pack ("field"), 5);
+  [1 : 3] BYTES tab;
+  FOR i TO 3 DO tab[i] := bytes_pack ("row" + whole (i, 0)) OD;
+  REF BYTES hb = HEAP BYTES := bytes_pack ("heap");
+  print ((STRING (name OF rec)[1 : n OF rec], " ", STRING (tab[2])[1 : 4], " ", STRING (hb)[1 : 4], new_line));
+  { the lengths: LENG pads, SHORTEN cuts }
+  SHORT SHORT BYTES ssb = short_short_bytes_pack ("12345678");
+  SHORT BYTES sb = LENG ssb;
+  BYTES nb = LENG sb;
+  LONG BYTES lb = LENG nb;
+  LONG LONG BYTES llb = LENG lb;
+  print ((whole (UPB STRING (ssb), 0), " ", whole (UPB STRING (sb), 0), " ", whole (UPB STRING (nb), 0), " ", whole (UPB STRING (lb), 0), " ",
+          whole (UPB STRING (llb), 0), " ", whole (count (llb), 0), " ", SHORTEN SHORTEN SHORTEN SHORTEN llb = ssb, new_line));
+  LONG BYTES big = long_bytes_pack ("0123456789" * 6);
+  BYTES cut = SHORTEN big;
+  print ((STRING (cut)[29 : 32], " ", whole (count (cut), 0), " ", whole (count (big), 0), new_line));
+  { further LONGs and SHORTs name the longest and the shortest mode }
+  LONG LONG LONG BYTES l3 = llb;
+  SHORT SHORT SHORT BYTES s3 = ssb;
+  print ((l3 = llb, s3 = ssb, new_line));
+  { a union keeps BYTES apart from the row and from the other lengths }
+  PROC which = (UNION (BYTES, STRING, LONG BYTES) x) STRING: CASE x IN (BYTES y): "bytes", (LONG BYTES y): "long bytes", (STRING y): "string" ESAC;
+  print ((which (b), " ", which (lb), " ", which ("text"), new_line));
+  { shareable (Foundation 5.2): values cross into a deterministic body and come back through a future; the operations are eligible }
+  [] STRING names = ("delta", "alpha", "charlie", "bravo");
+  [] BYTES packed = DPAR FOR i TO 4 DO bytes_pack (names[i]) OD;
+  [] BOOL low = DPAR FOR i TO 4 DO packed[i] < bytes_pack ("bz") OD;
+  FUT BYTES later = ASYNC (bytes_pack ("async"));
+  print ((low, " ", STRING (AWAIT later)[1 : 5], " ", STRING (packed[3])[1 : 7], new_line));
+  { transput: a value is straightened to its row (RR 10.3.2.3); reading fills the row }
+  print ((ssb, new_line));
+  printf (($8a, l$, ssb));
+  SHORT SHORT BYTES got;
+  read (got);
+  print ((got, " ", got > ssb, new_line))
+END

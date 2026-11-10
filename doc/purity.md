@@ -79,6 +79,11 @@ is transput.
 | `long_long_tan` | `(LONG LONG REAL x) LONG LONG REAL` | eligible | mathematical function |
 | `long_long_arctan` | `(LONG LONG REAL x) LONG LONG REAL` | eligible | mathematical function |
 | `long_long_random` | `LONG LONG REAL` | ineligible | shared read / write: the generator's state (RR 10.5.1) |
+| `short_short_bytes_pack` | `(STRING a) SHORT SHORT BYTES` | eligible | packing |
+| `short_bytes_pack` | `(STRING a) SHORT BYTES` | eligible | packing |
+| `bytes_pack` | `(STRING a) BYTES` | eligible | packing |
+| `long_bytes_pack` | `(STRING a) LONG BYTES` | eligible | packing |
+| `long_long_bytes_pack` | `(STRING a) LONG LONG BYTES` | eligible | packing |
 | `compl_parts` | `(COMPL z) [] REAL` | eligible | complex parts |
 | `whole` | `(NUMBER v, INT width) STRING` | eligible | conversion (RR 10.3.2.1) |
 | `fixed` | `(NUMBER v, INT width, after) STRING` | eligible | conversion |
@@ -1064,6 +1069,49 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `<=` | `(CHAR a, STRING b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `>` | `(CHAR a, STRING b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `>=` | `(CHAR a, STRING b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `=` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `/=` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<=` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>=` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `ELEM` | `(INT a, SHORT SHORT BYTES b) CHAR` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `=` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `/=` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<=` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>=` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `ELEM` | `(INT a, SHORT BYTES b) CHAR` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LENG` | `(SHORT SHORT BYTES a) SHORT BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `SHORTEN` | `(SHORT BYTES a) SHORT SHORT BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `=` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `/=` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<=` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>=` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `ELEM` | `(INT a, BYTES b) CHAR` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LENG` | `(SHORT BYTES a) BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `SHORTEN` | `(BYTES a) SHORT BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `=` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `/=` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<=` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>=` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `ELEM` | `(INT a, LONG BYTES b) CHAR` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LENG` | `(BYTES a) LONG BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `SHORTEN` | `(LONG BYTES a) BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `=` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `/=` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `<=` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `>=` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `ELEM` | `(INT a, LONG LONG BYTES b) CHAR` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LENG` | `(LONG BYTES a) LONG LONG BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `SHORTEN` | `(LONG LONG BYTES a) LONG BYTES` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `LEVEL` | `(INT a) SEMA` | ineligible | synchronization (RR 10.2.4) |
 | `LEVEL` | `(SEMA s) INT` | ineligible | synchronization (RR 10.2.4) |
 | `UP` | `(SEMA s) VOID` | ineligible | synchronization (RR 10.2.4) |
@@ -1496,6 +1544,36 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `LE` | `(CHAR a, STRING b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `GT` | `(CHAR a, STRING b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `GE` | `(CHAR a, STRING b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `EQ` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `NE` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LT` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LE` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GT` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GE` | `(SHORT SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `EQ` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `NE` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LT` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LE` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GT` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GE` | `(SHORT BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `EQ` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `NE` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LT` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LE` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GT` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GE` | `(BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `EQ` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `NE` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LT` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LE` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GT` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GE` | `(LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `EQ` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `NE` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LT` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `LE` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GT` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `GE` | `(LONG LONG BYTES a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
 ## GNU prelude (ga68compat.a68): routines
 
@@ -1573,4 +1651,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1538 declarations: 1458 eligible, 80 ineligible.
+1616 declarations: 1536 eligible, 80 ineligible.

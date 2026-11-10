@@ -129,7 +129,8 @@ DEF
                 vm := (rm /= 0 | rm | referent (vm));
                 IF keep_name AND i + 1 >= stop THEN SKIP ELSE val := emit (io_deref, vm, val, 0, 0, n) FI
               ELIF s = cs_unite THEN vm := target; val := emit (io_unite, vm, val, 0, 0, n)
-              ELIF s = cs_widen THEN vm := target; val := emit (io_widen, vm, val, 0, 0, n)
+              ELIF s = cs_widen THEN   # L BYTES widens to its only field, the row of characters (RR 6.5.2 Case C, 10.2.2.h) #
+                BOOL bytes = is_bytes (t, vm); vm := target; val := (bytes | emit (io_select, vm, val, 1, 0, n) | emit (io_widen, vm, val, 0, 0, n))
               ELIF s = cs_row THEN vm := target; val := emit (io_rowed, vm, val, 0, 0, n)
               ELIF s = cs_straighten THEN INT src = vm; vm := target; val := emit (io_straighten, vm, val, (kind (src) = mk_ref | 1 | 0), 0, n)
               ELIF s = cs_void THEN VOID (emit (io_void, 0, val, 0, 0, n)); val := 0
@@ -183,6 +184,8 @@ DEF
                  FI;
                  TO dims - nd DO add_val (0); add_val (0) OD;
                  collect (elem, child (t, cm, 1), depth + 1)
+               ELIF is_bytes (t, cm) THEN   # the one field of L BYTES is [1 : L bytes width] CHAR (RR 10.2.2.h) #
+                 add_val (emit (io_const, int_mode, 0, 0, 1, declarer)); add_val (emit (io_const, int_mode, 0, 0, bytes_width_of_size (bytes_size_of (t, cm)), declarer))
                ELIF k = mk_struct THEN
                  INT f := (dk = nk_d_struct | first OF nodes[dn] | 0);
                  FOR i TO count OF modes[cm] DO
@@ -278,16 +281,20 @@ DEF
            FI
       FI;
 
+    COMMENT a hole with its arguments in the extra row.  "bytes of" reaches no engine: the structure L BYTES is (RR 10.2.2.h)
+      has one field, so no structure display can be written for it, and the prelude's L bytes pack builds its value here COMMENT
+    PROC emit_hole = (INT m, INT name, INT f, INT cnt, INT n) INT:
+      (strip_sizes (symbols[name]) = "bytes of" | emit (io_display, m, f, cnt, 0, n) | emit (io_hole, m, name, f, cnt, n));
     # a call of a hole: the enclosing routine's parameters, or explicit arguments #
     PROC hole_call = (INT n, INT name, INT f, INT cnt) INT:
-      IF cnt > 0 OR f > 0 THEN emit (io_hole, mode_of_unit[n], name, f, cnt, n)
+      IF cnt > 0 OR f > 0 THEN emit_hole (mode_of_unit[n], name, f, cnt, n)
       ELSE INT np = nparams OF routines[cur]; INT first := nx + 1;
            [1 : np + 1] INT ps; FOR i TO np DO ps[i] := emit (io_ld, 0, 0, i, 0, n) OD;
            # the parameters' modes #
            INT rm = mode OF routines[cur]; INT crm = canonical (t, rm);
            FOR i TO np DO mode OF instrs[ps[i]] := (kind (rm) = mk_proc | child (t, crm, i) | 0) OD;
            first := nx + 1; FOR i TO np DO VOID (push_extra (ps[i])) OD;
-           emit (io_hole, mode_of_unit[n], name, first, np, n)
+           emit_hole (mode_of_unit[n], name, first, np, n)
       FI;
 
     PROC hole_name = (INT hn) INT: BEGIN INT ch = first OF nodes[hn]; (ch > 0 | sym OF nodes[ch] | sym OF nodes[hn]) END;
@@ -320,7 +327,7 @@ DEF
               INT v := 0;
               IF hole /= 0 THEN
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
-                v := emit (io_hole, m, hole, f, nv, n)
+                v := emit_hole (m, hole, f, nv, n)
               ELSE INT rv = unit (prim);
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                    v := emit (io_call, m, rv, f, nv, n)
@@ -375,7 +382,7 @@ DEF
             ELIF d = 0 THEN v := emit (io_skip, m, 0, 0, 0, n)
             ELSE INT hole = hole_of_decl (d);
                  INT f = nx + 1; VOID (push_extra (lv)); IF dyadic THEN VOID (push_extra (rv)) FI;
-                 IF hole /= 0 THEN v := emit (io_hole, m, hole, f, (dyadic | 2 | 1), n)
+                 IF hole /= 0 THEN v := emit_hole (m, hole, f, (dyadic | 2 | 1), n)
                  ELSE INT rvv = load_decl (n, d, mode OF decls[d]); v := emit (io_call, m, rvv, f, (dyadic | 2 | 1), n)
                  FI;
                  check_yield (n, v)

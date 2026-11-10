@@ -156,7 +156,7 @@ DEF
                 (found /= 0 | found | 0)
               FI
             ELIF k = mk_bits THEN intern_row (t, bool_mode, 1, FALSE)
-            ELIF k = mk_bytes THEN intern_row (t, char_mode, 1, FALSE)
+            ELIF is_bytes (t, c) THEN intern_row (t, char_mode, 1, FALSE)   # RR 6.5.1.d: L BYTES widens to the row its field is #
             ELSE 0
             FI
       END;
@@ -221,8 +221,8 @@ DEF
              FI
            FI;
            IF result = 0 AND s >= strong THEN
-             # widening, then whatever follows #
-             INT w = widened (a);
+             # widening, then whatever follows; in a transput list L BYTES is the structure it is, straightened below to its row (RR 10.3.2.3) #
+             INT w = ((is_bytes (t, a) | is_transput_list (m) | FALSE) | 0 | widened (a));
              IF w /= 0 THEN
                put (cs_widen); put (w);
                BOOL saved = after_widening; after_widening := TRUE; result := derive (w, m, s, depth + 1); after_widening := saved;
@@ -249,14 +249,15 @@ DEF
            FI;
            # straightening (RR 10.3.2.3): a stowed value, or a name of one, whose leaves unite into a transput
              union, in a strong position requiring a row of that union (a transput list or an element to splice) #
-           IF result = 0 AND s >= strong AND kind (m) = mk_row THEN
-             INT cm = canonical (t, m);
-             IF count OF modes[cm] = 1 THEN
-               INT u = child (t, cm, 1);
-               IF is_transput_union (u) THEN IF straightenable (a, u, 0) THEN put (cs_straighten); put (m); result := m FI FI
-             FI
+           IF result = 0 AND s >= strong AND is_transput_list (m) THEN
+             IF straightenable (a, child (t, canonical (t, m), 1), 0) THEN put (cs_straighten); put (m); result := m FI
            FI;
            result
+      FI;
+    # a transput list: a row of one dimension of a transput union #
+    PROC is_transput_list = (INT m) BOOL:
+      IF kind (m) /= mk_row THEN FALSE
+      ELSE INT cm = canonical (t, m); (count OF modes[cm] = 1 | is_transput_union (child (t, cm, 1)) | FALSE)
       FI;
     # a transput union: one with a layout routine PROC (REF FILE) VOID among its constituents #
     PROC is_transput_union = (INT u) BOOL:

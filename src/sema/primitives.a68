@@ -6,19 +6,20 @@ COMMENT PRIMITIVES - the deterministic primitive set (Foundation 5.12.1, 9.3): t
 MODULE PRIMITIVES =
 DEF
 
-  [] STRING eligible_names = ("arccos", "arcsin", "arctan", "assert", "bitspack", "charinstring", "complparts", "cos", "exp",
-                              "fixed", "float", "ln", "log", "longarccos", "longarcsin", "longarctan", "longbitspack", "longcos",
-                              "longexp", "longln", "longlog", "longlongarccos", "longlongarcsin", "longlongarctan",
-                              "longlongbitspack", "longlongcos", "longlongexp", "longlongln", "longlonglog", "longlongsin",
-                              "longlongsqrt", "longlongtan", "longsin", "longsqrt", "longtan", "shortarccos", "shortarcsin",
-                              "shortarctan", "shortbitspack", "shortcos", "shortexp", "shortln", "shortshortarccos",
-                              "shortshortarcsin", "shortshortarctan", "shortshortbitspack", "shortshortcos", "shortshortexp",
-                              "shortshortln", "shortshortshortarccos", "shortshortshortarcsin", "shortshortshortarctan",
-                              "shortshortshortbitspack", "shortshortshortcos", "shortshortshortexp", "shortshortshortln",
-                              "shortshortshortsin", "shortshortshortsqrt", "shortshortshorttan", "shortshortsin", "shortshortsqrt",
-                              "shortshorttan", "shortsin", "shortsqrt", "shorttan", "sin", "sqrt", "stringinstring", "stringtoint",
-                              "stringtoreal", "tan", "whole", "wordarccos", "wordarcsin", "wordarctan", "wordcos", "wordexp",
-                              "wordln", "wordlog", "wordsin", "wordsqrt", "wordtan");
+  [] STRING eligible_names = ("arccos", "arcsin", "arctan", "assert", "bitspack", "bytespack", "charinstring", "complparts", "cos",
+                              "exp", "fixed", "float", "ln", "log", "longarccos", "longarcsin", "longarctan", "longbitspack",
+                              "longbytespack", "longcos", "longexp", "longln", "longlog", "longlongarccos", "longlongarcsin",
+                              "longlongarctan", "longlongbitspack", "longlongbytespack", "longlongcos", "longlongexp",
+                              "longlongln", "longlonglog", "longlongsin", "longlongsqrt", "longlongtan", "longsin", "longsqrt",
+                              "longtan", "shortarccos", "shortarcsin", "shortarctan", "shortbitspack", "shortbytespack",
+                              "shortcos", "shortexp", "shortln", "shortshortarccos", "shortshortarcsin", "shortshortarctan",
+                              "shortshortbitspack", "shortshortbytespack", "shortshortcos", "shortshortexp", "shortshortln",
+                              "shortshortshortarccos", "shortshortshortarcsin", "shortshortshortarctan", "shortshortshortbitspack",
+                              "shortshortshortcos", "shortshortshortexp", "shortshortshortln", "shortshortshortsin",
+                              "shortshortshortsqrt", "shortshortshorttan", "shortshortsin", "shortshortsqrt", "shortshorttan",
+                              "shortsin", "shortsqrt", "shorttan", "sin", "sqrt", "stringinstring", "stringtoint", "stringtoreal",
+                              "tan", "whole", "wordarccos", "wordarcsin", "wordarctan", "wordcos", "wordexp", "wordln", "wordlog",
+                              "wordsin", "wordsqrt", "wordtan");
   [] STRING ineligible_names = ("argc", "argv", "associate", "backspace", "binpossible", "chan", "charnumber", "close",
                                 "compressible", "create", "errno", "establish", "estabpossible", "fclose", "fconnect", "fcreate",
                                 "fgetc", "fgets", "fopen", "fputc", "fputs", "fsize", "get", "getbin", "getchar", "getenv", "getf",

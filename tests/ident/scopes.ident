@@ -5,12 +5,12 @@
 3:36 outer -> 4:7 value INT
 5:14 a -> 2:7 name REF INT
 5:17 n -> 5:10 value INT
-5:19 > candidates 28
+5:19 > candidates 33
 5:28 n -> 5:10 value INT
 5:35 outer -> 4:7 value INT
 6:14 a -> 2:7 name REF INT
 6:27 i -> 6:3 value INT
-6:29 < candidates 28
+6:29 < candidates 33
 6:31 outer -> 4:7 value INT
 6:40 a -> 2:7 name REF INT
 6:45 i -> 6:3 value INT

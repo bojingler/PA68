@@ -1,0 +1,28 @@
+COMMENT Transput of BYTES (RR 10.3.2.3): a value is straightened to its row of L bytes width characters, a name to the
+  name of that row; formatless, formatted and binary transput therefore treat it as they treat a string of that length. COMMENT
+BEGIN
+  SHORT SHORT BYTES a = short_short_bytes_pack ("binary!!");
+  SHORT BYTES b = short_bytes_pack ("sixteen chars...");
+  { binary: the characters of the row, each in its own size }
+  STRING path = "/tmp/pa68-transput-bytes.bin";
+  FILE f;
+  IF establish (f, path, stand_out_channel, 0, 0, 0) /= 0 THEN print (("cannot establish", new_line)) FI;
+  put_bin (f, (a, 42, b));
+  close (f);
+  FILE g;
+  VOID (open (g, path, stand_in_channel));
+  SHORT SHORT BYTES x;
+  SHORT BYTES y;
+  INT n;
+  get_bin (g, (x, n, y));
+  close (g);
+  print ((x = a, y = b, " ", whole (n, 0), new_line));
+  { formatted: a string pattern of L bytes width frames }
+  SHORT SHORT BYTES z;
+  readf (($8a$, z));
+  printf (($8a, x, 16a, l$, z, y));
+  { formatless: a row of BYTES reads as many characters as its rows hold }
+  [1 : 2] SHORT SHORT BYTES rows;
+  read (rows);
+  print ((rows[2], rows[1], new_line))
+END

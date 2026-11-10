@@ -96,8 +96,13 @@ programs; see §7).
 | `LONG LONG BYTES` | 128 **(provisional)** |
 
 `bytes lengths` = 3, `bytes shorths` = 3. A byte in the sense of RR 10.2.2 is one `CHAR`
-(§3); a `BYTES` value therefore occupies 32 × 4 bytes of storage. `BYTES` is not implemented
-yet (§12).
+(§3); a `BYTES` value therefore holds 32 characters of 4 bytes each. `L BYTES` is the structure
+of RR 10.2.2.h: one field, a row `[1 : L bytes width] CHAR`, behind a selector no program can
+write (decision D54). A value widens to that row in a strong position (RR 6.5.1.d) and is
+straightened to it in transput (RR 10.3.2.3); the operations are those of RR 10.2.3.9. Further
+`LONG`s name `LONG LONG BYTES`, further `SHORT`s `SHORT SHORT BYTES`. A string longer than
+`L bytes width` handed to `L bytes pack`, which RR 10.2.3.9.c leaves undefined, is a `bounds`
+failure (§7).
 
 ### 2.3 Real modes
 
@@ -137,13 +142,20 @@ short real width` = 1, `short short exp width` = 1; `short real width` = 7, `sho
 ### 2.5 Inseparability of wide values (Foundation §4.4.2)
 
 Every elementary value whose representation exceeds the inseparability width W = 64 (§8)
-(`LONG INT`, `LONG LONG INT`, `LONG BITS`, `LONG LONG BITS`, `LONG REAL`, `LONG LONG REAL`,
-all `BYTES` variants) is stored in a name as a single pointer to an immutable record, so
+(`LONG INT`, `LONG LONG INT`, `LONG BITS`, `LONG LONG BITS`, `LONG REAL`, `LONG LONG REAL`)
+is stored in a name as a single pointer to an immutable record, so
 that assignment to and dereferencing of such a name are inseparable actions. I1 of
 Foundation §4.4.2 therefore holds for every size, and no torn wide value is observable.
 Records are shared freely because they are never mutated; copying a value copies the
 pointer. (Whether a 16-byte aligned 128-bit store can be used instead is a backend question
 of Milestone C; the semantic requirement is only that no torn value is observable.)
+
+`BYTES` is not elementary in this sense: it is the Report's structure (§2.2), and the
+assignment of its row follows the rule of Foundation §4.4.2 for structured and multiple values.
+The present engines elaborate the constituents of a parallel clause as fibers that switch only
+at the semaphore operations and at the clause's boundaries (`doc/cabi.md`), so no partly
+assigned `BYTES` value is observable in them; an engine that ran constituents on several
+threads would have to keep the row behind one pointer, as this section says of the wide numbers.
 
 ---
 
@@ -397,12 +409,12 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | Item | Specified | Stage 1 |
 |---|---|---|
 | §2.1 integral sizes | 8/16/32/64/128/128 (D29) | as specified (`tests/run/sizes.a68`, `wide.a68`): the reference engine keeps the 128-bit values in a software word of 16-bit limbs (`src/engine/widenum.a68`), the C backend in `__int128` |
-| §2.2 bits, bytes | 8/16/32/64/128/128; bytes of 8..128 characters | as specified; `BYTES` is not provided |
+| §2.2 bits, bytes | 8/16/32/64/128/128; bytes of 8..128 characters | as specified; `L BYTES` is the Report's structure in every engine (D54; `tests/run/bytes.a68`, `tests/transput/bytes.a68`, `tests/modes/bytes.a68`) |
 | §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | as specified in compiled code (`long double`); the stage-0 reference engine, compiled by ga68, computes the `LONG` reals in its host's binary64 and is not the reference for them (the stage-1 engine is); every size's conversions to text run in that size (`tests/run/longreal.a68`) |
 | §2.4 enquiries | derived | as specified; the stage-0 reference engine reports its host's `long max real` and `long small real` |
 | §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
 | §3.1 `REPR` out of range | failure `undefined value` | not checked |
-| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters in each value's own size (`doc/transput.md`); `BYTES` is not provided |
+| §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters in each value's own size (`doc/transput.md`), a `BYTES` value as the characters of its row |
 | §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
 | §7 real exceptions | `trap` | as specified (D37, `doc/floating.md`): every real result is tested in all three engines; `--check=no-real` or `PR real exceptions ieee PR` selects `ieee` |
 | §7 integral overflow | wrap-around; failure under the `overflow` check (D27) | as specified: the reference engine checks by default, `pa68c` wraps unless `--check=overflow` |

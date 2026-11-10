@@ -221,7 +221,6 @@ which elaborates the runtime core's modules, before the program's modules.
 
 ## Known limits of stage 0
 
-`BYTES` and `LONG INT` wider than 64 bits are not provided (transput, formats and files are
-PA/68 text of the prelude, `doc/transput.md`); `real` denotations are converted by the C compiler (correctly rounded),
+Transput, formats and files are PA/68 text of the prelude (`doc/transput.md`); `real` denotations are converted by the C compiler (correctly rounded),
 the reference engine converts them itself, so the last digit of a printed real may differ
 between E1 and E2 for inexact denotations.

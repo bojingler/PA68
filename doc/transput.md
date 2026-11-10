@@ -151,6 +151,13 @@ meaningful (assessment A-2).
 
 ## Not yet implemented
 
-`BYTES` (RR 10.2.2.e) and binary transput of it. The Report's `associate` with a
-`REF [] [] [] CHAR` (only the `REF STRING` form exists; assessment A-3 recommends a united
-parameter that accepts both).
+The Report's `associate` with a `REF [] [] [] CHAR` (only the `REF STRING` form exists;
+assessment A-3 recommends a united parameter that accepts both).
+
+`BYTES` needs no transput text of its own: `L BYTES` is the structure of RR 10.2.2.h, so a
+value is straightened to its row of `L bytes width` characters and a name to the name of that
+row (RR 10.3.2.3). Formatless, formatted and binary transput then treat it as a string of that
+length: `print` writes every character of the row, the null characters of a short packed text
+included, a string pattern of `L bytes width` frames edits it, and `read` fills the row
+(`tests/transput/bytes.a68`). In a transput list the coercion is the straightening, never the
+widening of RR 6.5.1.d first: the widened row would be taken apart character by character.

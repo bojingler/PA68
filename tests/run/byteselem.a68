@@ -1,0 +1,6 @@
+COMMENT ELEM on L BYTES is a subscript of its row (RR 10.2.3.9.b): 1 to L bytes width. COMMENT
+BEGIN
+  BYTES b = bytes_pack ("abc");
+  print ((1 ELEM b, bytes_width ELEM b = null_character, new_line));
+  print (((bytes_width + 1) ELEM b, new_line))
+END
