@@ -450,9 +450,10 @@
     END;
 
   # ---- formatted output (RR 10.3.5.1) ---- #
-  # a value converted to the string a frame pattern controls; FALSE when the mode or the value does not fit #
-  PROC pa68_edit = (REF Pa68Picture p, SIMPLOUT y, REF STRING s) BOOL:
-    BEGIN INT sfp := 1; INT rep := 0; BOOL incomp := FALSE;
+  # a value converted to the string a frame pattern controls, or nothing when the mode or the value does not fit the picture #
+  MODE Pa68Edited = UNION (STRING, VOID);
+  PROC pa68_edit = (REF Pa68Picture p, SIMPLOUT y) Pa68Edited:
+    BEGIN INT sfp := 1; INT rep := 0; BOOL incomp := FALSE; STRING s := "";
           # RR's op ?: TRUE when the next frame's marker is one of 'set', which is then passed #
           PROC next_is = (STRING set) BOOL:
             IF sfp > nframes OF p THEN FALSE
@@ -551,7 +552,7 @@
             OUT incomp := TRUE
             ESAC
           ESAC;
-          NOT incomp
+          (incomp | EMPTY | s)
     END;
   # the string is written under the control of the frames (RR 10.3.5.1.b edit string) #
   PROC pa68_edit_string = (REF FILE f, STRING s, REF Pa68Picture p) VOID:
@@ -626,7 +627,7 @@
     END;
   # a value edited by a picture with a pattern and written; FALSE when the value does not fit the picture #
   PROC pa68_put_edited = (REF FILE f, REF Pa68Picture p, SIMPLOUT y) BOOL:
-    BEGIN STRING s; BOOL fits = pa68_edit (p, y, s); IF fits THEN pa68_edit_string (f, s, p) FI; fits END;
+    CASE pa68_edit (p, y) IN (STRING s): BEGIN pa68_edit_string (f, s, p); TRUE END, (VOID): FALSE ESAC;
   # one value output through the next pictures: those without a pattern only perform their insertions #
   PROC pa68_put_formatted = (REF FILE f, REF Pa68File r, SIMPLOUT y) VOID:
     CASE y IN
@@ -642,8 +643,8 @@
           incomp := NOT pa68_put_edited (f, p, y),
           incomp := NOT pa68_put_edited (f, p, y),
           incomp := NOT pa68_put_edited (f, p, y),
-          BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
-          BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
+          incomp := NOT pa68_put_edited (f, p, y),
+          incomp := NOT pa68_put_edited (f, p, y),
           pa68_put_choice (f, p, y, incomp),
           pa68_put_choice (f, p, y, incomp),
           pa68_do_format_pattern (f, r, p, FALSE),
