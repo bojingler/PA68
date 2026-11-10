@@ -59,6 +59,22 @@ that is wrong against the Report); a disagreement with an oracle is read against
 known differences (`doc/transput.md` for Genie; GNU Algol 68's integer width and lack of transput are avoided by
 construction), and what remains is a bug on one side, reported upstream when it is theirs.
 
+## Bootstrap timings (2026-11-10, a 128-core box, other validations running alongside)
+
+| Step | Wall clock | Notes |
+|---|---|---|
+| stage 0: ga68 compiles the compiler (`make stage0`) | 37 s with 8 jobs, 71 s serial; 0.9 GB | |
+| stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 2 min | gcc dominates |
+| stage 1, native path: the same through E3 | 23 to 24 s | |
+| fixpoint, C path: the 14 modules by stage 0 and by stage 1, texts compared | 22 to 25 min | stage 0's speed sets it |
+| fixpoint, native path | 22 to 24 min | |
+
+The first customer, the natively built stage-1 compiler on the compiler's own sources (about 30k lines, the native path,
+`--opt`): 10.3 to 11.1 s at one worker, 6.3 to 7.3 s at 16, no gain beyond; 2.7 to 3.5 GB peak. The C path of the same
+compile: 6.1 to 6.9 s at one worker, 4.3 to 5.1 s at 16. The emitted texts are identical across worker counts. The
+parallel parts are the compiler's own `DPAR FOR` maps (the optimiser and both emitters); the front end is serial.
+History: 18.0 s before X5b, 11.1 s after it, 10.4 s after ST1.
+
 ## The whole matrix (`make nightly`)
 
 `tests/tools/matrix.py` runs the matrix in one go and leaves a report: the suites of `make check` (read from the

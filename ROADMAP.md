@@ -11,7 +11,8 @@ PA/68 is self-hosting: stage 0 is compiled by GNU Algol 68, stage 1 by stage 0, 
 reproduces itself through both compiled paths (`make stage1 check-fixpoint`,
 `make stage1-c check-fixpoint-c`). Four engines run one typed IR and agree on every test program
 and corpus, and with Algol 68 Genie and GNU Algol 68 on generated programs. The default toolchain
-needs no library beyond libc.
+needs no library beyond libc. Bootstrap timings (`doc/validation.md`): stage 0 in 37 s, stage 1 natively in 24 s,
+each fixpoint in about 23 min; the compiler compiles itself in 10 s at one worker and 6.5 s at 16.
 
 | Milestone | Content | Reached |
 |---|---|---|
