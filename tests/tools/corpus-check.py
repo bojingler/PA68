@@ -37,7 +37,7 @@ def main():
             failed = p.returncode < 0 or p.returncode >= 128   # expected to be rejected; only a crash counts #
         if failed and not allowed(os.path.basename(path)):
             bad += 1
-            print(f"CORPUS FAIL {path}\n" + "\n".join("   " + l for l in p.stderr.splitlines()[:4]) + (f"\n   status {p.returncode}" if p.returncode < 0 or p.returncode >= 128 else ""))
+            print(f"CORPUS FAIL {path}\n" + "\n".join("   " + l for l in p.stderr.splitlines()[:4]) + (f"\n   status {p.returncode}" if p.returncode != 0 else ""))   # (always: a failure without a diagnostic line said nothing, 2026-11-10)
     print(f"corpus: {len(files)} files, {bad} unexpected failures")
     sys.exit(1 if bad else 0)
 

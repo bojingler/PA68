@@ -119,7 +119,7 @@ BEGIN
           EffectsResult e = analyse_effects (p, t, id, c);
           IrUnit u = lower (p, t, id, c, sc, e);
           [] DIAGNOSTIC faults = verify (u, t);
-          INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
+          INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           IF NOT quiet THEN
             report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
             report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u);

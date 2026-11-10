@@ -56,10 +56,65 @@ DEF
     [1 : nn] INT decl_mode; FOR q TO nn DO decl_mode[q] := 0 OD;   # modes of declarations supplied here #
     [1 : nn] BOOL bounds_done; FOR q TO nn DO bounds_done[q] := FALSE OD;   # (a declarer is shared by joined declarations) #
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
-    PROC error = (INT node, STRING code, STRING message) VOID:
+    PROC diagnose = (INT severity, INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
             INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
-            IF nd < 200 THEN diags[nd +:= 1] := (severity_error, line OF tt, column OF tt, code, message, tk) FI
+            IF nd < 200 THEN diags[nd +:= 1] := (severity, line OF tt, column OF tt, code, message, tk) FI
+      END;
+    PROC error = (INT node, STRING code, STRING message) VOID: diagnose (severity_error, node, code, message);
+    PROC warn = (INT node, STRING code, STRING message) VOID: diagnose (severity_warning, node, code, message);
+    COMMENT W-conformity: a conformity clause without an OUT part that names no alternative for a constituent of its union
+      yields SKIP for such a value (RR 3.4.2), silently: an undefined value where one is expected, nothing in a void
+      position. The clauses without an OUT part are noted where they are analysed and reported at the end of the pass,
+      when the position of each is known; OUT SKIP says that the omission is meant COMMENT
+    FLEX [1 : 0] INT open_clause; INT nopen := 0;
+    PROC note_open_clause = (INT n) VOID:
+      BEGIN BOOL known := FALSE; FOR q TO nopen WHILE NOT known DO known := open_clause[q] = n OD;   # (a unit may be analysed twice) #
+            IF NOT known THEN
+              IF nopen = UPB open_clause THEN [1 : 2 * nopen + 16] INT bigger; bigger[1 : nopen] := open_clause[1 : nopen]; open_clause := bigger FI;
+              open_clause[nopen +:= 1] := n
+            FI
+      END;
+    # a clause that is the OUSE part of a conformity clause: what the clauses before it name of the same value is named #
+    FLEX [1 : 0] INT ouse_inner, ouse_outer; INT nouse := 0;
+    PROC note_ouse = (INT inner, INT outer) VOID:
+      BEGIN IF nouse = UPB ouse_inner THEN
+              [1 : 2 * nouse + 16] INT b1, b2; b1[1 : nouse] := ouse_inner[1 : nouse]; b2[1 : nouse] := ouse_outer[1 : nouse]; ouse_inner := b1; ouse_outer := b2
+            FI;
+            nouse +:= 1; ouse_inner[nouse] := inner; ouse_outer[nouse] := outer
+      END;
+    PROC outer_of = (INT n) INT: BEGIN INT o := 0; FOR q TO nouse WHILE o = 0 DO IF ouse_inner[q] = n THEN o := ouse_outer[q] FI OD; o END;
+    # the declaration a clause enquires of when its enquiry is an identifier alone, else 0 #
+    PROC enquired = (INT n) INT:
+      BEGIN INT u = only_yield (first OF nodes[n]); (u = 0 | 0 |: kind OF nodes[u] = nk_identifier | binding[u] | 0) END;
+    PROC has_specifiers = (INT part) BOOL: (part = 0 | FALSE |: first OF nodes[part] = 0 | FALSE | kind OF nodes[first OF nodes[part]] = nk_conf_alt);
+    PROC names = (INT clause, INT con) BOOL:   # the clause has an alternative for the constituent con #
+      BEGIN INT in_part = next OF nodes[first OF nodes[clause]]; BOOL named := FALSE;
+            IF has_specifiers (in_part) THEN
+              INT alt := first OF nodes[in_part];
+              WHILE alt /= 0 AND NOT named DO
+                INT am = mode_of_node[first OF nodes[alt]];
+                named := (am = error_mode | TRUE |: same (con, am) | TRUE |: is_union (am) | union_has (am, con) | FALSE);
+                alt := next OF nodes[alt]
+              OD
+            FI;
+            named
+      END;
+    PROC report_open_clause = (INT n) VOID:
+      BEGIN INT enquiry = first OF nodes[n]; INT um = result_mode[enquiry]; INT rm = result_mode[n];
+            IF has_specifiers (next OF nodes[enquiry]) AND is_union (um) AND rm > 0 AND rm /= error_mode THEN
+              INT cu = canonical (t, um); STRING missing := ""; INT d = enquired (n);
+              FOR i TO arity (t, cu) DO
+                INT con = child (t, cu, i); BOOL named := names (n, con);
+                INT o := (d /= 0 | outer_of (n) | 0);
+                WHILE (o /= 0 | enquired (o) = d | FALSE) AND NOT named DO named := names (o, con); o := outer_of (o) OD;
+                IF NOT named THEN missing +:= (missing = "" | "" | ", ") + sp (con) FI
+              OD;
+              IF missing /= "" THEN
+                warn (n, "W-conformity", "the conformity clause names no alternative for " + missing + " and has no OUT part: "
+                                         + (kind (rm) = mk_void | "it does nothing there" | "it yields an undefined value there"))
+              FI
+            FI
       END;
     PROC push_step = (INT s) VOID:
       BEGIN IF nsteps = UPB steps THEN [1 : 2 * UPB steps + 512] INT bigger; bigger[1 : nsteps] := steps[1 : nsteps]; steps := bigger FI;
@@ -1046,7 +1101,7 @@ DEF
             INT um = (which = choice_conformity | result_mode[enquiry] | 0);
             COMMENT alternatives: each part is a serial (conditional/out), a serial of alternatives (case),
               or a serial of conformity alternatives; nested choices (ELIF, OUSE) are parts too COMMENT
-            INT part := next OF nodes[enquiry]; INT nalts := 0;
+            INT part := next OF nodes[enquiry]; INT nalts := 0; INT nparts := 0;
             REF [] INT alts := HEAP [1 : 64] INT;
             PROC add_alt = (INT a) VOID:
               BEGIN IF nalts = UPB alts THEN REF [] INT bigger = HEAP [1 : 2 * nalts] INT; FOR i TO nalts DO bigger[i] := alts[i] OD; alts := bigger FI;
@@ -1054,7 +1109,7 @@ DEF
               END;
             WHILE part /= 0 DO
               INT pk = kind OF nodes[part];
-              IF pk = nk_choice THEN add_alt (part)
+              IF pk = nk_choice THEN add_alt (part); IF which = choice_conformity THEN note_ouse (part, n) FI
               ELIF pk = nk_serial THEN
                 IF (first OF nodes[part] /= 0 | kind OF nodes[first OF nodes[part]] = nk_conf_alt | FALSE) THEN
                   INT alt := first OF nodes[part];
@@ -1072,8 +1127,9 @@ DEF
                 ELSE add_alt (part)
                 FI
               FI;
-              part := next OF nodes[part]
+              nparts +:= 1; part := next OF nodes[part]
             OD;
+            IF which = choice_conformity AND nparts = 1 THEN note_open_clause (n) FI;   # no OUT part: W-conformity if a constituent is not named #
             # a choice without an ELSE/OUT part yields SKIP there: it can only be void unless strong #
             balance (alts[1 : nalts], s, m, n)
       END;
@@ -1148,6 +1204,7 @@ DEF
         c := next OF nodes[c]
       OD
     OD;
+    FOR q TO nopen DO report_open_clause (open_clause[q]) OD;
     # balances never resolved (error paths) and tentative modes left behind are errors by now #
     [1 : nn] INT apriori_mode;
     FOR q TO nn DO apriori_mode[q] := CASE apriori[q] IN (INT m): m, (UNION (Balance, Tentative)): error_mode ESAC OD;

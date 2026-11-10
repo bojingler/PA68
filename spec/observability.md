@@ -95,6 +95,12 @@ Codes have the form `E-FAMILY-n`. The families and their authority:
 | `E-RT-n` | runtime diagnostics that are not failure outcomes (resource warnings, abandoned failures) | this document |
 | `W-n` | warnings | this document |
 
+Warnings carry a word in place of a number. `W-scope`: a scope condition of the Report that is
+checked statically and may be violated at run time. `W-conformity`: a conformity clause without an
+`OUT` part names no alternative for a constituent of its union; for such a value the clause yields
+`SKIP` (RR 3.4.2), an undefined value where one is expected and nothing in a void position.
+`OUT SKIP` states that the omission is meant.
+
 Rules: a code, once published in a release, is never reused for a different condition; a code
 may be retired. Numbers below 100 in a Foundation-governed family are reserved for the
 Foundation. The traceability matrix (§10.2) lists every code with its positive and negative
@@ -445,7 +451,7 @@ replay ignores.
 
 Implemented in both engines: the diagnostic text format and positions (O-2.1, O-2.3), the
 severities and exit statuses 0–3 and 70–72 (O-2.2, O-3.4), the code families `E-SYN`, `E-LEX`,
-`E-ID`, `E-MODE`, `E-CAP`, `E-EFF`, `E-PURE`, `E-IR`, `W-scope` and the failure classes of the
+`E-ID`, `E-MODE`, `E-CAP`, `E-EFF`, `E-PURE`, `E-IR`, `W-scope`, `W-conformity` and the failure classes of the
 manifest §7 (O-2.4), the failure outcome report with the logical task path and the `AWAIT`
 propagation notes (O-3.1–O-3.3), the check set with every check enabled (O-4.1: `bounds`,
 `nil`, `scope`, `overflow` for integers, `assert`; `undefined` where the representation shows

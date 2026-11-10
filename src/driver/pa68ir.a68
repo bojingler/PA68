@@ -44,7 +44,7 @@ BEGIN
               FI
             FI
           OD;
-          INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
+          INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           IF counts_only THEN
             put_line (out, (name, ": ", whole (UPB routines, 0), " routines, ", whole (UPB instrs, 0), " instructions, ", whole (UPB faults, 0), " faults, ", whole (errors, 0), " diagnostics"))
           FI;

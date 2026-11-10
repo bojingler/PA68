@@ -1,0 +1,17 @@
+# W-conformity: a conformity clause without an OUT part that names no alternative for a constituent yields SKIP for such a value (RR 3.4.2). #
+BEGIN
+  MODE Number = UNION (INT, REAL, BOOL);
+  Number u := 1;
+  INT partial = CASE u IN (INT i): i ESAC;                              # warned: an undefined value for REAL, BOOL #
+  CASE u IN (INT i): u := i + 1, (REAL x): u := x ESAC;                 # warned: nothing happens for BOOL #
+  INT brief = (u | (INT i): i, (BOOL b): ABS b);                        # warned: REAL #
+  INT every = CASE u IN (INT i): i, (REAL x): ENTIER x, (BOOL b): ABS b ESAC;
+  INT grouped = CASE u IN (UNION (INT, BOOL)): 1, (REAL): 2 ESAC;       # a union specifier names its constituents #
+  INT with_out = CASE u IN (INT i): i OUT 0 ESAC;
+  CASE u IN (INT i): u := i + 1 OUT SKIP ESAC;                          # the omission is meant #
+  INT chained = CASE u IN (INT i): i OUSE u IN (REAL x): ENTIER x ESAC; # warned: BOOL (the clause before names INT of the same value) #
+  INT whole_chain = CASE u IN (INT i): i OUSE u IN (REAL x): ENTIER x OUSE u IN (BOOL b): ABS b ESAC;   # every constituent is named along the chain #
+  Number w := TRUE;
+  INT other = CASE u IN (INT i): i OUSE w IN (REAL x): ENTIER x ESAC;   # warned: INT, BOOL (another value is enquired of) #
+  SKIP
+END

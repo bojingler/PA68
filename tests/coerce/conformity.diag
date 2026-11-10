@@ -1,0 +1,5 @@
+conformity.a68:5:17: warning W-conformity: the conformity clause names no alternative for REAL, BOOL and has no OUT part: it yields an undefined value there
+conformity.a68:6:3: warning W-conformity: the conformity clause names no alternative for BOOL and has no OUT part: it does nothing there
+conformity.a68:7:15: warning W-conformity: the conformity clause names no alternative for REAL and has no OUT part: it yields an undefined value there
+conformity.a68:12:38: warning W-conformity: the conformity clause names no alternative for BOOL and has no OUT part: it yields an undefined value there
+conformity.a68:15:36: warning W-conformity: the conformity clause names no alternative for INT, BOOL and has no OUT part: it yields an undefined value there

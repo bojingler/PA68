@@ -47,7 +47,7 @@ BEGIN
               FI
             FI
           OD;
-          INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c;
+          INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c);
           IF counts_only THEN put_line (out, (name, ": ", whole (analysed, 0), " units, ", whole (errors, 0), " diagnostics")) FI;
           flush (out);
           report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);

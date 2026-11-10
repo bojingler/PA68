@@ -58,6 +58,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | Slice | Content | State |
 |---|---|---|
 | C2 | a variable captured by a deterministic body is a value inside it (5.3.1 rule C2, 5.3.2b): the coercion pass gives the identifier the value's mode, so a slice, a trim, a selection or a balance of it works, through nested bodies too. Until now `a[i]` and `x OF p` inside `DPAR`, `DPAR FOR` and `ASYNC` failed at run time on every engine (the specification's own example `ASYNC (sum (buf [1 : k]) / k)` among them) and `(r OF p)[i]` was rejected. A `DPAR FOR` may be the yield of a serial clause (the body of another). The program generator writes deterministic bodies | landed fae1c98 |
+| CW | the warning `W-conformity` (decided 2026-11-10): a conformity clause without an `OUT` part that names no alternative for a constituent of its union yields `SKIP` for such a value, silently until now; the warning says whether that is an undefined value or, in a void position, nothing done, and follows an `OUSE` chain over the same value. A warning never stops a tool | validating in the repository |
 
 ## Next
 

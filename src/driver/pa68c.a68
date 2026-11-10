@@ -80,7 +80,7 @@ BEGIN
     write_stderr ("explain-opt: " + whole (UPB account, 0) + " notes" + newline_char)
   FI;
   [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
-  INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
+  INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
   report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
   report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u); report_faults (program, faults);
   IF errors > 0 THEN terminate (3) FI;

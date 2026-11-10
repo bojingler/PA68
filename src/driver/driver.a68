@@ -45,6 +45,9 @@ DEF
 
   # ---- diagnostics on standard error, one line each ---- #
   # of a pass over a linked program: through the program's positions #
+  # the errors among the diagnostics of a pass: a warning never stops a tool #
+  PUB PROC errors_in = ([] DIAGNOSTIC ds) INT:
+    BEGIN INT n := 0; FOR q FROM LWB ds TO UPB ds DO IF severity OF ds[q] = severity_error THEN n +:= 1 FI OD; n END;
   PUB PROC report = (Program p, [] DIAGNOSTIC ds) VOID:
     FOR q FROM LWB ds TO UPB ds DO write_stderr (format_diagnostic (p, ds[q]) + newline_char) OD;
   # of the lexer or the skeleton, before a program exists: file name, position, code and message #
