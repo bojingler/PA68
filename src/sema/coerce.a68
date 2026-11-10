@@ -25,6 +25,18 @@ DEF
   PUB [1 : 5] STRING strength_name; strength_name[1] := "soft"; strength_name[2] := "weak";
   strength_name[3] := "meek"; strength_name[4] := "firm"; strength_name[5] := "strong";
 
+  COMMENT the a priori mode of a unit while the pass runs. A mode of the table is an INT (0: none). A choice clause
+    or a serial clause with several yields, met where no mode is required, is a Balance: the run of its
+    alternatives in bal_alts, waiting for the mode its position settles on (RR 3.2.1.e). An alternative that is a
+    hip or a display has no mode of its own; it is Tentative until its balance is settled (name_only: NIL, which
+    becomes a name only). Only an alternative is ever tentative: a unit yields a Yield, and the row of a priori
+    modes holds an Apriori. A routine that works on a mode takes an INT, so neither can be handed to it without a
+    conformity clause that says what becomes of the other cases. COMMENT
+  MODE Balance = STRUCT (INT first, INT count);
+  MODE Tentative = STRUCT (BOOL name_only);
+  MODE Yield = UNION (INT, Balance);
+  MODE Apriori = UNION (INT, Balance, Tentative);
+
   PUB PROC analyse = (Program p, ModeTable t, IdentResult id) CoerceResult:
   BEGIN
     [] Node nodes = nodes OF p; INT nn = UPB nodes;
@@ -38,7 +50,7 @@ DEF
     INT string_mode = string_mode OF t, compl_mode = compl_mode OF t, format_mode = format_mode OF t;
 
     # ---- results ---- #
-    [1 : nn] INT apriori, result_mode, step_first, step_count, operator_of, apply_kind;
+    [1 : nn] Apriori apriori; [1 : nn] INT result_mode, step_first, step_count, operator_of, apply_kind;
     FOR q TO nn DO apriori[q] := result_mode[q] := 0; step_first[q] := step_count[q] := 0; operator_of[q] := apply_kind[q] := 0 OD;
     FLEX [1 : 0] INT steps; INT nsteps := 0;
     [1 : nn] INT decl_mode; FOR q TO nn DO decl_mode[q] := 0 OD;   # modes of declarations supplied here #
@@ -56,43 +68,38 @@ DEF
     # ---- balances (RR 3.2.1.e): a choice clause or a serial clause with several yields, met in a
       position without a required mode, is recorded with its alternatives and resolved once the mode
       is known (an operand: by the operator identified; otherwise by the balancing rule) ---- #
-    FLEX [1 : 0] INT bal_alts; INT nbal_alts := 0;
-    FLEX [1 : 0] INT bal_first, bal_count; INT nbals := 0;
-    FLEX [1 : 0] INT car_node, car_bal; INT ncars := 0;   # the nodes whose a priori mode is a balance #
-    INT any_mode = -1;   # the tentative mode of a display or hip: it takes the mode required of it #
-    INT nil_mode = -2;   # the tentative mode of NIL: any name #
-    PROC is_tentative = (INT a) BOOL: a = any_mode OR a = nil_mode;
-    PROC is_balance = (INT a) BOOL: a < -2;
-    PROC bal_of = (INT a) INT: -a - 2;
-    PROC new_balance = ([] INT alts) INT:
-      BEGIN INT n = UPB alts;
+    FLEX [1 : 0] INT bal_alts; INT nbal_alts := 0;   # the alternatives' nodes: one run per balance #
+    FLEX [1 : 0] INT car_node, car_bal; INT ncars := 0;   # the nodes whose a priori mode is a balance, and where its run starts #
+    PROC tentative = (BOOL name_only) Tentative: BEGIN Tentative h; name_only OF h := name_only; h END;
+    PROC is_tentative = (Apriori a) BOOL: (a | (Tentative): TRUE | FALSE);
+    PROC is_error = (Apriori a) BOOL: (a | (INT m): m = error_mode | FALSE);
+    PROC is_none = (Yield a) BOOL: (a | (INT m): m = 0 | FALSE);
+    # a balance is known by where its run starts; a run is never empty (balance yields VOID where there is no alternative) #
+    PROC new_balance = ([] INT alts) Balance:
+      BEGIN INT n = UPB alts; INT start = nbal_alts + 1;
             IF nbal_alts + n > UPB bal_alts THEN [1 : 2 * UPB bal_alts + n + 64] INT bigger; bigger[1 : nbal_alts] := bal_alts[1 : nbal_alts]; bal_alts := bigger FI;
-            IF nbals = UPB bal_first THEN
-              [1 : 2 * nbals + 32] INT b1, b2; b1[1 : nbals] := bal_first[1 : nbals]; b2[1 : nbals] := bal_count[1 : nbals];
-              bal_first := b1; bal_count := b2
-            FI;
-            nbals +:= 1; bal_first[nbals] := nbal_alts + 1; bal_count[nbals] := n;
             FOR i TO n DO bal_alts[nbal_alts +:= 1] := alts[i] OD;
-            -(nbals + 2)
+            (start, n)
       END;
-    PROC add_carrier = (INT a, INT n) VOID:
+    PROC add_carrier = (Balance b, INT n) VOID:
       BEGIN IF ncars = UPB car_node THEN
               [1 : 2 * ncars + 64] INT c1, c2; c1[1 : ncars] := car_node[1 : ncars]; c2[1 : ncars] := car_bal[1 : ncars];
               car_node := c1; car_bal := c2
             FI;
-            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := a
+            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := first OF b
       END;
-    PROC settle_carriers = (INT a, INT m) VOID:
-      FOR q TO ncars DO IF car_bal[q] = a THEN result_mode[car_node[q]] := m; apriori[car_node[q]] := m FI OD;
-    PROC sp = (INT m) STRING:
-      IF m = any_mode THEN "a display or hip"
-      ELIF m = nil_mode THEN "NIL"
-      ELIF is_balance (m) THEN
-        INT d = bal_of (m); STRING s := "a balance of ";
-        FOR q FROM bal_first[d] TO bal_first[d] + bal_count[d] - 1 DO s +:= (q > bal_first[d] | ", " | "") + sp (apriori[bal_alts[q]]) OD;
-        s
-      ELSE spell (t, symbols, m)
-      FI;
+    PROC settle_carriers = (Balance b, INT m) VOID:
+      FOR q TO ncars DO IF car_bal[q] = first OF b THEN result_mode[car_node[q]] := m; apriori[car_node[q]] := m FI OD;
+    PROC sp = (Apriori a) STRING:
+      CASE a IN
+        (INT m): spell (t, symbols, m),
+        (Tentative h): (name_only OF h | "NIL" | "a display or hip"),
+        (Balance b):
+          BEGIN STRING s := "a balance of ";
+                FOR q FROM first OF b TO first OF b + count OF b - 1 DO s +:= (q > first OF b | ", " | "") + sp (apriori[bal_alts[q]]) OD;
+                s
+          END
+      ESAC;
 
     # ---- mode helpers ---- #
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind OF modes[canonical (t, m)]);
@@ -167,22 +174,7 @@ DEF
     [1 : 64] INT scratch; INT sn := 0;
     PROC put = (INT s) VOID: (sn < 64 | scratch[sn +:= 1] := s);
     PROC derive = (INT a, INT m, INT s, INT depth) INT:
-      IF depth > 40 THEN 0
-      ELIF a = any_mode THEN (s = strong AND m > 0 | m | 0)   # a hip or display takes the mode required of it #
-      ELIF a = nil_mode THEN (s = strong AND kind (m) = mk_ref | m | 0)
-      ELIF is_balance (a) THEN
-        # every alternative strongly, at least one with the strength of the position (the pivot) #
-        INT d = bal_of (a); BOOL ok := TRUE; BOOL pivot := FALSE; INT mark = sn;
-        FOR q FROM bal_first[d] TO bal_first[d] + bal_count[d] - 1 WHILE ok DO
-          INT am = apriori[bal_alts[q]];
-          IF am = error_mode THEN SKIP
-          ELIF derive (am, m, strong, depth + 1) = 0 THEN ok := FALSE
-          ELIF NOT is_tentative (am) THEN IF derive (am, m, s, depth + 1) /= 0 THEN pivot := TRUE FI
-          FI;
-          sn := mark
-        OD;
-        (ok AND (pivot OR s = strong) | m | 0)
-      ELIF a < 1 OR m < 1 THEN 0
+      IF depth > 40 OR a < 1 OR m < 1 THEN 0
       ELIF same (a, m) THEN m
       ELSE INT ka = kind (a); INT result := 0; INT mark = sn;
            # voiding (RR 6.7.1): a MORF (identifier, selection, slice, call, formula, routine text) that is a
@@ -254,6 +246,28 @@ DEF
            FI;
            result
       FI;
+    COMMENT the same from an a priori mode: a tentative mode becomes the mode a strong position requires (NIL a
+      name only); a balance reaches the mode when every alternative reaches it strongly and at least one of them
+      with the strength of the position (the pivot) COMMENT
+    PROC derive_apriori = (Apriori a, INT m, INT s, INT depth) INT:
+      IF depth > 40 THEN 0
+      ELSE CASE a IN
+             (INT am): derive (am, m, s, depth),
+             (Tentative h): (s = strong AND (name_only OF h | kind (m) = mk_ref | m > 0) | m | 0),
+             (Balance b):
+               BEGIN BOOL ok := TRUE; BOOL pivot := FALSE; INT mark = sn;
+                     FOR q FROM first OF b TO first OF b + count OF b - 1 WHILE ok DO
+                       Apriori am = apriori[bal_alts[q]];
+                       IF is_error (am) THEN SKIP
+                       ELIF derive_apriori (am, m, strong, depth + 1) = 0 THEN ok := FALSE
+                       ELIF NOT is_tentative (am) THEN IF derive_apriori (am, m, s, depth + 1) /= 0 THEN pivot := TRUE FI
+                       FI;
+                       sn := mark
+                     OD;
+                     (ok AND (pivot OR s = strong) | m | 0)
+               END
+           ESAC
+      FI;
     # a transput list: a row of one dimension of a transput union #
     PROC is_transput_list = (INT m) BOOL:
       IF kind (m) /= mk_row THEN FALSE
@@ -306,44 +320,49 @@ DEF
             k = nk_assign OR k = nk_identity_relation OR k = nk_generator OR k = nk_cast OR k = nk_format OR k = nk_int_den OR k = nk_real_den
             OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den OR k = nk_true OR k = nk_false OR k = nk_empty
       END;
-    PROC coercible = (INT a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = derive (a, m, s, 0) /= 0; sn := saved; ok END;
+    PROC coercible = (Apriori a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = derive_apriori (a, m, s, 0) /= 0; sn := saved; ok END;
     PROC is_transput_target = (INT m) BOOL:   # a transput union, or a row of one: the positions of a transput list #
       IF is_union (m) THEN is_transput_union (m)
       ELIF kind (m) = mk_row THEN INT cm = canonical (t, m); (count OF modes[cm] = 1 | is_transput_union (child (t, cm, 1)) | FALSE)
       ELSE FALSE
       FI;
-    # record the derivation at node n (its a priori mode is apriori[n]); yields the mode #
+    # the unit at node n (its a priori mode is apriori[n]) coerced to the mode m at strength s; yields the mode #
     PROC coerce_to = (INT n, INT m, INT s) INT:
-      BEGIN INT a = apriori[n]; INT mark = sn;
-            IF a = error_mode OR m = error_mode THEN result_mode[n] := error_mode; error_mode
-            ELIF is_balance (a) THEN coerce_balance (n, a, m, s)
-            ELIF is_tentative (a) THEN unit (n, strong, m)   # the hip or display, now with its required mode #
-            ELSE voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
-                 IF r = 0 THEN
-                   IF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
-                     error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)")
-                   ELIF is_transput_target (m) AND has_qualified (a, 0) THEN
-                     error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
-                   ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
-                   FI;
-                   result_mode[n] := error_mode; sn := mark; error_mode
-                 ELSE IF sn > mark OR step_count[n] = 0 THEN   # (a hip keeps its step) #
-                        step_first[n] := nsteps + 1;
-                        FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD;
-                        step_count[n] := sn - mark
-                      FI;
-                      sn := mark; result_mode[n] := r; r
-                 FI
+      IF is_error (apriori[n]) OR m = error_mode THEN result_mode[n] := error_mode; error_mode
+      ELSE CASE apriori[n] IN
+             (INT a): coerce_mode (n, a, m, s),
+             (Balance b): coerce_balance (n, b, m, s),
+             (Tentative): unit (n, strong, m)   # the hip or display, now with its required mode #
+           ESAC
+      FI;
+    # the derivation from the mode a to the mode m, recorded as the steps of node n; yields the mode #
+    PROC coerce_mode = (INT n, INT a, INT m, INT s) INT:
+      BEGIN INT mark = sn;
+            voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
+            IF r = 0 THEN
+              IF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
+                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)")
+              ELIF is_transput_target (m) AND has_qualified (a, 0) THEN
+                error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
+              ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
+              FI;
+              result_mode[n] := error_mode; sn := mark; error_mode
+            ELSE IF sn > mark OR step_count[n] = 0 THEN   # (a hip keeps its step) #
+                   step_first[n] := nsteps + 1;
+                   FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD;
+                   step_count[n] := sn - mark
+                 FI;
+                 sn := mark; result_mode[n] := r; r
             FI
       END;
     # a balance coerced to a required mode: the pivot with the strength of the position, the rest strongly #
-    PROC coerce_balance = (INT n, INT a, INT m, INT s) INT:
-      BEGIN INT d = bal_of (a); INT lo = bal_first[d]; INT hi = lo + bal_count[d] - 1;
+    PROC coerce_balance = (INT n, Balance b, INT m, INT s) INT:
+      BEGIN INT lo = first OF b; INT hi = lo + count OF b - 1;
             INT pivot := 0; BOOL any_error := FALSE;
             IF s < strong THEN
               FOR q FROM lo TO hi WHILE pivot = 0 DO
-                INT am = apriori[bal_alts[q]];
-                IF am = error_mode THEN any_error := TRUE
+                Apriori am = apriori[bal_alts[q]];
+                IF is_error (am) THEN any_error := TRUE
                 ELIF NOT is_tentative (am) THEN IF coercible (am, m, s) THEN pivot := q FI
                 FI
               OD;
@@ -352,44 +371,50 @@ DEF
               FI
             FI;
             FOR q FROM lo TO hi DO VOID (coerce_to (bal_alts[q], m, (q = pivot | s | strong))) OD;
-            settle_carriers (a, m); result_mode[n] := m; apriori[n] := m; m
+            settle_carriers (b, m); result_mode[n] := m; apriori[n] := m; m
       END;
     COMMENT a balance in a position without a required mode (RR 3.2.1.e): the mode is one that some alternative
       reaches with the strength of the position and every other alternative reaches strongly COMMENT
-    PROC resolve_balance = (INT n, INT a, INT s) INT:
+    PROC resolve_balance = (INT n, Balance a, INT s) INT:
       BEGIN REF [] INT leaves := HEAP [1 : 64] INT; INT nl := 0;   # (growing: displays may have any number of elements) #
-            PROC collect = (INT b) VOID:
-              BEGIN INT d = bal_of (b);
-                    FOR q FROM bal_first[d] TO bal_first[d] + bal_count[d] - 1 DO
-                      INT alt = bal_alts[q]; INT am = apriori[alt];
-                      IF is_balance (am) THEN collect (am)
-                      ELSE IF nl = UPB leaves THEN REF [] INT bigger = HEAP [1 : 2 * nl] INT; FOR i TO nl DO bigger[i] := leaves[i] OD; leaves := bigger FI;
-                           leaves[nl +:= 1] := alt
-                      FI
-                    OD
-              END;
+            PROC collect = (Balance b) VOID:
+              FOR q FROM first OF b TO first OF b + count OF b - 1 DO
+                INT alt = bal_alts[q];
+                CASE apriori[alt] IN
+                  (Balance inner): collect (inner),
+                  (UNION (INT, Tentative)):
+                    BEGIN IF nl = UPB leaves THEN REF [] INT bigger = HEAP [1 : 2 * nl] INT; FOR i TO nl DO bigger[i] := leaves[i] OD; leaves := bigger FI;
+                          leaves[nl +:= 1] := alt
+                    END
+                ESAC
+              OD;
             collect (a);
-            # the candidates: what each alternative reaches by deproceduring and dereferencing #
+            # the candidates: what each alternative with a mode reaches by deproceduring and dereferencing #
             REF [] INT cands := HEAP [1 : 2 * nl + 8] INT; INT nc := 0;
             FOR i TO nl DO
-              INT am := apriori[leaves[i]]; BOOL more := am > 0;
-              WHILE more DO
-                IF nc = UPB cands THEN REF [] INT bigger = HEAP [1 : 2 * nc] INT; FOR i TO nc DO bigger[i] := cands[i] OD; cands := bigger FI;
-                cands[nc +:= 1] := am;
-                INT k = kind (am);
-                IF k = mk_proc AND proc_params (am) = 0 THEN am := proc_result (am)
-                ELIF k = mk_ref AND s >= meek THEN am := referent (am)
-                ELIF k = mk_ref AND s = weak AND (kind (referent (am)) = mk_ref | TRUE | kind (referent (am)) = mk_proc AND proc_params (referent (am)) = 0) THEN am := referent (am)
-                ELSE more := FALSE
-                FI
-              OD
+              CASE apriori[leaves[i]] IN
+                (INT leaf):
+                  BEGIN INT am := leaf; BOOL more := am > 0;
+                        WHILE more DO
+                          IF nc = UPB cands THEN REF [] INT bigger = HEAP [1 : 2 * nc] INT; FOR i TO nc DO bigger[i] := cands[i] OD; cands := bigger FI;
+                          cands[nc +:= 1] := am;
+                          INT k = kind (am);
+                          IF k = mk_proc AND proc_params (am) = 0 THEN am := proc_result (am)
+                          ELIF k = mk_ref AND s >= meek THEN am := referent (am)
+                          ELIF k = mk_ref AND s = weak AND (kind (referent (am)) = mk_ref | TRUE | kind (referent (am)) = mk_proc AND proc_params (referent (am)) = 0) THEN am := referent (am)
+                          ELSE more := FALSE
+                          FI
+                        OD
+                  END,
+                (UNION (Balance, Tentative)): SKIP   # a hip or a display proposes no mode #
+              ESAC
             OD;
             INT chosen := 0;
             FOR c TO nc WHILE chosen = 0 DO
               INT target = cands[c]; BOOL ok := TRUE; BOOL pivot := FALSE;
               FOR i TO nl WHILE ok DO
-                INT am = apriori[leaves[i]];
-                IF am = error_mode THEN SKIP
+                Apriori am = apriori[leaves[i]];
+                IF is_error (am) THEN SKIP
                 ELIF NOT coercible (am, target, strong) THEN ok := FALSE
                 ELIF NOT is_tentative (am) THEN IF coercible (am, target, s) THEN pivot := TRUE FI
                 FI
@@ -397,7 +422,7 @@ DEF
               IF ok AND pivot THEN chosen := target FI
             OD;
             IF chosen = 0 THEN
-              BOOL any_error := FALSE; FOR i TO nl DO IF apriori[leaves[i]] = error_mode THEN any_error := TRUE FI OD;
+              BOOL any_error := FALSE; FOR i TO nl DO IF is_error (apriori[leaves[i]]) THEN any_error := TRUE FI OD;
               IF NOT any_error THEN
                 STRING ms := ""; FOR i TO nl DO ms +:= (i > 1 | ", " | "") + sp (apriori[leaves[i]]) OD;
                 error (n, "E-MODE-112", "the alternatives cannot be balanced: " + ms)
@@ -407,12 +432,12 @@ DEF
             ELSE coerce_balance (n, a, chosen, s)
             FI
       END;
-    PROC settle = (INT n, INT a, INT s) INT: (is_balance (a) | resolve_balance (n, a, s) | a);
+    PROC settle = (INT n, Yield a, INT s) INT: CASE a IN (INT m): m, (Balance b): resolve_balance (n, b, s) ESAC;
     # a unit in a position with strength s and required mode m (0: none); yields the mode #
     PROC unit = (INT n, INT s, INT m) INT:
       IF n = 0 THEN error_mode
-      ELSE INT a = apriori_of (n, s, m);
-           IF a = 0 THEN result_mode[n] := a; a
+      ELSE Yield a = apriori_of (n, s, m);
+           IF is_none (a) THEN result_mode[n] := 0; 0
            ELIF m = 0 THEN result_mode[n] := settle (n, a, s); result_mode[n]
            ELSE coerce_to (n, m, s)
            FI
@@ -428,15 +453,20 @@ DEF
       END;
 
     # ---- balancing (RR 3.2.1.e, Foundation 2.6) ---- #
-    BOOL tentative := FALSE;   # set while an alternative's a priori mode is taken: hips and displays yield any mode #
-    PROC balance = ([] INT alts, INT s, INT m, INT at) INT:
-      BEGIN INT n = UPB alts;
-            IF n = 0 THEN void_mode
-            ELSE FOR i TO n DO tentative := TRUE; VOID (apriori_of (alts[i], s, 0)); tentative := FALSE OD;
-                 INT b = new_balance (alts);
-                 IF m /= 0 THEN coerce_balance (at, b, m, s) ELSE b FI
-            FI
+    # a hip, a display, ASYNC or a formal hole: it has no mode of its own and takes the one its position requires #
+    PROC takes_required_mode = (INT n) BOOL:
+      BEGIN INT k = kind OF nodes[n];
+            is_hip (n) OR k = nk_vacuum OR k = nk_async OR k = nk_hole OR (k = nk_collateral | aux OF nodes[n] /= coll_par | FALSE)
       END;
+    # records the a priori mode of an alternative: what takes the required mode is tentative until the balance is settled #
+    PROC alternative = (INT n, INT s) VOID:
+      IF takes_required_mode (n) THEN apriori[n] := tentative (kind OF nodes[n] = nk_nil) ELSE VOID (apriori_of (n, s, 0)) FI;
+    PROC balance = ([] INT alts, INT s, INT m, INT at) Yield:
+      IF UPB alts = 0 THEN void_mode
+      ELSE FOR i TO UPB alts DO alternative (alts[i], s) OD;
+           Balance b = new_balance (alts);
+           IF m /= 0 THEN coerce_balance (at, b, m, s) ELSE b FI
+      FI;
 
     # yields of a serial clause: the last unit and every unit before a completer #
     PROC yields_of_serial = (INT serial) [] INT:
@@ -458,10 +488,9 @@ DEF
             OD;
             ys
       END;
-    # the single yield of a serial clause analysed tentatively (inside balancing) #
     COMMENT a serial clause in a position: declarations and non-yielding units are elaborated and
       voided; the yielding units are balanced COMMENT
-    PROC serial = (INT n, INT s, INT m) INT:
+    PROC serial = (INT n, INT s, INT m) Yield:
       BEGIN INT e := first OF nodes[n];
             [] INT ys = yields_of_serial (n);
             WHILE e /= 0 DO
@@ -473,8 +502,11 @@ DEF
               FI;
               e := next OF nodes[e]
             OD;
-            INT r = (UPB ys = 0 | void_mode | balance (ys, s, m, n));
-            result_mode[n] := r; apriori[n] := r; IF is_balance (r) THEN add_carrier (r, n) FI; r
+            Yield r = (UPB ys = 0 | void_mode | balance (ys, s, m, n));
+            apriori[n] := r;
+            # a balance is no mode yet: the clause is one of its carriers and takes the mode it settles on #
+            CASE r IN (INT rm): result_mode[n] := rm, (Balance b): BEGIN result_mode[n] := error_mode; add_carrier (b, n) END ESAC;
+            r
       END;
 
     # ---- declarations ---- #
@@ -543,7 +575,7 @@ DEF
       END;
 
     # ---- operator identification (RR 7.2.1): nearest range with a firmly applicable declaration ---- #
-    PROC identify_operator = (INT n, INT nops, INT a1, INT a2) INT:   # yields the routine mode, 0 if none #
+    PROC identify_operator = (INT n, INT nops, Yield a1, Yield a2) INT:   # yields the routine mode, 0 if none #
       BEGIN INT found := 0; INT found_mode := 0; INT found_depth := -1; BOOL ambiguous := FALSE;
             FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
               INT d = cands[q]; Decl dc = decls[d];
@@ -566,45 +598,45 @@ DEF
       END;
 
     COMMENT ---- the a priori mode of a unit, analysing its constituents in their own positions: one routine per node kind,
-      selected through the row apriori_by_kind (filled below the handlers, before the units); a hip in a tentative
-      alternative is decided before the dispatch ---- COMMENT
-    PROC apriori_unexpected = (INT n, INT s, INT m) INT:
+      selected through the row apriori_by_kind (filled below the handlers, before the units); each yields a mode, or
+      the balance of a clause met where no mode is required ---- COMMENT
+    PROC apriori_unexpected = (INT n, INT s, INT m) Yield:
       BEGIN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]); error_mode END;
-    PROC apriori_int_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_int, aux OF nodes[n]);
-    PROC apriori_real_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_real, aux OF nodes[n]);
-    PROC apriori_bits_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_bits, aux OF nodes[n]);
-    PROC apriori_char_den = (INT n, INT s, INT m) INT: char_mode;
-    PROC apriori_string_den = (INT n, INT s, INT m) INT: intern_row (t, char_mode, 1, FALSE);
-    PROC apriori_bool_den = (INT n, INT s, INT m) INT: bool_mode;
-    PROC apriori_empty = (INT n, INT s, INT m) INT: void_mode;
-    PROC apriori_omitted = (INT n, INT s, INT m) INT: error_mode;
-    PROC apriori_skip = (INT n, INT s, INT m) INT: hip (n, s, m, "SKIP");
-    PROC apriori_jump = (INT n, INT s, INT m) INT: hip (n, s, m, "a jump");
-    PROC apriori_nil = (INT n, INT s, INT m) INT:
+    PROC apriori_int_den = (INT n, INT s, INT m) Yield: intern_sized (t, mk_int, aux OF nodes[n]);
+    PROC apriori_real_den = (INT n, INT s, INT m) Yield: intern_sized (t, mk_real, aux OF nodes[n]);
+    PROC apriori_bits_den = (INT n, INT s, INT m) Yield: intern_sized (t, mk_bits, aux OF nodes[n]);
+    PROC apriori_char_den = (INT n, INT s, INT m) Yield: char_mode;
+    PROC apriori_string_den = (INT n, INT s, INT m) Yield: intern_row (t, char_mode, 1, FALSE);
+    PROC apriori_bool_den = (INT n, INT s, INT m) Yield: bool_mode;
+    PROC apriori_empty = (INT n, INT s, INT m) Yield: void_mode;
+    PROC apriori_omitted = (INT n, INT s, INT m) Yield: error_mode;
+    PROC apriori_skip = (INT n, INT s, INT m) Yield: hip (n, s, m, "SKIP");
+    PROC apriori_jump = (INT n, INT s, INT m) Yield: hip (n, s, m, "a jump");
+    PROC apriori_nil = (INT n, INT s, INT m) Yield:
       BEGIN INT a = hip (n, s, m, "NIL");
             IF a /= error_mode AND kind (a) /= mk_ref AND kind (a) /= mk_void THEN error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); error_mode
             ELSE a
             FI
       END;
-    PROC apriori_identifier = (INT n, INT s, INT m) INT:
+    PROC apriori_identifier = (INT n, INT s, INT m) Yield:
       BEGIN INT d = binding[n];
             (d = 0 | error_mode |: kind OF decls[d] = dk_label | hip (n, s, m, "a jump") | mode_of_decl (d))
       END;
-    PROC apriori_format = (INT n, INT s, INT m) INT: BEGIN fmt_units (n); format_mode END;
-    PROC apriori_hole = (INT n, INT s, INT m) INT:
+    PROC apriori_format = (INT n, INT s, INT m) Yield: BEGIN fmt_units (n); format_mode END;
+    PROC apriori_hole = (INT n, INT s, INT m) Yield:
       IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode ELSE m FI;
-    PROC apriori_assert = (INT n, INT s, INT m) INT: BEGIN VOID (unit (first OF nodes[n], strong, bool_mode)); void_mode END;
-    PROC apriori_generator = (INT n, INT s, INT m) INT:
+    PROC apriori_assert = (INT n, INT s, INT m) Yield: BEGIN VOID (unit (first OF nodes[n], strong, bool_mode)); void_mode END;
+    PROC apriori_generator = (INT n, INT s, INT m) Yield:
       BEGIN INT declarer = first OF nodes[n]; INT a = intern_ref (t, mode_of_node[declarer]); bounds_in_declarer (declarer); a END;
-    PROC apriori_cast = (INT n, INT s, INT m) INT:
+    PROC apriori_cast = (INT n, INT s, INT m) Yield:
       BEGIN INT declarer = first OF nodes[n]; INT enclosed = next OF nodes[declarer];
             INT target = mode_of_node[declarer]; bounds_in_declarer (declarer);
             VOID (unit (enclosed, strong, target)); target
       END;
-    PROC apriori_selection = (INT n, INT s, INT m) INT: selection (n);
-    PROC apriori_apply = (INT n, INT s, INT m) INT: application (n);
-    PROC apriori_formula = (INT n, INT s, INT m) INT: formula (n);
-    PROC apriori_assign = (INT n, INT s, INT m) INT:
+    PROC apriori_selection = (INT n, INT s, INT m) Yield: selection (n);
+    PROC apriori_apply = (INT n, INT s, INT m) Yield: application (n);
+    PROC apriori_formula = (INT n, INT s, INT m) Yield: formula (n);
+    PROC apriori_assign = (INT n, INT s, INT m) Yield:
       BEGIN INT dest = first OF nodes[n]; INT src = next OF nodes[dest];
             INT dm = unit (dest, soft, 0);
             IF dm = error_mode THEN VOID (unit (src, strong, 0)); error_mode
@@ -615,7 +647,7 @@ DEF
             ELSE VOID (unit (src, strong, referent (dm))); dm
             FI
       END;
-    PROC apriori_identity_relation = (INT n, INT s, INT m) INT:
+    PROC apriori_identity_relation = (INT n, INT s, INT m) Yield:
       # RR 5.2.2: one side soft, the other strong with the soft side's mode; a hip takes the other side's mode #
       BEGIN INT l = first OF nodes[n]; INT r = next OF nodes[l];
             BOOL lh = is_hip (l), rh = is_hip (r);
@@ -628,8 +660,8 @@ DEF
               ELSE VOID (unit (other, strong, nm))
               FI
             ELSE
-              INT lm = unit (l, soft, 0); INT ra = apriori_of (r, soft, 0);
-              IF lm = error_mode OR ra = error_mode THEN VOID (settle (r, ra, soft))
+              INT lm = unit (l, soft, 0); Yield ra = apriori_of (r, soft, 0);
+              IF lm = error_mode OR is_error (ra) THEN VOID (settle (r, ra, soft))
               ELIF (kind (lm) = mk_ref | coercible (ra, lm, strong) | FALSE) THEN VOID (coerce_to (r, lm, strong))
               ELSE INT rm = settle (r, ra, soft);
                    IF rm = error_mode THEN SKIP
@@ -640,37 +672,29 @@ DEF
             FI;
             bool_mode
       END;
-    PROC apriori_routine_text = (INT n, INT s, INT m) INT:
+    PROC apriori_routine_text = (INT n, INT s, INT m) Yield:
       BEGIN BOOL pure = (m /= 0 AND s = strong | is_pure_proc (m) | pure_next); pure_next := FALSE; routine_text (n, pure) END;
-    PROC apriori_closed = (INT n, INT s, INT m) INT:
+    PROC apriori_closed = (INT n, INT s, INT m) Yield:
       # an empty closed clause in a strong row position is a vacuum (RR 3.1.1.e) #
       BEGIN INT clause = first OF nodes[n];
             IF (first OF nodes[clause] = 0 AND m /= 0 AND s = strong | kind (m) = mk_row | FALSE) THEN m ELSE serial (clause, s, m) FI
       END;
-    PROC apriori_vacuum = (INT n, INT s, INT m) INT:
+    PROC apriori_vacuum = (INT n, INT s, INT m) Yield:
       IF m = 0 OR s < strong OR kind (m) /= mk_row THEN error (n, "E-MODE-118", "an empty display needs a strong row position"); error_mode ELSE m FI;
-    PROC apriori_async = (INT n, INT s, INT m) INT:
+    PROC apriori_async = (INT n, INT s, INT m) Yield:
       IF m = 0 OR s < strong OR kind (m) /= mk_fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nodes[n], strong, 0)); error_mode
       ELSE VOID (unit (first OF nodes[n], strong, referent (m))); m
       FI;
-    PROC apriori_access = (INT n, INT s, INT m) INT:
+    PROC apriori_access = (INT n, INT s, INT m) Yield:
       BEGIN INT c := first OF nodes[n]; INT last := 0;
             WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
             (last = 0 | void_mode | unit (last, s, m))
       END;
-    # the mode of a hip in a tentative alternative (RR 3.2.1.e: it takes what the balance settles on), 0 for no hip #
-    PROC tentative_hip = (INT n, INT k) INT:
-      (k = nk_nil | nil_mode
-       |: k = nk_skip OR k = nk_jump OR k = nk_vacuum OR k = nk_async OR k = nk_hole | any_mode
-       |: k = nk_collateral | (aux OF nodes[n] /= coll_par | any_mode | 0)
-       |: k = nk_identifier | ((binding[n] /= 0 | kind OF decls[binding[n]] = dk_label | FALSE) | any_mode | 0)
-       | 0);
-    PROC apriori_of = (INT n, INT s, INT m) INT:
-      BEGIN INT k = kind OF nodes[n];
-            BOOL tent = tentative; tentative := FALSE;   # only the alternative itself is tentative #
-            INT hip_mode = (tent AND m = 0 | tentative_hip (n, k) | 0);
-            INT a = (hip_mode /= 0 | hip_mode | apriori_by_kind[k] (n, s, m));
-            apriori[n] := a; IF is_balance (a) THEN add_carrier (a, n) FI; a
+    PROC apriori_of = (INT n, INT s, INT m) Yield:
+      BEGIN Yield a = apriori_by_kind[kind OF nodes[n]] (n, s, m);
+            apriori[n] := a;
+            CASE a IN (Balance b): add_carrier (b, n), (INT): SKIP ESAC;
+            a
       END;
 
     PROC fmt_units = (INT f) VOID:
@@ -797,8 +821,8 @@ DEF
             INT builtin = (sym > 0 | builtin_of[sym] |: tkind = tk_await | bi_await |: tkind = tk_snapshot | bi_snapshot | 0);
             PROC op = STRING: (sym > 0 | symbols[sym] |: tkind = tk_await | "AWAIT" |: tkind = tk_snapshot | "SNAPSHOT" | "");   # for the messages #
             INT l = first OF nd; INT r = next OF nodes[l]; BOOL dyadic = kind OF nd = nk_dyadic;
-            INT al = apriori_of (l, firm, 0); INT ar = (dyadic | apriori_of (r, firm, 0) | 0);
-            IF al = error_mode OR (dyadic AND ar = error_mode) THEN error_mode
+            Yield al = apriori_of (l, firm, 0); Yield ar = (dyadic | apriori_of (r, firm, 0) | 0);
+            IF is_error (al) OR (dyadic AND is_error (ar)) THEN error_mode
             ELSE INT rm = identify_operator (n, (dyadic | 2 | 1), al, ar);
                  IF rm /= 0 THEN
                    VOID (coerce_to (l, proc_param (rm, 1), firm));
@@ -848,7 +872,7 @@ DEF
             FI
       END;
 
-    PROC collateral = (INT n, INT s, INT m) INT:
+    PROC collateral = (INT n, INT s, INT m) Yield:
       BEGIN Node nd = nodes[n]; INT coll = aux OF nd;
             INT count := 0; INT c := first OF nd; WHILE c /= 0 DO count +:= 1; c := next OF nodes[c] OD;
             IF coll = coll_par THEN
@@ -867,12 +891,14 @@ DEF
               WHILE c /= 0 DO
                 IF transput THEN
                   # a transput list: a stowed element that is no constituent is straightened into a row to splice #
-                  INT a = apriori_of (c, strong, target);
-                  IF a = 0 THEN result_mode[c] := 0
-                  ELIF is_tentative (a) OR is_balance (a) THEN VOID (coerce_to (c, target, strong))
-                  ELIF coercible (a, target, strong) THEN VOID (coerce_to (c, target, strong))
-                  ELSE VOID (coerce_to (c, m, strong))
-                  FI
+                  CASE apriori_of (c, strong, target) IN
+                    (INT a):
+                      IF a = 0 THEN result_mode[c] := 0
+                      ELIF coercible (a, target, strong) THEN VOID (coerce_to (c, target, strong))
+                      ELSE VOID (coerce_to (c, m, strong))
+                      FI,
+                    (Balance): VOID (coerce_to (c, target, strong))   # (not reached: a clause with a required mode is coerced where it is balanced) #
+                  ESAC
                 ELSE VOID (unit (c, strong, target))
                 FI;
                 c := next OF nodes[c]
@@ -890,13 +916,13 @@ DEF
             FI
       END;
 
-    PROC choice = (INT n, INT s, INT m) INT:
+    PROC choice = (INT n, INT s, INT m) Yield:
       BEGIN Node nd = nodes[n]; INT which := aux OF nd;
             INT enquiry = first OF nd;
             # the enquiry: meek BOOL for conditionals, meek INT for case clauses, meek union for conformity #
             INT em := 0;
-            IF which = choice_conditional THEN em := serial (enquiry, meek, bool_mode)
-            ELIF which = choice_case THEN em := serial (enquiry, meek, int_mode)
+            IF which = choice_conditional THEN em := settle (enquiry, serial (enquiry, meek, bool_mode), meek)
+            ELIF which = choice_case THEN em := settle (enquiry, serial (enquiry, meek, int_mode), meek)
             ELSE em := settle (enquiry, serial (enquiry, meek, 0), meek);
                  # a brief clause is decided by the enquiry's mode #
                  IF which = choice_brief THEN
@@ -951,8 +977,7 @@ DEF
               part := next OF nodes[part]
             OD;
             # a choice without an ELSE/OUT part yields SKIP there: it can only be void unless strong #
-            INT r = balance (alts[1 : nalts], s, m, n);
-            r
+            balance (alts[1 : nalts], s, m, n)
       END;
     PROC meek_united = (INT em) INT:   # the union reached by meek coercion of the enquiry #
       BEGIN INT mm := em; BOOL more := TRUE;
@@ -962,7 +987,7 @@ DEF
             mm
       END;
 
-    PROC loop = (INT n, INT s, INT m) INT:
+    PROC loop = (INT n, INT s, INT m) Yield:
       BEGIN Node nd = nodes[n];
             INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by];
             INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
@@ -979,7 +1004,7 @@ DEF
             FI
       END;
 
-    [0 : nk_count] PROC (INT, INT, INT) INT apriori_by_kind; FOR k FROM 0 TO nk_count DO apriori_by_kind[k] := apriori_unexpected OD;
+    [0 : nk_count] PROC (INT, INT, INT) Yield apriori_by_kind; FOR k FROM 0 TO nk_count DO apriori_by_kind[k] := apriori_unexpected OD;
     apriori_by_kind[nk_int_den] := apriori_int_den;
     apriori_by_kind[nk_real_den] := apriori_real_den;
     apriori_by_kind[nk_bits_den] := apriori_bits_den;
@@ -1027,8 +1052,9 @@ DEF
       OD
     OD;
     # balances never resolved (error paths) and tentative modes left behind are errors by now #
-    FOR q TO nn DO IF apriori[q] < 0 THEN apriori[q] := error_mode FI; IF result_mode[q] < 0 THEN result_mode[q] := error_mode FI OD;
-    (apriori, result_mode, step_first, step_count, steps[1 : nsteps], operator_of, apply_kind, diags[1 : nd])
+    [1 : nn] INT apriori_mode;
+    FOR q TO nn DO apriori_mode[q] := CASE apriori[q] IN (INT m): m, (UNION (Balance, Tentative)): error_mode ESAC OD;
+    (apriori_mode, result_mode, step_first, step_count, steps[1 : nsteps], operator_of, apply_kind, diags[1 : nd])
   END;
 
   PUB PROC step_name = (INT s) STRING:

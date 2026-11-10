@@ -83,3 +83,7 @@ Option
 Pa68RealFormat
 Seed
 Draw
+APRIORI Apriori
+BALANCE Balance
+TENTATIVE Tentative
+YIELD Yield
