@@ -1,0 +1,62 @@
+# PA/68 roadmap
+
+What is done, what is being validated, what comes next. Updated with every slice that lands
+(last update 2026-11-10). The normative basis is the Foundation Specification in `spec/`; the
+implementation documents are in `doc/`; the Makefile targets named below are the checks that
+gate every commit (`doc/validation.md`).
+
+## Where the project stands
+
+PA/68 is self-hosting: stage 0 is compiled by GNU Algol 68, stage 1 by stage 0, and stage 1
+reproduces itself through both compiled paths (`make stage1 check-fixpoint`,
+`make stage1-c check-fixpoint-c`). Four engines run one typed IR and agree on every test program
+and corpus, and with Algol 68 Genie and GNU Algol 68 on generated programs. The default toolchain
+needs no library beyond libc.
+
+| Milestone | Content | Reached |
+|---|---|---|
+| A | reference interpreter E1: both corpora, the parallel clauses with explored outcome sets | 2026-11 |
+| First Outcome | the self-hosting fixpoint, corpora on E1 and E2, the Foundation documents in `spec/` | 2026-11 |
+| B | the Report's transput: formats, files, channels, events, straightening, binary transput (`doc/transput.md`) | 2026-11-06 |
+| C | the native x86-64 backend E3 with DWARF line tables and the precise collector (`doc/native.md`) | 2026-11-07 |
+| D | the full diagnostics, floating-point conformance, the purity classification (`doc/purity.md`), the first libraries (`doc/libraries.md`) | 2026-11-07 |
+| R | the parallel runtime: worker pool, tasks and futures with the specification's failure outcomes, the Report's parallel clauses as fibers (`doc/cabi.md`) | 2026-11-08 |
+| X | the IR optimiser, register homes, the processor facts and `pa68tune`, the interactive engine E4 with the JIT (`doc/repl.md`) | 2026-11-08 to 09 |
+| L | decoupling: the native ladder as the default, the Boehm collector closed, the elementary functions of every format as PA/68 text, correctly rounded (`doc/floating.md`) | 2026-11-09 |
+| V | the validation matrix: engines × workers × seeds × optimiser, the fuzzing harness over the four oracles, `make nightly` with a report | 2026-11-09 |
+
+## In progress: the style review
+
+A review of the sources against the house style (`doc/bootstrap.md`, the `algol68-style` skill)
+found eight bugs and eight recurring patterns; the fixes land slice by slice, each verified by an
+A/B of two stage-0 builds (emitted text byte-identical), the full check and both fixpoints.
+
+| Slice | Content | State |
+|---|---|---|
+| X11 | emitted text as displays of pieces, never concatenations | landed b4c0007 |
+| ST0 | the review's bugs: a lexer read past the end, formatless `read` of a `REAL`, the picture editor's rounding, a missing conformity constituent, five fixed-size stacks, the verifier's labels; `dump_instr` as a dispatch row | landed 6c97fe6 |
+| ST1 | the hot paths: `whole` in one allocation, name sets as rows, growth by doubling, symbols as indices | landed 10c76fc |
+| ST2 | the five tree walks dispatch on the node kind through rows; the operand-shape table in `IR` with the verifier on it | landed 1ccc723 |
+| ST3a | the engines' holes dispatch on group and variant, never on the name's text; dead routines out | landed 8013e1d |
+| ST3b | operand forms, address and `.loc` lines as pieces; the emitters' mode-kind cascades as tables | validating in the repository |
+| ST4a | the `DRIVER` module: what the twelve command-line tools shared by copy, options as tables | verified, queued |
+| ST4b | the prelude's real formats as values, one routine for edited pictures, 105 `COMMENT` headers | verified, queued |
+| ST4c | names that take one value take it in one chained assignation | verifying |
+| ST5 | judgment calls: the Report's names in the file record, operators for the double-double types, the tentative mode and the picture editor's result as unions | to be decided with the author |
+
+## Next
+
+- The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
+  under the floating-point policy, atomic elision.
+- `BYTES`.
+- The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
+  constructs go into the program generator as well as into the tests.
+- The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the
+  Foundation Specification.
+
+## How a change lands
+
+A slice is built on a worktree of the last commit, verified there (style, goldens, corpora, the
+A/B against the previous build, `make check`, both fixpoints, a fuzz run), applied to the
+repository and verified again before it is committed and pushed. The refactorings of the style
+review change spelling, never elaboration: their emitted text is byte-identical before and after.
