@@ -27,6 +27,36 @@ const L1_BITS: usize = ADDRESS_BITS - SPAN_SHIFT - L2_BITS;
 const CLASSES: [usize; 22] = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768];
 const LARGE: usize = usize::MAX;
 const MIN_THRESHOLD: usize = 16 << 20;
+// A block of MAP_MIN bytes or more is mapped from the system directly (X14): its pages come zeroed and exist only once
+// they are touched, by whoever writes them first (the participants of a long copy, the workers of a DPAR FOR), where
+// the allocator's own zeroing was one thread writing every byte before the program did.  It starts at a multiple of
+// HUGE and asks for huge pages, which the system gives where it is set up to.  The constants are Linux's.
+const MAP_MIN: usize = 4 << 20;
+const HUGE: usize = 2 << 20;
+const PROT_READ: i32 = 1;
+const PROT_WRITE: i32 = 2;
+const MAP_PRIVATE: i32 = 2;
+const MAP_ANONYMOUS: i32 = 0x20;
+const MADV_HUGEPAGE: i32 = 14;
+extern "C" {
+    fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut u8;
+    fn munmap(addr: *mut u8, len: usize) -> i32;
+    fn madvise(addr: *mut u8, len: usize, advice: i32) -> i32;
+}
+/// `bytes` (a multiple of the page size) of zero pages at a multiple of HUGE, or None when the system refuses.
+fn map_pages(bytes: usize) -> Option<usize> {
+    let len = bytes + HUGE;
+    let p = unsafe { mmap(ptr::null_mut(), len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0) } as usize;
+    if p == usize::MAX { return None; }
+    let base = (p + HUGE - 1) & !(HUGE - 1);
+    let end = base + bytes;
+    unsafe {
+        if base > p { munmap(p as *mut u8, base - p); }
+        if p + len > end { munmap(end as *mut u8, p + len - end); }
+        madvise(base as *mut u8, bytes, MADV_HUGEPAGE);
+    }
+    Some(base)
+}
 const REFILL_BYTES: usize = 32 << 10;   // a cache refill takes about this many bytes of one class
 
 /// The layout word of a block: raw bytes without pointers, conservative words, or a descriptor pointer.
@@ -51,6 +81,7 @@ struct Span {
     block: usize,    // the block size, header included
     nblocks: usize,
     class: usize,    // index into CLASSES, or LARGE
+    mapped: bool,    // its pages were mapped from the system (map_pages), not taken from the allocator
     in_use: Vec<u8>,
     marked: Vec<u8>,
 }
@@ -147,12 +178,17 @@ impl Gc {
     }
 
     fn new_span(&mut self, bytes: usize, block: usize, class: usize) -> *mut Span {
-        let layout = Layout::from_size_align(bytes, SPAN_SIZE).unwrap();
-        let p = unsafe { alloc_zeroed(layout) };
-        if p.is_null() { out_of_memory(); }
-        let base = p as usize;
+        let mapping = if class == LARGE && bytes >= MAP_MIN { map_pages(bytes) } else { None };
+        let base = match mapping {
+            Some(b) => b,
+            None => {
+                let p = unsafe { alloc_zeroed(Layout::from_size_align(bytes, SPAN_SIZE).unwrap()) };
+                if p.is_null() { out_of_memory(); }
+                p as usize
+            }
+        };
         let nblocks = bytes / block;
-        let span = Box::new(Span { base, bytes, block, nblocks, class, in_use: vec![0; nblocks], marked: vec![0; nblocks] });
+        let span = Box::new(Span { base, bytes, block, nblocks, class, mapped: mapping.is_some(), in_use: vec![0; nblocks], marked: vec![0; nblocks] });
         let sp = &*span as *const Span as *mut Span;
         let mut a = base;
         while a < base + bytes { *self.slot(a) = sp; a += SPAN_SIZE; }
@@ -164,7 +200,10 @@ impl Gc {
         let span = self.spans.swap_remove(k);
         let mut a = span.base;
         while a < span.base + span.bytes { *self.slot(a) = ptr::null_mut(); a += SPAN_SIZE; }
-        unsafe { dealloc(span.base as *mut u8, Layout::from_size_align(span.bytes, SPAN_SIZE).unwrap()); }
+        unsafe {
+            if span.mapped { munmap(span.base as *mut u8, span.bytes); }
+            else { dealloc(span.base as *mut u8, Layout::from_size_align(span.bytes, SPAN_SIZE).unwrap()); }
+        }
     }
 
     fn take_free(&mut self, c: usize) -> usize {   // a block of class c off the global free list, a new span when it is empty

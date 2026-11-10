@@ -1,0 +1,21 @@
+COMMENT the collector: blocks large enough to be mapped from the system (4 MiB and more, X14). A fresh row reads as
+  zeros, a row kept in the ring keeps its elements while later rows come and go, the pages of a released block go
+  back (make check-gc asserts the peak through PA68_GC=verbose), and the copy of a large row has storage of its own.
+  COMMENT
+BEGIN
+  INT n = 1000000, rounds = 40;   { 8 MB a row, 320 MB in all }
+  [1 : 3] REF [] INT ring; FOR k TO 3 DO ring[k] := HEAP [1 : 1] INT OD;
+  INT zeros := 0, checksum := 0;
+  FOR r TO rounds DO
+    REF [] INT row = HEAP [1 : n] INT;
+    IF row[1] = 0 AND row[n OVER 2] = 0 AND row[n] = 0 THEN zeros +:= 1 FI;
+    FOR i BY 512 TO n DO row[i] := i + r OD;   { a write on every page }
+    row[n] := r;
+    ring[r MOD 3 + 1] := row;
+    checksum := (checksum + row[1] + row[n]) MOD 1000003
+  OD;
+  { the rows of the last three rounds are what they were }
+  INT kept := 0; FOR k TO 3 DO kept +:= (ring[k])[n] OD;
+  [] INT copy = ring[1]; (ring[1])[n] := -1;
+  print (("large", zeros, checksum, kept, copy[n] - (ring[1])[n], newline))
+END

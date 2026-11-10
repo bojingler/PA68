@@ -186,6 +186,7 @@ check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 600
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
 # native backend with the same options, status, stdout and stderr compared, once more with the overflow check
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine

@@ -73,7 +73,10 @@ share storage freely.
 
 The heap behind `pa_heap` is the collector's (`rt/sys/src/gc.rs`, decisions D34 and D35): a nonmoving
 mark-sweep over spans of 256 KiB holding blocks of one size class (16 bytes to 32 KiB), larger blocks in
-spans of their own. Every block starts with a 16-byte header naming its layout: `RAW` (no pointers:
+spans of their own. A block of 4 MiB or more is mapped from the system directly: its pages come zeroed and
+exist once they are touched, by whoever writes them first (the participants of a long copy, the workers of a
+`DPAR FOR`), where the allocator's own zeroing had one thread write every byte before the program did; it
+asks for huge pages and its pages go back to the system when the block is released (`tests/gc/large.a68`). Every block starts with a 16-byte header naming its layout: `RAW` (no pointers:
 characters, bytes), `WORDS` (every aligned word may be a pointer), or a mode descriptor
 (`rt/c/pa68desc.h`) with a count of values. `pa_heap (n)` allocates `WORDS` (the C backend's code and
 the untyped sites of the runtime), `pa_heap_raw (n)` `RAW`, `pa_heap_d (desc, count, size)` typed
