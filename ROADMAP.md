@@ -62,6 +62,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | X12 | the logical path of a task in the runtime. A defect: after a body awaited a pending future, which one worker runs in place, a later failure of the body was reported under the future's path (the path is saved and restored as text now). The cost: a `DPAR FOR` chunk formatted the index of every iteration into the path; it is completed when it is read, and an iteration of `map_real` costs half (35 to 17 ns an element, a loop 5 ns) | landed 9d10ca7 |
 | X13 | the long copy, and what the runtime says about where threads run. A copy of 8 MiB or more is done by several workers, their number measured in while the copy runs; each is bound to a chiplet of its own for as long as it runs (a chiplet's path to memory is what a copy exhausts): a gibibyte in 13 ms, against 27 ms with the same threads placed by the scheduler and 38 ms for the C library on one core. The workers themselves stay unbound (bound for good they meet every other program's workers: measured, and withdrawn); idle ones are woken singly. An assignation of rows without gaps moves the elements at once | validating |
 | X14 | storage for long rows: a block of 4 MiB or more is mapped from the system instead of being zeroed by one thread before the program writes it, with huge pages where the system offers them. The library's map over 8 million elements at 16 workers: 0.17 s (0.30 s before; the plain loop 0.20 s); 28 copies of a row of 512 MiB: 1.4 s (3.0 s) | validating |
+| X15 | the assignation of a row taken from a name copies once: the engines took a copy of the row and then assigned it; where the elements are copied as bytes the assignation takes them from the name's own storage. 28 assignations and copies of a row of 512 MiB at 16 workers: 0.59 s (3.06 s before X13, 1.09 s after X14) | validating |
 
 ## Next
 
@@ -70,9 +71,8 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
   loop, and do not catch up at 16 workers. X12 halved the map; a chunk as one routine with the
   body inlined, the leaves of the reduction tree and the cost of a call come next.
-- Found while measuring X13, each an item of its own: the assignation `a := b` of two row names
-  copies `b` twice (a snapshot, then the assignation); the task queue is one lock with a linear
-  search (a reduction gets slower beyond 16 workers).
+- Found while measuring X13: the task queue is one lock with a linear search (a reduction gets
+  slower beyond 16 workers).
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the

@@ -245,7 +245,11 @@ forced low and, on rows of 32 MiB, with the lengths as they are and with the num
 (`PA68_MEM_WORKERS=n`: every long copy by n workers, nothing measured). `PA68_MEM_VERBOSE=1` reports every
 long copy on the error stream. An assignation of rows that
 lie without gaps and hold as many elements moves them at once (`pa_assign_flat`, as if through a copy in
-between where the ranges overlap) instead of through a copy on the data stack.
+between where the ranges overlap) instead of through a copy on the data stack. A row that is taken from a
+name only to be assigned by the next instruction is not copied first where its elements are copied as bytes
+(`lent` in both emitters): the assignation takes the elements from the name's own storage, so `c := a` of two
+row names copies once, not twice (`tests/run/rowassign.a68` holds the cases where the difference could show:
+a name assigned to itself, trims that overlap, a flexible name taking a part of itself, rows of rows).
 
 ## Shared state
 

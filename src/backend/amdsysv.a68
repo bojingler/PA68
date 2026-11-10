@@ -1326,13 +1326,22 @@ DEF
               ELIF a = 0 THEN move (csize (vm), at_val (c), at_slot (r, b))
               ELSE load_frame (a, "%rsi"); move (csize (vm), at_val (c), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)") FI
       END;
+    { a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes
+      the elements from the name's own storage and moves them as if through a copy (pa_assign_d), which is the whole of
+      it where the elements are copied as bytes; the value is the row's descriptor then }
+    PROC lent = (INT i, INT rm) BOOL:
+      (i < ni
+      | (kd (rm) = mk_row
+        | flat (kid_of (cm (rm), 1)) AND nuses[i] = 1 AND last_use[i] = i + 1 AND op OF instrs[i + 1] = io_assign AND b OF instrs[i + 1] = i
+        | FALSE)
+      | FALSE);
     PROC op_deref = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             IF op = io_deref AND fused_deref[i] THEN check_nil (a, i, "dereferencing NIL")
             ELIF op = io_deref THEN
                 INT rm = kid_of (cm (mode OF instrs[a]), 1);
                 check_nil (a, i, "dereferencing NIL");
-                IF flat (rm) THEN line (("        movq ", val (a), ", %rsi")); move (csize (rm), "+0(%rsi)", at_val (i))
+                IF flat (rm) OR lent (i, rm) THEN line (("        movq ", val (a), ", %rsi")); move (csize (rm), "+0(%rsi)", at_val (i))
                 ELSE line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        movq ", val (a), ", %rsi")); lea_val (i, "%rdx"); line ("        call pa_copy_d") FI
             FI
       END;

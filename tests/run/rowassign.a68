@@ -1,0 +1,43 @@
+COMMENT The assignation of a row taken from a name (X15). Where the elements are copied as bytes the compiled engines do
+  not copy the row before they assign it; the outcome is that of RR 5.2.1.2.b, as if the value had been taken first: a
+  name assigned to itself, trims that overlap in both directions, a flexible name that takes a part of itself, rows of
+  rows (whose elements are not copied as bytes), a field, two dimensions, and sources that are no names. COMMENT
+BEGIN
+  MODE Box = STRUCT (INT tag, [1 : 4] INT r);
+  PROC show = (STRING what, [] INT v) VOID:
+    BEGIN print (what); FOR i FROM LWB v TO UPB v DO print ((" ", whole (v[i], 0))) OD; print (new_line) END;
+  PROC twice = ([] INT v) [] INT: BEGIN [LWB v : UPB v] INT r; FOR i FROM LWB v TO UPB v DO r[i] := 2 * v[i] OD; r END;
+
+  [1 : 8] INT a; FOR i TO 8 DO a[i] := i OD;
+  a := a; show ("self", a);
+  a[2 : 8] := a[1 : 7]; show ("up", a);
+  a[1 : 7] := a[2 : 8]; show ("down", a);
+  a[3 : 6] := a[1 : 4]; show ("middle", a);
+
+  { a flexible name }
+  FLEX [1 : 0] INT f; f := a; f := f[3 : 6]; show ("flex part", f);
+  f := f; show ("flex self", f);
+  STRING s := "abcdef"; s := s[2 : 5]; s := s + s; print ((s, new_line));
+  [1 : 6] CHAR t := "uvwxyz"; t[2 : 6] := t[1 : 5]; print ((t, new_line));
+
+  { rows of rows: an element is a row itself }
+  [1 : 3] STRING names := ("one", "two", "three");
+  names[2 : 3] := names[1 : 2]; print ((names[1], " ", names[2], " ", names[3], new_line));
+  [1 : 3] [1 : 2] INT pairs; FOR i TO 3 DO pairs[i] := (i, 10 * i) OD;
+  pairs[1 : 2] := pairs[2 : 3];
+  show ("pairs", ((pairs[1])[1], (pairs[1])[2], (pairs[2])[1], (pairs[2])[2], (pairs[3])[1], (pairs[3])[2]));
+
+  { a field that is a row }
+  Box x, y; tag OF x := 1; r OF x := (1, 2, 3, 4); y := x; r OF y := r OF x; (r OF x)[1] := 9;
+  show ("field", r OF y);
+  r OF x := r OF x; show ("field self", r OF x);
+
+  { two dimensions: rows that overlap, columns that overlap }
+  [1 : 3, 1 : 3] INT m; FOR i TO 3 DO FOR j TO 3 DO m[i, j] := 10 * i + j OD OD;
+  m[2 : 3, ] := m[1 : 2, ]; show ("rows", (m[1, 1], m[2, 1], m[3, 1], m[3, 3]));
+  m[, 1 : 2] := m[, 2 : 3]; show ("columns", (m[1, 1], m[1, 2], m[1, 3], m[3, 1]));
+
+  { sources that are no names; a name behind an identity }
+  a := twice (a); show ("routine", a);
+  REF [] INT ra = a; [1 : 8] INT b; b := ra; ra[1] := 100; show ("through a name", b)
+END
