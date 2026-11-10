@@ -57,7 +57,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 
 | Slice | Content | State |
 |---|---|---|
-| C2 | a variable captured by a deterministic body is a value inside it (5.3.1 rule C2, 5.3.2b): the coercion pass gives the identifier the value's mode, so a slice, a trim, a selection or a balance of it works, through nested bodies too. Until now `a[i]` and `x OF p` inside `DPAR`, `DPAR FOR` and `ASYNC` failed at run time on every engine (the specification's own example `ASYNC (sum (buf [1 : k]) / k)` among them) and `(r OF p)[i]` was rejected. A `DPAR FOR` may be the yield of a serial clause (the body of another). The program generator writes deterministic bodies | validating in the repository |
+| C2 | a variable captured by a deterministic body is a value inside it (5.3.1 rule C2, 5.3.2b): the coercion pass gives the identifier the value's mode, so a slice, a trim, a selection or a balance of it works, through nested bodies too. Until now `a[i]` and `x OF p` inside `DPAR`, `DPAR FOR` and `ASYNC` failed at run time on every engine (the specification's own example `ASYNC (sum (buf [1 : k]) / k)` among them) and `(r OF p)[i]` was rejected. A `DPAR FOR` may be the yield of a serial clause (the body of another). The program generator writes deterministic bodies | landed fae1c98 |
 
 ## Next
 
