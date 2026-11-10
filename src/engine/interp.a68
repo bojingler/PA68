@@ -184,7 +184,6 @@ DEF
     PROC row_of = (Value v) REF RowVal: CASE v IN (REF RowVal r): r, (REF Cell c): CASE v OF c IN (REF RowVal r): r OUT NIL ESAC OUT NIL ESAC;
     PROC struct_of = (Value v) REF StructVal: CASE v IN (REF StructVal s): s, (REF Cell c): CASE v OF c IN (REF StructVal s): s OUT NIL ESAC OUT NIL ESAC;
     PROC is_undefined = (Value v) BOOL: CASE v IN (Undef x): TRUE OUT FALSE ESAC;
-    PROC is_nil = (Value v) BOOL: CASE v IN (REF Cell c): c IS nil_cell OUT FALSE ESAC;
     # the environ a value belongs to: 0 primal; names their cell, stowed values their newest element #
     PROC scope_of = (Value v) INT:
       CASE v IN
@@ -938,9 +937,11 @@ DEF
             hole_code[sym]
       END;
     # the groups of hole (X10): per catalogue code, the alternative that implements it #
-    [0 : UPB hole_names] INT hole_group; FOR q FROM 0 TO UPB hole_names DO hole_group[q] := 0 OD;
-    PROC hole_grp = ([] STRING names, INT g) VOID: FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group[c] = 0 THEN hole_group[c] := g FI OD;
-    PROC hole_grp1 = (STRING name, INT g) VOID: BEGIN INT c = hole_index (name); IF c > 0 AND hole_group[c] = 0 THEN hole_group[c] := g FI END;
+    [0 : UPB hole_names] INT hole_group, hole_variant; FOR q FROM 0 TO UPB hole_names DO hole_group[q] := 0; hole_variant[q] := 0 OD;
+    # a hole's group selects the alternative of the hole routine, its variant is the position of its name in the group's list #
+    PROC hole_grp = ([] STRING names, INT g) VOID:
+      FOR k FROM LWB names TO UPB names DO INT c = hole_index (names[k]); IF c > 0 AND hole_group[c] = 0 THEN hole_group[c] := g; hole_variant[c] := k - LWB names + 1 FI OD;
+    PROC hole_grp1 = (STRING name, INT g) VOID: BEGIN INT c = hole_index (name); IF c > 0 AND hole_group[c] = 0 THEN hole_group[c] := g; hole_variant[c] := 1 FI END;
     hole_grp1 ("int plus", 1);
     hole_grp1 ("int minus", 2);
     hole_grp1 ("int times", 3);
@@ -980,7 +981,7 @@ DEF
     hole_grp (("real entier", "real floor"), 37);
     hole_grp1 ("real round", 38);
     hole_grp (("real leng", "real shorten"), 39);
-    hole_grp (("real plusab", "real minusab", "real timesab", "real divab", "real int plusab", "real int minusab", "real int timesab", "real int divab"), 40);
+    hole_grp (("real plusab", "real int plusab", "real minusab", "real int minusab", "real timesab", "real int timesab", "real divab", "real int divab"), 40);
     hole_grp (("bool or", "bool orel"), 41);
     hole_grp (("bool and", "bool andth"), 42);
     hole_grp1 ("bool xor", 43);
@@ -1038,7 +1039,7 @@ DEF
     hole_grp1 ("compl i", 95);
     hole_grp1 ("compl pow", 96);
     hole_grp1 ("compl parts", 97);
-    hole_grp (("compl plusab", "compl minusab", "compl timesab", "compl divab", "compl real plusab", "compl real minusab", "compl real timesab", "compl real divab", "compl int plusab", "compl int minusab", "compl int timesab", "compl int divab"), 98);
+    hole_grp (("compl plusab", "compl real plusab", "compl int plusab", "compl minusab", "compl real minusab", "compl int minusab", "compl timesab", "compl real timesab", "compl int timesab", "compl divab", "compl real divab", "compl int divab"), 98);
     hole_grp1 ("sqrt", 99);
     hole_grp1 ("exp", 100);
     hole_grp (("ln", "log"), 101);
@@ -1117,7 +1118,6 @@ DEF
     hole_grp1 ("sema value", 174);
     hole_grp1 ("sema up", 175);
     hole_grp1 ("sema down", 176);
-    PROC same_text = (STRING a, STRING b) BOOL: a = b;
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -1235,8 +1235,8 @@ DEF
                           "int plusab", "int minusab", "int timesab", "int overab", "int modab",
                           "bits and", "bits or", "bits xor", "bits not", "bits eq", "bits ne", "bits le", "bits ge", "bits abs", "bits leng",
                           "bits shorten", "bits shl", "bits shr", "bits elem", "real entier", "real floor", "real round");
-    [0 : UPB hole_names] BOOL wide_op; FOR k FROM 0 TO UPB hole_names DO wide_op[k] := FALSE OD;   # by hole code: no name scan at execution #
-    FOR k TO UPB wide_ops DO INT c = hole_index (wide_ops[k]); IF c > 0 THEN wide_op[c] := TRUE FI OD;
+    [0 : UPB hole_names] INT wide_index; FOR k FROM 0 TO UPB hole_names DO wide_index[k] := 0 OD;   # by hole code: the position in wide_ops, 0 for the others #
+    FOR k TO UPB wide_ops DO INT c = hole_index (wide_ops[k]); IF c > 0 THEN wide_index[c] := k FI OD;
     # ROUND in the reals: halfway cases away from zero (D26), as a real, for the 128-bit results #
     PROC round_away_real = (LONG REAL x) LONG REAL:
       IF ABS x >= LONG 4503599627370496.0 THEN x   # 2^52: a binary64 this large is an integer already (ENTIER would overflow the host) #
@@ -1263,6 +1263,7 @@ DEF
       END;
     PROC hole = (REF Task task, REF Act act, INT pc, INT sym, REF [] Value args, INT m, INT node) VOID:
       BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | ""); INT psize = size_of_hole (sym);
+            INT variant = (code > 0 | hole_variant[code] | 0);   # the position of the name in its group: the handlers select on it, never on the text #
             BOOL lr = long_hole (m);   # a LONG result computes in the host's LONG REAL, the other sizes in binary64 #
             INT na = UPB args; Value a1 = (na >= 1 | args[1] | Value (undefined)); Value a2 = (na >= 2 | args[2] | Value (undefined));
             BOOL undefined_arg := FALSE;
@@ -1271,53 +1272,47 @@ DEF
             ELIF code = 0 THEN fail (task, "implementation", node, "hole " + symbols[sym] + " is not implemented by the reference engine")
             ELIF undefined_arg AND name /= "assert" THEN fail (task, "undefined value", node, "an undefined value is used by " + name)
             ELSE Value r := undefined; BOOL set := TRUE;
-                 # the 128-bit sizes: the software word of WIDENUM for every integral and word operation #
+                 # the 128-bit sizes: the software word of WIDENUM for every integral and word operation, by the position in wide_ops #
                  PROC wide_result = Value:
-                   BEGIN Wide x = wide_of (a1), y = wide_of (a2); BOOL ovf := FALSE; Value res := undefined;
-                         IF name = "int plus" THEN res := wide_add (x, y, ovf)
-                         ELIF name = "int minus" THEN res := wide_sub (x, y, ovf)
-                         ELIF name = "int times" THEN res := wide_mul (x, y, ovf)
-                         ELIF name = "int over" OR name = "int mod" THEN
-                           IF wide_is_zero (y) THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE
-                           ELSE res := (name = "int over" | wide_over (x, y) | wide_mod (x, y))
-                           FI
-                         ELIF name = "int pow" THEN
-                           IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
-                           ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; res := pw
-                           FI
-                         ELIF name = "int eq" THEN res := wide_compare (x, y) = 0 ELIF name = "int ne" THEN res := wide_compare (x, y) /= 0
-                         ELIF name = "int lt" THEN res := wide_compare (x, y) < 0 ELIF name = "int le" THEN res := wide_compare (x, y) <= 0
-                         ELIF name = "int gt" THEN res := wide_compare (x, y) > 0 ELIF name = "int ge" THEN res := wide_compare (x, y) >= 0
-                         ELIF name = "int neg" THEN res := wide_neg (x, ovf) ELIF name = "int abs" THEN res := wide_abs (x, ovf)
-                         ELIF name = "int id" OR name = "int bin" OR name = "int leng" OR name = "int shorten" THEN res := x
-                         ELIF name = "int sign" THEN res := LENG wide_sign (x) ELIF name = "int odd" THEN res := wide_odd (x)
-                         ELIF name = "int plusab" OR name = "int minusab" OR name = "int timesab" OR name = "int overab" OR name = "int modab" THEN
-                           REF Cell cell = cell_of (a1);
-                           IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                           ELSE Wide cx = wide_of (v OF cell);
-                                IF (name = "int overab" OR name = "int modab") AND wide_is_zero (y) THEN fail (task, "division by zero", node, "division by zero"); set := FALSE
-                                ELSE v OF cell := (name = "int plusab" | wide_add (cx, y, ovf) |: name = "int minusab" | wide_sub (cx, y, ovf)
-                                                   |: name = "int timesab" | wide_mul (cx, y, ovf) |: name = "int overab" | wide_over (cx, y) | wide_mod (cx, y));
-                                     res := a1
-                                FI
-                           FI
-                         ELIF name = "bits and" THEN res := wide_and (x, y) ELIF name = "bits or" THEN res := wide_or (x, y) ELIF name = "bits xor" THEN res := wide_xor (x, y)
-                         ELIF name = "bits not" THEN res := wide_not (x)
-                         ELIF name = "bits eq" THEN res := wide_compare_unsigned (x, y) = 0 ELIF name = "bits ne" THEN res := wide_compare_unsigned (x, y) /= 0
-                         ELIF name = "bits le" THEN res := wide_compare_unsigned (wide_or (x, y), y) = 0   # the subset relation of RR 10.2.3.8 #
-                         ELIF name = "bits ge" THEN res := wide_compare_unsigned (wide_or (x, y), x) = 0
-                         ELIF name = "bits abs" OR name = "bits leng" OR name = "bits shorten" THEN res := x
-                         ELIF name = "bits shl" THEN res := wide_shl (x, SHORTEN int_of (a2)) ELIF name = "bits shr" THEN res := wide_shr (x, SHORTEN int_of (a2))
-                         ELIF name = "bits elem" THEN res := wide_elem (SHORTEN int_of (a1), y)
-                         ELIF name = "real entier" OR name = "real floor" THEN res := wide_of_real (real_of (a1))
-                         ELIF name = "real round" THEN res := wide_of_real (round_away_real (real_of (a1)))
-                         ELSE fail (task, "implementation", node, "hole " + name + " is not implemented for the 128-bit sizes"); set := FALSE
-                         FI;
+                   BEGIN Wide x = wide_of (a1), y = wide_of (a2); BOOL ovf := FALSE;
+                         PROC failed = (STRING class, STRING msg) Value: BEGIN fail (task, class, node, msg); set := FALSE; undefined END;
+                         PROC wide_assign = (PROC (Wide, Wide) Wide f, BOOL division) Value:   # the name a1 f:= y, yielding the name #
+                           BEGIN REF Cell cell = cell_of (a1);
+                                 IF cell IS nil_cell THEN failed ("nil dereference", "assignation to NIL")
+                                 ELIF division AND wide_is_zero (y) THEN failed ("division by zero", "division by zero")
+                                 ELSE v OF cell := f (wide_of (v OF cell), y); a1 FI
+                           END;
+                         Value res = CASE wide_index[code] IN
+                           wide_add (x, y, ovf), wide_sub (x, y, ovf), wide_mul (x, y, ovf),                              # int plus minus times #
+                           (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | wide_over (x, y)),  # int over #
+                           (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | wide_mod (x, y)),   # int mod #
+                           IF int_of (a2) < LENG 0 THEN failed ("integral overflow", "negative exponent")                  # int pow #
+                           ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; pw FI,
+                           wide_compare (x, y) = 0, wide_compare (x, y) /= 0, wide_compare (x, y) < 0,                     # int eq ne lt #
+                           wide_compare (x, y) <= 0, wide_compare (x, y) > 0, wide_compare (x, y) >= 0,                    # int le gt ge #
+                           wide_neg (x, ovf), wide_abs (x, ovf),                                                           # int neg abs #
+                           x, x, x, x,                                                                                     # int id bin leng shorten #
+                           LENG wide_sign (x), wide_odd (x),                                                               # int sign odd #
+                           wide_assign ((Wide p, Wide q) Wide: wide_add (p, q, ovf), FALSE),                               # int plusab #
+                           wide_assign ((Wide p, Wide q) Wide: wide_sub (p, q, ovf), FALSE),                               # int minusab #
+                           wide_assign ((Wide p, Wide q) Wide: wide_mul (p, q, ovf), FALSE),                               # int timesab #
+                           wide_assign (wide_over, TRUE), wide_assign (wide_mod, TRUE),                                    # int overab modab #
+                           wide_and (x, y), wide_or (x, y), wide_xor (x, y), wide_not (x),                                 # bits and or xor not #
+                           wide_compare_unsigned (x, y) = 0, wide_compare_unsigned (x, y) /= 0,                            # bits eq ne #
+                           wide_compare_unsigned (wide_or (x, y), y) = 0,                                                  # bits le: the subset relation of RR 10.2.3.8 #
+                           wide_compare_unsigned (wide_or (x, y), x) = 0,                                                  # bits ge #
+                           x, x, x,                                                                                        # bits abs leng shorten #
+                           wide_shl (x, SHORTEN int_of (a2)), wide_shr (x, SHORTEN int_of (a2)),                           # bits shl shr #
+                           wide_elem (SHORTEN int_of (a1), y),                                                             # bits elem #
+                           wide_of_real (real_of (a1)), wide_of_real (real_of (a1)),                                       # real entier floor #
+                           wide_of_real (round_away_real (real_of (a1)))                                                   # real round #
+                         OUT failed ("implementation", "hole " + name + " is not implemented for the 128-bit sizes")
+                         ESAC;
                          IF ovf THEN overflowed := TRUE FI;
                          res
                    END;
                  # integral #
-                 IF (psize > 0 | wide_op[code] | FALSE) THEN r := wide_result
+                 IF (psize > 0 | wide_index[code] > 0 | FALSE) THEN r := wide_result
                  ELSE
                    CASE (code > 0 | hole_group[code] | 0) IN
                      BEGIN r := add_checked (int_of (a1), int_of (a2)) END,
@@ -1339,7 +1334,7 @@ DEF
                      BEGIN
                        LONG INT a = int_of (a1);
                        IF a = -max_long - LENG 1 THEN overflowed := TRUE FI;   # the most negative integer wraps to itself (D27) #
-                       r := (name = "int neg" OR a < LENG 0 | -a | a)
+                       r := (variant = 1 OR a < LENG 0 | -a | a)   # int neg, abs #
                      END,
                      BEGIN r := int_of (a1) END,
                      BEGIN r := LENG SIGN int_of (a1) END,
@@ -1350,8 +1345,8 @@ DEF
                        REF Cell cell = cell_of (a1);
                        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                        ELSE LONG INT x = int_of (v OF cell), y = int_of (a2);
-                            IF (name = "int overab" OR name = "int modab") AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE
-                            ELSE v OF cell := fit (child (t, canonical (t, m), 1), (name = "int plusab" | add_checked (x, y) |: name = "int minusab" | sub_checked (x, y) |: name = "int timesab" | mul_checked (x, y) |: name = "int overab" | over_wrapped (x, y) | mod_wrapped (x, y))); r := a1
+                            IF variant >= 4 AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE   # overab, modab #
+                            ELSE v OF cell := fit (child (t, canonical (t, m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC); r := a1
                             FI
                        FI
                      END,
@@ -1380,10 +1375,10 @@ DEF
                      BEGIN
                        REF Cell cell = cell_of (a1);
                        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                       ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); STRING opn = (UPB name >= 8 | name[UPB name - 5 : UPB name] | "");
+                       ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); INT k = (variant + 1) OVER 2;   # plusab, minusab, timesab, divab, each with its real int form #
                             INT rm = child (t, canonical (t, m), 1);   # the referent's size rounds the stored value #
-                            IF opn = "divab" AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
-                            ELSE BOOL lm = long_hole (rm); LONG REAL res = (opn = "plusab" | r_add (lm, x, y) |: opn = "inusab" | r_sub (lm, x, y) |: opn = "imesab" | r_mul (lm, x, y) | r_div (lm, x, y));
+                            IF k = 4 AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
+                            ELSE BOOL lm = long_hole (rm); LONG REAL res = CASE k IN r_add (lm, x, y), r_sub (lm, x, y), r_mul (lm, x, y), r_div (lm, x, y) ESAC;
                                  IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
                                  ELSE v OF cell := fit (rm, res) FI
                             FI;
@@ -1420,7 +1415,7 @@ DEF
                        REF Cell cell = cell_of (a1);
                        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                        ELSE STRING old = string_of (v OF cell);
-                            IF name = "string timesab" THEN STRING s := ""; TO SHORTEN int_of (a2) DO s +:= old OD; v OF cell := string_value (s, char_mode, env OF cell)
+                            IF variant = 3 THEN STRING s := ""; TO SHORTEN int_of (a2) DO s +:= old OD; v OF cell := string_value (s, char_mode, env OF cell)   # string timesab #
                             ELSE v OF cell := string_value (old + string_of (a2), char_mode, env OF cell) FI;
                             r := a1
                        FI
@@ -1446,7 +1441,7 @@ DEF
                      BEGIN r := bits_of (a1) END,
                      BEGIN
                        INT i = SHORTEN int_of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
-                       r := (name = "bits set" | Value (bits_of (a1) OR one) |: name = "bits clear" | Value (bits_of (a1) AND NOT one) | Value ((bits_of (a1) AND one) /= LENG 2r0))
+                       r := CASE variant IN Value (bits_of (a1) OR one), Value (bits_of (a1) AND NOT one), Value ((bits_of (a1) AND one) /= LENG 2r0) ESAC   # bits set, clear, test #
                      END,
                      BEGIN
                        REF RowVal row = row_of (a1); LONG BITS b := LENG 2r0;
@@ -1476,7 +1471,7 @@ DEF
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, -ar, -ai) END,
                      BEGIN r := a1 END,
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai) END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, "sqrt", r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai))) END,
+                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, rf_sqrt, r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai))) END,
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, ai, ar) END,   # the zeros keep their signs (IEEE 754 atan2) #
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar END,
                      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ai END,
@@ -1494,21 +1489,21 @@ DEF
                        REF Cell cell = cell_of (a1);
                        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                        ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
-                            STRING opn = name[UPB name - 5 : UPB name];
+                            INT k = (variant + 2) OVER 3;   # plusab, minusab, timesab, divab, each in three forms #
                             BOOL lc = long_hole (child (t, canonical (t, m), 1));
-                            IF opn = "plusab" THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
-                            ELIF opn = "inusab" THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
-                            ELIF opn = "imesab" THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
+                            IF k = 1 THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
+                            ELIF k = 2 THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
+                            ELIF k = 3 THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
                             ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk_compl (act, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
                             FI;
                             r := a1
                        FI
                      END,
                      # mathematical #
-                     BEGIN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, "sqrt", real_of (a1)) FI END,
-                     BEGIN r := r_fun (lr, "exp", real_of (a1)) END,
-                     BEGIN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, name, real_of (a1)) FI END,
-                     BEGIN r := r_fun (lr, name, real_of (a1)) END,
+                     BEGIN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, rf_sqrt, real_of (a1)) FI END,
+                     BEGIN r := r_fun (lr, rf_exp, real_of (a1)) END,
+                     BEGIN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END,
+                     BEGIN r := r_fun (lr, CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END,
                      BEGIN r := (psize > 0 | long_pi |: psize = 0 | LONG 3.141592653589793115997963468544185161590576171875 | long_of_treal (treal_of (long_pi)))   # binary64 pi exactly; the host's for the LONG sizes # END,
                      BEGIN r := next_random END,
                      # environment enquiries #
@@ -1520,7 +1515,7 @@ DEF
                      END,
                      BEGIN
                        LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
-                       r := (name = "max real" | mx | -mx)
+                       r := (variant = 1 | mx | -mx)   # max real, min real #
                      END,
                      BEGIN
                        r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 |: psize = 0 | LONG 2.220446049250313080847263336181640625e-16 | long_small_real)
@@ -1543,7 +1538,7 @@ DEF
                      BEGIN r := NOT LENG 2r0 END,
                      BEGIN # the largest value of the size (the short formats have no infinities) #
                        LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
-                       r := (name = "infinity" | mx | -mx)
+                       r := (variant = 1 | mx | -mx)   # infinity, minus infinity #
                      END,
                      BEGIN r := nil_cell END,
                      # conversions #
@@ -1629,7 +1624,7 @@ DEF
                        r := new_cell (string_value (text, char_mode, 0), 0)
                      END,
                      BEGIN
-                       IF name = "file handle" THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) |: is_undefined (v OF cell) | Value (LENG 0) | v OF cell)
+                       IF variant = 1 THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) |: is_undefined (v OF cell) | Value (LENG 0) | v OF cell)   # file handle #
                        ELSE r := a1 FI
                      END,
                      BEGIN
@@ -1644,7 +1639,7 @@ DEF
                        # the hidden fields of FORMAT (RR 10.3.5.a) #
                        REF StructVal sv = struct_of (a1);
                        IF sv IS REF StructVal (NIL) THEN fail (task, "transput", node, "a format that is undefined"); set := FALSE
-                       ELSE r := v OF (fields OF sv)[(name = "format text" | 1 |: name = "format ints" | 2 | 3)]
+                       ELSE r := v OF (fields OF sv)[variant]   # format text, ints, formats #
                        FI
                      END,
                      BEGIN fail (task, "transput", node, string_of (a1)); set := FALSE END,
@@ -1711,13 +1706,14 @@ DEF
     PROC r_div = (BOOL long, LONG REAL x, y) LONG REAL: (long | x / y | long_of_treal (treal_of (x) / treal_of (y)));
     PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL:
       (long | long_pow (x, y) | BEGIN INT st := 0; TREAL r = pow_64 (treal_of (x), treal_of (y), st); long_of_treal (realmath_outcome (r, st)) END);
-    PROC r_fun = (BOOL long, STRING f, LONG REAL x) LONG REAL:
+    # the mathematical functions by a code (RR 10.2.3.12): the x87 host's for the LONG sizes, REALMATH (the one implementation,
+      WP L2) for binary64; the result check below applies the policy. (ga68 cannot take its intrinsics as routine values: a CASE, not a row) #
+    INT rf_sqrt = 1, rf_exp = 2, rf_ln = 3, rf_log = 4, rf_cos = 5, rf_sin = 6, rf_tan = 7, rf_arccos = 8, rf_arcsin = 9, rf_arctan = 10;
+    PROC r_fun = (BOOL long, INT f, LONG REAL x) LONG REAL:
       IF long THEN
-        (f = "sqrt" | long_sqrt (x) |: f = "exp" | long_exp (x) |: f = "ln" | long_ln (x) |: f = "log" | long_log10 (x) |: f = "cos" | long_cos (x) |: f = "sin" | long_sin (x)
-         |: f = "tan" | long_tan (x) |: f = "arccos" | long_arccos (x) |: f = "arcsin" | long_arcsin (x) | long_arctan (x))
-      ELSE TREAL v = treal_of (x); INT st := 0;   # binary64: the one implementation (REALMATH, WP L2); the result check below applies the policy #
-           TREAL r = (f = "sqrt" | treal_sqrt (v) |: f = "exp" | exp_64 (v, st) |: f = "ln" | ln_64 (v, st) |: f = "log" | log_64 (v, st) |: f = "cos" | cos_64 (v, st)
-                      |: f = "sin" | sin_64 (v, st) |: f = "tan" | tan_64 (v, st) |: f = "arccos" | arccos_64 (v, st) |: f = "arcsin" | arcsin_64 (v, st) | arctan_64 (v, st));
+        CASE f IN long_sqrt (x), long_exp (x), long_ln (x), long_log10 (x), long_cos (x), long_sin (x), long_tan (x), long_arccos (x), long_arcsin (x), long_arctan (x) ESAC
+      ELSE TREAL v = treal_of (x); INT st := 0;
+           TREAL r = CASE f IN treal_sqrt (v), exp_64 (v, st), ln_64 (v, st), log_64 (v, st), cos_64 (v, st), sin_64 (v, st), tan_64 (v, st), arccos_64 (v, st), arcsin_64 (v, st), arctan_64 (v, st) ESAC;
            long_of_treal (realmath_outcome (r, st))
       FI;
     PROC arctan2 = (BOOL long, LONG REAL y, LONG REAL x) LONG REAL:
