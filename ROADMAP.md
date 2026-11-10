@@ -51,7 +51,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 
 | Slice | Content | State |
 |---|---|---|
-| `BYTES` | `L BYTES` as the structure of RR 10.2.2.h in five lengths (8 to 128 characters): widening to the row, the operations of RR 10.2.3.9 as prelude text, transput by straightening; no engine has code of its own for it | validating in the repository |
+| `BYTES` | `L BYTES` as the structure of RR 10.2.2.h in five lengths (8 to 128 characters): widening to the row, the operations of RR 10.2.3.9 as prelude text, transput by straightening; no engine has code of its own for it | landed 44548eb |
 
 ## Next
 
