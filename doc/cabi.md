@@ -201,7 +201,12 @@ arguments and calls it:
 
 The logical task path (`main/DPAR@pos[i]/DPAR FOR@pos[k]/ASYNC@pos`, spec 8.8) names a DPAR child by the
 unit's position, a DPAR FOR child by the loop's position and iteration ordinal, and a future by its
-creation position under its creator's path; it is the same whichever worker runs the task. Worker
+creation position under its creator's path; it is the same whichever worker runs the task. A worker
+keeps the path of the task it runs as text (`pa_task_path`); `run_task` saves and restores that text
+around a task it runs in place, since a future awaited while pending is no descendant and writes its
+own path. The iterations of a `DPAR FOR` chunk do not format their index: the chunk records where the
+index belongs and which one it is at (`pa_task_index_base`, `pa_task_index`), and `pa_task_path_sync`
+completes the text when something reads it (a failure, a new group or future, a nested task). Worker
 threads: `PA68_WORKERS=N` (default 1; 0 the machine's cores); a join or await helps with queued tasks
 before it parks. Collection (E3) stops the world: the worker whose poll takes the request (`pa_x_stop_world`)
 waits until every other worker is parked or has stopped at a poll with its roots published, scans the pool's

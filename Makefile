@@ -191,7 +191,7 @@ check-gc: runtime
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
 # the worker matrix (WP R0, plan/r0_design.md): the programs with tasks (the own run tests, the memory tests, the libraries)
 # under 1, 4 and 128 workers on both compiled engines; results and diagnostics must not depend on the worker count
-WORKER_TESTS := tests/run/ext1.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/lib/parallel.a68 tests/lib/rows.a68
+WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/lib/parallel.a68 tests/lib/rows.a68
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \

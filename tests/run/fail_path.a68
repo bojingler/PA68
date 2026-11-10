@@ -1,0 +1,9 @@
+COMMENT A failure names the task it happened in (Foundation 8.8). The body of the DPAR FOR awaits a future that may still
+  be pending: with one worker it is run in place, on the same worker, and the path of the iteration must be the
+  worker's again afterwards. COMMENT
+BEGIN
+  [1 : 3] INT a; FOR i TO 3 DO a[i] := i OD;
+  FUT INT f = ASYNC (a[1] + 41);
+  [] INT r = DPAR FOR i TO 3 DO (INT v = AWAIT f; a[i + v - 39] + v) OD;
+  print ((r[1], new_line))
+END

@@ -155,11 +155,12 @@ static pa_failure *with_note(const pa_failure *f, int64_t node) {   /* the outco
 
 /* ---- task paths (8.8) ---- */
 static char *path_of_future(int64_t node) {   /* the current path, /ASYNC@position, malloc'd */
+  pa_task_path_sync();
   char seg[512]; seg[0] = 0; pa_append_cstr(seg, sizeof seg, "/ASYNC@"); pa_append_cstr(seg, sizeof seg, pa_pos(node));
   size_t a = (size_t)pa_task_path_len, b = strlen(seg); char *p = (char *)malloc(a + b + 1);
   memcpy(p, pa_task_path, a); memcpy(p + a, seg, b + 1); return p;
 }
-static char *copy_path(void) { char *p = (char *)malloc((size_t)pa_task_path_len + 1); memcpy(p, pa_task_path, (size_t)pa_task_path_len + 1); return p; }
+static char *copy_path(void) { pa_task_path_sync(); char *p = (char *)malloc((size_t)pa_task_path_len + 1); memcpy(p, pa_task_path, (size_t)pa_task_path_len + 1); return p; }
 static void set_path(const char *path) {   /* the worker's path */
   size_t a = strlen(path); if (a >= sizeof pa_task_path - 1) a = sizeof pa_task_path - 1;
   memcpy(pa_task_path, path, a); pa_task_path[a] = 0; pa_task_path_len = (int)a;
@@ -204,15 +205,19 @@ static void complete(pa_task *t, int failed) {   /* the bookkeeping after a task
 }
 static void run_chunk(pa_task *t) {   /* the iterations of a DPAR FOR chunk, in index order */
   int64_t control = t->control;
-  set_child_path(t->group, t->node); int base = pa_task_path_len;
+  set_child_path(t->group, t->node); pa_task_index_base = pa_task_path_len;   /* the index is written when the path is read (pa_task_path_sync) */
   for (int64_t k = t->index; k <= t->last; k++) {
-    t->at = k; set_index(base, k); t->control = control; t->value = t->results + (k - 1) * t->es;
+    t->at = k; pa_task_index = k; t->control = control; t->value = t->results + (k - 1) * t->es;
     t->run(t); control += t->by;
   }
 }
 /* runs t on this worker: the worker's context saved around it, a failure unwinds here and is recorded */
 static void run_task(pa_task *t) {
+  /* the path is saved as text: a task that is no descendant (a pending future awaited in place) writes its own over the buffer */
+  pa_task_path_sync();
   pa_task *saved_task = pa_cur_task; int saved_len = pa_task_path_len; void *saved_frame = pa_gc_frame_top; char *saved_ds = pa_ds_top;
+  char saved_path[saved_len + 1]; memcpy(saved_path, pa_task_path, (size_t)saved_len + 1);
+  int saved_base = pa_task_index_base; int64_t saved_index = pa_task_index; pa_task_index_base = 0;
   jmp_buf saved_jb; memcpy(&saved_jb, &pa_task_jb, sizeof(jmp_buf));
   t->below = saved_task; t->worker = pa_worker;
   if (pa_env_counter < t->env_seed) pa_env_counter = t->env_seed;   /* the task's environs are newer than its captures; a worker's ages stay monotone */
@@ -226,7 +231,8 @@ static void run_task(pa_task *t) {
   case 1: failed = 1; break;   /* a failure outcome, recorded by raise_failure */
   default: break;              /* cancelled at a poll: no outcome */
   }
-  pa_cur_task = saved_task; pa_task_path_len = saved_len; pa_task_path[saved_len] = 0; pa_gc_frame_top = saved_frame; pa_ds_top = saved_ds;
+  pa_cur_task = saved_task; pa_gc_frame_top = saved_frame; pa_ds_top = saved_ds;
+  memcpy(pa_task_path, saved_path, (size_t)saved_len + 1); pa_task_path_len = saved_len; pa_task_index_base = saved_base; pa_task_index = saved_index;
   memcpy(&pa_task_jb, &saved_jb, sizeof(jmp_buf));
   complete(t, failed);
 }
@@ -583,7 +589,7 @@ void pa_x_session_reset(void *frame_top, int path_len) {
   if (root_fiber.waiting) { free(root_fiber.waiting->children); free(root_fiber.waiting); root_fiber.waiting = NULL; }
   root_fiber.state = FB_RUNNABLE;
   if (cur_fiber != &root_fiber) { cur_fiber = &root_fiber; load_context(&root_fiber); }
-  pa_gc_frame_top = frame_top; pa_task_path_len = path_len; pa_task_path[path_len] = 0;   /* the data stack: the host's, restored by the caller */
+  pa_gc_frame_top = frame_top; pa_task_path_len = path_len; pa_task_path[path_len] = 0; pa_task_index_base = 0;   /* the data stack: the host's, restored by the caller */
   reap();
 }
 void pa_x_fiber_mark(void) { for (pa_fiber *f = all_fibers; f; f = f->next) if (f->sema) pa68_gc_mark_words(&f->sema, sizeof f->sema); }   /* the semaphores halted fibers wait on */
