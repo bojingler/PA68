@@ -41,8 +41,8 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | ST3a | the engines' holes dispatch on group and variant, never on the name's text; dead routines out | landed 8013e1d |
 | ST3b | operand forms, address and `.loc` lines as pieces; the emitters' mode-kind cascades as tables | landed a5473a0 |
 | ST4a | the `DRIVER` module: what the twelve command-line tools shared by copy, options as tables | landed d9d59bd |
-| ST4b | the prelude's real formats as values, one routine for edited pictures, 105 `COMMENT` headers | validating in the repository |
-| ST4c | names that take one value take it in one chained assignation | verified, queued |
+| ST4b | the prelude's real formats as values, one routine for edited pictures, 105 `COMMENT` headers | landed 2dbf18a |
+| ST4c | names that take one value take it in one chained assignation | validating in the repository |
 | ST5 | judgment calls: the Report's names in the file record, operators for the double-double types, the tentative mode and the picture editor's result as unions | to be decided with the author |
 
 ## Next
