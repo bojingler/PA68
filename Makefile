@@ -48,30 +48,33 @@ $(S0)/gen:
 > mkdir -p $@
 
 # module interface dependencies
+# the drivers' shared module (ST4): after the front end it reports for and the targets it selects
+$(S0)/driver.o: $(S0)/targets.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+DRIVER_DEPS  := $(S0)/driver.o $(S0)/targets.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/lexer.o: $(S0)/sysio.o
 $(S0)/neutralize.o: $(S0)/lexer.o
 $(S0)/pa68lex.o: $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/pa68neutralize.o: $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/skeleton.o: $(S0)/lexer.o
-$(S0)/pa68skel.o: $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68skel.o: $(DRIVER_DEPS) $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/parser.o: $(S0)/skeleton.o $(S0)/lexer.o
-$(S0)/pa68parse.o: $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68parse.o: $(DRIVER_DEPS)
 $(S0)/compilation.o: $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 $(S0)/modes.o: $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
-$(S0)/pa68modes.o: $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68modes.o: $(DRIVER_DEPS) $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/ident.o: $(SEMA_DEPS)
-$(S0)/pa68ident.o: $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ident.o: $(DRIVER_DEPS) $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/coerce.o: $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68coerce.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68coerce.o: $(DRIVER_DEPS) $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/scope.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68scope.o: $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68scope.o: $(DRIVER_DEPS) $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/primitives.o:
 $(S0)/effects.o: $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68effects.o: $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68effects.o: $(DRIVER_DEPS) $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/ir.o: $(SEMA_DEPS)
 $(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/opt.o: $(S0)/ir.o $(SEMA_DEPS)
-$(S0)/pa68ir.o: $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
 $(S0)/bignum.o:
 $(S0)/numtext.o: $(S0)/platform.o $(S0)/bignum.o
@@ -85,9 +88,9 @@ $(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/realmath.o: $(S0)/platform.o $(S0)/bignum.o
-$(S0)/pa68run.o: $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/sysio.o
-$(S0)/pa68i.o: $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o
-$(S0)/pa68c.o: $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68run.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68i.o: $(DRIVER_DEPS) $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o
+$(S0)/pa68c.o: $(DRIVER_DEPS) $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -96,28 +99,28 @@ $(S0)/pa68restyle: $(S0)/pa68restyle.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68neutralize: $(S0)/pa68neutralize.o $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68skel: $(S0)/pa68skel.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68skel: $(S0)/pa68skel.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/driver.o $(S0)/targets.o $(S0)/compilation.o $(S0)/parser.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68parse: $(S0)/pa68parse.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68parse: $(S0)/pa68parse.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/driver.o $(S0)/targets.o $(S0)/compilation.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68modes: $(S0)/pa68modes.o $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/pa68modes: $(S0)/pa68modes.o $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ident: $(S0)/pa68ident.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ident: $(S0)/pa68ident.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(GA68) $(GA68FLAGS) $(filter-out %.a,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a -lm -lpthread -ldl -rdynamic -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 
 # ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
@@ -236,7 +239,7 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
-               src/backend/amdsysv.a68 src/backend/native.a68
+               src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
 # the stage-1 builds take the optimised IR (four clean differential runs and the fixpoints, 2026-11-07); PA68_OPT= turns it off

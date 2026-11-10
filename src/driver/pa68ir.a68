@@ -3,39 +3,18 @@ COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one
   Usage: pa68ir [--prelude F]... [--count] [--all] [--gnu] [--supper] [--opt] file ...
   --opt: dump the IR after the optimiser (OPT). COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; INT opt_level := 0;
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes;
-  INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put_char = (CHAR c) VOID:
-    BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
-          buf[bn +:= 1] := c
-    END;
-  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
-  PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
-  PROC read_or_die = (STRING name) STRING:
-    CASE read_text_file (name) IN
-      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1); "" END,
-      (STRING text): text
-    ESAC;
+  Dump out := new_dump;
 
   PROC process = (STRING name) VOID:
     BEGIN INT np = UPB preludes;
-          [1 : np + 1] STRING names, texts;
-          FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
-          names[np + 1] := name; texts[np + 1] := read_or_die (name);
-          Target tg = host_target;
-          { the processor: --cpu=NAME selects its facts, --tune=ITEM,... changes them (TARGETS) }
-          Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
-          IF name OF cpu = "" THEN write_stderr ("pa68ir: unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
-          FOR q TO UPB tunes DO
-            STRING item := ""; FOR k FROM LWB tunes[q] TO UPB tunes[q] DO IF tunes[q][k] = "," THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68ir: unknown tuning item " + item + newline_char); terminate (2) FI; item := "" ELSE item +:= tunes[q][k] FI OD;
-            IF item /= "" THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68ir: unknown tuning item " + item + newline_char); terminate (2) FI FI
-          OD;
-          Program p = link (names, texts, options);
+          Program p = link_files (preludes, name, options, 1);
+          Cpu cpu = processor ("pa68ir", host_target, cpu_name, tunes);
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
@@ -58,40 +37,32 @@ BEGIN
             IF all OR node OF rt > user_base THEN
               shown +:= 1;
               IF NOT counts_only THEN
-                put_string ("routine " + whole (r, 0) + " " + routine_kind_name[kind OF rt] + (sym OF rt > 0 | " " + symbols[sym OF rt] | "") + " at " + pos (node OF rt)
-                            + ": " + whole (nparams OF rt, 0) + " parameters, " + whole (nslots OF rt, 0) + " slots, parent " + whole (parent OF rt, 0)
-                            + (mode OF rt > 0 | ", " + spell (t, symbols, mode OF rt) | "") + newline_char);
-                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO put_string ("  " + dump_instr (instr_name, extra_name, t, symr, i) + newline_char) OD
+                put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), " at ", pos (node OF rt),
+                                ": ", whole (nparams OF rt, 0), " parameters, ", whole (nslots OF rt, 0), " slots, parent ", whole (parent OF rt, 0),
+                                (mode OF rt > 0 | ", " + spell (t, symbols, mode OF rt) | "")));
+                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO put_line (out, ("  ", dump_instr (instr_name, extra_name, t, symr, i))) OD
               FI
             FI
           OD;
           INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
-          IF counts_only THEN put_string (name + ": " + whole (UPB routines, 0) + " routines, " + whole (UPB instrs, 0) + " instructions, " + whole (UPB faults, 0) + " faults, " + whole (errors, 0) + " diagnostics" + newline_char) FI;
-          write_stdout (flush);
-          FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
-          FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF id DO write_stderr (format_diagnostic (p, (diagnostics OF id)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF c DO write_stderr (format_diagnostic (p, (diagnostics OF c)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF e DO write_stderr (format_diagnostic (p, (diagnostics OF e)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF u DO write_stderr (format_diagnostic (p, (diagnostics OF u)[q]) + newline_char) OD;
-          FOR q TO UPB faults DO write_stderr (name + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
+          IF counts_only THEN
+            put_line (out, (name, ": ", whole (UPB routines, 0), " routines, ", whole (UPB instrs, 0), " instructions, ", whole (UPB faults, 0), " faults, ", whole (errors, 0), " diagnostics"))
+          FI;
+          flush (out);
+          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
+          report (p, diagnostics OF e); report (p, diagnostics OF u); report_faults (name, faults);
           IF errors > 0 THEN status := 1 FI
     END;
-  INT k := 2;
-  WHILE k <= UPB args DO
-    IF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
-    ELIF args[k] = "--count" THEN counts_only := TRUE
-    ELIF args[k] = "--all" THEN all := TRUE
-    ELIF args[k] = "--opt" THEN opt_level := 1
-    ELIF (UPB args[k] > 6 | args[k][1 : 6] = "--cpu=" | FALSE) THEN cpu_name := args[k][7 : UPB args[k]]
-    ELIF (UPB args[k] > 7 | args[k][1 : 7] = "--tune=" | FALSE) THEN
-      [1 : UPB tunes + 1] STRING more; more[1 : UPB tunes] := tunes; more[UPB tunes + 1] := args[k][8 : UPB args[k]]; tunes := more
-    ELIF args[k] = "--prelude" AND k < UPB args THEN
-      [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
-    ELSE process (args[k])
-    FI;
-    k +:= 1
-  OD;
+
+  parse_options (args,
+    (("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
+     ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper),
+     ("--count", opt_flag, (STRING v) VOID: counts_only := TRUE),
+     ("--all", opt_flag, (STRING v) VOID: all := TRUE),
+     ("--opt", opt_flag, (STRING v) VOID: opt_level := 1),
+     ("--cpu=", opt_prefix, (STRING v) VOID: cpu_name := v),
+     ("--tune=", opt_prefix, (STRING v) VOID: tunes := appended (tunes, v)),
+     ("--prelude", opt_value, (STRING v) VOID: preludes := appended (preludes, v))),
+    (STRING name) BOOL: BEGIN process (name); FALSE END);
   terminate (status)
 END

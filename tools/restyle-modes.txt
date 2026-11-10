@@ -76,3 +76,5 @@ Reduced
 ReducedFx
 SinCos
 OperandText
+Dump
+Option

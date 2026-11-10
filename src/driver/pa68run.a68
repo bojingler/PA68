@@ -4,50 +4,27 @@ COMMENT pa68run - the reference engine: analyses a program, lowers it to the typ
   Arguments after the program file are the program's own (argv (1) is the file).
   --check=LIST selects the check set (observability O-4.1); the reference engine checks everything by default. COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, VALUES, INTERP
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, VALUES, INTERP, DRIVER
 BEGIN
   [] STRING args = arguments; BOOL trace := FALSE; CheckSet checks := all_checks; INT opt_level := 0;
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes, program_args; STRING program := "";
-  PROC read_or_die = (STRING name) STRING:
-    CASE read_text_file (name) IN
-      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2); "" END,
-      (STRING text): text
-    ESAC;
-  INT k := 2;
-  WHILE k <= UPB args DO
-    IF program /= "" THEN
-      [1 : UPB program_args + 1] STRING more; more[1 : UPB program_args] := program_args; more[UPB program_args + 1] := args[k]; program_args := more
-    ELIF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
-    ELIF args[k] = "--trace" THEN trace := TRUE
-    ELIF args[k] = "--opt" THEN opt_level := 1
-    ELIF (UPB args[k] > 6 | args[k][1 : 6] = "--cpu=" | FALSE) THEN cpu_name := args[k][7 : UPB args[k]]
-    ELIF (UPB args[k] > 7 | args[k][1 : 7] = "--tune=" | FALSE) THEN
-      [1 : UPB tunes + 1] STRING more; more[1 : UPB tunes] := tunes; more[UPB tunes + 1] := args[k][8 : UPB args[k]]; tunes := more
-    ELIF (UPB args[k] > 8 | args[k][1 : 8] = "--check=" | FALSE) THEN
-      IF NOT parse_checks (args[k][9 : UPB args[k]], checks) THEN write_stderr ("pa68run: unknown check in " + args[k] + newline_char); terminate (2) FI
-    ELIF args[k] = "--prelude" AND k < UPB args THEN
-      [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
-    ELSE program := args[k]
-    FI;
-    k +:= 1
-  OD;
-  IF program = "" THEN write_stderr ("usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]..." + newline_char); terminate (2) FI;
-  INT np = UPB preludes;
-  [1 : np + 1] STRING names, texts;
-  FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
-  names[np + 1] := program; texts[np + 1] := read_or_die (program);
-  Target tg = host_target;
-  { the processor: --cpu=NAME selects its facts, --tune=ITEM,... changes them (TARGETS) }
-  Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
-  IF name OF cpu = "" THEN write_stderr ("pa68run: unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
-  FOR q TO UPB tunes DO
-    STRING item := ""; FOR k FROM LWB tunes[q] TO UPB tunes[q] DO IF tunes[q][k] = "," THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68run: unknown tuning item " + item + newline_char); terminate (2) FI; item := "" ELSE item +:= tunes[q][k] FI OD;
-    IF item /= "" THEN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok); IF NOT ok THEN write_stderr ("pa68run: unknown tuning item " + item + newline_char); terminate (2) FI FI
-  OD;
-  Program p = link (names, texts, options);
+  STRING usage_text = "pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]...";
+  parse_options (args,
+    (("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
+     ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper),
+     ("--trace", opt_flag, (STRING v) VOID: trace := TRUE),
+     ("--opt", opt_flag, (STRING v) VOID: opt_level := 1),
+     ("--cpu=", opt_prefix, (STRING v) VOID: cpu_name := v),
+     ("--tune=", opt_prefix, (STRING v) VOID: tunes := appended (tunes, v)),
+     ("--check=", opt_prefix, (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68run: unknown check in --check=" + v + newline_char); terminate (2) FI),
+     ("--prelude", opt_value, (STRING v) VOID: preludes := appended (preludes, v))),
+    # the first operand is the program, the arguments after it are its own #
+    (STRING a) BOOL: BEGIN IF program = "" THEN program := a ELSE program_args := appended (program_args, a) FI; TRUE END);
+  IF program = "" THEN usage (usage_text, 2) FI;
+  Program p = link_files (preludes, program, options, 2);
+  Cpu cpu = processor ("pa68run", host_target, cpu_name, tunes);
   ModeTable t = build_modes (p);
   IdentResult id = identify (p, t);
   CoerceResult c = analyse (p, t, id);
@@ -59,14 +36,8 @@ BEGIN
   IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
   [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
   INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e + UPB diagnostics OF u + UPB faults;
-  FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
-  FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
-  FOR q TO UPB diagnostics OF id DO write_stderr (format_diagnostic (p, (diagnostics OF id)[q]) + newline_char) OD;
-  FOR q TO UPB diagnostics OF c DO write_stderr (format_diagnostic (p, (diagnostics OF c)[q]) + newline_char) OD;
-  FOR q TO UPB diagnostics OF e DO write_stderr (format_diagnostic (p, (diagnostics OF e)[q]) + newline_char) OD;
-  FOR q TO UPB diagnostics OF sc DO write_stderr (format_diagnostic (p, (diagnostics OF sc)[q]) + newline_char) OD;
-  FOR q TO UPB diagnostics OF u DO write_stderr (format_diagnostic (p, (diagnostics OF u)[q]) + newline_char) OD;
-  FOR q TO UPB faults DO write_stderr (program + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
+  report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
+  report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u); report_faults (program, faults);
   IF errors > 0 THEN terminate (3) FI;
   [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
   apply_pragmats (p, checks);

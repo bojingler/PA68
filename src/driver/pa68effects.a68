@@ -2,30 +2,16 @@ COMMENT pa68effects - dumps the eligibility analysis: every deterministic body a
   of the last unit's packet with its captures and their rules; violations are E-CAP, E-EFF and
   E-PURE errors.  Usage: pa68effects [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, EFFECTS
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, EFFECTS, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes;
-  INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put_char = (CHAR c) VOID:
-    BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
-          buf[bn +:= 1] := c
-    END;
-  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
-  PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
-  PROC read_or_die = (STRING name) STRING:
-    CASE read_text_file (name) IN
-      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1); "" END,
-      (STRING text): text
-    ESAC;
+  Dump out := new_dump;
 
   PROC process = (STRING name) VOID:
     BEGIN INT np = UPB preludes;
-          [1 : np + 1] STRING names, texts;
-          FOR q TO np DO names[q] := preludes[q]; texts[q] := read_or_die (preludes[q]) OD;
-          names[np + 1] := name; texts[np + 1] := read_or_die (name);
-          Program p = link (names, texts, options);
+          Program p = link_files (preludes, name, options, 1);
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
@@ -40,38 +26,30 @@ BEGIN
             IF bk /= 0 THEN
               bodies +:= 1; captures +:= cap_count[q];
               IF NOT counts_only THEN
-                put_string (pos (q) + " " + (bk = body_dpar | "DPAR unit" |: bk = body_dpar_for | "DPAR FOR body" |: bk = body_async | "ASYNC clause" | "pure routine text"));
+                put (out, (pos (q), " ", CASE bk IN "DPAR unit", "DPAR FOR body", "ASYNC clause" OUT "pure routine text" ESAC));
                 IF cap_count[q] > 0 THEN
-                  put_string (": captures");
+                  put (out, ": captures");
                   FOR i FROM cap_first[q] TO cap_first[q] + cap_count[q] - 1 DO
                     INT d = cap_decl[i];
-                    put_string (" " + symbols[sym OF decls[d]] + (cap_rule[i] = cap_value | " (C1 value)" | " (C2 dereferenced)"))
+                    put (out, (" ", symbols[sym OF decls[d]], (cap_rule[i] = cap_value | " (C1 value)" | " (C2 dereferenced)")))
                   OD
                 FI;
-                put_char (newline_char)
+                put_char (out, newline_char)
               FI
             FI
           OD;
           INT errors = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e;
-          IF counts_only THEN put_string (name + ": " + whole (bodies, 0) + " bodies, " + whole (captures, 0) + " captures, " + whole (errors, 0) + " diagnostics" + newline_char) FI;
-          write_stdout (flush);
-          FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char) OD;
-          FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF id DO write_stderr (format_diagnostic (p, (diagnostics OF id)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF c DO write_stderr (format_diagnostic (p, (diagnostics OF c)[q]) + newline_char) OD;
-          FOR q TO UPB diagnostics OF e DO write_stderr (format_diagnostic (p, (diagnostics OF e)[q]) + newline_char) OD;
+          IF counts_only THEN put_line (out, (name, ": ", whole (bodies, 0), " bodies, ", whole (captures, 0), " captures, ", whole (errors, 0), " diagnostics")) FI;
+          flush (out);
+          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c); report (p, diagnostics OF e);
           IF errors > 0 THEN status := 1 FI
     END;
-  INT k := 2;
-  WHILE k <= UPB args DO
-    IF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
-    ELIF args[k] = "--count" THEN counts_only := TRUE
-    ELIF args[k] = "--prelude" AND k < UPB args THEN
-      [1 : UPB preludes + 1] STRING more; more[1 : UPB preludes] := preludes; more[UPB preludes + 1] := args[k + 1]; preludes := more; k +:= 1
-    ELSE process (args[k])
-    FI;
-    k +:= 1
-  OD;
+
+  parse_options (args,
+    (("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
+     ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper),
+     ("--count", opt_flag, (STRING v) VOID: counts_only := TRUE),
+     ("--prelude", opt_value, (STRING v) VOID: preludes := appended (preludes, v))),
+    (STRING name) BOOL: BEGIN process (name); FALSE END);
   terminate (status)
 END

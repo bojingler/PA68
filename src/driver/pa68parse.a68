@@ -1,17 +1,11 @@
 # pa68parse - dumps the parse tree.  Usage: pa68parse [--count] [--gnu] [--supper] file ... #
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, DRIVER
 BEGIN
   [] STRING args = arguments;
   BOOL counts_only := FALSE; INT status := 0;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
-  INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put_char = (CHAR c) VOID:
-    BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
-          buf[bn +:= 1] := c
-    END;
-  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
-  PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
+  Dump out := new_dump;
 
   PROC process = (STRING name) VOID:
     CASE read_text_file (name) IN
@@ -25,39 +19,32 @@ BEGIN
               [] TOKEN toks = tokens OF r;
               INT errors = UPB diagnostics OF r + UPB diagnostics OF s + UPB diagnostics OF p;
               IF counts_only THEN
-                put_string (name + ": " + whole (UPB nodes, 0) + " nodes, " + whole (errors, 0) + " diagnostics" + newline_char)
+                put_line (out, (name, ": ", whole (UPB nodes, 0), " nodes, ", whole (errors, 0), " diagnostics"))
               ELSE
                 PROC dump = (INT n, INT depth) VOID:
                   IF n /= 0 THEN
                     Node nd = nodes[n];
-                    FOR q TO depth DO put_string ("  ") OD;
-                    put_string (node_name[kind OF nd]);
-                    IF sym OF nd > 0 AND has_symbol[kind OF nd] THEN put_string (" " + symbols[sym OF nd]) FI;
-                    IF aux OF nd /= 0 THEN put_string (" #" + whole (aux OF nd, 0)) FI;
-                    IF tok OF nd > 0 THEN TOKEN t = toks[tok OF nd]; put_string (" @" + whole (line OF t, 0) + ":" + whole (column OF t, 0)) FI;
-                    put_char (newline_char);
+                    FOR q TO depth DO put (out, "  ") OD;
+                    put (out, node_name[kind OF nd]);
+                    IF sym OF nd > 0 AND has_symbol[kind OF nd] THEN put (out, (" ", symbols[sym OF nd])) FI;
+                    IF aux OF nd /= 0 THEN put (out, (" #", whole (aux OF nd, 0))) FI;
+                    IF tok OF nd > 0 THEN TOKEN t = toks[tok OF nd]; put (out, (" @", whole (line OF t, 0), ":", whole (column OF t, 0))) FI;
+                    put_char (out, newline_char);
                     INT c := first OF nd;
                     WHILE c /= 0 DO dump (c, depth + 1); c := next OF nodes[c] OD
                   FI;
                 dump (root OF p, 0)
               FI;
-              write_stdout (flush);
-              PROC report = ([] DIAGNOSTIC ds) VOID:
-                FOR q TO UPB ds DO
-                  DIAGNOSTIC d = ds[q];
-                  write_stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error " + code OF d + ": " + message OF d + newline_char)
-                OD;
-              report (diagnostics OF r); report (diagnostics OF s); report (diagnostics OF p);
+              flush (out);
+              report_early (name, diagnostics OF r); report_early (name, diagnostics OF s); report_early (name, diagnostics OF p);
               IF errors > 0 THEN status := 1 FI
         END
     ESAC;
 
-  FOR k FROM 2 TO UPB args DO
-    IF args[k] = "--count" THEN counts_only := TRUE
-    ELIF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
-    ELSE process (args[k])
-    FI
-  OD;
+  parse_options (args,
+    (("--count", opt_flag, (STRING v) VOID: counts_only := TRUE),
+     ("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
+     ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper)),
+    (STRING name) BOOL: BEGIN process (name); FALSE END);
   terminate (status)
 END

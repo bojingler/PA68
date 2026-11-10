@@ -1,0 +1,105 @@
+COMMENT DRIVER - what the command-line tools share (ST4, plan/style_review.md): the file reader that ends the tool
+  on a failure, the units of a compilation read and linked, the dump buffer, the diagnostic reports, the row append,
+  and the option table with its parser.  The bootstrap base tools (pa68lex, pa68neutralize, pa68restyle) compile
+  before the neutralizer exists and keep their own copies. COMMENT
+MODULE DRIVER =
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, TARGETS
+DEF
+  # the text of a file; a failure is reported and ends the tool with the status #
+  PUB PROC read_or_die = (STRING name, INT status) STRING:
+    CASE read_text_file (name) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (status); "" END,
+      (STRING text): text
+    ESAC;
+  # the preludes and the program read and linked: the program is the last unit #
+  PUB PROC link_files = ([] STRING preludes, STRING program, LEXOPTIONS options, INT status) Program:
+    BEGIN INT np = UPB preludes - LWB preludes + 1;
+          [1 : np + 1] STRING names, texts;
+          FOR q TO np DO names[q] := preludes[LWB preludes + q - 1]; texts[q] := read_or_die (names[q], status) OD;
+          names[np + 1] := program; texts[np + 1] := read_or_die (program, status);
+          link (names, texts, options)
+    END;
+  # the row with x after the elements of xs #
+  PUB PROC appended = ([] STRING xs, STRING x) [] STRING:
+    BEGIN INT n = UPB xs - LWB xs + 1; [1 : n + 1] STRING r;
+          FOR q TO n DO r[q] := xs[LWB xs + q - 1] OD; r[n + 1] := x; r
+    END;
+
+  # ---- the dump: text built into a buffer that doubles, written to standard output when flushed ---- #
+  # (the capacity apart from the buffer: UPB of the name copies the row; the text goes to the heap: a LOC row of a large
+    dump overflows the stack) #
+  PUB MODE Dump = STRUCT (REF [] CHAR buf, INT cap, INT n);
+  PUB PROC new_dump = Dump: (HEAP [1 : 65536] CHAR, 65536, 0);
+  PUB PROC put_char = (REF Dump d, CHAR c) VOID:
+    BEGIN IF n OF d = cap OF d THEN
+            cap OF d := 2 * cap OF d; REF [] CHAR bigger = HEAP [1 : cap OF d] CHAR;
+            FOR q TO n OF d DO bigger[q] := (buf OF d)[q] OD; buf OF d := bigger
+          FI;
+          (buf OF d)[n OF d +:= 1] := c
+    END;
+  PUB PROC put = (REF Dump d, [] STRING pieces) VOID:
+    FOR p FROM LWB pieces TO UPB pieces DO STRING s = pieces[p]; FOR q FROM LWB s TO UPB s DO put_char (d, s[q]) OD OD;
+  PUB PROC put_line = (REF Dump d, [] STRING pieces) VOID: BEGIN put (d, pieces); put_char (d, newline_char) END;
+  PUB PROC flush = (REF Dump d) VOID:
+    BEGIN REF [] CHAR t = HEAP [1 : n OF d] CHAR; FOR q TO n OF d DO t[q] := (buf OF d)[q] OD; n OF d := 0; write_stdout (t) END;
+
+  # ---- diagnostics on standard error, one line each ---- #
+  # of a pass over a linked program: through the program's positions #
+  PUB PROC report = (Program p, [] DIAGNOSTIC ds) VOID:
+    FOR q FROM LWB ds TO UPB ds DO write_stderr (format_diagnostic (p, ds[q]) + newline_char) OD;
+  # of the lexer or the skeleton, before a program exists: file name, position, code and message #
+  PUB PROC report_early = (STRING name, [] DIAGNOSTIC ds) VOID:
+    FOR q FROM LWB ds TO UPB ds DO
+      DIAGNOSTIC d = ds[q];
+      write_stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error " + code OF d + ": " + message OF d + newline_char)
+    OD;
+  # the faults of the IR verifier, which name an instruction #
+  PUB PROC report_faults = (STRING name, [] DIAGNOSTIC faults) VOID:
+    FOR q FROM LWB faults TO UPB faults DO write_stderr (name + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
+
+  # ---- options: a table of names and actions, the arguments parsed against it ---- #
+  # a flag takes no value (--count), a value option the next argument (--prelude F), a prefix option the rest of its own
+    argument (--tune=ITEM); the action receives the value ("" for a flag) #
+  PUB INT opt_flag = 1, opt_value = 2, opt_prefix = 3;
+  PUB MODE Option = STRUCT (STRING name, INT kind, PROC (STRING) VOID act);
+  # the arguments from the second on: an argument no option takes is an operand; when the operand routine yields TRUE
+    the options end there and every further argument is an operand too (a program's own arguments) #
+  PUB PROC parse_options = ([] STRING args, [] Option table, PROC (STRING) BOOL operand) VOID:
+    BEGIN INT k := 2; BOOL ended := FALSE;
+          WHILE k <= UPB args DO
+            STRING a = args[k]; BOOL taken := FALSE;
+            IF NOT ended THEN
+              FOR q FROM LWB table TO UPB table WHILE NOT taken DO
+                Option o = table[q]; STRING nm = name OF o;
+                CASE kind OF o IN
+                  IF a = nm THEN taken := TRUE; (act OF o) ("") FI,
+                  IF a = nm AND k < UPB args THEN taken := TRUE; k +:= 1; (act OF o) (args[k]) FI,
+                  IF (UPB a >= UPB nm | a[1 : UPB nm] = nm | FALSE) THEN taken := TRUE; (act OF o) (a[UPB nm + 1 : UPB a]) FI
+                ESAC
+              OD
+            FI;
+            IF NOT taken THEN IF operand (a) THEN ended := TRUE FI FI;
+            k +:= 1
+          OD
+    END;
+  # ---- the processor of a tool: --cpu=NAME selects its facts, the --tune=ITEM,... lists change them (TARGETS); an unknown
+    name or item is reported and ends the tool ---- #
+  PUB PROC processor = (STRING tool, Target tg, STRING cpu_name, [] STRING tunes) Cpu:
+    BEGIN Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
+          IF name OF cpu = "" THEN write_stderr (tool + ": unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
+          PROC apply = (STRING item) VOID:
+            IF item /= "" THEN
+              BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok);
+              IF NOT ok THEN write_stderr (tool + ": unknown tuning item " + item + newline_char); terminate (2) FI
+            FI;
+          FOR q FROM LWB tunes TO UPB tunes DO
+            STRING list = tunes[q]; STRING item := "";
+            FOR k FROM LWB list TO UPB list DO IF list[k] = "," THEN apply (item); item := "" ELSE item +:= list[k] FI OD;
+            apply (item)
+          OD;
+          cpu
+    END;
+  # the usage line and the end of the tool #
+  PUB PROC usage = (STRING text, INT status) VOID: BEGIN write_stderr ("usage: " + text + newline_char); terminate (status) END;
+  SKIP
+FED

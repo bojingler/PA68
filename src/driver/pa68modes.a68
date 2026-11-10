@@ -2,55 +2,36 @@ COMMENT pa68modes - dumps the mode table of a packet linked with the standard pr
   mode indication with its canonical spelling, equivalence class, well-formedness and shareability.
   Usage: pa68modes [--prelude FILE] [--gnu] [--supper] file ... COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
-  STRING prelude := "";
-  INT cap := 65536; REF [] CHAR buf := HEAP [1 : cap] CHAR; INT bn := 0;   # (capacity apart: UPB of the name copies the row) #
-  PROC put_char = (CHAR c) VOID:
-    BEGIN IF bn = cap THEN cap := 2 * bn; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO bn DO bigger[q] := buf[q] OD; buf := bigger FI;
-          buf[bn +:= 1] := c
-    END;
-  PROC put_string = (STRING s) VOID: FOR q FROM LWB s TO UPB s DO put_char (s[q]) OD;
-  PROC flush = STRING: BEGIN REF [] CHAR t = HEAP [1 : bn] CHAR; FOR q TO bn DO t[q] := buf[q] OD; bn := 0; t END;   # (heap: a LOC row of a large dump overflows the stack) #
-  PROC read_or_die = (STRING name) STRING:
-    CASE read_text_file (name) IN
-      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1); "" END,
-      (STRING text): text
-    ESAC;
+  FLEX [1 : 0] STRING preludes;
+  Dump out := new_dump;
 
   PROC process = (STRING name) VOID:
-    BEGIN STRING text = read_or_die (name);
-          BOOL with_prelude = prelude /= "";
-          [1 : (with_prelude | 2 | 1)] STRING names, texts;
-          IF with_prelude THEN names[1] := prelude; texts[1] := read_or_die (prelude); names[2] := name; texts[2] := text
-          ELSE names[1] := name; texts[1] := text
-          FI;
-          Program p = link (names, texts, options);
+    BEGIN INT np = UPB preludes;
+          Program p = link_files (preludes, name, options, 1);
           ModeTable t = build_modes (p);
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
-          INT user_base = (with_prelude | node_base OF (units OF p)[2] | 0);
+          INT user_base = (np > 0 | node_base OF (units OF p)[np + 1] | 0);
           FOR q FROM user_base + 1 TO UPB nodes DO
             IF kind OF nodes[q] = nk_mode_decl THEN
               INT mode = (mode_of_node OF t)[q]; TOKEN tt = toks[tok OF nodes[q]];
-              put_string (whole (line OF tt, 0) + ":" + whole (column OF tt, 0) + " MODE " + symbols[sym OF nodes[q]] + " = "
-                          + spell (t, symbols, mode) + "  class " + whole (canonical (t, mode), 0)
-                          + ((well_formed OF t)[mode] | "" | "  ILL-FORMED") + ((shareable OF t)[mode] | "  shareable" | "") + newline_char)
+              put_line (out, (whole (line OF tt, 0), ":", whole (column OF tt, 0), " MODE ", symbols[sym OF nodes[q]], " = ",
+                              spell (t, symbols, mode), "  class ", whole (canonical (t, mode), 0),
+                              ((well_formed OF t)[mode] | "" | "  ILL-FORMED"), ((shareable OF t)[mode] | "  shareable" | "")))
             FI
           OD;
-          write_stdout (flush);
-          FOR q TO UPB diagnostics OF p DO write_stderr (format_diagnostic (p, (diagnostics OF p)[q]) + newline_char); status := 1 OD;
-          FOR q TO nd OF t DO write_stderr (format_diagnostic (p, (diags OF t)[q]) + newline_char); status := 1 OD
+          flush (out);
+          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]);
+          IF UPB diagnostics OF p + nd OF t > 0 THEN status := 1 FI
     END;
-  INT k := 2;
-  WHILE k <= UPB args DO
-    IF args[k] = "--gnu" THEN gnu OF options := TRUE
-    ELIF args[k] = "--supper" THEN regime OF options := regime_supper
-    ELIF args[k] = "--prelude" AND k < UPB args THEN prelude := args[k + 1]; k +:= 1
-    ELSE process (args[k])
-    FI;
-    k +:= 1
-  OD;
+
+  parse_options (args,
+    (("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
+     ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper),
+     ("--prelude", opt_value, (STRING v) VOID: preludes := appended (preludes, v))),
+    (STRING name) BOOL: BEGIN process (name); FALSE END);
   terminate (status)
 END
