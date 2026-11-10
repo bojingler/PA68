@@ -32,8 +32,8 @@ DEF
   PUB INT severity_warning = 1, severity_error = 2;
   PUB LEXOPTIONS default_lex_options = (regime_upper, FALSE, TRUE, FALSE, FALSE);
 
-  # D25: a unit is a Markdown document when its file name ends in .a68.md or its first line
-    is three backquotes followed by markdown; text outside fenced code blocks is comment #
+  COMMENT D25: a unit is a Markdown document when its file name ends in .a68.md or its first line
+    is three backquotes followed by markdown; text outside fenced code blocks is comment COMMENT
   PUB PROC markdown_source = (STRING name, [] CHAR text) BOOL:
     BEGIN INT ln = UPB name; [] CHAR t = text[@1]; INT n = UPB t;
           BOOL by_name = (ln >= 7 | name[ln - 6 : ln] = ".a68.md" | FALSE);
@@ -91,9 +91,9 @@ DEF
   kind_name[tk_fmt_paren_open] := "$("; kind_name[tk_fmt_paren_close] := "$)";
   kind_name[tk_fmt_unit_open] := "$unit("; kind_name[tk_fmt_unit_close] := "$unit)";
 
-  # Reserved bold words: the Report's symbols (9.4.1), the module facility, the
+  COMMENT Reserved bold words: the Report's symbols (9.4.1), the module facility, the
     extension words and the comment and pragmat delimiters.  A decision table: word,
-    kind, and the option gating it (0 always, 1 modules, 2 extended profile, 3 gnu). #
+    kind, and the option gating it (0 always, 1 modules, 2 extended profile, 3 gnu). COMMENT
   MODE RESERVED = STRUCT (STRING word, INT kind, INT gate);
   [] RESERVED reserved_table =
     (("AT", tk_at, 0), ("BEGIN", tk_begin, 0), ("BOOL", tk_bool, 0), ("BY", tk_by, 0),
@@ -246,8 +246,8 @@ DEF
     PROC push_state = (INT s) VOID: BEGIN IF sp = state_cap THEN grow_states FI; state_stack[sp +:= 1] := s; depth_stack[sp] := 0 END;
     PROC pop_state = VOID: (sp > 0 | sp -:= 1);
     CHAR prev_fmt_letter := " ";
-    # the canonical text of each open format text (nested through units): blanks and comments gone, a
-      dynamic replicator n, a width specification g(k) with the number k of its units, a format pattern f #
+    COMMENT the canonical text of each open format text (nested through units): blanks and comments gone, a
+      dynamic replicator n, a width specification g(k) with the number k of its units, a format pattern f COMMENT
     INT fmt_cap := 16; REF [] STRING fmt_texts := HEAP [1 : fmt_cap] STRING; INT fmt_depth := 0;
     PROC note_fmt = (STRING s) VOID: IF fmt_depth >= 1 THEN fmt_texts[fmt_depth] +:= s FI;
     PROC quoted = (STRING s) STRING:
@@ -285,9 +285,9 @@ DEF
             k
       END;
 
-    # does src[from : to - 1], underscores dropped and folded to upper case, spell the
+    COMMENT does src[from : to - 1], underscores dropped and folded to upper case, spell the
       word of reserved table[k] (table = 1) or supper indicants[k] (table = 2)?
-      (rows are indexed in place: passing them as parameters would copy them) #
+      (rows are indexed in place: passing them as parameters would copy them) COMMENT
     PROC range_is = (INT from, INT to, INT table, INT k) BOOL:
       BEGIN INT len = (table = 1 | UPB word OF reserved_table[k] | UPB supper_indicants[k]);
             INT q := 1; BOOL ok := TRUE; INT j := from;
@@ -353,8 +353,8 @@ DEF
     PROC code_fence = (INT j) BOOL:
       BEGIN STRING info = fence_info (j); info = "" OR info = "a68" OR info = "algol68" OR info = "pa68" END;
     PROC next_line = (INT j) INT: BEGIN INT k := j; WHILE (k <= n | src[k] /= newline | FALSE) DO k +:= 1 OD; k + 1 END;   # the brief form: AND read past the end of a text without a final newline #
-    # from a line start, skip prose until the line after an opening code fence (closing: the line at i
-      is the closing fence of the block just lexed) #
+    COMMENT from a line start, skip prose until the line after an opening code fence (closing: the line at i
+      is the closing fence of the block just lexed) COMMENT
     PROC skip_prose = (BOOL closing) VOID:
       BEGIN INT j := i; BOOL in_code := FALSE;
             IF closing THEN j := next_line (j) FI;
@@ -417,11 +417,11 @@ DEF
             IF NOT done THEN emit (tk_tag, intern (take), start, j) FI
       END;
 
-    # a bold word runs from its first letter (after the point in POINT stropping) through letters of
+    COMMENT a bold word runs from its first letter (after the point in POINT stropping) through letters of
       either case, digits and underscores (D24: Node, LexResult); digits are bold digits (RR 9.4.2.1 A).
       In gnu mode ga68's run-on forms stay readable: 4I5 is 4 I 5 and UPBa is UPB a, so a word of two
       or more capitals ends before a lower-case letter and has no digits; a single capital followed by
-      lower case is still a mixed-case word (Node) #
+      lower case is still a mixed-case word (Node) COMMENT
     PROC bold_run = (INT from) INT:
       IF NOT gnuish OR regime OF options /= regime_upper THEN word_run (from, TRUE, TRUE, TRUE)
       ELSE INT caps = word_run (from, TRUE, FALSE, FALSE);
@@ -452,8 +452,8 @@ DEF
             FI
       END;
 
-    # Markdown (D25): **word** is a bold word when the ** follows no letter, digit or closing bracket
-      and the word is closed by ** at once; otherwise ** is the operator #
+    COMMENT Markdown (D25): **word** is a bold word when the ** follows no letter, digit or closing bracket
+      and the word is closed by ** at once; otherwise ** is the operator COMMENT
     PROC star_bold_at = (INT j) BOOL:
       BEGIN CHAR before = at (j - 1);
             IF NOT markdown OR at (j + 1) /= "*" OR NOT is_letter (at (j + 2)) THEN FALSE
@@ -464,8 +464,8 @@ DEF
     PROC scan_star_bold = VOID:
       BEGIN INT k = word_run (i + 2, TRUE, TRUE, TRUE); scan_bold_word (i + 2, k, i, k + 2) END;
 
-    # find the next whole word classified as kind k1 or k2 from index from; yields the
-      index after it, sets its start and which (1 or 2); yields 0 when absent #
+    COMMENT find the next whole word classified as kind k1 or k2 from index from; yields the
+      index after it, sets its start and which (1 or 2); yields 0 when absent COMMENT
     PROC find_kind = (INT k1, INT k2, INT from, REF INT found_start, REF INT which) INT:
       BEGIN INT j := from; INT found := 0;
             WHILE found = 0 AND j <= n DO
@@ -643,8 +643,8 @@ DEF
 
     PROC scan_operator = VOID:
       BEGIN INT start = i; INT j := i;
-            # RR 9.4.2.1 F, K: a dyad (monad or nomad), optionally one nomad, optionally := or =:
-              The longest reading wins: +=:== is the operator +=:= followed by =, +=: is +=: #
+            COMMENT RR 9.4.2.1 F, K: a dyad (monad or nomad), optionally one nomad, optionally := or =:
+              The longest reading wins: +=:== is the operator +=:= followed by =, +=: is +=: COMMENT
             PROC suffix_at = (INT q) INT:   # length of a becomes suffix at q: 2 or 0 #
               ((at (q) = ":" AND at (q + 1) = "=") OR (at (q) = "=" AND at (q + 1) = ":") | 2 | 0);
             INT with_nomad = (is_nomad (at (j + 1)) | 2 + suffix_at (j + 2) | 0);

@@ -10,8 +10,8 @@ ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR
 DEF
   PURE PROC ends_block = (INT op) BOOL:
     op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
-  # the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it
-    (labels restore the depth, which is recomputed) #
+  COMMENT the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it
+    (labels restore the depth, which is recomputed) COMMENT
   PURE PROC observes_environ = (INT op) BOOL:
     op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par;
   # holes that neither fail nor change anything: comparisons and boolean connectives of every mode #
@@ -27,8 +27,8 @@ DEF
     OR op = io_relax OR op = io_identity OR op = io_display OR op = io_splice OR op = io_loop_test OR op = io_loop_more
     OR op = io_loop_step OR op = io_conforms OR op = io_unwrap;
 
-  # ---- the copy of an instruction into another row (X9): value operands through g, its lists copied from src into the
-         destination through push (which yields the index of the entry it appended), the labels of a brcase through labg ---- #
+  COMMENT ---- the copy of an instruction into another row (X9): value operands through g, its lists copied from src into the
+         destination through push (which yields the index of the entry it appended), the labels of a brcase through labg ---- COMMENT
   PURE PROC copy_instr_from = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg, PROC (INT) INT src, PROC (INT) INT push) Instr:
     BEGIN Instr ck := ck0; INT cop = op OF ck; INT sh = shape_of (cop);
           PROC copy_list = (INT f, INT n) INT:
@@ -53,12 +53,12 @@ DEF
           ck
     END;
   PURE PROC same_label = (INT l) INT: l;
-  # one routine's code in local numbering: operands 1 .. n, lists in its own extra row (X9); a shareable value, the
-    result of a deterministic body #
+  COMMENT one routine's code in local numbering: operands 1 .. n, lists in its own extra row (X9); a shareable value, the
+    result of a deterministic body COMMENT
   MODE Code = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] INT extra, INT n, INT nx, INT nslots,
                       INT n_forwarded, INT n_deleted, INT n_split, INT n_elided);   # the pass's account for --explain-opt #
-  # ---- the optimiser's account (--explain-opt, X5b): what the passes did, reported by the driver with positions.  A note
-         names the routine, a node, the kind, a count and, for an inlined call, the callee ---- #
+  COMMENT ---- the optimiser's account (--explain-opt, X5b): what the passes did, reported by the driver with positions.  A note
+         names the routine, a node, the kind, a count and, for an inlined call, the callee ---- COMMENT
   PUB MODE OptNote = STRUCT (INT routine, INT node, INT kind, INT count, INT other);
   PUB INT on_inlined = 1, on_replaced = 2, on_forwarded = 3, on_deleted = 4, on_split = 5, on_elided = 6;
   MODE Notes = STRUCT (REF [] OptNote buf, INT cap, INT n);
@@ -70,10 +70,10 @@ DEF
           (buf OF ns)[n OF ns +:= 1] := (r, node, kind, count, other)
     END;
 
-  # ---- X5: the inliner.  A call of a known small routine is replaced by the routine's instructions: the
+  COMMENT ---- X5: the inliner.  A call of a known small routine is replaced by the routine's instructions: the
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
          operands, labels, slots and static-link depths remapped, and the yield of its ret replaces the call's value.  A
-         callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation. ---- #
+         callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation. ---- COMMENT
   PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
@@ -115,8 +115,8 @@ DEF
             END;
           INT maxl := 0;
           FOR i TO ni DO IF op OF old[i] = io_label THEN IF a OF old[i] > maxl THEN maxl := a OF old[i] FI FI OD;
-          # the copy of an instruction: value operands through g, lists copied to fresh positions (the old row keeps its old
-            indices for later copies), the labels of a brcase through labg #
+          COMMENT the copy of an instruction: value operands through g, lists copied to fresh positions (the old row keeps its old
+            indices for later copies), the labels of a brcase through labg COMMENT
           PROC copy_instr = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg) Instr: copy_instr_from (ck0, g, labg, (INT q) INT: ext[q], push_ext);
           PROC new_label = INT: (maxl +:= 1);
           # the slot a module or routine stores exactly once with a closure of a known routine, never elsewhere #
@@ -207,11 +207,11 @@ DEF
           INT cur_r := 0, cur_nslots := 0;         # the routine being rebuilt and its slot count, which the copies extend #
           INT max_level = depth; [1 : 16] INT istack; INT isp := 0;   # the callees being copied: no routine twice in one chain #
           PROC on_stack = (INT c) BOOL: BEGIN BOOL f := c = cur_r; FOR q TO isp DO IF istack[q] = c THEN f := TRUE FI OD; f END;
-          # the body of callee copied in place of a call: its slots become fresh slots of the routine being rebuilt, the
+          COMMENT the body of callee copied in place of a call: its slots become fresh slots of the routine being rebuilt, the
             arguments (new indices) are stored into its parameter slots, its static-link accesses are rebased by link_depth
             (the distance from the rebuilt routine's frame to the callee's defining frame), its labels get fresh ids at the
             site's environ depth, and a call inside the copy whose callee is known is copied recursively; yields the value
-            of the ret, 0 for a void routine #
+            of the ret, 0 for a void routine COMMENT
           PROC emit_body = (INT callee, INT link_depth, INT env_at_site, INT level, [] INT args, INT call_mode, INT site_node) INT:
             BEGIN note (notes, cur_r, site_node, on_inlined, level, callee);
             BEGIN Routine ct = routines[callee]; INT clo = first OF ct; INT chi = clo + count OF ct - 1;
@@ -361,8 +361,8 @@ DEF
               OD;
               j
         END;
-      # ---- one routine: its code copied into local numbering with its own extra row, the passes, the compaction (X9).
-             A pure routine over the unit's facts: the body of the deterministic map below ---- #
+      COMMENT ---- one routine: its code copied into local numbering with its own extra row, the passes, the compaction (X9).
+             A pure routine over the unit's facts: the body of the deterministic map below ---- COMMENT
       PURE PROC routine_code = (INT r) Code:
         BEGIN Routine rt = routines[r]; INT glo = first OF rt; INT n = count OF rt; INT lo = 1; INT hi = n; INT ns = nslots OF rt;
               INT c_forwarded := 0, c_deleted := 0, c_split := 0, c_elided := 0;   # the account #
@@ -672,12 +672,12 @@ DEF
       (out[1 : ntot], rout, aext[1 : anx], main OF u, diagnostics OF u)
     END;
 
-  # ---- X8 second part, step 1b: scalar replacement of local generators.  A LOC generator of a scalar mode or a flexible
+  COMMENT ---- X8 second part, step 1b: scalar replacement of local generators.  A LOC generator of a scalar mode or a flexible
          row whose name is only dereferenced, assigned, voided and the left operand of an assigning operator within its
          routine becomes a frame slot: the dereference a load, the assignation a store, "x +:= v" a load, the plain
          operation and a store.  No data-stack allocation, no copy on dereferencing, and the slot is a candidate for the
          forwarding and the register homes.  Runs between the two rewrites, when the identities of such names have been
-         promoted to the generator's value, and rebuilds the unit with the instructions it adds. ---- #
+         promoted to the generator's value, and rebuilds the unit with the instructions it adds. ---- COMMENT
   PROC replace_locals = (IrUnit u, ModeTable t, [] STRING symbols, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
@@ -686,9 +686,9 @@ DEF
           PROC referent = (INT m) INT: (kind (m) = mk_ref | child (t, canonical (t, m), 1) | 0);
           PROC replaceable = (INT m) BOOL:   # a scalar, or a flexible row: assigned whole, never sliced through the name #
             BEGIN INT k = kind (m); k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR (k = mk_row | flags OF (modes OF t)[canonical (t, m)] = 1 | FALSE) END;
-          # the plain operation of an assigning operator: "int plusab" is "int plus"; not for strings, whose +:= grows the name's
+          COMMENT the plain operation of an assigning operator: "int plusab" is "int plus"; not for strings, whose +:= grows the name's
             storage in place (D48) where a chain of + would copy the whole text at every step (the yardstick of X5b: 4 GB of
-            copies in the compiler on itself through quoted and the mode speller, 2026-11-09) #
+            copies in the compiler on itself through quoted and the mode speller, 2026-11-09) COMMENT
           PROC plain_name = (STRING s) STRING:
             IF (UPB s - LWB s + 1 >= 7 | s[LWB s : LWB s + 6] = "string " | FALSE) THEN ""
             ELSE STRING r := ""; INT i := LWB s; BOOL found := FALSE;
@@ -798,8 +798,8 @@ DEF
           (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u)
     END;
 
-  # the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;
-    the budget is judged on bodies the passes have already reduced), then the passes over the result #
+  COMMENT the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;
+    the budget is judged on bodies the passes have already reduced), then the passes over the result COMMENT
   PUB PROC optimise = (IrUnit u0, ModeTable t, [] STRING symbols, INT level, INT inline_budget, INT inline_depth, INT inline_growth) IrUnit:
     BEGIN FLEX [1 : 0] OptNote none; optimise_explained (u0, t, symbols, level, inline_budget, inline_depth, inline_growth, none) END;
   # the same, with the account of the passes left in account (--explain-opt): the notes in the order the passes made them #

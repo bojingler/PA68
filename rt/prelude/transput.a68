@@ -1,4 +1,4 @@
-  # ---- transput (RR 10.3): books, channels, files, layout and formatless transput ----
+  COMMENT ---- transput (RR 10.3): books, channels, files, layout and formatless transput ----
     This text is PA/68, included in the standard prelude by gen_standard.py and compiled or
     interpreted like any program text; the engines provide only the system holes below.  Books
     are modelled on the Report (10.3.1.1): a text of lines with a current position cpos and a
@@ -6,7 +6,7 @@
     characters written through, positions counted), an input stream (a descriptor, lines
     fetched as needed) and a memory book (a scratch book or an associated string, random
     access).  FILE and CHANNEL values are opaque: a FILE is a handle into the file table, a
-    CHANNEL a channel number. #
+    CHANNEL a channel number. COMMENT
 
   # system holes: descriptors, lines, handles (the same holes carry the GNU names of ga68compat) #
   PROC pa68_fopen = (STRING path, BITS flags) INT: NEST PA68 "fopen",
@@ -217,7 +217,7 @@
   PROC pa68_set_mood = (REF FILE f, BOOL reading) VOID: (reading | pa68_set_read_mood (f) | pa68_set_write_mood (f));
   PROC pa68_reading = (REF FILE f) BOOL:
     BEGIN REF Pa68File r = pa68_rec (f);
-          (read_mood OF r | TRUE |: write_mood OF r | FALSE |: get_possible OF r AND NOT put_possible OF r | TRUE | FALSE)
+          read_mood OF r OR (NOT write_mood OF r AND get_possible OF r AND NOT put_possible OF r)
     END;
   # writing through: a stream gets its characters at once, a memory book stores them in its lines #
   PROC pa68_emit = (REF Pa68File r, STRING s) VOID: VOID (pa68_fputs (fd OF r, s));
@@ -236,28 +236,28 @@
     END;
   # the current position must be good before a character is transput (RR 10.3.1.6.dd) #
   PROC pa68_get_good_line = (REF FILE f, BOOL reading) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL not_ended := TRUE; INT guard := 0;
-          WHILE not_ended := pa68_get_good_page (f, reading); not_ended AND pa68_line_ended (r) AND guard < 100 DO
+    BEGIN REF Pa68File r = pa68_rec (f); BOOL good := TRUE; INT guard := 0;
+          WHILE good := pa68_get_good_page (f, reading); (good | pa68_line_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
             IF NOT (on_line OF r) (f) THEN pa68_set_mood (f, reading); newline (f) FI
           OD;
-          not_ended
+          good
     END;
   PROC pa68_get_good_page = (REF FILE f, BOOL reading) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL not_ended := TRUE; INT guard := 0;
-          WHILE not_ended := pa68_get_good_file (f, reading); not_ended AND pa68_page_ended (r) AND guard < 100 DO
+    BEGIN REF Pa68File r = pa68_rec (f); BOOL good := TRUE; INT guard := 0;
+          WHILE good := pa68_get_good_file (f, reading); (good | pa68_page_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
             IF NOT (on_page OF r) (f) THEN pa68_set_mood (f, reading); newpage (f) FI
           OD;
-          not_ended
+          good
     END;
   PROC pa68_get_good_file = (REF FILE f, BOOL reading) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL not_ended := TRUE; INT guard := 0;
+    BEGIN REF Pa68File r = pa68_rec (f); BOOL good := TRUE; INT guard := 0;
           WHILE pa68_set_mood (f, reading);
-                not_ended AND (reading | pa68_logical_file_ended (r) | FALSE) AND guard < 100 DO
-            guard +:= 1; not_ended := (on_lfe OF r) (f)
+                (good AND reading | pa68_logical_file_ended (r) AND guard < 100 | FALSE) DO
+            guard +:= 1; good := (on_lfe OF r) (f)
           OD;
-          not_ended
+          good
     END;
   PUB PROC space = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
@@ -400,8 +400,8 @@
   PUB PROC get = (REF FILE f, [] SIMPLIN x) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); pa68_set_read_mood (f); char_mood OF r := TRUE;
           CHAR k; BOOL k_empty := TRUE;
-          # RR's op ?: TRUE when the next character of the line is one of s (it is then consumed, k empty),
-            FALSE at the end of the line or when it is another character (kept in k for the next test) #
+          COMMENT RR's op ?: TRUE when the next character of the line is one of s (it is then consumed, k empty),
+            FALSE at the end of the line or when it is another character (kept in k for the next test) COMMENT
           PROC peek = (STRING s) BOOL:
             IF k_empty AND (pa68_line_ended (r) OR pa68_logical_file_ended (r)) THEN FALSE
             ELSE IF k_empty THEN pa68_get_char (f, k) FI;

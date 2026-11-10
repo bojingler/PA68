@@ -50,8 +50,8 @@ DEF
       END;
     INT status := 0; BOOL finished := FALSE;
 
-    # ---- the POSIX layer of the GNU prelude: virtual descriptors over whole texts (SYSIO reads and
-         writes files as wholes; a reader holds the text, a writer gathers it until fclose) ---- #
+    COMMENT ---- the POSIX layer of the GNU prelude: virtual descriptors over whole texts (SYSIO reads and
+         writes files as wholes; a reader holds the text, a writer gathers it until fclose) ---- COMMENT
     MODE OpenFile = STRUCT (STRING path, REF [] CHAR data, INT size, INT pos, BOOL writing, BOOL open);
     REF [] OpenFile files := HEAP [1 : 8] OpenFile; INT nfiles := 0;
     INT posix_errno := 0;   # set by failing operations only, as in ga68 #
@@ -202,8 +202,8 @@ DEF
       BEGIN state OF task := ts_running;
             WHILE state OF task = ts_running DO step (task) OD
       END;
-    # the children of a parallel clause, interleaved at blocking points; a jump out of a constituent
-      terminates its siblings (RR 2.1.4.3); a failure is a program failure #
+    COMMENT the children of a parallel clause, interleaved at blocking points; a jump out of a constituent
+      terminates its siblings (RR 2.1.4.3); a failure is a program failure COMMENT
     PROC run_par = (REF Task parent, REF [] REF Task children, INT node) VOID:
       BEGIN BOOL done := FALSE;
             WHILE NOT done DO
@@ -579,8 +579,8 @@ DEF
             IF trace THEN write_stderr (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
             exec_op[op] (task, act, pc)
       END;
-    # straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
-      united into the transput union that is the element mode of m; the traversal follows the static mode #
+    COMMENT straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
+      united into the transput union that is the element mode of m; the traversal follows the static mode COMMENT
     PROC straightened = (REF Act act, Value v, INT am, INT m, BOOL names) Value:
       BEGIN INT u = child (t, canonical (t, m), 1); INT env = current_env (act);
             REF [] Value items := HEAP [1 : 16] Value; INT n := 0;
@@ -704,9 +704,9 @@ DEF
             ELSE v
             FI
       END;
-    # rowing (RR 6.6.2): a value becomes the one element of a [1 : 1] row, a row of n dimensions the
+    COMMENT rowing (RR 6.6.2): a value becomes the one element of a [1 : 1] row, a row of n dimensions the
       element (1) of a row of n + 1 dimensions sharing its cells; a name yields a name whose subnames
-      are the original name or its subnames #
+      are the original name or its subnames COMMENT
     PROC add_dimension = (REF RowVal inner, INT elem) REF RowVal:
       BEGIN INT nd = dims OF inner + 1; REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
             lw[1] := 1; up[1] := 1; st[1] := row_elements (inner);
@@ -815,8 +815,8 @@ DEF
                  FI
             FI
       END;
-    # assignation (RR 5.2.1.2.b): rows copy element by element into the existing cells (bounds must
-      agree) unless the name is flexible, structures field by field, plain values replace #
+    COMMENT assignation (RR 5.2.1.2.b): rows copy element by element into the existing cells (bounds must
+      agree) unless the name is flexible, structures field by field, plain values replace COMMENT
     PROC assign = (REF Task task, REF Act act, INT pc, Instr in) VOID:
       BEGIN Value nv = reg (act, a OF in); Value v = reg (act, b OF in); REF Cell cell = cell_of (nv);
             IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "assignment to NIL")
@@ -1157,11 +1157,11 @@ DEF
         (Undef x): fail (task, "undefined value", node, "printing an undefined value")
       OUT SKIP
       ESAC;
-    # integral arithmetic: the host's LONG INT wraps (D27 holds for PA/68 hosts, ga68 wraps too), so the
-      wrapped result is the value; the overflow check (O-4.1) reports the wrap as a failure #
+    COMMENT integral arithmetic: the host's LONG INT wraps (D27 holds for PA/68 hosts, ga68 wraps too), so the
+      wrapped result is the value; the overflow check (O-4.1) reports the wrap as a failure COMMENT
     BOOL overflowed := FALSE;
-    # OVER and MOD by -1 never reach the host's division: min int OVER -1 wraps to min int (D27) and
-      the machine instruction would trap #
+    COMMENT OVER and MOD by -1 never reach the host's division: min int OVER -1 wraps to min int (D27) and
+      the machine instruction would trap COMMENT
     PROC over_wrapped = (LONG INT a, LONG INT b) LONG INT: (b = LENG (-1) | -a | a OVER b);
     PROC mod_wrapped = (LONG INT a, LONG INT b) LONG INT: (b = LENG (-1) | LENG 0 | a MOD b);
     # the operator a failing integral hole stands for, spelled as the C backend spells it #
@@ -1169,8 +1169,8 @@ DEF
       (name = "int plus" OR name = "int plusab" | "+" |: name = "int minus" OR name = "int minusab" | "-"
        |: name = "int times" OR name = "int timesab" OR name = "int pow" | "*" |: name = "int over" OR name = "int overab" | "OVER"
        |: name = "int neg" OR name = "int abs" | "monadic -" | name);
-    # ---- the numeric ladder (manifest 2, D29): values of the shorter sizes are kept in the host's words and
-         narrowed after every operation; a narrowing that changes the value is an overflow for the check ---- #
+    COMMENT ---- the numeric ladder (manifest 2, D29): values of the shorter sizes are kept in the host's words and
+         narrowed after every operation; a narrowing that changes the value is an overflow for the check ---- COMMENT
     BOOL narrowed := FALSE, real_overflowed := FALSE;
     PROC eff_size = (INT size) INT: (size = 100 | 0 | size);   # ga68's WORD is the 64-bit machine word #
     PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
@@ -1195,8 +1195,8 @@ DEF
       END;
     PROC scale2 = (LONG REAL v, INT k) LONG REAL:   # v * 2^k, exact #
       BEGIN LONG REAL r := v; IF k >= 0 THEN TO k DO r := r * LONG 2.0 OD ELSE TO -k DO r := r / LONG 2.0 OD FI; r END;
-    # round to a format of sig significand bits (the implicit bit counted), smallest normal exponent emin and
-      largest finite value max: ties to even; beyond max it is a real exception #
+    COMMENT round to a format of sig significand bits (the implicit bit counted), smallest normal exponent emin and
+      largest finite value max: ties to even; beyond max it is a real exception COMMENT
     PROC round_fmt = (LONG REAL x, INT sig, INT emin, LONG REAL max) LONG REAL:
       IF x = LONG 0.0 THEN x
       ELSE LONG REAL ax = ABS x; LONG REAL f := ax; INT e := 0;
@@ -1697,8 +1697,8 @@ DEF
     # is a NUMBER's constituent one of the LONG sizes #
     PROC long_number = (Value v) BOOL:
       CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical (t, mode OF un)]) > 0) OUT FALSE ESAC;
-    # the arithmetic of the non-LONG real sizes is binary64 (TREAL) exactly and the LONG sizes the host's LONG REAL, so that no
-      result is rounded twice (manifest 9); the functions are the platform's, the compiled engines' implementations #
+    COMMENT the arithmetic of the non-LONG real sizes is binary64 (TREAL) exactly and the LONG sizes the host's LONG REAL, so that no
+      result is rounded twice (manifest 9); the functions are the platform's, the compiled engines' implementations COMMENT
     PROC long_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical (t, m)]) > 0 | FALSE);
     PROC r_add = (BOOL long, LONG REAL x, y) LONG REAL: (long | x + y | long_of_treal (treal_of (x) + treal_of (y)));
     PROC r_sub = (BOOL long, LONG REAL x, y) LONG REAL: (long | x - y | long_of_treal (treal_of (x) - treal_of (y)));
@@ -1706,8 +1706,8 @@ DEF
     PROC r_div = (BOOL long, LONG REAL x, y) LONG REAL: (long | x / y | long_of_treal (treal_of (x) / treal_of (y)));
     PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL:
       (long | long_pow (x, y) | BEGIN INT st := 0; TREAL r = pow_64 (treal_of (x), treal_of (y), st); long_of_treal (realmath_outcome (r, st)) END);
-    # the mathematical functions by a code (RR 10.2.3.12): the x87 host's for the LONG sizes, REALMATH (the one implementation,
-      WP L2) for binary64; the result check below applies the policy. (ga68 cannot take its intrinsics as routine values: a CASE, not a row) #
+    COMMENT the mathematical functions by a code (RR 10.2.3.12): the x87 host's for the LONG sizes, REALMATH (the one implementation,
+      WP L2) for binary64; the result check below applies the policy. (ga68 cannot take its intrinsics as routine values: a CASE, not a row) COMMENT
     INT rf_sqrt = 1, rf_exp = 2, rf_ln = 3, rf_log = 4, rf_cos = 5, rf_sin = 6, rf_tan = 7, rf_arccos = 8, rf_arcsin = 9, rf_arctan = 10;
     PROC r_fun = (BOOL long, INT f, LONG REAL x) LONG REAL:
       IF long THEN

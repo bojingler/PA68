@@ -109,8 +109,8 @@ DEF
 
     PURE PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
     # the size a hole name carries (shortshortint plus, short short max int) #
-    # the C type of a mode; the shorter numeric sizes (manifest 2) have their own machine types, the 128-bit
-      sizes still share the 64-bit words (the next slice), FP8 and FP4 are doubles holding rounded values #
+    COMMENT the C type of a mode; the shorter numeric sizes (manifest 2) have their own machine types, the 128-bit
+      sizes still share the 64-bit words (the next slice), FP8 and FP4 are doubles holding rounded values COMMENT
     PURE PROC ctype = (INT m) STRING:
       BEGIN INT k = kd (m); INT size = sz (m);
             CASE k IN
@@ -1722,8 +1722,8 @@ DEF
           ELSE INT tj = constituent (am, m); IF NOT is_void (m) THEN def (i, (reg (a), ".u.a", w (tj))) FI
           FI
         END;
-      # the dispatcher (X10): the handler of the instruction's opcode, by position; a row of routine values is not callable
-        inside this pure text (E-EFF-4), so the table is a case clause in opcode order #
+      COMMENT the dispatcher (X10): the handler of the instruction's opcode, by position; a row of routine values is not callable
+        inside this pure text (E-EFF-4), so the table is a case clause in opcode order COMMENT
       PROC emit_op = (INT i) VOID:
         CASE op OF instrs[i] + 1 IN
           op_nop (i)   # io_nop #,

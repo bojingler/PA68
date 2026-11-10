@@ -1,4 +1,4 @@
-  # ---- formats (RR 10.3.4, 10.3.5) ----
+  COMMENT ---- formats (RR 10.3.4, 10.3.5) ----
     A FORMAT is a structure hidden from programs (RR 10.3.4.1.2 leaves the storage of the tree to the
     implementer): the format text in canonical form, the routines of its dynamic replicators and width
     specifications, and the routines of its format patterns, both in textual order.  In the canonical text
@@ -6,7 +6,7 @@
     number k of its units and a format pattern is the letter f: n and g take the next integral routines, f
     the next format routine.  The library reads the text whenever a picture is taken (RR 10.3.5.b).  The unit
     routines are created primal: a format kept beyond the environ of its replicators is reported by the
-    static scope check, not at run time. #
+    static scope check, not at run time. COMMENT
   PROC pa68_format_text = (FORMAT fmt) STRING: NEST PA68 "format text",
        pa68_format_ints = (FORMAT fmt) [] PROC INT: NEST PA68 "format ints",
        pa68_format_formats = (FORMAT fmt) [] PROC FORMAT: NEST PA68 "format formats";
@@ -46,8 +46,8 @@
           (lits OF p)[nlits OF p +:= 1] := s
     END;
 
-  # a format being read: its text and routines, the cursor, the open replicated collections, and the insertion
-    to perform when the format of a format pattern is exhausted (RR 10.3.5.b: the 'extra' insertion) #
+  COMMENT a format being read: its text and routines, the cursor, the open replicated collections, and the insertion
+    to perform when the format of a format pattern is exhausted (RR 10.3.5.b: the 'extra' insertion) COMMENT
   MODE Pa68FState = STRUCT (STRING text, FLEX [1 : 0] PROC INT ints, FLEX [1 : 0] PROC FORMAT formats,
                             INT pos, INT q, INT r, INT depth,
                             FLEX [1 : 0] INT cstart, FLEX [1 : 0] INT cq, FLEX [1 : 0] INT cr, FLEX [1 : 0] INT ccount,
@@ -245,8 +245,8 @@
           FOR k TO nafter OF s DO Pa68SIns item = (after OF s)[k]; pa68_add_item (p, rep OF item, align OF item, s OF item) OD;
           pic_n OF p := nsins OF p - pic_first OF p + 1
     END;
-  # after a picture: the collections it ends add their second insertions to it; the format of a format pattern,
-    exhausted, adds the insertion of the picture that invoked it #
+  COMMENT after a picture: the collections it ends add their second insertions to it; the format of a format pattern,
+    exhausted, adds the insertion of the picture that invoked it COMMENT
   PROC pa68_close_collections = (REF Pa68File r, REF Pa68Picture p) VOID:
     BEGIN BOOL closing := TRUE;
           WHILE closing DO
@@ -308,10 +308,10 @@
           OD
     END;
 
-  # after the last value of a call, the pictures without a pattern that follow are performed at once (programs
+  COMMENT after the last value of a call, the pictures without a pattern that follow are performed at once (programs
     and Genie expect printf (($"hello" l$)) to write; the Report's model text performs them before a value
     only); the picture with a pattern that ends the flush is kept for the next value, and an exhausted format
-    waits for the next value #
+    waits for the next value COMMENT
   PROC pa68_flush_pictures = (REF FILE f, REF Pa68File r, BOOL read) VOID:
     IF fdepth OF r > 0 AND NOT has_pending OF r THEN
       BOOL more := TRUE; Pa68Picture p := pa68_new_picture;
@@ -391,8 +391,8 @@
           WHILE pa68_dig_char (SHORTEN (n MOD LENG 10)) +=: s; n := n OVER LENG 10; n /= LENG 0 DO SKIP OD;
           (UPB s > width | width * errorchar | s)
     END;
-  # a rounded decimal representation of a positive real number with after digits after the point: the digits of fixed, which
-    are exact (D37); the Report's own text added half a unit in binary and rounded 2.6675 to 2.668 #
+  COMMENT a rounded decimal representation of a positive real number with after digits after the point: the digits of fixed, which
+    are exact (D37); the Report's own text added half a unit in binary and rounded 2.6675 to 2.668 COMMENT
   PROC pa68_subfixed = (LONG REAL v, INT width, INT after) STRING:
     BEGIN STRING s = fixed (v, 0, after); (UPB s > width | width * errorchar | s) END;
   # the digits before the point of that representation: one more than asked means the rounding carried #
@@ -488,7 +488,7 @@
                   FI
             END;
           PROC edit_compl = (LONG COMPL z) VOID:
-            BEGIN WHILE sfp <= nframes OF p AND NOT next_is ("i") DO sfp +:= 1 OD;
+            BEGIN WHILE (sfp <= nframes OF p | NOT next_is ("i") | FALSE) DO sfp +:= 1 OD;
                   edit_real (im OF z); "I" +=: s; sfp := 1; edit_real (re OF z)
             END;
           PROC edit_real_d = (REAL x) VOID:
@@ -507,7 +507,7 @@
                   FI
             END;
           PROC edit_compl_d = (COMPL z) VOID:
-            BEGIN WHILE sfp <= nframes OF p AND NOT next_is ("i") DO sfp +:= 1 OD;
+            BEGIN WHILE (sfp <= nframes OF p | NOT next_is ("i") | FALSE) DO sfp +:= 1 OD;
                   edit_real_d (im OF z); "I" +=: s; sfp := 1; edit_real_d (re OF z)
             END;
           PROC edit_bits = (LONG BITS lb) VOID:
@@ -612,8 +612,8 @@
                ESAC
           FI
     END;
-  # a format pattern (RR 10.3.5.j do fpattern): its insertion, then its format takes over; the picture's own
-    insertion waits until that format is exhausted #
+  COMMENT a format pattern (RR 10.3.5.j do fpattern): its insertion, then its format takes over; the picture's own
+    insertion waits until that format is exhausted COMMENT
   PROC pa68_do_format_pattern = (REF FILE f, REF Pa68File r, REF Pa68Picture p, BOOL read) VOID:
     BEGIN REF Pa68FState s = (fstack OF r)[fdepth OF r];
           IF fmt OF p > UPB formats OF s THEN pa68_undefined ("a format lacks the routine of a format pattern")
@@ -624,6 +624,9 @@
                pa68_push_format (r, nested, after, n)
           FI
     END;
+  # a value edited by a picture with a pattern and written; FALSE when the value does not fit the picture #
+  PROC pa68_put_edited = (REF FILE f, REF Pa68Picture p, SIMPLOUT y) BOOL:
+    BEGIN STRING s; BOOL fits = pa68_edit (p, y, s); IF fits THEN pa68_edit_string (f, s, p) FI; fits END;
   # one value output through the next pictures: those without a pattern only perform their insertions #
   PROC pa68_put_formatted = (REF FILE f, REF Pa68File r, SIMPLOUT y) VOID:
     CASE y IN
@@ -635,10 +638,10 @@
         BOOL incomp := FALSE; INT type = type OF p;
         CASE type + 1 IN
           SKIP,
-          BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
-          BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
-          BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
-          BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
+          incomp := NOT pa68_put_edited (f, p, y),
+          incomp := NOT pa68_put_edited (f, p, y),
+          incomp := NOT pa68_put_edited (f, p, y),
+          incomp := NOT pa68_put_edited (f, p, y),
           BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
           BEGIN STRING s; incomp := NOT pa68_edit (p, y, s); IF NOT incomp THEN pa68_edit_string (f, s, p) FI END,
           pa68_put_choice (f, p, y, incomp),

@@ -162,8 +162,8 @@ DEF
       END;
 
     # ---- coercion derivations ---- #
-    # derive the steps turning mode a into mode m at strength s; steps are appended to a
-      scratch list; yields the resulting mode or 0 when impossible #
+    COMMENT derive the steps turning mode a into mode m at strength s; steps are appended to a
+      scratch list; yields the resulting mode or 0 when impossible COMMENT
     [1 : 64] INT scratch; INT sn := 0;
     PROC put = (INT s) VOID: (sn < 64 | scratch[sn +:= 1] := s);
     PROC derive = (INT a, INT m, INT s, INT depth) INT:
@@ -230,8 +230,8 @@ DEF
              FI
            FI;
            IF result = 0 AND s >= strong AND kind (m) = mk_row THEN
-             # rowing (RR 6.6): the coercend yields the element, or a row of one dimension less;
-               rowing applies again to what it yields #
+             COMMENT rowing (RR 6.6): the coercend yields the element, or a row of one dimension less;
+               rowing applies again to what it yields COMMENT
              INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
              INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
              result := derive (a, target, s, depth + 1);
@@ -272,8 +272,8 @@ DEF
            OD;
            found
       FI;
-    # a row or structure (a name of one for input) is straightenable when every component unites into the
-      union or is straightenable itself #
+    COMMENT a row or structure (a name of one for input) is straightenable when every component unites into the
+      union or is straightenable itself COMMENT
     PROC straightenable = (INT a, INT u, INT depth) BOOL:
       IF depth > 20 OR a < 1 THEN FALSE
       ELSE INT k = kind (a); INT ca = canonical (t, a);
@@ -353,8 +353,8 @@ DEF
             FOR q FROM lo TO hi DO VOID (coerce_to (bal_alts[q], m, (q = pivot | s | strong))) OD;
             settle_carriers (a, m); result_mode[n] := m; apriori[n] := m; m
       END;
-    # a balance in a position without a required mode (RR 3.2.1.e): the mode is one that some alternative
-      reaches with the strength of the position and every other alternative reaches strongly #
+    COMMENT a balance in a position without a required mode (RR 3.2.1.e): the mode is one that some alternative
+      reaches with the strength of the position and every other alternative reaches strongly COMMENT
     PROC resolve_balance = (INT n, INT a, INT s) INT:
       BEGIN REF [] INT leaves := HEAP [1 : 64] INT; INT nl := 0;   # (growing: displays may have any number of elements) #
             PROC collect = (INT b) VOID:
@@ -458,8 +458,8 @@ DEF
             ys
       END;
     # the single yield of a serial clause analysed tentatively (inside balancing) #
-    # a serial clause in a position: declarations and non-yielding units are elaborated and
-      voided; the yielding units are balanced #
+    COMMENT a serial clause in a position: declarations and non-yielding units are elaborated and
+      voided; the yielding units are balanced COMMENT
     PROC serial = (INT n, INT s, INT m) INT:
       BEGIN INT e := first OF nodes[n];
             [] INT ys = yields_of_serial (n);
@@ -564,9 +564,9 @@ DEF
             found_mode
       END;
 
-    # ---- the a priori mode of a unit, analysing its constituents in their own positions: one routine per node kind,
+    COMMENT ---- the a priori mode of a unit, analysing its constituents in their own positions: one routine per node kind,
       selected through the row apriori_by_kind (filled below the handlers, before the units); a hip in a tentative
-      alternative is decided before the dispatch ---- #
+      alternative is decided before the dispatch ---- COMMENT
     PROC apriori_unexpected = (INT n, INT s, INT m) INT:
       BEGIN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]); error_mode END;
     PROC apriori_int_den = (INT n, INT s, INT m) INT: intern_sized (t, mk_int, aux OF nodes[n]);
@@ -676,8 +676,8 @@ DEF
       BEGIN INT c := first OF nodes[f];
             WHILE c /= 0 DO
               IF kind OF nodes[c] = nk_fmt_unit THEN
-                # dynamic replicators and width specifications are meek integral units, the unit of a format
-                  pattern is a meek FORMAT clause (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) #
+                COMMENT dynamic replicators and width specifications are meek integral units, the unit of a format
+                  pattern is a meek FORMAT clause (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) COMMENT
                 INT m = (aux OF nodes[c] = 3 | format_mode | int_mode);
                 INT u := first OF nodes[c]; WHILE u /= 0 DO VOID (unit (u, meek, m)); u := next OF nodes[u] OD
               FI;
@@ -714,8 +714,8 @@ DEF
             INT m = weakly (sec);
             IF m = error_mode THEN error_mode
             ELSE BOOL named = kind (m) = mk_ref; INT st := (named | referent (m) | m);
-                 # RR 5.3.1.1.b: the secondary may be a row of structures, selecting a row of fields
-                   (from a flexible name a transient name without the flexibility) #
+                 COMMENT RR 5.3.1.1.b: the secondary may be a row of structures, selecting a row of fields
+                   (from a flexible name a transient name without the flexibility) COMMENT
                  INT dims := 0;
                  IF kind (st) = mk_row THEN INT cr = canonical (t, st); dims := count OF modes[cr]; st := child (t, cr, 1) FI;
                  IF kind (st) /= mk_struct THEN error (n, "E-MODE-120", "selection from " + sp (m) + ", which is not a structure"); error_mode
@@ -805,8 +805,8 @@ DEF
                    proc_result (rm)
                  # the generic built-in operators: LWB, UPB, ELEMS on rows, AWAIT and SNAPSHOT #
                  ELIF NOT dyadic AND (op = "AWAIT" OR op = "SNAPSHOT") THEN
-                   # firm operands: AWAIT reaches the future through names and parameterless routines,
-                     SNAPSHOT the last name (a REF REF M operand is dereferenced to REF M, Foundation 5.3.2) #
+                   COMMENT firm operands: AWAIT reaches the future through names and parameterless routines,
+                     SNAPSHOT the last name (a REF REF M operand is dereferenced to REF M, Foundation 5.3.2) COMMENT
                    INT alc = settle (l, al, firm); INT target := alc; BOOL more := TRUE;
                    WHILE more DO
                      INT k = kind (target);
@@ -919,8 +919,8 @@ DEF
                  FI
             FI;
             INT um = (which = choice_conformity | result_mode[enquiry] | 0);
-            # alternatives: each part is a serial (conditional/out), a serial of alternatives (case),
-              or a serial of conformity alternatives; nested choices (ELIF, OUSE) are parts too #
+            COMMENT alternatives: each part is a serial (conditional/out), a serial of alternatives (case),
+              or a serial of conformity alternatives; nested choices (ELIF, OUSE) are parts too COMMENT
             INT part := next OF nodes[enquiry]; INT nalts := 0;
             REF [] INT alts := HEAP [1 : 64] INT;
             PROC add_alt = (INT a) VOID:

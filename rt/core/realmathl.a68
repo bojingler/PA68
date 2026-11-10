@@ -81,8 +81,8 @@ DEF
     FI;
   PROC rounded = (Fx v, REF INT status) LONG REAL: round_fx_80 (v, status);
 
-  # ---- the fast paths on a two-word argument: the function of the high word, the low word by the derivative (the second order
-         term is below 2^-106 relative and within the bound) ---- #
+  COMMENT ---- the fast paths on a two-word argument: the function of the high word, the low word by the derivative (the second order
+         term is below 2^-106 relative and within the bound) ---- COMMENT
   PROC ln_dd2 = (Dd x) Dd: dd_add (ln_dd (hi OF x), dd_div (dd_of (lo OF x), dd_of (hi OF x)));   # hi > 0 #
   MODE SinCos = STRUCT (Dd s, c, BOOL ok);
   PROC sincos_dd2 = (Dd x) SinCos:   # |hi| below the Cody-Waite limit #
@@ -160,8 +160,8 @@ DEF
               IF done THEN r ELSE ReducedFx rq = reduce_trig_fx_l (x); rounded (fx_div (sin_at (rq), cos_at (rq)), status) FI
          FI
     FI;
-  # the exact reduction of an x87 argument: REALMATH's on the argument as a fixed-point value (pi at 1400 bits: arguments beyond
-    2^1300 are reduced with the bits that remain, deterministic but not correctly rounded there; documented in doc/floating.md) #
+  COMMENT the exact reduction of an x87 argument: REALMATH's on the argument as a fixed-point value (pi at 1400 bits: arguments beyond
+    2^1300 are reduced with the bits that remain, deterministic but not correctly rounded there; documented in doc/floating.md) COMMENT
   PROC reduce_trig_fx_l = (LONG REAL x) ReducedFx: reduce_trig_fx_of (fx_of_lreal (ABS x), x < lzero);
   PROC lreal_of_fx = (Fx a) LONG REAL:   # an estimate for the reduction #
     IF fx_is_zero (a) THEN lzero

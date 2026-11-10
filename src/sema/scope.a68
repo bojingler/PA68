@@ -137,8 +137,8 @@ DEF
     PROC push_rt = (INT n) VOID:   # grows, never drops #
       BEGIN IF rtn = rt_cap THEN REF [] INT bigger = HEAP [1 : 2 * rt_cap] INT; FOR q TO rtn DO bigger[q] := rt_stack[q] OD; rt_stack := bigger; rt_cap *:= 2 FI; rt_stack[rtn +:= 1] := n END;
 
-    # an applied identifier or operator declared outside an enclosing routine text makes that
-      environ necessary for the routine (RR 7.2.2.c) #
+    COMMENT an applied identifier or operator declared outside an enclosing routine text makes that
+      environ necessary for the routine (RR 7.2.2.c) COMMENT
     PROC depend = (INT d) VOID:
       IF d > 0 THEN
         INT de = decl_env (d);   # (0: primal, nothing to depend on) #
@@ -164,8 +164,8 @@ DEF
       FI;
     PROC routine_of_primary = (INT prim) INT:
       IF kind OF nodes[prim] = nk_identifier THEN routine_of_decl (binding[prim]) ELSE 0 FI;
-    # the yield of calling a routine (RR 5.4.3.2, 5.4.2.2, 6.3.2): the routine's yield scope when
-      known, otherwise a dynamic check that the yield is not newer than the environ of the call #
+    COMMENT the yield of calling a routine (RR 5.4.3.2, 5.4.2.2, 6.3.2): the routine's yield scope when
+      known, otherwise a dynamic check that the yield is not newer than the environ of the call COMMENT
     PROC called = (INT n, INT rt, INT first_arg) VOID:
       IF NOT scoped (mode_of_unit[n]) THEN set (n, sc_primal, 0)
       ELIF (rt /= 0 | rt_state[rt] = 2 AND rt_yield_kind[rt] = sc_args | FALSE) THEN
@@ -288,8 +288,8 @@ DEF
             # the routine's own scope, its necessary environ, was accumulated by depend #
       END;
 
-    # ---- the walk: one routine per node kind, selected through scope_by_kind (filled before the units below);
-      the default walks the children and makes the node primal ---- #
+    COMMENT ---- the walk: one routine per node kind, selected through scope_by_kind (filled before the units below);
+      the default walks the children and makes the node primal ---- COMMENT
     PROC scope_default = (INT n) VOID: BEGIN walk_children (n); set (n, sc_primal, 0); coerced (n) END;
     PROC scope_identifier = (INT n) VOID:
       BEGIN INT d = binding[n]; depend (d);

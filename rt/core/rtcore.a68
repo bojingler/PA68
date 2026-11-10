@@ -10,8 +10,8 @@ MODULE RTCORE =
 ACCESS PLATFORM, NUMTEXT, REALMATH, REALMATHL
 DEF
 
-  # ---- the elementary functions (REALMATH, WP L2): correctly rounded; the status tells the caller what IEEE 754 would have signalled
-         (0 finite, 1 overflow with the value's sign, 2 invalid, 3 division by zero with the value's sign, 4 a zero result) ---- #
+  COMMENT ---- the elementary functions (REALMATH, WP L2): correctly rounded; the status tells the caller what IEEE 754 would have signalled
+         (0 finite, 1 overflow with the value's sign, 2 invalid, 3 division by zero with the value's sign, 4 a zero result) ---- COMMENT
   PUB PROC real_exp = (REAL x, REF INT status) REAL: exp_64 (x, status), real_exp32 = (REAL x, REF INT status) REAL: exp_32 (x, status),
            real_ln = (REAL x, REF INT status) REAL: ln_64 (x, status), real_ln32 = (REAL x, REF INT status) REAL: ln_32 (x, status),
            real_log = (REAL x, REF INT status) REAL: log_64 (x, status), real_log32 = (REAL x, REF INT status) REAL: log_32 (x, status),

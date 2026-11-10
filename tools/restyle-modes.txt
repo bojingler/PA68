@@ -78,3 +78,6 @@ SinCos
 OperandText
 Dump
 Option
+Pa68RealFormat
+Seed
+Draw

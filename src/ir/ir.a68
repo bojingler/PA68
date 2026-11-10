@@ -104,8 +104,8 @@ DEF
          OR op = io_jump OR op = io_stop OR op = io_check_scope OR op = io_check_yield OR op = io_par OR op = io_assert OR op = io_fail
          OR op = io_enter OR op = io_leave);
 
-  # ---- the operand shape of every operation: which fields and extra entries name values (the optimiser remaps and the
-    emitters visit the operands through it, the verifier checks them through it) ---- #
+  COMMENT ---- the operand shape of every operation: which fields and extra entries name values (the optimiser remaps and the
+    emitters visit the operands through it, the verifier checks them through it) ---- COMMENT
   PUB INT sh_none = 0, sh_a = 1, sh_c = 2, sh_ab = 3, sh_list_ab = 4, sh_a_list_bc = 5, sh_list_bc = 6, sh_slice = 7, sh_a_opt_b = 8, sh_abc = 9,
           sh_opt_a = 10, sh_ab_opt_c = 11;   # an optional operand is 0 when absent: a void ret, a loop-more without TO #
   # (a routine, not a module-level row: ga68 drops the descriptor of such a row when another module's call reaches it) #
@@ -242,8 +242,8 @@ DEF
             # labels: defined once #
             FOR i FROM lo TO hi DO
               Instr in = instrs[i]; INT op = op OF in;
-              # the value operands by the operation's shape (shape_of, what the optimiser and the emitters follow too):
-                earlier instructions of this routine that define a value; a required operand is never 0 #
+              COMMENT the value operands by the operation's shape (shape_of, what the optimiser and the emitters follow too):
+                earlier instructions of this routine that define a value; a required operand is never 0 COMMENT
               PROC operand = (INT x, STRING what) VOID:
                 IF x = 0 THEN fault (i, join ((op_name[op], " lacks its ", what)))
                 ELIF x < lo OR x >= i THEN fault (i, join ((op_name[op], ": ", what, " ", whole (x, 0), " is not an earlier instruction of routine ", whole (r, 0))))

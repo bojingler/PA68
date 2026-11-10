@@ -46,8 +46,8 @@ BEGIN
       IF severity OF d = severity_error THEN status := 1 FI
     OD;
 
-  # Re-lex the token slices joined by empty comments (a comment separates tags that a blank
-    would merge); kinds and symbols must agree. #
+  COMMENT Re-lex the token slices joined by empty comments (a comment separates tags that a blank
+    would merge); kinds and symbols must agree. COMMENT
   PROC check_roundtrip = (STRING name, [] CHAR src, LEXRESULT r, LEXOPTIONS options) VOID:
     BEGIN IF markdown OF options THEN put_string ("```" + newline_char) FI;   # (the rejoined text is one code block) #
           FOR k TO UPB tokens OF r DO

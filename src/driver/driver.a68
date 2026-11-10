@@ -26,8 +26,8 @@ DEF
     END;
 
   # ---- the dump: text built into a buffer that doubles, written to standard output when flushed ---- #
-  # (the capacity apart from the buffer: UPB of the name copies the row; the text goes to the heap: a LOC row of a large
-    dump overflows the stack) #
+  COMMENT (the capacity apart from the buffer: UPB of the name copies the row; the text goes to the heap: a LOC row of a large
+    dump overflows the stack) COMMENT
   PUB MODE Dump = STRUCT (REF [] CHAR buf, INT cap, INT n);
   PUB PROC new_dump = Dump: (HEAP [1 : 65536] CHAR, 65536, 0);
   PUB PROC put_char = (REF Dump d, CHAR c) VOID:
@@ -58,12 +58,12 @@ DEF
     FOR q FROM LWB faults TO UPB faults DO write_stderr (name + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
 
   # ---- options: a table of names and actions, the arguments parsed against it ---- #
-  # a flag takes no value (--count), a value option the next argument (--prelude F), a prefix option the rest of its own
-    argument (--tune=ITEM); the action receives the value ("" for a flag) #
+  COMMENT a flag takes no value (--count), a value option the next argument (--prelude F), a prefix option the rest of its own
+    argument (--tune=ITEM); the action receives the value ("" for a flag) COMMENT
   PUB INT opt_flag = 1, opt_value = 2, opt_prefix = 3;
   PUB MODE Option = STRUCT (STRING name, INT kind, PROC (STRING) VOID act);
-  # the arguments from the second on: an argument no option takes is an operand; when the operand routine yields TRUE
-    the options end there and every further argument is an operand too (a program's own arguments) #
+  COMMENT the arguments from the second on: an argument no option takes is an operand; when the operand routine yields TRUE
+    the options end there and every further argument is an operand too (a program's own arguments) COMMENT
   PUB PROC parse_options = ([] STRING args, [] Option table, PROC (STRING) BOOL operand) VOID:
     BEGIN INT k := 2; BOOL ended := FALSE;
           WHILE k <= UPB args DO
@@ -82,8 +82,8 @@ DEF
             k +:= 1
           OD
     END;
-  # ---- the processor of a tool: --cpu=NAME selects its facts, the --tune=ITEM,... lists change them (TARGETS); an unknown
-    name or item is reported and ends the tool ---- #
+  COMMENT ---- the processor of a tool: --cpu=NAME selects its facts, the --tune=ITEM,... lists change them (TARGETS); an unknown
+    name or item is reported and ends the tool ---- COMMENT
   PUB PROC processor = (STRING tool, Target tg, STRING cpu_name, [] STRING tunes) Cpu:
     BEGIN Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
           IF name OF cpu = "" THEN write_stderr (tool + ": unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;

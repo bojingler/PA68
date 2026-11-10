@@ -76,9 +76,9 @@ DEF
             routine_of_node[node] := r; queue (r); r
       END;
 
-    # the capture of declaration d by the innermost deterministic body enclosing the context that starts
+    COMMENT the capture of declaration d by the innermost deterministic body enclosing the context that starts
       at body node bn (pure routine texts are closures over static links and capture nothing here);
-      yields the capture index, 0 when d is reached through its slot #
+      yields the capture index, 0 when d is reached through its slot COMMENT
     PROC capture_of = (INT start, INT d, REF INT found_body) INT:
       BEGIN INT bn := start; INT q := 0; INT guard := 0; found_body := 0;
             WHILE bn /= 0 AND q = 0 AND guard < 64 DO
@@ -114,8 +114,8 @@ DEF
     PROC coerce = (INT n, INT v) INT:
       BEGIN INT i := step_first[n]; INT stop = step_first[n] + step_count[n]; INT val := v; INT vm := apriori[n];
             BOOL skip_deref := skip_deref_at = n; skip_deref_at := 0;
-            # (reset only when this node is the one: a selection or slice coerces its primary first, and the reset there
-               once lost the mark, so UPB of a row field through a name copied the row at every call, 2026-11-08) #
+            COMMENT (reset only when this node is the one: a selection or slice coerces its primary first, and the reset there
+               once lost the mark, so UPB of a row field through a name copied the row at every call, 2026-11-08) COMMENT
             BOOL keep_name = keep_name_at = n; IF keep_name THEN keep_name_at := 0 FI;
             IF skip_deref AND i < stop THEN IF steps[i] = cs_deref THEN vm := referent (vm); i +:= 1 FI FI;
             WHILE i < stop DO
@@ -155,9 +155,9 @@ DEF
              BEGIN IF nv = UPB vals THEN REF [] INT bigger = HEAP [1 : 2 * nv] INT; FOR q TO nv DO bigger[q] := vals[q] OD; vals := bigger FI;
                    vals[nv +:= 1] := v
              END;
-           # the bound slots of a value follow its mode: two per dimension of a row, then its element's, those of
+           COMMENT the bound slots of a value follow its mode: two per dimension of a row, then its element's, those of
              a structure's fields in order; the declarer supplies actual bounds where it has them (through mode
-             declarations too), a slot is 0 elsewhere (lower bound 1, upper bound 0).  Both engines read this layout. #
+             declarations too), a slot is 0 elsewhere (lower bound 1, upper bound 0).  Both engines read this layout. COMMENT
            PROC collect = (INT dn, INT m, INT depth) VOID:
              IF m > 0 AND depth < 64 THEN
                INT cm = canonical (t, m); INT k = kind OF modes[cm]; INT dk = (dn = 0 | 0 | kind OF nodes[dn]);
@@ -200,8 +200,8 @@ DEF
     # ---- units ---- #
     PROC unit = (INT n) INT:   # the value of unit n after its coercions, 0 for void #
       IF n = 0 THEN 0 ELSE coerce (n, apriori_value (n)) FI;
-    # ---- the value of a unit before its coercions: one routine per node kind, selected through lower_by_kind (filled
-      before the units below); serial, choice, collateral, loop, formula, application and format_text are in it directly ---- #
+    COMMENT ---- the value of a unit before its coercions: one routine per node kind, selected through lower_by_kind (filled
+      before the units below); serial, choice, collateral, loop, formula, application and format_text are in it directly ---- COMMENT
     PROC apriori_value = (INT n) INT: lower_by_kind[kind OF nodes[n]] (n);
     PROC lower_unexpected = (INT n) INT: BEGIN error (n, "E-IR-3", "cannot lower " + node_name[kind OF nodes[n]]); 0 END;
     PROC lower_denotation = (INT n) INT: BEGIN Node nd = nodes[n]; emit (io_const, apriori[n], sym OF nd, aux OF nd, 0, n) END;
@@ -390,8 +390,8 @@ DEF
             k /= nk_declaration_group AND k /= nk_label AND k /= nk_completer AND (nx = 0 | TRUE | kind OF nodes[nx] = nk_completer)
       END;
     PROC serial = (INT n) INT: serial_clause (n, TRUE);
-    # close = FALSE leaves the clause's environ open: the WHILE part's range encloses the DO part (RR 3.5.1),
-      so the loop closes it after the body #
+    COMMENT close = FALSE leaves the clause's environ open: the WHILE part's range encloses the DO part (RR 3.5.1),
+      so the loop closes it after the body COMMENT
     PROC serial_clause = (INT n, BOOL close) INT:
       BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n]; BOOL local = env_local_flag[n];
             BOOL yields_value = m /= 0 AND kind (m) /= mk_void;
@@ -581,9 +581,9 @@ DEF
       IF routine_of_node[n] /= 0 THEN routine_of_node[n]
       ELSE define_routine (rk_routine, 0, n, own_routine_mode (n))
       FI;
-    # a format text (RR 10.3.4) yields the hidden structure of FORMAT: the canonical text, the routines of its
+    COMMENT a format text (RR 10.3.4) yields the hidden structure of FORMAT: the canonical text, the routines of its
       dynamic replicators and width specifications, the routines of its format patterns, all primal closures
-      over this environ (the static scope check keeps a format within the environ of its replicators) #
+      over this environ (the static scope check keeps a format within the environ of its replicators) COMMENT
     PROC format_text = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT fm = canonical (t, apriori[n]);
             INT ints_mode = child (t, fm, 2), formats_mode = child (t, fm, 3);
@@ -639,8 +639,8 @@ DEF
             FI
       END;
 
-    # the declarations of a routine get their slots before its code: an applied occurrence may
-      precede the declaration in its range (RR 7.2.2); nested routines and bodies keep their own #
+    COMMENT the declarations of a routine get their slots before its code: an applied occurrence may
+      precede the declaration in its range (RR 7.2.2); nested routines and bodies keep their own COMMENT
     [1 : nn] INT slot_range_first, slot_range_count;   # per serial clause: the slots its declarations (and nested ones) take #
     FOR q TO nn DO slot_range_first[q] := 0; slot_range_count[q] := 0 OD;
     PROC prepare_slots = (INT n) VOID:

@@ -132,8 +132,8 @@ DEF
     PROC walk_serial = (INT n, BOOL keep_open) VOID:   # a range; keep open leaves it for the caller to pop #
       BEGIN push_range; collect (n); walk_children (n); IF NOT keep_open THEN pop_range FI END;
 
-    # ---- the walk: one routine per node kind, selected through identify_by_kind (filled before the units below);
-      the default walks the children ---- #
+    COMMENT ---- the walk: one routine per node kind, selected through identify_by_kind (filled before the units below);
+      the default walks the children ---- COMMENT
     PROC identify_none = (INT n) VOID: SKIP;
     PROC identify_serial = (INT n) VOID: walk_serial (n, FALSE);
     PROC identify_identifier = (INT n) VOID:

@@ -37,9 +37,9 @@ DEF
     [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
     FOR q TO nn DO body_kind[q] := 0; cap_first[q] := 0; cap_count[q] := 0; captured_of_node[q] := 0; body_of_node[q] := 0; parent[q] := 0; dfs_in[q] := 0; dfs_out[q] := 0 OD;
     FLEX [1 : 0] INT cap_decl, cap_rule; INT ncaps := 0;
-    # the captures of body b are the contiguous run cap_first[b] .. cap_first[b] + cap_count[b] - 1 of these rows: a new
+    COMMENT the captures of body b are the contiguous run cap_first[b] .. cap_first[b] + cap_count[b] - 1 of these rows: a new
       capture goes to the end of b's run, so when another body's run follows (a nested body already holds captures) the
-      rows after it move up one place, as do the starts of those runs and the entries nodes point to #
+      rows after it move up one place, as do the starts of those runs and the entries nodes point to COMMENT
     PROC push_capture = (INT b, INT d, INT rule) INT:
       BEGIN IF ncaps = UPB cap_decl THEN
               [1 : 2 * ncaps + 32] INT b1, b2; b1[1 : ncaps] := cap_decl[1 : ncaps]; b2[1 : ncaps] := cap_rule[1 : ncaps]; cap_decl := b1; cap_rule := b2
@@ -139,8 +139,8 @@ DEF
             ELSE 0
             FI
       END;
-    # readiness (5.3.2a): parameters, loop and conformity identifiers are ascribed before any body
-      inside them; a declaration is ready when it is textually complete before the body #
+    COMMENT readiness (5.3.2a): parameters, loop and conformity identifiers are ascribed before any body
+      inside them; a declaration is ready when it is textually complete before the body COMMENT
     PROC ready = (INT d, INT b) BOOL:
       BEGIN INT dn = decl_node_of (d);
             IF dn = 0 THEN TRUE
@@ -166,8 +166,8 @@ DEF
             FI
       END;
 
-    # does a use of a name at node n need the name itself (an assignation, identity relation,
-      a reference parameter, ...) rather than its value?  Subnames of it are followed. #
+    COMMENT does a use of a name at node n need the name itself (an assignation, identity relation,
+      a reference parameter, ...) rather than its value?  Subnames of it are followed. COMMENT
     PROC name_needed = (INT n) BOOL:
       BEGIN INT s1 = (step_count[n] > 0 | steps[step_first[n]] | 0);
       IF s1 = cs_deref OR s1 = cs_void THEN FALSE
@@ -180,9 +180,9 @@ DEF
       FI
       END;
 
-    # a free identifier d applied at node n: every enclosing body it is declared outside of
+    COMMENT a free identifier d applied at node n: every enclosing body it is declared outside of
       captures it, the outermost from the real binding under C1-C6, the inner ones as the value
-      the enclosing body holds; a pure text freezes the dependency instead #
+      the enclosing body holds; a pure text freezes the dependency instead COMMENT
     PROC free_use = (INT n, INT d) VOID:
       BEGIN INT outer := 0; INT i := nbodies;
             WHILE i >= 1 DO IF declared_outside (body_stack[i], d) THEN outer := i FI; i -:= 1 OD;
@@ -264,9 +264,9 @@ DEF
                  ok AND changed
             FI
       END;
-    # (the family of an operator is the same at every application that sees the same candidates: the pairs are compared
+    COMMENT (the family of an operator is the same at every application that sees the same candidates: the pairs are compared
        once per symbol and candidate list, and the verdict is reported at the first application; a large pure text
-       applies the standard operators thousands of times, 2026-11-08) #
+       applies the standard operators thousands of times, 2026-11-08) COMMENT
     INT nsyms = UPB symbols;
     REF [] INT fam_node = HEAP [0 : nsyms] INT; FOR s FROM 0 TO nsyms DO fam_node[s] := 0 OD;
     PROC same_candidates = (INT n, INT n0) BOOL:   # the applications n and n0 see the same candidate declarations #
@@ -348,8 +348,8 @@ DEF
         IF (step_count[n] > 0 | steps[step_first[n]] = cs_deproc | FALSE) THEN call_check (n, yield_unit (n), apriori[n]) FI
       FI;
 
-    # ---- the walk: one routine per node kind, selected through effects_by_kind (filled before the units below);
-      the default checks the node inside a body, walks the children and checks a deproceduring ---- #
+    COMMENT ---- the walk: one routine per node kind, selected through effects_by_kind (filled before the units below);
+      the default checks the node inside a body, walks the children and checks a deproceduring ---- COMMENT
     PROC effects_default = (INT n) VOID: BEGIN inside_checks (n); walk_children (n); deproc_check (n) END;
     PROC effects_collateral = (INT n) VOID:
       IF aux OF nodes[n] /= coll_dpar THEN effects_default (n)

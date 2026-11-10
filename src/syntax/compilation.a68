@@ -17,8 +17,8 @@ DEF
                              FLEX [1 : 0] Node nodes,
                              FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
-  # the unit a (global) token belongs to; takes the units row, never the program (ga68 copies a
-    value parameter whole, and this is called per node) #
+  COMMENT the unit a (global) token belongs to; takes the units row, never the program (ga68 copies a
+    value parameter whole, and this is called per node) COMMENT
   PUB PURE PROC unit_of_token = ([] Unit units, INT tok) INT:
     BEGIN INT found := 0;
           FOR u FROM LWB units TO UPB units WHILE found = 0 DO
@@ -28,9 +28,9 @@ DEF
           found
     END;
 
-  # the per-unit results in rows: local modes with the fields of LEXRESULT, SKELETONRESULT and
+  COMMENT the per-unit results in rows: local modes with the fields of LEXRESULT, SKELETONRESULT and
     PARSERESULT (ga68 crashes on a row of a structure mode imported from another module when it has
-    flexible fields; a local mode of the same shape compiles) #
+    flexible fields; a local mode of the same shape compiles) COMMENT
   MODE Lexed = STRUCT (FLEX [1 : 0] TOKEN tokens, FLEX [1 : 0] DIAGNOSTIC diagnostics);
   MODE ParsedUnit = STRUCT (FLEX [1 : 0] INT match, FLEX [1 : 0] INT range_of, FLEX [1 : 0] Range ranges,
                             FLEX [1 : 0] Indicant indicants, FLEX [1 : 0] DIAGNOSTIC skeleton_diagnostics,
@@ -83,9 +83,9 @@ DEF
           OD
     END;
 
-  # lexing is sequential: every unit continues the symbol table of the one before (preludes and
+  COMMENT lexing is sequential: every unit continues the symbol table of the one before (preludes and
     modules are PA/68 text; only the last unit takes the given dialect options); yields the units
-    and leaves the final symbol table in symbols #
+    and leaves the final symbol table in symbols COMMENT
   PROC lex_units = ([] STRING names, [] STRING texts, LEXOPTIONS options, REF FLEX [] STRING symbols) [] Lexed:
     BEGIN INT n = UPB texts; [1 : n] Lexed lexed;
           FOR u TO n DO
@@ -104,10 +104,10 @@ DEF
     FLEX [1 : 0] STRING symbol_table;
     [] Lexed lexed = lex_units (names, texts, options, symbol_table);
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
-    # skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
+    COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
       bold operators and mode indications the units before it declare (modules export them with PUB): their indicants join
       the unit's own with range 0, the standard environment's role (a local mode: ga68 crashes on rows of an imported
-      structure mode with flexible fields) #
+      structure mode with flexible fields) COMMENT
     MODE Skel = STRUCT (FLEX [1 : 0] INT match, FLEX [1 : 0] INT range_of, FLEX [1 : 0] Range ranges, FLEX [1 : 0] Indicant indicants, FLEX [1 : 0] DIAGNOSTIC diagnostics);
     [] Skel skels = DPAR FOR u TO n DO
         BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols); Skel (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s) END OD;
@@ -164,8 +164,8 @@ DEF
       OD;
       nrange +:= rc;
       IF u < n THEN
-        # a prelude: the range opened by its first DEF token (the range of the token after DEF)
-          encloses the top range of every later unit #
+        COMMENT a prelude: the range opened by its first DEF token (the range of the token after DEF)
+          encloses the top range of every later unit COMMENT
         BOOL found := FALSE;
         FOR k TO tc - 1 WHILE NOT found DO
           IF kind OF (tokens OF r)[k] = tk_def THEN found := TRUE; enclosing := (range_of OF s)[k + 1] + rb FI
@@ -207,8 +207,8 @@ DEF
   END;
 
   # write diagnostics in the observability form, naming the unit's file #
-  # the lines of a unit's tokens moved by delta: a unit whose text begins with a header line the user did not write
-    (the interactive engine's module wrapper) reports its positions as the user sees them, in every engine #
+  COMMENT the lines of a unit's tokens moved by delta: a unit whose text begins with a header line the user did not write
+    (the interactive engine's module wrapper) reports its positions as the user sees them, in every engine COMMENT
   PUB PROC shift_unit_lines = (REF Program p, INT unit, INT delta) VOID:
     IF unit >= 1 AND unit <= UPB units OF p THEN
       Unit un = (units OF p)[unit];

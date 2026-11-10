@@ -10,9 +10,9 @@ ACCESS LEXER, SKELETON
 DEF
 
   PUB MODE Node = STRUCT (INT kind, INT tok, INT sym, INT first, INT next, INT aux);
-  # Children of identity, variable and operation declarations are: the unit (or omitted),
+  COMMENT Children of identity, variable and operation declarations are: the unit (or omitted),
     then the declarer or plan (or omitted).  Declarations of one group share their declarer
-    node, which is why it comes last (a shared node must have no sibling). #
+    node, which is why it comes last (a shared node must have no sibling). COMMENT
   PUB MODE ParseResult = STRUCT (FLEX [1 : 0] Node nodes, INT root, FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   # ---- node kinds ---- #
@@ -624,8 +624,8 @@ DEF
       END;
 
     # ---- units ---- #
-    # the units of a format text belong to a dynamic replicator (1), a width specification (2) or a format
-      pattern (3): the letter before them tells; the format node's sym is the canonical text the lexer made #
+    COMMENT the units of a format text belong to a dynamic replicator (1), a width specification (2) or a format
+      pattern (3): the letter before them tells; the format node's sym is the canonical text the lexer made COMMENT
     PROC fmt_unit_kind = (INT item) INT:
       IF item = 0 THEN 0
       ELSE INT s = sym OF nodes[item];

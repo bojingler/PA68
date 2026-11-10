@@ -89,9 +89,9 @@ DEF
       END;
 
     # ---- bracket matching and ranges ---- #
-    # A stack of open brackets: token index and the range they opened.  Part keywords
+    COMMENT A stack of open brackets: token index and the range they opened.  Part keywords
       (THEN, ELSE, ELIF, IN, OUSE, OUT, |, |:, DO inside a loop) start a new range that
-      replaces the current part's range within the same bracket. #
+      replaces the current part's range within the same bracket. COMMENT
     [1 : 1024] INT stack_tok, stack_range, stack_inner; INT sp := 0;   # inner: the range the bracket itself opened #
     INT top = new_range (0, 0);          # range 1: the top level #
     INT current := top;
@@ -153,8 +153,8 @@ DEF
     OD;
 
     # ---- declared indicants: MODE, OP and PRIO declarations ---- #
-    # After the keyword: indicant = ...  { , indicant = ... } ; the right hand side is
-      skipped to the next comma or semicolon at the same bracket depth. #
+    COMMENT After the keyword: indicant = ...  { , indicant = ... } ; the right hand side is
+      skipped to the next comma or semicolon at the same bracket depth. COMMENT
     PROC skip_definition = (INT from) INT:   # yields the index of the terminating , or ; or closer #
       BEGIN INT j := from; INT depth := 0; BOOL stop := FALSE;
             WHILE NOT stop AND j <= ntok DO
@@ -210,8 +210,8 @@ DEF
   END;
 
   # ---- lookups used by the parser ---- #
-  # The role of a bold tag at a token position: searched from the innermost range outwards,
-    nearest declaration first; the standard environment last. #
+  COMMENT The role of a bold tag at a token position: searched from the innermost range outwards,
+    nearest declaration first; the standard environment last. COMMENT
   PUB PROC indicant_role = (SkeletonResult s, INT sym, INT at) INT:
     BEGIN INT found := 0;
           INT r := (range_of OF s)[at];
@@ -231,8 +231,8 @@ DEF
           found
     END;
 
-  # The priority of a dyadic operator spelled sym at a token position: declared PRIO,
-    else the standard priority, else 0. #
+  COMMENT The priority of a dyadic operator spelled sym at a token position: declared PRIO,
+    else the standard priority, else 0. COMMENT
   PUB PROC operator_priority = (SkeletonResult s, [] STRING symbols, INT sym, INT at) INT:
     BEGIN INT found := 0;
           INT r := (range_of OF s)[at];

@@ -48,8 +48,8 @@ DEF
       diags[nd +:= 1] := (diagnostics OF r)[q]
     OD;
 
-    # ga68 reads bold words as capitals only: Node, LexResult and the Markdown **begin** are folded,
-      underscores and stars become trailing blanks (D24, D25) #
+    COMMENT ga68 reads bold words as capitals only: Node, LexResult and the Markdown **begin** are folded,
+      underscores and stars become trailing blanks (D24, D25) COMMENT
     PROC bold_kind = (INT kind) BOOL: kind = tk_bold_tag OR (kind >= tk_begin AND kind < tk_count);
     PROC needs_folding = (INT s, INT e) BOOL:
       BEGIN BOOL yes := FALSE;
@@ -100,8 +100,8 @@ DEF
             put_between (cursor, to_char)
       END;
 
-    # DPAR FOR id [FROM u1] [BY u2] TO u3 DO body OD, directly under a declarer [] M id = or :=
-      Yields the index of the closing OD, or k when the construct could not be expanded. #
+    COMMENT DPAR FOR id [FROM u1] [BY u2] TO u3 DO body OD, directly under a declarer [] M id = or :=
+      Yields the index of the closing OD, or k when the construct could not be expanded. COMMENT
     PROC expand_dpar_for = (INT k) INT:
       BEGIN BOOL ok := TRUE; INT result := k;
             # the declaration: ... [ ] M id = DPAR FOR ... #

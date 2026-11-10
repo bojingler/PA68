@@ -335,8 +335,8 @@ DEF
           FOR it TO 4 DO x := fx_shift (fx_add (x, fx_div (a, x)), -1) OD;
           x
     END;
-  # the correctly rounded value of a format: prec significant bits, emin the smallest normal exponent (the value in [2^emin, 2^(emin + 1))),
-    emax the largest; status 1 for overflow, 4 when the value rounds to zero #
+  COMMENT the correctly rounded value of a format: prec significant bits, emin the smallest normal exponent (the value in [2^emin, 2^(emin + 1))),
+    emax the largest; status 1 for overflow, 4 when the value rounds to zero COMMENT
   PROC round_fx = (Fx v, INT prec, INT emin, INT emax, REF INT status) TREAL:
     IF fx_is_zero (v) THEN status := 4; (neg OF v | -zero | zero)   # a zero with the value's sign #
     ELSE INT nb = big_bits (mant OF v); INT lead = exp OF v + nb - 1;   # 2^lead <= |v| < 2^(lead + 1) #
@@ -433,8 +433,8 @@ DEF
   PUB PROC asin_fx = (Fx x) Fx: atan_fx (fx_div (x, fx_sqrt (fx_sub (fx_of_int (1), fx_mul (x, x)))));   # |x| < 1 #
   PUB PROC acos_fx = (Fx x) Fx: fx_shift (atan_fx (fx_sqrt (fx_div (fx_sub (fx_of_int (1), x), fx_add (fx_of_int (1), x)))), 1);   # |x| < 1 #
 
-  # ---- the public functions: the status is 0 for a finite result, 1 overflow (the value is the sign of the infinity), 2 invalid, 3 division by
-         zero (the sign of the infinity), 4 the result rounds to zero (the value is the signed zero) ---- #
+  COMMENT ---- the public functions: the status is 0 for a finite result, 1 overflow (the value is the sign of the infinity), 2 invalid, 3 division by
+         zero (the sign of the infinity), 4 the result rounds to zero (the value is the signed zero) ---- COMMENT
   PUB INT realmath_prec_64 = 53, realmath_emin_64 = -1022, realmath_emax_64 = 1023, realmath_prec_32 = 24, realmath_emin_32 = -126, realmath_emax_32 = 127;
   BOOL slow_always := FALSE;   # tests: every result through the slow path #
   PUB PROC realmath_force_slow = (BOOL on) VOID: slow_always := on;
@@ -442,8 +442,8 @@ DEF
   PROC emax_of = (INT prec) INT: (prec = 53 | realmath_emax_64 | realmath_emax_32);
   PROC emin_of = (INT prec) INT: (prec = 53 | realmath_emin_64 | realmath_emin_32);
   PROC rounded = (Fx v, INT prec, REF INT status) TREAL: round_fx (v, prec, emin_of (prec), emax_of (prec), status);
-  # a result known to be the argument x itself to within far less than a binary64 ulp (sin x, tan x, arcsin x, arctan x for tiny x): x in
-    binary64; for binary32 the general path runs, since x may lie on a binary32 rounding boundary #
+  COMMENT a result known to be the argument x itself to within far less than a binary64 ulp (sin x, tan x, arcsin x, arctan x for tiny x): x in
+    binary64; for binary32 the general path runs, since x may lie on a binary32 rounding boundary COMMENT
   PROC tiny_argument = (TREAL x, INT prec) BOOL: prec = 53 AND ABS x < two_pow (-26);
   # a constant result: its double-double decides, else its fixed-point value #
   PROC constant = (Dd c, Fx cf, INT prec, REF INT status) TREAL: BEGIN TREAL r; (decided (c, prec, r) | r | rounded (cf, prec, status)) END;
@@ -564,8 +564,8 @@ DEF
            (y < zero | -w | w)
          ELIF is_inf (x) THEN (x < zero | TREAL v = constant (pi_dd, pi_fx, prec, status); (y < zero | -v | v) | (y < zero | -zero | zero))
          ELSE TREAL r; BOOL done;
-              # atan (y / x) with the ratio kept at most 1 in magnitude, the operands scaled by one power of two into the
-                range of the exact products (the ratio is unchanged) #
+              COMMENT atan (y / x) with the ratio kept at most 1 in magnitude, the operands scaled by one power of two into the
+                range of the exact products (the ratio is unchanged) COMMENT
               INT e; frexp ((ABS x > ABS y | ABS x | ABS y), e); TREAL ax = ldexp (ABS x, -e), ay = ldexp (ABS y, -e);
               Dd v := IF ay <= ax THEN atan_of_dd (dd_div (dd_of (ay), dd_of (ax)))
                       ELSE dd_sub (pio2, atan_of_dd (dd_div (dd_of (ax), dd_of (ay)))) FI;

@@ -11,8 +11,8 @@ DEF
 
   PUB CHAR newline_char = REPR 10, tab_char = REPR 9, null_char = REPR 0;
 
-  # Read a whole text file.  Yields the text (decoded to CHAR code points by the
-    prelude) or an IOERROR. #
+  COMMENT Read a whole text file.  Yields the text (decoded to CHAR code points by the
+    prelude) or an IOERROR. COMMENT
   PUB PROC read_text_file = (STRING path) TEXTRESULT:
     BEGIN INT fd = fopen (path, file_o_rdonly);
           IF fd < 0 THEN IOERROR (errno, "cannot open " + path + ": " + strerror (errno))
