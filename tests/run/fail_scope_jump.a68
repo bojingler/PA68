@@ -1,0 +1,14 @@
+COMMENT A jump where a routine is required yields a routine whose environ is that of the label's series
+  (RR 5.4.4.2 Case B): it may not leave that clause. Called afterwards it would jump into a clause that has
+  ended. COMMENT
+BEGIN
+  INT passes := 0;
+  PROC make = (INT m) PROC VOID:
+    BEGIN INT local := m; PROC VOID again_later = GOTO again;
+          (m > 0 | again_later | VOID: SKIP) EXIT
+          again: passes +:= local; VOID: SKIP
+    END;
+  PROC VOID later = make (1);
+  IF passes < 3 THEN later FI;
+  print ((whole (passes, 0), new_line))
+END

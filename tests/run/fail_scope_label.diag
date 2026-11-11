@@ -1,0 +1,2 @@
+fail_scope_label.a68:7:15: warning W-scope: a value of scope = clause@7:9 is assigned to a name of scope = clause@5:3 (RR 5.2.1.2.b)
+fail_scope_label.a68:7:15: error F-scope: a value is assigned to a name of an older scope in task main

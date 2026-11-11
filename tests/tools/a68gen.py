@@ -549,9 +549,11 @@ class Gen:
                 else: self.emit("show (whole (UPB %s, 0) + \":\" + whole ((UPB %s > 0 | %s[UPB %s] | -1), 0));" % (f.name, f.name, f.name, f.name))
                 return
         if k == 16:
-            pvs = self.visible(lambda dd: dd.mode == "PROC" and dd.var)
-            fs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == [INT] and dd.extra[1] == INT and not dd.var)
-            if pvs and fs: self.emit("%s := %s;" % (self.pick(pvs).name, self.pick(fs).name)); return
+            # the routine may not be newer than the name (RR 5.2.1.2.b): one declared no deeper than the variable
+            pairs = [(pv, f) for i, scope in enumerate(self.scopes) for pv in scope if pv.mode == "PROC" and pv.var
+                     for inner in self.scopes[: i + 1] for f in inner
+                     if f.extra is not None and f.extra[0] == [INT] and f.extra[1] == INT and not f.var]
+            if pairs: pv, f = self.pick(pairs); self.emit("%s := %s;" % (pv.name, f.name)); return
         if k == 17:
             vs = self.visible(lambda dd: dd.mode == STRING and dd.var)
             if vs: self.emit("%s +:= %s;" % (self.pick(vs).name, self.char_expr(1))); return

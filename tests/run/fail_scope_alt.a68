@@ -1,0 +1,8 @@
+COMMENT A routine text that applies the identifier of a conformity alternative has the scope of the
+  alternative (RR 3.4.2.b Case C): a name outside the clause may not hold it. COMMENT
+BEGIN
+  PROC INT kept := INT: 0;
+  UNION (INT, BOOL) either = 7;
+  CASE either IN (INT k): kept := INT: k + 1 OUT SKIP ESAC;
+  print ((whole (kept, 0), new_line))
+END

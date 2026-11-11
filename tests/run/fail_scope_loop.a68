@@ -1,0 +1,7 @@
+COMMENT A routine text that applies the control of a loop has the scope of the environ the loop establishes
+  for its control (RR 3.5.2 Step 1): a name outside the loop may not hold it. COMMENT
+BEGIN
+  PROC (INT) INT kept := (INT a) INT: a;
+  FOR i TO 3 DO (i = 2 | kept := (INT a) INT: a + i) OD;
+  print ((whole (kept (100), 0), new_line))
+END

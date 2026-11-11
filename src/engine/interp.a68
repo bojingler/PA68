@@ -363,7 +363,8 @@ DEF
       END;
     PROC op_closure = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              INT sc = (c < 0 | 0 |: c = 0 | env OF frame_up (act, b) | closure_scope (act, b, c));
+              # its scope: primal, the age the lowering names (its necessary environ), the current environ, or the frame #
+              INT sc = (c < 0 | 0 |: b /= 0 | SHORTEN int_of (reg (act, b)) |: c = 1 | current_env (act) | env OF frame OF act);
               set_reg (act, pc, HEAP Closure := (a, frame OF act, sc))
       END;
     PROC op_call = (REF Task task, REF Act act, INT pc) VOID:
@@ -436,7 +437,12 @@ DEF
       END;
     PROC op_check_yield = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            IF scope_of (reg (act, a)) > current_env (act) THEN fail (task, "scope", node OF in, "a yield is newer than the environ it leaves") FI
+            INT environ = (b /= 0 | SHORTEN int_of (reg (act, b)) | current_env (act));
+            IF scope_of (reg (act, a)) > environ THEN fail (task, "scope", node OF in, "a yield is newer than the environ it leaves") FI
+      END;
+    PROC op_env = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            set_reg (act, pc, LENG (a = 0 | current_env (act) | new_env))
       END;
     PROC op_spawn = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -576,7 +582,7 @@ DEF
     exec_op[io_loop_more] := op_loop_more;
     exec_op[io_straighten] := op_straighten;
     exec_op[io_splice] := op_splice;
-    exec_op[io_task_index] := op_task_index;
+    exec_op[io_task_index] := op_task_index; exec_op[io_env] := op_env;
     exec_op[io_elem_put] := op_elem_put;
     exec_op[io_conforms] := op_conforms;
     exec_op[io_unwrap] := op_unwrap;
@@ -648,11 +654,6 @@ DEF
       BEGIN pc OF act := label_pc[label]; IF nenvs OF act > label_depth[label] THEN nenvs OF act := label_depth[label] FI END;
     PROC arguments = (REF Act act, INT f, INT n) REF [] Value:
       BEGIN REF [] Value args = HEAP [1 : n] Value; FOR i TO n DO args[i] := reg (act, extra[f + i - 1]) OD; args END;
-    PROC closure_scope = (REF Act act, INT up, INT depth) INT:
-      BEGIN # the environ at enter depth 'depth' of the activation 'up' frames above: found on the task's stack #
-            REF Frame f = frame_up (act, up);
-            (f ISNT REF Frame (NIL) | env OF f | 0)
-      END;
     PROC char_of_text = (STRING s) CHAR: (UPB s >= LWB s | s[LWB s] | REPR 0);
     PROC skip_value = (INT m) Value:
       BEGIN INT k = kind (m);

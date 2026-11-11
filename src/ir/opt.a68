@@ -13,7 +13,7 @@ DEF
   COMMENT the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it
     (labels restore the depth, which is recomputed) COMMENT
   PURE PROC observes_environ = (INT op) BOOL:
-    op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par;
+    op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_env;
   # holes that neither fail nor change anything: comparisons and boolean connectives of every mode #
   PURE PROC pure_hole = (STRING name) BOOL:
     BEGIN INT sp := LWB name - 1;
@@ -151,7 +151,8 @@ DEF
                   INT nret := 0;
                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE ok DO
                     INT op = op OF old[i];
-                    IF op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_jump OR op = io_stop THEN ok := FALSE FI;
+                    IF op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_jump OR op = io_stop
+                       OR op = io_env THEN ok := FALSE FI;
                     IF op = io_ret THEN nret +:= 1 FI
                   OD;
                   ok AND nret >= 1

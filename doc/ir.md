@@ -51,7 +51,8 @@ is bracketed by `enter` and `leave`; frames start an environ too. `loc` tags the
 with the current environ; `heap` names are primal. The dynamic checks compare environ ages:
 `check scope value name` (RR 5.2.1.2.b, inserted where the scope analysis could not prove
 the condition) and `check yield value` (the value may not be newer than the current
-environ: clause yields, RR 3.2.2.a, and yields of calls, RR 5.4.3.2). A label records the
+environ: clause yields, RR 3.2.2.a and 3.4.2.a, and yields of calls, RR 5.4.3.2; inside an environ that has no bracket
+the check names that environ's age as its second operand). A label records the
 environ depth at its position so that a jump restores it.
 
 ## Operations
@@ -69,7 +70,7 @@ environ depth at its position so that a jump restores it.
 | `assign` | the name | `a` name, `b` value (RR 5.2.1.2.b with flexibility and bounds checks) |
 | `identity` | BOOL | `a`, `b` names, `c` 1 is / 2 is not |
 | `display` | a row or structure | `a` extra first, `b` count |
-| `closure` | a routine value | `a` routine (static link = the current frame) |
+| `closure` | a routine value | `a` routine (static link = the current frame); its scope: `c` < 0 primal, else the age `b` when not 0 (the routine's necessary environ, RR 7.2.2.c), else the current environ (`c` = 1) or the frame (`c` = 0) |
 | `call` | the yield | `a` routine value, `b` extra first (arguments), `c` count |
 | `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, `NEST C "…"`), `b`, `c` arguments |
 | `ret` | — | `a` value (0 for void) |
@@ -92,6 +93,7 @@ environ depth at its position so that a jump restores it.
 | `loop step` | INT | `a` control + `b` by |
 | `conforms` | BOOL | `a` united value, mode: the alternative's mode (a constituent, or a union of constituents) |
 | `unwrap` | the constituent | `a` united value, mode: the alternative's mode |
+| `env` | INT, the age of an environ | `a` 0: the current environ's; 1: a fresh age, for an environ that has no bracket (that of a loop's control, RR 3.5.2 Step 1; a conformity alternative; a clause that only has labels). The lowering keeps the age in a slot when a routine text has the environ as its necessary environ and a newer local environ lies between, or the environ has no bracket |
 
 Standard-prelude routines whose body is a hole are called through `hole` directly when
 the callee is statically known; their routine values (`closure`) exist for first-class use.

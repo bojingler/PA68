@@ -1,0 +1,10 @@
+COMMENT A routine text that jumps to a label has the scope of the clause that holds the label, also when
+  the clause declares nothing else (RR 3.2.2.b Case A): once the clause has ended there is nothing to jump
+  to, and a name outside may not hold the routine. COMMENT
+BEGIN
+  PROC VOID later := VOID: SKIP;
+  INT passes := 0;
+  BEGIN later := VOID: GOTO again; again: passes +:= 1 END;
+  IF passes < 3 THEN later FI;
+  print ((whole (passes, 0), new_line))
+END

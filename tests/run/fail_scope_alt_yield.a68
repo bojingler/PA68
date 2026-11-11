@@ -1,0 +1,8 @@
+COMMENT The unit of a conformity alternative is elaborated in an environ of its own, established with the
+  identifier of the specification (RR 3.4.2.b Case C): a routine that needs the identifier may not be the
+  yield of the clause (3.4.2.a), whichever alternative it stands in. COMMENT
+BEGIN
+  UNION (INT, BOOL) either = 5;
+  PROC INT made = CASE either IN (BOOL b): INT: 0, (INT k): INT: k + 1 ESAC;
+  print ((whole (made, 0), new_line))
+END

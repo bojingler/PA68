@@ -14,6 +14,7 @@ DEF
     [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     [] BOOL env_local_flag = env_local OF sc; [] INT checks = checks OF sc;
+    [] INT scope_kind_of = scope_kind OF sc, scope_env_of = scope_env OF sc, env_of_node = env_of_node OF sc, env_parent = env_parent OF sc;
     [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
@@ -66,6 +67,39 @@ DEF
     INT cur := 0;          # routine index #
     INT nslots := 0;       # slots allocated so far #
     INT env_depth := 0;    # enter/leave nesting #
+    COMMENT ---- the ages of environs (X30). The scope of a routine is that of its necessary environ (RR 7.2.2.c), which the
+      static pass found: at run time an age. A local environ (one with a bracket) is the current environ where no newer
+      local one lies between it and the routine text; otherwise its age is kept in a slot when it is entered. An environ
+      without a bracket (that of a loop's control, a conformity alternative, a clause of labels) gets a fresh age in a slot
+      and changes nothing else: local generators inside it keep the scope and the storage of the local environ. COMMENT
+    [1 : nn] BOOL wants_age; [1 : nn] INT age_slot, routine_of_env;
+    FOR q TO nn DO wants_age[q] := FALSE; age_slot[q] := routine_of_env[q] := 0 OD;
+    # what has the scope of an environ: a routine text, the body of a future, a jump that yields a routine (the routines
+      of a format text stay primal: the file table keeps formats, `rt/prelude/formats.a68`) #
+    PROC scoped_by_environ = (INT q) BOOL:
+      BEGIN INT k = kind OF nodes[q];
+            IF scope_kind_of[q] /= sc_exact THEN FALSE
+            ELIF k = nk_routine_text OR k = nk_async OR k = nk_jump THEN TRUE
+            ELIF k = nk_identifier THEN (binding[q] /= 0 | kind OF decls[binding[q]] = dk_label | FALSE)
+            ELSE FALSE
+            FI
+      END;
+    FOR q TO nn DO
+      IF scoped_by_environ (q) THEN
+        INT e = scope_env_of[q];
+        IF e > 0 THEN
+          # a newer local environ of the same routine between the text and e #
+          INT x := env_of_node[q]; BOOL between := FALSE, same_routine := TRUE;
+          WHILE x /= 0 AND x /= e AND same_routine DO
+            INT k = kind OF nodes[x];
+            IF k = nk_routine_text OR k = nk_async THEN same_routine := FALSE ELIF env_local_flag[x] THEN between := TRUE FI;
+            x := env_parent[x]
+          OD;
+          IF same_routine AND (between OR NOT env_local_flag[e]) THEN wants_age[e] := TRUE FI
+        FI
+      FI
+    OD;
+    INT cur_env_slot := 0;   # the slot with the age of the environ without a bracket the code is in, 0 inside a newer local one #
     INT cur_body := 0;     # the innermost deterministic body node enclosing the code being lowered, 0 outside #
     PROC new_slot = INT: (nslots +:= 1);
     PROC declare_slot = (INT d) INT:
@@ -139,8 +173,20 @@ DEF
             OD;
             val
       END;
+    # the age of an environ into its slot: that of the current environ, or a fresh one for an environ without a bracket #
+    PROC keep_age = (INT e, BOOL fresh) VOID:
+      BEGIN IF age_slot[e] = 0 OR routine_of_env[e] /= cur THEN age_slot[e] := new_slot FI;
+            routine_of_env[e] := cur;
+            INT age = emit (io_env, int_mode, (fresh | 1 | 0), 0, 0, e);
+            VOID (emit (io_st, 0, 0, age_slot[e], age, e))
+      END;
+    # a yield may not be newer than the environ of this point: the current one, or the one without a bracket the code is in #
+    PROC yield_check = (INT n, INT v) VOID:
+      BEGIN INT age = (cur_env_slot /= 0 | emit (io_ld, int_mode, 0, cur_env_slot, 0, n) | 0);
+            VOID (emit (io_check_yield, 0, v, age, 0, n))
+      END;
     PROC check_yield = (INT n, INT v) VOID:
-      IF (checks[n] OVER chk_yield) MOD 2 = 1 AND v /= 0 THEN VOID (emit (io_check_yield, 0, v, 0, 0, n)) FI;
+      IF (checks[n] OVER chk_yield) MOD 2 = 1 AND v /= 0 THEN yield_check (n, v) FI;
 
     # ---- bounds of an actual declarer, elaborated once per declarer node ---- #
     [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;   # mode declarations whose bounds are being collected #
@@ -233,7 +279,17 @@ DEF
       BEGIN Node nd = nodes[n]; INT declarer = first OF nd; INT f := 0, cnt := 0; bounds_of (declarer, f, cnt);
             emit ((aux OF nd = gen_heap | io_heap | io_loc), apriori[n], f, cnt, 0, n)
       END;
-    PROC lower_routine_text = (INT n) INT: emit (io_closure, apriori[n], routine_text (n), 0, 0, n);
+    COMMENT the scope of a routine text is that of its necessary environ (RR 7.2.2.c). In the creating routine:
+      the age kept for it, or the current environ; the routine's own environ is the frame's; an environ of an outer
+      routine is taken as the frame's too, which is newer (stricter than the Report, never less) COMMENT
+    PROC lower_routine_text = (INT n) INT:
+      BEGIN INT r = routine_text (n); INT age := 0, how := 0;
+            INT e = (scope_kind_of[n] = sc_exact | scope_env_of[n] | 0);
+            IF (e > 0 | e /= node OF routines[cur] AND routine_of_env[e] = cur | FALSE) THEN
+              IF age_slot[e] /= 0 THEN age := emit (io_ld, int_mode, 0, age_slot[e], 0, n) ELIF env_local_flag[e] THEN how := 1 FI
+            FI;
+            emit (io_closure, apriori[n], r, age, how, n)
+      END;
     PROC lower_selection = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT sec = first OF nd; INT v = unit (sec); INT sm = mode_of_unit[sec];
             INT st := (kind (sm) = mk_ref | referent (sm) | sm);
@@ -271,11 +327,21 @@ DEF
       END;
     PROC lower_assert = (INT n) INT: BEGIN INT v = unit (first OF nodes[n]); VOID (emit (io_assert, 0, v, 0, 0, n)); 0 END;
 
+    COMMENT the scope operands of a routine value made here whose necessary environ is e (0: none known) and whose
+      static link is this frame: the age kept for e, the current environ, or (how = 0) this frame, which is never
+      older than e COMMENT
+    PROC scope_here = (INT e, INT n, REF INT age, REF INT how) VOID:
+      BEGIN age := how := 0;
+            IF (e > 0 | e /= node OF routines[cur] AND routine_of_env[e] = cur | FALSE) THEN
+              IF age_slot[e] /= 0 THEN age := emit (io_ld, int_mode, 0, age_slot[e], 0, n) ELIF env_local_flag[e] THEN how := 1 FI
+            FI
+      END;
     PROC jump_unit = (INT n, INT d) INT:
       IF kind (mode_of_unit[n]) = mk_proc THEN
-        # the routine whose unit is the jump #
+        # the routine whose unit is the jump; its environ is that of the label's series (RR 5.4.4.2 Case B) #
         INT r = (routine_of_node[n] /= 0 | routine_of_node[n] | define_routine (rk_routine, 0, n, own_routine_mode (n)));
-        emit (io_closure, own_routine_mode (n), r, 0, 0, n)
+        INT age := 0, how := 0; scope_here ((scope_kind_of[n] = sc_exact | scope_env_of[n] | 0), n, age, how);
+        emit (io_closure, own_routine_mode (n), r, age, how, n)
       ELSE jump_to (n, d); 0
       FI;
     PROC jump_to = (INT n, INT d) VOID:
@@ -413,7 +479,13 @@ DEF
             INT nyields := 0; BOOL completers := FALSE; INT e := first OF nd;
             WHILE e /= 0 DO IF is_yield (e) THEN nyields +:= 1 FI; IF kind OF nodes[e] = nk_completer THEN completers := TRUE FI; e := next OF nodes[e] OD;
             BOOL multi = nyields > 1 OR completers; INT tmp = (multi AND yields_value | new_slot | 0); INT lend = (multi | new_label | 0);
-            IF local THEN VOID (emit (io_enter, 0, (slot_range_first[n] > 0 | slot_range_first[n] | 0), slot_range_count[n], 0, n)); env_depth +:= 1 FI;
+            INT outer_env_slot = cur_env_slot;
+            IF local THEN
+              VOID (emit (io_enter, 0, (slot_range_first[n] > 0 | slot_range_first[n] | 0), slot_range_count[n], 0, n)); env_depth +:= 1;
+              cur_env_slot := 0; routine_of_env[n] := cur;
+              IF wants_age[n] THEN keep_age (n, FALSE) FI
+            ELIF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n]
+            FI;
             INT result := 0; e := first OF nd;
             WHILE e /= 0 DO
               INT k = kind OF nodes[e];
@@ -432,7 +504,8 @@ DEF
             OD;
             IF multi THEN VOID (emit (io_label, 0, lend, env_depth, 0, n)); IF tmp /= 0 THEN result := emit (io_ld, m, 0, tmp, 0, n) FI FI;
             IF local AND close THEN env_depth -:= 1; VOID (emit (io_leave, 0, 0, 0, 0, n)) FI;
-            IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN VOID (emit (io_check_yield, 0, result, 0, 0, n)) FI;
+            IF close THEN cur_env_slot := outer_env_slot FI;   # (an environ left open is closed by the loop or the choice clause) #
+            IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN yield_check (n, result) FI;
             result
       END;
 
@@ -474,6 +547,7 @@ DEF
             INT enquiry = first OF nd;
             # the environ of the enquiry encloses the parts (RR 3.4.2.a): it is left where the choice clause ends #
             BOOL enquiry_open = (kind OF nodes[enquiry] = nk_serial | env_local_flag[enquiry] | FALSE);
+            INT outer_env_slot = cur_env_slot;
             INT ev = (enquiry_open | coerce (enquiry, serial_clause (enquiry, FALSE)) | unit (enquiry));
             INT em = mode_of_unit[enquiry]; INT ek = kind (em);
             INT tmp = (yields_value | new_slot | 0); INT lend = new_label;
@@ -511,7 +585,13 @@ DEF
                   INT cv = emit (io_conforms, am, ev, 0, 0, alt); VOID (emit (io_brfalse, 0, cv, lnext, 0, alt));
                   INT d = decl_of_node[alt];
                   IF d > 0 THEN INT uv = emit (io_unwrap, am, ev, 0, 0, alt); VOID (emit (io_st, 0, 0, declare_slot (d), uv, alt)) FI;
-                  part_value (u); VOID (emit (io_br, 0, lend, 0, 0, alt));
+                  # the alternative's environ has no bracket (RR 3.4.2.b Case C): a routine text that needs its identifier takes its age #
+                  INT alt_env_slot = cur_env_slot;
+                  routine_of_env[alt] := cur; IF wants_age[alt] THEN keep_age (alt, TRUE); cur_env_slot := age_slot[alt] FI;
+                  INT yv = unit (u); cur_env_slot := alt_env_slot;
+                  IF (checks[alt] OVER chk_alt) MOD 2 = 1 AND yv /= 0 THEN yield_check (alt, yv) FI;
+                  IF tmp /= 0 AND yv /= 0 THEN VOID (emit (io_st, 0, 0, tmp, yv, u)) FI;
+                  VOID (emit (io_br, 0, lend, 0, 0, alt));
                   VOID (emit (io_label, 0, lnext, env_depth, 0, alt))
                 ELSE part_value (alt); VOID (emit (io_br, 0, lend, 0, 0, alt))
                 FI;
@@ -521,8 +601,9 @@ DEF
             FI;
             VOID (emit (io_label, 0, lend, env_depth, 0, n));
             IF enquiry_open THEN env_depth -:= 1; VOID (emit (io_leave, 0, 0, 0, 0, enquiry)) FI;
+            cur_env_slot := outer_env_slot;
             INT result = (tmp /= 0 | emit (io_ld, m, 0, tmp, 0, n) | 0);
-            IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN VOID (emit (io_check_yield, 0, result, 0, 0, n)) FI;
+            IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN yield_check (n, result) FI;
             result
       END;
 
@@ -578,6 +659,11 @@ DEF
               VOID (emit (io_st, 0, 0, bslot, (bv /= 0 | bv | emit (io_const, int_mode, 0, 0, 1, n)), n));
               IF tv /= 0 THEN VOID (emit (io_st, 0, 0, tslot, tv, n)) FI;
               INT ltop = new_label; INT lend = new_label;
+              # the environ of the control is established once for the loop, nonlocally (RR 3.5.2 Step 1): it has no bracket,
+                and a routine text that applies the control takes its age; the WHILE part and the DO part establish theirs
+                in every iteration (Steps 3 and 4) #
+              INT outer_env_slot = cur_env_slot;
+              routine_of_env[n] := cur; IF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n] FI;
               VOID (emit (io_label, 0, ltop, env_depth, 0, n));
               IF tv /= 0 THEN
                 INT iv = emit (io_ld, int_mode, 0, islot, 0, n); INT bvv = emit (io_ld, int_mode, 0, bslot, 0, n); INT tvv = emit (io_ld, int_mode, 0, tslot, 0, n);
@@ -591,7 +677,8 @@ DEF
               INT tv2 = (tv /= 0 | emit (io_ld, int_mode, 0, tslot, 0, n) | 0);
               INT more = emit (io_loop_more, bool_mode, iv2, bv2, tv2, n); VOID (emit (io_brfalse, 0, more, lend, 0, n));
               VOID (emit (io_st, 0, 0, islot, emit (io_loop_step, int_mode, iv2, bv2, 0, n), n));
-              VOID (emit (io_br, 0, ltop, 0, 0, n)); VOID (emit (io_label, 0, lend, env_depth, 0, n)); 0
+              VOID (emit (io_br, 0, ltop, 0, 0, n)); VOID (emit (io_label, 0, lend, env_depth, 0, n));
+              cur_env_slot := outer_env_slot; 0
             FI
       END;
 
@@ -688,8 +775,8 @@ DEF
     # lowering one queued routine #
     PROC lower_routine = (INT r) VOID:
       BEGIN Routine rt = routines[r]; INT n = node OF rt; INT k = kind OF rt;
-            INT saved_cur = cur, saved_slots = nslots, saved_env = env_depth, saved_body = cur_body;
-            cur := r; nslots := env_depth := 0;
+            INT saved_cur = cur, saved_slots = nslots, saved_env = env_depth, saved_body = cur_body, saved_env_slot = cur_env_slot;
+            cur := r; nslots := env_depth := cur_env_slot := 0;
             INT first = ni + 1; INT np := 0;
             IF k = rk_routine AND (kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier) THEN
               # a routine made from a jump: it performs the jump out of its own frame #
@@ -723,7 +810,9 @@ DEF
                 INT one = emit (io_const, int_mode, 0, 0, 1, n);
                 INT more = emit (io_loop_test, bool_mode, at, one, hi, n); VOID (emit (io_brfalse, 0, more, lend, 0, n));
                 VOID (emit (io_task_index, 0, at, 0, 0, n));
-                INT v = unit (n);
+                INT chunk_loop = loop_of_body (n);   # every iteration of a DPAR FOR is a body of its own: the control's environ is new each time #
+                IF chunk_loop > 0 THEN routine_of_env[chunk_loop] := cur; IF wants_age[chunk_loop] THEN keep_age (chunk_loop, TRUE); cur_env_slot := age_slot[chunk_loop] FI FI;
+                INT v = unit (n); cur_env_slot := 0;
                 IF v /= 0 THEN
                   INT res = emit (io_ld, int_mode, 0, res_slot, 0, n); INT at_put = emit (io_ld, int_mode, 0, lo_slot, 0, n);
                   VOID (emit (io_elem_put, mode_of_unit[n], res, at_put, v, n))
@@ -743,7 +832,7 @@ DEF
               prepare_slots_body (n); INT v = unit (n); VOID (emit (io_ret, 0, 0, 0, 0, n))
             FI;
             first OF routines[r] := first; count OF routines[r] := ni - first + 1; nslots OF routines[r] := nslots;
-            cur := saved_cur; nslots := saved_slots; env_depth := saved_env; cur_body := saved_body
+            cur := saved_cur; nslots := saved_slots; env_depth := saved_env; cur_body := saved_body; cur_env_slot := saved_env_slot
       END;
     # the body node itself is a clause of the routine, whatever its kind #
     PROC prepare_slots_body = (INT n) VOID:

@@ -45,7 +45,7 @@ routine 1724 program at 4:1: 0 parameters, 37 slots, parent 1
   25827: st [0:5] %25826
   25828: const INT 5
   25829: assign REF INT %25826 %25828
-  25830: closure PROC VOID routine 1725
+  25830: closure PROC VOID routine 1725 scope current
   25831: deproc VOID %25830
   25832: void %25831
   25833: deproc VOID %25830

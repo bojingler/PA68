@@ -44,7 +44,7 @@ DEF
           io_assign = 17,      # mode (of the name); a: name, b: value #
           io_identity = 18,    # BOOL; a, b: names; c: 1 is, 2 is not #
           io_display = 19,     # mode; a: extra first, b: count #
-          io_closure = 20,     # mode; a: routine #
+          io_closure = 20,     # mode; a: routine; its scope: c < 0 primal, b: an age (io_env) when not 0, else c = 1 the current environ, c = 0 the frame #
           io_call = 21,        # mode; a: routine value, b: extra first, c: count #
           io_hole = 22,        # mode; a: symbol of the hole name, b: extra first, c: count #
           io_ret = 23,         # a: value (0 for void) #
@@ -79,7 +79,8 @@ DEF
           io_splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
           io_task_index = 54,  # a: INT value: the iteration a DPAR FOR chunk is at (the logical path and the failure selection read it) #
           io_elem_put = 55,    # mode (the element's); a: the storage of the result's elements (an address as INT), b: index from 1, c: value; no check #
-          io_count = 56;
+          io_env = 56,         # mode INT; the age of an environ: a = 0 that of the current one, a = 1 a fresh one (for an environ without a bracket: a loop's control, a conformity alternative) #
+          io_count = 57;
   # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
   PROC make_op_names = [] STRING:
     BEGIN [0 : io_count] STRING op_name;
@@ -97,6 +98,7 @@ DEF
         op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
         op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
         op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
+        op_name[io_env] := "env";
           op_name
     END;
   PUB [] STRING op_name = make_op_names;
@@ -114,21 +116,22 @@ DEF
   COMMENT ---- the operand shape of every operation: which fields and extra entries name values (the optimiser remaps and the
     emitters visit the operands through it, the verifier checks them through it) ---- COMMENT
   PUB INT sh_none = 0, sh_a = 1, sh_c = 2, sh_ab = 3, sh_list_ab = 4, sh_a_list_bc = 5, sh_list_bc = 6, sh_slice = 7, sh_a_opt_b = 8, sh_abc = 9,
-          sh_opt_a = 10, sh_ab_opt_c = 11;   # an optional operand is 0 when absent: a void ret, a loop-more without TO #
+          sh_opt_a = 10, sh_ab_opt_c = 11,   # an optional operand is 0 when absent: a void ret, a loop-more without TO #
+          sh_opt_b = 12;                     # (the scope of a routine value) #
   # (a routine, not a module-level row: ga68 drops the descriptor of such a row when another module's call reaches it) #
   PUB PURE PROC shape_of = (INT op) INT:
     CASE op + 1 IN
       sh_none, sh_none, sh_none, sh_none, sh_none,                   # nop const nil skip ld #
       sh_c, sh_list_ab, sh_list_ab,                                  # st loc heap #
       sh_a, sh_a, sh_a, sh_a, sh_a, sh_a, sh_a, sh_a,                # deref deproc widen unite rowed void relax select #
-      sh_slice, sh_ab, sh_ab, sh_list_ab, sh_none,                   # slice assign identity display closure #
+      sh_slice, sh_ab, sh_ab, sh_list_ab, sh_opt_b,                  # slice assign identity display closure #
       sh_a_list_bc, sh_list_bc, sh_opt_a, sh_none, sh_none,          # call hole ret label br #
       sh_a, sh_a, sh_none, sh_none,                                  # brfalse brcase jump stop #
-      sh_a_opt_b, sh_a_opt_b, sh_a_opt_b, sh_ab, sh_a,               # lwb upb elems check-scope check-yield #
+      sh_a_opt_b, sh_a_opt_b, sh_a_opt_b, sh_ab, sh_a_opt_b,         # lwb upb elems check-scope check-yield #
       sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
       sh_none, sh_a, sh_none, sh_none, sh_none, sh_none,             # par assert fail (44) enter leave #
       sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
-      sh_a, sh_abc                                                   # task-index elem-put #
+      sh_a, sh_abc, sh_none                                          # task-index elem-put env #
     OUT sh_none
     ESAC;
 
@@ -147,7 +150,7 @@ DEF
             END;
           CASE shape_of (op OF in) + 1 IN
             SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc),
-            fa, (fa; fb; fc)
+            fa, (fa; fb; fc), fb
           ESAC
     END;
 
@@ -163,7 +166,7 @@ DEF
             END;
           CASE shape_of (op OF in) + 1 IN
             SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc),
-            fa, (fa; fb; fc)
+            fa, (fa; fb; fc), fb
           ESAC
     END;
   # ---- the verifier: structural invariants of an IR unit (Foundation 7.3) ---- #
@@ -288,7 +291,8 @@ DEF
                 (operand (a OF in, "row"); optional (b OF in, "dimension")),                 # a, optional b #
                 (operand (a OF in, "control"); operand (b OF in, "by"); operand (c OF in, "to")),     # a b c #
                 optional (a OF in, "value"),                                                 # optional a #
-                (operand (a OF in, "control"); operand (b OF in, "by"); optional (c OF in, "to"))     # a b, optional c #
+                (operand (a OF in, "control"); operand (b OF in, "by"); optional (c OF in, "to")),    # a b, optional c #
+                optional (b OF in, "scope")                                                  # optional b #
               OUT fault (i, op_name[op] + ": unknown operand shape")
               ESAC;
               # what the shape does not say #
@@ -361,6 +365,11 @@ DEF
   PROC operands_straighten = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
     join ((" %", w0 (a OF in), (b OF in = 1 | " names" | "")));
   PROC operands_routine = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" routine ", w0 (a OF in)));
+  PROC operands_closure = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" routine ", w0 (a OF in), (b OF in /= 0 | " scope %" |: c OF in = 1 | " scope current" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
+  PROC operands_yield = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    join ((" %", w0 (a OF in), (b OF in /= 0 | " environ %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
+  PROC operands_env = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: (a OF in = 0 | " current" | " fresh");
   PROC operands_select = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " field ", w0 (b OF in)));
   PROC operands_ab = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " %", w0 (b OF in)));
   PROC operands_identity = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
@@ -385,7 +394,8 @@ DEF
   operand_text[io_slice] := operands_slice; operand_text[io_call] := operands_call;
   operand_text[io_spawn] := operands_routine_list; operand_text[io_async] := operands_routine_list; operand_text[io_dpar_for] := operands_routine_list;
   operand_text[io_display] := operands_list; operand_text[io_dpar] := operands_list; operand_text[io_par] := operands_list; operand_text[io_splice] := operands_list;
-  operand_text[io_straighten] := operands_straighten; operand_text[io_closure] := operands_routine; operand_text[io_select] := operands_select;
+  operand_text[io_straighten] := operands_straighten; operand_text[io_closure] := operands_closure; operand_text[io_select] := operands_select;
+  operand_text[io_check_yield] := operands_yield; operand_text[io_env] := operands_env;
   operand_text[io_assign] := operands_ab; operand_text[io_check_scope] := operands_ab; operand_text[io_loop_step] := operands_ab;
   operand_text[io_identity] := operands_identity; operand_text[io_label] := operands_label; operand_text[io_br] := operands_label;
   operand_text[io_brfalse] := operands_brfalse; operand_text[io_brcase] := operands_brcase; operand_text[io_jump] := operands_jump;

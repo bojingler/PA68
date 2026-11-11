@@ -869,7 +869,7 @@ DEF
       IF op = io_enter THEN has_enter := TRUE FI;
       IF op = io_call OR op = io_deproc THEN makes_calls := TRUE FI;
       IF op = io_loc OR op = io_heap OR op = io_closure OR op = io_enter OR op = io_leave OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
-         OR op = io_par OR op = io_check_scope OR op = io_check_yield OR op = io_jump OR op = io_snapshot THEN uses_environ := TRUE FI
+         OR op = io_par OR op = io_check_scope OR op = io_check_yield OR op = io_jump OR op = io_snapshot OR op = io_env THEN uses_environ := TRUE FI
     OD;
     { slot homes (step 2): a private integral declaration slot of eight bytes that nested routines never touch lives in a
       callee-saved register for the whole routine; the slots that are read and written most inside loops come first }
@@ -1434,7 +1434,11 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               IF value_off[i] > 0 THEN
                 lea_routine (a, "%rax"); line (("        movq %rax, ", val (i))); line (("        movq %r12, ", addr (i, 8)));
-                IF c < 0 THEN line (("        movq $0, ", addr (i, 16))) ELSE line ("        movq 8(%r12), %rax"); line (("        movq %rax, ", addr (i, 16))) FI
+                { its scope: primal, the age the lowering names (the necessary environ), the current environ, or the frame }
+                IF c < 0 THEN line (("        movq $0, ", addr (i, 16)))
+                ELSE (b /= 0 | line (("        movq ", val (b), ", %rax")) |: c = 1 | curenv_into ("%rax") | line ("        movq 8(%r12), %rax"));
+                     line (("        movq %rax, ", addr (i, 16)))
+                FI
               FI
       END;
     PROC op_select = (INT r, INT i) VOID:
@@ -1549,7 +1553,7 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               scope_into (a, "%rdi");
               IF op = io_check_scope THEN line ("        pushq %rdi"); line ("        pushq %rdi"); scope_into (b, "%rsi"); line ("        popq %rdi"); line ("        popq %rdi"); line (("        movq ", nd_of (i), ", %rdx")); line ("        call pa_x_check_scope")
-              ELSE curenv_into ("%rsi"); line (("        movq ", nd_of (i), ", %rdx")); line ("        call pa_x_check_yield") FI
+              ELSE (b /= 0 | line (("        movq ", val (b), ", %rsi")) | curenv_into ("%rsi")); line (("        movq ", nd_of (i), ", %rdx")); line ("        call pa_x_check_yield") FI
       END;
     PROC op_call = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -1848,6 +1852,13 @@ DEF
               IF forwarded THEN rax_value := i ELSE line (("        movq %rax, ", val (i))) FI
       END;
     { a chunk of a DPAR FOR (X18): the iteration it is at, for the logical path and the failure selection; a value into its element }
+    PROC op_env = (INT r, INT i) VOID:   { the age of the current environ, or a fresh one }
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            IF a = 0 THEN curenv_into ("%rax")
+            ELSE STRING ctr = tls_addr ("pa_env_counter", "%r11"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr))
+            FI;
+            IF value_off[i] > 0 THEN line (("        movq %rax, ", val (i))) FI
+      END;
     PROC op_task_index = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             line (("        movq ", val (a), ", %rax"));
@@ -2080,6 +2091,7 @@ DEF
         op_splice (r, i)   { io_splice },
         op_task_index (r, i)   { io_task_index },
         op_elem_put (r, i)   { io_elem_put },
+        op_env (r, i)   { io_env },
         op_unexpected (r, i)
       OUT op_unexpected (r, i)
       ESAC;

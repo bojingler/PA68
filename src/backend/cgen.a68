@@ -492,8 +492,10 @@ DEF
       IF skipped_st_n (i) THEN SKIP
       ELIF op = io_st THEN use (c)
       ELIF op = io_deref OR op = io_deproc OR op = io_widen OR op = io_unite OR op = io_rowed OR op = io_void OR op = io_relax OR op = io_select
-           OR op = io_brfalse OR op = io_brcase OR op = io_check_yield OR op = io_await OR op = io_snapshot OR op = io_assert OR op = io_conforms OR op = io_unwrap
+           OR op = io_brfalse OR op = io_brcase OR op = io_await OR op = io_snapshot OR op = io_assert OR op = io_conforms OR op = io_unwrap
            OR op = io_task_index THEN use (a)
+      ELIF op = io_check_yield THEN use (a); IF b > 0 THEN use (b) FI
+      ELIF op = io_closure THEN IF b > 0 THEN use (b) FI
       ELIF op = io_ret THEN IF a > 0 THEN use (a) FI
       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN use (a); IF b > 0 THEN use (b) FI
       ELIF op = io_assign OR op = io_identity OR op = io_check_scope THEN use (a); use (b)
@@ -1549,7 +1551,8 @@ DEF
       PROC op_closure = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
         # (c < 0: a primal closure, the routine of a format text) #
-          IF reg_uses[i] > 0 THEN def (i, ("{ (pa_code)", rname (a), ", (pa_frame *)fp, ", (c < 0 | "0" | "fp->hdr.env"), " }")) FI
+          # its scope: primal, the age the lowering names (the necessary environ), the current environ, or the frame #
+          IF reg_uses[i] > 0 THEN def (i, ("{ (pa_code)", rname (a), ", (pa_frame *)fp, ", (c < 0 | "0" |: b /= 0 | reg (b) |: c = 1 | "PA_CURENV" | "fp->hdr.env"), " }")) FI
         END;
       PROC op_call = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
@@ -1611,7 +1614,11 @@ DEF
         END;
       PROC op_check_yield = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
-        line (("  pa_check_yield(", scope_expr (mode OF instrs[a], reg (a)), ", PA_CURENV, ", nd, ");"))
+        line (("  pa_check_yield(", scope_expr (mode OF instrs[a], reg (a)), ", ", (b /= 0 | reg (b) | "PA_CURENV"), ", ", nd, ");"))
+        END;
+      PROC op_env = (INT i) VOID:   # the age of the current environ, or a fresh one #
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+        def (i, ((a = 0 | "PA_CURENV" | "++pa_env_counter"), ""))
         END;
       PROC op_spawn = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
@@ -1809,6 +1816,7 @@ DEF
           op_splice (i)   # io_splice #,
           op_task_index (i)   # io_task_index #,
           op_elem_put (i)   # io_elem_put #,
+          op_env (i)   # io_env #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

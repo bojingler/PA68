@@ -1,0 +1,7 @@
+COMMENT A routine text that applies a variable of a block has that block's scope (RR 7.2.2.c): a name of
+  an older environ may not hold it (RR 5.2.1.2.b). The compiler warns, the assignation fails. COMMENT
+BEGIN
+  PROC INT kept := INT: 0;
+  BEGIN [3] INT local := (10, 20, 30); kept := INT: local[1] + local[2] + local[3] END;
+  BEGIN [3] INT other := (1, 2, 3); print ((whole (kept, 0), new_line)) END
+END

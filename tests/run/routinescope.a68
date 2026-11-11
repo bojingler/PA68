@@ -1,0 +1,72 @@
+COMMENT The scope of a routine is that of its necessary environ (RR 7.2.2.c): the newest environ that declares
+  something the routine text applies. The environ of a loop's control (RR 3.5.2 Step 1), a conformity
+  alternative (3.4.2.b Case C) and a clause that only has labels (3.2.2.b Case A) are environs too.
+  Everything here is legal: each routine stays where its scope allows. COMMENT
+BEGIN
+  PROC show = (STRING what, INT value) VOID: print ((what, " ", whole (value, 0), new_line));
+  INT base := 100;
+
+  # the control of a loop: a variable of the DO part's clause may hold the routine #
+  FOR i TO 3 DO
+    PROC (INT) INT held := (INT a) INT: a + i;
+    held := (INT a) INT: a * i + base;
+    show ("held", held (2))
+  OD;
+
+  # a routine text that needs an outer block only leaves the inner one #
+  BEGIN
+    INT outer := 7;
+    PROC (INT) INT left = BEGIN INT inner := 1; (INT a) INT: a + outer END;
+    show ("left", left (1));
+    PROC (INT) INT kept := (INT a) INT: a;
+    BEGIN INT inner := 2; kept := (INT a) INT: a * outer; inner +:= 1 END;
+    show ("kept", kept (3))
+  END;
+
+  # the identifier of a conformity alternative #
+  MODE Either = UNION (INT, BOOL);
+  FOR turn TO 2 DO
+    CASE Either (turn = 1 | Either (40) | Either (TRUE)) IN
+      (INT k): BEGIN PROC (INT) INT plus := (INT a) INT: a + k; show ("int", plus (turn)) END,
+      (BOOL b): BEGIN PROC BOOL same := BOOL: b; show ("bool", (same | 1 | 0)) END
+    ESAC
+  OD;
+
+  # two loops: a variable of the outer DO part holds a routine that needs the outer control only #
+  FOR i TO 2 DO
+    PROC (INT) INT outer_only := (INT a) INT: a;
+    FOR j TO 2 DO
+      outer_only := (INT a) INT: a + 10 * i;
+      PROC (INT) INT both := (INT a) INT: a + 10 * i + j;
+      show ("both", both (0) + outer_only (0))
+    OD
+  OD;
+
+  # a yield checked while the code is in a loop whose DO part declares nothing #
+  PROC apply = (PROC (INT) INT f, INT x) INT: f (x);
+  INT total := 0;
+  FOR i TO 3 DO total +:= apply (BEGIN PROC (INT) INT h := (INT a) INT: a + i; h END, 10) OD;
+  show ("total", total);
+
+  # a clause that only has a label: the routine that jumps to it is called while the clause lasts #
+  PROC each = (INT n, PROC (INT) VOID visit) VOID: FOR k TO n DO visit (k) OD;
+  INT count := 0;
+  BEGIN each (5, (INT k) VOID: (count +:= k; (k = 3 | GOTO done))); done: SKIP END;
+  show ("count", count);
+
+  # a jump as a routine (RR 5.4.4.2 Case B), called while the clause of its label lasts #
+  INT landed := 0;
+  BEGIN PROC VOID leave = GOTO out; each (3, (INT k) VOID: (landed +:= k; (k = 2 | leave))); out: landed +:= 100 END;
+  show ("landed", landed);
+
+  # a format whose replicator needs a variable of the block the format is used in #
+  BEGIN INT width := 3; FORMAT padded = $n (width) d, l$; printf ((padded, 7)) END;
+
+  # the yield of a conformity alternative that needs nothing of the alternative #
+  PROC INT plain = CASE UNION (INT, BOOL) (4) IN (INT k): INT: base, (BOOL b): INT: 0 ESAC;
+  show ("plain", plain);
+
+  # the control of a parallel loop #
+  [] INT squares = DPAR FOR i TO 4 DO PURE PROC (INT) INT times = (INT a) INT: a * i; times (i) OD;
+  show ("squares", squares[1] + squares[2] + squares[3] + squares[4])
+END

@@ -16,7 +16,7 @@ ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE
 DEF
   PUB INT sc_primal = 0, sc_exact = 1, sc_atleast = 2, sc_dynamic = 3,
           sc_args = 4;   # (a routine whose body is a hole yields nothing newer than its arguments) #
-  PUB INT chk_assign = 1, chk_yield = 2, chk_clause = 4, chk_publish = 8;   # bits in checks #
+  PUB INT chk_assign = 1, chk_yield = 2, chk_clause = 4, chk_publish = 8, chk_alt = 16;   # bits in checks #
   PUB MODE ScopeResult = STRUCT (FLEX [1 : 0] INT scope_kind, FLEX [1 : 0] INT scope_env,   # per node: the static scope of its yield #
                                  FLEX [1 : 0] INT env_of_node,       # per node: the innermost environ containing it #
                                  FLEX [1 : 0] INT env_parent, FLEX [1 : 0] INT env_depth, FLEX [1 : 0] BOOL env_local,   # per environ node #
@@ -314,8 +314,13 @@ DEF
                  ELSE set (n, sc_primal, 0)
                  FI
             FI;
-            coerced (n)
+            coerced (n);
+            IF (d > 0 | kind OF decls[d] = dk_label | FALSE) THEN jump_scope (n, d) FI   # (after the hip step, which is primal) #
       END;
+    COMMENT a jump in a position that requires a routine yields the routine composed of a new routine text and the
+      environ of the label's series (RR 5.4.4.2 Case B): it has that environ's scope. Any other jump yields nothing. COMMENT
+    PROC jump_scope = (INT n, INT d) VOID:
+      IF (d > 0 | kind (mode_of_unit[n]) = mk_proc AND decl_env (d) /= 0 | FALSE) THEN set (n, sc_exact, decl_env (d)) ELSE set (n, sc_primal, 0) FI;
     PROC scope_generator = (INT n) VOID:
       BEGIN walk_children (n); BOOL heap = aux OF nodes[n] = gen_heap;
             set (n, (heap | sc_primal | sc_exact), (heap | 0 | local_env (env_of_node[n])));
@@ -370,7 +375,24 @@ DEF
             IF ranged THEN leaves (n, enquiry, yk, ye, "RR 3.4.2.a") ELSE set (n, yk, ye) FI;
             coerced (n)
       END;
-    PROC scope_conf_alt = (INT n) VOID: BEGIN INT declarer = first OF nodes[n]; INT u = next OF nodes[declarer]; walk (u); copy (n, u) END;
+    COMMENT the unit of a conformity alternative is elaborated in an environ established around that of the clause,
+      according to the specification (RR 3.4.2.b Case C); its yield is the clause's and may not be newer than the
+      environ the clause is elaborated in (3.4.2.a): what needs the alternative's identifier may not leave it COMMENT
+    PROC scope_conf_alt = (INT n) VOID:
+      BEGIN INT declarer = first OF nodes[n]; INT u = next OF nodes[declarer]; walk (u);
+            INT yk = skind[u], ye = senv[u];
+            IF yk = sc_exact AND is_ancestor (n, ye) THEN
+              IF scoped (mode_of_unit[u]) THEN
+                warn (n, "W-scope", "the alternative yields a value of scope " + sp_scope (yk, ye) + ", local to it (RR 3.4.2.a)");
+                need (n, chk_alt)
+              FI;
+              set (n, sc_atleast, env_parent[n])
+            ELIF (yk = sc_atleast | is_ancestor (n, ye) | yk = sc_dynamic) THEN
+              IF scoped (mode_of_unit[u]) THEN need (n, chk_alt) FI;
+              set (n, sc_atleast, env_parent[n])
+            ELSE copy (n, u)
+            FI
+      END;
     PROC scope_collateral = (INT n) VOID:
       BEGIN walk_children (n);
             IF aux OF nodes[n] = coll_par THEN set (n, sc_primal, 0)
@@ -414,7 +436,7 @@ DEF
             WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
             IF last /= 0 THEN copy (n, last) FI; coerced (n)
       END;
-    PROC scope_jump = (INT n) VOID: BEGIN depend (binding[n]); set (n, sc_primal, 0); coerced (n) END;
+    PROC scope_jump = (INT n) VOID: BEGIN depend (binding[n]); coerced (n); jump_scope (n, binding[n]) END;
     PROC walk = (INT n) VOID: IF n /= 0 THEN scope_by_kind[kind OF nodes[n]] (n) FI;
 
     [0 : nk_count] PROC (INT) VOID scope_by_kind; FOR k FROM 0 TO nk_count DO scope_by_kind[k] := scope_default OD;

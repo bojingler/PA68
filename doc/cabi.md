@@ -41,7 +41,9 @@ ABI fixes from the field sequence, and runtime functions are named structurally 
 **Environ ages.** `pa_env_counter` counts environs as they are entered; larger is newer and 0
 is primal (the heap and the preludes). The counter is per worker thread; a task starts with its creator's count, so its
 environs are newer than everything it captured, and a worker's ages stay monotone (R0). A name carries the age of the environ its storage
-belongs to, a routine value the age of its frame, a future the age of its creation environ.
+belongs to, a routine value the age of its necessary environ where that lies in the routine that creates it (RR 7.2.2.c: a block,
+the environ of a loop's control, a conformity alternative, a clause of labels; the age of the creating frame when it lies outside,
+which is newer and so stricter than the Report), a future the age of its creation environ.
 Every dynamic scope check (`check scope`, `check yield`) compares ages, exactly as the reference
 engine does (Foundation 2.10, D14). Stowed values have the newest age among their components;
 `scope_K` functions compute it for the modes that contain names, routines or futures.
