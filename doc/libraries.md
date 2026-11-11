@@ -1,8 +1,10 @@
 # The extension libraries
 
 Foundation §9.4 introduces extension libraries through the library prelude, separated from the Report
-environment and never adding an overload that changes Report-profile operator identification. The first
-three live in `rt/lib/` as modules. A library is never linked implicitly: a program names the modules it
+environment and never adding an overload that changes Report-profile operator identification. They live
+in `rt/lib/` as modules: `ROWS`, `PARALLEL` and `RANDOM`, and the first two modules of the Standard Library
+Corpus, `KERNELS` and `TEXTS` (the library of PA/68 text of our own that offers what the C library offers,
+its routines choosing by the size of their arguments how to work). A library is never linked implicitly: a program names the modules it
 uses in an `ACCESS` clause, and the compiler finds them by their names (below). Everything they export is
 `PURE`, so it is usable inside deterministic bodies.
 
@@ -91,6 +93,74 @@ same shape; it is a performance parameter and changes no result. Floating-point 
 yield the tree's association, not the left-to-right one, and are reproduced bit for bit by every engine
 (`tests/lib/parallel.a68` compares `sum_real` with the tree evaluated by hand).
 
+## `KERNELS` (`rt/lib/kernels.a68`): searching and counting over a range of indices
+
+The routines that work on long rows are few kernels in many clothes. A kernel knows nothing of the row or its
+mode: its caller gives it a *piece routine*, which answers for one piece of the index range with a plain loop
+over the elements, and the kernel decides by the size of the range how to work. A short range is one call of
+the piece routine, where the caller stands; a long one is cut into leaves that tasks take (`DPAR FOR`, which
+sizes its chunks by what a leaf costs).
+
+| Export | Mode | Yields |
+|---|---|---|
+| `first_where` | `(INT lo, hi, leaf, PURE PROC (INT, INT) INT first_in) INT` | the least index in `lo .. hi` that `first_in` finds, `hi + 1` for none; `first_in (l, h)` yields the least index in `l .. h` at which the caller's condition holds, any index above `h` for none |
+| `last_where` | the same with `last_in` | the greatest such index, `lo - 1` for none; `last_in (l, h)` yields the greatest in `l .. h`, any index below `l` for none |
+| `count_where` | the same with `count_in` | the sum of what `count_in (l, h)` yields for the pieces: for how many indices the condition holds |
+| `leaf_of` | `(INT element_bytes) INT` | the indices a piece routine takes at once: half the first-level cache of the machine (`pa68_platform`) in elements of that size, 256 at the least |
+
+The results are indices and counts, which do not depend on how a range is cut: the leaf is a matter of time
+alone, so it may come from the platform record. A search must not look at the whole range when the answer is
+near its start, and tasks cannot tell each other that one has found it; so `first_where` takes the range in
+blocks, a first leaf in place and then each time a block as long as all that has been looked at, cut into
+leaves that are searched at once. With the answer at the p-th index fewer than 2 p + leaf indices are looked
+at, however long the range (`tests/lib/kernels.a68` gives the kernels piece routines that fail when they are
+asked beyond that). `last_where` is its mirror image; `count_where` cuts the whole range at once.
+
+## `TEXTS` (`rt/lib/texts.a68`): searching, counting and comparing texts
+
+A text is a row of characters, each a code point: a `STRING`, a row of fixed bounds, a trim of either. An index
+yielded is an index of the text given, in its own bounds; `LWB s - 1` says that there is none (0 for a text
+whose bounds begin at one).
+
+| Export | C library | Yields |
+|---|---|---|
+| `find_char (s, c)`, `find_last_char (s, c)` | `memchr`, `strchr`; `memrchr`, `strrchr` | the least, the greatest index at which `c` stands |
+| `count_char (s, c)` | | how often `c` stands in `s` |
+| `find_in_set (s, set)`, `find_not_in_set (s, set)` | `strpbrk`, `strcspn`; `strspn` | the least index at which a character of the set stands, or one that is not of it; a set is a text |
+| `find_text (s, t)`, `find_last_text (s, t)` | `strstr`, `memmem` | the least, the greatest index from which on `t` stands in `s`; an empty `t` stands at `LWB s` and at `UPB s + 1` |
+| `count_text (s, t)` | | at how many indices `t` begins (occurrences that overlap are counted each) |
+| `first_difference (a, b)` | | where two texts first differ, counted from one: 0 for the same text; one more than the shorter text when it is the beginning of the longer |
+| `compare (a, b)` | `memcmp`, `strcmp` | -1, 0 or 1: the order by code points, a shorter text before a longer one that begins with it |
+
+All are `PURE` and usable in deterministic bodies. Each is a piece routine with a plain loop, given to a
+kernel; a set's characters below 256 are held as a table, so a common set costs one look a character.
+`find_text` tries every index at which the text may begin (a character compared first): its worst case is the
+product of the two lengths, as for a plain search; the patterns of a later module compile to automata.
+
+A text taken from a variable is a value from the call on, as any row passed to a routine is, and the engines
+make that true by copying it: a search of a long text in a variable costs a copy of the text first. Who
+searches one long text many times holds it as a value (`[] CHAR t = text`) and passes that. Passing the
+variable's own storage where nothing could tell the difference was built and withdrawn again (X25, in the
+ROADMAP's next items).
+
+Ten calls over a text of 64 million characters with the answer at its end, seconds, beside other load on the
+machine (2026-11-11; the text held as a value; one worker runs the piece routine as the plain loop does):
+
+| Routine | plain loop | 1 worker | 4 | 16 | 64 |
+|---|---|---|---|---|---|
+| `find_char` | 1.12 | 1.40 | 0.37 | 0.12 | 0.07 |
+| `find_text`, six characters | | 1.42 | 0.36 | 0.12 | 0.07 |
+| `find_in_set`, four characters | | 1.92 | 0.50 | 0.16 | 0.07 |
+| `count_char` | | 1.20 | 0.32 | 0.10 | 0.04 |
+| `find_char`, the text in a variable (copied at every call) | | 1.95 | 0.81 | 0.54 | 0.50 |
+
+`tests/lib/texts.a68` checks every routine against a plain loop written in the test: short texts in every
+combination, texts whose bounds do not begin at one, sets with characters beyond the table, a text held by
+a variable that changes between the calls, and a text of 40 000 characters with what is looked for at its
+first place, where leaves of a search end and begin, at its end and nowhere. Three defects put into the
+kernels (a later hit taken for the first, a piece one index short, a piece left out of a count) fail both
+tests.
+
 ## `RANDOM` (`rt/lib/random.a68`): a seeded, value-returning generator
 
 `Seed` is a `BITS` state, `Draw` a `STRUCT (Seed next, REAL value)`. `seed_of (INT)` makes a seed,
@@ -103,7 +173,8 @@ state is a value.
 ## Tests
 
 `make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
-file, the modules are found by their names. `tests/mod` holds the tests of the search itself (modules beside a
+file, the modules are found by their names. `make check-workers` runs them on the compiled engines with 1, 4 and
+128 workers and reads the pool's report for `KERNELS` and `TEXTS`: the long ranges were searched by tasks. `tests/mod` holds the tests of the search itself (modules beside a
 program, in a directory of `-I` and of `PA68_LIB`, a Markdown module, a missing module, a cycle).
 `tests/run/platform.a68` checks what the platform record must say on every machine and reads it in a pure routine
 and a parallel loop; `tests/run/platform_values.a68` prints its values, on which the differentials compare the

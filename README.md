@@ -61,7 +61,11 @@ build/stage0/pa68i --native --prelude rt/prelude/standard.a68
 
 A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
-directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`).
+directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`). The
+library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
+(`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting
+and comparing texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`), whose routines
+search a short text where it stands and a long one with every worker.
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
 decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.

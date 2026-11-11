@@ -69,6 +69,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | X19 | the leaves of the reduction tree: the trees of one to four elements are written out in `rt/lib/parallel.a68` and the sums have trees of their own with the operator in place, the same trees without a call of a routine for every element; bitwise the same results. `sum_real` of 8 million elements: 1.42 to 0.39 s with one worker (the plain loop 0.19 s), 0.19 to 0.12 s with 16. A defect closed with it: the midpoint of a range was `(lo + hi) OVER 2`, which rounds towards zero, so a reduction, scan or sort of a row with negative bounds never ended; every tree depends on the number of elements alone now | landed bf892ff |
 | X20 | the real check in place: the native backend called the runtime after every binary64 operation to see whether the result was infinite or NaN; it tests the exponent in place now and calls only to fail. Three operations an iteration, 40 million iterations: 0.51 to 0.30 s, which is what `--check=no-real` takes | landed 57c1db0 |
 | X21 | a routine in which no collection can come has a bare frame. A small routine paid more for its frame than for its work: zeroed whole, linked into the collector's chain at entry and unlinked at exit. The native emitter now decides per routine whether a collection can come while it is the top frame: no instruction that allocates or polls, no call of compiled code, no task, no loop, no jump landing in it, and of the operations of the runtime only those of the plain modes, which never collect. Such a routine is a leaf; its frame is not linked, its map not consulted, and only its header and declaration slots are zeroed. The loop that calls a routine parameter for every element: 0.41 to 0.38 s. `tests/gc/bare.a68` under the collector's stress mode, and `tests/tools/frames-check.py`, which asserts on the native text which routines are bare and which are not (a compiler with the defect put in passed the values and failed the assertion) | landed af6bf23 |
+| SL1 | the Standard Library Corpus begins: `KERNELS` and `TEXTS` in `rt/lib`. A kernel searches or counts over a range of indices and knows nothing of the row: its caller gives it a routine that answers for one piece with a plain loop, and the kernel decides by the size of the range whether that is one call in place or leaves for tasks (a search takes blocks of doubling length, so it never looks far beyond its answer). The leaf is half the first-level cache, from the platform record; no result depends on it. `TEXTS` is what `memchr`, `memrchr`, `strstr`, `strpbrk`, `strspn` and `memcmp` offer, on code points: `find_char`, `find_last_char`, `count_char`, `find_in_set`, `find_not_in_set`, `find_text`, `find_last_text`, `count_text`, `first_difference`, `compare`. Ten searches of a text of 64 million characters held as a value: 1.40 s with one worker (the plain loop 1.12 s), 0.12 s with 16, 0.07 s with 64; with the text in a variable every call copies it first (0.54 s with 16) | validating |
 | X22 | modules found by their names (`spec/modules.md` §6, the packaging of the library). A library reached a program only as a prelude named on the command line, and an `ACCESS` of a module that was not there was no error of its own. The linker now looks for a module that a unit accesses and no unit defines: the file `name.a68` or `name.a68.md` that defines it, in the working directory, the program's directory, the directories of `-I`/`-L` and of `PA68_LIB`, and the library beside the prelude; a module found is placed before its first accessor and after the modules it accesses. `E-MOD-2` for a module nobody defines (with the directories searched), `E-MOD-8` for a cycle. Every tool that reads a program does it, the interactive engine at every input (it counts the units it has run instead of assuming their places). The library tests name no library file any more; `tests/mod` | landed f828281 |
 | X23 | a compiler built through the C backend could emit no native code: since the style review the native emitter called two of its routines before their declarations were elaborated. GNU Algol 68 and the native backend tolerate that; the C backend and the reference engine report an undefined value, and no check ran that combination, since both fixpoints compared C text and IR dumps only. The two routines stand before their use now; the fixpoint check compares the native text too (stage 0 against each stage-1 compiler, for every driver); and `make check-self` runs a checker over every module, driver and library that finds an application elaborated before its declaration, directly or through the routines a phrase calls (`tests/tools/forward-use.py`; these two places were the only ones) | landed 8d4b214 |
 | X24 | the platform record: the standard prelude holds what the machine reports about its memory system as a value, `pa68_platform` (the cache line, the data caches of three levels and how many processors share one, the processors on line), read from the system when the prelude is elaborated and the generic processor's values where nothing is reported. It is the basic tune-in of a program (decided 2026-11-10): no tune file, nothing measured, about sixty microseconds of a start; the text that reads it is PA/68, so the engines agree on it, and being a value it is readable in `PURE` routines and deterministic bodies. For the library's kernels, which decide by size how to work | landed 78a26e4 |
@@ -97,6 +98,16 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   0.9 s on its program). The collector could drop such entries and stop such tasks. Also from
   that review: under the collector's stress mode a cancellation that stays outstanding makes every
   poll collect (a test mode, minutes where a tenth of a second does).
+- Also found by that review, in what has landed: bounds in a mode declared outside a pure
+  routine or a deterministic body are elaborated inside it unchecked (`MODE V = [1 : bump] INT`).
+- X25, a row taken from a variable only to be passed to a pure routine without a copy: built
+  (ten searches of a long text in a variable at 16 workers 0.09 s for 0.54 s), reviewed, withdrawn.
+  The review showed four ways in which the copy could be told from the variable's storage: an
+  operation of the prelude that writes through a name was taken for one that does not; a future
+  the routine leaves behind acts on what the caller writes afterwards (a correct program died);
+  and the two gaps of the purity checks above make "pure" something the front end does not
+  establish. It needs those closed first, operations judged by the modes of their operands, and
+  no future outliving the call that holds a lent row.
 - A diagnostic of the compiler for an application that is elaborated before its declaration (now a
   checker beside the compiler, X23; the engines differ on such a program: the reference engine and
   the C backend fail, the native backend runs it), and the reference engine's failure class for it.
@@ -113,8 +124,14 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of
   what to offer and not as its implementation. Its routines choose serial, parallel or concurrent
   execution from the size and shape of their arguments; those that gain from the parallel
-  extensions come first (kernels over rows, texts and POSIX patterns, full Unicode). With it every
-  operator and standard function for the double-double types of the math modules.
+  extensions come first. Begun with the kernels for searching and counting and the texts built on
+  them (SL1). Next in it: the texts that build texts (`split`, `lines`, `words`, `join`,
+  `replace`, `translate`, upper and lower case, which need the Unicode tables), the same searches
+  for rows of other modes (one text per kernel, written out per element mode as the prelude is),
+  sorting and searching sorted rows, POSIX patterns, the encodings. With it every operator and
+  standard function for the double-double types of the math modules.
+- What the kernels' piece routines cost: the plain loop over characters takes 2 ns a character
+  (a bounds check and a load each); the vector forms belong to the optimiser's deferred items.
 
 ## How a change lands
 

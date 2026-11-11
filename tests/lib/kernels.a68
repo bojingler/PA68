@@ -1,0 +1,61 @@
+COMMENT the KERNELS library (doc/libraries.md): the least and the greatest index and the count over a range, against a
+  plain loop, for ranges of every small length and some longer ones, lower bounds below and above zero, leaves from
+  one index to more than the range, and the answer at every place a block or a leaf can begin or end.  What a kernel
+  yields must not depend on the leaf. COMMENT
+ACCESS KERNELS
+BEGIN
+  INT faults := 0, cases := 0;
+  PROC check = (STRING what, INT got, want, lo, hi, leaf, mark) VOID:
+    BEGIN cases +:= 1;
+          IF got /= want THEN
+            faults +:= 1;
+            IF faults <= 10 THEN
+              print ((what, ": ", whole (got, 0), " for ", whole (want, 0), " over ", whole (lo, 0), " : ", whole (hi, 0), " leaf ", whole (leaf, 0),
+                      " mark ", whole (mark, 0), newline))
+            FI
+          FI
+    END;
+
+  { an index of the range is marked, and every second, third or fourth index after it }
+  [] INT lengths = (0, 1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 64);
+  [] INT lowers = (1, -7);
+  [] INT leaves = (0, 1, 2, 3, 5, 8, 200);
+  FOR nl TO UPB lengths DO
+    FOR ll TO UPB lowers DO
+      INT lo = lowers[ll], hi = lowers[ll] + lengths[nl] - 1;
+      FOR fl TO UPB leaves DO
+        INT leaf = leaves[fl];
+        { no index marked }
+        check ("first, none", first_where (lo, hi, leaf, (INT l, h) INT: h + 1), hi + 1, lo, hi, leaf, 0);
+        check ("last, none", last_where (lo, hi, leaf, (INT l, h) INT: l - 1), lo - 1, lo, hi, leaf, 0);
+        check ("count, none", count_where (lo, hi, leaf, (INT l, h) INT: 0), 0, lo, hi, leaf, 0);
+        check ("count, all", count_where (lo, hi, leaf, (INT l, h) INT: h - l + 1), lengths[nl], lo, hi, leaf, 0);
+        FOR mark FROM lo TO hi DO
+          { the marked index and every index a fixed step after it }
+          INT step = (mark - lo) MOD 3 + 2;
+          PURE PROC marked = (INT i) BOOL: i >= mark AND (i - mark) MOD step = 0;
+          PURE PROC first_in = (INT l, h) INT: BEGIN INT at := h + 1; FOR i FROM l TO h WHILE at > h DO (marked (i) | at := i) OD; at END;
+          PURE PROC last_in = (INT l, h) INT: BEGIN INT at := l - 1; FOR i FROM h BY -1 TO l WHILE at < l DO (marked (i) | at := i) OD; at END;
+          PURE PROC count_in = (INT l, h) INT: BEGIN INT n := 0; FOR i FROM l TO h DO (marked (i) | n +:= 1) OD; n END;
+          check ("first", first_where (lo, hi, leaf, first_in), mark, lo, hi, leaf, mark);
+          check ("last", last_where (lo, hi, leaf, last_in), last_in (lo, hi), lo, hi, leaf, mark);
+          check ("count", count_where (lo, hi, leaf, count_in), count_in (lo, hi), lo, hi, leaf, mark)
+        OD
+      OD
+    OD
+  OD;
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline));
+
+  { a long range: the pieces are tasks (255 indices are 123 beyond a thousand; the answers of the searches are their own bounds) }
+  INT lo = -5000, hi = 250000;
+  INT marks = count_where (lo, hi, 300, (INT l, h) INT: BEGIN INT n := 0; FOR i FROM l TO h DO (i MOD 1000 = 123 | n +:= 1) OD; n END);
+  INT first_big = first_where (lo, hi, 300, (INT l, h) INT: BEGIN INT at := h + 1; FOR i FROM l TO h WHILE at > h DO (i >= 123457 | at := i) OD; at END);
+  INT last_small = last_where (lo, hi, 300, (INT l, h) INT: BEGIN INT at := l - 1; FOR i FROM h BY -1 TO l WHILE at < l DO (i <= -4321 | at := i) OD; at END);
+  print ((whole (marks, 0), " ", whole (first_big, 0), " ", whole (last_small, 0), " ", leaf_of (4) >= 256, newline));
+
+  { a search looks at fewer than 2 p + leaf indices when the answer is the p-th of the range, however long the range:
+    a piece routine that is asked for an index beyond that divides by zero }
+  INT near = first_where (1, 5000000, 100, (INT l, h) INT: (h >= 2100 | 1 OVER (l - l) |: l > 1000 | l |: h >= 1000 | 1000 | h + 1));
+  INT far = last_where (1, 5000000, 100, (INT l, h) INT: (l <= 4997900 | 1 OVER (l - l) |: h < 4999001 | h |: l <= 4999001 | 4999001 | l - 1));
+  print ((whole (near, 0), " ", whole (far, 0), newline))
+END

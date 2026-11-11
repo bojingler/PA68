@@ -1,0 +1,113 @@
+COMMENT the TEXTS library (doc/libraries.md): every routine against a plain loop written here, over short texts in
+  every combination, texts whose bounds do not begin at one, and a text long enough to be searched by tasks, with what
+  is looked for at its first place, at the places where a leaf of the search ends and the next begins, at its end
+  and nowhere. COMMENT
+ACCESS TEXTS
+BEGIN
+  INT faults := 0, cases := 0;
+  PROC check = (STRING what, INT got, want) VOID:
+    BEGIN cases +:= 1;
+          IF got /= want THEN faults +:= 1; (faults <= 10 | print ((what, ": ", whole (got, 0), " for ", whole (want, 0), newline))) FI
+    END;
+
+  { ---- the plain loops ---- }
+  PROC ref_stands = ([] CHAR s, [] CHAR t, INT i) BOOL:
+    BEGIN BOOL same := TRUE; FOR k FROM LWB t TO UPB t WHILE same DO same := s[i + k - LWB t] = t[k] OD; same END;
+  PROC ref_in = ([] CHAR set, CHAR c) BOOL:
+    BEGIN BOOL in := FALSE; FOR k FROM LWB set TO UPB set DO (set[k] = c | in := TRUE) OD; in END;
+  PROC ref_find_char = ([] CHAR s, CHAR c) INT:
+    BEGIN INT at := LWB s - 1; FOR i FROM UPB s BY -1 TO LWB s DO (s[i] = c | at := i) OD; at END;
+  PROC ref_find_last_char = ([] CHAR s, CHAR c) INT:
+    BEGIN INT at := LWB s - 1; FOR i FROM LWB s TO UPB s DO (s[i] = c | at := i) OD; at END;
+  PROC ref_count_char = ([] CHAR s, CHAR c) INT:
+    BEGIN INT n := 0; FOR i FROM LWB s TO UPB s DO (s[i] = c | n +:= 1) OD; n END;
+  PROC ref_find_in_set = ([] CHAR s, [] CHAR set, BOOL in) INT:
+    BEGIN INT at := LWB s - 1; FOR i FROM UPB s BY -1 TO LWB s DO (ref_in (set, s[i]) = in | at := i) OD; at END;
+  PROC ref_find_text = ([] CHAR s, [] CHAR t) INT:
+    BEGIN INT at := LWB s - 1; INT m = UPB t - LWB t + 1;
+          FOR i FROM UPB s - m + 1 BY -1 TO LWB s DO (ref_stands (s, t, i) | at := i) OD;
+          (m = 0 | LWB s | at)
+    END;
+  PROC ref_find_last_text = ([] CHAR s, [] CHAR t) INT:
+    BEGIN INT at := LWB s - 1; INT m = UPB t - LWB t + 1;
+          FOR i FROM LWB s TO UPB s - m + 1 DO (ref_stands (s, t, i) | at := i) OD;
+          (m = 0 | UPB s + 1 | at)
+    END;
+  PROC ref_count_text = ([] CHAR s, [] CHAR t) INT:
+    BEGIN INT n := 0; INT m = UPB t - LWB t + 1;
+          FOR i FROM LWB s TO UPB s - m + 1 DO (ref_stands (s, t, i) | n +:= 1) OD;
+          (m = 0 | 0 | n)
+    END;
+  PROC ref_first_difference = ([] CHAR a, [] CHAR b) INT:
+    BEGIN INT na = UPB a - LWB a + 1, nb = UPB b - LWB b + 1; INT at := 0;
+          FOR k FROM (na < nb | na | nb) BY -1 TO 1 DO (a[LWB a + k - 1] /= b[LWB b + k - 1] | at := k) OD;
+          (at /= 0 | at |: na = nb | 0 | (na < nb | na | nb) + 1)
+    END;
+  PROC ref_compare = ([] CHAR a, [] CHAR b) INT:
+    BEGIN INT d = ref_first_difference (a, b); INT na = UPB a - LWB a + 1, nb = UPB b - LWB b + 1;
+          (d = 0 | 0 |: d > na | -1 |: d > nb | 1 |: ABS a[LWB a + d - 1] < ABS b[LWB b + d - 1] | -1 | 1)
+    END;
+  { every routine on one pair of texts }
+  PROC both = ([] CHAR s, [] CHAR t) VOID:
+    BEGIN CHAR c = (UPB t >= LWB t | t[LWB t] | "?");
+          check ("find_char", find_char (s, c), ref_find_char (s, c));
+          check ("find_last_char", find_last_char (s, c), ref_find_last_char (s, c));
+          check ("count_char", count_char (s, c), ref_count_char (s, c));
+          check ("find_in_set", find_in_set (s, t), ref_find_in_set (s, t, TRUE));
+          check ("find_not_in_set", find_not_in_set (s, t), ref_find_in_set (s, t, FALSE));
+          check ("find_text", find_text (s, t), ref_find_text (s, t));
+          check ("find_last_text", find_last_text (s, t), ref_find_last_text (s, t));
+          check ("count_text", count_text (s, t), ref_count_text (s, t));
+          check ("first_difference", first_difference (s, t), ref_first_difference (s, t));
+          check ("compare", compare (s, t), ref_compare (s, t))
+    END;
+
+  { ---- short texts, every one with every other ---- }
+  [] STRING short = ("", "a", "b", "aa", "ab", "ba", "aba", "abab", "ababa", "aaaa", "abcabcabd", "abcabd", "xabcabdx", "the quick brown fox", "quick", "fox", "ox ");
+  FOR i TO UPB short DO FOR j TO UPB short DO both (short[i], short[j]) OD OD;
+  { other bounds, trims, rows that are no strings }
+  STRING base := "abracadabra, said the bard"; [1 : 11] CHAR fixed := "abracadabra";
+  both (base[@ -3], "bra"); both (base[5 : 20], "a"); both (base[5 : 20][@ 100], "ad"); both (fixed, base[1 : 11]); both (fixed[2 : 10], fixed[3 : 4][@ 0]);
+  check ("index of a trim", find_text (base[@ -3], "bra"), -2); check ("none in a trim", find_char (base[5 : 20], "x"), 0);
+  { sets with characters beyond the table of the first 256 }
+  STRING wide := "ab" + REPR 955 + "c" + REPR 8364 + "d" + REPR 300; STRING greek := REPR 945 + REPR 955 + REPR 969;
+  both (wide, greek); both (wide, "c" + REPR 8364); both (wide, REPR 300 + "a"); both (greek, wide); both (wide + wide, REPR 8364 + REPR 955);
+  check ("wide set", find_in_set (wide, greek), 3); check ("wide not in set", find_not_in_set (wide, "ab" + REPR 955), 4);
+  { a variable that changes between the calls }
+  STRING v := "hello"; INT before = find_char (v, "l"); v := "world"; INT after = find_char (v, "l"); v +:= "!";
+  check ("variable", before * 100 + after * 10 + find_char (v, "!"), 346);
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline));
+
+  { ---- a long text: 40000 characters of a to e, marked where the pieces of a search may meet ---- }
+  INT n = 40000;
+  [1 : n] CHAR long; FOR i TO n DO long[i] := REPR (ABS "a" + (i * 7 + i OVER 13) MOD 5) OD;
+  [] INT places = (1, 2, 255, 256, 257, 3137, 4095, 4096, 4097, 6143, 6144, 6145, 7233, 8191, 8192, 8193, 9281, 11329, 12288, 12289, 16384, 24576, 32768, 39999,
+                   40000);   { (3137, 7233, 9281, 11329: where pieces of a search from the end begin, for leaves of 4096 and 6144) }
+  FOR q TO UPB places DO
+    INT p = places[q];
+    CHAR was = long[p]; long[p] := "X";
+    check ("long find_char", find_char (long, "X"), p); check ("long find_last_char", find_last_char (long, "X"), p);
+    check ("long count_char", count_char (long, "X"), 1); check ("long find_in_set", find_in_set (long, "XYZ"), p);
+    check ("long find_not_in_set", find_not_in_set (long, "edcba"), p);
+    IF p + 5 <= n THEN
+      [1 : 6] CHAR were = long[p : p + 5]; long[p : p + 5] := "Xneedl";
+      check ("long find_text", find_text (long, "Xneedl"), p); check ("long find_last_text", find_last_text (long, "Xneedl"), p);
+      check ("long count_text", count_text (long, "needl"), 1);
+      long[p : p + 5] := were
+    FI;
+    [1 : n] CHAR other := long; long[p] := was;
+    check ("long first_difference", first_difference (long, other), p); check ("long compare", compare (long, other), (ABS was < ABS "X" | -1 | 1));
+    check ("long compare, turned", compare (other, long), (ABS was < ABS "X" | 1 | -1))
+  OD;
+  { two places in pieces that are searched at once: the lesser one from the start, the greater one from the end }
+  long[25000] := long[31000] := "X";
+  check ("long, two, first", find_char (long, "X"), 25000); check ("long, two, set", find_in_set (long, "YX"), 25000); check ("long, two, count", count_char (long, "X"), 2);
+  long[25000] := long[31000] := "a"; long[12000] := long[9000] := "X";
+  check ("long, two, last", find_last_char (long, "X"), 12000); check ("long, two, last text", find_last_text (long, "X"), 12000);
+  long[12000] := long[9000] := "a";
+  check ("long, none", find_char (long, "X"), 0); check ("long, none, last", find_last_char (long, "X"), 0); check ("long, text, none", find_text (long, "abcdeX"), 0);
+  check ("long, same", first_difference (long, long), 0); check ("long, shorter", compare (long[1 : n - 1], long), -1);
+  check ("long, counts", count_char (long, "a") + count_char (long, "b") + count_char (long, "c") + count_char (long, "d") + count_char (long, "e"), n);
+  both (long, "ab"); both (long, "edcbaedcba"); both (long[1000 : 30000], long[2000 : 2010]);
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline))
+END
