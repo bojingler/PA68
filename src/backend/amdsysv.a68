@@ -1057,6 +1057,14 @@ DEF
 
     { ---- constants in .rodata ---- }
     INT nconst := 0; INT chunk_r = r;   { the routine whose chunk is being produced }
+    { the real check on xmm0 (a double): an infinite or NaN result fails.  It is tested in place, exponent all ones, and
+      the runtime is called only to fail: a call for every operation cost 1.8 ns of the 2.4 an operation took (X20) }
+    PROC check_real_xmm0 = (INT node) VOID:
+      BEGIN STRING finite = const_label;
+            line ("        movq %xmm0, %rax"); line ("        shlq $1, %rax"); line ("        movabsq $0xFFE0000000000000, %r11");
+            line ("        cmpq %r11, %rax"); line (("        jb ", finite));
+            line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_rchk"); line ((finite, ":"))
+      END;
     PROC const_label = STRING: BEGIN nconst +:= 1; ".LC" + w (chunk_r) + "_" + w (nconst) END;   { .L: assembler-local, so debuggers name frames after the routine symbols }
     PROC real_literal = (STRING sym) STRING:   { the C spelling of a real denotation }
       BEGIN STRING r := ""; BOOL point := FALSE;
@@ -2198,7 +2206,7 @@ DEF
             PROC real_eff = INT: BEGIN INT rm = (kd (m) = mk_real | m | m1); INT sz = size OF modes[cm (rm)]; (sz = 100 | 0 | sz) END;
             PROC store_real_result = VOID:   { xmm0 (a double) into the result's format; under the real check an infinite or NaN result fails }
               BEGIN INT eff = real_eff;
-                    IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_rchk") FI;
+                    IF real OF checks THEN check_real_xmm0 (node) FI;
                     round_fmt_xmm0 (eff, node);
                     IF dst /= "" THEN
                       IF size = 4 THEN
@@ -2497,7 +2505,7 @@ DEF
                        line ("        addsd %xmm1, %xmm0"), line ("        subsd %xmm1, %xmm0"), line ("        mulsd %xmm1, %xmm0"),
                        (line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_div"))
                      ESAC;
-                     IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_rchk") FI;
+                     IF real OF checks THEN check_real_xmm0 (node) FI;
                      round_fmt_xmm0 (eff_of (ref1), node); line (("        movq ", val (a1), ", %rsi"));
                      IF rs = 4 THEN
                        IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;

@@ -89,7 +89,10 @@ its own class). The check is on by default in every engine; `--check=no-real` or
 `ieee`: infinities and NaNs propagate with IEEE comparison semantics, short-format overflows yield
 infinities. Implementation: the reference engine tests every real result of a hole (`finite_real`), the
 C backend wraps every real result in `pa_rchk`/`pa_lrchk` and binary32 stores in `pa_fit_f`, the native
-backend calls `pa_x_rchk`/`pa_x_lrchk`/`pa_x_fit_f` when it stores a real result; with the check off
+backend tests a binary64 result in place (an exponent of all ones: infinite or NaN) and calls `pa_x_rchk`
+only to fail, and calls `pa_x_lrchk`/`pa_x_fit_f` for the other formats when it stores a real result (the
+call for every binary64 operation cost 1.8 ns of the 2.4 an operation took; in place the check costs
+nothing measurable); with the check off
 these are identities. Integral overflow is the separate `overflow` check (D27).
 
 ## Validation
