@@ -1,0 +1,29 @@
+COMMENT the trees of the parallel library depend on the number of elements alone: a row with negative bounds reduces,
+  scans and sorts as the same values do at bounds from one (the midpoint of a range was (lo + hi) OVER 2 once, which
+  rounds towards zero: for negative bounds the left half did not shrink and the tree never ended).  And the trees of
+  one to nine elements against the tree written by hand: the cases of one to four elements are written out in the
+  library COMMENT
+BEGIN
+  PURE PROC by_hand = ([] REAL a, INT lo, hi) REAL:
+    IF lo = hi THEN a[lo] ELSE INT mid = lo + (hi - lo) OVER 2; by_hand (a, lo, mid) - by_hand (a, mid + 1, hi) FI;
+  PURE PROC minus = (REAL x, y) REAL: x - y;   { not associative: the shape of the tree shows }
+  BOOL shapes := TRUE;
+  FOR n TO 9 DO
+    [1 : n] REAL v; FOR i TO n DO v[i] := 1.0 / (i + 2) OD;
+    IF reduce_real (v, minus, 0.0) /= by_hand (v, 1, n) THEN shapes := FALSE FI
+  OD;
+  print ((shapes, new_line));
+
+  [-7 : 5] REAL a; FOR i FROM -7 TO 5 DO a[i] := 1.0 / (i + 9) OD;
+  [1 : 13] REAL b; FOR i TO 13 DO b[i] := a[i - 8] OD;
+  print ((sum_real (a) = sum_real (b), reduce_real (a, minus, 0.0) = reduce_real (b, minus, 0.0), reduce_real (a, real_max, 0.0) = a[-7], new_line));
+  [] REAL sa = scan_real (a, real_plus), sb = scan_real (b, real_plus);
+  BOOL same := UPB sa - LWB sa = UPB sb - LWB sb; FOR i TO 13 DO IF sa[LWB sa + i - 1] /= sb[i] THEN same := FALSE FI OD;
+  print ((same, LWB sa, UPB sa, new_line));
+  [] REAL ra = sort_real (a); BOOL ordered := TRUE; FOR k FROM LWB ra + 1 TO UPB ra DO IF ra[k - 1] > ra[k] THEN ordered := FALSE FI OD;
+  print ((ordered, ra[LWB ra] = a[5], ra[UPB ra] = a[-7], new_line));
+
+  [-4 : -1] INT c; c[-4] := 40; c[-3] := 10; c[-2] := 30; c[-1] := 20;
+  [] INT rc = sort_int (c);
+  print ((sum_int (c), reduce_int (c, int_min, max_int), rc[LWB rc], rc[UPB rc], new_line))
+END

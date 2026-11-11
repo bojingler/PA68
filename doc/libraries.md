@@ -25,13 +25,18 @@ Failure classes: `bounds` when the right operand is shorter than the left.
 | Export | Modes | Tree |
 |---|---|---|
 | `map_real`, `map_int`, `map_real_int` | `([] M, PURE PROC (M) N) [] N` | one child per element (`DPAR FOR`) |
-| `reduce_real`, `reduce_int` | `([] M, PURE PROC (M, M) M f, M unit) M` | `f` over a balanced binary tree: the index range split at its middle, recursively; the unit for an empty row |
+| `reduce_real`, `reduce_int` | `([] M, PURE PROC (M, M) M f, M unit) M` | `f` over a balanced binary tree: the range split so that the first (n + 1) OVER 2 of its n elements are on the left, recursively; the unit for an empty row |
 | `sum_real`, `sum_int`, and `real_plus`, `real_times`, `real_max`, `real_min`, `int_plus`, `int_max`, `int_min` | | the reductions of the standard operations |
 | `scan_real`, `prefix_sums` | `([] REAL, PURE PROC (REAL, REAL) REAL) [] REAL` | inclusive prefixes with the same tree: the prefixes of each half, the right ones combined with the left half's total |
 | `sort_real`, `sort_int` | `([] M) [] M` | merge sort, the halves as `DPAR` children, a serial stable merge |
 
-**Tree parameters** (Foundation §5.12.3 item 7): the shape of every tree is a function of the operand's
-bounds alone. `parallel_leaf` (1024) is the size below which the halves are elaborated serially in the
+**Tree parameters** (Foundation §5.12.3 item 7): the shape of every tree is a function of the number of
+the operand's elements alone (a row with negative bounds reduces as the same values do at bounds from one;
+until X19 the midpoint was `(lo + hi) OVER 2`, which rounds towards zero, and a reduction of a row with
+negative bounds never ended). The trees of one to four elements are written out in the library and the
+sums have trees of their own with `+` in place, so a reduction calls no routine for every element:
+`sum_real` of 8 million elements takes 0.39 s with one worker (1.42 s before; the plain loop 0.19 s) and
+0.12 s with 16. `parallel_leaf` (1024) is the size below which the halves are elaborated serially in the
 same shape; it is a performance parameter and changes no result. Floating-point reductions therefore
 yield the tree's association, not the left-to-right one, and are reproduced bit for bit by every engine
 (`tests/lib/parallel.a68` compares `sum_real` with the tree evaluated by hand).
