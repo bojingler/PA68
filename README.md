@@ -84,6 +84,7 @@ The standard prelude `rt/prelude/standard.a68` is generated from the texts besid
 | `tests/` | own test programs and the test tools |
 | `tools/` | the wrapper scripts (`pa68cc`, `pa68nc`, `pa68jrun`, ...) and the house-style spellings |
 | `contrib/` | helper scripts |
+| `language-algol-68/` | a subproject of its own: ALGOL 68 in Atom and Pulsar (grammar, snippets, editor settings), with a TextMate grammar that GitHub's Linguist can take for highlighting on github.com; its README says what is recognised and what GitHub needs |
 
 ## Licence
 
