@@ -187,12 +187,17 @@ DEF
           # the callee of a call and the depth of its static link from the caller, 0 when unknown #
           PROC callee_of = (INT r, INT v, REF INT depth) INT:
             BEGIN Instr cv = old[v];
-                  IF op OF cv = io_closure THEN depth := 0; a OF cv
+                  IF op OF cv = io_closure THEN depth := c OF cv OVER 4; a OF cv
                   ELIF op OF cv = io_ld THEN
                     INT o = owner (r, a OF cv);
                     IF (o > 0 | b OF cv >= 1 AND b OF cv <= nslots OF routines[o] | FALSE) THEN
                       INT s = slot_base[o] + b OF cv;
-                      IF slot_stores[s] = 1 AND slot_closure[s] > 0 THEN depth := a OF cv; slot_closure[s] ELSE 0 FI
+                      IF slot_stores[s] = 1 AND slot_closure[s] > 0 THEN
+                        # its static link is the frame of its parent, which need not be the routine that holds the slot (X31) #
+                        INT k = slot_closure[s]; INT p = parent OF routines[k]; INT d := 0; INT q := r;
+                        WHILE q /= p AND q > 0 DO q := parent OF routines[q]; d +:= 1 OD;
+                        IF q = p AND p > 0 THEN depth := d; k ELSE 0 FI
+                      ELSE 0 FI
                     ELSE 0 FI
                   ELSE 0 FI
             END;

@@ -1,0 +1,2 @@
+fail_scope_routine.a68:4:15: warning W-scope: the routine yields a value of scope = routine@4:15, local to it (RR 5.4.3.2)
+fail_scope_routine.a68:5:30: error F-scope: a yield is newer than the environ it leaves in task main

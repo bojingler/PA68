@@ -294,7 +294,7 @@ class Gen:
 
     # ---- declarations ----
     def declaration(self):
-        k = self.r.randint(0, 21)
+        k = self.r.randint(0, 22)
         if k <= 3:
             mode = self.pick([INT, INT, BOOL, CHAR, STRING] + ([REAL] if self.reals else []) + ([LONGINT, BITS] if self.wide else []))
             name = self.fresh("v" if self.chance(0.7) else "c"); var = name[0] == "v"
@@ -377,6 +377,14 @@ class Gen:
         elif k == 20 and self.reals:
             name = self.fresh("z")
             self.emit("COMPL %s := %s I %s;" % (name, self.real_expr(1), self.real_expr(1))); self.declare(Decl(name, "COMPL", True))
+        elif k == 22:   # a routine made by a routine: it needs nothing of its maker and is called when that has returned (RR 5.4.1.2)
+            maker, made, spare = self.fresh("mk"), self.fresh("md"), self.fresh("z")
+            self.scopes.append([Decl("a", INT)]); self.no_calls = True
+            body = "wrap (a + %s)" % self.int_expr(1)
+            self.scopes.pop(); self.no_calls = False
+            self.emit("PROC %s = (INT %s) PROC (INT) INT: (INT a) INT: %s;" % (maker, spare, body))
+            self.emit("PROC (INT) INT %s = %s (%s);" % (made, maker, self.int_expr(1)))
+            self.declare(Decl(made, "PROC", False, ([INT], INT)))
         elif k == 21:
             n = self.r.randint(2, 3); name = self.fresh("ps")
             self.emit("[1 : %d] PAIR %s := (%s);" % (n, name, ", ".join("(%s, %s)" % (self.int_expr(1), self.int_expr(1)) for _ in range(n))))

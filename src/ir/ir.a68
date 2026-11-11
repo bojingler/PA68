@@ -44,7 +44,7 @@ DEF
           io_assign = 17,      # mode (of the name); a: name, b: value #
           io_identity = 18,    # BOOL; a, b: names; c: 1 is, 2 is not #
           io_display = 19,     # mode; a: extra first, b: count #
-          io_closure = 20,     # mode; a: routine; its scope: c < 0 primal, b: an age (io_env) when not 0, else c = 1 the current environ, c = 0 the frame #
+          io_closure = 20,     # mode; a: routine; c = 4 * up + how: its static link is the frame up links above; its scope: b, an age (io_env), when not 0, else how = 2 primal, 1 the current environ, 0 that frame's #
           io_call = 21,        # mode; a: routine value, b: extra first, c: count #
           io_hole = 22,        # mode; a: symbol of the hole name, b: extra first, c: count #
           io_ret = 23,         # a: value (0 for void) #
@@ -366,7 +366,8 @@ DEF
     join ((" %", w0 (a OF in), (b OF in = 1 | " names" | "")));
   PROC operands_routine = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" routine ", w0 (a OF in)));
   PROC operands_closure = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
-    join ((" routine ", w0 (a OF in), (b OF in /= 0 | " scope %" |: c OF in = 1 | " scope current" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
+    join ((" routine ", w0 (a OF in), (c OF in >= 4 | " link " | ""), (c OF in >= 4 | w0 (c OF in OVER 4) | ""),
+           (b OF in /= 0 | " scope %" |: c OF in MOD 4 = 1 | " scope current" |: c OF in MOD 4 = 2 | " scope primal" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
   PROC operands_yield = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
     join ((" %", w0 (a OF in), (b OF in /= 0 | " environ %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
   PROC operands_env = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: (a OF in = 0 | " current" | " fresh");

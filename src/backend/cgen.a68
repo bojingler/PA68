@@ -1551,8 +1551,10 @@ DEF
       PROC op_closure = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
         # (c < 0: a primal closure, the routine of a format text) #
-          # its scope: primal, the age the lowering names (the necessary environ), the current environ, or the frame #
-          IF reg_uses[i] > 0 THEN def (i, ("{ (pa_code)", rname (a), ", (pa_frame *)fp, ", (c < 0 | "0" |: b /= 0 | reg (b) |: c = 1 | "PA_CURENV" | "fp->hdr.env"), " }")) FI
+          # its static link: the frame so many links up (that of its necessary environ); its scope: the age the lowering names,
+            primal, the current environ, or that frame's #
+          INT up = c OVER 4, how = c MOD 4; STRING link = frame_expr (r, up);
+          IF reg_uses[i] > 0 THEN def (i, ("{ (pa_code)", rname (a), ", (pa_frame *)", link, ", ", (b /= 0 | reg (b) |: how = 2 | "0" |: how = 1 | "PA_CURENV" | link + "->hdr.env"), " }")) FI
         END;
       PROC op_call = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);

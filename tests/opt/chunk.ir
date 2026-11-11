@@ -1,6 +1,6 @@
 routine 1724 program at 4:1: 0 parameters, 12 slots, parent 1
   25784: enter
-  25785: closure PURE PROC (INT) INT routine 1725
+  25785: closure PURE PROC (INT) INT routine 1725 scope primal
   25786: const INT 1
   25787: const INT 6
   25788: loc REF [] INT (%25786 %25787)

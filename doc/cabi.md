@@ -27,7 +27,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `SHORT BITS`, `SHORT SHORT BITS`, `SHORT SHORT SHORT BITS` | `uint32_t`, `uint16_t`, `uint8_t` | masked to the width by `pa_fit_b`; `ELEM` counts from the first bit of the width |
 | `VOID` | no storage | a united `VOID` is a tag only |
 | `REF M` | `pa_ref` = `{ void *p; int64_t env; }` | a **name**: the storage and the age of its environ; `p == NULL` is `NIL` |
-| `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame it was created in; `fn == NULL` is an undefined routine |
+| `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame of its necessary environ (RR 7.2.2.c: the routine the text stands in, or one further out when it needs nothing nearer), so that a routine value that has left the routine that made it never reaches through a frame that has returned; `fn == NULL` is an undefined routine |
 | `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index of the unit |
@@ -41,9 +41,9 @@ ABI fixes from the field sequence, and runtime functions are named structurally 
 **Environ ages.** `pa_env_counter` counts environs as they are entered; larger is newer and 0
 is primal (the heap and the preludes). The counter is per worker thread; a task starts with its creator's count, so its
 environs are newer than everything it captured, and a worker's ages stay monotone (R0). A name carries the age of the environ its storage
-belongs to, a routine value the age of its necessary environ where that lies in the routine that creates it (RR 7.2.2.c: a block,
-the environ of a loop's control, a conformity alternative, a clause of labels; the age of the creating frame when it lies outside,
-which is newer and so stricter than the Report), a future the age of its creation environ.
+belongs to, a routine value the age of its necessary environ (RR 7.2.2.c: a block, the environ of a loop's control, a conformity
+alternative, a clause of labels, a routine's own environ, none when it needs nothing local; inside the body of a task, a PAR unit
+or a format the body's frame is the limit, since what the body captured lies there), a future the age of its creation environ.
 Every dynamic scope check (`check scope`, `check yield`) compares ages, exactly as the reference
 engine does (Foundation 2.10, D14). Stowed values have the newest age among their components;
 `scope_K` functions compute it for the modes that contain names, routines or futures.

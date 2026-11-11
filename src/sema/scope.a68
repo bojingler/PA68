@@ -148,6 +148,52 @@ DEF
         OD
       FI;
 
+    COMMENT an actual declarer brings with it the bounds of the modes it names, which are elaborated where the
+      declarer stands (RR 7.2.2.c counts mode indications among what an environ is necessary for): the routine
+      texts being walked depend on what those bounds apply, wherever the mode is declared COMMENT
+    [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;
+    PROC depend_tree = (INT n) VOID:   # everything a unit applies #
+      IF n /= 0 THEN
+        INT k = kind OF nodes[n];
+        IF k = nk_identifier OR k = nk_jump THEN depend (binding[n]) ELIF operator_of[n] > 0 THEN depend (operator_of[n]) FI;
+        INT ch := first OF nodes[n]; WHILE ch /= 0 DO depend_tree (ch); ch := next OF nodes[ch] OD
+      FI;
+    PROC depend_bounds = (INT dn) VOID:   # dn: the declarer of a mode declaration; its bounds, and those of the modes it names #
+      IF dn /= 0 THEN
+        INT k = kind OF nodes[dn];
+        IF k = nk_d_row THEN
+          INT ch := first OF nodes[dn];
+          WHILE ch /= 0 DO
+            IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO depend_tree (u); u := next OF nodes[u] OD
+            ELSE depend_bounds (ch)
+            FI;
+            ch := next OF nodes[ch]
+          OD
+        ELIF k = nk_d_struct THEN
+          INT f := first OF nodes[dn];
+          WHILE f /= 0 DO depend_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+        ELIF k = nk_d_indicant THEN named_bounds (dn)
+        FI
+      FI;
+    PROC named_bounds = (INT dn) VOID:   # dn: a mode indication; the bounds of the mode it stands for #
+      BEGIN INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
+            IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT bounds_busy[md] | FALSE) THEN
+              bounds_busy[md] := TRUE; depend_bounds (first OF nodes[md]); bounds_busy[md] := FALSE
+            FI
+      END;
+    PROC actual_bounds = (INT dn) VOID:   # dn: an actual declarer (of a variable or a generator) #
+      IF dn /= 0 THEN
+        INT k = kind OF nodes[dn];
+        IF k = nk_d_indicant THEN named_bounds (dn)
+        ELIF k = nk_d_row THEN
+          INT ch := first OF nodes[dn];
+          WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN actual_bounds (ch) FI; ch := next OF nodes[ch] OD
+        ELIF k = nk_d_struct THEN
+          INT f := first OF nodes[dn];
+          WHILE f /= 0 DO actual_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+        FI
+      FI;
+
     PROC need = (INT n, INT bit) VOID: IF (checks[n] OVER bit) MOD 2 = 0 THEN checks[n] +:= bit FI;   # (OR is not defined on INT) #
     PROC set = (INT n, INT k, INT e) VOID: (skind[n] := k; senv[n] := e);
     PROC copy = (INT n, INT from) VOID: (skind[n] := skind[from]; senv[n] := senv[from]);
@@ -221,6 +267,7 @@ DEF
                 IF di > 0 THEN IF dstate[di] = 0 THEN dstate[di] := 1 FI FI;
                 IF kind OF nodes[u] /= nk_omitted THEN walk (u) FI;
                 IF kind OF nodes[declarer] /= nk_omitted THEN walk (declarer) FI;
+                IF k = nk_variable_decl AND rtn > 0 THEN actual_bounds (declarer) FI;
                 IF k = nk_variable_decl THEN
                   # the sample generator's name is local here (primal for HEAP); the initial value is assigned (RR 4.4.2.b) #
                   BOOL heap = aux OF dn = gen_heap;
@@ -322,7 +369,8 @@ DEF
     PROC jump_scope = (INT n, INT d) VOID:
       IF (d > 0 | kind (mode_of_unit[n]) = mk_proc AND decl_env (d) /= 0 | FALSE) THEN set (n, sc_exact, decl_env (d)) ELSE set (n, sc_primal, 0) FI;
     PROC scope_generator = (INT n) VOID:
-      BEGIN walk_children (n); BOOL heap = aux OF nodes[n] = gen_heap;
+      BEGIN walk_children (n); IF rtn > 0 THEN actual_bounds (first OF nodes[n]) FI;
+            BOOL heap = aux OF nodes[n] = gen_heap;
             set (n, (heap | sc_primal | sc_exact), (heap | 0 | local_env (env_of_node[n])));
             coerced (n)
       END;

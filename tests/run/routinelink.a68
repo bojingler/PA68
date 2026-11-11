@@ -1,0 +1,67 @@
+COMMENT A routine value is the routine and the environ necessary for it (RR 5.4.1.2, 7.2.2.c): it may go wherever
+  that environ still is, also out of the routine in which its text stands. Its static link is the frame of that
+  environ; the compiled engines gave it the frame of the routine that made it and died when that had returned. COMMENT
+BEGIN
+  PROC show = (STRING what, INT value) VOID: print ((what, " ", whole (value, 0), new_line));
+  INT base := 10;
+  PROC deep = (INT k) INT: (k = 0 | 0 | 1 + deep (k - 1));   # calls that lie over the frames left before #
+
+  # a routine that needs the program's clause only leaves the routine that made it #
+  PROC make = (INT n) PROC (INT) INT: (INT a) INT: a + base;
+  PROC (INT) INT made = make (1);
+  show ("made", made (5) + deep (50));
+
+  # one that needs nothing, made at the bottom of a recursion #
+  PROC bottom = (INT depth) PROC (INT) INT: (depth = 0 | (INT a) INT: a + 1 | bottom (depth - 1));
+  PROC (INT) INT plain = bottom (20);
+  show ("plain", plain (1) + deep (40) - 40);
+
+  # a name of the program's clause holds a routine that a routine made #
+  PROC (INT) INT kept := (INT a) INT: a;
+  PROC set = (INT times) VOID: kept := (INT a) INT: a * base;
+  set (3);
+  show ("kept", kept (4) + deep (30) - 30);
+
+  # a routine that needs the parameter of an outer routine, made by an inner one #
+  PROC outer = (INT k) INT:
+    BEGIN PROC inner = (INT j) PROC (INT) INT: (INT a) INT: a + k;
+          PROC (INT) INT f = inner (5);
+          f (1) + deep (20) - 20
+    END;
+  show ("outer", outer (7));
+
+  # routines of one clause that call each other, and one beside them that needs the program only #
+  PROC family = (INT k) INT:
+    BEGIN PROC helper = (INT a) INT: a * k;
+          PROC user = (INT b) INT: helper (b) + 1;
+          PROC free = (INT c) INT: c + base;
+          user (2) + free (3)
+    END;
+  show ("family", family (4));
+
+  # the parameter of every instance of a recursion #
+  PROC walk = (INT n) INT: (n = 0 | 0 | PROC add = (INT a) INT: a + n; add (walk (n - 1)));
+  show ("walk", walk (10));
+
+  # a mode whose bounds are elaborated where it is applied, and an operator, both of an outer routine #
+  PROC shapes = (INT n) INT:
+    BEGIN MODE Vec = [1 : n] INT;
+          PRIO PLUSALL = 6;
+          OP PLUSALL = (INT a, b) INT: a + b + n;
+          PROC total = INT: BEGIN Vec v; FOR i TO UPB v DO v[i] := i OD; v[1] PLUSALL v[UPB v] END;
+          PROC maker = PROC INT: total;
+          PROC INT got = maker;
+          got + deep (10) - 10
+    END;
+  show ("shapes", shapes (3));
+
+  # a routine made in a constituent of a parallel clause, for a name of the clause around it (RR 3.3.2.a: the
+    constituents are elaborated in the environ of the clause) #
+  PROC (INT) INT from_par := (INT a) INT: a;
+  PAR (from_par := (INT a) INT: a + base, SKIP);
+  show ("par", from_par (1) + deep (10) - 10);
+
+  # inside the unit of a DPAR a routine text needs what the unit captured: it stays with the unit #
+  [] INT units = DPAR ((PROC (INT) INT f = (INT a) INT: a + base; f (1)), (PROC twice = (INT a) INT: 2 * a; twice (base)));
+  show ("units", units[1] + units[2])
+END

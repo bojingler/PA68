@@ -25,9 +25,9 @@ routine 1724 program at 1:1: 0 parameters, 25 slots, parent 1
   27064: const REAL 2.0
   27065: display STRUCT (REAL x, REAL y) (%27063 %27064)
   27066: assign REF STRUCT (REAL x, REAL y) %27061 %27065
-  27067: closure PROC (INT, REAL) REAL routine 1725
+  27067: closure PROC (INT, REAL) REAL routine 1725 scope primal
   27068: st [0:6] %27067
-  27069: closure PROC INT routine 1726
+  27069: closure PROC INT routine 1726 scope primal
   27070: st [0:7] %27069
   27071: loc REF UNION (INT, REAL)
   27072: st [0:8] %27071
@@ -210,7 +210,7 @@ routine 1724 program at 1:1: 0 parameters, 25 slots, parent 1
   27249: const INT 5
   27250: assign REF INT %27248 %27249
   27251: void %27250
-  27252: closure PURE PROC (INT) INT routine 1727
+  27252: closure PURE PROC (INT) INT routine 1727 scope primal
   27253: st [0:17] %27252
   27254: const INT 1
   27255: const INT 1

@@ -34,7 +34,7 @@ variable declarations, operators, loop and conformity identifiers), then tempora
 variable's slot holds its name (the location created by `loc` or `heap` at the declaration);
 an identity's slot holds the ascribed value. `ld depth slot` and `st depth slot value` reach
 the frame `depth` static links up: `parent` of a routine is the routine whose frame the
-static link points to (the frame in which the closure was created).
+static link points to (the frame of the routine that owns the routine text's necessary environ: the routine it stands in, or one further out).
 
 Deterministic bodies take their captured values as parameters, in the order the effects
 pass recorded them (C1 the value, C2 the name dereferenced once at initiation, which the
@@ -70,7 +70,7 @@ environ depth at its position so that a jump restores it.
 | `assign` | the name | `a` name, `b` value (RR 5.2.1.2.b with flexibility and bounds checks) |
 | `identity` | BOOL | `a`, `b` names, `c` 1 is / 2 is not |
 | `display` | a row or structure | `a` extra first, `b` count |
-| `closure` | a routine value | `a` routine (static link = the current frame); its scope: `c` < 0 primal, else the age `b` when not 0 (the routine's necessary environ, RR 7.2.2.c), else the current environ (`c` = 1) or the frame (`c` = 0) |
+| `closure` | a routine value | `a` routine; `c` = 4 · up + how: the static link is the frame up links above the current one, that of the routine that owns the text's necessary environ (RR 7.2.2.c), whose child the routine is; its scope: the age `b` when not 0, else primal (how 2), the current environ (how 1) or that frame's (how 0) |
 | `call` | the yield | `a` routine value, `b` extra first (arguments), `c` count |
 | `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, `NEST C "…"`), `b`, `c` arguments |
 | `ret` | — | `a` value (0 for void) |

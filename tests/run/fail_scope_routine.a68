@@ -1,0 +1,7 @@
+COMMENT A routine text that applies a parameter of the routine it stands in has that routine's scope: it
+  may not be the routine's yield (RR 5.4.3.2). The compiler warns, the call fails. COMMENT
+BEGIN
+  PROC make = (INT n) PROC (INT) INT: (INT a) INT: a + n;
+  PROC (INT) INT made = make (1);
+  print ((whole (made (5), 0), new_line))
+END

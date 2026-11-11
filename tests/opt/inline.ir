@@ -1,6 +1,6 @@
 routine 1724 program at 4:1: 0 parameters, 14 slots, parent 1
   25784: enter
-  25785: closure PROC (STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8)) BOOL routine 1725
+  25785: closure PROC (STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8)) BOOL routine 1725 scope primal
   25786: loc REF STRUCT (LONG INT l1, LONG INT l2, LONG INT l3, LONG INT l4, LONG INT l5, LONG INT l6, LONG INT l7, LONG INT l8)
   25787: const INT 12345
   25788: hole LONG INT longint leng (%25787)
