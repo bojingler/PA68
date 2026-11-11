@@ -12,8 +12,8 @@ BEGIN
   REAL z = IF i > 1 THEN 1 ELSE x FI;
   FOR k FROM 2 BY 2 TO 8 WHILE k < i DO i +:= k OD;
   REF INT ri = (INT t = 1; i);                     # a local clause with a declaration #
-  l: IF i < 3 THEN i +:= 1; GOTO l FI;
-  INT c = (i > 0 | 1 | 2); (c > 0 | GOTO done | SKIP); i := 4 EXIT done: i := 5;   # completers #
+  (l: IF i < 3 THEN i +:= 1; GOTO l FI);           # a label: no declaration follows it in its clause (RR 3.2.1.b) #
+  INT c = (i > 0 | 1 | 2); ((c > 0 | GOTO done | SKIP); i := 4 EXIT done: i := 5);   # completers #
   PURE PROC sq = (INT v) INT: v * v;
   [] INT squares = DPAR FOR k TO 3 DO sq (k) OD;
   FUT INT total = ASYNC (squares[1] + i);

@@ -1,6 +1,7 @@
 # Corpus files with deliberate syntax errors or unsupported ga68 features (basename, reason)
 error-def-1.a68            unmatched DEF
 error-fbrackets-1.a68      brackets as parentheses are an option we do not support
+error-label-after-decl-1.a68 a declaration after a label of the same serial clause (RR 3.2.1.b)
 error-loop-1.a68           deliberate loop syntax error
 error-mode-stropping-5.a68 deliberate
 error-mode-stropping-6.a68 deliberate

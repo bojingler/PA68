@@ -5,6 +5,7 @@ BEGIN
   PAR ((DOWN s; print (("never", newline))), (seen := 1; GOTO out));
   print (("not here", newline));
   out: print (("jumped", seen, newline));
-  [1 : 3] INT a; FOR i TO 3 DO a[i] := i * i OD;   { the data stack after the jump }
-  print ((a[3], newline))
+  BEGIN [1 : 3] INT a; FOR i TO 3 DO a[i] := i * i OD;   { the data stack after the jump }
+        print ((a[3], newline))
+  END
 END

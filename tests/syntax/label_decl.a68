@@ -1,0 +1,8 @@
+COMMENT the declarations of a serial clause come before its first label (RR 3.2.1.b) COMMENT
+BEGIN
+  INT n := 0;
+  again: n +:= 1;
+  INT twice = 2 * n;
+  IF n < 3 THEN GOTO again FI;
+  print ((whole (twice, 0), newline))
+END

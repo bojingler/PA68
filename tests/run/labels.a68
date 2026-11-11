@@ -1,0 +1,9 @@
+COMMENT labels after the declarations; a declaration in a clause of its own after a label; a completer and its label COMMENT
+BEGIN
+  INT n := 0, sum := 0, picked := 0;
+  again: n +:= 1;
+  BEGIN INT twice = 2 * n; sum +:= twice END;
+  IF n < 3 THEN GOTO again FI;
+  picked := (IF n > 2 THEN GOTO big FI; 1 EXIT big: 10);
+  print ((whole (sum, 0), " ", whole (picked, 0), newline))
+END

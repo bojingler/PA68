@@ -4,7 +4,7 @@ rejected.a68:19:9: error E-EFF-7: DPAR in a void position has no language-visibl
 rejected.a68:6:23: error E-CAP-1: free identifier q is an unqualified routine
 rejected.a68:6:25: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside DPAR
 rejected.a68:7:24: error E-CAP-2: free identifier rr of mode REF REF INT refers to a value that is not shareable
-rejected.a68:8:27: error E-CAP-3: jump to label l declared outside DPAR
+rejected.a68:8:34: error E-CAP-3: jump to label l declared outside DPAR
 rejected.a68:10:23: error E-CAP-4: operator TWICE is neither PURE OP nor a deterministic primitive
 rejected.a68:11:25: error E-CAP-5: capture of later, whose declaration is not complete when ASYNC starts
 rejected.a68:13:30: error E-EFF-2: call of the transput routine print inside DPAR

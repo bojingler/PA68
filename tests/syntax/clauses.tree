@@ -163,34 +163,36 @@ packet @1:1
             dyadic +:= #1 @12:13
               id i @12:11
               int 1 @12:17
-        loop @13:3
-          - @13:3
-          - @13:3
-          - @13:3
-          - @13:3
-          serial #2 @13:6
-            dyadic +:= #1 @13:8
-              id i @13:6
-              int 1 @13:12
-            choice #1 @13:15
-              serial @13:18
-                dyadic > #5 @13:20
-                  id i @13:18
-                  int 5 @13:22
-              serial @13:29
-                jump out @13:29
-        label out @14:3
-        closed @14:8
-          serial #2 @14:9
-            id i @14:9
-            dyadic + #6 @14:14
-              id i @14:12
-              int 1 @14:16
-            EXIT @14:23
-            label again @14:23
-            dyadic - #6 @14:32
-              id i @14:30
-              int 1 @14:34
+        closed @13:3
+          serial #2 @13:4
+            loop @13:4
+              - @13:4
+              - @13:4
+              - @13:4
+              - @13:4
+              serial #2 @13:7
+                dyadic +:= #1 @13:9
+                  id i @13:7
+                  int 1 @13:13
+                choice #1 @13:16
+                  serial @13:19
+                    dyadic > #5 @13:21
+                      id i @13:19
+                      int 5 @13:23
+                  serial @13:30
+                    jump out @13:30
+            label out @14:4
+            closed @14:9
+              serial #2 @14:10
+                id i @14:10
+                dyadic + #6 @14:15
+                  id i @14:13
+                  int 1 @14:17
+                EXIT @14:24
+                label again @14:24
+                dyadic - #6 @14:33
+                  id i @14:31
+                  int 1 @14:35
         declarations @15:3
           identity-decl row @15:10
             collateral @15:17

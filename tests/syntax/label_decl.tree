@@ -1,0 +1,33 @@
+packet @2:1
+  serial @2:1
+    closed @2:1
+      serial #2 @3:3
+        declarations @3:3
+          variable-decl n @3:7
+            int 0 @3:12
+            INT @3:3
+        label again @4:3
+        dyadic +:= #1 @4:12
+          id n @4:10
+          int 1 @4:16
+        declarations @5:3
+          identity-decl twice @5:7
+            dyadic * #7 @5:17
+              int 2 @5:15
+              id n @5:19
+            INT @5:3
+        choice #1 @6:3
+          serial @6:6
+            dyadic < #5 @6:8
+              id n @6:6
+              int 3 @6:10
+          serial @6:17
+            jump again @6:17
+        apply #1 @7:9
+          id print @7:3
+          collateral @7:11
+            apply #2 @7:17
+              id whole @7:11
+              id twice @7:18
+              int 0 @7:25
+            id newline @7:29

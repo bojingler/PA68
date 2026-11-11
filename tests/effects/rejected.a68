@@ -5,7 +5,7 @@ BEGIN
   [] INT eff1 = DPAR (total := 1, 2);                        # E-EFF-1: total is captured by value, E-EFF-7 is not raised (row position) #
   [] INT cap1 = DPAR (q (1), 2);                             # E-CAP-1 (q unqualified) and E-EFF-4 #
   [] INT cap2 = DPAR ((rr := total; 1), 2);                  # E-CAP-2: REF REF INT refers to a name, not shareable #
-  l: [] INT cap3 = DPAR ((GOTO l; 1), 2);                    # E-CAP-3: jump to an outer label #
+  [] INT cap3 = (SKIP; l: DPAR ((GOTO l; 1), 2));            # E-CAP-3: jump to an outer label #
   OP TWICE = (INT i) INT: 2 * i;
   [] INT cap4 = DPAR (TWICE 1, 2);                           # E-CAP-4: TWICE is neither PURE OP nor primitive #
   FUT INT cap5 = ASYNC (later);                              # E-CAP-5: later is declared after the task starts #

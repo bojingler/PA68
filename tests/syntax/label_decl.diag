@@ -1,0 +1,1 @@
+label_decl.a68:5:3: error E-SYN-35: a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own

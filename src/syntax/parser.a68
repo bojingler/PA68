@@ -464,15 +464,22 @@ DEF
     PROC parse_serial = INT:
       BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0; INT comma_pos := -1;
             BOOL more := NOT is_closer_kind (kind);
+            BOOL labelled := FALSE, told := FALSE;   # a label has been met; the declaration after it has been reported #
             WHILE more DO
               # labels #
               WHILE kind = tk_tag AND kind_at (pos + 1) = tk_colon DO
-                add_child (s, last, new_node (nk_label, tok, sym, 0)); advance; advance; set_bit (flags, 2)
+                add_child (s, last, new_node (nk_label, tok, sym, 0)); advance; advance; set_bit (flags, 2); labelled := TRUE
               OD;
               IF is_closer_kind (kind) THEN more := FALSE   # a label may end the clause? no: unit expected #
               ELSE
                 INT before = pos;
-                IF starts_declaration = 1 THEN add_child (s, last, parse_declaration); set_bit (flags, 2)
+                IF starts_declaration = 1 THEN
+                  # the declarations of a series come before its first label (RR 3.2.1.b: DECSETY LABSETY) #
+                  IF labelled AND NOT told THEN
+                    error (pos, "E-SYN-35", "a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own");
+                    told := TRUE
+                  FI;
+                  add_child (s, last, parse_declaration); set_bit (flags, 2)
                 ELSE add_child (s, last, parse_unit)
                 FI;
                 IF pos = before THEN error (pos, "E-SYN-19", "cannot parse " + kind_name[kind]); advance FI;

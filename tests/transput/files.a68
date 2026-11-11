@@ -17,10 +17,13 @@ BEGIN
   STRING more := "none"; get (g, more); print (("not reached", newline));
   done: print (("after end [", more, "]", newline));
   close (g);
-  STRING text := "10 20 30"; FILE a; associate (a, text);
-  INT p, q, r; get (a, (p, q, r)); print ((whole (p + q + r, 0), newline));
-  reset (a); make_term (a, " "); STRING w; get (a, w); print (("[", w, "]", newline));
-  STRING out := ""; FILE o; associate (o, out); put (o, ("it ", 42, newline, "works")); close (o);
-  print (("[", out, "]", newline));
-  print ((whole (char_number (stand_out), 0), " ", whole (line_number (stand_out), 0), newline))
+  # (no declaration follows a label in its clause, RR 3.2.1.b: the rest is a clause of its own) #
+  BEGIN
+    STRING text := "10 20 30"; FILE a; associate (a, text);
+    INT p, q, r; get (a, (p, q, r)); print ((whole (p + q + r, 0), newline));
+    reset (a); make_term (a, " "); STRING w; get (a, w); print (("[", w, "]", newline));
+    STRING out := ""; FILE o; associate (o, out); put (o, ("it ", 42, newline, "works")); close (o);
+    print (("[", out, "]", newline));
+    print ((whole (char_number (stand_out), 0), " ", whole (line_number (stand_out), 0), newline))
+  END
 END
