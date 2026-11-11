@@ -135,7 +135,13 @@ calls `pa_x_collect` (`rt/c/pa68main.c`), which stops the other workers at their
 (`pa_x_stop_world`, `doc/cabi.md`), scans the pool's live task records, every worker's chain and data stack,
 the module and program frames (`pa_native_globals`), and lets the collector scan the registered ranges and
 sweep. A loop whose body never allocates polls at its head (`allocates_between`), so a request from another
-worker is not held up by it.
+worker is not held up by it. A routine that calls routines polls where it is entered, after its frame is
+linked and its slots hold the parameters or zero (X28): calls are cancellation points (Foundation 8.6), and a
+task in a recursion without a loop or a generator had no poll at all, so it could not be cancelled and a
+collector waited for its worker for as long as the recursion ran (`tests/run/fail_cancel_rec.a68`,
+`tests/gc/recpoll.a68`; a recursion of 330 million calls takes what it took, 1.5 s). Every cycle of calls
+passes the entry of a routine that calls; a routine that calls nothing ends soon or loops. The C backend
+polls for a cancellation at the same place.
 A routine in which no collection can come has a *bare frame* (X21, `bare` in `emit_chunk`): every instruction is
 of a kind that neither allocates nor polls, calls no compiled code, starts no task and lets no other constituent
 run (`bare_op`); it has no loop and no jump lands in it; and the holes it holds are operations of the plain modes

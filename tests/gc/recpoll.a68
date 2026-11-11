@@ -1,0 +1,16 @@
+COMMENT A collection does not wait for a task in a recursion (Foundation 8.6: calls are cancellation points, and the
+  polls are where a worker stops for the collector).  A future nobody awaits recurses without a loop or a generator;
+  the program meanwhile makes and drops rows until collections are due.  Before routines polled where they are
+  entered the first collection waited for the future's worker until the recursion had ended (here: for hours).
+  Prints the sum of 1 to 4000, taken 3000 times modulo 1 000 003: 927985. COMMENT
+BEGIN
+  PURE PROC fib = (INT n) INT: (n < 2 | n | fib (n - 1) + fib (n - 2));
+  FUT INT lost = ASYNC (fib (70));
+  INT sum := 0;
+  TO 3000 DO
+    HEAP [1 : 4000] INT row; FOR i TO 4000 DO row[i] := i OD;
+    INT s := 0; FOR i TO 4000 DO s +:= row[i] OD;
+    sum := (sum + s) MOD 1000003
+  OD;
+  print ((whole (sum, 0), newline))
+END

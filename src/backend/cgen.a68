@@ -1221,6 +1221,11 @@ DEF
         FOR j TO njt DO IF jt_routine[j] = r THEN put ((" case ", w (jt_label[j]), ": goto L", w (jt_label[j]), ";")) FI OD;
         line (" default: break; }")
       FI;
+      # a routine that calls polls where it is entered: calls are cancellation points (Foundation 8.6); a task in a
+        recursion without a loop had none #
+      BOOL makes_calls := FALSE;
+      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO IF op OF instrs[i] = io_call OR op OF instrs[i] = io_deproc THEN makes_calls := TRUE FI OD;
+      IF makes_calls AND k = rk_routine THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI;
       PROC def = (INT i, [] STRING expr) VOID:   # the register of instruction i defined by the expression's pieces, a statement for a void one #
         IF is_void (mode OF instrs[i]) OR mode OF instrs[i] = 0 THEN
           IF NOT empty_or_block (expr) THEN put ("  "); put (expr); line (";") FI

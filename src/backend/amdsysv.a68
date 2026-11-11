@@ -863,9 +863,11 @@ DEF
       END;
     { what the routine observes of its environ (step 3): brackets, and anything reading the environ age or the data stack }
     BOOL has_enter := jump_target[r], uses_environ := jump_target[r];
+    BOOL makes_calls := FALSE;   { the routine calls routines: it polls where it is entered (below) }
     FOR i FROM home_lo TO home_hi DO
       INT op = op OF instrs[i];
       IF op = io_enter THEN has_enter := TRUE FI;
+      IF op = io_call OR op = io_deproc THEN makes_calls := TRUE FI;
       IF op = io_loc OR op = io_heap OR op = io_closure OR op = io_enter OR op = io_leave OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
          OR op = io_par OR op = io_check_scope OR op = io_check_yield OR op = io_jump OR op = io_snapshot THEN uses_environ := TRUE FI
     OD;
@@ -1222,6 +1224,14 @@ DEF
                 IF op OF instrs[i] = io_label THEN line (("        cmpl $", w (a OF instrs[i]), ", %eax")); line (("        je ", label (r, a OF instrs[i]))) FI
               OD;
               line ((label (r, 0), ":"))
+            FI;
+            { a routine that calls polls where it is entered: calls are cancellation points (Foundation 8.6).  A task in a
+              recursion without a loop or a generator had no poll at all: it could not be cancelled, and a collector waited
+              for its worker for as long as the recursion ran.  Every cycle of calls passes the entry of a routine that
+              calls; a routine that calls nothing is over soon or loops, and loops poll.  The frame is linked here and its
+              slots hold the parameters or zero }
+            IF makes_calls AND kind OF rt = rk_routine THEN
+              STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line ("        call pa_x_collect"); line ((no_gc, ":"))
             FI;
             r_current := r;
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO emit_instr (r, i) OD;
