@@ -2,5 +2,7 @@
 # pa68jrun - runs a PA/68 program as one input of the interactive engine's compiled mode (the JIT, E4): the program's
 # file is the input, its name the unit, its status the exit status. Usage: pa68jrun [pa68i options] file
 # (make instantiates @S0@)
+# --version: the line of the compiler behind this wrapper, under the wrapper's name
+[ "$1" = --version ] && { "@S0@/pa68i" --version | sed "s/^pa68i /pa68jrun /"; exit 0; }
 ulimit -s unlimited 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
 exec "@S0@/pa68i" --native "$@"

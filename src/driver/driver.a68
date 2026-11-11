@@ -123,7 +123,8 @@ DEF
             STRING a = args[k]; BOOL taken := FALSE;
             IF NOT ended THEN
               # the library path is every tool's (modules 6.2): -I DIR, -IDIR, -L DIR, -LDIR #
-              IF (a = "-I" OR a = "-L") AND k < UPB args THEN taken := TRUE; k +:= 1; add_lib_dir (args[k])
+              IF a = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0)   # every tool's: the line, and it ends #
+              ELIF (a = "-I" OR a = "-L") AND k < UPB args THEN taken := TRUE; k +:= 1; add_lib_dir (args[k])
               ELIF (UPB a > 2 | a[1 : 2] = "-I" OR a[1 : 2] = "-L" | FALSE) THEN taken := TRUE; add_lib_dir (a[3 : UPB a])
               FI;
               FOR q FROM LWB table TO UPB table WHILE NOT taken DO

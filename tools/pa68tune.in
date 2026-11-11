@@ -10,6 +10,8 @@ Usage: pa68tune [--cpu NAME] [--repeat N] [--workloads DIR] [--program FILE [--b
 import argparse, glob, os, resource, statistics, subprocess, sys, tempfile, time
 
 S0 = "@S0@"
+if sys.argv[1:2] == ["--version"]:   # the line of the compiler behind this tool, under the tool's name
+    print(subprocess.run([S0 + "/pa68c", "--version"], capture_output=True, text=True).stdout.strip().replace("pa68c ", "pa68tune ", 1)); sys.exit(0)
 KNOBS = [("inline-budget", ["0", "20", "40", "60", "90"]),
          ("inline-growth", ["0", "1000", "4000"]),
          ("inline-depth", ["1", "3"]),

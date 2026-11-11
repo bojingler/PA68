@@ -48,5 +48,24 @@ DEF
 
   PUB PROC terminate = (INT code) VOID: posix_exit (code);
 
+  COMMENT The version of the tools: the one place where it is written (ROADMAP.md, "Releases and version numbers";
+    the Makefile reads it from here).  A number followed by -dev is the state of development towards that release:
+    such a build is identified by its commit.  The release of the Foundation Specification that the tools
+    implement is a number of its own. COMMENT
+  PUB STRING pa68_version = "0.1.0-dev";
+  PUB STRING pa68_specification = "1.3.1";
+  # the line a tool answers --version with: its name without the directory, the version, the specification #
+  PUB PROC version_line = (STRING program) STRING:
+    BEGIN INT from := LWB program;
+          FOR q FROM LWB program TO UPB program DO IF program[q] = "/" THEN from := q + 1 FI OD;
+          STRING name := ""; FOR q FROM from TO UPB program DO name +:= program[q] OD;
+          name + " (PA/68) " + pa68_version + ", Foundation Specification " + pa68_specification
+    END;
+  # --version as the first argument of a tool that takes no options of the common kind: the line, and the tool ends #
+  PUB PROC answer_version = ([] STRING args) VOID:
+    IF UPB args >= 2 THEN
+      IF args[2] = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0) FI
+    FI;
+
   SKIP
 FED

@@ -26,6 +26,27 @@ each fixpoint in about 23 min; the compiler compiles itself in 10 s at one worke
 | L | decoupling: the native ladder as the default, the Boehm collector closed, the elementary functions of every format as PA/68 text, correctly rounded (`doc/floating.md`) | 2026-11-09 |
 | V | the validation matrix: engines × workers × seeds × optimiser, the fuzzing harness over the four oracles, `make nightly` with a report | 2026-11-09 |
 
+## Releases and version numbers
+
+The project is pre-alpha. From here to a first release it passes three stages, each with the conditions
+that close it (decided 2026-11-11):
+
+| Stage | Means | Reached when |
+|---|---|---|
+| Alpha, `0.1.0` | the first numbered state: what the tools accept is sound as far as we know, and a build can be named | the soundness corrections under way have landed (the purity and capture rules on modules and on the bounds of modes, futures that outlive their environ); `make nightly` is the standing gate; the tools install into a prefix (`make install`) and answer `--version` |
+| Beta 1, `1.0.0-beta.1` | the language is closed and sound: a program that is accepted keeps its meaning from here on | every construct of the Foundation Specification is implemented or excluded by name in a conformance statement; the foreign interface (`NEST C`) and modules with visibility through `ACCESS` alone and interface files are there; no soundness defect of the deterministic extensions is known, and an independent review of the front end's rules has confirmed it; the diagnostic codes are frozen; the nightly matrix has been clean for fourteen nights in a row with no disagreement between the engines |
+| Beta 2, `1.0.0-beta.2` | the toolchain stands on its own: someone outside the project installs it, writes programs and reports against a version | the first complete cut of the standard library, with a mathematical library of our own and the double-double operators; the bootstrap needs a C compiler only (a snapshot of stage 1 as C text), no longer GNU Algol 68; one driver with stable options and the users' documentation; the repository is public, with a changelog and the issues open; a published performance baseline gates regressions |
+| `1.0.0` | the promise of stability | release candidates without a finding; a second target passes the matrix |
+
+Version numbers follow semantic versioning. Below `1.0.0` the second number rises with everything that
+changes what a program means or what the tools accept, the third with corrections. The number is written
+once, in `src/sysio/sysio.a68` (`pa68_version`; `make version` prints it), and every tool and wrapper
+answers `--version` with its name, that number and the release of the Foundation Specification it
+implements, which is a number of its own (`make check-version`). A number that ends in `-dev` is the state
+of development towards that release (now `0.1.0-dev`): such a build is identified by its commit. A release
+is made only from a commit that has passed the whole matrix. No release is packaged, and none is tagged,
+before the repository is public: until then the number and the commit are all there is.
+
 ## The style review (complete 2026-11-10)
 
 A review of the sources against the house style (`doc/bootstrap.md`, the `algol68-style` skill)
@@ -78,6 +99,16 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 
 ## Next
 
+- A defect in what has landed, found 2026-11-11: a future that is left unawaited runs on after the
+  environ that created it has ended. If its body calls a routine local to its creator, it calls
+  through the frame of a routine that has returned, and the program dies at four workers and more
+  on both compiled engines (one worker and the reference engine run it right). A first correction
+  (stop the futures an environ leaves behind) did not pass its review: the handle of a future leaves
+  its creating environ as the result of a `DPAR` unit, a `DPAR FOR` body or an `ASYNC` body, and
+  such futures are awaited elsewhere. The correction now begins with the scope of a future as the
+  specification has it (2.13.8: that of what it captures, where the engines take the creating
+  environ), checked wherever a handle can leave, then stops exactly the futures that reach into an
+  environ when it ends; cancellation points at calls (8.6) come with it.
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision. Measured 2026-11-10: with a body of two
   operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a

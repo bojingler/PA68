@@ -11,6 +11,7 @@ COMMENT pa68restyle - applies the house style of the README (decision D30) to PA
 ACCESS SYSIO, LEXER
 BEGIN
   [] STRING args = arguments;
+  answer_version (args);
   BOOL check_only := FALSE, to_stdout := FALSE; INT status := 0;
   FLEX [1 : 0] STRING map_from, map_to; INT nmap := 0;
 

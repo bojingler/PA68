@@ -4,6 +4,7 @@ COMMENT pa68neutralize - lowers a PA/68 source file to the Report profile for th
 ACCESS SYSIO, LEXER, NEUTRALIZE
 BEGIN
   [] STRING args = arguments;
+  answer_version (args);
   STRING input := "", output := "";
   INT k := 2;
   WHILE k <= UPB args DO

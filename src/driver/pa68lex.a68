@@ -5,6 +5,7 @@ COMMENT pa68lex - lexer driver: dumps the token stream of ALGOL 68 source files.
 ACCESS SYSIO, LEXER
 BEGIN
   [] STRING args = arguments;
+  answer_version (args);
   BOOL counts_only := FALSE, roundtrip := FALSE;
   LEXOPTIONS options := default_lex_options;
   INT status := 0;
