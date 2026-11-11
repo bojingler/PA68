@@ -190,9 +190,13 @@ arguments and calls it:
   logical tree carries the mark, which a poll, the end of a join and an await look for; a marked task is
   not started when it is taken from a queue, and a cancelled task asleep at an await is woken to stop
   there. A poll raised for a cancellation takes no lock, and the flag stays raised until the fixed group
-  is joined and every worker that was at work when the outcome was fixed has passed one cancellation
-  point: the join waits for the group's children, not for futures created below a cancelled child, and a
-  worker running one of those must get its look. A walk up the tree stops where an earlier walk found
+  is joined and every worker that was running a task when the outcome was fixed has passed one
+  cancellation point: the join waits for the group's children, not for futures created below a cancelled
+  child, and a worker running one of those must get its look. Only a worker that is running a task owes
+  that look. One that is idle or looking for a task counts itself as running before it looks at the next
+  task it starts, and the marks are set by then; the main thread in the user task, which is no child, may
+  sit in a read for as long as it likes (the host of an interactive session does) without holding the
+  flag up for the others. A walk up the tree stops where an earlier walk found
   nothing and no outcome has been fixed since. One case is left: a cancelled task that is
   running, in place, a future created outside the cancelled part ends when that future does, since
   others may await it. A poll raised for a cancellation alone
@@ -256,7 +260,8 @@ rules say who runs it.
   cancelled, and it is cancelled only once the failing one has run (5.11.2). So the children of a group lie in
   the queue with the least index newest (a `DPAR FOR` queues its chunks from the last to the first, a unit of
   a `DPAR` goes under its siblings) and the joiner takes them from that end.
-- An idle worker takes the oldest task of any queue.
+- An idle worker takes the oldest task a worker has queued, child or future: what was queued earlier lies
+  nearer the root and is the larger piece as a rule.
 - A worker whose task is blocked at a join or an await runs, besides its own children, only tasks its wait
   needs: tasks below the blocked task (or below the awaited future, if that lies below it) through children of
   groups. Such a task is a descendant, and a descendant cannot hold the handle of a future the worker is
@@ -267,8 +272,11 @@ rules say who runs it.
   runs, that one task tells whether the worker is at work below the blocked task.
 
 So no task waits for another worker to come: whoever queued it runs it, or it is a future, which its awaiter
-runs. Futures have a queue of their own beside the one for the children of groups: an idle worker takes
-the children first (someone waits for them), and the entry of a future that its awaiter has run may stay
+runs. Futures have a queue of their own beside the one for the children of groups, so that the entry of
+a future never hides what a worker is at work on; a task carries a stamp of when its worker queued it, and
+an idle worker takes the older of a worker's oldest child and oldest future (with the children of every
+group before any future, a future created before a tree of pairs was started only at its await, the other
+workers idle). The entry of a future that its awaiter has run may stay
 behind without hiding anything (it goes at once when it is among the newest of the awaiter's queue, else
 when the queue holding it is next swept, which a full queue does before it grows). The others are there for speed. A queue has a lock of its own, held for one operation; the completion
 of a child of a group takes no lock at all unless something is to be told (a failure, a joiner asleep when

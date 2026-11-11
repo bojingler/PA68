@@ -9,7 +9,8 @@
    Usage: pool_test SEED ROUNDS [MAXDEPTH [MAXSPIN]]     environment: PA68_WORKERS, PA68_GC, PA68_SEARCH_NS;
    HARNESS_FINITE=n lets a child that waits for its cancellation give up after n steps (for a pool that is known not to
    cancel), HARNESS_NO_LEAVE=1 leaves out the tasks that end with a group begun, HARNESS_ABORT=1 aborts at a failed
-   check (for a debugger).  make check-workers runs it over seeds and worker
+   check (for a debugger), HARNESS_NO_ORDER=1 leaves out the check of the idle workers' order (below).
+   make check-workers runs it over seeds and worker
    counts; a hang is its timeout. */
 #define _GNU_SOURCE
 #define PA_PROGRAM
@@ -230,6 +231,40 @@ static int64_t run_node(uint64_t key, int depth, int mode, inst *owner) {
   return 0;
 }
 
+/* ---- the order in which idle workers take tasks (X16, the fourth review): a future created first, then a tree of
+   pairs, the await last.  An idle worker takes the oldest task a worker has queued, child or future, so the future
+   starts beside the first leaves of the tree.  A pool that hands out the children of every group before any future
+   starts it when the tree is over, or leaves it to its awaiter, with the other workers idle meanwhile.  The future's
+   body notes how many leaves had ended when it began: more than half of them is that defect (nothing else in the
+   harness or in a PA/68 program can see when a task starts) */
+#define ORDER_DEPTH 11
+static _Atomic int64_t order_leaves = 0, order_started_after = -1;
+static void order_work(int64_t n) { volatile uint64_t x = 1; for (int64_t i = 0; i < n; i++) { x = x * 31 + (uint64_t)i; poll(); } }
+static void order_future(pa_fut *t) {
+  atomic_store(&order_started_after, atomic_load(&order_leaves));
+  order_work(1000000);
+  int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = 7; t->value = slot;
+}
+static void order_tree(int depth);
+static void order_unit(pa_task *t) { order_tree((int)(intptr_t)t->args); *(int64_t *)t->value = 1; }
+static void order_tree(int depth) {
+  if (depth == 0) { order_work(100000); atomic_fetch_add(&order_leaves, 1); return; }   /* (the tree lasts a tenth of a second or more: half of it is time enough for a thread to come, also on a busy machine) */
+  int64_t results[2];   /* in the creating task's frame, which lives until the join */
+  pa_group *g = pa_x_group_begin("DPAR", 11, 2);
+  for (int i = 1; i <= 2; i++) pa_x_spawn(g, order_unit, NULL, (void *)(intptr_t)(depth - 1), i, &results[i - 1], 11);
+  pa_x_group_join(g);
+}
+static void check_order(void) {
+  pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h);
+  *h = pa_x_async(order_future, NULL, NULL, 0, 12);
+  order_tree(ORDER_DEPTH);
+  pa_x_await(*h, 13);
+  int64_t after = atomic_load(&order_started_after), leaves = (int64_t)1 << ORDER_DEPTH;
+  if (*(int64_t *)(*h)->value != 7 || atomic_load(&order_leaves) != leaves) die("the tree beside a future lost a leaf or the future its value", 0);
+  if (after > leaves / 2) die("a future created before a tree of pairs was started only when most of the tree was done: idle workers must take the oldest task", (uint64_t)after);
+  pa_ds_top = (char *)h;
+}
+
 int main(int argc, char **argv) {
   uint64_t seed = argc > 1 ? strtoull(argv[1], NULL, 0) : 1; long rounds = argc > 2 ? atol(argv[2]) : 1000;
   if (argc > 3) max_depth = atoi(argv[3]);
@@ -239,6 +274,7 @@ int main(int argc, char **argv) {
   if (getenv("HARNESS_NO_LEAVE")) with_leave = 0;
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) == 1) unit_mode_of_left = ANY_FINITE;
   pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin();
+  if (getenv("PA68_WORKERS") && atoi(getenv("PA68_WORKERS")) != 1 && !getenv("HARNESS_NO_ORDER")) check_order();   /* (one worker runs a future at its await) */
   int devnull = open("/dev/null", O_WRONLY); int saved_err = dup(2); dup2(devnull, 2);   /* the failures' texts */
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;

@@ -1,0 +1,13 @@
+COMMENT a future created first and awaited last, a tree of DPAR pairs between (X16, the fourth review): the future is
+  taken by an idle worker, which the check reads in the pool's report (tests/tools/pool-check.py --need futidle).
+  That it is taken at once, beside the tree, and not when the tree is over, only a task body that keeps a note can
+  see: tests/native/pool_test.c checks that.  The value: spin (n) is n for a multiple of three and n + 1 for
+  n = 3 k + 2, so a leaf yields 200001 MOD 7 = 4, the tree 256 times that, the future 30000000 MOD 7 = 2 COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC tree = (INT d) INT:
+    IF d = 0 THEN spin (200000) MOD 7 ELSE [] INT r = DPAR (tree (d - 1), tree (d - 1)); r[1] + r[2] FI;
+  FUT INT big = ASYNC (spin (30000000));
+  INT t = tree (8);
+  print ((whole (t + AWAIT big MOD 7, 0), new_line))
+END

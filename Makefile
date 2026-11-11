@@ -203,9 +203,10 @@ check-gc: runtime
 # its timeout), also under the collector's stress mode; tests/gc/helpfut.a68 at two workers (the waiting task ran pieces
 # that lay under futures in the other worker's queue); check-gc bounds the heap of tests/run/futqueue.a68 at two workers
 # (the queue entries of futures run by their awaiters go); tests/gc/cancelfut.a68 with the report read: cancelled work
-# below futures has stopped, no other worker is at work when the program ends
+# below futures has stopped, no other worker is at work when the program ends; tests/gc/futfirst.a68: a future created
+# before a tree of pairs is taken by an idle worker (idle workers take by age, not the children of groups first)
 # the size of a chunk (X17): tests/gc/loops.a68 with the report read: loops were left whole and loops were cut
-WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68
+WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
@@ -215,6 +216,7 @@ check-workers: runtime
 > for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w tests/gc/pool.a68 || exit 1; done; done
 > for w in 4 128; do python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,left tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 || exit 1; done
 > for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers 2 --need own,below tests/gc/helpfut.a68 || exit 1; done
+> for w in 2 4; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,futidle tests/gc/futfirst.a68 || exit 1; done; done
 > for w in 4 16 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,settled tests/gc/cancelfut.a68 || exit 1; done; done
 > for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,idle,whole,cut tests/gc/loops.a68 || exit 1; done; done
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
