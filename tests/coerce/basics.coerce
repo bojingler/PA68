@@ -81,8 +81,8 @@
 15:29 id i: REF INT -> deref INT
 15:31 dyadic =: BOOL [prelude PROC (INT, INT) BOOL]
 15:33 int 0: INT
-16:12 serial: REF BOOL -> deref BOOL
-16:12 id b: REF BOOL
+16:12 serial: BOOL
+16:12 id b: REF BOOL -> deref BOOL
 16:11 choice: INT
 16:16 serial: INT
 16:16 int 1: INT
@@ -98,8 +98,8 @@
 17:29 serial: REAL
 17:29 id x: REF REAL -> deref REAL
 18:3 choice: VOID
-18:8 serial: REF UNION (INT, REAL, [] CHAR) -> deref UNION (INT, REAL, [] CHAR)
-18:8 id u: REF UNION (INT, REAL, [] CHAR)
+18:8 serial: UNION (INT, REAL, [] CHAR)
+18:8 id u: REF UNION (INT, REAL, [] CHAR) -> deref UNION (INT, REAL, [] CHAR)
 18:22 id i: REF INT
 18:24 assign: REF INT -> void VOID
 18:27 id n: INT

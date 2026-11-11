@@ -197,7 +197,7 @@ DEF
       position without a required mode, is recorded with its alternatives and resolved once the mode
       is known (an operand: by the operator identified; otherwise by the balancing rule) ---- #
     FLEX [1 : 0] INT bal_alts; INT nbal_alts := 0;   # the alternatives' nodes: one run per balance #
-    FLEX [1 : 0] INT car_node, car_bal; INT ncars := 0;   # the nodes whose a priori mode is a balance, and where its run starts #
+    FLEX [1 : 0] INT car_node, car_bal, car_count; INT ncars := 0;   # the nodes whose a priori mode is a balance, where its run starts and how long it is #
     PROC tentative = (BOOL name_only) Tentative: BEGIN Tentative h; name_only OF h := name_only; h END;
     PROC is_tentative = (Apriori a) BOOL: (a | (Tentative): TRUE | FALSE);
     PROC is_error = (Apriori a) BOOL: (a | (INT m): m = error_mode | FALSE);
@@ -211,10 +211,10 @@ DEF
       END;
     PROC add_carrier = (Balance b, INT n) VOID:
       BEGIN IF ncars = UPB car_node THEN
-              [1 : 2 * ncars + 64] INT c1, c2; c1[1 : ncars] := car_node[1 : ncars]; c2[1 : ncars] := car_bal[1 : ncars];
-              car_node := c1; car_bal := c2
+              [1 : 2 * ncars + 64] INT c1, c2, c3; c1[1 : ncars] := car_node[1 : ncars]; c2[1 : ncars] := car_bal[1 : ncars]; c3[1 : ncars] := car_count[1 : ncars];
+              car_node := c1; car_bal := c2; car_count := c3
             FI;
-            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := first OF b
+            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := first OF b; car_count[ncars] := count OF b
       END;
     PROC settle_carriers = (Balance b, INT m) VOID:
       FOR q TO ncars DO IF car_bal[q] = first OF b THEN result_mode[car_node[q]] := m; apriori[car_node[q]] := m FI OD;
@@ -1205,6 +1205,51 @@ DEF
       OD
     OD;
     FOR q TO nopen DO report_open_clause (open_clause[q]) OD;
+    COMMENT The coercions of an enclosed clause are those of its yields: the sort and the mode pass into the clause
+      (RR 3.1.1.a, 3.2.1.a, 3.4.1.d: a SOID NEST clause is made of SOID NEST parts), and a yield is dereferenced or
+      deprocedured where it stands, while the environ of the clause still is. Where the mode of a clause is not
+      required beforehand (a primary of a call or slice, an operand, a secondary, a side of an identity relation)
+      its balance is settled first and the steps that follow were recorded at the clause's node, so that a name of
+      the clause was dereferenced after the clause had ended: `(BEGIN PROC (INT) INT h := ...; h END) (10)` left its
+      block as a name and failed with F-scope. Such a list goes to the alternatives of the clause's balance, after
+      their own steps, to a fixed point (an alternative may be a clause again); a skip or a jump takes the mode
+      instead (NIL keeps its name's mode and the steps). A list without those two steps stays where it is: nothing
+      depends on where a widening is done. COMMENT
+    PROC moves_in = (INT n) BOOL:   # the steps of n hold a dereferencing or a deproceduring #
+      BEGIN BOOL found := FALSE; INT i := step_first[n]; INT stop = step_first[n] + step_count[n];
+            WHILE i < stop DO
+              INT s = steps[i];
+              IF s = cs_deref OR s = cs_deproc THEN found := TRUE FI;
+              i +:= (s = cs_unite OR s = cs_widen OR s = cs_row OR s = cs_straighten | 2 | 1)
+            OD;
+            found
+      END;
+    PROC is_hip_list = (INT n) BOOL: (step_count[n] = 1 | steps[step_first[n]] = cs_hip | FALSE);
+    BOOL sinking := TRUE;
+    WHILE sinking DO
+      sinking := FALSE;
+      FOR q TO ncars DO
+        INT n = car_node[q];
+        IF (step_count[n] > 0 AND NOT is_error (apriori[n]) | moves_in (n) | FALSE) THEN
+          INT from = step_first[n], count = step_count[n]; INT final = result_mode[n];
+          FOR a FROM car_bal[q] TO car_bal[q] + car_count[q] - 1 DO
+            INT alt = bal_alts[a];
+            IF is_hip_list (alt) AND kind OF nodes[alt] /= nk_nil THEN result_mode[alt] := final; apriori[alt] := final
+            ELSE
+              INT own_first = step_first[alt], own_count = step_count[alt]; INT start = nsteps + 1;
+              FOR i FROM own_first TO own_first + own_count - 1 DO push_step (steps[i]) OD;
+              FOR i FROM from TO from + count - 1 DO push_step (steps[i]) OD;
+              step_first[alt] := start; step_count[alt] := own_count + count; result_mode[alt] := final
+            FI
+          OD;
+          # the clause and the other carriers of its balance yield the final mode themselves #
+          FOR c TO ncars DO
+            IF car_bal[c] = car_bal[q] THEN INT cn = car_node[c]; IF cn = n OR step_count[cn] = 0 THEN result_mode[cn] := final; apriori[cn] := final FI FI
+          OD;
+          step_count[n] := 0; sinking := TRUE
+        FI
+      OD
+    OD;
     # balances never resolved (error paths) and tentative modes left behind are errors by now #
     [1 : nn] INT apriori_mode;
     FOR q TO nn DO apriori_mode[q] := CASE apriori[q] IN (INT m): m, (UNION (Balance, Tentative)): error_mode ESAC OD;

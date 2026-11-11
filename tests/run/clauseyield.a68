@@ -1,0 +1,29 @@
+COMMENT The coercions of an enclosed clause are those of its yields (RR 3.1.1.a, 3.2.1.a, 3.4.1.d): a name the
+  clause yields is dereferenced, a routine it yields is called, inside the clause, while its environ lasts, also
+  where the clause is an operand or the primary of a call and its mode is not required beforehand. The coercer
+  applied such steps to the clause as a whole: the name left its block, and the program failed with F-scope. COMMENT
+BEGIN
+  PROC show = (STRING what, INT value) VOID: print ((what, " ", whole (value, 0), new_line));
+  INT n := 3; BOOL flag := TRUE;
+
+  # the primary of a call #
+  INT total := 0;
+  FOR i TO 3 DO total +:= (BEGIN PROC (INT) INT h := (INT a) INT: a + i; h END) (10) OD;
+  show ("call", total);
+
+  # operands: a closed clause, one in more parentheses, a routine that is called inside #
+  show ("operand", (BEGIN INT k := 5; k END) + 1);
+  show ("nested", ((BEGIN INT k := 2; k END)) * 3);
+  show ("deproc", (BEGIN INT seven := 7; PROC INT p = INT: seven; p END) + 1);
+
+  # a choice clause as an operand: every part yields a variable #
+  show ("choice", (flag | INT k := 5; k | n) + (NOT flag | INT k := 50; k | n));
+
+  # a skip and a jump beside a variable #
+  show ("skip", (flag | INT k := 8; k | SKIP) + 1);
+  show ("jump", (flag | INT k := 9; k | GOTO out) + 1);
+  out:
+
+  # the enquiry of a brief clause, whose mode decides what the clause is #
+  show ("enquiry", (BEGIN BOOL yes := TRUE; yes END | 1 | 2) + (BEGIN INT two := 2; two END | 10, 20, 30 | 40))
+END

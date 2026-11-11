@@ -2,12 +2,12 @@
 3:3 serial: VOID
 4:15 int 1: INT -> unite UNION (INT, REAL, BOOL)
 5:17 choice: INT
-5:22 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-5:22 id u: REF UNION (INT, REAL, BOOL)
+5:22 serial: UNION (INT, REAL, BOOL)
+5:22 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 5:36 id i: INT
 6:3 choice: VOID
-6:8 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-6:8 id u: REF UNION (INT, REAL, BOOL)
+6:8 serial: UNION (INT, REAL, BOOL)
+6:8 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 6:22 id u: REF UNION (INT, REAL, BOOL)
 6:24 assign: REF UNION (INT, REAL, BOOL) -> void VOID
 6:27 id i: INT
@@ -16,34 +16,34 @@
 6:44 id u: REF UNION (INT, REAL, BOOL)
 6:46 assign: REF UNION (INT, REAL, BOOL) -> void VOID
 6:49 id x: REAL -> unite UNION (INT, REAL, BOOL)
-7:16 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-7:16 id u: REF UNION (INT, REAL, BOOL)
+7:16 serial: UNION (INT, REAL, BOOL)
+7:16 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 7:15 choice: INT
 7:29 id i: INT
 7:42 monadic ABS: INT [prelude PROC (BOOL) INT]
 7:46 id b: BOOL
 8:15 choice: INT
-8:20 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-8:20 id u: REF UNION (INT, REAL, BOOL)
+8:20 serial: UNION (INT, REAL, BOOL)
+8:20 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 8:34 id i: INT
 8:47 monadic ENTIER: INT [prelude PROC (REAL) INT]
 8:54 id x: REAL
 8:67 monadic ABS: INT [prelude PROC (BOOL) INT]
 8:71 id b: BOOL
 9:17 choice: INT
-9:22 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-9:22 id u: REF UNION (INT, REAL, BOOL)
+9:22 serial: UNION (INT, REAL, BOOL)
+9:22 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 9:48 int 1: INT
 9:59 int 2: INT
 10:18 choice: INT
-10:23 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-10:23 id u: REF UNION (INT, REAL, BOOL)
+10:23 serial: UNION (INT, REAL, BOOL)
+10:23 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 10:37 id i: INT
 10:43 serial: INT
 10:43 int 0: INT
 11:3 choice: VOID
-11:8 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-11:8 id u: REF UNION (INT, REAL, BOOL)
+11:8 serial: UNION (INT, REAL, BOOL)
+11:8 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 11:22 id u: REF UNION (INT, REAL, BOOL)
 11:24 assign: REF UNION (INT, REAL, BOOL) -> void VOID
 11:27 id i: INT
@@ -52,36 +52,36 @@
 11:37 serial: VOID
 11:37 SKIP: VOID -> hip VOID
 12:17 choice: INT
-12:22 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-12:22 id u: REF UNION (INT, REAL, BOOL)
+12:22 serial: UNION (INT, REAL, BOOL)
+12:22 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 12:36 id i: INT
 12:38 choice: INT
-12:43 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-12:43 id u: REF UNION (INT, REAL, BOOL)
+12:43 serial: UNION (INT, REAL, BOOL)
+12:43 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 12:58 monadic ENTIER: INT [prelude PROC (REAL) INT]
 12:65 id x: REAL
 13:21 choice: INT
-13:26 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-13:26 id u: REF UNION (INT, REAL, BOOL)
+13:26 serial: UNION (INT, REAL, BOOL)
+13:26 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 13:40 id i: INT
 13:42 choice: INT
-13:47 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-13:47 id u: REF UNION (INT, REAL, BOOL)
+13:47 serial: UNION (INT, REAL, BOOL)
+13:47 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 13:62 monadic ENTIER: INT [prelude PROC (REAL) INT]
 13:69 id x: REAL
 13:71 choice: INT
-13:76 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-13:76 id u: REF UNION (INT, REAL, BOOL)
+13:76 serial: UNION (INT, REAL, BOOL)
+13:76 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 13:91 monadic ABS: INT [prelude PROC (BOOL) INT]
 13:95 id b: BOOL
 14:15 TRUE: BOOL -> unite UNION (INT, REAL, BOOL)
 15:15 choice: INT
-15:20 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-15:20 id u: REF UNION (INT, REAL, BOOL)
+15:20 serial: UNION (INT, REAL, BOOL)
+15:20 id u: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 15:34 id i: INT
 15:36 choice: INT
-15:41 serial: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
-15:41 id w: REF UNION (INT, REAL, BOOL)
+15:41 serial: UNION (INT, REAL, BOOL)
+15:41 id w: REF UNION (INT, REAL, BOOL) -> deref UNION (INT, REAL, BOOL)
 15:56 monadic ENTIER: INT [prelude PROC (REAL) INT]
 15:63 id x: REAL
 16:3 SKIP: VOID -> hip VOID
