@@ -16,6 +16,7 @@ BEGIN
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           [] Decl decls = decls OF r; [] INT binding = binding_of_node OF r;
           INT user_base = node_base OF (units OF p)[np + 1];
+          REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller: a value would be copied at every identifier #
           INT bound := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
           FOR q FROM user_base + 1 TO UPB nodes DO
@@ -26,7 +27,7 @@ BEGIN
                 Decl d = decls[binding[q]];
                 put_line (out, (pos (q), " ", symbols[sym OF nodes[q]], " -> ", (node OF d > user_base | pos (node OF d) | "prelude"), " ",
                                 CASE kind OF d IN "value", "name", "label" OUT "operator" ESAC,
-                                (mode OF d > 0 | " " + spell (t, symbols, mode OF d) | "")))
+                                (mode OF d > 0 | " " + spell_named (t, symr, mode OF d) | "")))
               FI
             ELIF (k = nk_dyadic OR k = nk_monadic) AND NOT counts_only THEN
               put_line (out, (pos (q), " ", symbols[sym OF nodes[q]], " candidates ", whole ((cand_count OF r)[q], 0)))

@@ -16,6 +16,7 @@ BEGIN
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+          REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller: a value would be copied at every node #
           [] INT apriori = apriori OF c, result = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
           [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c; [] Decl decls = decls OF id;
           INT user_base = node_base OF (units OF p)[np + 1]; INT analysed := 0;
@@ -25,7 +26,7 @@ BEGIN
             IF apriori[q] /= 0 THEN
               analysed +:= 1;
               IF NOT counts_only THEN
-                put (out, (pos (q), " ", node_name[k], (has_symbol[k] AND sym OF nodes[q] > 0 | " " + symbols[sym OF nodes[q]] | ""), ": ", spell (t, symbols, apriori[q])));
+                put (out, (pos (q), " ", node_name[k], (has_symbol[k] AND sym OF nodes[q] > 0 | " " + symbols[sym OF nodes[q]] | ""), ": ", spell_named (t, symr, apriori[q])));
                 IF step_count[q] > 0 THEN
                   put (out, " ->");
                   INT i := step_first[q];
@@ -34,12 +35,12 @@ BEGIN
                     IF s = cs_unite OR s = cs_widen OR s = cs_row THEN i +:= 1 FI;
                     i +:= 1
                   OD;
-                  put (out, (" ", spell (t, symbols, result[q])))
+                  put (out, (" ", spell_named (t, symr, result[q])))
                 FI;
                 IF (k = nk_dyadic OR k = nk_monadic) AND operator_of[q] /= 0 THEN
                   IF operator_of[q] < 0 THEN put (out, " [built in]")
                   ELSE Decl d = decls[operator_of[q]];
-                       put (out, (" [", (node OF d > user_base | pos (node OF d) | "prelude"), (mode OF d > 0 | " " + spell (t, symbols, mode OF d) | ""), "]"))
+                       put (out, (" [", (node OF d > user_base | pos (node OF d) | "prelude"), (mode OF d > 0 | " " + spell_named (t, symr, mode OF d) | ""), "]"))
                   FI
                 FI;
                 IF k = nk_apply THEN put (out, CASE apply_kind[q] IN " [call]", " [slice]" OUT " [?]" ESAC) FI;

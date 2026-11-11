@@ -39,7 +39,7 @@ BEGIN
               IF NOT counts_only THEN
                 put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), " at ", pos (node OF rt),
                                 ": ", whole (nparams OF rt, 0), " parameters, ", whole (nslots OF rt, 0), " slots, parent ", whole (parent OF rt, 0),
-                                (mode OF rt > 0 | ", " + spell (t, symbols, mode OF rt) | "")));
+                                (mode OF rt > 0 | ", " + spell_named (t, symr, mode OF rt) | "")));
                 FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO put_line (out, ("  ", dump_instr (instr_name, extra_name, t, symr, i))) OD
               FI
             FI

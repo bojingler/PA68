@@ -445,8 +445,12 @@ DEF
     t
   END;
 
-  # ---- canonical spelling: declaration independent; a back reference is a hash sign and the class number ---- #
-  PUB PROC spell = (ModeTable t, [] STRING symbols, INT mode) STRING:
+  COMMENT ---- canonical spelling: declaration independent; a back reference is a hash sign and the class number ----
+    The symbols are reached through a routine, so that a caller may hold them as a value or as a name: a row
+    handed over as a value parameter is copied at the call when the caller holds a name (and at every call under
+    GNU Algol 68), and the IR dump spelled the mode of each of the compiler's 224 000 instructions that way, 47 s
+    and 167 GiB for 23 MB of text (X38) COMMENT
+  PROC spell_with = (ModeTable t, PROC (INT) STRING symbol, INT mode) STRING:
   BEGIN REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
         [1 : 64] INT path; INT depth := 0;
         PROC sizety = (INT size) STRING:
@@ -472,7 +476,7 @@ DEF
                   ELIF k = mk_struct THEN
                     s := "STRUCT (";
                     FOR c FROM f TO f + n - 1 DO
-                      s +:= (c > f | ", " | "") + sp (kids[c]) + " " + (kid_syms[c] > 0 | symbols[kid_syms[c]] | "F")
+                      s +:= (c > f | ", " | "") + sp (kids[c]) + " " + (kid_syms[c] > 0 | symbol (kid_syms[c]) | "F")
                     OD;
                     s +:= ")"
                   ELIF k = mk_union THEN
@@ -488,6 +492,9 @@ DEF
           END;
         sp (mode)
   END;
+  PUB PROC spell = (ModeTable t, [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);
+  # for a caller in a loop: the symbols by name, no copy of the row at any call #
+  PUB PROC spell_named = (ModeTable t, REF [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);
 
   SKIP
 FED
