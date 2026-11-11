@@ -1,0 +1,2 @@
+nil_value.a68:4:25: error E-MODE-134: NIL stands where a value is wanted: it is a name and cannot be dereferenced (RR 5.2.4.1.a)
+nil_value.a68:5:29: error E-MODE-134: NIL stands where a value is wanted: it is a name and cannot be dereferenced (RR 5.2.4.1.a)

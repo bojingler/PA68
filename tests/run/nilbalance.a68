@@ -1,0 +1,25 @@
+COMMENT balances with NIL (RR 5.2.4.1.a: a nihil is a strong reference to MODE): where a name is wanted NIL is the
+  nil name of that mode, also after another alternative has been dereferenced to it COMMENT
+BEGIN
+  INT i := 3, k := 4; BOOL c := FALSE;
+  REF INT ri := i; [1 : 3] INT a; a[1] := a[2] := a[3] := 7; REF [] INT ra := a;
+  OP ISNIL = (REF INT x) BOOL: x IS REF INT (NIL);
+  PROC isnil = (REF INT x) BOOL: x IS REF INT (NIL);
+  PROC say = (BOOL nil) STRING: (nil | "nil" | "name");
+  # a name is required #
+  REF INT r = (c | i | NIL);
+  REF INT pick = (c | NIL | k);
+  # a name of a name beside NIL, where the name it refers to is wanted: an operand, a parameter, a side of an identity relation #
+  BOOL as_operand = ISNIL (c | ri | NIL);
+  BOOL as_parameter = isnil ((c | ri | NIL));
+  BOOL as_side = (c | ri | NIL) IS REF INT (NIL);
+  BOOL other_way = (NOT c | ri | NIL) IS REF INT (NIL);
+  # the primary of a slice: the row's name #
+  INT element = (NOT c | ra | NIL)[2];
+  # SKIP and a jump beside a name where a value is wanted #
+  INT s = 1 + (c | i | SKIP) * 0;
+  INT j = 1 + (NOT c | i | GOTO out);
+  print ((say (r IS REF INT (NIL)), " ", whole (pick, 0), " ", say (as_operand), " ", say (as_parameter), " ", say (as_side), " ", say (other_way), newline));
+  print ((whole (element, 0), " ", whole (s, 0), " ", whole (j, 0), newline));
+  out: SKIP
+END

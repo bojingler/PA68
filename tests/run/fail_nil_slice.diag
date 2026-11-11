@@ -1,0 +1,1 @@
+fail_nil_slice.a68:5:32: error F-nil-dereference: slicing NIL in task main

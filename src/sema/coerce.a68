@@ -1222,8 +1222,9 @@ DEF
       the clause was dereferenced after the clause had ended: `(BEGIN PROC (INT) INT h := ...; h END) (10)` left its
       block as a name and failed with F-scope. Such a list goes to the alternatives of the clause's balance, after
       their own steps, to a fixed point (an alternative may be a clause again); a skip or a jump takes the mode
-      instead (NIL keeps its name's mode and the steps). A list without those two steps stays where it is: nothing
-      depends on where a widening is done. COMMENT
+      instead, and so does NIL as long as the mode is still that of a name. A list that would make a value of NIL
+      is an error: the balance has no mode there (`(c | p | NIL) (3)` was accepted and came out as a fault of the
+      IR). A list without those two steps stays where it is: nothing depends on where a widening is done. COMMENT
     PROC moves_in = (INT n) BOOL:   # the steps of n hold a dereferencing or a deproceduring #
       BEGIN BOOL found := FALSE; INT i := step_first[n]; INT stop = step_first[n] + step_count[n];
             WHILE i < stop DO
@@ -1243,7 +1244,12 @@ DEF
           INT from = step_first[n], count = step_count[n]; INT final = result_mode[n];
           FOR a FROM car_bal[q] TO car_bal[q] + car_count[q] - 1 DO
             INT alt = bal_alts[a];
-            IF is_hip_list (alt) AND kind OF nodes[alt] /= nk_nil THEN result_mode[alt] := final; apriori[alt] := final
+            IF is_hip_list (alt) AND (kind OF nodes[alt] /= nk_nil OR kind (final) = mk_ref) THEN
+              # (NIL too, while a name is wanted: `(c | ri | NIL) IS r` with a name of a name yields the nil name of r's mode) #
+              result_mode[alt] := final; apriori[alt] := final
+            ELIF is_hip_list (alt) AND steps[from] = cs_deref THEN
+              # a nihil is a strong reference to MODE and nothing else (RR 5.2.4.1.a): no coercion starts from it #
+              error (alt, "E-MODE-134", "NIL stands where a value is wanted: it is a name and cannot be dereferenced (RR 5.2.4.1.a)")
             ELSE
               INT own_first = step_first[alt], own_count = step_count[alt]; INT start = nsteps + 1;
               FOR i FROM own_first TO own_first + own_count - 1 DO push_step (steps[i]) OD;

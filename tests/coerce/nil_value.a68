@@ -1,0 +1,7 @@
+COMMENT NIL in a balance where a value is wanted: a nihil is a name (RR 5.2.4.1.a) and no coercion starts from it COMMENT
+BEGIN
+  BOOL c := FALSE; PROC (INT) INT p := (INT x) INT: x + 1; [1 : 3] INT a; REF [] INT ra := a;
+  INT called = (c | p | NIL) (3);          # the primary of a call: the routine is wanted #
+  INT upper = UPB (c | ra | NIL);          # an operand: the row is wanted #
+  SKIP
+END

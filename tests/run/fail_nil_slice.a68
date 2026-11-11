@@ -1,0 +1,6 @@
+COMMENT the primary of a slice is a balance of a name of a row's name and NIL: NIL is the nil name of the row, and
+  slicing it fails when it is chosen COMMENT
+BEGIN
+  BOOL c := FALSE; [1 : 3] INT a; a[1] := a[2] := a[3] := 7; REF [] INT ra := a;
+  print ((whole ((c | ra | NIL)[2], 0), newline))
+END

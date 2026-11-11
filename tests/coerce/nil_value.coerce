@@ -1,0 +1,29 @@
+2:1 serial: VOID
+3:3 serial: VOID
+3:13 FALSE: BOOL
+3:40 routine: PROC (INT) INT
+3:53 id x: INT
+3:55 dyadic +: INT [prelude PROC (INT, INT) INT]
+3:57 int 1: INT
+3:61 int 1: INT
+3:65 int 3: INT
+3:92 id a: REF [] INT
+4:17 serial: BOOL
+4:17 id c: REF BOOL -> deref BOOL
+4:16 choice: PROC (INT) INT
+4:21 serial: PROC (INT) INT
+4:21 id p: REF PROC (INT) INT -> deref PROC (INT) INT
+4:25 serial: PROC (INT) INT
+4:25 NIL: REF PROC (INT) INT -> hip REF PROC (INT) INT
+4:30 apply: INT [call]
+4:31 int 3: INT
+5:15 monadic UPB: INT [built in]
+5:20 serial: BOOL
+5:20 id c: REF BOOL -> deref BOOL
+5:19 choice: [] INT
+5:24 serial: [] INT
+5:24 id ra: REF REF [] INT -> deref deref [] INT
+5:29 serial: [] INT
+5:29 NIL: REF REF [] INT -> hip REF REF [] INT
+6:3 SKIP: VOID -> hip VOID
+2:1 closed: VOID
