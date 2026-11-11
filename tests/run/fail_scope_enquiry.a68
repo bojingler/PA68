@@ -1,0 +1,7 @@
+COMMENT A name of the enquiry's environ may not be the yield of its choice clause (RR 3.4.2.a): the environ
+  ends with the clause. The compiler warns, the elaboration fails. COMMENT
+BEGIN
+  INT base = 5;
+  REF INT kept = (INT k := base; k > 0 | k | NIL);
+  print ((whole (kept, 0), new_line))
+END

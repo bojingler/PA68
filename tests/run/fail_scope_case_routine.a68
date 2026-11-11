@@ -1,0 +1,9 @@
+COMMENT A routine text in a unit of an in part that is not the last one: it needs the parameter of the
+  routine it stands in and may not be that routine's yield (RR 5.4.3.2). COMMENT
+BEGIN
+  PROC deep = (INT k) INT: (k = 0 | 0 | 1 + deep (k - 1));
+  PROC make = (INT which, INT k) PROC INT: CASE which IN INT: k + 1, INT: 0 ESAC;
+  PROC INT made = make (1, 5);
+  INT lain_over = deep (20);
+  print ((whole (made + lain_over, 0), new_line))
+END

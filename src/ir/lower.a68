@@ -471,7 +471,11 @@ DEF
         dereferenced for a bounds enquiry or a weak primary, 2026-11-09, found by the generated programs) follow the load #
       BEGIN Node nd = nodes[n]; INT rm = mode_of_unit[n]; BOOL yields_value = rm /= 0 AND kind (rm) /= mk_void;
             INT m = (yields_value AND apriori[n] > 0 | apriori[n] | rm);
-            INT enquiry = first OF nd; INT ev = unit (enquiry); INT em = mode_of_unit[enquiry]; INT ek = kind (em);
+            INT enquiry = first OF nd;
+            # the environ of the enquiry encloses the parts (RR 3.4.2.a): it is left where the choice clause ends #
+            BOOL enquiry_open = (kind OF nodes[enquiry] = nk_serial | env_local_flag[enquiry] | FALSE);
+            INT ev = (enquiry_open | coerce (enquiry, serial_clause (enquiry, FALSE)) | unit (enquiry));
+            INT em = mode_of_unit[enquiry]; INT ek = kind (em);
             INT tmp = (yields_value | new_slot | 0); INT lend = new_label;
             PROC part_value = (INT part) VOID:
               BEGIN INT v = unit (part); IF tmp /= 0 AND v /= 0 THEN VOID (emit (io_st, 0, 0, tmp, v, part)) FI END;
@@ -516,7 +520,10 @@ DEF
               IF outpart /= 0 THEN part_value (outpart) ELIF tmp /= 0 THEN VOID (emit (io_st, 0, 0, tmp, emit (io_skip, m, 0, 0, 0, n), n)) FI
             FI;
             VOID (emit (io_label, 0, lend, env_depth, 0, n));
-            (tmp /= 0 | emit (io_ld, m, 0, tmp, 0, n) | 0)
+            IF enquiry_open THEN env_depth -:= 1; VOID (emit (io_leave, 0, 0, 0, 0, enquiry)) FI;
+            INT result = (tmp /= 0 | emit (io_ld, m, 0, tmp, 0, n) | 0);
+            IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN VOID (emit (io_check_yield, 0, result, 0, 0, n)) FI;
+            result
       END;
 
     PROC collateral = (INT n) INT:

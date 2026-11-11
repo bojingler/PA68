@@ -238,9 +238,9 @@ DEF
             OD
       END;
 
-    # the yields of a serial clause: the last unit and every unit before a completer #
-    PROC serial = (INT n) VOID:
-      BEGIN INT e := first OF nodes[n]; INT yk := sc_primal, ye := 0; BOOL any := FALSE;
+    # the units of a serial clause; yk, ye: the newest of its yields (the last unit and every unit before a completer) #
+    PROC series = (INT n, REF INT yk, REF INT ye) VOID:
+      BEGIN INT e := first OF nodes[n]; BOOL any := FALSE; yk := sc_primal; ye := 0;
             WHILE e /= 0 DO
               INT k = kind OF nodes[e]; INT nx = next OF nodes[e];
               IF k = nk_declaration_group THEN declarations (e)
@@ -252,20 +252,24 @@ DEF
               FI;
               e := nx
             OD;
-            IF NOT any THEN yk := sc_primal FI;
-            # RR 3.2.2.a: the yield may not be newer than the environ the clause is elaborated in #
-            IF yk = sc_exact AND is_ancestor (n, ye) THEN
-              IF scoped (mode_of_unit[n]) THEN
-                warn (n, "W-scope", "the clause yields a value of scope " + sp_scope (yk, ye) + ", local to it (RR 3.2.2.a)");
-                need (n, chk_clause)
-              FI;
-              set (n, sc_atleast, env_parent[n])
-            ELIF (yk = sc_atleast | is_ancestor (n, ye) | yk = sc_dynamic) THEN
-              IF scoped (mode_of_unit[n]) THEN need (n, chk_clause) FI;
-              set (n, sc_atleast, env_parent[n])
-            ELSE set (n, yk, ye)
-            FI
+            IF NOT any THEN yk := sc_primal FI
       END;
+    COMMENT a yield of scope (yk, ye) leaves the environ env, which the clause establishes (RR 3.2.2.a for a serial
+      clause, 3.4.2.a for a choice clause and the environ of its enquiry): it may not be newer than the environ the
+      clause is elaborated in COMMENT
+    PROC leaves = (INT clause, INT env, INT yk, INT ye, STRING rule) VOID:
+      IF yk = sc_exact AND is_ancestor (env, ye) THEN
+        IF scoped (mode_of_unit[clause]) THEN
+          warn (clause, "W-scope", "the clause yields a value of scope " + sp_scope (yk, ye) + ", local to it (" + rule + ")");
+          need (clause, chk_clause)
+        FI;
+        set (clause, sc_atleast, env_parent[env])
+      ELIF (yk = sc_atleast | is_ancestor (env, ye) | yk = sc_dynamic) THEN
+        IF scoped (mode_of_unit[clause]) THEN need (clause, chk_clause) FI;
+        set (clause, sc_atleast, env_parent[env])
+      ELSE set (clause, yk, ye)
+      FI;
+    PROC serial = (INT n) VOID: BEGIN INT yk := sc_primal, ye := 0; series (n, yk, ye); leaves (n, n, yk, ye, "RR 3.2.2.a") END;
 
     PROC routine_text = (INT n) VOID:
       BEGIN Node nd = nodes[n]; INT np = aux OF nd; INT ch := first OF nd;
@@ -333,20 +337,38 @@ DEF
     PROC scope_cast = (INT n) VOID: BEGIN walk_children (n); copy (n, next OF nodes[first OF nodes[n]]); coerced (n) END;
     PROC scope_closed = (INT n) VOID: BEGIN INT clause = first OF nodes[n]; walk (clause); copy (n, clause); coerced (n) END;
     PROC scope_serial = (INT n) VOID: BEGIN serial (n); coerced (n) END;
+    COMMENT the environ of the enquiry encloses the parts (RR 3.4.2.a): the enquiry's yield does not leave it (a
+      conformity alternative holds it), the yield of the chosen part does, where the choice clause ends COMMENT
     PROC scope_choice = (INT n) VOID:
-      BEGIN INT enquiry = first OF nodes[n]; walk (enquiry);
+      BEGIN INT enquiry = first OF nodes[n];
+            BOOL ranged = (kind OF nodes[enquiry] = nk_serial | env_local[enquiry] | FALSE);
+            IF ranged THEN INT ek := sc_primal, ee := 0; series (enquiry, ek, ee); set (enquiry, ek, ee); coerced (enquiry) ELSE walk (enquiry) FI;
             INT part := next OF nodes[enquiry]; INT yk := sc_primal, ye := 0;
+            # the in part of a case or conformity clause is a list of units, and any of them may be chosen (RR 3.4.2.b
+              Cases B and C): its scope is the newest among them, not that of the last (a serial clause's rule) #
+            BOOL listed := kind (mode_of_unit[enquiry]) /= mk_bool;
             WHILE part /= 0 DO
               IF kind OF nodes[part] = nk_serial THEN
                 # conformity alternatives take the united value of the enquiry #
                 INT alt := first OF nodes[part];
                 WHILE alt /= 0 DO IF kind OF nodes[alt] = nk_conf_alt THEN copy (alt, enquiry); weaken (alt) FI; alt := next OF nodes[alt] OD
               FI;
-              walk (part);
+              IF listed AND kind OF nodes[part] = nk_serial THEN
+                INT pk := sc_primal, pe := 0; INT alt := first OF nodes[part];
+                WHILE alt /= 0 DO
+                  walk (alt);
+                  INT ak := 0, ae := 0; newest (pk, pe, skind[alt], senv[alt], ak, ae); pk := ak; pe := ae;
+                  alt := next OF nodes[alt]
+                OD;
+                set (part, pk, pe)
+              ELSE walk (part)
+              FI;
+              listed := FALSE;   # (what follows is the out part: a serial clause, or a choice clause again) #
               INT nk := 0, ne := 0; newest (yk, ye, skind[part], senv[part], nk, ne); yk := nk; ye := ne;
               part := next OF nodes[part]
             OD;
-            set (n, yk, ye); coerced (n)
+            IF ranged THEN leaves (n, enquiry, yk, ye, "RR 3.4.2.a") ELSE set (n, yk, ye) FI;
+            coerced (n)
       END;
     PROC scope_conf_alt = (INT n) VOID: BEGIN INT declarer = first OF nodes[n]; INT u = next OF nodes[declarer]; walk (u); copy (n, u) END;
     PROC scope_collateral = (INT n) VOID:

@@ -1,0 +1,7 @@
+COMMENT Any unit of the in part of a case clause may be its yield (RR 3.4.2.b Case B), not only the last:
+  a name of the enquiry's environ chosen there may not leave the clause (RR 3.4.2.a). COMMENT
+BEGIN
+  INT outside := 3;
+  REF INT kept = CASE INT k := 1; k IN k, outside ESAC;
+  BEGIN [4] INT other := (9, 9, 9, 9); print ((whole (kept + other[1], 0), new_line)) END
+END

@@ -1,0 +1,59 @@
+COMMENT The environ of an enquiry encloses the parts of its choice clause (RR 3.4.2.a): what the enquiry
+  declares lives until the clause ends. The compiled engines released its local storage before the parts,
+  so a variable of a part lay over a variable of the enquiry. COMMENT
+BEGIN
+  PROC show = (STRING what, INT value) VOID: print ((what, " ", whole (value, 0), new_line));
+
+  # a conditional clause: the THEN and the ELSE part declare over the enquiry's variable #
+  FOR turn TO 2 DO
+    IF INT k := 5 * turn; k > 7 THEN INT j := 7; [3] INT row := (1, 2, 3); show ("then", k + j + row[3])
+    ELSE INT j := 9; show ("else", k + j)
+    FI
+  OD;
+
+  # a chain: every enquiry declares, the last part sees them all #
+  FOR turn TO 3 DO
+    IF INT a := turn; a = 1 THEN INT x := 100; show ("first", a + x)
+    ELIF INT b := 10 * turn; b = 20 THEN INT x := 200; show ("second", a + b + x)
+    ELSE INT c := 1000; [2] INT x := (300, 400); show ("third", a + b + c + x[1] + x[2])
+    FI
+  OD;
+
+  # a case clause with a row in its enquiry #
+  FOR turn TO 3 DO
+    CASE [3] INT row := (turn, 2 * turn, 3 * turn); row[1] IN
+      BEGIN [3] INT other := (7, 8, 9); show ("one", row[1] + row[2] + row[3] + other[1]) END,
+      BEGIN INT other := 70; show ("two", row[1] + row[2] + row[3] + other) END
+    OUT [4] INT other := (1, 1, 1, 1); show ("out", row[1] + row[2] + row[3] + other[4])
+    ESAC
+  OD;
+
+  # a conformity clause #
+  MODE Either = UNION (INT, BOOL);
+  FOR turn TO 2 DO
+    CASE INT seen := 40 + turn; Either (turn = 1 | Either (seen) | Either (TRUE)) IN
+      (INT i): BEGIN INT twice := 2 * i; show ("int", seen + twice) END,
+      (BOOL b): BEGIN INT flag := (b | 1 | 0); show ("bool", seen + flag) END
+    ESAC
+  OD;
+
+  # brief forms, and the clause's value computed from both #
+  INT sum = (INT k := 4; k > 0 | INT j := 10; k + j | 0);
+  show ("sum", sum);
+  INT pick = (INT k := 2; k | 11, (INT j := 20; k + j), 33 | 0);
+  show ("pick", pick);
+
+  # a text in the enquiry, lengthened in a part #
+  IF STRING text := "ab"; UPB text = 2 THEN STRING more := "cd"; text +:= more; show ("text", UPB text) FI;
+
+  # an enquiry in a routine that calls itself #
+  PROC depth = (INT n) INT: (INT here := n; here = 0 | 0 | INT below := depth (n - 1); here + below);
+
+  # a jump out of a part: what the enquiry and the part held is released, the next clause starts afresh #
+  INT rounds := 0;
+  again:
+    IF INT k := rounds; k < 3 THEN [4] INT row := (k, k, k, k); rounds +:= 1; show ("round", row[4]); GOTO again FI;
+  IF INT k := 50; TRUE THEN INT j := 60; show ("after", k + j) FI;
+
+  show ("depth", depth (10))
+END

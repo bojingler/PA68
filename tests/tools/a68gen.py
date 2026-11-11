@@ -473,15 +473,20 @@ class Gen:
             mode = self.pick(SCALARS + ([LONGINT, BITS] if self.wide else [])) if self.reals else self.pick([INT, BOOL, CHAR, STRING])
             self.emit(self.show(mode, self.expr(mode, 1)) + ";"); return
         if k == 5 and depth < 3:
-            self.emit("IF %s THEN" % self.bool_expr(1)); self.block(d)
-            if self.chance(0.4): self.emit("ELIF %s THEN" % self.bool_expr(1)); self.block(d)
-            if self.chance(0.6): self.emit("ELSE"); self.block(d)
+            # what an enquiry declares is seen by every part after it, a later enquiry included (RR 3.4.2.a)
+            opened = self.enquiry(); self.emit("IF %s%s THEN" % (opened, self.bool_expr(1))); self.block(d, declarations=bool(opened))
+            if self.chance(0.4):
+                again = self.enquiry(); self.emit("ELIF %s%s THEN" % (again, self.bool_expr(1))); self.block(d, declarations=bool(again))
+                if again: self.scopes.pop()
+            if self.chance(0.6): self.emit("ELSE"); self.block(d, declarations=bool(opened))
+            if opened: self.scopes.pop()
             self.emit("FI;"); return
         if k == 6 and depth < 3:   # the alternatives are units (RR 9.4.1.c): enclosed clauses here, the out part a serial clause
-            self.emit("CASE 1 + (%s MOD 3) IN" % self.int_expr(1))
-            self.emit("BEGIN"); self.block(d); self.emit("END,")
+            opened = self.enquiry(); self.emit("CASE %s1 + (%s MOD 3) IN" % (opened, self.int_expr(1)))
+            self.emit("BEGIN"); self.block(d, declarations=bool(opened)); self.emit("END,")
             self.emit("BEGIN"); self.block(d); self.emit("END")
-            if self.chance(0.5): self.emit("OUT"); self.block(d)
+            if self.chance(0.5): self.emit("OUT"); self.block(d, declarations=bool(opened))
+            if opened: self.scopes.pop()
             self.emit("ESAC;"); return
         if k == 7 and depth < 3:
             i = self.fresh("i"); lo = self.int_expr(1); span = self.r.randint(0, 5)
@@ -621,6 +626,19 @@ class Gen:
         # the default: show something
         mode = self.pick([INT, BOOL, STRING])
         self.emit(self.show(mode, self.expr(mode, 1)) + ";")
+
+    def enquiry(self):
+        """now and then the declaration of a variable or a row that begins an enquiry; its scope is opened here and
+        closed by the caller where the choice clause ends (the parts then declare too: their variables must not lie
+        over the enquiry's)"""
+        if not self.chance(0.3): return ""
+        name = self.fresh("q"); self.scopes.append([])
+        if self.chance(0.5):
+            text = "INT %s := %s; " % (name, self.int_expr(1)); self.declare(Decl(name, INT, True))
+        else:
+            n = self.r.randint(2, 4)
+            text = "[1 : %d] INT %s := (%s); " % (n, name, ", ".join(self.int_expr(1) for _ in range(n))); self.declare(Decl(name, ("ROW", n), True))
+        return text
 
     def block(self, depth, declarations=False, new_scope=True):
         """a serial clause on its own lines: declarations first, then statements, SKIP last"""
