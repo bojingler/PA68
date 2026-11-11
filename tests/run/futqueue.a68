@@ -1,0 +1,12 @@
+COMMENT a future awaited while pending is run by its awaiter, and its entry in the queue goes with that (X16): here one
+  task creates a future and awaits it at once, a hundred thousand times, while the user task waits at its join and no
+  worker is idle to come across the entries.  Left in the queue they would hold every future for the collector: the
+  collector check runs this with two workers and a bound on the heap (make check-gc) COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC w = (INT i) INT: BEGIN INT s := i; FOR k TO 20 DO s := (s * 31 + k) MOD q OD; s END;
+  PURE PROC chain = (INT n) INT: BEGIN INT acc := 0; FOR i TO n DO FUT INT f = ASYNC (w (i)); acc := (acc + AWAIT f) MOD q OD; acc END;
+  PURE PROC long = (INT i) INT: BEGIN INT s := i; FOR k TO 400000 DO s := (s * 31 + k) MOD q OD; s END;
+  [] INT r = DPAR (long (1), chain (100000));   { the user task runs the first child, the other worker takes the second }
+  print (("futqueue ", whole ((r[1] + r[2]) MOD q, 0), new_line))
+END

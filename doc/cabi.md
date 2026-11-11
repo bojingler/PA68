@@ -182,7 +182,20 @@ arguments and calls it:
   after *k* are dropped and the running ones are cancelled at their next poll (8.6: the completion that
   fixes the outcome raises `pa_gc_pending` and keeps it raised until the group is done; a cancelled task
   unwinds from `pa_x_stop_world` or, in C programs, from the loop-head poll `pa_x_cancel_poll`), so that a
-  long or diverging child after *k* does not delay the outcome. A poll raised for a cancellation alone
+  long or diverging child after *k* does not delay the outcome. The joining task runs its queued children
+  in index order for the same reason (the queues, below). Cancellation reaches whatever lies below a
+  cancelled child: its own children and their groups, the futures it created and what those run (a handle
+  created there reaches nobody else, so nothing of it is ever consulted). The children after *k* that are
+  under way are marked when the outcome is fixed; a task is cancelled when it or a task above it in the
+  logical tree carries the mark, which a poll, the end of a join and an await look for; a marked task is
+  not started when it is taken from a queue, and a cancelled task asleep at an await is woken to stop
+  there. A poll raised for a cancellation takes no lock, and the flag stays raised until the fixed group
+  is joined and every worker that was at work when the outcome was fixed has passed one cancellation
+  point: the join waits for the group's children, not for futures created below a cancelled child, and a
+  worker running one of those must get its look. A walk up the tree stops where an earlier walk found
+  nothing and no outcome has been fixed since. One case is left: a cancelled task that is
+  running, in place, a future created outside the cancelled part ends when that future does, since
+  others may await it. A poll raised for a cancellation alone
   collects nothing (`pa68_gc_due` says whether a collection is due).
 - `DPAR FOR`: `pa_x_dpar_for(&args)` with `pa_dpar_for_args` (thunk, frame, record, from, by, count, the
   row's element storage, element size, node); the runtime cuts the iterations into chunks (one per DPAR
@@ -210,19 +223,61 @@ around a task it runs in place, since a future awaited while pending is no desce
 own path. The iterations of a `DPAR FOR` chunk do not format their index: the chunk records where the
 index belongs and which one it is at (`pa_task_index_base`, `pa_task_index`), and `pa_task_path_sync`
 completes the text when something reads it (a failure, a new group or future, a nested task). Worker
-threads: `PA68_WORKERS=N` (default 1; 0 the machine's cores); a join or await helps with queued tasks
-before it parks. Collection (E3) stops the world: the worker whose poll takes the request (`pa_x_stop_world`)
+threads: `PA68_WORKERS=N` (default 1; 0 the machine's cores); a join or await runs queued tasks before
+its worker sleeps (the queues, below). Collection (E3) stops the world: the worker whose poll takes the request (`pa_x_stop_world`)
 waits until every other worker is parked or has stopped at a poll with its roots published, scans the pool's
 task records (`pa_x_pool_mark`), every worker's frame chain and data stack (`pa_x_worker_roots`) and the
 globals, sweeps and releases them (`pa_x_resume_world`). Loops whose bodies never allocate poll at their
 head so that a request is not held up. Allocation under workers takes small blocks from a per-thread cache
 refilled under the allocator's lock; the sweep empties the caches.
 
-Idle workers. An idle worker waits on a condition of its own and is woken singly, one for each queued task,
-the lowest numbers first; nothing is broadcast to the pool. The workers are not bound to cores: the scheduler
-balances between programs, and a bound worker cannot follow (measured: 16 programs of four workers at once
-took 6.4 s with the workers bound to the first four cores, 1.5 s bound to the chiplet each program had
-started in, 0.67 s unbound).
+The queues. Every worker has a queue of its own, and a task is queued on the worker that creates it. Three
+rules say who runs it.
+
+- Its creator, at the join, runs the children of the group that are still queued, the least index first.
+  One worker has that order, and failure selection needs it: a child after a failing one may run until it is
+  cancelled, and it is cancelled only once the failing one has run (5.11.2). So the children of a group lie in
+  the queue with the least index newest (a `DPAR FOR` queues its chunks from the last to the first, a unit of
+  a `DPAR` goes under its siblings) and the joiner takes them from that end.
+- An idle worker takes the oldest task of any queue.
+- A worker whose task is blocked at a join or an await runs, besides its own children, only tasks its wait
+  needs: tasks below the blocked task (or below the awaited future, if that lies below it) through children of
+  groups. Such a task is a descendant, and a descendant cannot hold the handle of a future the worker is
+  running (5.9), so running it there cannot make a future wait for a task above it on the same stack. And
+  what the wait does not need is never run in place, least of all a future on the chance that somebody wants
+  it: it may never end (8.9), and the blocked task would never return where one worker ends. No queue is
+  searched for such work: a queue shows its newest task, and since a worker queues what lies below what it
+  runs, that one task tells whether the worker is at work below the blocked task.
+
+So no task waits for another worker to come: whoever queued it runs it, or it is a future, which its awaiter
+runs. Futures have a queue of their own beside the one for the children of groups: an idle worker takes
+the children first (someone waits for them), and the entry of a future that its awaiter has run may stay
+behind without hiding anything (it goes at once when it is among the newest of the awaiter's queue, else
+when the queue holding it is next swept, which a full queue does before it grows). The others are there for speed. A queue has a lock of its own, held for one operation; the completion
+of a child of a group takes no lock at all unless something is to be told (a failure, a joiner asleep when
+the last child ends). The pool's one lock is for sleeping and waking only.
+
+A task never unwinds over a group it has begun and not joined, because its units write their values into
+its frame. When it fails while the units are being initiated (a captured name is dereferenced there, and
+`NIL` fails), or is cancelled at a poll between two spawns, the units it has spawned are cancelled and
+waited for first (`abandon_open`).
+
+Who sleeps and who wakes. A worker with nothing to run looks through the queues for 50 microseconds
+(`PA68_SEARCH_NS`: a sleep and a wake-up cost about that), at a join or an await too, and then sleeps on a
+condition of its own: as idle, or as the sleeper of the task it is blocked in. Queued tasks wake one idle
+worker unless one is looking already, and the last worker looking that finds a task wakes the next while
+tasks are left: tasks that keep coming wake the workers one after another, a burst too short for a wake-up
+wakes one. A sleeper at a join is woken by the last child of its group, one at an await by the future's
+end, and either by a task queued below its task when no worker is idle. Nothing is broadcast. Each of these
+pairs stores first and loads second on both sides (queue the task, then look for someone asleep; announce
+the sleep, then look at the queues once more), so one side sees the other and no wake-up is lost.
+`PA68_POOL_VERBOSE=1` reports at the program's end how many tasks were run by the worker that queued them,
+by idle workers and by workers blocked above them, how often workers slept, how many groups were left
+before their join, and how many other workers are still at work at the end; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
+drives the pool with random trees of groups, loops and futures whose outcomes it computes apart. The
+workers are not bound to cores: the scheduler balances between programs, and a bound worker cannot follow
+(measured: 16 programs of four workers at once took 6.4 s with the workers bound to the first four cores,
+1.5 s bound to the chiplet each program had started in, 0.67 s unbound).
 
 The long copy. A copy of a row whose elements are copied as bytes (`pa_mem_copy`: the copy of a row value,
 the assignation to a name whose storage lies without gaps) goes to `pa_x_long_copy` from 64 KiB on, which

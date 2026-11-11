@@ -1,0 +1,14 @@
+COMMENT the order in which a join runs its children (spec 5.11.2, X16): two groups side by side, each with a first
+  child that fails at once and a second that would run for minutes.  The second is cancelled only once the first has
+  run, so the joining task must run the first one first; a join that starts the later child while the earlier one is
+  still queued never ends when no other worker is free (two workers here: each is at one of the two joins).  With one
+  worker the second child is never run COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC branch = (INT k) INT:
+    BEGIN [1 : 3] INT a; FOR i TO 3 DO a[i] := i OD; [] INT r = DPAR (a[k + 3], spin (300000000000)); r[1] END;
+  [] INT r = DPAR (branch (1), branch (2));
+  print ((r[1], new_line));
+  [] INT many = DPAR FOR i TO 400 DO branch (i) OD;
+  print ((many[1], new_line))
+END

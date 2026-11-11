@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Runs a program under a compiled engine with several workers and PA68_POOL_VERBOSE=1 and checks the pool's report
+(rt/c/pa68par.c): tasks were queued, and the paths named by --need were taken (by default: tasks run by the worker that
+queued them, by idle workers and by workers blocked above them, and a sleep at a join or an await; "left": a group whose
+creator ended before its join; "settled": no other worker still runs a task at the program's end, which is not
+repeated when it fails); the status and output must be as usual (FILE.out). What the threads do is the system's
+to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
+Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] FILE..."""
+import argparse, os, re, subprocess, sys
+
+REPORT = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued; run by their own worker (\d+), by an idle one (\d+), "
+                    r"by one blocked above them (\d+); sleeps: idle (\d+), at a join or an await (\d+); groups left before their join (\d+); "
+                    r"workers at work at the end (\d+)")
+PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "below": "run by a worker blocked above them",
+         "sleep": "sleeps at a join or an await", "left": "groups left before their join"}
+# "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", required=True); ap.add_argument("--flags", default="")
+    ap.add_argument("--workers", type=int, required=True); ap.add_argument("--attempts", type=int, default=3)
+    ap.add_argument("--need", default="own,idle,below,sleep", help="the paths that must be taken: " + ", ".join(PATHS))
+    ap.add_argument("files", nargs="+")
+    a = ap.parse_args()
+    bad = 0
+    for path in a.files:
+        env = dict(os.environ, PA68_WORKERS=str(a.workers), PA68_POOL_VERBOSE="1")
+        stem = path[:-4]
+        expected = open(stem + ".out").read() if os.path.exists(stem + ".out") else None
+        problems, line = [], ""
+        for attempt in range(1, a.attempts + 1):
+            proc = subprocess.run([a.engine] + a.flags.split() + [path], capture_output=True, text=True, env=env)
+            problems, missed = [], []
+            if proc.returncode != 0: problems.append(f"status {proc.returncode}")
+            if expected is not None and proc.stdout != expected: problems.append("output differs from the .out file")
+            m = REPORT.search(proc.stderr)
+            if not m: problems.append("no pool report on stderr")
+            else:
+                workers, queued, own, idle, below, sleeps_idle, sleeps_blocked, left, at_work = (int(x) for x in m.groups())
+                line = m.group(0)
+                if workers != a.workers: problems.append(f"{workers} workers, not {a.workers}")
+                seen = {"own": own, "idle": idle, "below": below, "sleep": sleeps_blocked, "left": left}
+                if queued == 0: missed.append("tasks queued")
+                needs = a.need.split(",")
+                if "settled" in needs and at_work > 0: problems.append(f"{at_work} workers still at work at the end")
+                missed += [PATHS[k] for k in needs if k != "settled" and seen[k] == 0]
+            if problems or not missed: break   # wrong values are not retried; a path not taken is
+        if problems or missed:
+            bad += 1; print(f"POOL FAIL {path}: " + "; ".join(problems + [f"never in {a.attempts} runs: {x}" for x in missed]))
+        else:
+            print(f"pool: {path}: {line[len('pa68: pool: '):]}" + (f" (run {attempt})" if attempt > 1 else ""))
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__":
+    main()

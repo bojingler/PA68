@@ -44,9 +44,10 @@ typedef struct pa_task {
   char *path;                   /* 112: a future's logical task path (8.8); a child's is its group's path and [index] */
   int64_t env_seed;             /* 120: the creator's environ counter: the task's environs are newer */
   pa_failure *failure;          /* 128: the recorded failure outcome, NULL unless failed */
-  struct pa_task *next;         /* 136: the queue */
+  int64_t sleeper;              /* 136: w + 1 while worker w sleeps at this task's join or await, its negative once it has been woken, 0 otherwise */
   int64_t by, es; char *results;   /* 144, 152, 160: a DPAR FOR chunk: the step, the element size, the result elements */
   int64_t tasknum, worker;      /* 168, 176: the index in the group's task table; the worker running it (-1: none) */
+  int64_t doomed;               /* 184: cancelled with its group (5.11.2 step 3): it and whatever lies below it end at their next poll */
 } pa_task;
 typedef pa_task pa_fut;
 typedef struct pa_group pa_group;

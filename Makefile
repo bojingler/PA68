@@ -187,6 +187,7 @@ check-gc: runtime
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 600
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68
+> PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
 # native backend with the same options, status, stdout and stderr compared, once more with the overflow check
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
@@ -195,13 +196,28 @@ check-gc: runtime
 # the long copy (X13): the lengths that count as long are forced low for those programs, so that their rows take its paths;
 # tests/gc/longrows.a68 then runs with the lengths as they are (the number of participants measured in) and with the
 # number fixed and small slabs (every copy by several workers, thousands of slabs each)
-WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/lib/parallel.a68 tests/lib/rows.a68
+# the queues (X16): tests/gc/pool.a68 with the pool's report read (tests/tools/pool-check.py): its tasks were run by the
+# worker that queued them, by idle workers and by workers blocked above them, and workers slept and were woken; the two
+# programs whose tasks end before the join of a group they began likewise (groups were left); and tests/native/pool_test.c,
+# random trees of groups, loops and futures with every outcome computed apart, over seeds and worker counts (a hang is
+# its timeout), also under the collector's stress mode; tests/gc/helpfut.a68 at two workers (the waiting task ran pieces
+# that lay under futures in the other worker's queue); check-gc bounds the heap of tests/run/futqueue.a68 at two workers
+# (the queue entries of futures run by their awaiters go); tests/gc/cancelfut.a68 with the report read: cancelled work
+# below futures has stopped, no other worker is at work when the program ends
+WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/cancelfut.a68 tests/lib/parallel.a68 tests/lib/rows.a68
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
 > for s in "PA68_WORKERS=4" "PA68_WORKERS=128" "PA68_WORKERS=16 PA68_MEM_WORKERS=8 PA68_MEM_SLAB=8192" "PA68_WORKERS=128 PA68_MEM_WORKERS=32 PA68_MEM_SLAB=65536"; do for e in pa68crun pa68nrun; do echo "== $$e, long rows, $$s"; \
 >   env $$s python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/longrows.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w tests/gc/pool.a68 || exit 1; done; done
+> for w in 4 128; do python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,left tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 || exit 1; done
+> for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers 2 --need own,below tests/gc/helpfut.a68 || exit 1; done
+> for w in 4 16 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,settled tests/gc/cancelfut.a68 || exit 1; done; done
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
+> for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
+> for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
 > for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/longcopy.a68 --jobs 8 --timeout 900 || exit 1; done
 check-diff-native: runtime
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \

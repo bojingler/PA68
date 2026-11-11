@@ -1,0 +1,41 @@
+COMMENT The pool's queues (X16): a tree of DPAR pairs, a DPAR FOR inside every iteration of another, futures awaited
+  while pending, while another worker runs them and after they ended, and futures nobody awaits.  The values are those
+  of one worker whatever the number of workers.  The worker tests read the pool's report to see that tasks were run
+  by their own worker, by idle workers and by workers blocked above them, and that workers slept and were woken
+  (tests/tools/pool-check.py); the values are computed apart by tests/tools/pool.py. COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC weigh = (INT i) INT: BEGIN INT s := i; FOR k TO 500 DO s := (s * 31 + k) MOD q OD; s END;
+  PURE PROC span = (INT lo, hi) INT: BEGIN INT s := 0; FOR i FROM lo TO hi DO s := (s + weigh (i)) MOD q OD; s END;
+
+  { a tree of pairs: the creating worker takes its newest task, the others take the oldest }
+  PURE PROC tree = (INT lo, hi) INT:
+    IF hi - lo < 8 THEN span (lo, hi)
+    ELSE INT mid = (lo + hi) OVER 2; [] INT halves = DPAR (tree (lo, mid), tree (mid + 1, hi)); (halves[1] + halves[2]) MOD q
+    FI;
+  print (("tree ", whole (tree (1, 40000), 0), new_line));
+
+  { chunks inside chunks: a worker at the inner join runs what lies below it }
+  [] INT outer = DPAR FOR i TO 48 DO
+                   [] INT inner = DPAR FOR j TO 64 DO weigh (i * 1000 + j) OD;
+                   INT t := 0; FOR j TO UPB inner DO t := (t + inner[j]) MOD q OD; t
+                 OD;
+  INT nested := 0; FOR i TO UPB outer DO nested := (nested * 7 + outer[i]) MOD q OD;
+  print (("nested ", whole (nested, 0), new_line));
+
+  { futures awaited in the order opposite to their creation: the last ones still pending, the first ones running or done }
+  [] FUT INT fs = (ASYNC (span (100, 500)), ASYNC (span (200, 600)), ASYNC (span (300, 700)), ASYNC (span (400, 800)),
+                   ASYNC (span (500, 900)), ASYNC (span (600, 1000)), ASYNC (span (700, 1100)), ASYNC (span (800, 1200)));
+  INT got := 0; FOR i FROM UPB fs BY -1 TO 1 DO got := (got * 3 + AWAIT fs[i]) MOD q OD;
+  print (("futures ", whole (got, 0), new_line));
+
+  { a future another worker has taken by the time it is awaited: the user task sleeps for it }
+  FUT INT long = ASYNC (span (1, 6000));
+  INT meanwhile = span (7000, 9000);
+  print (("await ", whole ((AWAIT long + meanwhile) MOD q, 0), new_line));
+
+  { a future awaited twice, and futures nobody awaits: they never hold the program }
+  FUT INT twice = ASYNC (weigh (77));
+  FOR i TO 8 DO FUT INT lost = ASYNC (span (i, i + 2000)); SKIP OD;
+  print (("twice ", whole ((AWAIT twice + AWAIT twice) MOD q, 0), new_line))
+END

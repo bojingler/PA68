@@ -1,0 +1,17 @@
+COMMENT a future nobody awaits never holds the program (spec 8.9, X16), also while the user task waits at a join: the
+  two futures here would run for minutes, and a task blocked at a join runs only what its wait needs, never a future
+  on the chance that somebody wants it.  With one worker they are never run; with more, idle workers may take them and
+  are left behind at the program's end COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC weigh = (INT i, n) INT: BEGIN INT s := i; FOR k TO n DO s := (s * 31 + k) MOD q OD; s END;
+  FUT INT lost = ASYNC (spin (300000000000));
+  FUT INT lost_too = ASYNC (spin (300000000000));
+  INT acc := 0;
+  FOR round TO 100 DO
+    [] INT r = DPAR (weigh (round, 4000), weigh (round + 1, 4000), weigh (round + 2, 4000));
+    acc := (acc + r[1] + r[2] + r[3]) MOD q
+  OD;
+  print (("unobserved ", whole (acc, 0), new_line))
+END

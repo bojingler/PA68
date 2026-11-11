@@ -1,0 +1,27 @@
+COMMENT a task that is cancelled between the spawns of a DPAR and its join (X16): the cancelled children of the failing
+  group run loops of small DPAR pairs, and a poll lies between the spawns of a pair and its join.  The units spawned
+  write into the frame of the cancelled task, so they are cancelled and waited for before it ends (before, the task
+  unwound at once and a unit's value went over a frame in use: a crash in two runs of five).  The failing group is the
+  body of a future nobody awaits, so the program goes on and prints the user task's own sum; with one worker the
+  futures never run COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC w = (INT i) INT: BEGIN INT s := i; FOR k TO 20 DO s := (s * 31 + k) MOD q OD; s END;
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC inner_loop = (INT n) INT:
+    BEGIN INT acc := 0; FOR i TO n DO [] INT r = DPAR (w (i), w (i + 1)); acc := (acc + r[1] + r[2]) MOD q OD; acc END;
+  PURE PROC failing = (INT k) INT:
+    BEGIN [] INT r = DPAR (spin (300000) % k, inner_loop (2000000000), inner_loop (2000000000), inner_loop (2000000000)); r[2] END;
+  PURE PROC tree = (INT lo, hi) INT:
+    IF hi - lo < 2 THEN (w (lo) + (hi > lo | w (hi) | 0)) MOD q
+    ELSE INT mid = (lo + hi) OVER 2; [] INT halves = DPAR (tree (lo, mid), tree (mid + 1, hi)); (halves[1] + halves[2]) MOD q
+    FI;
+  INT zero := 0;
+  INT acc := 0;
+  FOR round TO 30 DO
+    INT z = zero;
+    FUT INT lost = ASYNC (failing (z));
+    acc := (acc * 3 + tree (1, 3000)) MOD q
+  OD;
+  print (("cancelled ", whole (acc, 0), new_line))
+END

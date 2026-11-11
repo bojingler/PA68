@@ -1,0 +1,27 @@
+COMMENT a task that fails while the units of its DPAR are being initiated (X16): the ninth unit captures a name that is
+  NIL after eight units have been spawned.  A unit writes its value into the frame of the task that began the group, so
+  that task must not end before its units have: those spawned are cancelled and waited for (before, they went on and
+  wrote into the frame that was gone).  The failing task is the body of a future nobody awaits, so the program goes on
+  and prints the user task's own sum; with one worker the futures never run.  The worker tests read the pool's report
+  to see that groups were left before their join COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC weigh = (INT i, n) INT: BEGIN INT s := i; FOR k TO n DO s := (s * 31 + k) MOD q OD; s END;
+  PURE PROC broken = (INT k) INT:
+    BEGIN REF INT p = NIL; INT one = 1;
+          [] INT r = DPAR (weigh (k, 400000), weigh (k + 1, 300000), weigh (k + 2, 200000), weigh (k + 3, 100000), weigh (k + 4, 50000),
+                           weigh (k + 5, 25000), weigh (k + 6, 12000), weigh (k + 7, 6000), p + one, weigh (k, 5));
+          r[1]
+    END;
+  PURE PROC tree = (INT lo, hi) INT:
+    IF hi - lo < 2 THEN (weigh (lo, 20) + (hi > lo | weigh (hi, 20) | 0)) MOD q
+    ELSE INT mid = (lo + hi) OVER 2; [] INT halves = DPAR (tree (lo, mid), tree (mid + 1, hi)); (halves[1] + halves[2]) MOD q
+    FI;
+  INT acc := 0;
+  FOR round TO 30 DO
+    INT k = round;
+    FUT INT lost = ASYNC (broken (k));
+    acc := (acc * 3 + tree (1, 3000)) MOD q
+  OD;
+  print (("abandon ", whole (acc, 0), new_line))
+END

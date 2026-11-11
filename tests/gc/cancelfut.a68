@@ -1,0 +1,20 @@
+COMMENT cancelled work below futures stops although the program goes on (X16): the failing group lies inside a future
+  nobody awaits; what lies below its cancelled child is six levels of futures awaited by their creators, each joining a
+  loop of three bodies that go one level down, and the leaves would run for minutes.  The join of the failed group
+  waits for its children, not for those futures, so every worker that was at work when the outcome was fixed has to
+  look once more before the pool stops asking.  The user task then computes alone; the worker tests read the pool's
+  report to see that no other worker is still at work at the end (tests/tools/pool-check.py, settled).  With one worker
+  the future is never run COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC level = (INT d, n) INT:
+    IF d = 0 THEN spin (n)
+    ELSE FUT INT f = ASYNC (BEGIN [] INT r = DPAR FOR j TO 3 DO level (d - 1, n) OD; r[1] END); INT own = spin (1000 * d); own + AWAIT f
+    FI;
+  FUT INT lost = ASYNC (BEGIN
+    [1 : 3] INT a; FOR i TO 3 DO a[i] := i OD;
+    [] INT r = DPAR (a[spin (3000000) - spin (3000000) + 4], level (6, 300000000000));
+    r[1] END);
+  INT alone = spin (90000000);   { the sum of i MOD 3 up to a multiple of three is that multiple }
+  print (("settled ", whole (alone, 0), new_line))
+END

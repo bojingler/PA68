@@ -1,0 +1,11 @@
+COMMENT a cancelled task that sleeps at an await is woken and stops there (X16): the second child is cancelled once the
+  first has failed, but by then it sleeps at the await of a future that another worker runs for minutes and that nobody
+  else awaits.  One worker ends at once: neither is ever run COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  [1 : 3] INT a; FOR i TO 3 DO a[i] := i OD;
+  FUT INT long = ASYNC (spin (300000000000));
+  INT settle = spin (1500000);   { an idle worker has taken the future by now }
+  [] INT r = DPAR (a[spin (1500000) - spin (1500000) + 4], AWAIT long + 1);
+  print ((r[1], new_line))
+END

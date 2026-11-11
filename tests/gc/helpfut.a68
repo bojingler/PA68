@@ -1,0 +1,22 @@
+COMMENT a task that waits at a join finds the work below it also when the other worker has queued futures after it
+  (X16): every piece of the loop first creates ten small futures and awaits them in the order of their creation, so
+  the entries of most of them stay behind when their awaiter has run them.  Futures have a queue of their own; among
+  the children of groups they hid them from the waiting task.  The worker tests read the pool's report to see that
+  the waiting task ran pieces (tests/tools/pool-check.py, two workers) COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC weigh = (INT i, n) INT: BEGIN INT s := i; FOR k TO n DO s := (s * 31 + k) MOD q OD; s END;
+  PURE PROC piece = (INT i) INT:
+    BEGIN FUT INT f1 = ASYNC (weigh (i, 10)), f2 = ASYNC (weigh (i, 11)), f3 = ASYNC (weigh (i, 12)), f4 = ASYNC (weigh (i, 13)), f5 = ASYNC (weigh (i, 14)),
+              f6 = ASYNC (weigh (i, 15)), f7 = ASYNC (weigh (i, 16)), f8 = ASYNC (weigh (i, 17)), f9 = ASYNC (weigh (i, 18)), f10 = ASYNC (weigh (i, 19));
+          INT s = (AWAIT f1 + AWAIT f2 + AWAIT f3 + AWAIT f4 + AWAIT f5 + AWAIT f6 + AWAIT f7 + AWAIT f8 + AWAIT f9 + AWAIT f10) MOD q;
+          (s + weigh (i, 100000)) MOD q
+    END;
+  PURE PROC heavy = (INT n) INT:
+    BEGIN INT warm = weigh (n, 400000);
+          [] INT r = DPAR FOR i TO 64 DO piece (i) OD;
+          INT s := warm; FOR i TO UPB r DO s := (s + r[i]) MOD q OD; s
+    END;
+  [] INT r = DPAR (weigh (1, 2000000), heavy (1));   { the user task runs the first, long enough for the other worker to wake and take the second }
+  print (("helpfut ", whole ((r[1] + r[2]) MOD q, 0), new_line))
+END
