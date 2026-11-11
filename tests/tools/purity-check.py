@@ -13,14 +13,14 @@ def main():
     gen = os.path.join(root, "rt", "prelude", "gen_classification.py")
     problems = []
     with tempfile.TemporaryDirectory(prefix="pa68purity.") as tmp:
-        # regenerate into the tree's copies? No: compare a fresh generation with the committed files
-        kept = {f: open(os.path.join(root, f)).read() for f in ("doc/purity.md", "src/sema/primitives.a68")}
-        r = subprocess.run([sys.executable, gen, "--tests", tmp], capture_output=True, text=True, cwd=root)
+        # a fresh generation beside the tests, compared with the committed files: the check writes nothing into the tree
+        # (it used to regenerate in place and write the old text back: the module's new time stamp made the next make
+        # rebuild the compiler, the runtime and stage 1 in the middle of a validation, 2026-11-11)
+        r = subprocess.run([sys.executable, gen, "--tests", tmp, "--out", tmp], capture_output=True, text=True, cwd=root)
         if r.returncode != 0: problems.append("generator failed: " + r.stderr.strip()[:300])
-        for f, old in kept.items():
-            new = open(os.path.join(root, f)).read()
-            if new != old: problems.append(f"{f} is out of date (run make classification)")
-            open(os.path.join(root, f), "w").write(old)   # the check never changes the tree
+        for f in ("doc/purity.md", "src/sema/primitives.a68"):
+            new = open(os.path.join(tmp, f)).read() if os.path.exists(os.path.join(tmp, f)) else None
+            if new != open(os.path.join(root, f)).read(): problems.append(f"{f} is out of date (run make classification)")
         def run(path):
             p = subprocess.run([a.tool] + a.flags.split() + [path], capture_output=True, text=True, timeout=300)
             return [l for l in p.stderr.splitlines() if ": error " in l]

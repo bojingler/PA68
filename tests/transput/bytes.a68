@@ -4,7 +4,7 @@ BEGIN
   SHORT SHORT BYTES a = short_short_bytes_pack ("binary!!");
   SHORT BYTES b = short_bytes_pack ("sixteen chars...");
   { binary: the characters of the row, each in its own size }
-  STRING path = "/tmp/pa68-transput-bytes.bin";
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-transput-bytes.bin";
   FILE f;
   IF establish (f, path, stand_out_channel, 0, 0, 0) /= 0 THEN print (("cannot establish", new_line)) FI;
   put_bin (f, (a, 42, b));

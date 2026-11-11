@@ -9,6 +9,7 @@ and output must be as usual (FILE.out). What the threads do is the system's
 to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
 Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] FILE..."""
 import argparse, os, re, subprocess, sys
+from limited import run_limited
 
 REPORT = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued; run by their own worker (\d+), by an idle one (\d+), "
                     r"by one blocked above them (\d+); sleeps: idle (\d+), at a join or an await (\d+); groups left before their join (\d+); "
@@ -24,6 +25,7 @@ def main():
     ap.add_argument("--engine", required=True); ap.add_argument("--flags", default="")
     ap.add_argument("--workers", type=int, required=True); ap.add_argument("--attempts", type=int, default=3)
     ap.add_argument("--need", default="own,idle,below,sleep", help="the paths that must be taken: " + ", ".join(PATHS))
+    ap.add_argument("--timeout", type=int, default=600, help="seconds for one run of a program")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
     bad = 0
@@ -33,7 +35,7 @@ def main():
         expected = open(stem + ".out").read() if os.path.exists(stem + ".out") else None
         problems, line = [], ""
         for attempt in range(1, a.attempts + 1):
-            proc = subprocess.run([a.engine] + a.flags.split() + [path], capture_output=True, text=True, env=env)
+            proc = run_limited([a.engine] + a.flags.split() + [path], a.timeout, env=env)
             problems, missed = [], []
             if proc.returncode != 0: problems.append(f"status {proc.returncode}")
             if expected is not None and proc.stdout != expected: problems.append("output differs from the .out file")

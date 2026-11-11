@@ -125,6 +125,10 @@ def params_of(sig):
 
 def main():
     tests_dir = sys.argv[sys.argv.index("--tests") + 1] if "--tests" in sys.argv else None
+    # --out DIR: the artifact and the module go to DIR/doc/purity.md and DIR/src/sema/primitives.a68 instead of the tree
+    # (tests/tools/purity-check.py compares them with the committed ones: a check writes nothing into the sources)
+    out_root = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else root
+    for d in ("doc", os.path.join("src", "sema")): os.makedirs(os.path.join(out_root, d), exist_ok=True)
     std = open(os.path.join(here, "standard.a68")).read(); gnu = open(os.path.join(here, "ga68compat.a68")).read()
     for f in ("transput.a68", "formats.a68", "binary.a68"):
         for name, _ in declarations(open(os.path.join(here, f)).read(), "PUB PROC"): TRANSPUT_NAMES.add(folded(name))
@@ -174,7 +178,7 @@ def main():
             doc.append("")
     ne = sum(1 for r in rows if r[4]); ni = len(rows) - ne
     doc.append(f"{len(rows)} declarations: {ne} eligible, {ni} ineligible.")
-    open(os.path.join(root, "doc", "purity.md"), "w").write("\n".join(doc) + "\n")
+    open(os.path.join(out_root, "doc", "purity.md"), "w").write("\n".join(doc) + "\n")
     # ---- the module ----
     elig = sorted({folded(r[2]) for r in rows if r[1] == "PROC" and r[4]})
     inel = sorted({(folded(r[2]), r[5]) for r in rows if r[1] == "PROC" and not r[4]})
@@ -203,7 +207,7 @@ def main():
            '          FOR i TO UPB ineligible_names WHILE found = "" DO IF ineligible_names[i] = name THEN found := ineligible_classes[i] FI OD;',
            '          found',
            '    END;', '', '  SKIP', 'FED', '']
-    open(os.path.join(root, "src", "sema", "primitives.a68"), "w").write("\n".join(mod))
+    open(os.path.join(out_root, "src", "sema", "primitives.a68"), "w").write("\n".join(mod))
     # ---- the test programs ----
     if tests_dir:
         def call(name, sig):

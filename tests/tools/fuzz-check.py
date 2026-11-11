@@ -11,7 +11,7 @@ generated serial clause ends in SKIP, so dropping a statement line keeps the pro
 rejects or fails is a generator bug and is reported as "invalid".
 Usage: fuzz-check.py --seed N --count N [--profile report|ga68|pa68] [--size N] --engine NAME=CMD ... [--a68g PATH]
        [--ga68] [--out DIR] [--reduce] [--timeout S] [--jobs N] [--only K]"""
-import argparse, os, re, signal, subprocess, sys, tempfile
+import argparse, os, re, shutil, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import a68gen
@@ -137,6 +137,7 @@ def main():
             base = os.path.join(a.out, "fuzz-%d-%d" % (a.seed, k))
             open(base + ".a68", "w").write(final)
             for n, r in results.items(): open("%s.%s.out" % (base, n), "w").write("status %s\n%s%s" % (r[0], r[1], ("stderr:\n" + r[2]) if r[2].strip() else ""))
+    shutil.rmtree(tmp, ignore_errors=True)   # (130 of these directories had gathered in /tmp, a tmpfs, by 2026-11-11)
     print("fuzz: %d programs, %d disagreements, %d invalid (profile %s, seed %d, engines %s)" % (len(ks), bad, invalid, a.profile, a.seed, " ".join(names)))
     sys.exit(1 if bad or invalid else 0)
 

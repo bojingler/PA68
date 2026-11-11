@@ -16,6 +16,8 @@ O         ?= $(abspath $(CURDIR)/../build)
 override O := $(abspath $(O))
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
 PA68_TARGET ?= x86_64-linux-gnu   # the native backend's target (doc/native.md, D36); pa68nc assembles and links for it
+# programs at once in the corpus sweeps of the front-end tools and in check-run (one process each)
+CHECK_JOBS    ?= 32
 S0        := $(O)/stage0
 # the runtime (libraries, program units); defined here since pa68i's link rule names it
 RT        := $(O)/rt
@@ -185,7 +187,7 @@ check-lib: runtime $(S0)/pa68run
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1
-> for t in binary64 binary32 extended conversions; do python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/$$t.a68 --jobs 1 --timeout 900 || exit 1; done
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 --jobs 4 --timeout 900
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 --jobs 8 --timeout 600
@@ -277,6 +279,12 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
+# the one list of the compiler's modules: scripts and check tools ask for it instead of keeping a copy
+.PHONY: print-modules
+print-modules:
+> @echo $(ALL_MODULES)
+# sources compiled at once by a fixpoint check (six compiles each, the largest about 30 GiB)
+FIXPOINT_JOBS ?= 5
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
 # the stage-1 builds take the optimised IR (four clean differential runs and the fixpoints, 2026-11-07); PA68_OPT= turns it off
 PA68_OPT ?= --opt
@@ -284,20 +292,20 @@ PA68_OPT ?= --opt
 stage1: $(addprefix $(S1)/,$(STAGE1_PROGRAMS))
 $(S1):
 > mkdir -p $@
-$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1)
+$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1)
 > $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
-> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --modules $(ALL_MODULES)
+> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
 # the C path (the second compiled engine of the differential, needs a C compiler): the same programs through pa68cc,
 # and the fixpoint over the C texts and IR dumps against stage 0
 S1C         := $(O)/stage1-c
 $(S1C):
 > mkdir -p $@
-$(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1C)
+$(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1C)
 > $(S0)/pa68cc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
 stage1-c: $(addprefix $(S1C)/,$(STAGE1_PROGRAMS))
 check-fixpoint-c: $(S1C)/pa68c $(S1C)/pa68ir
-> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --modules $(ALL_MODULES)
+> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
 # (the stage-0 tools need a stack that grows with their input: ulimit as in pa68cc)
 
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
@@ -373,14 +381,14 @@ check-c: runtime
 
 # self-application: the compiler's own sources through its front end, the interpreted parser
 check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
-> ulimit -s unlimited; python3 tests/tools/self-check.py --build $(S0)
+> ulimit -s unlimited; python3 tests/tools/self-check.py --build $(S0) --modules $(ALL_MODULES)
 # the interpreted compiler and engine against the compiled tools (minutes)
 check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
-> ulimit -s unlimited; python3 tests/tools/self-check.py --build $(S0) --run
+> ulimit -s unlimited; python3 tests/tools/self-check.py --build $(S0) --run --modules $(ALL_MODULES)
 
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs $(CHECK_JOBS)
 
 # the interactive engine (X6, plan/x6_design.md): transcripts of sessions
 # (the stage-0 engine's stack grows with the session it compiles: the limit is raised as the wrappers do)
@@ -433,34 +441,34 @@ fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 # MPFR, both fixpoints, the stage-1 determinism suite and the generated programs of the three profiles with the date's seed
 NIGHTLY_FLAGS ?=
 nightly:
-> ulimit -s unlimited; python3 tests/tools/matrix.py --out $(O)/nightly $(NIGHTLY_FLAGS)
+> ulimit -s unlimited; python3 tests/tools/matrix.py --out $(O)/nightly --build $(O) $(NIGHTLY_FLAGS)
 # the dispatch tables of the three engines (X10): every opcode has a handler, every table entry names a known opcode or hole
 check-dispatch:
 > python3 tests/tools/dispatch-check.py
 check-ir: $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68" tests/ir
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68ir --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ir/corpus-allow.txt
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ir/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-effects: $(S0)/pa68effects
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68effects --ext .effects --flags "--prelude rt/prelude/standard.a68" tests/effects
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68effects --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/effects/corpus-allow.txt
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/effects/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-scope: $(S0)/pa68scope
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68scope --ext .scope --flags "--prelude rt/prelude/standard.a68" tests/scope
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68scope --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/scope/corpus-allow.txt
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/scope/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-coerce: $(S0)/pa68coerce
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--prelude rt/prelude/standard.a68" tests/coerce
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-ident: $(S0)/pa68ident
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ident --ext .ident --flags "--prelude rt/prelude/standard.a68" tests/ident
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68ident --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ident/corpus-allow.txt
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ident/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-modes: $(S0)/pa68modes
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68modes --ext .modes --flags "--prelude rt/prelude/standard.a68" tests/modes

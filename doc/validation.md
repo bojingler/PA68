@@ -25,6 +25,25 @@ program must behave the same everywhere, byte for byte, except where the Report 
 The litmus programs of §4.4.6 (L1–L4) are own tests (`tests/run/par_l*.a68`) with the specification's outcomes as
 goldens, run by every engine target and by `check-workers`.
 
+How the checks themselves behave (the rules a new check keeps, 2026-11-11):
+
+- A check writes nothing into the source tree, not even a file's own text back: a new time stamp on a module makes the
+  next `make` rebuild the compiler under whatever runs beside it. What a check generates lies in a temporary directory
+  or under the build directory.
+- Every program run has a `TMPDIR` of its own (`run-check.py`, `diff-check.py`), removed afterwards; a test that needs a
+  scratch file takes its place from there (`getenv ("TMPDIR")`), never a fixed name in `/tmp`, so that two checks at
+  once do not meet. The wrappers `pa68crun` and `pa68nrun` put their executables there too.
+- Every program run has a time limit, and the limit ends the whole process group (`tests/tools/limited.py` for the
+  tools that run one program at a time): a program that does not end is a failure of that program.
+- A program in an allow list is run and its verdict ignored; a line that begins with `!` names one that is not run at
+  all, because it does not end here in any useful time (two of GCC's: 10^8 allocating iterations, a count to
+  `max int`). The summary line counts them.
+- The corpus sweeps of the front-end tools and the engine runs take `--jobs` (`CHECK_JOBS`, 32): one process a file,
+  failures reported in the order of the file names. A fixpoint compiles `FIXPOINT_JOBS` sources at once (5; each is six
+  compiles, the largest about 30 GiB), and each of its six compiles must succeed: two dumps that fail alike are not
+  equal dumps.
+- The list of the compiler's modules is the Makefile's `ALL_MODULES` (`make print-modules`); no tool keeps a copy.
+
 ## Generated programs (`tests/tools/a68gen.py`, `tests/tools/fuzz-check.py`)
 
 The generator writes Report-profile programs nobody wrote: a grammar walk with a symbol table, so that every program
@@ -60,15 +79,20 @@ that is wrong against the Report); a disagreement with an oracle is read against
 known differences (`doc/transput.md` for Genie; GNU Algol 68's integer width and lack of transput are avoided by
 construction), and what remains is a bug on one side, reported upstream when it is theirs.
 
-## Bootstrap timings (2026-11-10, a 128-core box, other validations running alongside)
+## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)
 
 | Step | Wall clock | Notes |
 |---|---|---|
-| stage 0: ga68 compiles the compiler (`make stage0`) | 37 s with 8 jobs, 71 s serial; 0.9 GB | |
-| stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 2 min | gcc dominates |
-| stage 1, native path: the same through E3 | 23 to 24 s | |
-| fixpoint, C path: the 15 drivers by stage 0 and by stage 1, texts compared | 22 to 25 min, about 5 min more with the native texts (X23) | stage 0's speed sets it: its IR dump of the compiler takes 43 s and 165 GB (ga68's runtime never frees), its C text 3 s, its native text 8 s |
-| fixpoint, native path | 22 to 24 min | |
+| stage 0: ga68 compiles the compiler (`make stage0`) | 37 s with 8 jobs, 71 s serial; 0.9 GB | as long as its chain of module interfaces: more jobs gain nothing |
+| stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 80 s, the two at once | gcc dominates |
+| stage 1, native path: the same through E3 | 14 s | 30 GiB a compile under stage 0 |
+| a fixpoint (either path): the 15 drivers by stage 0 and by stage 1, the C texts, the native texts and the IR dumps compared | 116 s with five sources at once (`FIXPOINT_JOBS`), 9.6 min one after the other | per source: stage 0 takes 3 s for the C text, 8 s (27 GiB) for the native text, 4 s (9 GiB) for the IR dump; stage 1 6 to 10 s each |
+| `make check` | 5 min 20 s | 23 min until V1: the corpus sweeps ran one file at a time, and two programs that never end were waited for |
+| a slice's whole validation (check, both fixpoints side by side, the stage-1 determinism suite, 160 generated programs), in two lanes | 9 min | 98 min until 2026-11-11 |
+
+Until X38 a fixpoint took 32 minutes, 25 of them in the IR dumps: the dumper handed the symbol row, which it held as
+a name, to a routine with a value parameter, once an instruction, and a row is copied when it is dereferenced: 47 s
+and 167 GiB under stage 0 (67 s and 191 GiB under the C-built stage 1) to write 23 MB.
 
 The first customer, the natively built stage-1 compiler on the compiler's own sources (about 30k lines, the native path,
 `--opt`): 10.3 to 11.1 s at one worker, 6.3 to 7.3 s at 16, no gain beyond; 2.7 to 3.5 GB peak. The C path of the same

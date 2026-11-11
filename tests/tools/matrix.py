@@ -60,11 +60,12 @@ def main():
     ap.add_argument("--date", default=datetime.date.today().isoformat()); ap.add_argument("--only"); ap.add_argument("--skip", default="")
     ap.add_argument("--count", type=int, default=300, help="generated programs per profile"); ap.add_argument("--seed", type=int)
     ap.add_argument("--timeout", type=float, default=7200.0, help="seconds per step")
+    ap.add_argument("--build", default=None, help="the build directory (make's O; default: the Makefile's, ../build)")
     a = ap.parse_args()
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     out = os.path.abspath(a.out or os.path.join(repo, "..", "build", "nightly")); logdir = os.path.join(out, a.date); os.makedirs(logdir, exist_ok=True)
     seed = a.seed if a.seed is not None else int(a.date.replace("-", "")) % 100000
-    make = ["make", "-C", repo]
+    make = ["make", "-C", repo] + (["O=" + os.path.abspath(a.build)] if a.build else [])   # (a worktree's matrix into its own build)
     steps = [("stage0", make + ["-j8", "stage0", "runtime"])]
     steps += [(t, make + [t]) for t in check_targets(os.path.join(repo, "Makefile"))]
     steps += [(t, make + [t]) for t in EXTRA]

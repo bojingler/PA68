@@ -11,7 +11,7 @@ BEGIN
           t2 = tiny, mz = 0.0, mr = max_real, sr = small_real, one = 1.0, mone = -1.0, newline));
   print ((i2, " ", s2, " ", row2[2], newline));
   # a file on disk: characters 0, 10 and above 127 survive the line structure #
-  STRING path = "/tmp/pa68-transput-binary.bin";
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-transput-binary.bin";
   FILE f; IF establish (f, path, stand_out_channel, 0, 0, 0) /= 0 THEN print (("cannot establish", newline)) FI;
   print (("possible", bin_possible (f), bin_possible (stand_out), bin_possible (stand_back), newline));
   put_bin (f, (10, 2570, REPR 200, "a" + REPR 10 + "b", 2.5));

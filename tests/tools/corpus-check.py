@@ -3,14 +3,18 @@
 corpora; a nonzero status or any stderr is a failure unless the basename is allowlisted.
 Files without 'fstropping=upper' get --supper; the ga68 corpora get --gnu and --prelude
 rt/prelude/ga68compat.a68 in addition to the flags given.
-Usage: corpus-check.py --tool BIN --prereq DIR [--flags "..."] [--allow FILE] [--own FILE...]"""
+The files are independent of each other: --jobs of them run at once (the tool is one process a file and writes nothing);
+the failures are reported in the order of the sorted file names, whatever the order of completion.
+Usage: corpus-check.py --tool BIN --prereq DIR [--flags "..."] [--allow FILE] [--own FILE...] [--jobs N]"""
 import argparse, os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=True); ap.add_argument("--prereq", required=True)
     ap.add_argument("--flags", default=""); ap.add_argument("--allow", default=None)
     ap.add_argument("--gnu-prelude", default=None); ap.add_argument("--own", nargs="*", default=[])
+    ap.add_argument("--jobs", type=int, default=8)
     a = ap.parse_args()
     allow = set(); prefixes = []
     if a.allow and os.path.exists(a.allow):
@@ -23,8 +27,7 @@ def main():
     for root in (os.path.join(a.prereq, "gcc-testsuite", "algol68"), os.path.join(a.prereq, "a68-mcts")):
         for dirpath, _, names in os.walk(root):
             files += [os.path.join(dirpath, n) for n in names if n.endswith(".a68")]
-    bad = 0
-    for path in sorted(files):
+    def one(path):
         head = open(path, errors="replace").read(400)
         flags = ["--count"] + a.flags.split()
         if path.startswith(a.prereq):
@@ -35,9 +38,13 @@ def main():
         failed = p.returncode != 0 or any(": warning " not in l for l in p.stderr.splitlines())   # warnings are not failures #
         if "dg-error" in open(path, errors="replace").read():
             failed = p.returncode < 0 or p.returncode >= 128   # expected to be rejected; only a crash counts #
-        if failed and not allowed(os.path.basename(path)):
-            bad += 1
-            print(f"CORPUS FAIL {path}\n" + "\n".join("   " + l for l in p.stderr.splitlines()[:4]) + (f"\n   status {p.returncode}" if p.returncode != 0 else ""))   # (always: a failure without a diagnostic line said nothing, 2026-11-10)
+        return path, failed, p
+    bad = 0
+    with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        for path, failed, p in ex.map(one, sorted(files)):
+            if failed and not allowed(os.path.basename(path)):
+                bad += 1
+                print(f"CORPUS FAIL {path}\n" + "\n".join("   " + l for l in p.stderr.splitlines()[:4]) + (f"\n   status {p.returncode}" if p.returncode != 0 else ""))   # (always: a failure without a diagnostic line said nothing, 2026-11-10)
     print(f"corpus: {len(files)} files, {bad} unexpected failures")
     sys.exit(1 if bad else 0)
 

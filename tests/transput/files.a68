@@ -1,7 +1,7 @@
 COMMENT files and formatless transput (RR 10.3.1, 10.3.3): a file written and read back, an associated
   string, position enquiries, events, and input of every simple mode COMMENT
 BEGIN
-  STRING path = "/tmp/pa68-transput-files.txt";
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-transput-files.txt";
   FILE f;
   IF open (f, path, stand_out_channel) /= 0 THEN print (("cannot create ", path, newline)) FI;
   put (f, ("alpha", newline, 1, 2.5, TRUE, "x", newline, "a line with spaces", newline));

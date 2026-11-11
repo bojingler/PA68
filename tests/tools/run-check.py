@@ -2,8 +2,13 @@
 """Run the reference engine over the execute corpora: every program must exit 0 with nothing
 on stderr unless allowlisted; a FILE.out beside a program fixes its standard output.
 Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.
-Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus]"""
-import argparse, os, re, signal, subprocess, sys
+An allowlist line that begins with '!' names a program that is not run at all: one that does not end on this
+implementation (its verdict was ignored anyway, and it held a job until the timeout); the summary counts them.
+--slowest N lists the N programs that took longest, so that the timeout's margin can be seen.
+Every run has a directory of its own as TMPDIR, removed afterwards: the files a program or a wrapper leaves there
+(the executable of a run that timed out, a test's scratch file) meet no other run's and do not pile up.
+Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
+import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 def tool_crashed(err):
     """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""
@@ -17,19 +22,22 @@ def main():
     ap.add_argument("--gnu-prelude", default=None); ap.add_argument("--own", nargs="*", default=[])
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=60)
     ap.add_argument("--no-corpus", action="store_true", help="only the --own programs, not the corpora under --prereq")
+    ap.add_argument("--slowest", type=int, default=0, help="list the N programs that took longest")
     a = ap.parse_args()
-    allow = set(); prefixes = []
+    allow = set(); prefixes = []; endless = set()
     if a.allow and os.path.exists(a.allow):
         for l in open(a.allow):
             if l.strip() and not l.startswith("#"):
                 w = l.split()[0]
+                if w.startswith("!"): w = w[1:]; endless.add(w)   # allowed, and not run
                 (prefixes.append(w[:-1]) if w.endswith("*") else allow.add(w))
     def allowed(name): return name in allow or any(name.startswith(p) for p in prefixes)
     files = list(a.own)
     for root in ([] if a.no_corpus else [os.path.join(a.prereq, "gcc-testsuite", "algol68", "execute"), os.path.join(a.prereq, "a68-mcts", "execute")]):
         for dirpath, _, names in os.walk(root):
             files += [os.path.join(dirpath, n) for n in names if n.endswith(".a68")]
-    files = sorted(files)
+    skipped = sorted(f for f in files if os.path.basename(f) in endless)
+    files = sorted(f for f in files if os.path.basename(f) not in endless)
     def one(path):
         head = open(path, errors="replace").read(400)
         stem = path[:-7] if path.endswith(".a68.md") else path[:-4]
@@ -41,14 +49,17 @@ def main():
         def run_once():
             stdin_path = os.path.splitext(path)[0] + ".in"   # a FILE.in beside a program is its standard input
             stdin = open(stdin_path) if os.path.exists(stdin_path) else subprocess.DEVNULL
-            proc = subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+            tmp = tempfile.mkdtemp(prefix="pa68run.")
+            proc = subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+                                    env=dict(os.environ, TMPDIR=tmp))
             try:
                 out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
             except subprocess.TimeoutExpired:
                 os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
                 rc, out, err = "timeout", "", ""
+            shutil.rmtree(tmp, ignore_errors=True)
             return rc, out, err
-        rc, out, err = run_once()
+        t0 = time.time(); rc, out, err = run_once(); took[path] = time.time() - t0
         if tool_crashed(err):   # the stage-0 tool itself died (journal 2026-11-07): once more, and the flake is counted, not the program
             flakes.append(f"{path}: {err.strip().splitlines()[0][:120]}")
             rc, out, err = run_once()
@@ -63,7 +74,7 @@ def main():
         bad_err = (err_cmp != want_err) if want_err is not None else any(": warning " not in l for l in err.splitlines())
         failed = rc != want_rc or bad_err or (expected is not None and out != expected)
         return path, failed, rc, err, out, expected
-    bad = 0; flakes = []
+    bad = 0; flakes = []; took = {}
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         for path, failed, rc, err, out, expected in ex.map(one, files):
             if failed and not allowed(os.path.basename(path)):
@@ -74,7 +85,8 @@ def main():
                 print(f"RUN FAIL {path}\n" + "\n".join("   " + l for l in lines) + ("\n" + extra if extra else ""))
     for f in flakes: print("FLAKE (stage-0 tool crashed, rerun clean) " + f)
     if flakes: print(f"flakes: {len(flakes)} stage-0 tool crashes rerun")
-    print(f"run: {len(files)} programs, {bad} unexpected failures")
+    for path in sorted(took, key=took.get, reverse=True)[:a.slowest]: print(f"slow: {took[path]:6.1f} s  {path}")
+    print(f"run: {len(files)} programs, {bad} unexpected failures" + (f" ({len(skipped)} not run: endless by the allowlist)" if skipped else ""))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

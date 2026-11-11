@@ -7,7 +7,7 @@ programs are skipped (nondeterministic by nature, or known to fail on one engine
 pass with extra options (a check set, say) for every program.
 Usage: diff-check.py --engines BIN BIN... --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE...]
        [--own FILE...] [--variant=--opt ...]... [--jobs N] [--timeout S] [--no-corpus]"""
-import argparse, os, re, signal, subprocess, sys
+import argparse, os, re, shutil, signal, subprocess, sys, tempfile
 
 def tool_crashed(err):
     """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""
@@ -20,7 +20,7 @@ def read_allow(files):
         if not os.path.exists(f): continue
         for l in open(f):
             if l.strip() and not l.startswith("#"):
-                w = l.split()[0]
+                w = l.split()[0].lstrip("!")   # ('!': a program run-check.py does not run at all; skipped here like the others)
                 (prefixes.append(w[:-1]) if w.endswith("*") else allow.add(w))
     return lambda name: name in allow or any(name.startswith(p) for p in prefixes)
 
@@ -51,12 +51,15 @@ def main():
     variants = [[]] + [v.split() for v in a.variant]
     flakes = []
     def run_once(engine, flags, path):
-        proc = subprocess.Popen([engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
+        tmp = tempfile.mkdtemp(prefix="pa68diff.")   # a TMPDIR of its own for every run, as in run-check.py
+        proc = subprocess.Popen([engine] + flags + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True,
+                                env=dict(os.environ, TMPDIR=tmp))
         try:
             out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
             rc, out, err = "timeout", "", ""
+        shutil.rmtree(tmp, ignore_errors=True)
         return rc, out, err
     def run(engine, flags, path):
         rc, out, err = run_once(engine, flags, path)

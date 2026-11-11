@@ -4,7 +4,8 @@ for every function, the oracle's bit patterns against the engine's.  Usage:
   math-check.py --oracle BIN --engine ENGINE --preludes "..." [--format 64|32] [--count N] [--functions f,g] [--slow] [--seed S]
 ENGINE runs a PA/68 program (pa68run, pa68crun, pa68nrun): the tool writes tests/math/eval_gen.a68 holding the cases as BITS
 denotations, runs it, and compares line by line.  --slow makes the program take every result through the slow path."""
-import math, argparse, os, random, re, struct, subprocess, sys, tempfile
+import math, argparse, os, random, re, shutil, struct, subprocess, sys, tempfile
+from limited import run_limited
 
 ONE_ARG = ["exp", "ln", "log", "sin", "cos", "tan", "arcsin", "arccos", "arctan"]
 TWO_ARG = ["arctan2", "pow"]
@@ -122,15 +123,18 @@ def main():
     ap.add_argument("--oracle", required=True); ap.add_argument("--engine", required=True); ap.add_argument("--preludes", required=True)
     ap.add_argument("--format", type=int, default=64); ap.add_argument("--count", type=int, default=200); ap.add_argument("--functions", default="")
     ap.add_argument("--slow", action="store_true"); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--timeout", type=int, default=1800, help="seconds for the oracle and for the program")
     ap.add_argument("--prelude", action="store_true", help="through the standard prelude's functions (the engines' holes and the runtime core) instead of the module directly")
     a = ap.parse_args(); rnd = random.Random(a.seed)
     funcs = a.functions.split(",") if a.functions else ONE_ARG + TWO_ARG
     cases = [(f, pairs(f, a.count, rnd) if f in TWO_ARG else arguments(f, a.count, rnd)) for f in funcs]
-    src = os.path.join("tests", "math", "eval_gen.a68")
+    # the generated program lies in a directory of its own, never in the tree (it did, in tests/math, until 2026-11-11:
+    # two checks at once wrote the same file); --keep leaves it and says where
+    tmp = tempfile.mkdtemp(prefix="pa68math."); src = os.path.join(tmp, "eval_gen.a68")
     open(src, "w").write(program80(cases, a.slow) if a.format == 80 else program_prelude(cases, a.format) if a.prelude else program(cases, a.format, a.slow))
     oracle_in = "".join(("%s %x %x\n" % (f, x[0], x[1]) if f in TWO_ARG else "%s %x\n" % (f, x)) for f, args in cases for x in args)
-    want = subprocess.run([a.oracle, str(a.format)], input=oracle_in, capture_output=True, text=True).stdout.split("\n")
-    got = subprocess.run([a.engine] + a.preludes.split() + [src], capture_output=True, text=True)
+    want = run_limited([a.oracle, str(a.format)], a.timeout, input=oracle_in).stdout.split("\n")
+    got = run_limited([a.engine] + a.preludes.split() + [src], a.timeout)
     noise = lambda line: ("note:" in line or "retrying without" in line or "In function" in line or line.lstrip().startswith(("|", "^", "~"))
                           or re.match(r"\s*\d+\s*\|", line) is not None or not line.strip())   # cc's variable-tracking notes on a large program
     got.stderr = "\n".join(line for line in got.stderr.split("\n") if not noise(line))
@@ -156,7 +160,7 @@ def main():
                 bad += 1
                 if bad <= 40: print("MISMATCH", w.strip(), "| got", g.strip())
         print(f"math: {total} cases, {bad} mismatches (format 80, engine {os.path.basename(a.engine)})")
-        if not a.keep: os.remove(src)
+        (print("kept:", src) if a.keep else shutil.rmtree(tmp, ignore_errors=True))
         sys.exit(1 if bad else 0)
     def agrees(expected, got_hex, status):   # the oracle's value against the engine's value and status
         g = of_bits(int(got_hex, 16))
@@ -174,6 +178,6 @@ def main():
             bad += 1
             if bad <= 12: print("MISMATCH", w.strip(), "| got", g.strip())
     print(f"math: {total} cases, {bad} mismatches ({'slow path' if a.slow else 'fast path'}, format {a.format}, engine {os.path.basename(a.engine)})")
-    if not a.keep: os.remove(src)
+    (print("kept:", src) if a.keep else shutil.rmtree(tmp, ignore_errors=True))
     sys.exit(1 if bad else 0)
 if __name__ == "__main__": main()

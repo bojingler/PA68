@@ -45,12 +45,12 @@ bits-test-1.a68
 # opens ../../ga68, a path relative to the gcc build tree
 posix-lseek.a68
 # 10^8 iterations allocating rows: a stack-leak test, too slow for the interpreter
-serial-dsa-3.a68
+!serial-dsa-3.a68
 # assigning through an empty trim of a flexible name with different bounds (Report-undefined, transient names)
 flex02.a68
 simp04.a68
 # counting to max int: 2^63 iterations here (ga68: 2^31)
-loop-overflow-underflow.a68
+!loop-overflow-underflow.a68
 # writes to stderr by design (perror)
 posix-stride-1.a68
 posix-perror-1.a68

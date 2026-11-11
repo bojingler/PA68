@@ -6,6 +6,7 @@ itself, which the values a program prints cannot show (a routine wrongly bare is
 comes at the wrong moment; a routine wrongly framed is only slower).
 Usage: frames-check.py --compiler "PA68C --native [options]" [--bare NAME,...] [--framed NAME,...] FILE"""
 import argparse, os, re, resource, subprocess, sys, tempfile
+from limited import run_limited
 
 def unlimited_stack():
     try: resource.setrlimit(resource.RLIMIT_STACK, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
@@ -14,11 +15,12 @@ def unlimited_stack():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--compiler", required=True); ap.add_argument("--bare", default=""); ap.add_argument("--framed", default="")
+    ap.add_argument("--timeout", type=int, default=600, help="seconds for the compiler")
     ap.add_argument("file")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "text.s")
-        p = subprocess.run(a.compiler.split() + ["-o", out, a.file], capture_output=True, text=True, preexec_fn=unlimited_stack)
+        p = run_limited(a.compiler.split() + ["-o", out, a.file], a.timeout, preexec_fn=unlimited_stack)
         if p.returncode != 0 or not os.path.exists(out):
             print(f"frames: the compiler failed on {a.file} (status {p.returncode})\n{p.stderr[:400]}"); sys.exit(1)
         lines = open(out).read().split("\n")

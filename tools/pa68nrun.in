@@ -4,7 +4,7 @@
 # (make instantiates @S0@)
 # --version: the line of the compiler behind this wrapper, under the wrapper's name
 [ "$1" = --version ] && { "@S0@/pa68c" --version | sed "s/^pa68c /pa68nrun /"; exit 0; }
-exe=$(mktemp /tmp/pa68nrun.XXXXXX)
+exe=$(mktemp "${TMPDIR:-/tmp}/pa68nrun.XXXXXX")
 if "@S0@/pa68nc" "$@" -o "$exe"; then "$exe"; rc=$?; else rc=3; fi
 rm -f "$exe" "$exe.s" "$exe.o"
 exit $rc

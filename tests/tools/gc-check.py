@@ -3,16 +3,18 @@
 one collection happened and the peak heap stayed under the bound; the program's status and output must be
 as usual (FILE.out). Usage: gc-check.py --engine BIN [--flags "..."] [--max-peak-kib N] FILE..."""
 import argparse, os, re, subprocess, sys
+from limited import run_limited
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", required=True); ap.add_argument("--flags", default="")
     ap.add_argument("--max-peak-kib", type=int, default=65536); ap.add_argument("files", nargs="+")
+    ap.add_argument("--timeout", type=int, default=600, help="seconds for one program")
     a = ap.parse_args()
     bad = 0
     for path in a.files:
         env = dict(os.environ, PA68_GC="verbose")
-        proc = subprocess.run([a.engine] + a.flags.split() + [path], capture_output=True, text=True, env=env)
+        proc = run_limited([a.engine] + a.flags.split() + [path], a.timeout, env=env)
         stem = path[:-4]
         expected = open(stem + ".out").read() if os.path.exists(stem + ".out") else None
         m = re.search(r"pa68 gc: (\d+) collections in (\d+) ms, peak heap (\d+) KiB, (\d+) KiB allocated in all", proc.stderr)
