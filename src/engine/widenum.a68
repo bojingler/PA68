@@ -202,9 +202,20 @@ DEF
           INT k = pos OVER limb_bits + 1, b = pos MOD limb_bits;
           ODD (lw[k] OVER two_to_limb (b))
     END;
+  { w shifted right by n > 0 bits (declared before wide_shl, which shifts right for a negative count: a pure routine
+    text depends only on what is declared before it, and the two public shifts called each other) }
+  PURE PROC shr_bits = (Wide w, INT n) Wide:
+    IF n >= wide_bits OR n < 0 THEN wide_zero
+    ELSE [] LONG INT lw = limbs_of (w); INT whole = n OVER limb_bits, part = n MOD limb_bits; LONG INT div = two_to_limb (part);
+         Limbs r; FOR k TO wide_limbs DO r[k] := LENG 0 OD; LONG INT carry := LENG 0;
+         FOR k FROM wide_limbs BY -1 TO whole + 1 DO
+           LONG INT cur = carry * base + lw[k]; r[k - whole] := cur OVER div; carry := cur MOD div
+         OD;
+         wide_of_limbs (r)
+    FI;
   PUB PURE PROC wide_shl = (Wide w, INT n) Wide:   { logical; negative n shifts right }
     IF n = 0 THEN w
-    ELIF n < 0 THEN wide_shr (w, -n)
+    ELIF n < 0 THEN shr_bits (w, -n)
     ELIF n >= wide_bits THEN wide_zero
     ELSE [] LONG INT lw = limbs_of (w); INT whole = n OVER limb_bits, part = n MOD limb_bits; LONG INT mult = two_to_limb (part);
          Limbs r; FOR k TO wide_limbs DO r[k] := LENG 0 OD; LONG INT carry := LENG 0;
@@ -214,16 +225,7 @@ DEF
          wide_of_limbs (r)
     FI;
   PUB PURE PROC wide_shr = (Wide w, INT n) Wide:
-    IF n = 0 THEN w
-    ELIF n < 0 THEN wide_shl (w, -n)
-    ELIF n >= wide_bits THEN wide_zero
-    ELSE [] LONG INT lw = limbs_of (w); INT whole = n OVER limb_bits, part = n MOD limb_bits; LONG INT div = two_to_limb (part);
-         Limbs r; FOR k TO wide_limbs DO r[k] := LENG 0 OD; LONG INT carry := LENG 0;
-         FOR k FROM wide_limbs BY -1 TO whole + 1 DO
-           LONG INT cur = carry * base + lw[k]; r[k - whole] := cur OVER div; carry := cur MOD div
-         OD;
-         wide_of_limbs (r)
-    FI;
+    IF n = 0 THEN w ELIF n < 0 THEN wide_shl (w, -n) ELSE shr_bits (w, n) FI;
   PUB PURE PROC wide_mask = (Wide w, INT bits) Wide:   { the low bits of w, the rest zero }
     BEGIN [] LONG INT lw = limbs_of (w); Limbs r; FOR k TO wide_limbs DO r[k] := LENG 0 OD;
           FOR k TO wide_limbs DO

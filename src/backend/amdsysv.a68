@@ -165,7 +165,7 @@ DEF
 
     { ---- frame layout: header, d, marks, envs, jump buffer, declaration slots, value slots ---- }
     [1 : nr] INT max_depth; FOR r TO nr DO max_depth[r] := 0 OD;
-    [1 : nr] BOOL jump_target; FOR r TO nr DO jump_target[r] := FALSE OD;
+    [1 : nr] BOOL jump_target_n; FOR r TO nr DO jump_target_n[r] := FALSE OD;
     PURE PROC up_routine = (INT r, INT d) INT: BEGIN INT x := r; TO d DO IF x > 0 THEN x := parent OF routines[x] FI OD; x END;
     FOR r TO nr DO
       INT depth := 0;
@@ -173,7 +173,7 @@ DEF
         Instr in = instrs[i];
         IF op OF in = io_enter THEN depth +:= 1; IF depth > max_depth[r] THEN max_depth[r] := depth FI
         ELIF op OF in = io_leave THEN depth -:= 1
-        ELIF op OF in = io_jump THEN INT tr = up_routine (r, a OF in); IF tr > 0 THEN jump_target[tr] := TRUE FI
+        ELIF op OF in = io_jump THEN INT tr = up_routine (r, a OF in); IF tr > 0 THEN jump_target_n[tr] := TRUE FI
         FI
       OD
     OD;
@@ -526,7 +526,7 @@ DEF
     { a load of the own frame whose uses all follow in its block before any store to the slot reads the slot directly (X3) }
     REF [] BOOL fused_ld_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_ld_n[i] := FALSE OD;
     { a value whose only use is the store that follows it is computed into that slot: the slot index, 0 otherwise }
-    REF [] INT fused_st = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO fused_st[i] := 0 OD;
+    REF [] INT fused_st_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO fused_st_n[i] := 0 OD;
     REF [] BOOL fused_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_n[i] := FALSE OD;   { instructions another expansion absorbed: nothing is emitted for them }
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
@@ -693,7 +693,7 @@ DEF
         IF op OF in = io_select AND nuses_n[i] > 0 AND uses_in_block_n[i] AND indirect_base_n[i] = 0 THEN
           INT x = a OF in; INT am = mode OF instrs[x];
           IF kd (am) = mk_struct AND NOT is_void (mode OF in) AND NOT fused_sel_n[x] AND NOT fused_deref_n[x] THEN
-            fused_sel_n[i] := (fused_ld_n[x] | slot_stable (b OF instrs[x], x + 1, last_use_n[i]) |: fused_st[x] > 0 | slot_stable (fused_st[x], x + 2, last_use_n[i]) | TRUE)
+            fused_sel_n[i] := (fused_ld_n[x] | slot_stable (b OF instrs[x], x + 1, last_use_n[i]) |: fused_st_n[x] > 0 | slot_stable (fused_st_n[x], x + 2, last_use_n[i]) | TRUE)
           FI
         FI
       OD
@@ -710,7 +710,7 @@ DEF
                 { an expansion may write its destination early: no operand may read the slot through a fused_n load (holes and the loop step store last) }
                 BOOL self := FALSE; Instr cp := in;
                 remap_operands (cp, extra_name_n, (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN IF fused_ld_n[v] THEN IF b OF instrs[v] = s THEN self := TRUE FI FI FI; v END);
-                IF (NOT self OR op = io_hole OR op = io_loop_step) AND NOT fused_sel_n[i] AND indirect_base_n[i] = 0 AND NOT fused_deref_n[i] AND NOT fused_slice_n[i] THEN fused_st[i] := s; fused_n[i + 1] := TRUE FI
+                IF (NOT self OR op = io_hole OR op = io_loop_step) AND NOT fused_sel_n[i] AND indirect_base_n[i] = 0 AND NOT fused_deref_n[i] AND NOT fused_slice_n[i] THEN fused_st_n[i] := s; fused_n[i + 1] := TRUE FI
               FI
             FI
           FI
@@ -721,12 +721,12 @@ DEF
     INT jmp_buf_size = jmp_buf_size OF tg;
     REF [] INT slot_off_n = HEAP [1 : total_slots + 1] INT;     { declaration slot k of routine r: slot_off_n[slot_base_n[r] + k] }
     REF [] INT value_off_n = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
-    [1 : nr] INT frame_size_n, marks_off, envs_off, jb_off, temp_off_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions, then the group pointer of a DPAR (R0) }
+    [1 : nr] INT frame_size_n, marks_off_n, envs_off_n, jb_off_n, temp_off_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions, then the group pointer of a DPAR (R0) }
     FOR r TO nr DO
       Routine rt = routines[r]; INT off := 40;   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
-      marks_off[r] := off; off +:= 8 * (max_depth[r] + 1);
-      envs_off[r] := off; off +:= 8 * (max_depth[r] + 1);
-      IF jump_target[r] THEN off := round_up (off, 16); jb_off[r] := off; off +:= jmp_buf_size ELSE jb_off[r] := 0 FI;
+      marks_off_n[r] := off; off +:= 8 * (max_depth[r] + 1);
+      envs_off_n[r] := off; off +:= 8 * (max_depth[r] + 1);
+      IF jump_target_n[r] THEN off := round_up (off, 16); jb_off_n[r] := off; off +:= jmp_buf_size ELSE jb_off_n[r] := 0 FI;
       FOR k TO nslots OF rt DO
         INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
         off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
@@ -738,7 +738,7 @@ DEF
         INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);   { a spawn keeps its unit's result }
         IF indirect_base_n[i] /= 0 OR fused_deref_n[i] THEN value_off_n[i] := 0   { read through a base register (X4) }
         ELIF fused_ld_n[i] THEN value_off_n[i] := slot_off_n[slot_base_n[r] + b OF instrs[i]]   { the load reads its slot (X3) }
-        ELIF fused_st[i] > 0 THEN value_off_n[i] := slot_off_n[slot_base_n[r] + fused_st[i]]   { the value is computed into the slot it is stored to }
+        ELIF fused_st_n[i] > 0 THEN value_off_n[i] := slot_off_n[slot_base_n[r] + fused_st_n[i]]   { the value is computed into the slot it is stored to }
         ELIF fused_sel_n[i] THEN value_off_n[i] := value_off_n[a OF instrs[i]] + offset_of_field (cm (mode OF instrs[a OF instrs[i]]), b OF instrs[i])   { the field inside its structure }
         ELIF NOT is_void (m) AND op OF instrs[i] /= io_label THEN
           off := round_up (off, calign (m)); value_off_n[i] := off; off +:= csize (m)
@@ -781,8 +781,8 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
-    [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n, bare_sym = bare_sym_n;
-    [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
+    [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n, bare_sym = bare_sym_n, jump_target = jump_target_n;
+    [] INT extra_name = extra_name_n, marks_off = marks_off_n, envs_off = envs_off_n, jb_off = jb_off_n, fused_st = fused_st_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
     REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;

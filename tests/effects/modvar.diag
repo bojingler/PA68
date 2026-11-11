@@ -1,0 +1,1 @@
+modvar.a68:4:26: error E-PURE-1: free identifier counts of mode REF [] INT applied in a pure routine text

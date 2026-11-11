@@ -1,0 +1,6 @@
+COMMENT a pure routine applies a variable of a module: E-PURE-1, as for a variable of the program (X26) COMMENT
+ACCESS SHARED
+BEGIN
+  PURE PROC first = INT: counts[1];
+  print ((whole (first, 0), newline))
+END

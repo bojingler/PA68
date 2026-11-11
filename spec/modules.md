@@ -272,3 +272,11 @@ is placed, and so activated, before the first packet that accesses it and after 
 accesses itself. `E-MOD-2` reports a module for which no such file is found, with the directories
 searched; `E-MOD-8` an access that closes a cycle among the modules found (packets given by name
 keep their order and are not checked for cycles).
+
+**Modules and the deterministic extensions (2026-11-11).** A module's declarations are no standard
+facilities. Inside a pure routine text or a deterministic body, a publicised variable, routine or
+operator of a module comes under the rules of the Foundation Specification §5.3 and §6.2 exactly as a
+declaration of the particular program does, and so does everything a module's own routine texts
+apply. Only the packets that define the standard environment (the modules `STANDARD`, `GA68` and
+`JIT`) are exempt, their facilities being bound statically (§5.12). The implementation took every
+packet before the particular program for the standard environment until this date.

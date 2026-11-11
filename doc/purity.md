@@ -9,6 +9,16 @@ and checks the verdict. Operators on `SEMA` are the only ineligible operators; `
 use shared state (an extension library supplies a seeded value-returning generator); everything of RR 10.3
 is transput.
 
+Only the standard environment is judged by this table: the units that define the modules `STANDARD`, `GA68`
+and `JIT`. Their facilities are bound statically (5.12), so a body or a pure routine text applies them without
+a capture. A declaration of any other unit, a module of a library or of the user as much as one of the program,
+comes under the rules of 5.3 and 6.2 like the program's own: a variable of a module is no dependency a pure
+routine text may have (`E-PURE-1`), a deterministic body holds its value from the initiation on (rule C2,
+`E-EFF-1` where the name is needed), and a routine or operator of a module must be of a pure mode to be applied
+there (`E-EFF-4`, `E-CAP-4`). Until X26 every unit before the program was taken for the standard environment,
+and a pure routine or the body of a `DPAR FOR` could write a public variable of a module unnoticed
+(`tests/effects/mod*.a68`, `tests/mod/purity.a68`).
+
 ## Standard environment: routines
 
 | Name | Mode | Verdict | Effect class or group |

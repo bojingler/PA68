@@ -1,0 +1,1 @@
+tests/mod/impure.a68:5:45: error E-PURE-1: free identifier memo of mode REF [] INT applied in a pure routine text

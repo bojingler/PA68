@@ -30,7 +30,9 @@ pa68run --prelude rt/prelude/standard.a68 -I ../mylib prog.a68
 A file of that name which holds something else is passed over (a program `rows.a68` that accesses `ROWS`
 finds the library's). A module found is PA/68 text, like a prelude; the modules it accesses are looked for
 in turn. It is activated once, before the first unit that accesses it and after the modules it accesses
-itself. A module that nobody defines is the error `E-MOD-2`, which lists the directories searched; modules
+itself. A module is checked like the program: its declarations are no standard facilities, so a pure
+routine or a deterministic body applies a variable, routine or operator of a module under the same rules as
+one of the program's own (`doc/purity.md`). A module that nobody defines is the error `E-MOD-2`, which lists the directories searched; modules
 found that access each other in a cycle are `E-MOD-8`. A module may still be given as a prelude
 (`--prelude rt/lib/rows.a68`): what is given is not looked for. Not there yet: visibility through the
 `ACCESS` clause alone (a unit sees every publicised declaration of the units before it), the module map,

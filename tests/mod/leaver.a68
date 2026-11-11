@@ -1,0 +1,8 @@
+COMMENT a module whose pure routine starts a future and never awaits it: for tests/mod/orphan.a68 COMMENT
+MODULE LEAVER =
+DEF
+  PUB PURE PROC slow_sum = ([] INT v) INT:
+    BEGIN INT s := 0; TO 300 DO FOR i FROM LWB v TO UPB v DO s := (s + v[i]) MOD 1000003 OD OD; s END;
+  PUB PURE PROC leaves_one = ([] INT v) INT: BEGIN FUT INT later = ASYNC (slow_sum (v)); v[LWB v] END;
+  SKIP
+FED

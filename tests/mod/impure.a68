@@ -1,0 +1,7 @@
+COMMENT a module whose routine says PURE and writes the module's own variable: E-PURE-1 in the module (X26) COMMENT
+MODULE IMPURE =
+DEF
+  PUB [1 : 2] INT memo := (0, 0);
+  PUB PURE PROC noting = (INT v) INT: BEGIN memo[1] := v; v END;
+  SKIP
+FED

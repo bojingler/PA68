@@ -1,0 +1,16 @@
+COMMENT A routine of a module starts a future and never awaits it; a worker runs the future after the routine has
+  returned and the constituent of the parallel clause that called it has ended.  The future's body applies the
+  routine's parameter and another routine of the module.  Until X26 a body reached the declarations of a module
+  through the frames of its creator, not as captured values, and this program died at four workers and more (the
+  frame had gone).  Prints 20 and the sum of 1 to 30 000 000 modulo 1 000 003, which is 4005; for the compiled
+  engines with several workers (the worker tests), too long for the reference engine. COMMENT
+ACCESS LEAVER
+BEGIN
+  INT got := 0;
+  TO 20 DO
+    PAR (BEGIN [1 : 200000] INT r; FOR i TO 200000 DO r[i] := i OD; got +:= leaves_one (r) END,
+         SKIP)
+  OD;
+  INT busy := 0; FOR i TO 30000000 DO busy := (busy + i) MOD 1000003 OD;
+  print ((whole (got, 0), " ", whole (busy, 0), newline))
+END

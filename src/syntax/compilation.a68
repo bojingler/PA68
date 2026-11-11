@@ -17,6 +17,31 @@ DEF
                              FLEX [1 : 0] Node nodes,
                              FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
+  COMMENT the units of the standard environment: the standard prelude and its companions (the GNU names, the host of
+    the interactive engine).  Their facilities are bound statically (Foundation 5.12): a deterministic body or a pure
+    routine text applies them without a capture, and its calls of them are judged by the deterministic primitive
+    set.  Every other unit is checked alike, a module as much as the program: a declaration of a module is no
+    standard facility.  (Until X26 every unit before the program counted as one, so a pure routine or the body of a
+    DPAR FOR could write a public variable of a module and nothing was said.) COMMENT
+  PUB PROC environment_units = ([] Unit units, [] Node nodes, [] STRING symbols) [] BOOL:
+    BEGIN [LWB units : UPB units] BOOL env;
+          FOR u FROM LWB units TO UPB units DO
+            INT c := first OF nodes[root OF units[u]]; env[u] := FALSE;
+            WHILE c /= 0 DO
+              IF kind OF nodes[c] = nk_module_def THEN STRING name = symbols[sym OF nodes[c]]; env[u] := name = "STANDARD" OR name = "GA68" OR name = "JIT" FI;
+              c := next OF nodes[c]
+            OD
+          OD;
+          env
+    END;
+  # whether the node of a declaration (0: a declaration that has none) lies in a unit of the standard environment #
+  PUB PROC in_environment = ([] Unit units, [] BOOL env, INT dn) BOOL:
+    BEGIN BOOL found := dn <= 0;
+          FOR u FROM LWB units TO UPB units DO
+            IF dn > node_base OF units[u] AND dn <= node_base OF units[u] + node_count OF units[u] THEN found := env[u] FI
+          OD;
+          found
+    END;
   COMMENT the unit a (global) token belongs to; takes the units row, never the program (ga68 copies a
     value parameter whole, and this is called per node) COMMENT
   PUB PURE PROC unit_of_token = ([] Unit units, INT tok) INT:

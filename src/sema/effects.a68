@@ -33,7 +33,7 @@ DEF
     [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
-    [] Unit units = units OF p; INT prelude_last = node_base OF units[UPB units];   # nodes of the preludes come first #
+    [] Unit units = units OF p; [] BOOL env_unit = environment_units (units, nodes, symbols);   # the units of the standard environment #
 
     # ---- results ---- #
     [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
@@ -101,7 +101,7 @@ DEF
     FOR u TO UPB units DO number (root OF units[u]) OD;
     PROC inside = (INT outer, INT n) BOOL: (outer > 0 AND n > 0 | dfs_in[outer] <= dfs_in[n] AND dfs_in[n] <= dfs_out[outer] | FALSE);
     PROC decl_node_of = (INT d) INT: node OF decls[d];
-    PROC in_prelude = (INT d) BOOL: decl_node_of (d) <= prelude_last;
+    PROC in_prelude = (INT d) BOOL: in_environment (units, env_unit, decl_node_of (d));   # a declaration of the standard environment #
     PROC decl_name = (INT d) STRING: symbols[sym OF decls[d]];
     # the mode of a declared identifier or operator: a routine text's own, qualified mode when it is one #
     PROC declared_mode = (INT d, INT at) INT:

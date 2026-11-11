@@ -80,21 +80,26 @@ DEF
           io_task_index = 54,  # a: INT value: the iteration a DPAR FOR chunk is at (the logical path and the failure selection read it) #
           io_elem_put = 55,    # mode (the element's); a: the storage of the result's elements (an address as INT), b: index from 1, c: value; no check #
           io_count = 56;
-  PUB [0 : io_count] STRING op_name;
-  op_name[io_nop] := "nop"; op_name[io_const] := "const"; op_name[io_nil] := "nil"; op_name[io_skip] := "skip";
-  op_name[io_ld] := "ld"; op_name[io_st] := "st"; op_name[io_loc] := "loc"; op_name[io_heap] := "heap";
-  op_name[io_deref] := "deref"; op_name[io_deproc] := "deproc"; op_name[io_widen] := "widen"; op_name[io_unite] := "unite";
-  op_name[io_rowed] := "rowed"; op_name[io_void] := "void"; op_name[io_relax] := "relax"; op_name[io_select] := "select";
-  op_name[io_slice] := "slice"; op_name[io_assign] := "assign"; op_name[io_identity] := "identity"; op_name[io_display] := "display";
-  op_name[io_closure] := "closure"; op_name[io_call] := "call"; op_name[io_hole] := "hole"; op_name[io_ret] := "ret";
-  op_name[io_label] := "label"; op_name[io_br] := "br"; op_name[io_brfalse] := "brfalse"; op_name[io_brcase] := "brcase";
-  op_name[io_jump] := "jump"; op_name[io_stop] := "stop"; op_name[io_lwb] := "lwb"; op_name[io_upb] := "upb"; op_name[io_elems] := "elems";
-  op_name[io_check_scope] := "check-scope"; op_name[io_check_yield] := "check-yield"; op_name[io_spawn] := "spawn";
-  op_name[io_dpar] := "dpar"; op_name[io_dpar_for] := "dpar-for"; op_name[io_async] := "async"; op_name[io_await] := "await";
-  op_name[io_snapshot] := "snapshot"; op_name[io_par] := "par"; op_name[io_assert] := "assert"; op_name[io_fail] := "fail";
-  op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
-  op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
-  op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
+  # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
+  PROC make_op_names = [] STRING:
+    BEGIN [0 : io_count] STRING op_name;
+        op_name[io_nop] := "nop"; op_name[io_const] := "const"; op_name[io_nil] := "nil"; op_name[io_skip] := "skip";
+        op_name[io_ld] := "ld"; op_name[io_st] := "st"; op_name[io_loc] := "loc"; op_name[io_heap] := "heap";
+        op_name[io_deref] := "deref"; op_name[io_deproc] := "deproc"; op_name[io_widen] := "widen"; op_name[io_unite] := "unite";
+        op_name[io_rowed] := "rowed"; op_name[io_void] := "void"; op_name[io_relax] := "relax"; op_name[io_select] := "select";
+        op_name[io_slice] := "slice"; op_name[io_assign] := "assign"; op_name[io_identity] := "identity"; op_name[io_display] := "display";
+        op_name[io_closure] := "closure"; op_name[io_call] := "call"; op_name[io_hole] := "hole"; op_name[io_ret] := "ret";
+        op_name[io_label] := "label"; op_name[io_br] := "br"; op_name[io_brfalse] := "brfalse"; op_name[io_brcase] := "brcase";
+        op_name[io_jump] := "jump"; op_name[io_stop] := "stop"; op_name[io_lwb] := "lwb"; op_name[io_upb] := "upb"; op_name[io_elems] := "elems";
+        op_name[io_check_scope] := "check-scope"; op_name[io_check_yield] := "check-yield"; op_name[io_spawn] := "spawn";
+        op_name[io_dpar] := "dpar"; op_name[io_dpar_for] := "dpar-for"; op_name[io_async] := "async"; op_name[io_await] := "await";
+        op_name[io_snapshot] := "snapshot"; op_name[io_par] := "par"; op_name[io_assert] := "assert"; op_name[io_fail] := "fail";
+        op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
+        op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
+        op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
+          op_name
+    END;
+  PUB [] STRING op_name = make_op_names;
   PUB [1 : 8] STRING routine_kind_name;
   routine_kind_name[rk_program] := "program"; routine_kind_name[rk_module] := "module"; routine_kind_name[rk_routine] := "routine";
   routine_kind_name[rk_dpar_unit] := "dpar-unit"; routine_kind_name[rk_dpar_for_body] := "dpar-for-body"; routine_kind_name[rk_async] := "async";

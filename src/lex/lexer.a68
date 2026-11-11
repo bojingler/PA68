@@ -72,24 +72,31 @@ DEF
           # internal kinds for comment and pragmat delimiters; never emitted #
           kw_co = 110, kw_comment = 111, kw_note = 112, kw_eton = 113, kw_pr = 114, kw_pragmat = 115;
 
-  PUB [0 : tk_count] STRING kind_name;
-  FOR k FROM 0 TO tk_count DO kind_name[k] := "?" OD;
-  kind_name[tk_eof] := "eof"; kind_name[tk_tag] := "tag"; kind_name[tk_bold_tag] := "boldtag";
-  kind_name[tk_int_denotation] := "int"; kind_name[tk_real_denotation] := "real";
-  kind_name[tk_bits_denotation] := "bits"; kind_name[tk_char_denotation] := "char";
-  kind_name[tk_string_denotation] := "string"; kind_name[tk_operator] := "operator";
-  kind_name[tk_pragmat] := "pragmat"; kind_name[tk_bad] := "bad";
-  kind_name[tk_open] := "("; kind_name[tk_close] := ")"; kind_name[tk_sub] := "[";
-  kind_name[tk_bus] := "]"; kind_name[tk_comma] := ","; kind_name[tk_semicolon] := ";";
-  kind_name[tk_colon] := ":"; kind_name[tk_becomes] := ":="; kind_name[tk_equals] := "=";
-  kind_name[tk_is] := ":=:"; kind_name[tk_isnt] := ":/=:"; kind_name[tk_at] := "@";
-  kind_name[tk_bar] := "|"; kind_name[tk_bar_colon] := "|:";
-  kind_name[tk_fmt_open] := "$open"; kind_name[tk_fmt_close] := "$close";
-  kind_name[tk_fmt_letter] := "$letter"; kind_name[tk_fmt_digits] := "$digits";
-  kind_name[tk_fmt_string] := "$string"; kind_name[tk_fmt_sign] := "$sign";
-  kind_name[tk_fmt_point] := "$point"; kind_name[tk_fmt_comma] := "$comma";
-  kind_name[tk_fmt_paren_open] := "$("; kind_name[tk_fmt_paren_close] := "$)";
-  kind_name[tk_fmt_unit_open] := "$unit("; kind_name[tk_fmt_unit_close] := "$unit)";
+  # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
+  PROC make_kind_names = [] STRING:
+    BEGIN [0 : tk_count] STRING kind_name;
+        FOR k FROM 0 TO tk_count DO kind_name[k] := "?" OD;
+        kind_name[tk_eof] := "eof"; kind_name[tk_tag] := "tag"; kind_name[tk_bold_tag] := "boldtag";
+        kind_name[tk_int_denotation] := "int"; kind_name[tk_real_denotation] := "real";
+        kind_name[tk_bits_denotation] := "bits"; kind_name[tk_char_denotation] := "char";
+        kind_name[tk_string_denotation] := "string"; kind_name[tk_operator] := "operator";
+        kind_name[tk_pragmat] := "pragmat"; kind_name[tk_bad] := "bad";
+        kind_name[tk_open] := "("; kind_name[tk_close] := ")"; kind_name[tk_sub] := "[";
+        kind_name[tk_bus] := "]"; kind_name[tk_comma] := ","; kind_name[tk_semicolon] := ";";
+        kind_name[tk_colon] := ":"; kind_name[tk_becomes] := ":="; kind_name[tk_equals] := "=";
+        kind_name[tk_is] := ":=:"; kind_name[tk_isnt] := ":/=:"; kind_name[tk_at] := "@";
+        kind_name[tk_bar] := "|"; kind_name[tk_bar_colon] := "|:";
+        kind_name[tk_fmt_open] := "$open"; kind_name[tk_fmt_close] := "$close";
+        kind_name[tk_fmt_letter] := "$letter"; kind_name[tk_fmt_digits] := "$digits";
+        kind_name[tk_fmt_string] := "$string"; kind_name[tk_fmt_sign] := "$sign";
+        kind_name[tk_fmt_point] := "$point"; kind_name[tk_fmt_comma] := "$comma";
+        kind_name[tk_fmt_paren_open] := "$("; kind_name[tk_fmt_paren_close] := "$)";
+        kind_name[tk_fmt_unit_open] := "$unit("; kind_name[tk_fmt_unit_close] := "$unit)";
+          FOR k TO UPB reserved_table DO
+            IF kind OF reserved_table[k] <= tk_count THEN kind_name[kind OF reserved_table[k]] := word OF reserved_table[k] FI
+          OD;
+          kind_name
+    END;
 
   COMMENT Reserved bold words: the Report's symbols (9.4.1), the module facility, the
     extension words and the comment and pragmat delimiters.  A decision table: word,
@@ -115,9 +122,7 @@ DEF
      ("SNAPSHOT", tk_snapshot, 2), ("FUT", tk_fut, 2), ("PURE", tk_pure, 2),
      ("CO", kw_co, 0), ("COMMENT", kw_comment, 0), ("NOTE", kw_note, 3), ("ETON", kw_eton, 3),
      ("PR", kw_pr, 0), ("PRAGMAT", kw_pragmat, 0));
-  FOR k TO UPB reserved_table DO
-    IF kind OF reserved_table[k] <= tk_count THEN kind_name[kind OF reserved_table[k]] := word OF reserved_table[k] FI
-  OD;
+  PUB [] STRING kind_name = make_kind_names;   # (after the table of reserved words, which the routine reads) #
 
   # ------------------------------------------------------ character classes ---- #
 

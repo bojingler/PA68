@@ -1,0 +1,7 @@
+COMMENT the body of a DPAR FOR assigns to a variable of a module: inside the body the variable is a value (rule C2),
+  E-EFF-1 (X26; until then the body wrote the shared variable and nothing was said) COMMENT
+ACCESS SHARED
+BEGIN
+  [] INT r = DPAR FOR i TO 4 DO (counts[1] := i; counts[1]) OD;
+  print ((whole (r[1], 0), newline))
+END

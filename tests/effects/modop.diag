@@ -1,0 +1,2 @@
+modop.a68:4:20: error E-CAP-4: operator BUMP is neither PURE OP nor a deterministic primitive
+modop.a68:4:28: error E-CAP-4: operator BUMP is neither PURE OP nor a deterministic primitive

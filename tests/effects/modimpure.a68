@@ -1,0 +1,5 @@
+COMMENT accesses a module whose pure routine is not pure: the module is checked like the program (X26) COMMENT
+ACCESS IMPURE
+BEGIN
+  print ((whole (noting (3), 0), newline))
+END

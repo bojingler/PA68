@@ -128,7 +128,7 @@ DEF
     [1 : nn] INT enclosing, body_kind, value_capture; [1 : nn] BOOL pure_text;
     FOR q TO nn DO enclosing[q] := body_kind[q] := value_capture[q] := 0; pure_text[q] := FALSE OD;
     BOOL any_body := FALSE;   # whether the program has a deterministic body at all #
-    [] Unit units = units OF p; INT prelude_last = node_base OF units[UPB units];   # the nodes of the preludes come first #
+    [] Unit units = units OF p; [] BOOL env_unit = environment_units (units, nodes, symbols);   # the units of the standard environment #
     PROC dpar_for_body = (INT loop) INT:   # the fifth constituent: from, by, to, while, body #
       BEGIN INT c := first OF nodes[loop]; FOR i TO 4 DO c := next OF nodes[c] OD; c END;
     PROC mark_bodies = (INT n, INT b) VOID:
@@ -152,15 +152,15 @@ DEF
       ELSE INT x := enclosing[dn]; WHILE x /= 0 AND x /= b DO x := enclosing[x] OD; x = b
       FI;
     COMMENT the outermost body around node n that captures declaration d (5.3.1): 0 when there is none, when it is a pure
-      routine text (a name is no dependency it may freeze: the effects pass reports E-PURE-1), or when d belongs to a
-      prelude (standard facilities are bound statically, 5.12) COMMENT
+      routine text (a name is no dependency it may freeze: the effects pass reports E-PURE-1), or when d belongs to the
+      standard environment (its facilities are bound statically, 5.12; a module's declarations are not: X26) COMMENT
     PROC capturing_body = (INT n, INT d) INT:
       BEGIN INT dn = node OF decls[d]; INT b := (body_kind[n] /= 0 | n | enclosing[n]); INT outer := 0;   # (a body may be the identifier alone) #
             WHILE (b /= 0 | NOT declared_in (b, dn) | FALSE) DO
               IF body_kind[b] /= bk_text OR pure_text[b] THEN outer := b FI;
               b := enclosing[b]
             OD;
-            (outer = 0 | 0 |: body_kind[outer] = bk_text OR dn <= prelude_last | 0 | outer)
+            (outer = 0 | 0 |: body_kind[outer] = bk_text OR in_environment (units, env_unit, dn) | 0 | outer)
       END;
     COMMENT rule C2 (5.3.1) and 5.3.2b: a free identifier of a deterministic body that is a name of a shareable value is
       captured by value, and inside the body it has that value's mode: selection, slicing, balancing and the coercions

@@ -1,0 +1,13 @@
+COMMENT The declarations of a module in pure routines and deterministic bodies (X26): they are no standard facilities,
+  so the rules hold for them as for the program's own.  What is allowed: a value and a pure routine of the module in a
+  pure routine; a variable of the module read in a deterministic body, which holds its value from the initiation on
+  (rule C2). COMMENT
+ACCESS SHARED
+BEGIN
+  PURE PROC scaled = (INT v) INT: twice (v) + limit;
+  [] INT seen = DPAR FOR i TO 3 DO counts[i] * 10 + scaled (i) OD;
+  counts[2] := 99;
+  [] INT later = DPAR (counts[2], twice (counts[3]));
+  print ((whole (seen[1], 0), " ", whole (seen[2], 0), " ", whole (seen[3], 0), " ", whole (later[1], 0), " ", whole (later[2], 0), " ",
+          whole (BUMP 7, 0), " ", whole (counts[1], 0), newline))
+END

@@ -1,0 +1,6 @@
+COMMENT a deterministic body applies an operator of a module that is no PURE OP: E-CAP-4 (X26) COMMENT
+ACCESS SHARED
+BEGIN
+  [] INT r = DPAR (BUMP 5, BUMP 6);
+  print ((whole (r[1], 0), newline))
+END

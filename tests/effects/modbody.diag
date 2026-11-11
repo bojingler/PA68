@@ -1,0 +1,1 @@
+modbody.a68:5:34: error E-EFF-1: counts is captured by value (rule C2): inside DPAR FOR it is not a name
