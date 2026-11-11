@@ -1,0 +1,3 @@
+boundsvar.a68:6:17: error E-PURE-1: free identifier n of mode REF INT applied in a pure routine text
+boundsvar.a68:9:39: error E-EFF-1: the variable n is applied in a bound of a mode that is declared outside DPAR FOR and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value
+boundsvar.a68:10:41: error E-EFF-1: the variable n is applied in a bound of a mode that is declared outside ASYNC and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value

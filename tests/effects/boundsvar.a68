@@ -1,0 +1,12 @@
+COMMENT the bound of a mode declared outside applies a variable: in a pure routine text E-PURE-1, in a deterministic
+  body E-EFF-1 (there the variable would be the value held from the initiation on); through a structure and a second
+  mode as well (X27) COMMENT
+BEGIN
+  INT n := 3;
+  MODE V = [1 : n] INT;
+  MODE S = STRUCT (V row, INT tag);
+  PURE PROC f = INT: BEGIN V tmp; UPB tmp END;
+  [] INT r = DPAR FOR i TO 2 DO BEGIN S s; UPB row OF s + i END OD;
+  FUT INT g = ASYNC (BEGIN HEAP [1 : 2] V rows; UPB rows[1] END);
+  print ((whole (f + r[1] + AWAIT g, 0), newline))
+END

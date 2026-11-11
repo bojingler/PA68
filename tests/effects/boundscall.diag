@@ -1,0 +1,2 @@
+boundscall.a68:6:17: error E-CAP-1: free identifier bump is an unqualified routine
+boundscall.a68:6:17: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside a pure routine text

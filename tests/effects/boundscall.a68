@@ -1,0 +1,9 @@
+COMMENT the bound of a mode declared outside a pure routine calls a routine that is not pure; the generator inside the
+  pure routine elaborates it: E-EFF-4 (X27; until then the pure routine called it and nothing was said) COMMENT
+BEGIN
+  [1 : 3] INT a := (1, 2, 3);
+  PROC bump = INT: BEGIN a[1] := 99; 3 END;
+  MODE V = [1 : bump] INT;
+  PURE PROC f = ([] INT x) INT: BEGIN V tmp; tmp[1] := x[1]; tmp[1] END;
+  print ((whole (f (a), 0), newline))
+END

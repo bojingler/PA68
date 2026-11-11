@@ -19,6 +19,14 @@ there (`E-EFF-4`, `E-CAP-4`). Until X26 every unit before the program was taken 
 and a pure routine or the body of a `DPAR FOR` could write a public variable of a module unnoticed
 (`tests/effects/mod*.a68`, `tests/mod/purity.a68`).
 
+What a body elaborates belongs to it, also where the text stands outside: an actual declarer elaborates the
+bounds of the modes it names (RR 4.6.2), so the bound units of a mode declared outside a pure routine text or a
+deterministic body and applied in a generator or a variable declaration inside it come under the body's rules
+(X27). Their calls and operators are checked like the body's own; a value they apply is a capture of the body;
+a variable is `E-PURE-1` in a pure routine text and `E-EFF-1` in a deterministic body (there it would be the
+value held from the initiation on, while the bound was written as a name); a bound that holds a routine text
+or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tests/run/outerbounds.a68`).
+
 ## Standard environment: routines
 
 | Name | Mode | Verdict | Effect class or group |

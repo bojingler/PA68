@@ -98,8 +98,9 @@ DEF
     PROC siblings = (INT first) INT: BEGIN INT n := 0; INT c := first; WHILE c /= 0 DO n +:= 1; c := next OF nodes[c] OD; n END;
     INT keep_name_at := 0;    # a bounds enquiry takes the name itself: its last dereference would copy the whole row #
     # the value of declaration d applied at node n #
+    INT foreign_body := 0;   # the body under which the bounds of a mode declared outside it are being lowered (X27); 0: none #
     PROC load_decl = (INT n, INT d, INT mode) INT:
-      BEGIN INT bn := 0; INT q = capture_of ((body_kind[n] /= 0 | n | body_of_node[n]), d, bn);
+      BEGIN INT bn := 0; INT q = capture_of ((foreign_body /= 0 | foreign_body |: body_kind[n] /= 0 | n | body_of_node[n]), d, bn);
             IF q > 0 THEN captured_load (n, q, bn, mode)   # (inside the body the identifier has the value's mode, Foundation 5.3.2b) #
             ELSE INT r = routine_of_decl[d];
                  IF r = 0 OR slot_of_decl[d] = 0 THEN error (n, "E-IR-2", "identifier " + symbols[sym OF decls[d]] + " has no slot yet"); emit (io_skip, mode, 0, 0, 0, n)
@@ -148,6 +149,7 @@ DEF
       ELIF bounds_count[declarer] > 0 THEN first := bounds_first[declarer]; count := bounds_count[declarer]
       ELSE # collect the bound values first (they are units), then the list #
            REF [] INT vals := HEAP [1 : 64] INT; INT nv := 0;
+           INT here = (body_kind[declarer] /= 0 | declarer | body_of_node[declarer]);   # the body the declarer stands in, 0: none #
            PROC add_val = (INT v) VOID:
              BEGIN IF nv = UPB vals THEN REF [] INT bigger = HEAP [1 : 2 * nv] INT; FOR q TO nv DO bigger[q] := vals[q] OD; vals := bigger FI;
                    vals[nv +:= 1] := v
@@ -161,7 +163,16 @@ DEF
                IF dk = nk_d_indicant THEN   # through its mode declaration, with that declarer #
                  INT md = (mode_of_node[dn] > 0 | decl OF modes[mode_of_node[dn]] | 0);
                  IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT bounds_busy[md] | FALSE) THEN
-                   bounds_busy[md] := TRUE; collect (first OF nodes[md], m, depth + 1); bounds_busy[md] := FALSE
+                   COMMENT a mode declared outside the body in which this declarer stands: its bound units are text of
+                     that body (the effects pass has taken them so, X27), and what they apply the body holds as
+                     captures, to be found under the body and not where the units stand COMMENT
+                   INT saved = foreign_body;
+                   IF foreign_body = 0 AND here /= 0 THEN
+                     INT b := body_of_node[md]; WHILE (b /= 0 | b /= here | FALSE) DO b := body_of_node[b] OD;
+                     IF b = 0 THEN foreign_body := here FI
+                   FI;
+                   bounds_busy[md] := TRUE; collect (first OF nodes[md], m, depth + 1); bounds_busy[md] := FALSE;
+                   foreign_body := saved
                  ELSE collect (0, m, depth + 1)
                  FI
                ELIF k = mk_row THEN

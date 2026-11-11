@@ -121,6 +121,7 @@ DEF
     # ---- bodies ---- #
     INT body_cap := 64; REF [] INT body_stack := HEAP [1 : body_cap] INT;   # the bodies being walked, outermost first; grows, never drops #
     INT nbodies := 0;
+    INT foreign_at := 0;   # the declarer inside a body through which the bounds of a mode declared outside it are being walked (X27); 0: none #
     PROC body_top = INT: (nbodies > 0 | body_stack[nbodies] | 0);
     PROC body_name = (INT b) STRING:
       BEGIN INT k = body_kind[b];
@@ -191,7 +192,10 @@ DEF
                 ELSE rule := cap_value
                 FI
               ELIF k = mk_ref THEN
-                IF shareable_mode (referent (dm)) THEN rule := cap_deref
+                IF foreign_at /= 0 THEN
+                  error (foreign_at, "E-EFF-1", "the variable " + decl_name (d) + " is applied in a bound of a mode that is declared outside " + body_name (b0)
+                         + " and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value")
+                ELIF shareable_mode (referent (dm)) THEN rule := cap_deref
                 ELSE error (n, "E-CAP-2", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " refers to a value that is not shareable")
                 FI
               ELIF k = mk_proc AND NOT is_pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " is an unqualified routine")
@@ -388,9 +392,78 @@ DEF
             IF apply_kind[n] = 1 THEN call_check (n, first OF nodes[n], mode_of_unit[first OF nodes[n]]) FI;
             deproc_check (n)
       END;
+    COMMENT ---- the bounds of a mode declared outside a body and elaborated inside it (X27) ----
+      An actual declarer elaborates its bounds where it stands (RR 4.6.2), through mode indications too: V tmp inside
+      a pure routine elaborates the bounds of MODE V = [1 : bump] INT declared outside it, and until now nothing
+      looked at them, so a pure routine could call bump there.  The bound units of such a mode are text of the
+      body: the walk takes them under the body's rules (calls, operators), a value they apply is a capture of the
+      body (rule C1, which the lowering finds under the body: lower.a68), and a variable is refused in a
+      deterministic body, where it would have to be the value held from the initiation on while the bound was
+      coerced as a name outside (in a pure routine text it is E-PURE-1 like any variable).  A bound that holds a
+      routine text or a clause that makes a body of its own is refused: the mode can be declared inside COMMENT
+    [1 : nn] BOOL mode_busy; FOR q TO nn DO mode_busy[q] := FALSE OD;   # mode declarations whose bounds are being walked #
+    PROC plain_unit = (INT u) BOOL:   # no routine text, no clause that makes a body of its own #
+      BEGIN INT k = kind OF nodes[u];
+            BOOL ok := NOT (k = nk_routine_text OR k = nk_async OR k = nk_collateral OR k = nk_loop OR k = nk_format);
+            INT ch := first OF nodes[u]; WHILE (ch /= 0 | ok | FALSE) DO ok := plain_unit (ch); ch := next OF nodes[ch] OD;
+            ok
+      END;
+    PROC foreign_bounds = (INT dn) VOID:   # dn: a declarer outside the body; its bounds, and those of the modes it names #
+      IF dn /= 0 THEN
+        INT k = kind OF nodes[dn];
+        IF k = nk_d_row THEN
+          INT ch := first OF nodes[dn];
+          WHILE ch /= 0 DO
+            IF kind OF nodes[ch] = nk_d_bound THEN
+              INT u := first OF nodes[ch];
+              WHILE u /= 0 DO
+                IF kind OF nodes[u] = nk_omitted THEN SKIP
+                ELIF plain_unit (u) THEN walk (u)
+                ELSE error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (body_top)
+                            + " is elaborated inside it and holds a routine text or a clause with a body of its own: declare the mode inside")
+                FI;
+                u := next OF nodes[u]
+              OD
+            ELSE foreign_bounds (ch)
+            FI;
+            ch := next OF nodes[ch]
+          OD
+        ELIF k = nk_d_struct THEN
+          INT f := first OF nodes[dn];
+          WHILE f /= 0 DO foreign_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+        ELIF k = nk_d_indicant THEN
+          INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
+          IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT mode_busy[md] | FALSE) THEN
+            mode_busy[md] := TRUE; foreign_bounds (first OF nodes[md]); mode_busy[md] := FALSE
+          FI
+        FI
+      FI;
+    # an actual declarer inside a body: the mode indications in it that stand for modes declared outside the body #
+    PROC actual_declarer = (INT dn) VOID:
+      IF dn /= 0 THEN
+        INT k = kind OF nodes[dn];
+        IF k = nk_d_indicant THEN
+          INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
+          IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT inside (body_top, md) | FALSE) THEN
+            foreign_at := dn; foreign_bounds (dn); foreign_at := 0
+          FI
+        ELIF k = nk_d_row THEN
+          INT ch := first OF nodes[dn];
+          WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN actual_declarer (ch) FI; ch := next OF nodes[ch] OD
+        ELIF k = nk_d_struct THEN
+          INT f := first OF nodes[dn];
+          WHILE f /= 0 DO actual_declarer ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+        FI
+      FI;
+    PROC effects_generator = (INT n) VOID:
+      BEGIN effects_default (n); IF body_top /= 0 AND foreign_at = 0 THEN actual_declarer (first OF nodes[n]) FI END;
+    PROC effects_variable_decl = (INT n) VOID:
+      BEGIN effects_default (n);
+            IF body_top /= 0 AND foreign_at = 0 THEN INT u = first OF nodes[n]; IF u /= 0 THEN actual_declarer (next OF nodes[u]) FI FI
+      END;
     PROC walk = (INT n) VOID:
       IF n /= 0 THEN
-        IF body_kind[n] = 0 THEN body_of_node[n] := body_top FI;
+        IF body_kind[n] = 0 AND foreign_at = 0 THEN body_of_node[n] := body_top FI;   # (a bound outside the body stays where it is: X27) #
         effects_by_kind[kind OF nodes[n]] (n)
       FI;
     [0 : nk_count] PROC (INT) VOID effects_by_kind; FOR k FROM 0 TO nk_count DO effects_by_kind[k] := effects_default OD;
@@ -402,6 +475,7 @@ DEF
     effects_by_kind[nk_jump] := effects_jump;
     effects_by_kind[nk_dyadic] := effects_by_kind[nk_monadic] := effects_formula;
     effects_by_kind[nk_apply] := effects_apply;
+    effects_by_kind[nk_generator] := effects_generator; effects_by_kind[nk_variable_decl] := effects_variable_decl;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
   END;

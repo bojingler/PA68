@@ -1,0 +1,6 @@
+COMMENT the bound of a mode declared outside a body holds a routine text: refused where the body elaborates it (X27) COMMENT
+BEGIN
+  MODE W = [1 : (PROC three = INT: 3; three)] INT;
+  [] INT r = DPAR FOR i TO 2 DO BEGIN W w; UPB w + i END OD;
+  print ((whole (r[1], 0), newline))
+END

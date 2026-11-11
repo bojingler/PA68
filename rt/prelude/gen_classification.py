@@ -155,7 +155,14 @@ def main():
            "`E-EFF-1` where the name is needed), and a routine or operator of a module must be of a pure mode to be applied",
            "there (`E-EFF-4`, `E-CAP-4`). Until X26 every unit before the program was taken for the standard environment,",
            "and a pure routine or the body of a `DPAR FOR` could write a public variable of a module unnoticed",
-           "(`tests/effects/mod*.a68`, `tests/mod/purity.a68`).", ""]
+           "(`tests/effects/mod*.a68`, `tests/mod/purity.a68`).", "",
+           "What a body elaborates belongs to it, also where the text stands outside: an actual declarer elaborates the",
+           "bounds of the modes it names (RR 4.6.2), so the bound units of a mode declared outside a pure routine text or a",
+           "deterministic body and applied in a generator or a variable declaration inside it come under the body's rules",
+           "(X27). Their calls and operators are checked like the body's own; a value they apply is a capture of the body;",
+           "a variable is `E-PURE-1` in a pure routine text and `E-EFF-1` in a deterministic body (there it would be the",
+           "value held from the initiation on, while the bound was written as a name); a bound that holds a routine text",
+           "or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tests/run/outerbounds.a68`).", ""]
     for section in ("Standard environment", "GNU prelude (ga68compat.a68)"):
         for kind, title in (("PROC", "routines"), ("OP", "operators")):
             sel = [r for r in rows if r[0] == section and r[1] == kind]

@@ -1,0 +1,38 @@
+COMMENT The bounds of a mode declared outside a body and elaborated inside it (X27): the bound units belong to the
+  body.  What they apply the body holds as captured values, so a deterministic body may use a mode whose bounds are
+  values of the program, of a routine's parameters or of an enclosing body; and a pure routine may use one whose
+  bounds are values declared before it.  (A bound that calls a routine that is not pure, or applies a variable, is
+  refused there: tests/effects/bounds*.a68.) COMMENT
+BEGIN
+  INT n = 4;
+  MODE Vec = [1 : n] INT;
+  MODE Pair = STRUCT (Vec left, [0 : n - 1] INT right, INT tag);
+  MODE Grid = [1 : 2] Vec;
+
+  { a pure routine }
+  PURE PROC ramp = (INT k) INT: BEGIN Vec v; FOR i TO n DO v[i] := k * i OD; v[UPB v] + LWB v END;
+  { deterministic bodies: a generator of each mode in every iteration }
+  [] INT a = DPAR FOR i TO 6 DO BEGIN Vec v; FOR k TO UPB v DO v[k] := i + k OD; v[1] + v[UPB v] END OD;
+  [] INT b = DPAR (BEGIN Pair p; (left OF p)[n] := 7; (right OF p)[0] := 8; tag OF p := UPB left OF p; (left OF p)[n] + (right OF p)[LWB right OF p] + tag OF p END,
+                   BEGIN HEAP Grid g; g[2][n] := 5; UPB g * 10 + UPB g[1] + g[2][n] END);
+  FUT INT c = ASYNC (BEGIN LOC Vec v; v[n] := 9; ramp (v[n]) END);
+  print ((whole (ramp (3), 0)));
+  FOR i TO UPB a DO print ((" ", whole (a[i], 0))) OD;
+  print ((" ", whole (b[1], 0), " ", whole (b[2], 0), " ", whole (AWAIT c, 0), newline));
+
+  { a mode of a routine: its bound is the routine's parameter, held by the bodies inside the routine }
+  PROC squares = (INT m) [] INT:
+    BEGIN MODE Row = [1 : m] INT;
+          DPAR FOR i TO 3 DO BEGIN Row r; FOR k TO m DO r[k] := k * k OD; r[m] + i + UPB r END OD
+    END;
+  [] INT s = squares (5);
+  print ((whole (s[1], 0), " ", whole (s[2], 0), " ", whole (s[3], 0)));
+  { a mode of an enclosing body, applied in a body inside it }
+  [] INT nested = DPAR FOR i TO 2 DO
+    BEGIN MODE Own = [1 : i + 1] INT;
+          [] INT inner = DPAR FOR j TO 2 DO BEGIN Own o; o[UPB o] := j; UPB o * 10 + o[UPB o] END OD;
+          inner[1] + inner[2]
+    END
+  OD;
+  print ((" ", whole (nested[1], 0), " ", whole (nested[2], 0), newline))
+END

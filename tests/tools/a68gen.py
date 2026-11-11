@@ -412,7 +412,7 @@ class Gen:
             name = self.ident(INT)
             return name if name and self.chance(0.7) else str(self.r.randint(0, 99))
         if depth >= 3 or self.chance(0.2): return leaf()
-        d = depth + 1; k = self.r.randint(0, 13)
+        d = depth + 1; k = self.r.randint(0, 14)
         sub = lambda: self.body_int(d, idx)
         rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
         if k <= 1: return "(%s + %s)" % (sub(), sub())
@@ -443,6 +443,10 @@ class Gen:
             return "BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; %s[1 + (%s MOD %d)] END" % (v, j, n, self.body_int(d, j), v, sub(), n)
         if k == 13 and depth <= 1:
             v = self.fresh("f"); return "BEGIN FUT INT %s = ASYNC (%s); AWAIT %s END" % (v, sub(), v)
+        if k == 14:   # a generator of a mode declared outside the body: its bounds are elaborated here and are the body's (X27)
+            v = self.fresh("w"); mode = self.pick(["OUTERVEC", "OUTERREC"])
+            row = v if mode == "OUTERVEC" else "(part OF %s)" % v
+            return "BEGIN %s %s; %s[1] := %s; %s[outerbound] := %s; %s[1] + %s[outerbound] + UPB %s END" % (mode, v, row, sub(), row, sub(), row, row, row)
         return leaf()
 
     def det_statement(self):
@@ -644,6 +648,9 @@ class Gen:
         self.emit("PROC sum = (REF NODE h) INT: BEGIN INT t := 0; REF NODE p := h; WHILE p ISNT REF NODE (NIL) DO t := wrap (t + v OF p); p := next OF p OD; t END;")
         self.emit("PROC rowsum = ([] INT a) INT: BEGIN INT t := 0; FOR k FROM LWB a TO UPB a DO t := wrap (t + a[k]) OD; t END;")
         self.emit("PROC bump = (REF [] INT a, INT k) VOID: FOR i FROM LWB a TO UPB a DO a[i] := wrap (a[i] + k) OD;")
+        if self.wide:   # modes whose bounds are a value of the program, for generators inside deterministic bodies (X27)
+            self.emit("INT outerbound = %d;" % self.r.randint(2, 5))
+            self.emit("MODE OUTERVEC = [1 : outerbound] INT, OUTERREC = STRUCT (OUTERVEC part, INT tag);")
         for _ in range(self.r.randint(3, 3 + self.size // 3)): self.declaration()
         for _ in range(self.size): self.statement(0)
         self.emit("SKIP")
