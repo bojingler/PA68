@@ -178,7 +178,7 @@ DEF
       OD
     OD;
     REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := spawn_group_n[i] := 0 OD;
-    { the two name sets of the holes: declared before the loop below that asks them for every symbol (a routine called
+    { the name sets of the holes: declared before the loop below that asks them for every symbol (a routine called
       before its declaration is elaborated is undefined: the C engine and the reference engine say so, and a compiler
       built by the C backend could emit no native code for as long as these two stood further down; X23) }
     PURE PROC scalar_hole = (STRING raw) BOOL:
@@ -194,17 +194,26 @@ DEF
     PURE PROC rax_hole = (STRING name) BOOL:
       name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
       OR name = "int eq" OR name = "int ne" OR name = "int lt" OR name = "int le" OR name = "int gt" OR name = "int ge";
+    { the holes a bare routine may hold (X21): the operations of the plain modes, expanded in place or through a helper of the
+      runtime that neither runs compiled code nor lets another constituent run (so no elementary function, no semaphore, no call
+      of the system) }
+    PURE PROC bare_hole = (STRING raw) BOOL:
+      BEGIN STRING name = strip_sizes (raw); INT sp := 0;
+            FOR q FROM LWB name TO UPB name WHILE sp = 0 DO IF name[q] = " " THEN sp := q FI OD;
+            STRING head = (sp = 0 | name | name[LWB name : sp - 1]);
+            head = "int" OR head = "real" OR head = "bits" OR head = "bool" OR head = "char" OR head = "compl"
+      END;
     { the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of emit_hole that expands it }
     INT nsym_h = UPB symbols;
     REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := hole_psize_n[q] := 0 OD;
-    REF [] BOOL scalar_sym_n = HEAP [1 : nsym_h + 1] BOOL, rax_sym_n = HEAP [1 : nsym_h + 1] BOOL;   { the name sets decided once per symbol (ST1) }
-    FOR q TO nsym_h + 1 DO scalar_sym_n[q] := rax_sym_n[q] := FALSE OD;
+    REF [] BOOL scalar_sym_n = HEAP [1 : nsym_h + 1] BOOL, rax_sym_n = HEAP [1 : nsym_h + 1] BOOL, bare_sym_n = HEAP [1 : nsym_h + 1] BOOL;   { the name sets decided once per symbol (ST1) }
+    FOR q TO nsym_h + 1 DO scalar_sym_n[q] := rax_sym_n[q] := bare_sym_n[q] := FALSE OD;
     FOR i TO ni DO
       IF op OF instrs[i] = io_hole THEN
         INT sy = a OF instrs[i];
         IF (sy >= 1 AND sy <= nsym_h | hole_code_n[sy] = 0 | FALSE) THEN
           hole_code_n[sy] := hole_index (strip_sizes (symbols[sy])); hole_psize_n[sy] := prefix_size (symbols[sy]);
-          scalar_sym_n[sy] := scalar_hole (symbols[sy]); rax_sym_n[sy] := rax_hole (strip_sizes (symbols[sy]))
+          scalar_sym_n[sy] := scalar_hole (symbols[sy]); rax_sym_n[sy] := rax_hole (strip_sizes (symbols[sy])); bare_sym_n[sy] := bare_hole (symbols[sy])
         FI
       FI
     OD;
@@ -455,6 +464,13 @@ DEF
       BEGIN INT k = kd_t (m);
             CASE k IN 1, 2, 3, 4, 5, 1, 0, 1, 1, 1, 6, 9, 10, 11, 7, 8 OUT 1 ESAC   { INT REAL BOOL CHAR BITS BYTES VOID FORMAT FILE CHANNEL REF row STRUCT UNION PROC FUT }
       END;
+    { the instructions a bare routine may hold: none of them calls compiled code, starts a task, makes a name or a routine value }
+    PURE PROC bare_op = (INT op) BOOL:
+      op = io_nop OR op = io_const OR op = io_nil OR op = io_skip OR op = io_ld OR op = io_st OR op = io_deref OR op = io_widen OR op = io_unite
+      OR op = io_void OR op = io_relax OR op = io_select OR op = io_slice OR op = io_assign OR op = io_identity OR op = io_hole OR op = io_ret
+      OR op = io_label OR op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_lwb OR op = io_upb OR op = io_elems OR op = io_check_scope
+      OR op = io_check_yield OR op = io_assert OR op = io_fail OR op = io_enter OR op = io_leave OR op = io_loop_test OR op = io_loop_step
+      OR op = io_loop_more OR op = io_conforms OR op = io_unwrap;
     PURE PROC has_trim = (INT f, INT n) BOOL:   { an indexer list with a trimmer }
       BEGIN BOOL trim := FALSE; INT q := f;
             WHILE q < f + n DO IF extra[q] = 1 THEN q +:= 2 ELSE trim := TRUE; q +:= 4 FI OD;
@@ -765,7 +781,7 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
-    [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n;
+    [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n, bare_sym = bare_sym_n;
     [] INT extra_name = extra_name_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
@@ -823,6 +839,28 @@ DEF
     REF [] INT home = HEAP [home_lo : home_hi + 1] INT; FOR i FROM home_lo TO home_hi + 1 DO home[i] := 0 OD;
     [] STRING home_name = ("%rbx", "%r13", "%r14");
     BOOL homes_in_bases := FALSE;   { r13 or r14 serve as homes: the prologue saves them as for indirect values }
+    { A bare routine (X21): no collection can come while it is the top frame.  Every instruction is of a kind that neither
+      allocates nor polls, calls no compiled code, starts no task and lets no other constituent run; there is no loop (a loop
+      polls at its head) and no jump lands in the routine.  The collector therefore never scans its frame: the frame is not
+      linked into the collector's chain, its map is not consulted, and only its header and declaration slots are zeroed (a
+      value is written before it is read).  What such a routine holds of the heap its caller holds too, or it was read from
+      a structure that still holds it: nothing else runs meanwhile.  A routine of two real operations had a frame of 208
+      bytes zeroed whole and linked and unlinked: most of what its call cost }
+    INT bare_state := 0;   { 0 not decided yet, 1 bare, 2 not }
+    PROC bare = BOOL:
+      BEGIN IF bare_state = 0 THEN
+              BOOL ok := kind OF routines[r] = rk_routine AND NOT jump_target[r];
+              FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 WHILE ok DO
+                Instr in = instrs[i]; INT op = op OF in;
+                ok := (NOT bare_op (op) | FALSE
+                       |: op = io_hole | bare_sym[a OF in]
+                       |: op = io_label | lab_max_src[a OF in] <= i
+                       | NOT may_allocate_instr (i))
+              OD;
+              bare_state := (ok | 1 | 2)
+            FI;
+            bare_state = 1
+      END;
     { what the routine observes of its environ (step 3): brackets, and anything reading the environ age or the data stack }
     BOOL has_enter := jump_target[r], uses_environ := jump_target[r];
     FOR i FROM home_lo TO home_hi DO
@@ -903,11 +941,11 @@ DEF
               FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
                 IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN ptr_qwords +:= round_up (csize (m), 8) OVER 8 FI FI
               OD;
-              BOOL whole = 2 * ptr_qwords >= (frame_size[r] - values_start[r]) OVER 8;
+              BOOL whole = NOT bare AND 2 * ptr_qwords >= (frame_size[r] - values_start[r]) OVER 8;
               { the zeroing: sixteen-byte vector stores for a frame of up to 512 bytes, a string store beyond that (a string
                 store followed by loads of the same lines stalls, and its start-up alone costs tens of cycles: fib ran 2.4 times
                 slower with rep stosq over its whole 288-byte frame, step 3) }
-              INT zero_bytes = round_up ((whole | frame_size[r] | values_start[r]), 16);
+              INT zero_bytes = round_up ((whole | frame_size[r] |: bare | temp_off[r] | values_start[r]), 16);   { (a bare routine: the scratch areas are for the collector's eyes only) }
               IF zero_bytes <= 512 THEN
                 line ("        pxor %xmm15, %xmm15");   { xmm0 to xmm7 carry the real arguments: not those }
                 FOR z FROM 0 BY 16 TO zero_bytes - 16 DO line (("        movups %xmm15, ", w (z), "(%r12)")) OD
@@ -916,15 +954,17 @@ DEF
                 line ("        movq %rsp, %rdi"); line ("        xorl %eax, %eax"); line (("        movq $", w (zero_bytes OVER 8), ", %rcx")); line ("        rep stosq");
                 line ("        movq %r10, %rdi"); line ("        movq %r11, %rcx")
               FI;
-              IF NOT whole THEN
+              IF NOT whole AND NOT bare THEN
                 FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
                   IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN zero (csize (m), "+" + w (value_off[i]) + "(%r12)") FI FI
                 OD
               FI;
-              { the collector's dynamic chain (D35): the caller's frame at 24, this routine's frame map at 32, the frame on top }
-              STRING top = tls_addr ("pa_gc_frame_top", "%r11");   { r11 is free here: the argument registers are live, r10 and r11 scratch }
-              line (("        movq ", top, ", %rax")); line ("        movq %rax, 24(%r12)");
-              line (("        leaq ", map_name (r), "(%rip), %rax")); line ("        movq %rax, 32(%r12)"); line (("        movq %r12, ", top))
+              IF NOT bare THEN
+                { the collector's dynamic chain (D35): the caller's frame at 24, this routine's frame map at 32, the frame on top }
+                STRING top = tls_addr ("pa_gc_frame_top", "%r11");   { r11 is free here: the argument registers are live, r10 and r11 scratch }
+                line (("        movq ", top, ", %rax")); line ("        movq %rax, 24(%r12)");
+                line (("        leaq ", map_name (r), "(%rip), %rax")); line ("        movq %rax, 32(%r12)"); line (("        movq %r12, ", top))
+              FI
             ELSE lea_frame (r, "%r12");   { three pushes after the return address: the stack is aligned }
               STRING top = tls_addr ("pa_gc_frame_top", "%r11"); line (("        movq ", top, ", %rax")); line ("        movq %rax, 24(%r12)")   { the chain to restore after a jump into this frame }
             FI;
@@ -933,7 +973,8 @@ DEF
     PROC emit_epilogue = (INT r) VOID:
       BEGIN INT saved = (uses_bases[r] OR homes_in_bases | 32 | 16);
             IF is_activation (r) THEN   { rcx is free at the epilogue: the result is in rax, rdx, xmm0, xmm1 or st0 }
-              line ("        movq 24(%r12), %r11"); STRING top = tls_addr ("pa_gc_frame_top", "%rcx"); line (("        movq %r11, ", top)); line ("        movq %rbp, %rsp"); line (("        subq $", w (saved), ", %rsp"))
+              IF NOT bare THEN line ("        movq 24(%r12), %r11"); STRING top = tls_addr ("pa_gc_frame_top", "%rcx"); line (("        movq %r11, ", top)) FI;
+              line ("        movq %rbp, %rsp"); line (("        subq $", w (saved), ", %rsp"))
             FI;
             line ("        .cfi_remember_state");
             IF uses_bases[r] OR homes_in_bases THEN line ("        popq %r14"); line ("        popq %r13") FI;

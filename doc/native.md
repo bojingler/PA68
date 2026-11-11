@@ -136,6 +136,17 @@ calls `pa_x_collect` (`rt/c/pa68main.c`), which stops the other workers at their
 the module and program frames (`pa_native_globals`), and lets the collector scan the registered ranges and
 sweep. A loop whose body never allocates polls at its head (`allocates_between`), so a request from another
 worker is not held up by it.
+A routine in which no collection can come has a *bare frame* (X21, `bare` in `emit_chunk`): every instruction is
+of a kind that neither allocates nor polls, calls no compiled code, starts no task and lets no other constituent
+run (`bare_op`); it has no loop and no jump lands in it; and the holes it holds are operations of the plain modes
+(`bare_hole`: `INT`, `REAL`, `BITS`, `BOOL`, `CHAR`, `COMPL`), expanded in place or through a helper of the runtime.
+The allocator never collects (it raises `pa_gc_pending`), and the core compiled through C polls for a cancellation
+only (`pa_x_cancel_poll`), so nothing such a routine reaches can start a collection, and the collector of another
+worker waits for this worker's next poll, which lies after the routine's return. Its frame is not linked into
+`pa_gc_frame_top`, its map is not consulted, and only its header and declaration slots are zeroed. Whoever adds
+an instruction or a hole that may poll or run compiled code keeps it out of `bare_op` and `bare_hole`:
+`tests/tools/frames-check.py` asserts on the native text of `tests/gc/bare.a68` which routines are bare and which
+are not (`make check-gc`); the values a program prints do not show a routine wrongly bare.
 Allocations name their layout: generators, fresh rows, descriptors of names, future results and copies
 pass the descriptor of what they allocate (`pa_x_heap_d`, `pa_x_new_row_d`, `pa_n_row_d_into`); the
 argument records of tasks and the task records are scanned as words.

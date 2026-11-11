@@ -1,0 +1,93 @@
+COMMENT
+  Routines in which no collection can come (X21): they neither allocate nor loop nor call compiled code, so the native
+  backend gives them a bare frame, which the collector never sees.  What such a routine holds of the heap must stay
+  alive all the same: each routine below holds names and row values in its frame, some of them held by nothing else
+  for a moment (pop takes the node off the list before it yields it), while the callers allocate around every call.
+  Run with a collection after every allocation, on one worker and on several (the routines are called in tasks too).
+  The Makefile also asserts on the native text that the routines named here are bare and that framed and pop_noting
+  are not (tests/tools/frames-check.py).  That assertion is the test of the decision: a compiler with the defect put in
+  (pop_noting bare) still printed the values below under every setting, since a block freed too early came back at the
+  next collection before anything had taken its place.
+COMMENT
+BEGIN
+  MODE Node = STRUCT (INT value, REF Node next);
+  INT q = 1000000007;
+
+  { takes the first node off the list a name holds: for a moment nothing but this routine's frame holds the node }
+  PROC pop = (REF REF Node list) REF Node:
+    BEGIN REF Node head = list; list := next OF head; head END;
+  { exchanges what two names refer to }
+  PROC swap = (REF REF Node a, b) VOID:
+    BEGIN REF Node t = a; a := b; b := t END;
+  { puts a node in front of the list a name holds }
+  PROC push = (REF REF Node list, REF Node n) VOID:
+    BEGIN next OF n := list; list := n END;
+  PROC second_value = (REF Node p) INT: value OF next OF p;
+  PROC third = ([] INT r) INT: r[LWB r + 2];
+  PROC weigh = (REAL x, y) REAL: x * y + 0.5;
+  PROC mix = (INT a, b) INT: (a * 31 + b) MOD q;
+  PROC is_last = (REF Node p) BOOL: next OF p IS REF Node (NIL);
+  PURE PROC pure_mix = (INT a, b) INT: (a * 31 + b) MOD q;
+  PURE PROC pure_third = ([] INT r) INT: r[LWB r + 2];
+  { not bare: it makes a node }
+  PROC framed = (INT v, REF Node rest) REF Node: HEAP Node := (v, rest);
+  { not bare either: it takes the first node off as pop does and then copies a row, and a collection may come with the
+    copy while nothing but this routine's frame holds the node }
+  PROC pop_noting = (REF REF Node list, REF [] INT notes) REF Node:
+    BEGIN REF Node head = list; list := next OF head; [] INT seen = notes; value OF head +:= seen[1]; head END;
+
+  { a list of n nodes, the values n down to 1 from its head }
+  REF Node list := NIL;
+  FOR i TO 400 DO list := framed (i, list) OD;
+
+  { nodes move between two lists; a fresh node is made around every call }
+  REF Node other := NIL; INT sum := 0;
+  FOR round TO 300 DO
+    REF Node n = pop (list);
+    REF Node filler = framed (round, NIL);
+    sum := mix (sum, value OF n + value OF filler);
+    push (other, n);
+    IF round MOD 7 = 0 THEN swap (list, other) FI;
+    IF NOT is_last (list) THEN sum := mix (sum, second_value (list)) FI
+  OD;
+  print (("lists ", whole (sum, 0), newline));
+
+  { the same with the routine that copies a row on its way, on a list of its own.  The caller never looks at a node
+    before the routine yields it: were the routine's frame bare, nothing would hold the node while the row is copied,
+    and the node made next would take its place }
+  REF Node fresh := NIL;
+  FOR i TO 250 DO fresh := framed (i, fresh) OD;
+  [1 : 4] INT notes; FOR k TO 4 DO notes[k] := 0 OD;
+  FOR round TO 200 DO
+    REF Node n = pop_noting (fresh, notes);
+    REF Node filler = framed (round, NIL);
+    sum := mix (sum, value OF n + value OF filler);
+    push (other, n)
+  OD;
+  print (("noted ", whole (sum, 0), newline));
+
+  { what is left of the lists, counted: every node made is in one of them }
+  INT left := 0;
+  WHILE REF Node (list) ISNT REF Node (NIL) DO REF Node n = pop (list); [1 : 3] INT filler; filler[3] := value OF n; left +:= third (filler) OD;
+  WHILE REF Node (other) ISNT REF Node (NIL) DO left +:= value OF pop (other) OD;
+  WHILE REF Node (fresh) ISNT REF Node (NIL) DO left +:= value OF pop (fresh) OD;
+  print (("left ", whole (left, 0), newline));
+
+  { row values through a bare routine, a fresh row for every call }
+  INT rows := 0; REAL acc := 0.0;
+  FOR i TO 500 DO
+    [1 : 5] INT r; FOR k TO 5 DO r[k] := i * k OD;
+    rows := mix (rows, third (r));
+    acc := weigh (acc, 0.5)
+  OD;
+  print (("rows ", whole (rows, 0), " ", fixed (acc, 0, 6), newline));
+
+  { the same in tasks: every iteration makes its own row and calls bare routines on it }
+  [] INT in_tasks = DPAR FOR i TO 2000 DO
+    [1 : 4] INT r; FOR k TO 4 DO r[k] := i + k OD;
+    pure_mix (pure_third (r), i)
+  OD;
+  INT folded := 0;
+  FOR i TO UPB in_tasks DO folded := mix (folded, in_tasks[i]) OD;
+  print (("tasks ", whole (folded, 0), newline))
+END
