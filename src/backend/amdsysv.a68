@@ -178,6 +178,22 @@ DEF
       OD
     OD;
     REF [] INT spawn_index_n = HEAP [1 : ni + 1] INT, spawn_group_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO spawn_index_n[i] := spawn_group_n[i] := 0 OD;
+    { the two name sets of the holes: declared before the loop below that asks them for every symbol (a routine called
+      before its declaration is elaborated is undefined: the C engine and the reference engine say so, and a compiler
+      built by the C backend could emit no native code for as long as these two stood further down; X23) }
+    PURE PROC scalar_hole = (STRING raw) BOOL:
+      BEGIN STRING name = strip_sizes (raw); INT sp := 0;
+            FOR q FROM LWB name TO UPB name WHILE sp = 0 DO IF name[q] = " " THEN sp := q FI OD;
+            STRING head = (sp = 0 | name | name[LWB name : sp - 1]);
+            head = "int" OR head = "real" OR head = "bits" OR head = "bool" OR head = "char" OR head = "compl" OR head = "sema" OR head = "max" OR head = "min"
+            OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
+            OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
+            OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
+      END;
+    { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
+    PURE PROC rax_hole = (STRING name) BOOL:
+      name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
+      OR name = "int eq" OR name = "int ne" OR name = "int lt" OR name = "int le" OR name = "int gt" OR name = "int ge";
     { the holes (X10): per symbol the catalogue code and the size its name carries, per code the group of emit_hole that expands it }
     INT nsym_h = UPB symbols;
     REF [] INT hole_code_n = HEAP [1 : nsym_h + 1] INT, hole_psize_n = HEAP [1 : nsym_h + 1] INT; FOR q TO nsym_h + 1 DO hole_code_n[q] := hole_psize_n[q] := 0 OD;
@@ -439,19 +455,6 @@ DEF
       BEGIN INT k = kd_t (m);
             CASE k IN 1, 2, 3, 4, 5, 1, 0, 1, 1, 1, 6, 9, 10, 11, 7, 8 OUT 1 ESAC   { INT REAL BOOL CHAR BITS BYTES VOID FORMAT FILE CHANNEL REF row STRUCT UNION PROC FUT }
       END;
-    PURE PROC scalar_hole = (STRING raw) BOOL:
-      BEGIN STRING name = strip_sizes (raw); INT sp := 0;
-            FOR q FROM LWB name TO UPB name WHILE sp = 0 DO IF name[q] = " " THEN sp := q FI OD;
-            STRING head = (sp = 0 | name | name[LWB name : sp - 1]);
-            head = "int" OR head = "real" OR head = "bits" OR head = "bool" OR head = "char" OR head = "compl" OR head = "sema" OR head = "max" OR head = "min"
-            OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
-            OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
-            OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
-      END;
-    { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
-    PURE PROC rax_hole = (STRING name) BOOL:
-      name = "int plus" OR name = "int minus" OR name = "int times" OR name = "int over" OR name = "int mod" OR name = "int neg" OR name = "int abs"
-      OR name = "int eq" OR name = "int ne" OR name = "int lt" OR name = "int le" OR name = "int gt" OR name = "int ge";
     PURE PROC has_trim = (INT f, INT n) BOOL:   { an indexer list with a trimmer }
       BEGIN BOOL trim := FALSE; INT q := f;
             WHILE q < f + n DO IF extra[q] = 1 THEN q +:= 2 ELSE trim := TRUE; q +:= 4 FI OD;

@@ -18,7 +18,8 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-fp`, `check-fp-stage1` | the determinism suite: bitwise results of arithmetic, functions, conversions and reductions across the engines (§10.9), also on the stage-1 interpreter |
 | `check-math` | the elementary functions against MPFR, in every format, fast and slow path, directly and through the prelude (`doc/floating.md`) |
 | `check-fuzz`, `fuzz` | generated programs across the engines and the oracles (below) |
-| `check-fixpoint`, `check-fixpoint-c` | the compiler compiled by itself, natively and through C: stage 1 and stage 2 byte-identical |
+| `check-fixpoint`, `check-fixpoint-c` | the compiler compiled by itself, natively and through C: what a stage-1 compiler makes of every source of the toolchain is byte-identical to what stage 0 makes of it, as C text, as native text and as IR dump (the native text since X23: until then no check ran the native emitter of a self-compiled compiler, and one built through C could not emit native code) |
+| `check-self` | the compiler's sources through its own front end; no module, driver or library applies an identifier before its declaration is elaborated (`tests/tools/forward-use.py`: a routine called early is tolerated by GNU Algol 68 and the native backend and fails on the C backend and the reference engine); the interpreted parser against the compiled one |
 | `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style`, `check-prelude` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style, the generated prelude current |
 
 The litmus programs of §4.4.6 (L1–L4) are own tests (`tests/run/par_l*.a68`) with the specification's outcomes as
@@ -66,7 +67,7 @@ construction), and what remains is a bug on one side, reported upstream when it 
 | stage 0: ga68 compiles the compiler (`make stage0`) | 37 s with 8 jobs, 71 s serial; 0.9 GB | |
 | stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 2 min | gcc dominates |
 | stage 1, native path: the same through E3 | 23 to 24 s | |
-| fixpoint, C path: the 14 modules by stage 0 and by stage 1, texts compared | 22 to 25 min | stage 0's speed sets it |
+| fixpoint, C path: the 15 drivers by stage 0 and by stage 1, texts compared | 22 to 25 min, about 5 min more with the native texts (X23) | stage 0's speed sets it: its IR dump of the compiler takes 43 s and 165 GB (ga68's runtime never frees), its C text 3 s, its native text 8 s |
 | fixpoint, native path | 22 to 24 min | |
 
 The first customer, the natively built stage-1 compiler on the compiler's own sources (about 30k lines, the native path,

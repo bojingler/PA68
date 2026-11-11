@@ -2,7 +2,8 @@
 """Self-application: the compiler's own sources through its own front end, and the compiler
 interpreted by the reference engine against the compiled tools.
 Fast (default): every driver, linked with all modules as preludes, lowers to verified IR with no
-diagnostics; the interpreted parser reproduces the compiled parser's output.
+diagnostics; no module, driver or library applies an identifier before its declaration is elaborated
+(forward-use.py); the interpreted parser reproduces the compiled parser's output.
 --run: the interpreted lowering and the interpreted engine reproduce the compiled tools' output on
 the own test programs (minutes; the jobs run in parallel).
 Usage: self-check.py --build STAGE0_DIR [--run] [--jobs N]"""
@@ -43,6 +44,14 @@ def main():
         detail = "" if ok else f"compiled rc={rc1} interpreted rc={rc2}\n" + (err2 or out2)[:600]
         return label, ok, detail
     jobs = [lambda d=d: lower(d) for d in sorted(glob.glob("src/driver/*.a68"))]
+    # no application is elaborated before the declaration it identifies (tests/tools/forward-use.py): every module with the
+    # modules before it, every driver with all of them, the libraries with the standard prelude
+    def forward(source, before):
+        rc, out, err = sh([sys.executable, "tests/tools/forward-use.py", a.build, source] + [x for m in before for x in ("--prelude", m)])
+        return f"forward {source}", rc == 0 and out.strip().endswith(": 0"), (out + err).strip()[:1200]
+    jobs += [lambda k=k: forward(MODULES[k], MODULES[:k]) for k in range(2, len(MODULES))]
+    jobs += [lambda d=d: forward(d, MODULES) for d in sorted(glob.glob("src/driver/*.a68"))]
+    jobs += [lambda l=l: forward(l, MODULES[:1]) for l in sorted(glob.glob("rt/lib/*.a68"))]
     jobs.append(lambda: same("interpreted pa68parse tests/run/files.a68",
                              [os.path.join(a.build, "pa68parse"), "tests/run/files.a68"],
                              [run] + preludes + ["src/driver/pa68parse.a68", "tests/run/files.a68"]))
