@@ -242,7 +242,7 @@ Bootstrap sources that need an indication from another module's interface mode (
 
 ---
 
-## 10. Implementation status (stage 1, 2026-11-06)
+## 10. Implementation status (stage 1, 2026-11-06; locating modules 2026-11-11)
 
 Stage 1 compiles **programs as wholes**: every accessed module is given to the compiler as a
 prelude packet in dependency order (the standard prelude first), lexed with one symbol table,
@@ -256,6 +256,19 @@ indications (the DEF range of every prelude encloses the units after it), §7 pr
 (module routines run in the user task before the particular program). Not implemented yet:
 postludes and revocation (§3.3–3.4 items 5–8), re-export marking (`ACCESS PUB`: every accessed
 module's publicised indications are visible to all later units), selective import and renaming
-(§4.3–4.4), profiles across modules (§4.5), interface descriptions and digests (§5), the search
-path and module map (§6.2: the driver names the packets), and the diagnostics `E-MOD-2` to
-`E-MOD-11`. Separate compilation through `.pa68i` files is the next module work package.
+(§4.3–4.4), profiles across modules (§4.5), interface descriptions and digests (§5), the module
+map (§6.2), and the diagnostics `E-MOD-3` to `E-MOD-7` and `E-MOD-9` to `E-MOD-11`. Separate
+compilation through `.pa68i` files is the next module work package.
+
+**Locating modules (2026-11-11).** Since programs are compiled as wholes, what §6 says of interface
+descriptions holds of sources for now: a module that a unit accesses and that no packet given
+defines is searched by its base name (§6.1) as `base.a68` or `base.a68.md`, and the file is taken
+when it defines the module (a file of that name which holds something else is passed over). The
+search path is that of §6.2 with two additions that a compilation from sources needs: the working
+directory, *the directory of the particular program*, the `-I` and `-L` directories in command-line
+order, *the directories of the environment variable `PA68_LIB`*, and the installation's library
+(the directory `lib` beside the directory of each prelude packet). A module found is PA/68 text; it
+is placed, and so activated, before the first packet that accesses it and after the modules it
+accesses itself. `E-MOD-2` reports a module for which no such file is found, with the directories
+searched; `E-MOD-8` an access that closes a cycle among the modules found (packets given by name
+keep their order and are not checked for cycles).

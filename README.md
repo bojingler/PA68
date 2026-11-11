@@ -59,6 +59,10 @@ build/stage0/pa68nc --prelude rt/prelude/standard.a68 hello.a68 -o hello && ./he
 build/stage0/pa68i --native --prelude rt/prelude/standard.a68
 ```
 
+A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
+clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
+directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`).
+
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
 decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.
 The standard prelude `rt/prelude/standard.a68` is generated from the texts beside it by `make prelude`;

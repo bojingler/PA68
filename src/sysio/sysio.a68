@@ -23,6 +23,12 @@ DEF
           FI
     END;
 
+  # Whether a file of that name can be opened for reading. #
+  PUB PROC file_readable = (STRING path) BOOL:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          IF fd < 0 THEN FALSE ELSE fclose (fd); TRUE FI
+    END;
+
   # Write (create or truncate) a whole text file; yields success. #
   PUB PROC write_text_file = (STRING path, STRING text) BOOL:
     BEGIN INT fd = fcreate (path, 8r644);

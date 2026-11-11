@@ -1,0 +1,5 @@
+COMMENT modules in a directory an option names (-I tests/mod/inc): DISTANT, and NOTES, whose file is a Markdown
+  document.  A file notes.a68 beside this program holds another module: it is passed over, and what it accesses is
+  not looked for. COMMENT
+ACCESS DISTANT, NOTES
+BEGIN print ((whole (far (20), 0), " ", remark, new_line)) END

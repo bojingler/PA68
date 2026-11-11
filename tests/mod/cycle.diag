@@ -1,0 +1,1 @@
+tests/mod/ringb.a68:3:8: error E-MOD-8: module RINGA is accessed in a cycle: it accesses the accessing module itself, directly or through others

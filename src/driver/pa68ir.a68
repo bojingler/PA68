@@ -1,6 +1,6 @@
 COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one block per routine
   of the last unit's packet (preludes are summarised), one line per instruction.
-  Usage: pa68ir [--prelude F]... [--count] [--all] [--gnu] [--supper] [--opt] file ...
+  Usage: pa68ir [--prelude F]... [-I DIR]... [--count] [--all] [--gnu] [--supper] [--opt] file ...
   --opt: dump the IR after the optimiser (OPT). COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, DRIVER
@@ -30,7 +30,7 @@ BEGIN
           # names for the dumper: value parameters would be copied per instruction #
           REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs; REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
           REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
-          INT user_base = node_base OF (units OF p)[np + 1]; INT shown := 0;
+          INT user_base = node_base OF (units OF p)[UPB units OF p]; INT shown := 0;   # (the program is the last unit: modules found stand before it) #
           PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
           FOR r TO UPB routines DO
             Routine rt = routines[r];

@@ -173,11 +173,15 @@ check-fp: runtime $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/conversions.a68 --jobs 8 --timeout 600
-# the extension libraries (doc/libraries.md): each test names its library in its .flags; the three engines against shared goldens
+# the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
+# tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
+# module, a missing one and a cycle; the three engines against shared goldens
+MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68
 check-lib: runtime $(S0)/pa68run
-> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 --jobs 8 --timeout 600
-> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 --jobs 8 --timeout 600
-> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 --jobs 8 --timeout 600
+> for e in pa68run pa68crun pa68nrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 8 --timeout 600 || exit 1; \
+>   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \
+> done
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1
@@ -313,7 +317,7 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 check: check-style check-prelude check-generated check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
-STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
+STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68)
 check-style: $(S0)/pa68restyle

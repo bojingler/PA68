@@ -11,13 +11,63 @@ DEF
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (status); "" END,
       (STRING text): text
     ESAC;
+  COMMENT ---- the library path (X22, modules 6): where a module is looked for that a unit accesses and no unit given
+    defines.  The module NAME is a file name.a68 or name.a68.md (its base name, modules 6.1) that defines it, the first
+    one in these directories: the working directory, the directory of the program, the directories of the -I and -L
+    options as they were given, those of PA68_LIB (separated by colons), and the library of the installation, which is
+    the directory lib beside the directory of each prelude (rt/lib beside rt/prelude). ---- COMMENT
+  PUB FLEX [1 : 0] STRING lib_dirs;   # of -I and -L (PUB: under ga68 a module-level row reached by a routine that another module calls must be) #
+  PUB PROC add_lib_dir = (STRING dir) VOID: lib_dirs := appended (lib_dirs, dir);
+  PROC directory_of = (STRING path) STRING:
+    BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD;
+          (cut = 0 | "." |: cut = LWB path | "/" | path[LWB path : cut - 1])
+    END;
+  PROC library_beside = (STRING dir) STRING:   # the directory lib beside that directory #
+    IF dir = "." THEN "../lib"
+    ELSE STRING up = directory_of (dir); (up = "." | "lib" |: up = "/" | "/lib" | up + "/lib")
+    FI;
+  COMMENT the units given as texts linked, with the modules they access looked for.  The first np names are the files of
+    the preludes, the last one is the program (a file, or the name of an input).  The lines of the unit given at place
+    unit are moved by delta (unit 0: none).  A file found that cannot be read ends the tool with that status. COMMENT
+  PUB PROC link_texts = ([] STRING names, [] STRING texts, INT np, LEXOPTIONS options, INT unit, INT delta, INT status) Program:
+    BEGIN # the directories, each once, in the order of the search #
+          INT cap := 8, ndirs := 0; REF [] STRING dirs := HEAP [1 : cap] STRING;
+          PROC add = (STRING dir) VOID:
+            IF dir /= "" THEN
+              BOOL known := FALSE; FOR q TO ndirs WHILE NOT known DO known := dirs[q] = dir OD;
+              IF NOT known THEN
+                IF ndirs = cap THEN REF [] STRING more = HEAP [1 : 2 * cap] STRING; FOR q TO ndirs DO more[q] := dirs[q] OD; dirs := more; cap *:= 2 FI;
+                ndirs +:= 1; dirs[ndirs] := dir
+              FI
+            FI;
+          add ("."); add (directory_of (names[UPB names]));
+          FOR q FROM LWB lib_dirs TO UPB lib_dirs DO add (lib_dirs[q]) OD;
+          STRING env = environment ("PA68_LIB"); INT a := LWB env;
+          WHILE a <= UPB env DO
+            INT b := a; WHILE (b <= UPB env | env[b] /= ":" | FALSE) DO b +:= 1 OD;
+            add (env[a : b - 1]); a := b + 1
+          OD;
+          FOR q TO np DO add (library_beside (directory_of (names[LWB names + q - 1]))) OD;
+          PROC file_of_module = (STRING module, INT nth) STRING:   # the nth file of the module's base name there, empty when there are fewer #
+            BEGIN STRING base = base_name (module) + ".a68"; STRING found := ""; INT count := 0;
+                  PROC try = (STRING path) VOID:
+                    IF found = "" THEN IF file_readable (path) THEN count +:= 1; IF count = nth THEN found := path FI FI FI;
+                  FOR q TO ndirs WHILE found = "" DO
+                    STRING path = (dirs[q] = "." | base | dirs[q] + "/" + base);
+                    try (path); try (path + ".md")
+                  OD;
+                  found
+            END;
+          PROC places = STRING: BEGIN STRING s := ""; FOR q TO ndirs DO s +:= (q > 1 | ", " | "") + dirs[q] OD; s END;
+          link_finding_shifted (names, texts, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, unit, delta)
+    END;
   # the preludes and the program read and linked: the program is the last unit #
   PUB PROC link_files = ([] STRING preludes, STRING program, LEXOPTIONS options, INT status) Program:
     BEGIN INT np = UPB preludes - LWB preludes + 1;
           [1 : np + 1] STRING names, texts;
           FOR q TO np DO names[q] := preludes[LWB preludes + q - 1]; texts[q] := read_or_die (names[q], status) OD;
           names[np + 1] := program; texts[np + 1] := read_or_die (program, status);
-          link (names, texts, options)
+          link_texts (names, texts, np, options, 0, 0, status)
     END;
   # the row with x after the elements of xs #
   PUB PROC appended = ([] STRING xs, STRING x) [] STRING:
@@ -72,6 +122,10 @@ DEF
           WHILE k <= UPB args DO
             STRING a = args[k]; BOOL taken := FALSE;
             IF NOT ended THEN
+              # the library path is every tool's (modules 6.2): -I DIR, -IDIR, -L DIR, -LDIR #
+              IF (a = "-I" OR a = "-L") AND k < UPB args THEN taken := TRUE; k +:= 1; add_lib_dir (args[k])
+              ELIF (UPB a > 2 | a[1 : 2] = "-I" OR a[1 : 2] = "-L" | FALSE) THEN taken := TRUE; add_lib_dir (a[3 : UPB a])
+              FI;
               FOR q FROM LWB table TO UPB table WHILE NOT taken DO
                 Option o = table[q]; STRING nm = name OF o;
                 CASE kind OF o IN

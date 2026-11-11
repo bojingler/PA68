@@ -1,0 +1,7 @@
+COMMENT a module of the test cycle.a68 COMMENT
+MODULE RINGB =
+ACCESS RINGA
+DEF
+  PUB INT ring_b = 2;
+  SKIP
+FED

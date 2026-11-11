@@ -1,0 +1,8 @@
+INT n := 3
+[] INT one23 = (1, 2, 3)
+ACCESS ROWS (print ((whole (1 OVER (n - 3), 0), new_line)))
+[] INT doubled = ACCESS ROWS (one23 * 2)
+doubled
+ACCESS NOWHERE (print ((1, new_line)))
+ACCESS PARALLEL (sum_int (doubled))
+sum_int (doubled) + n

@@ -1,0 +1,3 @@
+COMMENT a module that no unit defines and no file holds: E-MOD-2 at the access, with the directories searched COMMENT
+ACCESS NOWHERE
+BEGIN print (("never", new_line)) END

@@ -2,9 +2,37 @@
 
 Foundation §9.4 introduces extension libraries through the library prelude, separated from the Report
 environment and never adding an overload that changes Report-profile operator identification. The first
-three live in `rt/lib/` as modules; a program names them in an `ACCESS` clause and the compiler receives
-them as preludes (`pa68c --prelude rt/lib/rows.a68 …`, `pa68run` alike), until the interface work gives
-modules a search path. Everything they export is `PURE`, so it is usable inside deterministic bodies.
+three live in `rt/lib/` as modules. A library is never linked implicitly: a program names the modules it
+uses in an `ACCESS` clause, and the compiler finds them by their names (below). Everything they export is
+`PURE`, so it is usable inside deterministic bodies.
+
+## How a module is found
+
+A module that a unit accesses and that no unit given to the compiler defines is looked for
+(`spec/modules.md` §6; every tool that reads a program does it, the interactive engine at every input).
+The module `ROWS` is the file `rows.a68` or `rows.a68.md` (its base name: the indicant in lower case) that
+defines it, the first one in these directories:
+
+1. the working directory,
+2. the directory of the program,
+3. the directories of the options `-I DIR` and `-L DIR`, as they were given,
+4. the directories of the environment variable `PA68_LIB`, separated by colons,
+5. the library of the installation: the directory `lib` beside the directory of each prelude
+   (`rt/lib` beside `rt/prelude/standard.a68`).
+
+```
+pa68nc --prelude rt/prelude/standard.a68 prog.a68 -o prog      # prog.a68: ACCESS ROWS, PARALLEL BEGIN … END
+pa68run --prelude rt/prelude/standard.a68 -I ../mylib prog.a68
+```
+
+A file of that name which holds something else is passed over (a program `rows.a68` that accesses `ROWS`
+finds the library's). A module found is PA/68 text, like a prelude; the modules it accesses are looked for
+in turn. It is activated once, before the first unit that accesses it and after the modules it accesses
+itself. A module that nobody defines is the error `E-MOD-2`, which lists the directories searched; modules
+found that access each other in a cycle are `E-MOD-8`. A module may still be given as a prelude
+(`--prelude rt/lib/rows.a68`): what is given is not looked for. Not there yet: visibility through the
+`ACCESS` clause alone (a unit sees every publicised declaration of the units before it), the module map,
+interface files and separate compilation.
 
 ## `ROWS` (`rt/lib/rows.a68`): elementwise operations and scalar broadcasting
 

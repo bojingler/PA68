@@ -1,6 +1,6 @@
 COMMENT pa68run - the reference engine: analyses a program, lowers it to the typed IR, verifies it
   and interprets it.  Exit status per observability O-3.4.
-  Usage: pa68run [--prelude F]... [--trace] [--gnu] [--supper] [--check=LIST] file [argument]...
+  Usage: pa68run [--prelude F]... [-I DIR]... [--trace] [--gnu] [--supper] [--check=LIST] file [argument]...
   Arguments after the program file are the program's own (argv (1) is the file).
   --check=LIST selects the check set (observability O-4.1); the reference engine checks everything by default. COMMENT
 
@@ -10,7 +10,7 @@ BEGIN
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
   FLEX [1 : 0] STRING preludes, program_args; STRING program := "";
-  STRING usage_text = "pa68run [--prelude F]... [--trace] [--gnu] [--supper] file [argument]...";
+  STRING usage_text = "pa68run [--prelude F]... [-I DIR]... [--trace] [--gnu] [--supper] file [argument]...";
   parse_options (args,
     (("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
      ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper),

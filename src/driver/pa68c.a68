@@ -1,6 +1,6 @@
 COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it to the typed IR,
   verifies it and emits one C translation unit.  Exit status per observability O-3.4.
-  Usage: pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file
+  Usage: pa68c [--prelude F]... [-I DIR]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file
   --opt: the IR optimiser (OPT, plan/x_design.md) before code generation; --explain-opt: the same, with its account on standard error;
   --cpu=NAME: the processor whose facts tune the code (TARGETS: generic, zen5); --tune=ITEM,...: changes to them
   (prefetch, no-prefetch, prefetch=HINT, distance=N, loop-align=N, inline-budget=N, inline-depth=N, inline-growth=N, latency=N);
@@ -18,7 +18,7 @@ BEGIN
   BOOL explain := FALSE;   # --explain-opt: the optimiser's account on standard error #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
-  STRING usage_text = "pa68c [--prelude F]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file";
+  STRING usage_text = "pa68c [--prelude F]... [-I DIR]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file";
   parse_options (args,
     (("--gnu", opt_flag, (STRING v) VOID: gnu OF options := TRUE),
      ("--supper", opt_flag, (STRING v) VOID: regime OF options := regime_supper),

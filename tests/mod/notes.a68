@@ -1,0 +1,8 @@
+COMMENT a file named like the module NOTES that does not define it (test away.a68): passed over by the search, and the
+  module it accesses is never asked for COMMENT
+MODULE JOTTINGS =
+ACCESS ABSENT
+DEF
+  PUB INT jot = 7;
+  SKIP
+FED

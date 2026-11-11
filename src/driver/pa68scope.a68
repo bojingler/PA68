@@ -1,7 +1,7 @@
 COMMENT pa68scope - dumps the static scope analysis: for every unit of the last unit's packet whose
   value carries a scope (names, routines, futures, stowed values of those) its static scope and
   the dynamic checks it needs; certain violations are reported as W-scope warnings.
-  Usage: pa68scope [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
+  Usage: pa68scope [--prelude F]... [-I DIR]... [--count] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, DRIVER
 BEGIN

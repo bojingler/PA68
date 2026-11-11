@@ -1735,7 +1735,7 @@ DEF
     REF Frame outer := NIL; REF Task main_task := NIL;
     main_task := new_task (main OF u, NIL, HEAP [1 : 0] Value, NIL, "main");
     # modules run in the main task, each framed on the previous one #
-    INT mi := 0;
+    INT mi := 0; INT frames_before = UPB frames OF session;
     FOR r TO UPB routines DO
       IF kind OF routines[r] = rk_module THEN
         mi +:= 1;
@@ -1743,7 +1743,12 @@ DEF
         ELIF NOT finished THEN
           REF Frame f = new_frame (r, outer); depth OF main_task := 0; push_act (main_task, r, f, 0);
           run (main_task); outer := f;
-          IF state OF main_task = ts_failed THEN report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE
+          IF state OF main_task = ts_failed THEN
+            report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE;
+            # the modules this run added go with the failed one: a module found for the input is found again with the next (X22) #
+            IF UPB frames OF session > frames_before THEN
+              [1 : frames_before] REF Frame kept; FOR q TO frames_before DO kept[q] := (frames OF session)[q] OD; frames OF session := kept
+            FI
           ELSE [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
           FI
         FI

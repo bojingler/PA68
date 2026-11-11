@@ -1,0 +1,6 @@
+COMMENT a module of the tests away.a68 and envpath.a68, in a directory of its own COMMENT
+MODULE DISTANT =
+DEF
+  PUB PROC far = (INT n) INT: n + 22;
+  SKIP
+FED

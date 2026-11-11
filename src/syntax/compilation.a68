@@ -97,12 +97,143 @@ DEF
           lexed
     END;
 
-  PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) Program:
+  # the base name of a module (modules 6.1): its indicant in lower case; the file of that name holds it #
+  PUB PROC base_name = (STRING indicant) STRING:
+    BEGIN STRING r := indicant; FOR q FROM LWB r TO UPB r DO CHAR c = r[q]; IF c >= "A" AND c <= "Z" THEN r[q] := REPR (ABS c + 32) FI OD; r END;
+
+  COMMENT The units linked.  With finding (X22, modules 6) the modules that the units access and do not define are
+    looked for.  A unit's tokens say which modules it defines (MODULE X =) and which it accesses (the module indications
+    after ACCESS, wherever the clause stands).  A module accessed and defined by no unit is asked of the finder: file of
+    module yields the nth file that may hold it (the empty text when there are fewer), text of file the text of such a
+    file, places the directories for the message.  A file is taken when it defines the module; it is lexed into the same
+    symbol table as PA/68 text, like a prelude, and looked through in turn.  A module found goes before the first unit
+    that accesses it and after the modules it accesses itself, since a unit sees the declarations of the units before
+    it; the units given keep their order and the program stays last.  A module that no unit defines and no file found
+    defines is E-MOD-2 at its access; an access that closes a cycle among the modules found is E-MOD-8. COMMENT
+  PROC link_units = ([] STRING given_names, [] STRING given_texts, LEXOPTIONS options, BOOL finding,
+                     PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) Program:
   BEGIN
-    INT n = UPB names;
-    [1 : n] Unit units;
     FLEX [1 : 0] STRING symbol_table;
-    [] Lexed lexed = lex_units (names, texts, options, symbol_table);
+    [] Lexed given = lex_units (given_names, given_texts, options, symbol_table);
+    INT ng = UPB given_names;
+    # what the units define and access: symbol and unit, for an access also its token in the unit #
+    INT def_cap := 64, acc_cap := 256, nd_mod := 0, na_mod := 0;
+    REF [] INT def_sym := HEAP [1 : def_cap] INT, def_unit := HEAP [1 : def_cap] INT;
+    REF [] INT acc_sym := HEAP [1 : acc_cap] INT, acc_unit := HEAP [1 : acc_cap] INT, acc_tok := HEAP [1 : acc_cap] INT;
+    PROC note_definition = (INT sy, INT unit) VOID:
+      BEGIN IF nd_mod = def_cap THEN
+              REF [] INT s2 = HEAP [1 : 2 * def_cap] INT, u2 = HEAP [1 : 2 * def_cap] INT;
+              FOR q TO nd_mod DO s2[q] := def_sym[q]; u2[q] := def_unit[q] OD;
+              def_sym := s2; def_unit := u2; def_cap *:= 2
+            FI;
+            nd_mod +:= 1; def_sym[nd_mod] := sy; def_unit[nd_mod] := unit
+      END;
+    PROC note_access = (INT sy, INT unit, INT tok) VOID:
+      BEGIN IF na_mod = acc_cap THEN
+              REF [] INT s2 = HEAP [1 : 2 * acc_cap] INT, u2 = HEAP [1 : 2 * acc_cap] INT, t2 = HEAP [1 : 2 * acc_cap] INT;
+              FOR q TO na_mod DO s2[q] := acc_sym[q]; u2[q] := acc_unit[q]; t2[q] := acc_tok[q] OD;
+              acc_sym := s2; acc_unit := u2; acc_tok := t2; acc_cap *:= 2
+            FI;
+            na_mod +:= 1; acc_sym[na_mod] := sy; acc_unit[na_mod] := unit; acc_tok[na_mod] := tok
+      END;
+    PROC scan_modules = (INT unit, [] TOKEN toks) VOID:
+      BEGIN INT last = UPB toks; INT q := LWB toks;
+            PROC is = (INT kd) BOOL: (q <= last | kind OF toks[q] = kd | FALSE);   # the token at q is of that kind #
+            WHILE q < last DO
+              IF is (tk_module) THEN
+                q +:= 1; IF is (tk_bold_tag) THEN note_definition (sym OF toks[q], unit) FI
+              ELIF is (tk_access) THEN
+                BOOL more := TRUE; q +:= 1;
+                WHILE more DO   # [PUB] indication, and after a comma another #
+                  IF is (tk_pub) THEN q +:= 1 FI;
+                  IF is (tk_bold_tag) THEN note_access (sym OF toks[q], unit, q); q +:= 1 ELSE more := FALSE FI;
+                  IF more THEN IF is (tk_comma) THEN q +:= 1 ELSE more := FALSE FI FI
+                OD
+              ELSE q +:= 1
+              FI
+            OD
+      END;
+    PROC defining_unit = (INT sy) INT:   # the first unit that defines the module, 0 when none does #
+      BEGIN INT found := 0; FOR q TO nd_mod WHILE found = 0 DO IF def_sym[q] = sy THEN found := def_unit[q] FI OD; found END;
+    # the modules found, in the order of their finding; the faults: an access and what is wrong with it #
+    INT found_cap := 8, nfound := 0; REF [] Lexed found := HEAP [1 : found_cap] Lexed; REF [] STRING found_names := HEAP [1 : found_cap] STRING;
+    INT fault_cap := 8, nfault := 0; REF [] INT fault_access := HEAP [1 : fault_cap] INT, fault_kind := HEAP [1 : fault_cap] INT;
+    INT not_found = 1, in_cycle = 2;
+    PROC note_fault = (INT access, INT kind) VOID:
+      BEGIN IF nfault = fault_cap THEN
+              REF [] INT a2 = HEAP [1 : 2 * fault_cap] INT, k2 = HEAP [1 : 2 * fault_cap] INT;
+              FOR q TO nfault DO a2[q] := fault_access[q]; k2[q] := fault_kind[q] OD;
+              fault_access := a2; fault_kind := k2; fault_cap *:= 2
+            FI;
+            nfault +:= 1; fault_access[nfault] := access; fault_kind[nfault] := kind
+      END;
+    PROC given_up = (INT sy) BOOL:   # the module was looked for in vain before #
+      BEGIN BOOL is := FALSE;
+            FOR q TO nfault WHILE NOT is DO is := (fault_kind[q] = not_found | acc_sym[fault_access[q]] = sy | FALSE) OD;
+            is
+      END;
+    PROC is_unit_file = (STRING file) BOOL:   # the file is one of the units already: given, or found for another module #
+      BEGIN BOOL is := FALSE;
+            FOR q TO ng WHILE NOT is DO is := given_names[q] = file OD;
+            FOR q TO nfound WHILE NOT is DO is := found_names[q] = file OD;
+            is
+      END;
+    PROC take_file = (STRING file) VOID:   # the file lexed like a prelude and looked through: the next unit found #
+      BEGIN STRING text = text_of_file (file);
+            LEXOPTIONS unit_options := LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE);
+            markdown OF unit_options := markdown_source (file, text);
+            LEXRESULT r = lex_more (text, unit_options, symbol_table);
+            symbol_table := symbols OF r;
+            IF nfound = found_cap THEN
+              REF [] Lexed f2 = HEAP [1 : 2 * found_cap] Lexed; REF [] STRING n2 = HEAP [1 : 2 * found_cap] STRING;
+              FOR q TO nfound DO f2[q] := found[q]; n2[q] := found_names[q] OD;
+              found := f2; found_names := n2; found_cap *:= 2
+            FI;
+            nfound +:= 1; found[nfound] := (tokens OF r, diagnostics OF r); found_names[nfound] := file;
+            scan_modules (ng + nfound, tokens OF r)
+      END;
+    IF finding THEN
+      FOR u TO ng DO scan_modules (u, tokens OF given[u]) OD;
+      INT looked := 0;
+      WHILE looked < na_mod DO
+        looked +:= 1; INT sy = acc_sym[looked];
+        IF (defining_unit (sy) = 0 | NOT given_up (sy) | FALSE) THEN
+          BOOL settled := FALSE;
+          FOR nth WHILE NOT settled DO
+            STRING file = file_of_module (symbol_table[sy], nth);
+            IF file = "" THEN note_fault (looked, not_found); settled := TRUE
+            ELIF NOT is_unit_file (file) THEN
+              INT nd_before = nd_mod, na_before = na_mod;
+              take_file (file);
+              IF defining_unit (sy) /= 0 THEN settled := TRUE
+              ELSE nfound -:= 1; nd_mod := nd_before; na_mod := na_before   # (a file of that name that holds something else) #
+              FI
+            FI
+          OD
+        FI
+      OD
+    FI;
+    # the order of the units: 0 not looked at, 1 being placed (the modules it accesses come first), 2 placed #
+    INT n = ng + nfound;
+    [1 : n] INT order, state; INT placed := 0;
+    FOR i TO n DO state[i] := 0 OD;
+    PROC place = (INT u) VOID:
+      IF state[u] = 0 THEN
+        state[u] := 1;
+        FOR q TO na_mod DO
+          IF acc_unit[q] = u THEN
+            INT d = defining_unit (acc_sym[q]);
+            IF d > ng THEN (state[d] = 1 | note_fault (q, in_cycle) | place (d)) FI
+          FI
+        OD;
+        state[u] := 2; placed +:= 1; order[placed] := u
+      FI;
+    FOR u TO ng - 1 DO place (u) OD;
+    FOR u FROM ng + 1 TO n DO place (u) OD;   # (each was found for a unit before the program or is placed with it) #
+    place (ng);
+    [] STRING names = (nfound = 0 | given_names | BEGIN [1 : n] STRING all; FOR i TO n DO all[i] := (order[i] <= ng | given_names[order[i]] | found_names[order[i] - ng]) OD; all END);
+    [] Lexed lexed = (nfound = 0 | given | BEGIN [1 : n] Lexed all; FOR i TO n DO all[i] := (order[i] <= ng | given[order[i]] | found[order[i] - ng]) OD; all END);
+    [1 : n] Unit units;
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
     COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
       bold operators and mode indications the units before it declare (modules export them with PUB): their indicants join
@@ -203,22 +334,56 @@ DEF
         OD;
       take (diagnostics OF r); take (skeleton_diagnostics OF s); take (parse_diagnostics OF p)
     OD;
+    # the faults of the accesses (modules 8): no file that defines the module, or an access that closes a cycle #
+    FOR k TO nfault DO
+      INT access = fault_access[k]; INT at := 0; FOR q TO n WHILE at = 0 DO IF order[q] = acc_unit[access] THEN at := q FI OD;
+      INT tok = token_base OF units[at] + acc_tok[access]; STRING module = symbols[acc_sym[access]];
+      BOOL cycle = fault_kind[k] = in_cycle;
+      STRING text = (cycle
+                     | "module " + module + " is accessed in a cycle: it accesses the accessing module itself, directly or through others"
+                     | "module " + module + " is accessed, but no unit defines it and no file " + base_name (module) + ".a68 that defines it was found in: " + places);
+      IF nd = UPB diags THEN
+        REF [] DIAGNOSTIC bigger = HEAP [1 : 2 * nd] DIAGNOSTIC; FOR q TO nd DO bigger[q] := diags[q] OD; diags := bigger
+      FI;
+      diags[nd +:= 1] := (severity_error, line OF tokens[tok], column OF tokens[tok], (cycle | "E-MOD-8" | "E-MOD-2"), text, tok)
+    OD;
     (units, symbols, tokens[1 : ntok], match[1 : ntok], range_of[1 : ntok], ranges[1 : nrange], inds[1 : nind], nodes[1 : nnode], diags[1 : nd])
   END;
 
   # write diagnostics in the observability form, naming the unit's file #
   COMMENT the lines of a unit's tokens moved by delta: a unit whose text begins with a header line the user did not write
     (the interactive engine's module wrapper) reports its positions as the user sees them, in every engine COMMENT
+  # the units linked as they are given: the modules they access are not looked for (a tool that reads one text) #
+  PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) Program:
+    link_units (names, texts, options, FALSE, (STRING module, INT nth) STRING: "", (STRING file) STRING: "", STRING: "");
+  # the units linked and the modules they access looked for through the finder (see link units) #
+  PUB PROC link_finding = ([] STRING names, [] STRING texts, LEXOPTIONS options,
+                           PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) Program:
+    link_units (names, texts, options, TRUE, file_of_module, text_of_file, places);
   PUB PROC shift_unit_lines = (REF Program p, INT unit, INT delta) VOID:
     IF unit >= 1 AND unit <= UPB units OF p THEN
       Unit un = (units OF p)[unit];
       FOR tk FROM token_base OF un + 1 TO token_base OF un + token_count OF un DO   # an assignation: the element of a flexible row is a transient name #
         line OF (tokens OF p)[tk] := line OF (tokens OF p)[tk] + delta
+      OD;
+      FOR q TO UPB diagnostics OF p DO   # what the link itself found in the unit carries its line and moves with it #
+        INT tk = tok OF (diagnostics OF p)[q];
+        IF tk > token_base OF un AND tk <= token_base OF un + token_count OF un THEN
+          line OF (diagnostics OF p)[q] := line OF (diagnostics OF p)[q] + delta
+        FI
       OD
     FI;
-  # link, then the lines of one unit moved (built here: ga68 crashes on a variable of mode Program in another module) #
-  PUB PROC link_shifted = ([] STRING names, [] STRING texts, LEXOPTIONS options, INT unit, INT delta) Program:
-    BEGIN Program p := link (names, texts, options); shift_unit_lines (p, unit, delta); p END;
+  COMMENT link finding, then the lines of the unit given at place unit moved (0: none); the unit stands wherever the
+    modules found before it put it (built here: ga68 crashes on a variable of mode Program in another module) COMMENT
+  PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, LEXOPTIONS options, PROC (STRING, INT) STRING file_of_module,
+                                   PROC (STRING) STRING text_of_file, PROC STRING places, INT unit, INT delta) Program:
+    BEGIN Program p := link_finding (names, texts, options, file_of_module, text_of_file, places);
+          IF unit >= LWB names AND unit <= UPB names THEN
+            INT at := 0; FOR q TO UPB units OF p WHILE at = 0 DO IF name OF (units OF p)[q] = names[unit] THEN at := q FI OD;
+            shift_unit_lines (p, at, delta)
+          FI;
+          p
+    END;
   PUB PROC format_diagnostic = (Program p, DIAGNOSTIC d) STRING:
     BEGIN INT u = unit_of_token (units OF p, tok OF d);
           (u > 0 | name OF (units OF p)[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "

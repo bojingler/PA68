@@ -1,6 +1,6 @@
 COMMENT pa68effects - dumps the eligibility analysis: every deterministic body and pure routine text
   of the last unit's packet with its captures and their rules; violations are E-CAP, E-EFF and
-  E-PURE errors.  Usage: pa68effects [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
+  E-PURE errors.  Usage: pa68effects [--prelude F]... [-I DIR]... [--count] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, EFFECTS, DRIVER
 BEGIN

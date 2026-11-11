@@ -1,6 +1,6 @@
 COMMENT pa68coerce - dumps mode analysis: for every unit of the last unit's packet its a priori mode,
   the coercions inserted and the resulting mode; operators with the declaration identified.
-  Usage: pa68coerce [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
+  Usage: pa68coerce [--prelude F]... [-I DIR]... [--count] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, DRIVER
 BEGIN

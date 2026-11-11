@@ -2,7 +2,8 @@ COMMENT the trees of the parallel library depend on the number of elements alone
   scans and sorts as the same values do at bounds from one (the midpoint of a range was (lo + hi) OVER 2 once, which
   rounds towards zero: for negative bounds the left half did not shrink and the tree never ended).  And the trees of
   one to nine elements against the tree written by hand: the cases of one to four elements are written out in the
-  library COMMENT
+  library.  The test names no library file: the module is found by its name (X22) COMMENT
+ACCESS PARALLEL
 BEGIN
   PURE PROC by_hand = ([] REAL a, INT lo, hi) REAL:
     IF lo = hi THEN a[lo] ELSE INT mid = lo + (hi - lo) OVER 2; by_hand (a, lo, mid) - by_hand (a, mid + 1, hi) FI;

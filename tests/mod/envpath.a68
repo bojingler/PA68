@@ -1,0 +1,3 @@
+COMMENT a module in a directory of PA68_LIB (the check sets it to a list of two, the first of which does not exist) COMMENT
+ACCESS DISTANT
+BEGIN print ((whole (far (1), 0), new_line)) END

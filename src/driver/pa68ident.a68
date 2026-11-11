@@ -1,5 +1,5 @@
 COMMENT pa68ident - dumps identification: every applied identifier, jump and operator of the last unit
-  with the position and kind of what it identifies.  Usage: pa68ident [--prelude F] [--prelude F]... [--count] [--gnu] [--supper] file ... COMMENT
+  with the position and kind of what it identifies.  Usage: pa68ident [--prelude F] [--prelude F]... [-I DIR]... [--count] [--gnu] [--supper] file ... COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, DRIVER
 BEGIN
