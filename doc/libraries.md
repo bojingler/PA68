@@ -34,6 +34,28 @@ found that access each other in a cycle are `E-MOD-8`. A module may still be giv
 `ACCESS` clause alone (a unit sees every publicised declaration of the units before it), the module map,
 interface files and separate compilation.
 
+## The platform record (in the standard prelude)
+
+A routine that decides by the size of its argument how to work (serially, in parallel, past the caches) needs a few
+facts about the machine it runs on, at run time: a library is compiled once and runs on more than one machine. The
+standard prelude holds them as a value, `pa68_platform`, of the mode
+
+```
+MODE Pa68Platform = STRUCT (INT cache_line,              # bytes #
+                            [1 : 3] INT cache_size,      # the data or unified cache of level 1, 2, 3 in bytes; 0: none #
+                            [1 : 3] INT cache_sharers,   # the processors that share one cache of that level; 0: none #
+                            INT processors);             # the processors on line #
+```
+
+read from the system when the prelude is elaborated (Linux: `/sys/devices/system/cpu`; about sixty microseconds of
+a program's start), with the values of the generic processor where a system reports nothing (a line of 64 bytes,
+32 KiB and 512 KiB for one processor, no third level, one processor). This is all the tune-in a program does: the
+tune file of `pa68tune` is the compiler's, and what cannot be read is measured by the kernel that needs it (the long
+copy measures in how many workers it gains from). The text that reads the record is PA/68 (`rt/prelude/platform.a68`),
+one for every engine, so the engines agree on it. It is a value: a `PURE` routine and a deterministic body may read
+it (`cache_line OF pa68_platform`). The names are the implementation's and no part of the Report's environment; no
+result of a program may depend on these values, only its time.
+
 ## `ROWS` (`rt/lib/rows.a68`): elementwise operations and scalar broadcasting
 
 | Export | Modes | Meaning |
@@ -80,5 +102,9 @@ state is a value.
 
 ## Tests
 
-`make check-lib` runs `tests/lib/*.a68` (each with the library it needs in its `.flags`) under the three
-engines against shared goldens.
+`make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
+file, the modules are found by their names. `tests/mod` holds the tests of the search itself (modules beside a
+program, in a directory of `-I` and of `PA68_LIB`, a Markdown module, a missing module, a cycle).
+`tests/run/platform.a68` checks what the platform record must say on every machine and reads it in a pure routine
+and a parallel loop; `tests/run/platform_values.a68` prints its values, on which the differentials compare the
+engines.

@@ -1,0 +1,7 @@
+COMMENT the values of the platform record on this machine: no expected output (it is the machine's), the engines are
+  compared with each other on it (make check-diff-engines and the other differentials) COMMENT
+BEGIN
+  Pa68Platform p = pa68_platform;
+  print (("line ", whole (cache_line OF p, 0), " processors ", whole (processors OF p, 0), new_line));
+  FOR l TO 3 DO print (("level ", whole (l, 0), " ", whole ((cache_size OF p)[l], 0), " shared by ", whole ((cache_sharers OF p)[l], 0), new_line)) OD
+END

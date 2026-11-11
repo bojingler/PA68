@@ -173,6 +173,8 @@ p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "transput.a68"))
 p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "formats.a68")).read().rstrip("\n"))
 # binary transput (RR 10.3.6) follows in binary.a68
 p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "binary.a68")).read().rstrip("\n"))
+# the platform record (X24) follows in platform.a68
+p(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "platform.a68")).read().rstrip("\n"))
 p("  # PA/68 library prelude additions #")
 p('  PUB PROC assert = (BOOL condition) VOID: NEST PA68 "assert";')
 p("  SKIP")

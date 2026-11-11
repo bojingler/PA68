@@ -1,0 +1,17 @@
+COMMENT the platform record of the prelude (X24): what it says holds on every machine (a line that is a power of two,
+  a first-level cache, caches that do not shrink with their level, a processor or more), and it is a value: a pure
+  routine and the body of a parallel loop read it.  The values themselves are the machine's; the engines agree on
+  them because one text reads them (tests/run/platform_values.a68, which has no expected output of its own) COMMENT
+BEGIN
+  Pa68Platform p = pa68_platform;
+  PURE PROC power_of_two = (INT n) BOOL: BEGIN INT v := n; WHILE v > 1 AND NOT ODD v DO v := v OVER 2 OD; v = 1 END;
+  [] INT size = cache_size OF p, sharers = cache_sharers OF p;
+  BOOL levels := TRUE;
+  FOR l FROM 2 TO 3 DO IF size[l] /= 0 AND size[l] < size[l - 1] THEN levels := FALSE FI OD;
+  BOOL shared := TRUE;
+  FOR l TO 3 DO IF (size[l] = 0) /= (sharers[l] = 0) OR sharers[l] > processors OF p THEN shared := FALSE FI OD;
+  print ((power_of_two (cache_line OF p) AND cache_line OF p >= 16, size[1] > 0, levels, shared, processors OF p >= 1, new_line));
+  PURE PROC lines_of = (INT bytes) INT: (bytes + cache_line OF pa68_platform - 1) OVER cache_line OF pa68_platform;
+  [] INT in_a_loop = DPAR FOR i TO 4 DO lines_of (i * cache_line OF pa68_platform) OD;
+  print ((in_a_loop, new_line))
+END

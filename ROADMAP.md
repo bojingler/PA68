@@ -70,6 +70,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | X20 | the real check in place: the native backend called the runtime after every binary64 operation to see whether the result was infinite or NaN; it tests the exponent in place now and calls only to fail. Three operations an iteration, 40 million iterations: 0.51 to 0.30 s, which is what `--check=no-real` takes | validating |
 | X22 | modules found by their names (`spec/modules.md` §6, the packaging of the library). A library reached a program only as a prelude named on the command line, and an `ACCESS` of a module that was not there was no error of its own. The linker now looks for a module that a unit accesses and no unit defines: the file `name.a68` or `name.a68.md` that defines it, in the working directory, the program's directory, the directories of `-I`/`-L` and of `PA68_LIB`, and the library beside the prelude; a module found is placed before its first accessor and after the modules it accesses. `E-MOD-2` for a module nobody defines (with the directories searched), `E-MOD-8` for a cycle. Every tool that reads a program does it, the interactive engine at every input (it counts the units it has run instead of assuming their places). The library tests name no library file any more; `tests/mod` | validating |
 | X23 | a compiler built through the C backend could emit no native code: since the style review the native emitter called two of its routines before their declarations were elaborated. GNU Algol 68 and the native backend tolerate that; the C backend and the reference engine report an undefined value, and no check ran that combination, since both fixpoints compared C text and IR dumps only. The two routines stand before their use now; the fixpoint check compares the native text too (stage 0 against each stage-1 compiler, for every driver); and `make check-self` runs a checker over every module, driver and library that finds an application elaborated before its declaration, directly or through the routines a phrase calls (`tests/tools/forward-use.py`; these two places were the only ones) | validating |
+| X24 | the platform record: the standard prelude holds what the machine reports about its memory system as a value, `pa68_platform` (the cache line, the data caches of three levels and how many processors share one, the processors on line), read from the system when the prelude is elaborated and the generic processor's values where nothing is reported. It is the basic tune-in of a program (decided 2026-11-10): no tune file, nothing measured, about sixty microseconds of a start; the text that reads it is PA/68, so the engines agree on it, and being a value it is readable in `PURE` routines and deterministic bodies. For the library's kernels, which decide by size how to work | validating |
 
 ## Next
 
@@ -85,6 +86,11 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 - A diagnostic of the compiler for an application that is elaborated before its declaration (now a
   checker beside the compiler, X23; the engines differ on such a program: the reference engine and
   the C backend fail, the native backend runs it), and the reference engine's failure class for it.
+- What a program's start costs. Measured 2026-11-11 on a program that prints one line: 2.2 ms
+  (a trivial process 0.2 ms), 1.2 ms of it in the program and 1.0 ms in the system for 1230 page
+  faults; the executable is 13 MB, since the whole standard prelude is compiled into every program
+  and elaborated at its start. Leaving out what a program does not use, and a start that touches
+  less, are the levers; the test suites start tens of thousands of programs.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the

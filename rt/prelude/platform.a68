@@ -1,0 +1,63 @@
+  COMMENT ---- the platform record (X24): what the machine a program runs on reports about its memory system ----
+    For the routines that decide by size how to work (the kernels of the library): the size of a cache line, the
+    data caches and how many processors share one, the processors on line.  It is the basic tune-in of a program:
+    read from the system when the prelude is elaborated (about sixty microseconds), no file of the compiler's and
+    nothing measured.  This text is PA/68, one for every engine, so the engines agree on the values.  The names are
+    the implementation's (pa68), not names of the Report's environment (Foundation 9.4).  No result of a program
+    may depend on these values, only its time.
+    Linux reports the caches of a processor in /sys/devices/system/cpu/cpu0/cache/indexK (level, type, size,
+    coherency_line_size, shared_cpu_list) and the processors in /sys/devices/system/cpu/online.  Where a system
+    reports nothing the values of the generic processor stand (TARGETS: a line of 64 bytes, 32 KiB of first and
+    512 KiB of second level cache for one processor each, no third level, one processor). COMMENT
+  PUB MODE Pa68Platform = STRUCT (INT cache_line,              # bytes #
+                                  [1 : 3] INT cache_size,      # the data or unified cache of level 1, 2, 3 in bytes; 0: none #
+                                  [1 : 3] INT cache_sharers,   # the processors that share one cache of that level; 0: none #
+                                  INT processors);             # the processors on line #
+  # the first line of a file without its end; empty when the file cannot be read #
+  PROC pa68_first_line = (STRING path) STRING:
+    BEGIN INT fd = pa68_fopen (path, 2r10);
+          IF fd < 0 THEN ""
+          ELSE STRING s = pa68_fgets (fd, 0); VOID (pa68_fclose (fd));
+               (UPB s < 1 | "" |: s[UPB s] = REPR 10 | s[1 : UPB s - 1] | s)
+          FI
+    END;
+  # the number a text begins with, in units of 1024 or 1048576 when a K or an M follows; 0 when it begins with none #
+  PROC pa68_number_of = (STRING s) INT:
+    BEGIN INT v := 0, q := 1;
+          WHILE (q <= UPB s | s[q] >= "0" AND s[q] <= "9" | FALSE) DO v := v * 10 + ABS s[q] - ABS "0"; q +:= 1 OD;
+          (q > UPB s | v |: s[q] = "K" | v * 1024 |: s[q] = "M" | v * 1048576 | v)
+    END;
+  # how many numbers a list of numbers and ranges names: 0-7,64-71 names sixteen #
+  PROC pa68_list_count = (STRING s) INT:
+    BEGIN INT n := 0, from := 0, v := 0; BOOL range := FALSE, any := FALSE;
+          FOR q TO UPB s + 1 DO
+            CHAR c = (q <= UPB s | s[q] | ",");
+            IF c >= "0" AND c <= "9" THEN v := v * 10 + ABS c - ABS "0"; any := TRUE
+            ELIF c = "-" THEN from := v; v := 0; range := TRUE
+            ELSE (any | n +:= (range | v - from + 1 | 1)); v := 0; range := any := FALSE
+            FI
+          OD;
+          n
+    END;
+  PROC pa68_read_platform = Pa68Platform:
+    BEGIN [1 : 3] INT size, sharers; INT line := 0; BOOL more := TRUE, found := FALSE;
+          FOR l TO 3 DO size[l] := sharers[l] := 0 OD;
+          STRING cpus = "/sys/devices/system/cpu/";
+          FOR k FROM 0 TO 9 WHILE more DO   # (the caches of a processor are numbered from 0 without a gap) #
+            STRING dir = cpus + "cpu0/cache/index" + REPR (ABS "0" + k) + "/";
+            INT level = pa68_number_of (pa68_first_line (dir + "level"));
+            IF level = 0 THEN more := FALSE
+            ELIF level <= 3 THEN
+              IF pa68_first_line (dir + "type") /= "Instruction" THEN
+                size[level] := pa68_number_of (pa68_first_line (dir + "size"));
+                sharers[level] := pa68_list_count (pa68_first_line (dir + "shared_cpu_list"));
+                (line = 0 | line := pa68_number_of (pa68_first_line (dir + "coherency_line_size")));
+                found := TRUE
+              FI
+            FI
+          OD;
+          IF NOT found THEN size[1] := 32768; size[2] := 524288; sharers[1] := sharers[2] := 1 FI;
+          INT on_line = pa68_list_count (pa68_first_line (cpus + "online"));
+          ((line = 0 | 64 | line), size, sharers, (on_line = 0 | 1 | on_line))
+    END;
+  PUB Pa68Platform pa68_platform = pa68_read_platform;
