@@ -2,17 +2,19 @@
 """Runs a program under a compiled engine with several workers and PA68_POOL_VERBOSE=1 and checks the pool's report
 (rt/c/pa68par.c): tasks were queued, and the paths named by --need were taken (by default: tasks run by the worker that
 queued them, by idle workers and by workers blocked above them, and a sleep at a join or an await; "left": a group whose
-creator ended before its join; "settled": no other worker still runs a task at the program's end, which is not
-repeated when it fails); the status and output must be as usual (FILE.out). What the threads do is the system's
+creator ended before its join; "whole" and "cut": a DPAR FOR run to its end by its creator, and one cut into chunks;
+"settled": no other worker still runs a task at the program's end, which is not repeated when it fails); the status
+and output must be as usual (FILE.out). What the threads do is the system's
 to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
 Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] FILE..."""
 import argparse, os, re, subprocess, sys
 
 REPORT = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued; run by their own worker (\d+), by an idle one (\d+), "
                     r"by one blocked above them (\d+); sleeps: idle (\d+), at a join or an await (\d+); groups left before their join (\d+); "
-                    r"workers at work at the end (\d+)")
+                    r"workers at work at the end (\d+); loops (\d+), cut into chunks (\d+)")
 PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "below": "run by a worker blocked above them",
-         "sleep": "sleeps at a join or an await", "left": "groups left before their join"}
+         "sleep": "sleeps at a join or an await", "left": "groups left before their join",
+         "whole": "loops run to their end by the worker that created them", "cut": "loops cut into chunks"}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():
@@ -36,10 +38,10 @@ def main():
             m = REPORT.search(proc.stderr)
             if not m: problems.append("no pool report on stderr")
             else:
-                workers, queued, own, idle, below, sleeps_idle, sleeps_blocked, left, at_work = (int(x) for x in m.groups())
+                workers, queued, own, idle, below, sleeps_idle, sleeps_blocked, left, at_work, loops, cut = (int(x) for x in m.groups())
                 line = m.group(0)
                 if workers != a.workers: problems.append(f"{workers} workers, not {a.workers}")
-                seen = {"own": own, "idle": idle, "below": below, "sleep": sleeps_blocked, "left": left}
+                seen = {"own": own, "idle": idle, "below": below, "sleep": sleeps_blocked, "left": left, "whole": loops - cut, "cut": cut}
                 if queued == 0: missed.append("tasks queued")
                 needs = a.need.split(",")
                 if "settled" in needs and at_work > 0: problems.append(f"{at_work} workers still at work at the end")

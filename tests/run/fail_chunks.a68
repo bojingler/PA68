@@ -1,0 +1,12 @@
+COMMENT failure selection across the chunks of a DPAR FOR (spec 5.11.2, X17): every iteration takes long enough for the
+  loop to be cut into chunks after its first iterations; iteration 9 fails late and the iterations from 40 on fail
+  early, in other chunks and on other workers; the outcome is iteration 9's whatever the number of workers.  A second
+  loop is too short to be cut and fails in the worker that created it. COMMENT
+BEGIN
+  PURE PROC slow = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 7 OD; s END;
+  [] INT a = (1, 2, 3, 4, 5, 6, 7, 8);
+  [] INT short = DPAR FOR i TO 6 DO a[i] + i OD;
+  print ((short[6], new_line));
+  [] INT r = DPAR FOR i TO 400 DO (i = 9 | slow (3000000) + a[i] |: i >= 40 | slow (2000) + a[i] | slow (20000) + i) OD;
+  print ((r[1], new_line))
+END

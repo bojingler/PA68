@@ -77,7 +77,7 @@ typedef struct {
   pa_task **buf; int64_t cap, top, bottom;   /* the queued tasks are buf[top .. bottom - 1], the oldest first */
   _Atomic int64_t count;                     /* bottom - top, for a look without the lock */
   _Atomic(pa_task *) newest;                 /* buf[bottom - 1], NULL when empty: likewise */
-  int64_t queued, own, taken, below, sleeps_idle, sleeps_blocked;   /* what its worker did, for the report (PA68_POOL_VERBOSE): tasks queued; run from
+  int64_t queued, own, taken, below, sleeps_idle, sleeps_blocked, loops, loops_cut;   /* what its worker did, for the report (PA68_POOL_VERBOSE): tasks queued; run from
                                                 its own queue, from another's when idle, from another's at a join or an await; its sleeps */
   _Atomic int64_t running;                   /* the tasks its worker is running, one inside the other (for the report: who is still at work at the end) */
 } __attribute__((aligned(128))) pa_queue;
@@ -85,6 +85,8 @@ static pa_queue *queues = NULL;    /* per worker: the children of groups it has 
 static pa_queue *fqueues = NULL;   /* per worker: the futures it has queued.  Apart from the children: only an idle worker or its awaiter runs a future,
                                       and the entry of a future run by its awaiter may stay behind; among the children it would hide them */
 static int64_t search_ns = 50000;   /* how long a worker with nothing to run looks for a task before it sleeps (PA68_SEARCH_NS): a sleep and a wake-up cost about that */
+static int64_t chunk_ns = 20000;    /* the time a chunk of a DPAR FOR should take at least (PA68_CHUNK_NS) */
+static int64_t measure_ns = 5000;   /* for how long the first iterations of a DPAR FOR are measured before the rest is cut (PA68_MEASURE_NS) */
 static int pool_verbose = 0;
 static _Atomic int64_t groups_left = 0;   /* groups whose creator ended before the join (abandon_open), for the report */
 /* stop-the-world collection (R0.3) */
@@ -137,6 +139,8 @@ void pa_x_pool_init(void) {
   for (int w = 0; w < nworkers; w++) { pthread_cond_init(&wake_cv[w], NULL); pthread_mutex_init(&queues[w].mu, NULL); pthread_mutex_init(&fqueues[w].mu, NULL); }
   mem_init();
   int64_t v = env_int("PA68_SEARCH_NS", -1); if (v >= 0) search_ns = v;
+  v = env_int("PA68_CHUNK_NS", -1); if (v >= 0) chunk_ns = v;
+  v = env_int("PA68_MEASURE_NS", -1); if (v >= 0) measure_ns = v;
 
   pool_verbose = env_int("PA68_POOL_VERBOSE", 0) != 0;
   memset(&main_task, 0, sizeof main_task); main_task.state = PA_FUT_RUNNING; main_task.worker = 0; main_task.path = "main";
@@ -310,13 +314,26 @@ static void complete(pa_task *t, int failed) {   /* failed: 0 it ended, 1 it fai
   else if (atomic_load(sleeper_of(t->parent)) > 0) { lock(); wake_sleeper(t->parent); unlock(); }   /* (the group's creator joins it; its record lives as long as a child's does) */
   release_group(g);
 }
-static void run_chunk(pa_task *t) {   /* the iterations of a DPAR FOR chunk, in index order */
+static int64_t mem_now(void);
+/* the iterations of a DPAR FOR chunk, in index order.  The first chunk of a loop (kind 3) is run by the creating worker
+   and measures what an iteration costs: it ends, with t->last the last iteration it ran, once measure_ns have passed
+   and the rest of the loop is estimated at four chunks of chunk_ns or more; a loop that never gets there is run here
+   to its end.  The clock is looked at after as many iterations as took a quarter of measure_ns so far, so iterations
+   that suddenly cost more are noticed after few of them */
+static void run_chunk(pa_task *t) {
   int64_t control = t->control;
   set_child_path(t->group, t->node); pa_task_index_base = pa_task_path_len;   /* the index is written when the path is read (pa_task_path_sync) */
+  int64_t look = t->kind == 3 ? t->index : 0, start = look ? mem_now() : 0;
   for (int64_t k = t->index; k <= t->last; k++) {
     t->at = k; pa_task_index = k; t->control = control; t->value = t->results + (k - 1) * t->es;
     t->run(t); control += t->by;
     cancellation_point();   /* (an iteration that never polls would let a cancelled chunk run to its last) */
+    if (k == look && k < t->last) {
+      int64_t ns = mem_now() - start, done = k - t->index + 1, rest = t->last - k;
+      if (ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done) { t->last = k; break; }
+      int64_t batch = ns > 0 ? done * (measure_ns / 4) / ns : 2 * done;
+      look = k + (batch < 1 ? 1 : batch > 4096 ? 4096 : batch);
+    }
   }
 }
 /* runs t on this worker: the worker's context saved around it, a failure unwinds here and is recorded */
@@ -335,7 +352,7 @@ static void run_task(pa_task *t) {
   int failed = 0;
   switch (setjmp(pa_task_jb)) {
   case 0:
-    if (t->kind == 2) run_chunk(t);
+    if (t->kind >= 2) run_chunk(t);
     else { t->at = t->index; if (t->kind == 1) { set_child_path(t->group, t->node); set_index(pa_task_path_len, t->index); } else set_path(t->path); t->run(t); }
     break;
   case 1: failed = 1; break;   /* a failure outcome, recorded by raise_failure */
@@ -868,13 +885,14 @@ static void *worker_main(void *arg) {
    many other workers are still running a task (a future nobody awaits, or cancelled work that has not stopped) */
 __attribute__((destructor)) static void pool_report(void) {
   if (!pool_verbose || !queues) return;
-  int64_t queued = 0, own = 0, taken = 0, below = 0, si = 0, sb = 0, at_work = 0;
+  int64_t queued = 0, own = 0, taken = 0, below = 0, si = 0, sb = 0, at_work = 0, loops = 0, cut = 0;
   for (int w = 0; w < nworkers; w++) {
     const pa_queue *q = &queues[w];
     queued += q->queued + fqueues[w].queued; own += q->own; taken += q->taken; below += q->below; si += q->sleeps_idle; sb += q->sleeps_blocked;
+    loops += q->loops; cut += q->loops_cut;
     if (w != pa_worker && atomic_load(&queues[w].running) > 0) at_work++;
   }
-  char line[480]; line[0] = 0;
+  char line[560]; line[0] = 0;
   pa_append_cstr(line, sizeof line, "pa68: pool: "); pa_append_int(line, sizeof line, nworkers); pa_append_cstr(line, sizeof line, " workers, ");
   pa_append_int(line, sizeof line, queued); pa_append_cstr(line, sizeof line, " tasks queued; run by their own worker ");
   pa_append_int(line, sizeof line, own); pa_append_cstr(line, sizeof line, ", by an idle one "); pa_append_int(line, sizeof line, taken);
@@ -882,7 +900,8 @@ __attribute__((destructor)) static void pool_report(void) {
   pa_append_cstr(line, sizeof line, "; sleeps: idle "); pa_append_int(line, sizeof line, si);
   pa_append_cstr(line, sizeof line, ", at a join or an await "); pa_append_int(line, sizeof line, sb);
   pa_append_cstr(line, sizeof line, "; groups left before their join "); pa_append_int(line, sizeof line, atomic_load(&groups_left));
-  pa_append_cstr(line, sizeof line, "; workers at work at the end "); pa_append_int(line, sizeof line, at_work); pa_append_cstr(line, sizeof line, "\n");
+  pa_append_cstr(line, sizeof line, "; workers at work at the end "); pa_append_int(line, sizeof line, at_work);
+  pa_append_cstr(line, sizeof line, "; loops "); pa_append_int(line, sizeof line, loops); pa_append_cstr(line, sizeof line, ", cut into chunks "); pa_append_int(line, sizeof line, cut); pa_append_cstr(line, sizeof line, "\n");
   pa68_sys_write(2, (const uint8_t *)line, strlen(line));
 }
 
@@ -976,24 +995,48 @@ static void abandon_open(void) {
     free_failure(join(g));
   }
 }
+static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int64_t tasknum, int64_t lo, int64_t hi) {
+  pa_task *t = new_task(kind, a->run, a->env, a->args, 0, a->node);
+  t->group = g; t->index = lo; t->last = hi; t->at = lo; t->control = a->from + (lo - 1) * a->by; t->by = a->by; t->es = a->es; t->results = a->results;
+  t->tasknum = tasknum; t->env_seed = g->env_seed; __atomic_store_n(&g->tasks[tasknum], t, __ATOMIC_RELEASE);
+  return t;
+}
+/* DPAR FOR.  With one worker the iterations are one chunk.  With more, nothing is known of what an iteration costs, so
+   it is measured: the creating worker runs the first iterations itself (run_chunk) until it knows, and the rest is cut
+   into chunks that take chunk_ns or more each, at most four a worker.  A loop too short to gain from other workers has
+   been run to its end by then and queues no task (four chunks a worker, whatever an iteration costs, made a task of
+   every iteration of a short loop on many workers: 20 000 loops of 256 iterations of 50 ns took 0.27 s with one
+   worker, 2 s with 16 and 18 s with 128) */
 void pa_x_dpar_for(const pa_dpar_for_args *a) {
   if (a->count <= 0) return;
-  int64_t chunk = nworkers == 1 ? a->count : a->count / (4 * (int64_t)nworkers);   /* four chunks per worker: balance against the per-task cost */
-  if (chunk < 1) chunk = 1;
-  int64_t ntasks = (a->count + chunk - 1) / chunk;
-  pa_group *g = new_group("DPAR FOR", a->node, a->count, ntasks);
-  for (int64_t c = 0; c < ntasks; c++) g->task_first[c] = c * chunk + 1;   /* all of them before the first chunk can run and fail */
-  if (!g->inline_mode) ensure_threads();
-  pa_task *last = NULL;
-  for (int64_t c = ntasks - 1; c >= 0; c--) {   /* from the last to the first: the first is the newest in the queue (queue_push) */
-    int64_t lo = c * chunk + 1, hi = lo + chunk - 1; if (hi > a->count) hi = a->count;
-    pa_task *t = new_task(2, a->run, a->env, a->args, 0, a->node);
-    t->group = g; t->index = lo; t->last = hi; t->at = lo; t->control = a->from + (lo - 1) * a->by; t->by = a->by; t->es = a->es; t->results = a->results;
-    t->tasknum = c; t->env_seed = g->env_seed; __atomic_store_n(&g->tasks[c], t, __ATOMIC_RELEASE);
-    if (g->inline_mode) { if (g->failed == 0) run_task(t); else skip_task(t); }
-    else { queue_push(t); last = t; }
+  pa_group *g = new_group("DPAR FOR", a->node, a->count, 1);
+  g->task_first[0] = 1;
+  pa_task *first = chunk_task(g, a, nworkers == 1 ? 2 : 3, 0, 1, a->count);
+  int64_t begun = nworkers == 1 ? 0 : mem_now();
+  run_task(first);
+  int64_t done = first->last, rest = a->count - done;   /* (a first chunk that failed or was cancelled leaves no rest) */
+  queues[pa_worker].loops++;
+  if (rest > 0 && atomic_load(&g->failed) == 0 && !cancelled(pa_cur_task)) {
+    int64_t ns = mem_now() - begun, chunk = rest / (4 * (int64_t)nworkers);
+    int64_t least = ns > 0 ? (int64_t)((double)chunk_ns * (double)done / (double)ns) + 1 : rest;   /* the iterations that take chunk_ns */
+    if (chunk < least) chunk = least;
+    if (chunk > rest) chunk = rest;
+    int64_t m = (rest + chunk - 1) / chunk;
+    /* the group grows by the chunks: so far it had the one task, which has ended, and nothing else holds it */
+    g->task_done = (_Atomic uint8_t *)realloc(g->task_done, (size_t)(1 + m)); memset(g->task_done + 1, 0, (size_t)m);
+    g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m) * sizeof(int64_t));
+    g->tasks = (pa_task **)realloc(g->tasks, (size_t)(1 + m) * sizeof *g->tasks); memset(g->tasks + 1, 0, (size_t)m * sizeof *g->tasks);
+    for (int64_t c = 1; c <= m; c++) g->task_first[c] = done + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
+    g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
+    queues[pa_worker].loops_cut++;
+    ensure_threads();
+    pa_task *last = NULL;
+    for (int64_t c = m; c >= 1; c--) {   /* from the last to the first: the first is the newest in the queue (queue_push) */
+      int64_t lo = done + (c - 1) * chunk + 1, hi = lo + chunk - 1; if (hi > a->count) hi = a->count;
+      last = chunk_task(g, a, 2, c, lo, hi); queue_push(last);
+    }
+    wake_for(last);
   }
-  if (last) wake_for(last);
   joined(join(g));
 }
 

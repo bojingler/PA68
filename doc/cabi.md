@@ -198,9 +198,18 @@ arguments and calls it:
   others may await it. A poll raised for a cancellation alone
   collects nothing (`pa68_gc_due` says whether a collection is due).
 - `DPAR FOR`: `pa_x_dpar_for(&args)` with `pa_dpar_for_args` (thunk, frame, record, from, by, count, the
-  row's element storage, element size, node); the runtime cuts the iterations into chunks (one per DPAR
-  FOR with one worker, four per worker otherwise), each chunk a task whose thunk gets the control value in
-  `t->control` and stores element *k* at `t->value`.
+  row's element storage, element size, node); the runtime cuts the iterations into chunks, each chunk a
+  task whose thunk gets the control value in `t->control` and stores element *k* at `t->value`. With one
+  worker the loop is one chunk. With more, nothing is known of what an iteration costs, so it is measured:
+  the worker that creates the loop runs its first iterations itself, for 5 microseconds
+  (`PA68_MEASURE_NS`) and until the rest of the loop is estimated at four chunks or more, and cuts the rest
+  into chunks that take 20 microseconds or more each (`PA68_CHUNK_NS`), at most four a worker. A loop too
+  short to gain from other workers has been run to its end by then and queues no task; the clock is looked
+  at after as many iterations as took a quarter of the measuring time so far, so that iterations which
+  suddenly cost more are noticed after few of them. Before, a loop was four chunks a worker whatever an
+  iteration cost, which made a task of every iteration of a short loop on many workers (20 000 loops of
+  256 iterations of 50 ns: 0.27 s with one worker, 2 s with 16, 18 s with 128; now 0.28 s at every
+  count). The report of `PA68_POOL_VERBOSE=1` counts the loops and those cut into chunks.
 - `ASYNC`: `pa_new_fut` / `pa_n_new_fut` (`pa_x_async`) creates a pending task whose thunk allocates
   the value cell; with more than one worker the future is also queued, so an idle worker may run it
   before it is awaited. `AWAIT` (`pa_await_run` / `pa_x_await_run`, `pa_x_await`) returns the value of
