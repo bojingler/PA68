@@ -1,0 +1,39 @@
+COMMENT Voiding (RR 6.7.1): an identifier, a call or another MORF in a void position is deprocedured until
+  its mode is NONPROC, and a name that refers to a routine without parameters is not NONPROC: a routine
+  variable as a statement is called. An assignation and the other COMORFs are voided as they stand. The
+  coercer called a routine only when the identifier was ascribed the routine itself, not a name. COMMENT
+BEGIN
+  INT calls := 0;
+  PROC show = (STRING what) VOID: print ((what, " ", whole (calls, 0), new_line));
+
+  PROC VOID step := VOID: calls +:= 1;
+  step; step; (step); IF calls > 0 THEN step FI;
+  show ("variable");
+
+  PROC INT counted := INT: (calls +:= 10; calls);
+  counted;
+  show ("yielding");
+
+  REF PROC VOID alias = step;
+  alias;
+  show ("alias");
+
+  PROC VOID plain = VOID: calls +:= 100;
+  plain;
+  show ("identity");
+
+  step := VOID: calls +:= 1000;
+  show ("assignation");
+
+  PROC PROC VOID twice = PROC VOID: step;
+  twice;
+  show ("twice");
+
+  [2] PROC VOID row; row[1] := VOID: calls +:= 10000; row[2] := step;
+  row[1]; row[2];
+  show ("row");
+
+  STRUCT (PROC VOID action, INT other) record := (VOID: calls +:= 100000, 0);
+  action OF record;
+  show ("field")
+END

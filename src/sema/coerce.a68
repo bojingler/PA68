@@ -305,13 +305,22 @@ DEF
       IF depth > 40 OR a < 1 OR m < 1 THEN 0
       ELIF same (a, m) THEN m
       ELSE INT ka = kind (a); INT result := 0; INT mark = sn;
-           # voiding (RR 6.7.1): a MORF (identifier, selection, slice, call, formula, routine text) that is a
-             parameterless routine is deprocedured first; a COMORF (assignation, identity relation,
-             generator, cast, denotation, format) is voided as it stands #
+           # voiding (RR 6.7.1): a MORF (identifier, selection, slice, call, formula, routine text) is deprocedured
+             until its mode is NONPROC (6.7.1.A, a): a parameterless routine is called, and so is one that a name
+             refers to, the name being dereferenced first (a `PROC VOID` variable as a statement; 6.7.1.A counts
+             only a REF to NONPROC as NONPROC). A COMORF (assignation, identity relation, generator, cast,
+             denotation, format) is voided as it stands (6.7.1.b) #
            IF s >= strong AND kind (m) = mk_void THEN
              IF NOT voiding_comorf THEN
                INT x := a; BOOL more := TRUE;
-               WHILE more DO IF kind (x) = mk_proc THEN IF proc_params (x) = 0 THEN put (cs_deproc); x := proc_result (x) ELSE more := FALSE FI ELSE more := FALSE FI OD
+               WHILE more DO
+                 INT under := x; INT refs := 0;
+                 WHILE kind (under) = mk_ref DO under := referent (under); refs +:= 1 OD;
+                 IF (kind (under) = mk_proc | proc_params (under) = 0 | FALSE) THEN
+                   TO refs DO put (cs_deref) OD; put (cs_deproc); x := proc_result (under)
+                 ELSE more := FALSE
+                 FI
+               OD
              FI;
              put (cs_void); result := m
            FI;
