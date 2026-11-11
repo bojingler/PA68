@@ -6,7 +6,6 @@ set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 PATH=/usr/local/bin:/usr/bin:/bin:$HOME/.cargo/bin:$PATH; export PATH
 cd "$repo" || exit 2
-ulimit -s unlimited
 make nightly > "${TMPDIR:-/tmp}/pa68-nightly.log" 2>&1
 status=$?
 out="$repo/../build/nightly"

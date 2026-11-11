@@ -8,7 +8,9 @@
 #   make O=/dir       choose another build directory
 #
 .RECIPEPREFIX := >
-SHELL := /bin/bash
+# every recipe runs under a stack limit, which whatever it starts inherits (tools/limits.sh): a program that
+# recurses without an end fails there and does not take the machine's memory
+SHELL := $(CURDIR)/tools/limits.sh
 
 GA68      ?= ga68
 GA68FLAGS ?= -fstropping=upper -std=gnu68 -O1 -g -fcheck=all -ffp-contract=off   # no fused multiply-add: the stage-0 engines' reals agree with PA/68's (L1)
@@ -31,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime version check-version check check-generated check-dispatch check-repl check-jit check-jit-corpus check-math check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime version check-version check check-generated check-dispatch check-limits check-repl check-jit check-jit-corpus check-math check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -138,7 +140,7 @@ $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cd rt/sys && $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
 > cp $(RT)/sys/release/libpa68sys.a $@
 $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
-> ulimit -s unlimited; $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need the raised limit)
+> $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need more than the system's default, which the recipe shell gives)
 $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h
 > $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
@@ -245,7 +247,7 @@ check-diff-native: runtime
 # under --opt on the three engines with the goldens of the unoptimised runs
 check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68 --opt" tests/opt
-> ulimit -s unlimited; $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
+> $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/opt/*.a68 --jobs 32 --timeout 300
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
@@ -297,7 +299,7 @@ $(S1):
 $(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1)
 > $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
-> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
+> python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
 # the C path (the second compiled engine of the differential, needs a C compiler): the same programs through pa68cc,
 # and the fixpoint over the C texts and IR dumps against stage 0
 S1C         := $(O)/stage1-c
@@ -307,8 +309,8 @@ $(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68cc $(RT)/libpa68
 > $(S0)/pa68cc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
 stage1-c: $(addprefix $(S1C)/,$(STAGE1_PROGRAMS))
 check-fixpoint-c: $(S1C)/pa68c $(S1C)/pa68ir
-> ulimit -s unlimited; python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
-# (the stage-0 tools need a stack that grows with their input: ulimit as in pa68cc)
+> python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
+# (the stage-0 tools need a stack that grows with their input: the recipe shell gives it, tools/limits.sh)
 
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
 $(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)
@@ -341,12 +343,12 @@ check-version: stage0 runtime
 > for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune; do \
 >   got=$$($(S0)/$$t --version); [ "$$got" = "$$t (PA/68) $(VERSION), Foundation Specification $(SPECIFICATION)" ] || { echo "VERSION FAIL: $$t says: $$got"; exit 1; }; done
 > echo "version: $(VERSION), every tool says so"
-check: check-style check-version check-prelude check-generated check-dispatch check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
+check: check-style check-version check-prelude check-generated check-dispatch check-limits check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
-                  tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68)
+                  tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
 restyle: $(S0)/pa68restyle
@@ -383,10 +385,10 @@ check-c: runtime
 
 # self-application: the compiler's own sources through its front end, the interpreted parser
 check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
-> ulimit -s unlimited; python3 tests/tools/self-check.py --build $(S0) --modules $(ALL_MODULES)
+> python3 tests/tools/self-check.py --build $(S0) --modules $(ALL_MODULES)
 # the interpreted compiler and engine against the compiled tools (minutes)
 check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
-> ulimit -s unlimited; python3 tests/tools/self-check.py --build $(S0) --run --modules $(ALL_MODULES)
+> python3 tests/tools/self-check.py --build $(S0) --run --modules $(ALL_MODULES)
 
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
@@ -394,9 +396,16 @@ check-run: $(S0)/pa68run
 
 # the interactive engine (X6, plan/x6_design.md): transcripts of sessions
 # (the stage-0 engine's stack grows with the session it compiles: the limit is raised as the wrappers do)
+# the limits themselves (tools/limits.sh): a recursion without an end under a small stack, and an allocation without
+# an end under a small data limit (one worker: the limit counts the address space the workers reserve), end by
+# themselves on every engine; it comes before every check that compiles the run tests
+check-limits: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
+> python3 tests/tools/limits-check.py --engine e1="$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine e2="$(S0)/pa68crun --prelude rt/prelude/standard.a68" \
+>   --engine e3="$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" \
+>   --engine e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68" tests/limits/recursion.a68 tests/limits/allocation.a68
 check-repl: $(S0)/pa68i runtime
-> ulimit -s unlimited; python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
-> ulimit -s unlimited; python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
@@ -408,14 +417,14 @@ MATH_PRELUDES := --check=no-real --prelude rt/prelude/standard.a68 --prelude rt/
 $(RT)/oracle: tests/math/oracle.c | $(RT)
 > $(CC) $(MPFR_CFLAGS) $< $(MPFR_LIBS) -lm -o $@
 check-math: $(RT)/oracle runtime
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 300 --seed 1
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 200 --format 32 --seed 2
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 60 --slow --seed 3
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68run --preludes "$(MATH_PRELUDES)" --count 40 --seed 4
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 150 --format 80 --seed 5
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "$(MATH_PRELUDES)" --count 40 --format 80 --seed 6
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 60 --prelude --seed 7
-> ulimit -s unlimited; python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 40 --prelude --seed 8
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 300 --seed 1
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 200 --format 32 --seed 2
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 60 --slow --seed 3
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68run --preludes "$(MATH_PRELUDES)" --count 40 --seed 4
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 150 --format 80 --seed 5
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "$(MATH_PRELUDES)" --count 40 --format 80 --seed 6
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 60 --prelude --seed 7
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 40 --prelude --seed 8
 check-jit-corpus: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 16 --timeout 900
@@ -425,7 +434,7 @@ A68G ?= $(firstword $(wildcard $(PREREQ)/a68g/bin/a68g) $(shell which a68g 2>/de
 FUZZ_P = --prelude rt/prelude/standard.a68 $(if $(filter ga68,$(PROFILE)),--prelude rt/prelude/ga68compat.a68,)
 FUZZ_A68G = $(if $(A68G),--a68g $(A68G),)
 check-fuzz: runtime $(S0)/pa68run
-> ulimit -s unlimited; python3 tests/tools/fuzz-check.py --seed 1 --count 40 --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" \
+> python3 tests/tools/fuzz-check.py --seed 1 --count 40 --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" \
 >   --engine e3="$(S0)/pa68nrun $(FUZZ_P)" --engine e3opt="$(S0)/pa68nrun --opt $(FUZZ_P)" $(FUZZ_A68G) --out $(O)/fuzz --reduce --jobs 16
 SEED ?= 7
 COUNT ?= 200
@@ -433,7 +442,7 @@ PROFILE ?= report
 SIZE ?= 12
 FUZZ_OUT ?= $(O)/fuzz
 fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
-> ulimit -s unlimited; python3 tests/tools/fuzz-check.py --seed $(SEED) --count $(COUNT) --profile $(PROFILE) --size $(SIZE) \
+> python3 tests/tools/fuzz-check.py --seed $(SEED) --count $(COUNT) --profile $(PROFILE) --size $(SIZE) \
 >   --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" --engine e3="$(S0)/pa68nrun $(FUZZ_P)" \
 >   --engine e2opt="$(S0)/pa68crun --opt $(FUZZ_P)" --engine e3opt="$(S0)/pa68nrun --opt $(FUZZ_P)" --engine e4="$(S0)/pa68jrun $(FUZZ_P)" \
 >   --engine e3w4="env PA68_WORKERS=4 $(S0)/pa68nrun $(FUZZ_P)" --engine e3w128="env PA68_WORKERS=128 $(S0)/pa68nrun --opt $(FUZZ_P)" \
@@ -443,7 +452,7 @@ fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 # MPFR, both fixpoints, the stage-1 determinism suite and the generated programs of the three profiles with the date's seed
 NIGHTLY_FLAGS ?=
 nightly:
-> ulimit -s unlimited; python3 tests/tools/matrix.py --out $(O)/nightly --build $(O) $(NIGHTLY_FLAGS)
+> python3 tests/tools/matrix.py --out $(O)/nightly --build $(O) $(NIGHTLY_FLAGS)
 # the dispatch tables of the three engines (X10): every opcode has a handler, every table entry names a known opcode or hole
 check-dispatch:
 > python3 tests/tools/dispatch-check.py

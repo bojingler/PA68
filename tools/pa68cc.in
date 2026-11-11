@@ -6,7 +6,10 @@
 set -e
 # the stage-0 compiler is built by ga68, whose LOC rows inside loops live until the routine returns: the
 # compiler needs a stack that grows with the size of its input (the whole compiler as preludes)
-ulimit -s unlimited 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
+# the stage-0 compiler's stack grows with its input, so the default of 8 MiB is too little; no limit at all let a
+# recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
+# itself needs 0.36 GiB), and what the system does not allow stays as it is
+ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
 out=a.out; args=()
 while [ $# -gt 0 ]; do
   case "$1" in

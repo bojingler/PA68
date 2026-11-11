@@ -8,6 +8,8 @@ pass with extra options (a check set, say) for every program.
 Usage: diff-check.py --engines BIN BIN... --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE...]
        [--own FILE...] [--variant=--opt ...]... [--jobs N] [--timeout S] [--no-corpus]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile
+import threading
+threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
 def tool_crashed(err):
     """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""

@@ -1,0 +1,9 @@
+COMMENT an allocation without an end, every block kept, for `make check-limits`: with the data limited
+  (tools/limits.sh gives every recipe a limit; the check gives this program a small one) it ends by itself with a
+  failure, on every engine COMMENT
+BEGIN
+  MODE Link = STRUCT (INT value, REF Link next);
+  REF Link list := NIL;
+  INT n := 0;
+  DO list := HEAP Link := (n +:= 1, list) OD
+END

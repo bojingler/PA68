@@ -13,6 +13,8 @@ Usage: fuzz-check.py --seed N --count N [--profile report|ga68|pa68] [--size N] 
        [--ga68] [--out DIR] [--reduce] [--timeout S] [--jobs N] [--only K]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
+import threading
+threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import a68gen
 

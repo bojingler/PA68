@@ -9,6 +9,8 @@ the own test programs (minutes; the jobs run in parallel).
 Usage: self-check.py --build STAGE0_DIR [--run] [--jobs N]"""
 import argparse, glob, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
+import threading
+threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
 # the modules in dependency order (ACCESS lines) come from the Makefile's ALL_MODULES (--modules, or `make print-modules`):
 # a list copied here by hand had lost rt/core/realmathl.a68 (2026-11-11); the first two are the standard prelude and

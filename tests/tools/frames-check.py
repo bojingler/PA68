@@ -8,8 +8,12 @@ Usage: frames-check.py --compiler "PA68C --native [options]" [--bare NAME,...] [
 import argparse, os, re, resource, subprocess, sys, tempfile
 from limited import run_limited
 
-def unlimited_stack():
-    try: resource.setrlimit(resource.RLIMIT_STACK, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+def roomy_stack():
+    """the compiler's stack grows with its input: as much as the limits of the recipe allow (tools/limits.sh), never without a limit"""
+    try:
+        soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+        want = 8 << 30
+        resource.setrlimit(resource.RLIMIT_STACK, (want if hard == resource.RLIM_INFINITY else min(want, hard), hard))
     except (ValueError, OSError): pass
 
 def main():
@@ -20,7 +24,7 @@ def main():
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "text.s")
-        p = run_limited(a.compiler.split() + ["-o", out, a.file], a.timeout, preexec_fn=unlimited_stack)
+        p = run_limited(a.compiler.split() + ["-o", out, a.file], a.timeout, preexec_fn=roomy_stack)
         if p.returncode != 0 or not os.path.exists(out):
             print(f"frames: the compiler failed on {a.file} (status {p.returncode})\n{p.stderr[:400]}"); sys.exit(1)
         lines = open(out).read().split("\n")

@@ -9,6 +9,8 @@ Every run has a directory of its own as TMPDIR, removed afterwards: the files a 
 (the executable of a run that timed out, a test's scratch file) meet no other run's and do not pile up.
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
+import threading
+threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
 def tool_crashed(err):
     """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""

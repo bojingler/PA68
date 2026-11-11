@@ -8,6 +8,8 @@ the failures are reported in the order of the sorted file names, whatever the or
 Usage: corpus-check.py --tool BIN --prereq DIR [--flags "..."] [--allow FILE] [--own FILE...] [--jobs N]"""
 import argparse, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
+import threading
+threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
 def main():
     ap = argparse.ArgumentParser()

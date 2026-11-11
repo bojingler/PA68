@@ -20,7 +20,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-fuzz`, `fuzz` | generated programs across the engines and the oracles (below) |
 | `check-fixpoint`, `check-fixpoint-c` | the compiler compiled by itself, natively and through C: what a stage-1 compiler makes of every source of the toolchain is byte-identical to what stage 0 makes of it, as C text, as native text and as IR dump (the native text since X23: until then no check ran the native emitter of a self-compiled compiler, and one built through C could not emit native code) |
 | `check-self` | the compiler's sources through its own front end; no module, driver or library applies an identifier before its declaration is elaborated (`tests/tools/forward-use.py`: a routine called early is tolerated by GNU Algol 68 and the native backend and fails on the C backend and the reference engine); the interpreted parser against the compiled one |
-| `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style`, `check-prelude` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style, the generated prelude current |
+| `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style`, `check-prelude`, `check-limits` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style, the generated prelude current, the limits that end a program which runs away with memory |
 
 The litmus programs of §4.4.6 (L1–L4) are own tests (`tests/run/par_l*.a68`) with the specification's outcomes as
 goldens, run by every engine target and by `check-workers`.
@@ -35,6 +35,20 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   once do not meet. The wrappers `pa68crun` and `pa68nrun` put their executables there too.
 - Every program run has a time limit, and the limit ends the whole process group (`tests/tools/limited.py` for the
   tools that run one program at a time): a program that does not end is a failure of that program.
+- Every program a recipe starts runs under a stack limit, which it hands on to whatever it starts (`tools/limits.sh`,
+  the shell of the Makefile's recipes: `PA68_STACK_KB`, 8 GiB unless set): a tool or a program that recurses without
+  an end fails by itself and does not take the machine's memory. The tools used to lift the stack limit altogether
+  (the stage-0 compiler's stack grows with its input; the compiler on itself needs 0.36 GiB): a recursion without an
+  end in the compiler then took 120 GiB in half a minute and the machine's 876 GiB in three, and the kernel ended a
+  process of its own choosing. The wrappers `pa68cc`, `pa68nc` and `pa68jrun` ask for the same stack when they are
+  used by hand. Under a stack limit the C library gives a thread that names no stack size the whole limit as its
+  stack: the pools of the check tools give their threads 4 MiB, the runtime's workers have always named their size.
+- An allocation without an end is ended by the time limit, not by a limit of its own: the system's data limit counts
+  address space, and a program of the parallel runtime reserves 1.25 GiB of it for every worker (160 GiB at 128
+  workers), so it cannot be a default (`PA68_DATA_KB` sets one for a run that wants it). Where a whole run should
+  not be able to take the machine, limit the memory in use around it, with a control group (`systemd-run --user
+  --scope -p MemoryMax=... make check`). `make check-limits` runs a recursion without an end under a small stack and
+  an allocation without an end under a small data limit, with one worker, on every engine: each must end by itself.
 - A program in an allow list is run and its verdict ignored; a line that begins with `!` names one that is not run at
   all, because it does not end here in any useful time (two of GCC's: 10^8 allocating iterations, a count to
   `max int`). The summary line counts them.

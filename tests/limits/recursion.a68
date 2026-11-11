@@ -1,0 +1,6 @@
+COMMENT a recursion without an end, for `make check-limits`: with the stack limited (tools/limits.sh gives every
+  recipe a limit; the check gives this program a small one) it ends by itself with a failure, on every engine COMMENT
+BEGIN
+  PROC down = (INT n) INT: 1 + down (n + 1);
+  print ((whole (down (1), 0), newline))
+END

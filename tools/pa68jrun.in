@@ -4,5 +4,8 @@
 # (make instantiates @S0@)
 # --version: the line of the compiler behind this wrapper, under the wrapper's name
 [ "$1" = --version ] && { "@S0@/pa68i" --version | sed "s/^pa68i /pa68jrun /"; exit 0; }
-ulimit -s unlimited 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
+# the stage-0 compiler's stack grows with its input, so the default of 8 MiB is too little; no limit at all let a
+# recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
+# itself needs 0.36 GiB), and what the system does not allow stays as it is
+ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
 exec "@S0@/pa68i" --native "$@"
