@@ -1,0 +1,11 @@
+INT base = 10
+PROC through = (INT k) INT: (PURE PROC f = (INT x) INT: x + k + base; FUT INT z = ASYNC (f (1)); AWAIT z)
+through (4)
+PURE PROC (INT) INT kept = (INT x) INT: x * base
+PROC twice = (PURE PROC (INT) INT g, INT x) INT: g (g (x))
+twice (kept, 2)
+PROC group = (INT bias) INT: (PURE PROC (INT) INT down = (INT k) INT: (k <= bias | bias | up (k - 2)), up = (INT k) INT: (k <= bias | bias + base | down (k + 1)); down (bias + 3))
+group (2)
+PROC later = (INT k) INT: (PURE PROC f = (INT x) INT: kept (x) + k; twice (f, 1) + through (k))
+later (3)
+FOR i TO 3 DO PURE PROC sq = INT: i * i + base; print ((whole (sq, 0), newline)) OD

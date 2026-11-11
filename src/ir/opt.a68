@@ -23,7 +23,7 @@ DEF
     END;
   # the operations whose value, when unused, may be deleted: they neither fail nor change anything #
   PURE PROC pure_op = (INT op) BOOL:
-    op = io_const OR op = io_nil OR op = io_skip OR op = io_ld OR op = io_closure OR op = io_widen OR op = io_unite OR op = io_rowed
+    op = io_const OR op = io_nil OR op = io_skip OR op = io_ld OR op = io_closure OR op = io_capture OR op = io_widen OR op = io_unite OR op = io_rowed
     OR op = io_relax OR op = io_identity OR op = io_display OR op = io_splice OR op = io_loop_test OR op = io_loop_more
     OR op = io_loop_step OR op = io_conforms OR op = io_unwrap;
 
@@ -152,7 +152,7 @@ DEF
                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE ok DO
                     INT op = op OF old[i];
                     IF op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_jump OR op = io_stop
-                       OR op = io_env THEN ok := FALSE FI;
+                       OR op = io_env OR op = io_capture THEN ok := FALSE FI;
                     IF op = io_ret THEN nret +:= 1 FI
                   OD;
                   ok AND nret >= 1
@@ -650,7 +650,9 @@ DEF
 
       # ---- every routine's code: a deterministic map over the unit's facts (X9 step 4; R0 runs it in parallel, the
              neutraliser runs it serially under ga68) ---- #
-      [] Code codes = DPAR FOR r TO nr DO routine_code (r) OD;
+      # (a routine without code, the frozen environment of pure routine texts (X35), keeps its slots and has nothing to pass over) #
+      PURE PROC no_code = (INT r) Code: BEGIN [1 : 0] Instr none; [1 : 0] INT empty; (none, empty, 0, 0, nslots OF routines[r], 0, 0, 0, 0) END;
+      [] Code codes = DPAR FOR r TO nr DO (count OF routines[r] = 0 | no_code (r) | routine_code (r)) OD;
       FOR r TO nr DO   # the account of every routine #
         Code cd = codes[r]; INT nd = node OF routines[r];
         IF n_forwarded OF cd > 0 THEN note (notes, r, nd, on_forwarded, n_forwarded OF cd, 0) FI;

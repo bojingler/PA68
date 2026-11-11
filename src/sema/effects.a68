@@ -365,13 +365,21 @@ DEF
       END;
     PROC effects_routine_text = (INT n) VOID:
       IF is_pure (mode_of_unit[n]) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
+    COMMENT a jump where a pure routine is required would be the pure routine text that performs it (RR 5.4.4.2 Case B),
+      and that text leaves itself for a label declared outside it: rule C4, which a pure text keeps (Foundation 6.2.1
+      item 3). Unchecked, a future could hold such a routine and jump into the frame of what created it (X35) COMMENT
+    PROC jump_as_pure = (INT n, INT d) VOID:
+      IF (d > 0 | kind OF decls[d] = dk_label | FALSE) THEN
+        IF is_pure (mode_of_unit[n]) THEN error (n, "E-CAP-3", "a jump to label " + decl_name (d) + " where a pure routine is required: the routine would leave itself") FI
+      FI;
     PROC effects_identifier = (INT n) VOID:
       BEGIN inside_checks (n);
             INT d = binding[n];
+            jump_as_pure (n, d);
             IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI;
             deproc_check (n)
       END;
-    PROC effects_jump = (INT n) VOID: BEGIN INT d = binding[n]; IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI END;
+    PROC effects_jump = (INT n) VOID: BEGIN INT d = binding[n]; jump_as_pure (n, d); IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI END;
     PROC effects_formula = (INT n) VOID:
       BEGIN inside_checks (n); walk_children (n);
             INT d = operator_of[n];

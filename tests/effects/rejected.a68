@@ -29,5 +29,7 @@ BEGIN
   PURE OP += = ([] INT a, INT b) [] INT: a;
   [] INT one = (1, 2);
   [] INT pure4 = DPAR ((one += 1)[1], 2);                    # E-PURE-4: reference-distinguished family of += #
-  SKIP
+  PURE PROC VOID leave = GOTO done;                          # E-CAP-3: a jump as a pure routine would leave the routine it makes #
+  PROC VOID may_leave = GOTO done;                           # allowed: the Report's routine of a jump (RR 5.4.4.2 Case B) #
+  done: SKIP
 END

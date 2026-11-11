@@ -1,0 +1,16 @@
+COMMENT a module with a variable, a value, a pure routine and a routine whose future's body holds routine texts
+  over them: for tests/mod/bodytext.a68 COMMENT
+MODULE COUNTS =
+DEF
+  PUB INT counter := 1;
+  PUB INT limit = 10;
+  PUB PURE PROC twice = (INT v) INT: 2 * v;
+  PUB PROC inside = (INT n) INT:
+    BEGIN FUT INT z = ASYNC (BEGIN PURE PROC plus = (INT v) INT: twice (v) + limit + counter + n;
+                                   PROC plain = (INT v) INT: plus (v) + limit;
+                                   plain (1)
+                             END);
+          AWAIT z
+    END;
+  SKIP
+FED

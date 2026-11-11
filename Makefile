@@ -178,7 +178,7 @@ check-fp: runtime $(S0)/pa68run
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
-MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68
+MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68
 check-lib: runtime $(S0)/pa68run
 > for e in pa68run pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 8 --timeout 600 || exit 1; \
@@ -198,6 +198,7 @@ check-gc: runtime
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68
 > PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
 # native backend with the same options, status, stdout and stderr compared, once more with the overflow check
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
@@ -217,7 +218,8 @@ check-gc: runtime
 # before a tree of pairs is taken by an idle worker (idle workers take by age, not the children of groups first)
 # the size of a chunk (X17): tests/gc/loops.a68 with the report read: loops were left whole and loops were cut;
 # the library's kernels (KERNELS, TEXTS): their tests with the report read: the long ranges were searched by tasks
-WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68
+WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68 \
+                tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \

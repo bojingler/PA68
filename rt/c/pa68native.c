@@ -134,6 +134,7 @@ extern int pa_x_jit_roots(int k, char **base, char **top);
 typedef struct { int32_t off, words; const void *desc; } pa_map_entry;
 typedef struct { int64_t n; pa_map_entry e[]; } pa_map;
 static void pa_scan_frame(const char *fp, const pa_map *map) {
+  pa68_gc_mark_words(fp, 8);   /* the static link: the frozen environment of a pure routine is a block of the heap (X35), and the routine value it was called through may be gone */
   for (int64_t k = 0; k < map->n; k++) {
     const pa_map_entry *e = &map->e[k];
     if (e->desc) pa68_gc_mark_value(fp + e->off, e->desc); else pa68_gc_mark_words(fp + e->off, (size_t)e->words * 8);

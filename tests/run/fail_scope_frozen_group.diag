@@ -1,0 +1,2 @@
+fail_scope_frozen_group.a68:18:22: warning W-scope: a value of scope = clause@8:17 is assigned to a name of scope = clause@6:11 (RR 5.2.1.2.b)
+fail_scope_frozen_group.a68:18:22: error F-scope: a value is assigned to a name of an older scope in task main

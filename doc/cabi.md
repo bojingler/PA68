@@ -27,7 +27,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `SHORT BITS`, `SHORT SHORT BITS`, `SHORT SHORT SHORT BITS` | `uint32_t`, `uint16_t`, `uint8_t` | masked to the width by `pa_fit_b`; `ELEM` counts from the first bit of the width |
 | `VOID` | no storage | a united `VOID` is a tag only |
 | `REF M` | `pa_ref` = `{ void *p; int64_t env; }` | a **name**: the storage and the age of its environ; `p == NULL` is `NIL` |
-| `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame of its necessary environ (RR 7.2.2.c: the routine the text stands in, or one further out when it needs nothing nearer), so that a routine value that has left the routine that made it never reaches through a frame that has returned; `fn == NULL` is an undefined routine |
+| `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame of its necessary environ (RR 7.2.2.c: the routine the text stands in, or one further out when it needs nothing nearer), so that a routine value that has left the routine that made it never reaches through a frame that has returned. A pure routine that applies what can end has a frame of its own on the heap instead, its frozen environment (Foundation 6.2.2; `capture` in doc/ir.md): link, age, then the captured values; `fn == NULL` is an undefined routine |
 | `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index of the unit |
@@ -90,10 +90,11 @@ Allocation never collects. The allocator raises `pa_gc_pending` when the bytes a
 collection reach the threshold (16 MiB or the live bytes after the last collection, whichever is larger),
 and natively compiled code polls the flag before every instruction that may allocate (`heap`, `deref`,
 `assign`, `display`, `rowed`, `select`, `slice`, `widen`, `straighten`, `splice`, `snapshot`, `async`,
-`dpar`, `dpar for`, `hole`): at such a safepoint every live value of the routine is in its frame slot.
+`dpar`, `dpar for`, `hole`, `capture`): at such a safepoint every live value of the routine is in its frame slot.
 The roots are the active native frames through a dynamic chain (`pa_gc_frame_top`; a frame's caller at
 offset 24 and its frame map at 32, a table of slots whose mode may hold a pointer with their
-descriptors, and the scratch areas as words), the module and program frames through the emitted table
+descriptors, and the scratch areas as words; the frame's static link too, which is a block of the heap
+when the routine runs over a frozen environment), the module and program frames through the emitted table
 `pa_native_globals`, the data stack as words, and registered ranges (`pa68_gc_root_range`: the runtime's
 file buffers and the module frames of the runtime core). The runtime core never holds the only
 reference to a heap block across a call into compiled code; `PA68_GC=stress` collects after every
@@ -115,7 +116,10 @@ type of the routine `depth` levels up. `hdr.env` is the frame's environ age; `en
 nested environ (`envs[d]`) and a data-stack mark; the current environ is `PA_CURENV`.
 
 A routine value is `{ (pa_code)rN, fp, fp->hdr.env }`; a call casts `fn` to the function type
-derived from the PROC mode and passes `env` as the link. Arguments and results are passed by
+derived from the PROC mode and passes `env` as the link. The frozen environment of a pure routine
+(`capture`) is a `struct fN` of its capture routine allocated with `pa_heap`: `hdr.link` the frame of
+the program or module, `hdr.env` the scope, the slots the captured values; the capture routine has a
+frame structure and no function. Arguments and results are passed by
 value in their C representation (rows as descriptors).
 
 The C text is produced in four parts (X9, `plan/x_design.md`): a head (types, frames, prototypes,

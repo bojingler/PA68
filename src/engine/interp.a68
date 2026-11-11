@@ -446,7 +446,20 @@ DEF
       END;
     PROC op_env = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            set_reg (act, pc, LENG (a = 0 | current_env (act) | new_env))
+            set_reg (act, pc, LENG (a = 0 | current_env (act) |: a = 1 | new_env | env OF frame_up (act, b)))
+      END;
+    COMMENT (X35) a pure routine text with a frozen environment (Foundation 6.2.2): a frame of the text's capture routine,
+      its link the frame of that routine's parent (the program or a module), its age the scope of the value, its slots
+      the values the text applies from outside as they are now; the value is the routine over that frame COMMENT
+    PROC op_capture = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            INT cr = parent OF routines[a]; INT parent = parent OF routines[cr]; INT up := 0; INT x := routine OF act;
+            WHILE x /= parent AND x > 0 DO x := parent OF routines[x]; up +:= 1 OD;
+            REF [] Value vals = arguments (act, b, c); INT sc = SHORTEN int_of (vals[1]);
+            INT n = nslots OF routines[cr]; REF [] Value slots = HEAP [1 : n] Value;
+            FOR i TO n DO slots[i] := vals[i + 1] OD;
+            REF Frame frame = HEAP Frame := (cr, frame_up (act, up), slots, sc);
+            set_reg (act, pc, HEAP Closure := (a, frame, sc))
       END;
     PROC op_spawn = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -592,7 +605,7 @@ DEF
     exec_op[io_loop_more] := op_loop_more;
     exec_op[io_straighten] := op_straighten;
     exec_op[io_splice] := op_splice;
-    exec_op[io_task_index] := op_task_index; exec_op[io_env] := op_env;
+    exec_op[io_task_index] := op_task_index; exec_op[io_env] := op_env; exec_op[io_capture] := op_capture;
     exec_op[io_elem_put] := op_elem_put;
     exec_op[io_conforms] := op_conforms;
     exec_op[io_unwrap] := op_unwrap;

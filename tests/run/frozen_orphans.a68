@@ -1,0 +1,46 @@
+COMMENT futures left behind hold routines local to what created them and run on after it has ended: nothing they
+  reach lies in a frame, so what they find is what was there when the routine was made (Foundation 6.2.2, 8.9) COMMENT
+BEGIN
+  PURE PROC slow = (PURE PROC (INT) INT f, INT n) INT:
+    BEGIN INT s := 0; TO 40 DO FOR i TO n DO s := (s + f (i)) MOD 1000003 OD OD; s END;
+  PROC churn = (INT d) INT: BEGIN [1 : 64] INT pad; FOR i TO 64 DO pad[i] := 7777 + d OD; (d = 0 | pad[64] | churn (d - 1) + pad[1] - pad[1]) END;
+  # a routine over a parameter and a row #
+  PROC leaves_one = ([] INT v, INT k) INT:
+    BEGIN PURE PROC at = (INT i) INT: v[i MOD UPB v + 1] + k;
+          FUT INT later = ASYNC (slow (at, 400));
+          v[LWB v]
+    END;
+  # a recursive group #
+  PROC leaves_group = (INT bias) INT:
+    BEGIN PURE PROC (INT) INT
+            down = (INT k) INT: (k <= bias | bias | up (k - 2)),
+            up = (INT k) INT: (k <= bias | bias + 1 | down (k + 1));
+          FUT INT later = ASYNC (slow (down, 300));
+          down (bias + 3)
+    END;
+  # a routine in a structure, made in a block; a future left behind by a future #
+  MODE Pair = STRUCT (PURE PROC (INT) INT f, INT n);
+  PROC leaves_nested = (INT n) INT:
+    BEGIN INT r := 0;
+          BEGIN INT local = n * 3;
+                PURE PROC g = (INT x) INT: x + local;
+                Pair p = (g, 300);
+                FUT INT later = ASYNC (BEGIN PURE PROC h = (INT x) INT: (f OF p) (x) + n OF p; FUT INT inner = ASYNC (slow (h, n OF p)); 0 END);
+                r := g (1)
+          END;
+          r
+    END;
+  # a unit of a DPAR and the body of a DPAR FOR leave one each #
+  PROC leaves_units = (INT n) INT:
+    BEGIN [] INT a = DPAR (BEGIN PURE PROC f = (INT x) INT: x * n; FUT INT later = ASYNC (slow (f, 300)); f (2) END, n + 1);
+          [] INT b = DPAR FOR i TO 4 DO PURE PROC f = (INT x) INT: x * i + n; FUT INT later = ASYNC (slow (f, 200)); f (1) OD;
+          a[1] + a[2] + b[1] + b[2] + b[3] + b[4]
+    END;
+  INT total := 0;
+  [1 : 1000] INT r; FOR i TO 1000 DO r[i] := i OD;
+  TO 5 DO
+    total +:= leaves_one (r, 7) + leaves_group (2) + leaves_nested (4) + leaves_units (3);
+    total +:= churn (40) - 7777
+  OD;
+  print ((whole (total, 0), newline))
+END

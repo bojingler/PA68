@@ -1,0 +1,85 @@
+COMMENT pure routine texts that apply what can end or change: their environment is frozen when the text is
+  elaborated (Foundation 6.2.2), and the members of a recursive group share one (6.2.3) COMMENT
+BEGIN
+  # a local identity and a parameter #
+  PROC scaled = (INT k, [] INT v) INT:
+    BEGIN INT base = k * 2;
+          PURE PROC at = (INT i) INT: v[i] * base + k;
+          INT s := 0; FOR i FROM LWB v TO UPB v DO s +:= at (i) OD; s
+    END;
+  # passed to a pure routine, called in a future awaited here #
+  PURE PROC twice = (PURE PROC (INT) INT f, INT x) INT: f (f (x));
+  PROC through_future = (INT n) INT:
+    BEGIN PURE PROC add = (INT x) INT: x + n;
+          FUT INT z = ASYNC (twice (add, 10));
+          AWAIT z
+    END;
+  # a recursive group in a routine, its members applying something of the routine #
+  PROC parity = (INT n, INT bias) BOOL:
+    BEGIN PURE PROC (INT) BOOL
+            even = (INT k) BOOL: (k = bias | TRUE | odd (k - 1)),
+            odd = (INT k) BOOL: (k = bias | FALSE | even (k - 1));
+          even (n + bias)
+    END;
+  # self recursion #
+  PROC fact_plus = (INT n, INT c) INT:
+    BEGIN PURE PROC f = (INT k) INT: (k <= 1 | c | k * f (k - 1)); f (n) END;
+  # a pure text in a pure text in a body, each applying something of the next one out #
+  PROC nested = (INT a) INT:
+    BEGIN INT b = a + 1;
+          FUT INT z = ASYNC (BEGIN INT c = b * 2;
+                                   PURE PROC outer = (INT x) INT:
+                                     BEGIN PURE PROC inner = (INT y) INT: y + c + a + x; inner (b) END;
+                                   outer (100)
+                             END);
+          AWAIT z
+    END;
+  # a frozen routine in a structure, a row, a union #
+  MODE Holder = STRUCT (PURE PROC (INT) INT f, INT n);
+  PROC held = (INT k) INT:
+    BEGIN PURE PROC f1 = (INT x) INT: x + k;
+          PURE PROC f2 = (INT x) INT: x * k;
+          Holder h = (f1, 3);
+          [] PURE PROC (INT) INT row = (f1, f2);
+          UNION (PURE PROC (INT) INT, INT) u = f2;
+          (f OF h) (n OF h) + row[1] (1) + row[2] (2) + CASE u IN (PURE PROC (INT) INT g): g (5), (INT i): i ESAC
+    END;
+  # the loop identifier of a DPAR FOR: each iteration's routine holds that iteration's value #
+  PROC squares = (INT n) INT:
+    BEGIN [] INT r = DPAR FOR i TO n DO (PURE PROC sq = INT: i * i; sq) OD;
+          INT s := 0; FOR i TO n DO s +:= r[i] OD; s
+    END;
+  # a conformity identifier #
+  PROC conf = (UNION (INT, CHAR) u) INT:
+    CASE u IN (INT v): (PURE PROC p = (INT x) INT: x + v; p (1)), (CHAR c): (PURE PROC p = (INT x) INT: x + ABS c; p (1)) ESAC;
+  # an operator declared in a routine #
+  PROC with_op = (INT k) INT:
+    BEGIN PURE OP PLUSK = (INT a) INT: a + k;
+          PURE PROC g = (INT x) INT: PLUSK x * 2;
+          g (5)
+    END;
+  # relaxed, and called through an unqualified routine #
+  PROC relaxed = (INT k) INT:
+    BEGIN PURE PROC f = (INT x) INT: x - k;
+          PROC (INT) INT plain = f;
+          PROC apply = (PROC (INT) INT g, INT x) INT: g (x);
+          apply (plain, 10) + apply (f, 20)
+    END;
+  # an unqualified routine inside a pure text applies what the text holds #
+  PROC inner_plain = (INT k) INT:
+    BEGIN PURE PROC f = (INT x) INT:
+            BEGIN PROC g = (INT y) INT: y + k + x; g (1) END;
+          f (10)
+    END;
+  # a row value and a string are held as they are #
+  PROC rows = (INT n) INT:
+    BEGIN [1 : n] INT v; FOR i TO n DO v[i] := i * i OD;
+          [] INT w = v; STRING s = "abc";
+          PURE PROC sum = INT: BEGIN INT t := 0; FOR i FROM LWB w TO UPB w DO t +:= w[i] OD; t + UPB s END;
+          v[1] := 1000;
+          sum
+    END;
+  print ((whole (scaled (3, (1, 2, 3)), 0), " ", whole (through_future (5), 0), " ", (parity (4, 1) | "T" | "F"), (parity (3, 1) | "T" | "F"), " ", whole (fact_plus (5, 2), 0), newline));
+  print ((whole (nested (1), 0), " ", whole (held (4), 0), " ", whole (squares (4), 0), " ", whole (conf (5), 0), " ", whole (conf ("A"), 0), newline));
+  print ((whole (with_op (3), 0), " ", whole (relaxed (3), 0), " ", whole (inner_plain (5), 0), " ", whole (rows (4), 0), newline))
+END

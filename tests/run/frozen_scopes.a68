@@ -1,0 +1,73 @@
+COMMENT a routine made inside a pure text with a frozen environment has the scope of its own necessary environ,
+  not the text's (Foundation 6.2.4): it may go where the Report lets it go.  The frozen environment keeps the ages
+  of the environs outside the text that such routines need COMMENT
+BEGIN
+  INT q = 7;
+  PROC (INT) INT kept := (INT x) INT: x;
+  # an unqualified routine over the outer level only, assigned to a name of the outer level #
+  PROC work = (INT k) INT:
+    BEGIN PURE PROC t = (INT x, REF PROC (INT) INT cell) INT:
+            BEGIN PROC helper = (INT y) INT: y + q;
+                  cell := helper;
+                  x + k
+            END;
+          t (1, kept)
+    END;
+  # a pure routine over a value of the routine, made in a text that also holds a value of a block: it may go to a name of the routine #
+  PROC nested = (INT k) INT:
+    BEGIN REF PURE PROC (INT) INT cell = LOC PURE PROC (INT) INT;
+          INT a = k + 1;
+          INT first = BEGIN INT b = a * 2;
+                            PURE PROC t = (INT x, REF PURE PROC (INT) INT c) INT:
+                              BEGIN PURE PROC t2 = (INT y) INT: y + a;
+                                    c := t2;
+                                    x + b
+                              END;
+                            t (1, cell)
+                      END;
+          first + cell (100)
+    END;
+  # yielded by the text through an unqualified routine in between, then kept in the routine's name #
+  PROC yielded = (INT k) INT:
+    BEGIN REF PURE PROC (INT) INT cell = LOC PURE PROC (INT) INT;
+          INT a = k * 3;
+          BEGIN INT b = a + 1;
+                PURE PROC make = (INT x) PURE PROC (INT) INT:
+                  BEGIN PROC inner = PURE PROC (INT) INT: (PURE PROC t2 = (INT y) INT: y + a; t2);
+                        INT unused = x + b;
+                        inner
+                  END;
+                cell := make (1)
+          END;
+          cell (10)
+    END;
+  # a member of a recursive group taken inside a sibling has its own scope, not the sibling's: one that needs nothing
+    goes to a name of the outer level, one over a value of the routine to a name of the routine, one is yielded #
+  PURE PROC (INT) INT kept_pure := (INT x) INT: x;
+  PROC group_primal = (INT k) INT:
+    BEGIN PURE PROC a = (INT n, REF PURE PROC (INT) INT c) INT: BEGIN c := b; n + k END,
+                    b = (INT n) INT: n + 1000;
+          a (1, kept_pure)
+    END;
+  PROC group_routine = (INT k) INT:
+    BEGIN REF PROC (INT) INT cell = LOC PROC (INT) INT;
+          INT y = k + 1;
+          INT first = BEGIN INT x = y * 2;
+                            PURE PROC a = (INT n, REF PROC (INT) INT c) INT: BEGIN c := b; n + x END,
+                                      b = (INT n) INT: n + y;
+                            a (1, cell)
+                      END;
+          first + cell (100)
+    END;
+  PROC group_yield = (INT k) PURE PROC (INT) INT:
+    BEGIN PURE PROC a = (INT n) PURE PROC (INT) INT: (n > k | b | b),
+                    b = (INT n) INT: n + 2000;
+          PURE PROC (INT) INT got = a (1);
+          got
+    END;
+  INT r = work (5);
+  print ((whole (r, 0), " ", whole (kept (1), 0), " ", whole (nested (2), 0), " ", whole (yielded (2), 0), newline));
+  INT gp = group_primal (2);
+  PURE PROC (INT) INT gy = group_yield (2);
+  print ((whole (gp, 0), " ", whole (kept_pure (1), 0), " ", whole (group_routine (2), 0), " ", whole (gy (1), 0), newline))
+END

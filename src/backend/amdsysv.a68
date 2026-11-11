@@ -150,9 +150,12 @@ DEF
     PROC line = ([] STRING s) VOID: emit ((in_thunk | thunks | text), s);   { the pieces of a line: a display at the call (X11) }
     PROC ro = ([] STRING s) VOID: emit (rodata, s);
 
-    { ---- routines: activations keep their frames on the machine stack, modules and the program in .bss ---- }
+    { ---- routines: activations keep their frames on the machine stack, modules and the program in .bss; the frozen
+           environment of pure routine texts (a capture routine, X35) has its frames on the heap and no code: it counts
+           with the activations wherever the question is whether a frame is a global ---- }
+    PURE PROC is_capture = (INT r) BOOL: kind OF routines[r] = rk_capture;
     PURE PROC is_activation = (INT r) BOOL:
-      BEGIN INT k = kind OF routines[r]; k = rk_routine OR k = rk_fmt_unit OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async OR k = rk_par_unit END;
+      BEGIN INT k = kind OF routines[r]; k = rk_routine OR k = rk_fmt_unit OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async OR k = rk_par_unit OR k = rk_capture END;
     PURE PROC symbol_tag = (STRING s) STRING:   { an identifier as the tail of an assembler symbol: letters, digits and underscores }
       BEGIN STRING o := ""; INT n = (UPB s > 40 | 40 | UPB s);
             FOR i TO n DO CHAR c = s[i]; o +:= ((c >= "a" AND c <= "z") OR (c >= "A" AND c <= "Z") OR (c >= "0" AND c <= "9") | c | "_") OD;
@@ -353,6 +356,8 @@ DEF
           FOR j TO c OF in DO set_slot_mode (a OF in, j, mode OF instrs[extra[b OF in + j - 1]]) OD
         ELIF op OF in = io_dpar_for THEN   { (the control first, then the values held; from, by, to lead the list) }
           FOR j TO c OF in - 3 DO set_slot_mode (a OF in, j + 1, mode OF instrs[extra[b OF in + 2 + j]]) OD
+        ELIF op OF in = io_capture THEN   { (the scope first, then the slots of the routine's capture routine) }
+          FOR j TO c OF in - 1 DO set_slot_mode (parent OF routines[a OF in], j, mode OF instrs[extra[b OF in + j]]) OD
         FI
       OD
     OD;
@@ -391,10 +396,10 @@ DEF
             ELSE flat_memo[c] = 1
             FI
       END;
-    PROC may_point_t = (INT m) BOOL:   { whether a value of the mode may hold a heap pointer: names, rows, futures, and structures or unions with one inside }
+    PROC may_point_t = (INT m) BOOL:   { whether a value of the mode may hold a heap pointer: names, rows, futures, routines (the frozen environment of a pure one, X35), and structures or unions with one inside }
       IF m <= 0 THEN FALSE
       ELSE INT k = kd_t (m);
-           IF k = mk_ref OR k = mk_row OR k = mk_fut THEN TRUE
+           IF k = mk_ref OR k = mk_row OR k = mk_fut OR k = mk_proc THEN TRUE
            ELIF k = mk_struct OR k = mk_union THEN BOOL any := FALSE; FOR j TO arity (t, cm_t (m)) WHILE NOT any DO any := may_point_t (child (t, cm_t (m), j)) OD; any
            ELSE FALSE FI
       FI;
@@ -489,7 +494,7 @@ DEF
       END;
     PURE PROC may_allocate = (INT op) BOOL:   { the instructions whose expansion may allocate on the heap: the collector's safepoints (D34) }
       op = io_heap OR op = io_deref OR op = io_assign OR op = io_display OR op = io_rowed OR op = io_select OR op = io_slice OR op = io_widen
-      OR op = io_straighten OR op = io_splice OR op = io_snapshot OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_hole;
+      OR op = io_straighten OR op = io_splice OR op = io_snapshot OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_hole OR op = io_capture;
     { ---- the prepass of X2 and X3: use counts, blocks, and the loads and stores that fuse with their slots ---- }
     PROC ends_block = (INT op) BOOL: op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
     REF [] INT block_id_n = HEAP [1 : ni + 1] INT;
@@ -735,16 +740,17 @@ DEF
     REF [] INT value_off_n = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
     [1 : nr] INT frame_size_n, marks_off_n, envs_off_n, jb_off_n, temp_off_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions, then the group pointer of a DPAR (R0) }
     FOR r TO nr DO
-      Routine rt = routines[r]; INT off := 40;   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
-      marks_off_n[r] := off; off +:= 8 * (max_depth[r] + 1);
-      envs_off_n[r] := off; off +:= 8 * (max_depth[r] + 1);
+      Routine rt = routines[r]; BOOL heap_frame = kind OF rt = rk_capture;   { a frozen environment (X35): link 0, age 8, then its slots }
+      INT off := (heap_frame | 16 | 40);   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
+      marks_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
+      envs_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
       IF jump_target_n[r] THEN off := round_up (off, 16); jb_off_n[r] := off; off +:= jmp_buf_size ELSE jb_off_n[r] := 0 FI;
       FOR k TO nslots OF rt DO
         INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
         off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
       OD;
       { the scratch areas lie before the values: the prologue's block zeroing covers them (step 3) }
-      off := round_up (off, 16); temp_off_n[r] := off; off +:= 112;
+      off := round_up (off, 16); temp_off_n[r] := off; IF NOT heap_frame THEN off +:= 112 FI;
       values_start_n[r] := off;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
         INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);   { a spawn keeps its unit's result }
@@ -1880,12 +1886,34 @@ DEF
               IF forwarded THEN rax_value := i ELSE line (("        movq %rax, ", val (i))) FI
       END;
     { a chunk of a DPAR FOR (X18): the iteration it is at, for the logical path and the failure selection; a value into its element }
-    PROC op_env = (INT r, INT i) VOID:   { the age of the current environ, or a fresh one }
+    PROC op_env = (INT r, INT i) VOID:   { the age of the current environ, a fresh one, or that of the frame b links up }
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             IF a = 0 THEN curenv_into ("%rax")
+            ELIF a = 2 THEN load_frame (b, "%rax"); line ("        movq 8(%rax), %rax")
             ELSE STRING ctr = tls_addr ("pa_env_counter", "%r11"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr))
             FI;
             IF value_off[i] > 0 THEN line (("        movq %rax, ", val (i))) FI
+      END;
+    { (X35) a pure routine text with a frozen environment (Foundation 6.2.2): a frame of the text's capture routine on the
+      heap (words: the collector follows what the slots hold), its link the frame of that routine's parent (the program or a
+      module), its age the scope of the value, its slots the values the text applies from outside as they are now; the value
+      is the routine over that frame.  The frame's address lies in the value's second word from the allocation on }
+    PROC op_capture = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            IF value_off[i] > 0 THEN
+              INT cr = parent OF routines[a]; INT p = parent OF routines[cr];
+              line (("        movq $", w (frame_size[cr]), ", %rdi")); line ("        call pa_x_heap"); line (("        movq %rax, ", addr (i, 8)));
+              IF (p > 0 | NOT is_activation (p) | FALSE) THEN lea_frame (p, "%rdx")
+              ELSE INT d := 0; INT q := r; WHILE q /= p AND q > 0 DO q := parent OF routines[q]; d +:= 1 OD; load_frame ((q = p | d | 0), "%rdx")
+              FI;
+              line (("        movq ", addr (i, 8), ", %rsi")); line ("        movq %rdx, (%rsi)");
+              line (("        movq ", val (extra[b]), ", %rax")); line ("        movq %rax, 8(%rsi)"); line (("        movq %rax, ", addr (i, 16)));
+              FOR j TO c - 1 DO
+                INT x = extra[b + j]; INT xm = mode OF instrs[x];
+                IF NOT is_void (xm) THEN line (("        movq ", addr (i, 8), ", %rsi")); move (csize (xm), at_val (x), "+" + w (slot_off[slot_base[cr] + j]) + "(%rsi)") FI
+              OD;
+              lea_routine (a, "%rax"); line (("        movq %rax, ", val (i)))
+            FI
       END;
     PROC op_task_index = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -2120,6 +2148,7 @@ DEF
         op_task_index (r, i)   { io_task_index },
         op_elem_put (r, i)   { io_elem_put },
         op_env (r, i)   { io_env },
+        op_capture (r, i)   { io_capture },
         op_unexpected (r, i)
       OUT op_unexpected (r, i)
       ESAC;
@@ -2954,7 +2983,7 @@ DEF
     FOR k TO UPB units DO line (("        .file ", w (k), " ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
     STRING head = text_of (text), head_ro = text_of (rodata), head_th = text_of (thunks);   { the descriptors and the file names so far }
     RoutineText no_chunk = ("", "", "");
-    [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) | emit_chunk (r) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
+    [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) AND NOT is_capture (r) | emit_chunk (r) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
     start_chunk;
     { the frames of the modules and the program stay as the globals; the collector reaches them through the registered table (pa_native_globals
       of a whole program, registered by rt/c/pa68main.c; an attempt's entry registers its own) }

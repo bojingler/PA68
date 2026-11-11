@@ -1,0 +1,7 @@
+COMMENT a pure routine keeps the scope of its necessary environ although its environment is frozen (Foundation
+  6.2.4): a routine yields a routine over its parameter COMMENT
+BEGIN
+  PROC make = (INT k) PURE PROC (INT) INT: (PURE PROC f = (INT x) INT: x + k; f);
+  PURE PROC (INT) INT g = make (3);
+  print ((whole (g (1), 0), newline))
+END

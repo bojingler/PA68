@@ -70,6 +70,7 @@ pub struct PaDesc {
     elem: *const PaDesc, deflexed: *const PaDesc, fields: *const *const PaDesc, offsets: *const i32, name: *const u8,
 }
 const K_REF: i32 = 6;
+const K_PROC: i32 = 7;
 const K_FUT: i32 = 8;
 const K_ROW: i32 = 9;
 const K_STRUCT: i32 = 10;
@@ -318,6 +319,9 @@ impl Gc {
         let d = unsafe { &*d };
         match d.kind {
             K_REF | K_ROW | K_FUT => self.mark_ptr(unsafe { *(p as *const usize) }),
+            // a routine value: code, environment, scope. The environment of a pure routine is a frame on the heap (its
+            // frozen values, X35); that of any other routine is a frame on a stack or a global, which is no block here
+            K_PROC => self.mark_ptr(unsafe { *((p + 8) as *const usize) }),
             K_STRUCT => {
                 for i in 0..d.n as usize {
                     unsafe { self.mark_value(p + *d.offsets.add(i) as usize, *d.fields.add(i)); }

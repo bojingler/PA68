@@ -22,8 +22,9 @@ the instruction was lowered from (every instruction keeps its source attribution
 
 A **routine** is the program (`rk program`), a prelude module body (`rk module`), a routine
 text (`rk routine`), a deterministic body — `DPAR` unit, `DPAR FOR` body or `ASYNC` clause
-(`rk dpar unit`, `rk dpar for body`, `rk async`), a `PAR` unit (`rk par unit`) or a unit of a
-format text (`rk fmt unit`: a parameterless routine, RR 10.3.4.1.2.c). Its
+(`rk dpar unit`, `rk dpar for body`, `rk async`), a `PAR` unit (`rk par unit`), a unit of a
+format text (`rk fmt unit`: a parameterless routine, RR 10.3.4.1.2.c) or the frozen environment
+of pure routine texts (`rk capture`: slots and no instructions, see below). Its
 instructions are `first .. first + count - 1`; the last one is `ret`, `br`, `jump` or `stop`.
 
 ## Frames, slots and environs
@@ -50,6 +51,34 @@ everything it applies from outside is one of its parameters or a declaration of 
 and the future may outlive its creator (Foundation 5.8). `async` takes the body's static
 link from the routine's parent and gives the future the newest scope among its arguments
 (2.13.8).
+
+**The frozen environment of a pure routine text** (Foundation 6.2.2). A pure routine value
+may be held by a future, and a future may be left behind by what created it; so nothing such
+a value reaches may lie in a frame that ends or in a slot that is ascribed again. What a pure
+text applies from outside is therefore captured when the text is elaborated, unless it is
+*permanent*: declared in a range that is elaborated once (the outermost range of a module or
+of the program, or the range of a closed clause standing directly in such a range with no
+label before it) and held by no body between the declaration and the text. The captured
+values are the slots of a **capture routine** (`rk capture`), a child of the program or the
+module the text stands in; the text's routine is the capture routine's child, so inside the
+text a captured value is an ordinary `ld 1 slot`. `capture` makes a frame of the capture
+routine on the heap, stores the values and yields the routine over that frame; the frame's
+age is the scope of the value, which stays that of the text's necessary environ (6.2.4:
+freezing grants no scope). A routine made inside such a text has the scope of its own
+necessary environ, as anywhere; where that environ lies outside the text, its age cannot be
+read where the routine is made (the text runs over its frozen environment, not over the frames
+it was made in), so the capture routine has a slot for it behind the captured values, filled
+with the age when the text is elaborated. A text that applies nothing of that kind is a `closure` and a
+child of the program or the module, as before. The pure texts of one defining list that
+apply one another (a recursive closure group, 6.2.3) share one capture routine with the
+union of their captures; inside the group a member is the `closure` of its routine over the
+environment at hand (link 1), with the scope of the member's own necessary environ (the
+frame's age is the scope of whichever member's value was called, which may be newer: the age
+is kept in the frame like those of the routines made inside a text), so the group has no
+internal slots, and each member's value has a frame of its own with the same contents. An unqualified routine
+text inside a pure text or a deterministic body is a child of that text's capture routine,
+of the text or of the body, never of anything outside them: what it applies may be held
+there.
 
 **Environs are explicit.** A serial clause with declarations (a *local* clause, RR 3.2.2.b)
 is bracketed by `enter` and `leave`; frames start an environ too. `loc` tags the new name
@@ -90,6 +119,7 @@ environ depth at its position so that a jump restores it.
 | `dpar` | the row or structure of the children's results | `a` extra first (tasks), `b` count; selection and cancellation per Foundation 5.11.2 |
 | `dpar for` | a row | `a` routine, `b` extra first: from, by, to, then the captured arguments; `c` count |
 | `async` | a future | `a` routine (a child of the program or a module), arguments |
+| `capture` | a routine value | `a` routine, a child of a capture routine; `b` extra first, `c` count: the scope (an age), then the values of the capture routine's slots in order. A new frame of the capture routine on the heap, its link the frame of that routine's parent, its age the scope |
 | `await` | the memoised value, or the propagated failure | `a` future |
 | `snapshot` | the value referred to | `a` name |
 | `par` | — | `a` extra first (routines of the constituents), `b` count |
@@ -100,7 +130,7 @@ environ depth at its position so that a jump restores it.
 | `loop step` | INT | `a` control + `b` by |
 | `conforms` | BOOL | `a` united value, mode: the alternative's mode (a constituent, or a union of constituents) |
 | `unwrap` | the constituent | `a` united value, mode: the alternative's mode |
-| `env` | INT, the age of an environ | `a` 0: the current environ's; 1: a fresh age, for an environ that has no bracket (that of a loop's control, RR 3.5.2 Step 1; a conformity alternative; a clause that only has labels). The lowering keeps the age in a slot when a routine text has the environ as its necessary environ and a newer local environ lies between, or the environ has no bracket |
+| `env` | INT, the age of an environ | `a` 0: the current environ's; 1: a fresh age, for an environ that has no bracket (that of a loop's control, RR 3.5.2 Step 1; a conformity alternative; a clause that only has labels); 2: the age of the frame `b` static links up (the scope `capture` is given where `closure` would say "that frame's"). The lowering keeps the age in a slot when a routine text has the environ as its necessary environ and a newer local environ lies between, or the environ has no bracket |
 
 Standard-prelude routines whose body is a hole are called through `hole` directly when
 the callee is statically known; their routine values (`closure`) exist for first-class use.
@@ -110,7 +140,9 @@ the callee is statically known; their routine values (`closure`) exist for first
 `verify` checks: operand indices are earlier value-defining instructions of the same
 routine and no required operand is missing, slots lie within the frame, `deref` and `assign` act on
 names, lists lie inside the extra row, branches target labels of the routine (a `jump` a label anywhere
-in the unit), closures name routines, every value-defining instruction has a mode, and a routine ends
+in the unit), closures name routines, a `capture` names a child of a capture routine and gives a scope and
+one value for each of its slots, a capture routine has no instructions and is a child of the program or a
+module, every value-defining instruction has a mode, and every other routine ends
 in a transfer. Which operands of an operation name values is the operation's *shape* (`shape_of`,
 `sh_…` in `IR`): the verifier checks through it, the optimiser remaps through it (`remap_operands`)
 and the native backend counts uses through it (`visit_operands`), so the three never disagree on an

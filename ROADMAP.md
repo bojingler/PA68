@@ -106,6 +106,7 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | X38 | the IR dump no longer copies the symbol row for every instruction. `dump_instr` handed the symbols it holds as a name to the speller of modes, whose parameter was a value: the row was dereferenced, that is copied, once an instruction, 224 000 times for the compiler. The dump the fixpoints compare took 47 s and 167 GiB under stage 0 (67 s and 191 GiB under the C-built stage 1) to write 23 MB; it takes 4 s and 9 GiB, byte for byte the same. Found by the review of the validation checks (2026-11-11): the two dumps were 25 of the 32 minutes of each fixpoint. The speller reaches the symbols through a routine now (`spell` for a value, `spell_named` for a name); the coercion and identification dumps use the name too | landed 634b50b |
 | V1 | the checks themselves, after a review of them for what could run in parallel (2026-11-11). Defects: `check-purity` rewrote `src/sema/primitives.a68` and `doc/purity.md` with their own text, so that the next `make` rebuilt the compiler, the runtime and stage 1 in the middle of every validation (the check now generates beside the tests and compares); the fixpoint checker passed a source whose two IR dumps failed alike (every compile must succeed now); the module list was copied by hand into the self check and had lost `rt/core/realmathl.a68` (`make print-modules` is the one list); five check tools had no time limit (`tests/tools/limited.py`); the math check wrote its generated program into the tree; four tests shared scratch files of fixed names (every run has its own `TMPDIR`: two loops of 100 runs at once, none wrong). Speed: the corpus sweeps of the front-end tools run their 888 files with jobs (144 s to 10 s each, the same output), two allow-listed programs that never end are no longer run (`!` in the allow list; 6 minutes of waiting), the fixpoint checker compiles several sources at once, the determinism suite its four programs. `make check` takes 5 min 20 s where it took 23, a fixpoint 2 minutes where it took 32 (X38), and a slice's whole validation, in two lanes, 9 minutes where it took 98 | landed e405867 |
 | X39 | three defects the review of X34 met on the way, each older than it. Under `pa68i --native` an `INT` identity of one input read 0 in later inputs (`INT base = 10`, then `base`): the emitter kept an integral slot of the input's unit in a register, since no routine of that attempt read it, and a later attempt reads the frame; in a session's attempt the slots of a program or a module are never a register's. `pa68i` showed a warning of an earlier input again with every later declaration, under a wrong line: each input compiles the session anew; a warning is shown with the input that brought it. `pa68cc --opt` did not compile a task that holds a value it never reads once the optimiser is through (the thunk handed a future to a parameter typed as an integer): the modes of a body's parameters are those of the arguments where the task is created, in both emitters. `tests/repl/identities.in`, `tests/repl/warnings.in`, `tests/run/heldunread.a68` | landed 0e5a39e |
+| X35 | the frozen environment of a pure routine text (Foundation 6.2.2, 6.2.3). A pure routine value was the routine and the frame of its necessary environ, so a future left behind that held a routine local to its creator called through a frame that had returned: the program died at four workers (at two when the creator was a task) on both compiled engines, and a few runs in a hundred died after a correct `F-scope`. Elaborating a pure text now copies what it applies from outside into a record of the heap (a frame of a *capture routine*, the new instruction `capture`), unless the declaration's range is elaborated once and no body holds the value between (the outermost range of a module or of the program: such texts stay as they were, the compiler's own among them). The texts of one defining list that apply one another share the record's layout; inside the group a member is the routine over the environment at hand. The scope of the value is unchanged (6.2.4): it cannot leave where it could not before. The collector follows a routine value's environment (frame maps, descriptors, the static link of a running frame). A routine text inside a deterministic body is the body's child whatever it needs, which ends the internal fault (`E-IR-4`) for a text in a body that applies a module's declaration. A jump where a pure routine is required is refused (`E-CAP-3`: a future could hold the routine and jump into its creator's frame). No cost found: the compiler compiles itself in the same time, its text 3 % smaller. `tests/run/frozen.a68`, `frozen_shapes.a68`, `frozen_scopes.a68`, `frozen_orphans.a68`, `fail_scope_frozen*.a68`, `tests/gc/frozen.a68`, `tests/mod/bodytext.a68`, `tests/repl/frozen.in`, `tests/ir/frozen.a68`; three shapes in the program generator | validating |
 | X22 | modules found by their names (`spec/modules.md` §6, the packaging of the library). A library reached a program only as a prelude named on the command line, and an `ACCESS` of a module that was not there was no error of its own. The linker now looks for a module that a unit accesses and no unit defines: the file `name.a68` or `name.a68.md` that defines it, in the working directory, the program's directory, the directories of `-I`/`-L` and of `PA68_LIB`, and the library beside the prelude; a module found is placed before its first accessor and after the modules it accesses. `E-MOD-2` for a module nobody defines (with the directories searched), `E-MOD-8` for a cycle. Every tool that reads a program does it, the interactive engine at every input (it counts the units it has run instead of assuming their places). The library tests name no library file any more; `tests/mod` | landed f828281 |
 | X23 | a compiler built through the C backend could emit no native code: since the style review the native emitter called two of its routines before their declarations were elaborated. GNU Algol 68 and the native backend tolerate that; the C backend and the reference engine report an undefined value, and no check ran that combination, since both fixpoints compared C text and IR dumps only. The two routines stand before their use now; the fixpoint check compares the native text too (stage 0 against each stage-1 compiler, for every driver); and `make check-self` runs a checker over every module, driver and library that finds an application elaborated before its declaration, directly or through the routines a phrase calls (`tests/tools/forward-use.py`; these two places were the only ones) | landed 8d4b214 |
 | X24 | the platform record: the standard prelude holds what the machine reports about its memory system as a value, `pa68_platform` (the cache line, the data caches of three levels and how many processors share one, the processors on line), read from the system when the prelude is elaborated and the generic processor's values where nothing is reported. It is the basic tune-in of a program (decided 2026-11-10): no tune file, nothing measured, about sixty microseconds of a start; the text that reads it is PA/68, so the engines agree on it, and being a value it is readable in `PURE` routines and deterministic bodies. For the library's kernels, which decide by size how to work | landed 78a26e4 |
@@ -113,28 +114,20 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 
 ## Next
 
-- A defect in what has landed, found 2026-11-11: a future that is left unawaited runs on after the
-  environ that created it has ended. Since X34 its body reaches nothing of that environ by itself; what is left
-  is a future that *holds* a routine local to its creator (it has that routine's scope, cannot be awaited
-  outside, and calls through the frame of a routine that has returned: the program dies at four workers and
-  more on both compiled engines). A first correction (stop the futures an environ leaves behind and wait for
-  them) did not pass its review. The correction planned now is the specification's own (6.2.2): a pure routine
-  text creates a routine value with a frozen environment, the values it applies held in a record of its own
-  and not reached through the frame of its maker; then nothing a task holds points into a frame, a future left
-  behind runs on harmlessly, and the scope checks stay what they are, semantics. Only a text that applies
-  something of a routine or a body needs the record; those at the outer level of a program or a module stay as
-  they are.
-- What X34 leaves, each stricter than the specification or a defect it did not make. A routine made in a body
-  over values the body holds cannot leave the body (`F-scope`; the frozen environment makes it safe, the rule is
-  then to be decided with 5.3.2b). A unit of a `DPAR` that is itself a routine text is refused (`E-IR-5`: the
-  unit's routine and the text's would be one; it ran to 0 on the reference engine and died on the compiled ones;
-  write the unit as a clause that declares the routine). From the review of X34 (2026-11-11), all older than it:
-  a routine text inside a body that applies a declaration of a module, or of an earlier input of a session, is an
-  internal fault (`E-IR-4`: the body holds the value, the text is taken to need nothing), so a library routine
-  cannot be applied in a routine text inside a body; the future left behind that holds a local routine dies at
-  two workers already when its creator is a task, and where such a future is refused with `F-scope` its body may
-  have started on another worker, so that a few runs in a hundred end with a crash after the diagnostic. The
-  frozen environment is the answer to all of these.
+- The price of X35, measured by its review, and the remedy. A pure routine text that applies something of a
+  routine is now a record of the heap at every elaboration and is called through its value: a routine that
+  declares such a helper and is called 10^8 times takes 2.2 s where it took 0.4 s (native, `--opt`), and on the C
+  path, which never collects, 6.6 GB where it took none; a helper made once and called 3 * 10^8 times in a loop is
+  not copied into the loop any more (1.27 s for 0.89 s, native, `--opt`; equal without `--opt`). The compiler
+  itself is not slower. Most such helpers are only ever called where they are declared, and one that is never a
+  value (not passed, stored, yielded, or applied in a body or in a text that is) cannot reach a future: it can
+  stay the routine over its frame that it was. That analysis is the next slice.
+- What X34 and X35 leave. A routine made in a body over values the body holds cannot leave the body (`F-scope`
+  at the level of a program; in a module the same text comes out with no scope at all, because the scope pass
+  takes a module's declarations for primal while the body holds them). With the frozen environment either is
+  safe; which is right is to be decided with 5.3.2b. A unit of a `DPAR` that is itself a routine text is
+  refused (`E-IR-5`: the unit's routine and the text's would be one; write the unit as a clause that declares
+  the routine).
 - Also from that review: the collector's stress mode on the native engine takes minutes for a program of tasks
   that the C path runs in 0.04 s (52 s, 83 s and 232 s at 1, 2 and 4 workers for one generated program).
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
@@ -152,6 +145,12 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   0.9 s on its program). The collector could drop such entries and stop such tasks. Also from
   that review: under the collector's stress mode a cancellation that stays outstanding makes every
   poll collect (a test mode, minutes where a tenth of a second does).
+- Earmarked by the owner (2026-11-11): a compactor for the heap, when it comes. The collector does not move
+  blocks today (`rt/sys/src/gc.rs`); a compactor works deep in the runtime with the world stopped, and what it
+  moves is memory by the megabyte, so it should profit from what X13 found for the long copy (slabs, several
+  participants, each bound to a chiplet while the copy runs). Most likely it gets a long copy of its own that
+  takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
+  not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
 - X25, a row taken from a variable only to be passed to a pure routine without a copy: built
   (ten searches of a long text in a variable at 16 workers 0.09 s for 0.54 s), reviewed, withdrawn.
   The review showed four ways in which the copy could be told from the variable's storage: an
@@ -166,8 +165,8 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   differently on each engine: the routines of a format's units are primal because the file table keeps formats
   (the Report gives the name that holds an associated format the format's own scope, RR 10.3.5.k); they need the
   scope of their environ and the file table a format counted as primal, as it has for event routines. A mode
-  whose bound is a clause that declares or holds a loop, applied in a routine nested in the declaring one, is an
-  internal fault (`E-IR-4`; an IR fault before): the bound's clause is lowered again where the mode is applied,
+  whose bound is a clause that declares, holds a loop or holds a routine text, applied in a routine nested in the
+  declaring one, is an internal fault (`E-IR-4`; an IR fault before): the bound's clause is lowered again where the mode is applied,
   with the slots of its first lowering. `kept := $n (n) d, l$` for a `FORMAT` variable fails with `F-bounds`. The
   parser rejects a declaration in the clause of a dynamic replicator.
 - A diagnostic of the compiler for an application that is elaborated before its declaration (now a

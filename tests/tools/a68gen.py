@@ -410,18 +410,19 @@ class Gen:
 
     # ---- statements ----
     # ---- deterministic bodies (profile pa68; Foundation 5.3): DPAR FOR, DPAR and ASYNC over the visible integers ----
-    def body_int(self, depth, idx):
+    def body_int(self, depth, idx, inside=True):
         """an integer expression that may stand in a deterministic body: no call of a declared routine or operator and
         no transput. The identifiers it applies are captured, variables by value (rule C2), so rows and structures
         are sliced and selected as values, through parentheses and trims too; a body may hold a body. idx is the
-        control identifier of the enclosing DPAR FOR, or None."""
+        control identifier of the enclosing DPAR FOR, or None. inside: the expression stands in a body (a variable
+        of the outside is a value there, and a pure routine text may apply it); outside one it is an ordinary unit."""
         def leaf():
             if idx and self.chance(0.3): return idx
             name = self.ident(INT)
             return name if name and self.chance(0.7) else str(self.r.randint(0, 99))
         if depth >= 3 or self.chance(0.2): return leaf()
-        d = depth + 1; k = self.r.randint(0, 14)
-        sub = lambda: self.body_int(d, idx)
+        d = depth + 1; k = self.r.randint(0, 18)
+        sub = lambda: self.body_int(d, idx, inside)
         rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
         if k <= 1: return "(%s + %s)" % (sub(), sub())
         if k == 2: return "(%s - %s)" % (sub(), sub())
@@ -450,16 +451,35 @@ class Gen:
             v, j, n = self.fresh("d"), self.fresh("i"), self.r.randint(1, 4)
             return "BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; %s[1 + (%s MOD %d)] END" % (v, j, n, self.body_int(d, j), v, sub(), n)
         if k == 13 and depth <= 1:
-            v = self.fresh("f"); return "BEGIN FUT INT %s = ASYNC (%s); AWAIT %s END" % (v, sub(), v)
+            v = self.fresh("f"); return "BEGIN FUT INT %s = ASYNC (%s); AWAIT %s END" % (v, self.body_int(d, idx), v)
         if k == 14:   # a generator of a mode declared outside the body: its bounds are elaborated here and are the body's (X27)
             v = self.fresh("w"); mode = self.pick(["OUTERVEC", "OUTERREC"])
             row = v if mode == "OUTERVEC" else "(part OF %s)" % v
             return "BEGIN %s %s; %s[1] := %s; %s[outerbound] := %s; %s[1] + %s[outerbound] + UPB %s END" % (mode, v, row, sub(), row, sub(), row, row, row)
+        # routine texts inside the body (X35): what they apply the body holds; a pure one freezes it when it is elaborated
+        if k == 15 and inside:   # a pure text over what the body holds (a variable of the outside is a value here), called twice
+            p, x = self.fresh("p"), self.fresh("x")
+            return "BEGIN PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; %s (%s) + %s (1) END" % (p, x, x, sub(), p, sub(), p)
+        if k == 15:   # outside a body a pure text applies values only: one of its block
+            t, p, x = self.fresh("t"), self.fresh("p"), self.fresh("x")
+            return "BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; %s (%s) + %s (1) END" % (t, sub(), p, x, x, t, p, sub(), p)
+        if k == 16:   # an unqualified text in the body: it is the body's own
+            q, x = self.fresh("q"), self.fresh("x")
+            return "BEGIN PROC %s = (INT %s) INT: %s - %s; %s (%s) END" % (q, x, x, sub(), q, sub())
+        if k == 17:   # a recursive group over a value of the block; one member goes to a future nobody awaits
+            t, a, b, n, lost = self.fresh("t"), self.fresh("ga"), self.fresh("gb"), self.fresh("n"), self.fresh("lost")
+            return ("BEGIN INT %s = %s MOD 97; PURE PROC (INT) INT %s = (INT %s) INT: (%s <= 0 | %s | %s (%s - 1) + 1), "
+                    "%s = (INT %s) INT: (%s <= 0 | %s + 1 | %s (%s - 2) + 2); FUT INT %s = ASYNC (%s (7)); %s (3 + %s MOD 4) END"
+                    % (t, sub(), a, n, n, t, b, n, b, n, n, t, a, n, lost, b, a, t))
+        if k == 18 and depth <= 1:   # a pure text handed to a future that is awaited, and to one that is left behind
+            t, p, x, lost, kept = self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("lost"), self.fresh("kept")
+            return ("BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: %s - %s%s; FUT INT %s = ASYNC (%s (%s (3))); FUT INT %s = ASYNC (%s (%s)); AWAIT %s END"
+                    % (t, sub(), p, x, x, t, (" + " + idx if idx else ""), lost, p, p, kept, p, self.body_int(d, idx), kept))
         return leaf()
 
     def det_statement(self):
         """a deterministic body and the values it yields, on one line"""
-        k = self.r.randint(0, 5); v = self.fresh("d")
+        k = self.r.randint(0, 8); v = self.fresh("d")
         if k == 0:
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
             self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; FOR %s TO %d DO %s OD END;" % (v, i, n, self.body_int(0, i), j, n, self.show(INT, "%s[%s]" % (v, j))))
@@ -470,15 +490,28 @@ class Gen:
             self.emit("BEGIN FUT INT %s = ASYNC (%s); %s END;" % (v, self.body_int(0, None), self.show(INT, "AWAIT %s" % v)))
         elif k == 3:   # a future leaves the block that creates it: it holds values only (Foundation 2.13.8; X34)
             t = self.fresh("t")
-            self.emit("BEGIN FUT INT %s = BEGIN INT %s = %s; ASYNC (%s + %s) END; %s END;" % (v, t, self.body_int(1, None), t, self.body_int(1, None), self.show(INT, "AWAIT %s" % v)))
+            self.emit("BEGIN FUT INT %s = BEGIN INT %s = %s; ASYNC (%s + %s) END; %s END;" % (v, t, self.body_int(1, None, False), t, self.body_int(1, None), self.show(INT, "AWAIT %s" % v)))
         elif k == 4:   # the yield of a routine, begun when the routine is called and awaited after it has returned
             mk, q = self.fresh("mk"), self.fresh("q")
             self.emit("BEGIN PROC %s = (INT %s) FUT INT: ASYNC (%s + %s); FUT INT %s = %s (%s); %s END;"
-                      % (mk, q, q, self.body_int(1, None), v, mk, self.body_int(1, None), self.show(INT, "AWAIT %s" % v)))
-        else:          # the bodies of a DPAR FOR yield futures, which hold the control value
+                      % (mk, q, q, self.body_int(1, None), v, mk, self.body_int(1, None, False), self.show(INT, "AWAIT %s" % v)))
+        elif k == 5:   # the bodies of a DPAR FOR yield futures, which hold the control value
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 4)
             self.emit("BEGIN [] FUT INT %s = DPAR FOR %s TO %d DO ASYNC (%s) OD; FOR %s TO %d DO %s OD END;"
                       % (v, i, n, self.body_int(1, i), j, n, self.show(INT, "AWAIT %s[%s]" % (v, j))))
+        elif k == 6:   # a pure routine over values of its block (X35): called here, by a future awaited here and by one left behind
+            t, p, x, lost = self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("lost")
+            self.emit("BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; FUT INT %s = ASYNC (%s (%s (3))); FUT INT %s = ASYNC (%s (%s)); %s; %s END;"
+                      % (t, self.body_int(1, None, False), p, x, x, t, lost, p, p, v, p, self.body_int(1, None), self.show(INT, "%s (5)" % p), self.show(INT, "AWAIT %s" % v)))
+        elif k == 7:   # a routine with a recursive group over its parameter; the routine has returned when the future it left runs
+            mk, q, a, b, n, lost = self.fresh("mk"), self.fresh("q"), self.fresh("ga"), self.fresh("gb"), self.fresh("n"), self.fresh("lost")
+            self.emit(("BEGIN PROC %s = (INT %s) INT: BEGIN PURE PROC (INT) INT %s = (INT %s) INT: (%s <= 0 | %s | %s (%s - 1) + 1), "
+                       "%s = (INT %s) INT: (%s <= 0 | %s + 1 | %s (%s - 2) + 2); FUT INT %s = ASYNC (%s (40)); %s (%s MOD 5 + 2) END; %s END;")
+                      % (mk, q, a, n, n, q, b, n, b, n, n, q, a, n, lost, a, a, q, self.show(INT, "%s (%s)" % (mk, self.body_int(1, None, False)))))
+        else:          # a pure routine over a loop identifier, held by a row and a structure of the iteration
+            i, t, p, x, r, n = self.fresh("i"), self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("r"), self.r.randint(1, 3)
+            self.emit("BEGIN INT %s = %s; FOR %s TO %d DO PURE PROC %s = (INT %s) INT: %s * %s + %s; [] PURE PROC (INT) INT %s = (%s, %s); %s OD END;"
+                      % (t, self.body_int(1, None, False), i, n, p, x, x, i, t, r, p, p, self.show(INT, "%s[1] (%s) + %s[2] (2)" % (r, i, r))))
 
     def statement(self, depth):
         if self.wide and self.chance(0.1): self.det_statement(); return

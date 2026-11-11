@@ -1,0 +1,15 @@
+COMMENT The frozen environment of a pure routine text (Foundation 6.2.2): what it applies of a routine is captured when the
+  text is elaborated; a recursive group shares one environment; what is declared at the outermost level stays where it is. COMMENT
+BEGIN
+  INT top = 5;
+  PURE PROC outer = (INT x) INT: x + top;
+  PROC work = (INT k) INT:
+    BEGIN INT local = k * 2;
+          PURE PROC f = (INT x) INT: x + local + top;
+          PURE PROC (INT) INT
+            down = (INT n) INT: (n <= k | n | up (n - 2)),
+            up = (INT n) INT: (n <= k | k | down (n + 1));
+          f (1) + down (k + 3) + outer (k)
+    END;
+  work (2)
+END

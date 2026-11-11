@@ -1,0 +1,16 @@
+COMMENT a pure routine keeps the scope of its necessary environ although its environment is frozen (Foundation
+  6.2.4): made in a block over a value of the block, assigned to a name of the routine around it COMMENT
+BEGIN
+  PROC keep = (INT n) INT:
+    BEGIN PURE PROC first = (INT x) INT: x + n;
+          REF PURE PROC (INT) INT cell = LOC PURE PROC (INT) INT := first;
+          INT before = cell (1);
+          BEGIN INT local = n * 2;
+                PURE PROC second = (INT x) INT: x + local;
+                print ((whole (before, 0), " ", whole (second (1), 0), newline));
+                cell := second
+          END;
+          cell (1)
+    END;
+  print ((whole (keep (5), 0), newline))
+END

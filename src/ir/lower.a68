@@ -1,7 +1,8 @@
 COMMENT LOWER - from the analysed tree to the typed IR (doc/ir.md).  Every routine (program,
   prelude module, routine text, deterministic body, PAR unit) is lowered into a contiguous
   instruction range; nested routines are queued and lowered after their parent, so that a
-  closure can name them before their code exists.  Values are instruction indices; the
+  closure can name them before their code exists.  A pure routine text that applies what can
+  end or change gets a frozen environment (Foundation 6.2.2): a capture routine, slots only.  Values are instruction indices; the
   coercions the mode analysis recorded at a node are applied after its a priori value. COMMENT
 MODULE LOWER =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR
@@ -124,38 +125,256 @@ DEF
       END;
     PROC define_routine = (INT kind, INT sym, INT node, INT mode) INT: define_routine_in (cur, kind, sym, node, mode);
 
-    COMMENT the capture of declaration d by the innermost deterministic body enclosing the context that starts
-      at body node bn (pure routine texts are closures over static links and capture nothing here);
-      yields the capture index, 0 when d is reached through its slot COMMENT
-    PROC capture_of = (INT start, INT d, REF INT found_body) INT:
-      BEGIN INT bn := start; INT q := 0; INT guard := found_body := 0;
-            WHILE bn /= 0 AND q = 0 AND guard < 64 DO
-              guard +:= 1;
-              IF body_kind[bn] = body_pure THEN bn := body_of_node[bn]
-              ELSE FOR i FROM cap_first[bn] TO cap_first[bn] + cap_count[bn] - 1 WHILE q = 0 DO IF cap_decl[i] = d THEN q := i FI OD;
-                   IF q /= 0 THEN found_body := bn ELSE bn := 0 FI   # not captured by the innermost body: it is local to it #
-              FI
-            OD;
-            q
+    COMMENT ---- the frozen environment of a pure routine text (X35; Foundation 6.2.2, 6.2.3, 6.2.4).
+      A pure routine value may be held by a future, and a future may be left behind by what created it (5.8, 8.9): so
+      nothing such a value reaches may lie in a frame that ends, or in a slot that is ascribed again. What a pure text
+      applies from outside (the captures the effects pass recorded for it) is therefore frozen when the text is
+      elaborated, unless it is permanent: declared in the outermost range of a module or of the program (elaborated
+      once, never ascribed again, ready by E-PURE-2) and held by no body between the declaration and the text. The
+      frozen values are the slots of a capture routine (rk_capture: no code), a child of the program or module the
+      text stands in; the text's routine is its child, and io_capture makes a frame of it on the heap. Inside the text
+      a frozen dependency is an ordinary load one link up.
+      The pure texts of one defining list that apply one another (a recursive closure group, 6.2.3) share one capture
+      routine with the union of their dependencies; a member applied inside the group is the routine over the
+      environment at hand (io_closure over the capture frame), so the group has no internal slots to fill. Each
+      member's value has a frame of its own with the same contents: routine values cannot be compared.
+      The scope of the value stays that of its necessary environ (6.2.4): the frame keeps it as its age. COMMENT
+    PROC decl_env = (INT d) INT:   # the environ of a declaration, as the scope pass has it #
+      IF d <= 0 THEN 0
+      ELSE INT dn = node OF decls[d];
+           IF dn = 0 THEN 0 ELSE INT k = kind OF nodes[dn]; (k = nk_loop OR k = nk_routine_text OR k = nk_conf_alt | dn | env_of_node[dn]) FI
+      FI;
+    COMMENT a declaration is permanent when its range is elaborated once in the life of the program: the outermost
+      range of a module (the scope pass has no environ for it: 0) or of the program, and the range of a closed clause
+      that stands directly in such a range with no label before it (a program is usually one BEGIN ... END, with an
+      ACCESS clause before it or not; a jump back to a label would elaborate what follows it again). Such a
+      declaration is never ascribed again, and its slot is the unit's own storage. Any other range can end or be
+      elaborated again: a routine's, a loop's, a choice's, a body's COMMENT
+    PROC once_range = (INT e) BOOL:
+      IF e = 0 THEN TRUE
+      ELIF kind OF nodes[e] /= nk_serial THEN FALSE
+      ELSE INT up = parent_of[e];
+           IF up = 0 THEN TRUE
+           ELIF kind OF nodes[up] = nk_module_def OR parent_of[up] = 0 THEN TRUE   # the range of a module, or of the packet #
+           ELIF kind OF nodes[up] /= nk_closed THEN FALSE
+           ELSE INT c := up; WHILE (parent_of[c] /= 0 | kind OF nodes[parent_of[c]] = nk_access | FALSE) DO c := parent_of[c] OD;
+                INT around = parent_of[c];
+                IF around = 0 THEN TRUE
+                ELIF kind OF nodes[around] /= nk_serial THEN FALSE
+                ELSE BOOL labelled := FALSE; INT ch := first OF nodes[around];
+                     WHILE ch /= 0 AND ch /= c DO IF kind OF nodes[ch] = nk_label THEN labelled := TRUE FI; ch := next OF nodes[ch] OD;
+                     (labelled | FALSE | once_range (around))
+                FI
+           FI
+      FI;
+    PROC transient = (INT d) BOOL: NOT once_range (decl_env (d));   # its environ can end, or be elaborated again #
+    PROC in_run = (INT bn, INT d) INT:   # the capture of d by body bn, 0: none #
+      BEGIN INT q := 0; FOR i FROM cap_first[bn] TO cap_first[bn] + cap_count[bn] - 1 WHILE q = 0 DO IF cap_decl[i] = d THEN q := i FI OD; q END;
+    PROC is_definition = (INT dn) BOOL: (dn = 0 | FALSE | kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl);
+    PROC own_decl_of = (INT tn) INT:   # the identity or operation declaration a routine text is the source of, 0: none #
+      BEGIN INT pn = parent_of[tn]; (is_definition (pn) | (first OF nodes[pn] = tn | pn | 0) | 0) END;
+    PROC group_of_text = (INT tn) INT:   # the defining list of a pure text when every member of it is a pure text (6.2.3), else 0 #
+      BEGIN INT own = own_decl_of (tn); INT g = (own = 0 | 0 | parent_of[own]);
+            IF g = 0 THEN 0
+            ELSE BOOL ok := TRUE; INT m := first OF nodes[g];
+                 WHILE m /= 0 DO
+                   INT u = (is_definition (m) | first OF nodes[m] | 0);
+                   IF (u = 0 | TRUE | kind OF nodes[u] /= nk_routine_text) THEN ok := FALSE ELIF body_kind[u] /= body_pure THEN ok := FALSE FI;
+                   m := next OF nodes[m]
+                 OD;
+                 (ok | g | 0)
+            FI
       END;
+    PROC group_member = (INT g, INT d) BOOL:   # declaration d is made in the defining list g #
+      BEGIN INT dn = (d <= 0 | 0 | node OF decls[d]); (g = 0 OR dn = 0 | FALSE | (is_definition (dn) | parent_of[dn] = g | FALSE)) END;
+    COMMENT the scope of a routine made inside a frozen text is the age of its necessary environ, as anywhere (6.2.4).
+      When that environ lies outside the text, its age cannot be read where the routine is made: the text runs over
+      its frozen environment, not over the frames it was made in. So the frozen environment keeps that age as well:
+      for every routine text q (and every jump that is a routine) and every pure text around it that the necessary
+      environ of q lies outside of, the environ is noted with that text; a noted environ takes a slot behind the
+      captured values (frz_decl holds it negated), filled where the text is elaborated. A permanent range needs no
+      note: its age is kept in the unit's frame, which every routine reaches COMMENT
+    [1 : nn] INT age_head; FOR q TO nn DO age_head[q] := 0 OD;
+    INT acap := 64; REF [] INT age_env := HEAP [1 : acap] INT, age_next := HEAP [1 : acap] INT; INT nages := 0;
+    COMMENT environ e is noted with every pure text between node q and e; list /= 0: only with the texts that are
+      members of that defining list COMMENT
+    PROC note_ages = (INT q, INT e, INT list) VOID:
+      BEGIN INT up := parent_of[q];
+            WHILE up /= 0 AND up /= e DO
+              IF (body_kind[up] /= body_pure | FALSE |: list = 0 | TRUE | (own_decl_of (up) /= 0 | parent_of[own_decl_of (up)] = list | FALSE)) THEN
+                BOOL known := FALSE; INT a := age_head[up];
+                WHILE a /= 0 DO IF age_env[a] = e THEN known := TRUE FI; a := age_next[a] OD;
+                IF NOT known THEN
+                  IF nages = acap THEN
+                    REF [] INT b1 = HEAP [1 : 2 * acap] INT, b2 = HEAP [1 : 2 * acap] INT;
+                    FOR i TO nages DO b1[i] := age_env[i]; b2[i] := age_next[i] OD;
+                    age_env := b1; age_next := b2; acap *:= 2
+                  FI;
+                  nages +:= 1; age_env[nages] := e; age_next[nages] := age_head[up]; age_head[up] := nages
+                FI
+              FI;
+              up := parent_of[up]
+            OD
+      END;
+    COMMENT (a member of a recursive group applied inside a member is made there, over the environment at hand: it
+      needs the age of its own necessary environ like a text made there. The review of X35 found it with the
+      running member's scope: `c := b` for a sibling b that needs nothing of the routine was an F-scope) COMMENT
+    FOR q TO nn DO
+      IF scoped_by_environ (q) THEN
+        INT e = scope_env_of[q];
+        IF (e > 0 | NOT once_range (e) | FALSE) THEN note_ages (q, e, 0) FI
+      FI;
+      INT d = (kind OF nodes[q] = nk_identifier | binding[q] | operator_of[q]);
+      INT dn = (d > 0 | node OF decls[d] | 0);
+      IF is_definition (dn) THEN
+        INT tm = first OF nodes[dn];
+        IF (tm = 0 | FALSE |: kind OF nodes[tm] /= nk_routine_text | FALSE | body_kind[tm] = body_pure AND scope_kind_of[tm] = sc_exact) THEN
+          INT e = scope_env_of[tm];
+          IF (e > 0 | NOT once_range (e) | FALSE) THEN note_ages (q, e, parent_of[dn]) FI
+        FI
+      FI
+    OD;
+    [1 : nn] INT frz_state, frz_key, frz_first, frz_count, frz_routine;   # the state per pure text: 0 not asked, 1 asked, 2 plain, 3 frozen; the rest per key #
+    FOR q TO nn DO frz_state[q] := frz_key[q] := 0; frz_first[q] := frz_count[q] := frz_routine[q] := 0 OD;
+    INT fcap := 64; REF [] INT frz_decl := HEAP [1 : fcap] INT, frz_mode := HEAP [1 : fcap] INT; INT nfrz := 0;
+    PROC frozen_slot = (INT key, INT d) INT:   # the slot of d in the capture routine kept under key, 0: none #
+      BEGIN INT j := 0; FOR i TO frz_count[key] WHILE j = 0 DO IF frz_decl[frz_first[key] + i - 1] = d THEN j := i FI OD; j END;
+    PROC linked_member = (INT tn, INT d) BOOL:   # d is a member of the recursive group the frozen text tn shares its environment with #
+      (frz_key[tn] /= tn | group_member (frz_key[tn], d) | FALSE);
+    # whether the value of d, as the context around text tn sees it, lies where it can end or change #
+    PROC held_outside = (INT tn, INT d) BOOL:
+      BEGIN INT b = body_of_node[tn];
+            IF b = 0 THEN transient (d)
+            ELIF in_run (b, d) = 0 THEN transient (d)   # (declared inside the body or text around it) #
+            ELIF body_kind[b] /= body_pure THEN TRUE    # a parameter of a body #
+            ELIF frz_state[b] = 3 THEN (frozen_slot (frz_key[b], d) > 0 | TRUE | linked_member (b, d))   # (decided before this text: see frozen) #
+            ELSE FALSE
+            FI
+      END;
+    COMMENT whether the pure text tn has a frozen environment, and what is in it; the text around it has been decided
+      (held_outside reads its state, and the runs of the rows are contiguous). Decides the whole group of tn COMMENT
+    PROC decide_frozen = (INT tn) VOID:
+      BEGIN frz_state[tn] := 1;
+            INT g = group_of_text (tn);
+            BOOL linked := FALSE;   # a member applies a member, and the list stands where it can be elaborated again #
+            IF (g /= 0 | transient (decl_of_node[own_decl_of (tn)]) | FALSE) THEN
+              INT m := first OF nodes[g];
+              WHILE m /= 0 DO
+                INT u = first OF nodes[m];
+                FOR q FROM cap_first[u] TO cap_first[u] + cap_count[u] - 1 DO IF group_member (g, cap_decl[q]) THEN linked := TRUE FI OD;
+                m := next OF nodes[m]
+              OD
+            FI;
+            INT key = (linked | g | tn); INT before = nfrz;
+            PROC add_run = (INT u) VOID:   # what text u applies from outside and must keep #
+              FOR q FROM cap_first[u] TO cap_first[u] + cap_count[u] - 1 DO
+                INT d = cap_decl[q]; BOOL known := FALSE;
+                FOR i FROM before + 1 TO nfrz DO IF frz_decl[i] = d THEN known := TRUE FI OD;
+                IF known OR (linked | group_member (g, d) | FALSE) THEN SKIP
+                ELIF held_outside (u, d) THEN
+                  IF nfrz = fcap THEN
+                    REF [] INT b1 = HEAP [1 : 2 * fcap] INT, b2 = HEAP [1 : 2 * fcap] INT;
+                    FOR i TO nfrz DO b1[i] := frz_decl[i]; b2[i] := frz_mode[i] OD;
+                    frz_decl := b1; frz_mode := b2; fcap *:= 2
+                  FI;
+                  nfrz +:= 1; frz_decl[nfrz] := d; frz_mode[nfrz] := cap_mode[q]
+                FI
+              OD;
+            PROC add_ages = (INT u) VOID:   # the ages the routines made inside text u need (above) #
+              BEGIN INT a := age_head[u];
+                    WHILE a /= 0 DO
+                      INT e = age_env[a]; BOOL known := FALSE;
+                      FOR i FROM before + 1 TO nfrz DO IF frz_decl[i] = -e THEN known := TRUE FI OD;
+                      IF NOT known THEN
+                        IF nfrz = fcap THEN
+                          REF [] INT b1 = HEAP [1 : 2 * fcap] INT, b2 = HEAP [1 : 2 * fcap] INT;
+                          FOR i TO nfrz DO b1[i] := frz_decl[i]; b2[i] := frz_mode[i] OD;
+                          frz_decl := b1; frz_mode := b2; fcap *:= 2
+                        FI;
+                        nfrz +:= 1; frz_decl[nfrz] := -e; frz_mode[nfrz] := int_mode
+                      FI;
+                      a := age_next[a]
+                    OD
+              END;
+            IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO add_run (first OF nodes[m]); m := next OF nodes[m] OD ELSE add_run (tn) FI;
+            INT values = nfrz - before;   # (a text that captures no value keeps no age: nothing made inside it needs one) #
+            IF values > 0 OR linked THEN
+              IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO add_ages (first OF nodes[m]); m := next OF nodes[m] OD ELSE add_ages (tn) FI
+            FI;
+            frz_first[key] := before + 1; frz_count[key] := nfrz - before;
+            IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO INT u = first OF nodes[m]; frz_state[u] := 3; frz_key[u] := g; m := next OF nodes[m] OD
+            ELSE frz_key[tn] := tn; frz_state[tn] := (nfrz > before | 3 | 2)
+            FI
+      END;
+    COMMENT the pure text tn has a frozen environment; decided at the first question, the text around it first. The
+      text is marked as asked before anything else: a unit of a DPAR that is itself a pure routine text lies, for
+      the effects pass, in itself (the node is the body and the text; the program is refused with E-IR-5), and
+      without the mark this routine called itself for ever on a stack without a limit (876 GiB in three minutes,
+      and the session with it, twice) COMMENT
+    PROC frozen = (INT tn) BOOL:
+      BEGIN IF frz_state[tn] = 0 THEN
+              frz_state[tn] := 1;
+              INT around = body_of_node[tn];
+              IF (around /= 0 AND around /= tn | body_kind[around] = body_pure | FALSE) THEN VOID (frozen (around)) FI;
+              IF frz_state[tn] = 1 THEN decide_frozen (tn) FI
+            FI;
+            frz_state[tn] = 3
+      END;
+    PROC unit_routine = INT:   # the program or the module the code being lowered stands in #
+      BEGIN INT x := cur;
+            WHILE (kind OF routines[x] = rk_program OR kind OF routines[x] = rk_module | FALSE | parent OF routines[x] /= 0) DO x := parent OF routines[x] OD;
+            x
+      END;
+    PROC capture_routine = (INT key) INT:   # the capture routine kept under key, made at the first question #
+      BEGIN IF frz_routine[key] = 0 THEN
+              INT un = unit_routine; INT r = new_routine (rk_capture, 0, key, 0, un);
+              depth_of_routine[r] := depth_of_routine[un] + 1; first OF routines[r] := 1; nslots OF routines[r] := frz_count[key];
+              frz_routine[key] := r
+            FI;
+            frz_routine[key]
+      END;
+    PROC text_routine = (INT tn) INT:   # the routine of a frozen pure text: a child of its capture routine #
+      IF routine_of_node[tn] /= 0 THEN routine_of_node[tn]
+      ELSE INT cr = capture_routine (frz_key[tn]); define_routine_in (cr, rk_routine, 0, tn, own_routine_mode (tn))
+      FI;
+
     # capture q of body bn, a value of mode vm: the body's parameter #
     PROC captured_load = (INT n, INT q, INT bn, INT vm) INT:
       BEGIN INT r = routine_of_node[bn]; INT slot = q - cap_first[bn] + (body_kind[bn] = body_dpar_for | 2 | 1);
             emit (io_ld, vm, depth_to (r), slot, 0, n)
       END;
+    PROC slot_load = (INT n, INT d, INT mode) INT:   # declaration d through its slot #
+      BEGIN INT r = routine_of_decl[d];
+            IF r = 0 OR slot_of_decl[d] = 0 THEN error (n, "E-IR-2", "identifier " + symbols[sym OF decls[d]] + " has no slot yet"); emit (io_skip, mode, 0, 0, 0, n)
+            ELSE emit (io_ld, mode, depth_to (r), slot_of_decl[d], 0, n)
+            FI
+      END;
+    COMMENT the value of declaration d as the code inside ctx sees it, ctx being the innermost deterministic body or pure
+      routine text around that code (0: none): a parameter of the body, a slot of the text's frozen environment, a member
+      of the text's own recursive group (the routine over the environment at hand), or the declaration's slot COMMENT
+    PROC value_in = (INT ctx, INT n, INT d, INT mode) INT:
+      IF ctx = 0 THEN slot_load (n, d, mode)
+      ELIF body_kind[ctx] /= body_pure THEN INT q = in_run (ctx, d); (q > 0 | captured_load (n, q, ctx, mode) | slot_load (n, d, mode))
+      ELIF NOT frozen (ctx) THEN slot_load (n, d, mode)
+      ELIF linked_member (ctx, d) THEN
+        # the member's routine over the environment at hand, with the scope of the member's own necessary environ:
+          the frame's age is the scope of whichever member's value was called, which may be newer #
+        INT tm = first OF nodes[node OF decls[d]];
+        INT member = text_routine (tm); INT up = depth_to (capture_routine (frz_key[ctx]));
+        INT sk = scope_kind_of[tm]; INT e = (sk = sc_exact | scope_env_of[tm] | 0);
+        IF sk = sc_primal OR (sk = sc_exact AND e = 0) THEN emit (io_closure, mode, member, 0, 4 * up + 2, n)
+        ELIF sk = sc_exact THEN INT age = age_value (n, e); emit (io_closure, mode, member, age, 4 * up, n)
+        ELSE emit (io_closure, mode, member, 0, 4 * up, n)
+        FI
+      ELSE INT j = frozen_slot (frz_key[ctx], d);
+           (j > 0 | emit (io_ld, mode, depth_to (capture_routine (frz_key[ctx])), j, 0, n) | slot_load (n, d, mode))
+      FI;
     PROC siblings = (INT first) INT: BEGIN INT n := 0; INT c := first; WHILE c /= 0 DO n +:= 1; c := next OF nodes[c] OD; n END;
     INT keep_name_at := 0;    # a bounds enquiry takes the name itself: its last dereference would copy the whole row #
     # the value of declaration d applied at node n #
     INT foreign_body := 0;   # the body under which the bounds of a mode declared outside it are being lowered (X27); 0: none #
-    PROC load_decl = (INT n, INT d, INT mode) INT:
-      BEGIN INT bn := 0; INT q = capture_of ((foreign_body /= 0 | foreign_body |: body_kind[n] /= 0 | n | body_of_node[n]), d, bn);
-            IF q > 0 THEN captured_load (n, q, bn, mode)   # (inside the body the identifier has the value's mode, Foundation 5.3.2b) #
-            ELSE INT r = routine_of_decl[d];
-                 IF r = 0 OR slot_of_decl[d] = 0 THEN error (n, "E-IR-2", "identifier " + symbols[sym OF decls[d]] + " has no slot yet"); emit (io_skip, mode, 0, 0, 0, n)
-                 ELSE emit (io_ld, mode, depth_to (r), slot_of_decl[d], 0, n)
-                 FI
-            FI
-      END;
+    PROC load_decl = (INT n, INT d, INT mode) INT:   # (inside a body the identifier has the value's mode, Foundation 5.3.2b) #
+      value_in ((foreign_body /= 0 | foreign_body |: body_kind[n] /= 0 | n | body_of_node[n]), n, d, mode);
 
     # ---- coercions recorded at a node ---- #
     PROC coerce = (INT n, INT v) INT:
@@ -301,7 +520,11 @@ DEF
       walks a frame newer than its scope (a routine that has returned, when the value has left it legally). A text
       that needs nothing local goes to the program or the module it stands in. The frame of a task's body or of
       a format unit is not passed: what such a body captured lies there. A constituent of a parallel clause
-      captures nothing and establishes no environ: it is passed like a routine. COMMENT
+      captures nothing and establishes no environ: it is passed like a routine.
+      (X35) The frame of a deterministic body and the frozen environment of a pure text are never passed, whatever the
+      text needs: what it applies may be held there although its declaration is a module's (an unqualified routine
+      cannot leave such a body, and a frozen environment lives while a routine over it does). A pure text itself does
+      not come here unless nothing it applies can end: then it is a child of the program or the module. COMMENT
     PROC owner_of_env = (INT e) INT:   # the routine whose frame holds environ e: a routine text's or a future's own, or the one a clause was lowered in #
       (e = 0 | 0 |: kind OF nodes[e] = nk_routine_text | routine_of_node[e] |: kind OF nodes[e] = nk_async | routine_of_node[first OF nodes[e]] | routine_of_env[e]);
     PROC frame_environ = (INT e) BOOL: kind OF nodes[e] = nk_routine_text OR kind OF nodes[e] = nk_async;   # an environ that is its routine's frame #
@@ -310,17 +533,62 @@ DEF
             WHILE NOT found DO
               INT k = kind OF routines[x]; INT p = parent OF routines[x];
               IF x = target OR k = rk_program OR k = rk_module OR p = 0 THEN found := TRUE
-              ELIF k /= rk_routine AND k /= rk_par_unit AND e /= 0 THEN found := TRUE
+              ELIF k = rk_async OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_capture THEN found := TRUE
+              ELIF k = rk_fmt_unit AND e /= 0 THEN found := TRUE
               ELSE x := p
               FI
             OD;
             x
       END;
-    PROC lower_routine_text = (INT n) INT:
+    COMMENT the age of environ e as a value, in the routine being lowered: kept in a slot of the routine that owns e,
+      the current environ, or that routine's frame; inside a frozen text, for an environ outside it, the age the
+      frozen environment keeps (above), and for a permanent range the age kept in the unit's frame. Where none of
+      these is at hand, the age of the frame the search stopped at: newer than e, so stricter, never less COMMENT
+    PROC age_value = (INT n, INT e) INT:
+      BEGIN INT home = home_of_text (e); INT up = depth_to (home); INT ow = owner_of_env (e);
+            IF ow = home THEN
+              IF frame_environ (e) THEN emit (io_env, int_mode, 2, up, 0, n)
+              ELIF age_slot[e] /= 0 THEN emit (io_ld, int_mode, up, age_slot[e], 0, n)
+              ELIF up = 0 AND env_local_flag[e] THEN emit (io_env, int_mode, 0, 0, 0, n)
+              ELSE emit (io_env, int_mode, 2, up, 0, n)
+              FI
+            ELIF kind OF routines[home] = rk_capture THEN
+              INT j = frozen_slot (node OF routines[home], -e);
+              BOOL of_unit = (ow > 0 | kind OF routines[ow] = rk_program OR kind OF routines[ow] = rk_module | FALSE);
+              IF j > 0 THEN emit (io_ld, int_mode, up, j, 0, n)
+              ELIF (of_unit | age_slot[e] /= 0 | FALSE) THEN emit (io_ld, int_mode, depth_to (ow), age_slot[e], 0, n)
+              ELSE emit (io_env, int_mode, 2, up, 0, n)
+              FI
+            ELSE emit (io_env, int_mode, 2, up, 0, n)
+            FI
+      END;
+    # the age of the necessary environ of routine text n as a value: what closure_text below names in the closure #
+    PROC scope_value = (INT n) INT:
+      BEGIN INT sk = scope_kind_of[n]; INT e = (sk = sc_exact | scope_env_of[n] | 0);
+            IF sk = sc_primal OR (sk = sc_exact AND e = 0) THEN emit (io_const, int_mode, 0, 0, 0, n)
+            ELIF sk /= sc_exact THEN emit (io_env, int_mode, 2, 0, 0, n)
+            ELSE age_value (n, e)
+            FI
+      END;
+    # a pure text with a frozen environment (X35): the scope, then the values of the capture routine's slots, as this context sees them #
+    PROC frozen_text = (INT n) INT:
+      BEGIN INT key = frz_key[n]; INT cr = capture_routine (key); INT r = text_routine (n);
+            VOID (depth_to (parent OF routines[cr]));   # (a text lowered a second time, in a place that unit does not enclose, is reported there) #
+            INT ctx = (foreign_body /= 0 | foreign_body | body_of_node[n]);
+            [1 : frz_count[key] + 1] INT vals; vals[1] := scope_value (n);
+            FOR j TO frz_count[key] DO
+              INT at = frz_first[key] + j - 1;
+              vals[j + 1] := (frz_decl[at] < 0 | age_value (n, -frz_decl[at]) | value_in (ctx, n, frz_decl[at], frz_mode[at]))
+            OD;
+            INT f = nx + 1; FOR q TO UPB vals DO VOID (push_extra (vals[q])) OD;
+            emit (io_capture, apriori[n], r, f, UPB vals, n)
+      END;
+    PROC lower_routine_text = (INT n) INT: ((body_kind[n] = body_pure | frozen (n) | FALSE) | frozen_text (n) | closure_text (n));
+    PROC closure_text = (INT n) INT:
       BEGIN INT sk = scope_kind_of[n]; BOOL settled = sk = sc_primal OR sk = sc_exact;   # (anything else: as it stands here) #
             INT e = (sk = sc_exact | scope_env_of[n] | 0);
             INT known = routine_of_node[n];
-            INT home = (known /= 0 | parent OF routines[known] |: settled | home_of_text (e) | cur);
+            INT home = (known /= 0 | parent OF routines[known] |: NOT settled | cur |: body_kind[n] = body_pure | unit_routine | home_of_text (e));
             INT r = (known /= 0 | known | define_routine_in (home, rk_routine, 0, n, own_routine_mode (n)));
             INT up = depth_to (home);   # (a text lowered a second time, in a place its home does not enclose, is reported there) #
             BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);
@@ -329,6 +597,7 @@ DEF
             IF settled AND e = 0 THEN how := 2
             ELIF (owned | NOT frame_environ (e) | FALSE) THEN
               IF age_slot[e] /= 0 THEN age := emit (io_ld, int_mode, up, age_slot[e], 0, n) ELIF up = 0 AND env_local_flag[e] THEN how := 1 FI
+            ELIF (owned OR e = 0 | FALSE | kind OF routines[home] = rk_capture) THEN age := age_value (n, e)   # (X35) inside a frozen text, for an environ outside it #
             FI;
             emit (io_closure, apriori[n], r, age, 4 * up + how, n)
       END;
@@ -363,7 +632,7 @@ DEF
       frame that has returned. The engines take the static link from the routine's parent. COMMENT
     PROC lower_async = (INT n) INT:
       BEGIN INT clause = first OF nodes[n];
-            INT r = (routine_of_node[clause] /= 0 | routine_of_node[clause] | define_routine_in (home_of_text (0), rk_async, 0, clause, mode_of_unit[clause]));
+            INT r = (routine_of_node[clause] /= 0 | routine_of_node[clause] | define_routine_in (unit_routine, rk_async, 0, clause, mode_of_unit[clause]));
             VOID (depth_to (parent OF routines[r]));   # (a text lowered a second time, in a place that home does not enclose, is reported there) #
             INT f := 0, cnt := 0; capture_args (clause, f, cnt);
             emit (io_async, apriori[n], r, f, cnt, n)
@@ -781,23 +1050,13 @@ DEF
     PROC capture_args = (INT bn, REF INT f, REF INT cnt) VOID:
       BEGIN [1 : cap_count[bn]] INT vals; INT nv := 0;
             FOR q FROM cap_first[bn] TO cap_first[bn] + cap_count[bn] - 1 DO
-              INT d = cap_decl[q]; INT dm = mode OF decls[d];
-              INT v := load_for_capture (bn, d, dm);
-              IF cap_rule[q] = cap_deref THEN v := emit (io_deref, referent (dm), v, 0, 0, bn) FI;
+              INT d = cap_decl[q]; INT dm = mode OF decls[d]; BOOL deref = cap_rule[q] = cap_deref;
+              # the value of d in the context that creates the body: the name itself under C2, else the value as it is held there #
+              INT v := value_in (body_of_node[bn], bn, d, (deref | dm | cap_mode[q]));
+              IF deref THEN v := emit (io_deref, referent (dm), v, 0, 0, bn) FI;
               vals[nv +:= 1] := v
             OD;
             f := nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD; cnt := nv
-      END;
-    # the value of d in the context that creates body bn (outside it) #
-    PROC load_for_capture = (INT bn, INT d, INT dm) INT:
-      BEGIN INT ob := 0; INT q = capture_of (body_of_node[bn], d, ob);
-            IF q /= 0 THEN captured_load (bn, q, ob, cap_mode[q]) ELSE plain_load (bn, d, dm) FI
-      END;
-    PROC plain_load = (INT n, INT d, INT dm) INT:
-      BEGIN INT r = routine_of_decl[d];
-            IF r = 0 OR slot_of_decl[d] = 0 THEN error (n, "E-IR-2", "captured identifier " + symbols[sym OF decls[d]] + " has no slot yet"); emit (io_skip, dm, 0, 0, 0, n)
-            ELSE emit (io_ld, dm, depth_to (r), slot_of_decl[d], 0, n)
-            FI
       END;
 
     COMMENT the declarations of a routine get their slots before its code: an applied occurrence may

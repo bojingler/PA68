@@ -199,7 +199,8 @@ DEF
     PURE PROC up_routine = (INT r, INT d) INT: BEGIN INT x := r; TO d DO IF x /= 0 THEN x := parent OF routines[x] FI OD; x END;
     PURE PROC is_activation = (INT r) BOOL:   # frames on the stack (routines and bodies); modules and the program keep theirs #
       BEGIN INT k = kind OF routines[r]; k = rk_routine OR k = rk_fmt_unit OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async OR k = rk_par_unit END;
-    PURE PROC global_frame = (INT r) BOOL: NOT is_activation (r);
+    PURE PROC is_capture = (INT r) BOOL: kind OF routines[r] = rk_capture;   # a frozen environment (X35): a frame on the heap, slots, no code #
+    PURE PROC global_frame = (INT r) BOOL: NOT is_activation (r) AND NOT is_capture (r);
     [1 : nr] INT slot_base_n; INT total_slots := 0;
     FOR r TO nr DO slot_base_n[r] := total_slots; total_slots +:= nslots OF routines[r] OD;
     REF [] INT slot_mode_n = HEAP [1 : total_slots + 1] INT; FOR i TO total_slots + 1 DO slot_mode_n[i] := 0 OD;
@@ -459,6 +460,8 @@ DEF
           FOR j TO c OF in DO set_slot_mode (a OF in, j, mode OF instrs[extra[b OF in + j - 1]]) OD
         ELIF op = io_dpar_for THEN   # (the control first, then the values held; from, by, to lead the list) #
           FOR j TO c OF in - 3 DO set_slot_mode (a OF in, j + 1, mode OF instrs[extra[b OF in + 2 + j]]) OD
+        ELIF op = io_capture THEN   # (the scope first, then the slots of the routine's capture routine) #
+          FOR j TO c OF in - 1 DO set_slot_mode (parent OF routines[a OF in], j, mode OF instrs[extra[b OF in + j]]) OD
         ELIF op = io_enter THEN depth +:= 1; IF depth > max_depth_n[r] THEN max_depth_n[r] := depth FI
         ELIF op = io_leave THEN depth -:= 1
         ELIF op = io_jump THEN note_jump_target (up_routine (r, a OF in), b OF in)
@@ -506,7 +509,7 @@ DEF
       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN use (a); IF b > 0 THEN use (b) FI
       ELIF op = io_assign OR op = io_identity OR op = io_check_scope THEN use (a); use (b)
       ELIF op = io_call THEN use (a); use_list (b, c)
-      ELIF op = io_hole OR op = io_spawn OR op = io_async OR op = io_dpar_for THEN use_list (b, c)
+      ELIF op = io_hole OR op = io_spawn OR op = io_async OR op = io_dpar_for OR op = io_capture THEN use_list (b, c)
       ELIF op = io_display OR op = io_dpar OR op = io_loc OR op = io_heap OR op = io_splice THEN use_list (a, b)
       ELIF op = io_straighten THEN use (a)
       ELIF op = io_slice THEN
@@ -526,7 +529,7 @@ DEF
       next_work +:= 1; INT r = work[next_work];
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i]; INT op = op OF in;
-        IF op = io_closure THEN IF reg_uses_n[i] > 0 THEN need (a OF in) FI
+        IF op = io_closure OR op = io_capture THEN IF reg_uses_n[i] > 0 THEN need (a OF in) FI
         ELIF op = io_spawn OR op = io_async OR op = io_dpar_for THEN need (a OF in)
         ELIF op = io_par THEN FOR k TO b OF in DO need (extra[a OF in + k - 1]) OD
         FI
@@ -1054,7 +1057,7 @@ DEF
     # ---- frames, prototypes, constants ---- #
     line ("/* ---- frames ---- */");
     FOR r TO nr DO
-     IF needed[r] THEN
+     IF needed[r] OR is_capture (r) THEN
       put (("struct f", w (r), " { pa_frame hdr; int32_t d; char *marks[", w (max_depth[r] + 1), "]; int64_t envs[", w (max_depth[r] + 1), "];"));
       IF jump_target[r] = 1 THEN put (" jmp_buf jb;") FI;
       FOR k TO nslots OF routines[r] DO INT m = slot_type (r, k); put ((" ", (m = 0 | "pa_int" | ctype (m)), " s", w (k), ";")) OD;
@@ -1631,9 +1634,24 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
         line (("  pa_check_yield(", scope_expr (mode OF instrs[a], reg (a)), ", ", (b /= 0 | reg (b) | "PA_CURENV"), ", ", nd, ");"))
         END;
-      PROC op_env = (INT i) VOID:   # the age of the current environ, or a fresh one #
+      PROC op_env = (INT i) VOID:   # the age of the current environ, a fresh one, or that of the frame b links up #
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-        def (i, ((a = 0 | "PA_CURENV" | "++pa_env_counter"), ""))
+        def (i, ((a = 0 | "PA_CURENV" |: a = 1 | "++pa_env_counter" | frame_expr (r, b) + "->hdr.env"), ""))
+        END;
+      COMMENT (X35) a pure routine text with a frozen environment (Foundation 6.2.2): a frame of the text's capture routine
+        on the heap, its link the frame of that routine's parent (the program or a module), its age the scope of the
+        value, its slots the values the text applies from outside as they are now; the value is the routine over it COMMENT
+      PROC op_capture = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+          IF reg_uses[i] > 0 THEN
+            INT cr = parent OF routines[a]; INT parent = parent OF routines[cr]; INT up := 0; INT x := r;
+            WHILE x /= parent AND x > 0 DO x := parent OF routines[x]; up +:= 1 OD;
+            STRING fr = "c" + w (i);
+            line (("  struct f", w (cr), " *", fr, " = (struct f", w (cr), " *)pa_heap(sizeof(struct f", w (cr), "));"));
+            line (("  ", fr, "->hdr.link = (pa_frame *)", frame_expr (r, up), "; ", fr, "->hdr.env = ", reg (extra[b]), ";"));
+            FOR j TO c - 1 DO IF NOT is_void (mode OF instrs[extra[b + j]]) THEN line (("  ", fr, "->s", w (j), " = ", reg (extra[b + j]), ";")) FI OD;
+            def (i, ("{ (pa_code)", rname (a), ", (pa_frame *)", fr, ", ", reg (extra[b]), " }"))
+          FI
         END;
       PROC op_spawn = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
@@ -1841,6 +1859,7 @@ DEF
           op_task_index (i)   # io_task_index #,
           op_elem_put (i)   # io_elem_put #,
           op_env (i)   # io_env #,
+          op_capture (i)   # io_capture #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

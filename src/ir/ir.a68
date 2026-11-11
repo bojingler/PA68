@@ -2,7 +2,8 @@ COMMENT IR - the typed intermediate representation (Foundation 7.3): instruction
   grouped into routines; every value-producing instruction has a mode, operands are indices of
   earlier instructions of the same routine, variable-length operand lists live in the extra
   row.  A routine is the program, a prelude module body, a routine text, a deterministic body
-  (DPAR unit, DPAR FOR body, ASYNC clause, with its captures as parameters) or a PAR unit.
+  (DPAR unit, DPAR FOR body, ASYNC clause, with its captures as parameters), a PAR unit, or the
+  frozen environment of pure routine texts: slots without code, a frame made on the heap.
   Frames hold slots: parameters, declared identifiers, loop and conformity identifiers,
   temporaries; a nested routine reaches enclosing frames through static links (depth).
   Environs are explicit: a local clause (one with declarations) enters and leaves an environ,
@@ -18,7 +19,8 @@ DEF
                              INT mode,                    # the routine mode (0 for program and modules) #
                              INT parent);                 # lexically enclosing routine, 0 for the outermost #
   PUB INT rk_program = 1, rk_module = 2, rk_routine = 3, rk_dpar_unit = 4, rk_dpar_for_body = 5, rk_async = 6, rk_par_unit = 7,
-          rk_fmt_unit = 8;     # a unit of a format text: a parameterless routine (RR 10.3.4.1.2.c) #
+          rk_fmt_unit = 8,     # a unit of a format text: a parameterless routine (RR 10.3.4.1.2.c) #
+          rk_capture = 9;      # the frozen environment of pure routine texts (Foundation 6.2.2): slots only, no instructions; its frames are made by io_capture #
   PUB MODE IrUnit = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] Routine routines, FLEX [1 : 0] INT extra,
                             INT main,                     # the program routine #
                             FLEX [1 : 0] DIAGNOSTIC diagnostics);
@@ -79,8 +81,9 @@ DEF
           io_splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
           io_task_index = 54,  # a: INT value: the iteration a DPAR FOR chunk is at (the logical path and the failure selection read it) #
           io_elem_put = 55,    # mode (the element's); a: the storage of the result's elements (an address as INT), b: index from 1, c: value; no check #
-          io_env = 56,         # mode INT; the age of an environ: a = 0 that of the current one, a = 1 a fresh one (for an environ without a bracket: a loop's control, a conformity alternative) #
-          io_count = 57;
+          io_env = 56,         # mode INT; the age of an environ: a = 0 that of the current one, a = 1 a fresh one (for an environ without a bracket: a loop's control, a conformity alternative), a = 2 that of the frame b static links up #
+          io_capture = 57,     # mode (a routine's); a: routine, a child of a capture routine; b: extra first, c: count: the scope (an age), then the values of the capture routine's slots in order. A new frame of the capture routine on the heap, its link the frame of that routine's parent, its age the scope; the value is the routine over that frame (Foundation 6.2.2) #
+          io_count = 58;
   # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
   PROC make_op_names = [] STRING:
     BEGIN [0 : io_count] STRING op_name;
@@ -98,14 +101,14 @@ DEF
         op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
         op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
         op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
-        op_name[io_env] := "env";
+        op_name[io_env] := "env"; op_name[io_capture] := "capture";
           op_name
     END;
   PUB [] STRING op_name = make_op_names;
-  PUB [1 : 8] STRING routine_kind_name;
+  PUB [1 : 9] STRING routine_kind_name;
   routine_kind_name[rk_program] := "program"; routine_kind_name[rk_module] := "module"; routine_kind_name[rk_routine] := "routine";
   routine_kind_name[rk_dpar_unit] := "dpar-unit"; routine_kind_name[rk_dpar_for_body] := "dpar-for-body"; routine_kind_name[rk_async] := "async";
-  routine_kind_name[rk_par_unit] := "par-unit"; routine_kind_name[rk_fmt_unit] := "format-unit";
+  routine_kind_name[rk_par_unit] := "par-unit"; routine_kind_name[rk_fmt_unit] := "format-unit"; routine_kind_name[rk_capture] := "capture";
 
   # which operations define a value #
   PUB PURE PROC defines_value = (INT op) BOOL:
@@ -131,7 +134,7 @@ DEF
       sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
       sh_none, sh_a, sh_none, sh_none, sh_none, sh_none,             # par assert fail (44) enter leave #
       sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
-      sh_a, sh_abc, sh_none                                          # task-index elem-put env #
+      sh_a, sh_abc, sh_none, sh_list_bc                              # task-index elem-put env capture #
     OUT sh_none
     ESAC;
 
@@ -250,7 +253,12 @@ DEF
         PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
         FOR r TO UPB routines DO
           Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
-          IF lo < 1 OR hi > UPB instrs THEN fault (r, "routine " + whole (r, 0) + " has an instruction range outside the unit")
+          IF kind OF rt = rk_capture THEN   # a frozen environment: slots, a parent that is a program or a module, no code #
+            IF count OF rt /= 0 THEN fault (r, "capture routine " + whole (r, 0) + " has instructions") FI;
+            IF (parent OF rt < 1 OR parent OF rt > UPB routines | TRUE | kind OF routines[parent OF rt] /= rk_program AND kind OF routines[parent OF rt] /= rk_module) THEN
+              fault (r, "capture routine " + whole (r, 0) + " is not the child of a program or a module")
+            FI
+          ELIF lo < 1 OR hi > UPB instrs THEN fault (r, "routine " + whole (r, 0) + " has an instruction range outside the unit")
           ELSE
             # labels: defined once #
             FOR i FROM lo TO hi DO
@@ -302,6 +310,14 @@ DEF
               ELIF op = io_deref THEN IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "deref of a value that is not a name") FI
               ELIF op = io_assign THEN IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "assign to a value that is not a name") FI
               ELIF op = io_closure THEN IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
+              ELIF op = io_capture THEN
+                IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "capture of an unknown routine")
+                ELSE INT cr = parent OF routines[a OF in];
+                     IF (cr < 1 OR cr > UPB routines | TRUE | kind OF routines[cr] /= rk_capture) THEN fault (i, "capture of a routine that is not the child of a capture routine")
+                     ELIF c OF in /= nslots OF routines[cr] + 1 THEN fault (i, "capture: " + whole (c OF in - 1, 0) + " values for " + whole (nslots OF routines[cr], 0) + " slots")
+                     ELIF (b OF in >= 1 AND b OF in <= UPB extra | extra[b OF in] = 0 | TRUE) THEN fault (i, "capture lacks its scope")
+                     FI
+                FI
               FI;
               IF defines_value (op) AND mode OF in = 0 AND op /= io_spawn THEN fault (i, op_name[op] + " defines a value without a mode") FI;
               IF mode OF in < 0 OR mode OF in > nm OF t THEN fault (i, op_name[op] + ": mode " + whole (mode OF in, 0) + " outside the mode table") FI
@@ -370,7 +386,8 @@ DEF
            (b OF in /= 0 | " scope %" |: c OF in MOD 4 = 1 | " scope current" |: c OF in MOD 4 = 2 | " scope primal" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
   PROC operands_yield = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
     join ((" %", w0 (a OF in), (b OF in /= 0 | " environ %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
-  PROC operands_env = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: (a OF in = 0 | " current" | " fresh");
+  PROC operands_env = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
+    (a OF in = 0 | " current" |: a OF in = 1 | " fresh" | join ((" frame ", w0 (b OF in))));
   PROC operands_select = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " field ", w0 (b OF in)));
   PROC operands_ab = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " %", w0 (b OF in)));
   PROC operands_identity = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
@@ -394,6 +411,7 @@ DEF
   operand_text[io_loc] := operands_bounds; operand_text[io_heap] := operands_bounds;
   operand_text[io_slice] := operands_slice; operand_text[io_call] := operands_call;
   operand_text[io_spawn] := operands_routine_list; operand_text[io_async] := operands_routine_list; operand_text[io_dpar_for] := operands_routine_list;
+  operand_text[io_capture] := operands_routine_list;
   operand_text[io_display] := operands_list; operand_text[io_dpar] := operands_list; operand_text[io_par] := operands_list; operand_text[io_splice] := operands_list;
   operand_text[io_straighten] := operands_straighten; operand_text[io_closure] := operands_closure; operand_text[io_select] := operands_select;
   operand_text[io_check_yield] := operands_yield; operand_text[io_env] := operands_env;

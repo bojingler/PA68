@@ -1,0 +1,15 @@
+COMMENT a routine text inside a deterministic body applies declarations of a module.  The body holds them as its own
+  values (rule C2 for the variable), and the text takes them from the body: a pure text into its frozen environment,
+  an unqualified one through the body's frame.  Until X35 the text was a child of the module, which the body's
+  values do not lie in: E-IR-4, a routine reaches a declaration outside its necessary environ COMMENT
+ACCESS COUNTS
+BEGIN
+  FUT INT f = ASYNC (BEGIN PURE PROC plus = (INT v) INT: v + counter; plus (1) + plus (2) END);
+  counter := 50;
+  [] INT r = DPAR (BEGIN PURE PROC plus = (INT v) INT: twice (v) + counter; plus (1) END, counter + limit);
+  [] INT s = DPAR FOR i TO 3 DO PURE PROC plus = (INT v) INT: v + counter + i + limit; plus (1) OD;
+  FUT INT g = ASYNC (BEGIN PROC plain = (INT v) INT: twice (v) + limit; plain (4) END);
+  [] INT u = DPAR (BEGIN PROC plain = (INT v) INT: v + counter; plain (1) END, 0);
+  print ((whole (AWAIT f, 0), " ", whole (r[1] + r[2], 0), " ", whole (s[1] + s[2] + s[3], 0), " ", whole (AWAIT g, 0), " ",
+          whole (u[1], 0), " ", whole (inside (2), 0), newline))
+END

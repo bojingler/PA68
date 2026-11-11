@@ -342,6 +342,24 @@ shared locations compile to sequentially consistent atomic operations (Foundatio
 in every affected artifact and reported by the toolchain; executions under it are category 6
 and never Report-compatible (Foundation §4.4.5). It is never a default.
 
+8.4 The environment of a pure routine (Foundation §6.2.2, §6.2.4). The elaboration of a pure
+routine text copies into a record of the heap every value the text applies from outside that
+could end or change while the routine value exists: what is declared in a routine, a body, a
+loop, a choice or any range that can be elaborated more than once, and what a deterministic
+body around the text holds. Rows and structures are copied as values are (their storage is
+immutable and shared). What is declared in a range that is elaborated exactly once (the
+outermost range of a module or of the particular program, and a closed clause standing
+directly in such a range with no label before it) is not copied: such a declaration is never
+ascribed again, its readiness is established statically (`E-PURE-2`), and the routine reads
+it where it is. The pure routine texts of one defining list that apply one another share the
+layout of one record; each member's value has a record of its own with the same contents.
+The record also keeps the ages of the environs that routines made inside the text need for
+their own scopes. It is unreachable for the program and is released by the collector. The scope of the
+routine value is that of its necessary environ, as for any routine text: the record gives no
+permission that scope does not give, and a future that holds the routine has that scope.
+A jump in a position that requires a pure routine is rejected (`E-CAP-3`): the routine it
+would make leaves itself.
+
 ---
 
 ## 9. Floating-point policy (Foundation §5.12.3)

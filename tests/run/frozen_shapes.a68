@@ -1,0 +1,37 @@
+COMMENT more places for a frozen environment: an unqualified text between two pure ones, a recursive group of
+  operators, a group inside the body of a future, and a clause of the outer level that a jump elaborates again
+  (what it declares is not permanent: every round's routine keeps that round's value) COMMENT
+BEGIN
+  PROC sandwich = (INT k) INT:
+    BEGIN PURE PROC outer = (INT x) INT:
+            BEGIN PROC middle = (INT y) INT:
+                    BEGIN PURE PROC inner = (INT z) INT: z + y + x + k; inner (1) END;
+                  middle (10)
+            END;
+          outer (100)
+    END;
+  PROC ops = (INT bias) INT:
+    BEGIN PURE OP UP = (INT a) INT: (a >= bias | a | DOWN (a + 2)),
+                  DOWN = (INT a) INT: (a >= bias | a + 100 | UP (a + 1));
+          UP 0
+    END;
+  PROC in_body = (INT n) INT:
+    BEGIN FUT INT z = ASYNC (BEGIN PURE PROC (INT) INT
+                                     a = (INT k) INT: (k <= 0 | n | b (k - 1)),
+                                     b = (INT k) INT: (k <= 0 | n + 1 | a (k - 1));
+                                   a (3) + b (2)
+                             END);
+          AWAIT z
+    END;
+  INT rounds := 0, sum := 0;
+  print ((whole (sandwich (5), 0), " ", whole (ops (4), 0), " ", whole (in_body (7), 0), newline));
+  again:
+  BEGIN INT step = rounds * 10;
+        PURE PROC add = (INT x) INT: x + step;
+        FUT INT lost = ASYNC (BEGIN INT s := 0; TO 3000 DO s := (s + add (1)) MOD 1000 OD; s END);
+        sum +:= add (1)
+  END;
+  rounds +:= 1;
+  IF rounds < 4 THEN GOTO again FI;
+  print ((whole (sum, 0), newline))
+END

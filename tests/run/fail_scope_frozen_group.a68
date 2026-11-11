@@ -1,0 +1,23 @@
+COMMENT a member of a recursive group that another member yields has the group's scope (Foundation 6.2.3, 6.2.4):
+  it is called where the group stands, and may not be assigned to a name of the routine around the block COMMENT
+BEGIN
+  MODE Test = PURE PROC (INT) BOOL;
+  PROC keep = (INT bias) BOOL:
+    BEGIN REF Test cell = LOC Test;
+          BOOL here := FALSE;
+          BEGIN INT limit = bias + 1;
+                PURE PROC (INT) BOOL
+                  even = (INT k) BOOL: (k <= limit | TRUE | odd (k - 1)),
+                  odd = (INT k) BOOL: (k <= limit | FALSE | even (k - 1));
+                PURE PROC (INT) Test
+                  pick = (INT k) Test: (k > limit | even | odd),
+                  other = (INT k) Test: pick (k + 1);
+                Test chosen = other (bias + 5);
+                here := chosen (bias + 4);
+                print (((here | "T" | "F"), newline));
+                cell := chosen
+          END;
+          cell (bias)
+    END;
+  print (((keep (1) | "T" | "F"), newline))
+END

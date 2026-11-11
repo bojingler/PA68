@@ -17,3 +17,4 @@ rejected.a68:20:26: error E-PURE-1: free identifier total of mode REF INT applie
 rejected.a68:21:32: error E-PURE-2: dependency fut is not ready when the pure routine is created
 rejected.a68:26:41: error E-PURE-3: recursive dependency on p3b outside a permitted closure group
 rejected.a68:31:29: error E-PURE-4: operator += has reference-distinguished declarations PURE PROC ([] INT, INT) [] INT and PROC (REF [] INT, INT) REF [] INT
+rejected.a68:32:26: error E-CAP-3: a jump to label done where a pure routine is required: the routine would leave itself
