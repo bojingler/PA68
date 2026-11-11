@@ -105,6 +105,14 @@ BEGIN
           text
     END;
 
+  { a warning in a unit an earlier input brought was shown when that input was compiled: it is not shown again with
+    every later input (and its line would be wrong: the shift is the candidate's). Errors are always shown. }
+  PROC report_new = (Program p, [] DIAGNOSTIC ds) VOID:
+    FOR q FROM LWB ds TO UPB ds DO
+      DIAGNOSTIC d = ds[q];
+      INT un = (tok OF d > 0 | unit_of_token (units OF p, tok OF d) | 0);
+      IF severity OF d = severity_error OR un = 0 OR un > kept_units THEN write_stderr (format_diagnostic (p, d) + newline_char) FI
+    OD;
   { ---- one compilation of the session with a candidate input: diagnostics shown unless quiet ---- }
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
   PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
@@ -124,8 +132,8 @@ BEGIN
           [] DIAGNOSTIC faults = verify (u, t);
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           IF NOT quiet THEN
-            report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
-            report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u);
+            report_new (p, diagnostics OF p); report_new (p, (diags OF t)[1 : nd OF t]); report_new (p, diagnostics OF id); report_new (p, diagnostics OF c);
+            report_new (p, diagnostics OF e); report_new (p, diagnostics OF sc); report_new (p, diagnostics OF u);
             FOR q TO UPB faults DO write_stderr ("IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD
           FI;
           { the input is one unit when the module's serial clause holds it and the SKIP alone, and it is no declaration or assignation }

@@ -1,0 +1,14 @@
+COMMENT a task holds values it never reads once the optimiser is through (each is copied into an identity nobody
+  applies): a future, a row, a routine, a real. The body's parameters keep the modes of what it holds COMMENT
+BEGIN
+  PURE PROC square = (INT x) INT: x * x;
+  FUT INT started = ASYNC (1);
+  [] INT row = (1, 2, 3);
+  REAL x = 2.5;
+  [] INT units = DPAR (BEGIN FUT INT copy = started; 5 END, 2);
+  [] INT more = DPAR (BEGIN [] INT copy = row; 5 END, BEGIN PURE PROC (INT) INT copy = square; 6 END);
+  FUT INT f = ASYNC (BEGIN FUT INT copy = started; 7 END);
+  FUT INT g = ASYNC (BEGIN REAL copy = x; [] INT second = row; 8 END);
+  [] INT loop = DPAR FOR i TO 3 DO FUT INT copy = started; [] INT second = row; i OD;
+  print ((whole (units[1] + units[2] + more[1] + more[2] + AWAIT f + AWAIT g + loop[3] + AWAIT started, 0), newline))
+END

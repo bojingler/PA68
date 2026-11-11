@@ -1,0 +1,5 @@
+> > input 2:1:37: warning W-scope: the clause yields a value of scope = clause@1:37, local to it (RR 3.2.2.a)
+>                   +2
+> > > > input 7:1:38: warning W-scope: the clause yields a value of scope = clause@1:38, local to it (RR 3.2.2.a)
+>                   +4
+> 

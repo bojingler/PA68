@@ -1,0 +1,23 @@
+INT base = 10
+base
+INT sum = 3 + 4
+sum
+BITS mask = 16r0f
+ABS mask
+LONG INT wide = LONG 5
+wide
+BOOL yes = TRUE
+REAL half = 0.5
+CHAR letter = "x"
+INT held := 5
+base + sum + ABS mask + held
+PURE PROC plus = (INT v) INT: v + base
+plus (1)
+FUT INT later = ASYNC (plus (sum) + ABS mask)
+AWAIT later
+[] INT doubled = DPAR FOR i TO 3 DO i * base OD
+doubled[1] + doubled[2] + doubled[3]
+(yes | half | 0.0)
+letter
+FOR i TO 3 DO held +:= i * sum OD
+held

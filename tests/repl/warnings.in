@@ -1,0 +1,8 @@
+INT a = 1
+PROC make = (INT n) PROC INT: BEGIN INT k = n; INT: k END
+a + 1
+INT b = 3
+UNION (INT, CHAR) u = 5
+INT seen := 0
+PROC other = (INT n) PROC INT: BEGIN INT k = n + b; INT: k END
+a + b + seen

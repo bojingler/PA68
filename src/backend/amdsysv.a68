@@ -347,6 +347,12 @@ DEF
         Instr in = instrs[i];
         IF op OF in = io_ld THEN set_slot_mode (up_routine (r, a OF in), b OF in, mode OF in)
         ELIF op OF in = io_st THEN set_slot_mode (up_routine (r, a OF in), b OF in, mode OF instrs[c OF in])
+        ELIF op OF in = io_spawn OR op OF in = io_async THEN
+          { the parameters of a body are the values it holds: their modes are the arguments', also when the optimiser has
+            left no load of one (the frame map would not show a future or a row the body holds and never reads) }
+          FOR j TO c OF in DO set_slot_mode (a OF in, j, mode OF instrs[extra[b OF in + j - 1]]) OD
+        ELIF op OF in = io_dpar_for THEN   { (the control first, then the values held; from, by, to lead the list) }
+          FOR j TO c OF in - 3 DO set_slot_mode (a OF in, j + 1, mode OF instrs[extra[b OF in + 2 + j]]) OD
         FI
       OD
     OD;
@@ -523,6 +529,12 @@ DEF
         IF op OF in = io_ld AND a OF in > 0 THEN INT o = up_routine (r, a OF in); IF o > 0 THEN IF b OF in >= 1 AND b OF in <= nslots OF routines[o] THEN outside_slot_n[slot_base_n[o] + b OF in] := TRUE FI FI FI
       OD
     OD;
+    { an attempt of a session (pic): what an input declares at its outer level a later input reads, and the emitter of
+      this attempt cannot see that. The slots of a program or a module are never a register's then: an INT identity of
+      one input read 0 in the next (`INT base = 10`, then `base`), found by the review of X34 }
+    IF pic THEN
+      FOR r TO nr DO IF NOT is_activation (r) THEN FOR k TO nslots OF routines[r] DO outside_slot_n[slot_base_n[r] + k] := TRUE OD FI OD
+    FI;
     { a load of the own frame whose uses all follow in its block before any store to the slot reads the slot directly (X3) }
     REF [] BOOL fused_ld_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO fused_ld_n[i] := FALSE OD;
     { a value whose only use is the store that follows it is computed into that slot: the slot index, 0 otherwise }
