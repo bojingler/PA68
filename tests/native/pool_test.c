@@ -126,22 +126,26 @@ static void child_run(pa_task *t) {   /* a DPAR unit */
   *(int64_t *)t->value = v;
 }
 typedef struct { uint64_t magic, key; int64_t depth; int fail_at, n; inst *in; pa_fut *handle; int shared; } for_args;
-static void for_body(pa_task *t) {   /* one iteration of a DPAR FOR chunk: the index is t->at */
-  for_args *a = (for_args *)t->args; if (a->magic != MAGIC) die("a loop's argument record was overwritten", 0);
-  inst *in = a->in; int i = (int)t->at;
-  if (i < 1 || i > a->n || t->control != 1000 + 3 * (int64_t)i) die("a loop body got a wrong index or control value", a->key);
-  if (gone(in)) die("an iteration starts after its loop's join returned", a->key);
-  if (atomic_fetch_add(&in->ran[i], 1) != 0) die("an iteration ran twice", a->key);
-  int64_t v;
-  if (a->shared) {   /* every iteration awaits the one future */
-    spin(a->key + (uint64_t)i, (int64_t)(mix(a->key + (uint64_t)i) % 20), in);
-    pa_x_await(a->handle, 3); a = (for_args *)t->args;
-    v = (*(int64_t *)a->handle->value + leaf_value(sub(a->key, (uint64_t)i))) % P;
-  } else {
-    shape s; memset(&s, 0, sizeof s); s.fail_at = a->fail_at;
-    v = run_node(sub(a->key, (uint64_t)i), (int)a->depth + 1, child_mode(&s, i), in);
+static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled chunk routine runs it: the iterations t->index to t->last, the index of each written to pa_task_index, the control stepping by t->by, the value into its element of t->results */
+  int64_t lo = t->index, hi = t->last, control = t->control, by = t->by; char *results = t->results;
+  for (int64_t k = lo; k <= hi; k++, control += by) {
+    pa_task_index = k;
+    for_args *a = (for_args *)t->args; if (a->magic != MAGIC) die("a loop's argument record was overwritten", 0);
+    inst *in = a->in; int i = (int)k;
+    if (i < 1 || i > a->n || control != 1000 + 3 * (int64_t)i) die("a loop body got a wrong index or control value", a->key);
+    if (gone(in)) die("an iteration starts after its loop's join returned", a->key);
+    if (atomic_fetch_add(&in->ran[i], 1) != 0) die("an iteration ran twice", a->key);
+    int64_t v;
+    if (a->shared) {   /* every iteration awaits the one future */
+      spin(a->key + (uint64_t)i, (int64_t)(mix(a->key + (uint64_t)i) % 20), in);
+      pa_x_await(a->handle, 3); a = (for_args *)t->args;
+      v = (*(int64_t *)a->handle->value + leaf_value(sub(a->key, (uint64_t)i))) % P;
+    } else {
+      shape s; memset(&s, 0, sizeof s); s.fail_at = a->fail_at;
+      v = run_node(sub(a->key, (uint64_t)i), (int)a->depth + 1, child_mode(&s, i), in);
+    }
+    *(int64_t *)(results + (k - 1) * (int64_t)sizeof(int64_t)) = v;
   }
-  *(int64_t *)t->value = v;
 }
 static void fut_run(pa_fut *t) {
   args_t *a = (args_t *)t->args; check_args(a);

@@ -543,7 +543,7 @@ DEF
     PROC changes_memory = (INT k) BOOL:   { an instruction after which a referent may differ }
       BEGIN INT op = op OF instrs[k];
             op = io_assign OR op = io_call OR op = io_deproc OR op = io_await OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
-            OR op = io_par OR op = io_jump OR op = io_stop OR op = io_straighten OR (op = io_hole | NOT scalar_sym_n[a OF instrs[k]] | FALSE)
+            OR op = io_par OR op = io_jump OR op = io_stop OR op = io_straighten OR op = io_elem_put OR (op = io_hole | NOT scalar_sym_n[a OF instrs[k]] | FALSE)
       END;
     { the labels' branch sources: a span of instructions is closed when every label inside it is reached only from inside it }
     INT maxlab := 0;
@@ -1084,8 +1084,8 @@ DEF
     PROC ret_mode = (INT r) INT:
       BEGIN Routine rt = routines[r]; INT k = kind OF rt;
             IF k = rk_routine OR k = rk_fmt_unit THEN (kd (mode OF rt) = mk_proc | kid_of (cm (mode OF rt), arity_of (cm (mode OF rt))) | 0)
-            ELIF k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async THEN mode OF rt
-            ELSE 0
+            ELIF k = rk_dpar_unit OR k = rk_async THEN mode OF rt
+            ELSE 0   { (a DPAR FOR body is a chunk: it puts its values into the result's elements) }
             FI
       END;
     PROC param_mode = (INT r, INT i) INT:
@@ -1693,7 +1693,7 @@ DEF
                 line (("        leaq ", thunk_name (i), "(%rip), %rax")); line (("        movq %rax, ", dff (0))); line (("        movq %r12, ", dff (8)));
                 line (("        movq $", w (es), ", ", dff (56))); line (("        movq ", nd_of (i), ", %rax")); line (("        movq %rax, ", dff (64)));
                 line (("        leaq ", dff (0), ", %rdi")); line ("        call pa_x_dpar_for");
-                emit_thunk (i, a, caps, aoff, total, TRUE, e, FALSE)
+                emit_thunk (i, a, caps, aoff, total, TRUE, void_mode, FALSE)
               END
       END;
     PROC op_async = (INT r, INT i) VOID:
@@ -1784,6 +1784,21 @@ DEF
               IF a /= incoming THEN line (("        movq ", val (a), ", %rax")) FI; line ("        movq %rax, %rdx"); line (("        addq ", val (b), ", %rdx"));
               STRING keep = const_label; line (("        jo ", keep)); line ("        movq %rdx, %rax"); line ((keep, ":"));
               IF forwarded THEN rax_value := i ELSE line (("        movq %rax, ", val (i))) FI
+      END;
+    { a chunk of a DPAR FOR (X18): the iteration it is at, for the logical path and the failure selection; a value into its element }
+    PROC op_task_index = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            line (("        movq ", val (a), ", %rax"));
+            STRING at = tls_addr ("pa_task_index", "%rdx"); line (("        movq %rax, ", at))
+      END;
+    PROC op_elem_put = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            { element b of the storage at address a: a + (b - 1) * size }
+            INT size = csize (m);
+            line (("        movq ", val (b), ", %rsi")); line ("        decq %rsi");
+            IF size /= 1 THEN line (("        imulq $", w (size), ", %rsi")) FI;
+            line (("        addq ", val (a), ", %rsi"));
+            move (size, at_val (c), "+0(%rsi)")
       END;
     PROC op_loop_more = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -2001,6 +2016,8 @@ DEF
         op_loop_more (r, i)   { io_loop_more },
         op_straighten (r, i)   { io_straighten },
         op_splice (r, i)   { io_splice },
+        op_task_index (r, i)   { io_task_index },
+        op_elem_put (r, i)   { io_elem_put },
         op_unexpected (r, i)
       OUT op_unexpected (r, i)
       ESAC;
@@ -2067,16 +2084,23 @@ DEF
             total
       END;
     PROC emit_thunk = (INT i, INT body, [] INT xs, [] INT aoff, INT total, BOOL control, INT rm, BOOL alloc_value) VOID:
-      { pa_thI (pa_task *t): the record t->args copied into the thunk's frame, the body called with t->env as the link (the control
-        value t->control first for a DPAR FOR body), the value stored at t->value (a fresh heap cell for a future) }
-      BEGIN INT rsize = csize (rm); INT total16 = round_up (total, 16); INT fsize = round_up (total16 + rsize + 16, 16); INT n = UPB xs; INT nc = (control | 1 | 0);
+      { pa_thI (pa_task *t): the record t->args copied into the thunk's frame, the body called with t->env as the link, the value
+        stored at t->value (a fresh heap cell for a future).  A DPAR FOR body is a chunk (X18): the control value t->control
+        first, and after the captures the iterations t->index to t->last, the step t->by and the storage of the result's
+        elements t->results; it yields nothing (rm is void) }
+      BEGIN INT rsize = (is_void (rm) | 0 | csize (rm)); INT total16 = round_up (total, 16); INT fsize = round_up (total16 + rsize + 16, 16); INT n = UPB xs; INT nc = (control | 1 | 0);
+            INT nchunk = (control | 4 | 0);
             in_thunk := TRUE;
             line ("        .text"); line (("        .type ", thunk_name (i), ", @function")); line ((thunk_name (i), ":"));
             line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
             line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); line (("        subq $", w (fsize), ", %rsp")); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");
             line ("        movq 32(%rbx), %rsi"); move (total, "+0(%rsi)", "+0(%r12)");
-            REF [] STRING srcs = HEAP [1 : n + nc] STRING; REF [] INT ms = HEAP [1 : n + nc] INT;
-            IF control THEN srcs[1] := "+56(%rbx)"; ms[1] := int_mode FI;
+            REF [] STRING srcs = HEAP [1 : n + nc + nchunk] STRING; REF [] INT ms = HEAP [1 : n + nc + nchunk] INT;
+            IF control THEN
+              srcs[1] := "+56(%rbx)"; ms[1] := int_mode;
+              [] STRING fields = ("+64(%rbx)", "+72(%rbx)", "+144(%rbx)", "+160(%rbx)");   { index, last, by, results of the task record }
+              FOR j TO 4 DO srcs[n + nc + j] := fields[j]; ms[n + nc + j] := int_mode OD
+            FI;
             FOR j TO n DO srcs[j + nc] := "+" + w (aoff[j]) + "(%r12)"; ms[j + nc] := mode OF instrs[xs[j]] OD;
             emit_call_at (rname (body), TRUE, "24(%rbx)", srcs, ms, -1, rm, (is_void (rm) | "" | "+" + w (total16) + "(%r12)"));
             IF NOT is_void (rm) THEN

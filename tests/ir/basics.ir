@@ -262,34 +262,54 @@ routine 1723 routine sq at 17:18: 1 parameters, 1 slots, parent 1720, PURE PROC 
   26707: ld INT [0:1]
   26708: hole INT int times (%26706 %26707)
   26709: ret %26708
-routine 1724 dpar-for-body at 18:39: 2 parameters, 2 slots, parent 1720, INT
-  26710: ld INT [0:1]
-  26711: ld PURE PROC (INT) INT [0:2]
-  26712: call INT %26711 (%26710)
-  26713: ret %26712
-routine 1725 async at 19:25: 2 parameters, 2 slots, parent 1720, INT
-  26714: ld [] INT [0:1]
-  26715: const INT 1
-  26716: slice INT %26714 [%1 %26715]
-  26717: ld INT [0:2]
-  26718: hole INT int plus (%26716 %26717)
-  26719: ret %26718
-routine 1726 dpar-unit at 20:23: 1 parameters, 1 slots, parent 1720, INT
-  26720: ld FUT INT [0:1]
-  26721: await INT %26720
-  26722: ret %26721
-routine 1727 dpar-unit at 20:36: 1 parameters, 1 slots, parent 1720, INT
+routine 1724 dpar-for-body at 18:39: 6 parameters, 6 slots, parent 1720, INT
+  26710: label L1346
+  26711: ld INT [0:3]
+  26712: ld INT [0:4]
+  26713: const INT 1
+  26714: loop-test BOOL %26711 %26713 %26712
+  26715: brfalse %26714 L1347
+  26716: task-index %26711
+  26717: ld INT [0:1]
+  26718: ld PURE PROC (INT) INT [0:2]
+  26719: call INT %26718 (%26717)
+  26720: ld INT [0:6]
+  26721: ld INT [0:3]
+  26722: elem-put INT %26720 %26721 %26719
   26723: ld INT [0:1]
-  26724: ret %26723
+  26724: ld INT [0:5]
+  26725: loop-step INT %26723 %26724
+  26726: st [0:1] %26725
+  26727: ld INT [0:3]
+  26728: const INT 1
+  26729: loop-step INT %26727 %26728
+  26730: st [0:3] %26729
+  26731: br L1346
+  26732: label L1347
+  26733: ret
+routine 1725 async at 19:25: 2 parameters, 2 slots, parent 1720, INT
+  26734: ld [] INT [0:1]
+  26735: const INT 1
+  26736: slice INT %26734 [%1 %26735]
+  26737: ld INT [0:2]
+  26738: hole INT int plus (%26736 %26737)
+  26739: ret %26738
+routine 1726 dpar-unit at 20:23: 1 parameters, 1 slots, parent 1720, INT
+  26740: ld FUT INT [0:1]
+  26741: await INT %26740
+  26742: ret %26741
+routine 1727 dpar-unit at 20:36: 1 parameters, 1 slots, parent 1720, INT
+  26743: ld INT [0:1]
+  26744: ret %26743
 routine 1728 par-unit at 21:10: 0 parameters, 0 slots, parent 1720, VOID
-  26725: ld REF INT [1:1]
-  26726: const INT 1
-  26727: assign REF INT %26725 %26726
-  26728: void %26727
-  26729: ret
+  26745: ld REF INT [1:1]
+  26746: const INT 1
+  26747: assign REF INT %26745 %26746
+  26748: void %26747
+  26749: ret
 routine 1729 par-unit at 21:18: 0 parameters, 0 slots, parent 1720, VOID
-  26730: ld REF REAL [1:2]
-  26731: const REAL 2.0
-  26732: assign REF REAL %26730 %26731
-  26733: void %26732
-  26734: ret
+  26750: ld REF REAL [1:2]
+  26751: const REAL 2.0
+  26752: assign REF REAL %26750 %26751
+  26753: void %26752
+  26754: ret

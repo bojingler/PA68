@@ -65,14 +65,16 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | X15 | the assignation of a row taken from a name copies once: the engines took a copy of the row and then assigned it; where the elements are copied as bytes the assignation takes them from the name's own storage. 28 assignations and copies of a row of 512 MiB at 16 workers: 0.59 s (3.06 s before X13, 1.09 s after X14) | landed 8193859 |
 | X16 | the task queue. One lock and one queue held the pool: a reduction of 8 million elements took the lock 4.5 times a task, and from 16 workers on most of the threads' time was waiting for it. Now every worker has a queue; the creating worker runs its children at the join in index order, idle workers take the oldest task of any queue, and a worker blocked at a join or an await runs only what its wait needs; sleepers are woken one by one. The reduction at 16 workers: 0.37 to 0.22 s, at 128: 0.88 to 0.15 s; pairs of tasks of a microsecond cost about what one worker takes (two to three times that before). Three defects of the pool that two reviews found on the way are closed with it: a task that failed or was cancelled between spawning the units of a `DPAR` and joining them left them writing into its frame (a crash in two runs of five of the program that shows it); a task waiting at a join could start a future nobody awaits and never return (8.9); and cancellation did not reach what lay below a cancelled child, so a program with one failing child could run for minutes or for ever where one worker ends at once (5.11.2). A randomised test of the pool (`tests/native/pool_test.c`) is part of the worker tests | validating |
 | X17 | the size of a `DPAR FOR` chunk. Four chunks a worker, whatever an iteration costs, made a task of every iteration of a short loop on many workers. The creating worker now runs the first iterations itself, measures them, and cuts the rest into chunks of 20 microseconds or more; a loop too short to gain is run to its end where it was created. 20 000 loops of 256 short iterations: 0.28 s at every worker count (0.27 s on one worker; 2 s at 16 and 18 s at 128 before); loops of iterations of a microsecond at 128 workers: 1.6 to 0.14 s | validating |
+| X18 | the body of a `DPAR FOR` is a chunk routine: the loop over a chunk's iterations is in the IR, around the body, and the runtime calls it once a chunk; before, the runtime called a thunk for every iteration, which copied the captured values and called the body. The map over 8 million elements with the body in place, one worker: 0.60 to 0.38 s (the loop into an existing row 0.22 s); the library's `map_real`: 0.69 to 0.49 s, which is what the loop through a routine parameter takes | validating |
 
 ## Next
 
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision. Measured 2026-11-10: with a body of two
   operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
-  loop, and do not catch up at 16 workers. X12 halved the map; a chunk as one routine with the
-  body inlined, the leaves of the reduction tree and the cost of a call come next.
+  loop, and do not catch up at 16 workers. X12 halved the map and X18 made a chunk one routine;
+  the leaves of the reduction tree and the cost of a call come next (a routine named in a body is
+  a captured value there, so its call is not direct yet).
 - Found while reworking the queue, not done: the chunks of a loop are not split again when its
   iterations turn out uneven after the measuring; a cancelled task that is running, in place, a
   future created outside the cancelled part ends only when that future does.

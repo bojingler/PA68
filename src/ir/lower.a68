@@ -694,8 +694,32 @@ DEF
                 IF d > 0 THEN VOID (declare_slot (d)) ELSE VOID (new_slot) FI; np +:= 1
               FI;
               FOR q FROM cap_first[n] TO cap_first[n] + cap_count[n] - 1 DO VOID (new_slot); np +:= 1 OD;
-              nparams OF routines[r] := np; prepare_slots_body (n);
-              INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
+              IF k = rk_dpar_for_body THEN
+                # the body is a chunk of the loop (X18): iterations lo to hi, the control stepping with them, each value put
+                  into the result's element; the runtime calls it once a chunk, the reference interpreter once an iteration #
+                INT lo_slot = new_slot; INT hi_slot = new_slot; INT by_slot = new_slot; INT res_slot = new_slot; np +:= 4;
+                nparams OF routines[r] := np; prepare_slots_body (n);
+                INT ltop = new_label; INT lend = new_label;
+                VOID (emit (io_label, 0, ltop, env_depth, 0, n));
+                INT at = emit (io_ld, int_mode, 0, lo_slot, 0, n); INT hi = emit (io_ld, int_mode, 0, hi_slot, 0, n);
+                INT one = emit (io_const, int_mode, 0, 0, 1, n);
+                INT more = emit (io_loop_test, bool_mode, at, one, hi, n); VOID (emit (io_brfalse, 0, more, lend, 0, n));
+                VOID (emit (io_task_index, 0, at, 0, 0, n));
+                INT v = unit (n);
+                IF v /= 0 THEN
+                  INT res = emit (io_ld, int_mode, 0, res_slot, 0, n); INT at_put = emit (io_ld, int_mode, 0, lo_slot, 0, n);
+                  VOID (emit (io_elem_put, mode_of_unit[n], res, at_put, v, n))
+                FI;
+                INT control = emit (io_ld, int_mode, 0, 1, 0, n); INT by = emit (io_ld, int_mode, 0, by_slot, 0, n);
+                INT stepped = emit (io_loop_step, int_mode, control, by, 0, n); VOID (emit (io_st, 0, 0, 1, stepped, n));
+                INT at_step = emit (io_ld, int_mode, 0, lo_slot, 0, n); INT one_step = emit (io_const, int_mode, 0, 0, 1, n);
+                INT next_at = emit (io_loop_step, int_mode, at_step, one_step, 0, n); VOID (emit (io_st, 0, 0, lo_slot, next_at, n));
+                VOID (emit (io_br, 0, ltop, 0, 0, n)); VOID (emit (io_label, 0, lend, env_depth, 0, n));
+                VOID (emit (io_ret, 0, 0, 0, 0, n))
+              ELSE
+                nparams OF routines[r] := np; prepare_slots_body (n);
+                INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
+              FI
             ELIF k = rk_par_unit THEN prepare_slots_body (n); INT v = unit (n); VOID (emit (io_ret, 0, 0, 0, 0, n))
             ELSE # program or module: the clause #
               prepare_slots_body (n); INT v = unit (n); VOID (emit (io_ret, 0, 0, 0, 0, n))

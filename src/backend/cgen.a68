@@ -492,7 +492,8 @@ DEF
       IF skipped_st_n (i) THEN SKIP
       ELIF op = io_st THEN use (c)
       ELIF op = io_deref OR op = io_deproc OR op = io_widen OR op = io_unite OR op = io_rowed OR op = io_void OR op = io_relax OR op = io_select
-           OR op = io_brfalse OR op = io_brcase OR op = io_check_yield OR op = io_await OR op = io_snapshot OR op = io_assert OR op = io_conforms OR op = io_unwrap THEN use (a)
+           OR op = io_brfalse OR op = io_brcase OR op = io_check_yield OR op = io_await OR op = io_snapshot OR op = io_assert OR op = io_conforms OR op = io_unwrap
+           OR op = io_task_index THEN use (a)
       ELIF op = io_ret THEN IF a > 0 THEN use (a) FI
       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN use (a); IF b > 0 THEN use (b) FI
       ELIF op = io_assign OR op = io_identity OR op = io_check_scope THEN use (a); use (b)
@@ -503,7 +504,7 @@ DEF
       ELIF op = io_slice THEN
         use (a); INT qx := b; INT stop = b + c;
         WHILE qx < stop DO IF extra[qx] = 1 THEN use (extra[qx + 1]); qx +:= 2 ELSE use (extra[qx + 1]); use (extra[qx + 2]); use (extra[qx + 3]); qx +:= 4 FI OD
-      ELIF op = io_loop_test OR op = io_loop_more THEN use (a); use (b); IF c > 0 THEN use (c) FI
+      ELIF op = io_loop_test OR op = io_loop_more OR op = io_elem_put THEN use (a); use (b); IF c > 0 THEN use (c) FI
       ELIF op = io_loop_step THEN use (a); use (b)
       FI
     OD;
@@ -545,8 +546,8 @@ DEF
     PURE PROC ret_type = (INT r) STRING:
       BEGIN Routine rt = routines[r]; INT k = kind OF rt;
             IF k = rk_routine OR k = rk_fmt_unit THEN (kd (mode OF rt) = mk_proc | ctype (kid (mode OF rt, nkids (mode OF rt))) | "void")
-            ELIF k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_async THEN (mode OF rt /= 0 | ctype (mode OF rt) | "void")
-            ELSE "void"
+            ELIF k = rk_dpar_unit OR k = rk_async THEN (mode OF rt /= 0 | ctype (mode OF rt) | "void")
+            ELSE "void"   # (a DPAR FOR body is a chunk: it puts its values into the result's elements) #
             FI
       END;
     PURE PROC param_type = (INT r, INT i) STRING:
@@ -1077,7 +1078,9 @@ DEF
         line (" };");
         line (("static void th", w (i), "(pa_task *t) {"));
         line (("  struct as", w (i), " *a = (struct as", w (i), " *)t->args; (void)a;"));
-        STRING call := rname (r) + "(t->env" + (op = io_dpar_for | ", t->control" | ""); FOR k TO cnt DO call +:= ", a->a" + w (k) OD; call +:= ")";
+        STRING call := rname (r) + "(t->env" + (op = io_dpar_for | ", t->control" | ""); FOR k TO cnt DO call +:= ", a->a" + w (k) OD;
+        # a DPAR FOR body is a chunk (X18): the iterations t->index to t->last, the step, the storage of the result's elements #
+        call +:= (op = io_dpar_for | ", t->index, t->last, t->by, (pa_int)(intptr_t)t->results)" | ")");
         STRING rt = ret_type (r);
         IF rt = "void" THEN line (("  ", call, ";"))
         ELIF op = io_async THEN line (("  ", rt, " *cell = (", rt, " *)pa_heap(sizeof(", rt, ")); *cell = ", call, "; t->value = cell;"))
@@ -1697,6 +1700,15 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
         def (i, ("((", reg (b), " > 0 && ", reg (a), " > INT64_MAX - ", reg (b), ") ? ", reg (a), " : (", reg (b), " < 0 && ", reg (a), " < INT64_MIN - ", reg (b), ") ? ", reg (a), " : ", reg (a), " + ", reg (b), ")"))
         END;
+      # a chunk of a DPAR FOR (X18): the iteration it is at, for the logical path and the failure selection; a value into its element #
+      PROC op_task_index = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+        line (("  pa_task_index = ", reg (a), ";"))
+        END;
+      PROC op_elem_put = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+        line (("  ((", ctype (m), " *)(intptr_t)", reg (a), ")[", reg (b), " - 1] = ", reg (c), ";"))
+        END;
       PROC op_loop_more = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           STRING fits = "(" + reg (b) + " > 0 ? " + reg (a) + " <= INT64_MAX - " + reg (b) + " : " + reg (b) + " < 0 ? " + reg (a) + " >= INT64_MIN - " + reg (b) + " : 1)";
@@ -1790,6 +1802,8 @@ DEF
           op_loop_more (i)   # io_loop_more #,
           op_straighten (i)   # io_straighten #,
           op_splice (i)   # io_splice #,
+          op_task_index (i)   # io_task_index #,
+          op_elem_put (i)   # io_elem_put #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

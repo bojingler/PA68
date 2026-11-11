@@ -315,26 +315,34 @@ static void complete(pa_task *t, int failed) {   /* failed: 0 it ended, 1 it fai
   release_group(g);
 }
 static int64_t mem_now(void);
-/* the iterations of a DPAR FOR chunk, in index order.  The first chunk of a loop (kind 3) is run by the creating worker
-   and measures what an iteration costs: it ends, with t->last the last iteration it ran, once measure_ns have passed
-   and the rest of the loop is estimated at four chunks of chunk_ns or more; a loop that never gets there is run here
-   to its end.  The clock is looked at after as many iterations as took a quarter of measure_ns so far, so iterations
-   that suddenly cost more are noticed after few of them */
+/* the iterations of a DPAR FOR chunk.  The loop's body is compiled as a chunk routine (X18): one call of the thunk runs
+   the iterations t->index to t->last in index order, the control value starting at t->control and stepping by t->by,
+   each value put into its element of t->results; the routine writes the index it is at into pa_task_index, which the
+   logical path reads and from which a failing chunk's index is taken (run_task).  A cancelled chunk stops at a poll
+   inside the routine, which has one at the head of its loop or before whatever its body allocates.
+   The first chunk of a loop (kind 3) is run by the creating worker and measures what an iteration costs: it calls the
+   routine for a batch of iterations at a time, as many as took a quarter of measure_ns so far, and looks at the clock
+   between two batches, so iterations that suddenly cost more are noticed after few of them.  It ends, with t->last the
+   last iteration it ran, once measure_ns have passed and the rest of the loop is estimated at four chunks of chunk_ns
+   or more; a loop that never gets there is run here to its end */
 static void run_chunk(pa_task *t) {
-  int64_t control = t->control;
   set_child_path(t->group, t->node); pa_task_index_base = pa_task_path_len;   /* the index is written when the path is read (pa_task_path_sync) */
-  int64_t look = t->kind == 3 ? t->index : 0, start = look ? mem_now() : 0;
-  for (int64_t k = t->index; k <= t->last; k++) {
-    t->at = k; pa_task_index = k; t->control = control; t->value = t->results + (k - 1) * t->es;
-    t->run(t); control += t->by;
-    cancellation_point();   /* (an iteration that never polls would let a cancelled chunk run to its last) */
-    if (k == look && k < t->last) {
-      int64_t ns = mem_now() - start, done = k - t->index + 1, rest = t->last - k;
-      if (ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done) { t->last = k; break; }
-      int64_t batch = ns > 0 ? done * (measure_ns / 4) / ns : 2 * done;
-      look = k + (batch < 1 ? 1 : batch > 4096 ? 4096 : batch);
-    }
+  pa_task_index = t->index;
+  if (t->kind != 3) { t->run(t); return; }
+  int64_t first = t->index, last = t->last, control = t->control, start = mem_now(), batch = 1, k = first;
+  for (;;) {
+    int64_t end = last - k < batch ? last : k + batch - 1;
+    t->index = k; t->last = end; t->control = control + (k - first) * t->by;
+    t->run(t);
+    cancellation_point();
+    if (end == last) break;
+    int64_t ns = mem_now() - start, done = end - first + 1, rest = last - end;
+    if (ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done) break;   /* t->last is the last one run */
+    batch = ns > 0 ? done * (measure_ns / 4) / ns : 2 * done;
+    batch = batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
+    k = end + 1;
   }
+  t->index = first; t->control = control;
 }
 /* runs t on this worker: the worker's context saved around it, a failure unwinds here and is recorded */
 static void run_task(pa_task *t) {
@@ -355,7 +363,7 @@ static void run_task(pa_task *t) {
     if (t->kind >= 2) run_chunk(t);
     else { t->at = t->index; if (t->kind == 1) { set_child_path(t->group, t->node); set_index(pa_task_path_len, t->index); } else set_path(t->path); t->run(t); }
     break;
-  case 1: failed = 1; break;   /* a failure outcome, recorded by raise_failure */
+  case 1: failed = 1; if (t->kind >= 2) t->at = pa_task_index; break;   /* a failure outcome, recorded by raise_failure; a chunk fails at the iteration it was at */
   default: failed = 2; break;  /* cancelled at a poll: no outcome */
   }
   pa_cur_task = saved_task; pa_gc_frame_top = saved_frame; pa_ds_top = saved_ds;

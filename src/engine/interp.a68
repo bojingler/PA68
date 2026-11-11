@@ -379,9 +379,19 @@ DEF
               Value v = (a = 0 | Value (EMPTY) | reg (act, a));
               INT caller = caller_instr OF act;
               depth OF task -:= 1;
-              IF depth OF task = 0 THEN result OF task := new_cell (v, 0); state OF task := ts_done
+              IF depth OF task = 0 THEN
+                # (a chunk of a DPAR FOR yields nothing and has put its value already: elem put) #
+                IF a /= 0 OR (result OF task IS nil_cell) THEN result OF task := new_cell (v, 0) FI;
+                state OF task := ts_done
               ELIF caller > 0 THEN set_reg ((stack OF task)[depth OF task], caller, v)
               FI
+      END;
+    # a DPAR FOR body is a chunk routine (X18); here every iteration is a task of its own, run as the chunk from k to k:
+      the task's path names the index already, and the value put is the task's result #
+    PROC op_task_index = (REF Task task, REF Act act, INT pc) VOID: SKIP;
+    PROC op_elem_put = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            result OF task := new_cell (reg (act, c), 0)
       END;
     PROC op_br = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -566,6 +576,8 @@ DEF
     exec_op[io_loop_more] := op_loop_more;
     exec_op[io_straighten] := op_straighten;
     exec_op[io_splice] := op_splice;
+    exec_op[io_task_index] := op_task_index;
+    exec_op[io_elem_put] := op_elem_put;
     exec_op[io_conforms] := op_conforms;
     exec_op[io_unwrap] := op_unwrap;
     PROC step = (REF Task task) VOID:
@@ -889,7 +901,9 @@ DEF
             ELSE INT count = (by > LENG 0 | (to >= from | SHORTEN ((to - from) OVER by) + 1 | 0) | (to <= from | SHORTEN ((from - to) OVER (-by)) + 1 | 0));
                  [1 : count] Value results; BOOL failed := FALSE; LONG INT control := from;
                  FOR k TO count WHILE NOT failed DO
-                   REF [] Value args = HEAP [1 : ncap + 1] Value; args[1] := control; FOR i TO ncap DO args[i + 1] := caps[i] OD;
+                   # the body is a chunk routine: control, the captures, then the iterations k to k, the step, no result storage #
+                   REF [] Value args = HEAP [1 : ncap + 5] Value; args[1] := control; FOR i TO ncap DO args[i + 1] := caps[i] OD;
+                   args[ncap + 2] := LENG k; args[ncap + 3] := LENG k; args[ncap + 4] := by; args[ncap + 5] := LENG 0;
                    REF Task child = new_task (r, frame OF act, args, task, path OF task + "/DPAR FOR@" + position (node OF in) + "[" + whole (k, 0) + "]");
                    run_child (child);
                    IF state OF child = ts_failed THEN failed := TRUE; failure OF task := failure OF child; state OF task := ts_failed

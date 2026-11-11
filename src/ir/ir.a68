@@ -77,7 +77,9 @@ DEF
           io_loop_more = 51,   # BOOL; a: control value, b: by, c: to (0 when absent): another iteration follows (no overflow, within to) #
           io_straighten = 52,  # mode (a row of a transput union); a: a stowed value (b = 0) or name (b = 1), straightened per RR 10.3.2.3 #
           io_splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
-          io_count = 54;
+          io_task_index = 54,  # a: INT value: the iteration a DPAR FOR chunk is at (the logical path and the failure selection read it) #
+          io_elem_put = 55,    # mode (the element's); a: the storage of the result's elements (an address as INT), b: index from 1, c: value; no check #
+          io_count = 56;
   PUB [0 : io_count] STRING op_name;
   op_name[io_nop] := "nop"; op_name[io_const] := "const"; op_name[io_nil] := "nil"; op_name[io_skip] := "skip";
   op_name[io_ld] := "ld"; op_name[io_st] := "st"; op_name[io_loc] := "loc"; op_name[io_heap] := "heap";
@@ -92,7 +94,7 @@ DEF
   op_name[io_snapshot] := "snapshot"; op_name[io_par] := "par"; op_name[io_assert] := "assert"; op_name[io_fail] := "fail";
   op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
   op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
-  op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice";
+  op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
   PUB [1 : 8] STRING routine_kind_name;
   routine_kind_name[rk_program] := "program"; routine_kind_name[rk_module] := "module"; routine_kind_name[rk_routine] := "routine";
   routine_kind_name[rk_dpar_unit] := "dpar-unit"; routine_kind_name[rk_dpar_for_body] := "dpar-for-body"; routine_kind_name[rk_async] := "async";
@@ -102,7 +104,7 @@ DEF
   PUB PURE PROC defines_value = (INT op) BOOL:
     NOT (op = io_nop OR op = io_st OR op = io_void OR op = io_ret OR op = io_label OR op = io_br OR op = io_brfalse OR op = io_brcase
          OR op = io_jump OR op = io_stop OR op = io_check_scope OR op = io_check_yield OR op = io_par OR op = io_assert OR op = io_fail
-         OR op = io_enter OR op = io_leave);
+         OR op = io_enter OR op = io_leave OR op = io_task_index OR op = io_elem_put);
 
   COMMENT ---- the operand shape of every operation: which fields and extra entries name values (the optimiser remaps and the
     emitters visit the operands through it, the verifier checks them through it) ---- COMMENT
@@ -120,7 +122,8 @@ DEF
       sh_a_opt_b, sh_a_opt_b, sh_a_opt_b, sh_ab, sh_a,               # lwb upb elems check-scope check-yield #
       sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
       sh_none, sh_a, sh_none, sh_none, sh_none, sh_none,             # par assert fail (44) enter leave #
-      sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab       # loop-test loop-step conforms unwrap loop-more straighten splice #
+      sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
+      sh_a, sh_abc                                                   # task-index elem-put #
     OUT sh_none
     ESAC;
 
@@ -381,7 +384,7 @@ DEF
   operand_text[io_assign] := operands_ab; operand_text[io_check_scope] := operands_ab; operand_text[io_loop_step] := operands_ab;
   operand_text[io_identity] := operands_identity; operand_text[io_label] := operands_label; operand_text[io_br] := operands_label;
   operand_text[io_brfalse] := operands_brfalse; operand_text[io_brcase] := operands_brcase; operand_text[io_jump] := operands_jump;
-  operand_text[io_loop_test] := operands_abc; operand_text[io_loop_more] := operands_abc;
+  operand_text[io_loop_test] := operands_abc; operand_text[io_loop_more] := operands_abc; operand_text[io_elem_put] := operands_abc;
   operand_text[io_lwb] := operands_dim; operand_text[io_upb] := operands_dim; operand_text[io_elems] := operands_dim;
   operand_text[io_fail] := operands_class;
   PUB PROC dump_instr = (REF [] Instr instrs, REF [] INT extra, ModeTable t, REF [] STRING symbols, INT i) STRING:
