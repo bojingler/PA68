@@ -3,7 +3,7 @@
 (rt/c/pa68par.c): tasks were queued, and the paths named by --need were taken (by default: tasks run by the worker that
 queued them, by idle workers and by workers blocked above them, and a sleep at a join or an await; "left": a group whose
 creator ended before its join; "whole" and "cut": a DPAR FOR run to its end by its creator, and one cut into chunks;
-"futidle": a future taken by an idle worker before its awaiter came for it; "settled": no other worker still runs a
+"futidle": a future started by an idle worker before its awaiter came for it; "settled": no other worker still runs a
 task at the program's end, which is not repeated when it fails); the status
 and output must be as usual (FILE.out). What the threads do is the system's
 to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
@@ -12,11 +12,11 @@ import argparse, os, re, subprocess, sys
 
 REPORT = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued; run by their own worker (\d+), by an idle one (\d+), "
                     r"by one blocked above them (\d+); sleeps: idle (\d+), at a join or an await (\d+); groups left before their join (\d+); "
-                    r"workers at work at the end (\d+); loops (\d+), cut into chunks (\d+); futures taken by an idle worker (\d+)")
+                    r"workers at work at the end (\d+); loops (\d+), cut into chunks (\d+); futures started by an idle worker (\d+)")
 PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "below": "run by a worker blocked above them",
          "sleep": "sleeps at a join or an await", "left": "groups left before their join",
          "whole": "loops run to their end by the worker that created them", "cut": "loops cut into chunks",
-         "futidle": "futures taken by an idle worker"}
+         "futidle": "futures started by an idle worker"}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():

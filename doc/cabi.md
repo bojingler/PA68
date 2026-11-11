@@ -196,7 +196,10 @@ arguments and calls it:
   that look. One that is idle or looking for a task counts itself as running before it looks at the next
   task it starts, and the marks are set by then; the main thread in the user task, which is no child, may
   sit in a read for as long as it likes (the host of an interactive session does) without holding the
-  flag up for the others. A walk up the tree stops where an earlier walk found
+  flag up for the others. A task that ends with a group begun acknowledges once more after it has joined
+  the units it had spawned: those joins count it as running while they drop a unit, and the user task of
+  a session goes back to its host from there. A cancelled task that is looking for work at an await
+  stops looking (at a join it waits for its units all the same). A walk up the tree stops where an earlier walk found
   nothing and no outcome has been fixed since. One case is left: a cancelled task that is
   running, in place, a future created outside the cancelled part ends when that future does, since
   others may await it. A poll raised for a cancellation alone
@@ -261,7 +264,15 @@ rules say who runs it.
   the queue with the least index newest (a `DPAR FOR` queues its chunks from the last to the first, a unit of
   a `DPAR` goes under its siblings) and the joiner takes them from that end.
 - An idle worker takes the oldest task a worker has queued, child or future: what was queued earlier lies
-  nearer the root and is the larger piece as a rule.
+  nearer the root and is the larger piece as a rule. A future has the same claim as a child because `ASYNC`
+  starts a computation (5.8): with the children of every queue first, a future created before a tree of
+  pairs was started only at its await and run by its awaiter alone. The price is paid by a program that
+  creates futures it never awaits: they take idle workers from children somebody waits for (ten loops
+  whose iterations each leave such a future of ten times their work: 2.2 s where the other order takes
+  0.9 s at four workers; the fifth review's `sideloop`). The pool cannot know which future will be
+  awaited. What the specification offers against that work is the collector's part, not the order's: a
+  future that nothing can reach any more may be stopped and reclaimed (8.6 b). That is not built: a
+  queued future is a root.
 - A worker whose task is blocked at a join or an await runs, besides its own children, only tasks its wait
   needs: tasks below the blocked task (or below the awaited future, if that lies below it) through children of
   groups. Such a task is a descendant, and a descendant cannot hold the handle of a future the worker is

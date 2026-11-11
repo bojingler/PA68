@@ -9,7 +9,10 @@
    Usage: pool_test SEED ROUNDS [MAXDEPTH [MAXSPIN]]     environment: PA68_WORKERS, PA68_GC, PA68_SEARCH_NS;
    HARNESS_FINITE=n lets a child that waits for its cancellation give up after n steps (for a pool that is known not to
    cancel), HARNESS_NO_LEAVE=1 leaves out the tasks that end with a group begun, HARNESS_ABORT=1 aborts at a failed
-   check (for a debugger), HARNESS_NO_ORDER=1 leaves out the check of the idle workers' order (below).
+   check (for a debugger), HARNESS_NO_ORDER=1 leaves out the check of the idle workers' order (below): that check
+   needs the first worker to arrive while the main thread is in the first half of its tree, which a pool built with
+   a sanitizer or a refused thread does not give (the fifth review: 6 of 6 runs failed at 16 workers under
+   ThreadSanitizer, none on the plain pool, also on one processor beside busy loops).
    make check-workers runs it over seeds and worker
    counts; a hang is its timeout. */
 #define _GNU_SOURCE
