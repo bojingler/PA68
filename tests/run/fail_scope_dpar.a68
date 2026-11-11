@@ -1,0 +1,8 @@
+COMMENT a unit of a DPAR yields a routine made over what the unit holds: it lives in the unit's task, which has
+  ended when the DPAR yields COMMENT
+BEGIN
+  INT n := 5;
+  [] PURE PROC (INT) INT fs = DPAR (BEGIN PURE PROC (INT) INT plus = (INT x) INT: x + n; plus END,
+                                    BEGIN PURE PROC (INT) INT times = (INT x) INT: x * n; times END);
+  print ((whole (fs[1] (1) + fs[2] (2), 0), newline))
+END

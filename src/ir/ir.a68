@@ -62,7 +62,7 @@ DEF
           io_spawn = 35,       # task; a: routine, b: extra first (arguments), c: count #
           io_dpar = 36,        # mode; a: extra first (tasks), b: count #
           io_dpar_for = 37,    # mode; a: routine, b: extra first (from, by, to, captured arguments), c: count #
-          io_async = 38,       # mode (FUT); a: routine, b: extra first (arguments), c: count #
+          io_async = 38,       # mode (FUT); a: routine, b: extra first (arguments), c: count; its static link is the frame of the routine's parent, its scope the newest of the arguments' #
           io_await = 39,       # mode; a: future #
           io_snapshot = 40,    # mode; a: name #
           io_par = 41,         # a: extra first (routines), b: count #

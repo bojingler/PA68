@@ -1,0 +1,40 @@
+5:15 routine: primal
+5:40 serial: <= routine@5:15 [check clause yield]
+5:51 choice: <= clause@5:40
+5:56 serial: = clause@5:40
+5:56 routine: = clause@5:40
+5:65 serial: primal
+5:65 routine: primal
+5:34 closed: <= routine@5:15
+7:15 routine: primal
+7:40 serial: <= routine@7:15 [check clause yield]
+7:51 choice: = clause@7:40
+7:56 serial: = clause@7:40
+7:56 routine: = clause@7:40
+7:65 serial: = clause@7:40
+7:65 routine: = clause@7:40
+7:34 closed: <= routine@7:15
+9:15 routine: primal
+9:39 serial: <= routine@9:15 [check clause yield]
+9:50 choice: <= clause@9:39
+9:60 routine: = clause@9:39
+9:68 routine: primal
+9:79 serial: primal
+9:79 routine: primal
+9:33 closed: <= routine@9:15
+10:16 routine: primal
+10:41 serial: <= routine@10:16 [check clause yield]
+10:78 serial: = clause@10:41
+10:78 routine: = clause@10:41
+10:77 closed: = clause@10:41
+10:99 serial: primal
+10:99 routine: primal
+10:98 closed: primal
+10:35 closed: <= routine@10:16
+11:16 id make: primal
+11:21 apply: <= clause@5:3 [check yield]
+12:3 id print: primal
+12:11 collateral: primal
+12:11 id whole: primal
+12:17 apply: primal
+12:25 id newline: primal

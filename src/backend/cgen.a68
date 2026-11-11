@@ -882,7 +882,7 @@ DEF
     PURE PROC wants_assign_fn = (INT m) BOOL: BEGIN INT k = kd (m); k = mk_row OR ((k = mk_struct OR k = mk_union) AND NOT flat (m)) END;
     PURE PROC scope_expr = (INT m, STRING v) STRING:   # the environ a value belongs to #
       BEGIN INT k = kd (m);
-            IF k = mk_ref THEN v + ".env" ELIF k = mk_proc THEN v + ".scope" ELIF k = mk_fut THEN v + "->scope"
+            IF k = mk_ref THEN v + ".env" ELIF k = mk_proc THEN v + ".scope" ELIF k = mk_fut THEN "(" + v + " ? " + v + "->scope : 0)"   # (a future nobody assigned has no scope) #
             ELIF wants_scope_fn (m) THEN "scope_" + w (cm (m)) + "(" + v + ")"
             ELSE "0"
             FI
@@ -1085,7 +1085,14 @@ DEF
         call +:= (op = io_dpar_for | ", t->index, t->last, t->by, (pa_int)(intptr_t)t->results)" | ")");
         STRING rt = ret_type (r);
         IF rt = "void" THEN line (("  ", call, ";"))
-        ELIF op = io_async THEN line (("  ", rt, " *cell = (", rt, " *)pa_heap(sizeof(", rt, ")); *cell = ", call, "; t->value = cell;"))
+        ELIF op = io_async THEN
+          line (("  ", rt, " *cell = (", rt, " *)pa_heap(sizeof(", rt, ")); *cell = ", call, ";"));
+          # the result is valid wherever the future may be awaited (Foundation 2.13.8): not newer than the future #
+          INT rm = mode OF routines[r];
+          IF has_scope (rm) THEN
+            line (("  pa_check_result(", scope_expr (rm, "(*cell)"), ", t->scope, ", w (node OF routines[r]), ");"))
+          FI;
+          line ("  t->value = cell;")
         ELSE line (("  *(", rt, " *)t->value = ", call, ";"))
         FI;
         line ("}")
@@ -1665,7 +1672,16 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
           line (("  struct as", w (i), " *args", w (i), " = (struct as", w (i), " *)pa_heap(sizeof(struct as", w (i), "));"));
           FOR j TO c DO line (("  args", w (i), "->a", w (j), " = ", reg (extra[b + j - 1]), ";")) OD;
-          def (i, ("pa_new_fut(th", w (i), ", (pa_frame *)fp, args", w (i), ", PA_CURENV, ", nd, ")"))
+          # the body's static link is the frame of its parent, the program or a module (X34); the future has the scope of
+            the values it captures (Foundation 2.13.8) #
+          INT parent = parent OF routines[a]; INT up := 0; INT x := r;
+          WHILE x /= parent AND x > 0 DO x := parent OF routines[x]; up +:= 1 OD;
+          line (("  int64_t sc", w (i), " = 0;"));
+          FOR j TO c DO
+            INT v = extra[b + j - 1];
+            IF has_scope (mode OF instrs[v]) THEN line (("  { int64_t s = ", scope_expr (mode OF instrs[v], reg (v)), "; if (s > sc", w (i), ") sc", w (i), " = s; }")) FI
+          OD;
+          def (i, ("pa_new_fut(th", w (i), ", (pa_frame *)", frame_expr (r, up), ", args", w (i), ", sc", w (i), ", ", nd, ")"))
         END;
       PROC op_await = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);

@@ -1,0 +1,48 @@
+COMMENT the scope of a future is that of the values its body holds (Foundation 2.13.8), not the environ that creates
+  it: a future leaves the routine, the block or the loop it was created in when nothing it holds is local there, and
+  its body, which may run after they have ended, reaches nothing of theirs COMMENT
+BEGIN
+  PURE PROC times = (INT i, k) INT: i * k;
+  # a routine yields a future it created; the body applies the standard environment after the routine has returned #
+  PROC start = (INT n) FUT INT: ASYNC (times (n, 7) + ENTIER sqrt (n * n) + ABS (-n));
+  FUT INT a = start (6);
+  # a block yields one #
+  FUT INT b = BEGIN INT k = 5; ASYNC (times (k, k)) END;
+  # an inner environ assigns one to a name of an older scope #
+  REF FUT INT cell = HEAP FUT INT;
+  BEGIN INT k = 3; cell := ASYNC (times (k, 11)) END;
+  # a loop with a declaration keeps them in a row declared outside #
+  [1 : 4] FUT INT row;
+  FOR i TO 4 DO INT k = i + 1; row[i] := ASYNC (times (k, 10)) OD;
+  # the units of a DPAR and the bodies of a DPAR FOR yield futures #
+  [] FUT INT pair = DPAR (ASYNC (times (2, 3)), ASYNC (times (4, 5)));
+  [] FUT INT many = DPAR FOR i TO 5 DO ASYNC (times (i, i)) OD;
+  # a future yields a future, and a future holds two others #
+  FUT FUT INT nested = ASYNC (ASYNC (times (6, 6)));
+  FUT INT both = ASYNC (AWAIT a + AWAIT b);
+  # a name is held as the value it refers to when the future begins (rule C2) #
+  PROC snap = (REF INT x) FUT INT: ASYNC (times (x, 100));
+  INT v := 4; FUT INT held = snap (v); v := 9;
+  # a row and a text are held as values #
+  PROC total = ([] INT r) FUT INT: BEGIN STRING tag = "sum"; ASYNC (BEGIN INT s := UPB tag; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END) END;
+  FUT INT t = total ((1, 2, 3, 4));
+  # the future holds a routine made in the routine that creates it; the routine needs nothing of its maker #
+  PROC doubled = (INT n) FUT INT: BEGIN PURE PROC (INT) INT twice = (INT x) INT: times (x, 2); ASYNC (twice (n)) END;
+  FUT INT d = doubled (21);
+  # a routine inside the body applies what the body holds #
+  PROC shifted = (INT n) FUT INT: ASYNC (BEGIN PURE PROC plus = (INT x) INT: x + n; plus (1) + plus (2) END);
+  FUT INT s = shifted (10);
+  # results that are routines: they need nothing of the tasks that made them #
+  FUT PURE PROC (INT) INT made = ASYNC (BEGIN PURE PROC (INT) INT triple = (INT x) INT: x * 3; triple END);
+  [] PURE PROC (INT) INT units = DPAR (BEGIN PURE PROC (INT) INT p = (INT x) INT: x + 1; p END,
+                                       BEGIN PURE PROC (INT) INT q = (INT x) INT: x - 1; q END);
+  [] PURE PROC (INT) INT bodies = DPAR FOR i TO 3 DO PURE PROC (INT) INT sq = (INT x) INT: x * x; sq OD;
+  PURE PROC (INT) INT triple = AWAIT made;
+  print ((whole (AWAIT a, 0), " ", whole (AWAIT b, 0), " ", whole (AWAIT cell, 0), newline));
+  INT rs := 0; FOR i TO 4 DO rs +:= AWAIT row[i] OD;
+  INT ms := 0; FOR i TO UPB many DO ms +:= AWAIT many[i] OD;
+  print ((whole (rs, 0), " ", whole (AWAIT pair[1] + AWAIT pair[2], 0), " ", whole (ms, 0), newline));
+  print ((whole (AWAIT AWAIT nested, 0), " ", whole (AWAIT both, 0), " ", whole (AWAIT held, 0), newline));
+  print ((whole (AWAIT t, 0), " ", whole (AWAIT d, 0), " ", whole (AWAIT s, 0), newline));
+  print ((whole (triple (5), 0), " ", whole (units[1] (10) + units[2] (10), 0), " ", whole (bodies[1] (2) + bodies[3] (3), 0), newline))
+END

@@ -44,15 +44,22 @@ gives a variable captured under C2 its value's mode there (Foundation 5.3.2b), s
 a trim or a selection of it is of a value and no dereference follows; a use that needs the
 name is `E-EFF-1`. The effects pass records with every capture the mode of the value the
 body holds, and a body inside a body takes the value from the body around it.
-`DPAR FOR` bodies take the control value first.
+`DPAR FOR` bodies take the control value first. The body of a future (`rk async`) is a
+child of the program or the module it stands in, not of the routine that creates it:
+everything it applies from outside is one of its parameters or a declaration of a module,
+and the future may outlive its creator (Foundation 5.8). `async` takes the body's static
+link from the routine's parent and gives the future the newest scope among its arguments
+(2.13.8).
 
 **Environs are explicit.** A serial clause with declarations (a *local* clause, RR 3.2.2.b)
 is bracketed by `enter` and `leave`; frames start an environ too. `loc` tags the new name
 with the current environ; `heap` names are primal. The dynamic checks compare environ ages:
 `check scope value name` (RR 5.2.1.2.b, inserted where the scope analysis could not prove
 the condition) and `check yield value` (the value may not be newer than the current
-environ: clause yields, RR 3.2.2.a and 3.4.2.a, and yields of calls, RR 5.4.3.2; inside an environ that has no bracket
-the check names that environ's age as its second operand). A label records the
+environ: clause yields, RR 3.2.2.a and 3.4.2.a, yields of calls, RR 5.4.3.2, and the value of a `DPAR` or a
+`DPAR FOR` after its tasks have ended, since what a task's own frame holds cannot leave it; inside an environ that has no bracket
+the check names that environ's age as its second operand). The result of a future is checked by the engine
+when the body has ended: it may not be newer than the future (Foundation 2.13.8). A label records the
 environ depth at its position so that a jump restores it.
 
 ## Operations
@@ -82,7 +89,7 @@ environ depth at its position so that a jump restores it.
 | `spawn` | a logical child task, not started | `a` routine, arguments `b`, `c` |
 | `dpar` | the row or structure of the children's results | `a` extra first (tasks), `b` count; selection and cancellation per Foundation 5.11.2 |
 | `dpar for` | a row | `a` routine, `b` extra first: from, by, to, then the captured arguments; `c` count |
-| `async` | a future | `a` routine, arguments |
+| `async` | a future | `a` routine (a child of the program or a module), arguments |
 | `await` | the memoised value, or the propagated failure | `a` future |
 | `snapshot` | the value referred to | `a` name |
 | `par` | — | `a` extra first (routines of the constituents), `b` count |

@@ -43,7 +43,8 @@ is primal (the heap and the preludes). The counter is per worker thread; a task 
 environs are newer than everything it captured, and a worker's ages stay monotone (R0). A name carries the age of the environ its storage
 belongs to, a routine value the age of its necessary environ (RR 7.2.2.c: a block, the environ of a loop's control, a conformity
 alternative, a clause of labels, a routine's own environ, none when it needs nothing local; inside the body of a task, a PAR unit
-or a format the body's frame is the limit, since what the body captured lies there), a future the age of its creation environ.
+or a format the body's frame is the limit, since what the body captured lies there), a future the newest age among the values
+its body holds (Foundation 2.13.8; 0 when it holds plain values only), fixed when it is created.
 Every dynamic scope check (`check scope`, `check yield`) compares ages, exactly as the reference
 engine does (Foundation 2.10, D14). Stowed values have the newest age among their components;
 `scope_K` functions compute it for the modes that contain names, routines or futures.
@@ -232,7 +233,13 @@ arguments and calls it:
   before it is awaited. `AWAIT` (`pa_await_run` / `pa_x_await_run`, `pa_x_await`) returns the value of
   a completed future, runs a pending one in the awaiting worker, waits for one running elsewhere, and
   raises a failed one's outcome with the await position appended as a note (5.11.3). A future that
-  awaits itself through this worker's running tasks is the `deadlock` failure.
+  awaits itself through this worker's running tasks is the `deadlock` failure. The body is a routine of
+  the program or the module the clause stands in, not of the routine that creates the future (X34): all it
+  applies from outside are values it holds, its arguments, so its static link is that outer frame and the
+  future may outlive its creator (5.8). Its scope is the newest among the scopes of the arguments; the thunk
+  checks the result against it before publishing (`pa_check_result`: a result newer than the future is the
+  future's `scope` failure, 2.13.8). The value of a `DPAR` and of a `DPAR FOR` is checked against the environ
+  of the construct where the construct yields.
 - Report `PAR`: `pa_x_par(n, routines, frame, node)` runs the constituents as fibers of the main thread
   (`plan/r1_design.md`): each has its own machine and data stack, switching happens only at a `DOWN` that
   would halt (`pa_x_sema_wait`), at the end of a constituent and at the start of a clause, in creation order;

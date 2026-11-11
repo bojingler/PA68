@@ -74,12 +74,13 @@ DEF
       and changes nothing else: local generators inside it keep the scope and the storage of the local environ. COMMENT
     [1 : nn] BOOL wants_age; [1 : nn] INT age_slot, routine_of_env;
     FOR q TO nn DO wants_age[q] := FALSE; age_slot[q] := routine_of_env[q] := 0 OD;
-    # what has the scope of an environ: a routine text, the body of a future, a jump that yields a routine (the routines
-      of a format text stay primal: the file table keeps formats, `rt/prelude/formats.a68`) #
+    # what has the scope of an environ: a routine text, a jump that yields a routine (the routines of a format text stay
+      primal: the file table keeps formats, `rt/prelude/formats.a68`; a future has the scope of what it captures, which
+      the engines take from the captured values) #
     PROC scoped_by_environ = (INT q) BOOL:
       BEGIN INT k = kind OF nodes[q];
             IF scope_kind_of[q] /= sc_exact THEN FALSE
-            ELIF k = nk_routine_text OR k = nk_async OR k = nk_jump THEN TRUE
+            ELIF k = nk_routine_text OR k = nk_jump THEN TRUE
             ELIF k = nk_identifier THEN (binding[q] /= 0 | kind OF decls[binding[q]] = dk_label | FALSE)
             ELSE FALSE
             FI
@@ -301,8 +302,9 @@ DEF
       that needs nothing local goes to the program or the module it stands in. The frame of a task's body or of
       a format unit is not passed: what such a body captured lies there. A constituent of a parallel clause
       captures nothing and establishes no environ: it is passed like a routine. COMMENT
-    PROC owner_of_env = (INT e) INT:   # the routine whose frame holds environ e: a routine text's own, or the one a clause was lowered in #
-      (e = 0 | 0 |: kind OF nodes[e] = nk_routine_text | routine_of_node[e] | routine_of_env[e]);
+    PROC owner_of_env = (INT e) INT:   # the routine whose frame holds environ e: a routine text's or a future's own, or the one a clause was lowered in #
+      (e = 0 | 0 |: kind OF nodes[e] = nk_routine_text | routine_of_node[e] |: kind OF nodes[e] = nk_async | routine_of_node[first OF nodes[e]] | routine_of_env[e]);
+    PROC frame_environ = (INT e) BOOL: kind OF nodes[e] = nk_routine_text OR kind OF nodes[e] = nk_async;   # an environ that is its routine's frame #
     PROC home_of_text = (INT e) INT:
       BEGIN INT target = owner_of_env (e); INT x := cur; BOOL found := FALSE;
             WHILE NOT found DO
@@ -325,7 +327,7 @@ DEF
             # the scope: nothing local; the age kept for the environ; the current environ; else the frame of the home #
             INT age := 0, how := 0;
             IF settled AND e = 0 THEN how := 2
-            ELIF (owned | kind OF nodes[e] /= nk_routine_text | FALSE) THEN
+            ELIF (owned | NOT frame_environ (e) | FALSE) THEN
               IF age_slot[e] /= 0 THEN age := emit (io_ld, int_mode, up, age_slot[e], 0, n) ELIF up = 0 AND env_local_flag[e] THEN how := 1 FI
             FI;
             emit (io_closure, apriori[n], r, age, 4 * up + how, n)
@@ -355,8 +357,14 @@ DEF
       BEGIN INT l = first OF nodes[n]; INT r = next OF nodes[l]; INT lv = unit (l); INT rv = unit (r);
             emit (io_identity, bool_mode, lv, rv, aux OF nodes[n], n)
       END;
+    COMMENT (X34) The body of a future holds what it applies from outside as its own values (its parameters); nothing
+      else it reaches is local to anything, so it is a child of the program or the module it stands in, not of the
+      routine that creates it: the future may outlive that routine (Foundation 5.8), and its body must not walk a
+      frame that has returned. The engines take the static link from the routine's parent. COMMENT
     PROC lower_async = (INT n) INT:
-      BEGIN INT clause = first OF nodes[n]; INT r = body_routine (clause, rk_async, 0);
+      BEGIN INT clause = first OF nodes[n];
+            INT r = (routine_of_node[clause] /= 0 | routine_of_node[clause] | define_routine_in (home_of_text (0), rk_async, 0, clause, mode_of_unit[clause]));
+            VOID (depth_to (parent OF routines[r]));   # (a text lowered a second time, in a place that home does not enclose, is reported there) #
             INT f := 0, cnt := 0; capture_args (clause, f, cnt);
             emit (io_async, apriori[n], r, f, cnt, n)
       END;
@@ -657,12 +665,19 @@ DEF
             ELIF coll = coll_dpar THEN
               [1 : siblings (first OF nd)] INT tasks; INT nt := 0; INT c := first OF nd;
               WHILE c /= 0 DO
+                # (the unit's routine and the text's would be one: until a text holds its own values, X35, such a unit is
+                  refused here; it ran to 0 on the reference engine and died on the compiled ones) #
+                IF kind OF nodes[c] = nk_routine_text THEN
+                  error (c, "E-IR-5", "a unit of a DPAR that is itself a routine text is not implemented: write a clause that declares the routine and yields it")
+                FI;
                 INT r = body_routine (c, rk_dpar_unit, 0); INT f := 0, cnt := 0; capture_args (c, f, cnt);
                 tasks[nt +:= 1] := emit (io_spawn, 0, r, f, cnt, c);
                 c := next OF nodes[c]
               OD;
               INT f = nx + 1; FOR q TO nt DO VOID (push_extra (tasks[q])) OD;
-              emit (io_dpar, m, f, nt, 0, n)
+              INT v = emit (io_dpar, m, f, nt, 0, n);
+              IF (checks[n] OVER chk_publish) MOD 2 = 1 THEN yield_check (n, v) FI;   # what a unit's own frame holds cannot leave it #
+              v
             ELIF m = 0 OR kind (m) = mk_void THEN
               INT c := first OF nd; WHILE c /= 0 DO VOID (unit (c)); c := next OF nodes[c] OD; 0
             ELSE [1 : siblings (first OF nd)] INT vals; INT nv := 0; INT c := first OF nd; BOOL spliced := FALSE;
@@ -689,7 +704,9 @@ DEF
               INT f = nx + 1; VOID (push_extra (fv)); VOID (push_extra (bv)); VOID (push_extra (tv));
               INT cf := 0, cc := 0; capture_args (body, cf, cc);
               # the capture arguments follow from, by, to in the extra row: they were pushed by capture args #
-              emit (io_dpar_for, m, r, f, 3 + cc, n)
+              INT v = emit (io_dpar_for, m, r, f, 3 + cc, n);
+              IF (checks[n] OVER chk_publish) MOD 2 = 1 THEN yield_check (n, v) FI;   # what a body's own frame holds cannot leave it #
+              v
             ELSE
               INT fv = (kind OF nodes[from] = nk_omitted | 0 | unit (from));
               INT bv = (kind OF nodes[by] = nk_omitted | 0 | unit (by));
@@ -873,10 +890,18 @@ DEF
     # the body node itself is a clause of the routine, whatever its kind #
     PROC prepare_slots_body = (INT n) VOID:
       BEGIN Node nd = nodes[n]; INT k = kind OF nd;
-            IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl OR k = nk_loop OR k = nk_conf_alt THEN
-              INT d = decl_of_node[n]; IF d > 0 THEN VOID (declare_slot (d)) FI
-            FI;
-            INT ch := first OF nd; WHILE ch /= 0 DO prepare_slots (ch); ch := next OF nodes[ch] OD
+            # a unit that is itself the clause of another routine (a unit of a DPAR that is an ASYNC clause, a DPAR or a
+              DPAR FOR): what that clause declares belongs to its routine, not to this one. `DPAR (ASYNC (BEGIN INT k = 5;
+              k + 1 END), ...)` gave k a slot of the unit's routine, and the future's body none (review of X34) #
+            BOOL own_routine = k = nk_routine_text OR k = nk_async OR k = nk_fmt_unit
+                               OR (k = nk_collateral | aux OF nd = coll_dpar OR aux OF nd = coll_par | FALSE) OR (k = nk_loop | aux OF nd = loop_dpar | FALSE);
+            IF own_routine THEN prepare_slots (n)
+            ELSE
+              IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl OR k = nk_loop OR k = nk_conf_alt THEN
+                INT d = decl_of_node[n]; IF d > 0 THEN VOID (declare_slot (d)) FI
+              FI;
+              INT ch := first OF nd; WHILE ch /= 0 DO prepare_slots (ch); ch := next OF nodes[ch] OD
+            FI
       END;
     PROC loop_of_body = (INT body) INT:   # the DPAR FOR loop whose body this serial is #
       BEGIN INT found := 0;

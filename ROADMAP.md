@@ -99,23 +99,41 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
 | X31 | a routine value carries the frame of its necessary environ (RR 5.4.1.2). Its static link was the frame of the routine that made it, through which it reached every outer declaration: a routine that left that routine legally (`PROC make = (INT n) PROC (INT) INT: (INT a) INT: a + base`, the result called after other calls) died on both compiled engines, and the reference engine refused some such programs with `F-scope`. A routine text is now the child of the routine that owns its necessary environ, or of the program or module when it needs nothing local, and is handed that frame; its scope is the age of that environ. The static pass counts the bounds of the modes an actual declarer names among what a routine text needs. Inside the body of a task, a PAR unit or a format the body's frame stays the limit. `tests/run/routinelink.a68` (Algol 68 Genie agrees on its Report part); a declaration reached outside the chain is the compile-time fault `E-IR-4` | landed d4ec26a |
 | X32 | the coercions of an enclosed clause are those of its yields (RR 3.1.1.a, 3.2.1.a, 3.4.1.d). Where the mode of a clause is not required beforehand (the primary of a call, an operand, the enquiry of a brief or a conformity clause) the coercer settled the clause's balance and recorded the dereferencing or deproceduring that followed at the clause's node: the name of a variable of the clause left its block before it was dereferenced, and `(BEGIN PROC (INT) INT h := ...; h END) (10)` or `(BEGIN INT k := 5; k END) + 1` with a routine inside failed with `F-scope`, where Algol 68 Genie runs them. A pass at the end of the coercer hands such a list to the alternatives of the clause's balance, to a fixed point; a skip or a jump takes the mode. The dumps of 247 of 1883 programs differ, by the place of a `deref` only (the enquiry `CASE u IN` of a variable is the common case); no IR golden changes | landed fe20a5f |
 | X33 | a routine variable in a void position is called (RR 6.7.1). Voiding deprocedures an identifier, a call or another MORF until its mode is NONPROC, and a name that refers to a routine without parameters is not NONPROC; the coercer called a routine only where the identifier was ascribed the routine itself. `PROC VOID step := ...; step;` did nothing on every engine (Algol 68 Genie calls it; found by the review of X29 to X32). The voiding now dereferences and calls; assignations and the other COMORFs are voided as they stand. `tests/run/voidproc.a68`; the coercion dumps of 10 of 1919 programs differ, each by the added steps | landed bf32759 |
+| X34 | a future has the scope of what it holds, and its body is no child of its creator (Foundation 2.13.8, 5.8). The engines gave a future the scope of the creating environ and made its body a child of the creating routine: `PROC start = (INT n) FUT INT: ASYNC (times (n, 7))` failed with `F-scope`, as did a future that left a block or was assigned from a loop with a declaration to a name outside; a future left unawaited walked the frame of its creator, which had returned, to reach the standard environment; and the result of a task was not looked at (a routine made over what a future, a `DPAR` unit or a `DPAR FOR` body holds was called after the task's frame had gone: 6, 96337140042043 and 103048015358177 on the three engines). Every free identifier of a body is a value the body holds, so the body of a future is a child of the program or its module; the future's scope is the newest among the values it holds, at run time and for the static pass; the result of a future may not be newer than the future, the value of a `DPAR` and a `DPAR FOR` not newer than the environ the construct stands in. `tests/run/futurescope.a68`, `futurebody.a68`, `futureundef.a68`, `futureunits.a68`, `fail_scope_future`, `fail_scope_result`, `fail_scope_dpar`, `fail_scope_dpar_for`, `fail_unit_text`. An independent review (540 generated legal programs, 290 violating ones, 32 configurations each) found no fault in the change itself and four around it, of which the slice closes two: a unit of a `DPAR` that is an `ASYNC` clause, a `DPAR` or a `DPAR FOR` whose body declares something was an internal fault, and a choice between a local routine and one that needs nothing was called local for certain (`W-scope` on a program that takes the other alternative) | validating |
 | X22 | modules found by their names (`spec/modules.md` §6, the packaging of the library). A library reached a program only as a prelude named on the command line, and an `ACCESS` of a module that was not there was no error of its own. The linker now looks for a module that a unit accesses and no unit defines: the file `name.a68` or `name.a68.md` that defines it, in the working directory, the program's directory, the directories of `-I`/`-L` and of `PA68_LIB`, and the library beside the prelude; a module found is placed before its first accessor and after the modules it accesses. `E-MOD-2` for a module nobody defines (with the directories searched), `E-MOD-8` for a cycle. Every tool that reads a program does it, the interactive engine at every input (it counts the units it has run instead of assuming their places). The library tests name no library file any more; `tests/mod` | landed f828281 |
 | X23 | a compiler built through the C backend could emit no native code: since the style review the native emitter called two of its routines before their declarations were elaborated. GNU Algol 68 and the native backend tolerate that; the C backend and the reference engine report an undefined value, and no check ran that combination, since both fixpoints compared C text and IR dumps only. The two routines stand before their use now; the fixpoint check compares the native text too (stage 0 against each stage-1 compiler, for every driver); and `make check-self` runs a checker over every module, driver and library that finds an application elaborated before its declaration, directly or through the routines a phrase calls (`tests/tools/forward-use.py`; these two places were the only ones) | landed 8d4b214 |
 | X24 | the platform record: the standard prelude holds what the machine reports about its memory system as a value, `pa68_platform` (the cache line, the data caches of three levels and how many processors share one, the processors on line), read from the system when the prelude is elaborated and the generic processor's values where nothing is reported. It is the basic tune-in of a program (decided 2026-11-10): no tune file, nothing measured, about sixty microseconds of a start; the text that reads it is PA/68, so the engines agree on it, and being a value it is readable in `PURE` routines and deterministic bodies. For the library's kernels, which decide by size how to work | landed 78a26e4 |
-| LANG | `language-algol-68`, since 2026-11-11 a repository of its own (github.com/bojingler/language-algol-68; it began here as a directory): an ALGOL 68 package for Atom and Pulsar (the grammar `source.algol68` for UPPER stropping, the module facility and the parallel extensions; a grammar for the Markdown source form; fenced `algol68` blocks in Markdown documents; 40 snippets; settings for comments, indentation and folding) whose grammar is of the kind GitHub's Linguist takes. Tested on two tokenizers (`vscode-textmate` and Atom's `first-mate`): 63 cases with 487 scope assertions, every sample compared character by character with a scanner written by hand, every regular expression compiled in Oniguruma and PCRE, and the grammar compared token by token with the compiler's lexer (`test/lexer-diff.js`). Not yet loaded in an editor; no check of the compiler reads the directory | landed 57926a3 |
+| LANG | `language-algol-68`, since 2026-11-11 a repository of its own (github.com/bojingler/language-algol-68; it began here as a directory): an ALGOL 68 package for Atom and Pulsar (the grammar `source.algol68` for UPPER stropping, the module facility and the parallel extensions; a grammar for the Markdown source form; fenced `algol68` blocks in Markdown documents; 40 snippets; settings for comments, indentation and folding) whose grammar is of the kind GitHub's Linguist takes. Tested on two tokenizers (`vscode-textmate` and Atom's `first-mate`): 63 cases with 487 scope assertions, every sample compared character by character with a scanner written by hand, every regular expression compiled in Oniguruma and PCRE, and the grammar compared token by token with the compiler's lexer (`test/lexer-diff.js`). Version 0.2.0 there (2026-11-11) reads both ways of writing the bold words, capitals and reserved words in small letters, decided for each file by its first line that begins with a reserved word (77 cases, 605 assertions; of 1,091 files of known stropping 4 are read wrongly). The repository is public since 2026-11-11. Not yet loaded in an editor; no check of the compiler reads it | landed 57926a3, moved out f95484f |
 
 ## Next
 
 - A defect in what has landed, found 2026-11-11: a future that is left unawaited runs on after the
-  environ that created it has ended. If its body calls a routine local to its creator, it calls
-  through the frame of a routine that has returned, and the program dies at four workers and more
-  on both compiled engines (one worker and the reference engine run it right). A first correction
-  (stop the futures an environ leaves behind) did not pass its review: the handle of a future leaves
-  its creating environ as the result of a `DPAR` unit, a `DPAR FOR` body or an `ASYNC` body, and
-  such futures are awaited elsewhere. The correction now begins with the scope of a future as the
-  specification has it (2.13.8: that of what it captures, where the engines take the creating
-  environ), checked wherever a handle can leave, then stops exactly the futures that reach into an
-  environ when it ends; cancellation points at calls (8.6) come with it.
+  environ that created it has ended. Since X34 its body reaches nothing of that environ by itself; what is left
+  is a future that *holds* a routine local to its creator (it has that routine's scope, cannot be awaited
+  outside, and calls through the frame of a routine that has returned: the program dies at four workers and
+  more on both compiled engines). A first correction (stop the futures an environ leaves behind and wait for
+  them) did not pass its review. The correction planned now is the specification's own (6.2.2): a pure routine
+  text creates a routine value with a frozen environment, the values it applies held in a record of its own
+  and not reached through the frame of its maker; then nothing a task holds points into a frame, a future left
+  behind runs on harmlessly, and the scope checks stay what they are, semantics. Only a text that applies
+  something of a routine or a body needs the record; those at the outer level of a program or a module stay as
+  they are.
+- What X34 leaves, each stricter than the specification or a defect it did not make. A routine made in a body
+  over values the body holds cannot leave the body (`F-scope`; the frozen environment makes it safe, the rule is
+  then to be decided with 5.3.2b). A unit of a `DPAR` that is itself a routine text is refused (`E-IR-5`: the
+  unit's routine and the text's would be one; it ran to 0 on the reference engine and died on the compiled ones;
+  write the unit as a clause that declares the routine). From the review of X34 (2026-11-11), all older than it:
+  a routine text inside a body that applies a declaration of a module, or of an earlier input of a session, is an
+  internal fault (`E-IR-4`: the body holds the value, the text is taken to need nothing), so a library routine
+  cannot be applied in a routine text inside a body; the future left behind that holds a local routine dies at
+  two workers already when its creator is a task, and where such a future is refused with `F-scope` its body may
+  have started on another worker, so that a few runs in a hundred end with a crash after the diagnostic. The
+  frozen environment is the answer to all of these.
+- Also from that review, in the interactive engine and the C path: under `pa68i --native` an `INT` identity of
+  one input reads 0 in later inputs (`INT base = 10`, then `base` prints `+0`; variables and identities of other
+  modes are right); `pa68i` prints an earlier input's warnings again with every later input; `pa68cc --opt` does
+  not compile a task that holds a future it never reads once the optimiser is through (a C error); and the
+  collector's stress mode on the native engine takes minutes for a program of tasks that the C path runs in 0.04 s.
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision. Measured 2026-11-10: with a body of two
   operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
@@ -140,13 +158,9 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   declared outside, closed by X27) made "pure" something the front end did not establish. It
   needs operations judged by the modes of their operands, and no future outliving the call that
   holds a lent row.
-- Found on the way to the scopes of futures (2026-11-11), each a defect in what has landed. (1) The body of a
-  future is still a child of the routine that creates it and reaches outer declarations through that frame: a
-  future that outlives its creator walks a frame that has returned (routine texts no longer do, X31; the body
-  needs the same, with what it captures taken into account). (2) The check that a future's result is valid
-  wherever the future may be awaited (2.13.8) is recorded by the static pass and emitted by no engine. (3) The
-  parser accepts a declaration after a label of the same serial clause (RR 3.2.1.b allows none). (4) A balance
-  of a variable and `NIL` as an operand is accepted and dereferences `NIL`; the Report has no such balance.
+- Found on the way to the scopes of futures (2026-11-11), each a defect in what has landed (two more were closed
+  by X34). The parser accepts a declaration after a label of the same serial clause (RR 3.2.1.b allows none). A
+  balance of a variable and `NIL` as an operand is accepted and dereferences `NIL`; the Report has no such balance.
 - From the review of X29 to X32 (2026-11-11), old defects left open. A format text that leaves the environ of
   its dynamic replicators (`PROC make = (INT width) FORMAT: $n (width) d, l$`) draws `W-scope` and then behaves
   differently on each engine: the routines of a format's units are primal because the file table keeps formats
@@ -164,9 +178,11 @@ A/B of two stage-0 builds (emitted text byte-identical), the full check and both
   faults; the executable is 13 MB, since the whole standard prelude is compiled into every program
   and elaborated at its start. Leaving out what a program does not use, and a start that touches
   less, are the levers; the test suites start tens of thousands of programs.
-- `language-algol-68` (its own repository): a first load in Pulsar or Atom (the tests run on the tokenizers
-  outside the editor); the proposal to GitHub's Linguist (the grammar through Linguist's own compiler, the
-  entry in `languages.yml`, samples), for which the repository has to be public.
+- `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
+  tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
+  pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the
+  shared extension `.a68` and the samples are on a local branch; it is submitted when this repository is public,
+  since the package refers to it.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign-interface chapter (`spec/foreign_interface.md`) as a revision candidate of the

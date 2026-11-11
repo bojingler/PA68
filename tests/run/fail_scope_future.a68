@@ -1,0 +1,10 @@
+COMMENT a future holds a routine that is local to the routine that creates the future: it has that routine's scope
+  (Foundation 2.13.8) and cannot be its yield (RR 5.4.3.2) COMMENT
+BEGIN
+  PROC start = (INT n) FUT INT:
+    BEGIN PURE PROC add = (INT x) INT: x + n;
+          ASYNC (add (1))
+    END;
+  FUT INT f = start (5);
+  print ((whole (AWAIT f, 0), newline))
+END

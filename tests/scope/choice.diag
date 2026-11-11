@@ -1,0 +1,1 @@
+choice.a68:7:40: warning W-scope: the clause yields a value of scope = clause@7:40, local to it (RR 3.2.2.a)

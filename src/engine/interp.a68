@@ -460,8 +460,14 @@ DEF
       END;
     PROC op_async = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              REF Task child = new_task (a, frame OF act, arguments (act, b, c), task, path OF task + "/ASYNC@" + position (node OF in));
-              set_reg (act, pc, HEAP Future := (fs_pending, nil_cell, NIL, child, current_env (act)))
+              # the body's static link is the frame of its parent, the program or a module (X34); the future has the
+                scope of the values it captures (Foundation 2.13.8) #
+              INT parent = parent OF routines[a]; INT up := 0; INT x := routine OF act;
+              WHILE x /= parent AND x > 0 DO x := parent OF routines[x]; up +:= 1 OD;
+              REF [] Value args = arguments (act, b, c); INT sc := 0;
+              FOR k TO UPB args DO INT s = scope_of (args[k]); IF s > sc THEN sc := s FI OD;
+              REF Task child = new_task (a, frame_up (act, up), args, task, path OF task + "/ASYNC@" + position (node OF in));
+              set_reg (act, pc, HEAP Future := (fs_pending, nil_cell, NIL, child, sc))
       END;
     PROC op_await = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -922,6 +928,10 @@ DEF
         (REF Future fut): BEGIN
           IF state OF fut = fs_pending THEN
             state OF fut := fs_running; REF Task child = task OF fut; run_child (child);
+            # the result is valid wherever the future may be awaited (Foundation 2.13.8): not newer than the future #
+            IF (state OF child /= ts_failed | scope_of (v OF result OF child) > scope OF fut | FALSE) THEN
+              fail (child, "scope", node OF routines[routine OF child], "the result of a future is newer than the scope of the future")
+            FI;
             IF state OF child = ts_failed THEN state OF fut := fs_failed; failure OF fut := failure OF child
             ELSE state OF fut := fs_value; result OF fut := result OF child
             FI

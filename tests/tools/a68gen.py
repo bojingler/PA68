@@ -459,15 +459,26 @@ class Gen:
 
     def det_statement(self):
         """a deterministic body and the values it yields, on one line"""
-        k = self.r.randint(0, 2); v = self.fresh("d")
+        k = self.r.randint(0, 5); v = self.fresh("d")
         if k == 0:
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
             self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; FOR %s TO %d DO %s OD END;" % (v, i, n, self.body_int(0, i), j, n, self.show(INT, "%s[%s]" % (v, j))))
         elif k == 1:
             es = [self.body_int(0, None) for _ in range(3)]
             self.emit("BEGIN [] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((v,) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
-        else:
+        elif k == 2:
             self.emit("BEGIN FUT INT %s = ASYNC (%s); %s END;" % (v, self.body_int(0, None), self.show(INT, "AWAIT %s" % v)))
+        elif k == 3:   # a future leaves the block that creates it: it holds values only (Foundation 2.13.8; X34)
+            t = self.fresh("t")
+            self.emit("BEGIN FUT INT %s = BEGIN INT %s = %s; ASYNC (%s + %s) END; %s END;" % (v, t, self.body_int(1, None), t, self.body_int(1, None), self.show(INT, "AWAIT %s" % v)))
+        elif k == 4:   # the yield of a routine, begun when the routine is called and awaited after it has returned
+            mk, q = self.fresh("mk"), self.fresh("q")
+            self.emit("BEGIN PROC %s = (INT %s) FUT INT: ASYNC (%s + %s); FUT INT %s = %s (%s); %s END;"
+                      % (mk, q, q, self.body_int(1, None), v, mk, self.body_int(1, None), self.show(INT, "AWAIT %s" % v)))
+        else:          # the bodies of a DPAR FOR yield futures, which hold the control value
+            i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 4)
+            self.emit("BEGIN [] FUT INT %s = DPAR FOR %s TO %d DO ASYNC (%s) OD; FOR %s TO %d DO %s OD END;"
+                      % (v, i, n, self.body_int(1, i), j, n, self.show(INT, "AWAIT %s[%s]" % (v, j))))
 
     def statement(self, depth):
         if self.wide and self.chance(0.1): self.det_statement(); return

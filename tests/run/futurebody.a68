@@ -1,0 +1,48 @@
+COMMENT shapes that would show a body reaching into its creator: each future is awaited after what created it has ended COMMENT
+BEGIN
+  PURE PROC times = (INT i, k) INT: i * k;
+  PURE OP TIMESPLUS = (INT a, b) INT: a * b + 1;
+  PRIO TIMESPLUS = 7;
+  MODE Outer = [1 : 3] INT;
+  # a future created by a future's body, each holding something of the routine around it #
+  PROC nest = (INT n) FUT FUT INT:
+    BEGIN INT k = n + 1;
+          ASYNC (BEGIN INT m = k * 2; ASYNC (times (m, k) + n) END)
+    END;
+  FUT FUT INT a = nest (3);
+  # a routine text inside the body creates the future #
+  PROC through = (INT n) FUT INT:
+    BEGIN FUT FUT INT outer = ASYNC (BEGIN PROC make = (INT x) FUT INT: ASYNC (x TIMESPLUS n); make (n + 1) END);
+          AWAIT outer
+    END;
+  FUT INT b = through (4);
+  # a constituent of a parallel clause creates one #
+  REF FUT INT cell = HEAP FUT INT;
+  PAR (BEGIN INT k = 7; cell := ASYNC (times (k, k) + UPB "abc") END, SKIP);
+  # a recursion hands its futures up #
+  PROC chain = (INT n) FUT INT: (n = 0 | ASYNC (0) | FUT INT below = chain (n - 1); ASYNC (AWAIT below + n));
+  FUT INT c = chain (6);
+  # a loop identifier and a conformity identifier are held #
+  [1 : 3] FUT INT row;
+  FOR i TO 3 DO row[i] := ASYNC (times (i, 10)) OD;
+  UNION (INT, CHAR) u = 5;
+  FUT INT d = CASE u IN (INT v): ASYNC (v + 100), (CHAR ch): ASYNC (ABS ch) ESAC;
+  # a mode declared outside, a generator inside the body #
+  PROC filled = (INT n) FUT INT: ASYNC (BEGIN Outer o; FOR i TO 3 DO o[i] := n + i OD; o[1] + o[2] + o[3] END);
+  FUT INT e = filled (10);
+  # a body that is a lone identifier, and one inside a unit of a DPAR in a routine #
+  PROC lone = (INT n) FUT INT: ASYNC (n);
+  PROC units = (INT n) [] FUT INT: DPAR (ASYNC (n + 1), BEGIN INT k = n * 2; ASYNC (k + 2) END);
+  FUT INT f = lone (9);
+  [] FUT INT g = units (20);
+  # a body with a loop of tasks and a routine of its own #
+  PROC wide = (INT n) FUT INT:
+    ASYNC (BEGIN PURE PROC sq = (INT x) INT: x * x + n;
+                 [] INT parts = DPAR FOR i TO 4 DO sq (i) OD;
+                 parts[1] + parts[2] + parts[3] + parts[4]
+           END);
+  FUT INT h = wide (1);
+  print ((whole (AWAIT AWAIT a, 0), " ", whole (AWAIT b, 0), " ", whole (AWAIT cell, 0), " ", whole (AWAIT c, 0), newline));
+  print ((whole (AWAIT row[1] + AWAIT row[2] + AWAIT row[3], 0), " ", whole (AWAIT d, 0), " ", whole (AWAIT e, 0), newline));
+  print ((whole (AWAIT f, 0), " ", whole (AWAIT g[1] + AWAIT g[2], 0), " ", whole (AWAIT h, 0), newline))
+END

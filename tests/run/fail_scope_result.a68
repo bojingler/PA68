@@ -1,0 +1,8 @@
+COMMENT the result of a future is a routine made over what the body holds: it lives in the body, which has ended
+  when the future is awaited (Foundation 2.13.8: the result must be valid wherever the future may be observed) COMMENT
+BEGIN
+  INT n := 5;
+  FUT PURE PROC (INT) INT f = ASYNC (BEGIN PURE PROC (INT) INT plus = (INT x) INT: x + n; plus END);
+  PURE PROC (INT) INT g = AWAIT f;
+  print ((whole (g (1), 0), newline))
+END

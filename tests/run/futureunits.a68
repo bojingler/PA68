@@ -1,0 +1,15 @@
+COMMENT units of a DPAR that are themselves the clause of another task: an ASYNC clause, a DPAR, a DPAR FOR. What
+  such a clause declares belongs to its own routine, not to the unit's COMMENT
+BEGIN
+  PURE PROC times = (INT i, k) INT: i * k;
+  INT n := 4;
+  # ASYNC clauses as units, their bodies with a declaration, an enquiry that declares, a loop #
+  [] FUT INT futures = DPAR (ASYNC (BEGIN INT k = 5; k + 1 END),
+                             ASYNC (IF INT k = n + 1; k > 4 THEN times (k, 2) ELSE 0 FI),
+                             ASYNC (BEGIN INT s := 0; FOR i TO n DO INT sq = i * i; s +:= sq OD; s END));
+  # a DPAR and a DPAR FOR as units, each with declarations #
+  [] [] INT nested = DPAR (DPAR (BEGIN INT a = n; a + 1 END, BEGIN INT b = n; b + 2 END),
+                           DPAR FOR i TO 3 DO INT c = i * n; c + 1 OD);
+  print ((whole (AWAIT futures[1], 0), " ", whole (AWAIT futures[2], 0), " ", whole (AWAIT futures[3], 0), newline));
+  print ((whole (nested[1][1] + nested[1][2], 0), " ", whole (nested[2][1] + nested[2][2] + nested[2][3], 0), newline))
+END

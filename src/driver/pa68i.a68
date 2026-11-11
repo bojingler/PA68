@@ -205,7 +205,9 @@ BEGIN
     program_text := read_or_die (file, 2); program_name := file;
     Compiled whole = compile ("", 0, FALSE);
     [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
-    INT status = (ok OF whole | run (p OF whole, t OF whole, u OF whole, kept_units + 1, argv) | 1);
+    # (a program that does not compile ends with status 3, as on the other engines: it was 1 here until a test with a
+      compile-time error was run by every engine, X34) #
+    INT status = (ok OF whole | run (p OF whole, t OF whole, u OF whole, kept_units + 1, argv) | 3);
     terminate ((status < 0 | 3 | status))
   FI;
   { ---- the loop ---- }

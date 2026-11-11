@@ -40,6 +40,7 @@ void pa_x_check_index(int64_t i, int64_t lw, int64_t up, int64_t node) { pa_chec
 void pa_x_check_trim(int64_t lo, int64_t hi, int64_t lw, int64_t up, int64_t node) { pa_check_trim(lo, hi, lw, up, node); }
 void pa_x_check_scope(int64_t vs, int64_t ns, int64_t node) { pa_check_scope(vs, ns, node); }
 void pa_x_check_yield(int64_t vs, int64_t env, int64_t node) { pa_check_yield(vs, env, node); }
+void pa_x_check_result(int64_t vs, int64_t fs, int64_t node) { pa_check_result(vs, fs, node); }
 void pa_x_task_push(const char *kind, int64_t node, int64_t index) { pa_task_push(kind, node, index); }
 void pa_x_task_pop(int saved_len) { pa_task_pop(saved_len); }
 pa_int pa_x_add(pa_int a, pa_int b, int64_t node) { return pa_add(a, b, node); }

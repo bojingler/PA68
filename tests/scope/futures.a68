@@ -1,0 +1,20 @@
+COMMENT the static scope of a future: that of the values its body holds (Foundation 2.13.8) COMMENT
+BEGIN
+  PURE PROC times = (INT i, k) INT: i * k;
+  PURE PROC twice = (INT x) INT: x * 2;
+  # plain values and a routine that needs nothing: the future may go anywhere #
+  PROC start = (INT n) FUT INT: ASYNC (times (n, 7));
+  # a routine local to the creator: the future has the creator's scope and cannot be its yield #
+  PROC local = (INT n) FUT INT: BEGIN PURE PROC add = (INT x) INT: x + n; ASYNC (add (1)) END;
+  # a routine given as a parameter: not newer than the call, unknown beyond that #
+  PROC given = (PURE PROC (INT) INT f) FUT INT: ASYNC (f (2));
+  # a name is held as what it refers to #
+  PROC held = (REF INT x) FUT INT: ASYNC (x + 1);
+  # a routine inside the body over what the body holds has the body's scope #
+  PROC inner = (INT n) FUT INT: ASYNC (BEGIN PURE PROC plus = (INT x) INT: x + n; plus (1) END);
+  # the values of the tasks of a DPAR and a DPAR FOR are checked where the construct yields #
+  [] FUT INT units = DPAR (ASYNC (times (2, 3)), ASYNC (times (4, 5)));
+  [] FUT INT bodies = DPAR FOR i TO 3 DO ASYNC (times (i, i)) OD;
+  INT v := 1;
+  print ((whole (AWAIT start (1) + AWAIT given (twice) + AWAIT held (v) + AWAIT inner (1) + AWAIT units[1] + AWAIT bodies[1], 0), newline))
+END

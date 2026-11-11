@@ -1,0 +1,2 @@
+fail_scope_result.a68:5:37: error F-scope: the result of a future is newer than the scope of the future in task main/ASYNC@fail_scope_result.a68:5:31
+fail_scope_result.a68:6:27: note: propagated through AWAIT

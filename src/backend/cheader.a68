@@ -280,6 +280,7 @@ DEF
     "static inline void pa_check_trim(int64_t lo, int64_t hi, int64_t lw, int64_t up, int64_t node) { if (PA_CHECK_BOUNDS && lo <= hi && (lo < lw || hi > up)) pa_fail(""bounds"", node, ""index outside the bounds of the row""); }",
     "static inline void pa_check_scope(int64_t vs, int64_t ns, int64_t node) { if (vs > ns) pa_fail(""scope"", node, ""a value is assigned to a name of an older scope""); }",
     "static inline void pa_check_yield(int64_t vs, int64_t env, int64_t node) { if (vs > env) pa_fail(""scope"", node, ""a yield is newer than the environ it leaves""); }",
+    "static inline void pa_check_result(int64_t vs, int64_t fs, int64_t node) { if (vs > fs) pa_fail(""scope"", node, ""the result of a future is newer than the scope of the future""); }   /* Foundation 2.13.8 */",
     "static void pa_task_push(const char *kind, int64_t node, int64_t index) {",
     "  char seg[256]; seg[0] = 0; pa_append_cstr(seg, sizeof seg, ""/""); pa_append_cstr(seg, sizeof seg, kind); pa_append_cstr(seg, sizeof seg, ""@""); pa_append_cstr(seg, sizeof seg, pa_pos(node));",
     "  pa_task_path_sync();",

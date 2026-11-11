@@ -1,0 +1,48 @@
+3:21 routine: primal
+4:21 routine: primal
+6:16 routine: = clause@3:3
+6:33 ASYNC: primal
+6:40 id times: primal
+8:16 routine: primal
+8:39 serial: = routine@8:16
+8:55 routine: = routine@8:16
+8:75 ASYNC: = routine@8:16
+8:82 id add: = routine@8:16
+8:33 closed: = routine@8:16
+10:16 routine: primal
+10:49 ASYNC: <= routine@10:16
+10:56 id f: <= routine@10:16
+12:15 routine: primal
+12:36 ASYNC: primal
+14:16 routine: primal
+14:33 ASYNC: primal
+14:63 routine: = task@14:33
+14:83 id plus: = task@14:33
+16:28 collateral: <= clause@3:3 [check publication]
+16:28 ASYNC: primal
+16:35 id times: primal
+16:50 ASYNC: primal
+16:57 id times: primal
+17:28 loop i: <= clause@3:3 [check publication]
+17:42 serial: primal
+17:42 ASYNC: primal
+17:49 id times: primal
+19:3 id print: primal
+19:11 collateral: primal
+19:11 id whole: primal
+19:17 apply: primal
+19:24 id start: = clause@3:3
+19:30 apply: primal
+19:42 id given: primal
+19:48 apply: <= clause@3:3 [check yield]
+19:49 id twice: primal
+19:64 id held: primal
+19:69 apply: primal
+19:70 id v: = clause@3:3
+19:81 id inner: primal
+19:87 apply: primal
+19:99 id units: <= clause@3:3
+19:104 apply: <= clause@3:3
+19:116 id bodies: <= clause@3:3
+19:122 apply: <= clause@3:3
+19:131 id newline: primal

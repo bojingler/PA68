@@ -1,0 +1,1 @@
+futures.a68:8:16: warning W-scope: the routine yields a value of scope = routine@8:16, local to it (RR 5.4.3.2)

@@ -1,0 +1,13 @@
+COMMENT one of the alternatives of a choice clause is its yield: the newest scope among them bounds it, and only when
+  all agree is it that scope for certain COMMENT
+BEGIN
+  # a local routine or one that needs nothing: not certain, so no warning; the check is made at the call #
+  PROC make = (BOOL b) PROC INT: BEGIN INT k = 1; (b | INT: k | INT: 0) END;
+  # both local: certain #
+  PROC both = (BOOL b) PROC INT: BEGIN INT k = 1; (b | INT: k | INT: k + 1) END;
+  # a case clause and a completer likewise #
+  PROC pick = (INT i) PROC INT: BEGIN INT k = 1; CASE i IN INT: k, INT: 2 OUT INT: 3 ESAC END;
+  PROC leave = (BOOL b) PROC INT: BEGIN INT k = 1; IF b THEN GOTO other FI; (INT: k) EXIT other: (INT: 0) END;
+  PROC INT f = make (FALSE);
+  print ((whole (f, 0), newline))
+END

@@ -1,0 +1,6 @@
+COMMENT a body of a DPAR FOR yields a routine made over its control value: it lives in the body's task, which has
+  ended when the loop yields COMMENT
+BEGIN
+  [] PURE PROC (INT) INT fs = DPAR FOR i TO 3 DO PURE PROC (INT) INT plus = (INT x) INT: x + i; plus OD;
+  print ((whole (fs[1] (1) + fs[3] (2), 0), newline))
+END

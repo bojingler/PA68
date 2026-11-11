@@ -1,0 +1,21 @@
+COMMENT futures nobody assigned among the values a future holds and a task yields: such a future has no scope, and
+  nothing fails as long as it is not awaited COMMENT
+BEGIN
+  # a row with one element assigned: held by futures, the yield of the units of a DPAR and of a future #
+  [1 : 3] FUT INT r;
+  r[1] := ASYNC (10);
+  FUT INT s = ASYNC (AWAIT r[1] + 1);
+  PROC keep = ([] FUT INT q) FUT INT: ASYNC (AWAIT q[1] + 2);
+  FUT INT t = keep (r);
+  [] [] FUT INT rows = DPAR (r, r);
+  FUT [] FUT INT fr = ASYNC (r);
+  # a variable nobody assigned: held (rule C2, the value at initiation), yielded, a field of a structure #
+  FUT INT u;
+  INT pick := 1;
+  FUT INT c = ASYNC ((pick = 2 | AWAIT u | 5));
+  FUT FUT INT ff = ASYNC (u);
+  STRUCT (FUT INT f, INT n) pair;
+  n OF pair := 3;
+  FUT INT p = ASYNC (n OF pair + 1);
+  print ((whole (AWAIT s + AWAIT t + AWAIT rows[1][1] + AWAIT (AWAIT fr)[1], 0), " ", whole (AWAIT c + AWAIT p, 0), newline))
+END
