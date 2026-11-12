@@ -446,14 +446,19 @@ DEF
           FI
         FI
       FI;
-    # an actual declarer inside a body: the mode indications in it that stand for modes declared outside the body #
+    COMMENT an actual declarer inside a body: the mode indications in it that stand for modes declared outside the body.
+      A mode declared inside the body may itself name one of the outside (`MODE Mine = Row`): its declarer is looked
+      through too. It was not, so the bounds of `Row` were elaborated in the body with nothing captured: the body read
+      the slots of its creator, and a routine applied in such a bound was not known to be held by the body (found by
+      the review of X40, whose rule is built on the captures recorded here) COMMENT
     PROC actual_declarer = (INT dn) VOID:
       IF dn /= 0 THEN
         INT k = kind OF nodes[dn];
         IF k = nk_d_indicant THEN
           INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
-          IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT inside (body_top, md) | FALSE) THEN
-            foreign_at := dn; foreign_bounds (dn); foreign_at := 0
+          IF (md > 0 | kind OF nodes[md] /= nk_mode_decl | TRUE) THEN SKIP
+          ELIF NOT inside (body_top, md) THEN foreign_at := dn; foreign_bounds (dn); foreign_at := 0
+          ELIF NOT mode_busy[md] THEN mode_busy[md] := TRUE; actual_declarer (first OF nodes[md]); mode_busy[md] := FALSE
           FI
         ELIF k = nk_d_row THEN
           INT ch := first OF nodes[dn];

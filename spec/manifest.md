@@ -342,7 +342,11 @@ shared locations compile to sequentially consistent atomic operations (Foundatio
 in every affected artifact and reported by the toolchain; executions under it are category 6
 and never Report-compatible (Foundation §4.4.5). It is never a default.
 
-8.4 The environment of a pure routine (Foundation §6.2.2, §6.2.4). The elaboration of a pure
+8.4 The environment of a pure routine (Foundation §6.2.2, §6.2.4). A pure routine text whose
+routine is never held as a value (it is declared, only ever called, captured by no
+deterministic body and applied by no pure text that is itself held) needs no record: the
+routine exists for the length of its calls, where what it applies is as it was at its
+elaboration. The elaboration of any other pure
 routine text copies into a record of the heap every value the text applies from outside that
 could end or change while the routine value exists: what is declared in a routine, a body, a
 loop, a choice or any range that can be elaborated more than once, and what a deterministic

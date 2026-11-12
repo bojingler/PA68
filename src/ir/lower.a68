@@ -234,6 +234,65 @@ DEF
         FI
       FI
     OD;
+    COMMENT ---- which pure texts are values (X40). The frozen environment exists because a pure routine value may be
+      held by a future, and a future may be left behind. A text whose value nothing ever holds cannot be held by a
+      future: it is the source of an identity or operation declaration; every applied occurrence of what it declares
+      is a call (the primary of a call, the operator of a formula, a parameterless routine deprocedured where it
+      stands), so the value exists for the length of a call; no deterministic body captures it (a body holds what it
+      applies as a value, and a future made in the body could take it along); and no pure text that is itself a value
+      applies it (that text's frozen environment would hold it). Such a text stays what a routine text is: the
+      routine over the frame of its necessary environ, called directly, copied into its callers by the optimiser.
+      Every other pure text escapes: the least set closed under "what an escaping text applies escapes" COMMENT
+    [1 : nn] BOOL escapes; FOR q TO nn DO escapes[q] := (body_kind[q] = body_pure | own_decl_of (q) = 0 | FALSE) OD;   # (a text that is not declared is a value where it stands) #
+    PROC text_of_decl = (INT d) INT:   # the pure routine text that is the source of declaration d, 0: none #
+      BEGIN INT dn = (d > 0 | node OF decls[d] | 0);
+            IF NOT is_definition (dn) THEN 0
+            ELSE INT tm = first OF nodes[dn];
+                 (tm = 0 | 0 |: kind OF nodes[tm] /= nk_routine_text | 0 |: body_kind[tm] = body_pure | tm | 0)
+            FI
+      END;
+    FOR q TO nn DO   # an applied identifier that is not called where it stands #
+      IF kind OF nodes[q] = nk_identifier THEN
+        INT tm = text_of_decl (binding[q]);
+        IF tm /= 0 THEN
+          INT up = parent_of[q];
+          BOOL primary = (up = 0 | FALSE |: kind OF nodes[up] /= nk_apply | FALSE | first OF nodes[up] = q);
+          BOOL deprocedured = (step_count[q] > 0 | steps[step_first[q]] = cs_deproc | FALSE);
+          IF NOT ((primary | apply_kind[up] = 1 AND step_count[q] = 0 | FALSE) OR deprocedured) THEN escapes[tm] := TRUE FI
+        FI
+      FI
+    OD;
+    INT ecap := 64; REF [] INT edge_to := HEAP [1 : ecap] INT, edge_next := HEAP [1 : ecap] INT; INT nedges := 0;   # per pure text: what it applies #
+    [1 : nn] INT edge_head; FOR q TO nn DO edge_head[q] := 0 OD;
+    FOR b TO nn DO   # what a body captures is a value there; what a pure text applies it holds when it is frozen #
+      IF body_kind[b] /= 0 THEN
+        FOR i FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 DO
+          INT tm = text_of_decl (cap_decl[i]);
+          IF tm = 0 OR tm = b THEN SKIP
+          ELIF body_kind[b] /= body_pure THEN escapes[tm] := TRUE
+          ELSE
+            IF nedges = ecap THEN
+              REF [] INT b1 = HEAP [1 : 2 * ecap] INT, b2 = HEAP [1 : 2 * ecap] INT;
+              FOR k TO nedges DO b1[k] := edge_to[k]; b2[k] := edge_next[k] OD;
+              edge_to := b1; edge_next := b2; ecap *:= 2
+            FI;
+            nedges +:= 1; edge_to[nedges] := tm; edge_next[nedges] := edge_head[b]; edge_head[b] := nedges
+          FI
+        OD
+      FI
+    OD;
+    BEGIN REF [] INT pending = HEAP [1 : nn + 1] INT; INT np := 0;   # (every text enters once: a chain of texts is marked in one pass) #
+          FOR q TO nn DO IF escapes[q] THEN np +:= 1; pending[np] := q FI OD;
+          WHILE np > 0 DO
+            INT x = pending[np]; np -:= 1;
+            INT k := edge_head[x];
+            WHILE k /= 0 DO
+              INT y = edge_to[k];
+              IF NOT escapes[y] THEN escapes[y] := TRUE; np +:= 1; pending[np] := y FI;
+              k := edge_next[k]
+            OD
+          OD
+    END;
     [1 : nn] INT frz_state, frz_key, frz_first, frz_count, frz_routine;   # the state per pure text: 0 not asked, 1 asked, 2 plain, 3 frozen; the rest per key #
     FOR q TO nn DO frz_state[q] := frz_key[q] := 0; frz_first[q] := frz_count[q] := frz_routine[q] := 0 OD;
     INT fcap := 64; REF [] INT frz_decl := HEAP [1 : fcap] INT, frz_mode := HEAP [1 : fcap] INT; INT nfrz := 0;
@@ -241,15 +300,23 @@ DEF
       BEGIN INT j := 0; FOR i TO frz_count[key] WHILE j = 0 DO IF frz_decl[frz_first[key] + i - 1] = d THEN j := i FI OD; j END;
     PROC linked_member = (INT tn, INT d) BOOL:   # d is a member of the recursive group the frozen text tn shares its environment with #
       (frz_key[tn] /= tn | group_member (frz_key[tn], d) | FALSE);
-    # whether the value of d, as the context around text tn sees it, lies where it can end or change #
+    COMMENT whether the value of d, as the context around text tn sees it, lies where it can end or change. A pure
+      text around it that is never a value holds nothing: it reads what it applies where the context around it does,
+      so the question goes on outward (every pure text around tn has been decided: see frozen) COMMENT
     PROC held_outside = (INT tn, INT d) BOOL:
-      BEGIN INT b = body_of_node[tn];
-            IF b = 0 THEN transient (d)
-            ELIF in_run (b, d) = 0 THEN transient (d)   # (declared inside the body or text around it) #
-            ELIF body_kind[b] /= body_pure THEN TRUE    # a parameter of a body #
-            ELIF frz_state[b] = 3 THEN (frozen_slot (frz_key[b], d) > 0 | TRUE | linked_member (b, d))   # (decided before this text: see frozen) #
-            ELSE FALSE
-            FI
+      BEGIN INT b := body_of_node[tn]; BOOL held := FALSE, done := FALSE;
+            WHILE NOT done DO
+              done := TRUE;
+              IF b = 0 THEN held := transient (d)
+              ELIF in_run (b, d) = 0 THEN held := transient (d)   # (declared inside the body or text around it) #
+              ELIF body_kind[b] /= body_pure THEN held := TRUE    # a parameter of a body #
+              ELIF frz_state[b] = 3 THEN held := (frozen_slot (frz_key[b], d) > 0 | TRUE | linked_member (b, d))
+              ELIF escapes[b] THEN held := FALSE                  # a value with nothing to freeze: what it applies is permanent #
+              ELIF body_of_node[b] = b THEN held := transient (d)
+              ELSE b := body_of_node[b]; done := FALSE
+              FI
+            OD;
+            held
       END;
     COMMENT whether the pure text tn has a frozen environment, and what is in it; the text around it has been decided
       (held_outside reads its state, and the runs of the rows are contiguous). Decides the whole group of tn COMMENT
@@ -257,11 +324,11 @@ DEF
       BEGIN frz_state[tn] := 1;
             INT g = group_of_text (tn);
             BOOL linked := FALSE;   # a member applies a member, and the list stands where it can be elaborated again #
-            IF (g /= 0 | transient (decl_of_node[own_decl_of (tn)]) | FALSE) THEN
+            IF (g /= 0 | transient (decl_of_node[own_decl_of (tn)]) | FALSE) THEN   # (among the members that are values: what one of them applies is one too) #
               INT m := first OF nodes[g];
               WHILE m /= 0 DO
                 INT u = first OF nodes[m];
-                FOR q FROM cap_first[u] TO cap_first[u] + cap_count[u] - 1 DO IF group_member (g, cap_decl[q]) THEN linked := TRUE FI OD;
+                IF escapes[u] THEN FOR q FROM cap_first[u] TO cap_first[u] + cap_count[u] - 1 DO IF group_member (g, cap_decl[q]) THEN linked := TRUE FI OD FI;
                 m := next OF nodes[m]
               OD
             FI;
@@ -296,13 +363,13 @@ DEF
                       a := age_next[a]
                     OD
               END;
-            IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO add_run (first OF nodes[m]); m := next OF nodes[m] OD ELSE add_run (tn) FI;
+            IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO IF escapes[first OF nodes[m]] THEN add_run (first OF nodes[m]) FI; m := next OF nodes[m] OD ELSE add_run (tn) FI;
             INT values = nfrz - before;   # (a text that captures no value keeps no age: nothing made inside it needs one) #
             IF values > 0 OR linked THEN
-              IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO add_ages (first OF nodes[m]); m := next OF nodes[m] OD ELSE add_ages (tn) FI
+              IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO IF escapes[first OF nodes[m]] THEN add_ages (first OF nodes[m]) FI; m := next OF nodes[m] OD ELSE add_ages (tn) FI
             FI;
             frz_first[key] := before + 1; frz_count[key] := nfrz - before;
-            IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO INT u = first OF nodes[m]; frz_state[u] := 3; frz_key[u] := g; m := next OF nodes[m] OD
+            IF linked THEN INT m := first OF nodes[g]; WHILE m /= 0 DO INT u = first OF nodes[m]; IF escapes[u] THEN frz_state[u] := 3; frz_key[u] := g FI; m := next OF nodes[m] OD
             ELSE frz_key[tn] := tn; frz_state[tn] := (nfrz > before | 3 | 2)
             FI
       END;
@@ -314,9 +381,14 @@ DEF
     PROC frozen = (INT tn) BOOL:
       BEGIN IF frz_state[tn] = 0 THEN
               frz_state[tn] := 1;
-              INT around = body_of_node[tn];
-              IF (around /= 0 AND around /= tn | body_kind[around] = body_pure | FALSE) THEN VOID (frozen (around)) FI;
-              IF frz_state[tn] = 1 THEN decide_frozen (tn) FI
+              IF NOT escapes[tn] THEN frz_key[tn] := tn; frz_state[tn] := 2   # never a value: the routine over its frame, as any routine text (X40) #
+              ELSE INT around := body_of_node[tn]; INT last := tn;
+                   WHILE around /= 0 AND around /= last DO   # (every text around it: held_outside looks through those that are never values) #
+                     IF body_kind[around] = body_pure THEN VOID (frozen (around)) FI;
+                     last := around; around := body_of_node[around]
+                   OD;
+                   IF frz_state[tn] = 1 THEN decide_frozen (tn) FI
+              FI
             FI;
             frz_state[tn] = 3
       END;
@@ -355,7 +427,10 @@ DEF
     PROC value_in = (INT ctx, INT n, INT d, INT mode) INT:
       IF ctx = 0 THEN slot_load (n, d, mode)
       ELIF body_kind[ctx] /= body_pure THEN INT q = in_run (ctx, d); (q > 0 | captured_load (n, q, ctx, mode) | slot_load (n, d, mode))
-      ELIF NOT frozen (ctx) THEN slot_load (n, d, mode)
+      ELIF NOT frozen (ctx) THEN
+        # a text with nothing frozen: a value whose dependencies are permanent, or a text that is never a value, which
+          reads what it applies from outside where the context around it does (what it declares itself is its own) #
+        IF escapes[ctx] OR in_run (ctx, d) = 0 OR body_of_node[ctx] = ctx THEN slot_load (n, d, mode) ELSE value_in (body_of_node[ctx], n, d, mode) FI
       ELIF linked_member (ctx, d) THEN
         # the member's routine over the environment at hand, with the scope of the member's own necessary environ:
           the frame's age is the scope of whichever member's value was called, which may be newer #
@@ -523,8 +598,9 @@ DEF
       captures nothing and establishes no environ: it is passed like a routine.
       (X35) The frame of a deterministic body and the frozen environment of a pure text are never passed, whatever the
       text needs: what it applies may be held there although its declaration is a module's (an unqualified routine
-      cannot leave such a body, and a frozen environment lives while a routine over it does). A pure text itself does
-      not come here unless nothing it applies can end: then it is a child of the program or the module. COMMENT
+      cannot leave such a body, and a frozen environment lives while a routine over it does). A pure text that is a
+      value does not come here: it is frozen, or a child of the program or the module when nothing it applies can
+      end. A pure text that is never a value (X40) is a routine text like any other. COMMENT
     PROC owner_of_env = (INT e) INT:   # the routine whose frame holds environ e: a routine text's or a future's own, or the one a clause was lowered in #
       (e = 0 | 0 |: kind OF nodes[e] = nk_routine_text | routine_of_node[e] |: kind OF nodes[e] = nk_async | routine_of_node[first OF nodes[e]] | routine_of_env[e]);
     PROC frame_environ = (INT e) BOOL: kind OF nodes[e] = nk_routine_text OR kind OF nodes[e] = nk_async;   # an environ that is its routine's frame #
@@ -588,7 +664,7 @@ DEF
       BEGIN INT sk = scope_kind_of[n]; BOOL settled = sk = sc_primal OR sk = sc_exact;   # (anything else: as it stands here) #
             INT e = (sk = sc_exact | scope_env_of[n] | 0);
             INT known = routine_of_node[n];
-            INT home = (known /= 0 | parent OF routines[known] |: NOT settled | cur |: body_kind[n] = body_pure | unit_routine | home_of_text (e));
+            INT home = (known /= 0 | parent OF routines[known] |: NOT settled | cur |: (body_kind[n] = body_pure | escapes[n] | FALSE) | unit_routine | home_of_text (e));
             INT r = (known /= 0 | known | define_routine_in (home, rk_routine, 0, n, own_routine_mode (n)));
             INT up = depth_to (home);   # (a text lowered a second time, in a place its home does not enclose, is reported there) #
             BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);

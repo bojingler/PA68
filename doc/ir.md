@@ -54,8 +54,13 @@ link from the routine's parent and gives the future the newest scope among its a
 
 **The frozen environment of a pure routine text** (Foundation 6.2.2). A pure routine value
 may be held by a future, and a future may be left behind by what created it; so nothing such
-a value reaches may lie in a frame that ends or in a slot that is ascribed again. What a pure
-text applies from outside is therefore captured when the text is elaborated, unless it is
+a value reaches may lie in a frame that ends or in a slot that is ascribed again. A pure text
+whose routine is never a value is not concerned and is a `closure` like any routine text: it
+is the source of an identity or operation declaration, every applied occurrence of what it
+declares is a call, no deterministic body captures it, and no pure text that is itself a
+value applies it (the lowering computes the texts that *escape* as the least set closed
+under "what an escaping text applies escapes"). What an escaping pure
+text applies from outside is captured when the text is elaborated, unless it is
 *permanent*: declared in a range that is elaborated once (the outermost range of a module or
 of the program, or the range of a closed clause standing directly in such a range with no
 label before it) and held by no body between the declaration and the text. The captured

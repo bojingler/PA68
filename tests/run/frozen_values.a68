@@ -1,0 +1,94 @@
+COMMENT which pure routine texts are values (X40).  A text that is only called where it is declared stays the routine
+  over its frame; one that becomes a value has a frozen environment, because a future may hold it and be left behind.
+  Every routine below makes a routine a value in another way and leaves a future behind that goes on calling it after
+  the routine has returned and its frame has been used again: passed on by an unqualified routine, kept in a
+  structure, applied in a unit of a DPAR, applied in a pure text that is passed on, through two such texts, as a
+  member of a group, in a bound of a mode elaborated in the future's body (directly, and through a mode the body
+  declares), and as the value of another identity COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT;
+  PURE PROC slow = (Fn f, INT n) INT:
+    BEGIN INT s := 0; TO 30 DO FOR i TO n DO s := (s + f (i)) MOD 1000003 OD OD; s END;
+  PROC churn = (INT d) INT: BEGIN [1 : 64] INT pad; FOR i TO 64 DO pad[i] := 7777 + d OD; (d = 0 | pad[64] | churn (d - 1) + pad[1] - pad[1]) END;
+  PROC later = (Fn g, INT n) VOID: BEGIN FUT INT lost = ASYNC (slow (g, n)); SKIP END;
+  # handed to an unqualified routine, which starts the future #
+  PROC passed_on = (INT k) INT:
+    BEGIN PURE PROC f_passed = (INT x) INT: x + k; later (f_passed, 300); f_passed (1) END;
+  # kept in a structure that the future holds #
+  MODE Kept = STRUCT (Fn f, INT n);
+  PROC in_structure = (INT k) INT:
+    BEGIN PURE PROC f_kept = (INT x) INT: x * k; Kept kept = (f_kept, 300);
+          FUT INT lost = ASYNC (slow (f OF kept, n OF kept));
+          f_kept (2)
+    END;
+  # only called, but in a unit of a DPAR that leaves a future behind #
+  PROC in_unit = (INT k) INT:
+    BEGIN PURE PROC f_unit = (INT x) INT: x - k;
+          [] INT r = DPAR (BEGIN FUT INT lost = ASYNC (BEGIN INT s := 0; FOR i TO 3000 DO s := (s + f_unit (i)) MOD 1000 OD; s END); f_unit (10) END, f_unit (20));
+          r[1] + r[2]
+    END;
+  # only called, but by a pure text that is passed on; and through two of them #
+  PROC through_text = (INT k) INT:
+    BEGIN PURE PROC f_text = (INT x) INT: x + 2 * k;
+          PURE PROC g_text = (INT x) INT: f_text (x) + 1;
+          PURE PROC h_text = (INT x) INT: g_text (x) + f_text (1);
+          later (h_text, 300);
+          h_text (0)
+    END;
+  # a member of a recursive group is passed on #
+  PROC of_group = (INT k) INT:
+    BEGIN PURE PROC (INT) INT
+            g_down = (INT n) INT: (n <= k | n | g_up (n - 3)),
+            g_up = (INT n) INT: (n <= k | k | g_down (n + 1));
+          later (g_up, 200);
+          g_down (k + 4)
+    END;
+  # only called, in the bound of a mode that the future's body elaborates #
+  PROC in_bound = (INT k) INT:
+    BEGIN PURE PROC f_bound = (INT x) INT: x + k;
+          MODE Row = [1 : f_bound (2)] INT;
+          FUT INT lost = ASYNC (BEGIN INT s := 0; TO 300 DO Row v; v[UPB v] := UPB v; s := (s + v[UPB v]) MOD 1000 OD; s END);
+          Row here; UPB here
+    END;
+  # only called, in the bound of a mode that the future's body elaborates through a mode of its own #
+  PROC in_alias = (INT k) INT:
+    BEGIN PURE PROC f_alias = (INT x) INT: x + k;
+          MODE Row = [1 : f_alias (2)] INT;
+          FUT INT lost = ASYNC (BEGIN MODE Mine = Row; INT s := 0; TO 300 DO Mine v; v[UPB v] := UPB v; s := (s + v[UPB v]) MOD 1000 OD; s END);
+          Row here; UPB here
+    END;
+  # the same awaited in its round: every round's body has the routine of that round #
+  PROC in_alias_awaited = INT:
+    BEGIN INT total := 0;
+          FOR k TO 3 DO
+            PURE PROC f_round = (INT x) INT: x + k;
+            MODE Row = [1 : f_round (2)] INT;
+            FUT INT z = ASYNC (BEGIN MODE Mine = Row; Mine v; UPB v END);
+            Row here; total +:= UPB here + 100 * AWAIT z
+          OD;
+          total
+    END;
+  # the value of another identity, which is passed on #
+  PROC renamed = (INT k) INT:
+    BEGIN PURE PROC f_renamed = (INT x) INT: x + 3 * k;
+          Fn same = f_renamed;
+          later (same, 300);
+          f_renamed (0)
+    END;
+  # never a value: called in a loop, by an unqualified routine, by a text that is never a value, in a constituent of PAR #
+  PROC only_called = (INT k) INT:
+    BEGIN PURE PROC f_called = (INT x) INT: x + k;
+          PURE PROC g_called = (INT x) INT: f_called (x) * 2;
+          PROC plain = (INT x) INT: f_called (x) + g_called (x);
+          INT s := 0; FOR i TO 10 DO s +:= f_called (i) OD;
+          INT p := 0, q := 0;
+          PAR (p := g_called (1), q := plain (2));
+          s + p + q
+    END;
+  INT total := 0;
+  TO 4 DO
+    total +:= passed_on (1) + in_structure (2) + in_unit (3) + through_text (4) + of_group (5) + in_bound (6) + renamed (7) + only_called (8) + in_alias (9);
+    total +:= churn (40) - 7777
+  OD;
+  print ((whole (total, 0), " ", whole (in_alias_awaited, 0), newline))
+END

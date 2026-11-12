@@ -4,6 +4,7 @@ COMMENT the frozen environment of a pure routine is storage of the heap: made in
 BEGIN
   MODE Fn = PURE PROC (INT) INT;
   PURE PROC same = (INT x) INT: x;
+  PURE PROC apply = (Fn f, INT x) INT: f (x);   # (a routine that is only called is not frozen: here each is a value) #
   # a chain: every level holds the routine of the level above and a row of its own #
   PROC deep = (INT d, Fn f) INT:
     IF d = 0 THEN f (1)
@@ -19,7 +20,7 @@ BEGIN
             [1 : 64] INT v; FOR k TO 64 DO v[k] := i + k OD;
             [] INT w = v;
             Fn g = (INT x) INT: w[x] + i;
-            s := (s + g (1 + i MOD 64)) MOD 1000003
+            s := (s + apply (g, 1 + i MOD 64)) MOD 1000003
           OD;
           s
     END;

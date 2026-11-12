@@ -1,15 +1,22 @@
-COMMENT The frozen environment of a pure routine text (Foundation 6.2.2): what it applies of a routine is captured when the
-  text is elaborated; a recursive group shares one environment; what is declared at the outermost level stays where it is. COMMENT
+COMMENT The frozen environment of a pure routine text (Foundation 6.2.2).  A text that is only called where it is declared
+  stays the routine over its frame (f, and the group down and up); one that becomes a value captures what it applies of
+  the routine when it is elaborated (held, and the group ping and pong, of which pong is passed on); what is declared at
+  the outermost level stays where it is (outer). COMMENT
 BEGIN
   INT top = 5;
   PURE PROC outer = (INT x) INT: x + top;
+  PROC apply = (PURE PROC (INT) INT g, INT x) INT: g (x);
   PROC work = (INT k) INT:
     BEGIN INT local = k * 2;
           PURE PROC f = (INT x) INT: x + local + top;
+          PURE PROC held = (INT x) INT: x - local;
           PURE PROC (INT) INT
             down = (INT n) INT: (n <= k | n | up (n - 2)),
             up = (INT n) INT: (n <= k | k | down (n + 1));
-          f (1) + down (k + 3) + outer (k)
+          PURE PROC (INT) INT
+            ping = (INT n) INT: (n <= k | n | pong (n - 1)),
+            pong = (INT n) INT: (n <= k | k + top | ping (n - 1));
+          f (1) + down (k + 3) + outer (k) + apply (held, 9) + apply (pong, k + 2)
     END;
   work (2)
 END
