@@ -44,8 +44,10 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   exists in a ga68 variant (POSIX prelude) and a PA/68 variant (foreign interface).
 * Where the two hosts give the manifest's widths to different modes, the code names the width
   through the `PLATFORM` module, which has one text per host: `src/sysio/platform.a68` for ga68
-  (`TREAL`, binary64, is `LONG REAL` there, since ga68's `REAL` is binary32) and
-  `src/sysio/platform_pa68.a68` for PA/68 (`TREAL` is `REAL`). The Report's conversions of
+  (`TREAL`, binary64, is `LONG REAL` there, since ga68's `REAL` is binary32; `TINT`, the 64-bit
+  integer, is `LONG INT`) and `src/sysio/platform_pa68.a68` for PA/68 (`TREAL` is `REAL`, `TINT`
+  is `INT`). A module whose C holes have only these modes in their signatures is one text for both
+  hosts, whose mappings of C types differ (`src/sysio/foreigncalls.a68`). The Report's conversions of
   `REAL` values run on `TREAL`, so both engines print a `REAL` alike.
 * No `PAR` or `SEMA` inside the compiler itself.
 * Every future created is awaited; nothing relies on cancellation.

@@ -1,0 +1,11 @@
+COMMENT the lowering of a hole onto C (spec/foreign_interface.md 2.2), which the values a program prints do not show: the
+  hole is a routine of its own, a child of the program whatever routine elaborates it, with the primal scope (its frame
+  link is one that lasts); a call of an identifier declared as a hole is the foreign call itself, in place; every other
+  use goes through the routine value COMMENT
+BEGIN
+  PROC (INT) INT c_labs = NEST C "labs";
+  PROC maker = (BOOL up) PROC (REAL) REAL: (up | NEST C "ceil" | NEST C "floor");
+  PROC (REAL) REAL made = maker (TRUE);
+  PROC (INT) INT kept := c_labs;
+  print ((whole (c_labs (-3) + kept (-4), 0), fixed (made (1.25), 0, 1), newline))
+END

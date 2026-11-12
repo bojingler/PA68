@@ -579,7 +579,7 @@ DEF
     PROC changes_memory = (INT k) BOOL:   { an instruction after which a referent may differ }
       BEGIN INT op = op OF instrs[k];
             op = io_assign OR op = io_call OR op = io_deproc OR op = io_await OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
-            OR op = io_par OR op = io_jump OR op = io_stop OR op = io_straighten OR op = io_elem_put OR (op = io_hole | NOT scalar_sym_n[a OF instrs[k]] | FALSE)
+            OR op = io_par OR op = io_jump OR op = io_stop OR op = io_straighten OR op = io_elem_put OR op = io_foreign OR (op = io_hole | NOT scalar_sym_n[a OF instrs[k]] | FALSE)
       END;
     { the labels' branch sources: a span of instructions is closed when every label inside it is reached only from inside it }
     INT maxlab := 0;
@@ -1580,6 +1580,18 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             call_routine_value (a, args_of (in), m, i)
       END;
+    { a call of a C function (spec/foreign_interface.md 2.2): the platform's convention is the one compiled routines use among
+      themselves, without the link.  The values have their C layout already; a result narrower than a word is stored by its size }
+    PROC op_foreign = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            REF [] INT args = args_of (in); STRING dst = (value_off[i] > 0 | at_val (i) | "");
+            IF kd (m) = mk_bool THEN   { a C truth value is any nonzero byte: TRUE is 1 here (3.1) }
+              emit_call_at (symbols[a], FALSE, "", srcs_of (args), modes_of (args), -1, m, "");
+              line ("        testb %al, %al"); line ("        setne %al");
+              IF dst /= "" THEN line (("        movb %al, ", mem ("0", dst))) FI
+            ELSE emit_call_at (symbols[a], FALSE, "", srcs_of (args), modes_of (args), -1, m, dst)
+            FI
+      END;
     PROC op_loc_heap = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               INT rm = kid_of (cm (m), 1); BOOL on_heap = op = io_heap; INT size = csize (rm);
@@ -2135,7 +2147,7 @@ DEF
         op_par (r, i)   { io_par },
         op_assert (r, i)   { io_assert },
         op_fail (r, i)   { io_fail },
-        op_unexpected (r, i),
+        op_foreign (r, i)   { io_foreign },
         op_enter (r, i)   { io_enter },
         op_leave (r, i)   { io_leave },
         op_loop_test (r, i)   { io_loop_test },
@@ -2154,7 +2166,7 @@ DEF
       ESAC;
     PROC emit_instr = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-            line (("# %", w (i), " ", op_name[op], " ", w (a), " ", w (b), " ", w (c), (op = io_hole | " " + symbols[a] | ""), (node OF in > 0 | " at " + pos_of (node OF in) | "")));
+            line (("# %", w (i), " ", op_name[op], " ", w (a), " ", w (b), " ", w (c), (op = io_hole OR op = io_foreign | " " + symbols[a] | ""), (node OF in > 0 | " at " + pos_of (node OF in) | "")));
             emit_loc (node OF in);
             incoming := rax_value; rax_value := 0; first_load := TRUE;
             forwarded := (nuses[i] = 1 AND last_use[i] = i + 1 AND i < ni AND value_off[i] >= values_start[r] | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);

@@ -1,0 +1,16 @@
+PROC (INT) INT c_labs = NEST C "labs"
+c_labs (-5)
+PROC (REAL, REAL) REAL c_fmod = NEST C "fmod"
+PROC (REAL) REAL rounder := NEST C "floor"
+c_fmod (10.5, 3.0) + rounder (2.5)
+rounder := NEST C "ceil"
+rounder (2.5)
+PROC twice = (INT a) INT: 2 * c_labs (a)
+twice (-21)
+OP (REAL) REAL CBRT = NEST C "cbrt"
+PROC root = (REAL x) REAL: CBRT x
+root (27.0) + twice (1)
+PROC (INT) INT kept = c_labs
+kept (-7) + c_labs (-8)
+PROC (STRING) INT c_atoi = NEST C "atoi"
+c_labs (-9)

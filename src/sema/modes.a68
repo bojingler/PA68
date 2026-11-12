@@ -137,6 +137,20 @@ DEF
           (kind OF e = mk_struct AND count OF e = 1 | INT sy = (kid_syms OF t)[first OF e]; sy <= -11 AND sy >= -15 | FALSE)
     END;
   PUB PROC bytes_size_of = (ModeTable t, INT m) INT: - child_sym (t, canonical (t, m), 1) - 13;   # the length of a mode is_bytes holds for: -2 to 2 #
+  COMMENT the modes with a C type of their own, which a parameter or the result of a C routine may have
+    (spec/foreign_interface.md 3.1): BOOL, CHAR, and the integers, words and reals of at most the platform's word
+    (int8_t to int64_t, uint8_t to uint64_t, float, double; D29).  The short reals below binary32 have no C type COMMENT
+  PUB PROC maps_to_c = (ModeTable t, INT m) BOOL:
+    IF m < 1 THEN FALSE
+    ELSE INT c = canonical (t, m); INT raw = size OF (modes OF t)[c]; INT size = (raw = 100 | 0 | raw);
+         CASE kind OF (modes OF t)[c] IN
+           size <= 0,                 # INT #
+           size = 0 OR size = -1,     # REAL #
+           TRUE, TRUE,                # BOOL CHAR #
+           size <= 0                  # BITS #
+         OUT FALSE
+         ESAC
+    FI;
   PUB PROC deflex = (ModeTable t, INT m) INT:   # the deflexed mode (RR 4.6): FLEX [] M -> [] M #
     BEGIN INT r = canonical (t, m);
           IF kind OF (modes OF t)[r] = mk_row AND flags OF (modes OF t)[r] = 1 THEN

@@ -1,0 +1,10 @@
+COMMENT a real result of a C function is taken as it comes (spec/foreign_interface.md 12): an infinity or a value that is
+  no number is not a failure of the call; the next operation on it is checked as any other COMMENT
+BEGIN
+  PROC (REAL) REAL c_log = NEST C "log", c_sqrt = NEST C "sqrt";
+  REAL below = c_log (0.0);
+  print (((below < 0.0 | "below zero" | "not below"), newline));
+  REAL none = c_sqrt (-1.0);
+  print (((none = none | "a number" | "no number"), newline));
+  print ((fixed (below + 1.0, 0, 2), newline))
+END

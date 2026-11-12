@@ -10,6 +10,11 @@ DEF
   PUB PURE PROC long_of_treal = (TREAL x) LONG REAL: LENG x;   { binary64 widened to the widest real }
   PUB PROC treal_of_int = (INT i) TREAL: i;
   PUB PROC treal_entier = (TREAL x) INT: ENTIER x;
+  { TINT is the 64-bit integer, the platform's word: PA/68's INT; LONG INT has 128 bits }
+  PUB MODE TINT = INT;
+  PUB TINT tint_zero = 0;
+  PUB PROC tint_of = (LONG INT v) TINT: SHORTEN v;        { the widest integer as the word: its low 64 bits }
+  PUB PROC long_of_tint = (TINT v) LONG INT: LENG v;
   { the standard functions of each format (doc/floating.md): the compiled engines' one implementation per format }
   PUB PROC long_pow = (LONG REAL a, b) LONG REAL: a ** b;
   PUB PROC long_arctan2 = (LONG REAL y, x) LONG REAL: ARG (x I y);

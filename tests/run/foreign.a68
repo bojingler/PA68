@@ -1,0 +1,97 @@
+COMMENT C functions called through formal holes (spec/foreign_interface.md 2.2, 3.1): the scalar modes with a C type of at
+  most a word as parameters and as results, and the routine a hole yields, called where it is declared and as a value.
+  The functions are the C library's own, which every engine has at hand. COMMENT
+BEGIN
+  # integers, words and characters #
+  PROC (SHORT INT) SHORT INT c_abs = NEST C "abs";                      # int abs (int) #
+  PROC (INT) INT c_labs = NEST C "labs";                                # long labs (long) #
+  PROC (CHAR) CHAR c_towupper = NEST C "towupper";                      # wint_t towupper (wint_t) #
+  PROC (SHORT SHORT BITS) SHORT SHORT BITS c_htons = NEST C "htons";    # uint16_t htons (uint16_t) #
+  PROC (SHORT BITS) SHORT BITS c_htonl = NEST C "htonl";                # uint32_t htonl (uint32_t) #
+  PROC (INT) SHORT INT c_ffsl = NEST C "ffsl";                          # int ffsl (long) #
+  print ((whole (c_abs (-SHORT 5), 0), " ", whole (c_abs (SHORT 7), 0), " ", whole (c_labs (-9000000000), 0), " ", whole (c_labs (0), 0), newline));
+  print ((c_towupper ("a"), c_towupper ("Z"), c_towupper ("7"), " ", whole (ABS c_htons (SHORT SHORT 16r1234), 0), " ",
+          whole (ABS c_htonl (SHORT 16r12345678), 0), " ", whole (c_ffsl (4294967296), 0), newline));
+
+  # the names of the prelude that say the width are these modes: a C int is INT32, a long INT64, a byte BITS8 #
+  PROC (INT32) INT32 c_abs_by_width = NEST C "abs";
+  PROC (BITS16) BITS16 c_ntohs = NEST C "ntohs";
+  PROC (REAL64, INT32) REAL64 c_scalbn = NEST C "scalbn";
+  print ((whole (c_abs_by_width (c_abs (-SHORT 12)), 0), " ", whole (ABS c_ntohs (c_htons (SHORT SHORT 16r0102)), 0), " ", fixed (c_scalbn (1.5, SHORT 3), 0, 1), newline));
+
+  # reals of both C formats, alone and beside integers #
+  PROC (REAL) REAL c_floor = NEST C "floor";
+  PROC (REAL, REAL) REAL c_fmod = NEST C "fmod", c_copysign = NEST C "copysign";
+  PROC (REAL, SHORT INT) REAL c_ldexp = NEST C "ldexp";                 # double ldexp (double, int) #
+  PROC (REAL, REAL, REAL) REAL c_fma = NEST C "fma";
+  PROC (REAL) INT c_lround = NEST C "lround";                           # long lround (double) #
+  PROC (REAL) SHORT INT c_ilogb = NEST C "ilogb";                       # int ilogb (double) #
+  PROC (SHORT REAL) SHORT REAL c_floorf = NEST C "floorf";
+  PROC (SHORT REAL, SHORT REAL) SHORT REAL c_fmodf = NEST C "fmodf";
+  PROC (SHORT REAL, SHORT INT) SHORT REAL c_ldexpf = NEST C "ldexpf";
+  print ((fixed (c_floor (-2.5), 0, 1), " ", fixed (c_fmod (10.5, 3.0), 0, 2), " ", fixed (c_copysign (3.0, -0.0), 0, 1), " ",
+          fixed (c_ldexp (0.75, SHORT 4), 0, 2), " ", fixed (c_fma (2.0, 3.0, 0.5), 0, 2), " ", whole (c_lround (-2.5), 0), " ",
+          whole (c_ilogb (1000.0), 0), newline));
+  print ((fixed (c_floorf (SHORT 7.75), 0, 2), " ", fixed (c_fmodf (SHORT 9.5, SHORT 4.0), 0, 2), " ", fixed (c_ldexpf (SHORT 1.5, -SHORT 1), 0, 3), newline));
+
+  # no result, no parameter #
+  PROC (SHORT BITS) VOID c_srand = NEST C "srand";                      # void srand (unsigned) #
+  PROC SHORT INT c_rand = NEST C "rand";                                # int rand (void) #
+  c_srand (SHORT 16r2a); SHORT INT first = c_rand; SHORT INT second = c_rand;
+  c_srand (SHORT 16r2a);
+  print (((c_rand = first | "the same sequence" | "another sequence"), (c_rand = second | " twice" | " once"), (first >= SHORT 0 | "" | ", negative"), newline));
+
+  # a call whose result nobody takes is made all the same: two voided calls, and the next value is the third of the sequence #
+  c_srand (SHORT 16r1); c_rand; SHORT INT after_two = (c_rand; c_rand);
+  c_srand (SHORT 16r1); VOID (c_labs (-1)); c_labs (-2); SHORT INT one = c_rand; SHORT INT two = c_rand;
+  print (((c_rand = after_two AND one /= after_two AND two /= after_two | "the voided calls are made" | "a voided call is dropped"), newline));
+
+  # a short argument is extended to the register as its C type says: the C function reads an int #
+  PROC (SHORT SHORT SHORT INT) SHORT INT abs_of_int8 = NEST C "abs";
+  PROC (SHORT SHORT INT) SHORT INT abs_of_int16 = NEST C "abs";
+  PROC (SHORT SHORT SHORT BITS) SHORT INT abs_of_bits8 = NEST C "abs";
+  PROC (BOOL) SHORT INT abs_of_bool = NEST C "abs";
+  print ((whole (abs_of_int8 (-SHORT SHORT SHORT 100), 0), " ", whole (abs_of_int16 (-SHORT SHORT 30000), 0), " ",
+          whole (abs_of_bits8 (SHORT SHORT SHORT 16rff), 0), " ", whole (abs_of_bool (TRUE), 0), whole (abs_of_bool (FALSE), 0), newline));
+  # of a result the bits of its C type count and no others: 300 is 16r12c, 70000 is 16r11170 #
+  PROC (SHORT INT) SHORT SHORT SHORT INT int8_of_abs = NEST C "abs";
+  PROC (SHORT INT) SHORT SHORT INT int16_of_abs = NEST C "abs";
+  PROC (SHORT INT) SHORT SHORT SHORT BITS bits8_of_abs = NEST C "abs";
+  PROC (SHORT INT) BOOL bool_of_abs = NEST C "abs";
+  print ((whole (int8_of_abs (-SHORT 300), 0), " ", whole (int8_of_abs (SHORT 200), 0), " ", whole (int16_of_abs (-SHORT 70000), 0), " ",
+          whole (ABS bits8_of_abs (SHORT 300), 0), " ", (bool_of_abs (SHORT 256) | "T" | "F"), (bool_of_abs (-SHORT 3) | "T" | "F"),
+          (bool_of_abs (-SHORT 3) = TRUE | " one" | " another"), newline));
+
+  # the routine as a value: in a row, as a parameter, in a choice, in a variable, as an operator, declared in a routine #
+  [] PROC (REAL) REAL rounders = (c_floor, NEST C "ceil", NEST C "trunc", NEST C "round");
+  PROC applied = (PROC (REAL) REAL f, REAL x) REAL: f (x);
+  FOR i TO UPB rounders DO print ((fixed (rounders[i] (-1.5), 0, 1), " ")) OD;
+  print ((fixed (applied (NEST C "sqrt", 2.25), 0, 2), " ", fixed (applied (c_floor, 2.25), 0, 2), newline));
+  # (the parameters of the routine itself, in their order and each in its class) #
+  PROC (REAL, REAL) REAL binary := NEST C "fmod"; PROC (REAL, SHORT INT) REAL scaled := NEST C "ldexp";
+  PROC (SHORT INT, INT, REAL, SHORT REAL) REAL several = (SHORT INT a, INT b, REAL x, SHORT REAL y) REAL: scaled (binary (x, LENG y), a) + c_labs (b);
+  print ((fixed (binary (10.5, 3.0), 0, 2), " ", fixed (scaled (0.75, SHORT 3), 0, 2), " ", fixed (several (SHORT 2, -40, 9.5, SHORT 4.0), 0, 2), newline));
+  PROC (REAL) REAL chosen := (UPB rounders > 3 | c_floor | NEST C "ceil");
+  print ((fixed (chosen (0.5), 0, 1), " "));
+  chosen := NEST C "fabs";
+  print ((fixed (chosen (-0.5), 0, 1), " "));
+  OP (REAL) REAL CBRT = NEST C "cbrt";
+  PRIO HYPOT = 7;
+  OP (REAL, REAL) REAL HYPOT = NEST C "hypot";
+  print ((fixed (CBRT 27.0, 0, 1), " ", fixed (3.0 HYPOT 4.0, 0, 1), " "));
+  PROC nearest = (REAL x) INT: BEGIN PROC (REAL) INT f = NEST C "lrint"; f (x) + c_lround (x) END;
+  INT sum := 0; FOR i TO 1000 DO sum +:= nearest (i / 8) + c_labs (-i) OD;
+  print ((whole (sum, 0), newline));
+  # a hole under a mode indication and as a field; a word with its highest bit set; calls in a parallel clause of the Report #
+  MODE Fn = PROC (REAL) REAL;
+  Fn up = NEST C "ceil";
+  STRUCT (Fn f, INT k) both = (NEST C "floor", 3);
+  print ((fixed (up (1.5) + (f OF both) (1.5) + k OF both, 0, 1), " ", whole (ABS c_htonl (SHORT 16rf2345678), 0), " "));
+  INT left := 0, right := 0;
+  PAR (left := c_labs (-11), right := c_labs (-22));
+  print ((whole (left + right, 0), newline));
+  # the routine outlives the routine that elaborated its hole: its scope is the program's #
+  PROC maker = (BOOL up) PROC (REAL) REAL: (up | NEST C "ceil" | NEST C "floor");
+  PROC (REAL) REAL made = maker (TRUE);
+  print ((fixed (made (1.25), 0, 1), " ", fixed (maker (FALSE) (1.25), 0, 1), newline))
+END

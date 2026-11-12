@@ -113,7 +113,8 @@ environ depth at its position so that a jump restores it.
 | `display` | a row or structure | `a` extra first, `b` count |
 | `closure` | a routine value | `a` routine; `c` = 4 · up + how: the static link is the frame up links above the current one, that of the routine that owns the text's necessary environ (RR 7.2.2.c), whose child the routine is; its scope: the age `b` when not 0, else primal (how 2), the current environ (how 1) or that frame's (how 0) |
 | `call` | the yield | `a` routine value, `b` extra first (arguments), `c` count |
-| `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, `NEST C "…"`), `b`, `c` arguments |
+| `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, an intrinsic of the catalogue), `b`, `c` arguments |
+| `foreign` | the yield | `a` symbol of a C function's name (`NEST C "…"`), `b`, `c` arguments: a call by the platform's C convention, every operand by the C type of its mode (`spec/foreign_interface.md` §3.1; the verifier refuses a mode without one). The routine a C hole yields consists of this call on its parameters; a call of an identifier declared as a hole is this instruction in place |
 | `ret` | — | `a` value (0 for void) |
 | `label`, `br`, `brfalse`, `brcase` | — | label ids; `brcase a b c`: branch to the `a`-th label of the list, fall through otherwise |
 | `jump` | — | `a` number of routine frames to unwind, `b` label id in that routine |

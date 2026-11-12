@@ -70,6 +70,7 @@ DEF
           io_par = 41,         # a: extra first (routines), b: count #
           io_assert = 42,      # a: condition #
           io_fail = 43,        # a: failure class #
+          io_foreign = 44,     # mode (the result's); a: symbol of the C function's name, b: extra first (arguments), c: count: a call by the platform's C convention, every operand by the mapping of its mode (spec/foreign_interface.md 3) #
           io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
           io_leave = 46,
           io_loop_test = 47,   # BOOL; a: control value, b: by, c: to (RR 3.5.2) #
@@ -101,7 +102,7 @@ DEF
         op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
         op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
         op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
-        op_name[io_env] := "env"; op_name[io_capture] := "capture";
+        op_name[io_env] := "env"; op_name[io_capture] := "capture"; op_name[io_foreign] := "foreign";
           op_name
     END;
   PUB [] STRING op_name = make_op_names;
@@ -132,7 +133,7 @@ DEF
       sh_a, sh_a, sh_none, sh_none,                                  # brfalse brcase jump stop #
       sh_a_opt_b, sh_a_opt_b, sh_a_opt_b, sh_ab, sh_a_opt_b,         # lwb upb elems check-scope check-yield #
       sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
-      sh_none, sh_a, sh_none, sh_none, sh_none, sh_none,             # par assert fail (44) enter leave #
+      sh_none, sh_a, sh_none, sh_list_bc, sh_none, sh_none,          # par assert fail foreign enter leave #
       sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
       sh_a, sh_abc, sh_none, sh_list_bc                              # task-index elem-put env capture #
     OUT sh_none
@@ -310,6 +311,11 @@ DEF
               ELIF op = io_deref THEN IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "deref of a value that is not a name") FI
               ELIF op = io_assign THEN IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "assign to a value that is not a name") FI
               ELIF op = io_closure THEN IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
+              ELIF op = io_foreign THEN   # the engines take every operand's C type from its mode #
+                FOR q FROM b OF in TO b OF in + c OF in - 1 DO
+                  IF (q >= 1 AND q <= UPB extra | NOT maps_to_c (t, operand_mode (extra[q])) | FALSE) THEN fault (i, "foreign: an argument whose mode has no C type") FI
+                OD;
+                IF (kind (mode OF in) = mk_void | FALSE | NOT maps_to_c (t, mode OF in)) THEN fault (i, "foreign: a result whose mode has no C type") FI
               ELIF op = io_capture THEN
                 IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "capture of an unknown routine")
                 ELSE INT cr = parent OF routines[a OF in];
@@ -406,7 +412,7 @@ DEF
   FOR k FROM 0 TO io_count DO operand_text[k] := operands_a OD;
   operand_text[io_nop] := operands_none; operand_text[io_nil] := operands_none; operand_text[io_skip] := operands_none;
   operand_text[io_stop] := operands_none; operand_text[io_enter] := operands_none; operand_text[io_leave] := operands_none;
-  operand_text[io_const] := operands_const; operand_text[io_hole] := operands_hole;
+  operand_text[io_const] := operands_const; operand_text[io_hole] := operand_text[io_foreign] := operands_hole;
   operand_text[io_ld] := operands_slot; operand_text[io_st] := operands_slot;
   operand_text[io_loc] := operands_bounds; operand_text[io_heap] := operands_bounds;
   operand_text[io_slice] := operands_slice; operand_text[io_call] := operands_call;

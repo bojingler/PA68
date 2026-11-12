@@ -1,0 +1,9 @@
+> >                   +5
+> > > +3.50000000000000e  +0
+> > +3.00000000000000e  +0
+> >                  +42
+> > > +5.00000000000000e  +0
+> >                  +15
+> input 15:1:28: error E-FFI-2: parameter 1 of the C routine has the mode FLEX [] CHAR, which has no C type here
+>                   +9
+> 

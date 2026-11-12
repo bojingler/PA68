@@ -768,8 +768,45 @@ DEF
             (d = 0 | error_mode |: kind OF decls[d] = dk_label | hip (n, s, m, "a jump") | mode_in_body (n, d, mode_of_decl (d)))
       END;
     PROC apriori_format = (INT n, INT s, INT m) Yield: BEGIN fmt_units (n); format_mode END;
+    COMMENT a formal hole (spec/foreign_interface.md 2): its mode is the one its strong position requires.  NEST PA68 names an
+      intrinsic, the body of a routine of the standard environment.  NEST C names a C function: the hole yields a routine that
+      calls it, so the required mode is a routine's, and every parameter and the result must have a C type (3.1) COMMENT
+    PROC hole_text = (INT n) STRING: BEGIN INT ch = first OF nodes[n]; (ch > 0 | (sym OF nodes[ch] > 0 | symbols[sym OF nodes[ch]] | "") | "") END;
+    PROC c_identifier = (STRING s) BOOL:   # the text goes into the assembly and the C text as it is: nothing else may stand in it #
+      BEGIN BOOL ok := UPB s >= LWB s;
+            FOR i FROM LWB s TO UPB s WHILE ok DO
+              CHAR c = s[i];
+              ok := c >= "a" AND c <= "z" OR c >= "A" AND c <= "Z" OR c = "_" OR (i > LWB s AND c >= "0" AND c <= "9")
+            OD;
+            ok
+      END;
     PROC apriori_hole = (INT n, INT s, INT m) Yield:
-      IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode ELSE m FI;
+      IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode
+      ELSE INT ls = sym OF nodes[n]; STRING language = (ls > 0 | symbols[ls] | "");
+           IF language = "PA68" THEN m
+           ELIF language = "" THEN error_mode   # (the parser has said so) #
+           ELIF language /= "C" THEN error (n, "E-FFI-7", "a formal hole names the language C or PA68, not " + language); error_mode
+           ELIF STRING text = hole_text (n); BOOL address = (UPB text >= 1 | text[1] = "&" | FALSE);
+                NOT c_identifier ((address | text[2 : UPB text] | text)) THEN
+             error (n, "E-FFI-9", "a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)"); error_mode
+           ELIF address OR kind (m) /= mk_proc THEN
+             error (n, "E-FFI-2", "a hole onto C needs the mode of a routine and the name of a function here, not " + sp (m) + (address | " and an address" | "")
+                                  + " (a C object as a value or a name is not implemented yet)"); error_mode
+           ELIF is_pure_proc (m) THEN
+             error (n, "E-FFI-4", "a hole onto C is required as " + sp (m) + ": a C function is no pure routine unless the hole says so, and the mark PURE is not implemented yet");
+             error_mode
+           ELSE BOOL mappable := TRUE; INT rm = proc_result (m);
+                FOR i TO proc_params (m) DO
+                  IF NOT maps_to_c (t, proc_param (m, i)) THEN
+                    error (n, "E-FFI-2", "parameter " + whole (i, 0) + " of the C routine has the mode " + sp (proc_param (m, i)) + ", which has no C type here"); mappable := FALSE
+                  FI
+                OD;
+                IF (kind (rm) = mk_void | FALSE | NOT maps_to_c (t, rm)) THEN
+                  error (n, "E-FFI-2", "the result of the C routine has the mode " + sp (rm) + ", which has no C type here"); mappable := FALSE
+                FI;
+                (mappable | m | error_mode)
+           FI
+      FI;
     PROC apriori_assert = (INT n, INT s, INT m) Yield: BEGIN VOID (unit (first OF nodes[n], strong, bool_mode)); void_mode END;
     PROC apriori_generator = (INT n, INT s, INT m) Yield:
       BEGIN INT declarer = first OF nodes[n]; INT a = intern_ref (t, mode_of_node[declarer]); bounds_in_declarer (declarer); a END;

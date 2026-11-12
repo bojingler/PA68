@@ -67,7 +67,7 @@ class Gen:
     def int_expr(self, depth):
         if depth >= 3 or self.chance(0.25): return self.leaf_int()
         d = depth + 1
-        k = self.r.randint(0, 30)
+        k = self.r.randint(0, 31 if self.wide else 30)   # (the other profiles keep their programs)
         if k <= 2: return "(%s + %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 3: return "(%s - %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 4: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (self.int_expr(d), self.int_expr(d))   # a product of two values below 5001 in magnitude: every integer stays below 2^31
@@ -140,6 +140,9 @@ class Gen:
             if rows:
                 row = self.pick(rows); return "rowsum (%s[2 : %d])" % (row.name, row.mode[1]) if row.mode[1] >= 2 else "rowsum (%s)" % row.name
         if k == 21 and self.wide: return "SHORTEN (%s MOD LENG 1000000)" % self.longint_expr(d)
+        if k == 31 and not self.no_calls:   # a C function through a formal hole (WP F): never where only deterministic routines may be called
+            if self.chance(0.5): return "c_labs (%s)" % self.int_expr(d)
+            return "LENG c_abs (SHORTEN (%s MOD 100000))" % self.int_expr(d)
         return self.leaf_int()
 
     def bool_expr(self, depth):
@@ -220,7 +223,7 @@ class Gen:
             if name and self.chance(0.6): return name
             return self.pick(["0.5", "2.25", "-1.5", "3.0", "0.125", "10.0", "7.75"])
         d = depth + 1
-        k = self.r.randint(0, 12)
+        k = self.r.randint(0, 13 if self.wide else 12)
         if k <= 1: return "clamp (%s + %s)" % (self.real_expr(d), self.real_expr(d))
         if k == 2: return "clamp (%s - %s)" % (self.real_expr(d), self.real_expr(d))
         if k == 3: return "clamp (%s * %s)" % (self.real_expr(d), self.real_expr(d))
@@ -239,6 +242,7 @@ class Gen:
             if zs:
                 a, b = self.pick(zs).name, self.pick(zs).name
                 return "clamp (%s)" % self.pick(["RE (%s + %s)" % (a, b), "IM (%s - %s)" % (a, b), "RE (%s * %s)" % (a, b), "IM %s" % a, "ABS %s" % a])
+        if k == 13 and not self.no_calls: return "%s (%s)" % (self.pick(["c_floor", "c_fabs"]), self.real_expr(d))   # C functions (WP F)
         return "1.5"
 
     def longint_expr(self, depth):
@@ -737,6 +741,9 @@ class Gen:
         self.emit("PROC sum = (REF NODE h) INT: BEGIN INT t := 0; REF NODE p := h; WHILE p ISNT REF NODE (NIL) DO t := wrap (t + v OF p); p := next OF p OD; t END;")
         self.emit("PROC rowsum = ([] INT a) INT: BEGIN INT t := 0; FOR k FROM LWB a TO UPB a DO t := wrap (t + a[k]) OD; t END;")
         self.emit("PROC bump = (REF [] INT a, INT k) VOID: FOR i FROM LWB a TO UPB a DO a[i] := wrap (a[i] + k) OD;")
+        if self.wide:   # C functions through formal holes (WP F, spec/foreign_interface.md 2.2): called outside deterministic bodies and pure routines only
+            self.emit('PROC (INT) INT c_labs = NEST C "labs"; PROC (SHORT INT) SHORT INT c_abs = NEST C "abs";')
+            self.emit('PROC (REAL) REAL c_floor = NEST C "floor", c_fabs = NEST C "fabs";')
         if self.wide:   # modes whose bounds are a value of the program, for generators inside deterministic bodies (X27)
             self.emit("INT outerbound = %d;" % self.r.randint(2, 5))
             self.emit("MODE OUTERVEC = [1 : outerbound] INT, OUTERREC = STRUCT (OUTERVEC part, INT tag);")

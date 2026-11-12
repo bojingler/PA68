@@ -1,0 +1,40 @@
+COMMENT FOREIGNCALLS - the reference engine's way to a C function (spec/foreign_interface.md 2.2; rt/c/pa68ffi.c).
+  A compiled program calls a C function directly.  The interpreter knows the function's name and the values only
+  when it runs: it looks the name up among the symbols of the process and hands the arguments over one by one to
+  a caller in C, which makes the call by the platform's convention.
+
+  One text for both hosts.  The holes below are C routines themselves: under GNU Algol 68 they follow its mapping
+  (LONG INT is the C long, LONG REAL the C double), under PA/68 its own (INT is int64_t, REAL is double); TINT
+  and TREAL of PLATFORM name the two.  So from stage 1 on the interpreter is itself a client of NEST C. COMMENT
+
+MODULE FOREIGNCALLS =
+ACCESS PLATFORM
+DEF
+  PROC (TINT) TINT c_begin = NEST C "pa_x_ffi_begin", c_name = NEST C "pa_x_ffi_name", c_lookup = NEST C "pa_x_ffi_lookup",
+                   c_int = NEST C "pa_x_ffi_int", c_fits = NEST C "pa_x_ffi_fits";
+  PROC (TREAL) TINT c_real = NEST C "pa_x_ffi_real", c_short_real = NEST C "pa_x_ffi_short_real";
+  PROC (TINT, TINT) TINT c_call_int = NEST C "pa_x_ffi_call_int";
+  PROC (TINT, TINT) TREAL c_call_real = NEST C "pa_x_ffi_call_real";
+
+  { the kinds of an integral result, by the C type the register is read as (pa_x_ffi_call_int) }
+  PUB INT foreign_none = 0, foreign_int8 = 1, foreign_int16 = 2, foreign_int32 = 3, foreign_int64 = 4,
+          foreign_bits8 = 5, foreign_bits16 = 6, foreign_bits32 = 7, foreign_bits64 = 8, foreign_bool = 9;
+
+  { the address of the C function of that name among the symbols of the process, zero when there is none }
+  PUB PROC foreign_address = (STRING name) TINT:
+    BEGIN VOID (c_begin (tint_zero));
+          FOR i FROM LWB name TO UPB name DO VOID (c_name (tint_of (LENG ABS name[i]))) OD;
+          c_lookup (tint_zero)
+    END;
+
+  { a call in the making: begin, the arguments in their order, then one of the calls }
+  PUB PROC foreign_begin = VOID: VOID (c_begin (tint_zero));
+  PUB PROC foreign_int = (TINT v) VOID: VOID (c_int (v));                { an integral argument, extended as its C type asks }
+  PUB PROC foreign_real = (TREAL x) VOID: VOID (c_real (x));             { a double }
+  PUB PROC foreign_short_real = (TREAL x) VOID: VOID (c_short_real (x)); { a float: x is a float's value already }
+  PUB PROC foreign_fits = BOOL: c_fits (tint_zero) /= tint_zero;         { the arguments handed over are within what the caller offers }
+  PUB PROC foreign_call_int = (TINT function, INT kind) TINT: c_call_int (function, tint_of (LENG kind));
+  PUB PROC foreign_call_real = (TINT function, BOOL short) TREAL: c_call_real (function, (short | tint_of (LENG 1) | tint_zero));
+
+  SKIP
+FED

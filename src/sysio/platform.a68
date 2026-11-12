@@ -12,6 +12,11 @@ DEF
   PUB PROC long_of_treal = (TREAL x) LONG REAL: x;        { binary64 widened to the widest real }
   PUB PROC treal_of_int = (INT i) TREAL: LENG i;
   PUB PROC treal_entier = (TREAL x) INT: SHORTEN ENTIER x;
+  { TINT is the 64-bit integer, the platform's word: LONG INT under ga68 (whose INT has 32 bits), INT under PA/68 }
+  PUB MODE TINT = LONG INT;
+  PUB TINT tint_zero = LONG 0;
+  PUB PROC tint_of = (LONG INT v) TINT: v;                { the widest integer as the word: its low 64 bits }
+  PUB PROC long_of_tint = (TINT v) LONG INT: v;
   { the C library's functions through ga68's C interface: the one implementation per format (doc/floating.md); TREAL and LONG REAL
     are both binary64 on this host }
   PROC (LONG REAL, LONG REAL) LONG REAL c_pow = NEST C "pow", c_atan2 = NEST C "atan2";

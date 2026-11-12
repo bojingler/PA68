@@ -5,7 +5,7 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
   controllable scheduler.  Stage 0 runs one worker: deterministic bodies run inline in index
   order, futures run when first awaited, PAR constituents are interleaved at blocking points. COMMENT
 MODULE INTERP =
-ACCESS SYSIO, PLATFORM, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES, REALMATH
+ACCESS SYSIO, PLATFORM, FOREIGNCALLS, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES, REALMATH
 DEF
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
@@ -379,6 +379,53 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             hole (task, act, pc, a, arguments (act, b, c), m, node OF in)
       END;
+    COMMENT a call of a C function (spec/foreign_interface.md 2.2, 3.1).  The function is found by its name among the symbols
+      of the process, once; every argument is handed to the generic caller as the C type of its mode, and the result is
+      read as the C type of the instruction's mode (FOREIGNCALLS, rt/c/pa68ffi.c).  A function that is not found is a
+      failure here; a compiled program does not link without it COMMENT
+    INT foreign_names = UPB symbols;
+    REF [] TINT foreign_at = HEAP [1 : foreign_names + 1] TINT; REF [] BOOL foreign_asked = HEAP [1 : foreign_names + 1] BOOL;
+    FOR q TO foreign_names + 1 DO foreign_at[q] := tint_zero; foreign_asked[q] := FALSE OD;
+    PROC foreign_function = (INT sym) TINT:
+      BEGIN IF NOT foreign_asked[sym] THEN TINT found = foreign_address (symbols[sym]); foreign_at[sym] := found; foreign_asked[sym] := TRUE FI;
+            foreign_at[sym]
+      END;
+    PROC op_foreign = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; INT node = node OF in;
+            REF [] Value args = arguments (act, b, c);
+            BOOL undefined_arg := FALSE; FOR i TO c DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
+            TINT function = foreign_function (a);
+            IF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
+            ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
+            ELSE foreign_begin;
+                 FOR i TO c DO
+                   INT am = mode OF instrs[extra[b + i - 1]]; BOOL short = eff_size (size OF modes[canonical (t, am)]) = -1;
+                   CASE kind (am) IN
+                     foreign_int (tint_of (int_of (args[i]))),                                                                       # INT #
+                     (short | foreign_short_real (treal_of (real_of (args[i]))) | foreign_real (treal_of (real_of (args[i])))),     # REAL #
+                     foreign_int (tint_of (int_of (args[i]))), foreign_int (tint_of (int_of (args[i]))),                             # BOOL CHAR #
+                     foreign_int (tint_of (int_of_bits (bits_of (args[i]))))                                                         # BITS #
+                   OUT SKIP
+                   ESAC
+                 OD;
+                 IF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
+                 ELSE INT size = (m < 1 | 0 | eff_size (size OF modes[canonical (t, m)])); INT width = width_of_size (size);
+                      INT step = (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3);   # the result's C type among the four widths #
+                      CASE kind (m) IN
+                        set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step))))),          # INT #
+                        set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
+                        set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
+                        BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32));                             # CHAR #
+                              IF code > LENG 1114111 THEN fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
+                              ELSE set_reg (act, pc, Value (REPR SHORTEN code))
+                              FI
+                        END,
+                        set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step)))))      # BITS #
+                      OUT VOID (foreign_call_int (function, foreign_none)); set_reg (act, pc, Value (EMPTY))
+                      ESAC
+                 FI
+            FI
+      END;
     PROC op_ret = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = (a = 0 | Value (EMPTY) | reg (act, a));
@@ -580,6 +627,7 @@ DEF
     exec_op[io_closure] := op_closure;
     exec_op[io_call] := op_call;
     exec_op[io_hole] := op_hole;
+    exec_op[io_foreign] := op_foreign;
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;
     exec_op[io_brfalse] := op_brfalse;

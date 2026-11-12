@@ -27,13 +27,13 @@ RT        := $(O)/rt
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs and write their indicants in capitals (doc/bootstrap.md). Everything else is
 # lowered by pa68neutralize first (extensions, capitalised type names, Markdown units).
-BASE_UNITS   := sysio platform jit lexer neutralize pa68lex pa68neutralize pa68restyle
+BASE_UNITS   := sysio platform foreigncalls jit lexer neutralize pa68lex pa68neutralize pa68restyle
 PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68i pa68c pa68restyle
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables version check-version check check-generated check-dispatch check-limits check-repl check-jit check-jit-corpus check-math check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime chartables version check-version check check-generated check-dispatch check-limits check-repl check-jit check-jit-corpus check-math check-ffi check-workers check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -80,6 +80,7 @@ $(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)
 $(S0)/opt.o: $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
+$(S0)/foreigncalls.o: $(S0)/platform.o
 $(S0)/bignum.o:
 $(S0)/numtext.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/widenum.o:
@@ -89,7 +90,7 @@ $(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widen
 $(S0)/targets.o:
 $(S0)/amdsysv.o: $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
-$(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
+$(S0)/interp.o: $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/realmath.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/pa68run.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/sysio.o
@@ -119,10 +120,12 @@ $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
-> $(GA68) $(GA68FLAGS) $^ -o $@
+# the reference interpreter calls C functions through the generic caller (rt/c/pa68ffi.c, WP F): it finds them among the
+# symbols of the process, its own included
+$(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o
+> $(GA68) $(GA68FLAGS) $^ -ldl -rdynamic -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(GA68) $(GA68FLAGS) $(filter-out %.a,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a -lm -lpthread -ldl -rdynamic -o $@
 $(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -141,14 +144,18 @@ $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cp $(RT)/sys/release/libpa68sys.a $@
 $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
 > $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need more than the system's default, which the recipe shell gives)
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h
+# the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
+# interpreter links the object alone
+$(RT)/pa68ffi.o: rt/c/pa68ffi.c | $(RT)
+> $(CC) $(PA68_CFLAGS) -c $< -o $@
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o
 > $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
 > $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
 > $(CC) $(PA68_CFLAGS) -I rt/c -c $< -o $@
@@ -160,6 +167,12 @@ $(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
 check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
+# C functions through formal holes (WP F, spec/foreign_interface.md): the reference interpreter's generic caller tried from
+# C (arguments on the stack, every kind of result), and a function that does not exist on every engine; the calls
+# themselves are in the run tests (tests/run/foreign.a68), which every engine passes alike
+check-ffi: runtime $(S0)/pa68run $(S0)/pa68i
+> $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -ldl -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
+> python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" tests/ffi/missing.a68
 check-native-run: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
@@ -294,7 +307,7 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
@@ -358,7 +371,7 @@ check-version: stage0 runtime
 > for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune; do \
 >   got=$$($(S0)/$$t --version); [ "$$got" = "$$t (PA/68) $(VERSION), Foundation Specification $(SPECIFICATION)" ] || { echo "VERSION FAIL: $$t says: $$got"; exit 1; }; done
 > echo "version: $(VERSION), every tool says so"
-check: check-style check-version check-prelude check-generated check-dispatch check-limits check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
+check: check-style check-version check-prelude check-generated check-dispatch check-limits check-ffi check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \

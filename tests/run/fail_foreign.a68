@@ -1,0 +1,24 @@
+COMMENT what a formal hole onto C refuses (spec/foreign_interface.md 2, 3.1, 5.1, 10): a position without a required mode,
+  a language nobody knows, a name that is no C identifier, modes without a C type, a pure routine nobody vouched for,
+  and a call where only deterministic routines may be called COMMENT
+BEGIN
+  PROC (INT) INT c_labs = NEST C "labs";
+  INT weak = NEST C "labs" + 1;                                  # E-FFI-1: an operand is no strong position #
+  PROC (INT) INT other = NEST FORTRAN "labs";                    # E-FFI-7 #
+  PROC (INT) INT spaced = NEST C "labs (x)";                     # E-FFI-9 #
+  PROC (INT) INT digit = NEST C "1abs";                          # E-FFI-9 #
+  PROC (STRING) INT text = NEST C "atoi";                        # E-FFI-2: a row #
+  PROC (REF INT) VOID name = NEST C "time";                      # E-FFI-2: a name #
+  PROC (LONG INT) INT wide = NEST C "labs";                      # E-FFI-2: 128 bits #
+  PROC (REAL) LONG REAL long = NEST C "fabsl";                   # E-FFI-2: the result #
+  PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #
+  PROC (PROC (INT) INT) INT routine = NEST C "labs";             # E-FFI-2: a routine #
+  INT object = NEST C "timezone";                                # E-FFI-2: an object, not a routine #
+  REF INT place = NEST C "&timezone";                            # E-FFI-2: an object as a name #
+  PROC (INT) INT addressed = NEST C "&labs";                     # E-FFI-2: a routine has no address form #
+  REF INT nothing = NEST C "&";                                  # E-FFI-9 #
+  PURE PROC (INT) INT pure = NEST C "labs";                      # E-FFI-4 #
+  [1 : 4] INT r := DPAR FOR i TO 4 DO c_labs (-i) OD;            # E-CAP-1, E-EFF-4: no deterministic routine #
+  PURE PROC twice = (INT a) INT: 2 * c_labs (a);                 # E-CAP-1, E-EFF-4 #
+  print ((whole (r[3] + twice (4) + weak, 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a hole onto a C function that does not exist (spec/foreign_interface.md 7): a compiled program does not link;
+  the reference engine, which finds the function when it is called, fails there COMMENT
+BEGIN
+  PROC (INT) INT nowhere = NEST C "pa68_no_such_function";
+  print (("before", newline));
+  print ((whole (nowhere (1), 0), newline))
+END

@@ -505,6 +505,32 @@ DEF
       declared outside them over what they have captured (X27; Foundation 5.3.2b), which a routine over the
       declaring environ is not: the effects pass refuses such a mode there (E-EFF-4). COMMENT
     [1 : nn] INT thunk_of, mode_home; FOR q TO nn DO thunk_of[q] := mode_home[q] := 0 OD;   # per bound unit: its routine; per mode declaration: the routine whose frame holds its environ #
+    COMMENT a hole onto C (spec/foreign_interface.md 2.2) yields a routine that calls the C function.  It is a routine of
+      its own, made where the hole is elaborated: it loads its parameters, performs the call by the platform's C
+      convention (io_foreign) and yields the result.  It needs nothing of any environ: a child of the unit's routine,
+      whose frame lasts, with the primal scope.  The table is per hole, not routine_of_node: a hole may itself be the
+      node of another routine (a unit of a DPAR, the body of a DPAR FOR) COMMENT
+    [1 : nn] INT foreign_of; FOR q TO nn DO foreign_of[q] := 0 OD;
+    PROC is_c_hole = (INT n) BOOL:
+      IF n < 1 THEN FALSE ELIF kind OF nodes[n] /= nk_hole THEN FALSE ELSE INT ls = sym OF nodes[n]; (ls > 0 | symbols[ls] = "C" | FALSE) FI;
+    PROC foreign_routine = (INT n) INT:
+      IF kind (mode_of_unit[n]) /= mk_proc THEN emit (io_skip, (mode_of_unit[n] > 0 | mode_of_unit[n] | int_mode), 0, 0, 0, n)   # (the coercer has refused it) #
+      ELSE IF foreign_of[n] = 0 THEN
+             INT home = unit_routine; INT r = new_routine (rk_routine, 0, n, mode_of_unit[n], home);
+             depth_of_routine[r] := depth_of_routine[home] + 1; queue (r); foreign_of[n] := r
+           FI;
+           INT r = foreign_of[n];
+           emit (io_closure, mode_of_unit[n], r, 0, 4 * depth_to (parent OF routines[r]) + 2, n)
+      FI;
+    # the C hole an identity declaration ascribes to its identifier, 0 when it is none: a call of the identifier calls the C function in place #
+    PROC foreign_of_decl = (INT d) INT:
+      IF d <= 0 THEN 0
+      ELSE INT dn = node OF decls[d];
+           IF dn = 0 THEN 0
+           ELIF kind OF nodes[dn] /= nk_identity_decl THEN 0
+           ELSE INT u = first OF nodes[dn]; ((is_c_hole (u) | kind (mode_of_unit[u]) = mk_proc | FALSE) | u | 0)
+           FI
+      FI;
     INT proc_int_mode := 0;   # PROC INT, interned at the first such bound #
     INT bounds_md := 0;       # the mode declaration whose declarer `collect` is in, 0: the applier's own declarer #
     PROC bound_thunk = (INT u, INT md) INT:
@@ -623,7 +649,7 @@ DEF
     PROC lower_nil = (INT n) INT: emit (io_nil, mode_of_unit[n], 0, 0, 0, n);
     PROC lower_skip = (INT n) INT: emit (io_skip, mode_of_unit[n], 0, 0, 0, n);
     PROC lower_vacuum = (INT n) INT: emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n);
-    PROC lower_hole = (INT n) INT: hole_call (n, hole_name (n), 0, 0);
+    PROC lower_hole = (INT n) INT: (is_c_hole (n) | foreign_routine (n) | hole_call (n, hole_name (n), 0, 0));
     PROC lower_jump = (INT n) INT: jump_unit (n, binding[n]);
     PROC lower_omitted = (INT n) INT: 0;
     PROC lower_declaration_group = (INT n) INT: BEGIN declarations (n); 0 END;
@@ -838,10 +864,14 @@ DEF
               [1 : siblings (next OF nodes[prim])] INT vals; INT nv := 0; INT c := next OF nodes[prim];
               WHILE c /= 0 DO vals[nv +:= 1] := unit (c); c := next OF nodes[c] OD;
               INT hole = (kind OF nodes[prim] = nk_identifier | hole_of_decl (binding[prim]) | 0);
+              INT foreign = (kind OF nodes[prim] = nk_identifier | foreign_of_decl (binding[prim]) | 0);
               INT v := 0;
               IF hole /= 0 THEN
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                 v := emit_hole (m, hole, f, nv, n)
+              ELIF foreign /= 0 THEN
+                INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
+                v := emit (io_foreign, m, hole_name (foreign), f, nv, n)
               ELSE INT rv = unit (prim);
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                    v := emit (io_call, m, rv, f, nv, n)
@@ -1239,6 +1269,14 @@ DEF
               # a bound of a mode declaration (X42): parameterless, its value the yield #
               nparams OF routines[r] := 0; prepare_slots (n);
               INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
+            ELIF k = rk_routine AND foreign_of[n] = r THEN
+              # a hole onto C: its parameters handed to the C function, the result yielded #
+              INT cm = canonical (t, mode OF rt); np := arity (t, cm) - 1; INT rm = child (t, cm, np + 1);
+              nparams OF routines[r] := np;
+              [1 : np + 1] INT ps; FOR i TO np DO VOID (new_slot); ps[i] := emit (io_ld, child (t, cm, i), 0, i, 0, n) OD;
+              INT f = nx + 1; FOR i TO np DO VOID (push_extra (ps[i])) OD;
+              INT v = emit (io_foreign, rm, hole_name (n), f, np, n);
+              VOID (emit (io_ret, 0, (kind (rm) = mk_void | 0 | v), 0, 0, n))
             ELIF k = rk_routine AND (kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier) THEN
               # a routine made from a jump: it performs the jump out of its own frame #
               nparams OF routines[r] := 0; jump_to (n, binding[n]); VOID (emit (io_ret, 0, 0, 0, 0, n))

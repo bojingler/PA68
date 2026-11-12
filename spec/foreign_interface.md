@@ -6,7 +6,7 @@
 
 ### Reading conventions
 
-As in companion document M. `E-FFI-n` are normative diagnostic codes. The **manifest** is the baseline manifest of Foundation §0.2 with the numeric and character decisions D4 and D5 (`INT` 64 bits, `LONG INT` 128, `SHORT INT` 32, `SHORT SHORT INT` 16, `BITS` 64, `REAL` binary64, `SHORT REAL` binary32, `LONG REAL` binary128, `CHAR` a Unicode scalar value).
+As in companion document M. `E-FFI-n` are normative diagnostic codes. The **manifest** is the baseline manifest of Foundation §0.2 with the numeric ladder of decision D29 and the character decision D5 (`INT` 64 bits, `LONG INT` 128, `SHORT INT` 32, `SHORT SHORT INT` 16, `SHORT SHORT SHORT INT` 8, `BITS` likewise, `REAL` binary64, `SHORT REAL` binary32, `LONG REAL` the x87 extended format, `CHAR` a Unicode scalar value; `spec/manifest.md` §2). Section 12 says what of this document is implemented.
 
 ---
 
@@ -39,6 +39,8 @@ The denotation names the foreign entity:
 | `C` | `"&symbol"` | the C object `symbol` accessed as a **name** (the required mode shall be `REF M` with `M` mappable) |
 | `PA68` | `"intrinsic name"` | a runtime intrinsic of §6 |
 
+The denotation of a `C` hole is a C identifier (letters, digits and underscores, no digit first), with `&` before it for a name; anything else is rejected (`E-FFI-9`): the text goes to the linker as it stands.
+
 The programmer is responsible for the correspondence between the required mode and the foreign entity's type; the compiler checks only that the required mode is mappable (§3). A mismatch is undefined behaviour outside the language, and the manifest records that such programs have no compatibility guarantee.
 
 ```algol68
@@ -62,19 +64,21 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 | PA/68 mode | C type (LP64 platform ABI) | Notes |
 |---|---|---|
 | `VOID` (result only) | `void` | |
-| `BOOL` | `bool` | `TRUE`/`FALSE` ↔ nonzero/zero on input, 1/0 on output |
+| `BOOL` | `bool` | `TRUE`/`FALSE` ↔ nonzero/zero on input (of a result only the byte of the `bool` counts), 1/0 on output |
 | `CHAR` | `uint32_t` | Unicode scalar value (D5); not a byte |
-| `SHORT SHORT INT` | `int16_t` | |
-| `SHORT INT` | `int32_t` | |
-| `INT` | `int64_t` | |
-| `LONG INT` | `__int128` | two's complement, platform alignment |
-| `SHORT SHORT BITS` | `uint16_t` | |
-| `SHORT BITS` | `uint32_t` | |
-| `BITS` | `uint64_t` | |
-| `LONG BITS` | `unsigned __int128` | |
-| `SHORT REAL` | `float` | binary32 |
-| `REAL` | `double` | binary64 |
-| `LONG REAL` | `__float128` | binary128; software format on the host |
+| `SHORT SHORT SHORT INT` (`INT8`) | `int8_t` | |
+| `SHORT SHORT INT` (`INT16`) | `int16_t` | |
+| `SHORT INT` (`INT32`) | `int32_t` | |
+| `INT` (`INT64`) | `int64_t` | |
+| `LONG INT` (`INT128`) | `__int128` | two's complement, platform alignment |
+| `SHORT SHORT SHORT BITS` (`BITS8`) | `uint8_t` | |
+| `SHORT SHORT BITS` (`BITS16`) | `uint16_t` | |
+| `SHORT BITS` (`BITS32`) | `uint32_t` | |
+| `BITS` (`BITS64`) | `uint64_t` | |
+| `LONG BITS` (`BITS128`) | `unsigned __int128` | |
+| `SHORT REAL` (`REAL32`) | `float` | binary32 |
+| `REAL` (`REAL64`) | `double` | binary64 |
+| `LONG REAL` (`REAL80`) | `long double` | the x87 extended format, the platform's `long double` (D29) |
 | `FOREIGN` (§4.3) | `void *` | opaque handle |
 | `STRUCT (f1, …, fn)` of mappable fields | `struct` with the platform's layout and padding | passed and returned by value as the ABI prescribes |
 | `REF M`, `M` mappable scalar or structure | `M *` | borrowed for the call (§4.1) |
@@ -82,7 +86,9 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 | `REF [] M`, `M` mappable scalar, as a parameter | the same triple | the foreign code may write the elements |
 | `PROC (P…) R` with mappable `P…`, `R`, as a parameter | `R (*)(P…)` | a callback trampoline (§4.4) |
 
-The `LONG LONG` family (arbitrary precision, D4) and every other mode are **not mappable**. In particular these never map and are rejected with `E-FFI-2`: `REF FLEX …` (its descriptor may be replaced), unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`, `PURE PROC` and `PROC` *values* (as opposed to callback parameters), multi-dimensional rows, rows as results, routines with non-mappable signatures, `REF REF …`.
+An integral argument narrower than a register is extended to it as its C type says (sign or zero), which a C callee may rely on; of a result only the bits of its C type are read.
+
+The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4) have no C type, the `LONG LONG` modes are the `LONG` ones (D29), and every other mode is **not mappable**. In particular these never map and are rejected with `E-FFI-2`: `REF FLEX …` (its descriptor may be replaced), unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`, `PURE PROC` and `PROC` *values* (as opposed to callback parameters), multi-dimensional rows, rows as results, routines with non-mappable signatures, `REF REF …`.
 
 ### 3.2 Direction
 
@@ -92,7 +98,7 @@ Scalars and structures are copied in both directions. A row or name parameter is
 
 Programs that must compile for more than one mapping (today: the ga68 bootstrap of §9 and PA/68 itself) use **platform modes** declared in one place, as in the bootstrap sources: `MODE TINT = INT` where the C `int64_t` is wanted, with a per-host definition of `TINT`. The manifest lists the platform modes.
 
-**Fixed-width names (decision D29).** The foreign interface's prelude declares the modes of the numeric ladder (manifest §2) under the names foreign declarations use, as mode declarations and therefore the same modes: `INT8` = `SHORT SHORT SHORT INT`, `INT16` = `SHORT SHORT INT`, `INT32` = `SHORT INT`, `INT64` = `INT`, `INT128` = `LONG INT`; `BITS8` … `BITS128` likewise; `REAL32` = `SHORT REAL`, `REAL64` = `REAL`, `REAL80` = `LONG REAL`, `REAL8` = `SHORT SHORT REAL`, `REAL4` = `SHORT SHORT SHORT REAL`. A C `int` is `INT32`, a `long` and a `size_t` are `INT64` on x86-64 Linux; the names say so where `SHORT SHORT INT` would not. The standard prelude declares them (`rt/prelude/gen_standard.py`), since it is the one prelude every unit sees.
+**Fixed-width names (decision D29).** The foreign interface's prelude declares the modes of the numeric ladder (manifest §2) under the names foreign declarations use, as mode declarations and therefore the same modes: `INT8` = `SHORT SHORT SHORT INT`, `INT16` = `SHORT SHORT INT`, `INT32` = `SHORT INT`, `INT64` = `INT`, `INT128` = `LONG INT`; `BITS8` … `BITS128` likewise; `REAL32` = `SHORT REAL`, `REAL64` = `REAL`, `REAL80` = `LONG REAL`, `REAL8` = `SHORT SHORT REAL`, `REAL4` = `SHORT SHORT SHORT REAL`. A C `int` is `INT32`, a `long` and a `size_t` are `INT64`, a byte is `BITS8` on x86-64 Linux; the names say so where `SHORT SHORT INT` would not. The standard prelude declares them (`rt/prelude/gen_standard.py`), since it is the one prelude every unit sees.
 
 ---
 
@@ -211,9 +217,9 @@ Foundation §5.12.3 requires that an eligible elementary function yields identic
 # a system call through the C library; the buffer is passed as a name onto its first
   element, because write expects a plain pointer, not the (pointer, length, stride) triple a
   row parameter would produce #
-PROC (INT, REF SHORT SHORT BITS, INT) INT c write = NEST BLOCKING C "write";
-[] SHORT SHORT BITS bytes = utf8 of ("hello" + REPR 10);
-REF [] SHORT SHORT BITS buffer = HEAP [1 : UPB bytes] SHORT SHORT BITS := bytes;
+PROC (INT32, REF BITS8, INT) INT c write = NEST BLOCKING C "write";
+[] BITS8 bytes = utf8 of ("hello" + REPR 10);
+REF [] BITS8 buffer = HEAP [1 : UPB bytes] BITS8 := bytes;
 INT written = c write (1, buffer[1], UPB bytes);     # the foreign code reads past the first element: the programmer's responsibility #
 
 # wrapping qsort with a callback; the comparison routine is a trampoline for the call #
@@ -243,6 +249,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-6` | `PURE` and `BLOCKING` on the same hole |
 | `E-FFI-7` | unknown language indicant or unknown intrinsic name |
 | `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
+| `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
 
 ---
 
@@ -258,21 +265,43 @@ Stage-0 sources therefore (plan §4.1, `doc/bootstrap.md`):
 
 ---
 
-## 12. Implementation status (stage 1, 2026-11-06)
+## 12. Implementation status (2026-11-12)
 
-The formal hole `NEST PA68 "name"` is implemented as the body of the standard prelude's
-routines and of the runtime core's system access: the front end identifies and types holes by
-their position (§2.1), and each engine expands them. The reference engine interprets about 340
-named operations; the C backend (`doc/cabi.md`) expands a hole inline, calls a function of the
-ABI text, or calls the runtime core (`pa68rt_<name>`); a hole with no expansion is a failure of
-class `implementation` when elaborated. The **system layer** is the Rust library `rt/sys` with
-the C ABI functions `pa68_sys_*` (memory, descriptors, files, process arguments and
-environment, clock); the ALGOL 68 side reaches it through the GNU POSIX names of `ga68compat`
-(`fopen`, `fgets`, `fputs`, `argv`, …) so that the ga68-built stage 0 and the C-built stage 1
-share one `SYSIO` module. Not implemented yet: `NEST C` holes in the C backend (stage-0 sources
-use none outside ga68's prelude), hole marks (`PURE`, `BLOCKING`), the `FOREIGN` mode,
-callbacks, the intrinsic catalogue of §6 under the names given there (the current intrinsic
-names are the GNU POSIX names plus `out column` and `file fd`), the `link` pragmat, and the
-diagnostics `E-FFI-1` to `E-FFI-8`. The catalogue of §6 is the plan for the fibers and workers
-of the parallel runtime (plan WP R0); its names will replace the compatibility names when the
-runtime core stops being compiled by ga68.
+**Intrinsics.** The formal hole `NEST PA68 "name"` is the body of the standard prelude's routines and of the runtime
+core's system access: the front end identifies and types holes by their position (§2.1), and each engine expands
+them (about 300 named operations; `src/ir/ir.a68` has the catalogue). A hole with no expansion is a failure of class
+`implementation` when elaborated. The **system layer** is the Rust library `rt/sys` with the C ABI functions
+`pa68_sys_*` (memory, descriptors, files, process arguments and environment, clock); the ALGOL 68 side reaches it
+through the GNU POSIX names of `ga68compat` (`fopen`, `fgets`, `fputs`, `argv`, …) so that the ga68-built stage 0 and
+the stage 1 built by PA/68 share one `SYSIO` module. The catalogue of §6 under the names given there is the plan
+for the time when the runtime core is no longer compiled by ga68.
+
+**C routines (slice F1).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
+the C function (§2.2), on every engine:
+
+* parameters and result: `BOOL`, `CHAR`, the integers and words of 8 to 64 bits, `REAL`, `SHORT REAL`; a `VOID`
+  result; any number of parameters in the compiled engines, six integral and eight real ones in registers and
+  sixteen words beyond them in the reference engine (more is a failure of class `implementation` there);
+* the hole is a routine of its own with the primal scope, so its value may go anywhere a routine may; a call of an
+  identifier declared as a hole (`PROC (INT) INT c labs = NEST C "labs"`) is the C call itself, in place;
+* the compiled engines call the function by the platform's convention (System V for x86-64), the C backend under a
+  declaration of its own with an assembler label, so no header and no builtin of the C compiler take part (§8);
+  the symbol is resolved when the program is linked, or when the interactive engine loads the object of an input;
+* the reference engine finds the function by its name among the symbols of its process when the hole is called
+  (`dlsym`), and a generic caller hands the arguments over (`rt/c/pa68ffi.c`); a function that is not found is a
+  failure of class `implementation` at the call;
+* a real result is taken as it comes: an infinity or a NaN is not a failure of the call (the next operation on it
+  is checked as any other);
+* the effects of §5.1 hold through the mode: the routine is an unqualified `PROC`, so a call inside a deterministic
+  body or a pure routine text is refused (`E-CAP-1`, `E-EFF-4`), and a hole required as `PURE PROC` is `E-FFI-4`;
+* diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-7` (the language indicant), `E-FFI-9`.
+
+The compiler is its own first client: the reference engine reaches its generic caller through `NEST C` holes
+(`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,
+over the platform modes `TINT` and `TREAL`).
+
+**Not implemented yet** (the order of work is in the ROADMAP): the 128-bit integers and `LONG REAL`; names, rows,
+structures and routines as parameters (§3.1, §4); the `FOREIGN` mode; C objects as values and names (§2.1); the
+marks `PURE` and `BLOCKING` (§5.2, §5.3); callbacks (§4.4); the `link` pragmat (§7: only functions of libraries
+the engines are linked with can be reached, the C library and its mathematical library); variadic C functions
+have no mapping at all (a hole's mode fixes the number of parameters).

@@ -509,7 +509,7 @@ DEF
       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN use (a); IF b > 0 THEN use (b) FI
       ELIF op = io_assign OR op = io_identity OR op = io_check_scope THEN use (a); use (b)
       ELIF op = io_call THEN use (a); use_list (b, c)
-      ELIF op = io_hole OR op = io_spawn OR op = io_async OR op = io_dpar_for OR op = io_capture THEN use_list (b, c)
+      ELIF op = io_hole OR op = io_foreign OR op = io_spawn OR op = io_async OR op = io_dpar_for OR op = io_capture THEN use_list (b, c)
       ELIF op = io_display OR op = io_dpar OR op = io_loc OR op = io_heap OR op = io_splice THEN use_list (a, b)
       ELIF op = io_straighten THEN use (a)
       ELIF op = io_slice THEN
@@ -1585,6 +1585,19 @@ DEF
           ELSE STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, (s, ")"))
           FI
         END;
+      COMMENT a call of a C function (spec/foreign_interface.md 2.2): declared where it is called, with the C types of the
+        operands' modes, under a name of its own that the assembler label binds to the function's symbol.  So the
+        declaration cannot clash with a header's declaration of the symbol, and the C compiler knows no builtin by
+        that name: the call is the library's function, never a folded constant (8) COMMENT
+      PROC op_foreign = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+          REF [] INT args = hole_args (in); STRING params := "", actuals := "";
+          FOR j TO UPB args DO params +:= (j > 1 | ", " | "") + ctype (mode OF instrs[args[j]]); actuals +:= (j > 1 | ", " | "") + reg (args[j]) OD;
+          line (("  extern ", (is_void (m) | "void" | ctype (m)), " pa_f_", w (i), "(", (UPB args = 0 | "void" | params), ") __asm__(", q (symbols[a]), ");"));
+          IF kd (m) = mk_bool THEN def (i, ("(pa_f_", w (i), "(", actuals, ") != 0)"))   # a C truth value is any nonzero byte: TRUE is 1 here (3.1) #
+          ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"))
+          FI
+        END;
       PROC op_ret = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           IF ret_type (r) = "void" THEN line (("  ", release, "return;"))
@@ -1846,7 +1859,7 @@ DEF
           op_par (i)   # io_par #,
           op_assert (i)   # io_assert #,
           op_fail (i)   # io_fail #,
-          op_unexpected (i),
+          op_foreign (i)   # io_foreign #,
           op_enter (i)   # io_enter #,
           op_leave (i)   # io_leave #,
           op_loop_test (i)   # io_loop_test #,

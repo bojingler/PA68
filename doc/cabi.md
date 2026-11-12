@@ -146,6 +146,29 @@ elaborated. The runtime core exports the top-level routines of its module under 
 names (identifier text without spaces), with C signatures derived from their modes, so a
 runtime routine must be declared with the hole's parameter and result modes.
 
+## C functions
+
+A hole `NEST C "symbol"` of a routine's mode (`spec/foreign_interface.md` §2.2) is a routine of the program like any
+other, a child of its unit with the primal scope, whose body is one `foreign` instruction on its parameters; a call
+of an identifier declared as such a hole is that instruction in place. The values of the mappable modes have their C
+representation already (`int8_t` to `int64_t`, `uint8_t` to `uint64_t`, `float`, `double`, `pa_bool`, `pa_char`), so
+the instruction is a plain call:
+
+```c
+extern double pa_f_27341(double, int32_t) __asm__("ldexp");
+double v27341 = pa_f_27341(v27339, v27340);
+```
+
+The declaration stands where the call is, under a name of its own; the assembler label binds it to the function's
+symbol. So it cannot clash with a declaration of the symbol in a header, and the C compiler knows no builtin by the
+declared name: the call is the library's function, never a constant folded at compile time
+(`spec/foreign_interface.md` §8). A `BOOL` result is `!= 0` of the C value. The native backend writes the same call
+with its own calling sequence (`doc/native.md`); the reference interpreter has neither declaration nor sequence and
+goes through the generic caller `rt/c/pa68ffi.c`: the function found by `dlsym`, the arguments handed over one by
+one (six integer registers, eight real ones, sixteen words on the stack), the call made through one function type
+that takes them all. The interpreter reaches the caller through holes of its own
+(`src/sysio/foreigncalls.a68`).
+
 ## Checks
 
 The unit defines its check set (observability O-4.1) before the ABI text: `PA_CHECK_BOUNDS`
