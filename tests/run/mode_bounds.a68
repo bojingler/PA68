@@ -1,0 +1,45 @@
+COMMENT The bounds of a mode declaration are elaborated wherever its mode indication is applied as an actual
+  declarer, in an environ established around that of the declaration (RR 4.6.2.a, 4.6.2.c). A bound that declares,
+  loops or holds a routine text is a routine of its own over that environ (X42): applied in a routine other than
+  the declaring one it used to store into slots of the wrong frame. COMMENT
+BEGIN
+  INT n := 3;
+  MODE Decl = [1 : (INT k = n + 1; k * 2)] INT;
+  MODE Loop = [1 : (INT s := 0; FOR i TO n DO s +:= i OD; s)] INT;
+  MODE Text = [1 : (PROC twice = (INT x) INT: 2 * x; twice (n))] INT;
+  MODE Clean = [1 : (PURE PROC thrice = (INT x) INT: 3 * x; thrice (n))] INT;
+  MODE Inner = [1 : n] INT;
+  MODE Table = [1 : (INT k = n; k + 1)] Inner;
+  MODE Plain = [1 : (n > 4 | n | 1)] INT;
+  MODE Pair = STRUCT ([1 : (INT k = n; 2 * k)] INT left, Decl right);
+  PROC sizes = [] INT:
+    BEGIN Decl a; Loop b; Text c; Clean d; Table e; Plain f; Pair g;
+          (UPB a, UPB b, UPB c, UPB d, UPB e, UPB e[1], UPB f, UPB left OF g, UPB right OF g)
+    END;
+  PROC nested = INT:
+    BEGIN PROC inner = INT: BEGIN Decl a; Text c; UPB a + UPB c END;
+          inner
+    END;
+  PROC show = ([] INT v) VOID:
+    BEGIN FOR i TO UPB v DO print ((whole (v[i], 0), " ")) OD;
+          print (newline)
+    END;
+  Decl outer_a; Loop outer_b; Text outer_c;
+  show ((UPB outer_a, UPB outer_b, UPB outer_c));
+  show (sizes);
+  n := 5;
+  show (sizes);
+  show ((nested, UPB HEAP Decl, UPB LOC Loop));
+  { a mode declared in a routine and applied in a routine inside it: the bound's own variable is new at every
+    application, and the bound reads the parameter of the call that declared the mode }
+  PROC local = (INT m) INT:
+    BEGIN MODE Here = [1 : (INT k := m; k *:= 2; k)] INT;
+          PROC deep = INT: BEGIN Here h; UPB h END;
+          Here g;
+          UPB g + deep
+    END;
+  show ((local (4), local (7)));
+  { applied at every depth of a recursion }
+  PROC down = (INT depth) INT: (depth = 0 | 0 | Decl d; UPB d + down (depth - 1));
+  show ((down (3), down (0)))
+END

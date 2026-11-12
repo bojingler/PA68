@@ -410,12 +410,9 @@ DEF
       coerced as a name outside (in a pure routine text it is E-PURE-1 like any variable).  A bound that holds a
       routine text or a clause that makes a body of its own is refused: the mode can be declared inside COMMENT
     [1 : nn] BOOL mode_busy; FOR q TO nn DO mode_busy[q] := FALSE OD;   # mode declarations whose bounds are being walked #
-    PROC plain_unit = (INT u) BOOL:   # no routine text, no clause that makes a body of its own #
-      BEGIN INT k = kind OF nodes[u];
-            BOOL ok := NOT (k = nk_routine_text OR k = nk_async OR k = nk_collateral OR k = nk_loop OR k = nk_format);
-            INT ch := first OF nodes[u]; WHILE (ch /= 0 | ok | FALSE) DO ok := plain_unit (ch); ch := next OF nodes[ch] OD;
-            ok
-      END;
+    COMMENT a bound that is a routine of its own over the environ of the mode declaration (it declares, loops or holds a
+      routine text: `routine_bounds`, X42) is not text a body can elaborate over its captures: refused COMMENT
+    [] BOOL bound_routine = routine_bounds (nodes);
     PROC foreign_bounds = (INT dn) VOID:   # dn: a declarer outside the body; its bounds, and those of the modes it names #
       IF dn /= 0 THEN
         INT k = kind OF nodes[dn];
@@ -426,9 +423,9 @@ DEF
               INT u := first OF nodes[ch];
               WHILE u /= 0 DO
                 IF kind OF nodes[u] = nk_omitted THEN SKIP
-                ELIF plain_unit (u) THEN walk (u)
+                ELIF NOT bound_routine[u] THEN walk (u)
                 ELSE error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (body_top)
-                            + " is elaborated inside it and holds a routine text or a clause with a body of its own: declare the mode inside")
+                            + " is elaborated inside it, and it declares, loops or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration")
                 FI;
                 u := next OF nodes[u]
               OD

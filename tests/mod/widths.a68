@@ -1,0 +1,8 @@
+COMMENT a module with a mode whose bound is a clause that declares: for tests/mod/boundmode.a68 COMMENT
+MODULE WIDTHS =
+DEF
+  PUB INT width := 3;
+  PUB MODE Wide = [1 : (INT k = width; k + 1)] INT;
+  PUB PROC inside = INT: BEGIN Wide w; UPB w END;
+  SKIP
+FED

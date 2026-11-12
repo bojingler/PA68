@@ -1,0 +1,10 @@
+INT n := 3
+MODE Row = [1 : (INT k = n + 1; k * 2)] INT
+PROC size = INT: BEGIN Row r; UPB r END
+size
+n := 5
+size
+Row outer
+UPB outer
+PROC deep = INT: BEGIN PROC inner = INT: BEGIN Row r; UPB r END; inner + size END
+deep

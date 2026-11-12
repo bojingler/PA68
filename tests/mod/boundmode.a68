@@ -1,0 +1,9 @@
+COMMENT A mode of a module whose bound declares is applied in the program: the bound is a routine of the module
+  over the module's environ (X42; RR 4.6.2.a, 4.6.2.c), called from the program and from a routine of the program COMMENT
+ACCESS WIDTHS
+BEGIN
+  PROC here = INT: BEGIN Wide w; UPB w END;
+  Wide outer;
+  width := 6;
+  print ((whole (UPB outer, 0), " ", whole (here, 0), " ", whole (inside, 0), " ", whole (UPB HEAP Wide, 0), newline))
+END

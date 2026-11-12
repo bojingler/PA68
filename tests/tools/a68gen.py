@@ -483,8 +483,17 @@ class Gen:
 
     def det_statement(self):
         """a deterministic body and the values it yields, on one line"""
-        k = self.r.randint(0, 9); v = self.fresh("d")
-        if k == 0:
+        k = self.r.randint(0, 10); v = self.fresh("d")
+        if k == 10:    # modes whose bounds declare, loop and hold a routine text, applied in a routine inside another (X42); not for Genie, which faults on them
+            b, kk, ss, q, x, c, t = (self.fresh(n) for n in "bksqxct")
+            size, inner, twice, first = self.fresh("size"), self.fresh("inner"), self.fresh("twice"), self.fresh("first")
+            self.emit(("BEGIN INT %s := 1 + ABS (%s) MOD 4; "
+                       "MODE CLAUSEVEC = [1 : (INT %s = %s + 1; INT %s := 0; FOR %s TO %s DO %s +:= %s OD; %s)] INT, TEXTVEC = [1 : (PROC %s = (INT %s) INT: 2 * %s; %s (%s))] INT; "
+                       "PROC %s = INT: BEGIN PROC %s = INT: BEGIN CLAUSEVEC %s; TEXTVEC %s; UPB %s + UPB %s END; %s + UPB LOC CLAUSEVEC END; "
+                       "INT %s = %s; %s +:= 1; %s; %s END;")
+                      % (b, self.body_int(1, None, False), kk, b, ss, q, kk, ss, q, ss, twice, x, x, twice, b,
+                         size, inner, c, t, c, t, inner, first, size, b, self.show(INT, first), self.show(INT, size)))
+        elif k == 0:
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
             self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; FOR %s TO %d DO %s OD END;" % (v, i, n, self.body_int(0, i), j, n, self.show(INT, "%s[%s]" % (v, j))))
         elif k == 1:

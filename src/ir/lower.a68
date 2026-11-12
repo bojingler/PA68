@@ -15,6 +15,7 @@ DEF
     [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     [] BOOL env_local_flag = env_local OF sc; [] INT checks = checks OF sc;
+    [] BOOL bound_routine = routine_bounds (nodes);   # a bound of a mode declaration that is a routine of its own (X42) #
     [] INT scope_kind_of = scope_kind OF sc, scope_env_of = scope_env OF sc, env_of_node = env_of_node OF sc, env_parent = env_parent OF sc;
     [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e;
@@ -496,6 +497,52 @@ DEF
     PROC check_yield = (INT n, INT v) VOID:
       IF (checks[n] OVER chk_yield) MOD 2 = 1 AND v /= 0 THEN yield_check (n, v) FI;
 
+    COMMENT ---- (X42) a bound of a mode declaration that needs a frame or routines of its own (`routine_bounds` in the
+      parser's module) is a parameterless routine over the environ of the mode declaration, called wherever the mode
+      is applied as an actual declarer: the Report elaborates the declarer in an environ established around that
+      of the mode declaration (RR 4.6.2.a, 4.6.2.c). Its text is lowered once, in that routine; the plain bounds are
+      lowered in place by every applier. A deterministic body and a pure routine text elaborate the bounds of a mode
+      declared outside them over what they have captured (X27; Foundation 5.3.2b), which a routine over the
+      declaring environ is not: the effects pass refuses such a mode there (E-EFF-4). COMMENT
+    [1 : nn] INT thunk_of, mode_home; FOR q TO nn DO thunk_of[q] := mode_home[q] := 0 OD;   # per bound unit: its routine; per mode declaration: the routine whose frame holds its environ #
+    INT proc_int_mode := 0;   # PROC INT, interned at the first such bound #
+    INT bounds_md := 0;       # the mode declaration whose declarer `collect` is in, 0: the applier's own declarer #
+    PROC bound_thunk = (INT u, INT md) INT:
+      BEGIN IF thunk_of[u] = 0 THEN
+              IF proc_int_mode = 0 THEN [1 : 0] INT none; proc_int_mode := intern_proc (t, none, int_mode, FALSE) FI;
+              INT home = (mode_home[md] /= 0 | mode_home[md] | unit_routine);
+              INT r = new_routine (rk_routine, 0, u, proc_int_mode, home);
+              depth_of_routine[r] := depth_of_routine[home] + 1; queue (r); thunk_of[u] := r
+            FI;
+            thunk_of[u]
+      END;
+    COMMENT the routines of the bounds of mode declaration md are made where the declaration is lowered, not where the
+      mode is first applied: in a session an input is one emission among several, and a routine belongs to the
+      emission of the input its text stands in (the application may be a later input's) COMMENT
+    PROC bound_thunks = (INT dn, INT md) VOID:   # dn: a declarer inside mode declaration md #
+      IF dn /= 0 THEN
+        INT k = kind OF nodes[dn];
+        IF k = nk_d_row THEN
+          INT ch := first OF nodes[dn];
+          WHILE ch /= 0 DO
+            IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO IF bound_routine[u] THEN VOID (bound_thunk (u, md)) FI; u := next OF nodes[u] OD
+            ELSE bound_thunks (ch, md)
+            FI;
+            ch := next OF nodes[ch]
+          OD
+        ELIF k = nk_d_struct THEN
+          INT f := first OF nodes[dn];
+          WHILE f /= 0 DO bound_thunks ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), md); f := next OF nodes[f] OD
+        FI
+      FI;
+    PROC bound_value = (INT u) INT:   # the value of bound unit u for the actual declarer being elaborated #
+      IF (bounds_md = 0 | TRUE | NOT bound_routine[u]) THEN unit (u)
+      ELIF foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (inside a body, of a mode declared outside it: refused by the effects pass) #
+      ELSE INT r = bound_thunk (u, bounds_md);
+           INT made = emit (io_closure, proc_int_mode, r, 0, 4 * depth_to (parent OF routines[r]) + 2, u);
+           emit (io_deproc, int_mode, made, 0, 0, u)
+      FI;
+
     # ---- bounds of an actual declarer, elaborated once per declarer node ---- #
     [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;   # mode declarations whose bounds are being collected #
     PROC bounds_of = (INT declarer, REF INT first, REF INT count) VOID:
@@ -525,8 +572,9 @@ DEF
                      INT b := body_of_node[md]; WHILE (b /= 0 | b /= here | FALSE) DO b := body_of_node[b] OD;
                      IF b = 0 THEN foreign_body := here FI
                    FI;
+                   INT saved_md = bounds_md; bounds_md := md;
                    bounds_busy[md] := TRUE; collect (first OF nodes[md], m, depth + 1); bounds_busy[md] := FALSE;
-                   foreign_body := saved
+                   foreign_body := saved; bounds_md := saved_md
                  ELSE collect (0, m, depth + 1)
                  FI
                ELIF k = mk_row THEN
@@ -536,7 +584,7 @@ DEF
                    WHILE ch /= 0 DO
                      IF kind OF nodes[ch] = nk_d_bound THEN
                        INT lo = first OF nodes[ch]; INT hi = next OF nodes[lo];
-                       INT lv = (kind OF nodes[lo] = nk_omitted | 0 | unit (lo)); INT hv = (kind OF nodes[hi] = nk_omitted | 0 | unit (hi));
+                       INT lv = (kind OF nodes[lo] = nk_omitted | 0 | bound_value (lo)); INT hv = (kind OF nodes[hi] = nk_omitted | 0 | bound_value (hi));
                        IF nd < dims THEN add_val (lv); add_val (hv) FI; nd +:= 1
                      ELSE elem := ch
                      FI;
@@ -926,7 +974,8 @@ DEF
                     VOID (emit (io_assign, nm, name, v, 0, d))
                   FI
                 FI
-              ELIF k = nk_mode_decl OR k = nk_prio_decl THEN SKIP
+              ELIF k = nk_mode_decl THEN bound_thunks (first OF nodes[d], d)   # (X42) the routines of its bounds are made with the declaration, whoever applies the mode first #
+              ELIF k = nk_prio_decl THEN SKIP
               FI;
               d := next OF dn
             OD
@@ -1148,6 +1197,8 @@ DEF
           slot_range_first[n] := before + 1; slot_range_count[n] := nslots - before
         ELIF k = nk_routine_text OR k = nk_async OR k = nk_fmt_unit THEN SKIP
         ELIF k = nk_collateral AND (aux OF nd = coll_dpar OR aux OF nd = coll_par) THEN SKIP
+        ELIF k = nk_d_bound THEN   # (X42) a bound that is a routine of its own has its slots there #
+          INT u := first OF nd; WHILE u /= 0 DO IF NOT bound_routine[u] THEN prepare_slots (u) FI; u := next OF nodes[u] OD
         ELIF k = nk_loop AND aux OF nd = loop_dpar THEN
           INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to];
           prepare_slots (from); prepare_slots (by); prepare_slots (to); prepare_slots (wh)
@@ -1156,6 +1207,7 @@ DEF
             INT d = decl_of_node[n]; IF d > 0 THEN VOID (declare_slot (d)) FI
           ELIF k = nk_label THEN
             INT d = decl_of_node[n]; IF d > 0 THEN routine_of_decl[d] := cur FI
+          ELIF k = nk_mode_decl THEN mode_home[n] := cur   # (X42) the routines of its bounds are children of this one #
           FI;
           INT ch := first OF nd; WHILE ch /= 0 DO prepare_slots (ch); ch := next OF nodes[ch] OD
         FI
@@ -1166,7 +1218,11 @@ DEF
             INT saved_cur = cur, saved_slots = nslots, saved_env = env_depth, saved_body = cur_body, saved_env_slot = cur_env_slot;
             cur := r; nslots := env_depth := cur_env_slot := 0;
             INT first = ni + 1; INT np := 0;
-            IF k = rk_routine AND (kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier) THEN
+            IF k = rk_routine AND thunk_of[n] = r THEN
+              # a bound of a mode declaration (X42): parameterless, its value the yield #
+              nparams OF routines[r] := 0; prepare_slots (n);
+              INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
+            ELIF k = rk_routine AND (kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier) THEN
               # a routine made from a jump: it performs the jump out of its own frame #
               nparams OF routines[r] := 0; jump_to (n, binding[n]); VOID (emit (io_ret, 0, 0, 0, 0, n))
             ELIF k = rk_routine THEN

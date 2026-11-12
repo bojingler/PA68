@@ -152,18 +152,18 @@ DEF
       applies from outside it holds as a value of its own, taken at its initiation (Foundation 5.3.1), so it needs no
       environ outside itself, and a routine text inside it that applies such an identifier needs the body's environ,
       where the value lies. What the values themselves reach is the future's scope (2.13.8; `held` below). COMMENT
-    PROC depend = (INT d) VOID:
-      IF d > 0 THEN
-        INT de := decl_env (d);   # (0: primal, nothing to depend on) #
-        INT outermost := rtn + 1;   # the outermost text or body that the declaration lies outside of #
-        FOR i FROM rtn BY -1 TO 1 WHILE de /= 0 AND NOT is_ancestor (rt_stack[i], de) DO outermost := i OD;
-        FOR i FROM outermost TO rtn DO
-          INT rt = rt_stack[i];
-          IF kind OF nodes[rt] = nk_async THEN de := rt
-          ELSE INT nk := 0, ne := 0; newest (skind[rt], senv[rt], sc_exact, de, nk, ne); skind[rt] := nk; senv[rt] := ne
-          FI
-        OD
-      FI;
+    PROC depend_env = (INT env) VOID:   # environ env (0: primal, nothing to depend on) is necessary for the texts being walked that it lies outside of #
+      BEGIN INT de := env;
+            INT outermost := rtn + 1;   # the outermost text or body that the environ lies outside of #
+            FOR i FROM rtn BY -1 TO 1 WHILE de /= 0 AND NOT is_ancestor (rt_stack[i], de) DO outermost := i OD;
+            FOR i FROM outermost TO rtn DO
+              INT rt = rt_stack[i];
+              IF kind OF nodes[rt] = nk_async THEN de := rt
+              ELSE INT nk := 0, ne := 0; newest (skind[rt], senv[rt], sc_exact, de, nk, ne); skind[rt] := nk; senv[rt] := ne
+              FI
+            OD
+      END;
+    PROC depend = (INT d) VOID: IF d > 0 THEN depend_env (decl_env (d)) FI;
     COMMENT (Foundation 2.13.8) the scope of a future is that of the values its body captures: a value of mode m and
       scope (vk, ve), declared by d outside every body between the declaration and its application, is held by each of
       them (an inner body takes it from the one around it) COMMENT
@@ -205,6 +205,12 @@ DEF
       declarer stands (RR 7.2.2.c counts mode indications among what an environ is necessary for): the routine
       texts being walked depend on what those bounds apply, wherever the mode is declared COMMENT
     [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;
+    COMMENT (X42) a bound of a mode declaration that needs a frame or routines of its own is a routine over the environ
+      of the mode declaration, called where the mode is applied (`routine_bounds` in the parser's module; RR 4.6.2.a,
+      4.6.2.c): a text that applies the mode needs the environ of the mode declaration, through which that routine
+      is reached. A plain bound is elaborated in place, and the text needs what the bound applies. COMMENT
+    [] BOOL bound_routine = routine_bounds (nodes);
+    INT bounds_md := 0;   # the mode declaration whose bounds are being walked for a text that applies the mode #
     PROC depend_tree = (INT n) VOID:   # everything a unit applies #
       IF n /= 0 THEN
         INT k = kind OF nodes[n];
@@ -219,7 +225,9 @@ DEF
         IF k = nk_d_row THEN
           INT ch := first OF nodes[dn];
           WHILE ch /= 0 DO
-            IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO depend_tree (u); u := next OF nodes[u] OD
+            IF kind OF nodes[ch] = nk_d_bound THEN
+              INT u := first OF nodes[ch];
+              WHILE u /= 0 DO IF bound_routine[u] THEN depend_env (env_of_node[bounds_md]) ELSE depend_tree (u) FI; u := next OF nodes[u] OD
             ELSE depend_bounds (ch)
             FI;
             ch := next OF nodes[ch]
@@ -233,7 +241,9 @@ DEF
     PROC named_bounds = (INT dn) VOID:   # dn: a mode indication; the bounds of the mode it stands for #
       BEGIN INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
             IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT bounds_busy[md] | FALSE) THEN
-              bounds_busy[md] := TRUE; depend_bounds (first OF nodes[md]); bounds_busy[md] := FALSE
+              INT saved = bounds_md; bounds_md := md;
+              bounds_busy[md] := TRUE; depend_bounds (first OF nodes[md]); bounds_busy[md] := FALSE;
+              bounds_md := saved
             FI
       END;
     PROC actual_bounds = (INT dn) VOID:   # dn: an actual declarer (of a variable or a generator) #
