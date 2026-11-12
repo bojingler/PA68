@@ -1,4 +1,4 @@
-COMMENT TEXTS - searching, counting and comparing texts (Foundation 9.4; doc/libraries.md).  A text is a row of
+COMMENT TEXTS - searching, counting, comparing, cutting and making texts (Foundation 9.4; doc/libraries.md).  A text is a row of
   characters, each a code point: a STRING, a row of fixed bounds, a trim of either.  The routines are what the C
   library's memchr, memrchr, strstr, strpbrk, strspn and memcmp offer, as PA/68 text of our own on the kernels of
   KERNELS: a short text is searched by a plain loop where it stands, a long one by as many workers as there are, and
@@ -130,6 +130,175 @@ DEF
           ELIF at > nb THEN 1
           ELSE (ABS a[at + LWB a - 1] < ABS b[at + LWB b - 1] | -1 | 1)
           FI
+    END;
+
+  COMMENT ---- texts made of texts (the C library's strtok and strsep, strcat, and what it leaves to the caller: lines,
+    words, replacing, translating).  The places at which a text is cut are found by the kernels, by as many workers as
+    there are when the text is long; the parts are then copied by tasks, a part each.  A text made character by
+    character (replace_char, translate) is a DPAR FOR over its characters with the rule in place.  A result has its
+    bounds from one on, and it is the same however the work was cut. COMMENT
+
+  { every index of s at which c stands, ascending }
+  PUB PURE PROC places_of_char = ([] CHAR s, CHAR c) [] INT:
+    places_where (LWB s, UPB s, leaf,
+                  (INT lo, hi) [] INT:
+                    BEGIN INT n := 0; FOR i FROM lo TO hi DO (s[i] = c | n +:= 1) OD;
+                          [1 : n] INT at; INT k := 0;
+                          FOR i FROM lo TO hi DO (s[i] = c | at[k +:= 1] := i) OD;
+                          at
+                    END);
+  { every index of s from which on t stands in it, ascending; occurrences that overlap are listed each (an empty t: none) }
+  PUB PURE PROC places_of_text = ([] CHAR s, [] CHAR t) [] INT:
+    BEGIN INT m = UPB t - LWB t + 1; INT top = UPB s - m + 1;
+          IF m <= 0 OR top < LWB s THEN [1 : 0] INT none; none
+          ELSE CHAR head = t[LWB t];
+               places_where (LWB s, top, leaf,
+                             (INT lo, hi) [] INT:
+                               BEGIN INT n := 0; FOR i FROM lo TO hi DO IF s[i] = head THEN (stands_at (s, t, i) | n +:= 1) FI OD;
+                                     [1 : n] INT at; INT k := 0;
+                                     FOR i FROM lo TO hi DO IF s[i] = head THEN (stands_at (s, t, i) | at[k +:= 1] := i) FI OD;
+                                     at
+                               END)
+          FI
+    END;
+  { of ascending places of a text of m characters, those that are left when the text is taken from left to right and an
+    occurrence that begins inside the one before it is passed over }
+  PURE PROC apart = ([] INT places, INT m) [] INT:
+    BEGIN INT n := 0, free := (UPB places < LWB places | 0 | places[LWB places]);
+          FOR k FROM LWB places TO UPB places DO (places[k] >= free | n +:= 1; free := places[k] + m) OD;
+          [1 : n] INT kept; INT j := 0; free := (UPB places < LWB places | 0 | places[LWB places]);
+          FOR k FROM LWB places TO UPB places DO (places[k] >= free | kept[j +:= 1] := places[k]; free := places[k] + m) OD;
+          kept
+    END;
+  { the first count texts that the separators leave of s: each place is the index of a separator of width characters;
+    part k lies between separator k - 1 and separator k, the first from the beginning of s, one after the last
+    separator to the end of s.  A task a part (a DPAR FOR: it takes many short parts together) }
+  PURE PROC parts_at = ([] CHAR s, [] INT places, INT width, count) [] STRING:
+    BEGIN INT n = UPB places - LWB places + 1, base = LWB places - 1;
+          DPAR FOR k TO count DO
+            INT from = (k = 1 | LWB s | places[base + k - 1] + width), to = (k > n | UPB s | places[base + k] - 1);
+            STRING part = s[from : to];
+            part
+          OD
+    END;
+  { the texts of s between the characters sep (strtok, strsep): one more than sep stands in s, empty ones where two
+    stand side by side or at an end; a text without sep is one part }
+  PUB PURE PROC split = ([] CHAR s, CHAR sep) [] STRING:
+    BEGIN [] INT places = places_of_char (s, sep); parts_at (s, places, 1, UPB places + 1) END;
+  { the texts of s between the occurrences of the text sep, taken from left to right; an empty sep cuts nowhere }
+  PUB PURE PROC split_text = ([] CHAR s, [] CHAR sep) [] STRING:
+    BEGIN INT m = UPB sep - LWB sep + 1; [] INT places = apart (places_of_text (s, sep), m);
+          parts_at (s, places, m, UPB places + 1)
+    END;
+  { the lines of s: the texts that end with a newline character (code 10), without it, and what stands after the
+    last one, if anything does; an empty text has no line }
+  PUB PURE PROC lines = ([] CHAR s) [] STRING:
+    BEGIN [] INT places = places_of_char (s, REPR 10);
+          BOOL open = (UPB s < LWB s | FALSE | s[UPB s] /= REPR 10);   { text after the last newline }
+          parts_at (s, places, 1, UPB places + (open | 1 | 0))
+    END;
+  COMMENT the words of s: its longest stretches without white space, in order.  White space is what the C library's
+    isspace has in its plain setting: blank, tab, newline, vertical tab, form feed, carriage return (the classes of
+    all code points come with the character tables).  A word begins where a character that is not white space has
+    white space, or nothing, before it, and it ends where one has white space, or nothing, after it: as many ends
+    as beginnings, in step.  The test is written out where it is used: a routine called for every character costs
+    more than the search. COMMENT
+  PUB PURE PROC words = ([] CHAR s) [] STRING:
+    BEGIN INT low = LWB s, high = UPB s;
+          [] INT begins = places_where (low, high, leaf,
+                                        (INT lo, hi) [] INT:
+                                          BEGIN INT first = (lo = low | 32 | ABS s[lo - 1]); INT n := 0;
+                                                BOOL gap := first = 32 OR (first >= 9 AND first <= 13);
+                                                FOR i FROM lo TO hi DO
+                                                  INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                  (gap AND NOT space | n +:= 1); gap := space
+                                                OD;
+                                                [1 : n] INT at; INT k := 0; gap := first = 32 OR (first >= 9 AND first <= 13);
+                                                FOR i FROM lo TO hi DO
+                                                  INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                  (gap AND NOT space | at[k +:= 1] := i); gap := space
+                                                OD;
+                                                at
+                                          END);
+          [] INT ends = places_where (low, high, leaf,
+                                      (INT lo, hi) [] INT:
+                                        BEGIN INT last = (hi = high | 32 | ABS s[hi + 1]); INT n := 0;
+                                              BOOL gap := last = 32 OR (last >= 9 AND last <= 13);
+                                              FOR i FROM hi BY -1 TO lo DO
+                                                INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                (gap AND NOT space | n +:= 1); gap := space
+                                              OD;
+                                              [1 : n] INT at; INT k := n + 1; gap := last = 32 OR (last >= 9 AND last <= 13);
+                                              FOR i FROM hi BY -1 TO lo DO
+                                                INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                (gap AND NOT space | at[k -:= 1] := i); gap := space
+                                              OD;
+                                              at
+                                        END);
+          DPAR FOR k TO UPB begins DO STRING word = s[begins[k] : ends[k]]; word OD
+    END;
+  { below so many characters a piece is copied by a loop: the assignation of a row costs what the loop costs for
+    about that many (75 ns, measured), whatever its length }
+  INT short = 24;
+  COMMENT the parts one behind the other with sep between each two (strcat for many).  The result is made in one pass
+    by the worker that calls: its places are a running sum of the lengths, and each part is copied to its place (a
+    long part by the runtime's long copy).  Making it in leaves by tasks and copying the leaves behind each other
+    was built and measured: it takes the memory twice, and getting memory from the system is what a long result
+    costs (128 MB a tenth of a second before a character is copied), so it was slower with one worker and no
+    faster with many. COMMENT
+  PUB PURE PROC join = ([] STRING parts, [] CHAR sep) STRING:
+    BEGIN INT n = UPB parts - LWB parts + 1, m = UPB sep - LWB sep + 1;
+          INT total := (n > 1 | (n - 1) * m | 0);
+          FOR k FROM LWB parts TO UPB parts DO total +:= UPB parts[k] - LWB parts[k] + 1 OD;
+          [1 : total] CHAR all; INT at := 0;
+          FOR k FROM LWB parts TO UPB parts DO
+            IF k > LWB parts THEN FOR j FROM LWB sep TO UPB sep DO all[at +:= 1] := sep[j] OD FI;
+            INT len = UPB parts[k] - LWB parts[k] + 1;
+            IF len >= short THEN all[at + 1 : at + len] := parts[k]; at +:= len
+            ELSE FOR j FROM LWB parts[k] TO UPB parts[k] DO all[at +:= 1] := parts[k][j] OD
+            FI
+          OD;
+          all
+    END;
+  { s with every character old made the character new }
+  PUB PURE PROC replace_char = ([] CHAR s, CHAR old, new) STRING:
+    DPAR FOR i FROM LWB s TO UPB s DO (s[i] = old | new | s[i]) OD;
+  { s with every occurrence of the text old made the text new, the occurrences taken from left to right (one that
+    begins inside the one before it is not one); an empty old changes nothing }
+  PUB PURE PROC replace_text = ([] CHAR s, [] CHAR old, new) STRING:
+    BEGIN INT m = UPB old - LWB old + 1, w = UPB new - LWB new + 1; [] INT places = apart (places_of_text (s, old), m);
+          INT count = UPB places;
+          IF count = 0 THEN s[@ 1]
+          ELSE { the occurrences are found by the kernel; the result is made in one pass, as join makes its own }
+               [1 : UPB s - LWB s + 1 + count * (w - m)] CHAR made; INT at := 0, next := LWB s;
+               FOR k TO count DO
+                 INT before = places[k] - next;
+                 IF before >= short THEN made[at + 1 : at + before] := s[next : places[k] - 1]; at +:= before
+                 ELSE FOR j FROM next TO places[k] - 1 DO made[at +:= 1] := s[j] OD
+                 FI;
+                 FOR j FROM LWB new TO UPB new DO made[at +:= 1] := new[j] OD;
+                 next := places[k] + m
+               OD;
+               IF next <= UPB s THEN made[at + 1 : at + UPB s - next + 1] := s[next : UPB s] FI;
+               made
+          FI
+    END;
+  { s with every character that stands in from made the character at the same place of to (the C library has this for
+    two fixed tables, toupper and tolower; the tr of the shell for any).  A character of from that to has no place
+    for stays as it is; where a character stands in from more than once its first place counts }
+  PUB PURE PROC translate = ([] CHAR s, [] CHAR from, to) STRING:
+    BEGIN INT pairs = (UPB from - LWB from < UPB to - LWB to | UPB from - LWB from + 1 | UPB to - LWB to + 1);
+          { the characters below 256 through a table, as the sets are searched; the others in from itself }
+          [0 : 255] CHAR low; FOR a FROM 0 TO 255 DO low[a] := REPR a OD;
+          BOOL high := FALSE;
+          FOR k FROM pairs BY -1 TO 1 DO
+            INT a = ABS from[LWB from + k - 1];
+            IF a < 256 THEN low[a] := to[LWB to + k - 1] ELSE high := TRUE FI
+          OD;
+          [] CHAR table = low;
+          PURE PROC other = (CHAR c) CHAR:
+            BEGIN INT at := 0; FOR k TO pairs WHILE at = 0 DO (from[LWB from + k - 1] = c | at := k) OD; (at = 0 | c | to[LWB to + at - 1]) END;
+          DPAR FOR i FROM LWB s TO UPB s DO INT a = ABS s[i]; (a < 256 | table[a] |: high | other (s[i]) | s[i]) OD
     END;
 
   SKIP

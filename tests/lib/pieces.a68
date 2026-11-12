@@ -1,0 +1,185 @@
+COMMENT the TEXTS library, the texts made of texts (doc/libraries.md): every routine against a plain loop written
+  here, over every text of up to four characters from an alphabet of a letter, a separator, a blank and a newline,
+  over texts whose bounds do not begin at one, and over a text long enough to be cut by tasks, with separators at
+  its first place, at the places where a leaf of the search ends and the next begins, and at its end. COMMENT
+ACCESS TEXTS
+BEGIN
+  INT faults := 0, cases := 0;
+  PROC check = (STRING what, BOOL ok) VOID:
+    BEGIN cases +:= 1;
+          IF NOT ok THEN faults +:= 1; (faults <= 10 | print ((what, " differs", newline))) FI
+    END;
+  PROC same_texts = ([] STRING a, b) BOOL:
+    BEGIN BOOL same := UPB a - LWB a = UPB b - LWB b AND LWB a = 1;
+          FOR k FROM LWB a TO UPB a WHILE same DO same := a[k] = b[k - LWB a + LWB b] OD;
+          same
+    END;
+  PROC same_places = ([] INT a, b) BOOL:
+    BEGIN BOOL same := UPB a - LWB a = UPB b - LWB b AND LWB a = 1;
+          FOR k FROM LWB a TO UPB a WHILE same DO same := a[k] = b[k - LWB a + LWB b] OD;
+          same
+    END;
+
+  { ---- the plain loops.  The parts and the places are collected in rows that grow; nothing is called for every
+    character (the reference engine at its first stage keeps what a call takes) ---- }
+  INT room := 64; REF [] STRING held := HEAP [1 : room] STRING; INT nheld := 0;
+  PROC hold = (STRING part) VOID:
+    BEGIN IF nheld = room THEN REF [] STRING bigger = HEAP [1 : 2 * room] STRING; FOR k TO nheld DO bigger[k] := held[k] OD; held := bigger; room *:= 2 FI;
+          held[nheld +:= 1] := part
+    END;
+  PROC taken = [] STRING: BEGIN [1 : nheld] STRING parts; FOR k TO nheld DO parts[k] := held[k] OD; nheld := 0; parts END;
+  INT iroom := 64; REF [] INT iheld := HEAP [1 : iroom] INT; INT niheld := 0;
+  PROC ihold = (INT place) VOID:
+    BEGIN IF niheld = iroom THEN REF [] INT bigger = HEAP [1 : 2 * iroom] INT; FOR k TO niheld DO bigger[k] := iheld[k] OD; iheld := bigger; iroom *:= 2 FI;
+          iheld[niheld +:= 1] := place
+    END;
+  PROC itaken = [] INT: BEGIN [1 : niheld] INT places; FOR k TO niheld DO places[k] := iheld[k] OD; niheld := 0; places END;
+  PROC ref_places_of_char = ([] CHAR s, CHAR c) [] INT:
+    BEGIN FOR i FROM LWB s TO UPB s DO (s[i] = c | ihold (i)) OD; itaken END;
+  PROC ref_places_of_text = ([] CHAR s, [] CHAR t) [] INT:
+    BEGIN INT m = UPB t - LWB t + 1;
+          FOR i FROM LWB s TO UPB s - m + 1 DO
+            BOOL same := m > 0; FOR k FROM LWB t TO UPB t WHILE same DO same := s[i + k - LWB t] = t[k] OD;
+            (same | ihold (i))
+          OD;
+          itaken
+    END;
+  PROC ref_split = ([] CHAR s, CHAR sep) [] STRING:
+    BEGIN INT from := LWB s;
+          FOR i FROM LWB s TO UPB s DO IF s[i] = sep THEN hold (s[from : i - 1]); from := i + 1 FI OD;
+          hold (s[from : UPB s]); taken
+    END;
+  PROC ref_split_text = ([] CHAR s, [] CHAR sep) [] STRING:
+    BEGIN INT m = UPB sep - LWB sep + 1; INT i := LWB s, from := LWB s;
+          WHILE i <= UPB s DO
+            BOOL same := m > 0 AND i + m - 1 <= UPB s; FOR k FROM LWB sep TO UPB sep WHILE same DO same := s[i + k - LWB sep] = sep[k] OD;
+            IF same THEN hold (s[from : i - 1]); i +:= m; from := i ELSE i +:= 1 FI
+          OD;
+          hold (s[from : UPB s]); taken
+    END;
+  PROC ref_lines = ([] CHAR s) [] STRING:
+    BEGIN INT from := LWB s;
+          FOR i FROM LWB s TO UPB s DO IF s[i] = REPR 10 THEN hold (s[from : i - 1]); from := i + 1 FI OD;
+          (from <= UPB s | hold (s[from : UPB s])); taken
+    END;
+  PROC ref_words = ([] CHAR s) [] STRING:
+    BEGIN INT from := LWB s - 1;   { where the word at hand began; none }
+          FOR i FROM LWB s TO UPB s DO
+            IF s[i] = " " OR s[i] = REPR 9 OR s[i] = REPR 10 OR s[i] = REPR 11 OR s[i] = REPR 12 OR s[i] = REPR 13 THEN
+              IF from >= LWB s THEN hold (s[from : i - 1]); from := LWB s - 1 FI
+            ELIF from < LWB s THEN from := i
+            FI
+          OD;
+          (from >= LWB s | hold (s[from : UPB s])); taken
+    END;
+  PROC ref_join = ([] STRING parts, [] CHAR sep) STRING:
+    BEGIN INT total := 0;
+          FOR k FROM LWB parts TO UPB parts DO total +:= UPB parts[k] - LWB parts[k] + 1 + (k > LWB parts | UPB sep - LWB sep + 1 | 0) OD;
+          [1 : total] CHAR all; INT at := 0;
+          FOR k FROM LWB parts TO UPB parts DO
+            IF k > LWB parts THEN FOR j FROM LWB sep TO UPB sep DO all[at +:= 1] := sep[j] OD FI;
+            FOR j FROM LWB parts[k] TO UPB parts[k] DO all[at +:= 1] := parts[k][j] OD
+          OD;
+          all
+    END;
+  PROC ref_replace_char = ([] CHAR s, CHAR old, new) STRING:
+    BEGIN [1 : UPB s - LWB s + 1] CHAR all; FOR i FROM LWB s TO UPB s DO all[i - LWB s + 1] := (s[i] = old | new | s[i]) OD; all END;
+  PROC ref_replace_text = ([] CHAR s, [] CHAR old, new) STRING:
+    BEGIN INT m = UPB old - LWB old + 1, w = UPB new - LWB new + 1;
+          [1 : (UPB s - LWB s + 1) * (w > 1 | w | 1)] CHAR all; INT at := 0; INT i := LWB s;   { (room for the longest outcome) }
+          WHILE i <= UPB s DO
+            BOOL same := m > 0 AND i + m - 1 <= UPB s; FOR k FROM LWB old TO UPB old WHILE same DO same := s[i + k - LWB old] = old[k] OD;
+            IF same THEN FOR j FROM LWB new TO UPB new DO all[at +:= 1] := new[j] OD; i +:= m ELSE all[at +:= 1] := s[i]; i +:= 1 FI
+          OD;
+          all[1 : at]
+    END;
+  PROC ref_translate = ([] CHAR s, [] CHAR from, to) STRING:
+    BEGIN [1 : UPB s - LWB s + 1] CHAR all;
+          FOR i FROM LWB s TO UPB s DO
+            CHAR c := s[i]; BOOL done := FALSE;
+            FOR k TO UPB from - LWB from + 1 WHILE NOT done DO
+              IF from[LWB from + k - 1] = s[i] THEN done := TRUE; (k <= UPB to - LWB to + 1 | c := to[LWB to + k - 1]) FI
+            OD;
+            all[i - LWB s + 1] := c
+          OD;
+          all
+    END;
+
+  { every routine on one text, with a text to look for and a text to put }
+  PROC all_on = ([] CHAR s, [] CHAR t, [] CHAR u) VOID:
+    BEGIN CHAR c = (UPB t >= LWB t | t[LWB t] | ",");
+          check ("places_of_char", same_places (places_of_char (s, c), ref_places_of_char (s, c)));
+          check ("places_of_text", same_places (places_of_text (s, t), ref_places_of_text (s, t)));
+          check ("split", same_texts (split (s, c), ref_split (s, c)));
+          check ("split_text", same_texts (split_text (s, t), ref_split_text (s, t)));
+          check ("lines", same_texts (lines (s), ref_lines (s)));
+          check ("words", same_texts (words (s), ref_words (s)));
+          check ("join of split", join (split (s, c), u) = ref_join (ref_split (s, c), u));
+          check ("join of words", join (words (s), u) = ref_join (ref_words (s), u));
+          check ("replace_char", replace_char (s, c, "#") = ref_replace_char (s, c, "#"));
+          check ("replace_text", replace_text (s, t, u) = ref_replace_text (s, t, u));
+          check ("translate", translate (s, t, u) = ref_translate (s, t, u));
+          check ("translate, turned", translate (s, u, t) = ref_translate (s, u, t));
+          check ("bounds of a result", LWB replace_char (s, c, "#") = 1 AND LWB replace_text (s, t, u) = 1 AND LWB translate (s, t, u) = 1 AND LWB join (split (s, c), u) = 1)
+    END;
+
+  { ---- every text of up to four characters over a letter, a comma, a blank and a newline ---- }
+  [] CHAR letters = ("a", ",", " ", REPR 10);
+  FOR length FROM 0 TO 4 DO
+    INT count := 1; TO length DO count *:= 4 OD;
+    FOR number FROM 0 TO count - 1 DO
+      [1 : length] CHAR s; INT rest := number;
+      FOR i TO length DO s[i] := letters[rest MOD 4 + 1]; rest := rest OVER 4 OD;
+      all_on (s, ",", ";"); all_on (s, ", ", "--"); all_on (s, "a,", ""); all_on (s, ",,", "a")
+    OD
+  OD;
+  { texts looked for that overlap themselves, an empty one, one longer than the text }
+  [] STRING short = ("", "a", "aa", "aaa", "aaaa", "aaaaa", "abab", "ababab", "abababa", "the quick  brown fox ", " leading", "trailing ", "a" + REPR 9 + "b" + REPR 13 + REPR 10 + "c");
+  FOR i TO UPB short DO
+    all_on (short[i], "aa", "b"); all_on (short[i], "aba", "x"); all_on (short[i], "", "y"); all_on (short[i], "abababababab", "z"); all_on (short[i], " ", "  ")
+  OD;
+  { other bounds, trims, rows that are no strings; characters beyond the table of the first 256 }
+  STRING base := "one,two,,three, four ,"; [1 : 11] CHAR fixed := "a b,c d,e f";
+  all_on (base[@ -3], ",", "+"); all_on (base[5 : 20], ",t", "T"); all_on (base[5 : 20][@ 100], " ", "_"); all_on (fixed, " ", ""); all_on (fixed[2 : 10], fixed[4 : 4][@ 0], "..");
+  STRING wide := "ab" + REPR 955 + "c" + REPR 8364 + "d" + REPR 955 + REPR 300; STRING greek := REPR 945 + REPR 955 + REPR 969;
+  all_on (wide, greek, "xyz"); all_on (wide, REPR 955, "L"); all_on (wide, "c" + REPR 8364, REPR 8364 + "c"); all_on (wide, REPR 300 + "a" + REPR 955, "123");
+  check ("split, written out", same_texts (split ("a,,b,", ","), ("a", "", "b", "")));
+  check ("lines, written out", same_texts (lines ("one" + REPR 10 + REPR 10 + "three"), ("one", "", "three")));
+  check ("words, written out", same_texts (words ("  to be  or not "), ("to", "be", "or", "not")));
+  check ("join, written out", join (("to", "be", ""), ", ") = "to, be, ");
+  check ("replace_text, written out", replace_text ("aaaa", "aa", "b") = "bb" AND replace_text ("aaa", "aa", "b") = "ba");
+  check ("translate, written out", translate ("hello", "lo", "01") = "he001" AND translate ("hello", "ll", "12") = "he11o" AND translate ("hello", "le", "x") = "hexxo");
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline));
+
+  COMMENT ---- a long text: 14000 letters a to e, then separators where the pieces of the work may meet (leaves of
+    4096 and of 6144 characters).  It is no longer than it must be for tasks to take it, and each routine goes over
+    it a few times only: the reference engine at its first stage keeps a kilobyte for every turn of a loop. ---- COMMENT
+  INT n = 14000;
+  [1 : n] CHAR long; FOR i TO n DO long[i] := REPR (ABS "a" + (i * 7 + i OVER 13) MOD 5) OD;
+  [] INT marks = (1, 2, 4095, 4096, 4097, 6143, 6144, 6145, 8192, 8193, 12288, 12289, 13999, 14000);
+  { one separator at a time where two leaves meet, and at the ends }
+  [] INT alone = (1, 4096, 4097, 6144, 6145, 14000);
+  FOR q TO UPB alone DO
+    INT p = alone[q]; CHAR was = long[p]; long[p] := ",";
+    check ("long, one: places", same_places (places_of_char (long, ","), (p)));
+    check ("long, one: split", same_texts (split (long, ","), ref_split (long, ",")));
+    long[p] := was
+  OD;
+  { all of them, as commas, then as blanks and newlines in turn }
+  FOR q TO UPB marks DO long[marks[q]] := "," OD;
+  all_on (long, ",,", "x");
+  check ("long, all: count", UPB split (long, ",") = UPB marks + 1);
+  FOR q TO UPB marks DO long[marks[q]] := (ODD q | " " | REPR 10) OD;
+  all_on (long, " ", REPR 10); all_on (long[1000 : 13000], long[2000 : 2010], long[5 : 4]);
+  check ("long, join back", join (split (long, " "), " ") = long AND join (lines (long), REPR 10) + (long[n] = REPR 10 | REPR 10 | "") = long AND join (split_text (long, "cd"), "cd") = long);
+  { a text of separators only, a text of blanks only }
+  [1 : n] CHAR commas; FOR i TO n DO commas[i] := "," OD;
+  check ("long, separators only", UPB split (commas, ",") = n + 1 AND UPB words (commas) = 1 AND UPB lines (commas) = 1 AND UPB split_text (commas, ",,") = n OVER 2 + 1);
+  check ("long, replace to nothing", UPB replace_text (commas, ",", "") = 0 AND replace_text (commas, ",,,", "ab") = replace_text (commas[1 : n - 2], ",,,", "ab") + ",,");
+  [1 : n] CHAR blanks; FOR i TO n DO blanks[i] := " " OD;
+  check ("long, blanks only", UPB words (blanks) = 0 AND UPB lines (blanks) = 1 AND UPB split (blanks, ",") = 1);
+  { a variable that changes between the calls }
+  STRING v := "a b"; [] STRING before = words (v); v := "c d e"; [] STRING after = words (v);
+  check ("variable", UPB before = 2 AND UPB after = 3 AND before[2] = "b" AND after[3] = "e");
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline))
+END

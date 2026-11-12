@@ -95,7 +95,7 @@ same shape; it is a performance parameter and changes no result. Floating-point 
 yield the tree's association, not the left-to-right one, and are reproduced bit for bit by every engine
 (`tests/lib/parallel.a68` compares `sum_real` with the tree evaluated by hand).
 
-## `KERNELS` (`rt/lib/kernels.a68`): searching and counting over a range of indices
+## `KERNELS` (`rt/lib/kernels.a68`): searching, counting and listing over a range of indices
 
 The routines that work on long rows are few kernels in many clothes. A kernel knows nothing of the row or its
 mode: its caller gives it a *piece routine*, which answers for one piece of the index range with a plain loop
@@ -108,6 +108,7 @@ sizes its chunks by what a leaf costs).
 | `first_where` | `(INT lo, hi, leaf, PURE PROC (INT, INT) INT first_in) INT` | the least index in `lo .. hi` that `first_in` finds, `hi + 1` for none; `first_in (l, h)` yields the least index in `l .. h` at which the caller's condition holds, any index above `h` for none |
 | `last_where` | the same with `last_in` | the greatest such index, `lo - 1` for none; `last_in (l, h)` yields the greatest in `l .. h`, any index below `l` for none |
 | `count_where` | the same with `count_in` | the sum of what `count_in (l, h)` yields for the pieces: for how many indices the condition holds |
+| `places_where` | `(INT lo, hi, leaf, PURE PROC (INT, INT) [] INT places_in) [] INT` | every index in `lo .. hi` that `places_in` finds, ascending, as a row from one on; `places_in (l, h)` yields the indices in `l .. h` at which the condition holds, ascending |
 | `leaf_of` | `(INT element_bytes) INT` | the indices a piece routine takes at once: half the first-level cache of the machine (`pa68_platform`) in elements of that size, 256 at the least |
 
 The results are indices and counts, which do not depend on how a range is cut: the leaf is a matter of time
@@ -116,9 +117,12 @@ near its start, and tasks cannot tell each other that one has found it; so `firs
 blocks, a first leaf in place and then each time a block as long as all that has been looked at, cut into
 leaves that are searched at once. With the answer at the p-th index fewer than 2 p + leaf indices are looked
 at, however long the range (`tests/lib/kernels.a68` gives the kernels piece routines that fail when they are
-asked beyond that). `last_where` is its mirror image; `count_where` cuts the whole range at once.
+asked beyond that). `last_where` is its mirror image; `count_where` and `places_where` cut the whole range at
+once. The leaves of `places_where` yield rows of different lengths (a `DPAR FOR` whose bodies yield rows), which
+are put one behind the other in the order of the leaves: the row yielded depends on the row searched and not
+on the cut.
 
-## `TEXTS` (`rt/lib/texts.a68`): searching, counting and comparing texts
+## `TEXTS` (`rt/lib/texts.a68`): searching, counting, comparing, cutting and making texts
 
 A text is a row of characters, each a code point: a `STRING`, a row of fixed bounds, a trim of either. An index
 yielded is an index of the text given, in its own bounds; `LWB s - 1` says that there is none (0 for a text
@@ -163,6 +167,66 @@ first place, where leaves of a search end and begin, at its end and nowhere. Thr
 kernels (a later hit taken for the first, a piece one index short, a piece left out of a count) fail both
 tests.
 
+### Texts made of texts
+
+What the C library has as `strtok`, `strsep` and `strcat`, and what it leaves to its caller: lines, words,
+replacing, translating. A result has its bounds from one on.
+
+| Export | C library | Yields |
+|---|---|---|
+| `places_of_char (s, c)`, `places_of_text (s, t)` | | every index at which `c` stands, or from which on `t` stands (occurrences that overlap are listed each), ascending |
+| `split (s, sep)` | `strtok`, `strsep` | the texts between the characters `sep`: one more than `sep` stands in `s`, empty ones where two stand side by side or at an end |
+| `split_text (s, sep)` | | the same for a text `sep`, its occurrences taken from left to right; an empty `sep` cuts nowhere |
+| `lines (s)` | | the texts that end with a newline (code 10), without it, and what stands after the last one, if anything does; an empty text has no line |
+| `words (s)` | | the longest stretches without white space (blank, tab, newline, vertical tab, form feed, carriage return: the plain setting of `isspace`; the classes of all code points come with the character tables) |
+| `join (parts, sep)` | `strcat` for many | the parts one behind the other, `sep` between each two |
+| `replace_char (s, old, new)` | | `s` with every character `old` made `new` |
+| `replace_text (s, old, new)` | | `s` with every occurrence of the text `old` made `new`, the occurrences taken from left to right; an empty `old` changes nothing |
+| `translate (s, from, to)` | `toupper`, `tolower` for two fixed tables; `tr` | `s` with every character that stands in `from` made the character at the same place of `to`; the first place counts, a character without a place in `to` stays |
+
+How they work, which decides what they cost. The places at which a text is cut come from `places_where`. The
+parts are copied by a `DPAR FOR` over the parts, which takes many short parts together. A text made character
+by character (`replace_char`, `translate`) is a `DPAR FOR` over its characters with the rule in place: one pass,
+each character put where it belongs (`translate` holds the characters below 256 as a table, as the sets do).
+`words` finds the beginnings and the ends of the words by two passes of the kernel; its test for white space
+is written out where it is used, because a routine called for every character costs more than the search.
+`join` and `replace_text` make their result in one pass by the worker that calls (the occurrences of
+`replace_text` are found by the kernel first): several tasks cannot put characters into one result, since a task
+writes to nothing it shares. Making the result in leaves by tasks and copying the leaves behind each other
+was built and measured: it takes the memory twice, and getting the memory from the system is what a long
+result costs (a row of 128 MB takes 0.11 s before a character is copied), so it was slower with one worker
+and no faster with many. A piece shorter than 24 characters is copied by a loop: the assignation of a row
+costs 75 ns whatever its length, which is what the loop takes for about that many.
+
+A text of 32 million characters (words of five letters, a newline in the place of every eighth blank), held
+as a value; seconds, the program that only makes the text taken off (0.33 s; the least of three runs each,
+2026-11-12, so a hundredth is the resolution):
+
+| Routine | 1 worker | 4 | 16 | 64 |
+|---|---|---|---|---|
+| `places_of_char`, 4.7 million places | 0.23 | 0.08 | 0.06 | 0.04 |
+| `split` at the newlines, 667 thousand parts | 0.19 | 0.06 | 0.03 | 0.02 |
+| `lines` | 0.19 | 0.05 | 0.03 | 0.01 |
+| `words`, 5.3 million | 0.75 | 0.33 | 0.22 | 0.22 |
+| `replace_char` | 0.09 | 0.02 | 0.01 | 0.01 |
+| `translate`, three characters | 0.10 | 0.02 | 0.01 | under 0.01 |
+| `replace_text`, 3.9 million occurrences of two characters made three | 0.58 | 0.37 | 0.32 | 0.33 |
+| `join` of the 667 thousand lines | 0.13 | 0.12 | 0.12 | 0.12 |
+| a plain loop that counts the words | 0.10 | | | |
+| a plain loop that makes the text of `replace_char` | 0.21 | | | |
+
+`words` is held by its five million parts, each a row of its own to get; `replace_text` and `join` by the one
+row of their result.
+
+`tests/lib/pieces.a68` checks every routine against a plain loop written in the test: every text of up to four
+characters over a letter, a separator, a blank and a newline, texts that overlap themselves, texts whose bounds
+do not begin at one, characters beyond the table, and a text of 14 000 characters with separators where leaves
+meet and at its ends (the reference engine at its first stage keeps a kilobyte for every turn of a loop, so
+the text is no longer than tasks need). Sixteen defects put into copies of the two modules, one at a time
+(leaves stitched in the wrong order, the last index of a leaf not looked at, a word cut where two leaves meet,
+a part that begins at its separator, occurrences that overlap all taken, a part of `join` without its
+separator, the end of a replaced text lost, and others), all fail the test.
+
 ## `RANDOM` (`rt/lib/random.a68`): a seeded, value-returning generator
 
 `Seed` is a `BITS` state, `Draw` a `STRUCT (Seed next, REAL value)`. `seed_of (INT)` makes a seed,
@@ -176,7 +240,7 @@ state is a value.
 
 `make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
 file, the modules are found by their names. `make check-workers` runs them on the compiled engines with 1, 4 and
-128 workers and reads the pool's report for `KERNELS` and `TEXTS`: the long ranges were searched by tasks. `tests/mod` holds the tests of the search itself (modules beside a
+128 workers and reads the pool's report for `KERNELS` and `TEXTS`: the long ranges were searched, cut and made by tasks. `tests/mod` holds the tests of the search itself (modules beside a
 program, in a directory of `-I` and of `PA68_LIB`, a Markdown module, a missing module, a cycle).
 `tests/run/platform.a68` checks what the platform record must say on every machine and reads it in a pure routine
 and a parallel loop; `tests/run/platform_values.a68` prints its values, on which the differentials compare the

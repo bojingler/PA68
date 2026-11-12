@@ -1,4 +1,4 @@
-COMMENT KERNELS - the kernels of the library (Foundation 9.4; doc/libraries.md): searching and counting over a range of
+COMMENT KERNELS - the kernels of the library (Foundation 9.4; doc/libraries.md): searching, counting and listing over a range of
   indices, for the routines that work on long rows of any mode.  A kernel knows nothing of the row: its caller gives
   it a routine for one piece of the range (the least index in the piece at which something holds; how many indices
   of the piece something holds for), which runs a plain loop over the row's elements, and the kernel decides by the
@@ -6,7 +6,8 @@ COMMENT KERNELS - the kernels of the library (Foundation 9.4; doc/libraries.md):
   that tasks take (DPAR FOR).  The results are indices and counts, which do not depend on how a range is cut, so
   the size of a leaf is a matter of time alone and comes from the platform record (pa68_platform, the standard
   prelude): half of the first-level cache.  Everything here is PURE and usable in deterministic bodies.
-  A range holds fewer than max int indices. COMMENT
+  A range holds fewer than max int indices.  places_where yields the places themselves, a row whose length depends
+  on the row searched and not on how the range is cut. COMMENT
 
 MODULE KERNELS =
 DEF
@@ -76,6 +77,24 @@ DEF
                  INT l = lo + (k - 1) * piece; count_in (l, (hi - l < piece | hi | l + piece - 1))
                OD;
                INT n := 0; FOR k TO pieces DO n +:= counts[k] OD; n
+          FI
+    END;
+
+  { every index in lo .. hi that places_in finds, ascending, as a row from one on; places_in (l, h) yields the indices
+    in l .. h at which the caller's condition holds, ascending.  Every index is looked at, so the whole range is cut
+    into leaves at once; what the leaves find is put one behind the other in the order of the leaves }
+  PUB PURE PROC places_where = (INT lo, hi, leaf, PURE PROC (INT, INT) [] INT places_in) [] INT:
+    BEGIN INT piece = (leaf < 1 | 1 | leaf);
+          IF hi < lo THEN [1 : 0] INT none; none
+          ELIF hi - lo < 2 * piece THEN places_in (lo, hi)[@ 1]
+          ELSE INT pieces = (hi - lo + piece) OVER piece;
+               [] [] INT found = DPAR FOR k TO pieces DO
+                 INT l = lo + (k - 1) * piece; places_in (l, (hi - l < piece | hi | l + piece - 1))
+               OD;
+               INT n := 0; FOR k TO pieces DO n +:= UPB found[k] - LWB found[k] + 1 OD;
+               [1 : n] INT all; INT at := 0;
+               FOR k TO pieces DO FOR j FROM LWB found[k] TO UPB found[k] DO all[at +:= 1] := found[k][j] OD OD;
+               all
           FI
     END;
 
