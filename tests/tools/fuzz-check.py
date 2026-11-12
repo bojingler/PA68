@@ -12,6 +12,7 @@ rejects or fails is a generator bug and is reported as "invalid".
 Usage: fuzz-check.py --seed N --count N [--profile report|ga68|pa68] [--size N] --engine NAME=CMD ... [--a68g PATH]
        [--ga68] [--out DIR] [--reduce] [--timeout S] [--jobs N] [--only K]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 from concurrent.futures import ThreadPoolExecutor
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
@@ -19,16 +20,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import a68gen
 
 def run(cmd, cwd, timeout):
-    """(status, stdout, stderr); on a timeout the whole process group dies (the wrappers run the compiled program as a grandchild)"""
-    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    """(status, stdout, stderr); on a timeout the whole process group dies (the wrappers run the compiled program as a grandchild);
+    the status is "memory" when the watcher of the check tools ended the program for the memory it had in use"""
+    p = limited.watched(subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True))
     try:
         out, err = p.communicate(timeout=timeout)
-        return p.returncode, out, err
+        result = (p.returncode, out, err)
     except subprocess.TimeoutExpired:
         try: os.killpg(p.pid, signal.SIGKILL)
         except OSError: pass
         p.communicate()
-        return "timeout", "", "timeout"
+        result = ("timeout", "", "timeout")
+    why = limited.verdict(p)
+    return ("memory", "", why) if why else result
 
 NOISE = re.compile(r"note:|retrying without|In function|^\s*\d+\s*\||^\s*[|^~]")   # the C compiler's notes on large programs
 def clean(err): return "\n".join(l for l in err.split("\n") if l.strip() and not NOISE.search(l))

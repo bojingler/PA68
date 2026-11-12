@@ -7,6 +7,7 @@ The files are independent of each other: --jobs of them run at once (the tool is
 the failures are reported in the order of the sorted file names, whatever the order of completion.
 Usage: corpus-check.py --tool BIN --prereq DIR [--flags "..."] [--allow FILE] [--own FILE...] [--jobs N]"""
 import argparse, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 from concurrent.futures import ThreadPoolExecutor
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)

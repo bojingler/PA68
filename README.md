@@ -53,6 +53,10 @@ make stage1-c check-fixpoint-c         # the same through the C backend (needs a
 make check-workers                     # the parallel runtime at 1, 4 and 128 workers; check-gc stresses the collector
 ```
 
+The checks limit themselves: every program they start has a time limit, a stack limit and a watcher on the memory it
+has in use, which ends a program above 64 GiB and, when the machine runs short, the largest one running
+(`PA68_CHECK_MEM_GIB`, `PA68_CHECK_RESERVE_GIB`; `doc/validation.md`, "How the checks themselves behave").
+
 A first program, compiled natively or typed into the interactive engine:
 
 ```

@@ -4,6 +4,7 @@ the module src/sema/primitives.a68 are what the generator produces from the prel
 and operator is accepted inside ASYNC by the effects pass, and every ineligible one is rejected.
 Usage: purity-check.py --tool PA68EFFECTS --flags "..." """
 import argparse, os, re, subprocess, sys, tempfile, filecmp, shutil
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
     ap = argparse.ArgumentParser()

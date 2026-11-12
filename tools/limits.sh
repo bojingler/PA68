@@ -8,8 +8,8 @@
 #   PA68_DATA_KB    a data limit (heap and private mappings), only when set. It cannot be a default: the system
 #                   counts address space, not memory in use, and a program of the parallel runtime reserves 1.25 GiB
 #                   of it for every worker (256 MiB of stack, 1 GiB of data stack, touched as needed): 160 GiB at
-#                   128 workers. An allocation without an end is ended by a check's time limit, or by a limit on
-#                   the memory in use set around the whole run (a control group; doc/validation.md)
+#                   128 workers. An allocation without an end is ended by the watcher of the check tools, which
+#                   adds up the memory a program has in use (tests/tools/limited.py; doc/validation.md)
 # A limit the system does not let this shell set stays as it is. doc/validation.md, "How the checks themselves behave".
 ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null
 [ -n "$PA68_DATA_KB" ] && ulimit -d "$PA68_DATA_KB" 2>/dev/null

@@ -11,6 +11,7 @@ and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
 The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68."""
 import argparse, datetime, os, re, shutil, subprocess, sys, time
+# no memory watch: this tool starts whole checks, and the tools of a check watch the programs they start (limited.py)
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
                                     r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*")]

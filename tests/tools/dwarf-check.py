@@ -4,6 +4,7 @@ names the source with its lines, every routine has a call frame entry, and gdb s
 backtrace that names the routine and the position.
 Usage: dwarf-check.py --nc PA68NC [--flags "..."] --file F.a68 --line N [--symbol TEXT]"""
 import argparse, os, re, subprocess, sys, tempfile
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
     ap = argparse.ArgumentParser()

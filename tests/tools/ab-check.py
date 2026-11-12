@@ -5,6 +5,7 @@ text size of each binary and the median wall time of its runs on the given argum
 Usage: ab-check.py --nc BIN --flags "..." --program FILE [--args "..."] [--repeat N] CONFIG...
        CONFIG is name=options, e.g. base= prefetch=--tune=prefetch budget90=--tune=inline-budget=90"""
 import argparse, os, resource, statistics, subprocess, sys, tempfile, time
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
     ap = argparse.ArgumentParser()

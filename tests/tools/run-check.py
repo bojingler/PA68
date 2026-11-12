@@ -9,6 +9,7 @@ Every run has a directory of its own as TMPDIR, removed afterwards: the files a 
 (the executable of a run that timed out, a test's scratch file) meet no other run's and do not pile up.
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
@@ -52,13 +53,15 @@ def main():
             stdin_path = os.path.splitext(path)[0] + ".in"   # a FILE.in beside a program is its standard input
             stdin = open(stdin_path) if os.path.exists(stdin_path) else subprocess.DEVNULL
             tmp = tempfile.mkdtemp(prefix="pa68run.")
-            proc = subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
-                                    env=dict(os.environ, TMPDIR=tmp))
+            proc = limited.watched(subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+                                                    env=dict(os.environ, TMPDIR=tmp)))
             try:
                 out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode
             except subprocess.TimeoutExpired:
                 os.killpg(proc.pid, signal.SIGKILL); proc.communicate()
                 rc, out, err = "timeout", "", ""
+            why = limited.verdict(proc)
+            if why: rc, out, err = "memory", "", why   # (ended by the watcher for the memory it had in use)
             shutil.rmtree(tmp, ignore_errors=True)
             return rc, out, err
         t0 = time.time(); rc, out, err = run_once(); took[path] = time.time() - t0

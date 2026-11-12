@@ -11,6 +11,7 @@ that is only stored (the source of an assignation) does not.  The declarations o
 new activation's and elaborated in their order.  Prints a line per place and "FILE: count" last; the status is 1 when
 the count is not 0.  make check-self runs it over the compiler's modules, the drivers and the libraries."""
 import re, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
     s0, f = sys.argv[1], sys.argv[2]

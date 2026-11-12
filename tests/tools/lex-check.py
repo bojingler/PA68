@@ -11,6 +11,7 @@
 Usage: lex-check.py --lexer BIN [--prereq DIR] [--update] TESTDIR
 """
 import argparse, glob, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def run_lexer(lexer, args, path, timeout=60):
     p = subprocess.run([lexer] + args + [path], capture_output=True, text=True, timeout=timeout)

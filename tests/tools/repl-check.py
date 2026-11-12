@@ -3,6 +3,7 @@
 merged output (standard output and diagnostics, in order) with FILE.out.
 Usage: repl-check.py --tool BIN [--flags "..."] [--update] TESTDIR"""
 import argparse, difflib, glob, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
     ap = argparse.ArgumentParser()

@@ -3,6 +3,7 @@
 compare stdout with FILE<ext> and stderr with FILE.diag (absent means no diagnostics).
 Usage: golden-check.py --tool BIN --ext .modes [--update] TESTDIR"""
 import argparse, difflib, glob, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
     ap = argparse.ArgumentParser()

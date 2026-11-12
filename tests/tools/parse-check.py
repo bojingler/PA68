@@ -7,6 +7,7 @@ unless its basename is listed in tests/syntax/corpus-allow.txt (deliberate synta
 Usage: parse-check.py --parser BIN [--prereq DIR] [--update] TESTDIR
 """
 import argparse, glob, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def run(binary, args, path):
     p = subprocess.run([binary] + args + [path], capture_output=True, text=True, timeout=120)

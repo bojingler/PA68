@@ -8,6 +8,7 @@ and its stdout + exit status are compared across oracles and against a `.out` fi
 Usage: run-oracles.py [--oracles ga68,a68g,pa68] [--prereq DIR] [--timeout S] FILE.a68 ...
 """
 import argparse, os, shutil, subprocess, sys, tempfile
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def find_a68g(prereq):
     for cand in (shutil.which("a68g"), os.path.join(prereq, "a68g", "bin", "a68g")):

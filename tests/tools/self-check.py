@@ -8,6 +8,7 @@ diagnostics; no module, driver or library applies an identifier before its decla
 the own test programs (minutes; the jobs run in parallel).
 Usage: self-check.py --build STAGE0_DIR [--run] [--jobs N]"""
 import argparse, glob, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 from concurrent.futures import ThreadPoolExecutor
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)

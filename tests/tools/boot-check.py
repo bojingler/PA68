@@ -10,6 +10,7 @@
 Usage: boot-check.py --neutralizer BIN --identity FILE... -- TESTDIR
 """
 import argparse, glob, os, subprocess, sys, tempfile
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def neutralize(binary, src, dst):
     p = subprocess.run([binary, src, "-o", dst], capture_output=True, text=True)

@@ -9,6 +9,7 @@ text under stage 0, about 30 GiB for the compiler); the lines come in the order 
 completion. A compile that runs longer than --timeout seconds is a failure.
 Usage: fixpoint-check.py --stage0 DIR --stage1 DIR --out DIR [--modules M...] [--drivers D...] [--jobs N] [--timeout S]"""
 import argparse, glob, os, subprocess, sys
+import limited   # (the watcher on the memory in use of the programs this tool starts)
 from concurrent.futures import ThreadPoolExecutor
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)

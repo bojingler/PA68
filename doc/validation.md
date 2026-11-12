@@ -43,12 +43,34 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   process of its own choosing. The wrappers `pa68cc`, `pa68nc` and `pa68jrun` ask for the same stack when they are
   used by hand. Under a stack limit the C library gives a thread that names no stack size the whole limit as its
   stack: the pools of the check tools give their threads 4 MiB, the runtime's workers have always named their size.
-- An allocation without an end is ended by the time limit, not by a limit of its own: the system's data limit counts
-  address space, and a program of the parallel runtime reserves 1.25 GiB of it for every worker (160 GiB at 128
-  workers), so it cannot be a default (`PA68_DATA_KB` sets one for a run that wants it). Where a whole run should
-  not be able to take the machine, limit the memory in use around it, with a control group (`systemd-run --user
-  --scope -p MemoryMax=... make check`). `make check-limits` runs a recursion without an end under a small stack and
-  an allocation without an end under a small data limit, with one worker, on every engine: each must end by itself.
+- An allocation without an end is ended by a watcher in the check tools, which goes by the memory in use
+  (`tests/tools/limited.py`). The system's own data limit cannot be a default: it counts address space, and a program
+  of the parallel runtime reserves 1.25 GiB of it for every worker (160 GiB at 128 workers; `PA68_DATA_KB` sets one
+  for a run that wants it). A tool that imports `limited` has a thread that looks five times a second at every
+  program the tool has started (a child of the tool with everything below it, and what such a program left behind
+  in its session), adds up the resident memory of its processes and ends the program, with everything below it,
+  - when it holds more than the limit for one program: `PA68_CHECK_MEM_GIB`, 64 unless set (the largest program of
+    the checks is the stage-0 compiler on the compiler, about 30 GiB; a session of the interactive engine reaches
+    23), 0 for no limit;
+  - when it is the largest program running and the memory left has fallen below the reserve: `PA68_CHECK_RESERVE_GIB`,
+    a sixteenth of the memory unless set, 0 for none. The next largest follows until the reserve is whole again; a
+    program below 256 MiB is never ended for the reserve. "The memory" is the machine's (`MemAvailable`), or that
+    of the tightest control group around the tool when one has a limit (a container, `systemd-run -p MemoryMax=`).
+    Below twice the reserve the watcher looks twenty times a second.
+  A program that was ended is named on the standard error with its size and the rule. `run-check.py`,
+  `diff-check.py`, `fuzz-check.py` and the tools that use `run_limited` report it as the outcome `memory`; a tool
+  that started it some other way sees it killed, and that tool ends with a failure whatever it concluded. A tool
+  that starts whole checks (`matrix.py`) has no watcher: to it a check with all its programs would be one program.
+  `PA68_CHECK_MEM_VERBOSE=1` lists the largest programs a tool saw. What the watcher does not see: the files a
+  program writes into a temporary directory that is memory (they lower what is left, so the reserve rule acts,
+  on whatever program is largest), and the compilers a recipe starts itself (the stage-1 builds).
+- `make check-limits` runs a recursion without an end under a small stack and an allocation without an end under a
+  small data limit, with one worker, on every engine: each must end by itself. It tries the watcher on programs that
+  hold memory (one over its limit with the memory held below a shell; one under it; three with the reserve 250 MiB
+  short, of which the largest must go and the others stay; a tool whose program was ended must fail; a program
+  whose first process ends and leaves the holder behind) and then on the allocation without an end, with four
+  workers and no data limit, on every engine: each is ended at 2 GiB in use within seconds. It also checks that
+  every tool that starts programs imports the watcher.
 - A program in an allow list is run and its verdict ignored; a line that begins with `!` names one that is not run at
   all, because it does not end here in any useful time (two of GCC's: 10^8 allocating iterations, a count to
   `max int`). The summary line counts them.
