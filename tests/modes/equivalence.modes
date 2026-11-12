@@ -15,7 +15,7 @@
 7:55 MODE FUTI = FUT INT  class 184  shareable
 8:8 MODE SH = STRUCT (INT a, [] CHAR s, FUT INT f, PURE PROC (REF INT) VOID p)  class 189  shareable
 8:79 MODE NS = STRUCT (INT a, REF INT r)  class 191
-8:111 MODE NS2 = [] PROC INT  class 17
+8:111 MODE NS2 = [] PROC INT  class 193
 9:8 MODE AL = STRUCT (INT v, REF #170 next)  class 170
 9:20 MODE SEM = STRUCT (REF INT F)  class 15
 9:32 MODE LB = LONG BITS  class 88  shareable

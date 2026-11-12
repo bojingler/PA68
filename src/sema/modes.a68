@@ -179,11 +179,14 @@ DEF
     (shareable OF t)[error_mode] := FALSE; (shareable OF t)[format_mode] := FALSE; (shareable OF t)[file_mode] := FALSE;
     (shareable OF t)[channel_mode] := FALSE; (shareable OF t)[ref_int] := FALSE; (shareable OF t)[sema_mode] := FALSE;
     COMMENT FORMAT (RR 10.3.5.a) is a structure whose field selectors no program can write (RR 10.3.4.1.2): the canonical
-      text, the routines of its dynamic replicators and width specifications, the routines of its format patterns COMMENT
+      text, the routines of its dynamic replicators and width specifications, the routines of its format patterns.
+      The two rows are flexible, as the text is (the Report's own FORMAT is a structure of one flexible row, RR
+      10.3.5.a): a format of any length can be assigned to a FORMAT variable.  With fixed rows the variable had
+      rows of no element, and `kept := $n (n) d$` failed for their bounds COMMENT
     INT proc_int = new_mode (t, mk_proc, 0, nk OF t + 1, 1, 0); add_kid (t, int_mode, 0);                   # 16 #
-    INT row_proc_int = new_mode (t, mk_row, 0, nk OF t + 1, 1, 0); add_kid (t, proc_int, 0);                # 17 #
+    INT row_proc_int = new_mode (t, mk_row, 0, nk OF t + 1, 1, 1); add_kid (t, proc_int, 0);                # 17 #
     INT proc_format = new_mode (t, mk_proc, 0, nk OF t + 1, 1, 0); add_kid (t, format_mode, 0);            # 18 #
-    INT row_proc_format = new_mode (t, mk_row, 0, nk OF t + 1, 1, 0); add_kid (t, proc_format, 0);         # 19 #
+    INT row_proc_format = new_mode (t, mk_row, 0, nk OF t + 1, 1, 1); add_kid (t, proc_format, 0);         # 19 #
     first OF (modes OF t)[format_mode] := nk OF t + 1;
     add_kid (t, string_mode, -1); add_kid (t, row_proc_int, -2); add_kid (t, row_proc_format, -3);
     INT row_char = new_mode (t, mk_row, 0, nk OF t + 1, 1, 0); add_kid (t, char_mode, 0);                   # 20 #

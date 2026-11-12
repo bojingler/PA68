@@ -1,0 +1,17 @@
+COMMENT a format is assigned to a FORMAT variable, whatever the number of its replicators: the structure of a format
+  has flexible rows (RR 10.3.5.a: FORMAT is a structure of one flexible row).  With fixed rows the variable had rows
+  of no element and the assignation failed for their bounds. COMMENT
+BEGIN
+  INT n := 3;
+  FORMAT kept;
+  kept := $n (n) d, l$;
+  printf ((kept, 123));
+  kept := $d, l$;
+  printf ((kept, 4));
+  kept := $n (n - 1) d, x, n (n) d, x, g (0), l$;
+  printf ((kept, 12, 345, 6));
+  FORMAT fixed = $n (n) d, l$;
+  printf ((fixed, 456));
+  [1 : 2] FORMAT pair; pair[1] := kept; pair[2] := fixed;
+  printf ((pair[2], 789))
+END
