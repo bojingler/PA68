@@ -175,6 +175,14 @@ interpreter reaches the caller through holes of its own (`src/sysio/foreigncalls
 platform's word and binary64 only: a long double crosses as a double when a double holds it, else as its sign,
 the two halves of its significand and its exponent, exactly in both directions.
 
+An argument that goes to the stack lies there as the platform's convention has it: a 128-bit integer, a long
+double and a structure that holds one are aligned at sixteen bytes, so after an odd number of stack words a word is
+left out before them. The native backend follows this on both sides of every call, its own routines included (the
+call sequence and the prologue that takes the parameters), since the runtime core is C and C functions are called
+directly; until the review of the foreign interface it packed stack arguments word by word, which two routines of
+the language never noticed and a C function did. The truth values a function may have written (through a name of
+a `BOOL`, into a row of them behind a name) are made one or zero after the call by both compiled engines.
+
 A name and a row lend storage to the function for the call (`spec/foreign_interface.md` §4.1). A name is its pointer
 word: `(M *)v.p` in C, the first word of the name natively. A row is three arguments: `(M *)(d.data + d.off)`, the
 number of elements `d.up[0] - d.lw[0] + 1` (none when that is negative) and the stride in elements `d.st[0] /

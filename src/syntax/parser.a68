@@ -221,6 +221,7 @@ DEF
     PROC find_symbol = (STRING s) INT:   # the index of a spelling in the symbol table, 0 when the program never uses it #
       BEGIN INT f := 0; FOR q FROM LWB symbols TO UPB symbols WHILE f = 0 DO IF symbols[q] = s THEN f := q FI OD; f END;
     INT sym_word = find_symbol ("WORD"), sym_tilde = find_symbol ("~"), sym_assert = find_symbol ("ASSERT");   # compared as indices, never as text (ST1) #
+    INT sym_blocking = find_symbol ("BLOCKING");   # a hole mark directly after NEST, an ordinary bold word elsewhere (spec/foreign_interface.md 2.1) #
     PROC is_word = (INT p) BOOL:   # ga68's WORD size prefix, unless the program declares WORD #
       (gnu AND kind_at (p) = tk_bold_tag | sym_at (p) = sym_word AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
     PROC is_sizety = (INT p) BOOL: kind_at (p) = tk_long OR kind_at (p) = tk_short OR is_word (p);
@@ -767,7 +768,13 @@ DEF
             ELIF k = tk_tag THEN advance; result := new_node (nk_identifier, t, sym_at (pos - 1), 0)
             ELIF k = tk_fmt_open THEN result := parse_format
             ELIF k = tk_nest THEN
-              advance; result := new_node (nk_hole, t, 0, 0); INT hl := 0;
+              # NEST [mark ...] language "text": the marks PURE (the reserved word) and BLOCKING (a bold word that is a mark only before
+                the language indicant) are kept in aux, 1 for PURE, 2 for BLOCKING; the coercion pass says what they may stand with #
+              advance; result := new_node (nk_hole, t, 0, 0); INT hl := 0; BOOL pure_mark := FALSE, blocking_mark := FALSE;
+              WHILE (kind = tk_pure | TRUE |: kind = tk_bold_tag AND sym_blocking /= 0 | sym = sym_blocking AND peek (1) = tk_bold_tag | FALSE) DO
+                IF kind = tk_pure THEN pure_mark := TRUE ELSE blocking_mark := TRUE FI; advance
+              OD;
+              aux OF nodes[result] := (pure_mark | 1 | 0) + (blocking_mark | 2 | 0);
               IF kind = tk_bold_tag THEN sym OF nodes[result] := sym; advance ELSE error (pos, "E-SYN-25", "language indication expected after NEST") FI;
               IF kind = tk_string_denotation OR kind = tk_char_denotation THEN add_child (result, hl, new_node (nk_string_den, tok, sym, 0)); advance
               ELSE error (pos, "E-SYN-26", "symbol name expected in hole")

@@ -64,7 +64,7 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 | PA/68 mode | C type (LP64 platform ABI) | Notes |
 |---|---|---|
 | `VOID` (result only) | `void` | |
-| `BOOL` | `bool` | `TRUE`/`FALSE` ↔ nonzero/zero on input (of a result only the byte of the `bool` counts), 1/0 on output |
+| `BOOL` | `bool` | `TRUE`/`FALSE` ↔ nonzero/zero on input (of a result only the byte of the `bool` counts; likewise a byte the function wrote where a truth value was lent, §3.2), 1/0 on output |
 | `CHAR` | `uint32_t` | Unicode scalar value (D5); not a byte |
 | `SHORT SHORT SHORT INT` (`INT8`) | `int8_t` | |
 | `SHORT SHORT INT` (`INT16`) | `int16_t` | |
@@ -203,7 +203,7 @@ No intrinsic is in the Report's standard environment; they are reached through t
 
 A packet declares the foreign libraries it needs with the pragmat `PR link "name" PR` (one library name per pragmat, as the host linker resolves it). The requirement is recorded in the packet's interface description (companion document M §5.2) and propagated to every program accessing the module, so that the toolchain links the library without user intervention. Holes resolve symbols at link time; an unresolved symbol is a link error, not a PA/68 failure.
 
-The name is the one the linker's `-l` takes (`m` for `libm`): letters, digits and the characters `_ . + -`. A pragmat that begins with the word `link` and names no library in this form is rejected (`E-FFI-10`). Where the libraries lie is said on the command line: the directories of `-L`, in their order, before the system's own. A library that is not found is a link error like an unresolved symbol: the program is not built, and no engine runs anything of it.
+The name is the one the linker's `-l` takes (`m` for `libm`): letters, digits and the characters `_ . + -`, the last three not at its beginning (an option of the linker is no library). The word is `link`, in small letters or in capitals. A pragmat that begins with the word and names no library in this form is rejected (`E-FFI-10`). Where the libraries lie is said on the command line: the directories of `-L`, in their order, before the system's own. A library that is not found is a link error like an unresolved symbol: the program is not built, and no engine runs anything of it.
 
 ---
 
@@ -253,6 +253,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
 | `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
 | `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
+| `E-FFI-11` | a hole mark that this implementation does not provide yet (§12; the code goes when the marks are there) |
 
 ---
 
@@ -312,11 +313,28 @@ the C function (§2.2), on every engine:
   (through a routine value, or held in an identity);
 * an undefined value behind a name or in a row is lent as zeros (the function may be about to write it) and is
   defined after the call; an undefined value passed as a value is a failure, as everywhere;
-* a real result is taken as it comes: an infinity or a NaN is not a failure of the call (the next operation on it
-  is checked as any other);
+* a row given by value is the value: the function sees a copy of the elements, as a routine of the language
+  would, and what a name of the same storage has written during the call does not show in it. The stride the
+  function is given is the one the engine's storage has: the row's own in the compiled engines when the row is
+  behind a name (four for a column of a matrix of four columns), one for a copy and always one in the reference
+  engine. A function uses the stride; it cannot expect a value of it;
+* what a function leaves in lent storage enters the language as a value of the mode: a byte that is not zero
+  where a truth value was lent is `TRUE` (the compiled engines make the byte one after the call), and a code
+  that is no Unicode scalar value where a character was lent, or as a `CHAR` result, has no meaning: the
+  compiled engines hold the bits, the reference engine fails the call (class `implementation`);
+* a real result is taken as it comes, of every format: an infinity or a NaN is not a failure of the call (the
+  next operation on it is checked as any other), and it goes back to a C function with its bits;
 * the effects of §5.1 hold through the mode: the routine is an unqualified `PROC`, so a call inside a deterministic
   body or a pure routine text is refused (`E-CAP-1`, `E-EFF-4`), and a hole required as `PURE PROC` is `E-FFI-4`;
-* diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-7` (the language indicant), `E-FFI-9`.
+* a hole onto C that stands inside a deterministic body or a pure routine text is refused where it stands
+  (`E-EFF-4`): a routine declared inside such a text may be called there because its own text is checked with
+  it, and a hole has no text;
+* the marks are read (`NEST PURE C`, `NEST BLOCKING C`) and refused: both together `E-FFI-6`, one alone
+  `E-FFI-11` until they are implemented. An intrinsic (`NEST PA68`) outside the units of the standard
+  environment is `E-FFI-8`; an unknown intrinsic name inside them is still a failure when it is reached, not
+  `E-FFI-7`;
+* diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-6`, `E-FFI-7` (the language indicant), `E-FFI-8`, `E-FFI-9`,
+  `E-FFI-10`, `E-FFI-11`.
 
 **Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
 The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand

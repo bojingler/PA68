@@ -78,6 +78,15 @@ BEGIN
           fixed (c_reals11 (1.25, 2.25, 3.25, 4.25, 5.25, 6.25, 7.25, 8.25, 9.25, 10.25, 11.25), 0, 2), " ",
           fixed (c_mixed20 (-SHORT 7, 1.5, SHORT 2.5, 1099511627776, -3.25, -SHORT SHORT 300, SHORT 0.5, 4.75, -SHORT SHORT SHORT 5, 6.5, SHORT 16ree6b2800, -SHORT 1.5,
                             7.125, -9, SHORT 8.5, 11, 9.75, SHORT 10.5, TRUE, 12.25), 0, 3), newline));
+  # an argument of sixteen bytes on the stack after an odd number of stack words: a word is left out before it #
+  PROC (INT, INT, INT, INT, INT, INT, INT, INT128) INT c_pad128 = NEST C "ffitest_pad128";
+  PROC (INT, INT, INT, INT, INT, INT, INT, REAL80) INT c_pad80 = NEST C "ffitest_pad80";
+  PROC (REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL80, INT, INT, INT, INT, INT, INT, INT, INT128, INT, REAL80) REAL80 c_pad_mixed = NEST C "ffitest_pad_mixed";
+  PROC (INT, INT, INT, INT, INT, INT, INT, INT128) INT pad128 := c_pad128; PROC (INT, INT, INT, INT, INT, INT, INT, REAL80) INT pad80 := c_pad80;
+  LONG INT three_and_fifty = LONG 18446744073709551616 * LONG 3 + LONG 50;
+  print ((whole (c_pad128 (1, 2, 3, 4, 5, 6, 7, three_and_fifty), 0), " ", whole (c_pad80 (1, 2, 3, 4, 5, 6, 7, LONG 2.5), 0), " ",
+          whole (pad128 (1, 2, 3, 4, 5, 6, 7, three_and_fifty), 0), " ", whole (pad80 (1, 2, 3, 4, 5, 6, 7, LONG 2.5), 0), " ",
+          fixed (c_pad_mixed (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, LONG 3.0, 1, 2, 3, 4, 5, 6, 4, LONG 5, 6, LONG 7.0), 0, 1), newline));
   # the same through routine values: the routine of a hole hands on every parameter in its class #
   PROC (INT, INT, INT, INT, INT, INT128, INT) INT128 split := c_split128;
   PROC (INT32, REAL80, REAL, REAL80, REAL32, INT128) REAL80 mixed := c_mixed_long;
@@ -100,6 +109,19 @@ BEGIN
   note (held); note (held9 (1, 2, 3, 4, 5, 6, 7, 8, 9));
   PAR (BEGIN INT k := 1; all_three; k +:= 1 END, (note (c_out_of_step); note (c_out_of_step_row (three, LONG 2.0, 7))));
   print ((whole (out_of_step, 0), " bytes out of step", newline));
+
+  # reals that are no finite numbers come as they are (the short ones too) and go back with their bits #
+  PROC (INT32) REAL32 c_float_special = NEST C "ffitest_float_special";
+  PROC (REF REAL32, INT32) VOID c_float_special_at = NEST C "ffitest_float_special_at";
+  PROC (REAL32) INT32 c_float_bits = NEST C "ffitest_float_bits";
+  PROC (INT32) REAL c_double_special = NEST C "ffitest_double_special";
+  REAL32 up = c_float_special (SHORT 0), down = c_float_special (SHORT 1), none = c_float_special (SHORT 2); REAL32 through := SHORT 1.0; [1 : 3] REAL32 specials;
+  FOR k TO 3 DO c_float_special_at (specials[k], SHORTEN (k - 1)) OD;
+  c_float_special_at (through, SHORT 1);
+  print (((up > SHORT 1.0e38 | "above all" | "not above"), (down < -SHORT 1.0e38 | ", below all" | ", not below"), (none = none | ", a number " | ", no number "),
+          whole (c_float_bits (up), 0), " ", whole (c_float_bits (down), 0), " ", whole (c_float_bits (none), 0), " ", whole (c_float_bits (through), 0), " ",
+          whole (c_float_bits (specials[1]), 0), " ", whole (c_float_bits (specials[3]), 0), " ",
+          (c_double_special (SHORT 0) > 1.0e300 AND c_double_special (SHORT 1) < -1.0e300 | "doubles too" | "not the doubles"), newline));
 
   # an effect and no result #
   PROC (INT) VOID c_count = NEST C "ffitest_count";

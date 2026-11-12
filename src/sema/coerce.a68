@@ -782,16 +782,24 @@ DEF
       END;
     PROC apriori_hole = (INT n, INT s, INT m) Yield:
       IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode
-      ELSE INT ls = sym OF nodes[n]; STRING language = (ls > 0 | symbols[ls] | "");
-           IF language = "PA68" THEN m
-           ELIF language = "" THEN error_mode   # (the parser has said so) #
-           ELIF language /= "C" THEN error (n, "E-FFI-7", "a formal hole names the language C or PA68, not " + language); error_mode
+      ELSE INT ls = sym OF nodes[n]; STRING language = (ls > 0 | symbols[ls] | ""); INT marks = aux OF nodes[n];
+           IF language = "" THEN error_mode   # (the parser has said so) #
+           ELIF language /= "C" AND language /= "PA68" THEN error (n, "E-FFI-7", "a formal hole names the language C or PA68, not " + language); error_mode
+           ELIF marks = 3 THEN error (n, "E-FFI-6", "a formal hole is marked PURE or BLOCKING, not both: a function that waits is no pure routine"); error_mode
+           ELIF marks /= 0 THEN
+             error (n, "E-FFI-11", "the hole mark " + (marks = 1 | "PURE" | "BLOCKING") + " is not implemented yet"); error_mode
+           ELIF language = "PA68" THEN
+             # an intrinsic is the body of a routine of the standard environment and of nothing else #
+             IF in_environment (units, env_unit, n) THEN m
+             ELSE error (n, "E-FFI-8", "NEST PA68 names an intrinsic of the standard environment, which no other unit may reach: a C function is NEST C"); error_mode
+             FI
            ELIF STRING text = hole_text (n); BOOL address = (UPB text >= 1 | text[1] = "&" | FALSE);
                 NOT c_identifier ((address | text[2 : UPB text] | text)) THEN
              error (n, "E-FFI-9", "a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)"); error_mode
            ELIF address OR kind (m) /= mk_proc THEN
              error (n, "E-FFI-2", "a hole onto C needs the mode of a routine and the name of a function here, not " + sp (m) + (address | " and an address" | "")
-                                  + " (a C object as a value or a name is not implemented yet)"); error_mode
+                                  + " (a C object as a value or a name is not implemented yet; a C function is declared with its mode before it, PROC (INT) INT f = NEST C ""name"")");
+             error_mode
            ELIF is_pure_proc (m) THEN
              error (n, "E-FFI-4", "a hole onto C is required as " + sp (m) + ": a C function is no pure routine unless the hole says so, and the mark PURE is not implemented yet");
              error_mode
@@ -1322,7 +1330,7 @@ DEF
     FOR n TO nn DO
       IF kind OF nodes[n] = nk_pragmat THEN
         IF link_pragmat (symbols[sym OF nodes[n]]) = "?" THEN
-          error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -)")
+          error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)")
         FI
       FI
     OD;

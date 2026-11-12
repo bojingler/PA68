@@ -4,8 +4,10 @@
 cases.  A function: a compiled program does not link, and the linker names the function; the interactive engine
 cannot load the object of the input; the reference engine, which finds a function when it is called, runs up to the
 call and fails there.  A library (--library): no engine runs anything of the program, each says which library it
-lacks.  No engine may crash.
-Usage: ffi-check.py --build STAGE0 [--flags "..."] [--symbol NAME | --library NAME] FILE"""
+lacks.  A code that is no character (--character): the compiled engines hold the bits a C function gives them and
+run the program to its end; the reference engine keeps characters as characters and fails the call that brought
+the code, in an orderly way.  No engine may crash.
+Usage: ffi-check.py --build STAGE0 [--flags "..."] [--symbol NAME | --library NAME | --character] FILE"""
 import argparse, os, shutil, sys, tempfile
 from limited import run_limited
 
@@ -15,6 +17,7 @@ def main():
     ap.add_argument("--flags", default="--prelude rt/prelude/standard.a68")
     ap.add_argument("--symbol", default="pa68_no_such_function")
     ap.add_argument("--library", default="", help="the library of a link pragmat that does not exist (in the place of a function)")
+    ap.add_argument("--character", action="store_true", help="the program's C functions yield and store codes that are no characters")
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("file")
     a = ap.parse_args()
@@ -30,6 +33,12 @@ def main():
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         if not isinstance(p.returncode, int) or p.returncode < 0 or p.returncode >= 128: fail(engine, "the engine did not end by itself", p); continue
+        if a.character:
+            if engine == "pa68run":
+                if p.returncode != 70 or "F-implementation" not in p.stderr or "no character" not in p.stderr: fail(engine, "no failure of class implementation for a code that is no character", p)
+                elif not p.stdout.endswith("before\n") or "after" in p.stdout: fail(engine, f"the output up to the call is {p.stdout!r}", p)
+            elif p.returncode != 0 or not p.stdout.endswith("after a code beyond the last character\n"): fail(engine, "a compiled engine did not run the program to its end", p)
+            continue
         named = a.library or a.symbol
         if named not in p.stderr: fail(engine, f"the diagnostic does not name {named}", p); continue
         if a.library:

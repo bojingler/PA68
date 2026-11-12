@@ -111,20 +111,22 @@ DEF
   COMMENT PR link "name" PR names a foreign library the packet needs (spec/foreign_interface.md 7): one library a pragmat,
     by the name the linker knows it under (the name of -l).  link_pragmat yields that name for the text of a pragmat,
     "" for a pragmat that is no link pragmat, and "?" for one that begins with the word and names no library: the
-    name goes to the linker and into file names as it stands, so it is letters, digits and the characters _ . + - COMMENT
+    name goes to the linker and into file names as it stands, so it is letters, digits and the characters _ . + -,
+    the last three not at its beginning (an option of the linker is no library) COMMENT
   PUB PROC link_pragmat = (STRING text) STRING:
     BEGIN INT a := LWB text, b := UPB text;
           PROC layout = (CHAR c) BOOL: c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13;
           WHILE (a <= b | layout (text[a]) | FALSE) DO a +:= 1 OD;
           WHILE (b >= a | layout (text[b]) | FALSE) DO b -:= 1 OD;
-          IF (b - a + 1 >= 4 | text[a] = "l" AND text[a + 1] = "i" AND text[a + 2] = "n" AND text[a + 3] = "k" | FALSE) THEN
+          PROC is = (INT at, CHAR small, CHAR capital) BOOL: text[at] = small OR text[at] = capital;   # (the word in either case) #
+          IF (b - a + 1 >= 4 | is (a, "l", "L") AND is (a + 1, "i", "I") AND is (a + 2, "n", "N") AND is (a + 3, "k", "K") | FALSE) THEN
             INT q := a + 4; BOOL word_ends = (q > b | TRUE | layout (text[q]) OR text[q] = """");
             IF NOT word_ends THEN ""   # (another word that begins with these letters) #
             ELSE WHILE (q <= b | layout (text[q]) | FALSE) DO q +:= 1 OD;
                  BOOL quoted = (q < b | text[q] = """" AND text[b] = """" | FALSE); BOOL named := quoted AND b - q >= 2;
                  FOR i FROM q + 1 TO b - 1 WHILE named DO
                    CHAR c = text[i];
-                   named := c >= "a" AND c <= "z" OR c >= "A" AND c <= "Z" OR c >= "0" AND c <= "9" OR c = "_" OR c = "." OR c = "+" OR c = "-"
+                   named := c >= "a" AND c <= "z" OR c >= "A" AND c <= "Z" OR c >= "0" AND c <= "9" OR c = "_" OR (i > q + 1 AND (c = "." OR c = "+" OR c = "-"))
                  OD;
                  IF named THEN [1 : b - q - 1] CHAR name; FOR i FROM q + 1 TO b - 1 DO name[i - q] := text[i] OD; name ELSE "?" FI
             FI

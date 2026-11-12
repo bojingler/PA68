@@ -1068,13 +1068,17 @@ DEF
             ArgClass rc = class_of_mode (rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
             { stack arguments: MEMORY class values and the overflow; computed first so the stack is aligned at the call }
             INT stack_bytes := 0;
-            [1 : (na > 0 | na | 1)] BOOL on_stack;
+            [1 : (na > 0 | na | 1)] BOOL on_stack; [1 : (na > 0 | na | 1)] INT stack_at;   { where each stack argument lies: decided once, for the size of the area and for the stores }
             FOR k TO na DO
               ArgClass ac = class_of_mode (ms[k]); INT need_i = (c1 OF ac = class_integer | 1 | 0) + (c2 OF ac = class_integer | 1 | 0);
               INT need_s = (c1 OF ac = class_sse | 1 | 0) + (c2 OF ac = class_sse | 1 | 0);
               INT avail_i = 6 - ni_ - (with_link | 1 | 0) - (hidden | 1 | 0) - (node >= 0 | 1 | 0);
               on_stack[k] := c1 OF ac = class_memory OR c1 OF ac = class_x87 OR need_i > avail_i OR ns_ + need_s > 8;
-              IF on_stack[k] THEN stack_bytes +:= round_up (csize (ms[k]), 8) ELSE ni_ +:= need_i; ns_ +:= need_s FI
+              { (an argument whose type is aligned at sixteen bytes, a 128-bit integer, a long double or a structure that holds one, lies at a
+                multiple of sixteen in the argument area: after an odd number of words a word is left out) }
+              IF on_stack[k] THEN stack_at[k] := round_up (stack_bytes, (calign (ms[k]) > 8 | 16 | 8)); stack_bytes := stack_at[k] + round_up (csize (ms[k]), 8)
+              ELSE stack_at[k] := 0; ni_ +:= need_i; ns_ +:= need_s
+              FI
             OD;
             INT padded = round_up (stack_bytes, 16);
             IF padded > 0 THEN line (("        subq $", w (padded), ", %rsp")) FI;
@@ -1085,15 +1089,12 @@ DEF
               ELSE INT n := 0; FOR q FROM 2 TO UPB srcs[k] DO n := 10 * n + ABS srcs[k][q] - ABS "0" OD; "+" + w (n + padded) + "(%rsp)"
               FI;
             { the stack arguments, left to right at increasing addresses }
-            INT sp := 0;
             FOR k TO na DO
               IF on_stack[k] THEN
-                INT size = csize (ms[k]);
                 IF c1 OF class_of_mode (ms[k]) = class_x87 THEN
-                  line (("        fldt 0", src (k))); line (("        fstpt ", w (sp), "(%rsp)"))
-                ELSE move (size, src (k), "+" + w (sp) + "(%rsp)")
-                FI;
-                sp +:= round_up (size, 8)
+                  line (("        fldt 0", src (k))); line (("        fstpt ", w (stack_at[k]), "(%rsp)"))
+                ELSE move (csize (ms[k]), src (k), "+" + w (stack_at[k]) + "(%rsp)")
+                FI
               FI
             OD;
             { the register arguments }
@@ -1199,7 +1200,9 @@ DEF
                     INT pm = param_mode (r, i); INT size = (pm = 0 | 8 | csize (pm)); ArgClass ac = (pm = 0 | ArgClass (class_integer, class_none) | class_of_mode (pm));
                     INT need_i = (c1 OF ac = class_integer | 1 | 0) + (c2 OF ac = class_integer | 1 | 0), need_s = (c1 OF ac = class_sse | 1 | 0) + (c2 OF ac = class_sse | 1 | 0);
                     BOOL on_stack = c1 OF ac = class_memory OR c1 OF ac = class_x87 OR ni_ + need_i > 6 OR ns_ + need_s > 8;
-                    IF on_stack THEN move (size, "+" + w (sp) + "(%rbp)", at_slot (r, i)); sp +:= round_up (size, 8)
+                    IF on_stack THEN
+                      IF (pm = 0 | FALSE | calign (pm) > 8) THEN sp := round_up (sp, 16) FI;   { (the argument area begins at 16(%rbp), a multiple of sixteen itself) }
+                      move (size, "+" + w (sp) + "(%rbp)", at_slot (r, i)); sp +:= round_up (size, 8)
                     ELIF c1 OF ac = class_sse AND size = 4 THEN line (("        movss %xmm", w (ns_), ", ", slot (r, i))); ns_ +:= 1
                     ELIF c1 OF ac = class_sse THEN line (("        movsd %xmm", w (ns_), ", ", slot (r, i))); ns_ +:= 1;
                          IF c2 OF ac = class_sse THEN line (("        movsd %xmm", w (ns_), ", ", w (slot_off[slot_base[r] + i] + 8), "(%r12)")); ns_ +:= 1
@@ -1601,6 +1604,7 @@ DEF
             OD;
             INT reserved = round_up (24 * nrows, 16);
             REF [] STRING srcs = HEAP [1 : nc] STRING; REF [] INT ms = HEAP [1 : nc] INT; INT q := 0, at := 0;
+            REF [] INT words_at = HEAP [1 : UPB args + 1] INT;   { where the three words of a row argument lie above the stack pointer }
             IF reserved > 0 THEN line (("        subq $", w (reserved), ", %rsp")) FI;
             FOR j TO UPB args DO
               INT am = mode OF instrs[args[j]]; INT k = kd (am);
@@ -1620,7 +1624,7 @@ DEF
                 line (("        movq %rax, ", w (at + 16), "(%rsp)"));
                 IF k = mk_ref THEN line ((none, ":")) FI;
                 FOR e TO 3 DO srcs[q +:= 1] := "@" + w (at + 8 * (e - 1)); ms[q] := int_mode OD;
-                at +:= 24
+                words_at[j] := at; at +:= 24
               ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref | int_mode | am)
               FI
             OD;
@@ -1630,6 +1634,24 @@ DEF
               IF dst /= "" THEN line (("        movb %al, ", mem ("0", dst))) FI
             ELSE emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, dst)
             FI;
+            { the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1
+              (the result is stored by now; the row's words still lie on the stack) }
+            FOR j TO UPB args DO
+              INT am = mode OF instrs[args[j]];
+              IF kd (am) = mk_ref THEN
+                INT rm = kid_of (cm (am), 1); STRING done = const_label;
+                IF kd (rm) = mk_bool THEN
+                  line (("        movq ", val (args[j]), ", %rax")); line ("        testq %rax, %rax"); line (("        je ", done));
+                  line ("        cmpb $0, (%rax)"); line ("        setne (%rax)"); line ((done, ":"))
+                ELIF (kd (rm) = mk_row | kd (kid_of (cm (rm), 1)) = mk_bool | FALSE) THEN
+                  STRING again = const_label;
+                  line (("        movq ", w (words_at[j]), "(%rsp), %rax")); line (("        movq ", w (words_at[j] + 8), "(%rsp), %rcx")); line (("        movq ", w (words_at[j] + 16), "(%rsp), %rdx"));
+                  line ((again, ":")); line ("        testq %rcx, %rcx"); line (("        jle ", done));
+                  line ("        cmpb $0, (%rax)"); line ("        setne (%rax)"); line ("        addq %rdx, %rax"); line ("        decq %rcx"); line (("        jmp ", again));
+                  line ((done, ":"))
+                FI
+              FI
+            OD;
             IF reserved > 0 THEN line (("        addq $", w (reserved), ", %rsp")) FI
       END;
     PROC op_loc_heap = (INT r, INT i) VOID:

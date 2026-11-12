@@ -99,6 +99,16 @@ BEGIN
   scale (reals, 0.1); swap (four[1], four[2]);
   print ((fixed (reals[1], 0, 2), " ", whole (sum (four), 0), whole (four[1], 0), whole (four[2], 0), newline));
 
+  # a function that keeps truth in bytes of any value: whatever byte it leaves where a truth value is lent, TRUE is the one TRUE #
+  PROC (REF BOOL, BITS8) VOID c_set_truth = NEST C "ffitest_set_byte";
+  PROC (REF [] BOOL, BITS8) VOID c_fill_truths = NEST C "ffitest_fill_bytes";
+  BOOL flag := FALSE; [1 : 3] BOOL flags := (FALSE, FALSE, FALSE);
+  c_set_truth (flag, SHORT SHORT SHORT 16r02); c_fill_truths (flags, SHORT SHORT SHORT 16r7f); c_set_truth (flags[1], SHORT SHORT SHORT 16r80);
+  print (((flag | "T" | "F"), whole (ABS flag, 0), (flag = TRUE | " the same" | " another"), (NOT flag | " and not" | ""), " "));
+  FOR k TO 3 DO print (((flags[k] | "T" | "F"), whole (ABS flags[k], 0), (flags[k] = TRUE | "" | "?"), (NOT flags[k] | "!" | ""))) OD;
+  c_set_truth (flag, SHORT SHORT SHORT 16r00);
+  print ((" ", (flag | "T" | "F"), newline));
+
   # an element of a matrix with a count that runs on into its next row; a trim of a text in a variable (a name of a row that is not flexible) #
   PROC (REF BITS8, INT32, INT) VOID c_memset = NEST C "memset";
   [1 : 3, 1 : 4] BITS8 bytes; FOR r TO 3 DO c_memset (bytes[r, 1], SHORT 1, 4) OD;

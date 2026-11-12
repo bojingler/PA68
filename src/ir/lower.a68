@@ -649,7 +649,10 @@ DEF
     PROC lower_nil = (INT n) INT: emit (io_nil, mode_of_unit[n], 0, 0, 0, n);
     PROC lower_skip = (INT n) INT: emit (io_skip, mode_of_unit[n], 0, 0, 0, n);
     PROC lower_vacuum = (INT n) INT: emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n);
-    PROC lower_hole = (INT n) INT: (is_c_hole (n) | foreign_routine (n) | hole_call (n, hole_name (n), 0, 0));
+    PROC lower_hole = (INT n) INT:
+      (is_c_hole (n) | foreign_routine (n)
+       |: mode_of_unit[n] < 1 | emit (io_skip, int_mode, 0, 0, 0, n)   # (a hole the coercer has refused) #
+       | hole_call (n, hole_name (n), 0, 0));
     PROC lower_jump = (INT n) INT: jump_unit (n, binding[n]);
     PROC lower_omitted = (INT n) INT: 0;
     PROC lower_declaration_group = (INT n) INT: BEGIN declarations (n); 0 END;
@@ -849,7 +852,7 @@ DEF
                   IF kind OF nodes[u] = nk_routine_text THEN
                     INT ch := first OF nodes[u]; FOR i TO aux OF nodes[u] DO ch := next OF nodes[ch] OD;
                     INT body = next OF nodes[ch];
-                    (kind OF nodes[body] = nk_hole | hole_name (body) | 0)
+                    (kind OF nodes[body] = nk_hole | (is_c_hole (body) | 0 | hole_name (body)) | 0)   # (a hole onto C is no intrinsic: it yields a routine, the text's own value) #
                   ELSE 0
                   FI
                 ELSE 0

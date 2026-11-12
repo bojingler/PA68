@@ -403,7 +403,8 @@ DEF
             INT result = ch; INT body = next OF nodes[ch]; walk (result); walk (body);
             IF rtn > 0 THEN rtn -:= 1 FI;
             # the yield: known when it is not local to the routine (RR 5.4.3.2 is then provable at every call) #
-            IF kind OF nodes[body] = nk_hole THEN rt_yield_kind[n] := sc_args; rt_yield_env[n] := 0
+            IF (kind OF nodes[body] = nk_hole | (sym OF nodes[body] > 0 | symbols[sym OF nodes[body]] /= "C" | TRUE) | FALSE) THEN   # (an intrinsic; a hole onto C yields a routine of the primal scope) #
+              rt_yield_kind[n] := sc_args; rt_yield_env[n] := 0
             ELIF NOT scoped (mode_of_unit[body]) THEN rt_yield_kind[n] := sc_primal; rt_yield_env[n] := 0
             ELIF skind[body] = sc_exact AND is_ancestor (n, senv[body]) THEN
               warn (n, "W-scope", "the routine yields a value of scope " + sp_scope (skind[body], senv[body]) + ", local to it (RR 5.4.3.2)");

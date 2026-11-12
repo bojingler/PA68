@@ -1,0 +1,10 @@
+COMMENT an intrinsic outside the standard environment (spec/foreign_interface.md 6, 10): NEST PA68 names an operation of
+  the runtime, the body of a routine of the standard prelude and of nothing else.  In a program it once gave a
+  different outcome on every engine.  (Here and not among the run tests: those are read in the dialect in which a
+  bold word carries no digits, where the language indicant cannot even be written) COMMENT
+BEGIN
+  PROC (INT, INT) STRING text_of = NEST PA68 "whole";
+  PROC rooted = (REAL x) REAL: NEST PA68 "real sqrt";
+  PROC (REAL) REAL marked = NEST PURE PA68 "real sqrt";
+  SKIP
+END

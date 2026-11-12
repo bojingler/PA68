@@ -301,6 +301,10 @@ DEF
             ELIF k = nk_collateral AND aux OF nodes[n] = coll_par THEN error (n, "E-EFF-5", "PAR inside " + body_name (b))
             ELIF is_sema (m) THEN error (n, "E-EFF-3", "a SEMA value inside " + body_name (b))
             ELIF k = nk_format THEN error (n, "E-EFF-2", "a format inside " + body_name (b))
+            ELIF (k = nk_hole | (sym OF nodes[n] > 0 | symbols[sym OF nodes[n]] = "C" | FALSE) | FALSE) THEN
+              # a routine declared inside a body may be called there because its text is checked with the body (D21): a hole
+                onto C has no text, and what it calls is outside the language (spec/foreign_interface.md 5.1) #
+              error (n, "E-EFF-4", "a hole onto C inside " + body_name (b) + ": a C function is no deterministic routine")
             ELIF k = nk_identifier AND transput_mode (m) AND kind (m) /= mk_proc THEN
               # (routines are checked where they are called; other transput values cannot arise from user code without capture) #
               error (n, "E-EFF-2", "a value of mode " + sp (m) + " (transput) inside " + body_name (b))

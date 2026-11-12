@@ -416,6 +416,9 @@ DEF
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
             ELSE foreign_begin;
                  PROC mode_of_arg = (INT i) INT: mode OF instrs[extra[b + i - 1]];
+                 # a CHAR is a Unicode scalar value (D5): no value of the surrogates and none beyond U+10FFFF, whatever a C function yields #
+                 PROC no_character = (LONG INT code) BOOL: code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343);
+                 BOOL bad_character := FALSE;   # the function left a value in lent storage that is no character #
                  PROC size_of = (INT sm) INT: (sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)]));
                  PROC step_of = (INT sm) INT:   # the C type of an integral value among the four widths up to a word #
                    BEGIN INT width = width_of_size (size_of (sm)); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
@@ -464,7 +467,9 @@ DEF
                            (sz > 0 | fit (sm, wide_at) | fit (sm, Value (long_of_tint (foreign_get_int (at, foreign_int8 + step_of (sm)))))),
                            (sz > 0 | Value (foreign_get_long_real (at)) | fit (sm, Value (long_of_treal (foreign_get_real (at, sz = -1))))),
                            Value (foreign_get_int (at, foreign_bool) /= tint_zero),
-                           BEGIN LONG INT code = long_of_tint (foreign_get_int (at, foreign_bits32)); Value (REPR (code > LENG 1114111 | 65533 | SHORTEN code)) END,
+                           BEGIN LONG INT code = long_of_tint (foreign_get_int (at, foreign_bits32));
+                                 IF no_character (code) THEN bad_character := TRUE; Value (REPR 65533) ELSE Value (REPR SHORTEN code) FI
+                           END,
                            (sz > 0 | fit (sm, wide_at) | fit (sm, Value (BIN long_of_tint (foreign_get_int (at, foreign_bits8 + step_of (sm))))))
                          OUT Value (undefined)
                          ESAC
@@ -566,7 +571,7 @@ DEF
                         set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
                         set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
                         BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32));                             # CHAR #
-                              IF code > LENG 1114111 THEN fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
+                              IF no_character (code) THEN fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
                               ELSE set_reg (act, pc, Value (REPR SHORTEN code))
                               FI
                         END,
@@ -584,7 +589,8 @@ DEF
                       OD;
                       FOR i TO c DO
                         IF how[i] = 1 AND lent[i] /= tint_zero THEN v OF cell_of (args[i]) := got (lent[i], referent (mode_of_arg (i))) FI
-                      OD
+                      OD;
+                      IF bad_character THEN fail (task, "implementation", node, "the C function " + symbols[a] + " left a value that is no character in what it was lent") FI
                  FI
             FI
       END;
@@ -1447,6 +1453,7 @@ DEF
       largest finite value max: ties to even; beyond max it is a real exception COMMENT
     PROC round_fmt = (LONG REAL x, INT sig, INT emin, LONG REAL max) LONG REAL:
       IF x = LONG 0.0 THEN x
+      ELIF x - x /= LONG 0.0 THEN x   # an infinity, or what is no number: of every format as it is (halving an infinity never ends, and the comparisons below take what is no number for a small value) #
       ELSE LONG REAL ax = ABS x; LONG REAL f := ax; INT e := 0;
            WHILE f >= LONG 2.0 DO f := f / LONG 2.0; e +:= 1 OD;
            WHILE f < LONG 1.0 DO f := f * LONG 2.0; e -:= 1 OD;

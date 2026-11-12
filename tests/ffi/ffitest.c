@@ -46,6 +46,21 @@ long double ffitest_mixed_long(int32_t i, long double a, double d, long double b
   return i + 2 * a + 3 * d + 4 * b + 5 * f + 6 * (long double)w;
 }
 
+/* an argument of sixteen bytes on the stack lies at a multiple of sixteen: after an odd number of stack words a word is
+   left out (the seventh integer is one word; the ninth double likewise) */
+int64_t ffitest_pad128(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, __int128 w) {
+  return (int64_t)(w >> 64) * 1000 + (int64_t)w + g + (a + b + c + d + e + f - 21);
+}
+int64_t ffitest_pad80(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, long double x) {
+  return (int64_t)(x * 8) + g + (a + b + c + d + e + f - 21);
+}
+long double ffitest_pad_mixed(double d1, double d2, double d3, double d4, double d5, double d6, double d7, double d8, double d9,
+                              long double x, int64_t i1, int64_t i2, int64_t i3, int64_t i4, int64_t i5, int64_t i6, int64_t i7,
+                              __int128 w, int64_t i8, long double y) {
+  return d1 + d2 + d3 + d4 + d5 + d6 + d7 + d8 + 100 * d9 + 1000 * x + (long double)(i1 + i2 + i3 + i4 + i5 + i6) + 10000 * (long double)i7 +
+         100000 * (long double)w + 1000000 * (long double)i8 + 10000000 * y;
+}
+
 /* beyond the registers: ten integers, eleven doubles, and the classes mixed */
 int64_t ffitest_ints10(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, int64_t h, int64_t i,
                        int64_t j) {
@@ -79,6 +94,25 @@ __attribute__((noinline, optimize("no-omit-frame-pointer"))) int64_t ffitest_out
   (void)stride;
   return OUT_OF_STEP + 100 * ((int64_t)n - 3 + (int64_t)x - 2 + g - 7);
 }
+
+/* floats that are no finite numbers (0 an infinity, 1 the negative one, 2 no number), as a result and through a pointer,
+   and the bits of a float */
+float ffitest_float_special(int32_t which) { return which == 0 ? __builtin_inff() : which == 1 ? -__builtin_inff() : __builtin_nanf(""); }
+void ffitest_float_special_at(float *p, int32_t which) { *p = ffitest_float_special(which); }
+int32_t ffitest_float_bits(float x) {
+  int32_t bits;
+  __builtin_memcpy(&bits, &x, sizeof bits);
+  return bits;
+}
+double ffitest_double_special(int32_t which) { return which == 0 ? __builtin_inf() : which == 1 ? -__builtin_inf() : __builtin_nan(""); }
+
+/* a function that keeps truth in bytes of any value, and one that yields and stores any code for a character */
+void ffitest_set_byte(uint8_t *p, uint8_t v) { *p = v; }
+void ffitest_fill_bytes(uint8_t *e, size_t n, ptrdiff_t stride, uint8_t v) {
+  for (size_t k = 0; k < n; k++) e[(ptrdiff_t)k * stride] = (uint8_t)(v + k);
+}
+uint32_t ffitest_code(uint32_t c) { return c; }
+void ffitest_set_code(uint32_t *p, uint32_t v) { *p = v; }
 
 /* an effect and no result */
 static int64_t counted;

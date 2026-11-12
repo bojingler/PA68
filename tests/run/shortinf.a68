@@ -1,0 +1,16 @@
+PR real exceptions ieee PR
+COMMENT short reals that are no finite numbers (manifest 9: with this pragmat an overflow is an infinity and an invalid
+  operation yields what is no number): each is of every format as it is, through arithmetic, assignation and
+  comparison.  The reference engine once halved an infinity for ever when it rounded a SHORT REAL to its format COMMENT
+BEGIN
+  SHORT REAL big := SHORT 3.0e38;
+  SHORT REAL above = big * big; SHORT REAL below = -above;
+  SHORT REAL still := above; still +:= SHORT 1.0; still := still * SHORT 0.5;
+  SHORT REAL none = above - above;
+  print (((above > big | "above every number" | "a number"), (below < -big | ", below every number" | ", a number"), (still = above | ", unchanged by arithmetic" | ", changed"),
+          (none = none | ", a number" | ", no number"), (none + SHORT 1.0 = none + SHORT 1.0 | " that changes" | " that stays none"), newline));
+  REAL wide = LENG above; LONG REAL wider = LENG wide;
+  print (((wide > 1.0e300 | "an infinity as a REAL" | "finite as a REAL"), (wider > LONG 1.0e300 | " and as a LONG REAL" | " but not as a LONG REAL"), newline));
+  SHORT SHORT REAL tiny_above = SHORT SHORT 448.0 * SHORT SHORT 448.0;
+  print (((tiny_above > SHORT SHORT 448.0 | "the shortest formats have their infinity too" | "not the shortest formats"), newline))
+END

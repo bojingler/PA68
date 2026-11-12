@@ -57,8 +57,9 @@ descriptors live in `.data.rel.ro` (a position-independent executable has no tex
 
 **Calls** follow the System V classification of `doc/native.md` (`classify`): INTEGER and SSE
 eightbytes in registers, `long double` (`LONG REAL`) and aggregates over 16 bytes (rows, routines,
-large structures) on the stack, a MEMORY-class result through a hidden pointer; the static link is
-the first integer argument after the hidden pointer. Small integers are sign extended into their
+large structures) on the stack, each at eight bytes or, when its type is aligned at sixteen (a 128-bit integer,
+a `long double`, a structure holding one), at sixteen; a MEMORY-class result through a hidden pointer; the static
+link is the first integer argument after the hidden pointer. Small integers are sign extended into their
 registers, bits, booleans and characters zero extended.
 
 **Operations.** Generators call `pa_n_init_storage` with the bound slots in an array on the machine

@@ -1,0 +1,17 @@
+COMMENT a C function that yields or stores a code which is no character (spec/foreign_interface.md 3.1, 12): a CHAR is a
+  Unicode scalar value, so a code of the surrogates or beyond U+10FFFF has no meaning in the language.  The compiled
+  engines hold whatever bits they are given; the reference engine, which keeps characters as characters, fails the
+  call in an orderly way (it once ended itself on a surrogate).  Run through tests/tools/ffi-check.py COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (BITS32) CHAR c_code = NEST C "ffitest_code";
+  PROC (REF CHAR, BITS32) VOID c_set_code = NEST C "ffitest_set_code";
+  CHAR letter := "a";
+  c_set_code (letter, SHORT 16r20ac);
+  print ((letter, c_code (SHORT 16r1f600), newline));
+  print (("before", newline));
+  c_set_code (letter, SHORT 16rd800);
+  print (("after a surrogate was stored", newline));
+  CHAR beyond = c_code (SHORT 16r110000);
+  print (("after a code beyond the last character", newline))
+END

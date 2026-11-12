@@ -1591,7 +1591,7 @@ DEF
         that name: the call is the library's function, never a folded constant (8) COMMENT
       PROC op_foreign = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-          REF [] INT args = hole_args (in); STRING params := "", actuals := "";
+          REF [] INT args = hole_args (in); STRING params := "", actuals := "", truths := "";   # truths: what to do after the call for truth values that were lent #
           # an integral parameter narrower than a register is declared by the register: the C compiler would extend it to 32 bits
             only, the other engines fill the register, and a callee that reads more than its type sees the same everywhere #
           PROC ptype = (INT am) STRING:
@@ -1610,16 +1610,22 @@ DEF
             ELIF (k = mk_ref | kd (referent (am)) = mk_row | FALSE) THEN
               STRING et = ctype (referent (referent (am))); STRING d = temp;
               line (("  pa_row1 ", d, "; if (", v, ".p) ", d, " = *(pa_row1 *)", v, ".p; else { memset(&", d, ", 0, sizeof ", d, "); ", d, ".lw[0] = 1; ", d, ".st[0] = sizeof(", et, "); }"));
-              params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (d, et)
+              params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (d, et);
+              IF kd (referent (referent (am))) = mk_bool THEN
+                truths +:= "  for (int64_t k = " + d + ".lw[0]; k <= " + d + ".up[0]; k++) { pa_bool *e = (pa_bool *)(" + d + ".data + " + d + ".off + (k - " + d + ".lw[0]) * " + d + ".st[0]); *e = *e != 0; }"
+              FI
             ELIF k = mk_ref THEN
-              STRING et = ctype (referent (am)); params +:= sep + et + " *"; actuals +:= sep + "(" + et + " *)" + v + ".p"
+              STRING et = ctype (referent (am)); params +:= sep + et + " *"; actuals +:= sep + "(" + et + " *)" + v + ".p";
+              IF kd (referent (am)) = mk_bool THEN truths +:= "  if (" + v + ".p) *(pa_bool *)" + v + ".p = *(pa_bool *)" + v + ".p != 0;" FI
             ELSE params +:= sep + ptype (am); actuals +:= sep + v
             FI
           OD;
           line (("  extern ", (is_void (m) | "void" | ctype (m)), " pa_f_", w (i), "(", (UPB args = 0 | "void" | params), ") __asm__(", q (symbols[a]), ");"));
           IF kd (m) = mk_bool THEN def (i, ("(pa_f_", w (i), "(", actuals, ") != 0)"))   # a C truth value is any nonzero byte: TRUE is 1 here (3.1) #
           ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"))
-          FI
+          FI;
+          # likewise the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1 #
+          IF truths /= "" THEN line (truths) FI
         END;
       PROC op_ret = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

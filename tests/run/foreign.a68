@@ -114,6 +114,10 @@ BEGIN
   c_memmove (six[2], six[1], 4);
   FOR k TO 6 DO print ((whole (ABS six[k], 0), " ")) OD;
   print (newline);
+  # a hole as the whole body of a routine text is the routine that text yields #
+  PROC yielded = PROC (INT) INT: NEST C "labs";
+  PROC (BOOL) PROC (REAL) REAL rounder_for = (BOOL up) PROC (REAL) REAL: (up | NEST C "ceil" | NEST C "floor");
+  print ((whole (yielded (-3), 0), " ", fixed (rounder_for (TRUE) (0.5) + rounder_for (FALSE) (-0.5), 0, 1), newline));
   # the routine outlives the routine that elaborated its hole: its scope is the program's #
   PROC maker = (BOOL up) PROC (REAL) REAL: (up | NEST C "ceil" | NEST C "floor");
   PROC (REAL) REAL made = maker (TRUE);
