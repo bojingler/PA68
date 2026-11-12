@@ -693,11 +693,21 @@ DEF
       BEGIN INT f = new_node (nk_format, tok, 0, 0); INT last := 0; advance;
             WHILE kind /= tk_fmt_close AND kind /= tk_eof DO
               IF kind = tk_fmt_unit_open THEN
-                INT u = new_node (nk_fmt_unit, tok, 0, fmt_unit_kind (last)); INT ul := 0; advance;
-                WHILE kind /= tk_fmt_unit_close AND kind /= tk_eof DO
-                  add_child (u, ul, parse_unit);
-                  IF kind = tk_comma THEN advance ELIF kind /= tk_fmt_unit_close THEN error (pos, "E-SYN-24", "unexpected " + kind_name[kind] + " in format"); advance FI
-                OD;
+                COMMENT what stands in the parentheses is the inside of an enclosed clause (a dynamic replicator is the
+                  letter n and a meek integral ENCLOSED clause, RR 10.3.4.1.1.h; the format pattern and the widths of
+                  a general pattern likewise).  Units with commas between them are units of their own, the widths
+                  of a general pattern.  A serial clause with declarations or several units is one unit, a closed
+                  clause: `n (INT k = width - 1; k) d` was refused, the parentheses being read as a list of units COMMENT
+                INT u = new_node (nk_fmt_unit, tok, 0, fmt_unit_kind (last)); INT ul := 0; INT at = tok; advance;
+                INT s = parse_serial;
+                INT one = first OF nodes[s];
+                IF has_bit (aux OF nodes[s], 1) AND NOT has_bit (aux OF nodes[s], 2) THEN   # commas alone: its units #
+                  INT c := one; WHILE c /= 0 DO INT after = next OF nodes[c]; next OF nodes[c] := 0; add_child (u, ul, c); c := after OD
+                ELIF one = 0 THEN SKIP
+                ELIF (next OF nodes[one] = 0 | NOT has_bit (aux OF nodes[s], 2) | FALSE) THEN next OF nodes[one] := 0; add_child (u, ul, one)   # one unit, as it stands #
+                ELSE add_child (u, ul, wrap_closed (s, at, coll_plain))
+                FI;
+                IF kind /= tk_fmt_unit_close AND kind /= tk_eof THEN error (pos, "E-SYN-24", "unexpected " + kind_name[kind] + " in format"); advance FI;
                 VOID (expect (tk_fmt_unit_close, ")"));
                 add_child (f, last, u)
               ELSE add_child (f, last, new_node (nk_fmt_item, tok, sym, kind)); advance

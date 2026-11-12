@@ -1,0 +1,13 @@
+COMMENT what stands in the parentheses of a dynamic replicator is the inside of an enclosed clause (RR 10.3.4.1.1.h:
+  the letter n and a meek integral ENCLOSED clause): it may declare, loop and hold a routine text; the same holds for
+  a format pattern, and the widths of a general pattern are units with commas between them.  The parentheses were
+  read as a list of units, and a declaration in them was refused. COMMENT
+BEGIN
+  INT n := 3; [] INT widths = (5, 2, 0);
+  printf (($n (INT k = n - 1; k) d, l$, 12));
+  printf (($n (INT w := 0; FOR i TO n DO w +:= 1 OD; w) z, x, n ((n > 2 | 2 | 1)) d, l$, 7, 42));
+  printf (($g (widths[1], widths[2]), x, g (0), l$, 3.14159, 99));
+  FORMAT inner = $3d$;
+  printf (($f ((n = 3 | inner | $d$)), x, f (inner), l$, 123, 456));
+  printf (($n (n) d, x, n (PROC twice = (INT k) INT: 2 * k; twice (n)) d, l$, 123, 654321))
+END
