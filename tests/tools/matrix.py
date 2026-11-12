@@ -9,12 +9,12 @@ optimiser, the worker counts and the oracles. Every step's output goes to OUT/<d
 OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
 and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
-The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68."""
+The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi is a target itself)."""
 import argparse, datetime, os, re, shutil, subprocess, sys, time
 # no memory watch: this tool starts whole checks, and the tools of a check watch the programs they start (limited.py)
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
-                                    r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*")]
+                                    r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*")]
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1"]
 
@@ -73,6 +73,8 @@ def main():
     fuzz_out = lambda prof: os.path.join(logdir, "fuzz-" + prof)
     steps += [("fuzz-" + prof, make + ["fuzz", "SEED=%d" % (seed + k), "COUNT=%d" % a.count, "PROFILE=" + prof, "FUZZ_OUT=" + fuzz_out(prof)])
               for k, prof in enumerate(["report", "pa68", "ga68"])]
+    # generated calls of C functions (tests/tools/ffi-gen.py): as many seeds as generated programs of a profile
+    steps += [("fuzz-ffi", make + ["fuzz-ffi", "SEED=%d" % (seed + 3), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-ffi")])]
     only = set(a.only.split(",")) if a.only else None; skip = set(a.skip.split(",")) if a.skip else set()
     steps = [(n, c) for n, c in steps if (only is None or n in only) and n not in skip]
     rows = []; failed = []
@@ -88,7 +90,7 @@ def main():
         f.write("| Step | Status | Summary | Time |\n|---|---|---|---|\n")
         for name, status, summary, secs in rows: f.write("| %s | %s | %s | %.0f s |\n" % (name, status, summary.replace("|", "/"), secs))
         f.write("\n## Versions\n\n" + "".join("- %s: %s\n" % v for v in versions(repo)))
-        f.write("\nGenerated programs: seed %d (report), %d (pa68), %d (ga68), %d each; disagreements, if any, under `%s/fuzz-<profile>/`.\n" % (seed, seed + 1, seed + 2, a.count, logdir))
+        f.write("\nGenerated programs: seed %d (report), %d (pa68), %d (ga68), %d (calls of C functions), %d each; disagreements, if any, under `%s/fuzz-<profile>/`.\n" % (seed, seed + 1, seed + 2, seed + 3, a.count, logdir))
         if failed:
             f.write("\n## Failures\n")
             for name, log in failed:

@@ -20,7 +20,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-fuzz`, `fuzz` | generated programs across the engines and the oracles (below) |
 | `check-fixpoint`, `check-fixpoint-c` | the compiler compiled by itself, natively and through C: what a stage-1 compiler makes of every source of the toolchain is byte-identical to what stage 0 makes of it, as C text, as native text and as IR dump (the native text since X23: until then no check ran the native emitter of a self-compiled compiler, and one built through C could not emit native code) |
 | `check-self` | the compiler's sources through its own front end; no module, driver or library applies an identifier before its declaration is elaborated (`tests/tools/forward-use.py`: a routine called early is tolerated by GNU Algol 68 and the native backend and fails on the C backend and the reference engine); the interpreted parser against the compiled one |
-| `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style`, `check-prelude`, `check-limits`, `check-ffi` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style, the generated prelude current, the limits that end a program which runs away with memory, the foreign interface: the reference interpreter's caller of C functions tried from C (arguments on the stack, every kind of result, 128-bit integers, long double, the loading of libraries); the programs of `tests/ffi` with a library of C functions of their own (`tests/ffi/ffitest.c`, named in a link pragmat and found through `-L`) on the four engines and the interpreting session, the compiled ones with the optimiser too; a C function and a library that do not exist, on every engine (the calls of the C library's own functions are run tests: `tests/run/foreign.a68`; the long double values beyond binary64 run on the stage-1 interpreter in `check-fp-stage1`) |
+| `check-gc`, `check-dwarf`, `check-repl`, `check-jit`, `check-lib`, `check-purity`, `check-dispatch`, `check-style`, `check-prelude`, `check-limits`, `check-ffi` | the collector under stress, the debugging information, the REPL transcripts on both engines, the JIT, the libraries, the purity classification, the dispatch tables, the house style, the generated prelude current, the limits that end a program which runs away with memory, the foreign interface: the reference interpreter's caller of C functions tried from C (arguments on the stack, every kind of result, 128-bit integers, long double, the loading of libraries); the programs of `tests/ffi` with a library of C functions of their own (`tests/ffi/ffitest.c`, named in a link pragmat and found through `-L`) on the four engines and the interpreting session, the compiled ones with the optimiser too; a C function and a library that do not exist, on every engine (the calls of the C library's own functions are run tests: `tests/run/foreign.a68`; the long double values beyond binary64 run on the stage-1 interpreter in `check-fp-stage1`); and 24 seeds of generated calls of C functions (`tests/tools/ffi-gen.py`, below) |
 
 The litmus programs of §4.4.6 (L1–L4) are own tests (`tests/run/par_l*.a68`) with the specification's outcomes as
 goldens, run by every engine target and by `check-workers`.
@@ -121,6 +121,33 @@ Triage: a disagreement between the PA/68 engines is a bug in one of them (E1 is 
 that is wrong against the Report); a disagreement with an oracle is read against the Report first, then against the
 known differences (`doc/transput.md` for Genie; GNU Algol 68's integer width and lack of transput are avoided by
 construction), and what remains is a bug on one side, reported upstream when it is theirs.
+
+## Generated calls of C functions (`tests/tools/ffi-gen.py`)
+
+A calling convention is not tested by the shapes its author thinks of. For every seed the generator writes a small C
+library of functions with random signatures, a PA/68 program that declares them as holes (`NEST C`) and calls them,
+and a C program that makes the same calls on storage of the same shape and prints the same lines; the C program's
+output is what every engine must print (the reference interpreter, the C backend, the native backend and the
+interactive engine, the first three with the optimiser too, the native backend also under the collector's stress
+mode). Generated: every scalar mode as a parameter and as the result, up to fourteen parameters, so that every class
+runs out of registers in every order; names of scalars (variables, elements of rows, the nil name, one name twice, an
+element of a row that the same call lends), which the function reads and writes; rows by value and behind names,
+whole and trimmed, of every length from none; calls of the hole's identifier and through a routine variable, at
+the outer level and inside a routine some levels down a recursion. Each function folds everything it is given
+into a checksum, writes what it may write, and yields a value of its result's type that shows the type's sign and
+width.
+
+`make check-ffi` runs 24 seeds, a validation 60 (`make fuzz-ffi SEED=n COUNT=n`, beside the fixpoints), the nightly
+matrix as many as it generates programs of a profile. A disagreement keeps its three texts and the library under
+`build/fuzz/ffi/`. The generator was written after an independent review found, with a generator of its own, a
+sixteen-byte argument misplaced on the stack after an odd number of stack words (`ROADMAP.md`, X52). With that
+defect put back it finds it in 17 of 60 programs; it also finds, put back one at a time in copies of the tree, a
+stride passed in bytes (41 of 60), a row's offset left out (7), a name passed as the two words it is (55), operands
+on the machine stack read at the wrong place (53), the reference interpreter's names and rows not taken back (48,
+42), its long double result read as a double (13) and its order of lending (4, once the generator made a strict
+trim behind a name with a name of one of its row's elements a frequent shape: it had occurred once in sixty
+programs). With nothing put back it finds nothing. An engine gets 120 seconds for a program: a defect can make a
+C function loop over what is no count.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)
 

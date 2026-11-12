@@ -15,7 +15,8 @@ part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage 0, and 
 both compiled paths (`make stage1 check-fixpoint` natively, `make stage1-c check-fixpoint-c` through C).
 
 Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus, and with Algol 68 Genie and
-GNU Algol 68 on generated programs (`make check`, `make fuzz`, the whole matrix with a report by `make nightly`; `doc/validation.md`):
+GNU Algol 68 on generated programs (`make check`, `make fuzz`, generated calls of C functions against C itself by `make fuzz-ffi`,
+the whole matrix with a report by `make nightly`; `doc/validation.md`):
 
 | Engine | Tools | Notes |
 |---|---|---|
