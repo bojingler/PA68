@@ -21,6 +21,13 @@ DEF
                    c_call_long_real = NEST C "pa_x_ffi_call_long_real", c_long_part = NEST C "pa_x_ffi_long_part";
   PROC (TINT) TREAL c_long_double = NEST C "pa_x_ffi_long_double";
   PROC (TINT) TINT c_path = NEST C "pa_x_ffi_path", c_open = NEST C "pa_x_ffi_open", c_loaded = NEST C "pa_x_ffi_loaded";
+  PROC (TINT) TINT c_storage = NEST C "pa_x_ffi_storage", c_get_long_real = NEST C "pa_x_ffi_get_long_real";
+  PROC (TINT, TINT, TINT) TINT c_put_int = NEST C "pa_x_ffi_put_int";
+  PROC (TINT, TINT, TREAL) TINT c_put_real = NEST C "pa_x_ffi_put_real";
+  PROC (TINT, TREAL) TINT c_put_long_real_double = NEST C "pa_x_ffi_put_long_real_double";
+  PROC (TINT, TINT, TINT, TINT, TINT) TINT c_put_long_real_parts = NEST C "pa_x_ffi_put_long_real_parts";
+  PROC (TINT, TINT) TINT c_get_int = NEST C "pa_x_ffi_get_int";
+  PROC (TINT, TINT) TREAL c_get_real = NEST C "pa_x_ffi_get_real";
 
   { the kinds of an integral result, by the C type the register is read as (pa_x_ffi_call_int) }
   PUB INT foreign_none = 0, foreign_int8 = 1, foreign_int16 = 2, foreign_int32 = 3, foreign_int64 = 4,
@@ -56,16 +63,20 @@ DEF
     ELIF x = LONG 0.0 THEN TRUE
     ELSE LONG REAL a = ABS x; (a < LONG 1.0e300 | (a > LONG 1.0e-300 | long_of_treal (treal_of (x)) = x | FALSE) | FALSE)
     FI;
-  PUB PROC foreign_long_real = (LONG REAL x) VOID:
-    IF is_binary64 (x) THEN VOID (c_long_real_double (treal_of (x)))
+  { x as an argument (address zero) or into lent storage at the address }
+  PROC long_real_to = (TINT address, LONG REAL x) VOID:
+    IF is_binary64 (x) THEN
+      (address = tint_zero | VOID (c_long_real_double (treal_of (x))) | VOID (c_put_long_real_double (address, treal_of (x))))
     ELSE LONG REAL f := ABS x; INT e := 0;
          WHILE f >= LONG 2.0 DO f := f / LONG 2.0; e +:= 1 OD;
          WHILE f < LONG 1.0 DO f := f * LONG 2.0; e -:= 1 OD;
          LONG REAL scaled = f * two_31; LONG INT high = ENTIER scaled; LONG INT low = ENTIER ((scaled - high) * two_32);
-         VOID (c_long_real_parts (tint_of (high), tint_of (low), tint_of (LENG (e - 63)), (x < LONG 0.0 | tint_of (LENG 1) | tint_zero)))
+         TINT h = tint_of (high), l = tint_of (low), x2 = tint_of (LENG (e - 63)), negative = (x < LONG 0.0 | tint_of (LENG 1) | tint_zero);
+         (address = tint_zero | VOID (c_long_real_parts (h, l, x2, negative)) | VOID (c_put_long_real_parts (address, h, l, x2, negative)))
     FI;
-  PUB PROC foreign_call_long_real = (TINT function) LONG REAL:
-    IF c_call_long_real (function) = tint_zero THEN long_of_treal (c_long_double (tint_zero))
+  { the long double the caller holds after a call or a look into lent storage, which said whether a double holds it (0) }
+  PROC long_real_taken = (TINT in_parts) LONG REAL:
+    IF in_parts = tint_zero THEN long_of_treal (c_long_double (tint_zero))
     ELSE LONG INT high = long_of_tint (c_long_part (tint_of (LENG 1))), low = long_of_tint (c_long_part (tint_of (LENG 2)));
          LONG INT exponent = long_of_tint (c_long_part (tint_of (LENG 3)));
          LONG REAL v := two_32 * high + low;
@@ -74,6 +85,21 @@ DEF
          FI;
          (c_long_part (tint_zero) /= tint_zero | -v | v)
     FI;
+  PUB PROC foreign_long_real = (LONG REAL x) VOID: long_real_to (tint_zero, x);
+  PUB PROC foreign_call_long_real = (TINT function) LONG REAL: long_real_taken (c_call_long_real (function));
+
+  { storage lent to a C function for the call (spec/foreign_interface.md 4.1): what a name refers to and the elements of a
+    row, laid out as C has them; it lasts until the next call begins.  The address of so many bytes, zeroed (zero when
+    there is no memory); a value into it and out of it as its C type: an integral one by its width in bytes and, coming
+    out, by the kind of an integral result; a real one as a float or a double; a long double as it crosses elsewhere }
+  PUB PROC foreign_storage = (INT bytes) TINT: c_storage (tint_of (LENG bytes));
+  PUB PROC foreign_offset = (TINT address, INT offset) TINT: address + tint_of (LENG offset);
+  PUB PROC foreign_put_int = (TINT address, INT width, TINT v) VOID: VOID (c_put_int (address, tint_of (LENG width), v));
+  PUB PROC foreign_put_real = (TINT address, BOOL short, TREAL x) VOID: VOID (c_put_real (address, tint_of (LENG (short | 4 | 8)), x));
+  PUB PROC foreign_put_long_real = (TINT address, LONG REAL x) VOID: long_real_to (address, x);
+  PUB PROC foreign_get_int = (TINT address, INT kind) TINT: c_get_int (address, tint_of (LENG kind));
+  PUB PROC foreign_get_real = (TINT address, BOOL short) TREAL: c_get_real (address, (short | tint_of (LENG 1) | tint_zero));
+  PUB PROC foreign_get_long_real = (TINT address) LONG REAL: long_real_taken (c_get_long_real (address));
 
   { the libraries of link pragmats (spec/foreign_interface.md 7): the file loaded into the process, by its path or, for a
     bare file name, by the system's search; whether a library of that name is part of the process already }

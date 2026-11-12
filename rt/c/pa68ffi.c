@@ -20,6 +20,7 @@
 #include <link.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define NAME_MAX_CHARS 4096   /* a function's name, or the path of a library's file */
@@ -39,14 +40,94 @@ static __thread struct {
   int n_stack;
   int too_much;              /* a name or an argument list beyond what is offered */
   int64_t high;              /* the high word of the last 128-bit result */
-  long double long_result;   /* the last long double result */
+  long double long_result;   /* the last long double result, or the last one taken from lent storage */
 } call;
 
-/* a new call (or a new name): nothing handed over yet */
+/* the storage lent to a C function for a call (spec 4.1): the interpreter's names and rows are cells of its own, so
+   what a name refers to and the elements of a row are laid out here as C has them, handed over by their address and,
+   where the function may write, taken back after the call. It lasts until the next call begins */
+struct lent {
+  struct lent *next;
+};
+static __thread struct lent *lent_blocks;
+
+/* a new call (or a new name): nothing handed over yet, the storage of the call before given back */
 int64_t pa_x_ffi_begin(int64_t unused) {
   (void)unused;
+  while (lent_blocks) {
+    struct lent *b = lent_blocks;
+    lent_blocks = b->next;
+    free(b);
+  }
   memset(&call, 0, sizeof call);
   return 0;
+}
+
+/* storage of so many bytes for the call, zeroed, aligned for every C type: its address, 0 when there is none to be had */
+int64_t pa_x_ffi_storage(int64_t bytes) {
+  if (bytes < 0 || bytes > INT64_MAX / 2) return 0;
+  struct lent *b = calloc(1, 32 + (size_t)bytes + 16);   /* (the head keeps the alignment of sixteen) */
+  if (!b) return 0;
+  b->next = lent_blocks;
+  lent_blocks = b;
+  return (int64_t)(intptr_t)((char *)b + 32);
+}
+
+/* a value into lent storage as its C type, and out of it: an integral one by its width in bytes (1, 2, 4, 8; the kinds
+   of pa_x_ffi_call_int out), a real one as a float (4) or a double (8), a long double the way an argument goes */
+int64_t pa_x_ffi_put_int(int64_t address, int64_t width, int64_t v) {
+  memcpy((void *)(intptr_t)address, &v, (size_t)width);   /* (the low bytes: this machine stores the low byte first) */
+  return 0;
+}
+int64_t pa_x_ffi_put_real(int64_t address, int64_t width, double v) {
+  if (width == 4) {
+    float f = (float)v;
+    memcpy((void *)(intptr_t)address, &f, sizeof f);
+  } else memcpy((void *)(intptr_t)address, &v, sizeof v);
+  return 0;
+}
+static void put_long_real(int64_t address, long double v) {
+  memset((void *)(intptr_t)address, 0, 16);
+  memcpy((void *)(intptr_t)address, &v, 10);
+}
+int64_t pa_x_ffi_put_long_real_double(int64_t address, double v) {
+  put_long_real(address, (long double)v);
+  return 0;
+}
+int64_t pa_x_ffi_put_long_real_parts(int64_t address, int64_t high, int64_t low, int64_t exponent, int64_t negative) {
+  long double v = ldexpl((long double)(((uint64_t)high << 32) | (uint64_t)low), (int)exponent);
+  put_long_real(address, negative ? -v : v);
+  return 0;
+}
+int64_t pa_x_ffi_get_int(int64_t address, int64_t kind) {
+  const void *p = (const void *)(intptr_t)address;
+  int8_t i8; int16_t i16; int32_t i32; int64_t i64; uint8_t u8; uint16_t u16; uint32_t u32;
+  switch (kind) {
+    case 1: memcpy(&i8, p, 1); return i8;
+    case 2: memcpy(&i16, p, 2); return i16;
+    case 3: memcpy(&i32, p, 4); return i32;
+    case 5: memcpy(&u8, p, 1); return u8;
+    case 6: memcpy(&u16, p, 2); return u16;
+    case 7: memcpy(&u32, p, 4); return u32;
+    case 9: memcpy(&u8, p, 1); return u8 != 0;
+    default: memcpy(&i64, p, 8); return i64;
+  }
+}
+double pa_x_ffi_get_real(int64_t address, int64_t kind) {
+  float f; double d;
+  if (kind == 1) {
+    memcpy(&f, (const void *)(intptr_t)address, sizeof f);
+    return f;
+  }
+  memcpy(&d, (const void *)(intptr_t)address, sizeof d);
+  return d;
+}
+/* a long double out of lent storage, as a result comes: 0 when a double holds it, 1 when it is taken in parts */
+int64_t pa_x_ffi_get_long_real(int64_t address) {
+  long double r = 0;
+  memcpy(&r, (const void *)(intptr_t)address, 10);
+  call.long_result = r;
+  return !(r != r || (long double)(double)r == r);
 }
 
 /* the next character of the function's name */

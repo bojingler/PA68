@@ -279,10 +279,14 @@ through the GNU POSIX names of `ga68compat` (`fopen`, `fgets`, `fputs`, `argv`, 
 the stage 1 built by PA/68 share one `SYSIO` module. The catalogue of §6 under the names given there is the plan
 for the time when the runtime core is no longer compiled by ga68.
 
-**C routines (slices F1, F2).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
+**C routines (slices F1 to F3).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
 the C function (§2.2), on every engine:
 
-* parameters and result: every scalar of §3.1, `BOOL`, `CHAR`, the integers and words of 8 to 128 bits, `SHORT REAL`,
+* parameters: a scalar of §3.1; a name of one (`REF M`, a pointer; the nil name is the null pointer); a row of one
+  dimension of scalars, or a name of such a row that is not flexible (the first element, the number of elements, the
+  stride in elements; the row behind a nil name is no elements and a null pointer). Storage is borrowed for the call
+  (§4.1): the function may read it, and write what a name refers to and the elements of a row behind a name;
+* the result and the scalars themselves: every scalar of §3.1, `BOOL`, `CHAR`, the integers and words of 8 to 128 bits, `SHORT REAL`,
   `REAL`, `LONG REAL`; a `VOID` result; any number of parameters in the compiled engines, six integral and eight
   real ones in registers and thirty-two words beyond them in the reference engine (more is a failure of class
   `implementation` there). The reference engine at its first stage, built by GNU Algol 68, computes `LONG REAL` in
@@ -296,6 +300,18 @@ the C function (§2.2), on every engine:
 * the reference engine finds the function by its name among the symbols of its process when the hole is called
   (`dlsym`), and a generic caller hands the arguments over (`rt/c/pa68ffi.c`); a function that is not found is a
   failure of class `implementation` at the call;
+* the reference engine keeps a name as a cell and a row as cells, not as memory. It lays the values out in storage
+  lent for the call as C has them, hands over the addresses, and takes back after the call what the function may
+  have written (the call is a sequence point, §3.2). Within one call a cell has one place: a name given twice, a
+  name with the row it is an element of, a row with a trim of it. Two rows that share elements without one
+  containing the other get storage each, and what the function writes into the shared elements through one of
+  them is lost or kept by the order of the parameters: such a call has a meaning only in the compiled engines.
+  A C function that takes a pointer to a first element and a count beside it reads and writes past the element it
+  was given (§9); for that the reference engine lends the whole row when the actual parameter is written as a
+  subscripted row (`c memset (bytes[1], …)`), and one element when the name reaches the call any other way
+  (through a routine value, or held in an identity);
+* an undefined value behind a name or in a row is lent as zeros (the function may be about to write it) and is
+  defined after the call; an undefined value passed as a value is a failure, as everywhere;
 * a real result is taken as it comes: an infinity or a NaN is not a failure of the call (the next operation on it
   is checked as any other);
 * the effects of §5.1 hold through the mode: the routine is an unqualified `PROC`, so a call inside a deterministic
@@ -316,7 +332,7 @@ The compiler is its own first client: the reference engine reaches its generic c
 (`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,
 over the platform modes `TINT` and `TREAL`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): names, rows, structures and routines as parameters
-(§3.1, §4); the `FOREIGN` mode; C objects as values and names (§2.1); the marks `PURE` and `BLOCKING` (§5.2,
-§5.3); callbacks (§4.4). Variadic C functions have no mapping at all (a hole's mode fixes the number of
-parameters).
+**Not implemented yet** (the order of work is in the ROADMAP): structures by value and names of structures, and
+with them the `FOREIGN` mode (§3.1, §4.3); routines as parameters (callbacks, §4.4); C objects as values and
+names (§2.1); the marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
+mode fixes the number of parameters).

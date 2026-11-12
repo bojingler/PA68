@@ -83,6 +83,24 @@ BEGIN
   PROC (INT32, REAL80, REAL, REAL80, REAL32, INT128) REAL80 mixed := c_mixed_long;
   print ((whole (split (1, 2, 3, 4, 5, big * (big OVER LONG 1000), 7), 0), " ", fixed (mixed (SHORT 1, LONG 0.5, 0.25, -LONG 2.0, SHORT 4.0, LONG 3), 0, 2), newline));
 
+  # the stack is in step with the platform's convention at every call: from the program, from routines of several shapes, in a
+    loop, deep in a recursion, through routine values, in the constituents of a parallel clause #
+  PROC INT c_out_of_step = NEST C "ffitest_out_of_step";
+  PROC (INT, INT, INT, INT, INT, INT, INT, INT, INT) INT c_out_of_step9 = NEST C "ffitest_out_of_step9";
+  PROC ([] INT, REAL80, INT) INT c_out_of_step_row = NEST C "ffitest_out_of_step_row";
+  INT out_of_step := 0; [1 : 3] INT three := (1, 2, 3);
+  PROC note = (INT bytes) VOID: out_of_step +:= ABS bytes;
+  PROC all_three = VOID: (note (c_out_of_step); note (c_out_of_step9 (1, 2, 3, 4, 5, 6, 7, 8, 9)); note (c_out_of_step_row (three, LONG 2.0, 7)));
+  PROC one = (INT a) INT: (INT x = a + 1; all_three; x);
+  PROC two = (INT a, REAL b) INT: (INT x = one (a); REAL y = b * 2; note (c_out_of_step_row (three, LONG 2.0, 7)); note (c_out_of_step); x + ENTIER y);
+  PROC several = (INT a, b, c, REAL d, e) REAL: (REAL s := d; FOR k TO 3 DO s +:= two (k, e); note (c_out_of_step) OD; note (c_out_of_step9 (1, 2, 3, 4, 5, 6, 7, 8, 9)); s);
+  PROC deep = (INT n) INT: (n = 0 | all_three; 0 | 1 + deep (n - 1));
+  all_three; VOID (one (1)); VOID (two (2, 3.0)); VOID (several (1, 2, 3, 4.0, 5.0)); VOID (deep (7)); VOID (deep (8));
+  PROC INT held := c_out_of_step; PROC (INT, INT, INT, INT, INT, INT, INT, INT, INT) INT held9 := c_out_of_step9;
+  note (held); note (held9 (1, 2, 3, 4, 5, 6, 7, 8, 9));
+  PAR (BEGIN INT k := 1; all_three; k +:= 1 END, (note (c_out_of_step); note (c_out_of_step_row (three, LONG 2.0, 7))));
+  print ((whole (out_of_step, 0), " bytes out of step", newline));
+
   # an effect and no result #
   PROC (INT) VOID c_count = NEST C "ffitest_count";
   PROC INT c_counted = NEST C "ffitest_counted";

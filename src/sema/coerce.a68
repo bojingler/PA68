@@ -797,7 +797,7 @@ DEF
              error_mode
            ELSE BOOL mappable := TRUE; INT rm = proc_result (m);
                 FOR i TO proc_params (m) DO
-                  IF NOT maps_to_c (t, proc_param (m, i)) THEN
+                  IF c_borrowed (t, proc_param (m, i)) < 0 THEN   # (a value, a name of one, a row of them, a name of such a row) #
                     error (n, "E-FFI-2", "parameter " + whole (i, 0) + " of the C routine has the mode " + sp (proc_param (m, i)) + ", which has no C type here"); mappable := FALSE
                   FI
                 OD;

@@ -7,8 +7,12 @@ BEGIN
   PROC (INT) INT other = NEST FORTRAN "labs";                    # E-FFI-7 #
   PROC (INT) INT spaced = NEST C "labs (x)";                     # E-FFI-9 #
   PROC (INT) INT digit = NEST C "1abs";                          # E-FFI-9 #
-  PROC (STRING) INT text = NEST C "atoi";                        # E-FFI-2: a row #
-  PROC (REF INT) VOID name = NEST C "time";                      # E-FFI-2: a name #
+  PROC (REF STRING) INT text = NEST C "atoi";                    # E-FFI-2: the name of a flexible row #
+  PROC ([, ] REAL) REAL grid = NEST C "fabs";                    # E-FFI-2: two dimensions #
+  PROC ([] STRING) INT texts = NEST C "atoi";                    # E-FFI-2: a row of rows #
+  PROC (REF REF INT) VOID name = NEST C "time";                  # E-FFI-2: a name of a name #
+  PROC (REF STRUCT (INT a, b)) VOID structure = NEST C "time";   # E-FFI-2: a name of a structure #
+  PROC (INT) REF INT place_of = NEST C "labs";                   # E-FFI-2: a name as the result #
   PROC (REAL) [] INT rows = NEST C "fabs";                       # E-FFI-2: the result #
   PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #
   PROC (SHORT SHORT SHORT REAL) REAL tinier = NEST C "fabs";     # E-FFI-2 #

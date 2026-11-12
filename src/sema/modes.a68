@@ -152,6 +152,24 @@ DEF
          OUT FALSE
          ESAC
     FI;
+  COMMENT what a parameter of a C routine may be beyond a value with a C type (spec/foreign_interface.md 3.1, 4.1): a name
+    of such a value (the C parameter is a pointer to it), a row of one dimension of such values, or a name of one
+    that is not flexible (three C parameters: the first element, the number of elements, the stride in elements).
+    The storage is borrowed for the call.  c_borrowed yields what is borrowed: 0 nothing (a value), 1 the referent
+    of a name, 2 the elements of a row, 3 the elements of the row a name refers to; -1 when the mode is no parameter's COMMENT
+  PUB PROC c_borrowed = (ModeTable t, INT m) INT:
+    IF m < 1 THEN -1
+    ELIF maps_to_c (t, m) THEN 0
+    ELSE INT c = canonical (t, m); ModeEntry e = (modes OF t)[c];
+         PROC row_of_values = (INT r, BOOL may_flex) BOOL:   # a row of one dimension whose elements have a C type #
+           BEGIN ModeEntry re = (modes OF t)[r]; (kind OF re = mk_row | (count OF re = 1 AND (may_flex OR flags OF re /= 1) | maps_to_c (t, child (t, r, 1)) | FALSE) | FALSE) END;
+         IF kind OF e = mk_row THEN (row_of_values (c, TRUE) | 2 | -1)
+         ELIF kind OF e = mk_ref THEN
+           INT r = canonical (t, child (t, c, 1));
+           (maps_to_c (t, r) | 1 |: row_of_values (r, FALSE) | 3 | -1)
+         ELSE -1
+         FI
+    FI;
   PUB PROC deflex = (ModeTable t, INT m) INT:   # the deflexed mode (RR 4.6): FLEX [] M -> [] M #
     BEGIN INT r = canonical (t, m);
           IF kind OF (modes OF t)[r] = mk_row AND flags OF (modes OF t)[r] = 1 THEN

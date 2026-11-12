@@ -1078,14 +1078,20 @@ DEF
             OD;
             INT padded = round_up (stack_bytes, 16);
             IF padded > 0 THEN line (("        subq $", w (padded), ", %rsp")) FI;
+            { an operand "@n" lies n bytes above the stack pointer as the caller of this routine left it (what a foreign call
+              has computed there): below the stack arguments it is that much further away }
+            PROC src = (INT k) STRING:
+              IF (UPB srcs[k] >= 1 | srcs[k][1] /= "@" | TRUE) THEN srcs[k]
+              ELSE INT n := 0; FOR q FROM 2 TO UPB srcs[k] DO n := 10 * n + ABS srcs[k][q] - ABS "0" OD; "+" + w (n + padded) + "(%rsp)"
+              FI;
             { the stack arguments, left to right at increasing addresses }
             INT sp := 0;
             FOR k TO na DO
               IF on_stack[k] THEN
                 INT size = csize (ms[k]);
                 IF c1 OF class_of_mode (ms[k]) = class_x87 THEN
-                  line (("        fldt 0", srcs[k])); line (("        fstpt ", w (sp), "(%rsp)"))
-                ELSE move (size, srcs[k], "+" + w (sp) + "(%rsp)")
+                  line (("        fldt 0", src (k))); line (("        fstpt ", w (sp), "(%rsp)"))
+                ELSE move (size, src (k), "+" + w (sp) + "(%rsp)")
                 FI;
                 sp +:= round_up (size, 8)
               FI
@@ -1097,15 +1103,15 @@ DEF
             FOR k TO na DO
               IF NOT on_stack[k] THEN
                 ArgClass ac = class_of_mode (ms[k]); INT size = csize (ms[k]);
-                IF c1 OF ac = class_sse AND size = 4 THEN line (("        movss 0", srcs[k], ", %xmm", w (ns_))); ns_ +:= 1
+                IF c1 OF ac = class_sse AND size = 4 THEN line (("        movss 0", src (k), ", %xmm", w (ns_))); ns_ +:= 1
                 ELIF c1 OF ac = class_integer AND size < 8 THEN
-                  IF kd (ms[k]) = mk_int THEN line (("        ", (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq "), mem ("0", srcs[k]), ", ", int_regs[ni_ + 1]))
-                  ELIF size = 1 OR size = 2 THEN line (("        ", (size = 1 | "movzbq " | "movzwq "), mem ("0", srcs[k]), ", ", int_regs[ni_ + 1]))
-                  ELIF size = 4 THEN line (("        movl ", mem ("0", srcs[k]), ", ", reg32 (int_regs[ni_ + 1])))
-                  ELSE line (("        movq ", mem ("0", srcs[k]), ", ", int_regs[ni_ + 1])) FI;   { a small structure: the bytes after it are ignored }
+                  IF kd (ms[k]) = mk_int THEN line (("        ", (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq "), mem ("0", src (k)), ", ", int_regs[ni_ + 1]))
+                  ELIF size = 1 OR size = 2 THEN line (("        ", (size = 1 | "movzbq " | "movzwq "), mem ("0", src (k)), ", ", int_regs[ni_ + 1]))
+                  ELIF size = 4 THEN line (("        movl ", mem ("0", src (k)), ", ", reg32 (int_regs[ni_ + 1])))
+                  ELSE line (("        movq ", mem ("0", src (k)), ", ", int_regs[ni_ + 1])) FI;   { a small structure: the bytes after it are ignored }
                   ni_ +:= 1
-                ELSE load_eightbyte (c1 OF ac, srcs[k], 0, ni_, ns_);
-                     IF c2 OF ac /= class_none THEN load_eightbyte (c2 OF ac, srcs[k], 8, ni_, ns_) FI
+                ELSE load_eightbyte (c1 OF ac, src (k), 0, ni_, ns_);
+                     IF c2 OF ac /= class_none THEN load_eightbyte (c2 OF ac, src (k), 8, ni_, ns_) FI
                 FI
               FI
             OD;
@@ -1585,12 +1591,46 @@ DEF
     PROC op_foreign = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             REF [] INT args = args_of (in); STRING dst = (value_off[i] > 0 | at_val (i) | "");
+            { the C arguments: a value by its mode; a name lends what it refers to, its pointer word; a row lends its elements,
+              three integral arguments (the first element, their number, the stride in elements) worked out on the machine
+              stack before the arguments are loaded (spec 3.1, 4.1).  The row behind a nil name is no elements }
+            INT nrows := 0, nc := 0;
+            FOR j TO UPB args DO INT k = kd (mode OF instrs[args[j]]);
+              BOOL row = (k = mk_row | TRUE |: k = mk_ref | kd (kid_of (cm (mode OF instrs[args[j]]), 1)) = mk_row | FALSE);
+              IF row THEN nrows +:= 1; nc +:= 3 ELSE nc +:= 1 FI
+            OD;
+            INT reserved = round_up (24 * nrows, 16);
+            REF [] STRING srcs = HEAP [1 : nc] STRING; REF [] INT ms = HEAP [1 : nc] INT; INT q := 0, at := 0;
+            IF reserved > 0 THEN line (("        subq $", w (reserved), ", %rsp")) FI;
+            FOR j TO UPB args DO
+              INT am = mode OF instrs[args[j]]; INT k = kd (am);
+              INT rowm = (k = mk_row | am |: k = mk_ref | (kd (kid_of (cm (am), 1)) = mk_row | kid_of (cm (am), 1) | 0) | 0);
+              IF rowm /= 0 THEN
+                INT es = csize (kid_of (cm (rowm), 1)); STRING none = const_label, have = const_label;
+                row_desc_of (args[j], "%rsi");
+                IF k = mk_ref THEN
+                  line ("        testq %rsi, %rsi"); line (("        jne ", have));
+                  line (("        movq $0, ", w (at), "(%rsp)")); line (("        movq $0, ", w (at + 8), "(%rsp)")); line (("        movq $1, ", w (at + 16), "(%rsp)"));
+                  line (("        jmp ", none)); line ((have, ":"))
+                FI;
+                line ("        movq 0(%rsi), %rax"); line ("        addq 8(%rsi), %rax"); line (("        movq %rax, ", w (at), "(%rsp)"));
+                line ("        movq 24(%rsi), %rax"); line ("        subq 16(%rsi), %rax"); line ("        incq %rax");
+                line ("        movl $0, %ecx"); line ("        testq %rax, %rax"); line ("        cmovs %rcx, %rax"); line (("        movq %rax, ", w (at + 8), "(%rsp)"));
+                line ("        movq 32(%rsi), %rax"); line ("        cqto"); line (("        movq $", w ((es < 1 | 1 | es)), ", %rcx")); line ("        idivq %rcx");
+                line (("        movq %rax, ", w (at + 16), "(%rsp)"));
+                IF k = mk_ref THEN line ((none, ":")) FI;
+                FOR e TO 3 DO srcs[q +:= 1] := "@" + w (at + 8 * (e - 1)); ms[q] := int_mode OD;
+                at +:= 24
+              ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref | int_mode | am)
+              FI
+            OD;
             IF kd (m) = mk_bool THEN   { a C truth value is any nonzero byte: TRUE is 1 here (3.1) }
-              emit_call_at (symbols[a], FALSE, "", srcs_of (args), modes_of (args), -1, m, "");
+              emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, "");
               line ("        testb %al, %al"); line ("        setne %al");
               IF dst /= "" THEN line (("        movb %al, ", mem ("0", dst))) FI
-            ELSE emit_call_at (symbols[a], FALSE, "", srcs_of (args), modes_of (args), -1, m, dst)
-            FI
+            ELSE emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, dst)
+            FI;
+            IF reserved > 0 THEN line (("        addq $", w (reserved), ", %rsp")) FI
       END;
     PROC op_loc_heap = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;

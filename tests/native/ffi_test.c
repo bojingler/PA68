@@ -5,6 +5,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <float.h>
+#include <malloc.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -30,6 +31,14 @@ extern int64_t pa_x_ffi_long_real_parts(int64_t, int64_t, int64_t, int64_t);
 extern int64_t pa_x_ffi_call_long_real(int64_t);
 extern double pa_x_ffi_long_double(int64_t);
 extern int64_t pa_x_ffi_long_part(int64_t);
+extern int64_t pa_x_ffi_storage(int64_t);
+extern int64_t pa_x_ffi_put_int(int64_t, int64_t, int64_t);
+extern int64_t pa_x_ffi_put_real(int64_t, int64_t, double);
+extern int64_t pa_x_ffi_put_long_real_double(int64_t, double);
+extern int64_t pa_x_ffi_put_long_real_parts(int64_t, int64_t, int64_t, int64_t, int64_t);
+extern int64_t pa_x_ffi_get_int(int64_t, int64_t);
+extern double pa_x_ffi_get_real(int64_t, int64_t);
+extern int64_t pa_x_ffi_get_long_real(int64_t);
 extern int64_t pa_x_ffi_path(int64_t);
 extern int64_t pa_x_ffi_open(int64_t);
 extern int64_t pa_x_ffi_loaded(int64_t);
@@ -94,6 +103,11 @@ long double ffi_test_long_odd(int64_t a, int64_t b, int64_t c, int64_t d, int64_
   return x * 2 + y * 3 + (long double)(a + b + c + d + e + f + 10 * g + 100 * h);
 }
 long double ffi_test_long_same(long double x) { return x; }
+void ffi_test_swap(int64_t *a, int64_t *b) {
+  int64_t t = *a;
+  *a = *b;
+  *b = t;
+}
 
 static int64_t address(const char *name) {
   pa_x_ffi_begin(0);
@@ -270,6 +284,66 @@ int main(void) {
     expect(pa_x_ffi_call_long_real((int64_t)(intptr_t)ffi_test_long_odd) == 0 &&
                (long double)pa_x_ffi_long_double(0) == ffi_test_long_odd(1, 2, 3, 4, 5, 6, 7, 0.5L, 9, -0.125L),
            "long doubles after one and after four words of the stack");
+  }
+
+  /* storage lent for a call: zeroed, aligned for every C type, several blocks apart from each other, and every value
+     put into it lies there as its C type and comes out as it went in */
+  {
+    pa_x_ffi_begin(0);
+    int64_t a = pa_x_ffi_storage(100), b = pa_x_ffi_storage(1), c = pa_x_ffi_storage(0);
+    expect(a != 0 && b != 0 && c != 0 && a % 16 == 0 && b % 16 == 0 && c % 16 == 0, "storage is lent at an alignment of sixteen");
+    expect((a + 100 <= b || b + 1 <= a) && (a + 100 <= c || c <= a) && b != c, "the blocks lie apart");
+    int zeroed = 1;
+    for (int k = 0; k < 100; k++) zeroed &= ((const char *)(intptr_t)a)[k] == 0;
+    expect(zeroed, "lent storage is zeroed");
+    expect(pa_x_ffi_storage(-1) == 0, "no storage of a negative size");
+    int8_t i8; int16_t i16; int32_t i32; int64_t i64; float f; double d; long double l;
+    pa_x_ffi_put_int(a, 1, -2); memcpy(&i8, (void *)(intptr_t)a, 1);
+    pa_x_ffi_put_int(a + 2, 2, -300); memcpy(&i16, (void *)(intptr_t)(a + 2), 2);
+    pa_x_ffi_put_int(a + 4, 4, -70000); memcpy(&i32, (void *)(intptr_t)(a + 4), 4);
+    pa_x_ffi_put_int(a + 8, 8, -5000000000); memcpy(&i64, (void *)(intptr_t)(a + 8), 8);
+    expect(i8 == -2 && i16 == -300 && i32 == -70000 && i64 == -5000000000, "integers lie in storage by their width");
+    expect(((const char *)(intptr_t)a)[1] == 0, "an integer of one byte leaves the next byte alone");
+    expect(pa_x_ffi_get_int(a, 1) == -2 && pa_x_ffi_get_int(a, 5) == 254 && pa_x_ffi_get_int(a + 2, 2) == -300 && pa_x_ffi_get_int(a + 2, 6) == 65236 &&
+               pa_x_ffi_get_int(a + 4, 3) == -70000 && pa_x_ffi_get_int(a + 4, 7) == 4294897296 && pa_x_ffi_get_int(a + 8, 4) == -5000000000 &&
+               pa_x_ffi_get_int(a + 8, 8) == -5000000000,
+           "integers come out of storage by the kind asked for");
+    pa_x_ffi_put_int(a + 16, 1, 0x40);
+    expect(pa_x_ffi_get_int(a + 16, 9) == 1 && pa_x_ffi_get_int(a + 17, 9) == 0, "a truth value comes out as one or zero");
+    pa_x_ffi_put_real(a + 24, 4, 0.1); memcpy(&f, (void *)(intptr_t)(a + 24), 4);
+    pa_x_ffi_put_real(a + 32, 8, 0.1); memcpy(&d, (void *)(intptr_t)(a + 32), 8);
+    expect(f == 0.1f && d == 0.1 && pa_x_ffi_get_real(a + 24, 1) == (double)0.1f && pa_x_ffi_get_real(a + 32, 0) == 0.1, "reals of both formats in storage");
+    expect(((const char *)(intptr_t)a)[28] == 0, "a float leaves the bytes after it alone");
+    pa_x_ffi_put_long_real_double(a + 48, -2.5); memcpy(&l, (void *)(intptr_t)(a + 48), 10);
+    expect(l == -2.5L && pa_x_ffi_get_long_real(a + 48) == 0 && pa_x_ffi_long_double(0) == -2.5, "a long double that a double holds, in storage");
+    {
+      long double third = -1.0L / 3; int e;
+      long double m = frexpl(fabsl(third), &e);
+      uint64_t significand = (uint64_t)ldexpl(m, 64);
+      pa_x_ffi_put_long_real_parts(a + 64, (int64_t)(significand >> 32), (int64_t)(significand & 0xFFFFFFFF), e - 64, 1);
+      memcpy(&l, (void *)(intptr_t)(a + 64), 10);
+      expect(l == third, "a long double in parts lies in storage exactly");
+      expect(pa_x_ffi_get_long_real(a + 64) == 1 && pa_x_ffi_long_part(0) == 1 && pa_x_ffi_long_part(1) == (int64_t)(significand >> 32) &&
+                 pa_x_ffi_long_part(2) == (int64_t)(significand & 0xFFFFFFFF) && pa_x_ffi_long_part(3) == e - 64,
+             "and comes out in the same parts");
+    }
+    /* a function called with lent storage: it writes there, and the storage lasts until the next call begins */
+    pa_x_ffi_begin(0);
+    int64_t p = pa_x_ffi_storage(16), q = pa_x_ffi_storage(16);
+    pa_x_ffi_put_int(p, 8, 111); pa_x_ffi_put_int(q, 8, 222);
+    pa_x_ffi_int(p); pa_x_ffi_int(q);
+    pa_x_ffi_call_int((int64_t)(intptr_t)ffi_test_swap, 0);
+    expect(pa_x_ffi_get_int(p, 4) == 222 && pa_x_ffi_get_int(q, 4) == 111, "a function writes into lent storage");
+    /* the storage of a call is given back when the next call begins: a thousand calls of 4 KiB each leave nothing behind */
+    pa_x_ffi_begin(0);
+    struct mallinfo2 before = mallinfo2();
+    for (int k = 0; k < 1000; k++) {
+      pa_x_ffi_begin(0);
+      expect(pa_x_ffi_storage(4096) != 0, "storage in a call after many");
+    }
+    pa_x_ffi_begin(0);
+    struct mallinfo2 after = mallinfo2();
+    expect(after.uordblks < before.uordblks + 100000, "the storage of a call is given back when the next begins");
   }
 
   /* libraries: a file that does not exist; a file in a directory whose name has characters of two, three and four

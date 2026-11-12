@@ -175,6 +175,16 @@ interpreter reaches the caller through holes of its own (`src/sysio/foreigncalls
 platform's word and binary64 only: a long double crosses as a double when a double holds it, else as its sign,
 the two halves of its significand and its exponent, exactly in both directions.
 
+A name and a row lend storage to the function for the call (`spec/foreign_interface.md` §4.1). A name is its pointer
+word: `(M *)v.p` in C, the first word of the name natively. A row is three arguments: `(M *)(d.data + d.off)`, the
+number of elements `d.up[0] - d.lw[0] + 1` (none when that is negative) and the stride in elements `d.st[0] /
+sizeof(M)` (the descriptor keeps it in bytes); a row behind a name is read through the name, and behind the nil
+name it is a null pointer, no elements and the stride one. The native backend works the three words out on the
+machine stack before it loads the arguments (the division needs registers the arguments travel in), and its call
+sequence takes such operands as `@n`, n bytes above the stack pointer as the foreign call left it. The interpreter
+lays names and rows out in storage of the generic caller (`pa_x_ffi_storage`, `put` and `get` by C type) and takes
+them back after the call; `spec/foreign_interface.md` §12 says which cells share a place there.
+
 The libraries of `PR link "name" PR` (`spec/foreign_interface.md` §7): `pa68c` writes a line for each at the
 head of its text (`# pa68 link: name` in assembly, `/* pa68 link: name */` in C), `pa68nc` and `pa68cc` read the
 lines and put `-lname` behind the runtime's libraries, with the `-L` directories they were given; the interpreter

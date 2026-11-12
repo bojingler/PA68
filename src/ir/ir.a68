@@ -313,7 +313,7 @@ DEF
               ELIF op = io_closure THEN IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
               ELIF op = io_foreign THEN   # the engines take every operand's C type from its mode #
                 FOR q FROM b OF in TO b OF in + c OF in - 1 DO
-                  IF (q >= 1 AND q <= UPB extra | NOT maps_to_c (t, operand_mode (extra[q])) | FALSE) THEN fault (i, "foreign: an argument whose mode has no C type") FI
+                  IF (q >= 1 AND q <= UPB extra | c_borrowed (t, operand_mode (extra[q])) < 0 | FALSE) THEN fault (i, "foreign: an argument whose mode has no C type") FI
                 OD;
                 IF (kind (mode OF in) = mk_void | FALSE | NOT maps_to_c (t, mode OF in)) THEN fault (i, "foreign: a result whose mode has no C type") FI
               ELIF op = io_capture THEN

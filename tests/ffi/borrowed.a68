@@ -1,0 +1,119 @@
+COMMENT names and rows lent to C functions for a call (spec/foreign_interface.md 3.1, 3.2, 4.1; tests/ffi/ffitest.c): a
+  name is a pointer to what it refers to, which the function may read and write; a row is its first element, the number
+  of its elements and the stride between them, and the function may write the elements of a row behind a name.
+  Names of every scalar mode, of variables, elements and fields, the nil name, one name twice; rows whole, trimmed,
+  taken out of a matrix and out of a row of structures, empty and behind a nil name; a name together with the row
+  it is an element of; texts; through the routine as a value too COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  # names #
+  PROC (REF INT8, REF INT16, REF INT32, REF INT, REF INT128, REF BITS8, REF BITS16, REF BITS32, REF BITS128) VOID c_bump = NEST C "ffitest_bump";
+  PROC (REF REAL32, REF REAL, REF REAL80) VOID c_divide = NEST C "ffitest_divide";
+  PROC (REF BOOL, REF CHAR) VOID c_flip = NEST C "ffitest_flip";
+  PROC (REF INT, REF INT) VOID c_swap = NEST C "ffitest_swap";
+  PROC (REF INT, INT) INT32 c_set = NEST C "ffitest_set";
+  INT8 a := SHORT SHORT SHORT 10; INT16 b := SHORT SHORT 20; INT32 c := SHORT 30; INT d := 40; INT128 e := LONG 50;
+  BITS8 f := SHORT SHORT SHORT 16r10; BITS16 g := SHORT SHORT 16r20; BITS32 h := SHORT 16r30; BITS128 i := LONG 16r1;
+  c_bump (a, b, c, d, e, f, g, h, i);
+  print ((whole (a, 0), " ", whole (b, 0), " ", whole (c, 0), " ", whole (d, 0), " ", whole (e, 0), " ", whole (ABS f, 0), " ", whole (ABS g, 0), " ",
+          whole (ABS h, 0), " ", whole (ABS i, 0), newline));
+  REAL32 x := SHORT 3.0; REAL y := 10.0; REAL80 z := LONG 1.0;
+  c_divide (x, y, z);
+  BOOL truth := FALSE; CHAR letter := "a";
+  c_flip (truth, letter);
+  print ((fixed (x, 0, 2), " ", fixed (y, 0, 2), " ", fixed (z, 0, 3), " ", (truth | "T" | "F"), letter, newline));
+  INT first := 1, second := 2;
+  c_swap (first, second);
+  print ((whole (first, 0), whole (second, 0), " "));
+  c_swap (first, first);   # one name twice: one place for the function #
+  PROC (REF INT, REF INT) VOID c_add_to_both = NEST C "ffitest_add_to_both";
+  INT both := 100; c_add_to_both (both, both);
+  print ((whole (first, 0), whole (second, 0), " ", whole (both, 0), " "));
+  # an element, a field, a variable that has no value yet, the nil name #
+  [1 : 4] INT four := (1, 2, 3, 4); STRUCT (INT k, REAL r) pair := (5, 0.5); INT fresh;
+  c_swap (four[1], four[4]); c_swap (k OF pair, four[2]);
+  print ((whole (four[1], 0), whole (four[2], 0), whole (four[3], 0), whole (four[4], 0), whole (k OF pair, 0), " "));
+  print ((whole (c_set (fresh, 77), 0), whole (fresh, 0), " ", whole (c_set (NIL, 78), 0), newline));
+
+  # rows by value: whole, a trim, a row of a matrix and one across it, a field of a row of structures, a text #
+  PROC ([] INT) INT c_sum = NEST C "ffitest_sum";
+  PROC ([] REAL, [] REAL) REAL c_dot = NEST C "ffitest_dot";
+  PROC (STRING, CHAR) INT c_count_char = NEST C "ffitest_count_char";
+  PROC ([] INT8) INT c_length = NEST C "ffitest_length";
+  [1 : 10] INT ten; FOR k TO 10 DO ten[k] := k * k OD;
+  [1 : 3, 1 : 4] INT grid; FOR r TO 3 DO FOR q TO 4 DO grid[r, q] := 10 * r + q OD OD;
+  [1 : 5] STRUCT (REAL re, INT tag, REAL im) points; FOR k TO 5 DO points[k] := (k / 2, k, -k) OD;
+  [5 : 1] INT none;   # (no elements, the upper bound far below the lower) #
+  print ((whole (c_sum (ten), 0), " ", whole (c_sum (ten[3 : 5]), 0), " ", whole (c_sum (grid[2, ]), 0), " ", whole (c_sum (grid[, 3]), 0), " ",
+          whole (c_sum (tag OF points), 0), " ", whole (c_sum (ten[4 : 3]), 0), " ", whole (c_sum (none), 0), " ", whole (c_sum ((7, 8, 9)), 0), newline));
+  print ((fixed (c_dot (re OF points, im OF points), 0, 2), " ", fixed (c_dot ((1.0, 2.0, 3.0), re OF points), 0, 2), " ",
+          whole (c_count_char ("a banana and an ananas", "a"), 0), " ", whole (c_count_char ("", "a"), 0), " ",
+          whole (c_length (()), 0), " ", whole (c_length ((SHORT SHORT SHORT 1, SHORT SHORT SHORT 2)), 0), newline));
+
+  # rows behind names: the function writes the elements #
+  PROC (REF [] REAL, REAL) VOID c_scale = NEST C "ffitest_scale";
+  PROC (REF [] INT32) VOID c_reverse = NEST C "ffitest_reverse";
+  PROC (REF [] INT16, INT16) VOID c_fill = NEST C "ffitest_fill";
+  PROC (REF [] CHAR) VOID c_upper = NEST C "ffitest_upper";
+  PROC ([] REAL80) REAL80 c_sum_long = NEST C "ffitest_sum_long";
+  PROC (REF [] INT128) VOID c_negate_wide = NEST C "ffitest_negate_wide";
+  PROC (REF [] BOOL) VOID c_toggle = NEST C "ffitest_toggle";
+  PROC (REF [] INT8) INT c_length_of_name = NEST C "ffitest_length";
+  [1 : 4] REAL reals := (1.0, 2.0, 3.0, 4.0); [1 : 5] INT32 ints; [0 : 5] INT16 shorts; [1 : 6] CHAR word := "banana";
+  FOR k TO 5 DO ints[k] := SHORTEN k OD;
+  c_scale (reals, 2.5); c_scale (reals[2 : 3], 10.0);
+  c_reverse (ints); c_reverse (ints[1 : 2]);
+  c_fill (shorts, SHORT SHORT 100); c_fill (shorts[4 : 5], -SHORT SHORT 7);
+  c_upper (word[2 : 4]);
+  FOR k TO 4 DO print ((fixed (reals[k], 0, 1), " ")) OD;
+  FOR k TO 5 DO print (whole (ints[k], 0)) OD;
+  FOR k FROM 0 TO 5 DO print ((" ", whole (shorts[k], 0))) OD;
+  print ((" ", word, newline));
+  # a row of a matrix, one across it, and a field of a row of structures, written #
+  [1 : 3, 1 : 3] REAL square; FOR r TO 3 DO FOR q TO 3 DO square[r, q] := r + q / 10 OD OD;
+  c_scale (square[2, ], 10.0); c_scale (square[, 3], -1.0); c_scale (re OF points, 100.0);
+  FOR r TO 3 DO FOR q TO 3 DO print ((fixed (square[r, q], 0, 1), " ")) OD OD;
+  FOR k TO 5 DO print ((fixed (re OF points[k], 0, 0), " ")) OD;
+  print (newline);
+  [1 : 3] REAL80 longs := (LONG 0.5, LONG 0.25, -LONG 2.0); [1 : 2] INT128 wides := (LONG 100000000000000000000, -LONG 3); [1 : 3] BOOL bits := (TRUE, FALSE, TRUE);
+  c_negate_wide (wides); c_toggle (bits);
+  REF [] INT8 no_row = NIL; [1 : 0] INT8 empty;
+  print ((fixed (c_sum_long (longs), 0, 2), " ", whole (wides[1], 0), " ", whole (wides[2], 0), " ", (bits[1] | "T" | "F"), (bits[2] | "T" | "F"), (bits[3] | "T" | "F"), " ",
+          whole (c_length_of_name (no_row), 0), " ", whole (c_length_of_name (empty), 0), newline));
+
+  # a name together with the row it is an element of; rows among other arguments beyond the registers; routines as values #
+  PROC (REF INT, [] INT) INT c_first_and_row = NEST C "ffitest_first_and_row";
+  PROC (INT32, [] REAL, REAL, [] INT, INT, [] REAL32, REAL) REAL c_rows_mixed = NEST C "ffitest_rows_mixed";
+  PROC (REF INT, REF [] INT) INT c_first_and_name = NEST C "ffitest_first_and_row";
+  INT apart := 5;
+  print ((whole (c_first_and_row (apart, ten), 0), " ", whole (apart, 0), " ", whole (c_first_and_name (ten[1], ten), 0), " ", whole (ten[1], 0), " ",
+          whole (c_first_and_name (ten[10], ten[9 : 10]), 0), " ", whole (ten[10], 0), " "));
+  # (a name held in an identity lies in the row all the same; a trim inside the row around a name; a row and a trim of it, the trim first) #
+  REF INT held = ten[2]; PROC (REF [] INT, REF [] INT) VOID c_add_rows = NEST C "ffitest_add_rows";
+  print ((whole (c_first_and_name (held, ten), 0), " ", whole (c_first_and_name (ten[3], ten[3 : 4]), 0), " "));
+  c_add_rows (ten[5 : 6], ten); c_add_rows (ten, ten[7 : 8]);
+  print ((whole (ten[5], 0), " ", whole (ten[6], 0), " ", whole (ten[7], 0), " ", whole (ten[8], 0), newline));
+  [1 : 3] REAL32 floats := (SHORT 0.5, SHORT 1.5, SHORT 2.5);
+  print ((fixed (c_rows_mixed (SHORT 1, reals, 0.25, ten[1 : 3], 1000, floats, 0.125), 0, 3), " "));
+  PROC (REF [] REAL, REAL) VOID scale := c_scale; PROC ([] INT) INT sum := c_sum; PROC (REF INT, REF INT) VOID swap := c_swap;
+  scale (reals, 0.1); swap (four[1], four[2]);
+  print ((fixed (reals[1], 0, 2), " ", whole (sum (four), 0), whole (four[1], 0), whole (four[2], 0), newline));
+
+  # an element of a matrix with a count that runs on into its next row; a trim of a text in a variable (a name of a row that is not flexible) #
+  PROC (REF BITS8, INT32, INT) VOID c_memset = NEST C "memset";
+  [1 : 3, 1 : 4] BITS8 bytes; FOR r TO 3 DO c_memset (bytes[r, 1], SHORT 1, 4) OD;
+  c_memset (bytes[2, 3], SHORT 9, 4);
+  FOR r TO 3 DO FOR q TO 4 DO print (whole (ABS bytes[r, q], 0)) OD; print (" ") OD;
+  STRING text := "foreign calls"; c_upper (text[1 : 7]); c_upper (text[UPB text : UPB text]);
+  print ((text, " ", whole (c_count_char (text, "L"), 0), whole (c_count_char (text, "l"), 0), " "));
+  # rows and names in the heap, with garbage made between the calls; calls in the constituents of a parallel clause, on stacks of their own #
+  REF [] REAL heap = HEAP [1 : 1000] REAL; FOR k TO 1000 DO heap[k] := k OD;
+  REF INT cell = HEAP INT := 7; REF INT other = HEAP INT := 8;
+  TO 200 DO REF [] INT garbage = HEAP [1 : 500] INT; garbage[1] := 1; c_scale (heap[1 : 10], 1.0) OD;
+  c_scale (heap, 0.5); c_swap (cell, other);
+  REAL total := 0; FOR k TO 1000 DO total +:= heap[k] OD;
+  INT left := 1, right := 2; [1 : 3] INT left_row := (1, 2, 3), right_row := (4, 5, 6); INT left_sum := 0, right_sum := 0;
+  PAR (BEGIN INT mine := 10; c_swap (left, mine); left_sum := c_sum (left_row) + mine END,
+       BEGIN INT mine := 20; c_swap (right, mine); right_sum := c_sum (right_row) + mine END);
+  print ((fixed (total, 0, 1), " ", whole (cell, 0), whole (other, 0), " ", whole (left, 0), " ", whole (right, 0), " ", whole (left_sum, 0), " ", whole (right_sum, 0), newline))
+END

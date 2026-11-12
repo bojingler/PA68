@@ -415,30 +415,154 @@ DEF
             IF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
             ELSE foreign_begin;
-                 PROC wide_argument = (Value v) VOID:   # a 128-bit integer or word: its two words #
-                   BEGIN Wide w = wide_of (v); foreign_wide (tint_of (long_of_wide (w)), tint_of (long_of_wide (wide_shr (w, 64)))) END;
+                 PROC mode_of_arg = (INT i) INT: mode OF instrs[extra[b + i - 1]];
+                 PROC size_of = (INT sm) INT: (sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)]));
+                 PROC step_of = (INT sm) INT:   # the C type of an integral value among the four widths up to a word #
+                   BEGIN INT width = width_of_size (size_of (sm)); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
+                 PROC bytes_of = (INT sm) INT:   # of a value's C type #
+                   BEGIN INT k = kind (sm); INT sz = size_of (sm);
+                         (k = mk_bool | 1 |: k = mk_char | 4 |: k = mk_real | (sz = -1 | 4 |: sz > 0 | 16 | 8) | width_of_size (sz) OVER 8)
+                   END;
+                 PROC low_word = (Value v) TINT: tint_of (long_of_wide (wide_of (v)));   # of a 128-bit integer or word #
+                 PROC high_word = (Value v) TINT: tint_of (long_of_wide (wide_shr (wide_of (v), 64)));
+                 PROC wide_from = (TINT low, TINT high) Value:
+                   Value (wide_or (wide_shl (wide_of_long (long_of_tint (high)), 64), wide_mask (wide_of_long (long_of_tint (low)), 64)));
+                 # a value handed over as an argument, as the C type of its mode #
+                 PROC value_argument = (INT am, Value v) VOID:
+                   BEGIN INT asize = size_of (am);
+                         CASE kind (am) IN
+                           (asize > 0 | foreign_wide (low_word (v), high_word (v)) | foreign_int (tint_of (int_of (v)))),                    # INT #
+                           (asize = -1 | foreign_short_real (treal_of (real_of (v))) |: asize > 0 | foreign_long_real (real_of (v))
+                            | foreign_real (treal_of (real_of (v)))),                                                                        # REAL #
+                           foreign_int (tint_of (int_of (v))), foreign_int (tint_of (int_of (v))),                                           # BOOL CHAR #
+                           (asize > 0 | foreign_wide (low_word (v), high_word (v)) | foreign_int (tint_of (int_of_bits (bits_of (v)))))      # BITS #
+                         OUT SKIP
+                         ESAC
+                   END;
+                 COMMENT what a name refers to and the elements of a row are borrowed by the C function for the call (spec
+                   4.1).  The engine's names and rows are cells of its own, so the values are laid out in lent storage as C
+                   has them, the function gets the address, and what it may have written (the referent of a name, the
+                   elements of a row behind a name) is taken back after the call: the call is a sequence point (3.2).
+                   An undefined value lies there as zeros; a name lent twice, or with a row it is an element of, is one
+                   place for the function COMMENT
+                 PROC put = (TINT at, INT sm, Value v) VOID:
+                   IF NOT is_undefined (v) THEN
+                     INT sz = size_of (sm);
+                     PROC put_wide = VOID: BEGIN foreign_put_int (at, 8, low_word (v)); foreign_put_int (foreign_offset (at, 8), 8, high_word (v)) END;
+                     CASE kind (sm) IN
+                       (sz > 0 | put_wide | foreign_put_int (at, bytes_of (sm), tint_of (int_of (v)))),
+                       (sz > 0 | foreign_put_long_real (at, real_of (v)) | foreign_put_real (at, sz = -1, treal_of (real_of (v)))),
+                       foreign_put_int (at, 1, tint_of (int_of (v))), foreign_put_int (at, 4, tint_of (int_of (v))),
+                       (sz > 0 | put_wide | foreign_put_int (at, bytes_of (sm), tint_of (int_of_bits (bits_of (v)))))
+                     OUT SKIP
+                     ESAC
+                   FI;
+                 PROC got = (TINT at, INT sm) Value:
+                   BEGIN INT sz = size_of (sm);
+                         PROC wide_at = Value: wide_from (foreign_get_int (at, foreign_int64), foreign_get_int (foreign_offset (at, 8), foreign_int64));
+                         CASE kind (sm) IN
+                           (sz > 0 | fit (sm, wide_at) | fit (sm, Value (long_of_tint (foreign_get_int (at, foreign_int8 + step_of (sm)))))),
+                           (sz > 0 | Value (foreign_get_long_real (at)) | fit (sm, Value (long_of_treal (foreign_get_real (at, sz = -1))))),
+                           Value (foreign_get_int (at, foreign_bool) /= tint_zero),
+                           BEGIN LONG INT code = long_of_tint (foreign_get_int (at, foreign_bits32)); Value (REPR (code > LENG 1114111 | 65533 | SHORTEN code)) END,
+                           (sz > 0 | fit (sm, wide_at) | fit (sm, Value (BIN long_of_tint (foreign_get_int (at, foreign_bits8 + step_of (sm))))))
+                         OUT Value (undefined)
+                         ESAC
+                   END;
+                 [1 : c + 1] INT how; [1 : c + 1] TINT lent; BOOL no_storage := FALSE;   # per argument: what it lends (c_borrowed) and where that lies #
+                 FOR i TO c DO how[i] := c_borrowed (t, mode_of_arg (i)); lent[i] := tint_zero OD;
+                 COMMENT C takes a row as a pointer to its first element and a count beside it, and reads and writes past
+                   the element it was given (spec 9: the buffer of write).  In a compiled program the name of an element
+                   points into the row's storage and that works; here an element is a cell by itself.  So a name that
+                   the call itself takes out of a row (the actual parameter is written row[i]) lends that whole row, laid
+                   out element after element, and the function gets the element's place in it; the row is taken back
+                   after the call.  A name that reaches the function any other way lends its referent alone COMMENT
+                 [1 : c + 1] REF RowVal around; [1 : c + 1] TINT around_at;
                  FOR i TO c DO
-                   INT am = mode OF instrs[extra[b + i - 1]]; INT asize = eff_size (size OF modes[canonical (t, am)]);
-                   CASE kind (am) IN
-                     (asize > 0 | wide_argument (args[i]) | foreign_int (tint_of (int_of (args[i])))),                               # INT #
-                     (asize = -1 | foreign_short_real (treal_of (real_of (args[i]))) |: asize > 0 | foreign_long_real (real_of (args[i]))
-                      | foreign_real (treal_of (real_of (args[i])))),                                                                # REAL #
-                     foreign_int (tint_of (int_of (args[i]))), foreign_int (tint_of (int_of (args[i]))),                             # BOOL CHAR #
-                     (asize > 0 | wide_argument (args[i]) | foreign_int (tint_of (int_of_bits (bits_of (args[i])))))                 # BITS #
-                   OUT SKIP
-                   ESAC
+                   around[i] := NIL; around_at[i] := tint_zero;
+                   IF how[i] = 1 THEN
+                     Instr source = instrs[extra[b + i - 1]];
+                     IF op OF source = io_slice THEN
+                       IF kind (mode OF instrs[a OF source]) = mk_ref THEN around[i] := row_of (reg (act, a OF source)) FI
+                     FI
+                   FI
                  OD;
-                 IF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
-                 ELSE INT size = (m < 1 | 0 | eff_size (size OF modes[canonical (t, m)])); INT width = width_of_size (size);
-                      INT step = (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3);   # the result's C type among the four widths #
-                      PROC wide_result = Value:   # a 128-bit integer or word from its two words #
-                        BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high);
-                              Value (wide_or (wide_shl (wide_of_long (long_of_tint (high)), 64), wide_mask (wide_of_long (long_of_tint (low)), 64)))
-                        END;
+                 # (row_of: the row an argument lends, the value itself or what its name refers to, NIL for the nil name) #
+                 PROC element_mode = (INT i) INT: (how[i] = 2 | referent (mode_of_arg (i)) | referent (referent (mode_of_arg (i))));
+                 COMMENT the rows of the call, lent once each: the rows that are arguments and the rows around names.  Two of
+                   them may be the same cells under two descriptors (a row and a trim of it, a row and the row around one
+                   of its elements): a row whose cells lie in storage lent already, one after the other, is that part of
+                   it, and so the larger rows are lent first.  Rows that overlap otherwise get storage each COMMENT
+                 [1 : 2 * c + 1] REF RowVal lent_row; [1 : 2 * c + 1] TINT lent_to; [1 : 2 * c + 1] INT lent_bytes, lent_mode; [1 : 2 * c + 1] BOOL written; INT nlent := 0;
+                 PROC place_in = (INT q, REF Cell x) TINT:   # where cell x lies in lent row q, zero when it does not #
+                   BEGIN TINT found := tint_zero;
+                         FOR k TO row_elements (lent_row[q]) WHILE found = tint_zero DO IF nth_cell (lent_row[q], k) IS x THEN found := foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]) FI OD;
+                         found
+                   END;
+                 PROC lend_row = (REF RowVal r, INT em, BOOL may_write) TINT:
+                   BEGIN INT n = row_elements (r); INT es = bytes_of (em); TINT at := tint_zero;
+                         FOR q TO nlent WHILE at = tint_zero DO
+                           IF lent_bytes[q] = es AND n > 0 THEN
+                             INT m = row_elements (lent_row[q]); INT p := 0;
+                             FOR k TO m WHILE p = 0 DO IF nth_cell (lent_row[q], k) IS nth_cell (r, 1) THEN p := k FI OD;
+                             BOOL inside := p > 0 AND p + n - 1 <= m;
+                             FOR k FROM 2 TO n WHILE inside DO inside := nth_cell (lent_row[q], p + k - 1) IS nth_cell (r, k) OD;
+                             IF inside THEN at := foreign_offset (lent_to[q], (p - 1) * es); IF may_write THEN written[q] := TRUE FI FI
+                           FI
+                         OD;
+                         IF at = tint_zero THEN
+                           at := foreign_storage ((n > 0 | n * es | 1));
+                           IF at = tint_zero THEN no_storage := TRUE
+                           ELSE FOR k TO n DO put (foreign_offset (at, (k - 1) * es), em, v OF nth_cell (r, k)) OD;
+                                nlent +:= 1; lent_row[nlent] := r; lent_to[nlent] := at; lent_bytes[nlent] := es; lent_mode[nlent] := em; written[nlent] := may_write
+                           FI
+                         FI;
+                         at
+                   END;
+                 # (the row an argument brings: its own, or the one around its name; and how many elements that has) #
+                 PROC brought = (INT i) REF RowVal: (how[i] = 2 OR how[i] = 3 | row_of (args[i]) | around[i]);
+                 PROC elements_of = (INT i) INT: BEGIN REF RowVal r = brought (i); (r IS REF RowVal (NIL) | -1 | row_elements (r)) END;
+                 [1 : c + 1] BOOL done; FOR i TO c DO done[i] := elements_of (i) < 0 OD;
+                 TO c DO
+                   INT next := 0; FOR i TO c DO IF NOT done[i] THEN IF (next = 0 | TRUE | elements_of (i) > elements_of (next)) THEN next := i FI FI OD;
+                   IF next /= 0 THEN
+                     done[next] := TRUE;
+                     IF how[next] = 1 THEN around_at[next] := lend_row (around[next], referent (mode_of_arg (next)), TRUE)
+                     ELSE lent[next] := lend_row (row_of (args[next]), element_mode (next), how[next] = 3)
+                     FI
+                   FI
+                 OD;
+                 # then the names: the place of a cell that lies in a row lent, or of the same name before, else storage of its own #
+                 FOR i TO c DO
+                   IF how[i] = 1 THEN
+                     REF Cell x = cell_of (args[i]);
+                     IF x ISNT nil_cell THEN
+                       INT es = bytes_of (referent (mode_of_arg (i)));
+                       FOR q TO nlent WHILE lent[i] = tint_zero DO IF lent_bytes[q] = es THEN lent[i] := place_in (q, x) FI OD;
+                       FOR j TO i - 1 WHILE lent[i] = tint_zero DO IF how[j] = 1 THEN IF cell_of (args[j]) IS x THEN lent[i] := lent[j] FI FI OD;
+                       IF lent[i] = tint_zero THEN
+                         TINT at = foreign_storage (16); lent[i] := at;
+                         IF at = tint_zero THEN no_storage := TRUE ELSE put (at, referent (mode_of_arg (i)), v OF x) FI
+                       FI
+                     FI
+                   FI
+                 OD;
+                 # the arguments in their order: a value; the address of what a name refers to (zero for NIL); a row as its first element, the number of its elements and the stride, one element here #
+                 PROC row_argument = (INT i) VOID:
+                   BEGIN REF RowVal r = row_of (args[i]);
+                         foreign_int (lent[i]); foreign_int (tint_of (LENG (r IS REF RowVal (NIL) | 0 | row_elements (r)))); foreign_int (tint_of (LENG 1))
+                   END;
+                 FOR i TO c DO
+                   CASE how[i] + 1 IN value_argument (mode_of_arg (i), args[i]), foreign_int (lent[i]), row_argument (i), row_argument (i) OUT SKIP ESAC
+                 OD;
+                 IF no_storage THEN fail (task, "implementation", node, "no memory for the storage lent to the C function " + symbols[a])
+                 ELIF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
+                 ELSE INT size = size_of (m);
+                      PROC wide_result = Value: BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high); wide_from (low, high) END;
                       INT k = kind (m);   # 1 to 5: INT REAL BOOL CHAR BITS of at most a word; 6: a 128-bit integer or word; 7: LONG REAL; else no result #
                       INT form = (k < mk_int OR k > mk_bits | 0 |: size <= 0 | k |: k = mk_real | 7 |: k = mk_int OR k = mk_bits | 6 | k);
                       CASE form IN
-                        set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step))))),          # INT #
+                        set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step_of (m)))))),   # INT #
                         set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
                         set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
                         BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32));                             # CHAR #
@@ -446,11 +570,21 @@ DEF
                               ELSE set_reg (act, pc, Value (REPR SHORTEN code))
                               FI
                         END,
-                        set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step))))),     # BITS #
+                        set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step_of (m)))))),   # BITS #
                         set_reg (act, pc, fit (m, wide_result)),                                                                     # 6: LONG INT, LONG BITS #
                         set_reg (act, pc, Value (foreign_call_long_real (function)))                                                 # 7: LONG REAL #
                       OUT VOID (foreign_call_int (function, foreign_none)); set_reg (act, pc, Value (EMPTY))
-                      ESAC
+                      ESAC;
+                      # what the function may have written comes back: the rows lent to be written, whole, and the referent of a name that lies in none of them #
+                      FOR q TO nlent DO
+                        IF written[q] THEN
+                          INT em = lent_mode[q];
+                          FOR k TO row_elements (lent_row[q]) DO v OF nth_cell (lent_row[q], k) := got (foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), em) OD
+                        FI
+                      OD;
+                      FOR i TO c DO
+                        IF how[i] = 1 AND lent[i] /= tint_zero THEN v OF cell_of (args[i]) := got (lent[i], referent (mode_of_arg (i))) FI
+                      OD
                  FI
             FI
       END;

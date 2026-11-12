@@ -4,6 +4,7 @@
    function with a visible effect and no result.  Built by `make check-ffi` into a shared library that the programs
    name in a link pragmat. */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* truth values */
@@ -61,7 +62,134 @@ double ffitest_mixed20(int32_t i1, double d1, float f1, int64_t i2, double d2, i
          14 * i6 + 15 * f4 + 16 * i7 + 17 * d6 + 18 * f5 + 19 * b1 + 20 * d7;
 }
 
+/* the stack at a call: the platform's convention has it at a multiple of sixteen bytes when the call is made, and a C
+   compiler builds on that (aligned stores of vector registers). Each function yields the bytes by which it was called
+   out of step, 0 when the caller kept the convention, whatever went to the stack before the call: nothing, three
+   integral arguments, a row's three words with a long double */
+#define OUT_OF_STEP ((int64_t)((uintptr_t)__builtin_frame_address(0) & 15))
+__attribute__((noinline, optimize("no-omit-frame-pointer"))) int64_t ffitest_out_of_step(void) { return OUT_OF_STEP; }
+__attribute__((noinline, optimize("no-omit-frame-pointer"))) int64_t ffitest_out_of_step9(int64_t a, int64_t b, int64_t c, int64_t d,
+                                                                                          int64_t e, int64_t f, int64_t g, int64_t h,
+                                                                                          int64_t i) {
+  return OUT_OF_STEP + 100 * (a + b + c + d + e + f + g + h + i - 45);
+}
+__attribute__((noinline, optimize("no-omit-frame-pointer"))) int64_t ffitest_out_of_step_row(const int64_t *e, size_t n, ptrdiff_t stride,
+                                                                                             long double x, int64_t g) {
+  (void)e;
+  (void)stride;
+  return OUT_OF_STEP + 100 * ((int64_t)n - 3 + (int64_t)x - 2 + g - 7);
+}
+
 /* an effect and no result */
 static int64_t counted;
 void ffitest_count(int64_t n) { counted += n; }
 int64_t ffitest_counted(void) { return counted; }
+
+/* names (spec 4.1): the function reads and writes what its pointer refers to; a nil name is a null pointer */
+void ffitest_bump(int8_t *a, int16_t *b, int32_t *c, int64_t *d, __int128 *e, uint8_t *f, uint16_t *g, uint32_t *h,
+                  unsigned __int128 *i) {
+  *a = (int8_t)(*a + 1);
+  *b = (int16_t)(*b + 2);
+  *c += 3;
+  *d += 4;
+  *e += 5;
+  *f = (uint8_t)(*f + 6);
+  *g = (uint16_t)(*g + 7);
+  *h += 8;
+  *i <<= 9;
+}
+void ffitest_divide(float *f, double *d, long double *l) {
+  *f /= 2;
+  *d /= 4;
+  *l /= 8;
+}
+void ffitest_flip(bool *b, uint32_t *c) {
+  *b = !*b;
+  *c += 1;
+}
+void ffitest_swap(int64_t *a, int64_t *b) {
+  int64_t t = *a;
+  *a = *b;
+  *b = t;
+}
+/* through two pointers that may be one: the place gains eleven then */
+void ffitest_add_to_both(int64_t *a, int64_t *b) {
+  *a += 1;
+  *b += 10;
+}
+/* 1 for a null pointer; any other pointer gets the value */
+int32_t ffitest_set(int64_t *p, int64_t v) {
+  if (!p) return 1;
+  *p = v;
+  return 0;
+}
+
+/* rows (spec 3.1): the first element, the number of elements, the stride in elements */
+int64_t ffitest_sum(const int64_t *e, size_t n, ptrdiff_t stride) {
+  int64_t s = 0;
+  for (size_t k = 0; k < n; k++) s += e[(ptrdiff_t)k * stride];
+  return s;
+}
+double ffitest_dot(const double *a, size_t na, ptrdiff_t sa, const double *b, size_t nb, ptrdiff_t sb) {
+  double s = 0;
+  for (size_t k = 0; k < na && k < nb; k++) s += a[(ptrdiff_t)k * sa] * b[(ptrdiff_t)k * sb];
+  return s;
+}
+int64_t ffitest_count_char(const uint32_t *e, size_t n, ptrdiff_t stride, uint32_t c) {
+  int64_t found = 0;
+  for (size_t k = 0; k < n; k++) found += e[(ptrdiff_t)k * stride] == c;
+  return found;
+}
+/* 1000 for a null pointer, else the number of elements */
+int64_t ffitest_length(const int8_t *e, size_t n, ptrdiff_t stride) {
+  (void)stride;
+  return e ? (int64_t)n : 1000 + (int64_t)n;
+}
+/* the function writes the elements: of a row behind a name */
+void ffitest_scale(double *e, size_t n, ptrdiff_t stride, double f) {
+  for (size_t k = 0; k < n; k++) e[(ptrdiff_t)k * stride] *= f;
+}
+void ffitest_reverse(int32_t *e, size_t n, ptrdiff_t stride) {
+  for (size_t k = 0; k < n / 2; k++) {
+    int32_t t = e[(ptrdiff_t)k * stride];
+    e[(ptrdiff_t)k * stride] = e[(ptrdiff_t)(n - 1 - k) * stride];
+    e[(ptrdiff_t)(n - 1 - k) * stride] = t;
+  }
+}
+void ffitest_fill(int16_t *e, size_t n, ptrdiff_t stride, int16_t first) {
+  for (size_t k = 0; k < n; k++) e[(ptrdiff_t)k * stride] = (int16_t)(first + (int16_t)k);
+}
+void ffitest_upper(uint32_t *e, size_t n, ptrdiff_t stride) {
+  for (size_t k = 0; k < n; k++)
+    if (e[(ptrdiff_t)k * stride] >= 'a' && e[(ptrdiff_t)k * stride] <= 'z') e[(ptrdiff_t)k * stride] -= 32;
+}
+long double ffitest_sum_long(const long double *e, size_t n, ptrdiff_t stride) {
+  long double s = 0;
+  for (size_t k = 0; k < n; k++) s += e[(ptrdiff_t)k * stride];
+  return s;
+}
+void ffitest_negate_wide(__int128 *e, size_t n, ptrdiff_t stride) {
+  for (size_t k = 0; k < n; k++) e[(ptrdiff_t)k * stride] = -e[(ptrdiff_t)k * stride];
+}
+void ffitest_toggle(bool *e, size_t n, ptrdiff_t stride) {
+  for (size_t k = 0; k < n; k++) e[(ptrdiff_t)k * stride] = !e[(ptrdiff_t)k * stride];
+}
+/* a name and a row at once: when the name is an element of the row, the sum sees what was written through the name */
+int64_t ffitest_first_and_row(int64_t *first, const int64_t *e, size_t n, ptrdiff_t stride) {
+  *first += 100;
+  return ffitest_sum(e, n, stride);
+}
+/* two rows that may be one storage: every element of the first gets the element of the second added that lies as far
+   from its row's end (so the function reads what it has written when the rows share elements) */
+void ffitest_add_rows(int64_t *a, size_t na, ptrdiff_t sa, const int64_t *b, size_t nb, ptrdiff_t sb) {
+  for (size_t k = 0; k < na && k < nb; k++) a[(ptrdiff_t)k * sa] += b[(ptrdiff_t)(nb - 1 - k) * sb];
+}
+/* rows among other arguments, beyond the registers: two rows are six integral arguments already */
+double ffitest_rows_mixed(int32_t i, const double *a, size_t na, ptrdiff_t sa, double x, const int64_t *b, size_t nb, ptrdiff_t sb,
+                          int64_t j, const float *c, size_t nc, ptrdiff_t sc, double y) {
+  double s = i + x + (double)j + y;
+  for (size_t k = 0; k < na; k++) s += a[(ptrdiff_t)k * sa];
+  for (size_t k = 0; k < nb; k++) s += 2.0 * (double)b[(ptrdiff_t)k * sb];
+  for (size_t k = 0; k < nc; k++) s += 3.0 * c[(ptrdiff_t)k * sc];
+  return s;
+}
