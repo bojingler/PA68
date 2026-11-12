@@ -1,0 +1,27 @@
+COMMENT A lone value as the argument of a transput routine is a row of one element (RR 6.6.1.a: what is rowed is a
+  strong form of the element's mode, so the value unites into the union of the transput modes).  The coercer tried a
+  widening first, and a lone number went as far as widening goes: `print (7)` printed a complex number.  Every line
+  here is written twice, the value alone and the value in a list, and the two must be the same. COMMENT
+BEGIN
+  INT i := 7; REAL x := 2.5; BOOL b := TRUE; CHAR c := "q"; BITS t := 2r101; COMPL z := 1.5 I 2.0; STRING s := "text";
+  LONG INT li := LONG 12345678901; SHORT INT si := SHORT 12; LONG REAL lx := LONG 0.5; BYTES by := bytes_pack ("ab");
+  print (7); print (newline); print ((7, newline));
+  print (i); print (newline); print ((i, newline));
+  print (2.5); print (newline); print ((2.5, newline));
+  print (x); print (newline); print ((x, newline));
+  print (b); print (newline); print ((b, newline));
+  print (c); print (newline); print ((c, newline));
+  print (t); print (newline); print ((t, newline));
+  print (z); print (newline); print ((z, newline));
+  print (s); print (newline); print ((s, newline));
+  print (li); print (newline); print ((li, newline));
+  print (si); print (newline); print ((si, newline));
+  print (lx); print (newline); print ((lx, newline));
+  print (by); print (newline); print ((by, newline));
+  print (i + 1); print (newline); print ((i + 1, newline));
+  put (stand_out, i); put (stand_out, newline); put (stand_out, (i, newline));
+  write (x); write (newline); write ((x, newline));
+  { a row and a structure alone are straightened, as before }
+  [] INT row = (1, 2, 3); print (row); print (newline); print ((row, newline));
+  STRUCT (INT k, REAL y) pair = (4, 0.25); print (pair); print (newline); print ((pair, newline))
+END

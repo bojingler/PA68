@@ -349,6 +349,20 @@ DEF
                IF union_has (m, relaxed_of (a)) THEN put (cs_relax); put (cs_unite); put (m); result := m FI
              FI
            FI;
+           IF result = 0 AND s >= strong AND kind (m) = mk_row THEN
+             COMMENT rowing (RR 6.6): the coercend yields the element, or a row of one dimension less;
+               rowing applies again to what it yields.  It is tried before a widening of the coercend itself:
+               what yields the element may be widened on its way there (an integer for a row of reals), and a
+               coercend that is an element as it stands is one.  With the widening first, a lone number given to
+               a transput routine (`print (7)`: its parameter is a row of a union) was widened as far as it
+               goes, to a complex number, which as a structure is straightened into the row: it was printed
+               as a complex number.  What is rowed is a strong form of the element's mode (RR 6.6.1.a): the
+               number unites into the union, as each element of a list does, and the united value is rowed COMMENT
+             INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
+             INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
+             result := derive (a, target, s, depth + 1);
+             IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
+           FI;
            IF result = 0 AND s >= strong THEN
              # widening, then whatever follows; in a transput list L BYTES is the structure it is, straightened below to its row (RR 10.3.2.3) #
              INT w = ((is_bytes (t, a) | is_transput_list (m) | FALSE) | 0 | widened (a));
@@ -357,14 +371,6 @@ DEF
                BOOL saved = after_widening; after_widening := TRUE; result := derive (w, m, s, depth + 1); after_widening := saved;
                IF result = 0 THEN sn := mark FI
              FI
-           FI;
-           IF result = 0 AND s >= strong AND kind (m) = mk_row THEN
-             COMMENT rowing (RR 6.6): the coercend yields the element, or a row of one dimension less;
-               rowing applies again to what it yields COMMENT
-             INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
-             INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
-             result := derive (a, target, s, depth + 1);
-             IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
            FI;
            IF result = 0 AND s >= strong AND ka = mk_ref AND kind (m) = mk_ref THEN
              # rowing a name: REF M yields REF [] M, a name of a row one of one dimension more #
