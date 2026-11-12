@@ -2,16 +2,19 @@
 # Fetch third-party prerequisites of the PA/68 test infrastructure into a cache
 # directory outside the source tree (GCC's contrib/download_prerequisites served as model).
 #
-#   contrib/download_prerequisites [--prefix DIR] [--only a68g,mcts,gcc-testsuite,report] [--no-build]
+#   contrib/download_prerequisites [--prefix DIR] [--only a68g,mcts,gcc-testsuite,report,ucd] [--no-build]
 #
 # Default cache: $PA68_PREREQ_DIR, else <repo>/../tmp.  Nothing fetched here is part of PA/68,
 # and nothing is copied into the repository: Algol 68 Genie is GPL-3, the GCC testsuite is GPL,
 # the MCTS test set has unclear distribution terms.  They are used as oracles and corpora only.
+# One exception, and it is not a copy: the files of the Unicode Character Database (ucd) are the
+# source of the generated module rt/lib/chartables.a68, whose tables are Unicode's data under
+# the Unicode License V3 (rt/lib/UNICODE-LICENSE.txt).
 set -eu
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 prefix=${PA68_PREREQ_DIR:-$repo/../tmp}
-only="a68g,mcts,gcc-testsuite,report"
+only="a68g,mcts,gcc-testsuite,report,ucd"
 build=yes
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -86,5 +89,32 @@ if want report; then
   mkdir -p "$prefix/report"
   pdf="$prefix/report/Algol68_revised_report-AB.pdf"
   [ -f "$pdf" ] || { log "fetching the Revised Report"; fetch "https://softwarepreservation.computerhistory.org/ALGOL/report/Algol68_revised_report-AB.pdf" "$pdf"; }
+fi
+# --- Unicode Character Database: the source of rt/lib/chartables.a68 (make chartables) -------
+# Two versions: the one the tables of the repository are of, and the one of Python 3.14's
+# unicodedata, for which tests/tools/chars-check.py compares the generator with Python.
+# The checksums are of the files served by unicode.org on 2026-11-12 (provenance).
+ucd_files="UnicodeData.txt SpecialCasing.txt PropList.txt DerivedCoreProperties.txt"
+ucd_sums="
+18.0.0/UnicodeData.txt 0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950
+18.0.0/SpecialCasing.txt 8538dea57c184f1ef3783885ea79677b10f6efa06423717157e63712f14d1ad2
+18.0.0/PropList.txt f438f532e8737bb8a2702126cdf9c4af5e357c58c7acf9d9eb2fc7c1a1d955d6
+18.0.0/DerivedCoreProperties.txt 09c928886a178fcafd93c29e4bd59073a058e5a100b716d425cb563ab50f68c9
+16.0.0/UnicodeData.txt ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f
+16.0.0/SpecialCasing.txt 8d5de354eef79f2395a54c9c7dcebbaf3d30fc962d0f85611ea97aa973a0c451
+16.0.0/PropList.txt 53d614508e2a0b2305a8aa21cd60d993de9326cdf65993660dfcce4503548583
+16.0.0/DerivedCoreProperties.txt 39d35161f2954497f69e08bdb9e701493f476a3d30222de20028feda36c1dabd
+"
+if want ucd; then
+  for v in 18.0.0 16.0.0; do
+    mkdir -p "$prefix/ucd/$v"
+    for f in $ucd_files; do
+      [ -s "$prefix/ucd/$v/$f" ] || { log "fetching the Unicode Character Database $v: $f"; fetch "https://www.unicode.org/Public/$v/ucd/$f" "$prefix/ucd/$v/$f"; }
+      if command -v sha256sum >/dev/null; then
+        want_sum=$(echo "$ucd_sums" | awk -v k="$v/$f" '$1 == k { print $2 }')
+        echo "$want_sum  $prefix/ucd/$v/$f" | sha256sum -c - >/dev/null || { echo "checksum mismatch for $prefix/ucd/$v/$f" >&2; exit 1; }
+      fi
+    done
+  done
 fi
 log "done; cache is $prefix"

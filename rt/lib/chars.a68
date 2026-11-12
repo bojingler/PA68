@@ -1,0 +1,170 @@
+COMMENT CHARS - the classes of characters and their case (Foundation 9.4; doc/libraries.md): what the C library has
+  in ctype.h and wctype.h, for every code point.  A character is a code point, so the routines know all of Unicode:
+  the tables are the module CHARTABLES, generated from the Unicode Character Database.
+  The classes are those the Unicode regular-expression report gives the C library's names (UTS 18, Annex C, the
+  standard column): alpha is the property Alphabetic, lower and upper Lowercase and Uppercase, digit the decimal
+  numbers of every script, space the property White_Space, punct the punctuation, cntrl the controls, blank the
+  space separators and the tabulation, graph what is assigned and neither space, control nor surrogate, print
+  graph and blank, xdigit the decimal numbers and the hexadecimal digits.
+  to_upper and to_lower are the simple case mappings, a character for a character (towupper, towlower).  upper and
+  lower make a text of a text by the full mappings (the Unicode Standard, 3.13, toUppercase and toLowercase), in
+  which a character may become several (the sharp s two capitals) and the capital sigma becomes the final sigma
+  at the end of a word; nothing in them depends on a language.
+  Everything here is PURE and usable in deterministic bodies. COMMENT
+
+MODULE CHARS =
+ACCESS KERNELS, CHARTABLES
+DEF
+
+  INT leaf = leaf_of (4);   { a character is four bytes }
+
+  { the version of the Unicode Character Database that the classes and the mappings are of }
+  PUB STRING unicode_version = tables_version;
+
+  { whether code point a lies in one of the ranges (first, last, first, last, ...; ascending): the range with the
+    greatest first not above a is found by halving }
+  PURE PROC in_ranges = ([] INT ranges, INT a) BOOL:
+    BEGIN INT lo := 1, hi := UPB ranges OVER 2;
+          WHILE lo < hi DO INT mid = (lo + hi + 1) OVER 2; (ranges[2 * mid - 1] <= a | lo := mid | hi := mid - 1) OD;
+          (hi < 1 | FALSE |: ranges[2 * lo - 1] > a | FALSE | a <= ranges[2 * lo])
+    END;
+  { where a stands in the ascending row from, 0 when it does not }
+  PURE PROC place_in = ([] INT from, INT a) INT:
+    BEGIN INT lo := 1, hi := UPB from;
+          WHILE lo < hi DO INT mid = (lo + hi + 1) OVER 2; (from[mid] <= a | lo := mid | hi := mid - 1) OD;
+          (hi < 1 | 0 |: from[lo] = a | lo | 0)
+    END;
+
+  COMMENT The code points below `near` (the Latin, Greek, Cyrillic, Armenian, Hebrew, Arabic, Indic, Thai, Georgian
+    scripts and the others up to Greek Extended) have their classes and their mappings in rows with an element
+    each, so that a character of them costs one look: halving the ranges for every character took 2.4 s for 32
+    million Greek letters where the Latin ones took 0.26.  The rows are made from the tables when the module is
+    elaborated, by going over the ranges and the pairs that lie below `near` (a few thousand steps). COMMENT
+  INT near = 8192;
+  INT class_alpha = 1, class_lower = 2, class_upper = 4, class_digit = 8, class_space = 16, class_punct = 32, class_cntrl = 64, class_graph = 128,
+      class_blank = 256, class_xdigit = 512, class_cased = 1024, class_case_ignorable = 2048;
+  PROC classes_made = [] INT:
+    BEGIN [0 : near - 1] INT bits; FOR a FROM 0 TO near - 1 DO bits[a] := 0 OD;
+          PROC add = ([] INT ranges, INT bit) VOID:
+            FOR k TO UPB ranges OVER 2 WHILE ranges[2 * k - 1] < near DO
+              FOR a FROM ranges[2 * k - 1] TO (ranges[2 * k] < near | ranges[2 * k] | near - 1) DO bits[a] +:= bit OD
+            OD;
+          add (alpha_ranges, class_alpha); add (lower_ranges, class_lower); add (upper_ranges, class_upper); add (digit_ranges, class_digit);
+          add (space_ranges, class_space); add (punct_ranges, class_punct); add (cntrl_ranges, class_cntrl); add (graph_ranges, class_graph);
+          add (blank_ranges, class_blank); add (xdigit_ranges, class_xdigit); add (cased_ranges, class_cased);
+          add (case_ignorable_ranges, class_case_ignorable);
+          bits
+    END;
+  PROC mapping_made = ([] INT from, to) [] INT:
+    BEGIN [0 : near - 1] INT becomes; FOR a FROM 0 TO near - 1 DO becomes[a] := a OD;
+          FOR k TO UPB from WHILE from[k] < near DO becomes[from[k]] := to[k] OD;
+          becomes
+    END;
+  PROC marks_made = ([] INT from) [] BOOL:
+    BEGIN [0 : near - 1] BOOL marked; FOR a FROM 0 TO near - 1 DO marked[a] := FALSE OD;
+          FOR k TO UPB from WHILE from[k] < near DO marked[from[k]] := TRUE OD;
+          marked
+    END;
+  [] INT near_classes = classes_made, near_upper = mapping_made (upper_from, upper_to), near_lower = mapping_made (lower_from, lower_to);
+  [] BOOL near_full_upper = marks_made (full_upper_from), near_full_lower = marks_made (full_lower_from);
+
+  { a class of a code point: one look below near, the ranges above }
+  PURE PROC in_class = (INT a, bit, [] INT ranges) BOOL: (a < near | ODD (near_classes[a] OVER bit) | in_ranges (ranges, a));
+
+  { ---- the classes (iswalpha and the others of wctype.h) ---- }
+  PUB PURE PROC is_alpha = (CHAR c) BOOL: in_class (ABS c, class_alpha, alpha_ranges);
+  PUB PURE PROC is_lower = (CHAR c) BOOL: in_class (ABS c, class_lower, lower_ranges);
+  PUB PURE PROC is_upper = (CHAR c) BOOL: in_class (ABS c, class_upper, upper_ranges);
+  PUB PURE PROC is_digit = (CHAR c) BOOL: in_class (ABS c, class_digit, digit_ranges);
+  PUB PURE PROC is_alnum = (CHAR c) BOOL: (in_class (ABS c, class_alpha, alpha_ranges) | TRUE | in_class (ABS c, class_digit, digit_ranges));
+  PUB PURE PROC is_space = (CHAR c) BOOL: in_class (ABS c, class_space, space_ranges);
+  PUB PURE PROC is_blank = (CHAR c) BOOL: in_class (ABS c, class_blank, blank_ranges);
+  PUB PURE PROC is_punct = (CHAR c) BOOL: in_class (ABS c, class_punct, punct_ranges);
+  PUB PURE PROC is_cntrl = (CHAR c) BOOL: in_class (ABS c, class_cntrl, cntrl_ranges);
+  PUB PURE PROC is_graph = (CHAR c) BOOL: in_class (ABS c, class_graph, graph_ranges);
+  PUB PURE PROC is_print = (CHAR c) BOOL:
+    (in_class (ABS c, class_cntrl, cntrl_ranges) | FALSE |: in_class (ABS c, class_graph, graph_ranges) | TRUE | in_class (ABS c, class_blank, blank_ranges));
+  PUB PURE PROC is_xdigit = (CHAR c) BOOL: in_class (ABS c, class_xdigit, xdigit_ranges);
+
+  { ---- the case of a character: the simple mappings (towupper, towlower) ---- }
+  PURE PROC simple_upper = (INT a) INT: (a < near | near_upper[a] | INT at = place_in (upper_from, a); (at = 0 | a | upper_to[at]));
+  PURE PROC simple_lower = (INT a) INT: (a < near | near_lower[a] | INT at = place_in (lower_from, a); (at = 0 | a | lower_to[at]));
+  PUB PURE PROC to_upper = (CHAR c) CHAR: REPR simple_upper (ABS c);
+  PUB PURE PROC to_lower = (CHAR c) CHAR: REPR simple_lower (ABS c);
+
+  COMMENT ---- the case of a text: the full mappings (the Unicode Standard, 3.13: toUppercase, toLowercase).
+    Where no character of the text becomes several, the text is made by a DPAR FOR over its characters.  Where some
+    do, their places are found by the kernel and the text is made in one pass by the worker that calls, as
+    replace_text of TEXTS makes its own (a long result costs its memory, not its making). COMMENT
+
+  COMMENT The capital sigma becomes the final small sigma where it ends a word (the condition Final_Sigma of the
+    Standard, table 3-17): a cased letter stands before it, with nothing between them but characters that case
+    ignores, and no cased letter stands after it in the same way.  A character that is both cased and ignored is
+    passed over, as the Unicode Consortium's own library passes over it. COMMENT
+  PURE PROC cased_towards = ([] CHAR s, INT from, by) BOOL:   { whether a cased letter is the first character from from on, by steps of by, that case does not ignore }
+    BEGIN INT i := from; BOOL ignored := TRUE;
+          WHILE (i >= LWB s AND i <= UPB s | ignored | FALSE) DO
+            ignored := in_class (ABS s[i], class_case_ignorable, case_ignorable_ranges); (ignored | i +:= by)
+          OD;
+          (i >= LWB s AND i <= UPB s | in_class (ABS s[i], class_cased, cased_ranges) | FALSE)
+    END;
+  INT capital_sigma = 931, final_sigma = 962, small_sigma = 963;
+  PURE PROC small_of = ([] CHAR s, INT i) INT:   { the lower case of the character at i, which is not one that becomes several }
+    BEGIN INT a = ABS s[i];
+          IF a /= capital_sigma THEN simple_lower (a)
+          ELIF NOT cased_towards (s, i - 1, -1) THEN small_sigma
+          ELIF cased_towards (s, i + 1, 1) THEN small_sigma
+          ELSE final_sigma
+          FI
+    END;
+
+  { whether code point a is one of the ascending row from (marked for those below near) }
+  PURE PROC is_full = (INT a, [] BOOL marked, [] INT from) BOOL: (a < near | marked[a] |: a > from[UPB from] | FALSE | place_in (from, a) /= 0);
+  { the indices of s at which a character stands that becomes several }
+  PURE PROC places_of_full = ([] CHAR s, [] BOOL marked, [] INT from) [] INT:
+    places_where (LWB s, UPB s, leaf,
+                  (INT lo, hi) [] INT:
+                    BEGIN INT n := 0;
+                          FOR i FROM lo TO hi DO (is_full (ABS s[i], marked, from) | n +:= 1) OD;
+                          [1 : n] INT at; INT k := 0;
+                          FOR i FROM lo TO hi WHILE k < n DO (is_full (ABS s[i], marked, from) | at[k +:= 1] := i) OD;
+                          at
+                    END);
+  { the text of s in which the characters at the places given (ascending indices of s) become the characters that
+    full_at, full_count and full_codes give for where they stand in full_from, and every other one its capital
+    (up) or its small letter }
+  PURE PROC widened = ([] CHAR s, [] INT places, BOOL up, [] INT full_from, full_at, full_count, full_codes) STRING:
+    BEGIN INT more := 0;
+          FOR k TO UPB places DO more +:= full_count[place_in (full_from, ABS s[places[k]])] - 1 OD;
+          [1 : UPB s - LWB s + 1 + more] CHAR made; INT at := 0, next := LWB s;
+          FOR k TO UPB places + 1 DO
+            INT to = (k > UPB places | UPB s | places[k] - 1);
+            IF up THEN FOR i FROM next TO to DO made[at +:= 1] := REPR simple_upper (ABS s[i]) OD
+            ELSE FOR i FROM next TO to DO made[at +:= 1] := REPR small_of (s, i) OD
+            FI;
+            IF k <= UPB places THEN
+              INT which = place_in (full_from, ABS s[places[k]]);
+              FOR j FROM full_at[which] TO full_at[which] + full_count[which] - 1 DO made[at +:= 1] := REPR full_codes[j] OD
+            FI;
+            next := to + 2
+          OD;
+          made
+    END;
+
+  { s in capitals: every character its full upper case mapping }
+  PUB PURE PROC upper = ([] CHAR s) STRING:
+    BEGIN [] INT places = places_of_full (s, near_full_upper, full_upper_from);
+          IF UPB places = 0 THEN DPAR FOR i FROM LWB s TO UPB s DO INT a = ABS s[i]; REPR (a < near | near_upper[a] | simple_upper (a)) OD
+          ELSE widened (s, places, TRUE, full_upper_from, full_upper_at, full_upper_count, full_upper_codes)
+          FI
+    END;
+  { s in small letters: every character its full lower case mapping }
+  PUB PURE PROC lower = ([] CHAR s) STRING:
+    BEGIN [] INT places = places_of_full (s, near_full_lower, full_lower_from);
+          IF UPB places = 0 THEN DPAR FOR i FROM LWB s TO UPB s DO INT a = ABS s[i]; REPR (a < near AND a /= capital_sigma | near_lower[a] | small_of (s, i)) OD
+          ELSE widened (s, places, FALSE, full_lower_from, full_lower_at, full_lower_count, full_lower_codes)
+          FI
+    END;
+
+  SKIP
+FED

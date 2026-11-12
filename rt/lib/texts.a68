@@ -197,25 +197,30 @@ DEF
           BOOL open = (UPB s < LWB s | FALSE | s[UPB s] /= REPR 10);   { text after the last newline }
           parts_at (s, places, 1, UPB places + (open | 1 | 0))
     END;
-  COMMENT the words of s: its longest stretches without white space, in order.  White space is what the C library's
-    isspace has in its plain setting: blank, tab, newline, vertical tab, form feed, carriage return (the classes of
-    all code points come with the character tables).  A word begins where a character that is not white space has
-    white space, or nothing, before it, and it ends where one has white space, or nothing, after it: as many ends
-    as beginnings, in step.  The test is written out where it is used: a routine called for every character costs
-    more than the search. COMMENT
+  COMMENT the words of s: its longest stretches without white space, in order.  White space is the property
+    White_Space of the Unicode Character Database, 25 code points: those of the C library's isspace in its plain
+    setting (blank, tab, newline, vertical tab, form feed, carriage return) and, beyond the seven bits, the next
+    line, the spaces of fixed and of no width for breaking, the separators of lines and of paragraphs.  They are
+    written out here so that this module does not need the tables of CHARS, whose is_space is the same set
+    (tests/tools/chars-check.py compares the two for every code point).  A word begins where a character that is
+    not white space has white space, or nothing, before it, and it ends where one has white space, or nothing,
+    after it: as many ends as beginnings, in step.  The test for the seven-bit characters is written out where
+    it is used: a routine called for every character costs more than the search. COMMENT
+  PURE PROC wide_space = (INT a) BOOL:   { white space beyond the seven bits }
+    a = 133 OR a = 160 OR a = 5760 OR (a >= 8192 AND a <= 8202) OR a = 8232 OR a = 8233 OR a = 8239 OR a = 8287 OR a = 12288;
   PUB PURE PROC words = ([] CHAR s) [] STRING:
     BEGIN INT low = LWB s, high = UPB s;
           [] INT begins = places_where (low, high, leaf,
                                         (INT lo, hi) [] INT:
                                           BEGIN INT first = (lo = low | 32 | ABS s[lo - 1]); INT n := 0;
-                                                BOOL gap := first = 32 OR (first >= 9 AND first <= 13);
+                                                BOOL gap := (first < 128 | first = 32 OR (first >= 9 AND first <= 13) | wide_space (first));
                                                 FOR i FROM lo TO hi DO
-                                                  INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                  INT a = ABS s[i]; BOOL space = (a < 128 | a = 32 OR (a >= 9 AND a <= 13) | wide_space (a));
                                                   (gap AND NOT space | n +:= 1); gap := space
                                                 OD;
-                                                [1 : n] INT at; INT k := 0; gap := first = 32 OR (first >= 9 AND first <= 13);
+                                                [1 : n] INT at; INT k := 0; gap := (first < 128 | first = 32 OR (first >= 9 AND first <= 13) | wide_space (first));
                                                 FOR i FROM lo TO hi DO
-                                                  INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                  INT a = ABS s[i]; BOOL space = (a < 128 | a = 32 OR (a >= 9 AND a <= 13) | wide_space (a));
                                                   (gap AND NOT space | at[k +:= 1] := i); gap := space
                                                 OD;
                                                 at
@@ -223,14 +228,14 @@ DEF
           [] INT ends = places_where (low, high, leaf,
                                       (INT lo, hi) [] INT:
                                         BEGIN INT last = (hi = high | 32 | ABS s[hi + 1]); INT n := 0;
-                                              BOOL gap := last = 32 OR (last >= 9 AND last <= 13);
+                                              BOOL gap := (last < 128 | last = 32 OR (last >= 9 AND last <= 13) | wide_space (last));
                                               FOR i FROM hi BY -1 TO lo DO
-                                                INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                INT a = ABS s[i]; BOOL space = (a < 128 | a = 32 OR (a >= 9 AND a <= 13) | wide_space (a));
                                                 (gap AND NOT space | n +:= 1); gap := space
                                               OD;
-                                              [1 : n] INT at; INT k := n + 1; gap := last = 32 OR (last >= 9 AND last <= 13);
+                                              [1 : n] INT at; INT k := n + 1; gap := (last < 128 | last = 32 OR (last >= 9 AND last <= 13) | wide_space (last));
                                               FOR i FROM hi BY -1 TO lo DO
-                                                INT a = ABS s[i]; BOOL space = a = 32 OR (a >= 9 AND a <= 13);
+                                                INT a = ABS s[i]; BOOL space = (a < 128 | a = 32 OR (a >= 9 AND a <= 13) | wide_space (a));
                                                 (gap AND NOT space | at[k -:= 1] := i); gap := space
                                               OD;
                                               at

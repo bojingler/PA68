@@ -70,7 +70,8 @@ directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `
 library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
 (`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting,
 comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;
-`split`, `lines`, `words`, `join`, `replace_text`, `translate`), whose routines
+`split`, `lines`, `words`, `join`, `replace_text`, `translate`) and the classes and the case of the characters
+of all of Unicode (`CHARS`: `is_alpha`, `to_upper`, `upper`, `lower`), whose routines
 search a short text where it stands and a long one with every worker.
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
@@ -96,4 +97,6 @@ github.com. Its tests compare the grammar with this compiler's lexer (`test/lexe
 
 ## Licence
 
-MIT, see `LICENSE`.
+MIT, see `LICENSE`. One file holds data that is not ours: the tables of `rt/lib/chartables.a68` are generated
+from the Unicode Character Database and are used under the Unicode License V3, whose notice is
+`rt/lib/UNICODE-LICENSE.txt`.

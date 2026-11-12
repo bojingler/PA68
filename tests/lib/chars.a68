@@ -1,0 +1,102 @@
+COMMENT the CHARS library (doc/libraries.md) on every engine: the seven-bit characters against the rules of the C
+  library's plain setting, written here; characters of other scripts, the full case mappings and the final sigma
+  written out; long texts against a loop over their characters.  Every code point is taken by
+  tests/tools/chars-check.py on a compiled engine, against the Unicode Character Database. COMMENT
+ACCESS CHARS
+BEGIN
+  INT faults := 0, cases := 0;
+  PROC check = (STRING what, BOOL ok) VOID:
+    BEGIN cases +:= 1;
+          IF NOT ok THEN faults +:= 1; (faults <= 10 | print ((what, " is wrong", newline))) FI
+    END;
+  PROC text = ([] INT codes) STRING: BEGIN [1 : UPB codes] CHAR t; FOR k TO UPB codes DO t[k] := REPR codes[k] OD; t END;
+
+  { ---- the seven bits ---- }
+  [] INT marks = (33, 34, 35, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 58, 59, 63, 64, 91, 92, 93, 95, 123, 125);   { the punctuation; the others are symbols }
+  FOR a FROM 0 TO 127 DO
+    CHAR c = REPR a;
+    BOOL up = a >= 65 AND a <= 90, low = a >= 97 AND a <= 122, dig = a >= 48 AND a <= 57;
+    BOOL mark := FALSE; FOR k TO UPB marks DO (marks[k] = a | mark := TRUE) OD;
+    check ("is_alpha", is_alpha (c) = (up OR low)); check ("is_upper", is_upper (c) = up); check ("is_lower", is_lower (c) = low);
+    check ("is_digit", is_digit (c) = dig); check ("is_alnum", is_alnum (c) = (up OR low OR dig));
+    check ("is_space", is_space (c) = (a = 32 OR (a >= 9 AND a <= 13))); check ("is_blank", is_blank (c) = (a = 32 OR a = 9));
+    check ("is_cntrl", is_cntrl (c) = (a < 32 OR a = 127)); check ("is_graph", is_graph (c) = (a > 32 AND a < 127));
+    check ("is_print", is_print (c) = (a >= 32 AND a < 127)); check ("is_punct", is_punct (c) = mark);
+    check ("is_xdigit", is_xdigit (c) = (dig OR (a >= 65 AND a <= 70) OR (a >= 97 AND a <= 102)));
+    check ("to_upper", ABS to_upper (c) = (low | a - 32 | a)); check ("to_lower", ABS to_lower (c) = (up | a + 32 | a))
+  OD;
+
+  { ---- other scripts, written out ---- }
+  check ("e acute", is_lower (REPR 233) AND is_alpha (REPR 233) AND NOT is_upper (REPR 233) AND ABS to_upper (REPR 233) = 201 AND ABS to_lower (REPR 201) = 233);
+  check ("y diaeresis", ABS to_upper (REPR 255) = 376 AND ABS to_lower (REPR 376) = 255);
+  check ("micro sign", is_lower (REPR 181) AND ABS to_upper (REPR 181) = 924);
+  check ("feminine ordinal", is_lower (REPR 170) AND is_alpha (REPR 170) AND ABS to_upper (REPR 170) = 170);
+  check ("multiplication sign", NOT is_alpha (REPR 215) AND NOT is_punct (REPR 215) AND is_graph (REPR 215));
+  check ("no-break space", is_space (REPR 160) AND is_blank (REPR 160) AND is_print (REPR 160) AND NOT is_graph (REPR 160));
+  check ("next line", is_space (REPR 133) AND is_cntrl (REPR 133) AND NOT is_print (REPR 133) AND NOT is_blank (REPR 133));
+  check ("line separator", is_space (REPR 8232) AND NOT is_blank (REPR 8232) AND NOT is_graph (REPR 8232));
+  check ("greek", is_upper (REPR 916) AND is_lower (REPR 948) AND ABS to_lower (REPR 916) = 948 AND ABS to_upper (REPR 948) = 916 AND ABS to_lower (REPR 931) = 963);
+  check ("cyrillic", is_upper (REPR 1046) AND ABS to_lower (REPR 1046) = 1078 AND ABS to_upper (REPR 1078) = 1046);
+  check ("digits of other scripts", is_digit (REPR 1637) AND is_digit (REPR 2411) AND is_digit (REPR 65301) AND is_alnum (REPR 2411) AND NOT is_alpha (REPR 1637));
+  check ("wide hexadecimal digit", is_xdigit (REPR 65313) AND is_xdigit (REPR 1637) AND NOT is_xdigit (REPR 65319));
+  check ("roman numeral", is_alpha (REPR 8551) AND is_upper (REPR 8551) AND NOT is_digit (REPR 8551) AND ABS to_lower (REPR 8551) = 8567);
+  check ("deseret", is_upper (REPR 66560) AND is_lower (REPR 66600) AND ABS to_lower (REPR 66560) = 66600 AND ABS to_upper (REPR 66600) = 66560);
+  check ("han", is_alpha (REPR 20013) AND NOT is_lower (REPR 20013) AND NOT is_upper (REPR 20013) AND ABS to_upper (REPR 20013) = 20013);
+  check ("title case", is_alpha (REPR 453) AND NOT is_upper (REPR 453) AND NOT is_lower (REPR 453) AND ABS to_upper (REPR 453) = 452 AND ABS to_lower (REPR 453) = 454);
+  check ("not a character", NOT is_graph (REPR 65535) AND NOT is_print (REPR 65535) AND NOT is_alpha (REPR 65535));
+  check ("private use", is_graph (REPR 57344) AND NOT is_alpha (REPR 57344) AND NOT is_punct (REPR 57344));
+  check ("punctuation of other scripts", is_punct (REPR 191) AND is_punct (REPR 8212) AND is_punct (REPR 12290) AND NOT is_punct (REPR 8364));
+
+  { ---- the full mappings of a text ---- }
+  check ("upper, plain", upper ("Hello, World 42!") = "HELLO, WORLD 42!" AND lower ("Hello, World 42!") = "hello, world 42!");
+  check ("upper, empty", UPB upper ("") = 0 AND UPB lower ("") = 0);
+  check ("sharp s", upper ("Stra" + REPR 223 + "e") = "STRASSE" AND upper (REPR 223) = "SS" AND upper (REPR 223 + REPR 223 + "a" + REPR 223) = "SSSSASS");
+  check ("ligature", upper (text ((64257, 110))) = "FIN" AND upper (text ((64259))) = "FFI");
+  check ("apostrophe n", upper (text ((329))) = text ((700, 78)) AND upper (text ((496, 97))) = text ((74, 780, 65)));
+  check ("dotted capital i", lower (text ((304))) = text ((105, 775)) AND lower (text ((65, 304, 66))) = text ((97, 105, 775, 98)) AND ABS to_lower (REPR 304) = 105);
+  check ("greek text", upper (text ((945, 946, 947))) = text ((913, 914, 915)) AND lower (text ((913, 914, 915))) = text ((945, 946, 947)));
+  { the final sigma: at the end of a word, not alone, not before a letter; a character that case ignores does not end the word }
+  check ("sigma at the end", lower (text ((913, 931))) = text ((945, 962)) AND lower (text ((913, 931, 46))) = text ((945, 962, 46)));
+  check ("sigma inside", lower (text ((913, 931, 913))) = text ((945, 963, 945)) AND lower (text ((927, 931, 927, 931))) = text ((959, 963, 959, 962)));
+  check ("sigma alone", lower (text ((931))) = text ((963)) AND lower (text ((32, 931, 32))) = text ((32, 963, 32)) AND lower (text ((931, 913))) = text ((963, 945)));
+  check ("sigma and an apostrophe", lower (text ((913, 931, 39, 913))) = text ((945, 963, 39, 945)) AND lower (text ((913, 39, 931))) = text ((945, 39, 962)) AND lower (text ((913, 931, 39))) = text ((945, 962, 39)));
+  check ("sigma after latin", lower ("A" + REPR 931) = "a" + REPR 962 AND lower ("1" + REPR 931) = "1" + REPR 963);
+  { other bounds, a variable that changes, the bounds of a result }
+  STRING base := "--Mixed Case--";
+  check ("a trim", upper (base[3 : 12]) = "MIXED CASE" AND lower (base[3 : 12][@ -5]) = "mixed case" AND LWB upper (base[3 : 12][@ 100]) = 1);
+  STRING v := "one"; STRING first = upper (v); v := "Two" + REPR 223; STRING second = upper (v);
+  check ("a variable", first = "ONE" AND second = "TWOSS" AND LWB second = 1 AND UPB second = 5);
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline));
+
+  { ---- long texts, made by tasks: against a loop over the characters ---- }
+  INT n = 14000;
+  [1 : n] CHAR long; FOR i TO n DO long[i] := REPR ((i MOD 7 = 0 | 32 |: i MOD 5 = 0 | 945 + i MOD 20 |: ODD i | 65 + i MOD 26 | 97 + i MOD 26)) OD;
+  STRING ups = upper (long), lows = lower (long);
+  BOOL same := UPB ups = n AND UPB lows = n;
+  FOR i TO n WHILE same DO same := ups[i] = to_upper (long[i]) AND lows[i] = to_lower (long[i]) OD;
+  check ("long, character for character", same);
+  { with characters that become several, at the ends and where leaves meet }
+  [] INT wide = (1, 4096, 4097, 6144, 6145, 14000);
+  FOR q TO UPB wide DO long[wide[q]] := REPR 223 OD;
+  STRING widened = upper (long);
+  BOOL right := UPB widened = n + UPB wide; INT at := 0;
+  FOR i TO n WHILE right DO
+    IF long[i] = REPR 223 THEN right := widened[at + 1] = "S" AND widened[at + 2] = "S"; at +:= 2 ELSE right := widened[at +:= 1] = to_upper (long[i]) FI
+  OD;
+  check ("long, with sharp s", right);
+  { capital sigmas all over: each small, or final where a word ends }
+  FOR i TO n DO (i MOD 11 = 3 | long[i] := REPR 931) OD;
+  STRING sigmas = lower (long);
+  INT finals := 0, smalls := 0; FOR i TO UPB sigmas DO (sigmas[i] = REPR 962 | finals +:= 1 |: sigmas[i] = REPR 963 | smalls +:= 1) OD;
+  INT expected := 0;
+  FOR i TO n DO
+    IF long[i] = REPR 931 THEN
+      { (the text has letters, blanks and sharp s only: a letter before, no letter after) }
+      BOOL before = (i = 1 | FALSE | long[i - 1] /= " "), after = (i = n | FALSE | long[i + 1] /= " ");
+      (before AND NOT after | expected +:= 1)
+    FI
+  OD;
+  check ("long, final sigmas", finals = expected AND finals > 100 AND UPB sigmas = n);
+  print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline));
+  print (("Unicode ", unicode_version, newline))
+END
