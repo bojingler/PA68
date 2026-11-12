@@ -1,0 +1,15 @@
+COMMENT a C object that holds a code which is no character (spec/foreign_interface.md 2.1, 12; tests/ffi/badchar.a68 has the
+  results and the lent values): the compiled engines hold the bits, the reference engine, which keeps characters as
+  characters, fails where the object is taken.  Run through tests/tools/ffi-check.py COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (REF CHAR, BITS32) VOID c_set_code = NEST C "ffitest_set_code";
+  REF CHAR letter = NEST C "&ffitest_o_char";
+  print ((letter, newline));
+  letter := "b";
+  CHAR now = NEST C "ffitest_o_char";
+  print ((now, newline));
+  print (("before", newline));
+  c_set_code (letter, SHORT 16rd800);
+  print (("after a surrogate was stored in the object", newline))
+END

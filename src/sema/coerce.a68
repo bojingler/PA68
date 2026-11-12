@@ -796,10 +796,17 @@ DEF
            ELIF STRING text = hole_text (n); BOOL address = (UPB text >= 1 | text[1] = "&" | FALSE);
                 NOT c_identifier ((address | text[2 : UPB text] | text)) THEN
              error (n, "E-FFI-9", "a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)"); error_mode
-           ELIF address OR kind (m) /= mk_proc THEN
-             error (n, "E-FFI-2", "a hole onto C needs the mode of a routine and the name of a function here, not " + sp (m) + (address | " and an address" | "")
-                                  + " (a C object as a value or a name is not implemented yet; a C function is declared with its mode before it, PROC (INT) INT f = NEST C ""name"")");
-             error_mode
+           ELIF address THEN   # the name of a C object (2.1): a name of a value with a C type #
+             IF (kind (m) = mk_ref | maps_to_c (t, referent (m)) | FALSE) THEN m
+             ELSE error (n, "E-FFI-2", "the address of a C object is a name of a value with a C type (REF INT place = NEST C ""&name""), not " + sp (m)); error_mode
+             FI
+           ELIF kind (m) /= mk_proc THEN   # the value of a C object when the hole is elaborated #
+             IF maps_to_c (t, m) THEN m
+             ELIF kind (m) = mk_ref THEN
+               error (n, "E-FFI-2", "the value of a C object is no name: its address is written with & before the identifier (" + sp (m) + " place = NEST C ""&name"")"); error_mode
+             ELSE error (n, "E-FFI-2", "the C object has the mode " + sp (m) + ", which has no C type here (a C function is declared with the mode of a routine, PROC (INT) INT f = NEST C ""name"")");
+                  error_mode
+             FI
            ELIF is_pure_proc (m) THEN
              error (n, "E-FFI-4", "a hole onto C is required as " + sp (m) + ": a C function is no pure routine unless the hole says so, and the mark PURE is not implemented yet");
              error_mode

@@ -649,8 +649,20 @@ DEF
     PROC lower_nil = (INT n) INT: emit (io_nil, mode_of_unit[n], 0, 0, 0, n);
     PROC lower_skip = (INT n) INT: emit (io_skip, mode_of_unit[n], 0, 0, 0, n);
     PROC lower_vacuum = (INT n) INT: emit (io_display, mode_of_unit[n], nx + 1, 0, 0, n);
+    # a hole onto a C object (spec 2.1): with & before the name the name of the object, else its value at this moment #
+    PROC is_c_object = (INT n) BOOL:
+      BEGIN INT m = mode_of_unit[n]; STRING text = symbols[hole_name (n)];
+            IF m < 1 THEN FALSE
+            ELIF (UPB text >= 1 | text[1] = "&" | FALSE) THEN (kind (m) = mk_ref | maps_to_c (t, child (t, canonical (t, m), 1)) | FALSE)
+            ELSE maps_to_c (t, m)
+            FI
+      END;
+    PROC foreign_object = (INT n) INT:
+      BEGIN STRING text = symbols[hole_name (n)];
+            emit (io_foreign_object, mode_of_unit[n], hole_name (n), ((UPB text >= 1 | text[1] = "&" | FALSE) | 0 | 1), 0, n)
+      END;
     PROC lower_hole = (INT n) INT:
-      (is_c_hole (n) | foreign_routine (n)
+      (is_c_hole (n) | (is_c_object (n) | foreign_object (n) | foreign_routine (n))
        |: mode_of_unit[n] < 1 | emit (io_skip, int_mode, 0, 0, 0, n)   # (a hole the coercer has refused) #
        | hole_call (n, hole_name (n), 0, 0));
     PROC lower_jump = (INT n) INT: jump_unit (n, binding[n]);

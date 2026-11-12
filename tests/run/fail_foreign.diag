@@ -21,24 +21,28 @@ fail_foreign.a68:26:29: error E-FFI-2: the result of the C routine has the mode 
 fail_foreign.a68:27:39: error E-FFI-2: parameter 1 of the C routine has the mode SHORT SHORT REAL, which has no C type here
 fail_foreign.a68:28:47: error E-FFI-2: parameter 1 of the C routine has the mode SHORT SHORT SHORT REAL, which has no C type here
 fail_foreign.a68:29:39: error E-FFI-2: parameter 1 of the C routine has the mode PROC (INT) INT, which has no C type here
-fail_foreign.a68:30:16: error E-FFI-2: a hole onto C needs the mode of a routine and the name of a function here, not INT (a C object as a value or a name is not implemented yet; a C function is declared with its mode before it, PROC (INT) INT f = NEST C "name")
-fail_foreign.a68:31:19: error E-FFI-2: a hole onto C needs the mode of a routine and the name of a function here, not REF INT and an address (a C object as a value or a name is not implemented yet; a C function is declared with its mode before it, PROC (INT) INT f = NEST C "name")
-fail_foreign.a68:32:30: error E-FFI-2: a hole onto C needs the mode of a routine and the name of a function here, not PROC (INT) INT and an address (a C object as a value or a name is not implemented yet; a C function is declared with its mode before it, PROC (INT) INT f = NEST C "name")
-fail_foreign.a68:33:21: error E-FFI-9: a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)
-fail_foreign.a68:34:30: error E-FFI-4: a hole onto C is required as PURE PROC (INT) INT: a C function is no pure routine unless the hole says so, and the mark PURE is not implemented yet
-fail_foreign.a68:35:34: error E-FFI-11: the hole mark PURE is not implemented yet
-fail_foreign.a68:36:28: error E-FFI-11: the hole mark BLOCKING is not implemented yet
-fail_foreign.a68:37:25: error E-FFI-6: a formal hole is marked PURE or BLOCKING, not both: a function that waits is no pure routine
-fail_foreign.a68:45:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
-fail_foreign.a68:46:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
-fail_foreign.a68:47:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
-fail_foreign.a68:48:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
+fail_foreign.a68:30:19: error E-FFI-2: the C object has the mode FLEX [] CHAR, which has no C type here (a C function is declared with the mode of a routine, PROC (INT) INT f = NEST C "name")
+fail_foreign.a68:31:21: error E-FFI-2: the value of a C object is no name: its address is written with & before the identifier (REF INT place = NEST C "&name")
+fail_foreign.a68:32:17: error E-FFI-2: the address of a C object is a name of a value with a C type (REF INT place = NEST C "&name"), not INT
+fail_foreign.a68:33:22: error E-FFI-2: the address of a C object is a name of a value with a C type (REF INT place = NEST C "&name"), not REF [] INT
+fail_foreign.a68:34:23: error E-FFI-2: the address of a C object is a name of a value with a C type (REF INT place = NEST C "&name"), not REF REF INT
+fail_foreign.a68:35:34: error E-FFI-2: the address of a C object is a name of a value with a C type (REF INT place = NEST C "&name"), not REF UNION (INT, REAL)
+fail_foreign.a68:36:30: error E-FFI-2: the address of a C object is a name of a value with a C type (REF INT place = NEST C "&name"), not PROC (INT) INT
+fail_foreign.a68:37:21: error E-FFI-9: a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)
+fail_foreign.a68:38:30: error E-FFI-4: a hole onto C is required as PURE PROC (INT) INT: a C function is no pure routine unless the hole says so, and the mark PURE is not implemented yet
+fail_foreign.a68:39:34: error E-FFI-11: the hole mark PURE is not implemented yet
+fail_foreign.a68:40:28: error E-FFI-11: the hole mark BLOCKING is not implemented yet
+fail_foreign.a68:41:25: error E-FFI-6: a formal hole is marked PURE or BLOCKING, not both: a function that waits is no pure routine
 fail_foreign.a68:49:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
 fail_foreign.a68:50:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
-fail_foreign.a68:38:55: error E-EFF-4: a hole onto C inside a pure routine text: a C function is no deterministic routine
-fail_foreign.a68:39:59: error E-EFF-4: a hole onto C inside DPAR FOR: a C function is no deterministic routine
-fail_foreign.a68:40:41: error E-EFF-4: a hole onto C inside ASYNC: a C function is no deterministic routine
-fail_foreign.a68:41:39: error E-CAP-1: free identifier clabs is an unqualified routine
-fail_foreign.a68:41:46: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside DPAR FOR
-fail_foreign.a68:42:38: error E-CAP-1: free identifier clabs is an unqualified routine
-fail_foreign.a68:42:45: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside a pure routine text
+fail_foreign.a68:51:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
+fail_foreign.a68:52:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
+fail_foreign.a68:53:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
+fail_foreign.a68:54:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
+fail_foreign.a68:42:55: error E-EFF-4: a hole onto C inside a pure routine text: a C function is no deterministic routine
+fail_foreign.a68:43:59: error E-EFF-4: a hole onto C inside DPAR FOR: a C function is no deterministic routine
+fail_foreign.a68:44:41: error E-EFF-4: a hole onto C inside ASYNC: a C function is no deterministic routine
+fail_foreign.a68:45:39: error E-CAP-1: free identifier clabs is an unqualified routine
+fail_foreign.a68:45:46: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside DPAR FOR
+fail_foreign.a68:46:38: error E-CAP-1: free identifier clabs is an unqualified routine
+fail_foreign.a68:46:45: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside a pure routine text

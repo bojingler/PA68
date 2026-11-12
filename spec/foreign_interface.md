@@ -51,6 +51,8 @@ INT c stdin fileno = NEST C "stdin_fileno";                      # the value of 
 
 A hole in an identity declaration is elaborated **once**, when the declaration is; `c stdin fileno` above is the value of the C object at that moment. A hole in a routine text is elaborated at every call of the routine.
 
+An object is one the linker knows by its symbol. An object that every thread has for itself is none (`errno` is not even a symbol in the C library; the intrinsic of §6 yields it), and neither is a C array: its name would need bounds, which C does not say (a pointer to its first element with a number beside it is §3.1's way). The name of an object has the scope of the program. The value read through a name is the bytes as they are: where the C side keeps a truth value as another byte than 0 or 1, the value of the object taken by a hole without `&` is `TRUE` and one thing, as the result of a function is, and what a name yields is not defined.
+
 ### 2.2 Routine holes
 
 When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC …`, §5.2), the hole yields a routine value whose call passes the actual parameters by the mapping of §3 and yields the mapped result. Parameter and result modes shall all be mappable (`E-FFI-2`). A hole of a parameterless routine mode `PROC R` maps a C function of no arguments.
@@ -369,6 +371,19 @@ the pointer for a `REF BITS8` parameter, `text_at (p)` the text at a handle. The
 UTF-8 (`utf8 of`, `string of utf8` in §6) are PA/68 text of the module `ENCODINGS`, `utf8_of` and `text_of_utf8`,
 not intrinsics.
 
-**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); C objects
-as values and names (§2.1); the marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
+**C objects (slice F5).** A hole onto C whose required mode is no routine's is an object (§2.1): `INT32 n = NEST C
+"optind"` is its value when the hole is elaborated, `REF INT32 p = NEST C "&optind"` its name, of the primal scope,
+through which the program reads and writes the object itself; the mode is a scalar or a structure of §3.1,
+`FOREIGN` for a pointer. A hole as the body of a routine text (`PROC now = INT32: NEST C "optind"`) reads at every
+call. The compiled engines address the object as the linker resolves it (the C backend through a declaration
+of its own with an assembler label, the native backend through the global offset table, in a session too). The
+reference engine keeps a cell for an object, one for an address, so that two names of one object are one name;
+C code runs only inside the call of a C function, so before a call every scalar of every object a program has
+taken is written to it and after the call every one is read back. A name of an object, or of a field of one,
+given to a C function is the object's own address on every engine. One object taken with two modes is two ways
+of reading one storage in a compiled program and a failure of class `implementation` in the reference engine.
+An object hole inside a deterministic body or a pure routine text is refused like every hole onto C (`E-EFF-4`).
+
+**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); the
+marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
 mode fixes the number of parameters).

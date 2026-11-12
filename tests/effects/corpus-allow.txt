@@ -20,4 +20,3 @@ ge-string-stride-1.a68  row display as an operand (RR requires a strong position
 gt-string-stride-1.a68  row display as an operand
 le-string-stride-1.a68  row display as an operand
 lt-string-stride-1.a68  row display as an operand
-formal-hole-2.a68      a C object as a name (NEST C "&foo"): E-FFI-2 until the foreign interface has its slice for C objects (spec/foreign_interface.md 12)

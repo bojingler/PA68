@@ -1,0 +1,15 @@
+INT32 first = NEST C "optind"
+first
+REF INT32 option = NEST C "&optind"
+option := SHORT 5
+INT32 second = NEST C "optind"
+second
+PROC now = INT32: NEST C "optind"
+option +:= SHORT 2
+now
+REF INT32 again = NEST C "&optind"
+again IS option
+again := SHORT 40
+option + now
+FOREIGN environment = NEST C "environ"
+address OF environment /= address OF null foreign

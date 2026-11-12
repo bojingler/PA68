@@ -412,3 +412,54 @@ __attribute__((noinline, optimize("no-omit-frame-pointer"))) int64_t ffitest_out
                                                                                                 int64_t g) {
   return OUT_OF_STEP + 100 * (p.a + p.b + p.c - 6 + (int64_t)q.x - 2 + q.n - 5 + g - 7);
 }
+
+/* ---- C objects (spec 2.1): a program reads one as a value, or takes its name and reads and writes through it ---- */
+int32_t ffitest_o_count = 7;
+int64_t ffitest_o_word = -5;
+double ffitest_o_ratio = 1.5;
+float ffitest_o_float = 0.25f;
+long double ffitest_o_long = 2.5L;
+__int128 ffitest_o_wide = 1000;
+bool ffitest_o_flag = true;
+uint32_t ffitest_o_char = 'a';
+uint8_t ffitest_o_byte = 200;
+struct s_int_real ffitest_o_pair = {3, 0.5};
+struct s_nested ffitest_o_nested = {{1.0f, 2.0f}, {3, true, 4}, 5};
+const char *ffitest_o_text = "a text of C";
+/* the C side reads them all, and changes them all */
+double ffitest_o_sum(void) {
+  return ffitest_o_count + 10.0 * (double)ffitest_o_word + 100 * ffitest_o_ratio + 1000 * (double)ffitest_o_float + 10000 * (double)ffitest_o_long +
+         (double)ffitest_o_wide + 100000 * ffitest_o_flag + ffitest_o_char + ffitest_o_byte + (double)ffitest_o_pair.n + ffitest_o_pair.x +
+         (double)ffitest_o_nested.f.a + (double)ffitest_o_nested.f.b + ffitest_o_nested.s.a + ffitest_o_nested.s.t + ffitest_o_nested.s.c + ffitest_o_nested.n;
+}
+void ffitest_o_step(void) {
+  ffitest_o_count += 1;
+  ffitest_o_word *= 2;
+  ffitest_o_ratio += 0.25;
+  ffitest_o_float *= 2;
+  ffitest_o_long /= 2;
+  ffitest_o_wide <<= 70;
+  ffitest_o_flag = !ffitest_o_flag;
+  ffitest_o_char += 1;
+  ffitest_o_byte = (uint8_t)(ffitest_o_byte + 100);
+  ffitest_o_pair.n += 10;
+  ffitest_o_pair.x *= 2;
+  ffitest_o_nested.f.b = ffitest_o_nested.f.a * 8;
+  ffitest_o_nested.s.t = !ffitest_o_nested.s.t;
+  ffitest_o_nested.n = (int16_t)(ffitest_o_nested.n + 1);
+}
+/* a name of an object given to a function is the object's own address: both ways of reaching it are one storage */
+int32_t ffitest_o_is_count(const int32_t *p) { return p == &ffitest_o_count; }
+int32_t ffitest_o_is_pair_x(const double *p) { return p == &ffitest_o_pair.x; }
+int32_t ffitest_o_add(int32_t *p, int32_t n) {
+  *p += n;
+  ffitest_o_count += 100;
+  return *p;
+}
+double ffitest_o_field(double *x, struct s_int_real *whole) {
+  *x += 1;
+  whole->n += 1;
+  return ffitest_o_pair.x * 100 + (double)ffitest_o_pair.n;
+}
+/* a truth value with another byte than 0 or 1 in it */
+void ffitest_o_flag_byte(uint8_t v) { __builtin_memcpy(&ffitest_o_flag, &v, 1); }

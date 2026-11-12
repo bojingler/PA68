@@ -216,6 +216,18 @@ things, each a run of cells of one mode (the elements of a row, the structures o
 cell behind a name): the largest is lent first, a structure before a field as large as itself, and a thing whose
 cells all lie in lent storage at equal distances gets none of its own, its stride being that distance.
 
+A C object (`spec/foreign_interface.md` §2.1) is one instruction, `foreign-object`: its name or, with `b` = 1, its
+value now. In C the object is declared where it is used, `extern M pa_o_N __asm__ ("symbol");`, and the name is
+`{&pa_o_N, 0}`: the address with the primal scope. The native backend takes the address through the global offset
+table (`symbol@GOTPCREL`), which also serves an input of a session. A value read by a hole has its truth values
+made one or zero, as a function's result has. The reference interpreter cannot point into C's memory with a
+cell: it keeps a table of the objects a process has taken (the cells of each, with the address, the bytes and
+the kind and size of the C type of every scalar: no mode of a compilation, since the table outlives one in a
+session), writes every scalar to its object before the call of a C function and reads every one back after it.
+The table is the process's, not a run's: the first version had it in the run, and a session, which runs the
+interpreter anew for every input, made a second cell for the same object in the next input
+(`tests/repl/objects.in` found it).
+
 The libraries of `PR link "name" PR` (`spec/foreign_interface.md` §7): `pa68c` writes a line for each at the
 head of its text (`# pa68 link: name` in assembly, `/* pa68 link: name */` in C), `pa68nc` and `pa68cc` read the
 lines and put `-lname` behind the runtime's libraries, with the `-L` directories they were given; the interpreter

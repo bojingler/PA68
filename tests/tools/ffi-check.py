@@ -18,6 +18,8 @@ def main():
     ap.add_argument("--symbol", default="pa68_no_such_function")
     ap.add_argument("--library", default="", help="the library of a link pragmat that does not exist (in the place of a function)")
     ap.add_argument("--character", action="store_true", help="the program's C functions yield and store codes that are no characters")
+    ap.add_argument("--reference-fails", default=None, metavar="TEXT",
+                    help="the program does what only the reference engine refuses (a failure of class implementation whose message has TEXT)")
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("file")
     a = ap.parse_args()
@@ -33,11 +35,12 @@ def main():
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         if not isinstance(p.returncode, int) or p.returncode < 0 or p.returncode >= 128: fail(engine, "the engine did not end by itself", p); continue
-        if a.character:
+        if a.character or a.reference_fails:
+            text = a.reference_fails or "no character"
             if engine == "pa68run":
-                if p.returncode != 70 or "F-implementation" not in p.stderr or "no character" not in p.stderr: fail(engine, "no failure of class implementation for a code that is no character", p)
+                if p.returncode != 70 or "F-implementation" not in p.stderr or text not in p.stderr: fail(engine, f"no failure of class implementation that says: {text}", p)
                 elif not p.stdout.endswith("before\n") or "after" in p.stdout: fail(engine, f"the output up to the call is {p.stdout!r}", p)
-            elif p.returncode != 0 or not p.stdout.endswith("after a code beyond the last character\n"): fail(engine, "a compiled engine did not run the program to its end", p)
+            elif p.returncode != 0 or not (p.stdout.splitlines() or [""])[-1].startswith("after"): fail(engine, "a compiled engine did not run the program to its end", p)
             continue
         named = a.library or a.symbol
         if named not in p.stderr: fail(engine, f"the diagnostic does not name {named}", p); continue

@@ -15,8 +15,10 @@ that it lies in; structures of one to six fields, one inside another, of every s
 apart (integer registers, real registers, both in either order, a lone long double, memory at both alignments), by
 value as parameters and as results, behind names, as the elements of a row around a name with their number beside
 it (C's array of structures), and with them a name of one field or the row of one field out of the same storage;
-calls of the hole's identifier and calls through a routine variable, at the outer level and inside a routine, some
-levels down a recursion.  What is not: two rows that overlap without one containing the other (the reference engine
+objects of the C library (a scalar or a structure each), which its functions read and change: the program reads one
+as a value, assigns to it and to a field of it through its name, and gives its name or a name of one of its fields
+to a function that reaches the same object by itself; calls of the hole's identifier and calls through a routine
+variable, at the outer level and inside a routine, some levels down a recursion.  What is not: two rows that overlap without one containing the other (the reference engine
 lends them apart, as the specification says), reals that a float does not hold.
 
 Usage: ffi-gen.py --build STAGE0 --seed N [--count K] [--out DIR] [--jobs J] [--keep]
@@ -125,6 +127,11 @@ def c(t, v):
     if t.kind == "char": return f"((uint32_t){v})"
     suffix = {32: "f", 64: "", 80: "L"}[t.bits]
     return f"({v / 8!r}{suffix})"
+
+def c_init(t, v):
+    """the C text of the value as the initialiser of an object"""
+    if is_struct(t): return "{" + ", ".join(c_init(ft, fv) for (_, ft), fv in zip(t.fields, v)) + "}"
+    return c(t, v)
 
 def shown(t, e):
     """the PA/68 units that show the value e as text: one for a scalar, one for every scalar of a structure with blanks between"""
@@ -236,8 +243,9 @@ class Program:
         self.types = []; self.modes = []   # the C structs (both C texts), the mode declarations and the routines that make a structure
         self.lib = []; self.decl = []; self.main = []; self.drv_decl = []; self.drv = []; self.count = 0
         self.rows = []   # (variable, type of the elements, lower bound, length)
-        self.structs = []
+        self.structs = []; self.objects = []; self.lib_objects = []   # the objects of the C library: (symbol, type)
         for k in range(self.r.randint(3, 5)): self.structure(k)
+        for k in range(self.r.choice([0, 1, 2, 2, 3])): self.object(k)
         for k in range(self.r.randint(3, 5)): self.function(k)
 
     def fresh(self, stem):
@@ -257,6 +265,15 @@ class Program:
         formals = ", ".join(f"{ft.mode} p{i}" for i, (_, ft) in enumerate(t.fields))
         self.modes.append(f"  PROC make_{t.mode.lower()} = ({formals}) {t.mode}: BEGIN {t.mode} s; "
                           + " ".join(f"{name} OF s := p{i};" for i, (name, _) in enumerate(t.fields)) + " s END;")
+
+    def object(self, k):
+        """an object of the C library: defined there with a value, declared in the driver, and its name in the program"""
+        r = self.r; t = r.choice(self.structs) if r.random() < 0.4 else r.choice(SCALARS)
+        sym = f"{self.name}_o{k}"
+        self.objects.append((sym, t))
+        self.lib_objects.append(f"{t.c} {sym} = {c_init(t, value(r, t))};\n")
+        self.drv_decl.insert(0, f"extern {t.c} {sym};")
+        self.decl.append(f'  REF {t.mode} {sym}_name = NEST C "&{sym}";')
 
     def row(self, t):
         """a row variable of the type with its elements, declared in the program and in the driver"""
@@ -308,6 +325,10 @@ class Program:
                 write = f" {e} = {updated(p.t, e)};" if p.how == "rows" else ""
                 body.append(f"  for (size_t k = 0; k < n{i}; k++) {{ s = s * 31 + {mix(p.t, e)};{write} }}")
                 body.append(f"  s = s * 31 + n{i};")
+        # the function reads objects of its library into the checksum and changes them, before it looks at its arguments or after
+        touched = r.sample(self.objects, r.choice([0, 1, 1, 2])) if len(self.objects) >= 2 else [o for o in self.objects if r.random() < 0.6]
+        for sym_o, t_o in touched:
+            body.insert(r.choice([1, len(body)]), f"  s = s * 31 + {mix(t_o, sym_o)}; {sym_o} = {updated(t_o, sym_o)};")
         body.append("  (void)s;" if ret is None else f"  return {result(ret, 's')};")
         proto = f"{ret.c if ret else 'void'} {sym}({', '.join(cps) if cps else 'void'})"
         self.lib.append(proto + " {\n" + "\n".join(body) + "\n}\n")
@@ -317,10 +338,25 @@ class Program:
             modes.append({"value": p.t.mode, "name": f"REF {p.t.mode}", "row": f"[] {p.t.mode}", "rows": f"REF [] {p.t.mode}", "array": f"REF {p.t.mode}, INT"}[p.how])
         mode = "PROC " + (f"({', '.join(modes)}) " if modes else "") + (ret.mode if ret else "VOID")
         self.decl.append(f'  {mode} {sym} = NEST C "{sym}";')
-        for _ in range(r.randint(1, 2)): self.call(sym, mode, params, ret)
+        for _ in range(r.randint(1, 2)): self.call(sym, mode, params, ret, touched)
 
-    def call(self, sym, mode, params, ret):
+    def call(self, sym, mode, params, ret, touched=()):
         r = self.r; args = []; cargs = []; after = []; cafter = []; pre = []; names = []
+        direct = any(p.how == "array" for p in params)   # the call names the hole itself, not a routine variable (below)
+        before = []; cbefore = []   # what the program does with the objects before the call, and the driver likewise
+        for o, t in self.objects:
+            what = r.choice(["nothing", "nothing", "read", "assign", "field"])
+            if what == "read":      # the value of the object now: shown, and shown again after the call (a value read stays what it was)
+                v = self.fresh("p")
+                before.append(f'{t.mode} {v} = NEST C "{o}"; print (("o ", {shown(t, v)}, " "));')
+                cbefore.append(f'  {t.c} {v} = {o}; fputs("o ", stdout); {c_shown(t, v)} putchar(\' \');')
+                after.append(shown(t, v)); cafter.append(c_shown(t, v))
+            elif what == "assign":  # through its name
+                x = value(r, t)
+                before.append(f"{o}_name := {a68(t, x)};"); cbefore.append(f"  {o} = {c(t, x)};")
+            elif what == "field" and is_struct(t):   # a scalar of it, through the name
+                _, path, cpath, leaf = r.choice(list(leaves(t))); x = value(r, leaf)
+                before.append(f"{path} OF {o}_name := {a68(leaf, x)};"); cbefore.append(f"  {o}.{cpath} = {c(leaf, x)};")
         written = []   # the rows of scalars this call lends behind names: (variable, scalar, lower bound, length)
         def show_row(v, t, lo, n):
             return [shown(t, f"{v}[{lo + q}]") for q in range(n)], [c_shown(t, f"{v}[{q}]") for q in range(n)]
@@ -328,6 +364,8 @@ class Program:
         # parameter before them may name a part of the same storage: the rows of structures (for the first of so many, or for one
         # element behind a name) and the variables; for each what a name of a part is spelled like here and in C
         plan = {}; parts = []   # parts: (structure, the PA/68 text of a name of one, the C text of its address, whether it lies in a row)
+        for o, t in self.objects:   # (an object that is a structure: a name of one of its scalars may go to the function)
+            if is_struct(t): parts.append((t, f"{o}_name", o, False, None))
         for i, p in enumerate(params):
             if p.how == "array" or (p.how == "name" and is_struct(p.t)):
                 kind = "row" if p.how == "array" else r.choice(["new", "new", "element", "nil"])
@@ -350,6 +388,11 @@ class Program:
                     first = r.randint(0, n - 1); count = r.choice([n - first, n - first, r.randint(0, n - first)])
                     args += [f"{v}[{lo + first}]", str(count)]; cargs += [f"&{v}[{first}]", str(count)]
                     shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
+            elif p.how == "name" and [o for o in self.objects if o[1] is t] and r.random() < 0.4:
+                # the name of an object of the library: the function gets the object's own address, and may reach it by itself as well
+                o, _ = r.choice([o for o in self.objects if o[1] is t])
+                args.append(f"{o}_name"); cargs.append(f"&{o}"); names.append((f"{o}_name", f"&{o}", t))
+                after.append(shown(t, f"{o}_name")); cafter.append(c_shown(t, o))
             elif p.how == "name" and is_struct(t):
                 inside = [q for q in parts if q[0] is t and q[3]]
                 if plan[i][0] == "nil" and not (inside and r.random() < 0.5): args.append("NIL"); cargs.append(f"({t.c} *)0")
@@ -403,6 +446,7 @@ class Program:
                     args.append(f"{path} OF {v}" if count == n else f"({path} OF {v})[{lo + first} : {lo + first + count - 1}]")
                     cargs.append(f"&{v}[{first}].{cpath}, {count}, (ptrdiff_t)(sizeof {v}[0] / sizeof {v}[0].{cpath})")
                     shows = show_row(v, q[0], lo, n); after += shows[0]; cafter += shows[1]
+                    direct = True
                     continue
                 v, _, lo, n = self.row(t)
                 trimmed = r.random() < (0.6 if p.how == "rows" else 0.4)   # (a row behind a name is a strict trim more often than not)
@@ -418,20 +462,22 @@ class Program:
                     cargs.append(f"{v} + {first}, {count}, 1"); written.append((v, t, lo, n))
                     shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
         # (the first of so many structures is the row around it only where the call names the element itself: through a routine
-        #  variable the reference engine lends the one element, as the specification says)
-        through = r.random() < 0.3 and not any(p.how == "array" for p in params)
+        #  variable the reference engine lends the one element, as the specification says; and then the row of one field of
+        #  those structures would overlap that element without holding it)
+        through = r.random() < 0.3 and not direct
         callee = sym
         if through:
             callee = self.fresh("g"); self.decl.append(f"  {mode} {callee} := {sym};")
         call = callee + (f" ({', '.join(args)})" if args else "")
         ccall = f"{sym}({', '.join(cargs)})"
-        label = f'"{sym} "'; lines = []
+        label = f'"{sym} "'; lines = list(before)
+        for o, t in touched: after.append(shown(t, f"{o}_name")); cafter.append(c_shown(t, o))
         if ret is None:
-            lines.append(f"{call}; print (({label}));"); self.drv += pre + [f"  {ccall}; fputs({label}, stdout);"]
+            lines.append(f"{call}; print (({label}));"); self.drv += cbefore + pre + [f"  {ccall}; fputs({label}, stdout);"]
         else:
             v = self.fresh("y")
             lines.append(f"{ret.mode} {v} = {call}; print (({label}, {shown(ret, v)}));")
-            self.drv += pre + [f"  {ret.c} {v} = {ccall}; fputs({label}, stdout); {c_shown(ret, v)}"]
+            self.drv += cbefore + pre + [f"  {ret.c} {v} = {ccall}; fputs({label}, stdout); {c_shown(ret, v)}"]
         for e in after: lines.append(f'print ((" ", {e}));')
         for e in cafter: self.drv.append(f"  putchar(' '); {e}")
         lines.append("print (newline)"); self.drv.append("  putchar('\\n');")
@@ -449,7 +495,7 @@ class Program:
         types = "".join(self.types)
         driver = HEAD + types + SHOWERS + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
                  "\n".join(d for d in self.drv_decl if not d.startswith("extern")) + "\n" + "\n".join(self.drv) + "\n  return 0;\n}\n"
-        return prog, HEAD + types + "".join(self.lib), driver
+        return prog, HEAD + types + "".join(self.lib_objects) + "".join(self.lib), driver
 
 def emit(seed, d):
     p = Program(seed); prog, lib, driver = p.texts()

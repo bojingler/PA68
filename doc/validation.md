@@ -137,8 +137,10 @@ that every way the convention has occurs in several of sixty programs (one and t
 real ones, one of each in either order, a lone long double, memory at an alignment of eight and of sixteen, the
 registers running out at a structure), by value as parameters and as results, behind names, as the structures of
 a row through a name of the first with their number, and with them a name of one field or the row of one field
-out of the same storage; calls of the hole's identifier and through a routine variable, at the outer level and
-inside a routine some levels down a recursion. Each function folds everything it is given
+out of the same storage; objects of the C library, a scalar or a structure each, which its functions fold into
+their checksums and change, and which the program reads as values, assigns through their names (a field of a
+structure too) and gives by name to functions that reach the same object by themselves; calls of the hole's
+identifier and through a routine variable, at the outer level and inside a routine some levels down a recursion. Each function folds everything it is given
 into a checksum, writes what it may write, and yields a value of its result's type that shows the type's sign and
 width.
 
@@ -162,6 +164,13 @@ handing a structure over as aligned at eight (12), not lending the row around a 
 generic caller laying a structure aligned at sixteen word by word (12) and reading mixed results out of the wrong
 pair of registers (11 and 5). Before that the shapes were counted: the first weights had not made a structure of
 one long double a result once in sixty programs.
+
+With objects (F5), seven defects of the same kind: the native backend reading eight bytes of an object whatever
+its size (15 of 60), the reference interpreter not writing its objects before a call (43), not reading them back
+after it (49), lending storage for a name of an object where the object's own address belongs (14), not noting
+the cells inside a structure (31) or noting them at the object's address (25), and yielding an object's own cells
+for its value (10). The last was not found at first: no generated program looked at a value again after the
+object had changed. A value read before a call is shown again after it now.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)
 

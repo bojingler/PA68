@@ -24,6 +24,15 @@ DEF
           missing
     END;
 
+  COMMENT the C objects the process has taken (spec/foreign_interface.md 2.1; run_program has the routines).  The table is the
+    process's and not a run's: a session runs the interpreter anew for every input, and a name of an object lives
+    on in the session's frames.  So nothing in it is a mode of one compilation: an object is its cells (itself, the
+    structures in it, its scalars), each with its address, its bytes and, for a scalar, the kind and size of its C
+    type COMMENT
+  INT nobjects := 0, objects_cap := 0, nparts := 0, parts_cap := 0;
+  REF [] TINT object_at := NIL; REF [] INT object_first := NIL;
+  REF [] REF Cell part_cell := NIL; REF [] TINT part_at := NIL; REF [] INT part_kind := NIL, part_size := NIL, part_bytes := NIL;
+
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
     an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's #
@@ -407,6 +416,165 @@ DEF
       BEGIN IF NOT foreign_asked[sym] THEN TINT found = foreign_address (symbols[sym]); foreign_at[sym] := found; foreign_asked[sym] := TRUE FI;
             foreign_at[sym]
       END;
+    COMMENT values as C has them, for the calls of C functions and for C objects (spec/foreign_interface.md 3.1): a value into
+      storage at an address as the C type of its mode, and out of it.  The routines of FOREIGNCALLS carry the bytes COMMENT
+    # a CHAR is a Unicode scalar value (D5): no value of the surrogates and none beyond U+10FFFF, whatever a C function yields #
+    PROC no_character = (LONG INT code) BOOL: code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343);
+    BOOL bad_character := FALSE;   # a C function left a value that is no character where the engine looked: set by from_c, read and cleared by who asked #
+    PROC size_of = (INT sm) INT: (sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)]));
+    PROC step_of = (INT sm) INT:   # the C type of an integral value among the four widths up to a word #
+      BEGIN INT width = width_of_size (size_of (sm)); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
+    PROC bytes_of = (INT sm) INT:   # of a value's C type #
+      BEGIN INT k = kind (sm); INT sz = size_of (sm);
+            (k = mk_bool | 1 |: k = mk_char | 4 |: k = mk_real | (sz = -1 | 4 |: sz > 0 | 16 | 8) | width_of_size (sz) OVER 8)
+      END;
+    PROC low_word = (Value v) TINT: tint_of (long_of_wide (wide_of (v)));   # of a 128-bit integer or word #
+    PROC high_word = (Value v) TINT: tint_of (long_of_wide (wide_shr (wide_of (v), 64)));
+    PROC wide_from = (TINT low, TINT high) Value:
+      Value (wide_or (wide_shl (wide_of_long (long_of_tint (high)), 64), wide_mask (wide_of_long (long_of_tint (low)), 64)));
+    COMMENT what a name refers to and the elements of a row are borrowed by the C function for the call (spec
+      4.1).  The engine's names and rows are cells of its own, so the values are laid out in lent storage as C
+      has them, the function gets the address, and what it may have written (the referent of a name, the
+      elements of a row behind a name) is taken back after the call: the call is a sequence point (3.2).
+      An undefined value lies there as zeros COMMENT
+    # (a scalar by its kind and size, not by a mode: the table of C objects outlives a compilation's modes) #
+    PROC scalar_bytes = (INT k, INT sz) INT: (k = mk_bool | 1 |: k = mk_char | 4 |: k = mk_real | (sz = -1 | 4 |: sz > 0 | 16 | 8) | width_of_size (sz) OVER 8);
+    PROC step_of_size = (INT sz) INT: BEGIN INT width = width_of_size (sz); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
+    PROC to_c_as = (TINT at, INT k, INT sz, Value v) VOID:
+      IF NOT is_undefined (v) THEN
+        PROC put_wide = VOID: BEGIN foreign_put_int (at, 8, low_word (v)); foreign_put_int (foreign_offset (at, 8), 8, high_word (v)) END;
+        CASE k IN
+          (sz > 0 | put_wide | foreign_put_int (at, scalar_bytes (k, sz), tint_of (int_of (v)))),
+          (sz > 0 | foreign_put_long_real (at, real_of (v)) | foreign_put_real (at, sz = -1, treal_of (real_of (v)))),
+          foreign_put_int (at, 1, tint_of (int_of (v))), foreign_put_int (at, 4, tint_of (int_of (v))),
+          (sz > 0 | put_wide | foreign_put_int (at, scalar_bytes (k, sz), tint_of (int_of_bits (bits_of (v)))))
+        OUT SKIP
+        ESAC
+      FI;
+    PROC from_c_as = (TINT at, INT k, INT sz) Value:
+      BEGIN PROC wide_at = Value: wide_from (foreign_get_int (at, foreign_int64), foreign_get_int (foreign_offset (at, 8), foreign_int64));
+            CASE k IN
+              (sz > 0 | fit_as (k, sz, wide_at) | fit_as (k, sz, Value (long_of_tint (foreign_get_int (at, foreign_int8 + step_of_size (sz)))))),
+              (sz > 0 | Value (foreign_get_long_real (at)) | fit_as (k, sz, Value (long_of_treal (foreign_get_real (at, sz = -1))))),
+              Value (foreign_get_int (at, foreign_bool) /= tint_zero),
+              BEGIN LONG INT code = long_of_tint (foreign_get_int (at, foreign_bits32));
+                    IF no_character (code) THEN bad_character := TRUE; Value (REPR 65533) ELSE Value (REPR SHORTEN code) FI
+              END,
+              (sz > 0 | fit_as (k, sz, wide_at) | fit_as (k, sz, Value (BIN long_of_tint (foreign_get_int (at, foreign_bits8 + step_of_size (sz))))))
+            OUT Value (undefined)
+            ESAC
+      END;
+    PROC to_c = (TINT at, INT sm, Value v) VOID: to_c_as (at, kind (sm), size_of (sm), v);
+    PROC from_c = (TINT at, INT sm) Value: from_c_as (at, kind (sm), size_of (sm));
+    COMMENT a structure is the C struct of its fields with the platform's layout (CABI; spec 3.1).  A value with a C
+      type, a scalar or a structure, into storage as C has it; a new value out of it; and what lies there
+      back into the cells there are, so that a name of a field stays the name of that field COMMENT
+    PROC is_struct = (INT sm) BOOL: kind (sm) = mk_struct;
+    PROC field_mode = (INT sm, INT f) INT: child (t, canonical (t, sm), f);
+    PROC value_bytes = (INT sm) INT: (is_struct (sm) | c_size_of (t, sm) | bytes_of (sm));
+    PROC value_to_c = (TINT at, INT sm, Value v) VOID:
+      IF is_struct (sm) THEN
+        REF StructVal s = struct_of (v);
+        IF s ISNT REF StructVal (NIL) THEN
+          FOR f TO UPB fields OF s DO value_to_c (foreign_offset (at, field_offset (t, sm, f)), field_mode (sm, f), v OF (fields OF s)[f]) OD
+        FI
+      ELSE to_c (at, sm, v)
+      FI;
+    PROC value_from_c = (TINT at, INT sm) Value:
+      IF is_struct (sm) THEN
+        INT cm = canonical (t, sm); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, 0);
+        FOR f TO nf DO v OF fs[f] := value_from_c (foreign_offset (at, field_offset (t, sm, f)), child (t, cm, f)) OD;
+        Value (HEAP StructVal := (fs, cm))
+      ELSE from_c (at, sm)
+      FI;
+    PROC back_from_c = (TINT at, INT sm, REF Cell x) VOID:
+      IF is_struct (sm) THEN
+        REF StructVal s = struct_of (v OF x);
+        IF s ISNT REF StructVal (NIL) THEN
+          FOR f TO UPB fields OF s DO back_from_c (foreign_offset (at, field_offset (t, sm, f)), field_mode (sm, f), (fields OF s)[f]) OD
+        FI
+      ELSE v OF x := from_c (at, sm)
+      FI;
+    # where cell x, of so many bytes, lies in the value of mode sm that cell y holds, laid out at the address; zero when it does not #
+    PROC place_in_c = (REF Cell y, INT sm, TINT at, REF Cell x, INT xbytes) TINT:
+      IF y IS x THEN (value_bytes (sm) = xbytes | at | tint_zero)
+      ELIF is_struct (sm) THEN
+        TINT found := tint_zero; REF StructVal s = struct_of (v OF y);
+        IF s ISNT REF StructVal (NIL) THEN
+          FOR f TO UPB fields OF s WHILE found = tint_zero DO
+            found := place_in_c ((fields OF s)[f], field_mode (sm, f), foreign_offset (at, field_offset (t, sm, f)), x, xbytes)
+          OD
+        FI;
+        found
+      ELSE tint_zero
+      FI;
+    COMMENT the C objects the process has taken (spec 2.1), the table declared at the head of this module.  The engine's names
+      are cells, and C code runs only inside the call of a C function: so a cell stands for an object, and the two
+      are made the same at those moments.  One cell for an address, so that two names of one object are the same
+      name; before a call every scalar of every object is written to it, after the call every one is read back.  A
+      name of an object, or of a part of one, that goes to a C function is its own address (lend, below) COMMENT
+    PROC object_address = (INT sym) TINT:   # of the C object the symbol names, & before the name or not; zero when the process has none #
+      BEGIN IF NOT foreign_asked[sym] THEN
+              STRING name = symbols[sym];
+              TINT found = foreign_address (((UPB name >= 1 | name[1] = "&" | FALSE) | name[2 : UPB name] | name));
+              foreign_at[sym] := found; foreign_asked[sym] := TRUE
+            FI;
+            foreign_at[sym]
+      END;
+    PROC object_known = (TINT at) INT: BEGIN INT found := 0; FOR k TO nobjects WHILE found = 0 DO IF object_at[k] = at THEN found := k FI OD; found END;
+    PROC note_part = (REF Cell x, INT sm, TINT at) VOID:   # a cell of an object, and the cells in it #
+      BEGIN IF nparts = parts_cap THEN
+              INT bigger = (parts_cap = 0 | 16 | 2 * parts_cap);
+              REF [] REF Cell cells = HEAP [1 : bigger] REF Cell; REF [] TINT ats = HEAP [1 : bigger] TINT;
+              REF [] INT kinds = HEAP [1 : bigger] INT, sizes = HEAP [1 : bigger] INT, lengths = HEAP [1 : bigger] INT;
+              FOR k TO nparts DO cells[k] := part_cell[k]; ats[k] := part_at[k]; kinds[k] := part_kind[k]; sizes[k] := part_size[k]; lengths[k] := part_bytes[k] OD;
+              part_cell := cells; part_at := ats; part_kind := kinds; part_size := sizes; part_bytes := lengths; parts_cap := bigger
+            FI;
+            nparts +:= 1; part_cell[nparts] := x; part_at[nparts] := at; part_bytes[nparts] := value_bytes (sm);
+            IF is_struct (sm) THEN
+              part_kind[nparts] := mk_struct; part_size[nparts] := 0;
+              REF StructVal s = struct_of (v OF x);
+              IF s ISNT REF StructVal (NIL) THEN
+                FOR f TO UPB fields OF s DO note_part ((fields OF s)[f], field_mode (sm, f), foreign_offset (at, field_offset (t, sm, f))) OD
+              FI
+            ELSE part_kind[nparts] := kind (sm); part_size[nparts] := size_of (sm)
+            FI
+      END;
+    PROC object_of = (TINT at, INT om) REF Cell:   # the cell of the object at the address: made, and read from the object, at the first asking #
+      BEGIN INT known := object_known (at);
+            IF known = 0 THEN
+              IF nobjects = objects_cap THEN
+                INT bigger = (objects_cap = 0 | 8 | 2 * objects_cap);
+                REF [] TINT ats = HEAP [1 : bigger] TINT; REF [] INT firsts = HEAP [1 : bigger] INT;
+                FOR k TO nobjects DO ats[k] := object_at[k]; firsts[k] := object_first[k] OD;
+                object_at := ats; object_first := firsts; objects_cap := bigger
+              FI;
+              REF Cell made = new_cell (value_from_c (at, om), 0);
+              nobjects +:= 1; object_at[nobjects] := at; object_first[nobjects] := nparts + 1; known := nobjects;
+              note_part (made, om, at)
+            FI;
+            part_cell[object_first[known]]
+      END;
+    PROC same_object = (INT known, INT om) BOOL:   # whether the object is taken as it was taken before, as far as its size and kind say #
+      BEGIN INT f = object_first[known]; part_bytes[f] = value_bytes (om) AND part_kind[f] = (is_struct (om) | mk_struct | kind (om)) END;
+    PROC object_place = (REF Cell x) TINT:   # where the cell lies when it is a part of a C object, else zero #
+      BEGIN TINT at := tint_zero; FOR k TO nparts WHILE at = tint_zero DO IF part_cell[k] IS x THEN at := part_at[k] FI OD; at END;
+    PROC objects_to_c = VOID: FOR k TO nparts DO IF part_kind[k] /= mk_struct THEN to_c_as (part_at[k], part_kind[k], part_size[k], v OF part_cell[k]) FI OD;
+    PROC objects_from_c = VOID: FOR k TO nparts DO IF part_kind[k] /= mk_struct THEN v OF part_cell[k] := from_c_as (part_at[k], part_kind[k], part_size[k]) FI OD;
+    PROC op_foreign_object = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in; INT m = mode OF in; INT node = node OF in;
+            TINT at = object_address (a); INT om = (b = 0 | referent (m) | m);
+            IF at = tint_zero THEN fail (task, "implementation", node, "the C object " + symbols[a] + " is not among the symbols of the reference engine")
+            ELIF INT known = object_known (at); (known = 0 | FALSE | NOT same_object (known, om)) THEN
+              fail (task, "implementation", node, "the C object " + symbols[a] + " is taken with two modes: the reference engine keeps one value for an object")
+            ELSE
+              bad_character := FALSE; REF Cell x = object_of (at, om);
+              IF bad_character THEN bad_character := FALSE; fail (task, "implementation", node, "the C object " + symbols[a] + " holds a value that is no character")
+              ELIF b = 0 THEN set_reg (act, pc, x)
+              ELSE set_reg (act, pc, copy_value (v OF x, current_env (act)))
+              FI
+            FI
+      END;
     PROC op_foreign = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; INT node = node OF in;
             REF [] Value args = arguments (act, b, c);
@@ -414,22 +582,8 @@ DEF
             TINT function = foreign_function (a);
             IF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
-            ELSE foreign_begin;
+            ELSE foreign_begin; bad_character := FALSE; objects_to_c;
                  PROC mode_of_arg = (INT i) INT: mode OF instrs[extra[b + i - 1]];
-                 # a CHAR is a Unicode scalar value (D5): no value of the surrogates and none beyond U+10FFFF, whatever a C function yields #
-                 PROC no_character = (LONG INT code) BOOL: code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343);
-                 BOOL bad_character := FALSE;   # the function left a value in lent storage that is no character #
-                 PROC size_of = (INT sm) INT: (sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)]));
-                 PROC step_of = (INT sm) INT:   # the C type of an integral value among the four widths up to a word #
-                   BEGIN INT width = width_of_size (size_of (sm)); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
-                 PROC bytes_of = (INT sm) INT:   # of a value's C type #
-                   BEGIN INT k = kind (sm); INT sz = size_of (sm);
-                         (k = mk_bool | 1 |: k = mk_char | 4 |: k = mk_real | (sz = -1 | 4 |: sz > 0 | 16 | 8) | width_of_size (sz) OVER 8)
-                   END;
-                 PROC low_word = (Value v) TINT: tint_of (long_of_wide (wide_of (v)));   # of a 128-bit integer or word #
-                 PROC high_word = (Value v) TINT: tint_of (long_of_wide (wide_shr (wide_of (v), 64)));
-                 PROC wide_from = (TINT low, TINT high) Value:
-                   Value (wide_or (wide_shl (wide_of_long (long_of_tint (high)), 64), wide_mask (wide_of_long (long_of_tint (low)), 64)));
                  # a value handed over as an argument, as the C type of its mode #
                  PROC value_argument = (INT am, Value v) VOID:
                    BEGIN INT asize = size_of (am);
@@ -442,79 +596,6 @@ DEF
                          OUT SKIP
                          ESAC
                    END;
-                 COMMENT what a name refers to and the elements of a row are borrowed by the C function for the call (spec
-                   4.1).  The engine's names and rows are cells of its own, so the values are laid out in lent storage as C
-                   has them, the function gets the address, and what it may have written (the referent of a name, the
-                   elements of a row behind a name) is taken back after the call: the call is a sequence point (3.2).
-                   An undefined value lies there as zeros COMMENT
-                 PROC put = (TINT at, INT sm, Value v) VOID:
-                   IF NOT is_undefined (v) THEN
-                     INT sz = size_of (sm);
-                     PROC put_wide = VOID: BEGIN foreign_put_int (at, 8, low_word (v)); foreign_put_int (foreign_offset (at, 8), 8, high_word (v)) END;
-                     CASE kind (sm) IN
-                       (sz > 0 | put_wide | foreign_put_int (at, bytes_of (sm), tint_of (int_of (v)))),
-                       (sz > 0 | foreign_put_long_real (at, real_of (v)) | foreign_put_real (at, sz = -1, treal_of (real_of (v)))),
-                       foreign_put_int (at, 1, tint_of (int_of (v))), foreign_put_int (at, 4, tint_of (int_of (v))),
-                       (sz > 0 | put_wide | foreign_put_int (at, bytes_of (sm), tint_of (int_of_bits (bits_of (v)))))
-                     OUT SKIP
-                     ESAC
-                   FI;
-                 PROC got = (TINT at, INT sm) Value:
-                   BEGIN INT sz = size_of (sm);
-                         PROC wide_at = Value: wide_from (foreign_get_int (at, foreign_int64), foreign_get_int (foreign_offset (at, 8), foreign_int64));
-                         CASE kind (sm) IN
-                           (sz > 0 | fit (sm, wide_at) | fit (sm, Value (long_of_tint (foreign_get_int (at, foreign_int8 + step_of (sm)))))),
-                           (sz > 0 | Value (foreign_get_long_real (at)) | fit (sm, Value (long_of_treal (foreign_get_real (at, sz = -1))))),
-                           Value (foreign_get_int (at, foreign_bool) /= tint_zero),
-                           BEGIN LONG INT code = long_of_tint (foreign_get_int (at, foreign_bits32));
-                                 IF no_character (code) THEN bad_character := TRUE; Value (REPR 65533) ELSE Value (REPR SHORTEN code) FI
-                           END,
-                           (sz > 0 | fit (sm, wide_at) | fit (sm, Value (BIN long_of_tint (foreign_get_int (at, foreign_bits8 + step_of (sm))))))
-                         OUT Value (undefined)
-                         ESAC
-                   END;
-                 COMMENT a structure is the C struct of its fields with the platform's layout (CABI; spec 3.1).  A value with a C
-                   type, a scalar or a structure, into storage as C has it; a new value out of it; and what lies there
-                   back into the cells there are, so that a name of a field stays the name of that field COMMENT
-                 PROC is_struct = (INT sm) BOOL: kind (sm) = mk_struct;
-                 PROC field_mode = (INT sm, INT f) INT: child (t, canonical (t, sm), f);
-                 PROC value_bytes = (INT sm) INT: (is_struct (sm) | c_size_of (t, sm) | bytes_of (sm));
-                 PROC put_value = (TINT at, INT sm, Value v) VOID:
-                   IF is_struct (sm) THEN
-                     REF StructVal s = struct_of (v);
-                     IF s ISNT REF StructVal (NIL) THEN
-                       FOR f TO UPB fields OF s DO put_value (foreign_offset (at, field_offset (t, sm, f)), field_mode (sm, f), v OF (fields OF s)[f]) OD
-                     FI
-                   ELSE put (at, sm, v)
-                   FI;
-                 PROC value_from = (TINT at, INT sm) Value:
-                   IF is_struct (sm) THEN
-                     INT cm = canonical (t, sm); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, 0);
-                     FOR f TO nf DO v OF fs[f] := value_from (foreign_offset (at, field_offset (t, sm, f)), child (t, cm, f)) OD;
-                     Value (HEAP StructVal := (fs, cm))
-                   ELSE got (at, sm)
-                   FI;
-                 PROC take_back = (TINT at, INT sm, REF Cell x) VOID:
-                   IF is_struct (sm) THEN
-                     REF StructVal s = struct_of (v OF x);
-                     IF s ISNT REF StructVal (NIL) THEN
-                       FOR f TO UPB fields OF s DO take_back (foreign_offset (at, field_offset (t, sm, f)), field_mode (sm, f), (fields OF s)[f]) OD
-                     FI
-                   ELSE v OF x := got (at, sm)
-                   FI;
-                 # where cell x, of so many bytes, lies in the value of mode sm that cell y holds, laid out at the address; zero when it does not #
-                 PROC place_within = (REF Cell y, INT sm, TINT at, REF Cell x, INT xbytes) TINT:
-                   IF y IS x THEN (value_bytes (sm) = xbytes | at | tint_zero)
-                   ELIF is_struct (sm) THEN
-                     TINT found := tint_zero; REF StructVal s = struct_of (v OF y);
-                     IF s ISNT REF StructVal (NIL) THEN
-                       FOR f TO UPB fields OF s WHILE found = tint_zero DO
-                         found := place_within ((fields OF s)[f], field_mode (sm, f), foreign_offset (at, field_offset (t, sm, f)), x, xbytes)
-                       OD
-                     FI;
-                     found
-                   ELSE tint_zero
-                   FI;
                  [1 : c + 1] INT how, stride; [1 : c + 1] TINT lent; BOOL no_storage := FALSE;   # per argument: what it lends (c_borrowed), where that lies, and a row's stride in elements #
                  FOR i TO c DO how[i] := c_borrowed (t, mode_of_arg (i)); lent[i] := tint_zero; stride[i] := 1 OD;
                  COMMENT C takes a row as a pointer to its first element and a count beside it, and reads and writes past
@@ -565,12 +646,14 @@ DEF
                  [1 : 2 * c + 1] BOOL lent_struct, written; INT nlent := 0;
                  PROC block_cell = (INT q, INT k) REF Cell: (lent_row[q] IS REF RowVal (NIL) | lent_cell[q] | nth_cell (lent_row[q], k));
                  PROC place_in_block = (INT q, INT k, REF Cell x, INT xbytes) TINT:   # where cell x lies in element k of storage q, zero when it does not #
-                   IF lent_struct[q] THEN place_within (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), x, xbytes)
+                   IF lent_struct[q] THEN place_in_c (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), x, xbytes)
                    ELIF block_cell (q, k) IS x THEN (lent_bytes[q] = xbytes | foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]) | tint_zero)
                    ELSE tint_zero
                    FI;
                  PROC lend = (INT j) VOID:
                    BEGIN INT n = thing_n[j]; INT em = thing_mode[j]; INT es = value_bytes (em); TINT at := tint_zero; INT step := 1;
+                         # (a cell of a C object: its own address; the object is read back after the call with all of them) #
+                         IF n = 1 THEN at := object_place (thing_at (j, 1)) FI;
                          FOR q TO nlent WHILE at = tint_zero DO
                            IF n > 0 THEN
                              INT m = lent_n[q]; INT eb = lent_bytes[q]; INT p := 0; TINT start := tint_zero;
@@ -593,7 +676,7 @@ DEF
                          IF at = tint_zero THEN
                            at := foreign_storage ((n * es > 16 | n * es | 16));
                            IF at = tint_zero THEN no_storage := TRUE
-                           ELSE FOR k TO n DO put_value (foreign_offset (at, (k - 1) * es), em, v OF thing_at (j, k)) OD;
+                           ELSE FOR k TO n DO value_to_c (foreign_offset (at, (k - 1) * es), em, v OF thing_at (j, k)) OD;
                                 nlent +:= 1; lent_row[nlent] := thing_row[j]; lent_cell[nlent] := thing_cell[j]; lent_to[nlent] := at; lent_bytes[nlent] := es; lent_mode[nlent] := em;
                                 lent_n[nlent] := n; lent_struct[nlent] := is_struct (em); written[nlent] := thing_write[j]
                            FI
@@ -627,7 +710,7 @@ DEF
                    BEGIN INT am = mode_of_arg (i); INT bytes = c_size_of (t, am); ArgClass ac = classify (t, am);
                          TINT at = foreign_storage ((bytes > 16 | bytes | 16));
                          IF at = tint_zero THEN no_storage := TRUE
-                         ELSE put_value (at, am, args[i]); foreign_aggregate (at, bytes, c_align_of (t, am), c1 OF ac, c2 OF ac)
+                         ELSE value_to_c (at, am, args[i]); foreign_aggregate (at, bytes, c_align_of (t, am), c1 OF ac, c2 OF ac)
                          FI
                    END;
                  PROC row_argument = (INT i) VOID:
@@ -663,7 +746,7 @@ DEF
                               ELIF c1 OF result_class = class_x87 THEN foreign_put_long_real (result_at, foreign_call_long_real (function))
                               ELSE foreign_call_aggregate (function, result_at, c1 OF result_class, c2 OF result_class)
                               FI;
-                              Value yielded = value_from (result_at, m);
+                              Value yielded = value_from_c (result_at, m);
                               IF bad_character THEN
                                 bad_character := FALSE; fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
                               ELSE set_reg (act, pc, yielded)
@@ -674,9 +757,10 @@ DEF
                       # what the function may have written comes back: every storage lent to be written, whole #
                       FOR q TO nlent DO
                         IF written[q] THEN
-                          FOR k TO lent_n[q] DO take_back (foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), lent_mode[q], block_cell (q, k)) OD
+                          FOR k TO lent_n[q] DO back_from_c (foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), lent_mode[q], block_cell (q, k)) OD
                         FI
                       OD;
+                      objects_from_c;
                       IF bad_character THEN fail (task, "implementation", node, "the C function " + symbols[a] + " left a value that is no character in what it was lent") FI
                  FI
             FI
@@ -882,7 +966,7 @@ DEF
     exec_op[io_closure] := op_closure;
     exec_op[io_call] := op_call;
     exec_op[io_hole] := op_hole;
-    exec_op[io_foreign] := op_foreign;
+    exec_op[io_foreign] := op_foreign; exec_op[io_foreign_object] := op_foreign_object;
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;
     exec_op[io_brfalse] := op_brfalse;
@@ -1557,18 +1641,19 @@ DEF
        |: size = -2 | round_fmt (x, 4, -6, LONG 448.0)                   # FP8 E4M3 #
        |: size = -3 | round_fmt (x, 2, 0, LONG 6.0)                      # FP4 E2M1 #
        | x);
+    PROC fit_as = (INT k, INT size, Value r) Value:   # a value of that kind in the representation of that size #
+      IF size > 0 THEN (k = mk_int OR k = mk_bits | Value (wide_of (r)) | r)   # 128 bits: the software word #
+      ELIF size = 0 THEN   # 64-bit results on a wider host wrap; a REAL on a host with wider reals rounds to binary64 #
+        (k = mk_int | Value (wrap64 (int_of (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) |: k = mk_real | Value (long_of_treal (treal_of (real_of (r)))) | r)
+      ELIF k = mk_int THEN Value (wrap_int (int_of (r), width_of_size (size)))
+      ELIF k = mk_bits THEN Value (mask_bits (bits_of (r), width_of_size (size)))
+      ELIF k = mk_real THEN Value (round_real (real_of (r), size))
+      ELSE r
+      FI;
     PROC fit = (INT m, Value r) Value:   # a value in the representation of its mode's size #
       IF m < 1 THEN r
-      ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT raw = size OF modes[cm];
-           INT size = (raw = 100 | 0 | raw);   # ga68's WORD is the 64-bit machine word #
-           IF size > 0 THEN (k = mk_int OR k = mk_bits | Value (wide_of (r)) | r)   # 128 bits: the software word #
-           ELIF size = 0 THEN   # 64-bit results on a wider host wrap; a REAL on a host with wider reals rounds to binary64 #
-             (k = mk_int | Value (wrap64 (int_of (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) |: k = mk_real | Value (long_of_treal (treal_of (real_of (r)))) | r)
-           ELIF k = mk_int THEN Value (wrap_int (int_of (r), width_of_size (size)))
-           ELIF k = mk_bits THEN Value (mask_bits (bits_of (r), width_of_size (size)))
-           ELIF k = mk_real THEN Value (round_real (real_of (r), size))
-           ELSE r
-           FI
+      ELSE INT cm = canonical (t, m); INT raw = size OF modes[cm];
+           fit_as (kind_of_mode (t, cm), (raw = 100 | 0 | raw), r)   # (ga68's WORD is the 64-bit machine word) #
       FI;
     # the operations the 128-bit sizes perform on the software word (every other hole with a LONG prefix, the
       real ones, uses the host's reals through real_of) #

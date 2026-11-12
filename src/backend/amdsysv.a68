@@ -1526,6 +1526,23 @@ DEF
               FI;
             walk (sm, 0); offs
       END;
+    { a C object (spec 2.1): its address comes through the global offset table (the object lies in another object file or a
+      library, in a session too).  The name is that address with the primal scope; the value is copied from there now,
+      the truth values in it made one or zero as those a function yields }
+    PROC op_foreign_object = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            STRING dst = (value_off[i] > 0 | at_val (i) | "");
+            STRING name = symbols[a]; STRING symbol = ((UPB name >= 1 | name[1] = "&" | FALSE) | name[2 : UPB name] | name);
+            IF dst /= "" THEN
+              line (("        movq ", symbol, "@GOTPCREL(%rip), %rsi"));
+              IF b = 0 THEN line (("        movq %rsi, ", mem ("0", dst))); line (("        movq $0, ", mem ("8", dst)))
+              ELSE
+                move (csize (m), "+0(%rsi)", dst);
+                REF [] INT offs = truth_offsets (m);
+                FOR q TO UPB offs DO line (("        cmpb $0, ", mem (w (offs[q]), dst))); line (("        setne ", mem (w (offs[q]), dst))) OD
+              FI
+            FI
+      END;
     { a call of a C function (spec/foreign_interface.md 2.2): the platform's convention is the one compiled routines use among
       themselves, without the link.  The values have their C layout already, a structure included (by value: in registers by
       the classes of its eightbytes, or in memory); a result narrower than a word is stored by its size }
@@ -2167,12 +2184,13 @@ DEF
         op_elem_put (r, i)   { io_elem_put },
         op_env (r, i)   { io_env },
         op_capture (r, i)   { io_capture },
+        op_foreign_object (r, i)   { io_foreign_object },
         op_unexpected (r, i)
       OUT op_unexpected (r, i)
       ESAC;
     PROC emit_instr = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-            line (("# %", w (i), " ", op_name[op], " ", w (a), " ", w (b), " ", w (c), (op = io_hole OR op = io_foreign | " " + symbols[a] | ""), (node OF in > 0 | " at " + pos_of (node OF in) | "")));
+            line (("# %", w (i), " ", op_name[op], " ", w (a), " ", w (b), " ", w (c), (op = io_hole OR op = io_foreign OR op = io_foreign_object | " " + symbols[a] | ""), (node OF in > 0 | " at " + pos_of (node OF in) | "")));
             emit_loc (node OF in);
             incoming := rax_value; rax_value := 0; first_load := TRUE;
             forwarded := (nuses[i] = 1 AND last_use[i] = i + 1 AND i < ni AND value_off[i] >= values_start[r] | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);

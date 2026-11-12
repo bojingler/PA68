@@ -1,0 +1,14 @@
+COMMENT one C object taken with two modes (spec/foreign_interface.md 2.1, 12): the correspondence of a mode and the object's
+  type is the programmer's business, and in a compiled program two names of two modes are one storage read two
+  ways.  The reference engine keeps one value for an object and says that it does not follow.  Run through
+  tests/tools/ffi-check.py COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  REF INT word = NEST C "&ffitest_o_word";
+  word := 3;
+  print ((whole (word, 0), newline));
+  print (("before", newline));
+  REF REAL as_real = NEST C "&ffitest_o_word";
+  as_real := 0.0;
+  print (("after the same eight bytes were written as a real: ", whole (word, 0), newline))
+END

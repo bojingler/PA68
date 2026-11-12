@@ -1,6 +1,6 @@
 COMMENT what a formal hole onto C refuses (spec/foreign_interface.md 2, 3.1, 5.1, 10): a position without a required mode,
   a language nobody knows, a name that is no C identifier, modes without a C type (a structure has one when all its
-  fields have), a pure routine nobody vouched for,
+  fields have; a C object is a value with a C type, or with & a name of one), a pure routine nobody vouched for,
   and a call where only deterministic routines may be called COMMENT
 BEGIN
   PROC (INT) INT c_labs = NEST C "labs";
@@ -27,8 +27,12 @@ BEGIN
   PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #
   PROC (SHORT SHORT SHORT REAL) REAL tinier = NEST C "fabs";     # E-FFI-2 #
   PROC (PROC (INT) INT) INT routine = NEST C "labs";             # E-FFI-2: a routine #
-  INT object = NEST C "timezone";                                # E-FFI-2: an object, not a routine #
-  REF INT place = NEST C "&timezone";                            # E-FFI-2: an object as a name #
+  STRING object = NEST C "timezone";                             # E-FFI-2: an object whose mode has no C type #
+  REF INT by_name = NEST C "timezone";                           # E-FFI-2: a name is the address, & before the identifier #
+  INT address = NEST C "&timezone";                              # E-FFI-2: the address is a name, not a value #
+  REF [] INT table = NEST C "&timezone";                         # E-FFI-2: an object as a row (its bounds are not C's to say) #
+  REF REF INT place = NEST C "&timezone";                        # E-FFI-2: a name of a name #
+  REF UNION (INT, REAL) either = NEST C "&timezone";             # E-FFI-2: a name of a union #
   PROC (INT) INT addressed = NEST C "&labs";                     # E-FFI-2: a routine has no address form #
   REF INT nothing = NEST C "&";                                  # E-FFI-9 #
   PURE PROC (INT) INT pure = NEST C "labs";                      # E-FFI-4 #

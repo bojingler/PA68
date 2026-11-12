@@ -84,7 +84,8 @@ DEF
           io_elem_put = 55,    # mode (the element's); a: the storage of the result's elements (an address as INT), b: index from 1, c: value; no check #
           io_env = 56,         # mode INT; the age of an environ: a = 0 that of the current one, a = 1 a fresh one (for an environ without a bracket: a loop's control, a conformity alternative), a = 2 that of the frame b static links up #
           io_capture = 57,     # mode (a routine's); a: routine, a child of a capture routine; b: extra first, c: count: the scope (an age), then the values of the capture routine's slots in order. A new frame of the capture routine on the heap, its link the frame of that routine's parent, its age the scope; the value is the routine over that frame (Foundation 6.2.2) #
-          io_count = 58;
+          io_foreign_object = 58,   # a: symbol of a C object's name (& before it or not); b = 0: mode REF M, the name of the object, of the primal scope; b = 1: mode M, its value now (spec/foreign_interface.md 2.1) #
+          io_count = 59;
   # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
   PROC make_op_names = [] STRING:
     BEGIN [0 : io_count] STRING op_name;
@@ -102,7 +103,7 @@ DEF
         op_name[io_enter] := "enter"; op_name[io_leave] := "leave"; op_name[io_loop_test] := "loop-test";
         op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
         op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
-        op_name[io_env] := "env"; op_name[io_capture] := "capture"; op_name[io_foreign] := "foreign";
+        op_name[io_env] := "env"; op_name[io_capture] := "capture"; op_name[io_foreign] := "foreign"; op_name[io_foreign_object] := "foreign-object";
           op_name
     END;
   PUB [] STRING op_name = make_op_names;
@@ -135,7 +136,7 @@ DEF
       sh_list_bc, sh_list_ab, sh_list_bc, sh_list_bc, sh_a, sh_a,    # spawn dpar dpar-for async await snapshot #
       sh_none, sh_a, sh_none, sh_list_bc, sh_none, sh_none,          # par assert fail foreign enter leave #
       sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
-      sh_a, sh_abc, sh_none, sh_list_bc                              # task-index elem-put env capture #
+      sh_a, sh_abc, sh_none, sh_list_bc, sh_none                     # task-index elem-put env capture foreign-object #
     OUT sh_none
     ESAC;
 
@@ -316,6 +317,9 @@ DEF
                   IF (q >= 1 AND q <= UPB extra | c_borrowed (t, operand_mode (extra[q])) < 0 | FALSE) THEN fault (i, "foreign: an argument whose mode has no C type") FI
                 OD;
                 IF (kind (mode OF in) = mk_void | FALSE | NOT maps_to_c (t, mode OF in)) THEN fault (i, "foreign: a result whose mode has no C type") FI
+              ELIF op = io_foreign_object THEN
+                INT om = (b OF in = 0 | (kind (mode OF in) = mk_ref | child (t, canonical (t, mode OF in), 1) | 0) | mode OF in);
+                IF NOT maps_to_c (t, om) THEN fault (i, "foreign-object: an object whose mode has no C type") FI
               ELIF op = io_capture THEN
                 IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "capture of an unknown routine")
                 ELSE INT cr = parent OF routines[a OF in];
@@ -372,6 +376,8 @@ DEF
     END;
   PROC operands_hole = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
     join ((" ", (a OF in > 0 | symbols[a OF in] | "?"), " (", list_text (extra, b OF in, c OF in), ")"));
+  PROC operands_object = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # foreign-object #
+    join ((" ", (a OF in > 0 | symbols[a OF in] | "?"), (b OF in = 0 | " as a name" | " as a value")));
   PROC operands_slot = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # ld, st #
     join ((" [", w0 (a OF in), ":", w0 (b OF in), "]", (op OF in = io_st | " %" | ""), (op OF in = io_st | w0 (c OF in) | "")));
   PROC operands_bounds = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # loc, heap #
@@ -412,7 +418,7 @@ DEF
   FOR k FROM 0 TO io_count DO operand_text[k] := operands_a OD;
   operand_text[io_nop] := operands_none; operand_text[io_nil] := operands_none; operand_text[io_skip] := operands_none;
   operand_text[io_stop] := operands_none; operand_text[io_enter] := operands_none; operand_text[io_leave] := operands_none;
-  operand_text[io_const] := operands_const; operand_text[io_hole] := operand_text[io_foreign] := operands_hole;
+  operand_text[io_const] := operands_const; operand_text[io_hole] := operand_text[io_foreign] := operands_hole; operand_text[io_foreign_object] := operands_object;
   operand_text[io_ld] := operands_slot; operand_text[io_st] := operands_slot;
   operand_text[io_loc] := operands_bounds; operand_text[io_heap] := operands_bounds;
   operand_text[io_slice] := operands_slice; operand_text[io_call] := operands_call;

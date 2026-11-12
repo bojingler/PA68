@@ -1636,6 +1636,27 @@ DEF
           # likewise the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1 #
           IF truths /= "" THEN line (truths) FI
         END;
+      COMMENT a C object (spec 2.1): declared where it is used, under a name of its own bound to the object's symbol.  Its name is
+        the address with the primal scope; its value is read now, the truth values in it made one or zero as those a
+        function yields COMMENT
+      PROC op_foreign_object = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+          STRING name = symbols[a]; STRING symbol = ((UPB name >= 1 | name[1] = "&" | FALSE) | name[2 : UPB name] | name);
+          INT om = (b = 0 | referent (m) | m);
+          line (("  extern ", ctype (om), " pa_o_", w (i), " __asm__(", q (symbol), ");"));
+          IF b = 0 THEN def (i, ("{ &pa_o_", w (i), ", 0 }"))
+          ELIF kd (m) = mk_bool THEN def (i, ("(pa_o_", w (i), " != 0)"))
+          ELSE def (i, ("pa_o_", w (i)));
+               IF kd (m) = mk_struct THEN
+                 PROC truths = (INT sm, STRING lvalue) STRING:
+                   IF kd (sm) = mk_bool THEN " " + lvalue + " = " + lvalue + " != 0;"
+                   ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
+                   ELSE ""
+                   FI;
+                 STRING ts = truths (m, reg (i)); IF ts /= "" THEN line ((" ", ts)) FI
+               FI
+          FI
+        END;
       PROC op_ret = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           IF ret_type (r) = "void" THEN line (("  ", release, "return;"))
@@ -1911,6 +1932,7 @@ DEF
           op_elem_put (i)   # io_elem_put #,
           op_env (i)   # io_env #,
           op_capture (i)   # io_capture #,
+          op_foreign_object (i)   # io_foreign_object #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

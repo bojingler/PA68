@@ -1,0 +1,77 @@
+COMMENT C objects (spec/foreign_interface.md 2.1; tests/ffi/ffitest.c): a hole onto an object yields its value at the moment the
+  hole is elaborated, and with & before the name the name of the object, through which the program reads and writes
+  what the C side reads and writes.  Objects of every scalar kind and two structures; what a function changed is
+  seen and what the program assigned the function sees; names in identities, in a variable, as parameters of routines
+  and of C functions, where the name is the object's own address COMMENT
+PR link "pa68ffitest" PR
+ACCESS CTEXTS
+BEGIN
+  MODE IntReal = STRUCT (INT n, REAL x), Floats = STRUCT (REAL32 a, b), Small = STRUCT (INT8 a, BOOL t, BITS16 c), Nested = STRUCT (Floats f, Small s, INT16 n);
+  PROC truth = (BOOL b) STRING: (b | "T" | "F");
+  PROC REAL c_sum = NEST C "ffitest_o_sum";
+  PROC VOID c_step = NEST C "ffitest_o_step";
+
+  { values: the objects as they are now }
+  INT32 count = NEST C "ffitest_o_count"; INT word = NEST C "ffitest_o_word"; REAL ratio = NEST C "ffitest_o_ratio"; REAL32 float = NEST C "ffitest_o_float";
+  REAL80 long = NEST C "ffitest_o_long"; INT128 wide = NEST C "ffitest_o_wide"; BOOL flag = NEST C "ffitest_o_flag"; CHAR char = NEST C "ffitest_o_char";
+  BITS8 byte = NEST C "ffitest_o_byte"; IntReal pair = NEST C "ffitest_o_pair"; Nested nested = NEST C "ffitest_o_nested";
+  print ((whole (count, 0), " ", whole (word, 0), " ", fixed (ratio, 0, 2), " ", fixed (float, 0, 2), " ", fixed (long, 0, 2), " ", whole (wide, 0), " ", truth (flag), " ",
+          char, " ", whole (ABS LENG LENG LENG byte, 0), " ", whole (n OF pair, 0), " ", fixed (x OF pair, 0, 2), " ", fixed (a OF f OF nested, 0, 1), " ",
+          fixed (b OF f OF nested, 0, 1), " ", whole (a OF s OF nested, 0), " ", truth (t OF s OF nested), " ", whole (n OF nested, 0), " ", fixed (c_sum, 0, 2), newline));
+
+  { the C side changes them: an identity keeps what it was given, a hole elaborated again reads anew, and so does a routine whose body is the hole }
+  PROC count_now = INT32: NEST C "ffitest_o_count";
+  PROC pair_now = IntReal: NEST C "ffitest_o_pair";
+  c_step;
+  INT32 later = NEST C "ffitest_o_count"; INT128 wide_later = NEST C "ffitest_o_wide"; BOOL flag_later = NEST C "ffitest_o_flag";
+  Nested nested_later = NEST C "ffitest_o_nested";
+  print ((whole (count, 0), " ", whole (later, 0), " ", whole (count_now, 0), " ", whole (wide_later, 0), " ", truth (flag_later), " ", whole (n OF pair_now, 0), " ",
+          fixed (x OF pair_now, 0, 2), " ", fixed (b OF f OF nested_later, 0, 1), " ", truth (t OF s OF nested_later), " ", whole (n OF nested_later, 0), " ",
+          whole (n OF pair, 0), " ", fixed (b OF f OF nested, 0, 1), newline));   { (the structures taken before are values: they stay) }
+
+  { names: the program reads and writes the objects themselves }
+  REF INT32 count_name = NEST C "&ffitest_o_count"; REF REAL ratio_name = NEST C "&ffitest_o_ratio"; REF IntReal pair_name = NEST C "&ffitest_o_pair";
+  REF BOOL flag_name = NEST C "&ffitest_o_flag"; REF INT128 wide_name = NEST C "&ffitest_o_wide"; REF REAL80 long_name = NEST C "&ffitest_o_long";
+  REAL before = c_sum;
+  count_name := SHORT 50; ratio_name +:= 0.5; x OF pair_name := 4.0; n OF pair_name +:= 1; flag_name := NOT flag_name; wide_name := LONG 5; long_name := long_name * LONG 4.0;
+  print ((whole (count_now, 0), " ", fixed (ratio_name, 0, 2), " ", whole (n OF pair_now, 0), " ", fixed (x OF pair_now, 0, 2), " ", truth (flag_name), " ",
+          fixed (c_sum - before, 0, 2), newline));
+  c_step;
+  print ((whole (count_name, 0), " ", fixed (ratio_name, 0, 2), " ", whole (n OF pair_name, 0), " ", fixed (x OF pair_name, 0, 2), " ", truth (flag_name), " ",
+          whole (wide_name, 0), " ", fixed (long_name, 0, 2), newline));
+
+  { two names of one object are one name; a name goes where a name goes: into a variable, to a routine }
+  REF INT32 again = NEST C "&ffitest_o_count"; REF INT32 kept := NIL; kept := count_name;
+  PROC raise = (REF INT32 p, INT by) VOID: p +:= SHORTEN by;
+  raise (kept, 9); raise (again, 1);
+  print ((truth (count_name IS again), truth (kept IS count_name), truth (REF REAL (ratio_name) IS x OF pair_name), " ", whole (count_now, 0), newline));
+
+  { a name of an object given to a C function is the object's own address, and so is a name of a field of one }
+  PROC (REF INT32) INT32 c_is_count = NEST C "ffitest_o_is_count";
+  PROC (REF REAL) INT32 c_is_pair_x = NEST C "ffitest_o_is_pair_x";
+  PROC (REF INT32, INT32) INT32 c_add = NEST C "ffitest_o_add";
+  PROC (REF REAL, REF IntReal) REAL c_field = NEST C "ffitest_o_field";
+  INT32 own := SHORT 1;
+  print ((whole (c_is_count (count_name), 0), whole (c_is_count (own), 0), whole (c_is_pair_x (x OF pair_name), 0), whole (c_is_pair_x (ratio_name), 0), " ",
+          whole (c_add (count_name, SHORT 5), 0), " ", whole (count_name, 0), " ", whole (c_add (own, SHORT 5), 0), " ", whole (count_now, 0), " ",
+          fixed (c_field (x OF pair_name, pair_name), 0, 2), " ", fixed (x OF pair_name, 0, 2), " ", whole (n OF pair_name, 0), newline));
+
+  { a pointer is a handle; a truth value the C side keeps as another byte than 0 or 1 is TRUE as a value }
+  FOREIGN text = NEST C "ffitest_o_text";
+  PROC (BITS8) VOID c_flag_byte = NEST C "ffitest_o_flag_byte";
+  c_flag_byte (SHORT SHORT SHORT 16r2);
+  BOOL odd = NEST C "ffitest_o_flag";
+  print ((text_at (text), " ", truth (odd), truth (NOT odd), truth (odd = TRUE), newline));
+
+  { objects of the C library }
+  FOREIGN environment = NEST C "environ"; INT32 option = NEST C "optind"; FOREIGN program = NEST C "program_invocation_short_name";
+  print ((truth (address OF environment /= address OF null_foreign), " ", whole (option, 0), " ", truth (UPB text_at (program) > 0), newline));
+
+  { in a loop, in a routine of the program, in a parallel clause }
+  INT total := 0;
+  PROC stepped = INT: BEGIN c_step; LENG count_now END;
+  FOR k TO 3 DO total +:= stepped OD;
+  INT32 left := SHORT 0, right := SHORT 0;
+  PAR (left := count_now, right := NEST C "ffitest_o_count");
+  print ((whole (total, 0), " ", whole (left, 0), " ", whole (right, 0), newline))
+END
