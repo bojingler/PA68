@@ -1,0 +1,74 @@
+packet @3:1
+  serial @3:1
+    closed @3:1
+      serial #2 @4:3
+        declarations @4:3
+          identity-decl n @4:7
+            int 6 @4:11
+            INT @4:3
+        declarations @5:3
+          identity-decl squares @5:10
+            loop i #1 @5:25
+              - @5:31
+              - @5:31
+              id n @5:34
+              serial @5:42
+                dyadic < #5 @5:44
+                  id i @5:42
+                  int 3 @5:46
+              serial @5:51
+                dyadic * #7 @5:53
+                  id i @5:51
+                  id i @5:55
+            ROW #1 @5:3
+              bound @5:4
+                - @5:4
+                - @5:4
+              INT @5:6
+        declarations @6:3
+          identity-decl endless @6:10
+            loop i #1 @6:25
+              int 2 @6:36
+              int 2 @6:41
+              - @6:43
+              - @6:43
+              serial @6:46
+                dyadic * #7 @6:48
+                  id i @6:46
+                  id i @6:50
+            ROW #1 @6:3
+              bound @6:4
+                - @6:4
+                - @6:4
+              INT @6:6
+        declarations @7:3
+          identity-decl counted @7:10
+            loop i #1 @7:25
+              int 2 @7:36
+              int 2 @7:41
+              id n @7:46
+              - @7:48
+              serial @7:51
+                dyadic * #7 @7:53
+                  id i @7:51
+                  id i @7:55
+            ROW #1 @7:3
+              bound @7:4
+                - @7:4
+                - @7:4
+              INT @7:6
+        apply #1 @8:9
+          id print @8:3
+          collateral @8:11
+            apply #2 @8:17
+              id whole @8:11
+              dyadic + #6 @8:44
+                dyadic + #6 @8:30
+                  monadic UPB @8:18
+                    id squares @8:22
+                  monadic UPB @8:32
+                    id endless @8:36
+                monadic UPB @8:46
+                  id counted @8:50
+              int 0 @8:59
+            id newline @8:63

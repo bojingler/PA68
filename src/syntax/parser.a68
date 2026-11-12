@@ -589,8 +589,17 @@ DEF
             IF kind = tk_for THEN advance; sym OF nodes[l] := sym; VOID (expect (tk_tag, "loop identifier")) FI;
             IF kind = tk_from THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
             IF kind = tk_by THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
-            IF kind = tk_to THEN advance; add_child (l, last, parse_unit) ELSE add_child (l, last, omitted) FI;
-            IF kind = tk_while THEN advance; add_child (l, last, parse_serial) ELSE add_child (l, last, omitted) FI;
+            # a DPAR FOR creates as many children as the loop without WHILE has iterations (Foundation 5.6): it has a TO part and no WHILE part #
+            IF kind = tk_to THEN advance; add_child (l, last, parse_unit)
+            ELSE
+              IF dpar THEN error (pos, "E-SYN-36", "DPAR FOR needs a TO part: its iterations are counted before the first of them begins (Foundation 5.6)") FI;
+              add_child (l, last, omitted)
+            FI;
+            IF kind = tk_while THEN
+              IF dpar THEN error (pos, "E-SYN-37", "DPAR FOR has no WHILE part: its iterations are counted before the first of them begins (Foundation 5.6)") FI;
+              advance; add_child (l, last, parse_serial)
+            ELSE add_child (l, last, omitted)
+            FI;
             VOID (expect (tk_do, "DO"));
             add_child (l, last, parse_serial);
             VOID (expect (tk_od, "OD"));

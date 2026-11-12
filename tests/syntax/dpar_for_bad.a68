@@ -1,0 +1,9 @@
+COMMENT the iterations of a DPAR FOR are counted before the first of them begins (Foundation 5.6): it has a TO
+  part and no WHILE part COMMENT
+BEGIN
+  INT n = 6;
+  [] INT squares = DPAR FOR i TO n WHILE i < 3 DO i * i OD;
+  [] INT endless = DPAR FOR i FROM 2 BY 2 DO i * i OD;
+  [] INT counted = DPAR FOR i FROM 2 BY 2 TO n DO i * i OD;
+  print ((whole (UPB squares + UPB endless + UPB counted, 0), newline))
+END
