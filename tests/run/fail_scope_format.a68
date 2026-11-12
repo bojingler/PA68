@@ -1,0 +1,9 @@
+COMMENT a format that leaves the environ of its units: the routine of the replicator applies the parameter of the
+  routine that yields the format.  The static pass warns, and the yield fails where it leaves, on every engine
+  (the routines of a format were primal: the reference engine printed, the native one printed something else and
+  failed in the picture, the C path ran out of its data stack) COMMENT
+BEGIN
+  PROC make = (INT width) FORMAT: $n (width) d, l$;
+  FORMAT f = make (4);
+  printf ((f, 1234))
+END

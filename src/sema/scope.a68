@@ -152,10 +152,22 @@ DEF
       applies from outside it holds as a value of its own, taken at its initiation (Foundation 5.3.1), so it needs no
       environ outside itself, and a routine text inside it that applies such an identifier needs the body's environ,
       where the value lies. What the values themselves reach is the future's scope (2.13.8; `held` below). COMMENT
+    COMMENT whether the text or body rt encloses environ de.  A routine text and the body of a task are environs
+      themselves.  A format text is none: the clauses of its units are environs of their own, which lie in its text
+      (the nodes of a text follow its own node), and what such a clause declares is the format's own.  Taken for
+      outside, it made the clause the necessary environ of the format: `kept := $n (INT k = n; k) d$` drew W-scope COMMENT
+    [1 : nn] INT fmt_last; FOR q TO nn DO fmt_last[q] := 0 OD;   # per format text: the last node of its text #
+    PROC last_node = (INT n) INT:
+      BEGIN INT m := n; INT ch := first OF nodes[n];
+            WHILE ch /= 0 DO INT l = last_node (ch); (l > m | m := l); ch := next OF nodes[ch] OD;
+            m
+      END;
+    PROC encloses = (INT rt, INT de) BOOL:
+      (is_ancestor (rt, de) | TRUE |: kind OF nodes[rt] = nk_format | de > rt AND de <= fmt_last[rt] | FALSE);
     PROC depend_env = (INT env) VOID:   # environ env (0: primal, nothing to depend on) is necessary for the texts being walked that it lies outside of #
       BEGIN INT de := env;
             INT outermost := rtn + 1;   # the outermost text or body that the environ lies outside of #
-            FOR i FROM rtn BY -1 TO 1 WHILE de /= 0 AND NOT is_ancestor (rt_stack[i], de) DO outermost := i OD;
+            FOR i FROM rtn BY -1 TO 1 WHILE de /= 0 AND NOT encloses (rt_stack[i], de) DO outermost := i OD;
             FOR i FROM outermost TO rtn DO
               INT rt = rt_stack[i];
               IF kind OF nodes[rt] = nk_async THEN de := rt
@@ -523,7 +535,7 @@ DEF
     PROC scope_format = (INT n) VOID:
       # the routines of its replicators, width specifications and format patterns close over the environ
         of the format text (RR 10.3.4.1.2.c): the format depends on what they apply #
-      BEGIN set (n, sc_primal, 0); push_rt (n);
+      BEGIN set (n, sc_primal, 0); fmt_last[n] := last_node (n); push_rt (n);
             walk_children (n);
             IF rtn > 0 THEN rtn -:= 1 FI;
             coerced (n)

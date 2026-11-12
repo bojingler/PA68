@@ -5,11 +5,15 @@
     blanks and comments are gone, a dynamic replicator is the letter n, a width specification g(k) names the
     number k of its units and a format pattern is the letter f: n and g take the next integral routines, f
     the next format routine.  The library reads the text whenever a picture is taken (RR 10.3.5.b).  The unit
-    routines are created primal: a format kept beyond the environ of its replicators is reported by the
-    static scope check, not at run time. COMMENT
+    routines have the scope of the environ of their units: a format that leaves it fails where it leaves.  The
+    file table keeps the format a file is associated with (RR 10.3.5.k), and takes its routines as primal: the
+    program must keep the environ of the format's units alive while the file uses the format. COMMENT
   PROC pa68_format_text = (FORMAT fmt) STRING: NEST PA68 "format text",
        pa68_format_ints = (FORMAT fmt) [] PROC INT: NEST PA68 "format ints",
-       pa68_format_formats = (FORMAT fmt) [] PROC FORMAT: NEST PA68 "format formats";
+       pa68_format_formats = (FORMAT fmt) [] PROC FORMAT: NEST PA68 "format formats",
+       # the routines of a format as the file table keeps them, counted as primal (as the event routines are) #
+       pa68_primal_unit = (PROC INT p) PROC INT: NEST PA68 "primal routine",
+       pa68_primal_pattern = (PROC FORMAT p) PROC FORMAT: NEST PA68 "primal routine";
 
   # a staticized insertion item (RR 10.3.5.c): a replicated literal, or an alignment code with its replicator #
   MODE Pa68SIns = STRUCT (INT rep, CHAR align, STRING s);   # align = REPR 0: the literal s #
@@ -54,7 +58,10 @@
                             FLEX [1 : 0] Pa68SIns after, INT nafter);
   PROC pa68_new_fstate = (FORMAT fmt, [] Pa68SIns after, INT nafter) Pa68FState:
     BEGIN [1 : 16] INT z; FOR i TO 16 DO z[i] := 0 OD;
-          (pa68_format_text (fmt), pa68_format_ints (fmt), pa68_format_formats (fmt), 1, 1, 1, 0, z, z, z, z, after, nafter)
+          [] PROC INT units = pa68_format_ints (fmt); [] PROC FORMAT patterns = pa68_format_formats (fmt);
+          [LWB units : UPB units] PROC INT held; FOR i FROM LWB units TO UPB units DO held[i] := pa68_primal_unit (units[i]) OD;
+          [LWB patterns : UPB patterns] PROC FORMAT nested; FOR i FROM LWB patterns TO UPB patterns DO nested[i] := pa68_primal_pattern (patterns[i]) OD;
+          (pa68_format_text (fmt), held, nested, 1, 1, 1, 0, z, z, z, z, after, nafter)
     END;
   # a format becomes the current format of a file (RR 10.3.5.k associate format) #
   PROC pa68_push_format = (REF Pa68File r, FORMAT fmt, [] Pa68SIns after, INT nafter) VOID:

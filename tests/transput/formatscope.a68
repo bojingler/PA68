@@ -1,0 +1,33 @@
+COMMENT The routines of a format's units have the scope of the necessary environ of the format text and are made
+  over the frame of the routine that owns it, as a routine text's is.  So a format moves wherever a routine with
+  the same units could: made in an inner block from an outer value and kept in a variable of the outer block, passed
+  down, yielded by a routine whose units apply nothing of that routine (the units ran over the frame of the routine,
+  which had ended: a fault on the compiled engines), associated with a file.  The test has an empty file of
+  diagnostics: no warning is due for any of it. COMMENT
+BEGIN
+  INT n := 3;
+  FORMAT outer;
+  BEGIN INT inner := 2;
+        outer := $n (n) d, l$;
+        FORMAT local = $n (inner) d, l$;
+        printf ((local, 12));
+        PROC use = (FORMAT f, INT v) VOID: printf ((f, v));
+        use ($n (inner + 1) d, l$, 345)
+  END;
+  printf ((outer, 678));
+  PROC plain = FORMAT: $3d, l$;
+  printf ((plain, 901));
+  PROC global = FORMAT: $n (n) d, l$;
+  n := 4;
+  printf ((global, 2345));
+  FOR i TO 2 DO printf (($n (i) d, l$, i)) OD;
+  PROC twice = (INT m) VOID: BEGIN FORMAT mine = $n (m) d, x, n (n) d, l$; printf ((mine, m, 1234)); printf ((mine, m, 5678)) END;
+  twice (1); twice (2);
+  { what the clause of a unit declares is the format's own: no environ outside the format is needed for it, and
+    nothing is said about its scope (the empty file of diagnostics beside this text) }
+  outer := $n (INT k = n + 1; k) d, l$;
+  printf ((outer, 12345));
+  PROC made = FORMAT: $n (INT k = n; k - 2) d, l$;
+  FORMAT yielded = made;
+  printf ((yielded, 67))
+END

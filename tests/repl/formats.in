@@ -1,0 +1,10 @@
+INT n := 3
+FORMAT f = $n (n) d, l$
+printf ((f, 123))
+n := 2
+printf ((f, 45))
+FORMAT kept
+kept := $n (INT k = n + 2; k) d, l$
+printf ((kept, 6789))
+PROC show = (INT v) VOID: printf ((f, v))
+show (12)
