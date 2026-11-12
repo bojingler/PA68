@@ -1592,7 +1592,13 @@ DEF
       PROC op_foreign = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           REF [] INT args = hole_args (in); STRING params := "", actuals := "";
-          FOR j TO UPB args DO params +:= (j > 1 | ", " | "") + ctype (mode OF instrs[args[j]]); actuals +:= (j > 1 | ", " | "") + reg (args[j]) OD;
+          # an integral parameter narrower than a register is declared by the register: the C compiler would extend it to 32 bits
+            only, the other engines fill the register, and a callee that reads more than its type sees the same everywhere #
+          PROC ptype = (INT am) STRING:
+            BEGIN INT k = kd (am); BOOL narrow = sz (am) < 0;
+                  (k = mk_int AND narrow | "int64_t" |: k = mk_bits AND narrow OR k = mk_bool OR k = mk_char | "uint64_t" | ctype (am))
+            END;
+          FOR j TO UPB args DO params +:= (j > 1 | ", " | "") + ptype (mode OF instrs[args[j]]); actuals +:= (j > 1 | ", " | "") + reg (args[j]) OD;
           line (("  extern ", (is_void (m) | "void" | ctype (m)), " pa_f_", w (i), "(", (UPB args = 0 | "void" | params), ") __asm__(", q (symbols[a]), ");"));
           IF kd (m) = mk_bool THEN def (i, ("(pa_f_", w (i), "(", actuals, ") != 0)"))   # a C truth value is any nonzero byte: TRUE is 1 here (3.1) #
           ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"))

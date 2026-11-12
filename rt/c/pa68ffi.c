@@ -7,20 +7,25 @@
 
    The call goes through one function type that takes every register and a fixed number of stack words: an argument
    register the C function does not read costs nothing, and the caller removes the stack words.  So no code is made at
-   run time and no library is needed.  What this cannot express (128-bit integers, long double, structures, variadic
-   functions) is not offered by the interpreter either.
+   run time and no library is needed.  What this cannot express (structures, variadic functions) is not offered by the
+   interpreter either.
+
+   The libraries a program names in link pragmats are loaded here too (spec 7): a compiled program is linked with
+   them, the interpreter makes their symbols part of its process before the program runs.
 
    No dependency on the runtime: the interpreter built by GNU Algol 68 links this object alone; from stage 1 on it is
    part of the runtime library, and the interpreter reaches it through NEST C holes of its own (src/sysio/foreigncalls.a68). */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <link.h>
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
-#define NAME_MAX_CHARS 512
+#define NAME_MAX_CHARS 4096   /* a function's name, or the path of a library's file */
 #define INT_REGS 6
 #define REAL_REGS 8
-#define STACK_WORDS 16
+#define STACK_WORDS 32
 
 /* one call in the making, per thread: a worker hands a call over and makes it without a switch between */
 static __thread struct {
@@ -33,6 +38,8 @@ static __thread struct {
   int64_t stack[STACK_WORDS];
   int n_stack;
   int too_much;              /* a name or an argument list beyond what is offered */
+  int64_t high;              /* the high word of the last 128-bit result */
+  long double long_result;   /* the last long double result */
 } call;
 
 /* a new call (or a new name): nothing handed over yet */
@@ -46,6 +53,30 @@ int64_t pa_x_ffi_begin(int64_t unused) {
 int64_t pa_x_ffi_name(int64_t c) {
   if (call.name_chars < NAME_MAX_CHARS - 1 && c > 0 && c < 128) call.name[call.name_chars++] = (char)c;
   else call.too_much = 1;
+  return 0;
+}
+
+/* the next character of a file's path, which may be any character: as UTF-8 */
+int64_t pa_x_ffi_path(int64_t c) {
+  unsigned char b[4];
+  int n = 0;
+  if (c > 0 && c < 0x80) b[n++] = (unsigned char)c;
+  else if (c >= 0x80 && c < 0x800) {
+    b[n++] = (unsigned char)(0xC0 | (c >> 6));
+    b[n++] = (unsigned char)(0x80 | (c & 0x3F));
+  } else if (c >= 0x800 && c < 0x10000) {
+    b[n++] = (unsigned char)(0xE0 | (c >> 12));
+    b[n++] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
+    b[n++] = (unsigned char)(0x80 | (c & 0x3F));
+  } else if (c >= 0x10000 && c < 0x110000) {
+    b[n++] = (unsigned char)(0xF0 | (c >> 18));
+    b[n++] = (unsigned char)(0x80 | ((c >> 12) & 0x3F));
+    b[n++] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
+    b[n++] = (unsigned char)(0x80 | (c & 0x3F));
+  }
+  if (n == 0 || call.name_chars + n > NAME_MAX_CHARS - 1) call.too_much = 1;
+  else
+    for (int k = 0; k < n; k++) call.name[call.name_chars++] = (char)b[k];
   return 0;
 }
 
@@ -93,6 +124,42 @@ int64_t pa_x_ffi_short_real(double v) {
   return 0;
 }
 
+/* a 128-bit integral argument: two integer registers when two are free; else two words of the stack at an alignment of
+   sixteen bytes, and a register that was free stays so for a later argument */
+int64_t pa_x_ffi_wide(int64_t low, int64_t high) {
+  if (call.n_ints + 2 <= INT_REGS) {
+    call.ints[call.n_ints++] = low;
+    call.ints[call.n_ints++] = high;
+  } else {
+    if (call.n_stack & 1) stack_word(0);
+    stack_word(low);
+    stack_word(high);
+  }
+  return 0;
+}
+
+/* a long double argument: always on the stack, sixteen bytes at an alignment of sixteen */
+static void long_real(long double v) {
+  int64_t w[2] = {0, 0};
+  memcpy(w, &v, 10);
+  if (call.n_stack & 1) stack_word(0);
+  stack_word(w[0]);
+  stack_word(w[1]);
+}
+/* The interpreter hands a long double over without a long double of its own in the declaration, so that one text serves
+   a host whose widest real is a double: a value that a double holds exactly (the zeros, the infinities and what is no
+   number among them) as that double, any other finite value as its sign, its significand of 64 bits in two halves
+   and its binary exponent: (high * 2^32 + low) * 2^exponent */
+int64_t pa_x_ffi_long_real_double(double v) {
+  long_real((long double)v);
+  return 0;
+}
+int64_t pa_x_ffi_long_real_parts(int64_t high, int64_t low, int64_t exponent, int64_t negative) {
+  long double v = ldexpl((long double)(((uint64_t)high << 32) | (uint64_t)low), (int)exponent);
+  long_real(negative ? -v : v);
+  return 0;
+}
+
 /* 1 when the call handed over fits what this file offers */
 int64_t pa_x_ffi_fits(int64_t unused) {
   (void)unused;
@@ -102,13 +169,16 @@ int64_t pa_x_ffi_fits(int64_t unused) {
 #define PARAMETERS                                                                                                   \
   int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, double, double, double, double, double, double, double, double, \
       int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t,      \
-      int64_t, int64_t, int64_t, int64_t
+      int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t,      \
+      int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t
 #define ARGUMENTS                                                                                                    \
   call.ints[0], call.ints[1], call.ints[2], call.ints[3], call.ints[4], call.ints[5], call.reals[0], call.reals[1],   \
       call.reals[2], call.reals[3], call.reals[4], call.reals[5], call.reals[6], call.reals[7], call.stack[0],        \
       call.stack[1], call.stack[2], call.stack[3], call.stack[4], call.stack[5], call.stack[6], call.stack[7],        \
       call.stack[8], call.stack[9], call.stack[10], call.stack[11], call.stack[12], call.stack[13], call.stack[14],   \
-      call.stack[15]
+      call.stack[15], call.stack[16], call.stack[17], call.stack[18], call.stack[19], call.stack[20], call.stack[21], \
+      call.stack[22], call.stack[23], call.stack[24], call.stack[25], call.stack[26], call.stack[27], call.stack[28], \
+      call.stack[29], call.stack[30], call.stack[31]
 
 /* the call of a function with an integral result or none; kind names the C type of the result: 0 none, 1 to 4 the
    signed integers of 8, 16, 32 and 64 bits, 5 to 8 the unsigned ones, 9 bool. The register holds the result in its
@@ -133,4 +203,67 @@ int64_t pa_x_ffi_call_int(int64_t function, int64_t kind) {
 double pa_x_ffi_call_real(int64_t function, int64_t kind) {
   if (kind == 1) return ((float (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   return ((double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+}
+
+/* the call of a function with a 128-bit integral result: its low word; pa_x_ffi_high yields the high one */
+int64_t pa_x_ffi_call_wide(int64_t function) {
+  unsigned __int128 r = ((unsigned __int128 (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  call.high = (int64_t)(r >> 64);
+  return (int64_t)r;
+}
+int64_t pa_x_ffi_high(int64_t unused) {
+  (void)unused;
+  return call.high;
+}
+
+/* the call of a function with a long double result, which comes back the way an argument goes: 0 when a double holds
+   the result exactly (pa_x_ffi_long_double yields it), 1 when it is to be taken in parts (pa_x_ffi_long_part: 0 whether
+   it is negative, 1 and 2 the halves of the significand, 3 the exponent) */
+int64_t pa_x_ffi_call_long_real(int64_t function) {
+  long double r = ((long double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  call.long_result = r;
+  return !(r != r || (long double)(double)r == r);
+}
+double pa_x_ffi_long_double(int64_t unused) {
+  (void)unused;
+  return (double)call.long_result;
+}
+int64_t pa_x_ffi_long_part(int64_t which) {
+  int e;
+  long double m = frexpl(fabsl(call.long_result), &e);   /* in [0.5, 1) */
+  uint64_t significand = (uint64_t)ldexpl(m, 64);
+  switch (which) {
+    case 0: return call.long_result < 0;
+    case 1: return (int64_t)(significand >> 32);
+    case 2: return (int64_t)(significand & 0xFFFFFFFF);
+    default: return e - 64;
+  }
+}
+
+/* a library loaded into the process, its symbols for every later lookup: the name handed over by pa_x_ffi_name is the
+   path of its file, or a bare file name for the system's search. 1 when it is loaded */
+int64_t pa_x_ffi_open(int64_t unused) {
+  (void)unused;
+  if (call.too_much || call.name_chars == 0) return 0;
+  call.name[call.name_chars] = 0;
+  return dlopen(call.name, RTLD_NOW | RTLD_GLOBAL) != NULL;
+}
+
+/* 1 when a library of the name handed over (the name of a link pragmat, as for -l) is part of the process already: the
+   C library and its companions are, and the file libNAME.so of such a library may be a script for the linker, which
+   cannot be loaded */
+static int names_library(struct dl_phdr_info *info, size_t size, void *wanted) {
+  (void)size;
+  const char *base = strrchr(info->dlpi_name, '/');
+  base = base ? base + 1 : info->dlpi_name;
+  const char *name = wanted;
+  size_t n = strlen(name);
+  if (strncmp(base, "lib", 3) != 0 || strncmp(base + 3, name, n) != 0) return 0;
+  return strncmp(base + 3 + n, ".so", 3) == 0 || base[3 + n] == '-';
+}
+int64_t pa_x_ffi_loaded(int64_t unused) {
+  (void)unused;
+  if (call.too_much || call.name_chars == 0) return 0;
+  call.name[call.name_chars] = 0;
+  return dl_iterate_phdr(names_library, call.name) != 0;
 }

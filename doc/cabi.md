@@ -162,12 +162,23 @@ double v27341 = pa_f_27341(v27339, v27340);
 The declaration stands where the call is, under a name of its own; the assembler label binds it to the function's
 symbol. So it cannot clash with a declaration of the symbol in a header, and the C compiler knows no builtin by the
 declared name: the call is the library's function, never a constant folded at compile time
-(`spec/foreign_interface.md` §8). A `BOOL` result is `!= 0` of the C value. The native backend writes the same call
-with its own calling sequence (`doc/native.md`); the reference interpreter has neither declaration nor sequence and
-goes through the generic caller `rt/c/pa68ffi.c`: the function found by `dlsym`, the arguments handed over one by
-one (six integer registers, eight real ones, sixteen words on the stack), the call made through one function type
-that takes them all. The interpreter reaches the caller through holes of its own
-(`src/sysio/foreigncalls.a68`).
+(`spec/foreign_interface.md` §8). A `BOOL` result is `!= 0` of the C value. An integral parameter narrower than a
+register is declared by the register (`int64_t`, `uint64_t`): the C compiler would extend the argument to 32 bits
+only, the native backend and the interpreter fill the register, and a callee that reads more than its
+parameter's type sees the same from all three. The 128-bit integers are `__int128`, `LONG REAL` is `long double`.
+The native backend writes the same call with its own calling sequence (`doc/native.md`); the reference
+interpreter has neither declaration nor sequence and goes through the generic caller `rt/c/pa68ffi.c`: the
+function found by `dlsym`, the arguments handed over one by one (six integer registers, eight real ones,
+thirty-two words on the stack; a 128-bit integer in two registers or whole on the stack, a long double on the
+stack, both at an alignment of sixteen), the call made through one function type that takes them all. The
+interpreter reaches the caller through holes of its own (`src/sysio/foreigncalls.a68`), whose modes are the
+platform's word and binary64 only: a long double crosses as a double when a double holds it, else as its sign,
+the two halves of its significand and its exponent, exactly in both directions.
+
+The libraries of `PR link "name" PR` (`spec/foreign_interface.md` §7): `pa68c` writes a line for each at the
+head of its text (`# pa68 link: name` in assembly, `/* pa68 link: name */` in C), `pa68nc` and `pa68cc` read the
+lines and put `-lname` behind the runtime's libraries, with the `-L` directories they were given; the interpreter
+and the interactive engine load `libname.so` before the program runs (`load_foreign_libraries` in `interp.a68`).
 
 ## Checks
 

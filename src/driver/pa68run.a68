@@ -41,6 +41,8 @@ BEGIN
   IF errors > 0 THEN terminate (3) FI;
   [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
   apply_pragmats (p, checks);
+  STRING missing = load_foreign_libraries (link_libraries (p), lib_dirs);
+  IF missing /= "" THEN write_stderr ("pa68run: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); terminate (3) FI;
   REF SessionFrames session = new_session;
   terminate (run_program (p, t, u, trace, overflow OF checks, real OF checks, command_line, session))
 END

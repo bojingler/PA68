@@ -7,6 +7,23 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
 MODULE INTERP =
 ACCESS SYSIO, PLATFORM, FOREIGNCALLS, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, VALUES, REALMATH
 DEF
+  COMMENT the libraries a program names in link pragmats (spec/foreign_interface.md 7), made part of the process before the
+    program runs: for each the file libNAME.so of the first directory of dirs (the -L options, in their order) that has
+    one, else by the system's search, else a library of that name that the engine itself is linked with (the C library
+    and its companions, whose libNAME.so may be a script for the linker).  Yields "" or the first name not found: a
+    program whose library is missing is not linked, as with the compiled engines COMMENT
+  PUB PROC load_foreign_libraries = ([] STRING names, [] STRING dirs) STRING:
+    BEGIN STRING missing := "";
+          FOR i FROM LWB names TO UPB names WHILE missing = "" DO
+            STRING file = "lib" + names[i] + ".so"; BOOL found := FALSE;
+            FOR d FROM LWB dirs TO UPB dirs WHILE NOT found DO found := foreign_open (dirs[d] + "/" + file) OD;
+            IF NOT found THEN found := foreign_open (file) FI;
+            IF NOT found THEN found := foreign_loaded (names[i]) FI;
+            IF NOT found THEN missing := names[i] FI
+          OD;
+          missing
+    END;
+
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
     an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's #
@@ -398,20 +415,29 @@ DEF
             IF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
             ELSE foreign_begin;
+                 PROC wide_argument = (Value v) VOID:   # a 128-bit integer or word: its two words #
+                   BEGIN Wide w = wide_of (v); foreign_wide (tint_of (long_of_wide (w)), tint_of (long_of_wide (wide_shr (w, 64)))) END;
                  FOR i TO c DO
-                   INT am = mode OF instrs[extra[b + i - 1]]; BOOL short = eff_size (size OF modes[canonical (t, am)]) = -1;
+                   INT am = mode OF instrs[extra[b + i - 1]]; INT asize = eff_size (size OF modes[canonical (t, am)]);
                    CASE kind (am) IN
-                     foreign_int (tint_of (int_of (args[i]))),                                                                       # INT #
-                     (short | foreign_short_real (treal_of (real_of (args[i]))) | foreign_real (treal_of (real_of (args[i])))),     # REAL #
+                     (asize > 0 | wide_argument (args[i]) | foreign_int (tint_of (int_of (args[i])))),                               # INT #
+                     (asize = -1 | foreign_short_real (treal_of (real_of (args[i]))) |: asize > 0 | foreign_long_real (real_of (args[i]))
+                      | foreign_real (treal_of (real_of (args[i])))),                                                                # REAL #
                      foreign_int (tint_of (int_of (args[i]))), foreign_int (tint_of (int_of (args[i]))),                             # BOOL CHAR #
-                     foreign_int (tint_of (int_of_bits (bits_of (args[i]))))                                                         # BITS #
+                     (asize > 0 | wide_argument (args[i]) | foreign_int (tint_of (int_of_bits (bits_of (args[i])))))                 # BITS #
                    OUT SKIP
                    ESAC
                  OD;
                  IF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
                  ELSE INT size = (m < 1 | 0 | eff_size (size OF modes[canonical (t, m)])); INT width = width_of_size (size);
                       INT step = (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3);   # the result's C type among the four widths #
-                      CASE kind (m) IN
+                      PROC wide_result = Value:   # a 128-bit integer or word from its two words #
+                        BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high);
+                              Value (wide_or (wide_shl (wide_of_long (long_of_tint (high)), 64), wide_mask (wide_of_long (long_of_tint (low)), 64)))
+                        END;
+                      INT k = kind (m);   # 1 to 5: INT REAL BOOL CHAR BITS of at most a word; 6: a 128-bit integer or word; 7: LONG REAL; else no result #
+                      INT form = (k < mk_int OR k > mk_bits | 0 |: size <= 0 | k |: k = mk_real | 7 |: k = mk_int OR k = mk_bits | 6 | k);
+                      CASE form IN
                         set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step))))),          # INT #
                         set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
                         set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
@@ -420,7 +446,9 @@ DEF
                               ELSE set_reg (act, pc, Value (REPR SHORTEN code))
                               FI
                         END,
-                        set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step)))))      # BITS #
+                        set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step))))),     # BITS #
+                        set_reg (act, pc, fit (m, wide_result)),                                                                     # 6: LONG INT, LONG BITS #
+                        set_reg (act, pc, Value (foreign_call_long_real (function)))                                                 # 7: LONG REAL #
                       OUT VOID (foreign_call_int (function, foreign_none)); set_reg (act, pc, Value (EMPTY))
                       ESAC
                  FI

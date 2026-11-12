@@ -1,0 +1,33 @@
+COMMENT long double values that binary64 does not hold (spec/foreign_interface.md 3.1; tests/ffi/ffitest.c): thirds, the
+  ends of the exponent range, the smallest values, the widest significands.  Every result of a C function is compared
+  with what the language computes in LONG REAL, bit for bit; nothing is printed through a conversion.  For the
+  engines whose LONG REAL is the long double: the compiled ones, and the reference engine from its second stage on
+  (at its first stage its LONG REAL is binary64, manifest 12) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (REAL80) REAL80 c_third = NEST C "ffitest_third";
+  PROC (REAL80, REAL80, REAL80) REAL80 c_muladd = NEST C "ffitest_muladd";
+  PROC (REAL, INT32) REAL80 c_long_of = NEST C "ffitest_long_of";
+  PROC (REAL80) REAL c_double_of = NEST C "ffitest_double_of";
+  PROC (INT32, REAL80, REAL, REAL80, REAL32, INT128) REAL80 c_mixed_long = NEST C "ffitest_mixed_long";
+  INT differences := 0;
+  PROC same = (STRING what, LONG REAL c, LONG REAL own) VOID:
+    IF c /= own THEN differences +:= 1; print ((what, " differs", newline)) FI;
+  [] LONG REAL values = (LONG 1.0, LONG 10.0, -LONG 7.0, LONG 1.0e19, LONG 1.2345678901234567891e-5, LONG 3.0e4000, -LONG 2.0e4900, LONG 1.0e-4000,
+                         LONG 4.0e-4940, -LONG 1.0e-4945, LONG 18446744073709551615.0, LONG 0.1);
+  FOR i TO UPB values DO
+    LONG REAL x = values[i];
+    same ("the third of value " + whole (i, 0), c_third (x), x / LONG 3.0);
+    same ("the product and sum of value " + whole (i, 0), c_muladd (x, LONG 0.75, LONG 1.0), x * LONG 0.75 + LONG 1.0);
+    same ("the mixed arguments with value " + whole (i, 0), c_mixed_long (SHORT 1, x, 0.25, x / LONG 7.0, SHORT 4.0, LONG 3),
+          LONG 1.0 + LONG 2.0 * x + LONG 0.75 + LONG 4.0 * (x / LONG 7.0) + LONG 20.0 + LONG 18.0)
+  OD;
+  # a long double made of a double and back: the quotient has more bits than a double, the way back rounds it #
+  same ("a tenth of a double", c_long_of (1.0, SHORT 10), LONG 1.0 / LONG 10.0);
+  same ("a third of a double", c_long_of (0.1, SHORT 3), LENG 0.1 / LONG 3.0);
+  IF c_double_of (LONG 1.0 / LONG 3.0) /= SHORTEN (LONG 1.0 / LONG 3.0) THEN differences +:= 1; print (("the double of a third differs", newline)) FI;
+  # the routine as a value #
+  PROC (REAL80) REAL80 third := c_third;
+  same ("the third through a routine value", third (LONG 2.0e-4930), LONG 2.0e-4930 / LONG 3.0);
+  print ((whole (UPB values, 0), " values, ", whole (differences, 0), " differences", newline))
+END

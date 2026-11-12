@@ -170,9 +170,22 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 # C functions through formal holes (WP F, spec/foreign_interface.md): the reference interpreter's generic caller tried from
 # C (arguments on the stack, every kind of result), and a function that does not exist on every engine; the calls
 # themselves are in the run tests (tests/run/foreign.a68), which every engine passes alike
-check-ffi: runtime $(S0)/pa68run $(S0)/pa68i
-> $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -ldl -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
+# its own library of C functions for what the C library lacks (tests/ffi/ffitest.c), which the programs of tests/ffi name
+# in a link pragmat and find through -L: on the four engines, the compiled ones with the optimiser too; the long double
+# values beyond binary64 on the engines that have the format (the reference engine from stage 1 on: check-fp-stage1)
+$(RT)/libpa68ffitest.so: tests/ffi/ffitest.c | $(RT)
+> $(CC) -std=gnu11 -O1 -g -shared -fPIC $< -o $@
+FFI_FLAGS := --prelude rt/prelude/standard.a68 -L $(RT)
+check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
+> $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
+> for e in pa68run pa68i; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 --jobs 2 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun pa68jrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/extended.a68 --jobs 2 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/extended.a68 --jobs 2 --timeout 600 || exit 1; done
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" tests/ffi/missing.a68
+> python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
 check-native-run: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
@@ -216,8 +229,9 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > done
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
-check-fp-stage1: stage1
+check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/extended.a68 --jobs 2 --timeout 900
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 8 --timeout 600

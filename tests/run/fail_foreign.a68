@@ -9,9 +9,9 @@ BEGIN
   PROC (INT) INT digit = NEST C "1abs";                          # E-FFI-9 #
   PROC (STRING) INT text = NEST C "atoi";                        # E-FFI-2: a row #
   PROC (REF INT) VOID name = NEST C "time";                      # E-FFI-2: a name #
-  PROC (LONG INT) INT wide = NEST C "labs";                      # E-FFI-2: 128 bits #
-  PROC (REAL) LONG REAL long = NEST C "fabsl";                   # E-FFI-2: the result #
+  PROC (REAL) [] INT rows = NEST C "fabs";                       # E-FFI-2: the result #
   PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #
+  PROC (SHORT SHORT SHORT REAL) REAL tinier = NEST C "fabs";     # E-FFI-2 #
   PROC (PROC (INT) INT) INT routine = NEST C "labs";             # E-FFI-2: a routine #
   INT object = NEST C "timezone";                                # E-FFI-2: an object, not a routine #
   REF INT place = NEST C "&timezone";                            # E-FFI-2: an object as a name #
@@ -20,5 +20,12 @@ BEGIN
   PURE PROC (INT) INT pure = NEST C "labs";                      # E-FFI-4 #
   [1 : 4] INT r := DPAR FOR i TO 4 DO c_labs (-i) OD;            # E-CAP-1, E-EFF-4: no deterministic routine #
   PURE PROC twice = (INT a) INT: 2 * c_labs (a);                 # E-CAP-1, E-EFF-4 #
-  print ((whole (r[3] + twice (4) + weak, 0), newline))
+  print ((whole (r[3] + twice (4) + weak, 0), newline));
+  # a link pragmat names one library, in quotes, by the name the linker knows (E-FFI-10); another pragmat is none of ours #
+  PR link PR
+  PR link m PR
+  PR link "two words" PR
+  PR link "a/b" PR
+  PR linkage "is another word" PR
+  SKIP
 END

@@ -36,8 +36,9 @@ Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are t
 sizes (8, 16, 32) and `LONG` = 128 bits for integers and bits, binary32 / binary64 / FP80 and the FP8 and FP4
 formats for reals; `BYTES` is the Report's structure of 32 characters, in five lengths from 8 to 128; the elementary functions of every format are PA/68 text, correctly rounded and identical on every machine (`doc/floating.md`).
 A C function is called through a formal hole, `PROC (REAL, INT32) REAL c_ldexp = NEST C "ldexp"`, on every engine: so far
-with parameters and results that are single values of at most 64 bits, and with the functions of the C library and its
-mathematical library (`spec/foreign_interface.md`, whose last section says what is implemented).
+with parameters and results that are single values (truth values, characters, integers and words of 8 to 128 bits, the
+reals from binary32 to `long double`); a library the program needs is named in a pragmat, `PR link "name" PR`, and found
+through `-L` (`spec/foreign_interface.md`, whose last section says what is implemented).
 
 ## Building the bootstrap stage
 

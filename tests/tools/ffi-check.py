@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""A hole onto a C function that does not exist (spec/foreign_interface.md 7; WP F): the engines differ here by design,
-so the run tests, which every engine must pass alike, cannot hold the case.  A compiled program does not link, and the
-linker names the function; the interactive engine cannot load the object of the input; the reference engine, which
-finds a function when it is called, runs up to the call and fails there.  No engine may crash, and none may run the
-program past the call.
-Usage: ffi-check.py --build STAGE0 [--flags "..."] FILE"""
+"""A hole onto a C function that does not exist, and a link pragmat for a library that does not (spec/foreign_interface.md
+7; WP F): the engines differ here by design, so the run tests, which every engine must pass alike, cannot hold the
+cases.  A function: a compiled program does not link, and the linker names the function; the interactive engine
+cannot load the object of the input; the reference engine, which finds a function when it is called, runs up to the
+call and fails there.  A library (--library): no engine runs anything of the program, each says which library it
+lacks.  No engine may crash.
+Usage: ffi-check.py --build STAGE0 [--flags "..."] [--symbol NAME | --library NAME] FILE"""
 import argparse, os, shutil, sys, tempfile
 from limited import run_limited
 
@@ -13,6 +14,7 @@ def main():
     ap.add_argument("--build", required=True, help="the directory of the engines")
     ap.add_argument("--flags", default="--prelude rt/prelude/standard.a68")
     ap.add_argument("--symbol", default="pa68_no_such_function")
+    ap.add_argument("--library", default="", help="the library of a link pragmat that does not exist (in the place of a function)")
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("file")
     a = ap.parse_args()
@@ -28,8 +30,13 @@ def main():
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         if not isinstance(p.returncode, int) or p.returncode < 0 or p.returncode >= 128: fail(engine, "the engine did not end by itself", p); continue
-        if a.symbol not in p.stderr: fail(engine, f"the diagnostic does not name {a.symbol}", p); continue
-        if engine == "pa68run":
+        named = a.library or a.symbol
+        if named not in p.stderr: fail(engine, f"the diagnostic does not name {named}", p); continue
+        if a.library:
+            # nothing links: the reference engine and the interactive one say so themselves (status 3), the wrappers after the linker
+            if p.returncode != 3: fail(engine, "a program whose library is missing must end with status 3", p)
+            elif p.stdout != "": fail(engine, f"the program printed {p.stdout!r} although its library is missing", p)
+        elif engine == "pa68run":
             # the reference engine: the program runs up to the call, the failure is the call's
             if p.returncode != 70 or "F-implementation" not in p.stderr: fail(engine, "no failure of class implementation at the call", p)
             elif p.stdout != "before\n": fail(engine, f"the output before the call is {p.stdout!r}", p)

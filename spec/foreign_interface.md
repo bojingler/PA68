@@ -86,7 +86,7 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 | `REF [] M`, `M` mappable scalar, as a parameter | the same triple | the foreign code may write the elements |
 | `PROC (P…) R` with mappable `P…`, `R`, as a parameter | `R (*)(P…)` | a callback trampoline (§4.4) |
 
-An integral argument narrower than a register is extended to it as its C type says (sign or zero), which a C callee may rely on; of a result only the bits of its C type are read.
+An integral argument narrower than a register is extended to the whole register as its C type says (sign or zero): more than a C compiler promises, so that a callee which reads more than its parameter's type sees the same from every engine. Of a result only the bits of its C type are read.
 
 The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4) have no C type, the `LONG LONG` modes are the `LONG` ones (D29), and every other mode is **not mappable**. In particular these never map and are rejected with `E-FFI-2`: `REF FLEX …` (its descriptor may be replaced), unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`, `PURE PROC` and `PROC` *values* (as opposed to callback parameters), multi-dimensional rows, rows as results, routines with non-mappable signatures, `REF REF …`.
 
@@ -203,6 +203,8 @@ No intrinsic is in the Report's standard environment; they are reached through t
 
 A packet declares the foreign libraries it needs with the pragmat `PR link "name" PR` (one library name per pragmat, as the host linker resolves it). The requirement is recorded in the packet's interface description (companion document M §5.2) and propagated to every program accessing the module, so that the toolchain links the library without user intervention. Holes resolve symbols at link time; an unresolved symbol is a link error, not a PA/68 failure.
 
+The name is the one the linker's `-l` takes (`m` for `libm`): letters, digits and the characters `_ . + -`. A pragmat that begins with the word `link` and names no library in this form is rejected (`E-FFI-10`). Where the libraries lie is said on the command line: the directories of `-L`, in their order, before the system's own. A library that is not found is a link error like an unresolved symbol: the program is not built, and no engine runs anything of it.
+
 ---
 
 ## 8. Determinism hazards
@@ -250,6 +252,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-7` | unknown language indicant or unknown intrinsic name |
 | `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
 | `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
+| `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
 
 ---
 
@@ -276,12 +279,15 @@ through the GNU POSIX names of `ga68compat` (`fopen`, `fgets`, `fputs`, `argv`, 
 the stage 1 built by PA/68 share one `SYSIO` module. The catalogue of §6 under the names given there is the plan
 for the time when the runtime core is no longer compiled by ga68.
 
-**C routines (slice F1).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
+**C routines (slices F1, F2).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
 the C function (§2.2), on every engine:
 
-* parameters and result: `BOOL`, `CHAR`, the integers and words of 8 to 64 bits, `REAL`, `SHORT REAL`; a `VOID`
-  result; any number of parameters in the compiled engines, six integral and eight real ones in registers and
-  sixteen words beyond them in the reference engine (more is a failure of class `implementation` there);
+* parameters and result: every scalar of §3.1, `BOOL`, `CHAR`, the integers and words of 8 to 128 bits, `SHORT REAL`,
+  `REAL`, `LONG REAL`; a `VOID` result; any number of parameters in the compiled engines, six integral and eight
+  real ones in registers and thirty-two words beyond them in the reference engine (more is a failure of class
+  `implementation` there). The reference engine at its first stage, built by GNU Algol 68, computes `LONG REAL` in
+  binary64 (manifest 12) and hands a long double over and takes it back rounded to that; from the second stage on
+  the value passes exactly, as in the compiled engines;
 * the hole is a routine of its own with the primal scope, so its value may go anywhere a routine may; a call of an
   identifier declared as a hole (`PROC (INT) INT c labs = NEST C "labs"`) is the C call itself, in place;
 * the compiled engines call the function by the platform's convention (System V for x86-64), the C backend under a
@@ -296,12 +302,21 @@ the C function (§2.2), on every engine:
   body or a pure routine text is refused (`E-CAP-1`, `E-EFF-4`), and a hole required as `PURE PROC` is `E-FFI-4`;
 * diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-7` (the language indicant), `E-FFI-9`.
 
+**Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
+The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
+them to the linker (`-lname`) together with their `-L` directories; the run wrappers `pa68nrun` and `pa68crun`
+let the program find a shared library of a `-L` directory when it runs, and write no run path into anything they
+keep. The reference engine and the interactive engine load the shared library before the program, or the input,
+runs: `libname.so` in the `-L` directories, then by the system's search; a library the engine itself is linked
+with (the C library and its companions) counts as found. They cannot use a library that exists only as an
+archive. The interface description of a module is not a file yet (a program is compiled with the units it
+accesses), so nothing is recorded there.
+
 The compiler is its own first client: the reference engine reaches its generic caller through `NEST C` holes
 (`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,
 over the platform modes `TINT` and `TREAL`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): the 128-bit integers and `LONG REAL`; names, rows,
-structures and routines as parameters (§3.1, §4); the `FOREIGN` mode; C objects as values and names (§2.1); the
-marks `PURE` and `BLOCKING` (§5.2, §5.3); callbacks (§4.4); the `link` pragmat (§7: only functions of libraries
-the engines are linked with can be reached, the C library and its mathematical library); variadic C functions
-have no mapping at all (a hole's mode fixes the number of parameters).
+**Not implemented yet** (the order of work is in the ROADMAP): names, rows, structures and routines as parameters
+(§3.1, §4); the `FOREIGN` mode; C objects as values and names (§2.1); the marks `PURE` and `BLOCKING` (§5.2,
+§5.3); callbacks (§4.4). Variadic C functions have no mapping at all (a hole's mode fixes the number of
+parameters).

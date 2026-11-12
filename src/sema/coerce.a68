@@ -1318,6 +1318,14 @@ DEF
         FI
       OD
     OD;
+    # a link pragmat names one library (spec/foreign_interface.md 7) #
+    FOR n TO nn DO
+      IF kind OF nodes[n] = nk_pragmat THEN
+        IF link_pragmat (symbols[sym OF nodes[n]]) = "?" THEN
+          error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -)")
+        FI
+      FI
+    OD;
     # balances never resolved (error paths) and tentative modes left behind are errors by now #
     [1 : nn] INT apriori_mode;
     FOR q TO nn DO apriori_mode[q] := CASE apriori[q] IN (INT m): m, (UNION (Balance, Tentative)): error_mode ESAC OD;

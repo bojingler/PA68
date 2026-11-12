@@ -1,0 +1,91 @@
+COMMENT C functions of a library of our own, named in a link pragmat (spec/foreign_interface.md 3.1, 7; tests/ffi/ffitest.c):
+  what the C library has no function for.  Truth values, the short integers each read by its own type, 128-bit
+  integers and words, long double, arguments beyond the registers of every class, results whose register holds more
+  than the result's type, an effect without a result.  The LONG REAL values here are ones binary64 holds, so that the
+  reference engine at its first stage, whose LONG REAL is binary64, prints the same (tests/ffi/extended.a68 has the rest) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  # truth values #
+  PROC (BOOL) BOOL c_not = NEST C "ffitest_not";
+  PROC (BOOL, BOOL, BOOL) BOOL c_majority = NEST C "ffitest_majority";
+  PROC (BOOL, BOOL, BOOL, BOOL) INT32 c_count_true = NEST C "ffitest_count_true";
+  print (((c_not (FALSE) | "T" | "F"), (c_not (TRUE) | "T" | "F"), (c_majority (TRUE, FALSE, TRUE) | "T" | "F"), (c_majority (FALSE, FALSE, TRUE) | "T" | "F"),
+          " ", whole (c_count_true (TRUE, FALSE, TRUE, TRUE), 0), newline));
+
+  # the short integers and words, each read by a C function of its own type #
+  PROC (INT8) INT8 c_neg8 = NEST C "ffitest_neg8";
+  PROC (INT16) INT16 c_neg16 = NEST C "ffitest_neg16";
+  PROC (BITS8) BITS8 c_not8 = NEST C "ffitest_not8";
+  PROC (BITS16) BITS16 c_not16 = NEST C "ffitest_not16";
+  PROC (INT8, INT16, INT32, BITS8, BITS16, BITS32) INT c_sum_short = NEST C "ffitest_sum_short";
+  PROC (CHAR) CHAR c_next_char = NEST C "ffitest_next_char";
+  print ((whole (c_neg8 (SHORT SHORT SHORT 100), 0), " ", whole (c_neg8 (-SHORT SHORT SHORT 127), 0), " ", whole (c_neg16 (-SHORT SHORT 30000), 0), " ",
+          whole (ABS c_not8 (SHORT SHORT SHORT 16r0f), 0), " ", whole (ABS c_not16 (SHORT SHORT 16r00ff), 0), " ",
+          whole (c_sum_short (-SHORT SHORT SHORT 100, -SHORT SHORT 30000, -SHORT 2000000000, SHORT SHORT SHORT 16rff, SHORT SHORT 16rffff, SHORT 16rffffffff), 0),
+          " ", c_next_char ("a"), c_next_char (REPR 8363), newline));
+
+  # the register of a short argument holds the value extended as its type says; of a result only the bits of its type count #
+  PROC (INT8) INT register_of_int8 = NEST C "ffitest_register";
+  PROC (INT16) INT register_of_int16 = NEST C "ffitest_register";
+  PROC (INT32) INT register_of_int32 = NEST C "ffitest_register";
+  PROC (BITS8) INT register_of_bits8 = NEST C "ffitest_register";
+  PROC (BITS32) INT register_of_bits32 = NEST C "ffitest_register";
+  PROC (BOOL) INT register_of_bool = NEST C "ffitest_register";
+  PROC (CHAR) INT register_of_char = NEST C "ffitest_register";
+  print ((whole (register_of_int8 (-SHORT SHORT SHORT 1), 0), " ", whole (register_of_int16 (-SHORT SHORT 2), 0), " ", whole (register_of_int32 (-SHORT 3), 0), " ",
+          whole (register_of_bits8 (SHORT SHORT SHORT 16rff), 0), " ", whole (register_of_bits32 (SHORT 16rffffffff), 0), " ",
+          whole (register_of_bool (TRUE), 0), " ", whole (register_of_char (REPR 1114111), 0), newline));
+  PROC (INT) INT8 int8_of_dirty = NEST C "ffitest_dirty";
+  PROC (INT) INT16 int16_of_dirty = NEST C "ffitest_dirty";
+  PROC (INT) INT32 int32_of_dirty = NEST C "ffitest_dirty";
+  PROC (INT) BITS8 bits8_of_dirty = NEST C "ffitest_dirty";
+  PROC (INT) BITS32 bits32_of_dirty = NEST C "ffitest_dirty";
+  PROC (INT) BOOL bool_of_dirty = NEST C "ffitest_dirty";
+  PROC (INT) CHAR char_of_dirty = NEST C "ffitest_dirty";
+  # (the low bits handed over: 16rff80, 16rf8000, -5, 16r1ff, 16rfffffffe, 16r100, 16r40) #
+  print ((whole (int8_of_dirty (65408), 0), " ", whole (int16_of_dirty (1015808), 0), " ", whole (int32_of_dirty (-5), 0), " ",
+          whole (ABS bits8_of_dirty (511), 0), " ", whole (ABS bits32_of_dirty (4294967294), 0), " ",
+          (bool_of_dirty (256) | "T" | "F"), (bool_of_dirty (64) | "T" | "F"), (bool_of_dirty (64) = TRUE | "" | " (another truth)"), " ",
+          char_of_dirty (ABS "z"), newline));
+
+  # 128-bit integers and words: in two registers, or whole on the stack when one register is left #
+  PROC (INT128, INT128) INT128 c_mul128 = NEST C "ffitest_mul128";
+  PROC (INT128) INT128 c_neg128 = NEST C "ffitest_neg128";
+  PROC (BITS128, INT32) BITS128 c_shl128 = NEST C "ffitest_shl128";
+  PROC (INT128) INT c_high128 = NEST C "ffitest_high128";
+  PROC (INT, BITS) INT128 c_wide_of = NEST C "ffitest_wide_of";
+  PROC (INT, INT, INT, INT, INT, INT128, INT) INT128 c_split128 = NEST C "ffitest_split128";
+  LONG INT big = LONG 100000000000000000000;
+  print ((whole (c_mul128 (big, LONG 30), 0), " ", whole (c_mul128 (-big, big OVER LONG 1000), 0), " ", whole (c_neg128 (big), 0), newline));
+  print ((whole (c_high128 (c_mul128 (big, LONG 1000)), 0), " ", whole (c_high128 (-LONG 1), 0), " ", whole (c_wide_of (-2, 16rffffffffffffffff), 0), " ",
+          whole (c_wide_of (1, 2r0), 0), " ", (c_shl128 (LONG 16r1, SHORT 100) = LONG 16r1 SHL 100 | "shifted" | "not shifted"), newline));
+  print ((whole (c_split128 (1, 2, 3, 4, 5, big * (big OVER LONG 1000), 7), 0), newline));
+
+  # long double: arguments on the stack, the result on the stack of the x87 #
+  PROC (REAL80, REAL80, REAL80) REAL80 c_muladd = NEST C "ffitest_muladd";
+  PROC (REAL, INT32) REAL80 c_long_of = NEST C "ffitest_long_of";
+  PROC (REAL80) REAL c_double_of = NEST C "ffitest_double_of";
+  PROC (INT32, REAL80, REAL, REAL80, REAL32, INT128) REAL80 c_mixed_long = NEST C "ffitest_mixed_long";
+  print ((fixed (c_muladd (LONG 1.5, LONG 2.5, -LONG 0.25), 0, 4), " ", fixed (c_long_of (10.5, SHORT 4), 0, 4), " ", fixed (c_double_of (LONG 2.75), 0, 3), " ",
+          fixed (c_mixed_long (SHORT 1, LONG 0.5, 0.25, -LONG 2.0, SHORT 4.0, LONG 3), 0, 2), newline));
+
+  # beyond the registers: ten integers, eleven reals, and the classes mixed (integers of four widths, both reals, a truth value) #
+  PROC (INT, INT, INT, INT, INT, INT, INT, INT, INT, INT) INT c_ints10 = NEST C "ffitest_ints10";
+  PROC (REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL) REAL c_reals11 = NEST C "ffitest_reals11";
+  PROC (INT32, REAL, REAL32, INT, REAL, INT16, REAL32, REAL, INT8, REAL, BITS32, REAL32, REAL, INT, REAL32, INT, REAL, REAL32, BOOL, REAL) REAL
+    c_mixed20 = NEST C "ffitest_mixed20";
+  print ((whole (c_ints10 (1000003, 2000006, 3000009, 4000012, 5000015, 6000018, 7000021, 8000024, 9000027, 10000030), 0), " ",
+          fixed (c_reals11 (1.25, 2.25, 3.25, 4.25, 5.25, 6.25, 7.25, 8.25, 9.25, 10.25, 11.25), 0, 2), " ",
+          fixed (c_mixed20 (-SHORT 7, 1.5, SHORT 2.5, 1099511627776, -3.25, -SHORT SHORT 300, SHORT 0.5, 4.75, -SHORT SHORT SHORT 5, 6.5, SHORT 16ree6b2800, -SHORT 1.5,
+                            7.125, -9, SHORT 8.5, 11, 9.75, SHORT 10.5, TRUE, 12.25), 0, 3), newline));
+  # the same through routine values: the routine of a hole hands on every parameter in its class #
+  PROC (INT, INT, INT, INT, INT, INT128, INT) INT128 split := c_split128;
+  PROC (INT32, REAL80, REAL, REAL80, REAL32, INT128) REAL80 mixed := c_mixed_long;
+  print ((whole (split (1, 2, 3, 4, 5, big * (big OVER LONG 1000), 7), 0), " ", fixed (mixed (SHORT 1, LONG 0.5, 0.25, -LONG 2.0, SHORT 4.0, LONG 3), 0, 2), newline));
+
+  # an effect and no result #
+  PROC (INT) VOID c_count = NEST C "ffitest_count";
+  PROC INT c_counted = NEST C "ffitest_counted";
+  FOR i TO 100 DO c_count (i) OD;
+  print ((whole (c_counted, 0), newline))
+END

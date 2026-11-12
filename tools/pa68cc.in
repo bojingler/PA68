@@ -10,13 +10,18 @@ set -e
 # recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
 # itself needs 0.36 GiB), and what the system does not allow stays as it is
 ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
-out=a.out; args=()
+out=a.out; args=(); dirs=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2;;
+    -L) dirs+=("-L$2"); args+=("$1" "$2"); shift 2;;   # where modules are found, and the libraries of link pragmats by the linker
+    -L?*) dirs+=("$1"); args+=("$1"); shift;;
     *) args+=("$1"); shift;;
   esac
 done
 tune=$(cat "@S0@/cpu.tune" 2>/dev/null || true)
 ${PA68_TOOL_WRAP:-} "@S0@/pa68c" $tune "${args[@]}" -o "$out.c"
-@CC@ @CFLAGS@ "$out.c" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" -lm -lpthread -ldl -o "$out"
+# the libraries of the program's link pragmats (spec/foreign_interface.md 7): the compiler names them in the first lines
+# of its text; they are linked after the program and the runtime, before the system's own
+libs=$(sed -n '\|^/\* pa68 link: |!q; s|^/\* pa68 link: \(.*\) \*/$|-l\1|p' "$out.c")
+@CC@ @CFLAGS@ "$out.c" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" "${dirs[@]}" $libs -lm -lpthread -ldl -o "$out"

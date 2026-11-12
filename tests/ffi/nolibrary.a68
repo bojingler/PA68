@@ -1,0 +1,6 @@
+COMMENT a link pragmat that names a library nobody has (spec/foreign_interface.md 7): the program is not linked, on any
+  engine, and nothing of it runs COMMENT
+PR link "pa68nosuchlibrary" PR
+BEGIN
+  print (("never", newline))
+END

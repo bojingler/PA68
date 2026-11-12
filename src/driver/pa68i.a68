@@ -61,7 +61,13 @@ BEGIN
     END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
     BEGIN apply_pragmats (p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
-          IF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit) ELSE run_program (p, t, u, FALSE, overflow OF checks, real OF checks, argv, session) FI
+          { the libraries of link pragmats, loaded before the input runs or its object is loaded (spec/foreign_interface.md 7) }
+          STRING missing = load_foreign_libraries (link_libraries (p), lib_dirs);
+          IF missing /= "" THEN
+            write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); 3
+          ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
+          ELSE run_program (p, t, u, FALSE, overflow OF checks, real OF checks, argv, session)
+          FI
     END;
   PROC module_text = (INT n, STRING body) STRING:   { the input as a module: its text starts on line 2 }
     "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + body + ";" + newline_char + "SKIP" + newline_char + "FED" + newline_char;

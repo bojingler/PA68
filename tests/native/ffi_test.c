@@ -1,9 +1,17 @@
 /* ffi_test.c - the generic caller of C functions (rt/c/pa68ffi.c), which the reference interpreter uses, tried from C:
    arguments beyond the registers (the C library has no function with that many), every kind of result with the bits
-   beyond its type set, the lookup by name, and a call with more than the caller offers.  Linked with pa68ffi.o alone. */
+   beyond its type set, 128-bit integers in registers and on the stack, long double both ways it is handed over, the
+   lookup by name, the loading of libraries, and a call with more than the caller offers.  Linked with pa68ffi.o alone. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <float.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 extern int64_t pa_x_ffi_begin(int64_t);
 extern int64_t pa_x_ffi_name(int64_t);
@@ -14,6 +22,17 @@ extern int64_t pa_x_ffi_short_real(double);
 extern int64_t pa_x_ffi_fits(int64_t);
 extern int64_t pa_x_ffi_call_int(int64_t, int64_t);
 extern double pa_x_ffi_call_real(int64_t, int64_t);
+extern int64_t pa_x_ffi_wide(int64_t, int64_t);
+extern int64_t pa_x_ffi_call_wide(int64_t);
+extern int64_t pa_x_ffi_high(int64_t);
+extern int64_t pa_x_ffi_long_real_double(double);
+extern int64_t pa_x_ffi_long_real_parts(int64_t, int64_t, int64_t, int64_t);
+extern int64_t pa_x_ffi_call_long_real(int64_t);
+extern double pa_x_ffi_long_double(int64_t);
+extern int64_t pa_x_ffi_long_part(int64_t);
+extern int64_t pa_x_ffi_path(int64_t);
+extern int64_t pa_x_ffi_open(int64_t);
+extern int64_t pa_x_ffi_loaded(int64_t);
 
 static int failures = 0;
 static void expect(int ok, const char *what) {
@@ -50,12 +69,31 @@ int64_t ffi_test_high(int64_t unused) {
   return (int64_t)0xFFFFFFFFFFFFFF00;   /* the low byte is zero: FALSE as a bool, 0 as a byte */
 }
 
-/* a function whose symbol has the longest name the caller takes, 511 characters: a longer name must not be cut to it */
+/* a function whose symbol has the longest name the caller takes, 4095 characters: a longer name must not be cut to it */
 #define A16 "aaaaaaaaaaaaaaaa"
 #define A64 A16 A16 A16 A16
 #define A256 A64 A64 A64 A64
-int64_t ffi_test_long_name(void) __asm__(A256 A64 A64 A64 A16 A16 A16 "aaaaaaaaaaaaaaa");
-int64_t ffi_test_long_name(void) { return 511; }
+#define A1024 A256 A256 A256 A256
+int64_t ffi_test_long_name(void) __asm__(A1024 A1024 A1024 A256 A256 A256 A64 A64 A64 A16 A16 A16 "aaaaaaaaaaaaaaa");
+int64_t ffi_test_long_name(void) { return 4095; }
+
+/* 128-bit integers: two in registers; one for which a single register is left, which goes to the stack whole while the
+   next integer takes that register; one after an odd number of stack words, which lies at an alignment of sixteen */
+unsigned __int128 ffi_test_wide2(unsigned __int128 a, unsigned __int128 b) { return a * 3 + b; }
+unsigned __int128 ffi_test_wide_split(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, unsigned __int128 w, int64_t f) {
+  return w + (unsigned __int128)(a + 2 * b + 3 * c + 4 * d + 5 * e) + 1000 * (unsigned __int128)f;
+}
+unsigned __int128 ffi_test_wide_odd(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g,
+                                    unsigned __int128 w, int64_t h) {
+  return w * 2 + (unsigned __int128)(a + b + c + d + e + f + 10 * g + 100 * h);
+}
+/* long double: on the stack at an alignment of sixteen, after no, one and two words there; the result on the x87 stack */
+long double ffi_test_long3(long double a, long double b, long double c) { return a * b + c; }
+long double ffi_test_long_odd(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, long double x,
+                              int64_t h, long double y) {
+  return x * 2 + y * 3 + (long double)(a + b + c + d + e + f + 10 * g + 100 * h);
+}
+long double ffi_test_long_same(long double x) { return x; }
 
 static int64_t address(const char *name) {
   pa_x_ffi_begin(0);
@@ -79,11 +117,11 @@ int main(void) {
   expect(pa_x_ffi_lookup(0) == 0, "a name with a character beyond ASCII is not found");
   /* the longest name is found; a longer one is not cut to it */
   pa_x_ffi_begin(0);
-  for (int k = 0; k < 511; k++) pa_x_ffi_name('a');
-  expect(pa_x_ffi_lookup(0) == (int64_t)(intptr_t)ffi_test_long_name, "a name of 511 characters is found");
+  for (int k = 0; k < 4095; k++) pa_x_ffi_name('a');
+  expect(pa_x_ffi_lookup(0) == (int64_t)(intptr_t)ffi_test_long_name, "a name of 4095 characters is found");
   pa_x_ffi_begin(0);
-  for (int k = 0; k < 600; k++) pa_x_ffi_name('a');
-  expect(pa_x_ffi_lookup(0) == 0, "a name of 600 characters is not found");
+  for (int k = 0; k < 4200; k++) pa_x_ffi_name('a');
+  expect(pa_x_ffi_lookup(0) == 0, "a name of 4200 characters is not found");
 
   pa_x_ffi_begin(0);
   pa_x_ffi_int(-12345678901);
@@ -162,12 +200,134 @@ int main(void) {
   pa_x_ffi_int(5);
   expect(pa_x_ffi_call_int((int64_t)(intptr_t)ffi_test_dirty, 8) == ((int64_t)0xA5A5A5A500000000 | 5), "an unsigned word comes whole");
 
-  /* more than the caller offers: six registers and sixteen stack words */
+  /* 128-bit integers */
+  {
+    const unsigned __int128 one = 1, a = (one << 100) + 12345, b = (one << 127) + 7, w = (one << 90) - 1;
+    pa_x_ffi_begin(0);
+    pa_x_ffi_wide((int64_t)a, (int64_t)(a >> 64));
+    pa_x_ffi_wide((int64_t)b, (int64_t)(b >> 64));
+    unsigned __int128 want = ffi_test_wide2(a, b);
+    int64_t low = pa_x_ffi_call_wide((int64_t)(intptr_t)ffi_test_wide2);
+    expect(low == (int64_t)want && pa_x_ffi_high(0) == (int64_t)(want >> 64), "two 128-bit integers in registers, a 128-bit result");
+    pa_x_ffi_begin(0);
+    for (int k = 1; k <= 5; k++) pa_x_ffi_int(k * 11);
+    pa_x_ffi_wide((int64_t)w, (int64_t)(w >> 64));
+    pa_x_ffi_int(-3);
+    want = ffi_test_wide_split(11, 22, 33, 44, 55, w, -3);
+    low = pa_x_ffi_call_wide((int64_t)(intptr_t)ffi_test_wide_split);
+    expect(low == (int64_t)want && pa_x_ffi_high(0) == (int64_t)(want >> 64), "a 128-bit integer on the stack, the register after it taken");
+    pa_x_ffi_begin(0);
+    for (int k = 1; k <= 7; k++) pa_x_ffi_int(k);
+    pa_x_ffi_wide((int64_t)w, (int64_t)(w >> 64));
+    pa_x_ffi_int(9);
+    want = ffi_test_wide_odd(1, 2, 3, 4, 5, 6, 7, w, 9);
+    low = pa_x_ffi_call_wide((int64_t)(intptr_t)ffi_test_wide_odd);
+    expect(low == (int64_t)want && pa_x_ffi_high(0) == (int64_t)(want >> 64), "a 128-bit integer after one word of the stack");
+  }
+
+  /* long double: a value a double holds goes as that double, any other as its sign, its significand in two halves and
+     its exponent; a result comes back the same way */
+  {
+    static const long double values[] = {1.0L,          -2.5L,       1.0L / 3,    -1.0L / 7,          1e19L,  LDBL_MAX, -LDBL_MAX,
+                                         LDBL_MIN,      -4e-4940L,   3.6e-4951L,  18446744073709551615.0L, 0.0L, -0.0L,
+                                         (long double)INFINITY, -(long double)INFINITY};
+    int n = sizeof values / sizeof values[0], wrong = 0, parts = 0;
+    for (int k = 0; k < n; k++) {
+      long double x = values[k];
+      pa_x_ffi_begin(0);
+      if ((long double)(double)x == x) pa_x_ffi_long_real_double((double)x);
+      else {
+        int e;
+        long double m = frexpl(fabsl(x), &e);
+        uint64_t significand = (uint64_t)ldexpl(m, 64);
+        pa_x_ffi_long_real_parts((int64_t)(significand >> 32), (int64_t)(significand & 0xFFFFFFFF), e - 64, x < 0);
+      }
+      long double got;
+      if (pa_x_ffi_call_long_real((int64_t)(intptr_t)ffi_test_long_same) == 0) got = (long double)pa_x_ffi_long_double(0);
+      else {
+        parts++;
+        got = ldexpl((long double)(((uint64_t)pa_x_ffi_long_part(1) << 32) | (uint64_t)pa_x_ffi_long_part(2)), (int)pa_x_ffi_long_part(3));
+        if (pa_x_ffi_long_part(0)) got = -got;
+      }
+      if (memcmp(&got, &x, 10) != 0) wrong++;
+    }
+    expect(wrong == 0, "long double values there and back, bit for bit");
+    expect(parts == 8, "the eight values a double does not hold come back in parts");
+    pa_x_ffi_begin(0);
+    pa_x_ffi_long_real_double((double)NAN);
+    expect(pa_x_ffi_call_long_real((int64_t)(intptr_t)ffi_test_long_same) == 0 && pa_x_ffi_long_double(0) != pa_x_ffi_long_double(0),
+           "what is no number stays none");
+    pa_x_ffi_begin(0);
+    pa_x_ffi_long_real_double(1.5);
+    pa_x_ffi_long_real_double(-2.0);
+    pa_x_ffi_long_real_double(0.25);
+    expect(pa_x_ffi_call_long_real((int64_t)(intptr_t)ffi_test_long3) == 0 && pa_x_ffi_long_double(0) == -2.75, "three long doubles on the stack");
+    pa_x_ffi_begin(0);
+    for (int k = 1; k <= 7; k++) pa_x_ffi_int(k);
+    pa_x_ffi_long_real_double(0.5);
+    pa_x_ffi_int(9);
+    pa_x_ffi_long_real_double(-0.125);
+    expect(pa_x_ffi_call_long_real((int64_t)(intptr_t)ffi_test_long_odd) == 0 &&
+               (long double)pa_x_ffi_long_double(0) == ffi_test_long_odd(1, 2, 3, 4, 5, 6, 7, 0.5L, 9, -0.125L),
+           "long doubles after one and after four words of the stack");
+  }
+
+  /* libraries: a file that does not exist; a file in a directory whose name has characters of two, three and four
+     bytes (a link to the mathematical library's file, found through one of its functions); a library that is part
+     of the process */
   pa_x_ffi_begin(0);
-  for (int k = 0; k < 22; k++) pa_x_ffi_int(k);
-  expect(pa_x_ffi_fits(0) == 1, "twenty-two integers fit");
-  pa_x_ffi_int(22);
-  expect(pa_x_ffi_fits(0) == 0, "twenty-three integers do not fit");
+  for (const char *q = "/pa68/no/such/file.so"; *q; q++) pa_x_ffi_path((unsigned char)*q);
+  expect(pa_x_ffi_open(0) == 0, "a file that does not exist is not loaded");
+  {
+    char dir[4200], sub[4300], file[4400];
+    const char *tmp = getenv("TMPDIR");
+    Dl_info info;
+    snprintf(dir, sizeof dir, "%s/pa68ffitest.XXXXXX", tmp && *tmp ? tmp : "/tmp");
+    int made = mkdtemp(dir) != NULL && dladdr((void *)(intptr_t)cosl, &info) != 0 && info.dli_fname != NULL;
+    if (made) {
+      snprintf(sub, sizeof sub, "%s/\xC3\xA4\xE2\x82\xAC\xF0\x9F\x98\x80", dir);   /* U+00E4, U+20AC, U+1F600 */
+      snprintf(file, sizeof file, "%s/libshared.so", sub);
+      made = mkdir(sub, 0700) == 0 && symlink(info.dli_fname, file) == 0;
+    }
+    expect(made, "a directory with a name beyond ASCII and a link in it are made");
+    if (made) {
+      pa_x_ffi_begin(0);
+      for (const char *q = dir; *q; q++) pa_x_ffi_path((unsigned char)*q);
+      pa_x_ffi_path('/');
+      pa_x_ffi_path(0xE4);
+      pa_x_ffi_path(0x20AC);
+      pa_x_ffi_path(0x1F600);
+      for (const char *q = "/libshared.so"; *q; q++) pa_x_ffi_path((unsigned char)*q);
+      expect(pa_x_ffi_open(0) == 1, "a file under a directory named beyond ASCII is loaded");
+      unlink(file);
+      rmdir(sub);
+    }
+    rmdir(dir);
+  }
+  pa_x_ffi_begin(0);
+  for (const char *q = "libm.so.6"; *q; q++) pa_x_ffi_path((unsigned char)*q);
+  expect(pa_x_ffi_open(0) == 1, "the mathematical library is loaded by its file name");
+  pa_x_ffi_begin(0);
+  pa_x_ffi_path('m');
+  expect(pa_x_ffi_loaded(0) == 1, "the library m is part of the process");
+  pa_x_ffi_begin(0);
+  pa_x_ffi_path('c');
+  expect(pa_x_ffi_loaded(0) == 1, "the library c is part of the process");
+  pa_x_ffi_begin(0);
+  for (const char *q = "pa68nosuchlibrary"; *q; q++) pa_x_ffi_path((unsigned char)*q);
+  expect(pa_x_ffi_loaded(0) == 0, "an unknown library is not part of the process");
+  pa_x_ffi_begin(0);
+  for (const char *q = "c.s"; *q; q++) pa_x_ffi_path((unsigned char)*q);
+  expect(pa_x_ffi_loaded(0) == 0, "the beginning of a library's file name names no library");
+  pa_x_ffi_begin(0);
+  expect(pa_x_ffi_loaded(0) == 0 && pa_x_ffi_open(0) == 0, "no name names no library");
+
+  /* more than the caller offers: six registers and thirty-two stack words */
+  pa_x_ffi_begin(0);
+  for (int k = 0; k < 38; k++) pa_x_ffi_int(k);
+  expect(pa_x_ffi_fits(0) == 1, "thirty-eight integers fit");
+  pa_x_ffi_int(38);
+  expect(pa_x_ffi_fits(0) == 0, "thirty-nine integers do not fit");
   pa_x_ffi_begin(0);
   expect(pa_x_ffi_fits(0) == 1, "a new call starts afresh");
 

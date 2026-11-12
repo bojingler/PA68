@@ -85,7 +85,12 @@ BEGIN
   report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u); report_faults (program, faults);
   IF errors > 0 THEN terminate (3) FI;
   apply_pragmats (p, checks);
-  STRING text = (native | generate_native (tg, p, t, u, runtime_unit, checks) | generate_c (p, t, u, runtime_unit, checks));
+  STRING generated = (native | generate_native (tg, p, t, u, runtime_unit, checks) | generate_c (p, t, u, runtime_unit, checks));
+  # the libraries of the program's link pragmats (spec/foreign_interface.md 7): a line each at the head of the text, a
+    comment to the assembler and the C compiler, which the wrappers pa68nc and pa68cc read for the linker #
+  [] STRING libraries = link_libraries (p);
+  STRING head := ""; FOR i TO UPB libraries DO head +:= (native | "# pa68 link: " + libraries[i] | "/* pa68 link: " + libraries[i] + " */") + newline_char OD;
+  STRING text = (head = "" | generated | head + generated);
   IF NOT write_text_file (output, text) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
   terminate (0)
 END
