@@ -65,7 +65,14 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   program writes into a temporary directory that is memory (they lower what is left, so the reserve rule acts,
   on whatever program is largest), and the compilers a recipe starts itself (the stage-1 builds).
 - `make check-limits` runs a recursion without an end under a small stack and an allocation without an end under a
-  small data limit, with one worker, on every engine: each must end by itself. It tries the watcher on programs that
+  small data limit, with one worker, on every engine: each must end by itself, and on the engines with the runtime
+  (the compiled ones and the interactive engine) with the failure `resource exhaustion`, status 71, after what the
+  program had printed and with the text that lies beside the program (`FILE.diag`). The same holds for a recursion
+  inside a parallel constituent, whose failure names the constituent's stack, and inside the units of a `DPAR` with
+  four workers (a constituent's stack and a worker's have a guard below them; the handler of the fault runs on a
+  stack of its own), and for memory the system refuses to the system layer itself (`tests/native/exhaust_test.c`:
+  the copy of a file name of 2 GiB under a data limit of 512 MiB; the collector's tables meet a refusal only by
+  chance). It tries the watcher on programs that
   hold memory (one over its limit with the memory held below a shell; one under it; three with the reserve 250 MiB
   short, of which the largest must go and the others stay; a tool whose program was ended must fail; a program
   whose first process ends and leaves the holder behind) and then on the allocation without an end, with four

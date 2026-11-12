@@ -29,7 +29,39 @@
 #if defined(__x86_64__)
 #include <emmintrin.h>
 #endif
+#include <signal.h>
+#include <ucontext.h>
+#include <sys/mman.h>
 #include "pa68rt.h"
+
+/* ---- the machine stack runs out: a failure of the class resource exhaustion (manifest 10) ----
+   A thread that runs compiled code has an alternate stack for signals. A fault at the stack pointer is a push or a
+   new frame that found no page below the stack: the thread has reached its limit (the system's for the main
+   thread, the guard below a worker's stack or a parallel constituent's). The program ends there with the failure;
+   where it stood is not known. Any other fault is left to the system, as before. */
+extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
+#define ALT_STACK ((size_t)256 << 10)
+#define STACK_GUARD ((size_t)1 << 20)          /* below a worker's stack and a constituent's: a frame is smaller, so it cannot step over */
+static int in_constituent_guard(uintptr_t at);   /* below: whether the address lies in the guard of the running constituent's stack */
+static void stack_fault(int sig, siginfo_t *si, void *context) {
+  uintptr_t at = (uintptr_t)si->si_addr, sp = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP];
+  if (at + 4096 >= sp && at < sp + STACK_GUARD) {
+    static const char own[] = "pa68: error F-resource-exhaustion: the stack is exhausted\n";
+    static const char par[] = "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted\n";
+    if (in_constituent_guard(at)) pa68_sys_exit_now(71, (const uint8_t *)par, sizeof par - 1);
+    pa68_sys_exit_now(71, (const uint8_t *)own, sizeof own - 1);
+  }
+  signal(sig, SIG_DFL);   /* not the stack: the instruction faults again, and the system ends the program */
+}
+static void alt_stack(void) {   /* for the calling thread, once */
+  stack_t ss; ss.ss_sp = malloc(ALT_STACK); ss.ss_size = ALT_STACK; ss.ss_flags = 0;
+  if (ss.ss_sp) sigaltstack(&ss, NULL);
+}
+static void watch_stacks(void) {   /* once, in the main thread */
+  struct sigaction sa; memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = stack_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
+  alt_stack(); sigaction(SIGSEGV, &sa, NULL);
+}
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 
 /* ---- the group: the join of the children of one DPAR or DPAR FOR ---- */
@@ -139,7 +171,7 @@ void pa_x_pool_init(void) {
   if (posix_memalign((void **)&queues, 128, (size_t)nworkers * sizeof *queues) != 0 || posix_memalign((void **)&fqueues, 128, (size_t)nworkers * sizeof *fqueues) != 0) pa68_sys_exit(2);
   memset(queues, 0, (size_t)nworkers * sizeof *queues); memset(fqueues, 0, (size_t)nworkers * sizeof *fqueues);
   for (int w = 0; w < nworkers; w++) { pthread_cond_init(&wake_cv[w], NULL); pthread_mutex_init(&queues[w].mu, NULL); pthread_mutex_init(&fqueues[w].mu, NULL); queues[w].oldest_seq = fqueues[w].oldest_seq = INT64_MAX; }
-  mem_init();
+  mem_init(); watch_stacks();
   int64_t v = env_int("PA68_SEARCH_NS", -1); if (v >= 0) search_ns = v;
   v = env_int("PA68_CHUNK_NS", -1); if (v >= 0) chunk_ns = v;
   v = env_int("PA68_MEASURE_NS", -1); if (v >= 0) measure_ns = v;
@@ -640,7 +672,7 @@ static void *worker_main(void *arg);
 static void start_threads(void) {   /* under mu, once */
   pa68_gc_multi();
   threads = (pthread_t *)calloc((size_t)nworkers, sizeof *threads); threads[0] = pthread_self();
-  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)256 << 20);
+  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)256 << 20); pthread_attr_setguardsize(&attr, STACK_GUARD);
   for (int w = 1; w < nworkers; w++) if (pthread_create(&threads[w], &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(threads[w]); active++; }
   pthread_attr_destroy(&attr);
   atomic_store(&threads_started, 1);
@@ -878,7 +910,7 @@ static pa_task *search(void) {   /* an idle worker looks for a task for search_n
   }
 }
 static void *worker_main(void *arg) {
-  pa_worker = (int)(intptr_t)arg;
+  pa_worker = (int)(intptr_t)arg; alt_stack();
   size_t ds = (size_t)1 << 30;   /* the worker's data stack: lazily mapped zero pages, like the main thread's (pa_init) */
   pa_ds_base = (char *)pa68_sys_alloc_zeroed(ds); pa_ds_top = pa_ds_base; pa_ds_limit = pa_ds_base + ds;
   pa_env_counter = 0; pa_gc_frame_top = NULL; set_path("main");
@@ -1156,6 +1188,10 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
+static int in_constituent_guard(uintptr_t at) {   /* (read in a signal handler, in the thread that runs the constituents) */
+  const pa_fiber *f = cur_fiber;
+  return f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD;
+}
 static pa_fiber *reap_list = NULL;             /* fibers that ended: their stacks are unmapped once nothing runs on them */
 static int nfibers = 1;
 
@@ -1239,7 +1275,7 @@ void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then t
 static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa_frame *link) {
   pa_fiber *f = (pa_fiber *)calloc(1, sizeof *f);
   f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE;
-  f->stack_size = FIBER_STACK; f->stack = (char *)map_region(FIBER_STACK);
+  f->stack_size = FIBER_STACK; f->stack = (char *)map_region(FIBER_STACK); mprotect(f->stack, STACK_GUARD, PROT_NONE);   /* (a guard below it: the end of the stack is a fault, not the memory mapped next) */
   f->ds_base = (char *)map_region(FIBER_DS); f->ds_top = f->ds_base; f->ds_limit = f->ds_base + FIBER_DS;
   char seg[64]; seg[0] = 0; pa_append_cstr(seg, sizeof seg, "["); pa_append_int(seg, sizeof seg, index); pa_append_cstr(seg, sizeof seg, "]");
   char head[600]; head[0] = 0; pa_append_cstr(head, sizeof head, "/PAR@"); pa_append_cstr(head, sizeof head, pa_pos(c->node));

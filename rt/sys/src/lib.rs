@@ -13,6 +13,30 @@ use std::sync::atomic::{AtomicI32, Ordering};
 
 pub mod gc;
 
+// Memory the system refuses inside the runtime's own tables (the collector's maps and mark stack, the text of a
+// file name) is the program failure `resource exhaustion`, like memory refused to the program itself (manifest 10):
+// without this the language's own handler aborts the program (status 134).
+struct Checked;
+fn checked(p: *mut u8) -> *mut u8 {
+    if p.is_null() {
+        let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n");
+        std::process::exit(71);
+    }
+    p
+}
+unsafe impl std::alloc::GlobalAlloc for Checked {
+    unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 { checked(std::alloc::System.alloc(l)) }
+    unsafe fn alloc_zeroed(&self, l: std::alloc::Layout) -> *mut u8 { checked(std::alloc::System.alloc_zeroed(l)) }
+    unsafe fn realloc(&self, p: *mut u8, l: std::alloc::Layout, n: usize) -> *mut u8 { checked(std::alloc::System.realloc(p, l, n)) }
+    unsafe fn dealloc(&self, p: *mut u8, l: std::alloc::Layout) { std::alloc::System.dealloc(p, l) }
+}
+#[global_allocator]
+static ALLOCATOR: Checked = Checked;
+
+// Whether this thread is inside a write to the standard output or error (it holds their lock): a failure raised
+// from a signal handler then leaves the output as it is (pa68_sys_exit_now).
+thread_local!(static IN_OUTPUT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
 static LAST_ERRNO: AtomicI32 = AtomicI32::new(0);
 
 fn set_errno(e: &std::io::Error) {
@@ -53,8 +77,8 @@ pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
 pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
     let s = bytes(p, n);
     let r = match fd {
-        1 => std::io::stdout().write_all(s),
-        2 => std::io::stderr().write_all(s),
+        1 => { IN_OUTPUT.with(|f| f.set(true)); let r = std::io::stdout().write_all(s); IN_OUTPUT.with(|f| f.set(false)); r }
+        2 => { IN_OUTPUT.with(|f| f.set(true)); let r = std::io::stderr().write_all(s); IN_OUTPUT.with(|f| f.set(false)); r }
         _ => {
             let mut f = unsafe { File::from_raw_fd(fd) };
             let r = f.write_all(s);
@@ -67,7 +91,19 @@ pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
 
 #[no_mangle]
 pub extern "C" fn pa68_sys_flush(fd: i32) {
+    IN_OUTPUT.with(|f| f.set(true));
     if fd == 1 { let _ = std::io::stdout().flush(); } else if fd == 2 { let _ = std::io::stderr().flush(); }
+    IN_OUTPUT.with(|f| f.set(false));
+}
+
+/// Ends the program from a signal handler (the machine stack is exhausted: rt/c/pa68par.c) with a message and a
+/// status. What the standard output still holds is written first, unless this thread was inside an output call
+/// when the signal came. Nothing else of an orderly end is done: the thread may hold any lock of the runtime.
+#[no_mangle]
+pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
+    extern "C" { fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
+    if !IN_OUTPUT.with(|f| f.get()) { let _ = std::io::stdout().flush(); }
+    unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
 }
 
 /// Opens a file: mode 0 reads, mode 1 creates or truncates for writing, mode 2 appends.

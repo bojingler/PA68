@@ -1,0 +1,9 @@
+COMMENT a recursion without an end inside a constituent of a parallel clause, for `make check-limits`: the
+  constituent has a stack of its own, with a guard below it; reaching the guard is the failure `resource exhaustion`,
+  not a fault and not a write into what lies next to the stack COMMENT
+BEGIN
+  PROC down = (INT n) INT: 1 + down (n + 1);
+  INT deep := 0, flat := 0;
+  PAR (deep := down (1), flat := 2);
+  print ((whole (deep + flat, 0), newline))
+END

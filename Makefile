@@ -398,14 +398,21 @@ check-run: $(S0)/pa68run
 # (the stage-0 engine's stack grows with the session it compiles: the limit is raised as the wrappers do)
 # the limits themselves: a recursion without an end under a small stack, and an allocation without an end under a
 # small data limit (one worker: the limit counts the address space the workers reserve), end by themselves on every
-# engine (tools/limits.sh); the watcher of the check tools ends a program by the memory it has in use, tried on
-# programs that hold memory and then on the allocation without an end, four workers, no data limit, on every engine
-# (tests/tools/limited.py); it comes before every check that compiles the run tests
+# engine (tools/limits.sh), on the engines with the runtime as the failure `resource exhaustion` with the text
+# beside the program (manifest 10; also a recursion in a parallel constituent and in the units of a DPAR, and memory
+# refused to the system layer itself: tests/native/exhaust_test.c); the watcher of the check tools ends a program by
+# the memory it has in use, tried on programs that hold memory and then on the allocation without an end, four
+# workers, no data limit, on every engine (tests/tools/limited.py); it comes before every check that compiles the
+# run tests
 check-limits: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/limited.py --self-test
+> $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
+> $(RT)/exhaust_test 2> $(RT)/exhaust_test.err; st=$$?; if [ $$st = 71 ] && grep -q "F-resource-exhaustion: out of memory" $(RT)/exhaust_test.err; then echo "limits: memory refused to the system layer: the failure resource exhaustion"; \
+>   else echo "LIMITS FAIL memory refused to the system layer: status $$st"; cat $(RT)/exhaust_test.err; exit 1; fi
 > python3 tests/tools/limits-check.py --engine e1="$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine e2="$(S0)/pa68crun --prelude rt/prelude/standard.a68" \
 >   --engine e3="$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" \
 >   --engine e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
+>   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68
 check-repl: $(S0)/pa68i runtime
 > python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl

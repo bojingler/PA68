@@ -9,9 +9,13 @@ programs run with one worker.
 What does limit an allocation without an end in the checks is the watcher of the check tools (limited.py), which
 adds up the memory a program has in use: the programs given with --watch run on every engine with four workers and
 no limit of the system on their data, and each must come back as ended by the watcher at a small limit.
+The engines named with --exhaustion (those with the runtime: the compiled ones) must end such a program with the
+failure of the class `resource exhaustion` (manifest 10): status 71 and the failure on the standard error, not a
+fault or an abort. The programs given with --tasks recurse inside a parallel constituent or a task; they run on
+those engines only, with four workers and the small stack limit, and must end the same way.
 Usage: limits-check.py --engine NAME=COMMAND ... [--stack-mib N] [--data-gib N] [--watch FILE ... --watch-gib N]
-       [--timeout S] [--jobs N] FILE..."""
-import argparse, os, resource, sys, time
+       [--exhaustion NAME,... [--tasks FILE ...]] [--timeout S] [--jobs N] FILE..."""
+import argparse, os, resource, shutil, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 import limited
 from limited import run_limited
@@ -26,39 +30,66 @@ def main():
     ap.add_argument("--jobs", type=int, default=5, help="programs at once (each may take its data limit)")
     ap.add_argument("--watch", action="append", default=[], help="a program that allocates without an end, for the watcher")
     ap.add_argument("--watch-gib", type=float, default=2, help="the watcher's limit for those programs")
+    ap.add_argument("--exhaustion", default="", help="NAME,...: the engines that must report the failure `resource exhaustion`")
+    ap.add_argument("--tasks", action="append", default=[], help="a program that recurses without an end in a constituent or a task, for those engines")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
+    reporting = set(filter(None, a.exhaustion.split(",")))
     limited.WATCH.quiet = True   # (the programs the watcher ends here are the ones that must be ended: the lines below say so)
-    def small_limits():
-        for what, size in ((resource.RLIMIT_STACK, a.stack_mib << 20), (resource.RLIMIT_DATA, a.data_gib << 30)):
-            soft, hard = resource.getrlimit(what)
-            if hard != resource.RLIM_INFINITY and hard < size: size = hard
-            resource.setrlimit(what, (size, size))
-    def one(job):
-        path, spec, watched = job
+    def limit(what, size):
+        soft, hard = resource.getrlimit(what)
+        if hard != resource.RLIM_INFINITY and hard < size: size = hard
+        resource.setrlimit(what, (size, size))
+    def small_stack(): limit(resource.RLIMIT_STACK, a.stack_mib << 20)
+    def small_limits(): small_stack(); limit(resource.RLIMIT_DATA, a.data_gib << 30)
+    def exhausted(p, path):   # the failure's status and its text: the one beside the program (FILE.diag) when there is one
+        text = os.path.splitext(path)[0] + ".diag"
+        return p.returncode == 71 and (open(text).read().strip() if os.path.exists(text) else "F-resource-exhaustion") in p.stderr
+    def last_line(p): return (p.stderr.strip().splitlines() or ["nothing on the standard error"])[-1][:160]
+    def one(job):   # (a temporary directory of its own for every run, removed afterwards: a wrapper that is ended leaves its executable behind)
+        tmp = tempfile.mkdtemp(prefix="pa68limits.")
+        try: return one_in(job, dict(os.environ, TMPDIR=tmp))
+        finally: shutil.rmtree(tmp, ignore_errors=True)
+    def one_in(job, env):
+        path, spec, how = job
         name, _, cmd = spec.partition("=")
         start = time.time()
-        if watched:
-            p = run_limited(cmd.split() + [path], a.timeout, mem_gib=a.watch_gib, env=dict(os.environ, PA68_WORKERS="4"))
+        if how == "tasks":
+            p = run_limited(cmd.split() + [path], a.timeout, preexec_fn=small_stack, env=dict(env, PA68_WORKERS="4"))
+            took = time.time() - start
+            if not exhausted(p, path): return False, f"LIMITS FAIL {path} on {name}: no failure `resource exhaustion` under a stack of {a.stack_mib} MiB: status {p.returncode}, {last_line(p)}"
+            return True, f"limits: {path} on {name}: the failure `resource exhaustion`, {took:.1f} s"
+        if how == "watch":
+            p = run_limited(cmd.split() + [path], a.timeout, mem_gib=a.watch_gib, env=dict(env, PA68_WORKERS="4"))
             took = time.time() - start
             if p.returncode != "memory":
                 return False, f"LIMITS FAIL {path} on {name}: not ended by the watcher at {a.watch_gib:g} GiB in use: {p.returncode!r} after {took:.1f} s"
             if "the limit for one program" not in p.stderr:   # (the watcher's other rule: the machine was short of memory)
                 return False, f"LIMITS FAIL {path} on {name}: {p.stderr.strip().splitlines()[-1]}"
             return True, f"limits: {path} on {name}: ended by the watcher at {a.watch_gib:g} GiB in use, {took:.1f} s"
-        p = run_limited(cmd.split() + [path], a.timeout, preexec_fn=small_limits, env=dict(os.environ, PA68_WORKERS="1"))
+        p = run_limited(cmd.split() + [path], a.timeout, preexec_fn=small_limits, env=dict(env, PA68_WORKERS="1"))
         took = time.time() - start
         if p.returncode == "timeout":
             return False, f"LIMITS FAIL {path} on {name}: no end after {a.timeout} s under a stack of {a.stack_mib} MiB and {a.data_gib} GiB of data"
         if p.returncode == "memory": return False, f"LIMITS FAIL {path} on {name}: ended by the watcher, not by itself: {p.stderr.strip().splitlines()[-1]}"
         if p.returncode == 0: return False, f"LIMITS FAIL {path} on {name}: ended with status 0"
+        if name in reporting:
+            if not exhausted(p, path): return False, f"LIMITS FAIL {path} on {name}: ended without the failure `resource exhaustion`: status {p.returncode}, {last_line(p)}"
+            printed = os.path.splitext(path)[0] + ".out"   # (what the program prints before it fails, beside it)
+            if os.path.exists(printed) and p.stdout != open(printed).read():
+                return False, f"LIMITS FAIL {path} on {name}: the failure `resource exhaustion`, but the standard output is {p.stdout!r}"
+            return True, f"limits: {path} on {name}: the failure `resource exhaustion`, {took:.1f} s"
         return True, f"limits: {path} on {name}: ended by itself, status {p.returncode}, {took:.1f} s"
-    jobs = [(path, spec, False) for path in a.files for spec in a.engine] + [(path, spec, True) for path in a.watch for spec in a.engine]
+    unknown = reporting - {spec.partition("=")[0] for spec in a.engine}
+    if unknown: sys.exit(f"limits-check: --exhaustion names no engine: {', '.join(sorted(unknown))}")
+    jobs = ([(path, spec, "system") for path in a.files for spec in a.engine] + [(path, spec, "watch") for path in a.watch for spec in a.engine]
+            + [(path, spec, "tasks") for path in a.tasks for spec in a.engine if spec.partition("=")[0] in reporting])
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool: results = list(pool.map(one, jobs))   # (in the order of the jobs)
     bad = 0
     for ok, line in results:
         print(line); bad += 0 if ok else 1
-    print(f"limits: {len(a.files)} programs under the system's limits, {len(a.watch)} under the watcher, on {len(a.engine)} engines, {bad} failures")
+    print(f"limits: {len(a.files)} programs under the system's limits, {len(a.watch)} under the watcher, on {len(a.engine)} engines; "
+          f"{len(a.tasks)} in constituents and tasks on {len(reporting)}; {bad} failures")
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

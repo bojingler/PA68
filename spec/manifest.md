@@ -389,7 +389,7 @@ All values are design targets to be replaced by measured limits before the first
 | Resource | Limit | Exhaustion behaviour |
 |---|---|---|
 | stack of the user task | operating-system limit (8 MiB default on Linux) | failure, class `resource exhaustion` |
-| stack of a logical task (`PAR` constituent, deterministic child, future) | 256 KiB initial, growable to 64 MiB | failure, class `resource exhaustion` |
+| stack of a `PAR` constituent, and of a worker that runs deterministic children and futures | 256 MiB, taken as it is used, with a guard of 1 MiB below it | failure, class `resource exhaustion` |
 | heap | available virtual memory | failure, class `resource exhaustion` |
 | simultaneously existing logical tasks | 1 048 576 | failure, class `resource exhaustion` |
 | worker threads | 1 to number of processors, default number of processors | option, not a failure |
@@ -397,6 +397,12 @@ All values are design targets to be replaced by measured limits before the first
 | row dimensions | 32 | static error |
 | row elements per dimension and total elements | `max int` | failure, class `bounds` or `resource exhaustion` |
 | nesting depth of the source (brackets, clauses) | 4096 | static error |
+
+As built (2026-11-12): a program compiled natively or through C, and one run by the interactive engine, ends an
+exhausted stack and memory the system refuses (to the program or to the runtime's own tables) with the failure
+`resource exhaustion` and status 71; for the stack the position is not reported, and what the program had written
+to its standard output is written first. The reference interpreter built by the bootstrap compiler runs on that
+compiler's runtime and ends such a program with an abort.
 
 ---
 

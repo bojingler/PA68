@@ -1,0 +1,9 @@
+COMMENT a recursion without an end inside the units of a DPAR, for `make check-limits` with several workers: a
+  worker's stack has a guard below it and the worker an alternate stack for the signal; reaching the guard is the
+  failure `resource exhaustion` in whichever thread runs the unit COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: 1 + down (n + 1);
+  PURE PROC slow = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO sum := (sum + i) MOD 1000003 OD; sum END;
+  [] INT values = DPAR (slow (2000000000), down (1), down (2), down (3));
+  print ((whole (values[1] + values[2], 0), newline))
+END
