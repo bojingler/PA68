@@ -180,7 +180,7 @@ check-fp: runtime $(S0)/pa68run
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
-MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68
+MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68
 check-lib: runtime $(S0)/pa68run
 > for e in pa68run pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 8 --timeout 600 || exit 1; \

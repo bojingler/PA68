@@ -833,10 +833,20 @@ DEF
       IF m = 0 OR s < strong OR kind (m) /= mk_fut THEN error (n, "E-EFF-7", "ASYNC needs a strong position of a FUT mode"); VOID (unit (first OF nodes[n], strong, 0)); error_mode
       ELSE VOID (unit (first OF nodes[n], strong, referent (m))); m
       FI;
+    COMMENT the enclosed clause of an access clause stands in the position of the access clause, as the serial clause of
+      a closed clause does: its a priori mode is passed on unsettled.  Settled here, it was settled without the mode
+      its position requires whenever the access clause was an alternative of a balance, which the yield of every
+      serial clause is, the program's too: a program `ACCESS M BEGIN ... ; SKIP END` was refused (a hip with nothing
+      to take its mode from), and one ending in an assignation yielded the name, of a scope local to the clause,
+      where the name is voided COMMENT
     PROC apriori_access = (INT n, INT s, INT m) Yield:
       BEGIN INT c := first OF nodes[n]; INT last := 0;
             WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
-            (last = 0 | void_mode | unit (last, s, m))
+            IF last = 0 THEN void_mode
+            ELSE Yield a = apriori_of (last, s, m);
+                 CASE a IN (INT am): result_mode[last] := am, (Balance): result_mode[last] := error_mode ESAC;   { (a balance: the clause is one of its carriers) }
+                 a
+            FI
       END;
     PROC apriori_of = (INT n, INT s, INT m) Yield:
       BEGIN Yield a = apriori_by_kind[kind OF nodes[n]] (n, s, m);

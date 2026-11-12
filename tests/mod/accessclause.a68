@@ -1,0 +1,19 @@
+COMMENT The enclosed clause of an access clause stands in the position of the access clause: it yields a value
+  where one is wanted, is widened and balanced as it stands there, takes the mode of the position for a SKIP, and
+  is voided where the access clause is.  The coercer settled it without the position's mode wherever the access
+  clause was the yield of a serial clause, the program's too: a program in an access clause could not end in SKIP,
+  and one ending in an assignation failed with a scope violation for the name the assignation yields. COMMENT
+ACCESS COUNTS
+BEGIN
+  INT y = ACCESS COUNTS (twice (limit));
+  REAL r = ACCESS COUNTS (limit);
+  BOOL first = counter = 1;
+  REAL s = (first | ACCESS COUNTS (limit) | 0.5);
+  REF INT n = ACCESS COUNTS (first | counter | NIL);
+  INT z = ACCESS COUNTS (first | twice (3) | SKIP);
+  print ((whole (y, 0), " ", fixed (r, 0, 1), " ", fixed (s, 0, 1), " ", whole (z, 0), newline));
+  n := 5;
+  ACCESS COUNTS (counter +:= 1);
+  print ((whole (counter, 0), newline));
+  counter := 7
+END

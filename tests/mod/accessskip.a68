@@ -1,0 +1,7 @@
+COMMENT a program in an access clause that ends in SKIP (tests/mod/accessclause.a68) COMMENT
+ACCESS COUNTS
+BEGIN
+  counter := 2;
+  print ((whole (twice (counter), 0), newline));
+  SKIP
+END
