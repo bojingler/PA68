@@ -203,9 +203,19 @@ BEGIN
           IF NOT ran THEN
             Compiled first = compile (plain, -1, FALSE);
             IF ok OF first THEN
-              status := run (p OF first, t OF first, u OF first, first_unit, ("pa68i")); units_now := UPB units OF (p OF first);
-              IF status = 0 AND expression AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
-                write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
+              { an input that is one unit only to the session: it begins with an operator or a mode that an earlier input declared,
+                which the parse of the input alone took for something else.  The session's own compilation says what it is, and
+                the input is shown like any other unit }
+              BOOL late = (show AND NOT expression | (expr_node OF first /= 0 | NOT is_void (t OF first, expr_mode OF first) | FALSE) | FALSE);
+              IF late THEN
+                Compiled shown = compile (shown_text (accepted + 1, input), -2, TRUE);
+                IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown) FI
+              FI;
+              IF NOT ran THEN
+                status := run (p OF first, t OF first, u OF first, first_unit, ("pa68i")); units_now := UPB units OF (p OF first);
+                IF status = 0 AND (expression OR late) AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
+                  write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
+                FI
               FI
             ELSE status := 1
             FI

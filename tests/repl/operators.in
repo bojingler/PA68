@@ -1,0 +1,11 @@
+OP TWICE = (INT a) INT: 2 * a
+TWICE 21
+PRIO JOINED = 5; OP JOINED = (INT a, b) INT: 100 * a + b
+TWICE 3 JOINED TWICE 4
+MODE Wide = LONG INT
+Wide (LONG 7) * LONG 3
+OP SHOWN = (INT a) VOID: print (("shown ", whole (a, 0), newline))
+SHOWN 5
+OP PAIRED = (INT a) STRUCT (INT x, y): (a, a + 1)
+PAIRED 8
+TWICE undeclared

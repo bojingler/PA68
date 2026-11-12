@@ -22,6 +22,8 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
 - An input that is one unit of a mode with a value, other than an assignation, is shown through `print`
   (`x + 4`, `f (5)`, `r`, `(x > 5 | "big" | "small")`); a value that `print` cannot show (a routine, a name of a
   structure) shows its mode instead (`: PROC (INT) INT`).
+  Whether an input is one unit is decided with the session's declarations: an input that begins with an operator
+  or a mode which an earlier input declared (`TWICE 21`, `Wide (LONG 7) * LONG 3`) is shown like any other.
 - Diagnostics are reported with the unit `input k` and the input's own line and column; an input with
   diagnostics, or whose elaboration fails, is dropped from the session, and the session continues (the side
   effects it had on earlier declarations before failing remain, as in any interactive system).
