@@ -114,6 +114,23 @@ BEGIN
   c_memmove (six[2], six[1], 4);
   FOR k TO 6 DO print ((whole (ABS six[k], 0), " ")) OD;
   print (newline);
+  # structures as the C library has them: quotient and remainder, the broken-down time, complex numbers (a structure of two reals, RR 10.2.2.f) #
+  MODE LongDivision = STRUCT (INT quot, rem), Division = STRUCT (INT32 quot, rem);
+  MODE BrokenTime = STRUCT (INT32 sec, min, hour, mday, mon, year, wday, yday, isdst, INT gmtoff, BITS zone);   # struct tm of the GNU C library #
+  PROC (INT, INT) LongDivision c_ldiv = NEST C "ldiv";                  # ldiv_t ldiv (long, long): two words, in two registers #
+  PROC (INT32, INT32) Division c_div = NEST C "div";                    # div_t div (int, int): one word #
+  PROC (REF INT, REF BrokenTime) BITS c_gmtime = NEST C "gmtime_r";     # struct tm *gmtime_r (const time_t *, struct tm *) #
+  PROC (REF BrokenTime) INT c_timegm = NEST C "timegm";                 # time_t timegm (struct tm *) #
+  PROC (COMPL) REAL c_cabs = NEST C "cabs";                             # double cabs (double complex) #
+  PROC (COMPL) COMPL c_csqrt = NEST C "csqrt", c_conj = NEST C "conj";  # double complex csqrt (double complex) #
+  LongDivision long_division = c_ldiv (-17, 5); Division division = c_div (SHORT 17, -SHORT 5);
+  INT seconds := 86400 * 365 + 3600 * 13 + 60 * 14 + 15; BrokenTime broken;
+  c_gmtime (seconds, broken);
+  COMPL root = c_csqrt (3.0 I 4.0), mirrored = c_conj (1.5 I -2.5);
+  print ((whole (quot OF long_division, 0), " ", whole (rem OF long_division, 0), " ", whole (quot OF division, 0), " ", whole (rem OF division, 0), " ",
+          whole (year OF broken, 0), "-", whole (mon OF broken, 0), "-", whole (mday OF broken, 0), " ", whole (hour OF broken, 0), ":", whole (min OF broken, 0), ":",
+          whole (sec OF broken, 0), " ", whole (wday OF broken, 0), " ", whole (yday OF broken, 0), " ", whole (c_timegm (broken) - seconds, 0), " ",
+          fixed (c_cabs (3.0 I 4.0), 0, 1), " ", fixed (RE root, 0, 1), " ", fixed (IM root, 0, 1), " ", fixed (RE mirrored, 0, 1), " ", fixed (IM mirrored, 0, 1), newline));
   # a hole as the whole body of a routine text is the routine that text yields #
   PROC yielded = PROC (INT) INT: NEST C "labs";
   PROC (BOOL) PROC (REAL) REAL rounder_for = (BOOL up) PROC (REAL) REAL: (up | NEST C "ceil" | NEST C "floor");

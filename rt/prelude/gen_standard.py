@@ -24,6 +24,9 @@ p("  # ---- the fixed-width names of the ladder (manifest 2, decision D29; forei
 p("  PUB MODE INT8 = SHORT SHORT SHORT INT, INT16 = SHORT SHORT INT, INT32 = SHORT INT, INT64 = INT, INT128 = LONG INT,")
 p("           BITS8 = SHORT SHORT SHORT BITS, BITS16 = SHORT SHORT BITS, BITS32 = SHORT BITS, BITS64 = BITS, BITS128 = LONG BITS,")
 p("           REAL4 = SHORT SHORT SHORT REAL, REAL8 = SHORT SHORT REAL, REAL32 = SHORT REAL, REAL64 = REAL, REAL80 = LONG REAL;")
+p("  # ---- a handle onto what foreign code owns (foreign interface 4.3): a C pointer or token as a bit pattern, in a structure so that it")
+p("    is a mode of its own, not a word to add to or to shift ---- #")
+p("  PUB MODE FOREIGN = STRUCT (BITS address);")
 p()
 p("  # ---- priorities (RR 10.2.3.0 and following) ---- #")
 p("  PUB PRIO +:= = 1, -:= = 1, *:= = 1, /:= = 1, %:= = 1, %*:= = 1, +=: = 1,")
@@ -41,6 +44,7 @@ p('  PUB INT int lengths = NEST PA68 "int lengths", int shorths = NEST PA68 "int
 p('          bits lengths = NEST PA68 "bits lengths", bits shorths = NEST PA68 "bits shorths", bytes lengths = NEST PA68 "bytes lengths", bytes shorths = NEST PA68 "bytes shorths",')
 p('          max abs char = NEST PA68 "max abs char";')
 p('  PUB CHAR null character = NEST PA68 "null character", blank = NEST PA68 "blank", flip = NEST PA68 "flip", flop = NEST PA68 "flop", errorchar = NEST PA68 "errorchar";')
+p("  PUB FOREIGN null foreign = BEGIN FOREIGN nothing; address OF nothing := 16r0; nothing END;   # (a structure of one field has no display) #")
 p()
 p("  # ---- standard operators (RR 10.2.3) ---- #")
 for L, l in SIZES:

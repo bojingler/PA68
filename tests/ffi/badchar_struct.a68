@@ -1,0 +1,13 @@
+COMMENT a C function that yields a structure with a code in it that is no character (spec/foreign_interface.md 3.1, 12;
+  tests/ffi/badchar.a68 has the single values): the compiled engines hold the bits, the reference engine fails the
+  call.  Run through tests/tools/ffi-check.py COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Letter = STRUCT (CHAR c, BOOL t);
+  PROC (BITS32) Letter c_letter = NEST C "ffitest_s_text_code";
+  Letter fine = c_letter (SHORT 16r20ac);
+  print ((c OF fine, (t OF fine | "T" | "F"), newline));
+  print (("before", newline));
+  Letter beyond = c_letter (SHORT 16rdc00);
+  print (("after a code beyond the last character", newline))
+END

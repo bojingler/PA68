@@ -1,0 +1,207 @@
+COMMENT structures through C functions (spec/foreign_interface.md 3.1, 3.2; tests/ffi/ffitest.c): a structure whose fields
+  have C types is the C struct with the platform's layout, by value as an argument and as a result, and a name of
+  one is a pointer to it.  The platform's convention treats a structure by its size and by what its eightbytes hold:
+  one structure here for every way (integer registers, real registers, both, the x87 stack, memory), as an argument,
+  with the registers running out, as a result, behind a name, as the elements of a row around a name; and FOREIGN,
+  the handle onto what the C side owns COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Ints = STRUCT (INT a, b), Reals = STRUCT (REAL x, y), IntReal = STRUCT (INT n, REAL x), RealInt = STRUCT (REAL x, INT n);
+  MODE Floats = STRUCT (REAL32 a, b), FloatsThree = STRUCT (REAL32 a, b, c), FloatInt = STRUCT (REAL32 a, INT32 n);
+  MODE FloatsInt = STRUCT (REAL32 a, b, INT32 n), IntsFloat = STRUCT (INT32 m, n, REAL32 a);
+  MODE Small = STRUCT (INT8 a, BOOL t, BITS16 c), OneByte = STRUCT (BITS8 b), ThreeBytes = STRUCT (BITS8 a, b, c);
+  MODE FiveBytes = STRUCT (BITS8 a, b, c, d, e), SixBytes = STRUCT (INT16 a, b, c), SevenBytes = STRUCT (BITS8 a, b, c, d, e, f, g);
+  MODE Big = STRUCT (INT a, b, c), Lone = STRUCT (REAL80 x), LoneIn = STRUCT (Lone inner), ExtendedAnd = STRUCT (REAL80 x, INT32 n);
+  MODE Wide = STRUCT (INT128 w), WideAnd = STRUCT (INT128 w, INT8 t), Nested = STRUCT (Floats f, Small s, INT16 n);
+  MODE Flags = STRUCT (BOOL a, BITS8 n, BOOL b), Letter = STRUCT (CHAR c, BOOL t), Handle = STRUCT (BITS address);
+  # a structure of one field has no display: these make one #
+  PROC lone = (REAL80 x) Lone: BEGIN Lone s; x OF s := x; s END;
+  PROC one_byte = (BITS8 b) OneByte: BEGIN OneByte s; b OF s := b; s END;
+  PROC wide = (INT128 w) Wide: BEGIN Wide s; w OF s := w; s END;
+  PROC bit = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  PROC truth = (BOOL b) STRING: (b | "T" | "F");
+  PROC of_byte = (BITS8 b) INT: ABS LENG LENG LENG b;   # (ABS of a short word is a short integer) #
+  PROC of_word = (BITS16 b) INT: ABS LENG LENG b;
+  INT128 two_to_64 = LONG 18446744073709551616;
+
+  # by value, in the registers of their classes #
+  PROC (Ints) INT c_ints = NEST C "ffitest_s_ints";
+  PROC (Reals) REAL c_reals = NEST C "ffitest_s_reals";
+  PROC (IntReal) REAL c_int_real = NEST C "ffitest_s_int_real";
+  PROC (RealInt) REAL c_real_int = NEST C "ffitest_s_real_int";
+  PROC (Floats) REAL c_floats = NEST C "ffitest_s_floats";
+  PROC (FloatsThree) REAL c_floats_three = NEST C "ffitest_s_floats3";
+  PROC (FloatInt) REAL c_float_int = NEST C "ffitest_s_float_int";
+  PROC (FloatsInt) REAL c_floats_int = NEST C "ffitest_s_floats_int";
+  PROC (IntsFloat) REAL c_ints_float = NEST C "ffitest_s_ints_float";
+  PROC (Small) INT c_small = NEST C "ffitest_s_small";
+  PROC (OneByte, ThreeBytes, FiveBytes, SixBytes, SevenBytes) INT c_bytes = NEST C "ffitest_s_bytes";
+  PROC (Wide) INT c_wide = NEST C "ffitest_s_wide";
+  PROC (Nested) REAL c_nested = NEST C "ffitest_s_nested";
+  print ((whole (c_ints ((3, 4)), 0), " ", fixed (c_reals ((1.5, 2.5)), 0, 2), " ", fixed (c_int_real ((7, 0.25)), 0, 2), " ",
+          fixed (c_real_int ((0.5, 9)), 0, 2), newline));
+  print ((fixed (c_floats ((SHORT 1.5, SHORT 2.5)), 0, 2), " ", fixed (c_floats_three ((SHORT 1.5, SHORT 2.5, SHORT 3.5)), 0, 2), " ",
+          fixed (c_float_int ((SHORT 0.75, SHORT 12)), 0, 2), " ", fixed (c_floats_int ((SHORT 0.5, SHORT 0.25, SHORT 3)), 0, 2), " ",
+          fixed (c_ints_float ((SHORT 1, SHORT 2, SHORT 0.5)), 0, 2), newline));
+  print ((whole (c_small ((-SHORT SHORT SHORT 5, TRUE, SHORT SHORT 16r1234)), 0), " ",
+          whole (c_bytes (one_byte (bit (9)), (bit (1), bit (2), bit (3)), (bit (1), bit (2), bit (3), bit (4), bit (5)),
+                          (-SHORT SHORT 1, SHORT SHORT 2, SHORT SHORT 3), (bit (1), bit (2), bit (3), bit (4), bit (5), bit (6), bit (7))), 0), " ",
+          whole (c_wide (wide (LONG 5 * two_to_64 + LONG 6)), 0), " ",
+          fixed (c_nested (((SHORT 1.0, SHORT 2.0), (SHORT SHORT SHORT 3, TRUE, SHORT SHORT 16r4), SHORT SHORT 5)), 0, 2), newline));
+
+  # by value, in memory #
+  PROC (Big) INT c_big = NEST C "ffitest_s_big";
+  PROC (Lone) REAL80 c_lone = NEST C "ffitest_s_long";
+  PROC (ExtendedAnd) REAL80 c_extended_and = NEST C "ffitest_s_long_and";
+  PROC (WideAnd) INT c_wide_and = NEST C "ffitest_s_wide_and";
+  print ((whole (c_big ((1, 2, 3)), 0), " ", fixed (c_lone (lone (LONG 1.25)), 0, 3), " ", fixed (c_extended_and ((LONG 1.5, SHORT 4)), 0, 3), " ",
+          whole (c_wide_and ((LONG 7, -SHORT SHORT SHORT 2)), 0), newline));
+
+  # the registers run out before a structure, and one that is left serves the argument behind it #
+  PROC (INT, INT, INT, INT, INT, Ints, INT) INT c_split_ints = NEST C "ffitest_s_split_ints";
+  PROC (REAL, REAL, REAL, REAL, REAL, REAL, REAL, Reals, REAL) REAL c_split_reals = NEST C "ffitest_s_split_reals";
+  PROC (INT, INT, INT, INT, INT, INT, IntReal, REAL, RealInt) REAL c_split_mixed = NEST C "ffitest_s_split_mixed";
+  PROC (INT, INT, INT, INT, INT, INT, INT, ExtendedAnd, Big, WideAnd) REAL80 c_padded = NEST C "ffitest_s_padded";
+  print ((whole (c_split_ints (1, 2, 3, 4, 5, (6, 7), 8), 0), " ", fixed (c_split_reals (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, (2.0, 3.0), 4.0), 0, 1), " ",
+          fixed (c_split_mixed (1, 2, 3, 4, 5, 6, (7, 0.5), 2.0, (0.25, 3)), 0, 1), " ",
+          fixed (c_padded (1, 2, 3, 4, 5, 6, 7, (LONG 1.5, SHORT 2), (1, 2, 3), (LONG 4, SHORT SHORT SHORT 1)), 0, 1), newline));
+
+  # as results: out of the registers of every class, off the x87 stack, out of memory #
+  PROC (INT, INT) Ints c_make_ints = NEST C "ffitest_s_make_ints";
+  PROC (REAL, REAL) Reals c_make_reals = NEST C "ffitest_s_make_reals";
+  PROC (INT, REAL) IntReal c_make_int_real = NEST C "ffitest_s_make_int_real";
+  PROC (REAL, INT) RealInt c_make_real_int = NEST C "ffitest_s_make_real_int";
+  PROC (REAL32, REAL32) Floats c_make_floats = NEST C "ffitest_s_make_floats";
+  PROC (REAL32, REAL32, REAL32) FloatsThree c_make_floats_three = NEST C "ffitest_s_make_floats3";
+  PROC (REAL32, INT32) FloatInt c_make_float_int = NEST C "ffitest_s_make_float_int";
+  PROC (REAL32, REAL32, INT32) FloatsInt c_make_floats_int = NEST C "ffitest_s_make_floats_int";
+  PROC (INT32, INT32, REAL32) IntsFloat c_make_ints_float = NEST C "ffitest_s_make_ints_float";
+  PROC (INT8, BOOL, BITS16) Small c_make_small = NEST C "ffitest_s_make_small";
+  PROC (BITS8) OneByte c_make_byte = NEST C "ffitest_s_make_byte";
+  PROC (BITS8) ThreeBytes c_make_three = NEST C "ffitest_s_make_three";
+  PROC (BITS8) FiveBytes c_make_five = NEST C "ffitest_s_make_five";
+  PROC (INT16) SixBytes c_make_six = NEST C "ffitest_s_make_six";
+  PROC (BITS8) SevenBytes c_make_seven = NEST C "ffitest_s_make_seven";
+  PROC (INT) Big c_make_big = NEST C "ffitest_s_make_big";
+  PROC (REAL80) Lone c_make_lone = NEST C "ffitest_s_make_long";
+  PROC (REAL80) LoneIn c_make_lone_in = NEST C "ffitest_s_make_long_in";
+  PROC (REAL80, INT32) ExtendedAnd c_make_extended_and = NEST C "ffitest_s_make_long_and";
+  PROC (INT, BITS) Wide c_make_wide = NEST C "ffitest_s_make_wide";
+  PROC (INT, BITS, INT8) WideAnd c_make_wide_and = NEST C "ffitest_s_make_wide_and";
+  PROC (REAL32, INT8, BITS16, INT16) Nested c_make_nested = NEST C "ffitest_s_make_nested";
+  Ints ints = c_make_ints (11, 22); Reals reals = c_make_reals (1.25, 2.5); IntReal int_real = c_make_int_real (5, 0.5);
+  RealInt real_int = c_make_real_int (0.75, 6);
+  print ((whole (a OF ints, 0), " ", whole (b OF ints, 0), " ", fixed (x OF reals, 0, 2), " ", fixed (y OF reals, 0, 2), " ",
+          whole (n OF int_real, 0), " ", fixed (x OF int_real, 0, 2), " ", fixed (x OF real_int, 0, 2), " ", whole (n OF real_int, 0), newline));
+  Floats floats = c_make_floats (SHORT 1.5, SHORT 2.5); FloatsThree floats_three = c_make_floats_three (SHORT 1.5, SHORT 2.5, SHORT 3.5);
+  FloatInt float_int = c_make_float_int (SHORT 0.25, SHORT 77); FloatsInt floats_int = c_make_floats_int (SHORT 0.5, SHORT 1.5, SHORT 88);
+  IntsFloat ints_float = c_make_ints_float (SHORT 9, SHORT 10, SHORT 2.25);
+  print ((fixed (a OF floats, 0, 2), " ", fixed (b OF floats, 0, 2), " ", fixed (a OF floats_three, 0, 2), " ", fixed (b OF floats_three, 0, 2), " ",
+          fixed (c OF floats_three, 0, 2), " ", fixed (a OF float_int, 0, 2), " ", whole (n OF float_int, 0), " ", fixed (a OF floats_int, 0, 2), " ",
+          fixed (b OF floats_int, 0, 2), " ", whole (n OF floats_int, 0), " ", whole (m OF ints_float, 0), " ", whole (n OF ints_float, 0), " ",
+          fixed (a OF ints_float, 0, 2), newline));
+  Small small = c_make_small (-SHORT SHORT SHORT 7, TRUE, SHORT SHORT 16rbeef); OneByte byte = c_make_byte (bit (200));
+  ThreeBytes three = c_make_three (bit (250)); FiveBytes five = c_make_five (bit (10)); SixBytes six = c_make_six (-SHORT SHORT 3);
+  SevenBytes seven = c_make_seven (bit (1));
+  print ((whole (a OF small, 0), " ", truth (t OF small), " ", whole (of_word (c OF small), 0), " ", whole (of_byte (b OF byte), 0), " ",
+          whole (of_byte (a OF three), 0), " ", whole (of_byte (b OF three), 0), " ", whole (of_byte (c OF three), 0), " ",
+          whole (of_byte (a OF five), 0), " ", whole (of_byte (e OF five), 0), " ", whole (a OF six, 0), " ", whole (b OF six, 0), " ", whole (c OF six, 0), " ",
+          whole (of_byte (a OF seven), 0), " ", whole (of_byte (g OF seven), 0), newline));
+  Big big = c_make_big (5); Lone a_lone = c_make_lone (LONG 0.75); LoneIn lone_in = c_make_lone_in (LONG 3.5);
+  ExtendedAnd extended_and = c_make_extended_and (LONG 4.5, SHORT 9); Wide a_wide = c_make_wide (3, 16r4);
+  WideAnd wide_and = c_make_wide_and (-1, 16rffffffffffffffff, SHORT SHORT SHORT 5);
+  Nested nested = c_make_nested (SHORT 3.0, SHORT SHORT SHORT 2, SHORT SHORT 16r10, -SHORT SHORT 4);
+  print ((whole (a OF big, 0), " ", whole (b OF big, 0), " ", whole (c OF big, 0), " ", fixed (x OF a_lone, 0, 3), " ", fixed (x OF inner OF lone_in, 0, 3), " ",
+          fixed (x OF extended_and, 0, 3), " ", whole (n OF extended_and, 0), " ", whole (w OF a_wide, 0), " ", whole (w OF wide_and, 0), " ",
+          whole (t OF wide_and, 0), newline));
+  print ((fixed (a OF f OF nested, 0, 2), " ", fixed (b OF f OF nested, 0, 2), " ", whole (a OF s OF nested, 0), " ", truth (t OF s OF nested), " ",
+          whole (of_word (c OF s OF nested), 0), " ", whole (n OF nested, 0), newline));
+  # a structure in and one out; a result in memory with every integer register in use; results nobody takes #
+  PROC (IntReal) RealInt c_turn = NEST C "ffitest_s_turn";
+  PROC (Big, INT, INT, INT, INT, INT, INT) Big c_grow = NEST C "ffitest_s_grow";
+  RealInt turned = c_turn ((4, 0.5)); Big grown = c_grow ((1, 2, 3), 10, 20, 30, 40, 50, 60);
+  c_make_big (1); c_make_ints (1, 2); c_make_lone (LONG 1.0); c_make_reals (1.0, 2.0); c_make_int_real (1, 2.0); c_make_three (bit (1));
+  print ((fixed (x OF turned, 0, 2), " ", whole (n OF turned, 0), " ", whole (a OF grown, 0), " ", whole (b OF grown, 0), " ", whole (c OF grown, 0), newline));
+
+  # names of structures: a pointer, read and written; the nil name #
+  PROC (REF Reals, REAL) VOID c_scale = NEST C "ffitest_s_scale";
+  PROC (REF Big) INT32 c_null = NEST C "ffitest_s_null";
+  PROC (REF Nested, REF ExtendedAnd, REF WideAnd) VOID c_update = NEST C "ffitest_s_update";
+  PROC (REF Ints, REF INT) INT c_alias = NEST C "ffitest_s_alias";
+  Reals scaled := (1.5, 2.5); c_scale (scaled, 2.0); c_scale (NIL, 2.0);
+  Big present := (1, 2, 3);
+  print ((fixed (x OF scaled, 0, 2), " ", fixed (y OF scaled, 0, 2), " ", whole (c_null (NIL), 0), whole (c_null (present), 0), newline));
+  Nested updated := ((SHORT 2.0, SHORT 0.0), (SHORT SHORT SHORT 1, FALSE, SHORT SHORT 16r3), SHORT SHORT 9);
+  ExtendedAnd doubled := (LONG 1.5, SHORT 4); WideAnd tripled := (LONG 7, SHORT SHORT SHORT 3);
+  c_update (updated, doubled, tripled);
+  print ((fixed (b OF f OF updated, 0, 2), " ", truth (t OF s OF updated), " ", whole (n OF updated, 0), " ", fixed (x OF doubled, 0, 2), " ",
+          whole (n OF doubled, 0), " ", whole (w OF tripled, 0), " ", whole (t OF tripled, 0), newline));
+  # a structure and the name of one of its fields are one storage for the function; on the heap likewise #
+  Ints shared := (5, 10); INT seen = c_alias (shared, b OF shared);
+  REF Ints on_heap = HEAP Ints := (1, 2); INT seen_too = c_alias (on_heap, a OF on_heap);
+  print ((whole (seen, 0), " ", whole (a OF shared, 0), " ", whole (b OF shared, 0), " ", whole (seen_too, 0), " ", whole (a OF on_heap, 0), " ",
+          whole (b OF on_heap, 0), newline));
+
+  # a structure of one field and the name of that field: as large as each other, and still one storage #
+  PROC (REF BITS8, REF OneByte) INT c_alias_one = NEST C "ffitest_s_alias_one";
+  OneByte only := one_byte (bit (5)); INT seen_one = c_alias_one (b OF only, only);
+  print ((whole (seen_one, 0), " ", whole (of_byte (b OF only), 0), newline));
+
+  # the elements of a row around a name: C's array of structures; and the row of one field with it, at the structure's stride #
+  PROC (REF IntReal, INT) REAL c_array = NEST C "ffitest_s_array";
+  PROC (REF FloatsInt, INT) VOID c_fill = NEST C "ffitest_s_fill";
+  PROC (REF IntReal, INT, REF [] REAL) REAL c_field_row = NEST C "ffitest_s_field_row";
+  [1 : 3] IntReal pairs := ((1, 0.5), (2, 1.5), (3, 2.5));
+  print ((fixed (c_array (pairs[1], 3), 0, 2), " ", fixed (c_array (pairs[2], 2), 0, 2), " "));
+  [1 : 4] FloatsInt filled; c_fill (filled[1], 4);
+  FOR k TO 4 DO print ((fixed (a OF filled[k], 0, 1), "/", fixed (b OF filled[k], 0, 1), "/", whole (n OF filled[k], 0), " ")) OD;
+  print ((fixed (c_field_row (pairs[1], 3, x OF pairs), 0, 1), " ", fixed (x OF pairs[3], 0, 1), newline));
+  # (structures that travel in memory, from the second of three on) #
+  PROC (REF Big, INT) INT c_big_array = NEST C "ffitest_s_big_array";
+  [1 : 3] Big bigs := ((1, 2, 3), (4, 5, 6), (7, 8, 9)); INT summed = c_big_array (bigs[2], 2);
+  print ((whole (summed, 0), " ", whole (c OF bigs[1], 0), " ", whole (c OF bigs[2], 0), " ", whole (c OF bigs[3], 0), newline));
+
+  # truth values and a character inside a structure: any byte that is not zero is TRUE, and TRUE is one thing #
+  PROC (BITS8, BITS8) Flags c_flags = NEST C "ffitest_s_flags";
+  PROC (REF Flags, BITS8, BITS8) VOID c_flags_at = NEST C "ffitest_s_flags_at";
+  PROC (Flags) INT c_flags_of = NEST C "ffitest_s_flags_of";
+  PROC (Letter) Letter c_text = NEST C "ffitest_s_text";
+  Flags odd = c_flags (bit (2), bit (128)), plain = c_flags (bit (0), bit (1)); Flags written; c_flags_at (written, bit (3), bit (0));
+  Letter next = c_text (("a", FALSE));
+  print ((truth (a OF odd), truth (NOT a OF odd), truth (b OF odd), truth (NOT b OF odd), truth (a OF odd = b OF odd), " ", whole (of_byte (n OF odd), 0), " ",
+          truth (a OF plain), truth (b OF plain), " ", truth (a OF written), truth (NOT a OF written), truth (b OF written), " ",
+          whole (c_flags_of ((TRUE, bit (5), TRUE)), 0), " ", c OF next, truth (t OF next), newline));
+
+  # a handle: one word, as a pointer travels; the memory behind it is the C side's own #
+  PROC (INT32) Handle c_cell = NEST C "ffitest_s_cell";
+  PROC (Handle, INT) VOID c_store = NEST C "ffitest_s_store";
+  PROC (Handle) INT c_follow = NEST C "ffitest_s_follow";
+  Handle first = c_cell (SHORT 1), second = c_cell (SHORT 2);
+  c_store (first, 4711); c_store (second, 815);
+  print ((whole (c_follow (first), 0), " ", whole (c_follow (second), 0), " ", truth (address OF first = address OF second), " ",
+          truth (address OF first = address OF c_cell (SHORT 5)), newline));
+
+  # FOREIGN, the handle of the standard prelude (4.3): memory of the C library, held by its address and never followed here #
+  PROC (INT) FOREIGN c_malloc = NEST C "malloc";                          # void *malloc (size_t) #
+  PROC (FOREIGN) VOID c_free = NEST C "free";
+  PROC (FOREIGN, INT32, INT) FOREIGN c_memset_at = NEST C "memset";       # void *memset (void *, int, size_t) #
+  PROC (FOREIGN) INT c_strlen_at = NEST C "strlen";
+  PROC (REF BITS8, FOREIGN, INT) FOREIGN c_copy_out = NEST C "memcpy";    # void *memcpy (void *, const void *, size_t): out of the C side's memory #
+  PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";                    # char *getenv (const char *) #
+  FOREIGN block = c_malloc (16);
+  FOREIGN same = c_memset_at (block, SHORT 0, 16); c_memset_at (block, SHORT 65, 7);
+  [1 : 8] BITS8 out; c_copy_out (out[1], block, 8);
+  [1 : 5] BITS8 path := (bit (80), bit (65), bit (84), bit (72), bit (0)), none := (bit (80), bit (65), bit (54), bit (56), bit (0));   # PATH, PA68 #
+  print ((whole (c_strlen_at (block), 0), " ", whole (of_byte (out[1]), 0), " ", whole (of_byte (out[7]), 0), " ", whole (of_byte (out[8]), 0), " ",
+          truth (address OF block = address OF same), truth (address OF block = address OF null foreign), truth (address OF null foreign = 16r0), " ",
+          truth (c_strlen_at (c_getenv (path[1])) > 0), truth (address OF c_getenv (none[1]) = address OF null foreign), newline));
+  c_free (block); c_free (null foreign);
+
+  # the routine as a value; calls in a loop, in a routine of the program, in a parallel clause; the stack in step at the call #
+  PROC (Big, ExtendedAnd, INT) INT c_out_of_step = NEST C "ffitest_out_of_step_struct";
+  [] PROC (INT, INT) Ints makers = (c_make_ints, c_make_ints);
+  PROC total = (INT n) INT: BEGIN INT sum := 0; FOR k TO n DO Ints p = makers[1 + k MOD 2] (k, 2 * k); sum +:= c_ints (p) OD; sum END;
+  INT left := 0, right := 0;
+  PAR (left := c_ints (c_make_ints (1, 2)), right := c_big (c_make_big (3)));
+  print ((whole (total (10), 0), " ", whole (left, 0), " ", whole (right, 0), " ", whole (c_out_of_step ((1, 2, 3), (LONG 2.0, SHORT 5), 7), 0), newline))
+END

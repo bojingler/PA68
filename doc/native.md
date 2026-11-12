@@ -59,7 +59,12 @@ descriptors live in `.data.rel.ro` (a position-independent executable has no tex
 eightbytes in registers, `long double` (`LONG REAL`) and aggregates over 16 bytes (rows, routines,
 large structures) on the stack, each at eight bytes or, when its type is aligned at sixteen (a 128-bit integer,
 a `long double`, a structure holding one), at sixteen; a MEMORY-class result through a hidden pointer; the static
-link is the first integer argument after the hidden pointer. Small integers are sign extended into their
+link is the first integer argument after the hidden pointer. A result of two eightbytes has each in the next
+register of its class, `%rax` then `%rdx` and `%xmm0` then `%xmm1`, the classes counting apart; a structure that is
+one long double comes on the x87 stack (the module `CABI`, `src/backend/cabi.a68`, has the layout and the
+classification, which the reference interpreter uses for its calls of C functions too). A result of 3, 5 to 7 or
+9 to 15 bytes is taken out of the registers through sixteen bytes of scratch, the routine's own or, in the thunk
+of a task, the thunk's (X53: until then the thunk used the creating routine's offset in its own small frame). Small integers are sign extended into their
 registers, bits, booleans and characters zero extended.
 
 **Operations.** Generators call `pa_n_init_storage` with the bound slots in an array on the machine

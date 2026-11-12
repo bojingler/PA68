@@ -1,0 +1,20 @@
+MODE Division = STRUCT (INT quot, rem)
+PROC (INT, INT) Division c_ldiv = NEST C "ldiv"
+Division d = c_ldiv (47, 5)
+quot OF d * 100 + rem OF d
+PROC (COMPL) COMPL c_csqrt = NEST C "csqrt"
+COMPL root := c_csqrt (3.0 I 4.0)
+RE root + IM root
+MODE BrokenTime = STRUCT (INT32 sec, min, hour, mday, mon, year, wday, yday, isdst, INT gmtoff, BITS zone)
+PROC (REF INT, REF BrokenTime) BITS c_gmtime = NEST C "gmtime_r"
+INT seconds := 86400 * 365; BrokenTime broken
+c_gmtime (seconds, broken) /= 16r0
+LENG year OF broken * 1000 + LENG wday OF broken
+PROC (REF BrokenTime) INT c_timegm = NEST C "timegm"
+c_timegm (broken) - seconds
+PROC (INT) FOREIGN c_malloc = NEST C "malloc"; PROC (FOREIGN) VOID c_free = NEST C "free"
+FOREIGN block = c_malloc (64)
+address OF block /= address OF null foreign
+c_free (block)
+root := c_csqrt (root)
+RE root > 1.4 AND RE root < 1.5

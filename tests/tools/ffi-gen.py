@@ -11,13 +11,17 @@ generator, in its first batch (2026-11-12).  What is generated: every scalar mod
 that all classes run out of registers in every order; names of scalars (variables, elements of rows, the nil name, one
 name twice), which the function reads and writes; rows by value and behind names (whole and trimmed, of every
 length from none), the latter written by the function, and a name of an element together with the row behind a name
-that it lies in; calls of the hole's identifier and calls through a routine variable, at the outer level and inside
-a routine, some levels down a recursion.  What is not: two rows that overlap without one containing the other (the
-reference engine lends them apart, as the specification says), reals that a float does not hold.
+that it lies in; structures of one to six fields, one inside another, of every size and class the convention tells
+apart (integer registers, real registers, both in either order, a lone long double, memory at both alignments), by
+value as parameters and as results, behind names, as the elements of a row around a name with their number beside
+it (C's array of structures), and with them a name of one field or the row of one field out of the same storage;
+calls of the hole's identifier and calls through a routine variable, at the outer level and inside a routine, some
+levels down a recursion.  What is not: two rows that overlap without one containing the other (the reference engine
+lends them apart, as the specification says), reals that a float does not hold.
 
 Usage: ffi-gen.py --build STAGE0 --seed N [--count K] [--out DIR] [--jobs J] [--keep]
        ffi-gen.py --seed N --emit DIR        (the three texts of one seed, nothing run)"""
-import argparse, os, random, shutil, subprocess, sys, tempfile, threading
+import argparse, os, random, shutil, subprocess, sys, tempfile, threading, zlib
 from concurrent.futures import ThreadPoolExecutor
 from limited import run_limited
 
@@ -34,9 +38,56 @@ SCALARS = [Scalar("INT8", "int8_t", "int", 8), Scalar("INT16", "int16_t", "int",
            Scalar("BOOL", "bool", "bool", 8), Scalar("CHAR", "uint32_t", "char", 32),
            Scalar("REAL32", "float", "real", 32), Scalar("REAL", "double", "real", 64), Scalar("REAL80", "long double", "real", 80)]
 PREFIX = {8: "SHORT SHORT SHORT ", 16: "SHORT SHORT ", 32: "SHORT ", 64: "", 128: "LONG ", 80: "LONG "}
+SCALAR = {t.mode: t for t in SCALARS}
+
+class Struct:
+    """a structure: the mode's name, the C struct's tag, the fields (selector, a scalar or a structure)"""
+    kind = "struct"
+    def __init__(self, name, fields):
+        self.mode, self.c, self.fields = name, f"struct {name.lower()}", fields
+
+def is_struct(t): return isinstance(t, Struct)
+
+def layout(t):
+    """size and alignment as C lays the type out"""
+    if not is_struct(t):
+        b = {8: 1, 16: 2, 32: 4, 64: 8, 128: 16, 80: 16}[t.bits]; return b, b
+    off = 0; al = 1
+    for _, ft in t.fields:
+        size, a = layout(ft); off = (off + a - 1) // a * a + size; al = max(al, a)
+    return (off + al - 1) // al * al, al
+
+def leaves(t, base=0, a68_path="", c_path=""):
+    """the scalars of a type: (byte offset, the selection in PA/68 as it stands before OF, the C member path, the scalar)"""
+    if not is_struct(t): yield base, a68_path, c_path, t; return
+    off = 0
+    for name, ft in t.fields:
+        size, a = layout(ft); off = (off + a - 1) // a * a
+        yield from leaves(ft, base + off, f"{name} OF {a68_path}" if a68_path else name, f"{c_path}.{name}" if c_path else name)
+        off += size
+
+def classes(t):
+    """how the convention passes a structure by value: the classes of its eightbytes (i, r), None for memory"""
+    size, _ = layout(t)
+    if size > 16: return None
+    cl = [None] * ((size + 7) // 8)
+    for off, _, _, leaf in leaves(t):
+        if leaf.bits == 80: return None
+        for eb in range(off // 8, (off + layout(leaf)[0] - 1) // 8 + 1):
+            cl[eb] = "r" if leaf.kind == "real" and cl[eb] in (None, "r") else "i"
+    return cl
+
+# the structures the convention treats in ways of their own, and what else a generated one is made of
+SPECIAL = [["REAL80"], ["REAL80"], ["REAL80"], ["INT128"], ["REAL32", "REAL32"], ["REAL32", "REAL32"], ["REAL32", "REAL32", "INT32"],
+           ["INT32", "INT32", "REAL32"], ["INT", "REAL"], ["REAL", "INT"], ["REAL", "REAL"], ["REAL", "REAL"], ["REAL", "REAL"], ["INT", "INT"],
+           ["REAL32", "INT32"], ["BITS8", "BITS8", "BITS8"], ["BOOL", "CHAR"], ["REAL80", "INT32"], ["INT128", "INT8"], ["INT", "INT", "INT"],
+           ["INT16", "INT16", "INT16"], ["REAL32"], ["REAL"], ["BOOL", "BITS8", "BOOL"], ["REAL", "REAL32"], ["REAL32", "REAL32", "REAL32"],
+           ["BITS8", "REAL"], ["REAL32", "REAL32", "REAL"], ["BITS8", "BITS8", "BITS8", "BITS8", "BITS8"],
+           ["INT", "REAL"], ["REAL", "INT"], ["REAL32", "REAL32", "INT32"], ["INT32", "INT32", "REAL32"], ["REAL", "INT32"], ["INT16", "REAL"]]
 
 def value(r, t):
-    """a value of the scalar: an integer for the integral kinds, eighths for the reals"""
+    """a value of the type: an integer for the integral kinds, eighths for the reals, the list of its fields' for a structure"""
+    if is_struct(t): return [value(r, ft) for _, ft in t.fields]
     if t.kind == "int":
         top = (1 << (t.bits - 1)) - 1
         return r.choice([0, 1, -1, top, -top, r.randint(-top, top), r.randint(-100, 100)])
@@ -48,7 +99,12 @@ def value(r, t):
     return r.randint(-8000, 8000)   # eighths
 
 def a68(t, v):
-    """the PA/68 text of the value (an operand: a negative one in parentheses)"""
+    """the PA/68 text of the value (an operand: a negative one in parentheses); a structure as a display or through the
+    routine that makes one (a structure of one field has no display), by the value"""
+    if is_struct(t):
+        parts = [a68(ft, fv) for (_, ft), fv in zip(t.fields, v)]
+        if len(parts) >= 2 and zlib.crc32(repr(v).encode()) & 1: return "(" + ", ".join(parts) + ")"
+        return f"make_{t.mode.lower()} ({', '.join(parts)})"
     p = PREFIX[t.bits]
     if t.kind == "int": return f"{p}{v}" if v >= 0 else f"(-{p}{-v})"
     if t.kind == "bits": return f"{p}16r{v:x}"
@@ -59,6 +115,7 @@ def a68(t, v):
 
 def c(t, v):
     """the C text of the value"""
+    if is_struct(t): return f"(({t.c}){{{', '.join(c(ft, fv) for (_, ft), fv in zip(t.fields, v))}}})"
     if t.kind in ("int", "bits") and t.bits == 128:
         u = v & ((1 << 128) - 1)
         return f"(({t.c})WIDE(0x{u >> 64:x}ULL, 0x{u & ((1 << 64) - 1):x}ULL))"
@@ -70,7 +127,8 @@ def c(t, v):
     return f"({v / 8!r}{suffix})"
 
 def shown(t, e):
-    """the PA/68 unit that shows the value e of the scalar as text"""
+    """the PA/68 units that show the value e as text: one for a scalar, one for every scalar of a structure with blanks between"""
+    if is_struct(t): return ', " ", '.join(shown(leaf, f"{path} OF {e}") for _, path, _, leaf in leaves(t))
     if t.kind == "int": return f"whole ({e}, 0)"
     if t.kind == "bits": return f"whole (ABS {e}, 0)"
     if t.kind == "bool": return f'({e} | "T" | "F")'
@@ -78,7 +136,8 @@ def shown(t, e):
     return f"fixed ({e}, 0, 3)"
 
 def c_shown(t, e):
-    """the C statement that prints the same text"""
+    """the C statements that print the same text"""
+    if is_struct(t): return " putchar(' '); ".join(c_shown(leaf, f"({e}).{path}") for _, _, path, leaf in leaves(t))
     if t.kind == "int" or t.kind == "bits":
         signed = {8: "int8_t", 16: "int16_t", 32: "int32_t", 64: "int64_t", 128: "__int128"}[t.bits]
         return f"show_wide((__int128)({signed})({e}));"
@@ -109,6 +168,10 @@ static void show_fixed(long double x) {   /* as fixed (x, 0, 3) writes a multipl
 
 def mix(t, e):
     """the value as a word for the checksum"""
+    if is_struct(t):
+        acc = "(uint64_t)3"
+        for _, _, path, leaf in leaves(t): acc = f"({acc} * 31 + {mix(leaf, f'({e}).{path}')})"
+        return acc
     if t.bits == 128: return f"((uint64_t)({e}) ^ (uint64_t)(({e}) >> 64) * 7u)"
     if t.kind == "real": return f"(uint64_t)(int64_t)(({e}) * 8)"
     if t.kind == "int": return f"(uint64_t)(int64_t)({e})"
@@ -116,6 +179,7 @@ def mix(t, e):
 
 def updated(t, e):
     """what the function leaves where it was lent a value: again a value the mode has"""
+    if is_struct(t): return f"(({t.c}){{{', '.join(updated(ft, f'({e}).{name}') for name, ft in t.fields)}}})"
     if t.kind == "int": return f"({t.c})(({e}) / 2 + 1)"
     if t.kind == "bits": return f"({t.c})(({e}) / 2 + 1)"
     if t.kind == "bool": return f"!({e})"
@@ -124,6 +188,7 @@ def updated(t, e):
 
 def result(t, s):
     """the function's result from the checksum s: a value of the result's type that shows its sign and its width"""
+    if is_struct(t): return f"(({t.c}){{{', '.join(result(ft, f'({s} * {2 * i + 3}ULL + {i + 1})') for i, (_, ft) in enumerate(t.fields))}}})"
     if t.kind == "int":
         if t.bits == 128: return f"(__int128)((unsigned __int128)(int64_t){s} << 40) ^ (__int128){s}"
         if t.bits == 64: return f"(int64_t)({s} >> 1) - (int64_t)({s} & 1) * 1234567"
@@ -137,13 +202,24 @@ def result(t, s):
     return f"({t.c})((int64_t)({s} % 2001) - 1000) / 8"
 
 class Param:
-    def __init__(self, how, t): self.how, self.t = how, t   # how: value, name, row (by value), rows (behind a name)
+    def __init__(self, how, t): self.how, self.t = how, t
+    # how: value; name; row (by value), rows (behind a name), both of scalars; array (a name of a structure and a number:
+    # the first of so many structures in a row)
 
-def words_on_stack(params):
+def words_on_stack(params, ret=None):
     """the stack words the platform's convention gives the arguments (the reference engine passes thirty-two)"""
     ints = reals = stack = 0
+    if ret is not None and is_struct(ret) and classes(ret) is None and not (layout(ret)[0] == 16 and [l.bits for _, _, _, l in leaves(ret)] == [80]):
+        ints = 1   # a result in memory: its place is the first integral argument
     for p in params:
-        if p.how != "value": need = [("i", 8)] * (1 if p.how == "name" else 3)
+        if p.how == "array": need = [("i", 8)] * 2
+        elif p.how != "value": need = [("i", 8)] * (1 if p.how == "name" else 3)
+        elif is_struct(p.t):
+            size, al = layout(p.t); cl = classes(p.t)
+            if cl is not None and ints + cl.count("i") <= 6 and reals + cl.count("r") <= 8:
+                ints += cl.count("i"); reals += cl.count("r")
+            else: stack = (stack + (stack & 1 if al == 16 else 0)) + (size + 7) // 8
+            continue
         elif p.t.kind == "real": need = [("x", 16)] if p.t.bits == 80 else [("r", 8)]
         elif p.t.bits == 128: need = [("w", 16)]
         else: need = [("i", 8)]
@@ -157,15 +233,33 @@ def words_on_stack(params):
 class Program:
     def __init__(self, seed):
         self.r = random.Random(seed); self.seed = seed; self.name = f"ffigen{seed}"
-        self.lib = [HEAD]; self.decl = []; self.main = []; self.drv_decl = []; self.drv = []; self.count = 0
-        self.rows = []   # (variable, scalar, lower bound, length)
+        self.types = []; self.modes = []   # the C structs (both C texts), the mode declarations and the routines that make a structure
+        self.lib = []; self.decl = []; self.main = []; self.drv_decl = []; self.drv = []; self.count = 0
+        self.rows = []   # (variable, type of the elements, lower bound, length)
+        self.structs = []
+        for k in range(self.r.randint(3, 5)): self.structure(k)
         for k in range(self.r.randint(3, 5)): self.function(k)
 
     def fresh(self, stem):
         self.count += 1; return f"{stem}{self.count}"
 
+    def structure(self, k):
+        """a structure: one the convention treats in a way of its own, or any fields; now and then with an earlier one inside"""
+        r = self.r
+        if self.structs and r.random() < 0.12: fields = [r.choice(self.structs)]   # (a structure that is another one and nothing else)
+        elif r.random() < 0.65: fields = [SCALAR[m] for m in r.choice(SPECIAL)]
+        else: fields = [r.choice(SCALARS) for _ in range(r.choice([1, 2, 2, 2, 3, 3, 4, 6]))]
+        if self.structs and len(fields) > 1 and r.random() < 0.3: fields.insert(r.randint(0, len(fields)), r.choice(self.structs))
+        t = Struct(f"Shape{'abcdefgh'[k]}", [(f"f{'abcdefgh'[i]}", ft) for i, ft in enumerate(fields)])
+        self.structs.append(t)
+        self.types.append(f"{t.c} {{ " + " ".join(f"{ft.c} {name};" for name, ft in t.fields) + " };\n")
+        self.modes.append(f"  MODE {t.mode} = STRUCT ({', '.join(f'{ft.mode} {name}' for name, ft in t.fields)});")
+        formals = ", ".join(f"{ft.mode} p{i}" for i, (_, ft) in enumerate(t.fields))
+        self.modes.append(f"  PROC make_{t.mode.lower()} = ({formals}) {t.mode}: BEGIN {t.mode} s; "
+                          + " ".join(f"{name} OF s := p{i};" for i, (name, _) in enumerate(t.fields)) + " s END;")
+
     def row(self, t):
-        """a row variable of the scalar with its elements, declared in the program and in the driver"""
+        """a row variable of the type with its elements, declared in the program and in the driver"""
         r = self.r; n = r.choice([0, 1, 2, 3, 5]); lo = r.choice([1, 1, 0, -2, 7]); v = self.fresh("r")
         self.decl.append(f"  [{lo} : {lo + n - 1}] {t.mode} {v};")
         self.drv_decl.append(f"  {t.c} {v}[{max(n, 1)}];")
@@ -176,14 +270,25 @@ class Program:
 
     def function(self, k):
         r = self.r
+        def any_type(): return r.choice(self.structs) if r.random() < 0.35 else r.choice(SCALARS)
+        def scalar_in(t):   # a scalar that the structure holds, at any depth
+            return r.choice([leaf for _, _, _, leaf in leaves(t)])
         while True:
             params = []
             for _ in range(r.choice([0, 1, 2, 3, 5, 8, 11, 14])):
-                params.append(Param(r.choice(["value"] * 7 + ["name"] * 2 + ["row", "rows"]), r.choice(SCALARS)))
-                # (a row behind a name is often followed by a name of its scalar: the call may then name an element of that row)
-                if params[-1].how == "rows" and r.random() < 0.6: params.append(Param("name", params[-1].t))
-            if words_on_stack(params) <= 30: break
-        ret = r.choice(SCALARS + [None, None])
+                how = r.choice(["value"] * 7 + ["name"] * 2 + ["row", "rows", "array"])
+                group = [Param(how, r.choice(self.structs) if how == "array" else r.choice(SCALARS) if how in ("row", "rows") else any_type())]
+                # (a row behind a name is often followed by a name of its scalar: the call may then name an element of that row;
+                #  a structure behind a name goes with a name of one of its scalars, and the first of so many structures with the
+                #  row of one field or a name of one of them, before it or behind it: one storage for both)
+                if how == "rows" and r.random() < 0.6: group.append(Param("name", group[0].t))
+                if how == "name" and is_struct(group[0].t) and r.random() < 0.5: group.insert(r.randint(0, 1), Param("name", scalar_in(group[0].t)))
+                if how == "array":
+                    if r.random() < 0.5: group.insert(r.randint(0, 1), Param("rows", scalar_in(group[0].t)))
+                    if r.random() < 0.3: group.insert(r.randint(0, len(group)), Param("name", group[0].t if r.random() < 0.5 else scalar_in(group[0].t)))
+                params += group
+            ret = r.choice(SCALARS + [None, None] + self.structs * 3)
+            if words_on_stack(params, ret) <= 30: break
         sym = f"{self.name}_f{k}"
         # the C function: a checksum over everything it is given; what it is lent to write, it writes
         cps = []; body = ["  uint64_t s = 17;"]
@@ -193,6 +298,10 @@ class Program:
             elif p.how == "name":
                 cps.append(f"{p.t.c} *a{i}")
                 body.append(f"  if (a{i}) {{ s = s * 31 + {mix(p.t, f'*a{i}')}; *a{i} = {updated(p.t, f'*a{i}')}; }} else s = s * 31 + 5;")
+            elif p.how == "array":
+                cps.append(f"{p.t.c} *a{i}, int64_t n{i}")
+                body.append(f"  for (int64_t k = 0; k < n{i}; k++) {{ s = s * 31 + {mix(p.t, f'a{i}[k]')}; a{i}[k] = {updated(p.t, f'a{i}[k]')}; }}")
+                body.append(f"  s = s * 31 + (uint64_t)n{i};")
             else:
                 cps.append(f"{'const ' if p.how == 'row' else ''}{p.t.c} *a{i}, size_t n{i}, ptrdiff_t d{i}")
                 e = f"a{i}[(ptrdiff_t)k * d{i}]"
@@ -204,23 +313,68 @@ class Program:
         self.lib.append(proto + " {\n" + "\n".join(body) + "\n}\n")
         self.drv_decl.insert(0, f"extern {proto};")
         modes = []
-        for p in params: modes.append({"value": p.t.mode, "name": f"REF {p.t.mode}", "row": f"[] {p.t.mode}", "rows": f"REF [] {p.t.mode}"}[p.how])
+        for p in params:
+            modes.append({"value": p.t.mode, "name": f"REF {p.t.mode}", "row": f"[] {p.t.mode}", "rows": f"REF [] {p.t.mode}", "array": f"REF {p.t.mode}, INT"}[p.how])
         mode = "PROC " + (f"({', '.join(modes)}) " if modes else "") + (ret.mode if ret else "VOID")
         self.decl.append(f'  {mode} {sym} = NEST C "{sym}";')
         for _ in range(r.randint(1, 2)): self.call(sym, mode, params, ret)
 
     def call(self, sym, mode, params, ret):
         r = self.r; args = []; cargs = []; after = []; cafter = []; pre = []; names = []
-        written = []   # the rows this call lends behind names: (variable, scalar, lower bound, length)
+        written = []   # the rows of scalars this call lends behind names: (variable, scalar, lower bound, length)
+        def show_row(v, t, lo, n):
+            return [shown(t, f"{v}[{lo + q}]") for q in range(n)], [c_shown(t, f"{v}[{q}]") for q in range(n)]
+        # the structures of this call that lie in storage of the program, decided before the parameters are gone through, so that a
+        # parameter before them may name a part of the same storage: the rows of structures (for the first of so many, or for one
+        # element behind a name) and the variables; for each what a name of a part is spelled like here and in C
+        plan = {}; parts = []   # parts: (structure, the PA/68 text of a name of one, the C text of its address, whether it lies in a row)
+        for i, p in enumerate(params):
+            if p.how == "array" or (p.how == "name" and is_struct(p.t)):
+                kind = "row" if p.how == "array" else r.choice(["new", "new", "element", "nil"])
+                if kind == "nil": plan[i] = ("nil",)
+                elif kind == "new":
+                    v = self.fresh("v"); x = value(r, p.t)
+                    self.decl.append(f"  {p.t.mode} {v} := {a68(p.t, x)};"); self.drv_decl.append(f"  {p.t.c} {v} = {c(p.t, x)};")
+                    plan[i] = ("new", v); parts.append((p.t, v, v, False, None))
+                else:
+                    v, _, lo, n = self.row(p.t); plan[i] = (kind, v, lo, n)
+                    for q in range(n): parts.append((p.t, f"{v}[{lo + q}]", f"{v}[{q}]", True, (v, lo, n)))
         for i, p in enumerate(params):
             t = p.t
             if p.how == "value":
                 x = value(r, t); args.append(a68(t, x)); cargs.append(c(t, x))
+            elif p.how == "array":
+                _, v, lo, n = plan[i]
+                if n == 0: args += ["NIL", "0"]; cargs += [f"({t.c} *)0", "0"]
+                else:
+                    first = r.randint(0, n - 1); count = r.choice([n - first, n - first, r.randint(0, n - first)])
+                    args += [f"{v}[{lo + first}]", str(count)]; cargs += [f"&{v}[{first}]", str(count)]
+                    shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
+            elif p.how == "name" and is_struct(t):
+                inside = [q for q in parts if q[0] is t and q[3]]
+                if plan[i][0] == "nil" and not (inside and r.random() < 0.5): args.append("NIL"); cargs.append(f"({t.c} *)0")
+                elif plan[i][0] == "new" and not (inside and r.random() < 0.3):
+                    v = plan[i][1]; args.append(v); cargs.append(f"&{v}"); after.append(shown(t, v)); cafter.append(c_shown(t, v))
+                elif plan[i][0] == "element" and plan[i][3] > 0 and not (inside and r.random() < 0.3):
+                    _, v, lo, n = plan[i]; at = r.randint(0, n - 1)
+                    args.append(f"{v}[{lo + at}]"); cargs.append(f"&{v}[{at}]")
+                    shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
+                elif inside:   # one of the structures in a row of this call: one storage for both
+                    _, name, cname, _, (v, lo, n) = r.choice(inside)
+                    args.append(name); cargs.append(f"&{cname}")
+                    shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
+                else: args.append("NIL"); cargs.append(f"({t.c} *)0")
             elif p.how == "name":
                 again = [n for n in names if n[2] is t]; inside = [w for w in written if w[1] is t and w[3] > 0]
+                fields = [(q, path, cpath) for q in parts for _, path, cpath, leaf in leaves(q[0]) if leaf is t]
                 kind = r.choice(["new", "new", "element", "nil", "again" if again else "new", "inside" if inside else "element"])
                 if inside and r.random() < 0.6: kind = "inside"   # (the shape in which the order of lending shows: often, where it can be)
+                if fields and r.random() < 0.6: kind = "field"
                 if kind == "nil": args.append("NIL"); cargs.append(f"({t.c} *)0")
+                elif kind == "field":   # a scalar of a structure that the same call lends: one storage for both
+                    q, path, cpath = r.choice(fields)
+                    args.append(f"{path} OF {q[1]}"); cargs.append(f"&{q[2]}.{cpath}"); names.append((f"{path} OF {q[1]}", f"&{q[2]}.{cpath}", t))
+                    after.append(shown(t, f"{path} OF {q[1]}")); cafter.append(c_shown(t, f"{q[2]}.{cpath}"))
                 elif kind == "inside":   # an element of a row that the same call lends behind a name: one storage for both
                     v, _, lo, n = r.choice(inside); at = r.randint(0, n - 1)
                     args.append(f"{v}[{lo + at}]"); cargs.append(f"&{v}[{at}]"); names.append((f"{v}[{lo + at}]", f"&{v}[{at}]", t))
@@ -232,13 +386,24 @@ class Program:
                     else:
                         at = r.randint(0, n - 1)
                         args.append(f"{v}[{lo + at}]"); cargs.append(f"&{v}[{at}]"); names.append((f"{v}[{lo + at}]", f"&{v}[{at}]", t))
-                        after += [shown(t, f"{v}[{lo + q}]") for q in range(n)]; cafter += [c_shown(t, f"{v}[{q}]") for q in range(n)]
+                        shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
                 else:
                     v = self.fresh("v"); x = value(r, t)
                     self.decl.append(f"  {t.mode} {v} := {a68(t, x)};"); self.drv_decl.append(f"  {t.c} {v} = {c(t, x)};")
                     args.append(v); cargs.append(f"&{v}"); names.append((v, f"&{v}", t))
                     after.append(shown(t, v)); cafter.append(c_shown(t, v))
             else:
+                # the row of one field out of a row of structures of this call, behind a name: the structure's size is its stride
+                field_rows = [(q, path, cpath) for q in parts if q[3] and q[4][2] > 0 and q[1].endswith(f"[{q[4][1]}]")
+                              for _, path, cpath, leaf in leaves(q[0]) if leaf is t] if p.how == "rows" else []
+                if field_rows and r.random() < 0.7:
+                    q, path, cpath = r.choice(field_rows); v, lo, n = q[4]
+                    first = r.randint(0, n - 1) if r.random() < 0.4 else 0
+                    count = r.randint(0, n - first) if first else n
+                    args.append(f"{path} OF {v}" if count == n else f"({path} OF {v})[{lo + first} : {lo + first + count - 1}]")
+                    cargs.append(f"&{v}[{first}].{cpath}, {count}, (ptrdiff_t)(sizeof {v}[0] / sizeof {v}[0].{cpath})")
+                    shows = show_row(v, q[0], lo, n); after += shows[0]; cafter += shows[1]
+                    continue
                 v, _, lo, n = self.row(t)
                 trimmed = r.random() < (0.6 if p.how == "rows" else 0.4)   # (a row behind a name is a strict trim more often than not)
                 first = r.randint(0, n - 1) if n >= 2 and trimmed else 0
@@ -251,8 +416,10 @@ class Program:
                     cargs.append(f"{copy}, {count}, 1")
                 else:
                     cargs.append(f"{v} + {first}, {count}, 1"); written.append((v, t, lo, n))
-                    after += [shown(t, f"{v}[{lo + q}]") for q in range(n)]; cafter += [c_shown(t, f"{v}[{q}]") for q in range(n)]
-        through = r.random() < 0.3
+                    shows = show_row(v, t, lo, n); after += shows[0]; cafter += shows[1]
+        # (the first of so many structures is the row around it only where the call names the element itself: through a routine
+        #  variable the reference engine lends the one element, as the specification says)
+        through = r.random() < 0.3 and not any(p.how == "array" for p in params)
         callee = sym
         if through:
             callee = self.fresh("g"); self.decl.append(f"  {mode} {callee} := {sym};")
@@ -278,10 +445,11 @@ class Program:
             self.main += ["  " + l for l in lines[:-1]] + ["  " + lines[-1] + ";"]
 
     def texts(self):
-        prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.decl + self.main) + "\n  SKIP\nEND\n"
-        driver = HEAD + SHOWERS + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
+        prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.modes + self.decl + self.main) + "\n  SKIP\nEND\n"
+        types = "".join(self.types)
+        driver = HEAD + types + SHOWERS + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
                  "\n".join(d for d in self.drv_decl if not d.startswith("extern")) + "\n" + "\n".join(self.drv) + "\n  return 0;\n}\n"
-        return prog, "".join(self.lib), driver
+        return prog, HEAD + types + "".join(self.lib), driver
 
 def emit(seed, d):
     p = Program(seed); prog, lib, driver = p.texts()

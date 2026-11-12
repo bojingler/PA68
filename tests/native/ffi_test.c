@@ -1,7 +1,7 @@
 /* ffi_test.c - the generic caller of C functions (rt/c/pa68ffi.c), which the reference interpreter uses, tried from C:
    arguments beyond the registers (the C library has no function with that many), every kind of result with the bits
-   beyond its type set, 128-bit integers in registers and on the stack, long double both ways it is handed over, the
-   lookup by name, the loading of libraries, and a call with more than the caller offers.  Linked with pa68ffi.o alone. */
+   beyond its type set, 128-bit integers in registers and on the stack, long double both ways it is handed over,
+   structures by value of every class as arguments and as results, the lookup by name, the loading of libraries, and a call with more than the caller offers.  Linked with pa68ffi.o alone. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <float.h>
@@ -39,6 +39,8 @@ extern int64_t pa_x_ffi_put_long_real_parts(int64_t, int64_t, int64_t, int64_t, 
 extern int64_t pa_x_ffi_get_int(int64_t, int64_t);
 extern double pa_x_ffi_get_real(int64_t, int64_t);
 extern int64_t pa_x_ffi_get_long_real(int64_t);
+extern int64_t pa_x_ffi_aggregate(int64_t, int64_t, int64_t, int64_t, int64_t);
+extern int64_t pa_x_ffi_call_aggregate(int64_t, int64_t, int64_t, int64_t);
 extern int64_t pa_x_ffi_path(int64_t);
 extern int64_t pa_x_ffi_open(int64_t);
 extern int64_t pa_x_ffi_loaded(int64_t);
@@ -115,7 +117,226 @@ static int64_t address(const char *name) {
   return pa_x_ffi_lookup(0);
 }
 
+/* structures by value: one for every way the convention has (rt/c/pa68ffi.c, pa_x_ffi_aggregate) */
+struct t_ints { int64_t a, b; };
+struct t_reals { double x, y; };
+struct t_int_real { int64_t n; double x; };
+struct t_real_int { double x; int64_t n; };
+struct t_floats { float a, b; };
+struct t_floats_int { float a, b; int32_t n; };
+struct t_three { uint8_t a, b, c; };
+struct t_big { int64_t a, b, c; };
+struct t_long { long double x; };
+struct t_long_and { long double x; int32_t n; };
+int64_t ffi_test_s_ints(struct t_ints p, int64_t tail) { return p.a + 1000 * p.b + 1000000 * tail; }
+int64_t ffi_test_s_split_ints(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, struct t_ints p, int64_t f) {
+  return a + 2 * b + 3 * c + 4 * d + 5 * e + 100 * p.a + 10000 * p.b + 1000000 * f;
+}
+double ffi_test_s_split_reals(double a, double b, double c, double d, double e, double f, double g, struct t_reals p, double h) {
+  return a + b + c + d + e + f + g + 100 * p.x + 10000 * p.y + 1000000 * h;
+}
+double ffi_test_s_split_mixed(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, struct t_int_real p, double x,
+                              struct t_real_int q) {
+  return (double)(a + b + c + d + e + f) + 100 * (double)p.n + 10000 * p.x + 1000000 * x + 10000000 * q.x + 100000000 * (double)q.n;
+}
+double ffi_test_s_small(struct t_floats f, struct t_floats_int g, struct t_three t) {
+  return (double)f.a + 10 * (double)f.b + 100 * (double)g.a + 1000 * (double)g.b + 10000 * g.n + 100000 * (t.a + 2 * t.b + 4 * t.c);
+}
+long double ffi_test_s_memory(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, struct t_long_and p,
+                              struct t_big q, int64_t h, struct t_long r) {
+  return (long double)(a + b + c + d + e + f - 21) + g + 10 * p.x + 100 * p.n + 1000 * (long double)(q.a + 2 * q.b + 3 * q.c) + 100000 * (long double)h +
+         1000000 * r.x;
+}
+int64_t ffi_test_s_register(int64_t r) { return r; }   /* (the whole register a small structure came in) */
+struct t_ints ffi_test_s_make_ints(int64_t a) { return (struct t_ints){a, -a}; }
+struct t_reals ffi_test_s_make_reals(double x) { return (struct t_reals){x, x / 2}; }
+struct t_int_real ffi_test_s_make_int_real(int64_t n) { return (struct t_int_real){n, (double)n / 4}; }
+struct t_real_int ffi_test_s_make_real_int(int64_t n) { return (struct t_real_int){(double)n / 8, n}; }
+struct t_floats ffi_test_s_make_floats(float a) { return (struct t_floats){a, a * 2}; }
+struct t_floats_int ffi_test_s_make_floats_int(float a) { return (struct t_floats_int){a, a * 4, 77}; }
+struct t_three ffi_test_s_make_three(uint8_t a) { return (struct t_three){a, (uint8_t)(a + 1), (uint8_t)(a + 2)}; }
+struct t_big ffi_test_s_make_big(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f) { return (struct t_big){a + b, c + d, e + 100 * f}; }
+struct t_long ffi_test_s_make_long(long double x) { return (struct t_long){x / 4}; }
+
+static int64_t address_of(const char *name) {
+  pa_x_ffi_begin(0);
+  for (const char *q = name; *q; q++) pa_x_ffi_name((unsigned char)*q);
+  return pa_x_ffi_lookup(0);
+}
+/* the address of a function by dlsym itself: the lookup of the caller begins a new call, this one keeps the call in the making */
+static int64_t address_of_kept(const char *name) { return (int64_t)(intptr_t)dlsym(RTLD_DEFAULT, name); }
+/* six integers in registers, then three words of the stack: the third of them */
+int64_t ffi_test_s_third_word(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t w1, int64_t w2, int64_t w3) {
+  (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)w1; (void)w2;
+  return w3;
+}
+
+/* a structure laid out in lent storage and handed over by its classes: in registers, with the registers running out,
+   in memory at both alignments; and as a result out of every pair of registers */
+static void structures(void) {
+  int64_t f, at, more, third;
+  struct t_ints ints = {3, 4};
+  struct t_reals reals = {2.0, 3.0};
+  struct t_int_real int_real = {7, 0.5};
+  struct t_real_int real_int = {0.25, 3};
+  struct t_floats floats = {1.5f, 2.5f};
+  struct t_floats_int floats_int = {0.5f, 0.25f, 3};
+  struct t_three three = {1, 2, 3};
+  struct t_big big = {1, 2, 3};
+  struct t_long_and long_and = {1.5L, 2};
+  struct t_long lone = {4.0L};
+
+  f = address_of("ffi_test_s_ints");
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(16);
+  memcpy((void *)(intptr_t)at, &ints, sizeof ints);
+  pa_x_ffi_aggregate(at, 16, 8, 1, 1);
+  pa_x_ffi_int(5);
+  expect(pa_x_ffi_fits(0) == 1 && pa_x_ffi_call_int(f, 4) == 5004003, "two integral eightbytes travel in two integer registers");
+
+  f = address_of("ffi_test_s_split_ints");
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(16);
+  memcpy((void *)(intptr_t)at, &(struct t_ints){6, 7}, 16);
+  for (int k = 1; k <= 5; k++) pa_x_ffi_int(k);
+  pa_x_ffi_aggregate(at, 16, 8, 1, 1);
+  pa_x_ffi_int(8);
+  expect(pa_x_ffi_call_int(f, 4) == 8070655, "a structure of two integers goes to the stack whole when one register is left, which the next integer takes");
+
+  f = address_of("ffi_test_s_split_reals");
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(16);
+  memcpy((void *)(intptr_t)at, &reals, 16);
+  for (int k = 1; k <= 7; k++) pa_x_ffi_real(1.0);
+  pa_x_ffi_aggregate(at, 16, 8, 2, 2);
+  pa_x_ffi_real(4.0);
+  expect(pa_x_ffi_call_real(f, 0) == 4030207.0, "a structure of two reals goes to the stack whole when one register is left, which the next real takes");
+
+  f = address_of("ffi_test_s_split_mixed");
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(16);
+  more = pa_x_ffi_storage(16);
+  memcpy((void *)(intptr_t)at, &int_real, 16);
+  memcpy((void *)(intptr_t)more, &real_int, 16);
+  for (int k = 1; k <= 6; k++) pa_x_ffi_int(k);
+  pa_x_ffi_aggregate(at, 16, 8, 1, 2);
+  pa_x_ffi_real(2.0);
+  pa_x_ffi_aggregate(more, 16, 8, 2, 1);
+  expect(pa_x_ffi_call_real(f, 0) == 304505721.0, "a structure of both kinds goes to the stack whole when its integer register is lacking, and takes no real one");
+
+  f = address_of("ffi_test_s_small");
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(16);
+  more = pa_x_ffi_storage(16);
+  third = pa_x_ffi_storage(16);
+  memcpy((void *)(intptr_t)at, &floats, sizeof floats);
+  memcpy((void *)(intptr_t)more, &floats_int, sizeof floats_int);
+  memset((void *)(intptr_t)third, 0xEE, 16);   /* what lies behind a structure in its storage is not handed over */
+  memcpy((void *)(intptr_t)third, &three, sizeof three);
+  pa_x_ffi_aggregate(at, 8, 4, 2, 0);
+  pa_x_ffi_aggregate(more, 12, 4, 2, 1);
+  pa_x_ffi_aggregate(third, 3, 1, 1, 0);
+  expect(pa_x_ffi_call_real(f, 0) == 1.5 + 25 + 50 + 250 + 30000 + 100000 * 17, "two floats in one register, floats and an integer in two, three bytes in one");
+
+  /* a structure smaller than its register: the bytes behind it in its storage stay where they are */
+  f = address_of("ffi_test_s_register");
+  pa_x_ffi_begin(0);
+  third = pa_x_ffi_storage(16);
+  memset((void *)(intptr_t)third, 0xEE, 16);
+  memcpy((void *)(intptr_t)third, &three, sizeof three);
+  pa_x_ffi_aggregate(third, 3, 1, 1, 0);
+  expect(pa_x_ffi_call_int(f, 4) == 0x030201, "the register of a structure of three bytes holds those three and nothing from behind them");
+  /* and a structure in memory ends where it ends: the words of the stack hold its bytes and zeros */
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(32);
+  memset((void *)(intptr_t)at, 0xEE, 32);
+  memcpy((void *)(intptr_t)at, &big, 20);
+  for (int k = 1; k <= 6; k++) pa_x_ffi_int(k);
+  pa_x_ffi_aggregate(at, 20, 8, 4, 0);   /* twenty bytes: three words, the last of them half */
+  {
+    extern int64_t ffi_test_s_third_word(int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t);
+    expect(pa_x_ffi_call_int(address_of_kept("ffi_test_s_third_word"), 4) == 3, "the last word of a structure in memory is filled with zeros, not with what lies behind it");
+  }
+
+  f = address_of("ffi_test_s_memory");
+  pa_x_ffi_begin(0);
+  at = pa_x_ffi_storage(32);
+  more = pa_x_ffi_storage(24);
+  third = pa_x_ffi_storage(16);
+  memcpy((void *)(intptr_t)at, &long_and, sizeof long_and);
+  memcpy((void *)(intptr_t)more, &big, sizeof big);
+  memcpy((void *)(intptr_t)third, &lone, sizeof lone);
+  for (int k = 1; k <= 7; k++) pa_x_ffi_int(k);     /* the seventh is one word of the stack */
+  pa_x_ffi_aggregate(at, 32, 16, 4, 0);            /* at a multiple of sixteen: a word is left out before it */
+  pa_x_ffi_aggregate(more, 24, 8, 4, 0);           /* three words, no gap */
+  pa_x_ffi_int(9);                                 /* one word */
+  pa_x_ffi_aggregate(third, 16, 16, 3, 0);         /* a lone long double: in memory as an argument, no gap needed here */
+  expect(pa_x_ffi_fits(0) == 1, "structures in memory fit");
+  pa_x_ffi_call_long_real(f);
+  expect(pa_x_ffi_long_double(0) == 0 + 7 + 15 + 200 + 1000 * 14 + 900000 + 4000000, "structures in memory lie on the stack at their alignment");
+
+  /* results */
+  int64_t out;
+  f = address_of("ffi_test_s_make_ints");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_int(41);
+  pa_x_ffi_call_aggregate(f, out, 1, 1);
+  expect(pa_x_ffi_get_int(out, 4) == 41 && pa_x_ffi_get_int(out + 8, 4) == -41, "a result of two integers comes in rax and rdx");
+  f = address_of("ffi_test_s_make_reals");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_real(5.0);
+  pa_x_ffi_call_aggregate(f, out, 2, 2);
+  expect(pa_x_ffi_get_real(out, 0) == 5.0 && pa_x_ffi_get_real(out + 8, 0) == 2.5, "a result of two reals comes in xmm0 and xmm1");
+  f = address_of("ffi_test_s_make_int_real");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_int(6);
+  pa_x_ffi_call_aggregate(f, out, 1, 2);
+  expect(pa_x_ffi_get_int(out, 4) == 6 && pa_x_ffi_get_real(out + 8, 0) == 1.5, "an integer and a real come in rax and xmm0");
+  f = address_of("ffi_test_s_make_real_int");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_int(12);
+  pa_x_ffi_call_aggregate(f, out, 2, 1);
+  expect(pa_x_ffi_get_real(out, 0) == 1.5 && pa_x_ffi_get_int(out + 8, 4) == 12, "a real and an integer come in xmm0 and rax");
+  f = address_of("ffi_test_s_make_floats");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_short_real(1.25);
+  pa_x_ffi_call_aggregate(f, out, 2, 0);
+  expect(pa_x_ffi_get_real(out, 1) == 1.25 && pa_x_ffi_get_real(out + 4, 1) == 2.5, "two floats come in xmm0");
+  f = address_of("ffi_test_s_make_floats_int");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_short_real(0.5);
+  pa_x_ffi_call_aggregate(f, out, 2, 1);
+  expect(pa_x_ffi_get_real(out, 1) == 0.5 && pa_x_ffi_get_real(out + 4, 1) == 2.0 && pa_x_ffi_get_int(out + 8, 3) == 77, "two floats and an integer come in xmm0 and rax");
+  f = address_of("ffi_test_s_make_three");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(16);
+  pa_x_ffi_int(250);
+  pa_x_ffi_call_aggregate(f, out, 1, 0);
+  expect(pa_x_ffi_get_int(out, 5) == 250 && pa_x_ffi_get_int(out + 1, 5) == 251 && pa_x_ffi_get_int(out + 2, 5) == 252, "three bytes come in rax");
+  /* in memory: the place is the first integral argument, which the function's own arguments follow */
+  f = address_of("ffi_test_s_make_big");
+  pa_x_ffi_begin(0);
+  out = pa_x_ffi_storage(24);
+  pa_x_ffi_int(out);
+  for (int k = 1; k <= 6; k++) pa_x_ffi_int(10 * k);   /* the sixth goes to the stack: the place has taken a register */
+  pa_x_ffi_call_int(f, 0);
+  expect(pa_x_ffi_get_int(out, 4) == 30 && pa_x_ffi_get_int(out + 8, 4) == 70 && pa_x_ffi_get_int(out + 16, 4) == 6050, "a result in memory is written where the first argument points");
+  /* a lone long double comes on the x87 stack */
+  f = address_of("ffi_test_s_make_long");
+  pa_x_ffi_begin(0);
+  pa_x_ffi_long_real_double(3.0);
+  pa_x_ffi_call_long_real(f);
+  expect(pa_x_ffi_long_double(0) == 0.75, "a structure that is one long double comes on the x87 stack");
+}
+
 int main(void) {
+  structures();
   /* the lookup: the C library's, this program's own (linked with -rdynamic), none, and names that are refused */
   int64_t labs_at = address("labs");
   expect(labs_at != 0, "labs is found");

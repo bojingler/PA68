@@ -132,8 +132,13 @@ interactive engine, the first three with the optimiser too, the native backend a
 mode). Generated: every scalar mode as a parameter and as the result, up to fourteen parameters, so that every class
 runs out of registers in every order; names of scalars (variables, elements of rows, the nil name, one name twice, an
 element of a row that the same call lends), which the function reads and writes; rows by value and behind names,
-whole and trimmed, of every length from none; calls of the hole's identifier and through a routine variable, at
-the outer level and inside a routine some levels down a recursion. Each function folds everything it is given
+whole and trimmed, of every length from none; structures of one to six fields, one inside another, weighted so
+that every way the convention has occurs in several of sixty programs (one and two integer registers, one and two
+real ones, one of each in either order, a lone long double, memory at an alignment of eight and of sixteen, the
+registers running out at a structure), by value as parameters and as results, behind names, as the structures of
+a row through a name of the first with their number, and with them a name of one field or the row of one field
+out of the same storage; calls of the hole's identifier and through a routine variable, at the outer level and
+inside a routine some levels down a recursion. Each function folds everything it is given
 into a checksum, writes what it may write, and yields a value of its result's type that shows the type's sign and
 width.
 
@@ -148,6 +153,15 @@ on the machine stack read at the wrong place (53), the reference interpreter's n
 trim behind a name with a name of one of its row's elements a frequent shape: it had occurred once in sixty
 programs). With nothing put back it finds nothing. An engine gets 120 seconds for a program: a defect can make a
 C function loop over what is no count.
+
+With structures (F4) it was proven again, ten defects put one at a time into copies of the tree and the generator
+alone as the check: the native backend's old pair of result registers (found in 15 of 60 programs), a structure
+that is one long double returned in memory (8), the reference interpreter lending a field before the structure
+of that one field (3), giving a field row the stride one (21), not finding a field in a lent structure (33),
+handing a structure over as aligned at eight (12), not lending the row around a name of a structure (33), and the
+generic caller laying a structure aligned at sixteen word by word (12) and reading mixed results out of the wrong
+pair of registers (11 and 5). Before that the shapes were counted: the first weights had not made a structure of
+one long double a result once in sixty programs.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)
 

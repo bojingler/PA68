@@ -27,6 +27,8 @@ DEF
   PROC (TINT, TREAL) TINT c_put_long_real_double = NEST C "pa_x_ffi_put_long_real_double";
   PROC (TINT, TINT, TINT, TINT, TINT) TINT c_put_long_real_parts = NEST C "pa_x_ffi_put_long_real_parts";
   PROC (TINT, TINT) TINT c_get_int = NEST C "pa_x_ffi_get_int";
+  PROC (TINT, TINT, TINT, TINT, TINT) TINT c_aggregate = NEST C "pa_x_ffi_aggregate";
+  PROC (TINT, TINT, TINT, TINT) TINT c_call_aggregate = NEST C "pa_x_ffi_call_aggregate";
   PROC (TINT, TINT) TREAL c_get_real = NEST C "pa_x_ffi_get_real";
 
   { the kinds of an integral result, by the C type the register is read as (pa_x_ffi_call_int) }
@@ -100,6 +102,16 @@ DEF
   PUB PROC foreign_get_int = (TINT address, INT kind) TINT: c_get_int (address, tint_of (LENG kind));
   PUB PROC foreign_get_real = (TINT address, BOOL short) TREAL: c_get_real (address, (short | tint_of (LENG 1) | tint_zero));
   PUB PROC foreign_get_long_real = (TINT address) LONG REAL: long_real_taken (c_get_long_real (address));
+
+  { a structure by value (spec/foreign_interface.md 3.1): the caller of this module lays it out in lent storage as C has it
+    and says how the platform's convention classifies its eightbytes (the codes of CABI: 0 none, 1 an integer register,
+    2 a real register, 3 the x87 stack, 4 memory).  As an argument it goes into the registers of its classes when each
+    eightbyte finds one, else whole onto the stack; as a result out of registers its eightbytes come into sixteen bytes
+    of lent storage (a result in memory and one on the x87 stack are calls the caller makes with what is above) }
+  PUB PROC foreign_aggregate = (TINT address, INT bytes, INT align, INT class_one, INT class_two) VOID:
+    VOID (c_aggregate (address, tint_of (LENG bytes), tint_of (LENG align), tint_of (LENG class_one), tint_of (LENG class_two)));
+  PUB PROC foreign_call_aggregate = (TINT function, TINT address, INT class_one, INT class_two) VOID:
+    VOID (c_call_aggregate (function, address, tint_of (LENG class_one), tint_of (LENG class_two)));
 
   { the libraries of link pragmats (spec/foreign_interface.md 7): the file loaded into the process, by its path or, for a
     bare file name, by the system's search; whether a library of that name is part of the process already }

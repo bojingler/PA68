@@ -7,8 +7,10 @@
 
    The call goes through one function type that takes every register and a fixed number of stack words: an argument
    register the C function does not read costs nothing, and the caller removes the stack words.  So no code is made at
-   run time and no library is needed.  What this cannot express (structures, variadic functions) is not offered by the
-   interpreter either.
+   run time and no library is needed.  A structure by value goes the same way: the interpreter lays it out as C has it
+   and says how the convention classifies it, and the result of a function comes back through one of a few function
+   types, by the registers a structure's eightbytes are in.  What this cannot express (variadic functions) is not
+   offered by the interpreter either.
 
    The libraries a program names in link pragmats are loaded here too (spec 7): a compiled program is linked with
    them, the interpreter makes their symbols part of its process before the program runs.
@@ -241,6 +243,33 @@ int64_t pa_x_ffi_long_real_parts(int64_t high, int64_t low, int64_t exponent, in
   return 0;
 }
 
+/* a structure by value (spec 3.1), laid out by the interpreter as C has it: so many bytes at the address, aligned at so
+   many, and the classes of its two eightbytes by the convention (1 an integer register, 2 a real register, 0 no second
+   eightbyte; 3 the x87 stack and 4 memory for the whole). In registers when each eightbyte finds one of its class;
+   else whole on the stack, at an alignment of sixteen when its own is that, and a register that was free stays free */
+int64_t pa_x_ffi_aggregate(int64_t address, int64_t bytes, int64_t align, int64_t class1, int64_t class2) {
+  const char *p = (const char *)(intptr_t)address;
+  int need_ints = (class1 == 1) + (class2 == 1), need_reals = (class1 == 2) + (class2 == 2);
+  if (bytes < 0) bytes = 0;
+  if ((class1 == 1 || class1 == 2) && bytes <= 16 && call.n_ints + need_ints <= INT_REGS && call.n_reals + need_reals <= REAL_REGS) {
+    int64_t w[2] = {0, 0};
+    int64_t classes[2] = {class1, class2};
+    memcpy(w, p, (size_t)bytes);
+    for (int k = 0; k < 2; k++) {
+      if (classes[k] == 1) call.ints[call.n_ints++] = w[k];
+      else if (classes[k] == 2) memcpy(&call.reals[call.n_reals++], &w[k], sizeof w[k]);   /* (the pattern, as the register carries it) */
+    }
+  } else {
+    if (align > 8 && (call.n_stack & 1)) stack_word(0);
+    for (int64_t off = 0; off < bytes; off += 8) {
+      int64_t w = 0;
+      memcpy(&w, p + off, (size_t)(bytes - off < 8 ? bytes - off : 8));
+      stack_word(w);
+    }
+  }
+  return 0;
+}
+
 /* 1 when the call handed over fits what this file offers */
 int64_t pa_x_ffi_fits(int64_t unused) {
   (void)unused;
@@ -295,6 +324,36 @@ int64_t pa_x_ffi_call_wide(int64_t function) {
 int64_t pa_x_ffi_high(int64_t unused) {
   (void)unused;
   return call.high;
+}
+
+/* the call of a function whose result is a structure in registers: the classes of its eightbytes as above. The first
+   integral eightbyte comes in rax and the second in rdx, the first real one in xmm0 and the second in xmm1, each class
+   counting for itself; they go to the sixteen bytes at the address in the order of the structure */
+int64_t pa_x_ffi_call_aggregate(int64_t function, int64_t address, int64_t class1, int64_t class2) {
+  struct two_ints { int64_t a, b; };
+  struct two_reals { double a, b; };
+  struct int_real { int64_t a; double b; };
+  struct real_int { double a; int64_t b; };
+  int64_t w[2] = {0, 0};
+  if (class1 == 1 && class2 != 2) {
+    struct two_ints r = ((struct two_ints (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+    w[0] = r.a;
+    w[1] = r.b;
+  } else if (class1 == 2 && class2 != 1) {
+    struct two_reals r = ((struct two_reals (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+    memcpy(&w[0], &r.a, sizeof w[0]);
+    memcpy(&w[1], &r.b, sizeof w[1]);
+  } else if (class1 == 1) {
+    struct int_real r = ((struct int_real (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+    w[0] = r.a;
+    memcpy(&w[1], &r.b, sizeof w[1]);
+  } else {
+    struct real_int r = ((struct real_int (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+    memcpy(&w[0], &r.a, sizeof w[0]);
+    w[1] = r.b;
+  }
+  memcpy((void *)(intptr_t)address, w, sizeof w);
+  return 0;
 }
 
 /* the call of a function with a long double result, which comes back the way an argument goes: 0 when a double holds

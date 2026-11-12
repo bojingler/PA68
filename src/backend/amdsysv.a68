@@ -8,93 +8,8 @@ COMMENT AMDSYSV - the emitter of the native backend (engine E3, plan/e3_design.m
   that E2 and E3 frames and values agree; mode descriptors (pa68desc.h) go to .rodata. COMMENT
 
 MODULE AMDSYSV =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS, CABI
 DEF
-
-  { ---- the layout of the C representation (doc/cabi.md): size and alignment of every mode ---- }
-  PUB PROC c_size_of = (ModeTable t, INT m) INT:   { bytes of a value, by the kind of the mode (the codes of modes.a68 in order) }
-    BEGIN INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = size OF (modes OF t)[cm];
-          INT eff = (size = 100 | 0 | size);
-          INT word = (eff = -1 | 4 |: eff = -2 | 2 |: eff = -3 | 1 |: eff > 0 | 16 | 8);   { an integral or word value of the size }
-          CASE k IN
-            word, (eff = -1 | 4 |: eff > 0 | 16 | 8), 1, 4, word, 8, 0,   { INT, REAL (float, long double, double), BOOL, CHAR, BITS, BYTES, VOID }
-            8, 8, 8,                                                      { FORMAT, FILE, CHANNEL: a word }
-            16, 16 + 24 * count OF (modes OF t)[cm],                      { REF, a row: descriptor and triples }
-            struct_size (t, cm), union_size (t, cm), 24, 8                { STRUCT, UNION, PROC, FUT }
-          OUT 8
-          ESAC
-    END;
-  PUB PROC c_align_of = (ModeTable t, INT m) INT:
-    BEGIN INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = size OF (modes OF t)[cm];
-          INT eff = (size = 100 | 0 | size);
-          PROC widest_field = (INT least) INT: BEGIN INT a := least; FOR i TO arity (t, cm) DO INT fa = c_align_of (t, child (t, cm, i)); IF fa > a THEN a := fa FI OD; a END;
-          CASE k IN
-            (eff > 0 | 16 | c_size_of (t, m)), (eff > 0 | 16 |: eff = -1 | 4 | 8), 1, 4, (eff > 0 | 16 | c_size_of (t, m)), 8, 1,   { INT REAL BOOL CHAR BITS BYTES VOID }
-            8, 8, 8, 8, 8,                                                                                                  { FORMAT FILE CHANNEL REF row }
-            widest_field (1), widest_field (4), 8, 8                                                                        { STRUCT UNION PROC FUT }
-          OUT 8
-          ESAC
-    END;
-  PURE PROC round_up = (INT n, INT a) INT: (n + a - 1) OVER a * a;
-  PUB PROC field_offset = (ModeTable t, INT m, INT f) INT:   { the byte offset of field f of a structure }
-    BEGIN INT cm = canonical (t, m); INT off := 0;
-          FOR i TO f DO
-            INT fm = child (t, cm, i); off := round_up (off, c_align_of (t, fm));
-            IF i < f THEN off +:= c_size_of (t, fm) FI
-          OD;
-          off
-    END;
-  PROC struct_size = (ModeTable t, INT cm) INT:
-    BEGIN INT n = arity (t, cm); INT off := 0;
-          FOR i TO n DO INT fm = child (t, cm, i); off := round_up (off, c_align_of (t, fm)) + c_size_of (t, fm) OD;
-          round_up (off, c_align_of (t, cm))
-    END;
-  PUB PROC union_payload = (ModeTable t, INT m) INT:   { the tag is an int32 at 0; the payload follows at its alignment }
-    BEGIN INT cm = canonical (t, m); INT a := 4; FOR i TO arity (t, cm) DO INT fa = c_align_of (t, child (t, cm, i)); IF fa > a THEN a := fa FI OD; round_up (4, a) END;
-  PROC union_size = (ModeTable t, INT cm) INT:
-    BEGIN INT biggest := 0; FOR i TO arity (t, cm) DO INT s = c_size_of (t, child (t, cm, i)); IF s > biggest THEN biggest := s FI OD;
-          round_up (union_payload (t, cm) + biggest, c_align_of (t, cm))
-    END;
-
-  { ---- the System V classification of a value (doc/native.md): how it travels through a call ---- }
-  PUB INT class_none = 0, class_integer = 1, class_sse = 2, class_x87 = 3, class_memory = 4;
-  PUB MODE ArgClass = STRUCT (INT c1, c2);   { the classes of the first and second eightbyte; c2 = none when one suffices }
-  PUB PROC classify = (ModeTable t, INT m) ArgClass:
-    IF m < 1 THEN (class_none, class_none)   { no mode: VOID }
-    ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = c_size_of (t, m);
-          INT eff = BEGIN INT s = size OF (modes OF t)[cm]; (s = 100 | 0 | s) END;
-          ArgClass one_integer = (class_integer, class_none), two_integers = (class_integer, class_integer), memory = (class_memory, class_none);
-          PROC aggregate = ArgClass:   { a structure or union: over 16 bytes in memory, else the classes of the fields merged per eightbyte }
-            IF size > 16 THEN memory
-            ELSE INT c1 := class_none, c2 := class_none; BOOL in_memory := FALSE;
-                 PROC merge = (REF INT c, INT f) VOID:
-                   IF f = class_memory OR f = class_x87 THEN in_memory := TRUE
-                   ELIF c = class_none THEN c := f
-                   ELIF c = class_integer OR f = class_integer THEN c := class_integer
-                   ELSE c := class_sse
-                   FI;
-                 PROC place = (INT fm, INT off) VOID:
-                   BEGIN INT fk = kind_of_mode (t, canonical (t, fm)); ArgClass fc = classify (t, fm); INT fs = c_size_of (t, fm);
-                         IF fk = mk_struct THEN FOR i TO arity (t, canonical (t, fm)) DO place (child (t, canonical (t, fm), i), off + field_offset (t, fm, i)) OD
-                         ELIF fk = mk_union THEN FOR i TO arity (t, canonical (t, fm)) DO place (child (t, canonical (t, fm), i), off + union_payload (t, fm)) OD; merge ((off < 8 | c1 | c2), class_integer)
-                         ELSE IF off < 8 THEN merge (c1, c1 OF fc) ELSE merge (c2, c1 OF fc) FI;
-                              IF off + fs > 8 AND off < 8 THEN merge (c2, (c2 OF fc = class_none | c1 OF fc | c2 OF fc)) FI
-                         FI
-                   END;
-                 IF k = mk_struct THEN FOR i TO arity (t, cm) DO place (child (t, cm, i), field_offset (t, m, i)) OD
-                 ELSE merge (c1, class_integer); FOR i TO arity (t, cm) DO place (child (t, cm, i), union_payload (t, m)) OD
-                 FI;
-                 (in_memory | memory | ArgClass (c1, (size > 8 | c2 | class_none)))
-            FI;
-          CASE k IN
-            (eff > 0 | two_integers | one_integer),                                      { INT: 128 bits in two registers }
-            (eff > 0 | ArgClass (class_x87, class_none) | ArgClass (class_sse, class_none)),   { REAL }
-            one_integer, one_integer, (eff > 0 | two_integers | one_integer),             { BOOL CHAR BITS }
-            aggregate, (class_none, class_none), aggregate, aggregate, aggregate,          { BYTES VOID FORMAT FILE CHANNEL: a word each }
-            two_integers, memory, aggregate, aggregate, memory, one_integer               { REF row STRUCT UNION PROC FUT }
-          OUT aggregate
-          ESAC
-    FI;
 
   { ---- the text ---- }
   MODE Text = STRUCT (REF [] CHAR buf, INT cap, INT n);   { the capacity is kept apart: UPB of the buffer through the name would copy it at every call }
@@ -1597,8 +1512,23 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             call_routine_value (a, args_of (in), m, i)
       END;
+    { where the truth values lie in a value of mode sm, a scalar or a structure: their byte offsets }
+    PROC truths_in = (INT sm) INT:
+      IF kd (sm) = mk_bool THEN 1
+      ELIF kd (sm) = mk_struct THEN INT n := 0; FOR f TO arity_of (cm (sm)) DO n +:= truths_in (kid_of (cm (sm), f)) OD; n
+      ELSE 0
+      FI;
+    PROC truth_offsets = (INT sm) REF [] INT:
+      BEGIN REF [] INT offs = HEAP [1 : truths_in (sm)] INT; INT n := 0;
+            PROC walk = (INT fm, INT base) VOID:
+              IF kd (fm) = mk_bool THEN offs[n +:= 1] := base
+              ELIF kd (fm) = mk_struct THEN FOR f TO arity_of (cm (fm)) DO walk (kid_of (cm (fm), f), base + offset_of_field (fm, f)) OD
+              FI;
+            walk (sm, 0); offs
+      END;
     { a call of a C function (spec/foreign_interface.md 2.2): the platform's convention is the one compiled routines use among
-      themselves, without the link.  The values have their C layout already; a result narrower than a word is stored by its size }
+      themselves, without the link.  The values have their C layout already, a structure included (by value: in registers by
+      the classes of its eightbytes, or in memory); a result narrower than a word is stored by its size }
     PROC op_foreign = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             REF [] INT args = args_of (in); STRING dst = (value_off[i] > 0 | at_val (i) | "");
@@ -1640,7 +1570,11 @@ DEF
               emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, "");
               line ("        testb %al, %al"); line ("        setne %al");
               IF dst /= "" THEN line (("        movb %al, ", mem ("0", dst))) FI
-            ELSE emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, dst)
+            ELSE emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, dst);
+                 IF dst /= "" THEN   { (a structure: its truth values likewise) }
+                   REF [] INT offs = truth_offsets (m);
+                   FOR q TO UPB offs DO line (("        cmpb $0, ", mem (w (offs[q]), dst))); line (("        setne ", mem (w (offs[q]), dst))) OD
+                 FI
             FI;
             { the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1
               (the result is stored by now; the row's words still lie on the stack) }
@@ -1648,9 +1582,11 @@ DEF
               INT am = mode OF instrs[args[j]];
               IF kd (am) = mk_ref THEN
                 INT rm = kid_of (cm (am), 1); STRING done = const_label;
-                IF kd (rm) = mk_bool THEN
+                IF truths_in (rm) > 0 THEN   { a truth value, or a structure that holds some }
+                  REF [] INT offs = truth_offsets (rm);
                   line (("        movq ", val (args[j]), ", %rax")); line ("        testq %rax, %rax"); line (("        je ", done));
-                  line ("        cmpb $0, (%rax)"); line ("        setne (%rax)"); line ((done, ":"))
+                  FOR q TO UPB offs DO line (("        cmpb $0, ", w (offs[q]), "(%rax)")); line (("        setne ", w (offs[q]), "(%rax)")) OD;
+                  line ((done, ":"))
                 ELIF (kd (rm) = mk_row | kd (kid_of (cm (rm), 1)) = mk_bool | FALSE) THEN
                   STRING again = const_label;
                   line (("        movq ", w (words_at[j]), "(%rsp), %rax")); line (("        movq ", w (words_at[j] + 8), "(%rsp), %rcx")); line (("        movq ", w (words_at[j] + 16), "(%rsp), %rdx"));

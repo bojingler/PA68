@@ -10,6 +10,9 @@ DEF
   PUB MODE INT8 = SHORT SHORT SHORT INT, INT16 = SHORT SHORT INT, INT32 = SHORT INT, INT64 = INT, INT128 = LONG INT,
            BITS8 = SHORT SHORT SHORT BITS, BITS16 = SHORT SHORT BITS, BITS32 = SHORT BITS, BITS64 = BITS, BITS128 = LONG BITS,
            REAL4 = SHORT SHORT SHORT REAL, REAL8 = SHORT SHORT REAL, REAL32 = SHORT REAL, REAL64 = REAL, REAL80 = LONG REAL;
+  # ---- a handle onto what foreign code owns (foreign interface 4.3): a C pointer or token as a bit pattern, in a structure so that it
+    is a mode of its own, not a word to add to or to shift ---- #
+  PUB MODE FOREIGN = STRUCT (BITS address);
 
   # ---- priorities (RR 10.2.3.0 and following) ---- #
   PUB PRIO +:= = 1, -:= = 1, *:= = 1, /:= = 1, %:= = 1, %*:= = 1, +=: = 1,
@@ -41,6 +44,7 @@ DEF
           bits_lengths = NEST PA68 "bits lengths", bits_shorths = NEST PA68 "bits shorths", bytes_lengths = NEST PA68 "bytes lengths", bytes_shorths = NEST PA68 "bytes shorths",
           max_abs_char = NEST PA68 "max abs char";
   PUB CHAR null_character = NEST PA68 "null character", blank = NEST PA68 "blank", flip = NEST PA68 "flip", flop = NEST PA68 "flop", errorchar = NEST PA68 "errorchar";
+  PUB FOREIGN null_foreign = BEGIN FOREIGN nothing; address OF nothing := 16r0; nothing END;   # (a structure of one field has no display) #
 
   # ---- standard operators (RR 10.2.3) ---- #
   # SHORT SHORT SHORT INT #

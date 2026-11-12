@@ -227,3 +227,188 @@ double ffitest_rows_mixed(int32_t i, const double *a, size_t na, ptrdiff_t sa, d
   for (size_t k = 0; k < nc; k++) s += 3.0 * c[(ptrdiff_t)k * sc];
   return s;
 }
+
+/* ---- structures by value and names of structures (spec 3.1): the C struct with the platform's layout ----
+   The convention classifies a structure of at most sixteen bytes by its eightbytes: integral, real, or (a lone long
+   double) the x87 stack as a result; a larger one, and any other with a long double in it, lies in memory.  One
+   structure for every class and size that is treated in a way of its own. */
+struct s_ints { int64_t a, b; };                         /* two integer registers */
+struct s_reals { double x, y; };                         /* two real registers: also what COMPL is */
+struct s_int_real { int64_t n; double x; };              /* an integer register and a real one */
+struct s_real_int { double x; int64_t n; };              /* a real one and an integer one */
+struct s_floats { float a, b; };                         /* eight bytes: two floats in one real register */
+struct s_floats3 { float a, b, c; };                     /* twelve bytes: two real registers */
+struct s_float_int { float a; int32_t n; };              /* eight bytes of both kinds: an integer register */
+struct s_floats_int { float a, b; int32_t n; };          /* twelve bytes: a real register, then an integer one */
+struct s_ints_float { int32_t m, n; float a; };          /* twelve bytes: an integer register, then a real one */
+struct s_small { int8_t a; bool t; uint16_t c; };        /* four bytes */
+struct s_byte { uint8_t b; };                            /* one byte */
+struct s_three { uint8_t a, b, c; };                     /* three bytes */
+struct s_five { uint8_t a, b, c, d, e; };                /* five bytes */
+struct s_six { int16_t a, b, c; };                       /* six bytes */
+struct s_seven { uint8_t a, b, c, d, e, f, g; };         /* seven bytes */
+struct s_big { int64_t a, b, c; };                       /* twenty-four bytes: memory */
+struct s_long { long double x; };                        /* a lone long double: memory as an argument, the x87 stack as a result */
+struct s_long_in { struct s_long inner; };               /* the same, one level down */
+struct s_long_and { long double x; int32_t n; };         /* thirty-two bytes at an alignment of sixteen: memory */
+struct s_wide { __int128 w; };                           /* two integer registers, aligned at sixteen where it lies in memory */
+struct s_wide_and { __int128 w; int8_t t; };             /* memory, aligned at sixteen */
+struct s_nested { struct s_floats f; struct s_small s; int16_t n; };   /* sixteen bytes: a real register and an integer one */
+struct s_flags { bool a; uint8_t n; bool b; };           /* truth values among other bytes */
+struct s_text { uint32_t c; bool t; };                   /* a character */
+struct s_handle { uint64_t address; };                   /* what FOREIGN is: one word */
+
+/* by value, in registers */
+int64_t ffitest_s_ints(struct s_ints p) { return p.a + 1000 * p.b; }
+double ffitest_s_reals(struct s_reals p) { return p.x + 1000 * p.y; }
+double ffitest_s_int_real(struct s_int_real p) { return (double)p.n + 1000 * p.x; }
+double ffitest_s_real_int(struct s_real_int p) { return p.x + 1000 * (double)p.n; }
+double ffitest_s_floats(struct s_floats p) { return (double)p.a + 1000 * (double)p.b; }
+double ffitest_s_floats3(struct s_floats3 p) { return (double)p.a + 1000 * (double)p.b + 1000000 * (double)p.c; }
+double ffitest_s_float_int(struct s_float_int p) { return (double)p.a + 1000 * (double)p.n; }
+double ffitest_s_floats_int(struct s_floats_int p) { return (double)p.a + 1000 * (double)p.b + 1000000 * (double)p.n; }
+double ffitest_s_ints_float(struct s_ints_float p) { return (double)p.m + 1000 * (double)p.n + 1000000 * (double)p.a; }
+int64_t ffitest_s_small(struct s_small p) { return p.a + 1000 * (int64_t)p.t + 1000000 * (int64_t)p.c; }
+int64_t ffitest_s_bytes(struct s_byte one, struct s_three three, struct s_five five, struct s_six six, struct s_seven seven) {
+  return one.b + 2 * (three.a + three.b + three.c) + 3 * (five.a + five.b + five.c + five.d + five.e) + 5 * (six.a + six.b + six.c) +
+         7 * (seven.a + seven.b + seven.c + seven.d + seven.e + seven.f + seven.g);
+}
+int64_t ffitest_s_wide(struct s_wide p) { return (int64_t)(p.w >> 64) * 1000 + (int64_t)p.w; }
+double ffitest_s_nested(struct s_nested p) { return (double)p.f.a + 10 * (double)p.f.b + 100 * p.s.a + 1000 * p.s.t + 10000 * p.s.c + 100000 * p.n; }
+/* by value, in memory */
+int64_t ffitest_s_big(struct s_big p) { return p.a + 1000 * p.b + 1000000 * p.c; }
+long double ffitest_s_long(struct s_long p) { return p.x * 2; }
+long double ffitest_s_long_and(struct s_long_and p) { return p.x * p.n; }
+int64_t ffitest_s_wide_and(struct s_wide_and p) { return (int64_t)(p.w >> 64) * 1000 + (int64_t)p.w + 1000000 * p.t; }
+/* the registers run out: five integers and a structure of two integral eightbytes (one register is left: the
+   structure goes to the stack whole, the integer behind it takes the register); seven reals and a structure of two
+   real eightbytes likewise; and a structure of both kinds when only its integer register is lacking */
+int64_t ffitest_s_split_ints(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, struct s_ints p, int64_t f) {
+  return a + 2 * b + 3 * c + 4 * d + 5 * e + 100 * p.a + 10000 * p.b + 1000000 * f;
+}
+double ffitest_s_split_reals(double a, double b, double c, double d, double e, double f, double g, struct s_reals p, double h) {
+  return a + b + c + d + e + f + g + 100 * p.x + 10000 * p.y + 1000000 * h;
+}
+double ffitest_s_split_mixed(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, struct s_int_real p, double x,
+                             struct s_real_int q) {
+  return (double)(a + b + c + d + e + f) + 100 * (double)p.n + 10000 * p.x + 1000000 * x + 10000000 * q.x + 100000000 * (double)q.n;
+}
+/* in memory after an odd number of stack words: a structure aligned at sixteen is put at a multiple of sixteen */
+long double ffitest_s_padded(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, struct s_long_and p,
+                             struct s_big q, struct s_wide_and r) {
+  return (long double)(a + b + c + d + e + f - 21) + g + 10 * p.x + 100 * p.n + 1000 * (long double)(q.a + q.b + q.c) +
+         10000 * (long double)r.w + 100000 * r.t;
+}
+/* as results: out of the registers of every class, the x87 stack, memory */
+struct s_ints ffitest_s_make_ints(int64_t a, int64_t b) { return (struct s_ints){a, b}; }
+struct s_reals ffitest_s_make_reals(double x, double y) { return (struct s_reals){x, y}; }
+struct s_int_real ffitest_s_make_int_real(int64_t n, double x) { return (struct s_int_real){n, x}; }
+struct s_real_int ffitest_s_make_real_int(double x, int64_t n) { return (struct s_real_int){x, n}; }
+struct s_floats ffitest_s_make_floats(float a, float b) { return (struct s_floats){a, b}; }
+struct s_floats3 ffitest_s_make_floats3(float a, float b, float c) { return (struct s_floats3){a, b, c}; }
+struct s_float_int ffitest_s_make_float_int(float a, int32_t n) { return (struct s_float_int){a, n}; }
+struct s_floats_int ffitest_s_make_floats_int(float a, float b, int32_t n) { return (struct s_floats_int){a, b, n}; }
+struct s_ints_float ffitest_s_make_ints_float(int32_t m, int32_t n, float a) { return (struct s_ints_float){m, n, a}; }
+struct s_small ffitest_s_make_small(int8_t a, bool t, uint16_t c) { return (struct s_small){a, t, c}; }
+struct s_byte ffitest_s_make_byte(uint8_t b) { return (struct s_byte){b}; }
+struct s_three ffitest_s_make_three(uint8_t a) { return (struct s_three){a, (uint8_t)(a + 1), (uint8_t)(a + 2)}; }
+struct s_five ffitest_s_make_five(uint8_t a) { return (struct s_five){a, (uint8_t)(a + 1), (uint8_t)(a + 2), (uint8_t)(a + 3), (uint8_t)(a + 4)}; }
+struct s_six ffitest_s_make_six(int16_t a) { return (struct s_six){a, (int16_t)(a - 1), (int16_t)(a - 2)}; }
+struct s_seven ffitest_s_make_seven(uint8_t a) {
+  return (struct s_seven){a, (uint8_t)(a + 1), (uint8_t)(a + 2), (uint8_t)(a + 3), (uint8_t)(a + 4), (uint8_t)(a + 5), (uint8_t)(a + 6)};
+}
+struct s_big ffitest_s_make_big(int64_t a) { return (struct s_big){a, 2 * a, 3 * a}; }
+struct s_long ffitest_s_make_long(long double x) { return (struct s_long){x / 3}; }
+struct s_long_in ffitest_s_make_long_in(long double x) { return (struct s_long_in){{x / 7}}; }
+struct s_long_and ffitest_s_make_long_and(long double x, int32_t n) { return (struct s_long_and){x / 3, n}; }
+struct s_wide ffitest_s_make_wide(int64_t high, uint64_t low) { return (struct s_wide){((__int128)high << 64) | low}; }
+struct s_wide_and ffitest_s_make_wide_and(int64_t high, uint64_t low, int8_t t) { return (struct s_wide_and){((__int128)high << 64) | low, t}; }
+struct s_nested ffitest_s_make_nested(float a, int8_t b, uint16_t c, int16_t n) { return (struct s_nested){{a, a / 2}, {b, b > 0, c}, n}; }
+/* a structure in, a structure out; and with the registers of the result's place in use: a result in memory takes the
+   first integer register for its address */
+struct s_real_int ffitest_s_turn(struct s_int_real p) { return (struct s_real_int){p.x, p.n}; }
+struct s_big ffitest_s_grow(struct s_big p, int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f) {
+  return (struct s_big){p.a + a + b, p.b + c + d, p.c + e + 100 * f};
+}
+/* names of structures: a pointer, read and written; the nil name is the null pointer */
+void ffitest_s_scale(struct s_reals *p, double k) {
+  if (p) {
+    p->x *= k;
+    p->y *= k;
+  }
+}
+int32_t ffitest_s_null(const struct s_big *p) { return p == 0; }
+void ffitest_s_update(struct s_nested *p, struct s_long_and *q, struct s_wide_and *r) {
+  p->f.b = p->f.a * 4;
+  p->s.t = !p->s.t;
+  p->n = (int16_t)(p->n + 1);
+  q->x = q->x * 2;
+  q->n += 1;
+  r->w = r->w * 3;
+  r->t = (int8_t)-r->t;
+}
+/* a structure and a name of one of its fields are one storage: the second line sees what the first wrote */
+int64_t ffitest_s_alias(struct s_ints *p, int64_t *b) {
+  *b += 1;
+  p->b *= 2;
+  return *b;
+}
+/* a structure of one field and a name of that field: one storage, and as large as each other */
+int64_t ffitest_s_alias_one(uint8_t *b, struct s_byte *p) {
+  *b = (uint8_t)(*b + 1);
+  p->b = (uint8_t)(p->b * 2);
+  return *b;
+}
+/* an array of structures that travel in memory: read and written */
+int64_t ffitest_s_big_array(struct s_big *first, size_t n) {
+  int64_t sum = 0;
+  for (size_t k = 0; k < n; k++) {
+    sum += first[k].a + 10 * first[k].b + 100 * first[k].c;
+    first[k].c += 1000;
+  }
+  return sum;
+}
+/* an array of structures: a pointer to the first and a count beside it; and the row of one field with it, at the
+   stride of the structure: the function writes through the one and reads through the other */
+double ffitest_s_array(const struct s_int_real *first, size_t n) {
+  double sum = 0;
+  for (size_t k = 0; k < n; k++) sum += (double)first[k].n * first[k].x;
+  return sum;
+}
+void ffitest_s_fill(struct s_floats_int *first, size_t n) {
+  for (size_t k = 0; k < n; k++) first[k] = (struct s_floats_int){(float)k + 0.5f, (float)k * 2, (int32_t)(100 + k)};
+}
+double ffitest_s_field_row(struct s_int_real *first, size_t count, const double *x, size_t n, ptrdiff_t stride) {
+  double sum = 0;
+  for (size_t k = 0; k < count; k++) first[k].x += 1;
+  for (size_t k = 0; k < n; k++) sum = sum * 10 + x[(ptrdiff_t)k * stride];
+  return sum + 100000 * (double)stride * (double)sizeof(double) / (double)sizeof(struct s_int_real);
+}
+/* truth values and a character inside a structure: whatever byte the function leaves counts as TRUE when it is not zero */
+struct s_flags ffitest_s_flags(uint8_t a, uint8_t b) {
+  struct s_flags r;
+  __builtin_memset(&r, 0, sizeof r);
+  __builtin_memcpy(&r.a, &a, 1);
+  r.n = 7;
+  __builtin_memcpy(&r.b, &b, 1);
+  return r;
+}
+void ffitest_s_flags_at(struct s_flags *p, uint8_t a, uint8_t b) { *p = ffitest_s_flags(a, b); }
+int64_t ffitest_s_flags_of(struct s_flags p) {
+  uint8_t a, b;
+  __builtin_memcpy(&a, &p.a, 1);
+  __builtin_memcpy(&b, &p.b, 1);
+  return a + 10 * p.n + 1000 * b;
+}
+struct s_text ffitest_s_text(struct s_text p) { return (struct s_text){p.c + 1, !p.t}; }
+struct s_text ffitest_s_text_code(uint32_t code) { return (struct s_text){code, true}; }
+/* a handle: one word, as a pointer travels; the memory behind it is the C side's own (spec 4.2) */
+static int64_t handle_cell[4];
+struct s_handle ffitest_s_cell(int32_t k) { return (struct s_handle){(uint64_t)(uintptr_t)&handle_cell[k & 3]}; }
+void ffitest_s_store(struct s_handle h, int64_t v) { *(int64_t *)(uintptr_t)h.address = v; }
+int64_t ffitest_s_follow(struct s_handle h) { return *(const int64_t *)(uintptr_t)h.address; }
+/* the stack at a call with a structure in memory before it */
+__attribute__((noinline, optimize("no-omit-frame-pointer"))) int64_t ffitest_out_of_step_struct(struct s_big p, struct s_long_and q,
+                                                                                                int64_t g) {
+  return OUT_OF_STEP + 100 * (p.a + p.b + p.c - 6 + (int64_t)q.x - 2 + q.n - 5 + g - 7);
+}

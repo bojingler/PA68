@@ -193,6 +193,29 @@ sequence takes such operands as `@n`, n bytes above the stack pointer as the for
 lays names and rows out in storage of the generic caller (`pa_x_ffi_storage`, `put` and `get` by C type) and takes
 them back after the call; `spec/foreign_interface.md` §12 says which cells share a place there.
 
+A structure all of whose fields have C types is the C `struct` of them (`spec/foreign_interface.md` §3.1) and
+goes by value both ways. In C that is the backend's own structure type `sN`, which has C's layout because it is
+one. The native backend passes and returns it by the System V classification, which it applies to its own
+routines anyway; the layout and the classification are the module `CABI` (`src/backend/cabi.a68`: `c_size_of`,
+`c_align_of`, `field_offset`, `classify`), one text for the native emitter and for the reference interpreter. Two
+things had to become the convention's for C's sake. The second eightbyte of a result comes in the next register of
+its own class (`%rax`, `%rdx`; `%xmm0`, `%xmm1`), so an integer behind a real is in `%rax` and a real behind an
+integer in `%xmm0` (the backend had `%rdx` and `%xmm1`, and for structures of twelve bytes the returning routine
+and its caller did not even agree: X53). And a structure that is one long double, however deep, is a result on
+the x87 stack, while as an argument it lies in memory like everything with a long double in it. The truth values
+inside a structure that a function yields or writes behind a name are made one or zero after the call, as single
+ones are.
+
+The interpreter keeps a structure as cells. It lays one out in storage of the generic caller at the offsets
+`field_offset` gives and hands it over with its two classes (`pa_x_ffi_aggregate`: into the registers of the
+classes when each eightbyte finds one, else whole onto the stack, at a multiple of sixteen when its alignment is
+that). A result in registers comes through one of four function types, by the pair of registers its eightbytes are
+in (`pa_x_ffi_call_aggregate`); a result in memory through the storage whose address the interpreter hands over as
+the first integral argument; a lone long double through the call for a long double. What a call lends is a list of
+things, each a run of cells of one mode (the elements of a row, the structures of the row around a name, the one
+cell behind a name): the largest is lent first, a structure before a field as large as itself, and a thing whose
+cells all lie in lent storage at equal distances gets none of its own, its stride being that distance.
+
 The libraries of `PR link "name" PR` (`spec/foreign_interface.md` §7): `pa68c` writes a line for each at the
 head of its text (`# pa68 link: name` in assembly, `/* pa68 link: name */` in C), `pa68nc` and `pa68cc` read the
 lines and put `-lname` behind the runtime's libraries, with the `-L` directories they were given; the interpreter

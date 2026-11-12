@@ -1,5 +1,6 @@
 COMMENT what a formal hole onto C refuses (spec/foreign_interface.md 2, 3.1, 5.1, 10): a position without a required mode,
-  a language nobody knows, a name that is no C identifier, modes without a C type, a pure routine nobody vouched for,
+  a language nobody knows, a name that is no C identifier, modes without a C type (a structure has one when all its
+  fields have), a pure routine nobody vouched for,
   and a call where only deterministic routines may be called COMMENT
 BEGIN
   PROC (INT) INT c_labs = NEST C "labs";
@@ -11,7 +12,16 @@ BEGIN
   PROC ([, ] REAL) REAL grid = NEST C "fabs";                    # E-FFI-2: two dimensions #
   PROC ([] STRING) INT texts = NEST C "atoi";                    # E-FFI-2: a row of rows #
   PROC (REF REF INT) VOID name = NEST C "time";                  # E-FFI-2: a name of a name #
-  PROC (REF STRUCT (INT a, b)) VOID structure = NEST C "time";   # E-FFI-2: a name of a structure #
+  PROC ([] STRUCT (INT a, b)) VOID structures = NEST C "time";   # E-FFI-2: a row of structures (a name of its first element lends them) #
+  PROC (REF [] STRUCT (INT a, b)) VOID named = NEST C "time";    # E-FFI-2: likewise behind a name #
+  PROC (STRUCT (INT n, REF INT p)) VOID holds_name = NEST C "time";         # E-FFI-2: a structure with a name in it #
+  PROC (REF STRUCT (INT n, [] INT r)) VOID holds_row = NEST C "time";       # E-FFI-2: with a row #
+  PROC (STRUCT (INT n, STRING s)) VOID holds_text = NEST C "time";          # E-FFI-2: with a text #
+  PROC (INT) STRUCT (INT n, PROC VOID p) holds_routine = NEST C "labs";     # E-FFI-2: with a routine, as the result #
+  PROC (STRUCT (INT n, STRUCT (REAL x, SHORT SHORT REAL y) inner)) VOID holds_tiny = NEST C "time";   # E-FFI-2: with a real below binary32, one level down #
+  PROC (UNION (INT, REAL)) VOID united = NEST C "time";          # E-FFI-2: a union #
+  PROC (BYTES) INT packed = NEST C "labs";                       # E-FFI-2: BYTES holds a row #
+  PROC (REF REF STRUCT (INT a, b)) VOID twice_named = NEST C "time";   # E-FFI-2: a name of a name of a structure #
   PROC (INT) REF INT place_of = NEST C "labs";                   # E-FFI-2: a name as the result #
   PROC (REAL) [] INT rows = NEST C "fabs";                       # E-FFI-2: the result #
   PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #

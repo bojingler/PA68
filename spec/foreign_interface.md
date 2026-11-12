@@ -88,6 +88,8 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 
 An integral argument narrower than a register is extended to the whole register as its C type says (sign or zero): more than a C compiler promises, so that a callee which reads more than its parameter's type sees the same from every engine. Of a result only the bits of its C type are read.
 
+A structure maps when every field maps, a structure among them; its C type is the `struct` of the fields' C types in their order. `COMPL` is the structure of its two parts (RR 10.2.2.f) and so the C structure of two doubles, which the platform's convention treats as it treats C's `double complex`, both ways; `SHORT COMPL` and `float complex` likewise. A `LONG COMPL` is `long double complex` as an argument only: C returns that type on the x87 stack and a structure of two long doubles in memory. A row of structures is no parameter. C takes an array of structures as a pointer to the first with their number beside it: that is a name of the row's first element and an integer (§12 says what the reference engine does with it).
+
 The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4) have no C type, the `LONG LONG` modes are the `LONG` ones (D29), and every other mode is **not mappable**. In particular these never map and are rejected with `E-FFI-2`: `REF FLEX …` (its descriptor may be replaced), unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`, `PURE PROC` and `PROC` *values* (as opposed to callback parameters), multi-dimensional rows, rows as results, routines with non-mappable signatures, `REF REF …`.
 
 ### 3.2 Direction
@@ -120,7 +122,7 @@ Memory allocated by foreign code is never managed by the collector and is never 
 MODE FOREIGN = STRUCT (BITS address);
 ```
 
-A `FOREIGN` value is an opaque handle: a C pointer or token as a bit pattern. It is a structure, not a plain `BITS`, so that it is a distinct mode for identification and overloading and cannot be confused with, added to or shifted like a bit pattern; it is **shareable** (Foundation §5.2) because it contains no name, which is harmless: nothing in the deterministic subset can follow a handle, since every foreign call is ineligible there (§5). `NIL` has no `FOREIGN` form; the null handle is `FOREIGN (16r0)` and is provided as `null foreign`.
+A `FOREIGN` value is an opaque handle: a C pointer or token as a bit pattern. It is a structure, not a plain `BITS`, so that it is a distinct mode for identification and overloading and cannot be confused with, added to or shifted like a bit pattern; it is **shareable** (Foundation §5.2) because it contains no name, which is harmless: nothing in the deterministic subset can follow a handle, since every foreign call is ineligible there (§5). `NIL` has no `FOREIGN` form; the null handle, whose address is `16r0`, is provided as `null foreign`. The standard prelude declares the mode and the handle; a structure of one field has no display, so a program that must make a handle of an address it holds assigns the field of a variable (`FOREIGN h; address OF h := bits`).
 
 ### 4.4 Callbacks
 
@@ -280,17 +282,24 @@ through the GNU POSIX names of `ga68compat` (`fopen`, `fgets`, `fputs`, `argv`, 
 the stage 1 built by PA/68 share one `SYSIO` module. The catalogue of §6 under the names given there is the plan
 for the time when the runtime core is no longer compiled by ga68.
 
-**C routines (slices F1 to F3).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
+**C routines (slices F1 to F4).** A hole `NEST C "symbol"` whose required mode is a routine's yields a routine that calls
 the C function (§2.2), on every engine:
 
-* parameters: a scalar of §3.1; a name of one (`REF M`, a pointer; the nil name is the null pointer); a row of one
-  dimension of scalars, or a name of such a row that is not flexible (the first element, the number of elements, the
-  stride in elements; the row behind a nil name is no elements and a null pointer). Storage is borrowed for the call
-  (§4.1): the function may read it, and write what a name refers to and the elements of a row behind a name;
-* the result and the scalars themselves: every scalar of §3.1, `BOOL`, `CHAR`, the integers and words of 8 to 128 bits, `SHORT REAL`,
-  `REAL`, `LONG REAL`; a `VOID` result; any number of parameters in the compiled engines, six integral and eight
+* parameters: a scalar or a structure of §3.1, by value; a name of one (`REF M`, a pointer; the nil name is the null
+  pointer); a row of one dimension of scalars, or a name of such a row that is not flexible (the first element, the
+  number of elements, the stride in elements; the row behind a nil name is no elements and a null pointer). Storage
+  is borrowed for the call (§4.1): the function may read it, and write what a name refers to and the elements of a
+  row behind a name;
+* the result and the values themselves: every scalar of §3.1, `BOOL`, `CHAR`, the integers and words of 8 to 128 bits, `SHORT REAL`,
+  `REAL`, `LONG REAL`; every structure of them, a structure inside a structure included, `FOREIGN` (§4.3) and `COMPL`
+  among them; a `VOID` result; any number of parameters in the compiled engines, six integral and eight
   real ones in registers and thirty-two words beyond them in the reference engine (more is a failure of class
-  `implementation` there). The reference engine at its first stage, built by GNU Algol 68, computes `LONG REAL` in
+  `implementation` there).
+  A structure travels as the platform's convention has it (System V for x86-64): of at most sixteen bytes in the
+  registers of its two eightbytes' classes when each finds one, else whole in memory, at an alignment of sixteen
+  when a 128-bit integer or a long double is in it; as a result in the registers of results by the same classes, a
+  structure that is one long double and nothing else on the x87 stack, any other one in memory the caller provides.
+  In the reference engine an undefined field of a structure given by value is zero for the function. The reference engine at its first stage, built by GNU Algol 68, computes `LONG REAL` in
   binary64 (manifest 12) and hands a long double over and takes it back rounded to that; from the second stage on
   the value passes exactly, as in the compiled engines;
 * the hole is a routine of its own with the primal scope, so its value may go anywhere a routine may; a call of an
@@ -304,12 +313,16 @@ the C function (§2.2), on every engine:
 * the reference engine keeps a name as a cell and a row as cells, not as memory. It lays the values out in storage
   lent for the call as C has them, hands over the addresses, and takes back after the call what the function may
   have written (the call is a sequence point, §3.2). Within one call a cell has one place: a name given twice, a
-  name with the row it is an element of, a row with a trim of it. Two rows that share elements without one
-  containing the other get storage each, and what the function writes into the shared elements through one of
+  name with the row it is an element of, a row with a trim of it, a structure with a name of one of its fields,
+  the structures of a row with the row of one of their fields (whose stride is then the structure's size in
+  elements, as in the compiled engines). What is lent is lent the largest first, a structure before a field as
+  large as itself, and a thing whose cells all lie in storage lent already, at equal distances, is that part of
+  it. Two rows that share elements without one containing the other get storage each, and what the function writes into the shared elements through one of
   them is lost or kept by the order of the parameters: such a call has a meaning only in the compiled engines.
   A C function that takes a pointer to a first element and a count beside it reads and writes past the element it
   was given (§9); for that the reference engine lends the whole row when the actual parameter is written as a
-  subscripted row (`c memset (bytes[1], …)`), and one element when the name reaches the call any other way
+  subscripted row (`c memset (bytes[1], …)`; a name of the first of several structures likewise, C's array of
+  structures), and one element when the name reaches the call any other way
   (through a routine value, or held in an identity);
 * an undefined value behind a name or in a row is lent as zeros (the function may be about to write it) and is
   defined after the call; an undefined value passed as a value is a failure, as everywhere;
@@ -350,7 +363,6 @@ The compiler is its own first client: the reference engine reaches its generic c
 (`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,
 over the platform modes `TINT` and `TREAL`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): structures by value and names of structures, and
-with them the `FOREIGN` mode (§3.1, §4.3); routines as parameters (callbacks, §4.4); C objects as values and
-names (§2.1); the marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
+**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); C objects
+as values and names (§2.1); the marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
 mode fixes the number of parameters).

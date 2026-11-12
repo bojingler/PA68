@@ -1586,7 +1586,8 @@ DEF
           FI
         END;
       COMMENT a call of a C function (spec/foreign_interface.md 2.2): declared where it is called, with the C types of the
-        operands' modes, under a name of its own that the assembler label binds to the function's symbol.  So the
+        operands' modes (a structure is its C struct, by value), under a name of its own that the assembler label binds
+        to the function's symbol.  So the
         declaration cannot clash with a header's declaration of the symbol, and the C compiler knows no builtin by
         that name: the call is the library's function, never a folded constant (8) COMMENT
       PROC op_foreign = (INT i) VOID:
@@ -1603,6 +1604,12 @@ DEF
           PROC row_triple = (STRING d, STRING et) STRING:
             "(" + et + " *)(" + d + ".data + " + d + ".off), (size_t)(" + d + ".up[0] >= " + d + ".lw[0] ? " + d + ".up[0] - " + d + ".lw[0] + 1 : 0), (ptrdiff_t)("
             + d + ".st[0] / (int64_t)sizeof(" + et + "))";
+          # the truth values in a value of mode sm, a scalar or a structure, at the C lvalue: whatever byte the function left there, TRUE is 1 #
+          PROC truths_of = (INT sm, STRING lvalue) STRING:
+            IF kd (sm) = mk_bool THEN " " + lvalue + " = " + lvalue + " != 0;"
+            ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths_of (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
+            ELSE ""
+            FI;
           FOR j TO UPB args DO
             INT am = mode OF instrs[args[j]]; INT k = kd (am); STRING v = reg (args[j]); STRING sep = (j > 1 | ", " | "");
             IF k = mk_row THEN
@@ -1616,13 +1623,15 @@ DEF
               FI
             ELIF k = mk_ref THEN
               STRING et = ctype (referent (am)); params +:= sep + et + " *"; actuals +:= sep + "(" + et + " *)" + v + ".p";
-              IF kd (referent (am)) = mk_bool THEN truths +:= "  if (" + v + ".p) *(pa_bool *)" + v + ".p = *(pa_bool *)" + v + ".p != 0;" FI
+              STRING ts = truths_of (referent (am), "(*(" + et + " *)" + v + ".p)");
+              IF ts /= "" THEN truths +:= "  if (" + v + ".p) {" + ts + " }" FI
             ELSE params +:= sep + ptype (am); actuals +:= sep + v
             FI
           OD;
           line (("  extern ", (is_void (m) | "void" | ctype (m)), " pa_f_", w (i), "(", (UPB args = 0 | "void" | params), ") __asm__(", q (symbols[a]), ");"));
           IF kd (m) = mk_bool THEN def (i, ("(pa_f_", w (i), "(", actuals, ") != 0)"))   # a C truth value is any nonzero byte: TRUE is 1 here (3.1) #
-          ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"))
+          ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"));
+               STRING ts = truths_of (m, reg (i)); IF ts /= "" THEN line ((" ", ts)) FI   # (a structure: its truth values likewise) #
           FI;
           # likewise the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1 #
           IF truths /= "" THEN line (truths) FI
