@@ -363,6 +363,12 @@ The compiler is its own first client: the reference engine reaches its generic c
 (`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,
 over the platform modes `TINT` and `TREAL`).
 
+**Texts.** A C function takes a text as bytes with a zero behind them and gives one back as a pointer into its own
+memory. The library module `CTEXTS` (`rt/lib/ctexts.a68`, `doc/libraries.md`) has both ways: `c_string (s)[1]` is
+the pointer for a `REF BITS8` parameter, `text_at (p)` the text at a handle. The conversions between a text and
+UTF-8 (`utf8 of`, `string of utf8` in §6) are PA/68 text of the module `ENCODINGS`, `utf8_of` and `text_of_utf8`,
+not intrinsics.
+
 **Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); C objects
 as values and names (§2.1); the marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
 mode fixes the number of parameters).

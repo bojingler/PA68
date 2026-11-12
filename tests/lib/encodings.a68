@@ -1,0 +1,147 @@
+COMMENT the ENCODINGS library (doc/libraries.md): UTF-8 both ways against plain loops written here.  The loop that reads
+  bytes goes by the table of well-formed sequences of the Unicode Standard (table 3-7), a row for each form, and takes
+  the longest beginning of a form that is there for one replacement character; the library has the same rule as a
+  chain of conditions and finds the beginning of a unit from any place.  Every row of up to three bytes over fifteen
+  bytes at the edges of the table's ranges and every row of four over seven of them; texts and rows whose bounds do
+  not begin at one; and a row long enough for tasks, with sequences that lie across the places where two leaves
+  meet, well formed and with one byte changed there. COMMENT
+ACCESS ENCODINGS, KERNELS
+BEGIN
+  INT faults := 0, cases := 0;
+  PROC check = (STRING what, BOOL holds) VOID:
+    BEGIN cases +:= 1; IF NOT holds THEN faults +:= 1; (faults <= 10 | print ((what, newline))) FI END;
+  PROC number = (BITS8 b) INT: ABS LENG LENG LENG b;
+  PROC byte = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+
+  { ---- the plain loops ---- }
+  { the well-formed sequences: the first byte from .. to, the second byte from .. to, the length }
+  [, ] INT forms = ((0, 127, 0, 0, 1), (194, 223, 128, 191, 2), (224, 224, 160, 191, 3), (225, 236, 128, 191, 3), (237, 237, 128, 159, 3),
+                    (238, 239, 128, 191, 3), (240, 240, 144, 191, 4), (241, 243, 128, 191, 4), (244, 244, 128, 143, 4));
+  INT ref_bad := 0;   { where ref_text met its first ill-formed sequence, one below the lower bound when it met none }
+  PROC ref_text = ([] BITS8 b) STRING:
+    BEGIN [1 : UPB b - LWB b + 1] CHAR t; INT n := 0; INT i := LWB b; ref_bad := LWB b - 1;
+          WHILE i <= UPB b DO
+            INT x = number (b[i]); INT form := 0;
+            FOR f TO 9 WHILE form = 0 DO IF x >= forms[f, 1] AND x <= forms[f, 2] THEN form := f FI OD;
+            INT length = (form = 0 | 1 | forms[form, 5]); INT have := 1; INT code := (length = 1 | x |: length = 2 | x - 192 |: length = 3 | x - 224 | x - 240);
+            BOOL broken := form = 0;
+            FOR k FROM 2 TO length WHILE NOT broken DO
+              INT lowest = (k = 2 | forms[form, 3] | 128), highest = (k = 2 | forms[form, 4] | 191);
+              INT y = (i + k - 1 <= UPB b | number (b[i + k - 1]) | -1);
+              IF y >= lowest AND y <= highest THEN code := code * 64 + y - 128; have := k ELSE broken := TRUE FI
+            OD;
+            IF broken AND ref_bad < LWB b THEN ref_bad := i FI;
+            t[n +:= 1] := (broken | REPR 65533 | REPR code); i +:= have
+          OD;
+          t[1 : n]
+    END;
+  PROC ref_bytes = ([] CHAR s) [] BITS8:
+    BEGIN [1 : 4 * (UPB s - LWB s + 1)] BITS8 b; INT n := 0;
+          FOR i FROM LWB s TO UPB s DO
+            INT u = ABS s[i]; INT length = (u <= 127 | 1 |: u <= 2047 | 2 |: u <= 65535 | 3 | 4);
+            IF length = 1 THEN b[n +:= 1] := byte (u)
+            ELSE
+              INT rest := u; [1 : 4] INT tail;
+              FOR k FROM length BY -1 TO 2 DO tail[k] := 128 + rest MOD 64; rest := rest OVER 64 OD;
+              b[n +:= 1] := byte ((length = 2 | 192 |: length = 3 | 224 | 240) + rest);
+              FOR k FROM 2 TO length DO b[n +:= 1] := byte (tail[k]) OD
+            FI
+          OD;
+          b[1 : n]
+    END;
+  PROC same_bytes = ([] BITS8 a, [] BITS8 b) BOOL:
+    BEGIN BOOL same := UPB a - LWB a = UPB b - LWB b; FOR k FROM 0 TO UPB a - LWB a WHILE same DO same := a[LWB a + k] = b[LWB b + k] OD; same END;
+  { every routine that reads bytes, on one row }
+  PROC check_bytes = (STRING what, [] BITS8 b) VOID:
+    BEGIN STRING want = ref_text (b); INT bad = ref_bad;
+          check (what + ": the text", text_of_utf8 (b) = want);
+          check (what + ": the number of characters", utf8_characters (b) = UPB want);
+          check (what + ": where it is ill formed", ill_formed_at (b) = bad);
+          check (what + ": whether it is well formed", is_utf8 (b) = (bad < LWB b))
+    END;
+
+  { ---- the bytes of single characters at the edges of the four lengths, and of the last character ---- }
+  [] INT edges = (0, 65, 127, 128, 2047, 2048, 55295, 57344, 65533, 65535, 65536, 1114111);
+  FOR e TO UPB edges DO
+    [] BITS8 b = utf8_of (STRING (REPR edges[e]));
+    print (whole (edges[e], 0)); FOR i TO UPB b DO print ((" ", whole (number (b[i]), 0))) OD; print (newline);
+    check ("an edge", same_bytes (b, ref_bytes (STRING (REPR edges[e]))) AND utf8_length (STRING (REPR edges[e])) = UPB b)
+  OD;
+
+  { ---- texts: there and back, also with bounds that do not begin at one ---- }
+  STRING mixed := "";
+  FOR k TO 60 DO mixed +:= REPR (k * k * 300 MOD 55000) + REPR (65 + k MOD 26) + REPR (66000 + k * 7919) + REPR (200 + k * 31) OD;
+  [-7 : UPB mixed - 8] CHAR shifted := mixed[@ -7];
+  check ("a text as bytes", same_bytes (utf8_of (mixed), ref_bytes (mixed)));
+  check ("the length of a text as bytes", utf8_length (mixed) = UPB ref_bytes (mixed));
+  check ("a text there and back", text_of_utf8 (utf8_of (mixed)) = mixed);
+  check ("a text with other bounds", same_bytes (utf8_of (shifted), utf8_of (mixed)) AND utf8_length (shifted[-3 : 20]) = UPB ref_bytes (mixed[5 : 28]));
+  [] BITS8 mixed_bytes = utf8_of (mixed);
+  [11 : UPB mixed_bytes + 10] BITS8 shifted_bytes := mixed_bytes[@ 11];
+  check_bytes ("the bytes of a text", mixed_bytes);
+  check_bytes ("bytes with other bounds", shifted_bytes);
+  check_bytes ("a trim that cuts sequences", shifted_bytes[13 : UPB shifted_bytes - 2]);
+  check ("where a trim is ill formed is an index of the trim", ill_formed_at (shifted_bytes[13 : 40]) = (ref_text (shifted_bytes[13 : 40]); ref_bad));
+  [1 : 0] BITS8 no_bytes; [1 : 0] CHAR no_text;
+  check ("no bytes", is_utf8 (no_bytes) AND utf8_characters (no_bytes) = 0 AND text_of_utf8 (no_bytes) = "" AND ill_formed_at (no_bytes) = 0);
+  check ("no text", utf8_length (no_text) = 0 AND UPB utf8_of (no_text) = 0);
+
+  { ---- every short row over the bytes at the edges of the ranges ---- }
+  [] INT edge_bytes = (65, 128, 143, 144, 159, 160, 191, 192, 194, 223, 224, 237, 240, 244, 245);
+  [] INT few = (65, 128, 143, 144, 191, 240, 244);
+  FOR a TO UPB edge_bytes DO
+    [1 : 3] BITS8 row; row[1] := byte (edge_bytes[a]);
+    check_bytes ("one byte", row[1 : 1]);
+    FOR b TO UPB edge_bytes DO
+      row[2] := byte (edge_bytes[b]);
+      check_bytes ("two bytes", row[1 : 2]);
+      FOR c TO UPB edge_bytes DO row[3] := byte (edge_bytes[c]); check_bytes ("three bytes", row) OD
+    OD
+  OD;
+  FOR a TO UPB few DO FOR b TO UPB few DO FOR c TO UPB few DO FOR d TO UPB few DO
+    [1 : 4] BITS8 row := (byte (few[a]), byte (few[b]), byte (few[c]), byte (few[d]));
+    check_bytes ("four bytes", row)
+  OD OD OD OD;
+
+  { ---- a row that tasks take: sequences of four, three, two and one byte in turn, so that the places where leaves meet fall
+         inside sequences; then one byte changed at such a place.  The row is cut into leaves for a count, and from its
+         third leaf on for a search.  What a changed byte does is worked out on the three turns around it ---- }
+  INT leaf = leaf_of (4); INT long = 4 * leaf + leaf OVER 5;
+  [] INT turn = (240, 159, 152, 128, 226, 130, 172, 195, 164, 97);
+  [1 : long] BITS8 many; FOR i TO long DO many[i] := byte (turn[1 + (i - 1) MOD 10]) OD;
+  FOR i FROM long - long MOD 10 + 1 TO long DO many[i] := byte (97) OD;   { (no sequence breaks off at the end) }
+  check_bytes ("a long row", many);
+  STRING whole_text = text_of_utf8 (many); INT units = UPB whole_text;
+  [] INT places = (leaf, leaf + 1, 3 * leaf, 3 * leaf + 1, 4 * leaf);
+  FOR p TO UPB places DO
+    INT at = places[p]; BITS8 kept = many[at];
+    many[at] := byte ((number (kept) >= 128 AND number (kept) <= 191 | 65 | 191));
+    INT from = (at - 1) OVER 10 * 10 - 9;   { the turn before the one the place lies in begins here, and a unit with it }
+    STRING window = ref_text (many[from : from + 29]); INT bad = ref_bad;
+    INT before = (from - 1) OVER 10 * 4;    { a turn is four characters }
+    check ("a byte changed where leaves meet: where the row is ill formed", ill_formed_at (many) = from + bad - 1);
+    { (the reference engine at its first stage keeps what a pass over the row needs: the other routines at some of the places) }
+    IF p = 1 THEN check ("a byte changed where leaves meet: whether it is well formed", NOT is_utf8 (many)) FI;
+    IF p = 2 OR p = 3 THEN check ("a byte changed where leaves meet: the number of characters", utf8_characters (many) = units - 12 + UPB window) FI;
+    IF p = 4 THEN
+      check ("a byte changed where leaves meet: the text", text_of_utf8 (many) = whole_text[1 : before] + window + whole_text[before + 13 : units])
+    FI;
+    many[at] := kept
+  OD;
+  { rows of sequences of four bytes behind none to three single ones: whatever the size of a leaf, in one of them a leaf begins
+    with the second byte of a sequence, in one with the third and in one with the fourth }
+  FOR single FROM 0 TO 3 DO
+    INT length = 2 * leaf + leaf OVER 4 + single; [1 : length] BITS8 fours;
+    FOR i TO length DO fours[i] := byte ((i <= single | 97 | turn[1 + (i - single - 1) MOD 4])) OD;
+    INT whole_ones = (length - single) OVER 4, rest = (length - single) MOD 4;   { what is left of a sequence at the end is one ill-formed part }
+    check ("sequences of four with a leaf beginning inside", utf8_characters (fours) = single + whole_ones + (rest > 0 | 1 | 0));
+    check ("sequences of four: where the last breaks off", ill_formed_at (fours) = (rest > 0 | length - rest + 1 | 0))
+  OD;
+  { a long text as bytes: the lengths are counted in leaves of characters }
+  INT many_chars = 2 * leaf + leaf OVER 3;
+  [1 : many_chars] CHAR long_text; FOR i TO many_chars DO long_text[i] := REPR ((i MOD 4 = 0 | 128512 |: i MOD 4 = 1 | 8364 |: i MOD 4 = 2 | 228 | 97)) OD;
+  check ("the length of a long text as bytes", utf8_length (long_text) = many_chars OVER 4 * 10 + (many_chars MOD 4 = 0 | 0 |: many_chars MOD 4 = 1 | 3 |: many_chars MOD 4 = 2 | 5 | 6));
+  check ("a long text there and back", text_of_utf8 (utf8_of (long_text)) = long_text);
+
+  print (("encodings: ", whole (cases, 0), " checks, ", whole (faults, 0), " faults", newline))
+END

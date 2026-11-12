@@ -80,7 +80,9 @@ library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduc
 comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;
 `split`, `lines`, `words`, `join`, `replace_text`, `translate`) and the classes and the case of the characters
 of all of Unicode (`CHARS`: `is_alpha`, `to_upper`, `upper`, `lower`), whose routines
-search a short text where it stands and a long one with every worker.
+search a short text where it stands and a long one with every worker; UTF-8 both ways (`ENCODINGS`: `utf8_of`,
+`text_of_utf8`, `is_utf8`) and texts as a C function takes and gives them (`CTEXTS`:
+`text_at (c_getenv (c_string ("HOME")[1]))`).
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
 decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.

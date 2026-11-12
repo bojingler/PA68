@@ -1,0 +1,42 @@
+COMMENT CTEXTS - texts as C has them (spec/foreign_interface.md 3.1, 4.2; doc/libraries.md).  A C function takes a text as a
+  pointer to its bytes, which end with a zero, and gives one back as such a pointer into memory of its own; the bytes
+  are UTF-8 here.  c_string makes the bytes of a text for a parameter of that kind; text_at reads the text at a
+  handle the C side gave (FOREIGN, the standard prelude), bytes_at so many bytes there; text_in reads the text in
+  a row of bytes that a C function was lent to fill.  The conversions are those of ENCODINGS, our own text; the two
+  functions of the C library that read the C side's memory are called under their own names. COMMENT
+
+MODULE CTEXTS =
+ACCESS ENCODINGS
+DEF
+
+  PROC (FOREIGN) INT c_strlen = NEST C "strlen";                       { size_t strlen (const char *) }
+  PROC (REF BITS8, FOREIGN, INT) FOREIGN c_memcpy = NEST C "memcpy";   { void *memcpy (void *, const void *, size_t) }
+  BITS8 zero = SHORT SHORT SHORT 16r0;
+
+  { the text as a C function takes it: a row with the UTF-8 bytes of the text and a zero behind them.  The name of its
+    first element is the pointer: c_string (s)[1] where the hole's parameter is REF BITS8.  A null character in
+    the text ends it for the function; the row lasts as long as its name does }
+  PUB PROC c_string = ([] CHAR s) REF [] BITS8:
+    BEGIN [] BITS8 bytes = utf8_of (s); INT n = UPB bytes;
+          REF [] BITS8 z = HEAP [1 : n + 1] BITS8;
+          FOR i TO n DO z[i] := bytes[i] OD;
+          z[n + 1] := zero;
+          z
+    END;
+  { so many bytes of the C side's memory from the handle on; none for the null handle }
+  PUB PROC bytes_at = (FOREIGN p, INT n) [] BITS8:
+    IF n < 1 OR address OF p = 16r0 THEN [1 : 0] BITS8 none; none
+    ELSE [1 : n] BITS8 bytes; c_memcpy (bytes[1], p, n); bytes
+    FI;
+  { the text at the handle: the bytes up to the first zero, read as UTF-8 (what is ill formed becomes U+FFFD); the empty
+    text for the null handle }
+  PUB PROC text_at = (FOREIGN p) STRING: (address OF p = 16r0 | "" | text_of_utf8 (bytes_at (p, c_strlen (p))));
+  { the text in a row of bytes that a C function has filled: up to the first zero, all of the row when it has none }
+  PUB PURE PROC text_in = ([] BITS8 bytes) STRING:
+    BEGIN INT end := UPB bytes; BOOL found := FALSE;
+          FOR i FROM LWB bytes TO UPB bytes WHILE NOT found DO IF bytes[i] = zero THEN found := TRUE; end := i - 1 FI OD;
+          text_of_utf8 (bytes[LWB bytes : end])
+    END;
+
+  SKIP
+FED

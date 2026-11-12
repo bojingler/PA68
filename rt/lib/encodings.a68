@@ -1,0 +1,166 @@
+COMMENT ENCODINGS - texts as bytes and bytes as texts (Foundation 9.4; doc/libraries.md): UTF-8, which writes every code
+  point of a text as one to four bytes (the Unicode Standard, chapter 3; what the C library has for one locale as
+  mbstowcs, wcstombs, mbrtowc and c32rtomb).  A text is a row of characters, each a Unicode scalar value; a byte is a
+  BITS8.
+  utf8_of gives the bytes of a text and utf8_length their number; text_of_utf8 gives the text of bytes and
+  utf8_characters its length; ill_formed_at and is_utf8 say whether bytes are well formed (table 3-7 of the Standard:
+  no longer form than needed, no surrogate, nothing above U+10FFFF, no byte missing).  Bytes that are not well formed
+  have a text all the same: every maximal part of an ill-formed sequence stands for one U+FFFD, the replacement
+  character (the Standard's substitution of maximal subparts, which is what a browser does).  So text_of_utf8 never
+  fails, and who must know asks is_utf8.
+  Where a sequence begins is decided by the three bytes before a byte and the three behind it at most.  So a long
+  row is taken in leaves by as many workers as there are, and a leaf may begin anywhere: the numbers (of bytes, of
+  characters, the place of the first ill-formed sequence) come from the kernels of KERNELS, and the text of bytes
+  is made leaf by leaf and the leaves are put one behind the other.  That copies the text once more, which costs
+  little beside what reading a character costs; the bytes of a text cost little each and are made in one pass, as
+  the texts made of texts are (doc/libraries.md has the measurements).  Everything here is PURE and usable in
+  deterministic bodies. COMMENT
+
+MODULE ENCODINGS =
+ACCESS KERNELS
+DEF
+
+  INT leaf = leaf_of (4);   { a character is four bytes; and a piece of so many bytes is at most so many characters }
+  INT lengths = 2097152;   { 2^21: a code point is below it, so a unit's length stands above its code point in one integer }
+  CHAR replacement = REPR 65533;
+
+  { ---- a text as bytes ---- }
+  { the number of bytes of the text in UTF-8 }
+  PUB PURE PROC utf8_length = ([] CHAR s) INT:
+    count_where (LWB s, UPB s, leaf,
+                 (INT lo, hi) INT:
+                   BEGIN INT n := 0;
+                         FOR i FROM lo TO hi DO INT u = ABS s[i]; n +:= (u < 128 | 1 |: u < 2048 | 2 |: u < 65536 | 3 | 4) OD;
+                         n
+                   END);
+  { the bytes of the text in UTF-8, from one on.  Their number is counted first, by as many workers as there are; the bytes
+    are then put into the result in one pass by the worker that calls.  Making them in leaves by tasks and putting the
+    leaves together was measured: a byte costs so little here that the copy more made it slower with one worker by a
+    third and faster with many by a quarter (doc/libraries.md) }
+  PUB PURE PROC utf8_of = ([] CHAR s) [] BITS8:
+    BEGIN INT n = utf8_length (s); [1 : n] BITS8 b; INT at := 0;
+          FOR i FROM LWB s TO UPB s DO
+            INT u = ABS s[i];
+            IF u < 128 THEN b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN u
+            ELIF u < 2048 THEN
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (192 + u OVER 64);
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (128 + u MOD 64)
+            ELIF u < 65536 THEN
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (224 + u OVER 4096);
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (128 + u OVER 64 MOD 64);
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (128 + u MOD 64)
+            ELSE
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (240 + u OVER 262144);
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (128 + u OVER 4096 MOD 64);
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (128 + u OVER 64 MOD 64);
+              b[at +:= 1] := SHORTEN SHORTEN SHORTEN BIN (128 + u MOD 64)
+            FI
+          OD;
+          b
+    END;
+
+  { ---- bytes as a text ---- }
+  COMMENT The unit that begins at index i of b: a well-formed sequence, or the maximal part of an ill-formed one (one byte
+    that begins nothing, or the bytes of a sequence that breaks off).  A well-formed sequence yields its length times
+    2^21 plus its code point, an ill-formed part minus its length.  The second byte of a sequence is held to a
+    narrower range than the others after four of the first bytes: after E0 and F0, or the code point would have a
+    shorter form; after ED, or it would be a surrogate; after F4, or it would lie above U+10FFFF.  C0 and C1 could only
+    begin longer forms, F5 to FF begin nothing, and a continuation byte (80 to BF) by itself is no sequence.
+    A byte beyond the end of the row counts as zero, which continues nothing. COMMENT
+  PURE PROC unit_at = ([] BITS8 b, INT i) INT:
+    BEGIN INT top = UPB b; INT x = ABS LENG LENG LENG b[i];
+          INT y = (i < top | ABS LENG LENG LENG b[i + 1] | 0);
+          IF x < 128 THEN lengths + x
+          ELIF x < 194 OR x > 244 THEN -1
+          ELIF x < 224 THEN (y >= 128 AND y <= 191 | 2 * lengths + (x - 192) * 64 + (y - 128) | -1)
+          ELSE
+            BOOL three = x < 240;
+            INT lowest = (x = 224 | 160 |: x = 240 | 144 | 128), highest = (x = 237 | 159 |: x = 244 | 143 | 191);
+            IF y < lowest OR y > highest THEN -1
+            ELSE
+              INT z = (i + 1 < top | ABS LENG LENG LENG b[i + 2] | 0);
+              IF z < 128 OR z > 191 THEN -2
+              ELIF three THEN 3 * lengths + (x - 224) * 4096 + (y - 128) * 64 + (z - 128)
+              ELSE
+                INT v = (i + 2 < top | ABS LENG LENG LENG b[i + 3] | 0);
+                (v >= 128 AND v <= 191 | 4 * lengths + (x - 240) * 262144 + (y - 128) * 4096 + (z - 128) * 64 + (v - 128) | -3)
+              FI
+            FI
+          FI
+    END;
+  COMMENT Whether a unit begins at index i of b.  A byte that is no continuation byte always begins one: no unit takes
+    such a byte behind its first.  A continuation byte begins one (itself, ill formed) unless the unit of the nearest
+    byte before it that is no continuation byte reaches it; that byte is at most three back, since no unit is longer
+    than four.  So the answer needs no more than the row from i - 3 to i + 2, and a piece of a long row can find its
+    first unit by itself. COMMENT
+  PURE PROC begins_unit = ([] BITS8 b, INT i) BOOL:
+    BEGIN INT x = ABS LENG LENG LENG b[i];
+          IF x < 128 OR x > 191 THEN TRUE
+          ELSE
+            INT low = (i - 3 < LWB b | LWB b | i - 3); INT j := i - 1;
+            WHILE (j >= low | INT y = ABS LENG LENG LENG b[j]; y >= 128 AND y <= 191 | FALSE) DO j -:= 1 OD;
+            IF j < low THEN TRUE ELSE INT u = unit_at (b, j); i - j >= (u < 0 | -u | u OVER lengths) FI
+          FI
+    END;
+  { the least index in lo .. hi at which a unit begins, hi + 1 when none does there: at most three bytes are passed over }
+  PURE PROC first_unit = ([] BITS8 b, INT lo, hi) INT:
+    BEGIN INT i := lo; WHILE (i <= hi | NOT begins_unit (b, i) | FALSE) DO i +:= 1 OD; i END;
+
+  { the number of characters of the text that the bytes stand for: of their units, the ill-formed ones counted each }
+  PUB PURE PROC utf8_characters = ([] BITS8 b) INT:
+    count_where (LWB b, UPB b, leaf,
+                 (INT lo, hi) INT:
+                   BEGIN INT n := 0; INT i := first_unit (b, lo, hi);
+                         WHILE i <= hi DO
+                           n +:= 1;
+                           IF ABS LENG LENG LENG b[i] < 128 THEN i +:= 1 ELSE INT u = unit_at (b, i); i +:= (u < 0 | -u | u OVER lengths) FI
+                         OD;
+                         n
+                   END);
+  { the least index at which an ill-formed sequence begins; LWB b - 1 when the bytes are well-formed UTF-8 }
+  PUB PURE PROC ill_formed_at = ([] BITS8 b) INT:
+    BEGIN INT at = first_where (LWB b, UPB b, leaf,
+                                (INT lo, hi) INT:
+                                  BEGIN INT found := hi + 1; INT i := first_unit (b, lo, hi);
+                                        WHILE i <= hi AND found > hi DO
+                                          IF ABS LENG LENG LENG b[i] < 128 THEN i +:= 1
+                                          ELSE INT u = unit_at (b, i); IF u < 0 THEN found := i ELSE i +:= u OVER lengths FI
+                                          FI
+                                        OD;
+                                        found
+                                  END);
+          (at > UPB b | LWB b - 1 | at)
+    END;
+  { whether the bytes are well-formed UTF-8 (no bytes are) }
+  PUB PURE PROC is_utf8 = ([] BITS8 b) BOOL: ill_formed_at (b) < LWB b;
+  { the text of the units that begin in l .. h of b }
+  PURE PROC decoded = ([] BITS8 b, INT l, h) STRING:
+    BEGIN [1 : h - l + 1] CHAR t; INT at := 0; INT i := first_unit (b, l, h);
+          WHILE i <= h DO
+            INT x = ABS LENG LENG LENG b[i];
+            IF x < 128 THEN t[at +:= 1] := REPR x; i +:= 1
+            ELSE
+              INT u = unit_at (b, i);
+              IF u < 0 THEN t[at +:= 1] := replacement; i -:= u ELSE t[at +:= 1] := REPR (u MOD lengths); i +:= u OVER lengths FI
+            FI
+          OD;
+          t[1 : at]
+    END;
+  { the text that the bytes stand for, from one on; U+FFFD for every maximal part of an ill-formed sequence.  A short row
+    where it stands; a long one in leaves that tasks take, each the units that begin in it, their texts put one behind
+    the other }
+  PUB PURE PROC text_of_utf8 = ([] BITS8 b) STRING:
+    BEGIN INT lo = LWB b, hi = UPB b;
+          IF hi - lo < 2 * leaf THEN decoded (b, lo, hi)
+          ELSE
+            INT pieces = (hi - lo + leaf) OVER leaf;
+            [] STRING parts = DPAR FOR k TO pieces DO INT l = lo + (k - 1) * leaf; decoded (b, l, (hi - l < leaf | hi | l + leaf - 1)) OD;
+            INT n := 0; FOR k TO pieces DO n +:= UPB parts[k] OD;
+            [1 : n] CHAR all; INT at := 0;
+            FOR k TO pieces DO INT length = UPB parts[k]; IF length > 0 THEN all[at + 1 : at + length] := parts[k]; at +:= length FI OD;
+            all
+          FI
+    END;
+
+  SKIP
+FED

@@ -1,0 +1,73 @@
+COMMENT what the module ENCODINGS says of bytes and texts, for tests/tools/utf8-check.py, which works the same lines out with
+  another implementation of UTF-8.  Every row of one to four bytes over the bytes at the edges of the table of
+  well-formed sequences; two thousand rows of bytes drawn by a rule both sides have; rows of 200 000 bytes of
+  sequences, whole and with bytes changed, long enough to be taken by tasks on any machine; and the bytes of every
+  character there is.  A line holds what a group of rows came to, folded into one number. COMMENT
+ACCESS ENCODINGS
+BEGIN
+  INT modulus = 1000000007;
+  PROC fold = (REF INT h, INT v) VOID: h := (h * 31 + v) MOD modulus;
+  PROC byte = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  { what the library says of a row: its text, the number of its characters, where it is ill formed (from one on, 0 for nowhere), whether it is well formed }
+  PROC say = (REF INT h, [] BITS8 b) VOID:
+    BEGIN STRING t = text_of_utf8 (b);
+          fold (h, UPB t); fold (h, utf8_characters (b)); fold (h, ill_formed_at (b) - LWB b + 1); fold (h, ABS is_utf8 (b));
+          FOR i TO UPB t DO fold (h, ABS t[i]) OD
+    END;
+  { the numbers both sides draw: a seed made the next by a fixed rule, its upper fifteen bits taken }
+  INT seed := 20261112;
+  PROC next = INT: BEGIN seed := (seed * 1103515245 + 12345) MOD 2147483648; seed OVER 65536 END;
+
+  [] INT alphabet = (65, 128, 143, 144, 159, 160, 191, 192, 193, 194, 223, 224, 225, 236, 237, 238, 239, 240, 241, 243, 244, 245, 255);
+  INT n = UPB alphabet;
+  FOR a TO n DO
+    [1 : 4] BITS8 row; row[1] := byte (alphabet[a]);
+    INT one := 7, two := 7, three := 7, four := 7;
+    say (one, row[1 : 1]);
+    FOR b TO n DO
+      row[2] := byte (alphabet[b]); say (two, row[1 : 2]);
+      FOR c TO n DO
+        row[3] := byte (alphabet[c]); say (three, row[1 : 3]);
+        FOR d TO n DO row[4] := byte (alphabet[d]); say (four, row) OD
+      OD
+    OD;
+    print (("short ", whole (alphabet[a], 0), " ", whole (one, 0), " ", whole (two, 0), " ", whole (three, 0), " ", whole (four, 0), newline))
+  OD;
+
+  FOR group TO 20 DO
+    INT h := 7;
+    TO 100 DO
+      INT length = next MOD 64; [1 : length] BITS8 row;
+      FOR i TO length DO INT r = next; row[i] := byte ((r MOD 3 = 0 | r OVER 3 MOD 256 | alphabet[1 + r OVER 3 MOD n])) OD;
+      say (h, row)
+    OD;
+    print (("drawn ", whole (group, 0), " ", whole (h, 0), newline))
+  OD;
+
+  FOR variant TO 4 DO
+    INT long = 200000 + variant; [1 : long] BITS8 row; INT at := 0;
+    WHILE at < long DO
+      INT r = next; INT kind = r MOD 16; INT part = r OVER 16;
+      [] BITS8 piece = utf8_of (STRING (REPR (kind < 6 | 97 + part MOD 26 |: kind < 9 | 128 + part MOD 1900 |: kind < 12 | 2048 + part MOD 2000
+                                              |: kind < 15 | 65536 + part MOD 2000 | 57344 + part MOD 1000)));
+      FOR k TO UPB piece WHILE at < long DO row[at +:= 1] := piece[k] OD
+    OD;
+    CASE variant IN
+      SKIP,                                                                                  { as it is: its last sequence may break off }
+      row[150001] := byte (255),                                                             { one byte, far in }
+      FOR k FROM 50 TO long OVER 2048 DO row[k * 2048] := byte (next MOD 256) OD,            { where leaves meet, from 102400 on }
+      TO 12 DO INT high = next; INT low = next; row[1 + (high * 32768 + low) MOD long] := byte (next MOD 256) OD
+    ESAC;
+    INT h := 7; say (h, row);
+    print (("long ", whole (variant, 0), " ", whole (h, 0), newline))
+  OD;
+
+  FOR block FROM 0 TO 271 DO
+    [1 : 4096] CHAR text; INT m := 0;
+    FOR c FROM block * 4096 TO block * 4096 + 4095 DO IF c < 55296 OR c > 57343 THEN text[m +:= 1] := REPR c FI OD;
+    [] BITS8 bytes = utf8_of (text[1 : m]); INT h := 7;
+    fold (h, UPB bytes); fold (h, utf8_length (text[1 : m])); fold (h, ABS (text_of_utf8 (bytes) = text[1 : m]));
+    FOR i TO UPB bytes DO fold (h, ABS LENG LENG LENG bytes[i]) OD;
+    print (("block ", whole (block, 0), " ", whole (h, 0), newline))
+  OD
+END

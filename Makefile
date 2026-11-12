@@ -233,6 +233,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 >   echo "check-lib: rt/lib/chartables.a68 is current"; \
 > else echo "check-lib: no Unicode Character Database $(UCD_VERSION) in the cache: rt/lib/chartables.a68 is not compared with its source"; fi
 > python3 tests/tools/chars-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --prereq $(PREREQ)
+> python3 tests/tools/utf8-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68"
 > for e in pa68run pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 8 --timeout 600 || exit 1; \
 >   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \
@@ -286,7 +287,7 @@ check-workers: runtime
 > for w in 2 4; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,futidle tests/gc/futfirst.a68 || exit 1; done; done
 > for w in 4 16 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,settled tests/gc/cancelfut.a68 || exit 1; done; done
 > for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,idle,whole,cut tests/gc/loops.a68 || exit 1; done; done
-> for w in 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,idle tests/lib/texts.a68 tests/lib/kernels.a68 tests/lib/pieces.a68 tests/lib/chars.a68 || exit 1; done; done
+> for w in 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,idle tests/lib/texts.a68 tests/lib/kernels.a68 tests/lib/pieces.a68 tests/lib/chars.a68 tests/lib/encodings.a68 || exit 1; done; done
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done

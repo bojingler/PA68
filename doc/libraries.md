@@ -289,6 +289,110 @@ Uppercase, the full mappings of every character and the final sigma. Both need t
 so when they are not there. Fifteen defects put into copies of the modules, the tables and the generator, one at
 a time, all fail the tool.
 
+## `ENCODINGS` (`rt/lib/encodings.a68`): texts as bytes and bytes as texts
+
+UTF-8 writes every code point of a text as one to four bytes. A text is a row of characters, each a Unicode
+scalar value; a byte is a `BITS8`.
+
+| Export | C library | Yields |
+|---|---|---|
+| `utf8_of (s)` | `wcstombs`, `c32rtomb` | the bytes of the text, from one on |
+| `utf8_length (s)` | | their number |
+| `text_of_utf8 (b)` | `mbstowcs`, `mbrtowc` | the text the bytes stand for, a `STRING`; U+FFFD, the replacement character, for every maximal part of an ill-formed sequence |
+| `utf8_characters (b)` | | the length of that text |
+| `ill_formed_at (b)` | | the least index at which an ill-formed sequence begins, `LWB b - 1` when the bytes are well formed |
+| `is_utf8 (b)` | | whether the bytes are well formed (no bytes are) |
+
+All are `PURE`. Well formed is what table 3-7 of the Unicode Standard has: no longer form than a code point
+needs, no surrogate, nothing above U+10FFFF, no byte missing. Bytes that are not well formed have a text all
+the same, by the practice the Standard recommends and browsers follow: a byte that begins nothing is one
+replacement character, and so is the beginning of a sequence that breaks off, as far as it goes (`E0 A0 41` is
+U+FFFD and `A`; `ED A0 80`, a surrogate, is three of them). So `text_of_utf8` never fails, and who must know
+asks `is_utf8`.
+
+How they work. Where a unit begins (a sequence, or such a part of an ill-formed one) is decided by the three
+bytes before a byte and the three behind it at most: a byte that is no continuation byte always begins one, and
+a continuation byte does unless the unit of the nearest such byte before it reaches it. So a piece of a long row
+finds its first unit by itself, and the numbers (`utf8_length`, `utf8_characters`, `ill_formed_at`) come from the
+kernels, with as many workers as there are. `text_of_utf8` makes its text leaf by leaf, each leaf the units that
+begin in it, by tasks, and puts the leaves one behind the other: that copies the text once more, which costs
+little beside what reading a character costs. `utf8_of` counts first and then puts the bytes into the result in
+one pass by the worker that calls, as the texts made of texts are made (above): a byte costs little. Both were
+measured the other way too (below). A leaf is as many bytes as it is characters elsewhere: a piece of bytes
+stands for at most so many characters.
+
+A text of 32 million characters of one to four bytes each (80 million bytes), held as a value; seconds for a
+call, from ten calls of a routine that yields a number and five of one that yields a row, the program that only
+makes the text or the bytes taken off (the least of three runs each, 2026-11-12):
+
+| Routine | 1 worker | 4 | 16 | 64 |
+|---|---|---|---|---|
+| `utf8_length` | 0.08 | 0.02 | under 0.01 | under 0.01 |
+| `utf8_of` | 0.36 | 0.28 | 0.34 | 0.36 |
+| `utf8_characters` | 0.43 | 0.13 | 0.04 | 0.01 |
+| `is_utf8` | 0.45 | 0.13 | 0.04 | 0.02 |
+| `text_of_utf8` | 0.75 | 0.38 | 0.24 | 0.22 |
+| a plain loop that counts the bytes of the text | 0.06 | | | |
+| a plain loop that counts the bytes that begin a character | 0.23 | | | |
+
+`utf8_of` is held by the one pass that puts the bytes into its result, `text_of_utf8` by putting its leaves
+together and by the memory of its result, which it gets twice. The two were measured the other way as well, a
+single call each (which also gets its memory from the system for the first time): `utf8_of` in one pass 0.42 s
+with one worker and 0.33 s with sixteen, in leaves by tasks 0.56 s and 0.25 s, a third more and a quarter less;
+`text_of_utf8` in leaves 1.13 s and 0.35 s, in one pass after a count 1.51 s and 0.93 s. The engine's code for a
+unit is plain (a routine called for every sequence of more than one byte, every value in the frame): a byte
+read costs about five nanoseconds with one worker.
+
+`tests/lib/encodings.a68` checks every routine against plain loops written in the test; the loop that reads
+bytes goes by the Standard's table of forms, a row for each, where the module has a chain of conditions. Every
+row of up to three bytes over fifteen bytes at the edges of the table's ranges and every row of four over seven
+of them; bounds that do not begin at one; a row long enough for tasks whose sequences lie across the places
+where leaves meet, with one byte changed there; and rows of four-byte sequences behind none to three single
+bytes, so that on any machine a leaf begins with the second, the third and the fourth byte of a sequence.
+`tests/tools/utf8-check.py` (in `make check-lib`) compares the module with another implementation, Python's
+decoder and encoder: every row of one to four bytes over 23 bytes (292 560 rows), two thousand rows drawn by a
+rule both sides have, four rows of 200 000 bytes whole and with bytes changed, and the bytes of every character
+there is. Thirty-three defects put into copies of the two modules, one at a time (a longer form, a surrogate or a code
+point above U+10FFFF taken, a wrong part of a sequence that breaks off, a piece that looks two bytes back or
+begins a unit at its first byte, leaves put together in the wrong order, a text for C without its last byte,
+and others): thirty-two fail a test, twenty-six of them both `tests/lib/encodings.a68` and the comparison with
+Python; the one that does not (the zero behind a text for C never assigned) cannot show, since storage fresh
+from the heap is zero on every engine.
+
+## `CTEXTS` (`rt/lib/ctexts.a68`): texts as C has them
+
+A C function takes a text as a pointer to its bytes, which end with a zero, and hands one back as such a
+pointer into memory of its own (`spec/foreign_interface.md`). The bytes are UTF-8 here.
+
+| Export | Yields |
+|---|---|
+| `c_string (s)` | a name of a row on the heap with the UTF-8 bytes of the text and a zero behind them |
+| `text_at (p)` | the text at a handle (`FOREIGN`): the bytes up to the first zero, read by `text_of_utf8`; the empty text for the null handle |
+| `bytes_at (p, n)` | `n` bytes of the C side's memory from the handle on; none for the null handle |
+| `text_in (bytes)` | the text in a row a C function was lent to fill: up to the first zero, all of the row when it has none |
+
+```algol68
+ACCESS CTEXTS
+BEGIN
+  PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";      { char *getenv (const char *) }
+  PROC (REF BITS8, INT) FOREIGN c_getcwd = NEST C "getcwd"; { char *getcwd (char *, size_t) }
+  print ((text_at (c_getenv (c_string ("HOME")[1])), newline));
+  [1 : 4096] BITS8 buffer; c_getcwd (buffer[1], 4096);
+  print ((text_in (buffer), newline))
+END
+```
+
+The pointer a `char *` parameter takes is the name of the first byte: `c_string (s)[1]` where the hole's
+parameter is `REF BITS8` (written as a subscripted row, which is also what makes the reference engine lend the
+whole row; `spec/foreign_interface.md` section 12). A null character in the text ends it for the function. The
+conversions are those of `ENCODINGS`, our own text; the two functions of the C library that read the C side's
+memory (`strlen`, `memcpy`) are called under their own names. `text_at` and `bytes_at` call C and are no pure
+routines; `text_in` is one.
+
+`tests/lib/ctexts.a68` carries a text with characters of every length through the environment of the process
+(`setenv`, `getenv`) and back, reads a text of the C library itself (`strerror`) and a row that `getcwd` filled,
+and compares lengths with `strlen`; what it prints depends on no machine.
+
 ## `RANDOM` (`rt/lib/random.a68`): a seeded, value-returning generator
 
 `Seed` is a `BITS` state, `Draw` a `STRUCT (Seed next, REAL value)`. `seed_of (INT)` makes a seed,
@@ -302,7 +406,7 @@ state is a value.
 
 `make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
 file, the modules are found by their names. It also verifies that `rt/lib/chartables.a68` is the generated text and
-runs the comparison of `CHARS` with the Unicode Character Database (above), when the cache has the files. `make check-workers` runs them on the compiled engines with 1, 4 and
+runs the comparison of `CHARS` with the Unicode Character Database (above), when the cache has the files, and that of `ENCODINGS` with Python's UTF-8. `make check-workers` runs them on the compiled engines with 1, 4 and
 128 workers and reads the pool's report for `KERNELS` and `TEXTS`: the long ranges were searched, cut and made by tasks. `tests/mod` holds the tests of the search itself (modules beside a
 program, in a directory of `-I` and of `PA68_LIB`, a Markdown module, a missing module, a cycle).
 `tests/run/platform.a68` checks what the platform record must say on every machine and reads it in a pure routine

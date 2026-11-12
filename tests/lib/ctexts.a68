@@ -1,0 +1,41 @@
+COMMENT the CTEXTS library (doc/libraries.md; spec/foreign_interface.md 4.2): a text given to functions of the C library as
+  bytes with a zero behind them, and texts read back from the C side's memory and from a row a function was lent
+  to fill.  The environment of the process carries a text there and back; nothing printed depends on the machine. COMMENT
+ACCESS CTEXTS, ENCODINGS
+BEGIN
+  PROC (REF BITS8, REF BITS8, INT32) INT32 c_setenv = NEST C "setenv";   { int setenv (const char *, const char *, int) }
+  PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";                   { char *getenv (const char *) }
+  PROC (REF BITS8) INT c_strlen = NEST C "strlen";                       { size_t strlen (const char *) }
+  PROC (REF BITS8, INT) FOREIGN c_getcwd = NEST C "getcwd";              { char *getcwd (char *, size_t) }
+  PROC (INT32) FOREIGN c_strerror = NEST C "strerror";                   { char *strerror (int) }
+  PROC truth = (BOOL b) STRING: (b | "T" | "F");
+  PROC number = (BITS8 b) INT: ABS LENG LENG LENG b;
+  STRING name = "PA68_CTEXTS_TEST", value = "Gr" + REPR 246 + REPR 223 + "e 12 " + REPR 8364 + " " + REPR 128512;
+
+  { a text for C: its bytes in UTF-8 and a zero behind them }
+  REF [] BITS8 z = c_string (value);
+  print ((whole (UPB value, 0), " ", whole (utf8_length (value), 0), " ", whole (UPB z, 0), " ", whole (c_strlen (z[1]), 0), " ", whole (number (z[UPB z]), 0), " ",
+          whole (number (z[3]), 0), " ", whole (number (z[4]), 0), " ", whole (UPB c_string (""), 0), " ", whole (c_strlen (c_string ("")[1]), 0), newline));
+  { a null character in the text ends it for the function }
+  print ((whole (c_strlen (c_string ("ab" + REPR 0 + "cd")[1]), 0), " ", whole (UPB c_string ("ab" + REPR 0 + "cd"), 0), newline));
+
+  { there and back through the environment: the C library copies what it is given and hands out a pointer into memory of its own }
+  INT32 set = c_setenv (c_string (name)[1], z[1], SHORT 1);
+  FOREIGN at = c_getenv (c_string (name)[1]), nowhere = c_getenv (c_string ("PA68_NO_SUCH_VARIABLE")[1]);
+  print ((whole (set, 0), " ", truth (text_at (at) = value), truth (address OF at /= address OF null_foreign), " ",
+          truth (address OF nowhere = address OF null_foreign), truth (text_at (nowhere) = ""), truth (text_at (null_foreign) = ""), newline));
+  { so many bytes at a handle; none for none and for the null handle }
+  [] BITS8 three = bytes_at (at, 3);
+  print ((whole (UPB three, 0), " ", whole (number (three[1]), 0), " ", whole (number (three[2]), 0), " ", whole (number (three[3]), 0), " ",
+          whole (UPB bytes_at (at, 0), 0), whole (UPB bytes_at (null_foreign, 5), 0), " ", truth (text_of_utf8 (bytes_at (at, utf8_length (value))) = value), newline));
+  { a text of the C library itself }
+  print ((text_at (c_strerror (SHORT 2)), newline));
+
+  { a row lent to a function that fills it with a text: up to the zero; all of a row without one (five bytes end in the middle
+    of the fourth character: the replacement character stands for the half); nothing when the zero comes first }
+  [1 : 4096] BITS8 buffer; FOREIGN filled = c_getcwd (buffer[1], 4096);
+  STRING here = text_in (buffer);
+  [1 : 5] BITS8 full := (z[1], z[2], z[3], z[4], z[5]); [1 : 3] BITS8 empty := (z[UPB z], z[1], z[2]);
+  print ((truth (address OF filled /= address OF null_foreign), truth (UPB here = c_strlen (buffer[1])), truth ((UPB here >= 1 | here[1] = "/" | FALSE)), " ",
+          truth (text_in (full) = value[1 : 3] + REPR 65533), truth (text_in (empty) = ""), truth (text_in (z) = value), newline))
+END
