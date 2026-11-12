@@ -772,6 +772,10 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `-:=` | `(REF SHORT SHORT SHORT COMPL a, SHORT SHORT SHORT COMPL b) REF SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*:=` | `(REF SHORT SHORT SHORT COMPL a, SHORT SHORT SHORT COMPL b) REF SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `/:=` | `(REF SHORT SHORT SHORT COMPL a, SHORT SHORT SHORT COMPL b) REF SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(SHORT SHORT SHORT REAL a, SHORT SHORT SHORT INT b) SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(SHORT SHORT SHORT REAL a, SHORT SHORT SHORT INT b) SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(SHORT SHORT SHORT INT a, SHORT SHORT SHORT REAL b) SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(SHORT SHORT SHORT INT a, SHORT SHORT SHORT REAL b) SHORT SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `+` | `(SHORT SHORT COMPL a, b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `-` | `(SHORT SHORT COMPL a, b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*` | `(SHORT SHORT COMPL a, b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
@@ -826,6 +830,10 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `-:=` | `(REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*:=` | `(REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `/:=` | `(REF SHORT SHORT COMPL a, SHORT SHORT COMPL b) REF SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(SHORT SHORT REAL a, SHORT SHORT INT b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(SHORT SHORT REAL a, SHORT SHORT INT b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(SHORT SHORT INT a, SHORT SHORT REAL b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(SHORT SHORT INT a, SHORT SHORT REAL b) SHORT SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `+` | `(SHORT COMPL a, b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `-` | `(SHORT COMPL a, b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*` | `(SHORT COMPL a, b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
@@ -880,6 +888,10 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `-:=` | `(REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*:=` | `(REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `/:=` | `(REF SHORT COMPL a, SHORT COMPL b) REF SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(SHORT REAL a, SHORT INT b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(SHORT REAL a, SHORT INT b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(SHORT INT a, SHORT REAL b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(SHORT INT a, SHORT REAL b) SHORT COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `+` | `(COMPL a, b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `-` | `(COMPL a, b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*` | `(COMPL a, b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
@@ -934,6 +946,10 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `-:=` | `(REF COMPL a, COMPL b) REF COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*:=` | `(REF COMPL a, COMPL b) REF COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `/:=` | `(REF COMPL a, COMPL b) REF COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(REAL a, INT b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(REAL a, INT b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(INT a, REAL b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(INT a, REAL b) COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `+` | `(LONG COMPL a, b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `-` | `(LONG COMPL a, b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*` | `(LONG COMPL a, b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
@@ -988,6 +1004,10 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `-:=` | `(REF LONG COMPL a, LONG COMPL b) REF LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*:=` | `(REF LONG COMPL a, LONG COMPL b) REF LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `/:=` | `(REF LONG COMPL a, LONG COMPL b) REF LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(LONG REAL a, LONG INT b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(LONG REAL a, LONG INT b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(LONG INT a, LONG REAL b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(LONG INT a, LONG REAL b) LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `+` | `(LONG LONG COMPL a, b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `-` | `(LONG LONG COMPL a, b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*` | `(LONG LONG COMPL a, b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
@@ -1042,6 +1062,10 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `-:=` | `(REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `*:=` | `(REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `/:=` | `(REF LONG LONG COMPL a, LONG LONG COMPL b) REF LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(LONG LONG REAL a, LONG LONG INT b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(LONG LONG REAL a, LONG LONG INT b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `I` | `(LONG LONG INT a, LONG LONG REAL b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
+| `+*` | `(LONG LONG INT a, LONG LONG REAL b) LONG LONG COMPL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `OR` | `(BOOL a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `AND` | `(BOOL a, b) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `NOT` | `(BOOL a) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
@@ -1669,4 +1693,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1616 declarations: 1536 eligible, 80 ineligible.
+1640 declarations: 1560 eligible, 80 ineligible.

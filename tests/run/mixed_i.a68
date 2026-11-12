@@ -1,0 +1,12 @@
+COMMENT a real and an integral operand of the operators that make a complex number, in either order and in every
+  size (RR 10.2.3.5.e, f): the prelude had them for two reals and for two integers only COMMENT
+BEGIN
+  COMPL a = 1.5 I 2, b = 3 I 0.25, c = 1.5 +* 2, d = 3 +* 0.25;
+  LONG COMPL la = LONG 1.5 I LONG 2, lb = LONG 3 I LONG 0.25;
+  SHORT COMPL sa = SHORT 1.5 I SHORT 2, sb = SHORT 3 I SHORT 0.25;
+  print ((fixed (RE a, 0, 2), " ", fixed (IM a, 0, 2), " ", fixed (RE b, 0, 2), " ", fixed (IM b, 0, 2), newline));
+  print ((fixed (RE c, 0, 2), " ", fixed (IM c, 0, 2), " ", fixed (RE d, 0, 2), " ", fixed (IM d, 0, 2), newline));
+  print ((fixed (RE la, 0, 2), " ", fixed (IM la, 0, 2), " ", fixed (RE lb, 0, 2), " ", fixed (IM lb, 0, 2), newline));
+  print ((fixed (RE sa, 0, 2), " ", fixed (IM sa, 0, 2), " ", fixed (RE sb, 0, 2), " ", fixed (IM sb, 0, 2), newline));
+  print ((a = 1.5 I 2.0, b = 3.0 I 0.25, (2 I 3.5) * (1.5 I 2) = (2.0 I 3.5) * (1.5 I 2.0), newline))
+END
