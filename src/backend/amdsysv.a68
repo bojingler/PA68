@@ -1021,6 +1021,7 @@ DEF
     PROC at_addr = (INT i, INT k) STRING: "+" + addr (i, k);   { the operand form of the bytes k into the value of i }
     PROC at_slot = (INT rr, INT k) STRING: "+" + slot (rr, k);   { the operand form of a declaration slot }
     PROC temp = (INT rr, INT off) STRING: "+" + w (temp_off[rr] + off) + "(%r12)";   { the operand form of the routine's scratch area at off }
+    INT thunk_scratch := 0;   { where sixteen bytes of scratch lie in the frame of the thunk being written }
     PROC lea_val = (INT i, STRING reg) VOID:
       IF home_reg (i) /= "" THEN line (("        .error ", REPR 34, "pa68: the address of a register home", REPR 34)) ELSE line (("        leaq ", val (i), ", ", reg)) FI;
 
@@ -1039,25 +1040,32 @@ DEF
     PROC reg32 = (STRING reg) STRING: narrow_reg (reg, reg32_names, "d");
     PROC reg16 = (STRING reg) STRING: narrow_reg (reg, reg16_names, "w");
     PROC reg8 = (STRING reg) STRING: narrow_reg (reg, reg8_names, "b");
+    { the register of a result's second eightbyte: the next one of its class, of %rax %rdx and of %xmm0 %xmm1 (System V 3.2.3).
+      So a real behind an integer comes in %xmm0 and an integer behind a real in %rax: one rule for the routine that returns
+      and for its caller, and the C compiler's }
+    PROC second_result_reg = (ArgClass ac) STRING:
+      (c2 OF ac = class_sse | (c1 OF ac = class_sse | "%xmm1" | "%xmm0") | (c1 OF ac = class_integer | "%rdx" | "%rax"));
     { the result of a call: from the registers or the hidden buffer into the memory operand dst ("+off(%r12)" form, "" for none) }
     PROC store_result_at = (INT m, STRING dst) VOID:
       IF NOT is_void (m) AND dst /= "" THEN
         ArgClass ac = class_of_mode (m); INT size = csize (m);
         IF c1 OF ac = class_memory THEN SKIP   { written through the hidden pointer already }
         ELIF c1 OF ac /= class_x87 AND size /= 1 AND size /= 2 AND size /= 4 AND size /= 8 AND size /= 16 THEN
-          { a small structure of another size: the eightbytes into the first temporary, then exactly its bytes }
-          STRING tmp = temp (r_current, 0);
+          { a small structure of another size: the eightbytes into sixteen bytes of scratch, then exactly its bytes.  The
+            scratch is the routine's own; a task's thunk has a frame of its own and its scratch there (it took the routine's
+            offset into its small frame, and wrote sixteen bytes into its caller's, X54) }
+          STRING tmp = (in_thunk | "+" + w (thunk_scratch) + "(%r12)" | temp (r_current, 0));
           IF c1 OF ac = class_sse THEN line (("        movsd %xmm0, ", mem ("0", tmp))) ELSE line (("        movq %rax, ", mem ("0", tmp))) FI;
-          IF c2 OF ac = class_sse THEN line (("        movsd ", (c1 OF ac = class_sse | "%xmm1" | "%xmm0"), ", ", mem ("8", tmp))) ELIF c2 OF ac = class_integer THEN line (("        movq ", (c1 OF ac = class_integer | "%rdx" | "%rax"), ", ", mem ("8", tmp))) FI;
+          IF c2 OF ac = class_sse THEN line (("        movsd ", second_result_reg (ac), ", ", mem ("8", tmp))) ELIF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", tmp))) FI;
           move (size, tmp, dst)
         ELIF c1 OF ac = class_x87 THEN line (("        fstpt 0", dst))
         ELIF c1 OF ac = class_sse THEN
           IF size = 4 THEN line (("        movss %xmm0, ", mem ("0", dst))) ELSE line (("        movsd %xmm0, ", mem ("0", dst))) FI;
-          IF c2 OF ac = class_sse THEN line (("        movsd %xmm1, ", mem ("8", dst))) ELIF c2 OF ac = class_integer THEN line (("        movq %rdx, ", mem ("8", dst))) FI
+          IF c2 OF ac = class_sse THEN line (("        movsd ", second_result_reg (ac), ", ", mem ("8", dst))) ELIF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", dst))) FI
         ELSE
           IF size = 1 THEN line (("        movb %al, ", mem ("0", dst))) ELIF size = 2 THEN line (("        movw %ax, ", mem ("0", dst))) ELIF size = 4 THEN line (("        movl %eax, ", mem ("0", dst)))
           ELSE line (("        movq %rax, ", mem ("0", dst))) FI;
-          IF c2 OF ac = class_integer THEN line (("        movq %rdx, ", mem ("8", dst))) ELIF c2 OF ac = class_sse THEN line (("        movsd %xmm1, ", mem ("8", dst))) FI
+          IF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", dst))) ELIF c2 OF ac = class_sse THEN line (("        movsd ", second_result_reg (ac), ", ", mem ("8", dst))) FI
         FI
       FI;
     { call target (a symbol, or "*%r11" for a routine value already in r11) with a link in the first integer register,
@@ -1272,11 +1280,11 @@ DEF
               ELIF c1 OF rc = class_x87 THEN line (("        fldt ", val (v)))
               ELIF c1 OF rc = class_sse THEN
                 IF size = 4 THEN line (("        movss ", val (v), ", %xmm0")) ELSE line (("        movsd ", val (v), ", %xmm0")) FI;
-                IF c2 OF rc = class_sse THEN line (("        movsd ", addr (v, 8), ", %xmm1")) ELIF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", %rdx")) FI
+                IF c2 OF rc = class_sse THEN line (("        movsd ", addr (v, 8), ", ", second_result_reg (rc))) ELIF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", ", second_result_reg (rc))) FI
               ELSE
                 IF size = 1 THEN line (("        movzbq ", val (v), ", %rax")) ELIF size = 2 THEN line (("        movzwq ", val (v), ", %rax")) ELIF size = 4 THEN line (("        movl ", val (v), ", %eax"))
                 ELSE line (("        movq ", val (v), ", %rax")) FI;
-                IF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", %rdx")) ELIF c2 OF rc = class_sse THEN line (("        movsd ", addr (v, 8), ", %xmm1")) FI
+                IF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", ", second_result_reg (rc))) ELIF c2 OF rc = class_sse THEN line (("        movsd ", addr (v, 8), ", ", second_result_reg (rc))) FI
               FI
             ELIF NOT is_void (rm) THEN
               IF c1 OF rc = class_memory THEN line ("        movq %rbx, %rax") ELIF c1 OF rc = class_x87 THEN line ("        fldz") ELIF c1 OF rc = class_sse THEN line ("        pxor %xmm0, %xmm0") ELSE line ("        xorl %eax, %eax"); line ("        xorl %edx, %edx") FI
@@ -2295,9 +2303,9 @@ DEF
         stored at t->value (a fresh heap cell for a future).  A DPAR FOR body is a chunk (X18): the control value t->control
         first, and after the captures the iterations t->index to t->last, the step t->by and the storage of the result's
         elements t->results; it yields nothing (rm is void) }
-      BEGIN INT rsize = (is_void (rm) | 0 | csize (rm)); INT total16 = round_up (total, 16); INT fsize = round_up (total16 + rsize + 16, 16); INT n = UPB xs; INT nc = (control | 1 | 0);
+      BEGIN INT rsize = (is_void (rm) | 0 | csize (rm)); INT total16 = round_up (total, 16); INT scratch = round_up (total16 + rsize, 8); INT fsize = round_up (scratch + 32, 16); INT n = UPB xs; INT nc = (control | 1 | 0);
             INT nchunk = (control | 4 | 0);
-            in_thunk := TRUE;
+            in_thunk := TRUE; thunk_scratch := scratch;   { (the arguments, the result, then sixteen bytes of scratch for a result that comes in parts) }
             line ("        .text"); line (("        .type ", thunk_name (i), ", @function")); line ((thunk_name (i), ":"));
             line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
             line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); line (("        subq $", w (fsize), ", %rsp")); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");

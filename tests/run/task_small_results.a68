@@ -1,0 +1,96 @@
+COMMENT the value of a task that is a small structure (X54): the native engine takes a structure of 3, 5 to 7 or 9 to 15
+  bytes out of the result registers through sixteen bytes of scratch.  The routine that takes the value of a task
+  (its thunk) has a small frame of its own, and it used the scratch offset of the routine that created the task:
+  sixteen bytes went into whatever lay that far up the stack, the frame of the runtime's routine that runs the task
+  among others.  Where they land depends on the size of the creator's frame, so here are creators with frames that
+  grow by a word each, for futures and for the units of deterministic clauses, and every such size of structure COMMENT
+BEGIN
+  MODE Three = STRUCT (SHORT SHORT SHORT INT a, b, c), Five = STRUCT (SHORT SHORT SHORT INT a, b, c, d, e), Six = STRUCT (SHORT SHORT INT a, b, c);
+  MODE Seven = STRUCT (SHORT SHORT SHORT INT a, b, c, d, e, f, g), Twelve = STRUCT (SHORT INT a, b, c);
+  MODE FloatsInt = STRUCT (SHORT REAL a, b, SHORT INT n), IntsFloat = STRUCT (SHORT INT m, n, SHORT REAL a), Floats = STRUCT (SHORT REAL a, b, c);
+  MODE Units = STRUCT (Three t, Five f, Six s, Seven v);
+  PROC i8 = (SHORT SHORT SHORT INT x) INT: LENG LENG LENG x;
+  PROC i16 = (SHORT SHORT INT x) INT: LENG LENG x;
+  PROC i32 = (SHORT INT x) INT: LENG x;
+  PROC r32 = (SHORT REAL x) REAL: LENG x;
+  PURE PROC tiny = (INT k) SHORT SHORT SHORT INT: SHORTEN SHORTEN SHORTEN (k MOD 100);
+  PURE PROC three = (INT k) Three: (tiny (k), tiny (k + 1), tiny (k + 2));
+  PURE PROC five = (INT k) Five: (tiny (k), tiny (k + 1), tiny (k + 2), tiny (k + 3), tiny (k + 4));
+  PURE PROC six = (INT k) Six: (SHORTEN SHORTEN (k + 1000), SHORTEN SHORTEN (k + 2000), SHORTEN SHORTEN (k + 3000));
+  PURE PROC seven = (INT k) Seven: (tiny (k), tiny (k + 1), tiny (k + 2), tiny (k + 3), tiny (k + 4), tiny (k + 5), tiny (k + 6));
+  PURE PROC twelve = (INT k) Twelve: (SHORTEN (k + 100000), SHORTEN (k + 200000), SHORTEN (k + 300000));
+  PURE PROC floats_int = (INT k) FloatsInt: (SHORTEN (k + 0.5), SHORTEN (k + 1.5), SHORTEN (k + 40));
+  PURE PROC ints_float = (INT k) IntsFloat: (SHORTEN (k + 7), SHORTEN (k + 9), SHORTEN (k + 2.25));
+  PURE PROC floats = (INT k) Floats: (SHORTEN (k + 0.25), SHORTEN (k + 0.5), SHORTEN (k + 0.75));
+  # every size, by a future and by the units of a deterministic clause #
+  PROC sizes = (INT k) INT:
+    BEGIN FUT Three f3 = ASYNC (three (k)); FUT Five f5 = ASYNC (five (k)); FUT Six f6 = ASYNC (six (k)); FUT Seven f7 = ASYNC (seven (k));
+          Three v3 = AWAIT f3; Five v5 = AWAIT f5; Six v6 = AWAIT f6; Seven v7 = AWAIT f7;
+          Units u = DPAR (three (k + 1), five (k + 1), six (k + 1), seven (k + 1));
+          i8 (a OF v3) + i8 (b OF v3) + i8 (c OF v3) + i8 (a OF v5) + i8 (e OF v5) + i16 (a OF v6) + i16 (b OF v6) + i16 (c OF v6) + i8 (a OF v7) + i8 (g OF v7)
+          + i8 (a OF t OF u) + i8 (c OF t OF u) + i8 (a OF f OF u) + i8 (e OF f OF u) + i16 (c OF s OF u) + i8 (g OF v OF u)
+    END;
+  PROC creator_0 = (INT k) INT: BEGIN FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) END;
+  PROC creator_1 = (INT k) INT: BEGIN INT x1 := k + 1; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 END;
+  PROC creator_2 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 END;
+  PROC creator_3 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 END;
+  PROC creator_4 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) + x1 + x2 + x3 + x4 END;
+  PROC creator_5 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 + x2 + x3 + x4 + x5 END;
+  PROC creator_6 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 + x3 + x4 + x5 + x6 END;
+  PROC creator_7 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 + x4 + x5 + x6 + x7 END;
+  PROC creator_8 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 END;
+  PROC creator_9 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 END;
+  PROC creator_10 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 END;
+  PROC creator_11 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 END;
+  PROC creator_12 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 END;
+  PROC creator_13 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 END;
+  PROC creator_14 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 END;
+  PROC creator_15 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 END;
+  PROC creator_16 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 END;
+  PROC creator_17 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 END;
+  PROC creator_18 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 END;
+  PROC creator_19 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 END;
+  PROC creator_20 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 END;
+  PROC creator_21 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 END;
+  PROC creator_22 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; INT x22 := k + 22; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 + x22 END;
+  PROC creator_23 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; INT x22 := k + 22; INT x23 := k + 23; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 + x22 + x23 END;
+  PROC creator_24 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; INT x22 := k + 22; INT x23 := k + 23; INT x24 := k + 24; FUT Twelve f = ASYNC (twelve (k)); Twelve v = AWAIT f; i32 (a OF v) + i32 (b OF v) + i32 (c OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 + x22 + x23 + x24 END;
+  PROC creator_25 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; INT x22 := k + 22; INT x23 := k + 23; INT x24 := k + 24; INT x25 := k + 25; FUT FloatsInt f = ASYNC (floats_int (k)); FloatsInt v = AWAIT f; ENTIER (r32 (a OF v) + r32 (b OF v)) + i32 (n OF v) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 + x22 + x23 + x24 + x25 END;
+  PROC creator_26 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; INT x22 := k + 22; INT x23 := k + 23; INT x24 := k + 24; INT x25 := k + 25; INT x26 := k + 26; FUT IntsFloat f = ASYNC (ints_float (k)); IntsFloat v = AWAIT f; i32 (m OF v) + i32 (n OF v) + ENTIER (4 * r32 (a OF v)) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 + x22 + x23 + x24 + x25 + x26 END;
+  PROC creator_27 = (INT k) INT: BEGIN INT x1 := k + 1; INT x2 := k + 2; INT x3 := k + 3; INT x4 := k + 4; INT x5 := k + 5; INT x6 := k + 6; INT x7 := k + 7; INT x8 := k + 8; INT x9 := k + 9; INT x10 := k + 10; INT x11 := k + 11; INT x12 := k + 12; INT x13 := k + 13; INT x14 := k + 14; INT x15 := k + 15; INT x16 := k + 16; INT x17 := k + 17; INT x18 := k + 18; INT x19 := k + 19; INT x20 := k + 20; INT x21 := k + 21; INT x22 := k + 22; INT x23 := k + 23; INT x24 := k + 24; INT x25 := k + 25; INT x26 := k + 26; INT x27 := k + 27; FUT Floats f = ASYNC (floats (k)); Floats v = AWAIT f; ENTIER (4 * (r32 (a OF v) + r32 (b OF v) + r32 (c OF v))) + x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15 + x16 + x17 + x18 + x19 + x20 + x21 + x22 + x23 + x24 + x25 + x26 + x27 END;
+  INT total := sizes (5);
+  print ((whole (total, 0), newline));
+  total +:= creator_0 (0);
+  total +:= creator_1 (1);
+  total +:= creator_2 (2);
+  total +:= creator_3 (3);
+  total +:= creator_4 (4);
+  total +:= creator_5 (5);
+  total +:= creator_6 (6);
+  total +:= creator_7 (7);
+  total +:= creator_8 (8);
+  total +:= creator_9 (9);
+  total +:= creator_10 (10);
+  total +:= creator_11 (11);
+  total +:= creator_12 (12);
+  total +:= creator_13 (13);
+  total +:= creator_14 (14);
+  total +:= creator_15 (15);
+  total +:= creator_16 (16);
+  total +:= creator_17 (17);
+  total +:= creator_18 (18);
+  total +:= creator_19 (19);
+  total +:= creator_20 (20);
+  total +:= creator_21 (21);
+  total +:= creator_22 (22);
+  total +:= creator_23 (23);
+  total +:= creator_24 (24);
+  total +:= creator_25 (25);
+  total +:= creator_26 (26);
+  total +:= creator_27 (27);
+  # the body of a deterministic loop yields such a structure for every index: the result row takes them #
+  [1 : 6] Twelve row = DPAR FOR k TO 6 DO twelve (k) OD;
+  [1 : 6] FloatsInt mixed = DPAR FOR k TO 6 DO floats_int (k) OD;
+  FOR k TO 6 DO total +:= i32 (a OF row[k]) + i32 (c OF row[k]) + i32 (n OF mixed[k]) OD;
+  print ((whole (total, 0), newline))
+END

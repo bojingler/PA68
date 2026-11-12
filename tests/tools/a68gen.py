@@ -67,7 +67,7 @@ class Gen:
     def int_expr(self, depth):
         if depth >= 3 or self.chance(0.25): return self.leaf_int()
         d = depth + 1
-        k = self.r.randint(0, 31 if self.wide else 30)   # (the other profiles keep their programs)
+        k = self.r.randint(0, 32 if self.wide else 30)   # (the other profiles keep their programs)
         if k <= 2: return "(%s + %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 3: return "(%s - %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 4: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (self.int_expr(d), self.int_expr(d))   # a product of two values below 5001 in magnitude: every integer stays below 2^31
@@ -143,6 +143,11 @@ class Gen:
         if k == 31 and not self.no_calls:   # a C function through a formal hole (WP F): never where only deterministic routines may be called
             if self.chance(0.5): return "c_labs (%s)" % self.int_expr(d)
             return "LENG c_abs (SHORTEN (%s MOD 100000))" % self.int_expr(d)
+        if k == 32 and not self.no_calls:   # a structure whose eightbytes are of two classes as the result of a routine (X53)
+            v = self.fresh("t")
+            if self.chance(0.5):
+                return "BEGIN MIXED %s = mixed_of (%s); ENTIER (LENG a OF %s * 8.0) + ENTIER LENG b OF %s + LENG n OF %s END" % (v, self.int_expr(d), v, v, v)
+            return "BEGIN DEXIM %s = dexim_of (%s); LENG m OF %s + LENG n OF %s + ENTIER (LENG a OF %s * 4.0) END" % (v, self.int_expr(d), v, v, v)
         return self.leaf_int()
 
     def bool_expr(self, depth):
@@ -744,6 +749,10 @@ class Gen:
         if self.wide:   # C functions through formal holes (WP F, spec/foreign_interface.md 2.2): called outside deterministic bodies and pure routines only
             self.emit('PROC (INT) INT c_labs = NEST C "labs"; PROC (SHORT INT) SHORT INT c_abs = NEST C "abs";')
             self.emit('PROC (REAL) REAL c_floor = NEST C "floor", c_fabs = NEST C "fabs";')
+        if self.wide:   # routines that yield structures of twelve bytes whose eightbytes are of two classes: a real register and an integer one (X53)
+            self.emit("MODE MIXED = STRUCT (SHORT REAL a, b, SHORT INT n), DEXIM = STRUCT (SHORT INT m, n, SHORT REAL a);")
+            self.emit("PROC mixed_of = (INT k) MIXED: (SHORTEN (REAL (k MOD 1000) / 8.0), SHORTEN REAL (k MOD 77), SHORTEN (k MOD 1000));")
+            self.emit("PROC dexim_of = (INT k) DEXIM: (SHORTEN (k MOD 1000), SHORTEN (k MOD 13), SHORTEN (REAL (k MOD 77) / 4.0));")
         if self.wide:   # modes whose bounds are a value of the program, for generators inside deterministic bodies (X27)
             self.emit("INT outerbound = %d;" % self.r.randint(2, 5))
             self.emit("MODE OUTERVEC = [1 : outerbound] INT, OUTERREC = STRUCT (OUTERVEC part, INT tag);")

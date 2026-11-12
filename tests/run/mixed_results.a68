@@ -1,0 +1,48 @@
+COMMENT structures as the results of routines, by what their two eightbytes hold (X53): the native engine returns a
+  structure of at most sixteen bytes in registers, an integral eightbyte in the next of the two integer registers of
+  results and a real one in the next of the two real ones, each kind counting for itself.  A structure of two floats
+  and an integer came back with its integer wrong: the routine left it in the second integer register, the caller
+  took it from the first.  Here every pair of kinds at twelve and at sixteen bytes, a lone long real, and a
+  structure in memory, called by name, through a routine value, by a task and by a future COMMENT
+BEGIN
+  MODE FloatsInt = STRUCT (SHORT REAL a, b, SHORT INT n), IntsFloat = STRUCT (SHORT INT m, n, SHORT REAL a);
+  MODE RealInt = STRUCT (REAL x, INT n), IntReal = STRUCT (INT n, REAL x), Reals = STRUCT (REAL x, y), Ints = STRUCT (INT a, b);
+  MODE Lone = STRUCT (LONG REAL x), Large = STRUCT (INT a, REAL x, INT b);
+  INT calls := 0; REAL weight := 0;
+  # (the value is yielded out of a variable, after other work in the registers: no register holds a field by chance) #
+  PROC floats_int = (INT k) FloatsInt: BEGIN FloatsInt made := (SHORTEN (k + 0.5), SHORTEN (k + 1.5), SHORTEN (k + 40)); calls +:= 1; made END;
+  PROC ints_float = (INT k) IntsFloat: BEGIN IntsFloat made := (SHORTEN (k + 7), SHORTEN (k + 9), SHORTEN (k + 2.25)); calls +:= 1; weight +:= 1.25; made END;
+  PROC real_int = (INT k) RealInt: BEGIN RealInt made := (k + 3.5, k + 11); calls +:= 1; made END;
+  PROC int_real = (INT k) IntReal: BEGIN IntReal made := (k + 13, k + 5.75); calls +:= 1; weight +:= 1.25; made END;
+  PROC reals = (INT k) Reals: BEGIN calls +:= 1; (k + 0.25, k + 0.75) END;
+  PROC ints = (INT k) Ints: BEGIN calls +:= 1; (k + 100, k + 200) END;
+  PROC lone = (INT k) Lone: BEGIN calls +:= 1; Lone s; x OF s := LONG 0.5 + LENG k; s END;
+  PROC large = (INT k) Large: BEGIN calls +:= 1; (k + 1, k + 0.125, k + 3) END;
+  PROC text = (FloatsInt p, IntsFloat q) STRING:
+    fixed (a OF p, 0, 2) + " " + fixed (b OF p, 0, 2) + " " + whole (n OF p, 0) + " " + whole (m OF q, 0) + " " + whole (n OF q, 0) + " " + fixed (a OF q, 0, 2);
+  # by name #
+  FloatsInt p = floats_int (2); IntsFloat q = ints_float (2); RealInt r = real_int (2); IntReal s = int_real (2); Reals t = reals (2); Ints u = ints (2);
+  Lone v = lone (2); Large w = large (2);
+  print ((text (p, q), newline));
+  print ((fixed (x OF r, 0, 2), " ", whole (n OF r, 0), " ", whole (n OF s, 0), " ", fixed (x OF s, 0, 2), " ", fixed (x OF t, 0, 2), " ", fixed (y OF t, 0, 2), " ",
+          whole (a OF u, 0), " ", whole (b OF u, 0), " ", fixed (x OF v, 0, 2), " ", whole (a OF w, 0), " ", fixed (x OF w, 0, 3), " ", whole (b OF w, 0), newline));
+  # through routine values, and as the operands of a routine: the registers of the result are in use for the arguments #
+  [1 : 2] PROC (INT) FloatsInt makers; makers[1] := makers[2] := floats_int;
+  PROC (INT) IntsFloat other := ints_float;
+  print ((text (makers[2] (5), other (5)), " ", text (floats_int (-3), ints_float (-3)), newline));
+  # in a loop; a result nobody takes #
+  REAL sum := 0;
+  FOR k TO 10 DO FloatsInt f = floats_int (k); IntsFloat g = ints_float (k); RealInt h = real_int (k); IntReal i = int_real (k);
+    sum +:= LENG (a OF f + b OF f + n OF f + m OF g + n OF g + a OF g) + x OF h + n OF h + n OF i + x OF i
+  OD;
+  floats_int (1); ints_float (1); real_int (1); int_real (1); lone (1);
+  print ((fixed (sum, 0, 2), newline));
+  # as the value of a deterministic clause's unit and of a future: the task's routine hands the result on #
+  PURE PROC pure_mixed = (INT k) FloatsInt: (SHORTEN (k + 0.5), SHORTEN (k + 1.5), SHORTEN (k + 40));
+  PURE PROC pure_other = (INT k) IntsFloat: (SHORTEN (k + 7), SHORTEN (k + 9), SHORTEN (k + 2.25));
+  PURE PROC pure_lone = (INT k) Lone: BEGIN Lone made; x OF made := LONG 0.5 + LENG k; made END;
+  [1 : 4] FloatsInt row = DPAR FOR k TO 4 DO pure_mixed (k) OD;
+  FUT IntsFloat later = ASYNC (pure_other (6)); FUT Lone alone = ASYNC (pure_lone (7));
+  IntsFloat awaited = AWAIT later; Lone awaited_too = AWAIT alone;
+  print ((text (row[3], awaited), " ", fixed (x OF awaited_too, 0, 2), " ", whole (calls, 0), " ", fixed (weight, 0, 2), newline))
+END
