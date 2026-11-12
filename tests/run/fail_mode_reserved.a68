@@ -1,0 +1,8 @@
+COMMENT a mode declaration whose indication is a reserved word is a syntax error; the passes after the parser run
+  all the same, and the mode pass used to end in a fault of its own on the declaration without an indication, so
+  that no diagnostic was written at all COMMENT
+BEGIN
+  MODE PURE = INT;
+  INT x := 1;
+  print ((whole (x, 0), newline))
+END

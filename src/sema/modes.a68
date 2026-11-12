@@ -292,7 +292,7 @@ DEF
 
     # ---- aliases ---- #
     FOR d TO ndecl DO
-      IF resolve (t, decl_mode[d]) = error_mode AND first OF modes[decl_mode[d]] /= error_mode THEN
+      IF (decl_sym[d] > 0 | resolve (t, decl_mode[d]) = error_mode AND first OF modes[decl_mode[d]] /= error_mode | FALSE) THEN   # (a declaration without an indication: the parser has said so) #
         error (decl_node[d], "E-MODE-102", "mode indication " + symbols[decl_sym[d]] + " is defined only by itself")
       FI
     OD;
@@ -413,7 +413,7 @@ DEF
     OD;
     FOR d TO ndecl DO
       INT m = resolve (t, decl_mode[d]);
-      IF NOT well_formed[m] THEN error (decl_node[d], "E-MODE-2", "mode " + symbols[decl_sym[d]] + " is not well formed (RR 7.4)") FI
+      IF (decl_sym[d] > 0 | NOT well_formed[m] | FALSE) THEN error (decl_node[d], "E-MODE-2", "mode " + symbols[decl_sym[d]] + " is not well formed (RR 7.4)") FI
     OD;
     FOR m TO nm DO IF kind OF modes[m] = mk_alias THEN well_formed[m] := well_formed[resolve (t, m)] FI OD;
 
