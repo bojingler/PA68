@@ -130,7 +130,11 @@ DEF
           STRING s = ip + (after > 0 | "." + fp | "");
           (UPB s > width | width * "*" | s)
     END;
-  # fixed (RR 10.3.2.1.c) on the exact decimal of ABS x #
+  COMMENT fixed (RR 10.3.2.1.c) on the exact decimal of ABS x.  Two things are not as the Report's text has them.  The
+    text puts a zero before the digits when there is room and the number is below 1 (`y < 1.0`): for a number that
+    is rounded up to 1 that gives `01` (fixed (0.9945, 4, 0) is ` +01` by the letter).  The zero stands where the
+    rounded number has no digit before the point.  And where the call is undefined the text yields ABS width error
+    characters, which is the empty string for width 0: here it is one, so that the failure is seen COMMENT
   PURE PROC fixed_decimal = (BOOL negative, Decimal d, INT width, INT after) STRING:
     BEGIN INT length := ABS width - (negative OR width > 0 | 1 | 0);
           IF after >= 0 AND (length > after OR width = 0) THEN
@@ -141,14 +145,14 @@ DEF
             FI;
             STRING s := subfixed (d, length, after);
             IF NOT has_star (s) THEN
-              IF length > UPB s AND point OF d <= 0 THEN s := "0" + s FI;
+              IF length > UPB s AND (UPB s = 0 | TRUE | s[1] = ".") THEN s := "0" + s FI;
               s := (negative | "-" |: width > 0 | "+" | "") + s;
               IF width /= 0 THEN s := (ABS width - UPB s) * " " + s FI;
               s
             ELIF after > 0 THEN fixed_decimal (negative, d, width, after - 1)
             ELSE ABS width * "*"
             FI
-          ELSE ABS width * "*"
+          ELSE (width = 0 | 1 | ABS width) * "*"
           FI
     END;
   # float (RR 10.3.2.1.d) with standardize (g): the mantissa has 'before' integer digits #
@@ -176,7 +180,7 @@ DEF
             IF exp = 0 OR has_star (s) THEN float_decimal (negative, d, width, (after /= 0 | after - 1 | 0), (exp > 0 | exp + 1 | exp - 1))
             ELSE s
             FI
-          ELSE ABS width * "*"
+          ELSE (width = 0 | 1 | ABS width) * "*"   # (one for width 0, as in fixed) #
           FI
     END;
   PURE PROC stars = (INT width) STRING: (width = 0 | 1 | ABS width) * "*";
