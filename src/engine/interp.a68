@@ -159,7 +159,7 @@ DEF
             (stack OF task)[depth OF task +:= 1] := (r, frame, first OF routines[r], regs, HEAP [1 : 16] INT, 0, caller_instr)
       END;
     PROC new_task = (INT r, REF Frame link, REF [] Value args, REF Task parent, STRING path) REF Task:
-      BEGIN REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL);
+      BEGIN REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL, NIL, 0, FALSE);
             REF Frame frame = new_frame (r, link);
             FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
             push_act (task, r, frame, 0); scope OF task := env OF frame; task
@@ -230,50 +230,88 @@ DEF
       BEGIN state OF task := ts_running;
             WHILE state OF task = ts_running DO step (task) OD
       END;
-    COMMENT the children of a parallel clause, interleaved at blocking points; a jump out of a constituent
-      terminates its siblings (RR 2.1.4.3); a failure is a program failure COMMENT
-    PROC run_par = (REF Task parent, REF [] REF Task children, INT node) VOID:
-      BEGIN BOOL done := FALSE;
-            WHILE NOT done DO
-              done := TRUE;
-              FOR i TO UPB children DO
-                REF Task ch = children[i];
-                IF state OF ch = ts_new OR state OF ch = ts_running OR state OF ch = ts_blocked THEN
-                  run (ch);
-                  IF state OF ch = ts_failed THEN
-                    fail (parent, class OF failure OF ch, node OF failure OF ch, message OF failure OF ch); failure OF parent := failure OF ch;
-                    FOR j TO UPB children DO IF j /= i THEN state OF children[j] := ts_cancelled FI OD; done := TRUE
-                  ELIF state OF ch = ts_jumped THEN
-                    # the jump leaves the clause: its siblings end; the parent branches in the activation owning the target
-                      frame, or passes the jump on when that frame is not on its stack either #
-                    FOR j TO UPB children DO IF j /= i THEN state OF children[j] := ts_cancelled FI OD;
-                    REF Frame target = jump_frame OF ch; INT d := depth OF parent;
-                    WHILE d > 0 AND (d > 0 | frame OF (stack OF parent)[d] ISNT target | FALSE) DO d -:= 1 OD;
-                    IF d = 0 THEN jump_up OF parent := jump_up OF ch - 1; jump_label OF parent := jump_label OF ch; jump_frame OF parent := target; state OF parent := ts_jumped; depth OF parent := 0
-                    ELSE depth OF parent := d; branch ((stack OF parent)[d], jump_label OF ch)
-                    FI;
-                    done := TRUE
-                  ELIF state OF ch = ts_blocked THEN IF state OF parent = ts_running THEN done := FALSE FI
+    COMMENT the constituents of parallel clauses (RR 3.3, 10.2.4; Foundation 4.2, 4.3): one list of all that live, in the
+      order of their creation and for every nesting level, as the fibers of the compiled engines (plan/r1_design.md).
+      The task that starts a clause outside every constituent runs them: the next one able to run behind the one that
+      ran, cyclically, each until it halts at a DOWN, starts a clause of its own or ends.  A constituent that starts a
+      clause waits for it in the same list, so a constituent of an inner clause halted on a semaphore that one of an
+      outer clause raises is no deadlock.  No constituent able to run is the deadlock failure, at the clause of the
+      first halted one; a failure of a constituent is the program's; a jump out of one ends those it leaves and goes
+      on in the task that owns the frame (RR 2.1.4.3) COMMENT
+    REF [] REF Task fibers := HEAP [1 : 16] REF Task; INT nfibers := 0, fibers_cap := 16;
+    PROC add_fiber = (REF Task f) VOID:
+      BEGIN IF nfibers = fibers_cap THEN
+              REF [] REF Task bigger = HEAP [1 : 2 * fibers_cap] REF Task; FOR i TO nfibers DO bigger[i] := fibers[i] OD; fibers := bigger; fibers_cap *:= 2
+            FI;
+            fibers[nfibers +:= 1] := f
+      END;
+    PROC drop_fiber = (INT k) VOID: BEGIN FOR i FROM k TO nfibers - 1 DO fibers[i] := fibers[i + 1] OD; nfibers -:= 1 END;
+    PROC no_clause = (REF Task t) BOOL: clause OF t IS REF [] REF Task (NIL);
+    PROC clause_ended = (REF Task t) BOOL:   # whether every constituent of the clause t waits for has ended #
+      BEGIN REF [] REF Task cs = clause OF t; BOOL all := TRUE;
+            FOR i TO UPB cs WHILE all DO all := state OF cs[i] = ts_done OD;
+            all
+      END;
+    PROC can_run = (REF Task f) BOOL:
+      BEGIN INT s = state OF f;
+            (s = ts_new OR s = ts_running | TRUE |: s = ts_blocked | int_of (v OF blocked_on OF f) > LENG 0 |: s = ts_waiting | clause_ended (f) | FALSE)
+      END;
+    PROC below = (REF Task f, REF Task owner) BOOL:   # whether f is a constituent of a clause of owner, at whatever depth #
+      BEGIN REF Task t := parent OF f; BOOL found := FALSE;
+            WHILE (found | FALSE | t ISNT REF Task (NIL)) DO IF t IS owner THEN found := TRUE ELSE t := parent OF t FI OD;
+            found
+      END;
+    PROC end_below = (REF Task owner, INT base) VOID:   # the constituents below owner end: a jump leaves them, or the program ends #
+      BEGIN INT k := base + 1;
+            WHILE k <= nfibers DO IF below (fibers[k], owner) THEN state OF fibers[k] := ts_cancelled; drop_fiber (k) ELSE k +:= 1 FI OD
+      END;
+    PROC deadlock = (REF Task root, INT base) VOID:   # the halted DOWNs in the order of creation, as the compiled engines report them #
+      BEGIN STRING where := ""; REF Task first := NIL;
+            FOR k FROM base + 1 TO nfibers DO
+              REF Task f = fibers[k];
+              IF state OF f = ts_blocked THEN
+                where +:= ((first IS REF Task (NIL)) | "" | ", ") + path OF f + " at " + position (node OF instrs[pc OF (stack OF f)[depth OF f]]);
+                IF first IS REF Task (NIL) THEN first := f FI
+              FI
+            OD;
+            REF Task owner = ((first IS REF Task (NIL)) | root | parent OF first);
+            failure OF root := HEAP Failure := ("deadlock", clause_node OF owner, path OF owner, "every constituent of the parallel clause is halted at DOWN (" + where + ")", HEAP [1 : 0] INT);
+            state OF root := ts_failed
+      END;
+    COMMENT a jump has left the constituent f: the task that owns the target frame is the nearest one above f whose stack
+      holds it (the root passes the jump on when its own does not); everything below the owner ends COMMENT
+    PROC leave = (REF Task root, INT base, REF Task f) REF Task:
+      BEGIN REF Frame target = jump_frame OF f; INT label = jump_label OF f, up = jump_up OF f;
+            REF Task owner := parent OF f; INT d := 0; BOOL searching := TRUE;
+            WHILE searching DO
+              d := depth OF owner;
+              WHILE (d > 0 | frame OF (stack OF owner)[d] ISNT target | FALSE) DO d -:= 1 OD;
+              IF d > 0 THEN searching := FALSE ELIF owner IS root THEN searching := FALSE ELSE owner := parent OF owner FI
+            OD;
+            end_below (owner, base); clause OF owner := NIL;
+            IF d > 0 THEN depth OF owner := d; branch ((stack OF owner)[d], label); state OF owner := ts_running
+            ELSE jump_up OF owner := up - 1; jump_label OF owner := label; jump_frame OF owner := target; state OF owner := ts_jumped; depth OF owner := 0
+            FI;
+            owner
+      END;
+    PROC schedule = (REF Task root) VOID:   # root has started a clause outside every constituent: until that clause has ended #
+      BEGIN INT base = nfibers - UPB clause OF root;   # (what a run around this one holds lies below) #
+            INT cur := base + 1;
+            WHILE state OF root = ts_running AND nfibers > base DO
+              INT n = nfibers - base; INT found := 0;
+              FOR k FROM 0 TO n - 1 WHILE found = 0 DO INT q = base + 1 + (cur - base - 1 + k) MOD n; IF can_run (fibers[q]) THEN found := q FI OD;
+              IF found = 0 THEN deadlock (root, base); end_below (root, base)
+              ELSE
+                REF Task f = fibers[found]; run (f); INT s = state OF f;
+                IF finished THEN end_below (root, base); state OF root := ts_done; depth OF root := 0   # (a constituent has stopped the program) #
+                ELIF s = ts_done THEN drop_fiber (found); cur := found   # (the one behind it stands there now) #
+                ELIF s = ts_failed THEN failure OF root := failure OF f; state OF root := ts_failed; end_below (root, base)
+                ELIF s = ts_jumped THEN
+                  REF Task owner = leave (root, base, f);
+                  IF owner ISNT root THEN   # the owner goes on at once #
+                    cur := base + 1; FOR k FROM base + 1 TO nfibers DO IF fibers[k] IS owner THEN cur := k FI OD
                   FI
-                FI
-              OD;
-              IF state OF parent /= ts_running THEN done := TRUE FI;
-              IF NOT done THEN
-                # every live constituent is halted: a deadlock when none of their semaphores can let one proceed (4.3) #
-                BOOL stuck := TRUE;
-                FOR i TO UPB children DO
-                  IF state OF children[i] = ts_blocked THEN IF int_of (v OF blocked_on OF children[i]) > LENG 0 THEN stuck := FALSE FI FI
-                OD;
-                IF stuck THEN
-                  # the halted DOWNs by constituent, as the compiled engines report them #
-                  STRING where := ""; BOOL first := TRUE;
-                  FOR i TO UPB children DO
-                    IF state OF children[i] = ts_blocked THEN
-                      REF Act act = (stack OF children[i])[depth OF children[i]];
-                      where +:= (first | "" | ", ") + path OF children[i] + " at " + position (node OF instrs[pc OF act]); first := FALSE
-                    FI
-                  OD;
-                  fail (parent, "deadlock", node, "every constituent of the parallel clause is halted at DOWN (" + where + ")"); done := TRUE
+                ELSE cur := found + 1   # halted, or waiting for a clause of its own: the next one #
                 FI
               FI
             OD
@@ -881,9 +919,18 @@ DEF
       END;
     PROC op_par = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              REF [] REF Task children = HEAP [1 : b] REF Task;
-              FOR i TO b DO children[i] := new_task (extra[a + i - 1], frame OF act, HEAP [1 : 0] Value, task, path OF task + "/PAR@" + position (node OF in) + "[" + whole (i, 0) + "]") OD;
-              run_par (task, children, node OF in)
+              IF no_clause (task) THEN   # the clause starts: its constituents, behind every one there is #
+                REF [] REF Task children = HEAP [1 : b] REF Task;
+                FOR i TO b DO
+                  REF Task child = new_task (extra[a + i - 1], frame OF act, HEAP [1 : 0] Value, task, path OF task + "/PAR@" + position (node OF in) + "[" + whole (i, 0) + "]");
+                  constituent OF child := TRUE; children[i] := child; add_fiber (child)
+                OD;
+                clause OF task := children; clause_node OF task := node OF in
+              FI;
+              IF NOT constituent OF task THEN schedule (task); clause OF task := NIL
+              ELIF clause_ended (task) THEN clause OF task := NIL
+              ELSE pc OF act := pc; state OF task := ts_waiting   # (the instruction is taken again when the clause has ended) #
+              FI
       END;
     PROC op_assert = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -2090,20 +2137,23 @@ DEF
                      BEGIN
                        REF [] REF Cell fs = new_cells (1, 0); v OF fs[1] := new_cell (int_of (a1), 0); r := HEAP StructVal := (fs, 0)
                      END,
-                     BEGIN REF StructVal s = struct_of (a1); r := (s IS REF StructVal (NIL) | Value (LENG 0) | v OF cell_of (v OF (fields OF s)[1])) END,
+                     # (a semaphore nobody has given a level has no name of one: the failure of the compiled engines) #
                      BEGIN
-                       REF StructVal s = struct_of (a1);
-                       IF s ISNT REF StructVal (NIL) THEN REF Cell f = cell_of (v OF (fields OF s)[1]); v OF f := int_of (v OF f) + LENG 1 FI; r := EMPTY
+                       REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
+                       IF f IS nil_cell THEN fail (task, "nil dereference", node, "LEVEL of NIL"); set := FALSE ELSE r := v OF f FI
                      END,
                      BEGIN
-                       REF StructVal s = struct_of (a1);
-                       IF s ISNT REF StructVal (NIL) THEN
-                         REF Cell f = cell_of (v OF (fields OF s)[1]);
-                         IF int_of (v OF f) > LENG 0 THEN v OF f := int_of (v OF f) - LENG 1; r := EMPTY
-                         ELSE # halt: retry this instruction when the task runs again #
-                              pc OF act := pc; blocked_on OF task := f; state OF task := ts_blocked; set := FALSE
-                         FI
-                       ELSE r := EMPTY
+                       REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
+                       IF f IS nil_cell THEN fail (task, "nil dereference", node, "UP of NIL"); set := FALSE ELSE v OF f := int_of (v OF f) + LENG 1; r := EMPTY FI
+                     END,
+                     BEGIN
+                       REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
+                       IF f IS nil_cell THEN fail (task, "nil dereference", node, "DOWN of NIL"); set := FALSE
+                       ELIF int_of (v OF f) > LENG 0 THEN v OF f := int_of (v OF f) - LENG 1; r := EMPTY
+                       ELIF NOT constituent OF task THEN   # outside every parallel clause nobody can raise it (Foundation 4.3) #
+                         fail (task, "deadlock", node, "the user task is halted at DOWN"); set := FALSE
+                       ELSE # halt: this instruction is taken again when the constituent runs again #
+                            pc OF act := pc; blocked_on OF task := f; state OF task := ts_blocked; set := FALSE
                        FI
                      END
                    OUT fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE

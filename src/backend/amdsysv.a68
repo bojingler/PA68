@@ -2873,7 +2873,10 @@ DEF
               BEGIN IF dst /= "" THEN IF pic THEN lea_runtime ("pa_column", "%rax"); line ("        movq (%rax), %rax") ELSE line ("        movq pa_column(%rip), %rax") FI; line (("        movq %rax, 0", dst)) FI END,
               BEGIN line ("        call pa_x_stop") END,
               BEGIN { file fd, file handle (checked against NIL), sema value }
-                IF v = 2 THEN check_nil (a1, i, "a file that is NIL") FI;
+                IF v = 2 THEN check_nil (a1, i, "a file that is NIL")
+                ELIF v = 3 THEN   { the name inside a semaphore nobody gave a level is NIL, whatever instruction yields the semaphore }
+                  line (("        cmpq $0, ", val (a1))); STRING ok = const_label; line (("        jne ", ok)); fail_call ("nil dereference", i, "LEVEL of NIL"); line ((ok, ":"))
+                FI;
                 line (("        movq ", val (a1), ", %rsi")); IF dst /= "" THEN line ("        movq (%rsi), %rax"); line (("        movq %rax, 0", dst)) FI
               END,
               BEGIN check_nil (a1, i, "a file that is NIL"); line (("        movq ", val (a1), ", %rsi")); line (("        movq ", val (a2), ", %rax")); line ("        movq %rax, (%rsi)") END,

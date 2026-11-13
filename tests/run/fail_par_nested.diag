@@ -1,0 +1,1 @@
+fail_par_nested.a68:5:8: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@fail_par_nested.a68:5:8[1] at fail_par_nested.a68:5:8, main/PAR@fail_par_nested.a68:5:8[2]/PAR@fail_par_nested.a68:5:21[1] at fail_par_nested.a68:5:21) in task main

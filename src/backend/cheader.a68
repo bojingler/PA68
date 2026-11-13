@@ -504,6 +504,7 @@ DEF
     "static pa_ref pa_sema_level(pa_int n) { pa_int *cell = (pa_int *)pa_heap_raw(sizeof(pa_int)); *cell = n; pa_ref r; r.p = cell; r.env = 0; return r; }",
     "static void pa_sema_up(pa_ref f, int64_t node) { pa_check_nil(f, node, ""UP of NIL""); pa_x_sema_signal((pa_int *)f.p); }",
     "static void pa_sema_down(pa_ref f, int64_t node) { pa_check_nil(f, node, ""DOWN of NIL""); pa_x_sema_wait((pa_int *)f.p, node); }",
+    "static pa_int pa_sema_value(pa_ref f, int64_t node) { pa_check_nil(f, node, ""LEVEL of NIL""); return *(pa_int *)f.p; }   /* (a semaphore nobody gave a level has no name of one) */",
     "",
     "/* ---- strings (slice S, plan/s_design.md): s +:= t appends in place while the name''s element storage has room.  A flexible",
     "        name owns its storage (values are copied out of it and into it; the other descriptors over it are transient names, RR",

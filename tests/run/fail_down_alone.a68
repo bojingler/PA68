@@ -1,0 +1,8 @@
+COMMENT a DOWN that would halt outside every parallel clause: nobody can raise the semaphore, the deadlock failure of
+  Foundation 4.3 at the position of the DOWN (the reference engine had no position for it) COMMENT
+BEGIN
+  SEMA s = LEVEL 0;
+  print (("before", newline));
+  DOWN s;
+  print (("after", newline))
+END

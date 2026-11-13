@@ -1,0 +1,6 @@
+COMMENT stop in a constituent of a parallel clause ends the program: the constituents behind it do not run, nor
+  does what follows the clause (the reference engine went on with both) COMMENT
+BEGIN
+  PAR (print ("x"), (print ("y"); stop), print ("z"));
+  print (("after", newline))
+END

@@ -1,0 +1,5 @@
+COMMENT UP of a semaphore nobody has given a level: the failure of a name that is NIL, in the constituent's path COMMENT
+BEGIN
+  SEMA never;
+  PAR (print ("a"), UP never)
+END

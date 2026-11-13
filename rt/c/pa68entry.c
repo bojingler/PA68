@@ -161,6 +161,7 @@ pa_int pa_x_h_jit_load(pa_row1 text, pa_int serial, pa_row1 entry) { return pa_h
 pa_ref pa_x_sema_level(pa_int n) { return pa_sema_level(n); }
 void pa_x_sema_up(pa_ref f, int64_t node) { pa_sema_up(f, node); }
 void pa_x_sema_down(pa_ref f, int64_t node) { pa_sema_down(f, node); }
+pa_int pa_x_sema_value(pa_ref f, int64_t node) { return pa_sema_value(f, node); }
 pa_ref pa_x_string_append_chars(pa_ref name, const pa_char *src, int64_t m, int64_t node) { return pa_string_append_chars(name, src, m, node); }
 pa_ref pa_x_string_append(pa_ref name, pa_row1 t, int64_t node) { return pa_string_append(name, t, node); }
 pa_ref pa_x_string_append_char(pa_ref name, pa_char c, int64_t node) { return pa_string_append_char(name, c, node); }

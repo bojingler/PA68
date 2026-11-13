@@ -1,0 +1,1 @@
+fail_sema_down.a68:4:8: error F-nil-dereference: DOWN of NIL in task main/PAR@fail_sema_down.a68:4:8[1]

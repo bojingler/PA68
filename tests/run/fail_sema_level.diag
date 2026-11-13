@@ -1,0 +1,1 @@
+fail_sema_level.a68:6:18: error F-nil-dereference: LEVEL of NIL in task main

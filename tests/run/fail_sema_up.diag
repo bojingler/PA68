@@ -1,0 +1,1 @@
+fail_sema_up.a68:4:21: error F-nil-dereference: UP of NIL in task main/PAR@fail_sema_up.a68:4:8[2]

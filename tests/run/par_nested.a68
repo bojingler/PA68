@@ -1,0 +1,43 @@
+COMMENT parallel clauses inside constituents of parallel clauses (RR 3.3, 10.2.4; Foundation 4.2, 4.3).  Every engine
+  has one list of the constituents of all nesting levels, in the order of their creation, and tries the next one able
+  to run behind the one that ran: a constituent of an inner clause halted on a semaphore that a constituent of an
+  outer clause raises goes on when it is raised (the reference engine ran an inner clause to its end inside the
+  constituent that held it and called that a deadlock), and the order of what is printed is the same everywhere.
+  A jump out of an inner clause ends the constituents it leaves, also those of clauses further in.
+  Found by the MC Test Set (a row of sorters started by a recursive routine, each a clause inside the last) COMMENT
+BEGIN
+  SEMA wake = LEVEL 0, done = LEVEL 0, never = LEVEL 0;
+  INT count := 0;
+  PROC waiters = (INT n) VOID:
+    PAR BEGIN
+      DO
+        DOWN wake;
+        count +:= 1;
+        UP done
+      OD,
+      IF n > 1 THEN waiters (n - 1) FI
+    END;
+  PAR (print ("a"), PAR (print ("b"), (print ("c"); PAR (print ("e"), print ("f")))), print ("d"));
+  print (newline);
+  PAR BEGIN
+    (DOWN done; print (("woken ", whole (count, 0), newline))),
+    PAR BEGIN
+      (DOWN wake; count +:= 1; UP done),
+      SKIP
+    END,
+    UP wake
+  END;
+  count := 0;
+  PAR ((PAR (DOWN never, (count +:= 1; GOTO inner_out), DOWN never);
+        inner_out: print (("inner ", whole (count, 0), newline));
+        PAR (DOWN never, PAR (DOWN never, (count +:= 10; GOTO all_out)))),
+       DOWN never);
+  all_out: print (("out ", whole (count, 0), newline));
+  count := 0;
+  PAR BEGIN
+    (TO 3 DO DOWN done OD; GOTO sorted),
+    waiters (3),
+    TO 3 DO UP wake OD
+  END;
+  sorted: print (("sorters ", whole (count, 0), newline))
+END

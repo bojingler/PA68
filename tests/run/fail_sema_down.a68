@@ -1,0 +1,6 @@
+COMMENT a semaphore nobody has given a level holds no name of one (RR 10.2.4.a: a structure of a name): DOWN of it is
+  the failure of a name that is NIL on every engine (the reference engine itself ended).  Found by the MC Test Set COMMENT
+BEGIN
+  PAR (DOWN LOC SEMA, DOWN LOC SEMA);
+  print ("escaped")
+END

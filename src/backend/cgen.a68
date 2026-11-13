@@ -831,7 +831,7 @@ DEF
               ("((void)(" + a1 + " ? 0 : (pa_fail(" + q ("assertion") + ", " + nd + ", " + q ("assertion failed") + "), 0)))"),
               # semaphores #
               ("((" + ct + "){ pa_sema_level(" + a1 + ") })"),
-              ("(*(pa_int *)" + a1 + ".f1.p)"),
+              ("pa_sema_value(" + a1 + ".f1, " + nd + ")"),
               ("pa_sema_up(" + a1 + ".f1, " + nd + ")"),
               ("pa_sema_down(" + a1 + ".f1, " + nd + ")"),
               (""),

@@ -1,0 +1,6 @@
+COMMENT a deadlock over two nesting levels (Foundation 4.3): the failure names every halted constituent in the order
+  of creation, at the clause of the first one and in the path of the task that started it; what could run has run COMMENT
+BEGIN
+  SEMA s = LEVEL 0, t = LEVEL 0;
+  PAR (DOWN t, PAR (DOWN s, print ("b")), print ("c"))
+END

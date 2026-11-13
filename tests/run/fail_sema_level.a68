@@ -1,0 +1,7 @@
+COMMENT LEVEL of a semaphore nobody has given a level: the failure of a name that is NIL (the compiled engines read
+  through the name and faulted, the reference engine itself ended) COMMENT
+BEGIN
+  SEMA never;
+  print (("before", newline));
+  print ((whole (LEVEL never, 0), newline))
+END
