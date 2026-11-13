@@ -26,6 +26,7 @@ Usage: ffi-gen.py --build STAGE0 --seed N [--count K] [--out DIR] [--jobs J] [--
 import argparse, os, random, shutil, subprocess, sys, tempfile, threading, zlib
 from concurrent.futures import ThreadPoolExecutor
 from limited import run_limited
+import limited
 
 threading.stack_size(1 << 20)   # (a finite stack limit gives every thread the whole of it otherwise)
 
@@ -513,16 +514,24 @@ def one(a, seed):
     cc = subprocess.run(["cc", "-std=gnu11", "-O1", "-w", "-shared", "-fPIC", src + ".c", "-o", os.path.join(d, f"lib{name}.so")], capture_output=True, text=True)
     if cc.returncode == 0:
         cc = subprocess.run(["cc", "-std=gnu11", "-O1", "-w", src + "_driver.c", src + ".c", "-o", src + "_driver"], capture_output=True, text=True)
+        if cc.returncode != 0 and limited.tool_crashed(cc.stderr):   # (the C compiler on itself: once more)
+            limited.flake(f"ffi-gen seed {seed}, the C driver", cc.stderr)
+            cc = subprocess.run(["cc", "-std=gnu11", "-O1", "-w", src + "_driver.c", src + ".c", "-o", src + "_driver"], capture_output=True, text=True)
     if cc.returncode != 0: return seed, [f"the C texts do not compile: {cc.stderr.strip().splitlines()[0][:160] if cc.stderr.strip() else '?'}"], d
     want = subprocess.run([src + "_driver"], capture_output=True, text=True, timeout=60)
     if want.returncode != 0: return seed, [f"the C driver ended with status {want.returncode}"], d
     bad = []
     for label, tool, more, env in ENGINES:
         if a.engines and label not in a.engines: continue
-        tmp = tempfile.mkdtemp(prefix="run.", dir=d)
-        p = run_limited([os.path.join(a.build, tool), "--prelude", "rt/prelude/standard.a68", "-L", d] + more + [src + ".a68"], a.timeout,
-                        env=dict(os.environ, TMPDIR=tmp, **env))
-        shutil.rmtree(tmp, ignore_errors=True)
+        def once():
+            tmp = tempfile.mkdtemp(prefix="run.", dir=d)
+            r = run_limited([os.path.join(a.build, tool), "--prelude", "rt/prelude/standard.a68", "-L", d] + more + [src + ".a68"], a.timeout,
+                            env=dict(os.environ, TMPDIR=tmp, **env))
+            shutil.rmtree(tmp, ignore_errors=True)
+            return r
+        p = once()
+        if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):   # (the tool on itself, not the program: once more)
+            limited.flake(f"ffi-gen seed {seed}, {label}", p.stderr); p = once()
         if p.returncode != 0: bad.append(f"{label}: status {p.returncode}: {(p.stderr.strip().splitlines() or ['?'])[0][:200]}")
         elif p.stdout != want.stdout:
             lines = list(zip(p.stdout.splitlines(), want.stdout.splitlines()))
@@ -553,6 +562,7 @@ def main():
                 failed += 1
                 print(f"FFI-GEN FAIL seed {seed} (kept in {d})\n" + "\n".join("   " + b for b in bad[:6]))
     if own and not failed: shutil.rmtree(a.out, ignore_errors=True)
+    limited.report_flakes()
     print(f"ffi-gen: {a.count} programs from seed {a.seed}, {failed} with a disagreement")
     sys.exit(1 if failed else 0)
 

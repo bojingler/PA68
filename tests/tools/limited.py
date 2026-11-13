@@ -22,7 +22,24 @@ whatever it concluded. Every such program is named on the standard error when it
 A tool that starts programs imports this module; a tool that starts whole checks (`matrix.py`) does not: to its
 watcher a check with everything below it would be one program. `limited.py --self-test` (in `make check-limits`)
 checks the watcher with programs that hold memory, and that no tool has forgotten the import."""
-import atexit, os, signal, subprocess, sys, threading, time
+import atexit, os, re, signal, subprocess, sys, threading, time
+
+# ---- a tool that died on itself (not the program's result): the caller runs it once more and says so ----
+flakes = []   # (what was run once more: a line FLAKE each in the caller's report; a validation's scan counts them)
+def tool_crashed(err, status=None):
+    """whether the lines a tool wrote on standard error show that the tool itself died: the stage-0 tool (built by ga68)
+    on its own runtime check, or the C compiler on an internal error.  The system's cc1 ended twice on 2026-11-13 with
+    '*** stack smashing detected ***' ('during RTL pass: cmpelim') on texts it compiled without it before and after
+    (six and twelve reruns); the wrappers give status 3 where the compilation failed"""
+    if isinstance(err, bytes): err = err.decode(errors="replace")
+    err = err or ""
+    if re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err): return True
+    return status == 3 and "stack smashing detected" in err
+def flake(what, err):
+    if isinstance(err, bytes): err = err.decode(errors="replace")
+    flakes.append("%s: %s" % (what, ((err or "").strip().split("\n") or [""])[0][:120]))
+def report_flakes():
+    for f in flakes: print("FLAKE (the tool crashed, rerun) " + f)
 
 GIB = 1 << 30
 PAGE = os.sysconf("SC_PAGE_SIZE")

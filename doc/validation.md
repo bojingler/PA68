@@ -37,6 +37,9 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   once do not meet. The wrappers `pa68crun` and `pa68nrun` put their executables there too. A `FILE.left` beside a test
   fixes what the program leaves there (a line `== NAME` for a file, its text behind it): what a program put into a
   file it never closes is seen nowhere else. A session transcript has such a directory too (`repl-check.py`).
+- A tool that dies on itself is no result of the program: the first-stage compiler on its own runtime check, the C
+  compiler on an internal error (`limited.tool_crashed`). Every harness runs the tool once more and prints a line
+  `FLAKE`; a validation's scan counts such lines, so one is looked at and not lost.
 - Every program run has a time limit, and the limit ends the whole process group (`tests/tools/limited.py` for the
   tools that run one program at a time): a program that does not end is a failure of that program.
 - Every program a recipe starts runs under a stack limit, which it hands on to whatever it starts (`tools/limits.sh`,

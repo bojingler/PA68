@@ -15,6 +15,7 @@ A disagreement leaves its program in DIR (a temporary directory unless given, re
 import argparse, os, random, shutil, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from limited import run_limited
+import limited
 
 threading.stack_size(1 << 20)   # (a finite stack limit gives every thread the whole of it otherwise)
 ENGINES = {"e2": ("pa68crun", []), "e3": ("pa68nrun", []), "e2opt": ("pa68crun", ["--opt"]), "e3opt": ("pa68nrun", ["--opt"]), "e4": ("pa68jrun", [])}
@@ -55,7 +56,11 @@ def main():
         d = os.path.join(out, f"s{a.seed}p{k}"); os.makedirs(d, exist_ok=True); open(os.path.join(d, "prog.a68"), "w").write(text)
         res = []
         for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]:
-            p = run_limited([os.path.join(build, tool), "--gnu", "--prelude", prelude] + more + ["prog.a68"], a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
+            cmd = [os.path.join(build, tool), "--gnu", "--prelude", prelude] + more + ["prog.a68"]
+            p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
+            if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):   # (the tool on itself, not the program: once more)
+                limited.flake(f"par-gen s{a.seed}p{k}, {tool} {' '.join(more)}", p.stderr)
+                p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
             res.append((p.returncode, p.stdout, p.stderr))
         same = all(r == res[0] for r in res)
         if same: shutil.rmtree(d, ignore_errors=True)
@@ -70,6 +75,7 @@ def main():
                 print(f"PAR FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/prog.a68):\n" +
                       "\n".join(f"   {name}: status {r[0]}: {(r[1] + r[2])[:160]!r}" for name, r in zip(["e1"] + engines, res)), flush=True)
     if not bad and not a.out: shutil.rmtree(out, ignore_errors=True)
+    limited.report_flakes()
     print(f"par-gen: {a.count} programs from seed {a.seed} on e1, {', '.join(engines)}: {bad} with a disagreement "
           f"({nested} with a clause inside a clause, {jumps} with a jump, {deadlocks} deadlocks)")
     sys.exit(1 if bad else 0)

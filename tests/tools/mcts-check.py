@@ -129,7 +129,11 @@ def main():
         for e in engines:
             if want and want[2].get(e) == "skip": continue
             tool, more = ENGINES[e]
-            rc, out, err = run([os.path.abspath(os.path.join(a.build, tool))] + flags + more + [src], stdin, a.timeout, os.path.abspath(os.path.join(a.out, f"tmp.{k}.{e}")), a.mem_gib)
+            cmd = [os.path.abspath(os.path.join(a.build, tool))] + flags + more + [src]
+            rc, out, err = run(cmd, stdin, a.timeout, os.path.abspath(os.path.join(a.out, f"tmp.{k}.{e}")), a.mem_gib)
+            if rc != 0 and limited.tool_crashed(err, rc):   # (the tool on itself, not the program: once more)
+                limited.flake(f"mcts {k}, {e}", err)
+                rc, out, err = run(cmd, stdin, a.timeout, os.path.abspath(os.path.join(a.out, f"tmp.{k}.{e}")), a.mem_gib)
             res[e] = (outcome(rc, err), out, err)
         g = None
         if a.genie:
@@ -172,6 +176,7 @@ def main():
     for f in fixed: print("MCTS KNOWN " + f)
     if a.write_table:
         open(a.write_table, "w").write("\n".join(lines) + "\n")
+    limited.report_flakes()
     print(f"mcts: {len(ids)} programs on {', '.join(engines)}: " + ", ".join(f"{n} {c}" for c, n in sorted(counts.items())) +
           f"; {bad} not as the table says" + (f", {len(fixed)} known marks to take out" if fixed else ""))
     if a.genie: print("mcts: against Genie's output: " + ", ".join(f"{n} {c}" for c, n in genie.items()))
