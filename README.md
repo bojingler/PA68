@@ -18,7 +18,8 @@ Four engines run the same typed IR (`doc/ir.md`) and agree on every test program
 GNU Algol 68 on generated programs (`make check`, `make fuzz`, generated calls of C functions against C itself by `make fuzz-ffi`,
 generated parallel clauses by `make fuzz-par`, the whole matrix with a report by `make nightly`; `doc/validation.md`). Where the
 workspace has the MC ALGOL 68 Test Set (D. Grune, 1979; not distributed here), `make check` runs its 190 programs against a
-table of what each must come to (`tests/mcts/expect.txt`; the marks `known:` in it are the open defects):
+table of what each must come to (`tests/mcts/expect.txt`: every output in it is judged; the marks `known:` and `!` are the
+open defects):
 
 | Engine | Tools | Notes |
 |---|---|---|
