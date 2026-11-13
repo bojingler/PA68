@@ -1,0 +1,13 @@
+COMMENT a union that contains itself through unions alone is not well formed (RR 7.4.1.a: a union is neither yin nor
+  yang), also when the union between has no name.  The cycle was found only at the union that was flattened first,
+  and when that was the one without a name nothing was reported: the program ran on the reference engine and ended
+  the native compiler.  The last declaration is well formed.  Found by the MC Test Set COMMENT
+BEGIN
+  MODE Loop = UNION (INT, UNION (BOOL, Loop));
+  MODE Left = UNION (INT, Right), Right = UNION (BOOL, Left);
+  MODE Deep = UNION (INT, UNION (BOOL, UNION (CHAR, Deep)));
+  MODE Plain = UNION (INT, UNION (BOOL, CHAR)), Wider = UNION (Plain, REAL), Linked = UNION (INT, STRUCT (REF Linked next, INT v));
+  Wider w := "x";
+  Linked l := 1;
+  print (((w | (CHAR c): c | "?"), (l | (INT i): whole (i, 0) | "?"), newline))
+END

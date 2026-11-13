@@ -458,6 +458,15 @@ DEF
         IF cycle_avoiding (m, TRUE) OR cycle_avoiding (m, FALSE) THEN well_formed[m] := FALSE FI
       FI
     OD;
+    COMMENT a union that still has a union among its constituents lies on a cycle of unions alone (the flattening stops only
+      where it meets a union it is flattening): MODE G = UNION (INT, UNION (BOOL, G)).  The cycle is found at whichever
+      union was flattened first, which may be the one without a name; the others on it are as ill formed (RR 7.4.1.a:
+      a union is neither yin nor yang) COMMENT
+    FOR m TO nm DO
+      IF kind OF modes[m] = mk_union THEN
+        FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF kind OF modes[kids[c]] = mk_union THEN well_formed[m] := FALSE FI OD
+      FI
+    OD;
     FOR d TO ndecl DO
       INT m = resolve (t, decl_mode[d]);
       IF (decl_sym[d] > 0 | NOT well_formed[m] | FALSE) THEN error (decl_node[d], "E-MODE-2", "mode " + symbols[decl_sym[d]] + " is not well formed (RR 7.4)") FI
