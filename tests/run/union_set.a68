@@ -1,0 +1,16 @@
+COMMENT the constituents of a union are a set: a mode may be written twice, by itself, as an equivalent mode or
+  through a union among them (RR 4.6.1, the remark behind the examples: UNION (INT, REAL, INT) may be written and
+  is the union of INT and REAL).  Every mode written twice was refused.  Found by the MC Test Set COMMENT
+BEGIN
+  MODE Left = STRUCT (INT x), Right = STRUCT (INT x);
+  UNION (INT, REAL, INT) a := 1;
+  UNION (INT, UNION (INT, REAL)) b := 2.5;
+  UNION (Left, Right, BOOL) c := TRUE;
+  UNION (REAL, INT) same := a;
+  print (((a | (INT): "int", (REAL): "real"), " ", (b | (INT): "int", (REAL): "real"), " ", (c | (BOOL): "bool" | "struct"), " ",
+          (same | (INT i): whole (i, 0) | "real"), newline));
+  Right r;
+  x OF r := 7;
+  c := r;
+  print (((c | (Left l): whole (x OF l, 0) | "bool"), newline))
+END

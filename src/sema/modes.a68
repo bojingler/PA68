@@ -345,8 +345,6 @@ DEF
     OD;
     FOR m TO nm DO FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO kids[c] := resolve (t, kids[c]) OD OD;
     [1 : nm] BOOL flattening; FOR m TO nm DO flattening[m] := FALSE OD;
-    [1 : nm] INT written_first, written_count;   # the constituents as written, before flattening #
-    FOR m TO nm DO written_first[m] := first OF modes[m]; written_count[m] := count OF modes[m] OD;
     PROC flatten_union = (INT m) VOID:
       IF flattening[m] THEN SKIP
       ELSE flattening[m] := TRUE; BOOL nested := FALSE;
@@ -416,23 +414,21 @@ DEF
 
     FOR m TO nm DO
       IF kind OF modes[m] = mk_union THEN
-        # two constituents as written may not be equivalent (RR 4.6.1); constituents a nested
-          union brings in are a set and may coincide with others (MCTS mdeq04) #
-        FOR a FROM written_first[m] TO written_first[m] + written_count[m] - 1 DO
-          FOR b FROM a + 1 TO written_first[m] + written_count[m] - 1 DO
-            IF canon OF modes[kids[a]] = canon OF modes[kids[b]] AND kids[a] /= error_mode THEN
-              error (0, "E-MODE-103", "a union has two equivalent constituents")
-            FI
-          OD
-        OD;
-        # deduplicate the flattened constituents #
-        INT n = count OF modes[m]; INT start = nk OF t + 1; INT kept := 0;
+        COMMENT the constituents are a set: a mode may be written twice, by itself or through a union among them
+          (RR 4.6.1, the remark behind the examples: UNION (INT, REAL, INT) and UNION (INT, UNION (INT, REAL)) may be
+          written and specify the union of INT and REAL).  But a union is of two modes at least (4.6.1.s: MOODS1 MOOD1):
+          UNION (COMPL, STRUCT (REAL re, im)) is one mode twice and no union.  Every mode written twice was refused COMMENT
+        INT n = count OF modes[m]; INT start = nk OF t + 1; INT kept := 0; BOOL sound := TRUE;
         FOR a FROM first OF modes[m] TO first OF modes[m] + n - 1 DO
-          BOOL dup := FALSE;
+          BOOL dup := FALSE; IF kids[a] = error_mode THEN sound := FALSE FI;
           FOR b FROM first OF modes[m] TO a - 1 DO IF canon OF modes[kids[a]] = canon OF modes[kids[b]] THEN dup := TRUE FI OD;
           IF NOT dup THEN add_kid (t, kids[a], 0); kept +:= 1 FI
         OD;
-        IF kept < n THEN first OF modes[m] := start; count OF modes[m] := kept FI
+        IF kept < n THEN first OF modes[m] := start; count OF modes[m] := kept FI;
+        IF kept < 2 AND n >= 2 AND sound THEN
+          INT at := 0; FOR q TO nn WHILE at = 0 DO IF mode_of_node[q] = m THEN at := q FI OD;   # (the declarer that wrote it) #
+          error (at, "E-MODE-103", "the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)")
+        FI
       FI
     OD;
 

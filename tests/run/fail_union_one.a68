@@ -1,0 +1,10 @@
+COMMENT a union is of two modes at least (RR 4.6.1.s): constituents that are one mode, written twice or as equivalent
+  modes, make no union.  The diagnostic stands at the declarer (it had no position and was given for every pair) COMMENT
+BEGIN
+  MODE Pair = STRUCT (REAL re, im), Left = STRUCT (INT x), Right = STRUCT (INT x);
+  UNION (Pair, COMPL) a;
+  UNION (INT, INT) b;
+  UNION (Left, Right, Left) c;
+  UNION (INT, REAL, INT) fine := 1;
+  print (((fine | (INT i): whole (i, 0) | "real"), newline))
+END
