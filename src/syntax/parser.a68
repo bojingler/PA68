@@ -299,8 +299,15 @@ DEF
             ELIF k = tk_proc THEN result := parse_proc_declarer
             ELIF is_sizety (pos) THEN
               INT size := 0;
+              INT sized_at = pos;
               WHILE is_sizety (pos) DO size +:= (kind = tk_long | 1 |: kind = tk_short | -1 | 1); advance OD;   # ga68's WORD is the machine word: LONG #
-              result := parse_declarer; aux OF nodes[result] := size
+              result := parse_declarer;
+              # (the modes with sizes are INT, REAL, COMPL, BITS and BYTES, RR 10.2.2: `LONG BOOL` was taken as BOOL, and
+                 the size was written over what a row, a structure or a routine keeps in its node) #
+              INT dk = kind OF nodes[result];
+              IF dk = nk_d_int OR dk = nk_d_real OR dk = nk_d_indicant THEN aux OF nodes[result] := size
+              ELSE error (sized_at, "E-SYN-44", "LONG and SHORT stand before INT, REAL, COMPL, BITS and BYTES only (RR 10.2.2)")
+              FI
             ELIF k = tk_int THEN advance; result := new_node (nk_d_int, t, 0, 0)
             ELIF k = tk_real THEN advance; result := new_node (nk_d_real, t, 0, 0)
             ELIF k = tk_bool THEN advance; result := new_node (nk_d_bool, t, 0, 0)
@@ -811,9 +818,11 @@ DEF
             ELIF k = tk_true THEN advance; result := new_node (nk_true, t, 0, 0)
             ELIF k = tk_false THEN advance; result := new_node (nk_false, t, 0, 0)
             ELIF k = tk_empty THEN advance; result := new_node (nk_empty, t, 0, 0)
-            ELIF k = tk_skip THEN advance; result := new_node (nk_skip, t, 0, 0)
+            ELIF k = tk_skip OR (k = tk_operator | sym = sym_tilde | FALSE) THEN
+              # (a skip is a unit and nothing less, RR 5.1.A: parse_unit takes it where a unit stands) #
+              error (pos, "E-SYN-45", "SKIP is a unit (RR 5.1.A): no operand, no side of an identity relation, no primary; enclosed in parentheses it is one");
+              advance; result := new_node (nk_skip, t, 0, 0)
             ELIF k = tk_nil THEN advance; result := new_node (nk_nil, t, 0, 0)
-            ELIF (k = tk_operator | sym = sym_tilde | FALSE) THEN advance; result := new_node (nk_skip, t, 0, 0)
             ELIF k = tk_tag THEN advance; result := new_node (nk_identifier, t, sym_at (pos - 1), 0)
             ELIF k = tk_fmt_open THEN result := parse_format
             ELIF k = tk_nest THEN
@@ -880,6 +889,7 @@ DEF
     PROC parse_operand = INT:   # monadic operators then a secondary #
       IF (kind = tk_operator | sym = sym_tilde | FALSE) AND
          (is_closer_kind (kind_at (pos + 1)) OR is_separator_kind (kind_at (pos + 1)) OR kind_at (pos + 1) = tk_do) THEN
+        error (pos, "E-SYN-45", "SKIP is a unit (RR 5.1.A): no operand, no side of an identity relation, no primary; enclosed in parentheses it is one");
         INT t = tok; advance; new_node (nk_skip, t, 0, 0)
       ELIF is_operator_at (pos) AND kind /= tk_equals THEN
         INT m = new_node (nk_monadic, tok, sym, 0); INT ml := 0; advance;
@@ -942,6 +952,9 @@ DEF
               IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-32", "label expected after GOTO") FI
             ELIF k = tk_async THEN
               advance; result := new_node (nk_async, t, 0, 0); INT al := 0; add_child (result, al, parse_enclosed)
+            ELIF k = tk_skip OR ((k = tk_operator | sym = sym_tilde | FALSE)
+                                 AND (is_closer_kind (kind_at (pos + 1)) OR is_separator_kind (kind_at (pos + 1)) OR kind_at (pos + 1) = tk_do)) THEN
+              advance; result := new_node (nk_skip, t, 0, 0)   # (the skip, a unit of its own: RR 5.1.A) #
             ELIF looks_like_routine_text (pos) THEN result := parse_routine_text
             ELSE
               result := parse_tertiary;

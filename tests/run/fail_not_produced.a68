@@ -1,0 +1,24 @@
+COMMENT fail_not_produced - three things the syntax of the Report does not produce and the front end took.  A skip is a unit
+  and nothing less (RR 5.1.A): no operand, no side of an identity relation.  LONG and SHORT stand before the modes
+  that have sizes (RR 10.2.2): LONG BOOL was BOOL.  The standard modes are symbols of the language, not mode
+  indications that a program defines (RR 4.2.1.b).  The lines without a mark are produced. COMMENT
+BEGIN
+  INT x := SKIP;
+  REAL a;
+  [] INT v = (1, SKIP, ~);
+  x := ~;
+  (x > 0 | SKIP | ~);
+  print ((x + SKIP, newline));
+  print ((a :=: SKIP, newline));
+  print ((ABS ~, newline));
+  LONG LONG INT w = LONG LONG 1;
+  SHORT REAL y = SHORT 1.0;
+  LONG BITS b = LONG 2r1;
+  LONG BOOL c = TRUE;
+  LONG REF INT d = x;
+  SHORT [] INT e = v;
+  MODE STRING = [1 : 8] CHAR;
+  MODE Text = STRING;
+  MODE COMPL = STRUCT (INT re, im);
+  SKIP
+END

@@ -328,6 +328,13 @@ DEF
       (word = "STRING" | string_mode |: word = "COMPL" | compl_mode |: word = "BITS" | bits_mode
        |: word = "BYTES" | bytes_mode |: word = "SEMA" | sema_mode |: word = "FILE" | file_mode
        |: word = "CHANNEL" | channel_mode |: word = "FORMAT" | format_mode | 0);
+    # (the standard modes are symbols of the language, as INT is, and no mode indication a program may define: RR 4.2.1.b,
+       10.2.2; `MODE COMPL = STRUCT (INT a, b)` took the place of the standard mode in its range) #
+    FOR d TO ndecl DO
+      IF (decl_sym[d] > 0 | standard_indicant (symbols[decl_sym[d]]) /= 0 | FALSE) THEN   # (a broken declaration has no indication) #
+        error (decl_node[d], "E-MODE-141", symbols[decl_sym[d]] + " is a mode of the language and cannot be declared (RR 4.2.1.b)")
+      FI
+    OD;
 
     # ---- modes of declarer nodes (RR 4.6): the declarer kinds have consecutive codes, one alternative each ---- #
     PROC wrapping = (INT k, INT c, INT count, INT sy) INT:   # a mode of kind k over the one constituent c, already built #

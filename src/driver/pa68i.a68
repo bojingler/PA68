@@ -140,7 +140,10 @@ BEGIN
           IF NOT quiet THEN
             report_new (p, diagnostics OF p); report_new (p, (diags OF t)[1 : nd OF t]); report_new (p, diagnostics OF id); report_new (p, diagnostics OF c);
             report_new (p, diagnostics OF e); report_new (p, diagnostics OF sc); report_new (p, diagnostics OF u);
-            FOR q TO UPB faults DO write_stderr ("IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD
+            { (what the verifier says behind an error of the front end is a consequence of it: DRIVER, report_faults_alone) }
+            IF errors = UPB faults THEN
+              FOR q TO UPB faults DO write_stderr ("IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD
+            FI
           FI;
           { the input is one unit when the module's serial clause holds it and the SKIP alone, and it is no declaration or assignation }
           INT expr_node := 0, expr_mode := 0;

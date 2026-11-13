@@ -110,6 +110,12 @@ DEF
   # the faults of the IR verifier, which name an instruction #
   PUB PROC report_faults = (STRING name, [] DIAGNOSTIC faults) VOID:
     FOR q FROM LWB faults TO UPB faults DO write_stderr (name + ": IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD;
+  COMMENT the same, where the passes before found nothing.  Every pass runs after an error, and what the verifier says of
+    a text the front end has refused is a consequence of that error and no second finding: it is not shown (it
+    differed between the tools, too: the number of an instruction, the name before it).  With no error before it
+    a fault is a defect of the compiler and is shown COMMENT
+  PUB PROC report_faults_alone = (STRING name, [] DIAGNOSTIC faults, INT errors_before) VOID:
+    (errors_before = 0 | report_faults (name, faults));
 
   # ---- options: a table of names and actions, the arguments parsed against it ---- #
   COMMENT a flag takes no value (--count), a value option the next argument (--prelude F), a prefix option the rest of its own
