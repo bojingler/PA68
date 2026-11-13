@@ -1,0 +1,22 @@
+STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-session-file.txt"
+FILE f
+open (f, path, stand_out_channel)
+put (f, ("one", newline))
+FILE g
+open (g, path, stand_in_channel)
+put (f, ("two", newline))
+close (f)
+open (g, path, stand_in_channel)
+STRING s
+get (g, (s, newline))
+s
+get (g, (s, newline))
+s
+close (g)
+INT w = fcreate (path, 8r644)
+fputs (w, "three")
+INT r = fopen (path, file_o_rdonly)
+STRING (fgets (r, 100))
+fputs (w, " and four")
+STRING (fgets (r, 100))
+fclose (w) + fclose (r)

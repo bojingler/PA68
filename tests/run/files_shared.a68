@@ -1,0 +1,24 @@
+COMMENT files_shared - the descriptors of one path share the file, as those of a process do (the POSIX layer of the GNU
+  prelude): a reader opened beside the writer sees what was written so far and what is written later, the end of a
+  file is where a read finds nothing now; a file that cannot be made says so at its creation; a file made again is
+  empty for its readers; and what a writer wrote that was never closed is in the file at the end (the harness
+  compares what is left behind). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-shared.txt";
+  INT bad = fcreate ("/nonexistent-pa68/x", 8r644);
+  print ((whole (bad, 0), " ", whole (errno, 0), " ", strerror (errno), newline));
+  INT w = fcreate (path, 8r644);
+  INT r0 = fopen (path, file_o_rdonly);
+  print ((w >= 3, " ", r0 >= 3, " ", whole (fsize (r0), 0), " [", fgets (r0, 0), "]", newline));
+  print ((whole (fputs (w, "alpha" + REPR 10 + "beta"), 0), " ", whole (fsize (r0), 0), newline));
+  REF STRING line = fgets (r0, 0);
+  print (("[", line, "] ", whole (UPB line, 0), newline));
+  INT r1 = fopen (path, file_o_rdonly);
+  print (("[", fgets (r1, 3), "] [", fgets (r0, 100), "] [", fgets (r0, 100), "] ", fgetc (r0) = eof_char, newline));
+  print ((whole (fputs (w, REPR 10 + "gamma"), 0), " [", fgets (r0, 100), "] ", whole (fsize (r1), 0), newline));
+  print ((whole (fputs (w, "!"), 0), " ", fgetc (r0) = "!", " ", whole (lseek (r1, LONG LONG 0, seekend), 0), newline));
+  print ((whole (fclose (r0), 0), " ", whole (fclose (w), 0), " [", fgets (r1, 100), "]", newline));
+  INT w2 = fcreate (path, 8r644);
+  print ((whole (fsize (r1), 0), " [", fgets (r1, 100), "] ", fgetc (r1) = eof_char, newline));
+  print ((whole (fputs (w2, "left open" + REPR 10), 0), newline))
+END

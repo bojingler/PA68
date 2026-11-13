@@ -1,0 +1,34 @@
+COMMENT books - a book in use (RR 10.3.1.4.cc, dd, ff): a book that is being put is opened by no other file, a book that
+  is open is neither opened for putting nor established anew, several files may read one book; a file that cannot be
+  made says why at once; and what was put into a file that is never closed is in it when the program has ended (the
+  harness compares what is left behind). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-books.txt";
+  FILE w, r1, r2, w2;
+  print ((open (w, path, stand_out_channel), open (r1, path, stand_in_channel), open (w2, path, stand_out_channel),
+          establish (w2, path, stand_out_channel, 1, 60, 80), newline));
+  put (w, ("first line", newline, "second"));
+  close (w);
+  print ((open (r1, path, stand_in_channel), open (r2, path, stand_in_channel), open (w2, path, stand_out_channel),
+          establish (w2, path, stand_out_channel, 1, 60, 80), newline));
+  STRING s, t;
+  get (r1, (s, newline));
+  get (r2, (t, newline));
+  print (("[", s, "] [", t, "]", newline));
+  close (r1);
+  print ((open (w2, path, stand_out_channel), newline));
+  get (r2, t);
+  print (("[", t, "]", newline));
+  close (r2);
+  print ((open (w2, path, stand_out_channel), open (r1, path, stand_in_channel), newline));
+  put (w2, "third");
+  close (w2);
+  print ((open (r1, path, stand_in_channel), newline));
+  get (r1, s);
+  print (("[", s, "]", newline));
+  close (r1);
+  print ((open (w, "/nonexistent-pa68/x", stand_out_channel), establish (w, "/nonexistent-pa68/y", stand_out_channel, 1, 1, 1),
+          open (r1, "/nonexistent-pa68/x", stand_in_channel), newline));
+  open (w, path, stand_out_channel);
+  put (w, ("left open", newline))
+END

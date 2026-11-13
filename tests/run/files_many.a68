@@ -1,0 +1,22 @@
+COMMENT files_many - more descriptors at once than the tables of the compiled engines' runtime once held (64 buffers
+  for readers, 256 open descriptors; beyond them a reader read nothing and a close failed): every reader reads,
+  every close succeeds. COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-many.txt";
+  INT w = fcreate (path, 8r644);
+  VOID (fputs (w, "abcdefghij"));
+  VOID (fclose (w));
+  INT n = 300;
+  [1 : n] INT fd;
+  INT opened := 0, right := 0, closed := 0;
+  FOR i TO n DO
+    fd[i] := fopen (path, file_o_rdonly);
+    (fd[i] >= 3 | opened +:= 1)
+  OD;
+  FOR i TO n DO
+    INT k = i MOD 10 + 1; STRING s = fgets (fd[i], k);
+    (UPB s = k | (s[k] = REPR (ABS "a" + k - 1) | right +:= 1))
+  OD;
+  FOR i TO n DO (fclose (fd[i]) = 0 | closed +:= 1) OD;
+  print ((whole (opened, 0), " ", whole (right, 0), " ", whole (closed, 0), newline))
+END

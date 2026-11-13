@@ -134,6 +134,8 @@ pa_real pa_x_random(void) { return pa_random(); }
 pa_real pa_x_arctan2(pa_real y, pa_real x) { return pa_arctan2(y, x); }
 pa_fdbuf * pa_x_fdbuf_of(int32_t fd) { return pa_fdbuf_of(fd); }
 void pa_x_fdbuf_drop(int32_t fd) { pa_fdbuf_drop(fd); }
+int pa_x_fdbuf_more(pa_fdbuf *b) { return pa_fdbuf_more(b); }
+int pa_x_fdbuf_has(pa_fdbuf *b, int64_t at) { return pa_fdbuf_has(b, at); }
 pa_fdbuf * pa_x_fdbuf_fill(int32_t fd) { return pa_fdbuf_fill(fd); }
 int pa_x_fd_is_open(int32_t fd) { return pa_fd_is_open(fd); }
 void pa_x_fd_opened(int32_t fd) { pa_fd_opened(fd); }

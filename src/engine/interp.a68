@@ -33,6 +33,16 @@ DEF
   REF [] TINT object_at := NIL; REF [] INT object_first := NIL;
   REF [] REF Cell part_cell := NIL; REF [] TINT part_at := NIL; REF [] INT part_kind := NIL, part_size := NIL, part_bytes := NIL;
 
+  COMMENT the descriptors of the POSIX layer of the GNU prelude (SYSIO reads and writes files as wholes, so they are virtual).
+    They are the process's and not a run's, like the C objects: a file of a session lives on from input to input.  A book is
+    the text of one path while descriptors are open on it: the writer and the readers of a path share it, as the descriptors
+    of a process share a file (paths are compared as they are written).  A book is written to its file when a writer of it
+    is closed, and at the end of every run for the writers still open COMMENT
+  MODE Book = STRUCT (STRING path, REF [] CHAR data, INT size, INT cap, INT users);
+  MODE OpenFile = STRUCT (REF Book book, INT pos, BOOL writing, BOOL open);
+  REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
+  REF [] REF Book books := NIL; INT nbooks := 0, books_cap := 0;
+
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
     an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's #
@@ -76,55 +86,92 @@ DEF
       END;
     INT status := 0; BOOL finished := FALSE;
 
-    COMMENT ---- the POSIX layer of the GNU prelude: virtual descriptors over whole texts (SYSIO reads and
-         writes files as wholes; a reader holds the text, a writer gathers it until fclose) ---- COMMENT
-    MODE OpenFile = STRUCT (STRING path, REF [] CHAR data, INT size, INT pos, BOOL writing, BOOL open);
-    REF [] OpenFile files := HEAP [1 : 8] OpenFile; INT nfiles := 0;
+    # ---- the POSIX layer of the GNU prelude: the routines over the process's descriptors and books ---- #
     INT posix_errno := 0;   # set by failing operations only, as in ga68 #
     CHAR eof_char = REPR 65535;
     PROC file_of = (Value fd) INT:   # the table index of an open descriptor, else 0 (0, 1, 2 are the standard streams) #
       BEGIN INT k = SHORTEN int_of (fd) - 2; (k >= 1 AND k <= nfiles | (open OF files[k] | k | 0) | 0) END;
-    PROC open_file = (STRING path, REF [] CHAR data, INT size, BOOL writing) INT:
-      BEGIN IF nfiles = UPB files THEN REF [] OpenFile bigger = HEAP [1 : 2 * nfiles] OpenFile; FOR q TO nfiles DO bigger[q] := files[q] OD; files := bigger FI;
-            files[nfiles +:= 1] := (path, data, size, 0, writing, TRUE); nfiles + 2
+    PROC book_of = (STRING wanted) REF Book:   # the book that open descriptors hold of the path, else NIL #
+      BEGIN REF Book found := NIL;
+            FOR q TO nbooks WHILE found IS REF Book (NIL) DO IF (users OF books[q] > 0 | path OF books[q] = wanted | FALSE) THEN found := books[q] FI OD;
+            found
+      END;
+    PROC new_book = (STRING path, REF [] CHAR data, INT size, INT cap) REF Book:   # in the place of a book nobody holds, else behind the last #
+      BEGIN INT at := 0;
+            FOR q TO nbooks WHILE at = 0 DO IF users OF books[q] = 0 THEN at := q FI OD;
+            IF at = 0 THEN
+              IF nbooks = books_cap THEN
+                INT more = (books_cap = 0 | 8 | 2 * books_cap); REF [] REF Book bigger = HEAP [1 : more] REF Book;
+                FOR q TO nbooks DO bigger[q] := books[q] OD;
+                books := bigger; books_cap := more
+              FI;
+              nbooks +:= 1; at := nbooks
+            FI;
+            REF Book b = HEAP Book := (path, data, size, cap, 0);
+            books[at] := b; b
+      END;
+    PROC open_file = (REF Book b, BOOL writing) INT:
+      BEGIN IF nfiles = files_cap THEN
+              INT more = (files_cap = 0 | 8 | 2 * files_cap); REF [] OpenFile bigger = HEAP [1 : more] OpenFile;
+              FOR q TO nfiles DO bigger[q] := files[q] OD;
+              files := bigger; files_cap := more
+            FI;
+            users OF b +:= 1; nfiles +:= 1; files[nfiles] := (b, 0, writing, TRUE); nfiles + 2
       END;
     PROC error_text = (INT e) STRING:
       (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
        |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" | "Unknown error " + whole (e, 0));
     PROC open_for_reading = (STRING path) INT:
-      CASE read_text_file (path) IN
-        (IOERROR e): BEGIN posix_errno := code OF e; -1 END,
-        (STRING text): BEGIN INT n = UPB text - LWB text + 1; REF [] CHAR d = HEAP [1 : n] CHAR;
-                             FOR q TO n DO d[q] := text[LWB text + q - 1] OD; open_file (path, d, n, FALSE)
-                       END
-      ESAC;
-    PROC create_for_writing = (STRING path) INT: open_file (path, HEAP [1 : 256] CHAR, 0, TRUE);
-    PROC file_write = (INT k, STRING s) VOID:   # append to a writer's text #
-      BEGIN REF OpenFile f = files[k]; INT n = UPB s - LWB s + 1;
-            IF size OF f + n > UPB data OF f THEN
-              REF [] CHAR bigger = HEAP [1 : 2 * (size OF f + n)] CHAR; FOR q TO size OF f DO bigger[q] := (data OF f)[q] OD; data OF f := bigger
-            FI;
-            FOR q TO n DO (data OF f)[size OF f + q] := s[LWB s + q - 1] OD; size OF f +:= n
-      END;
-    PROC file_close = (INT k) INT:
-      BEGIN REF OpenFile f = files[k]; open OF f := FALSE;
-            IF writing OF f THEN
-              REF [] CHAR text = HEAP [1 : size OF f] CHAR; FOR q TO size OF f DO text[q] := (data OF f)[q] OD;
-              (write_text_file (path OF f, text) | 0 | BEGIN posix_errno := 13; -1 END)
-            ELSE 0
+      BEGIN REF Book held = book_of (path);
+            IF held ISNT REF Book (NIL) THEN open_file (held, FALSE)
+            ELSE CASE read_text_file (path) IN
+                   (IOERROR e): BEGIN posix_errno := code OF e; -1 END,
+                   (STRING text): BEGIN INT n = UPB text - LWB text + 1; REF [] CHAR d = HEAP [1 : n] CHAR;
+                                        FOR q TO n DO d[q] := text[LWB text + q - 1] OD; open_file (new_book (path, d, n, n), FALSE)
+                                  END
+                 ESAC
             FI
       END;
-    PROC file_gets = (INT k, INT n) STRING:   # up to n characters; n <= 0: through the next newline #
-      BEGIN REF OpenFile f = files[k]; INT start = pos OF f; INT stop := start;
-            IF n > 0 THEN stop := (start + n > size OF f | size OF f | start + n)
-            ELSE BOOL more := TRUE;
-                 WHILE more DO IF stop >= size OF f THEN more := FALSE ELSE stop +:= 1; IF (data OF f)[stop] = newline_char THEN more := FALSE FI FI OD
+    PROC create_for_writing = (STRING path) INT:   # the file is there and empty from now on, as after creat #
+      BEGIN INT e = create_text_file (path);
+            IF e /= 0 THEN posix_errno := e; -1
+            ELSE REF Book held = book_of (path);
+                 IF held IS REF Book (NIL) THEN open_file (new_book (path, HEAP [1 : 256] CHAR, 0, 256), TRUE)
+                 ELSE size OF held := 0; open_file (held, TRUE)
+                 FI
+            FI
+      END;
+    PROC file_write = (INT k, STRING s) VOID:   # behind the end of the book #
+      BEGIN REF Book b = book OF files[k]; INT n = UPB s - LWB s + 1;
+            IF size OF b + n > cap OF b THEN
+              INT more = 2 * (size OF b + n); REF [] CHAR bigger = HEAP [1 : more] CHAR;
+              FOR q TO size OF b DO bigger[q] := (data OF b)[q] OD;
+              data OF b := bigger; cap OF b := more
             FI;
-            REF [] CHAR s = HEAP [1 : stop - start] CHAR; FOR q TO stop - start DO s[q] := (data OF f)[start + q] OD;
+            FOR q TO n DO (data OF b)[size OF b + q] := s[LWB s + q - 1] OD;
+            size OF b +:= n
+      END;
+    PROC write_book = (REF Book b) BOOL:
+      BEGIN REF [] CHAR text = HEAP [1 : size OF b] CHAR; FOR q TO size OF b DO text[q] := (data OF b)[q] OD; write_text_file (path OF b, text) END;
+    PROC file_close = (INT k) INT:
+      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; open OF f := FALSE; users OF b -:= 1;
+            IF writing OF f THEN (write_book (b) | 0 | BEGIN posix_errno := 13; -1 END) ELSE 0 FI
+      END;
+    PROC write_open_books = VOID:   # what was written is in its file when a run ends, also where the writer is still open #
+      FOR k TO nfiles DO IF (open OF files[k] | writing OF files[k] | FALSE) THEN VOID (write_book (book OF files[k])) FI OD;
+    PROC file_size = (INT k) INT: size OF book OF files[k];
+    PROC file_gets = (INT k, INT n) STRING:   # up to n characters; n <= 0: through the next newline #
+      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; INT start = pos OF f; INT stop := start;
+            IF start >= size OF b THEN SKIP
+            ELIF n > 0 THEN stop := (start + n > size OF b | size OF b | start + n)
+            ELSE BOOL more := TRUE;
+                 WHILE more DO IF stop >= size OF b THEN more := FALSE ELSE stop +:= 1; IF (data OF b)[stop] = newline_char THEN more := FALSE FI FI OD
+            FI;
+            REF [] CHAR s = HEAP [1 : stop - start] CHAR; FOR q TO stop - start DO s[q] := (data OF b)[start + q] OD;
             pos OF f := stop; s
       END;
     PROC file_getc = (INT k) CHAR:
-      BEGIN REF OpenFile f = files[k]; (pos OF f >= size OF f | eof_char | (data OF f)[pos OF f +:= 1]) END;
+      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; (pos OF f >= size OF b | eof_char | (data OF b)[pos OF f +:= 1]) END;
 
     # ---- failures ---- #
     PROC position = (INT node) STRING:
@@ -2093,11 +2140,11 @@ DEF
                      BEGIN r := LENG open_for_reading (string_of (a1)) END,
                      BEGIN r := LENG create_for_writing (string_of (a1)) END,
                      BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_close (k) FI END,
-                     BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG size OF files[k] FI END,
+                     BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_size (k) FI END,
                      BEGIN
                        INT k = file_of (a1); INT off = SHORTEN int_of (a2); INT whence = (na >= 3 | SHORTEN int_of (args[3]) | 0);
                        IF k = 0 THEN posix_errno := 9; r := LENG (-1)
-                       ELSE INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | size OF files[k] + off);
+                       ELSE INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | file_size (k) + off);
                             IF target < 0 THEN posix_errno := 22; r := LENG (-1) ELSE pos OF files[k] := target; r := LENG target FI
                        FI
                      END,
@@ -2254,6 +2301,7 @@ DEF
       ELIF state OF main_task = ts_jumped THEN write_stderr ("?: error F-implementation: a jump left the program in task main" + newline_char); status := 70
       FI
     FI;
+    write_open_books;
     status
   END;
   SKIP

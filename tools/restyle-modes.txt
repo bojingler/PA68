@@ -41,6 +41,7 @@ TASK Task
 FAILURE Failure
 STD Std
 OPENFILE OpenFile
+BOOK Book
 # rt/prelude
 PA68EDITED Pa68Edited
 PA68FILE Pa68File

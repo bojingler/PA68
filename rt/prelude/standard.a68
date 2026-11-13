@@ -745,9 +745,23 @@ DEF
           FI;
           pa68_set_file_handle (f, h)
     END;
+  COMMENT RR 10.3.1.4.cc, dd, ff: a book comes to the chain of backfiles when its file is closed, so a book that is being
+    put is not found there; and a book that is open is neither opened for putting nor established anew.  Such an
+    establish or open does not succeed: it yields pa68_busy (the number the system has for a device that is busy).
+    A book matches by its identification string as it is written COMMENT
+  INT pa68_busy = 16;
+  PROC pa68_book_in_use = (STRING idf, BOOL by_a_putter) BOOL:   # whether an open file is linked with the book (one that may put, where asked) #
+    BEGIN BOOL found := FALSE;
+          FOR h TO pa68_nfiles WHILE NOT found DO
+            REF Pa68File r = pa68_files[h];
+            found := (opened OF r AND fd OF r > 2 | (idf OF r = idf | NOT by_a_putter OR put_possible OF r | FALSE) | FALSE)
+          OD;
+          found
+    END;
   PUB PROC establish = (REF FILE f, STRING idf, CHANNEL chan, INT p, INT l, INT c) INT:
     BEGIN INT n = pa68_channel_number (chan);
           IF NOT estab_possible (chan) THEN 1
+          ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
           ELSE INT fd = pa68_fcreate (idf, 8r644);
                IF fd < 0 THEN pa68_errno
                ELSE INT h = pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE);
@@ -760,11 +774,13 @@ DEF
     BEGIN INT h = pa68_new_file (pa68_channel_number (chan), "", pa68_memory, -1, NIL, TRUE, TRUE, TRUE); pa68_link (f, h); 0 END;
   PROC pa68_open_for_reading = (REF FILE f, STRING idf) INT:
     IF idf = "" THEN pa68_set_file_handle (f, pa68_stand_in_handle); 0
+    ELIF pa68_book_in_use (idf, TRUE) THEN pa68_busy
     ELSE INT fd = pa68_fopen (idf, 2r10);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (1, idf, pa68_stream_in, fd, NIL, TRUE, FALSE, FALSE)); 0 END)
     FI;
   PROC pa68_open_for_writing = (REF FILE f, STRING idf, INT n, INT standard) INT:
     IF idf = "" THEN pa68_set_file_handle (f, standard); 0
+    ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
     ELSE INT fd = pa68_fcreate (idf, 8r644);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE)); 0 END)
     FI;

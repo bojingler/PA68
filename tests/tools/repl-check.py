@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Transcripts of the interactive engine: for every TESTDIR/*.in, feed it to TOOL on standard input and compare the
-merged output (standard output and diagnostics, in order) with FILE.out.
+merged output (standard output and diagnostics, in order) with FILE.out.  Every transcript runs with a directory of its
+own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).
 Usage: repl-check.py --tool BIN [--flags "..."] [--update] TESTDIR"""
-import argparse, difflib, glob, os, subprocess, sys
+import argparse, difflib, glob, os, shutil, subprocess, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 def main():
@@ -11,7 +12,9 @@ def main():
     a = ap.parse_args(); failures = 0
     for src in sorted(glob.glob(os.path.join(a.testdir, "*.in"))):
         base = os.path.splitext(src)[0]
-        p = subprocess.run([a.tool] + a.flags.split(), stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600)
+        tmp = tempfile.mkdtemp(prefix="pa68repl.")
+        try: p = subprocess.run([a.tool] + a.flags.split(), stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp))
+        finally: shutil.rmtree(tmp, ignore_errors=True)
         out = p.stdout
         if p.returncode < 0 or p.returncode >= 128:
             print(f"FAIL {os.path.basename(src)}: the tool crashed (status {p.returncode})"); failures += 1; continue

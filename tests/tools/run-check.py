@@ -7,6 +7,8 @@ implementation (its verdict was ignored anyway, and it held a job until the time
 --slowest N lists the N programs that took longest, so that the timeout's margin can be seen.
 Every run has a directory of its own as TMPDIR, removed afterwards: the files a program or a wrapper leaves there
 (the executable of a run that timed out, a test's scratch file) meet no other run's and do not pile up.
+A FILE.left beside a program fixes what it leaves behind there: a line '== NAME' for every file and the file's text
+behind it (what a program wrote into a file it never closed is seen nowhere else).
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 import limited   # (the watcher on the memory in use of the programs this tool starts)
@@ -48,6 +50,13 @@ def main():
         if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
+        want_left = open(stem + ".left").read() if os.path.exists(stem + ".left") else None
+        left_names = re.findall(r"^== (\S+)$", want_left, re.M) if want_left is not None else []
+        def left_in(tmp):
+            def text(n):
+                try: return open(os.path.join(tmp, n), errors="replace").read()
+                except OSError: return "(no such file)\n"
+            return "".join(f"== {n}\n{text(n)}" for n in left_names)
         # the engine runs in its own process group so that a timeout also ends the program a wrapper script started
         def run_once():
             stdin_path = os.path.splitext(path)[0] + ".in"   # a FILE.in beside a program is its standard input
@@ -62,12 +71,13 @@ def main():
                 rc, out, err = "timeout", "", ""
             why = limited.verdict(proc)
             if why: rc, out, err = "memory", "", why   # (ended by the watcher for the memory it had in use)
+            left = left_in(tmp)
             shutil.rmtree(tmp, ignore_errors=True)
-            return rc, out, err
-        t0 = time.time(); rc, out, err = run_once(); took[path] = time.time() - t0
+            return rc, out, err, left
+        t0 = time.time(); rc, out, err, left = run_once(); took[path] = time.time() - t0
         if tool_crashed(err):   # the stage-0 tool itself died (journal 2026-11-07): once more, and the flake is counted, not the program
             flakes.append(f"{path}: {err.strip().splitlines()[0][:120]}")
-            rc, out, err = run_once()
+            rc, out, err, left = run_once()
         expected = None
         if os.path.exists(stem + ".out"): expected = open(stem + ".out").read()
         # a failing program fixes its status in .status and its diagnostics in .diag (positions relative to the file name)
@@ -77,16 +87,18 @@ def main():
         # a position inside a prelude is compared by the file alone: the generated prelude's lines move with every change to it
         err_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", err_cmp)
         bad_err = (err_cmp != want_err) if want_err is not None else any(": warning " not in l for l in err.splitlines())
-        failed = rc != want_rc or bad_err or (expected is not None and out != expected)
-        return path, failed, rc, err, out, expected
+        bad_left = want_left is not None and left != want_left
+        failed = rc != want_rc or bad_err or (expected is not None and out != expected) or bad_left
+        return path, failed, rc, err, out, expected, bad_left
     bad = 0; flakes = []; took = {}
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
-        for path, failed, rc, err, out, expected in ex.map(one, files):
+        for path, failed, rc, err, out, expected, bad_left in ex.map(one, files):
             if failed and not allowed(os.path.basename(path)):
                 bad += 1
                 lines = [l for l in err.splitlines() if ": warning " not in l][:3]
                 extra = f"   status {rc}" if rc != 0 else ""
                 if expected is not None and out != expected: lines.append("   output differs from the .out file")
+                if bad_left: lines.append("   the files left behind differ from the .left file")
                 print(f"RUN FAIL {path}\n" + "\n".join("   " + l for l in lines) + ("\n" + extra if extra else ""))
     for f in flakes: print("FLAKE (stage-0 tool crashed, rerun clean) " + f)
     if flakes: print(f"flakes: {len(flakes)} stage-0 tool crashes rerun")

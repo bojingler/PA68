@@ -37,6 +37,12 @@ DEF
           FI
     END;
 
+  # Create (or truncate) a file and leave it empty; yields 0 or the error number. #
+  PUB PROC create_text_file = (STRING path) INT:
+    BEGIN INT fd = fcreate (path, 8r644);
+          IF fd < 0 THEN errno ELSE fclose (fd); 0 FI
+    END;
+
   PUB PROC write_stdout = (STRING s) VOID: puts (s);
   PUB PROC write_stderr = (STRING s) VOID: VOID (fputs (stderr, s));
 
