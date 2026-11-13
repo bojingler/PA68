@@ -1193,6 +1193,21 @@ DEF
       (F-scope), on every engine.  They used to be primal, the static pass warned, and each engine then did
       something of its own with the frame that had ended.  The file table, which keeps the format a file is
       associated with, counts the routines as primal when it takes them (rt/prelude/formats.a68). COMMENT
+    COMMENT the routine of a format's unit.  A unit that is itself a routine text, as in n (INT: GOTO out), is two routines
+      of one node: the unit's, kept here, and the text's in the map of routines by node, which the unit's body asks when
+      it makes the routine value and calls it.  With the one map the unit's routine was the text's and called itself
+      without an end COMMENT
+    [1 : nn] INT fmt_unit_of; FOR q TO nn DO fmt_unit_of[q] := 0 OD;
+    PROC is_text_unit = (INT u) BOOL: kind OF nodes[u] = nk_routine_text;
+    PROC fmt_unit_known = (INT u) BOOL: (is_text_unit (u) | fmt_unit_of[u] /= 0 | routine_of_node[u] /= 0);
+    PROC fmt_unit_routine = (INT home, INT u, INT pm) INT:
+      IF NOT is_text_unit (u) THEN (routine_of_node[u] /= 0 | routine_of_node[u] | define_routine_in (home, rk_fmt_unit, 0, u, pm))
+      ELSE IF fmt_unit_of[u] = 0 THEN
+             INT r = new_routine (rk_fmt_unit, 0, u, pm, home); depth_of_routine[r] := (home = 0 | 1 | depth_of_routine[home] + 1);
+             queue (r); fmt_unit_of[u] := r
+           FI;
+           fmt_unit_of[u]
+      FI;
     PROC format_text = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT fm = canonical (t, apriori[n]);
             INT ints_mode = child (t, fm, 2), formats_mode = child (t, fm, 3);
@@ -1216,8 +1231,8 @@ DEF
                 BOOL is_format = aux OF nodes[c] = 3; INT pm = (is_format | proc_format | proc_int);
                 INT u := first OF nodes[c];
                 WHILE u /= 0 DO
-                  INT r = (routine_of_node[u] /= 0 | routine_of_node[u] | define_routine_in (home, rk_fmt_unit, 0, u, pm));
-                  INT link = (routine_of_node[u] /= 0 | depth_to (parent OF routines[r]) | up);
+                  BOOL known = fmt_unit_known (u); INT r = fmt_unit_routine (home, u, pm);
+                  INT link = (known | depth_to (parent OF routines[r]) | up);
                   INT age = (kept /= 0 | emit (io_ld, int_mode, link, kept, 0, u) | 0);
                   INT cl = emit (io_closure, pm, r, age, 4 * link + how, u);
                   IF is_format THEN formats[nf +:= 1] := cl ELSE ints[ni +:= 1] := cl FI;
@@ -1308,7 +1323,7 @@ DEF
               nparams OF routines[r] := np; prepare_slots (body);
               INT v = unit (body); VOID (emit (io_ret, 0, v, 0, 0, n))
             ELIF k = rk_fmt_unit THEN   # a unit of a format text: parameterless, its value the yield #
-              nparams OF routines[r] := 0; prepare_slots (n);
+              nparams OF routines[r] := 0; IF kind OF nodes[n] /= nk_routine_text THEN prepare_slots (n) FI;   # (a text's slots are its own routine's) #
               INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
             ELIF k = rk_dpar_unit OR k = rk_async OR k = rk_dpar_for_body THEN
               cur_body := n;

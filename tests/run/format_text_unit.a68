@@ -1,0 +1,13 @@
+COMMENT a unit of a format that is itself a routine text (RR 10.3.4.1.1.h: what stands in the parentheses is the
+  inside of an enclosed clause, so a routine text there is deprocedured).  The unit and the text are two routines of
+  one node; the lowering had one for both, which called itself without an end.  A jump in such a text leaves the
+  format and the transput routine that elaborates it.  Found by the MC Test Set COMMENT
+BEGIN
+  INT width := 3;
+  printf (($n (INT: width - 1) "ab" l$));
+  printf (($n (INT: (width > 2 | 2 | 1)) d l$, 12));
+  printf (($n (INT: (INT twice = 2 * width; twice - 3)) "c" l$));
+  printf (($"x" n (INT: GOTO out) "never" l$));
+  print (("not here", newline));
+  out: print (("after", newline))
+END
