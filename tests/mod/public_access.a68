@@ -1,0 +1,5 @@
+COMMENT PUB belongs to the revelation of a module text; an access clause publicizes nothing (Lindsey and Boom 3.6.1.a, d). COMMENT
+ACCESS PUB VISBASE
+BEGIN
+  print ((whole (one, 0), new_line))
+END

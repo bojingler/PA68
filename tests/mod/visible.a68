@@ -1,0 +1,28 @@
+COMMENT What an accessor sees of a module (Companion M 3.2, 3.5, 4.2; Lindsey and Boom 3.6.1, 4.1.1.e): what the module
+  publicizes and what the modules reveal that it accesses with PUB, in the range of the access clause.  The refusals
+  are hidden.a68, hidden_priority.a68, unaccessed.a68, revealed_twice.a68 and public_access.a68. COMMENT
+ACCESS VISLEFT, VISRIGHT
+BEGIN
+  { VISBASE comes through both modules: a declaration revealed by two ways is one }
+  Pair p = (one, three);
+  print ((whole (left_value + right_value + (p MEET 1) + five, 0), new_line));
+  { an operator of this range hides the revealed one whose operands are firmly related to its own (RR 7.2.1.a): the
+    revelation is the range around this one, whatever the depth of the module's own prelude }
+  OP SIZE = (Pair q) INT: 20;
+  print ((whole (SIZE p, 0), " ", whole (ACCESS VISBASE (SIZE p), 0), new_line));
+  BEGIN
+    { an access clause is a range: what it reveals hides what is declared outside, and is gone behind it }
+    INT one = 100;
+    INT a = ACCESS VISBASE (one + three);
+    INT b = ACCESS VISINNER (inner_value + one);
+    print ((whole (a, 0), " ", whole (b, 0), " ", whole (one, 0), new_line));
+    { of two access clauses, one in the other, the inner one hides: Pair is VISINNER's there }
+    REAL c = ACCESS VISBASE ACCESS VISINNER (BEGIN Pair q = (1.5, 2.5); first OF q + second OF q END);
+    INT d = ACCESS VISINNER ACCESS VISBASE (BEGIN Pair q = (4, 5); left OF q + right OF q END);
+    print ((fixed (c, 0, 1), " ", whole (d, 0), new_line));
+    { a word that is an operator in one module and a mode in the other: the inner revelation decides how the text reads }
+    INT e = ACCESS VISBASE ACCESS VISINNER (BEGIN Joined j = (1, 2); a OF j + b OF j END);
+    INT f = ACCESS VISINNER ACCESS VISBASE (JOINED 5);
+    print ((whole (e, 0), " ", whole (f, 0), new_line))
+  END
+END

@@ -1,0 +1,6 @@
+COMMENT A mode indication that a module does not publicize is not declared for its accessor, nor is one of a module
+  that the accessed module accesses for itself. COMMENT
+BEGIN
+  ACCESS VISBASE (BEGIN Secret s; SKIP END);
+  ACCESS VISINNER (BEGIN Triple t; SKIP END)
+END

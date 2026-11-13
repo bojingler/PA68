@@ -6,3 +6,4 @@ doubled
 ACCESS NOWHERE (print ((1, new_line)))
 ACCESS PARALLEL (sum_int (doubled))
 sum_int (doubled) + n
+ACCESS PARALLEL (sum_int (doubled) + n)

@@ -1,0 +1,1 @@
+tests/mod/inc/visclash.a68:2:8: error E-MOD-12: module VISCLASH is declared by two packets of the program: tests/mod/visclash.a68 declares it too

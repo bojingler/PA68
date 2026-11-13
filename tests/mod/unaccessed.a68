@@ -1,0 +1,5 @@
+COMMENT A module that is given with the program (the flags name its file) is declared, no more: what it publicizes
+  is seen where an access clause names it (Companion M 6.3). COMMENT
+BEGIN
+  print ((whole (one, 0), new_line))
+END

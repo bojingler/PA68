@@ -1,0 +1,2 @@
+revealed_twice.a68:3:1: error E-MOD-3: PAIR is revealed by two modules of one revelation as a mode indication
+revealed_twice.a68:3:18: error E-MOD-3: innervalue is revealed by two modules of one revelation

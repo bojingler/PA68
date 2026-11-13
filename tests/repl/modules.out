@@ -2,5 +2,6 @@
 > >                   +2                   +4                   +6
 > input 5:1:8: error E-MOD-2: module NOWHERE is accessed, but no unit defines it and no file nowhere.a68 that defines it was found in: ., rt/lib
 >                  +12
+> input 6:1:1: error E-ID-2: identifier sumint is not declared
 >                  +15
 > 

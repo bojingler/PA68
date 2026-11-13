@@ -1,0 +1,6 @@
+COMMENT a module of tests/mod/visible.a68: it reveals what VISBASE reveals (ACCESS PUB, Companion M 3.5) COMMENT
+MODULE VISLEFT =
+ACCESS PUB VISBASE
+DEF
+  PUB INT left_value = one + three
+FED

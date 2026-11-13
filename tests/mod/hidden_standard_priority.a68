@@ -1,0 +1,5 @@
+COMMENT An operator of the standard prelude that is not publicized (the comparison of two positions of a book, with its
+  priority) is no operator of the program's world: its word has no priority there. COMMENT
+BEGIN
+  print ((1 BEYOND 2, new_line))
+END

@@ -36,8 +36,11 @@ def main():
         except subprocess.TimeoutExpired:
             return "timeout", "", ""
     bad = []
+    # (a source of src/driver that is a module itself, DRIVER, is given the modules before it: a module indication is
+    #  declared by one packet, E-MOD-12; it used to be given all of them, itself included)
+    def given(source): return preludes if source not in MODULES else [x for m in MODULES[:MODULES.index(source)] for x in ("--prelude", m)]
     def lower(driver):
-        rc, out, err = sh([ir] + preludes + ["--count", driver])
+        rc, out, err = sh([ir] + given(driver) + ["--count", driver])
         ok = rc == 0 and out.strip().endswith("0 faults, 0 diagnostics") and not err.strip()
         return f"lower {driver}", ok, (out + err).strip()
     def same(label, compiled, interpreted):
@@ -52,7 +55,7 @@ def main():
         rc, out, err = sh([sys.executable, "tests/tools/forward-use.py", a.build, source] + [x for m in before for x in ("--prelude", m)])
         return f"forward {source}", rc == 0 and out.strip().endswith(": 0"), (out + err).strip()[:1200]
     jobs += [lambda k=k: forward(MODULES[k], MODULES[:k]) for k in range(2, len(MODULES))]
-    jobs += [lambda d=d: forward(d, MODULES) for d in sorted(glob.glob("src/driver/*.a68"))]
+    jobs += [lambda d=d: forward(d, MODULES) for d in sorted(glob.glob("src/driver/*.a68")) if d not in MODULES]
     jobs += [lambda l=l: forward(l, MODULES[:1]) for l in sorted(glob.glob("rt/lib/*.a68"))]
     jobs.append(lambda: same("interpreted pa68parse tests/run/files.a68",
                              [os.path.join(a.build, "pa68parse"), "tests/run/files.a68"],

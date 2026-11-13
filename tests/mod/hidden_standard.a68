@@ -1,0 +1,7 @@
+COMMENT The standard prelude lies around the program, and of its text a program sees what is publicized: the helpers of
+  the transput (the file table, the handles of the standard files) are no declarations of the program's world. COMMENT
+BEGIN
+  Pa68Pos at;
+  print ((whole (pa68_nfiles, 0), new_line));
+  print ((whole (pa68_stand_out_handle, 0), new_line))
+END

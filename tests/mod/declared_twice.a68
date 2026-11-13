@@ -1,0 +1,6 @@
+COMMENT A module indication is declared once among the packets of a program (Companion M 6.3; Lindsey and Boom 10.6.1):
+  the flags give two files that declare VISCLASH. COMMENT
+ACCESS VISCLASH
+BEGIN
+  print ((whole (inner_value, 0), new_line))
+END

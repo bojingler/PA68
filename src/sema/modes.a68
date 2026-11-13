@@ -316,10 +316,40 @@ DEF
         mode_of_node[q] := m
       FI
     OD;
+    COMMENT modes that a revelation reveals into a range (Companion M 4.2): the linked indicants of the range whose token is
+      the declaring token of a mode declaration of another unit (COMPILATION).  Chained by range once COMMENT
+    [] Indicant inds = indicants OF p;
+    [0 : UPB toks] INT decl_at; FOR q FROM 0 TO UPB toks DO decl_at[q] := 0 OD;
+    FOR d TO ndecl DO decl_at[tok OF nodes[decl_node[d]]] := d OD;
+    [0 : UPB ranges] INT revealed_first; FOR q FROM 0 TO UPB ranges DO revealed_first[q] := 0 OD;
+    [0 : UPB inds] INT revealed_next;
+    FOR q TO UPB inds DO
+      Indicant d = inds[q]; revealed_next[q] := 0;
+      IF (role OF d = role_mode AND tok OF d > 0 AND range OF d > 0 | (decl_at[tok OF d] > 0 | decl_range[decl_at[tok OF d]] /= range OF d | FALSE) | FALSE) THEN
+        revealed_next[q] := revealed_first[range OF d]; revealed_first[range OF d] := q
+      FI
+    OD;
+    COMMENT a mode declaration of the standard environment without PUB is hidden from the units outside it: the standard
+      prelude lies around the program, and of it a program sees what is publicized COMMENT
+    [] Unit units = units OF p; [] BOOL standard_unit = environment_units (units, nodes, symbols);
+    [0 : UPB ranges] BOOL standard_range; FOR q FROM 0 TO UPB ranges DO standard_range[q] := FALSE OD;
+    FOR u TO UPB units DO
+      IF standard_unit[u] THEN FOR r FROM range_base OF units[u] + 1 TO range_base OF units[u] + range_count OF units[u] DO standard_range[r] := TRUE OD FI
+    OD;
+    [0 : ndecl] BOOL decl_hidden; decl_hidden[0] := FALSE;
+    FOR d TO ndecl DO decl_hidden[d] := standard_range[decl_range[d]] OD;
+    FOR q TO UPB inds DO
+      Indicant d = inds[q];
+      IF (pub OF d AND tok OF d > 0 | decl_at[tok OF d] > 0 | FALSE) THEN decl_hidden[decl_at[tok OF d]] := FALSE FI
+    OD;
     PROC find_declared = (INT sym, INT at_tok) INT:
-      BEGIN INT found := 0; INT r := range_of[at_tok];
+      BEGIN INT found := 0; INT r := range_of[at_tok]; BOOL outside = NOT standard_range[r];
             WHILE found = 0 AND r /= 0 DO
-              FOR d TO ndecl WHILE found = 0 DO IF decl_sym[d] = sym AND decl_range[d] = r THEN found := decl_mode[d] FI OD;
+              FOR d TO ndecl WHILE found = 0 DO
+                IF decl_sym[d] = sym AND decl_range[d] = r THEN (outside AND decl_hidden[d] | SKIP | found := decl_mode[d]) FI
+              OD;
+              INT q := revealed_first[r];
+              WHILE found = 0 AND q /= 0 DO (sym OF inds[q] = sym | found := decl_mode[decl_at[tok OF inds[q]]]); q := revealed_next[q] OD;
               r := parent OF ranges[r]
             OD;
             found

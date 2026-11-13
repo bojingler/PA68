@@ -42,7 +42,7 @@ DEF
     [] Node nodes = nodes OF p; INT nn = UPB nodes;
     [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
     [] Decl decls = decls OF id; [] INT binding = binding_of_node OF id;
-    [] INT cand_first = cand_first OF id, cand_count = cand_count OF id, cands = candidates OF id;
+    [] INT cand_first = cand_first OF id, cand_count = cand_count OF id, cands = candidates OF id, cand_depths = candidate_depths OF id;
     REF FLEX [] INT mode_of_node = mode_of_node OF t;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
     INT error_mode = error_mode OF t, int_mode = int_mode OF t, real_mode = real_mode OF t, bool_mode = bool_mode OF t;
@@ -741,20 +741,20 @@ DEF
             hidden_applies := FALSE;
             [1 : cand_count[n] + 1] INT seen_mode, seen_depth; INT seen := 0;   # the operators of the ranges passed so far #
             FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
-              INT d = cands[q]; Decl dc = decls[d];
-              IF found = 0 OR depth OF dc = found_depth THEN
+              INT d = cands[q]; INT seen_at = cand_depths[q];   # (the depth of the range the declaration is seen in: for a revealed one the revelation's) #
+              IF found = 0 OR seen_at = found_depth THEN
                 INT rm = mode_of_decl (d);
                 IF rm /= error_mode AND is_proc (rm) AND proc_params (rm) = nops THEN
                   BOOL hidden := FALSE;
                   FOR i TO seen WHILE NOT hidden DO
-                    IF seen_depth[i] > depth OF dc THEN hidden := operators_related (seen_mode[i], rm, nops) FI
+                    IF seen_depth[i] > seen_at THEN hidden := operators_related (seen_mode[i], rm, nops) FI
                   OD;
-                  seen +:= 1; seen_mode[seen] := rm; seen_depth[seen] := depth OF dc;
+                  seen +:= 1; seen_mode[seen] := rm; seen_depth[seen] := seen_at;
                   BOOL ok := coercible (a1, proc_param (rm, 1), firm);
                   IF ok AND nops = 2 THEN ok := coercible (a2, proc_param (rm, 2), firm) FI;
                   IF ok AND hidden THEN hidden_applies := TRUE; ok := FALSE FI;
                   IF ok THEN
-                    IF found = 0 THEN found := d; found_mode := rm; found_depth := depth OF dc
+                    IF found = 0 THEN found := d; found_mode := rm; found_depth := seen_at
                     ELSE ambiguous := TRUE
                     FI
                   FI

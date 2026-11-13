@@ -1,0 +1,7 @@
+COMMENT An operator that is publicized without its priority declaration has no priority for the accessor: each
+  declaration has its own PUB. COMMENT
+ACCESS VISBASE
+BEGIN
+  Pair p = 1 JOIN 2;
+  print ((whole (left OF p, 0), new_line))
+END

@@ -1,0 +1,5 @@
+COMMENT a second file that declares the module VISCLASH, for tests/mod/declared_twice.a68 COMMENT
+MODULE VISCLASH =
+DEF
+  PUB INT inner_value = -1
+FED

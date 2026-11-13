@@ -1,0 +1,18 @@
+COMMENT a module of tests/mod/visible.a68 and the refusals beside it: what it publicizes and what it keeps (Companion M
+  3.2; Lindsey and Boom 4.1.1.e).  Its prelude ends with a declaration (4.9.1.e). COMMENT
+MODULE VISBASE =
+DEF
+  PUB MODE Pair = STRUCT (INT left, right);
+  MODE Secret = STRUCT (INT key, lock);
+  PUB INT one = 1, INT kept_two = 2;   { one PUB stands before one declaration: the second is not publicized }
+  PUB INT three = 3, four = 4;         { one declaration with two definitions: both are }
+  PRIO JOIN = 6;
+  PUB OP JOIN = (INT a, b) Pair: (a, b);
+  PUB PRIO MEET = 6;
+  PUB OP MEET = (Pair p, INT k) INT: left OF p + right OF p + k;
+  PUB OP SIZE = (Pair p) INT: 2;
+  PUB MODE Triple = STRUCT (INT a, b, c);
+  PUB OP JOINED = (INT a) INT: a + 1;   { VISINNER has a mode of this word }
+  PROC helper = INT: kept_two;
+  PUB PROC five = INT: three + helper
+FED

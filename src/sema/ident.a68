@@ -24,6 +24,7 @@ DEF
                                  FLEX [1 : 0] INT binding_of_node,    # per node: decl index for identifiers and jumps #
                                  FLEX [1 : 0] INT cand_first, FLEX [1 : 0] INT cand_count,   # per operator node #
                                  FLEX [1 : 0] INT candidates,         # decl indices, innermost first #
+                                 FLEX [1 : 0] INT candidate_depths,   # per candidate: the depth of the range it is seen in (a revealed one: the revelation's) #
                                  FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC identify = (Program p, ModeTable t) IdentResult:
@@ -36,7 +37,7 @@ DEF
     FLEX [1 : 0] Decl decls; INT ndecl := 0;
     [1 : nn] INT binding; FOR q TO nn DO binding[q] := 0 OD;
     [1 : nn] INT cand_first, cand_count; FOR q TO nn DO cand_first[q] := cand_count[q] := 0 OD;
-    FLEX [1 : 0] INT cands; INT ncand := 0;
+    FLEX [1 : 0] INT cands, cand_depths; INT ncand := 0;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC error = (INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
@@ -45,9 +46,12 @@ DEF
       END;
     PROC symbol = (STRING word) INT:
       BEGIN INT found := 0; FOR q TO UPB symbols WHILE found = 0 DO IF symbols[q] = word THEN found := q FI OD; found END;
-    PROC add_candidate = (INT d) VOID:
-      BEGIN IF ncand = UPB cands THEN [1 : 2 * UPB cands + 256] INT bigger; bigger[1 : ncand] := cands[1 : ncand]; cands := bigger FI;
-            cands[ncand +:= 1] := d
+    PROC add_candidate = (INT d, INT seen_at) VOID:
+      BEGIN IF ncand = UPB cands THEN
+              [1 : 2 * UPB cands + 256] INT bigger, deeper; bigger[1 : ncand] := cands[1 : ncand]; deeper[1 : ncand] := cand_depths[1 : ncand];
+              cands := bigger; cand_depths := deeper
+            FI;
+            ncand +:= 1; cands[ncand] := d; cand_depths[ncand] := seen_at
       END;
 
     # ---- the range stack: declarations in force, innermost last ---- #
@@ -91,6 +95,39 @@ DEF
                 all
            FI
       FI;
+    COMMENT ---- modules (Companion M 3.2, 3.5, 4.2; Lindsey and Boom 3.6.1, 4.1.1.e).  A declaration of a module prelude is
+      publicized or hidden (decl_flag).  A module reveals what it publicizes and what the modules reveal that its
+      revelation calls with PUB; an access clause and the revelation of a module text put what their modules reveal
+      into a range of its own.  The units of the standard environment are no modules to access: their ranges stay
+      open around everything behind them, and a unit outside the standard environment sees of them what is
+      publicized (in standard) ---- COMMENT
+    INT flag_pub = 1, flag_hidden = 2, flag_session = 3;
+    REF [] INT decl_flag := HEAP [1 : 512] INT; INT flag_cap := 512;
+    BOOL in_standard := TRUE;   # the unit being walked belongs to the standard environment #
+    BOOL in_session := FALSE, sees_session := FALSE;   # it is an input of a session; it sees what the inputs declare (an input, the program behind them) #
+    # (hidden: a declaration of the standard environment without PUB; of a session: one of an input, which a module found for a later input does not see) #
+    PROC seen = (INT d) BOOL: (decl_flag[d] = flag_hidden | in_standard |: decl_flag[d] = flag_session | sees_session | TRUE);
+    INT mod_cap := 32, nmod := 0;
+    REF [] INT mod_sym := HEAP [1 : mod_cap] INT, mod_first := HEAP [1 : mod_cap] INT, mod_count := HEAP [1 : mod_cap] INT;
+    INT rev_cap := 1024, nrev := 0; REF [] INT revealed := HEAP [1 : rev_cap] INT;
+    PROC begin_module = (INT sy) VOID:   # the module being walked is the last of the table; its revealed declarations follow #
+      BEGIN IF nmod = mod_cap THEN
+              REF [] INT s2 = HEAP [1 : 2 * mod_cap] INT, f2 = HEAP [1 : 2 * mod_cap] INT, c2 = HEAP [1 : 2 * mod_cap] INT;
+              FOR q TO nmod DO s2[q] := mod_sym[q]; f2[q] := mod_first[q]; c2[q] := mod_count[q] OD;
+              mod_sym := s2; mod_first := f2; mod_count := c2; mod_cap *:= 2
+            FI;
+            nmod +:= 1; mod_sym[nmod] := sy; mod_first[nmod] := nrev + 1; mod_count[nmod] := 0
+      END;
+    PROC module_of = (INT sy) INT:   # the latest module of that indication, 0 when none #
+      BEGIN INT found := 0; FOR k FROM nmod BY -1 TO 1 WHILE found = 0 DO IF mod_sym[k] = sy THEN found := k FI OD; found END;
+    PROC reveal = (INT d) VOID:   # the module being walked reveals d (once) #
+      BEGIN BOOL have := FALSE;
+            FOR q FROM mod_first[nmod] TO nrev WHILE NOT have DO have := revealed[q] = d OD;
+            IF NOT have THEN
+              IF nrev = rev_cap THEN REF [] INT r2 = HEAP [1 : 2 * rev_cap] INT; FOR q TO nrev DO r2[q] := revealed[q] OD; revealed := r2; rev_cap *:= 2 FI;
+              nrev +:= 1; revealed[nrev] := d; mod_count[nmod] +:= 1
+            FI
+      END;
     PROC declare = (INT kind, INT sym, INT node, INT mode) INT:
       BEGIN # RR 4.8.1 with 7.1.1.c: one declaration per identifier per range, a label and an identifier of one tag too
               (they were taken for independent); operators may overload #
@@ -113,6 +150,8 @@ DEF
             FI;
             IF ndecl = UPB decls THEN [1 : 2 * UPB decls + 256] Decl bigger; bigger[1 : ndecl] := decls[1 : ndecl]; decls := bigger FI;
             decls[ndecl +:= 1] := (kind, sym, node, mode, depth);
+            IF ndecl > flag_cap THEN REF [] INT f2 = HEAP [1 : 2 * flag_cap] INT; FOR q TO ndecl - 1 DO f2[q] := decl_flag[q] OD; decl_flag := f2; flag_cap *:= 2 FI;
+            decl_flag[ndecl] := 0;
             IF sp = UPB stack THEN [1 : 2 * UPB stack + 256] INT bigger; bigger[1 : sp] := stack[1 : sp]; stack := bigger FI;
             stack[sp +:= 1] := ndecl;
             ndecl
@@ -121,7 +160,7 @@ DEF
       BEGIN INT found := 0;
             FOR q FROM sp BY -1 TO 1 WHILE found = 0 DO
               Decl d = decls[stack[q]];
-              IF sym OF d = sym AND kind OF d /= dk_operator AND (kind OF d = dk_label) = want_label THEN found := stack[q] FI
+              IF sym OF d = sym AND kind OF d /= dk_operator AND (kind OF d = dk_label) = want_label THEN (seen (stack[q]) | found := stack[q]) FI
             OD;
             found
       END;
@@ -161,18 +200,19 @@ DEF
               Node en = nodes[e]; INT k = kind OF en;
               IF k = nk_label THEN VOID (declare (dk_label, sym OF en, e, 0))
               ELIF k = nk_declaration_group THEN
-                INT d := first OF en;
+                INT d := first OF en; INT flag = (aux OF en = 1 | flag_pub |: in_standard | flag_hidden |: in_session | flag_session | 0);   # (a group is one declaration: one PUB) #
                 WHILE d /= 0 DO
                   Node dn = nodes[d]; INT dk = kind OF dn;
-                  IF dk = nk_identity_decl THEN VOID (declare (dk_identity, sym OF dn, d, declarer_or_routine_mode (d)))
+                  # (the declaration first, then its flag: declare may move the row of flags) #
+                  IF dk = nk_identity_decl THEN INT made = declare (dk_identity, sym OF dn, d, declarer_or_routine_mode (d)); decl_flag[made] := flag
                   ELIF dk = nk_variable_decl THEN
                     INT m = declarer_or_routine_mode (d);
-                    VOID (declare (dk_variable, sym OF dn, d, (m = 0 | 0 | intern_ref (t, m))))
+                    INT made = declare (dk_variable, sym OF dn, d, (m = 0 | 0 | intern_ref (t, m))); decl_flag[made] := flag
                   ELIF dk = nk_op_decl THEN
                     INT unit = first OF dn; INT plan = next OF nodes[unit];
                     INT m = (kind OF nodes[plan] /= nk_omitted | mode_of_node[plan] |: kind OF nodes[unit] = nk_routine_text | routine_mode (unit, aux OF dn = 1) | 0);
                     operator_form (d, sym OF dn, m);
-                    VOID (declare (dk_operator, sym OF dn, d, m))
+                    INT made = declare (dk_operator, sym OF dn, d, m); decl_flag[made] := flag
                   FI;
                   d := next OF dn
                 OD
@@ -180,6 +220,47 @@ DEF
               e := next OF en
             OD
       END;
+    COMMENT what the modules of a revelation reveal comes into the range just opened (one range for one revelation, LB 3.6.1.b).
+      The declarations revealed are independent as those of one range are (LB 3.6.1.f, RR 7.1.1); the same declaration
+      by two ways is one (LB 3.6.1.e).  A module text's revelation passes on what it calls with PUB COMMENT
+    PROC bring = (INT at, INT d) VOID:
+      BEGIN Decl nd = decls[d]; BOOL have := FALSE, said := FALSE;
+            FOR q FROM range_mark[depth] + 1 TO sp WHILE NOT have DO
+              IF stack[q] = d THEN have := TRUE
+              ELIF NOT said THEN
+                Decl od = decls[stack[q]];
+                IF sym OF od = sym OF nd THEN
+                  IF kind OF nd /= dk_operator AND kind OF od /= dk_operator THEN
+                    error (at, "E-MOD-3", symbols[sym OF nd] + " is revealed by two modules of one revelation"); said := TRUE
+                  ELIF (kind OF nd = dk_operator AND kind OF od = dk_operator | operators_related (mode OF od, mode OF nd) | FALSE) THEN
+                    error (at, "E-MOD-3", "operator " + symbols[sym OF nd] + " is revealed by two modules of one revelation for operands that are firmly related");
+                    said := TRUE
+                  FI
+                FI
+              FI
+            OD;
+            IF NOT have THEN
+              IF sp = UPB stack THEN [1 : 2 * UPB stack + 256] INT bigger; bigger[1 : sp] := stack[1 : sp]; stack := bigger FI;
+              stack[sp +:= 1] := d
+            FI
+      END;
+    PROC import = (INT access, BOOL of_module_text) VOID:
+      IF (access = 0 | FALSE | kind OF nodes[access] = nk_access) THEN
+        INT c := first OF nodes[access];
+        WHILE c /= 0 DO
+          IF kind OF nodes[c] = nk_module_name THEN
+            INT k = module_of (sym OF nodes[c]);
+            IF k /= 0 THEN
+              INT lo = mod_first[k], n = mod_count[k];   # (reveal may move the row: indices, not a name) #
+              FOR i FROM lo TO lo + n - 1 DO
+                INT d = revealed[i]; bring (c, d);
+                IF of_module_text AND aux OF nodes[c] = 1 THEN reveal (d) FI
+              OD
+            FI
+          FI;
+          c := next OF nodes[c]
+        OD
+      FI;
 
     # ---- the walk ---- #
     PROC walk_children = (INT n) VOID:
@@ -204,9 +285,11 @@ DEF
     PROC identify_formula = (INT n) VOID:
       # visible operator declarations with this symbol, innermost first #
       BEGIN INT sy = sym OF nodes[n]; cand_first[n] := ncand + 1; INT n_cands := 0;
+            INT at := depth;   # the depth of the range the stack position q lies in #
             FOR q FROM sp BY -1 TO 1 DO
+              WHILE (at > 1 | range_mark[at] >= q | FALSE) DO at -:= 1 OD;
               Decl d = decls[stack[q]];
-              IF kind OF d = dk_operator AND sym OF d = sy THEN add_candidate (stack[q]); n_cands +:= 1 FI
+              IF (kind OF d = dk_operator AND sym OF d = sy | seen (stack[q]) | FALSE) THEN add_candidate (stack[q], at); n_cands +:= 1 FI
             OD;
             cand_count[n] := n_cands;
             walk_children (n)
@@ -246,13 +329,21 @@ DEF
             pop_range
       END;
     PROC identify_module_def = (INT n) VOID:
-      # access prefix (names only), prelude, postlude #
+      # a range with what the revelation reveals; in it the prelude, whose publicized declarations the module reveals, and the postlude #
       BEGIN INT access = first OF nodes[n]; INT prelude = next OF nodes[access]; INT postlude = next OF nodes[prelude];
-            walk_serial (prelude, TRUE); walk (postlude); pop_range
+            begin_module (sym OF nodes[n]);
+            push_range; import (access, TRUE);
+            push_range; collect (prelude);
+            FOR q FROM range_mark[depth] + 1 TO sp DO IF decl_flag[stack[q]] = flag_pub THEN reveal (stack[q]) FI OD;
+            walk_children (prelude); walk (postlude);
+            pop_range; pop_range
       END;
     PROC identify_access = (INT n) VOID:
-      # module names, then the controlled clause (absent in a module's access prefix) #
-      BEGIN INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN walk (c) FI; c := next OF nodes[c] OD END;
+      # a range with what the revelation reveals around the controlled clause #
+      BEGIN push_range; import (n, FALSE);
+            INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN walk (c) FI; c := next OF nodes[c] OD;
+            pop_range
+      END;
     PROC walk = (INT n) VOID: IF n /= 0 THEN identify_by_kind[kind OF nodes[n]] (n) FI;
 
     [0 : nk_count] PROC (INT) VOID identify_by_kind; FOR k FROM 0 TO nk_count DO identify_by_kind[k] := walk_children OD;
@@ -267,26 +358,31 @@ DEF
     identify_by_kind[nk_module_def] := identify_module_def;
     identify_by_kind[nk_access] := identify_access;
     identify_by_kind[nk_label] := identify_by_kind[nk_pragmat] := identify_by_kind[nk_module_name] := identify_by_kind[nk_omitted] := identify_none;
-    # ---- units: every unit but the last is a prelude whose module range stays open ---- #
+    COMMENT ---- units.  A prelude of the standard environment is a range that stays open: the standard prelude lies around
+      the program (RR 10.1).  Every other prelude declares a module (Companion M 6.3: the user-prelude), whose range is
+      closed behind it.  The inputs of a session stay open too, with all they declare ---- COMMENT
     [] Unit units = units OF p; INT nunits = UPB units;
+    [] BOOL standard_unit = environment_units (units, nodes, symbols), session_unit = session_units (units, nodes, symbols);
     push_range;
     VOID (declare (dk_label, (symbol ("stop")), 0, 0));   # the standard postlude's label (RR 10.5.2) #
     INT open_ranges := 1;
     FOR u TO nunits - 1 DO
       INT c := first OF nodes[root OF units[u]];
       WHILE (c /= 0 | kind OF nodes[c] = nk_pragmat | FALSE) DO c := next OF nodes[c] OD;
+      in_standard := standard_unit[u]; in_session := sees_session := session_unit[u];
       IF c /= 0 THEN
-        IF kind OF nodes[c] = nk_module_def THEN
+        IF kind OF nodes[c] = nk_module_def AND (in_standard OR session_unit[u]) THEN   # (an input of a session: COMPILATION) #
           INT access = first OF nodes[c]; INT body = next OF nodes[access];
           walk_serial (body, TRUE); open_ranges +:= 1
         ELSE walk (root OF units[u])
         FI
       FI
     OD;
+    in_standard := standard_unit[nunits]; in_session := session_unit[nunits]; sees_session := TRUE;
     walk (root OF units[nunits]);
     WHILE open_ranges > 0 DO pop_range; open_ranges -:= 1 OD;
 
-    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], diags[1 : nd])
+    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], cand_depths[1 : ncand], diags[1 : nd])
   END;
 
   SKIP

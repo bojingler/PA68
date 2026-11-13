@@ -1,0 +1,1 @@
+public_access.a68:2:8: error E-MOD-7: PUB in the revelation of an access clause: only the revelation of a module text publicizes what it accesses

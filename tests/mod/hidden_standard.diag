@@ -1,0 +1,3 @@
+hidden_standard.a68:4:3: error E-ID-1: mode indication PA68POS is not declared
+hidden_standard.a68:5:18: error E-ID-2: identifier pa68nfiles is not declared
+hidden_standard.a68:6:18: error E-ID-2: identifier pa68standouthandle is not declared

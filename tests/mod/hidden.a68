@@ -1,0 +1,7 @@
+COMMENT What an accessor does not see (Companion M 3.2, 3.5): the second declaration behind one PUB, a declaration without
+  PUB, and what a module accesses for itself. COMMENT
+BEGIN
+  ACCESS VISBASE (print ((whole (kept_two, 0), new_line)));
+  ACCESS VISBASE (print ((whole (helper, 0), new_line)));
+  ACCESS VISINNER (print ((whole (inner_value + one, 0), new_line)))
+END

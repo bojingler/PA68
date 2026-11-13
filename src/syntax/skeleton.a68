@@ -17,7 +17,8 @@ DEF
                               INT role,    # role mode or role operator #
                               INT prio,    # priority 1..9 for dyadic operators, 0 otherwise #
                               INT range,   # range (index into ranges) of the declaration; 0 = standard environment #
-                              INT tok);    # declaring token, 0 for the standard environment #
+                              INT tok,     # declaring token, 0 for the standard environment #
+                              BOOL pub);   # PUB stands before its declaration #
   PUB MODE SkeletonResult = STRUCT (FLEX [1 : 0] INT match,        # per token: matching bracket token or 0 #
                                     FLEX [1 : 0] INT range_of,     # per token: range index #
                                     FLEX [1 : 0] Range ranges,     # 1 = top level #
@@ -81,11 +82,11 @@ DEF
             FI;
             ranges[nranges +:= 1] := (opener, parent); nranges
       END;
-    PROC add_indicant = (INT sym, INT role, INT prio, INT range, INT tok) VOID:
+    PROC add_indicant = (INT sym, INT role, INT prio, INT range, INT tok, BOOL pub) VOID:
       BEGIN IF ninds = UPB inds THEN
               [1 : 2 * UPB inds + 64] Indicant bigger; bigger[1 : ninds] := inds[1 : ninds]; inds := bigger
             FI;
-            inds[ninds +:= 1] := (sym, role, prio, range, tok)
+            inds[ninds +:= 1] := (sym, role, prio, range, tok, pub)
       END;
 
     # ---- bracket matching and ranges ---- #
@@ -149,7 +150,7 @@ DEF
       END;
     FOR q TO UPB standard_indicants DO
       INT sym = find_symbol (word OF standard_indicants[q]);
-      IF sym > 0 THEN add_indicant (sym, role OF standard_indicants[q], prio OF standard_indicants[q], 0, 0) FI
+      IF sym > 0 THEN add_indicant (sym, role OF standard_indicants[q], prio OF standard_indicants[q], 0, 0, FALSE) FI
     OD;
 
     # ---- declared indicants: MODE, OP and PRIO declarations ---- #
@@ -173,6 +174,8 @@ DEF
       INT kind = kind OF toks[k];
       IF kind = tk_mode OR kind = tk_prio OR kind = tk_op THEN
         INT j := k + 1; BOOL more := TRUE;
+        # (PUB MODE, PUB PRIO, PUB OP, PUB PURE OP: one PUB for the declaration with its joined definitions) #
+        BOOL pub = (k < 2 | FALSE |: kind OF toks[k - 1] = tk_pub | TRUE |: k < 3 | FALSE | kind OF toks[k - 1] = tk_pure AND kind OF toks[k - 2] = tk_pub);
         # an operation declaration with a plan, OP (modes) moid op = ..., declares the first
           operator token that is followed by = #
         IF kind = tk_op AND kind OF toks[j] = tk_open THEN
@@ -189,16 +192,16 @@ DEF
             BOOL indicant_ok = (kind = tk_mode | kind OF t = tk_bold_tag | is_operator_token (kind OF t));
             IF indicant_ok AND kind OF toks[j + 1] = tk_equals THEN
               INT sym = sym OF t;
-              IF kind = tk_mode THEN add_indicant (sym, role_mode, 0, range_of[k], j)
+              IF kind = tk_mode THEN add_indicant (sym, role_mode, 0, range_of[k], j, pub)
               ELIF kind = tk_prio THEN
                 INT prio = (kind OF toks[j + 2] = tk_int_denotation | ABS symbols[sym OF toks[j + 2]][1] - ABS "0" | 0);
                 # (a priority is one digit from 1 to 9, RR 4.3.1.b: 0 declared nothing, 10 was taken for 1) #
                 IF (kind OF toks[j + 2] = tk_int_denotation | UPB symbols[sym OF toks[j + 2]] /= 1 OR prio < 1 | FALSE) THEN
                   error (j + 2, "E-SYN-40", "a priority is one digit from 1 to 9")
                 FI;
-                IF sym > 0 THEN add_indicant (sym, role_operator, prio, range_of[k], j) FI
+                IF sym > 0 THEN add_indicant (sym, role_operator, prio, range_of[k], j, pub) FI
               ELSE   # OP #
-                IF sym > 0 THEN add_indicant (sym, role_operator, 0, range_of[k], j) FI
+                IF sym > 0 THEN add_indicant (sym, role_operator, 0, range_of[k], j, pub) FI
               FI;
               INT stop = skip_definition (j + 2);
               IF stop <= ntok THEN

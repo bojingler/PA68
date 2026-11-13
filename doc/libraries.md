@@ -34,9 +34,12 @@ itself. A module is checked like the program: its declarations are no standard f
 routine or a deterministic body applies a variable, routine or operator of a module under the same rules as
 one of the program's own (`doc/purity.md`). A module that nobody defines is the error `E-MOD-2`, which lists the directories searched; modules
 found that access each other in a cycle are `E-MOD-8`. A module may still be given as a prelude
-(`--prelude rt/lib/rows.a68`): what is given is not looked for. Not there yet: visibility through the
-`ACCESS` clause alone (a unit sees every publicised declaration of the units before it), the module map,
-interface files and separate compilation.
+(`--prelude rt/lib/rows.a68`): what is given is not looked for. Given or found, a module is seen through
+access clauses alone: what it publicizes (`PUB`) is visible in the clause behind `ACCESS` and nowhere else,
+and what it accesses for itself is not passed on unless its own `ACCESS` says `PUB` (`spec/modules.md` §3.5,
+§4.2; until 2026-11-13 a unit saw every declaration of the units before it). Not there yet: invocation and
+postludes by access clause (modules are elaborated once, before the program), the module map, interface
+files and separate compilation.
 
 ## The platform record (in the standard prelude)
 

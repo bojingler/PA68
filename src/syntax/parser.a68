@@ -421,14 +421,21 @@ DEF
       ELIF defined /= this THEN
         error (pos_of[at], "E-SYN-43", "identity definitions (=) and variable definitions behind one declarer: write the declarer again before this one")
       FI;
-    PROC parse_declaration = INT:   # yields nk declaration group #
-      BEGIN INT g = new_node (nk_declaration_group, tok, 0, 0); INT last := 0;
+    COMMENT yields a declaration group, and behind it (next) one more for every further declaration joined by a comma: a
+      group is one common declaration (RR 4.1.1.a), which is what one PUB publicizes (Lindsey and Boom 4.1.1.e:
+      in `PUB INT a = 1, INT b = 2` the second is not publicized) COMMENT
+    PROC parse_declaration = INT:
+      BEGIN INT head = new_node (nk_declaration_group, tok, 0, 0); INT g := head;
             BOOL more := TRUE;
             WHILE more DO
+              INT last := 0;
               parse_one_declaration (g, last);
-              IF kind = tk_comma AND starts_declaration_at (pos + 1) = 1 THEN advance ELSE more := FALSE FI
+              IF kind = tk_comma AND starts_declaration_at (pos + 1) = 1 THEN
+                advance; INT further = new_node (nk_declaration_group, tok, 0, 0); next OF nodes[g] := further; g := further
+              ELSE more := FALSE
+              FI
             OD;
-            g
+            head
       END;
 
     PROC parse_one_declaration = (INT g, REF INT last) VOID:
@@ -530,9 +537,13 @@ DEF
       and GNU Algol 68 take it silently, and programs of both their test suites have it.
       The text of a packet is taken as it comes (an input of a session is a declaration or a unit alone) COMMENT
     INT met_nothing = 0, met_unit = 1, met_declaration = 2, met_label = 3, met_separator = 4, met_exit = 5;
+    COMMENT a module prelude may end with a declaration (Lindsey and Boom 4.9.1.e): the series parsed next is one (prelude next).
+      It is then taken as if SKIP followed, so that the passes behind find the unit a series ends with COMMENT
+    BOOL prelude_next := FALSE;
     PROC parse_serial = INT: parse_series (FALSE);
     PROC parse_series = (BOOL packet) INT:
       BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0; INT comma_pos := -1;
+            BOOL prelude = prelude_next; prelude_next := FALSE;
             BOOL more := NOT is_closer_kind (kind);
             BOOL labelled := FALSE, told := FALSE;   # a label has been met; the declaration after it has been reported #
             INT met := met_nothing; INT met_at := pos; INT errors_before = nerrors; INT met_before := met_nothing;   # (what stood before a separator) #
@@ -552,7 +563,8 @@ DEF
                     told := TRUE
                   FI;
                   met := met_declaration; met_at := pos;
-                  add_child (s, last, parse_declaration); set_bit (flags, 2)
+                  add_child (s, last, parse_declaration); set_bit (flags, 2);
+                  WHILE next OF nodes[last] /= 0 DO last := next OF nodes[last] OD   # (the groups of joined declarations) #
                 ELSE met := met_unit; add_child (s, last, parse_unit)
                 FI;
                 IF pos = before THEN error (pos, "E-SYN-19", "cannot parse " + kind_name[kind]); advance FI;
@@ -571,10 +583,13 @@ DEF
               CASE met + 1 IN
                 error (pos, "E-SYN-41", "a unit is expected before " + kind_name[kind] + ": a clause is not empty (SKIP is the unit that does nothing)"),
                 SKIP,
-                error (met_at, "E-SYN-42", "a clause ends with a unit, not with a declaration (RR 3.2.1.b)"),
+                IF prelude THEN add_child (s, last, new_node (nk_skip, tok, 0, 0))
+                ELSE error (met_at, "E-SYN-42", "a clause ends with a unit, not with a declaration (RR 3.2.1.b)")
+                FI,
                 error (met_at, "E-SYN-41", "a unit is expected behind the label"),
-                IF kind_at (met_at) = tk_semicolon AND met_before = met_unit THEN
-                  warning (met_at, "W-separator", "this semicolon has no unit behind it (RR 3.2.1.b): it is taken as if it were not there")
+                IF kind_at (met_at) = tk_semicolon AND (met_before = met_unit OR prelude) THEN
+                  warning (met_at, "W-separator", "this semicolon has no unit behind it (RR 3.2.1.b): it is taken as if it were not there");
+                  IF met_before /= met_unit THEN add_child (s, last, new_node (nk_skip, tok, 0, 0)) FI
                 ELIF kind_at (met_at) = tk_semicolon THEN error (met_at, "E-SYN-42", "a clause ends with a unit, not with a declaration (RR 3.2.1.b)")
                 ELSE error (met_at, "E-SYN-41", "a unit is expected behind this comma")
                 FI,
@@ -988,7 +1003,7 @@ DEF
               ELSE add_child (m, ml, omitted)
               FI;
               VOID (expect (tk_def, "DEF"));
-              add_child (m, ml, parse_serial);
+              prelude_next := TRUE; add_child (m, ml, parse_serial);
               IF kind = tk_postlude THEN advance; add_child (m, ml, parse_serial) ELSE add_child (m, ml, omitted) FI;
               VOID (expect (tk_fed, "FED"));
               add_child (p, last, m)

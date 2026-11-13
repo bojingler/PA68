@@ -1,0 +1,8 @@
+COMMENT a module of tests/mod/visible.a68: it accesses VISBASE for itself; its accessors see nothing of VISBASE COMMENT
+MODULE VISINNER =
+ACCESS VISBASE
+DEF
+  PUB INT inner_value = one + four;
+  PUB MODE Pair = STRUCT (REAL first, second);   { a mode of its own under the word VISBASE has too }
+  PUB MODE Joined = STRUCT (INT a, b)            { VISBASE has an operator of this word }
+FED

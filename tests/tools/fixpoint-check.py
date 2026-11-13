@@ -23,6 +23,9 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     drivers = a.drivers or sorted(glob.glob("src/driver/*.a68"))
     preludes = [x for m in a.modules for x in ("--prelude", m)]
+    # (a source that is one of the modules, DRIVER, is compiled with the modules before it: a module indication is
+    #  declared by one packet, E-MOD-12; it used to be given all of them, itself included)
+    def given(d): return preludes if d not in a.modules else [x for m in a.modules[:a.modules.index(d)] for x in ("--prelude", m)]
     def run(cmd):
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=a.timeout)
@@ -38,16 +41,16 @@ def main():
         n1, n2 = base + ".stage1.s", base + ".stage2.s"
         for stale in (c1, c2, n1, n2):   # a compiler that fails must not leave the previous run's text to compare
             if os.path.exists(stale): os.remove(stale)
-        r1 = run([os.path.join(a.stage0, "pa68c")] + preludes + ["-o", c1, d])
-        r2 = run([os.path.join(a.stage1, "pa68c")] + preludes + ["-o", c2, d])
+        r1 = run([os.path.join(a.stage0, "pa68c")] + given(d) + ["-o", c1, d])
+        r2 = run([os.path.join(a.stage1, "pa68c")] + given(d) + ["-o", c2, d])
         ok = same_text(r1, r2, c1, c2)
         # the native text likewise: the emitter of a stage-1 compiler was run by no check before (a compiler built by the
         # C backend failed in it for days, X23)
-        m1 = run([os.path.join(a.stage0, "pa68c"), "--native"] + preludes + ["-o", n1, d])
-        m2 = run([os.path.join(a.stage1, "pa68c"), "--native"] + preludes + ["-o", n2, d])
+        m1 = run([os.path.join(a.stage0, "pa68c"), "--native"] + given(d) + ["-o", n1, d])
+        m2 = run([os.path.join(a.stage1, "pa68c"), "--native"] + given(d) + ["-o", n2, d])
         ok_native = same_text(m1, m2, n1, n2)
-        i1 = run([os.path.join(a.stage0, "pa68ir")] + preludes + ["--all", d])
-        i2 = run([os.path.join(a.stage1, "pa68ir")] + preludes + ["--all", d])
+        i1 = run([os.path.join(a.stage0, "pa68ir")] + given(d) + ["--all", d])
+        i2 = run([os.path.join(a.stage1, "pa68ir")] + given(d) + ["--all", d])
         dumped = i1[0] == 0 and i2[0] == 0 and i1[1] != "" and i2[1] != ""
         ok_ir = dumped and i1[1] == i2[1] and i1[2] == i2[2]
         line = (("PASS " if ok and ok_ir and ok_native else "FAIL ") + d

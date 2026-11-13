@@ -1,0 +1,6 @@
+COMMENT Two modules of one revelation that reveal declarations of one word which are not one declaration (Lindsey and
+  Boom 3.6.1.f): the identifier inner_value and the mode Pair of VISINNER against a module with the same. COMMENT
+ACCESS VISINNER, VISCLASH
+BEGIN
+  print ((whole (inner_value, 0), new_line))
+END

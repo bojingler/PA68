@@ -23,16 +23,36 @@ DEF
     set.  Every other unit is checked alike, a module as much as the program: a declaration of a module is no
     standard facility.  (Until X26 every unit before the program counted as one, so a pure routine or the body of a
     DPAR FOR could write a public variable of a module and nothing was said.) COMMENT
+  PROC standard_module = (STRING name) BOOL: name = "STANDARD" OR name = "GA68" OR name = "JIT";
+  PROC begins = (STRING s, STRING with) BOOL: (UPB s < UPB with | FALSE | s[1 : UPB with] = with);
+  PROC session_module = (STRING module, STRING unit) BOOL: begins (module, "SESSION") AND begins (unit, "input ");
   PUB PROC environment_units = ([] Unit units, [] Node nodes, [] STRING symbols) [] BOOL:
     BEGIN [LWB units : UPB units] BOOL env;
           FOR u FROM LWB units TO UPB units DO
             INT c := first OF nodes[root OF units[u]]; env[u] := FALSE;
             WHILE c /= 0 DO
-              IF kind OF nodes[c] = nk_module_def THEN STRING name = symbols[sym OF nodes[c]]; env[u] := name = "STANDARD" OR name = "GA68" OR name = "JIT" FI;
+              IF kind OF nodes[c] = nk_module_def THEN STRING name = symbols[sym OF nodes[c]]; env[u] := standard_module (name) FI;
               c := next OF nodes[c]
             OD
           OD;
           env
+    END;
+  COMMENT The inputs of an interactive session are no packets: for the user they are one serial clause, an input seeing
+    what the inputs before it declare.  The interactive engine writes input k as a module Session k in a unit
+    named "input k"; the range of such a unit stays open for the units behind it, with all it declares, as the
+    standard prelude's does with what it publicizes COMMENT
+  PUB PROC session_units = ([] Unit units, [] Node nodes, [] STRING symbols) [] BOOL:
+    BEGIN [LWB units : UPB units] BOOL session;
+          FOR u FROM LWB units TO UPB units DO
+            INT c := first OF nodes[root OF units[u]]; session[u] := FALSE;
+            WHILE c /= 0 DO
+              IF kind OF nodes[c] = nk_module_def THEN
+                session[u] := (sym OF nodes[c] > 0 | session_module (symbols[sym OF nodes[c]], name OF units[u]) | FALSE)
+              FI;
+              c := next OF nodes[c]
+            OD
+          OD;
+          session
     END;
   # whether the node of a declaration (0: a declaration that has none) lies in a unit of the standard environment #
   PUB PROC in_environment = ([] Unit units, [] BOOL env, INT dn) BOOL:
@@ -302,21 +322,177 @@ DEF
     [1 : n] Unit units;
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
     COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
-      bold operators and mode indications the units before it declare (modules export them with PUB): their indicants join
-      the unit's own with range 0, the standard environment's role (a local mode: ga68 crashes on rows of an imported
-      structure mode with flexible fields) COMMENT
+      bold words (mode indications, operators, priorities) it may apply of other units (Companion M 3.2, 3.5, 4.2):
+      what the modules of its revelations reveal, in the range each revelation opens; of the standard environment what
+      is publicized, as declarations of range 0 (a unit of the standard environment itself: all that the units of it
+      before declare); an input of a session, and the program behind the inputs, all that the inputs before declare.
+      (Skel is a local mode: ga68 crashes on rows of an imported structure mode with flexible fields) COMMENT
     MODE Skel = STRUCT (FLEX [1 : 0] INT match, FLEX [1 : 0] INT range_of, FLEX [1 : 0] Range ranges, FLEX [1 : 0] Indicant indicants, FLEX [1 : 0] DIAGNOSTIC diagnostics);
     [] Skel skels = DPAR FOR u TO n DO
         BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols); Skel (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s) END OD;
-    PURE PROC imported_indicants = (INT u) [] Indicant:   # the declarations of units 1 .. u - 1, as standard-environment indicants #
-      BEGIN INT total := 0; FOR v TO u - 1 DO total +:= UPB indicants OF skels[v] OD;
-            INT own = UPB indicants OF skels[u];
-            [1 : total + own] Indicant all; INT k := 0;
+    # the units: 1 of the standard environment, 2 an input of a session, 0 a module to access or the program; the module a unit declares, its DEF range, its first token #
+    INT of_standard = 1, of_session = 2;
+    [1 : n] INT unit_kind, unit_module, module_tok, def_range, tok_base;
+    INT tokens_before := 0;
+    FOR u TO n DO
+      INT last = UPB tokens OF lexed[u]; BOOL have_module := FALSE, have_def := FALSE;
+      unit_module[u] := module_tok[u] := def_range[u] := 0; tok_base[u] := tokens_before; tokens_before +:= last;
+      FOR k TO last - 1 WHILE NOT have_def DO
+        INT kd = kind OF (tokens OF lexed[u])[k];
+        IF kd = tk_module AND NOT have_module THEN
+          have_module := TRUE; IF kind OF (tokens OF lexed[u])[k + 1] = tk_bold_tag THEN unit_module[u] := sym OF (tokens OF lexed[u])[k + 1]; module_tok[u] := k + 1 FI
+        ELIF kd = tk_def THEN have_def := TRUE; def_range[u] := (range_of OF skels[u])[k + 1]
+        FI
+      OD;
+      STRING word = (unit_module[u] > 0 | symbols[unit_module[u]] | "");
+      unit_kind[u] := (standard_module (word) | of_standard |: session_module (word, names[u]) | of_session | 0)
+    OD;
+    PROC module_unit = (INT sy) INT:   # the unit that declares the module, 0 when none does #
+      BEGIN INT found := 0; FOR v TO n WHILE found = 0 DO IF unit_module[v] = sy AND unit_kind[v] = 0 THEN found := v FI OD; found END;
+    COMMENT what a module reveals: indicants named by their unit and their index there (its own publicized ones of the DEF
+      range, and what the modules reveal that its revelation calls with PUB; the same one by two ways once); and what
+      the revelations of a unit bring into the ranges they open: the range, and the indicant by unit and index COMMENT
+    INT rev_cap := 256, nrev := 0; REF [] INT rev_unit := HEAP [1 : rev_cap] INT, rev_ind := HEAP [1 : rev_cap] INT;
+    [1 : n] INT rev_first, rev_count;
+    PROC note_reveal = (INT u, INT v, INT i) VOID:
+      BEGIN BOOL have := FALSE;
+            FOR q FROM rev_first[u] TO nrev WHILE NOT have DO have := rev_unit[q] = v AND rev_ind[q] = i OD;
+            IF NOT have THEN
+              IF nrev = rev_cap THEN
+                REF [] INT u2 = HEAP [1 : 2 * rev_cap] INT, i2 = HEAP [1 : 2 * rev_cap] INT;
+                FOR q TO nrev DO u2[q] := rev_unit[q]; i2[q] := rev_ind[q] OD;
+                rev_unit := u2; rev_ind := i2; rev_cap *:= 2
+              FI;
+              nrev +:= 1; rev_unit[nrev] := v; rev_ind[nrev] := i; rev_count[u] +:= 1
+            FI
+      END;
+    INT imp_cap := 256, nimp := 0;
+    REF [] INT imp_of := HEAP [1 : imp_cap] INT, imp_range := HEAP [1 : imp_cap] INT, imp_unit := HEAP [1 : imp_cap] INT, imp_ind := HEAP [1 : imp_cap] INT;
+    PROC have_import = (INT from, INT r, INT v, INT i) BOOL:   # among the imports from that one on #
+      BEGIN BOOL have := FALSE; FOR q FROM from TO nimp WHILE NOT have DO have := imp_range[q] = r AND imp_unit[q] = v AND imp_ind[q] = i OD; have END;
+    # what is wrong with a revelation, told with the faults of the accesses below: the unit, its token, the code, the text #
+    INT rf_cap := 8, nrf := 0; REF [] INT rf_unit := HEAP [1 : rf_cap] INT, rf_tok := HEAP [1 : rf_cap] INT;
+    REF [] STRING rf_code := HEAP [1 : rf_cap] STRING, rf_text := HEAP [1 : rf_cap] STRING;
+    PROC note_revelation_fault = (INT u, INT tok, STRING code, STRING text) VOID:
+      BEGIN IF nrf = rf_cap THEN
+              REF [] INT u2 = HEAP [1 : 2 * rf_cap] INT, t2 = HEAP [1 : 2 * rf_cap] INT; REF [] STRING c2 = HEAP [1 : 2 * rf_cap] STRING, x2 = HEAP [1 : 2 * rf_cap] STRING;
+              FOR q TO nrf DO u2[q] := rf_unit[q]; t2[q] := rf_tok[q]; c2[q] := rf_code[q]; x2[q] := rf_text[q] OD;
+              rf_unit := u2; rf_tok := t2; rf_code := c2; rf_text := x2; rf_cap *:= 2
+            FI;
+            nrf +:= 1; rf_unit[nrf] := u; rf_tok[nrf] := tok; rf_code[nrf] := code; rf_text[nrf] := text
+      END;
+    PROC note_import = (INT u, INT r, INT v, INT i) VOID:
+      BEGIN IF nimp = imp_cap THEN
+              REF [] INT a2 = HEAP [1 : 2 * imp_cap] INT, b2 = HEAP [1 : 2 * imp_cap] INT, c2 = HEAP [1 : 2 * imp_cap] INT, d2 = HEAP [1 : 2 * imp_cap] INT;
+              FOR q TO nimp DO a2[q] := imp_of[q]; b2[q] := imp_range[q]; c2[q] := imp_unit[q]; d2[q] := imp_ind[q] OD;
+              imp_of := a2; imp_range := b2; imp_unit := c2; imp_ind := d2; imp_cap *:= 2
+            FI;
+            nimp +:= 1; imp_of[nimp] := u; imp_range[nimp] := r; imp_unit[nimp] := v; imp_ind[nimp] := i
+      END;
+    COMMENT the revelations of a unit, by its tokens: ACCESS, the module calls, and the opener of the clause, which may stand
+      behind further revelations (ACCESS A ACCESS B ( ... ): what both reveal comes into the range of the clause) COMMENT
+    PROC scan_revelations = (INT u) VOID:
+      BEGIN INT last = UPB tokens OF lexed[u]; INT q := 1;
+            PROC kd = (INT k) INT: (k < 1 OR k > last | 0 | kind OF (tokens OF lexed[u])[k]);
+            PROC behind_calls = (INT from) INT:   # the token behind the module calls that begin at from #
+              BEGIN INT e := from; BOOL more := TRUE;
+                    WHILE more DO
+                      IF kd (e) = tk_pub THEN e +:= 1 FI;
+                      IF kd (e) = tk_bold_tag THEN e +:= 1 ELSE more := FALSE FI;
+                      IF more THEN IF kd (e) = tk_comma THEN e +:= 1 ELSE more := FALSE FI FI
+                    OD;
+                    e
+              END;
+            WHILE q < last DO
+              IF kd (q) = tk_access THEN
+                INT e = behind_calls (q + 1); INT opener := e;
+                WHILE kd (opener) = tk_access DO opener := behind_calls (opener + 1) OD;
+                INT r = (opener < last | (range_of OF skels[u])[opener + 1] | 0); BOOL of_module_text = kd (opener) = tk_def;
+                INT j := q + 1; INT first_new = nimp + 1;
+                WHILE j < e DO
+                  BOOL pub = kd (j) = tk_pub; IF pub THEN j +:= 1 FI;
+                  IF pub AND NOT of_module_text THEN
+                    note_revelation_fault (u, j - 1, "E-MOD-7", "PUB in the revelation of an access clause: only the revelation of a module text publicizes what it accesses")
+                  FI;
+                  IF kd (j) = tk_bold_tag THEN
+                    INT v = module_unit (sym OF (tokens OF lexed[u])[j]);
+                    IF v /= 0 AND r /= 0 THEN
+                      INT lo = rev_first[v], count = rev_count[v];   # (a module that accesses itself: its list grows under the loop) #
+                      FOR i FROM lo TO lo + count - 1 DO
+                        INT ru = rev_unit[i], ri = rev_ind[i];
+                        IF NOT have_import (first_new, r, ru, ri) THEN note_import (u, r, ru, ri) FI;   # (the same one by two ways is one) #
+                        IF pub AND of_module_text THEN note_reveal (u, ru, ri) FI
+                      OD
+                    FI
+                  FI;
+                  j +:= 1
+                OD;
+                COMMENT what one revelation reveals is independent as the declarations of one range are (LB 3.6.1.f; RR 7.1.1): a bold
+                  word is one mode indication, not a mode indication and an operator, and has one priority.  (Operators of
+                  one symbol are compared by their operands, in the identification) COMMENT
+                FOR a FROM first_new TO nimp DO
+                  Indicant da = (indicants OF skels[imp_unit[a]])[imp_ind[a]]; BOOL said := FALSE;
+                  FOR b FROM first_new TO a - 1 WHILE NOT said DO
+                    Indicant db = (indicants OF skels[imp_unit[b]])[imp_ind[b]];
+                    IF sym OF da = sym OF db AND (role OF da = role_mode OR role OF db = role_mode OR (prio OF da > 0 AND prio OF db > 0)) THEN
+                      said := TRUE;
+                      note_revelation_fault (u, q, "E-MOD-3", symbols[sym OF da] + " is revealed by two modules of one revelation"
+                                                              + (role OF da = role_mode AND role OF db = role_mode | " as a mode indication" |: role OF da /= role OF db | ", as a mode indication and as an operator" | " with a priority"))
+                    FI
+                  OD
+                OD;
+                q := e
+              ELSE q +:= 1
+              FI
+            OD
+      END;
+    # a module indication is declared once among the packets of a program (Companion M 6.3; Lindsey and Boom 10.6.1.c to e) #
+    FOR u TO n DO
+      BOOL said := FALSE;
+      FOR v TO u - 1 WHILE NOT said DO
+        IF unit_module[u] /= 0 AND unit_module[v] = unit_module[u] THEN
+          said := TRUE;
+          note_revelation_fault (u, module_tok[u], "E-MOD-12", "module " + symbols[unit_module[u]] + " is declared by two packets of the program: " + names[v] + " declares it too")
+        FI
+      OD
+    OD;
+    FOR u TO n DO
+      rev_first[u] := nrev + 1; rev_count[u] := 0;
+      IF unit_kind[u] = 0 AND unit_module[u] /= 0 THEN
+        FOR i TO UPB indicants OF skels[u] DO
+          Indicant d = (indicants OF skels[u])[i];
+          IF pub OF d AND range OF d = def_range[u] THEN note_reveal (u, u, i) FI
+        OD
+      FI;
+      scan_revelations (u)
+    OD;
+    # (values for the pure routine below, which the parallel parse calls) #
+    [] INT kind_of_unit = unit_kind, def_range_of = def_range;
+    [] INT import_of = imp_of[1 : nimp], import_range = imp_range[1 : nimp], import_unit = imp_unit[1 : nimp], import_ind = imp_ind[1 : nimp];
+    PURE PROC imported_indicants = (INT u) [] Indicant:   # the unit's own indicants, what its revelations reveal, and what it sees as declarations of range 0 #
+      BEGIN BOOL standard = kind_of_unit[u] = of_standard, sees_session = kind_of_unit[u] = of_session OR u = n;
+            PROC taken = (INT v, Indicant d) BOOL:   # the indicant d of the unit v is a declaration of range 0 for the unit u #
+              (kind_of_unit[v] = of_standard | (standard | TRUE | pub OF d AND range OF d = def_range_of[v]) |: kind_of_unit[v] = of_session | sees_session | FALSE);
+            INT total := UPB indicants OF skels[u];
+            FOR q TO UPB import_of DO IF import_of[q] = u THEN total +:= 1 FI OD;
             FOR v TO u - 1 DO
-              [] Indicant ds = indicants OF skels[v];
-              FOR i TO UPB ds DO Indicant d = ds[i]; all[k +:= 1] := (sym OF d, role OF d, prio OF d, 0, 0) OD
+              IF kind_of_unit[v] /= 0 THEN [] Indicant ds = indicants OF skels[v]; FOR i TO UPB ds DO IF taken (v, ds[i]) THEN total +:= 1 FI OD FI
             OD;
-            [] Indicant mine = indicants OF skels[u]; FOR i TO own DO all[k +:= 1] := mine[i] OD;
+            [1 : total] Indicant all; INT k := 0;
+            # (its own first: in the range of a revelation a declaration of the unit hides what is revealed) #
+            [] Indicant mine = indicants OF skels[u]; FOR i TO UPB mine DO all[k +:= 1] := mine[i] OD;
+            # (the later revelation first: of ACCESS A ACCESS B ( ... ) the inner one hides the outer one) #
+            FOR q FROM UPB import_of BY -1 TO 1 DO
+              IF import_of[q] = u THEN
+                Indicant d = (indicants OF skels[import_unit[q]])[import_ind[q]]; all[k +:= 1] := (sym OF d, role OF d, prio OF d, import_range[q], 0, FALSE)
+              FI
+            OD;
+            FOR v TO u - 1 DO
+              IF kind_of_unit[v] /= 0 THEN
+                [] Indicant ds = indicants OF skels[v];
+                FOR i TO UPB ds DO Indicant d = ds[i]; IF taken (v, d) THEN all[k +:= 1] := (sym OF d, role OF d, prio OF d, 0, 0, FALSE) FI OD
+              FI
+            OD;
             all
       END;
     [] ParsedUnit parsed = DPAR FOR u TO n DO
@@ -331,7 +507,7 @@ DEF
     REF [] Indicant inds := HEAP [1 : 128] Indicant; INT nind := 0;
     REF [] Node nodes := HEAP [1 : 4096] Node; INT nnode := 0;
     REF [] DIAGNOSTIC diags := HEAP [1 : 16] DIAGNOSTIC; INT nd := 0;
-    INT enclosing := 0;   # the DEF range of the latest prelude that has one #
+    INT enclosing := 0;   # the DEF range of the latest prelude of the standard environment or of a session that has one #
 
     FOR u TO n DO
       Lexed r = lexed[u]; ParsedUnit s = parsed[u]; ParsedUnit p = parsed[u];   # (the names r, s, p of the merge below) #
@@ -350,7 +526,7 @@ DEF
         range_of[tb + k] := (range_of OF s)[k] + rb
       OD;
       ntok +:= tc;
-      # ranges: a unit's top range (local 1) is enclosed by the DEF range of the preludes before it #
+      # ranges: a unit's top range (local 1) is enclosed by the DEF range of the standard prelude (and of the inputs of a session) before it #
       IF nrange + rc > UPB ranges THEN
         REF [] Range r2 = HEAP [1 : 2 * (nrange + rc)] Range; FOR k TO nrange DO r2[k] := ranges[k] OD; ranges := r2
       FI;
@@ -360,9 +536,10 @@ DEF
         ranges[rb + k] := ((opener OF g = 0 | 0 | opener OF g + tb), parent)
       OD;
       nrange +:= rc;
-      IF u < n THEN
-        COMMENT a prelude: the range opened by its first DEF token (the range of the token after DEF)
-          encloses the top range of every later unit COMMENT
+      IF u < n AND unit_kind[u] /= 0 THEN
+        COMMENT a prelude of the standard environment or an input of a session: the range opened by its first DEF token
+          (the range of the token after DEF) encloses the top range of every later unit.  A module is no range
+          around anything: what it reveals comes by revelations (the indicants below) COMMENT
         BOOL found := FALSE;
         FOR k TO tc - 1 WHILE NOT found DO
           IF kind OF (tokens OF r)[k] = tk_def THEN found := TRUE; enclosing := (range_of OF s)[k + 1] + rb FI
@@ -375,9 +552,17 @@ DEF
       FI;
       FOR k TO ic DO
         Indicant d = (indicants OF s)[k];
-        inds[nind + k] := (sym OF d, role OF d, prio OF d, (range OF d = 0 | 0 | range OF d + rb), (tok OF d = 0 | 0 | tok OF d + tb))
+        inds[nind + k] := (sym OF d, role OF d, prio OF d, (range OF d = 0 | 0 | range OF d + rb), (tok OF d = 0 | 0 | tok OF d + tb), pub OF d)
       OD;
       nind +:= ic;
+      # what the unit's revelations reveal: an indicant of the range of the revelation whose token is the declaration's, in its own unit (the mode pass finds a revealed mode so) #
+      FOR q TO nimp DO
+        IF imp_of[q] = u THEN
+          Indicant d = (indicants OF skels[imp_unit[q]])[imp_ind[q]];
+          IF nind = UPB inds THEN REF [] Indicant i2 = HEAP [1 : 2 * nind] Indicant; FOR k TO nind DO i2[k] := inds[k] OD; inds := i2 FI;
+          inds[nind +:= 1] := (sym OF d, role OF d, prio OF d, imp_range[q] + rb, tok_base[imp_unit[q]] + tok OF d, FALSE)
+        FI
+      OD;
       # nodes #
       IF nnode + nc > UPB nodes THEN
         REF [] Node n2 = HEAP [1 : 2 * (nnode + nc)] Node; FOR k TO nnode DO n2[k] := nodes[k] OD; nodes := n2
@@ -399,6 +584,14 @@ DEF
           diags[nd +:= 1] := (severity OF d, line OF d, column OF d, code OF d, message OF d, (tok OF d = 0 | tb + 1 | tok OF d + tb))
         OD;
       take (diagnostics OF r); take (skeleton_diagnostics OF s); take (parse_diagnostics OF p)
+    OD;
+    # the faults of the revelations (above) #
+    FOR k TO nrf DO
+      INT tok = tok_base[rf_unit[k]] + rf_tok[k];
+      IF nd = UPB diags THEN
+        REF [] DIAGNOSTIC bigger = HEAP [1 : 2 * nd] DIAGNOSTIC; FOR q TO nd DO bigger[q] := diags[q] OD; diags := bigger
+      FI;
+      diags[nd +:= 1] := (severity_error, line OF tokens[tok], column OF tokens[tok], rf_code[k], rf_text[k], tok)
     OD;
     # the faults of the accesses (modules 8): no file that defines the module, or an access that closes a cycle #
     FOR k TO nfault DO

@@ -1,0 +1,6 @@
+COMMENT a module of tests/mod/revealed_twice.a68 COMMENT
+MODULE VISCLASH =
+DEF
+  PUB INT inner_value = 0;
+  PUB MODE Pair = STRUCT (BOOL yes, no)
+FED

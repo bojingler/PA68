@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/visible.a68: it reveals what VISBASE reveals too, so that a revelation of both has
+  every declaration of VISBASE by two ways (Lindsey and Boom 3.6.1.e) COMMENT
+MODULE VISRIGHT =
+ACCESS PUB VISBASE
+DEF
+  PUB INT right_value = four + five
+FED
