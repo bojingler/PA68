@@ -1,0 +1,9 @@
+COMMENT REPR of an integer that is no character: a surrogate code is no Unicode scalar value (manifest 3.1; RR 10.2.1.o
+  leaves it undefined).  The failure of an undefined value on every engine (the compiled engines made a character of
+  it, the reference engine itself ended).  Found by the MC Test Set COMMENT
+BEGIN
+  INT code := 55295;
+  print ((whole (ABS REPR code, 0), newline));
+  code +:= 1;
+  print ((whole (ABS REPR code, 0), newline))
+END

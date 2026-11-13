@@ -2,14 +2,16 @@ COMMENT chardump - what the modules CHARS and TEXTS say of every code point, for
   compares it with the Unicode Character Database and with another implementation of it.  A class is written as
   the ranges of its code points, a mapping as the code points it changes with what they become; all in decimal.
   The three sets at the end show the condition Final_Sigma from outside: for which characters x the capital sigma
-  becomes the final one in "a" x SIGMA, in "a" SIGMA x "b" and in "a" SIGMA x.  Too long for the reference engine. COMMENT
+  becomes the final one in "a" x SIGMA, in "a" SIGMA x "b" and in "a" SIGMA x.  The surrogate codes have no
+  character (manifest 3.1: REPR of one fails) and are in no class and no mapping.  Too long for the reference engine. COMMENT
 ACCESS CHARS, TEXTS
 BEGIN
   INT top = 1114111;
+  PROC has_char = (INT a) BOOL: a <= top AND (a < 55296 OR a > 57343);
   PROC ranges = (STRING name, PROC (CHAR) BOOL member) VOID:
     BEGIN print ((name, ":")); INT first := -1;
           FOR a FROM 0 TO top + 1 DO
-            BOOL in = (a > top | FALSE | member (REPR a));
+            BOOL in = (has_char (a) | member (REPR a) | FALSE);
             IF in AND first < 0 THEN first := a
             ELIF first >= 0 AND NOT in THEN print ((" ", whole (first, 0), " ", whole (a - 1, 0))); first := -1
             FI
@@ -22,16 +24,20 @@ BEGIN
   ranges ("alnum", is_alnum); ranges ("space", is_space); ranges ("blank", is_blank); ranges ("punct", is_punct);
   ranges ("cntrl", is_cntrl); ranges ("graph", is_graph); ranges ("print", is_print); ranges ("xdigit", is_xdigit);
   { the simple mappings }
-  print ("to_upper:"); FOR a FROM 0 TO top DO INT u = ABS to_upper (REPR a); (u /= a | print ((" ", whole (a, 0), " ", whole (u, 0)))) OD; print (newline);
-  print ("to_lower:"); FOR a FROM 0 TO top DO INT l = ABS to_lower (REPR a); (l /= a | print ((" ", whole (a, 0), " ", whole (l, 0)))) OD; print (newline);
+  print ("to_upper:"); FOR a FROM 0 TO top DO IF has_char (a) THEN INT u = ABS to_upper (REPR a); (u /= a | print ((" ", whole (a, 0), " ", whole (u, 0)))) FI OD; print (newline);
+  print ("to_lower:"); FOR a FROM 0 TO top DO IF has_char (a) THEN INT l = ABS to_lower (REPR a); (l /= a | print ((" ", whole (a, 0), " ", whole (l, 0)))) FI OD; print (newline);
   { the full mappings of a text of one character, where the text changes }
   FOR a FROM 0 TO top DO
-    STRING one = REPR a; STRING u = upper (one);
-    IF (UPB u = 1 | u[1] /= REPR a | TRUE) THEN print (("upper ", whole (a, 0), ":")); codes (u); print (newline) FI
+    IF has_char (a) THEN
+      STRING one = REPR a; STRING u = upper (one);
+      IF (UPB u = 1 | u[1] /= REPR a | TRUE) THEN print (("upper ", whole (a, 0), ":")); codes (u); print (newline) FI
+    FI
   OD;
   FOR a FROM 0 TO top DO
-    STRING one = REPR a; STRING l = lower (one);
-    IF (UPB l = 1 | l[1] /= REPR a | TRUE) THEN print (("lower ", whole (a, 0), ":")); codes (l); print (newline) FI
+    IF has_char (a) THEN
+      STRING one = REPR a; STRING l = lower (one);
+      IF (UPB l = 1 | l[1] /= REPR a | TRUE) THEN print (("lower ", whole (a, 0), ":")); codes (l); print (newline) FI
+    FI
   OD;
   { the final sigma }
   CHAR sigma = REPR 931, final = REPR 962;

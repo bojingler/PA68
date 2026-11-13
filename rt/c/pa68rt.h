@@ -262,6 +262,11 @@ static void pa_fail(const char *cls, int64_t node, const char *msg) {
   pa_x_raise_text(pa_status_of_class(cls), line);   /* records the outcome in the current task, or ends the program (rt/c/pa68par.c) */
 }
 static inline void pa_check_nil(pa_ref r, int64_t node, const char *what) { if (r.p == NULL) pa_fail("nil dereference", node, what); }
+/* REPR: a character is a Unicode scalar value (manifest 3.1); no other integer has one (RR 10.2.1.o) */
+static inline pa_char pa_repr(pa_int a, int64_t node) {
+  if ((uint64_t)a > 1114111u || (a >= 55296 && a <= 57343)) pa_fail("undefined value", node, "REPR of an integer that is no character");
+  return (pa_char)a;
+}
 /* ---- the check set of the unit (observability O-4.1): the emitting backend defines these before the text ---- */
 #ifndef PA_CHECK_BOUNDS
 #define PA_CHECK_BOUNDS 1

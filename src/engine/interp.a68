@@ -1320,7 +1320,8 @@ DEF
         (REF Closure cl): BEGIN INT r = routine OF cl; REF Frame frame = new_frame (r, env OF cl);
                                 FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
                                 push_act (task, r, frame, pc)
-                          END
+                          END,
+        (Undef u): fail (task, "undefined value", node, "calling an undefined routine")   # (a routine variable nobody assigned to: the compiled engines' failure) #
       OUT fail (task, "implementation", node, "calling a value that is not a routine")
       ESAC;
 
@@ -1868,7 +1869,13 @@ DEF
                      BEGIN r := bool_of (a1) /= bool_of (a2) END,
                      BEGIN r := LENG (bool_of (a1) | 1 | 0) END,
                      BEGIN r := LENG ABS char_of (a1) END,
-                     BEGIN r := REPR SHORTEN int_of (a1) END,
+                     BEGIN # (a character is a Unicode scalar value, manifest 3.1: no other integer has one, RR 10.2.1.o) #
+                       LONG INT code = int_of (a1);
+                       IF code < LENG 0 OR code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343) THEN
+                         fail (task, "undefined value", node, "REPR of an integer that is no character"); set := FALSE
+                       ELSE r := REPR SHORTEN code
+                       FI
+                     END,
                      BEGIN r := char_of (a1) = char_of (a2) END,
                      BEGIN r := char_of (a1) /= char_of (a2) END,
                      BEGIN r := char_of (a1) < char_of (a2) END,

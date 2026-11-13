@@ -19,6 +19,7 @@ import limited
 from limited import run_limited
 
 TOP = 0x110000
+has_char = lambda c: not 0xD800 <= c <= 0xDFFF   # (a surrogate code has no character in PA/68: manifest 3.1; the dump leaves them out)
 
 def ranges_of(member):
     out = []; start = None
@@ -107,7 +108,7 @@ def expected_from_database(ucd):
         if c == 0x3A3: l = [0x3C3]   # (alone, the capital sigma ends no word)
         if u != [c]: maps["upper"][c] = u
         if l != [c]: maps["lower"][c] = l
-    return {name: ranges_of(member) for name, member in sets.items()}, maps
+    return {name: ranges_of(lambda c, member=member: has_char(c) and member(c)) for name, member in sets.items()}, maps
 
 def expected_from_python(ucd):
     """what this Python says, for the classes it has: the others come from the database's own files"""
@@ -131,7 +132,7 @@ def expected_from_python(ucd):
         u = [ord(x) for x in chr(c).upper()]; l = [ord(x) for x in chr(c).lower()]
         if u != [c]: maps["upper"][c] = u
         if l != [c]: maps["lower"][c] = l
-    return {name: ranges_of(member) for name, member in sets.items()}, maps
+    return {name: ranges_of(lambda c, member=member: has_char(c) and member(c)) for name, member in sets.items()}, maps
 
 def compare(what, got_sets, got_maps, want_sets, want_maps):
     bad = 0

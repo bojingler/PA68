@@ -1,0 +1,7 @@
+COMMENT REPR of a negative integer: the failure of an undefined value (manifest 3.1) COMMENT
+BEGIN
+  INT code := 0;
+  print ((whole (ABS REPR code, 0), newline));
+  code -:= 1;
+  print ((whole (ABS REPR code, 0), newline))
+END

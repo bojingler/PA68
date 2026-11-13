@@ -1,0 +1,7 @@
+COMMENT REPR of an integer above max abs char: the failure of an undefined value (manifest 3.1) COMMENT
+BEGIN
+  INT code := max_abs_char;
+  print ((whole (ABS REPR code, 0), newline));
+  code +:= 1;
+  print ((whole (ABS REPR code, 0), newline))
+END

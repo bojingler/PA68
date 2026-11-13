@@ -1,0 +1,8 @@
+COMMENT the call of a routine variable nobody has assigned to (RR 4.8.2.b: undefined): the failure of an undefined
+  value, the same class on every engine (the reference engine called it a fault of the implementation) COMMENT
+BEGIN
+  PROC VOID p;
+  print (("before", newline));
+  p;
+  print (("after", newline))
+END

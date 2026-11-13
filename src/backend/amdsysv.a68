@@ -2705,7 +2705,13 @@ DEF
               END,
               BEGIN line (("        movzbq ", val (a1), ", %rax")); IF dst /= "" THEN line (("        movq %rax, 0", dst)) FI END,
               BEGIN line (("        movl ", val (a1), ", %eax")); IF dst /= "" THEN line (("        movq %rax, 0", dst)) FI END,
-              BEGIN line (("        movq ", val (a1), ", %rax")); IF dst /= "" THEN line (("        movl %eax, 0", dst)) FI END,
+              BEGIN { char repr: a character is a Unicode scalar value (manifest 3.1); no other integer has one }
+                STRING bad = const_label, ok = const_label;
+                line (("        movq ", val (a1), ", %rax")); line ("        cmpq $1114111, %rax"); line (("        ja ", bad));
+                line ("        leaq -55296(%rax), %rcx"); line ("        cmpq $2047, %rcx"); line (("        ja ", ok));
+                line ((bad, ":")); fail_call ("undefined value", i, "REPR of an integer that is no character"); line ((ok, ":"));
+                IF dst /= "" THEN line (("        movl %eax, 0", dst)) FI
+              END,
               BEGIN { char eq, ne, lt, le, gt, ge }
                 line (("        movl ", val (a1), ", %eax")); line (("        cmpl ", val (a2), ", %eax"));
                 setcc_bool (CASE v IN "e", "ne", "b", "be", "a", "ae" ESAC)
