@@ -37,18 +37,22 @@ DEF
   PUB PROC new_cell = (Value v, INT env) REF Cell: HEAP Cell := (v, env);
   PUB PROC new_cells = (INT n, INT env) REF [] REF Cell:
     BEGIN REF [] REF Cell cs = HEAP [1 : (n > 0 | n | 0)] REF Cell; FOR i TO n DO cs[i] := HEAP Cell := (undefined, env) OD; cs END;
+  COMMENT the number of elements between two bounds: none when the upper one lies below the lower one, by whatever
+    amount (the difference of two bounds need not be an integer of the host: a row from max int down to -max int is
+    empty, and its difference plus one wrapped to three) COMMENT
+  PUB PROC extent = (INT lw, INT up) INT: (up < lw | 0 | up - lw + 1);
   # a fresh row with the given bounds (lwb, upb pairs), cells undefined #
   PUB PROC new_row = (INT dims, [] INT bounds, INT elem, INT env) REF RowVal:
     BEGIN REF [] INT lw = HEAP [1 : dims] INT, up = HEAP [1 : dims] INT, st = HEAP [1 : dims] INT;
           INT n := 1;
           FOR d FROM dims BY -1 TO 1 DO
             lw[d] := bounds[2 * d - 1]; up[d] := bounds[2 * d]; st[d] := n;
-            INT size = up[d] - lw[d] + 1; n := n * (size > 0 | size | 0)
+            n := n * extent (lw[d], up[d])
           OD;
           HEAP RowVal := (dims, lw, up, st, 0, new_cells (n, env), elem)
     END;
   PUB PROC row_elements = (REF RowVal r) INT:
-    BEGIN INT n := 1; FOR d TO dims OF r DO INT size = (upb OF r)[d] - (lwb OF r)[d] + 1; n := n * (size > 0 | size | 0) OD; n END;
+    BEGIN INT n := 1; FOR d TO dims OF r DO n := n * extent ((lwb OF r)[d], (upb OF r)[d]) OD; n END;
   # the cell of an element, or NIL outside the bounds #
   PUB PROC element_cell = (REF RowVal r, [] INT index) REF Cell:
     BEGIN INT pos := offset OF r; BOOL ok := TRUE;
@@ -62,7 +66,7 @@ DEF
   PUB PROC nth_cell = (REF RowVal r, INT k) REF Cell:
     BEGIN INT rest := k - 1; INT pos := offset OF r;
           FOR d FROM dims OF r BY -1 TO 1 DO
-            INT size = (upb OF r)[d] - (lwb OF r)[d] + 1;
+            INT size = extent ((lwb OF r)[d], (upb OF r)[d]);
             INT i = (size > 0 | rest MOD size | 0); rest := (size > 0 | rest OVER size | 0);
             pos +:= i * (stride OF r)[d]
           OD;

@@ -1,0 +1,27 @@
+COMMENT rows at bounds far from zero, and empty rows and trims whose bounds lie as far apart as integers can
+  (RR 5.3.2.2: a trim from a lower bound down to an upper bound is empty and allowed).  The difference of two such
+  bounds is no integer of the machine: the reference engine took its wrapped value for a number of elements and
+  ended itself.  The bounds here fit 32 bits, the integers of the first compiler's host.  Found by the MC Test Set COMMENT
+BEGIN
+  INT far = 2147483647;
+  [far : far] REAL high;
+  [-far : -far] REAL low;
+  high[far] := 1.5;
+  low[-far] := 2.5;
+  print ((whole (LWB high, 0), " ", whole (UPB high, 0), " ", whole (LWB low, 0), " ", whole (UPB low, 0), " ", fixed (high[far] + low[-far], 0, 1), newline));
+  HEAP [far : -far] REAL flat;
+  print ((whole (LWB flat, 0), " ", whole (UPB flat, 0), " ", whole (ELEMS flat, 0), newline));
+  REF [] REAL u := flat;
+  HEAP [1 : 1] REAL v;
+  v[1] := 3.5;
+  v[LWB u : UPB u @ LWB u] := u;
+  [] REAL copy = u;
+  print ((whole (LWB copy, 0), " ", whole (UPB copy, 0), " ", whole (ELEMS copy, 0), " ", fixed (v[1], 0, 1), newline));
+  [far - 2 : far] INT top;
+  INT sum := 0;
+  FOR k FROM LWB top TO UPB top - 1 DO top[k] := k - far + 3 OD;
+  top[far] := 3;
+  FOR k FROM LWB top TO UPB top - 1 DO sum +:= top[k] OD;
+  sum +:= top[UPB top];
+  print ((whole (sum, 0), " ", whole (ELEMS top[far : far - 1], 0), " ", whole (ELEMS top[far - 1 :], 0), newline))
+END

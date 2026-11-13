@@ -144,6 +144,15 @@ DEF
       END;
     PROC status_of_class = (STRING class) INT: (class = "deadlock" | 72 |: class = "resource exhaustion" | 71 |: class = "implementation" | 70 | 1);
 
+    COMMENT a bound or a subscript as an integer of the host.  Under the first compiler the host's integers have 32 bits
+      and the language's 64: a bound beyond them cannot be kept there, and that is said (it was narrowed silently and
+      printed as another bound).  From the second stage on the host's integers are the language's COMMENT
+    BOOL index_lost := FALSE;   # (the instruction that lost one fails: step) #
+    PROC host_index = (Value v) INT:
+      BEGIN LONG INT x = int_of (v);
+            (x > LENG max_int OR x < - LENG max_int | index_lost := TRUE; 0 | SHORTEN x)
+      END;
+
     # ---- frames, activations and tasks ---- #
     # (a prelude module's frame is primal: its routines and names are older than the heap, D14) #
     PROC new_frame = (INT r, REF Frame link) REF Frame:
@@ -1048,7 +1057,8 @@ DEF
             INT pc = pc OF act; Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             pc OF act := pc + 1;
             IF trace THEN write_stderr (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
-            exec_op[op] (task, act, pc)
+            exec_op[op] (task, act, pc);
+            IF index_lost THEN index_lost := FALSE; fail (task, "implementation", node OF in, "a bound or a subscript beyond the integers of the host of the reference engine") FI
       END;
     COMMENT straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
       united into the transput union that is the element mode of m; the traversal follows the static mode COMMENT
@@ -1133,7 +1143,7 @@ DEF
               [1 : 2 * dims] INT bounds; INT used := 0;
               FOR d TO dims DO
                 INT lo = (2 * d - 1 <= n | extra[f + 2 * d - 2] | 0); INT hi = (2 * d <= n | extra[f + 2 * d - 1] | 0);
-                bounds[2 * d - 1] := (lo = 0 | 1 | SHORTEN int_of (reg (act, lo))); bounds[2 * d] := (hi = 0 | 0 | SHORTEN int_of (reg (act, hi))); used := 2 * d
+                bounds[2 * d - 1] := (lo = 0 | 1 | host_index (reg (act, lo))); bounds[2 * d] := (hi = 0 | 0 | host_index (reg (act, hi))); used := 2 * d
               OD;
               REF RowVal r = new_row (dims, bounds, child (t, cm, 1), env);
               INT elem = child (t, cm, 1);
@@ -1248,11 +1258,11 @@ DEF
                  [1 : dims OF r] INT sub; [1 : dims OF r] INT lo, hi, at, kindof;
                  WHILE q < stop AND d < dims OF r DO
                    d +:= 1;
-                   IF extra[q] = 1 THEN kindof[d] := 1; sub[d] := SHORTEN int_of (reg (act, extra[q + 1])); q +:= 2
+                   IF extra[q] = 1 THEN kindof[d] := 1; sub[d] := host_index (reg (act, extra[q + 1])); q +:= 2
                    ELSE kindof[d] := 2; trims := TRUE;
-                        lo[d] := (extra[q + 1] = 0 | (lwb OF r)[d] | SHORTEN int_of (reg (act, extra[q + 1])));
-                        hi[d] := (extra[q + 2] = 0 | (upb OF r)[d] | SHORTEN int_of (reg (act, extra[q + 2])));
-                        at[d] := (extra[q + 3] /= 0 | SHORTEN int_of (reg (act, extra[q + 3])) |: extra[q] = 3 | (lwb OF r)[d] | 1);
+                        lo[d] := (extra[q + 1] = 0 | (lwb OF r)[d] | host_index (reg (act, extra[q + 1])));
+                        hi[d] := (extra[q + 2] = 0 | (upb OF r)[d] | host_index (reg (act, extra[q + 2])));
+                        at[d] := (extra[q + 3] /= 0 | host_index (reg (act, extra[q + 3])) |: extra[q] = 3 | (lwb OF r)[d] | 1);
                         q +:= 4
                    FI
                  OD;
