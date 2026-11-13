@@ -21,7 +21,7 @@ INT, BOOL, CHAR, STRING, REAL, LONGINT, BITS = "INT", "BOOL", "CHAR", "STRING", 
 SCALARS = [INT, BOOL, CHAR, STRING, REAL]
 STRUCTS = {"PAIR": [("x", INT), ("y", INT)], "NAMED": [("name", STRING), ("value", INT)]}
 MATRIX = ("MATRIX", 2, 3)   # [1 : 2, 1 : 3] INT
-UNION_ALTS = [INT, BOOL, STRING]   # MODE CHOICE = UNION (INT, BOOL, STRING)
+UNION_ALTS = [INT, BOOL, STRING]   # MODE CHOICE = UNION (INT, BOOL, STRING), with VOID where the profile has it (union_alts)
 
 class Decl:
     def __init__(self, name, mode, var=False, extra=None):
@@ -103,7 +103,10 @@ class Gen:
             us = self.visible(lambda dd: dd.mode == "CHOICE")
             if us:
                 u = self.pick(us)
-                return "CASE %s IN (INT ci): ci, (BOOL cb): ABS cb, (STRING cs): UPB cs ESAC" % u.name
+                if not self.has_void(): return "CASE %s IN (INT ci): ci, (BOOL cb): ABS cb, (STRING cs): UPB cs ESAC" % u.name
+                # (the test for VOID first or last: an engine once kept its truth value where the frame's head is)
+                if self.chance(0.5): return "CASE %s IN (VOID): 7, (INT ci): ci, (BOOL cb): ABS cb, (STRING cs): UPB cs ESAC" % u.name
+                return "CASE %s IN (INT ci): ci, (BOOL cb): ABS cb, (STRING cs): UPB cs, (VOID): 7 ESAC" % u.name
         if k == 20:
             v = self.fresh("t")
             return "BEGIN INT %s = %s; %s + %s END" % (v, self.int_expr(d), v, self.int_expr(d))
@@ -318,7 +321,7 @@ class Gen:
             self.emit("%s %s := (%s);" % (s, name, ", ".join(self.expr(m, 1) for f, m in STRUCTS[s])))
             self.declare(Decl(name, s, True))
         elif k == 6:
-            name = self.fresh("u"); mode = self.pick(UNION_ALTS)
+            name = self.fresh("u"); mode = self.pick(self.union_alts())
             self.emit("CHOICE %s := %s;" % (name, self.union_value(mode)))
             self.declare(Decl(name, "CHOICE", True))
         elif k == 7:   # a recursive function of one integer
@@ -411,7 +414,12 @@ class Gen:
 
     def declare_in_outer(self, d): self.scopes[-2].append(d)
 
+    # the union has VOID among its modes except for GNU Algol 68: programs compiled by it end with a fault on such a union
+    # (4 of 40 generated programs, 2026-11-13; plan/scratch/mc/ga68_void_crash.a68 outside the repository has one)
+    def has_void(self): return self.profile != "ga68"
+    def union_alts(self): return UNION_ALTS + (["VOID"] if self.has_void() else [])
     def union_value(self, mode):
+        if mode == "VOID": return "EMPTY"
         if mode == STRING:
             name = self.ident(STRING)
             return name if name else '"united"'
@@ -605,11 +613,14 @@ class Gen:
             us = self.visible(lambda dd: dd.mode == "CHOICE")
             if us:
                 u = self.pick(us)
-                if self.chance(0.5): self.emit("%s := %s;" % (u.name, self.union_value(self.pick(UNION_ALTS)))); return
+                if self.chance(0.5): self.emit("%s := %s;" % (u.name, self.union_value(self.pick(self.union_alts())))); return
                 self.emit("CASE %s IN" % u.name); self.indent += 1
+                void_first = self.has_void() and self.chance(0.5); void_last = self.has_void() and not void_first
+                if void_first: self.emit("(VOID): show (\"void\"),")
                 self.emit("(INT ci): show (\"int \" + whole (ci, 0)),")
                 self.emit("(BOOL cb): show ((cb | \"bool T\" | \"bool F\")),")
-                self.emit("(STRING cs): show (\"string \" + cs)")
+                self.emit("(STRING cs): show (\"string \" + cs)" + ("," if void_last else ""))
+                if void_last: self.emit("(VOID): show (\"void\")")
                 self.indent -= 1; self.emit("ESAC;"); return
         if k == 13:
             gs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == "VOID")
@@ -736,7 +747,7 @@ class Gen:
         self.emit("PROC wrap = (INT x) INT: (x MOD 2000003) - 1000001;")
         self.emit("PROC trim = (STRING s) STRING: (UPB s > 40 | s[1 : 40] | s);")
         if self.reals: self.emit("PROC clamp = (REAL x) REAL: (ABS x > 1.0e6 | SIGN x * 1.0e6 | x);")
-        self.emit("MODE PAIR = STRUCT (INT x, y), NAMED = STRUCT (STRING name, INT value), CHOICE = UNION (INT, BOOL, STRING);")
+        self.emit("MODE PAIR = STRUCT (INT x, y), NAMED = STRUCT (STRING name, INT value), CHOICE = UNION (INT, BOOL, STRING%s);" % (", VOID" if self.has_void() else ""))
         self.emit("MODE NODE = STRUCT (INT v, REF NODE next);")
         self.emit("PRIO PLUSP = 6, MAXP = 7;")
         self.emit("OP PLUSP = (PAIR a, b) PAIR: (wrap (x OF a + x OF b), wrap (y OF a + y OF b));")

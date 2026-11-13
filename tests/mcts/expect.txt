@@ -33,7 +33,7 @@ appl19  refuse                     -             # not judged yet
 clau01  run                        d4f922e7b327
 clau02  run                        b55e89bddc82
 clau03  refuse                     -             # 6 of the 11 wrong choice clauses are reported
-clau04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # the rows of a row display of rows may differ in their bounds: not checked, the first row decides (RR 3.3.2.b Case C)
+clau04  fail F-bounds              -      # the rows of a row display of rows differ in their bounds (RR 3.3.2.b Case C)
 clau05  run                        7411d882aea4
 clau06  fail F-bounds              -
 clau07  run                        d6bf15f711d2
@@ -45,16 +45,16 @@ coer03  run                        47aef6b06477
 coer04  refuse                     -
 coer05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a row display in a balance under UPB is accepted
 coer06  refuse                     -
-coer07  run                        3916b015ef05
+coer07  run                        4b69d18f3327
 coer08  run                        b66a06662bf2
 coer09  run                        e632b7095b0b
 coer10  run                        dc051bbc37ec
-coer11  run                        7f85a8e83925
+coer11  run                        c4e36d3ef35b
 coer12  refuse                     -             # one of the four reported for the right reason; a cast of a loop is not parsed (E-SYN-29)
 coer13  run                        905eb764549c
 coer14  run                        959b2e2b066a
 decl01  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # bounds in formal and virtual declarers and a selector twice in a structure are accepted
-decl02  refuse                     -             # 26 of the 27 wrong modes are reported; UNION (INT, UNION (BOOL, G)) alone is accepted and ends the native compiler
+decl02  refuse                     -             # the 27 wrong modes are reported and none of the 29 right ones (a union on a cycle of unions alone was missed until MC7)
 decl03  run                        903c96e1f364
 decl04  run                        8f3e158e7296
 decl05  run                        d593dc5d9af5
@@ -73,7 +73,7 @@ idef02  run                        9bf2ab821eb0
 idef03  run                        8f3e158e7296
 idef04  run                        bad5c2178d38
 idef05  run                        16d8df96c9c8
-idef06  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a row or a structure that is united, or yielded by a clause, in a transput list is refused (E-MODE-110)
+idef06  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a united value with a row or a structure among its modes in a transput list is refused (E-MODE-110)
 idef07  run                        bfdcb839e4da
 idef08  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an operator of an outer range stays applicable where an inner range declares a firmly related one (RR 7.2.1.a); Genie accepts it too
 idef09  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # as idef08, for LWB and UPB of the standard environment
@@ -111,7 +111,7 @@ null08  run                        e3b0c44298fc
 null09  run                        e3b0c44298fc
 numr01  run                        5e7df25822d7
 numr02  run                        96f320164224
-numr03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a row or a structure that is united, or yielded by a clause, in a transput list is refused (E-MODE-110)
+numr03  run                        ac33b5d1ab71  # a structure yielded by a conditional clause in a print list (refused until MC12); the values are Genie's
 numr04  refuse                     -             # uses clock, a name outside the Report; with a stand-in it runs with Genie's values
 numr05  run                        66c455ad0b64
 numr06  run                        9f6fc6acae96
@@ -135,12 +135,12 @@ oper10  run                        e6b70f5c064a
 oper11  run                        3a1492b8bf05
 oper12  refuse                     -
 oper13  refuse                     -             # monadic operators that begin with a nomad and operators of three operands are accepted alone
-oper14  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # UPB and LWB of a union of rows (RR 10.2.3.1.a to e) are refused
+oper14  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # UPB of a balance of rows of different modes is refused (the bounds of a united row are taken since MC12)
 oper15  refuse                     -
 oper16  fail F-scope               -             # the program assigns a local name to an older one (RR 5.2.1.2.b) before its 400 checks; with that made a heap name they pass
 parl01  run                        87cce50abad1
 parl02  run                        87315b16ae85
-parl03  fail F-deadlock            -             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a cast of a parallel clause is not parsed (E-SYN-29); without the cast the deadlock is reported
+parl03  fail F-deadlock            -      # a deadlock of two constituents (the cast of a parallel clause it begins with is parsed since MC9)
 parl04  fail F-nil-dereference     -             # a semaphore nobody gave a level
 parl05  fail F-deadlock            -             # a DOWN that halts outside every parallel clause
 parl06  run                        3a3afa0e8161
@@ -161,7 +161,7 @@ simp04  run                        c0157d1e7db7
 simp05  run                        fe69474297cf
 simp06  fail F-undefined-value     -             known: e1=skip   # PA/68: a character is a Unicode scalar value (manifest 3.1), REPR of a surrogate code fails; the first-stage reference engine needs too much memory before it gets there
 simp07  run                        91cecc0509f8
-simp08  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a row or a structure that is united, or yielded by a clause, in a transput list is refused (E-MODE-110); then a jump in a display (corrected)
+simp08  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a united value with a row or a structure among its modes in a transput list is refused (E-MODE-110)
 simp09  run                        08278dd9fde0
 simp10  run                        3c7608c80f4e
 simp11  run                        9343476f5645
@@ -185,10 +185,10 @@ smio12  run                        ?             # not judged yet
 stan01  refuse                     -             # the text has place-holders for characters outside its character set
 stan02  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # last random and next random are missing (RR 10.2.3.12.k, 10.5.1.a)
 stan03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # formats: bold comments and enclosed clauses in a format are refused; a routine text with a jump in a format runs away; backspace on standard output
-stow01  run                        05248ed813d6
+stow01  run                        28929509a234
 stow02  fail F-bounds              -
 stow03  fail F-bounds              -
-stow04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # as clau04
+stow04  fail F-bounds              -      # as clau04
 stow05  refuse                     -
 stow06  run                        42101f6ca86e
 stow07  run                        a6b3f15f4ba5

@@ -1,0 +1,19 @@
+COMMENT LWB, UPB and ELEMS of a united value all of whose modes are rows (RR 10.2.3.1: their operand is of the mode ROWS,
+  the union of all modes that are rows, into which such a value unites).  They were refused (E-MODE-127).  The bound
+  is that of the row that is there.  Found by the MC Test Set COMMENT
+BEGIN
+  [] INT three = (1, 2, 3);
+  UNION ([] INT, [, ] INT, [] CHAR) u := three;
+  [1 : 2, 0 : 4] INT square;
+  FOR i TO 2 DO FOR j FROM 0 TO 4 DO square[i, j] := i * j OD OD;
+  PROC show = (UNION ([] INT, [, ] INT, [] CHAR) x) VOID: print ((whole (LWB x, 0), " ", whole (UPB x, 0), " ", whole (1 UPB x, 0), newline));
+  show (u);
+  u := square;
+  show (u);
+  print ((whole (2 LWB u, 0), " ", whole (2 UPB u, 0), newline));
+  [] CHAR text = "abcd"[@ 5];
+  u := text;
+  show (u);
+  REF UNION ([] INT, [, ] INT, [] CHAR) name = u;
+  print ((whole (UPB name, 0), newline))
+END

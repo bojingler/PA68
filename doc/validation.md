@@ -221,11 +221,13 @@ on); strings whose upper bound lies far below the lower one were not empty for t
 the reference interpreter called a deadlock what an outer constituent would have resolved, and ended itself on a
 semaphore nobody gave a level, on `REPR` of a surrogate code and at bounds as far apart as integers can be; the
 native engine wrote the truth value of a conformity test for `VOID` over the head of its frame; the optimiser left
-the unite of an inlined void call without an operand. As the table stands, of 190 programs 120 run, 45 are refused
-at compile time and 21 fail as they must or as PA/68 has decided, 4 are not run (three write blanks until the line
-of standard output ends, which a stream's line does not; one runs until the machine gives up); 26 lines carry a
-`known:` mark (legal programs refused, wrong programs accepted, failures not found, and what the first-stage
-reference engine cannot hold) and 29 outputs are not judged yet. The open marks are listed in the ROADMAP.
+the unite of an inlined void call without an operand. When the table was made, of 190 programs 120 ran, 45 were
+refused at compile time and 21 failed as they must or as PA/68 has decided, 4 are not run (three write blanks until
+the line of standard output ends, which a stream's line does not; one runs until the machine gives up); 26 lines
+carried a `known:` mark (legal programs refused, wrong programs accepted, failures not found, and what the
+first-stage reference engine cannot hold) and 29 outputs were not judged. The second series (MC7 to MC12) took
+four marks out: the table is the current state (`grep -c known: tests/mcts/expect.txt`), the open ones are
+listed in the ROADMAP.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)
 

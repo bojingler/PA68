@@ -1084,6 +1084,14 @@ DEF
             operator_of[n] := 0;   # (the trial identified an operator the formula does not apply) #
             found
       END;
+    COMMENT the operand of LWB, UPB and ELEMS is of the mode ROWS (RR 10.2.3.1), the union of all modes that are rows: a row,
+      or a united value all of whose modes are rows (which unites into it) COMMENT
+    PROC union_of_rows = (INT m) BOOL:
+      IF kind (m) /= mk_union THEN FALSE
+      ELSE INT cm = canonical (t, m); BOOL all := arity (t, cm) > 0;
+           FOR i TO arity (t, cm) WHILE all DO all := kind (child (t, cm, i)) = mk_row OD;
+           all
+      FI;
     PROC row_operand = (BOOL dyadic, INT l, INT r, INT al, INT ar) BOOL:
       BEGIN INT operand = (dyadic | r | l); INT am = (dyadic | ar | al);
             INT m := am; BOOL more := TRUE; INT mark = sn;
@@ -1093,7 +1101,7 @@ DEF
               ELIF k = mk_proc AND proc_params (m) = 0 THEN put (cs_deproc); m := proc_result (m)
               ELSE more := FALSE FI
             OD;
-            IF kind (m) = mk_row THEN
+            IF kind (m) = mk_row OR union_of_rows (m) THEN
               step_first[operand] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD; step_count[operand] := sn - mark; sn := mark;
               result_mode[operand] := m;
               IF dyadic THEN VOID (coerce_to (l, int_mode, firm)) FI;
@@ -1120,14 +1128,21 @@ DEF
               c := first OF nd;
               WHILE c /= 0 DO
                 IF transput THEN
-                  # a transput list: a stowed element that is no constituent is straightened into a row to splice #
-                  CASE apriori_of (c, strong, target) IN
+                  COMMENT a transput list: a stowed element that is no constituent is straightened into a row to splice.
+                    A clause among the items is asked for its yields before a mode is required of it: with the element union
+                    required at once, a conditional or a closed clause that yields a row was refused (E-MODE-110) where the
+                    row itself is taken.  When every yield unites the clause is an element, else it is a row to splice and
+                    each yield is straightened or rowed (RR 10.3.2.3) COMMENT
+                  INT ck = kind OF nodes[c]; BOOL clause = ck = nk_closed OR ck = nk_serial OR ck = nk_choice OR ck = nk_access;
+                  CASE apriori_of (c, strong, (clause | 0 | target)) IN
                     (INT a):
                       IF a = 0 THEN result_mode[c] := 0
                       ELIF coercible (a, target, strong) THEN VOID (coerce_to (c, target, strong))
+                      ELIF clause AND NOT coercible (a, m, strong) THEN VOID (coerce_to (c, target, strong))   # (as below) #
                       ELSE VOID (coerce_to (c, m, strong))
                       FI,
-                    (Balance): VOID (coerce_to (c, target, strong))   # (not reached: a clause with a required mode is coerced where it is balanced) #
+                    # (a clause that is neither is refused as an element: the diagnostic names the mode of an item, not of the list) #
+                    (Balance b): IF coercible (b, target, strong) OR NOT coercible (b, m, strong) THEN VOID (coerce_to (c, target, strong)) ELSE VOID (coerce_to (c, m, strong)) FI
                   ESAC
                 ELSE VOID (unit (c, strong, target))
                 FI;

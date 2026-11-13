@@ -1,0 +1,17 @@
+COMMENT a clause among the items of a transput list that yields a row or a structure (RR 10.3.2.3: every item is
+  straightened): a conditional, a case clause, a closed clause, a serial clause.  The clause was committed to the
+  union of the simple modes before its yields were known, and a row was refused (E-MODE-110) where the row itself is
+  taken.  Yields that unite stay single items; where one yield is a row, the others are rowed.  Found by the MC
+  Test Set COMMENT
+BEGIN
+  [] INT a = (1, 2, 3), b = (4, 5);
+  STRUCT (INT n, REAL x) pair = (7, 2.5);
+  BOOL first := TRUE;
+  print ((IF first THEN a ELSE b FI, newline));
+  print (((first | 9 | a), (NOT first | 9 | b), newline));
+  print ((BEGIN b END, (a; b), newline));
+  print (((first | pair | (8, 3.5)), newline));
+  print (((first | 1 | 2.5), (first | "text" | "other"), newline));
+  first := FALSE;
+  print ((CASE 2 IN a, b OUT a ESAC, newline))
+END

@@ -933,7 +933,7 @@ DEF
               STRING op0 = (sym OF nd > 0 | symbols[sym OF nd] | "");
               IF op0 = "LWB" OR op0 = "UPB" OR op0 = "ELEMS" THEN
                 INT rowop = (dyadic | r | l);
-                IF kind (apriori[rowop]) = mk_ref THEN keep_name_at := rowop FI
+                IF kind (apriori[rowop]) = mk_ref AND kind (mode_of_unit[rowop]) /= mk_union THEN keep_name_at := rowop FI
               FI
             FI;
             INT lv = unit (l); INT rv = (dyadic | unit (r) | 0); keep_name_at := 0;
@@ -942,9 +942,9 @@ DEF
               INT tkind = kind OF toks[tok OF nd]; STRING op = (sym OF nd > 0 | symbols[sym OF nd] | "");
               IF tkind = tk_await THEN v := emit (io_await, m, lv, 0, 0, n)
               ELIF tkind = tk_snapshot THEN v := emit (io_snapshot, m, lv, 0, 0, n)
-              ELIF op = "LWB" THEN v := emit (io_lwb, int_mode, (dyadic | rv | lv), (dyadic | lv | 0), 0, n)
-              ELIF op = "UPB" THEN v := emit (io_upb, int_mode, (dyadic | rv | lv), (dyadic | lv | 0), 0, n)
-              ELSE v := emit (io_elems, int_mode, (dyadic | rv | lv), (dyadic | lv | 0), 0, n)
+              ELSE INT bop = (op = "LWB" | io_lwb |: op = "UPB" | io_upb | io_elems); INT om = mode_of_unit[(dyadic | r | l)];
+                   v := ((om > 0 | kind (om) = mk_union | FALSE) | bound_of_united (n, bop, (dyadic | rv | lv), (dyadic | lv | 0), om)
+                         | emit (bop, int_mode, (dyadic | rv | lv), (dyadic | lv | 0), 0, n))
               FI
             ELIF d = 0 THEN v := emit (io_skip, m, 0, 0, 0, n)
             ELSE INT hole = hole_of_decl (d);
@@ -955,6 +955,24 @@ DEF
                  check_yield (n, v)
             FI;
             v
+      END;
+
+    COMMENT LWB, UPB and ELEMS of a united value all of whose modes are rows (RR 10.2.3.1: the operand is of the mode ROWS):
+      the bound of the row that is there, by a conformity test for every mode of the union COMMENT
+    PROC bound_of_united = (INT n, INT bop, INT uv, INT dimv, INT um) INT:
+      BEGIN INT cm = canonical (t, um); INT tmp = new_slot; INT lend = new_label;
+            FOR j TO arity (t, cm) DO
+              INT cj = child (t, cm, j); INT lnext = new_label;
+              INT cv = emit (io_conforms, cj, uv, 0, 0, n); VOID (emit (io_brfalse, 0, cv, lnext, 0, n));
+              INT row = emit (io_unwrap, cj, uv, 0, 0, n);
+              INT bound = emit (bop, int_mode, row, dimv, 0, n);
+              VOID (emit (io_st, 0, 0, tmp, bound, n)); VOID (emit (io_br, 0, lend, 0, 0, n));
+              VOID (emit (io_label, 0, lnext, env_depth, 0, n))
+            OD;
+            INT none = emit (io_skip, int_mode, 0, 0, 0, n);   # (a united value nobody assigned: undefined) #
+            VOID (emit (io_st, 0, 0, tmp, none, n));
+            VOID (emit (io_label, 0, lend, env_depth, 0, n));
+            emit (io_ld, int_mode, 0, tmp, 0, n)
       END;
 
     # ---- clauses ---- #
