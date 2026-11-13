@@ -306,6 +306,11 @@ DEF
               OUT fault (i, op_name[op] + ": unknown operand shape")
               ESAC;
               # what the shape does not say #
+              IF op = io_display OR op = io_splice THEN   # (every constituent is a value: a jump among them yields a skip) #
+                FOR q FROM a OF in TO a OF in + b OF in - 1 DO IF (q >= 1 AND q <= UPB extra | extra[q] = 0 | FALSE) THEN fault (i, op_name[op] + ": a constituent without a value") FI OD
+              ELIF op = io_call OR op = io_foreign THEN
+                FOR q FROM b OF in TO b OF in + c OF in - 1 DO IF (q >= 1 AND q <= UPB extra | extra[q] = 0 | FALSE) THEN fault (i, op_name[op] + ": an argument without a value") FI OD
+              FI;
               IF op = io_ld OR op = io_st THEN
                 IF a OF in < 0 THEN fault (i, "negative depth") FI;
                 IF a OF in = 0 AND (b OF in < 1 OR b OF in > nslots OF rt) THEN fault (i, join ((op_name[op], ": slot ", whole (b OF in, 0), " outside the frame of routine ", whole (r, 0)))) FI

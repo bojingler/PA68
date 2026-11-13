@@ -824,7 +824,12 @@ DEF
         INT r = (routine_of_node[n] /= 0 | routine_of_node[n] | define_routine (rk_routine, 0, n, own_routine_mode (n)));
         INT age := 0, how := 0; scope_here ((scope_kind_of[n] = sc_exact | scope_env_of[n] | 0), n, age, how);
         emit (io_closure, own_routine_mode (n), r, age, how, n)
-      ELSE jump_to (n, d); 0
+      ELSE
+        # a jump stands where any mode is required (RR 5.4.4.1.a): it has no value, but what follows in the text takes one from
+          this unit (a display's constituent, a parameter), so it yields a skip of the mode that nobody reaches #
+        jump_to (n, d);
+        INT m = mode_of_unit[n];
+        (m < 1 | 0 |: kind (m) = mk_void | 0 | emit (io_skip, m, 0, 0, 0, n))
       FI;
     PROC jump_to = (INT n, INT d) VOID:
       IF d = 0 THEN VOID (emit (io_stop, 0, 0, 0, 0, n))

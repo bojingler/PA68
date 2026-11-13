@@ -1,0 +1,25 @@
+COMMENT a jump where a value is required (RR 5.4.4.1.a: a jump stands in any strong position, whatever the mode): as the
+  source of an assignation, an alternative of a choice, a parameter, a constituent of a structure display and of a
+  row display, in a parameter's choice, and as a side of an identity relation.  The jump has no value, but the text behind it takes one from the unit;
+  the compiled engines were given none (the native compiler ended itself, the C text did not compile).  Found by
+  the MC Test Set (a jump among the items of a print) COMMENT
+BEGIN
+  PROC twice = (INT a) INT: 2 * a;
+  INT x := 1, calls := 0, y := 0;
+  STRUCT (INT a, REAL b) pair := (1, 2.5);
+  [1 : 3] INT row := (1, 2, 3);
+  x := (calls +:= 1; GOTO first);
+  first: print ((whole (x, 0), " "));
+  y := (x > 5 | 7 | GOTO second);
+  second: print ((whole (calls + y, 0), " "));
+  x := twice (GOTO third);
+  third: print ((whole (x, 0), " "));
+  pair := (3, GOTO fourth);
+  fourth: print ((whole (a OF pair, 0), " "));
+  row := (4, 5, GOTO fifth);
+  fifth: print ((whole (row[1] + row[2] + row[3], 0), " "));
+  print ((whole (twice ((x > 0 | GOTO sixth | 4)), 0), " "));
+  sixth: print ((whole (9, 0), GOTO seventh, whole (8, 0)));
+  seventh: (x :=: (GOTO eighth) | print ("never "));
+  eighth: print (("end", newline))
+END
