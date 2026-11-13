@@ -1166,6 +1166,9 @@ DEF
                    ELIF builtin = bi_await THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error_mode
                    ELSE IF NOT capture_error (l) THEN error (n, "E-CAP-2", "SNAPSHOT of " + sp (alc) + ", which is not a name") FI; error_mode
                    FI
+                 ELIF INT settled = (builtin >= bi_lwb AND builtin <= bi_elems | rows_balance ((dyadic | r | l), (dyadic | ar | al), op) | 0); settled /= 0 THEN
+                   IF dyadic THEN VOID (settle (l, al, firm)); VOID (coerce_to (l, int_mode, firm)) FI;
+                   (settled = 1 | operator_of[n] := -1; int_mode | error_mode)
                  ELIF (builtin >= bi_lwb AND builtin <= bi_elems | row_operand (dyadic, l, r, settle (l, al, firm), (dyadic | settle (r, ar, firm) | 0)) | FALSE) THEN
                    operator_of[n] := -1; int_mode
                  ELSE IF NOT name_operand_error (n, dyadic, l, r, al, ar) THEN
@@ -1200,6 +1203,74 @@ DEF
            FOR i TO arity (t, cm) WHILE all DO all := kind (child (t, cm, i)) = mk_row OD;
            all
       FI;
+    COMMENT the operand of LWB, UPB and ELEMS when it is a balance (RR 10.2.3.1.a with 3.2.1.e): one alternative is firmly and the
+      others are strongly of the mode ROWS, which is united from every mode that is a row.  So rows of different modes
+      balance there (`UPB (c | a | b)` with `[] INT a` and `[, ] REAL b`): the operand is united from the rows the
+      alternatives come to, and the bound is taken from the row that is there at run time.  A row display does not
+      balance there: a display takes the mode its position requires, and no display is of a united mode (RR 3.3.1.d);
+      it was taken with the mode of the other alternative.  Yields 0 when the operand is no such balance (it is
+      settled as any operand then), 1 when it is settled here, 2 when it is refused here COMMENT
+    PROC rows_balance = (INT operand, Yield a, STRING op) INT:
+      CASE a IN
+        (INT m): 0,
+        (Balance b):
+          BEGIN REF [] INT leaves := HEAP [1 : 16] INT; INT nl := 0, cap := 16;
+                PROC collect = (Balance x) VOID:
+                  FOR q FROM first OF x TO first OF x + count OF x - 1 DO
+                    INT alt = bal_alts[q];
+                    CASE apriori[alt] IN
+                      (Balance inner): collect (inner),
+                      (UNION (INT, Tentative)):
+                        BEGIN IF nl = cap THEN REF [] INT bigger = HEAP [1 : 2 * cap] INT; FOR i TO nl DO bigger[i] := leaves[i] OD; leaves := bigger; cap := 2 * cap FI;
+                              nl +:= 1; leaves[nl] := alt
+                        END
+                    ESAC
+                  OD;
+                collect (b);
+                [1 : nl + 1] INT reached; BOOL all_rows := TRUE, differ := FALSE; INT display := 0, first_row := 0;
+                FOR i TO nl DO
+                  reached[i] := 0;
+                  CASE apriori[leaves[i]] IN
+                    (INT leaf):
+                      BEGIN INT m := leaf; BOOL more := m > 0;
+                            WHILE more DO
+                              INT k = kind (m);
+                              IF k = mk_ref THEN m := referent (m) ELIF k = mk_proc AND proc_params (m) = 0 THEN m := proc_result (m) ELSE more := FALSE FI
+                            OD;
+                            IF (m > 0 | kind (m) = mk_row OR union_of_rows (m) | FALSE) THEN
+                              reached[i] := m;
+                              IF first_row = 0 THEN first_row := m ELIF NOT same (m, first_row) THEN differ := TRUE FI
+                            ELSE all_rows := FALSE
+                            FI
+                      END,
+                    (Tentative):
+                      IF kind OF nodes[leaves[i]] = nk_collateral OR kind OF nodes[leaves[i]] = nk_vacuum THEN (display = 0 | display := leaves[i]) ELSE all_rows := FALSE FI,
+                    (Balance): SKIP
+                  ESAC
+                OD;
+                IF NOT all_rows OR first_row = 0 THEN 0
+                ELIF display /= 0 THEN
+                  error (display, "E-MODE-130", "a collateral clause cannot yield the united mode of the operand of " + op + " (ROWS, RR 10.2.3.1.a): a cast makes it a row");
+                  FOR i TO nl DO
+                    IF is_tentative (apriori[leaves[i]]) THEN   # (the units of the display get their own modes: nothing is left without one) #
+                      INT c := first OF nodes[leaves[i]]; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD;
+                      result_mode[leaves[i]] := error_mode
+                    FI
+                  OD;
+                  settle_carriers (b, error_mode); result_mode[operand] := error_mode; apriori[operand] := error_mode; 2
+                ELIF NOT differ THEN 0
+                ELSE [1 : nl * 8 + 1] INT members; INT nm := 0;   # (a united row brings its modes; eight a leaf is room enough or the rest is left to the conversion) #
+                     FOR i TO nl DO
+                       IF kind (reached[i]) = mk_row THEN IF nm < UPB members THEN nm +:= 1; members[nm] := reached[i] FI
+                       ELSE INT cm = canonical (t, reached[i]);
+                            FOR j TO arity (t, cm) DO IF nm < UPB members THEN nm +:= 1; members[nm] := child (t, cm, j) FI OD
+                       FI
+                     OD;
+                     INT united = intern_union (t, members[1 : nm]);
+                     (coerce_balance (operand, b, united, firm) = error_mode | 2 | 1)
+                FI
+          END
+      ESAC;
     PROC row_operand = (BOOL dyadic, INT l, INT r, INT al, INT ar) BOOL:
       BEGIN INT operand = (dyadic | r | l); INT am = (dyadic | ar | al);
             INT m := am; BOOL more := TRUE; INT mark = sn;

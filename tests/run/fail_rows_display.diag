@@ -1,0 +1,2 @@
+fail_rows_display.a68:6:34: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_rows_display.a68:7:35: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of LWB (ROWS, RR 10.2.3.1.a): a cast makes it a row

@@ -2,12 +2,10 @@
 module*
 program-*
 include*
-balancing-rows-1.a68  ga68 balances row operands of UPB without a common mode (not RR 3.2.1.e)
 ge-string-stride-1.a68  row display as an operand (ga68 extension)
 gt-string-stride-1.a68  row display as an operand
 le-string-stride-1.a68  row display as an operand
 lt-string-stride-1.a68  row display as an operand
-oper14.a68          UPB applied to a union of rows (ga68 extension)
 oper12.a68          deliberately bad operator line
 oper15.a68          deliberate error
 idef10.a68          loop identifier applied in its own BY part

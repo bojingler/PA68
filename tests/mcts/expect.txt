@@ -45,7 +45,7 @@ coer01  run                        def4c9ac455e
 coer02  run                        9444aab80973
 coer03  run                        47aef6b06477
 coer04  refuse                     -
-coer05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a row display in a balance under UPB is accepted
+coer05  refuse                     -             # a row display in a balance under UPB (E-MODE-130)
 coer06  refuse                     -
 coer07  run                        4b69d18f3327
 coer08  run                        b66a06662bf2
@@ -137,7 +137,7 @@ oper10  run                        e6b70f5c064a
 oper11  run                        3a1492b8bf05
 oper12  refuse                     -
 oper13  refuse                     -             # monadic operators that begin with a nomad and operators of three operands are reported alone too since MC14
-oper14  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # UPB of a balance of rows of different modes is refused (the bounds of a united row are taken since MC12)
+oper14  run                        0646fea5c5b3  # what it says must come out comes out; as Genie's but for the layout of numbers
 oper15  refuse                     -
 oper16  fail F-scope               -             # the program assigns a local name to an older one (RR 5.2.1.2.b) before its 400 checks; with that made a heap name they pass
 parl01  run                        87cce50abad1

@@ -123,6 +123,23 @@ DEF
           FOR i TO n DO c[i] := params[i]; s[i] := 0 OD; c[n + 1] := result; s[n + 1] := 0;
           find_or_add (t, mk_proc, 0, (pure | 1 | 0), c, s)
     END;
+  COMMENT the union of the given modes, each once and in the order of their numbers.  No program declares it: the coercion
+    pass makes it for the operand of LWB and UPB where that is a balance of rows of different modes (RR 10.2.3.1.a).
+    It stands beside a declared union of the same modes; nothing compares the two COMMENT
+  PUB PROC intern_union = (ModeTable t, [] INT members) INT:
+    BEGIN INT n = UPB members - LWB members + 1; [1 : n + 1] INT c; INT k := 0;
+          FOR i FROM LWB members TO UPB members DO
+            INT m = canonical (t, members[i]); BOOL dup := FALSE;
+            FOR q TO k DO IF c[q] = m THEN dup := TRUE FI OD;
+            IF NOT dup THEN
+              INT at := k + 1;
+              FOR q FROM k BY -1 TO 1 WHILE c[q] > m DO c[q + 1] := c[q]; at := q OD;
+              c[at] := m; k +:= 1
+            FI
+          OD;
+          [1 : k] INT ck, sk; FOR q TO k DO ck[q] := c[q]; sk[q] := 0 OD;
+          find_or_add (t, mk_union, 0, 0, ck, sk)
+    END;
   PUB PROC intern_sized = (ModeTable t, INT base_kind, INT size) INT:
     BEGIN [1 : 0] INT none, nosyms; find_or_add (t, base_kind, size, 0, none, nosyms) END;
   COMMENT L BYTES (RR 10.2.2.h) is a structure with one field, a row of L bytes width characters, whose selector no

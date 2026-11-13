@@ -1,0 +1,9 @@
+COMMENT fail_rows_display - a row display is no alternative of a balance that is the operand of UPB: the alternatives are of
+  the united mode ROWS (RR 10.2.3.1.a, 3.2.1.e), and a display takes the mode its position requires, which no
+  united mode can be (RR 3.3.1.d).  It was taken with the mode of the other alternative.  A cast makes it a row. COMMENT
+BEGIN
+  BOOL t := FALSE;
+  print ((UPB (t | [] INT (7) | (1, 2, 3)), newline));
+  print ((1 LWB (t | [] INT (7) | ()), newline));
+  print ((UPB (t | [] INT (7) | [] INT (1, 2, 3)), newline))
+END

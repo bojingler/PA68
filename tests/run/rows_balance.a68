@@ -1,0 +1,22 @@
+COMMENT rows_balance - the operand of LWB, UPB and ELEMS is of the mode ROWS, united from every mode that is a row (RR
+  10.2.3.1.a to e).  A balance of rows of different modes is such an operand: each alternative is united into it,
+  and the bound is that of the row that is there (its dimension is checked then).  Names of rows, united rows and
+  routines that yield rows are alternatives too; a balance of rows of one mode is settled as it always was. COMMENT
+BEGIN
+  [] INT a = (1, 2);
+  [2 : 4, 0 : 5] REAL b;
+  FLEX [1 : 0] CHAR s := "seven..";
+  PROC wide = [, ] REAL: b;
+  UNION ([] BOOL, [] INT) u = [] BOOL (TRUE, FALSE, TRUE);
+  FOR c TO 3 DO
+    print ((UPB (c = 1 | a |: c = 2 | b | s), LWB (c = 1 | a |: c = 2 | b | s), ELEMS (c | a, b, s), " "))
+  OD;
+  print (newline);
+  FOR c TO 4 DO print ((1 UPB (c | a, wide, u, s), " ")) OD;
+  print (newline);
+  print ((2 UPB (TRUE | b | a), 2 LWB (TRUE | wide | s), UPB (TRUE | a | a), UPB (FALSE | a | [] INT (1, 2, 3)), newline));
+  INT n := 0;
+  PROC count = INT: (n +:= 1; 2);
+  INT dimension = count;
+  print ((dimension UPB (n = 1 | b | a), ELEMS (n = 2 | u | wide), n, newline))
+END
