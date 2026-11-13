@@ -1,0 +1,34 @@
+COMMENT soft_deproc - soft deproceduring (RR 6.3.1.b) is done as often as the routine yields a routine without
+  parameters: in the destination of an assignation, also where the destination is a closed clause that is a
+  routine text, and on the soft side of an identity relation (the other side is strong and comes to its mode;
+  two routines that yield names are compared by the names). COMMENT
+BEGIN
+  REAL x := 1.0, y := 2.0;
+  PROC REF REAL q = REF REAL: x;
+  PROC PROC REF REAL qq = PROC REF REAL: q;
+  PROC PROC PROC REF REAL qqq = PROC PROC REF REAL: qq;
+  PROC REF REAL r = REF REAL: y;
+  q := 2.0;
+  print ((x, newline));
+  qq := 3.0;
+  print ((x, newline));
+  qqq := 3.5;
+  print ((x, newline));
+  (REF REAL: x) := 4.0;
+  print ((x, newline));
+  (PROC REF REAL: REF REAL: x) := 5.0;
+  print ((x, newline));
+  (PROC PROC REF REAL: PROC REF REAL: REF REAL: x) := 6.0;
+  print ((x, newline));
+  print (((PROC REF REAL: REF REAL: x) := 7.0, newline));
+  INT calls := 0;
+  PROC PROC REF REAL counted = PROC REF REAL: (calls +:= 1; q);
+  counted := 8.0;
+  print ((x, calls, newline));
+  print ((q :=: x, x :=: q, q :=: q, qq :=: q, q :=: qq, qq :=: qq, q :=: r, qq :=: y, newline));
+  print ((q :=: NIL, qq :/=: NIL, NIL :=: qq, newline));
+  REF REAL none = NIL;
+  PROC REF REAL n = REF REAL: none;
+  PROC PROC REF REAL nn = PROC REF REAL: n;
+  print ((nn :=: NIL, n :/=: NIL, nn :=: none, newline))
+END

@@ -29,6 +29,14 @@ a position beyond `lpos`. Three kinds exist:
   access over the lines of the text in page order, with the index of each page's first line;
   an associated string is written back when the file is closed.
 
+A book is in the chain of backfiles from the closing of its file on (RR 10.3.1.4.ff). So while a file puts to a book
+no other file opens it, and a book that some file has open is neither opened for putting nor established anew
+(RR 10.3.1.4.cc, dd): such an `open` or `establish` yields 16, the system's number for a device that is busy, and
+leaves the file as it was. Several files may read one book. A book is matched by its identification string as
+written. The rule is the prelude's, so every engine has it; below it the descriptors of one path share the file as
+those of a process do, in the reference interpreter too (`tests/transput/books.a68`, `tests/run/files_shared.a68`).
+What was put into a file that is never closed is in the file when the program has ended.
+
 A memory book keeps its pages. `newpage` while writing on the last page completes it and begins
 the next behind it (RR 10.3.1.6.d); on a page inside the text it moves to the page that follows;
 while reading on the last page it moves to the logical end. The end of a page inside the text

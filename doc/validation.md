@@ -34,7 +34,9 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   or under the build directory.
 - Every program run has a `TMPDIR` of its own (`run-check.py`, `diff-check.py`), removed afterwards; a test that needs a
   scratch file takes its place from there (`getenv ("TMPDIR")`), never a fixed name in `/tmp`, so that two checks at
-  once do not meet. The wrappers `pa68crun` and `pa68nrun` put their executables there too.
+  once do not meet. The wrappers `pa68crun` and `pa68nrun` put their executables there too. A `FILE.left` beside a test
+  fixes what the program leaves there (a line `== NAME` for a file, its text behind it): what a program put into a
+  file it never closes is seen nowhere else. A session transcript has such a directory too (`repl-check.py`).
 - Every program run has a time limit, and the limit ends the whole process group (`tests/tools/limited.py` for the
   tools that run one program at a time): a program that does not end is a failure of that program.
 - Every program a recipe starts runs under a stack limit, which it hands on to whatever it starts (`tools/limits.sh`,
@@ -226,7 +228,7 @@ refused at compile time and 21 failed as they must or as PA/68 has decided, 4 ar
 the line of standard output ends, which a stream's line does not; one runs until the machine gives up); 26 lines
 carried a `known:` mark (legal programs refused, wrong programs accepted, failures not found, and what the
 first-stage reference engine cannot hold) and 29 outputs were not judged. The second series (MC7 to MC12) took
-four marks out, the third (MC13, MC14) six more: the table is the current state (`grep -c known: tests/mcts/expect.txt`), the open ones are
+four marks out, the third (MC13, MC14) six more, the fourth (MC15 to MC18) one, and judged the 27 outputs nobody had: the table is the current state (`grep -c known: tests/mcts/expect.txt`), the open ones are
 listed in the ROADMAP.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)

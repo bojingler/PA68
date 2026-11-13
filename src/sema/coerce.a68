@@ -839,17 +839,25 @@ DEF
     PROC apriori_selection = (INT n, INT s, INT m) Yield: selection (n);
     PROC apriori_apply = (INT n, INT s, INT m) Yield: application (n);
     PROC apriori_formula = (INT n, INT s, INT m) Yield: formula (n);
+    COMMENT soft deproceduring (RR 6.3.1.b): a routine without parameters is called, and what it yields again, as often
+      as that is such a routine (`PROC PROC REF REAL p; p := 1`); yields the mode it comes to.  The count bounds a
+      mode that yields itself (`MODE P = PROC P`) COMMENT
+    PROC soft_end = (INT m) INT:
+      BEGIN INT x := m;
+            TO 40 WHILE (kind (x) = mk_proc | proc_params (x) = 0 | FALSE) DO x := proc_result (x) OD;
+            x
+      END;
     PROC apriori_assign = (INT n, INT s, INT m) Yield:
       BEGIN INT dest = first OF nodes[n]; INT src = next OF nodes[dest];
             INT dm = unit (dest, soft, 0);
             IF dm = error_mode THEN VOID (unit (src, strong, 0)); error_mode
-            ELIF kind (dm) = mk_proc AND proc_params (dm) = 0 AND kind (proc_result (dm)) = mk_ref THEN
-              # soft deproceduring of the destination #
-              INT rm = proc_result (dm); VOID (coerce_to (dest, rm, soft)); VOID (unit (src, strong, referent (rm))); rm
-            ELIF kind (dm) /= mk_ref THEN
-              IF NOT capture_error (dest) THEN error (dest, "E-MODE-116", "the destination of an assignation must be a name, not " + sp (dm)) FI;
-              VOID (unit (src, strong, 0)); error_mode
-            ELSE VOID (unit (src, strong, referent (dm))); dm
+            ELSE INT rm = soft_end (dm);
+                 IF kind (rm) /= mk_ref THEN
+                   IF NOT capture_error (dest) THEN error (dest, "E-MODE-116", "the destination of an assignation must be a name, not " + sp (dm)) FI;
+                   VOID (unit (src, strong, 0)); error_mode
+                 ELSE IF rm /= dm THEN VOID (coerce_to (dest, rm, soft)) FI;
+                      VOID (unit (src, strong, referent (rm))); rm
+                 FI
             FI
       END;
     PROC apriori_identity_relation = (INT n, INT s, INT m) Yield:
@@ -859,18 +867,25 @@ DEF
             IF lh AND rh THEN error (n, "E-MODE-117", "an identity relation needs a name on at least one side")
             ELIF lh OR rh THEN
               INT name = (rh | l | r); INT other = (rh | r | l);
-              INT nm = unit (name, soft, 0);
+              INT nm = unit (name, soft, 0); INT ns = (nm = error_mode | nm | soft_end (nm));
               IF nm = error_mode THEN SKIP
-              ELIF kind (nm) /= mk_ref THEN IF NOT capture_error (name) THEN error (n, "E-MODE-117", "identity relation on " + sp (nm) + ", which is not a name") FI
-              ELSE VOID (unit (other, strong, nm))
+              ELIF kind (ns) /= mk_ref THEN IF NOT capture_error (name) THEN error (n, "E-MODE-117", "identity relation on " + sp (nm) + ", which is not a name") FI
+              ELSE IF ns /= nm THEN VOID (coerce_to (name, ns, soft)) FI;
+                   VOID (unit (other, strong, ns))
               FI
             ELSE
               INT lm = unit (l, soft, 0); Yield ra = apriori_of (r, soft, 0);
+              INT ls = (lm = error_mode | lm | soft_end (lm));
               IF lm = error_mode OR is_error (ra) THEN VOID (settle (r, ra, soft))
-              ELIF (kind (lm) = mk_ref | coercible (ra, lm, strong) | FALSE) THEN VOID (coerce_to (r, lm, strong))
+              ELIF (kind (ls) = mk_ref | coercible (ra, ls, strong) | FALSE) THEN
+                IF ls /= lm THEN VOID (coerce_to (l, ls, soft)) FI;
+                VOID (coerce_to (r, ls, strong))
               ELSE INT rm = settle (r, ra, soft);
+                   INT rs = (rm = error_mode | rm | soft_end (rm));
                    IF rm = error_mode THEN SKIP
-                   ELIF (kind (rm) = mk_ref | coercible (lm, rm, strong) | FALSE) THEN VOID (coerce_to (l, rm, strong))
+                   ELIF (kind (rs) = mk_ref | coercible (lm, rs, strong) | FALSE) THEN
+                     IF rs /= rm THEN VOID (coerce_to (r, rs, soft)) FI;
+                     VOID (coerce_to (l, rs, strong))
                    ELSE BOOL left = capture_error (l), right = capture_error (r);
                         IF NOT (left OR right) THEN error (n, "E-MODE-117", "identity relation between " + sp (lm) + " and " + sp (rm)) FI
                    FI

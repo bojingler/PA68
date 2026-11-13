@@ -400,7 +400,10 @@ and compares lengths with `strlen`; what it prints depends on no machine.
 top 53 bits as a `REAL` in [0, 1), `draw` steps and yields both, `random_row (seed, n)` n values,
 `nth_seed (seed, k)` the k-th successor. The Report's `random` and `last random` keep shared state and
 are ineligible in deterministic bodies (`doc/purity.md`); this generator is usable there because its
-state is a value.
+state is a value. (The Report's generator is in the standard prelude: `next random (a)` steps the integer
+that `a` names, `a := (a * 6364136223846793005 + 1442695040888963407) MOD (max int + 1)`, and yields its top
+53 bits as a real in [0, 1); `random` is `next random (last random)`, RR 10.5.1.b, and `last random` starts
+at `ROUND (max int / 2)`, RR 10.5.1.a. Assigning to `last random` repeats a sequence, on every engine.)
 
 ## Tests
 

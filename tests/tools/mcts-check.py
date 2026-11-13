@@ -19,7 +19,9 @@ outcome: `run` (status 0), `refuse` (a compile-time error), `fail CLASS-OR-STATU
 class of its first failure line, as in `fail F-scope`), `skip` (not run: the note says why).
 output:  a hash of what a program that runs must print (sha256 of its standard output, the first twelve hex digits;
 the output itself is the test set's text in part and is not kept); `*` when the output is not compared (it depends
-on the time or on chance); `?` when nobody has judged the output yet: then the engines must agree with each other.
+on the time or on chance); `?` when nobody has judged the output yet: then the engines must agree with each other;
+`!HASH` when the output was judged and is wrong (the note says how): the check passes while the engines print that
+and says when they do so no longer, so that the output is judged anew.
 known:   an engine that is known to do something else, until it is corrected (`known: e3=crash`, a blank of the
 outcome written `_`): the check passes while that is so and says when it is so no longer, so that the mark is
 taken out.  `e1=skip` does not run the program on that engine (one that runs until the machine gives up).
@@ -155,7 +157,9 @@ def main():
                 if want is not None and got != want: problems.append(f"{e} comes to {got}, not to {want}: {(res[e][2].strip().splitlines() or [''])[0][:150]}")
                 elif got == "run":
                     d = digest(res[e][1])
-                    if wout not in ("?", "*", "-") and d != wout: problems.append(f"{e} prints something else ({d}, not {wout})")
+                    if wout.startswith("!"):
+                        if d != wout[1:]: fixed.append(f"{k}: {e} no longer prints the output known to be wrong ({d}, not {wout[1:]}): to be judged anew")
+                    elif wout not in ("?", "*", "-") and d != wout: problems.append(f"{e} prints something else ({d}, not {wout})")
             running = [e for e in ran if res[e][0] == "run" and e not in known]
             if wout != "*" and len({res[e][1] for e in running}) > 1: problems.append("the engines print different things: " + ", ".join(f"{e} {digest(res[e][1])}" for e in running))
             if want is None and not a.write_table: problems.append("not in the table")

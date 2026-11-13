@@ -5,31 +5,33 @@
 #
 # outcome: what must happen (run; refuse: a compile-time error; fail CLASS: a failure of the run; skip: not run).
 # output:  sha256 (12 digits) of the standard output where somebody has judged it against what the program says of itself;
-#          ? where nobody has yet (the engines must then agree with each other); - where nothing is compared.
+#          ? where nobody has yet (the engines must then agree with each other); - where nothing is compared;
+#          !hash where the output was judged and is wrong, a defect that is still open (the note says which):
+#          the check reports when the engines print something else, so that it is judged anew.
 # known:   an engine that does something else today (outcome with _ for a blank; e1=skip: not run on that engine).
 #          Every such mark is a defect of PA/68, or of the first-stage reference engine, that is still open:
 #          the check passes while it is so and reports the mark when it is so no longer.
 # The programs are written in the upper style with a blank where a bold word ends before a small letter (PA/68's
 # bold words go on through small letters, manifest 4.2).  The triage of 2026-11-12/13 is the source of the notes.
-appl01  run                        ?             # not judged yet
-appl02  run                        ?             # not judged yet
-appl03  run                        ?             # not judged yet
-appl04  run                        ?             # not judged yet
-appl05  refuse                     -             # not judged yet
-appl06  run                        ?             # not judged yet
-appl07  run                        ?             # not judged yet
-appl08  run                        ?             # not judged yet
-appl09  run                        ?             # not judged yet
-appl10  run                        ?             # not judged yet
-appl11  fail F-scope               -             # not judged yet
-appl12  run                        ?             # not judged yet
-appl13  run                        ?             # not judged yet
-appl14  run                        ?             # not judged yet
-appl15  fail F-transput            -             # not judged yet
-appl16  run                        ?             # not judged yet
-appl17  run                        ?             # not judged yet
-appl18  refuse                     -             # not judged yet
-appl19  refuse                     -             # not judged yet
+appl01  run                        c917e7d061f8  # as Genie's but for the layout of numbers
+appl02  run                        c917e7d061f8  # as Genie's but for the layout of numbers
+appl03  run                        b63447ca3da2  # as Genie's but for the layout of numbers
+appl04  run                        ac313511e32d  # the row is sorted in the end (the numbers drawn are not Genie's)
+appl05  refuse                     -             # rightly: clock is no identifier of the Report's standard environment
+appl06  run                        97e966a06d65  # as Genie's (it prints nothing)
+appl07  run                        6c5d450b7a10  # as Genie's but for the layout of numbers
+appl08  run                        5aa86bd7e584  # as Genie's
+appl09  run                        9bc76ff49486  # the rows are sorted in the end (the numbers drawn are not Genie's)
+appl10  run                        bc429e1a3627  # as Genie's
+appl11  fail F-scope               -             # a routine of the outermost range assigned to a heap name: by the letter of RR 5.2.3.2 a failure, the test set expects it to run; to be decided
+appl12  run                        29c03af8e764  # as Genie's but for the layout of numbers
+appl13  run                        c4609e31ef20  # as Genie's
+appl14  run                        0b1f4774fa14  # as Genie's
+appl15  fail F-transput            -             # it reads a file named program and numbers from standard input: none is given
+appl16  run                        9cf2e90cd5f0  # as Genie's
+appl17  run                        f54b05a5c912  # as Genie's but for the layout of numbers
+appl18  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse  # associate takes a name of a string only (RR 10.3.1.4.e has REF [][][] CHAR, a row of characters is rowed); bold comments in formats
+appl19  refuse                     -             # rightly: written for ALGOL 68 H, it gives a trim of a string variable where REF STRING is wanted (RR 5.3.2.1)
 clau01  run                        b2436748f447
 clau02  run                        b55e89bddc82
 clau03  refuse                     -             # 6 of the 11 wrong choice clauses are reported
@@ -170,18 +172,18 @@ simp13  run                        244578f08984
 simp14  run                        865767172329
 simp15  refuse                     -             # the ten erroneous clauses are refused; each of them alone is too since MC14 (a mode indication or a priority twice, a label and a variable of one name)
 simp16  fail F-transput            -             # reads standard input: no input given yet (with input: the read behind a string that ends at a terminator starts one character early)
-smio01  fail F-transput            -             # not judged yet
-smio02  refuse                     -             # not judged yet
+smio01  run                        ?             known: e1=fail_F-transput e2=fail_F-transput e2opt=fail_F-transput e3=fail_F-transput e3opt=fail_F-transput e4=fail_F-transput  # a file established on the stand back channel cannot be reset: it is an output stream
+smio02  run                        526938a84236  # as Genie's but for the layout of numbers
 smio03  skip                       -              # writes blanks until the line of standard output ends: the lines of an output stream have no end in PA/68 (doc/transput.md)
 smio04  skip                       -              # as smio03
 smio05  skip                       -              # as smio03
-smio06  run                        ?             # not judged yet
-smio07  run                        ?             # not judged yet
-smio08  run                        ?             # not judged yet
-smio09  run                        ?             # not judged yet
+smio06  run                        !d2009d75e4a5 # backspace does nothing on standard output: nine blanks stand before the ten dots
+smio07  run                        1abd84909e07  # as Genie's
+smio08  run                        31cc9b2df318  # as Genie's but for the layout of numbers
+smio09  run                        5a2f7fb7629d  # read line by line against the Report (Genie stops at bytes pack)
 smio10  run                        ?             known: e1=skip   # not judged yet; the first-stage reference engine needs too much memory
-smio11  run                        ?             # not judged yet
-smio12  run                        ?             # not judged yet
+smio11  run                        15b62453989d  # as Genie's but for the layout of numbers; a complex value under g is one value of the list (RR 10.3.2.2), Genie takes it apart
+smio12  run                        bf138c49ccbc  # 72 lines: its own fixed gives up digits where the Report's precondition fails; error characters by the letter (RR 10.3.2.1.c), as Genie
 stan01  refuse                     -             # the text has place-holders for characters outside its character set
 stan02  run                        29956959292b
 stan03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # formats: bold comments and enclosed clauses in a format are refused; a routine text with a jump in a format runs away; backspace on standard output
