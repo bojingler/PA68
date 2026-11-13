@@ -1385,8 +1385,16 @@ DEF
             FI
       END;
 
+    COMMENT A brief choice clause is a conditional, a case or a conformity clause by the mode of its enquiry, and the syntax of
+      each kind holds for it (RR 3.4.1): what follows `|:` is a clause of the same kind (l, m); the in-part of an
+      integral enquiry is two units at least (g: `(k | 12 | 99)` with an integer chose the first unit or the last
+      part); a united enquiry chooses among specifications (b, i: `(u | 3 | 4)` always yielded 3).  `continues`
+      holds, for the clause behind a `|:`, the kind of the clause it continues COMMENT
+    [1 : nn] INT continues; FOR q TO nn DO continues[q] := 0 OD;
+    PROC brief_style = (INT n) BOOL:   # (written with strokes: the parser has decided the kind of some such clauses by their parts) #
+      BEGIN INT tk = kind OF toks[tok OF nodes[n]]; NOT (tk = tk_if OR tk = tk_case OR tk = tk_elif OR tk = tk_ouse) END;
     PROC choice = (INT n, INT s, INT m) Yield:
-      BEGIN Node nd = nodes[n]; INT which := aux OF nd;
+      BEGIN Node nd = nodes[n]; INT which := aux OF nd; BOOL brief = brief_style (n);
             INT enquiry = first OF nd;
             # the enquiry: meek BOOL for conditionals, meek INT for case clauses, meek union for conformity #
             INT em := 0;
@@ -1414,6 +1422,11 @@ DEF
                  ELIF which = choice_conformity THEN VOID (coerce_to (enquiry, meek_united (em), meek))
                  FI
             FI;
+            IF continues[n] /= 0 AND continues[n] /= which THEN   # (the parser has decided some clauses already: units with commas are a case clause's) #
+              error (enquiry, "E-MODE-142", "the clause behind |: is " + (which = choice_conditional | "a conditional" |: which = choice_case | "a case" | "a conformity")
+                              + " clause and continues " + (continues[n] = choice_conditional | "a conditional" |: continues[n] = choice_case | "a case" | "a conformity")
+                              + " clause: the enquiries of one chain are of one kind (RR 3.4.1.l, m)")
+            FI;
             INT um = (which = choice_conformity | result_mode[enquiry] | 0);
             COMMENT alternatives: each part is a serial (conditional/out), a serial of alternatives (case),
               or a serial of conformity alternatives; nested choices (ELIF, OUSE) are parts too COMMENT
@@ -1425,8 +1438,18 @@ DEF
               END;
             WHILE part /= 0 DO
               INT pk = kind OF nodes[part];
-              IF pk = nk_choice THEN add_alt (part); IF which = choice_conformity THEN note_ouse (part, n) FI
+              IF pk = nk_choice THEN
+                IF brief_style (part) THEN continues[part] := which FI;
+                add_alt (part); IF which = choice_conformity THEN note_ouse (part, n) FI
               ELIF pk = nk_serial THEN
+                IF brief AND nparts = 0 THEN   # the part behind the first stroke of a brief clause #
+                  BOOL specified = (first OF nodes[part] /= 0 | kind OF nodes[first OF nodes[part]] = nk_conf_alt | FALSE);
+                  IF which = choice_case AND NOT has_bit (aux OF nodes[part], serial_commas) THEN
+                    error (part, "E-MODE-143", "an integral enquiry chooses among units: two at least stand behind the first | (RR 3.4.1.g); a BOOL enquiry chooses between two parts")
+                  ELIF which = choice_conformity AND NOT specified AND um /= error_mode THEN
+                    error (part, "E-MODE-144", "the enquiry yields " + sp (um) + ": a united value is chosen by specifications, as in ((INT i): ...) (RR 3.4.1.b, i)")
+                  FI
+                FI;
                 IF (first OF nodes[part] /= 0 | kind OF nodes[first OF nodes[part]] = nk_conf_alt | FALSE) THEN
                   INT alt := first OF nodes[part];
                   WHILE alt /= 0 DO

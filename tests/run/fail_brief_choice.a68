@@ -1,0 +1,17 @@
+COMMENT fail_brief_choice - a brief choice clause is a conditional, a case or a conformity clause by the mode of its enquiry,
+  and the syntax of that kind holds for it (RR 3.4.1): behind an integral enquiry stand two units at least (g), a
+  united enquiry chooses among specifications (b, i), and what follows a stroke with a colon is a clause of the same
+  kind (l, m).  The lines without a mark are produced. COMMENT
+BEGIN
+  INT k := 2;
+  BOOL t := TRUE;
+  UNION (INT, BOOL, REAL) u := 2.5;
+  print (((k | 10, 20, 30 | 99), (t | 1 | 2), (u | (INT i): i, (REAL x): ENTIER x | -1), newline));
+  print (((k > 5 | 1 |: t | 2 | 3), (k | 10, 20 |: k - 1 | 30, 40 | 50), newline));
+  print ((k | 12 | 99));
+  print ((t | 12 |: k | 3, 4));
+  print ((k | 5, 6 |: t | 34));
+  print ((u | (INT): 7, (BOOL): 8 |: t | 9));
+  print ((u | 3 | 4));
+  print ((t | 1 |: k > 0 | 2 |: k | 3, 4 | 5))
+END

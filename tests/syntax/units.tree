@@ -161,26 +161,28 @@ packet @1:1
               INT @8:14
         declarations @9:3
           identity-decl t @9:7
-            dyadic + #6 @9:41
-              dyadic + #6 @9:32
+            dyadic + #6 @9:45
+              dyadic + #6 @9:36
                 dyadic + #6 @9:18
                   apply #1 @9:14
                     id sq @9:11
                     int 3 @9:15
                   choice @9:20
                     serial @9:21
-                      id a @9:21
-                    serial @9:25
-                      int 1 @9:25
+                      dyadic > #5 @9:23
+                        id a @9:21
+                        int 0 @9:25
                     serial @9:29
-                      int 2 @9:29
-                monadic ABS @9:34
-                  monadic - @9:38
-                    int 3 @9:39
-              dyadic ELEM #7 @9:50
-                monadic SIGN @9:43
-                  id a @9:48
-                bits 2r1010 @9:55
+                      int 1 @9:29
+                    serial @9:33
+                      int 2 @9:33
+                monadic ABS @9:38
+                  monadic - @9:42
+                    int 3 @9:43
+              dyadic ELEM #7 @9:54
+                monadic SIGN @9:47
+                  id a @9:52
+                bits 2r1010 @9:59
             INT @9:3
         declarations @10:3
           identity-decl ra @10:11
