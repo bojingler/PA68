@@ -1,0 +1,12 @@
+COMMENT the enclosed clause of a format's unit may be a choice clause in the brief form (RR 10.3.4.1.1.h: a dynamic
+  replicator is the letter n and an integral ENCLOSED clause): n (k > 1 | k | 1).  The parser read a serial clause
+  between the parentheses and refused the stick (E-SYN-24).  Conditions, a chain of them, a case clause, a choice of
+  formats for the format pattern, and a choice inside a closed clause.  Found by the MC Test Set COMMENT
+BEGIN
+  INT k := 3;
+  printf (($n (k > 1 | k | 1) "x" l$));
+  printf (($n (k > 5 | k |: k > 2 | 2 | 1) "y" l$));
+  printf (($n (k | 1, 2, 4 | 7) "z" l$));
+  printf (($f (k > 1 | $d$ | $3d$) l$, 7));
+  printf (($n (INT twice = 2 * k; (twice > 5 | 2 | 1)) "w" l$))
+END

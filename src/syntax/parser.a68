@@ -594,7 +594,9 @@ DEF
       END;
 
     # ( enquiry | part | part ) brief forms, including |: chains #
-    PROC parse_brief_choice = (INT t, INT enquiry) INT:   # at the first | #
+    PROC parse_brief_choice = (INT t, INT enquiry) INT: parse_brief_choice_to (t, enquiry, tk_close);   # at the first | #
+    # (close: the token that ends the clause, the closing parenthesis of a format's unit where the clause is one) #
+    PROC parse_brief_choice_to = (INT t, INT enquiry, INT close) INT:
       BEGIN INT c = new_node (nk_choice, t, 0, choice_brief); INT last := 0;
             add_child (c, last, enquiry);
             VOID (expect (tk_bar, "|"));
@@ -607,10 +609,10 @@ DEF
             add_child (c, last, part);
             IF kind = tk_bar_colon THEN
               advance; INT e2 = parse_serial;
-              add_child (c, last, parse_brief_choice (tok, e2))   # nested clause consumes the ) #
+              add_child (c, last, parse_brief_choice_to (tok, e2, close))   # nested clause consumes the ) #
             ELSE
               IF kind = tk_bar THEN advance; add_child (c, last, parse_part) FI;
-              VOID (expect (tk_close, ")"))
+              VOID (expect (close, ")"))
             FI;
             c
       END;
@@ -701,15 +703,19 @@ DEF
                   clause: `n (INT k = width - 1; k) d` was refused, the parentheses being read as a list of units COMMENT
                 INT u = new_node (nk_fmt_unit, tok, 0, fmt_unit_kind (last)); INT ul := 0; INT at = tok; advance;
                 INT s = parse_serial;
-                INT one = first OF nodes[s];
-                IF has_bit (aux OF nodes[s], 1) AND NOT has_bit (aux OF nodes[s], 2) THEN   # commas alone: its units #
+                INT one = first OF nodes[s]; BOOL closed := FALSE;
+                IF kind = tk_bar THEN   # the enclosed clause is a brief choice: n (k > 1 | k | 1); it takes the closing parenthesis #
+                  add_child (u, ul, parse_brief_choice_to (at, s, tk_fmt_unit_close)); closed := TRUE
+                ELIF has_bit (aux OF nodes[s], 1) AND NOT has_bit (aux OF nodes[s], 2) THEN   # commas alone: its units #
                   INT c := one; WHILE c /= 0 DO INT after = next OF nodes[c]; next OF nodes[c] := 0; add_child (u, ul, c); c := after OD
                 ELIF one = 0 THEN SKIP
                 ELIF (next OF nodes[one] = 0 | NOT has_bit (aux OF nodes[s], 2) | FALSE) THEN next OF nodes[one] := 0; add_child (u, ul, one)   # one unit, as it stands #
                 ELSE add_child (u, ul, wrap_closed (s, at, coll_plain))
                 FI;
-                IF kind /= tk_fmt_unit_close AND kind /= tk_eof THEN error (pos, "E-SYN-24", "unexpected " + kind_name[kind] + " in format"); advance FI;
-                VOID (expect (tk_fmt_unit_close, ")"));
+                IF NOT closed THEN
+                  IF kind /= tk_fmt_unit_close AND kind /= tk_eof THEN error (pos, "E-SYN-24", "unexpected " + kind_name[kind] + " in format"); advance FI;
+                  VOID (expect (tk_fmt_unit_close, ")"))
+                FI;
                 add_child (f, last, u)
               ELSE add_child (f, last, new_node (nk_fmt_item, tok, sym, kind)); advance
               FI
