@@ -77,8 +77,8 @@ idef04  run                        bad5c2178d38
 idef05  run                        16d8df96c9c8
 idef06  run                        80fa29c980a4  # operators over united values, a united row printed (refused until MC13); Genie's values
 idef07  run                        bfdcb839e4da
-idef08  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an operator of an outer range stays applicable where an inner range declares a firmly related one (RR 7.2.1.a); Genie accepts it too
-idef09  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # as idef08, for LWB and UPB of the standard environment
+idef08  refuse                     -             # an operator of an outer range is hidden where a range between declares a firmly related one (RR 7.2.1.a); Genie accepts it
+idef09  refuse                     -             # as idef08, for LWB and UPB of the standard environment
 idef10  refuse                     -
 idef11  run                        76725b8ae94a
 idef12  run                        db04fe0d5a47
@@ -181,7 +181,7 @@ smio06  run                        !d2009d75e4a5 # backspace does nothing on sta
 smio07  run                        1abd84909e07  # as Genie's
 smio08  run                        31cc9b2df318  # as Genie's but for the layout of numbers
 smio09  run                        5a2f7fb7629d  # read line by line against the Report (Genie stops at bytes pack)
-smio10  run                        ?             known: e1=skip   # not judged yet; the first-stage reference engine needs too much memory
+smio10  run                        1cdc9ef9e7f2  known: e1=skip   # it says that the contents are right, as on Genie; the first-stage reference engine needs too much memory
 smio11  run                        15b62453989d  # as Genie's but for the layout of numbers; a complex value under g is one value of the list (RR 10.3.2.2), Genie takes it apart
 smio12  run                        bf138c49ccbc  # 72 lines: its own fixed gives up digits where the Report's precondition fails; error characters by the letter (RR 10.3.2.1.c), as Genie
 stan01  refuse                     -             # the text has place-holders for characters outside its character set

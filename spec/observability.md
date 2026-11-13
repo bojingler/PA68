@@ -99,7 +99,8 @@ Warnings carry a word in place of a number. `W-scope`: a scope condition of the 
 checked statically and may be violated at run time. `W-conformity`: a conformity clause without an
 `OUT` part names no alternative for a constituent of its union; for such a value the clause yields
 `SKIP` (RR 3.4.2), an undefined value where one is expected and nothing in a void position.
-`OUT SKIP` states that the omission is meant.
+`OUT SKIP` states that the omission is meant. `W-separator`: a semicolon stands before the closing symbol of a
+clause, with no unit behind it (RR 3.2.1.b); it is taken as if it were not there.
 
 Rules: a code, once published in a release, is never reused for a different condition; a code
 may be retired. Numbers below 100 in a Foundation-governed family are reserved for the

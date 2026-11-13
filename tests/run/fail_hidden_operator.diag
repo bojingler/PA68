@@ -1,0 +1,5 @@
+fail_hidden_operator.a68:17:13: error E-MODE-127: no declaration of operator ? applies to INT: the one of an outer range is hidden by a firmly related declaration of a range between (RR 7.2.1.a)
+fail_hidden_operator.a68:18:15: error E-MODE-127: no declaration of operator NEAR applies to REF INT and REAL: the one of an outer range is hidden by a firmly related declaration of a range between (RR 7.2.1.a)
+fail_hidden_operator.a68:19:19: error E-MODE-127: no declaration of operator ? applies to INT: the one of an outer range is hidden by a firmly related declaration of a range between (RR 7.2.1.a)
+fail_hidden_operator.a68:25:13: error E-MODE-127: no declaration of operator UPB applies to [] REAL: the standard one is hidden by a declaration whose operand is a row (RR 7.2.1.a)
+fail_hidden_operator.a68:26:13: error E-MODE-127: no declaration of operator ABS applies to INT: the one of an outer range is hidden by a firmly related declaration of a range between (RR 7.2.1.a)

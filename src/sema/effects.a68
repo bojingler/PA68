@@ -277,7 +277,9 @@ DEF
                   INT di = cands[i], dj = cands[j];
                   INT mi = (mode OF decls[di] > 0 | mode OF decls[di] | mode_of_unit[first OF nodes[decl_node_of (di)]]);
                   INT mj = (mode OF decls[dj] > 0 | mode OF decls[dj] | mode_of_unit[first OF nodes[decl_node_of (dj)]]);
-                  IF reference_distinguished (mi, mj) THEN
+                  # (a reference-distinguished pair is firmly related: of two ranges the inner declaration hides the outer one,
+                     RR 7.2.1.a, and a declaration that cannot be identified is not of the family, Foundation 2.13.5.1) #
+                  IF (depth OF decls[di] = depth OF decls[dj] | reference_distinguished (mi, mj) | FALSE) THEN
                     error (n, "E-PURE-4", "operator " + symbols[sym OF nodes[n]] + " has reference-distinguished declarations " + sp (mi) + " and " + sp (mj))
                   FI
                 OD

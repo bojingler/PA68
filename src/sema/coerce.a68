@@ -726,15 +726,33 @@ DEF
       END;
 
     # ---- operator identification (RR 7.2.1): nearest range with a firmly applicable declaration ---- #
+    COMMENT Hiding (RR 7.2.1.a with 7.1.1.a, d, j, k; the remark before 7.2 has the case).  The defining operator is sought from
+      the innermost range outwards, and the search passes a range only when the operator sought is independent of what
+      that range declares: an operator of an outer range is not identified where a range between declares one of the
+      same symbol whose operand modes are firmly related to its own (each can be firmly coerced to the other's, in
+      one direction or the other).  With `OP ? = (INT i) INT` outside and `OP ? = (REF INT i) INT` inside, `? 4` has
+      no operator inside.  The candidates come innermost first COMMENT
+    PROC firmly_related = (INT a, INT b) BOOL: coercible (a, b, firm) OR coercible (b, a, firm);
+    PROC operators_related = (INT p, INT q, INT nops) BOOL:
+      (firmly_related (proc_param (p, 1), proc_param (q, 1)) | (nops = 2 | firmly_related (proc_param (p, 2), proc_param (q, 2)) | TRUE) | FALSE);
+    BOOL hidden_applies := FALSE;   # (for the message: the last identification passed a hidden operator that would have applied) #
     PROC identify_operator = (INT n, INT nops, Yield a1, Yield a2) INT:   # yields the routine mode, 0 if none #
       BEGIN INT found := 0; INT found_mode := 0; INT found_depth := -1; BOOL ambiguous := FALSE;
+            hidden_applies := FALSE;
+            [1 : cand_count[n] + 1] INT seen_mode, seen_depth; INT seen := 0;   # the operators of the ranges passed so far #
             FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
               INT d = cands[q]; Decl dc = decls[d];
               IF found = 0 OR depth OF dc = found_depth THEN
                 INT rm = mode_of_decl (d);
                 IF rm /= error_mode AND is_proc (rm) AND proc_params (rm) = nops THEN
+                  BOOL hidden := FALSE;
+                  FOR i TO seen WHILE NOT hidden DO
+                    IF seen_depth[i] > depth OF dc THEN hidden := operators_related (seen_mode[i], rm, nops) FI
+                  OD;
+                  seen +:= 1; seen_mode[seen] := rm; seen_depth[seen] := depth OF dc;
                   BOOL ok := coercible (a1, proc_param (rm, 1), firm);
                   IF ok AND nops = 2 THEN ok := coercible (a2, proc_param (rm, 2), firm) FI;
+                  IF ok AND hidden THEN hidden_applies := TRUE; ok := FALSE FI;
                   IF ok THEN
                     IF found = 0 THEN found := d; found_mode := rm; found_depth := depth OF dc
                     ELSE ambiguous := TRUE
@@ -1166,13 +1184,21 @@ DEF
                    ELIF builtin = bi_await THEN error (n, "E-MODE-126", "AWAIT of " + sp (alc) + ", which is not a future"); error_mode
                    ELSE IF NOT capture_error (l) THEN error (n, "E-CAP-2", "SNAPSHOT of " + sp (alc) + ", which is not a name") FI; error_mode
                    FI
+                 ELIF (builtin >= bi_lwb AND builtin <= bi_elems | standard_rows_hidden (n, (dyadic | 2 | 1)) | FALSE) THEN
+                   # (a declaration of the program hides the standard operator here, and no operator of the program applies) #
+                   error (n, "E-MODE-127", "no declaration of operator " + op + " applies to " + sp (al) + (dyadic | " and " + sp (ar) | "")
+                             + ": the standard one is hidden by a declaration whose operand is a row (RR 7.2.1.a)");
+                   VOID (settle (l, al, firm)); IF dyadic THEN VOID (settle (r, ar, firm)) FI;
+                   error_mode
                  ELIF INT settled = (builtin >= bi_lwb AND builtin <= bi_elems | rows_balance ((dyadic | r | l), (dyadic | ar | al), op) | 0); settled /= 0 THEN
                    IF dyadic THEN VOID (settle (l, al, firm)); VOID (coerce_to (l, int_mode, firm)) FI;
                    (settled = 1 | operator_of[n] := -1; int_mode | error_mode)
                  ELIF (builtin >= bi_lwb AND builtin <= bi_elems | row_operand (dyadic, l, r, settle (l, al, firm), (dyadic | settle (r, ar, firm) | 0)) | FALSE) THEN
                    operator_of[n] := -1; int_mode
-                 ELSE IF NOT name_operand_error (n, dyadic, l, r, al, ar) THEN
-                        error (n, "E-MODE-127", "no declaration of operator " + op + " applies to " + sp (al) + (dyadic | " and " + sp (ar) | ""))
+                 ELSE BOOL was_hidden = hidden_applies;
+                      IF NOT name_operand_error (n, dyadic, l, r, al, ar) THEN
+                        error (n, "E-MODE-127", "no declaration of operator " + op + " applies to " + sp (al) + (dyadic | " and " + sp (ar) | "")
+                                  + (was_hidden | ": the one of an outer range is hidden by a firmly related declaration of a range between (RR 7.2.1.a)" | ""))
                       FI;
                       error_mode
                  FI
@@ -1271,6 +1297,25 @@ DEF
                 FI
           END
       ESAC;
+    COMMENT the standard LWB, UPB and ELEMS are hidden like any operator of an outer range (RR 7.2.1.a): where a range declares
+      an operator of the symbol whose operand is firmly related to ROWS (a row, a name of one, a routine that yields
+      one, a union of rows; the dimension of the dyadic one firmly related to INT), the standard one is not
+      identified, whatever the operand of the formula is COMMENT
+    PROC standard_rows_hidden = (INT n, INT nops) BOOL:
+      BEGIN BOOL hidden := FALSE;
+            FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 WHILE NOT hidden DO
+              INT rm = mode_of_decl (cands[q]);
+              IF (rm /= error_mode | (is_proc (rm) | proc_params (rm) = nops | FALSE) | FALSE) THEN
+                INT m := proc_param (rm, nops); BOOL more := TRUE;
+                TO 40 WHILE more DO
+                  INT k = kind (m);
+                  IF k = mk_ref THEN m := referent (m) ELIF k = mk_proc AND proc_params (m) = 0 THEN m := proc_result (m) ELSE more := FALSE FI
+                OD;
+                IF kind (m) = mk_row OR union_of_rows (m) THEN hidden := (nops = 1 | TRUE | firmly_related (proc_param (rm, 1), int_mode)) FI
+              FI
+            OD;
+            hidden
+      END;
     PROC row_operand = (BOOL dyadic, INT l, INT r, INT al, INT ar) BOOL:
       BEGIN INT operand = (dyadic | r | l); INT am = (dyadic | ar | al);
             INT m := am; BOOL more := TRUE; INT mark = sn;

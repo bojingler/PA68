@@ -1,0 +1,29 @@
+COMMENT fail_hidden_operator - an operator of an outer range is not identified where a range between declares one of the same
+  symbol that is not independent of it: one whose operand modes are firmly related to its own (RR 7.2.1.a with
+  7.1.1; the remark before 7.2 has the case).  The standard operators are hidden in the same way, the built-in
+  UPB by a declaration whose operand is a row.  The formulas of the outer range and of the range that declares
+  nothing are identified as ever. COMMENT
+BEGIN
+  PRIO NEAR = 6;
+  OP ? = (INT i) INT: 1;
+  OP NEAR = (INT i, REAL x) INT: 10;
+  INT k := 2;
+  print ((? k, ? 4, k NEAR 1.5, newline));
+  BEGIN
+    OP ? = (REF INT i) INT: 3;
+    OP NEAR = (REF INT i, REF REAL x) INT: 30;
+    REAL y := 0.5;
+    print ((? k, k NEAR y, newline));
+    print ((? 4, newline));
+    print ((k NEAR 1.5, newline));
+    BEGIN print ((? 5, newline)) END
+  END;
+  BEGIN
+    OP UPB = ([] INT i) INT: 100;
+    OP ABS = (REF INT i) INT: -1;
+    [] REAL r = (1.0, 2.0, 3.0);
+    print ((UPB r, newline));
+    print ((ABS -4, newline));
+    print ((1 UPB r, LWB r, ABS k, newline))
+  END
+END

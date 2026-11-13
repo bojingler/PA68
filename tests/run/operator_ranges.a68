@@ -1,0 +1,16 @@
+COMMENT operator_ranges - what the hiding of operators leaves alone (RR 7.2.1.a): an operator of an inner range that is
+  independent of the outer ones stands beside them; one with the very modes of an outer one takes its place; the
+  outer ones are back behind the range; and a range that declares another symbol hides nothing. COMMENT
+BEGIN
+  OP ? = (INT i) INT: 1;
+  OP ? = (BOOL b) INT: 2;
+  [] REAL r = (1.0, 2.0, 3.0);
+  BEGIN
+    OP ? = (CHAR c) INT: 3;
+    OP ? = (BOOL b) INT: 20;
+    OP TOP = ([] REAL x) INT: UPB x;
+    OP - = (BOOL b) BOOL: NOT b;
+    print ((? 4, ? TRUE, ? "c", TOP r, UPB r, -7, - TRUE, newline))
+  END;
+  print ((? 4, ? TRUE, UPB r, newline))
+END
