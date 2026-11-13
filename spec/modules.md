@@ -1,13 +1,15 @@
 # Separate Compilation and Modules — Parallel ALGOL-68 (“PA/68”)
 
-## Companion document M, Draft 1 (2026-11-04)
+## Companion document M, Draft 2 (2026-11-13)
 
-**Status:** Draft of the module facility referred to by Foundation §4.10. Normative once adopted; implementation-facility material, not Report language.
+**Status:** Draft of the module facility referred to by Foundation §4.10. Normative once adopted; implementation-facility material, not Report language. Draft 2 replaces Draft 1 (2026-11-04) by the owner's decision of 2026-11-13: the facility is the one of Lindsey and Boom, and this document says where PA/68 adds to it and where its extensions need a regime of their own. Section 11 lists those places; section 10 says what the implementation does not do yet.
 
 ### Reading conventions
 
 * “Foundation §n” refers to the Foundation Specification, Release 1.3.1. “RR” refers to the Revised Report in the edition pinned by Foundation §0.2.
-* Code uses UPPER stropping. Grammar is schematic in the style of Foundation §1.6; the implementation integrates it with the Report's phrase structure.
+* “LB” refers to C. H. Lindsey and H. J. Boom, *A Modules and Separate Compilation Facility for ALGOL 68*, ALGOL Bulletin 43 (AB43.3.2), p. 19 to 53. Its formal definition is written as sections of the Report: “LB 3.6.2.a” is rule a of its section 3.6.2; “LB p. n” is a page of the Bulletin.
+* Code uses UPPER stropping. Grammar is schematic in the style of Foundation §1.6; LB's two-level grammar is the definition.
+* A paragraph marked **Extension** is PA/68's own and not part of LB. A paragraph marked **PA/68** is a rule that the extensions of the Foundation need and on which LB, knowing the Report's language only, is silent.
 * `E-MOD-n` are normative diagnostic codes; wording is not normative.
 
 ---
@@ -18,49 +20,59 @@
 
 The Report names independent compilation as a design aim (RR 0.1.4.3) but defines no module facility. PA/68 provides one so that the compiler, the runtime and user libraries can be written as separately compiled units with checked interfaces. The facility is an **implementation facility outside the Report** (Foundation §4.10). It is available in both profiles.
 
-### 1.2 Compatibility obligation
+### 1.2 The proposal followed
+
+The facility is the one LB defines, which the IFIP Working Group 2.1 subcommittee on ALGOL 68 support released so that implementers "use the formulation here given, so as to avoid proliferation of dialects" (LB p. 19). Sections 2 to 4 and 6.3 to 6.4 restate it; where they differ from LB without a mark of section 11, LB holds and this document has an error. What LB leaves to the implementation (the notation of interfaces, how a module that is not declared is found, the commands of a compilation system; LB p. 27, 41, 51) is defined in sections 5 and 6.
+
+### 1.3 Compatibility obligation
 
 1. A complete Report-profile program text compiled with the module facility disabled has exactly its Report meaning. The facility reserves no bold word in that mode.
-2. With the facility enabled, the bold words `MODULE`, `DEF`, `FED`, `PUB`, `POSTLUDE`, `ACCESS` and `NEST` are reserved in every unit. Enabling the facility is an explicit compilation option recorded in artifacts (Foundation §0.3); a program that uses one of these words as an indicant is then rejected with `E-MOD-1`, never reinterpreted. Nothing here changes the meaning of a program that compiles in both modes.
-3. The surface syntax follows the Lindsey–Boom modules proposal as implemented by GNU Algol 68, so that the bootstrap compiler (`doc/bootstrap.md`) needs no rewriting of module text (decision D9).
+2. With the facility enabled, the bold words of LB 9.4.1.d are symbols in every unit: `MODULE`, `ACCESS`, `DEF`, `FED`, `PUB`, `POSTLUDE`, `NEST` and `EGG`. Enabling the facility is an explicit compilation option recorded in artifacts (Foundation §0.3); a program that uses one of these words as an indication is then rejected with `E-MOD-1`, never reinterpreted. Nothing here changes the meaning of a program that compiles in both modes.
+3. The bootstrap compiler is compiled by GNU Algol 68, which implements a part of LB; section 9 names the part the bootstrap sources keep to (decision D9).
 
-### 1.3 Terms
+### 1.4 Terms
 
-**Packet** — the text of one source file; the unit of separate compilation. **Particular-program packet** — a packet whose text is a particular program (RR 10.1.1.g), optionally preceded by access clauses. **Prelude packet** — a packet whose text is one module definition. **Program** — a collection of packets with exactly one particular-program packet, all compatible (§6). **Library** — a collection of prelude packets. **Interface description** — the checked summary of a module's publicised definitions (§5).
+The terms are LB's. **Module** — a module text together with the environ necessary for it (a scene; LB 4.9.2.a). **Module indication** — the bold word a module declaration ascribes a module to. **Revelation** — `ACCESS` followed by module calls. **Controlled clause** — the enclosed clause of an access clause (LB p. 20). **Module call** — an applied module indication in a revelation, with or without `PUB`. **Invoke**, **revoke** — to elaborate the prelude of a module for an access clause, and its postlude afterwards (§3.4). **Publicize** — to mark a declaration of a prelude with `PUB`, so that an accessor sees what it declares. **Indicator** — an identifier, a mode indication, an operator or a module indication (RR 4.8.1.A as LB extends it). **Packet** — the unit of separate compilation (LB 10.6): a **particular program**, a **prelude packet** (a module declaration), a **stuffing packet** or a **definition module packet** (§6.4). **User-prelude** — the part of the user task, between the particular prelude and the particular program, that holds the module declarations of the prelude packets (LB 10.1.1.f). **Program** — a collection of compatible packets with exactly one particular program (§6.3). **Library** — a collection of prelude packets. **Interface** — what compiling a module yields for the compilation of its accessors (§5).
 
 ---
 
 ## 2. Syntax
 
 ```text
-packet              ::= { pragmat } ( particular-program-packet | prelude-packet )
-particular-program-packet ::= { access-prefix } particular-program
-prelude-packet      ::= module-definition
-module-definition   ::= MODULE module-indicant "=" { access-prefix } module-text
-access-prefix       ::= ACCESS access-list
-module-text         ::= DEF prelude [ POSTLUDE postlude ] FED
-prelude             ::= restricted-serial-clause            -- void, strong; §3.2
-postlude            ::= unit { ";" unit }                    -- void, strong; §3.3
-access-clause       ::= ACCESS access-list enclosed-clause   -- a unit; §4
-access-list         ::= access-item { "," access-item }
-access-item         ::= [ PUB ] module-indicant [ "[" import-list "]" ]
-import-list         ::= import { "," import }
-import              ::= indication [ AS indication ]         -- selective import and renaming; §4.4
-publicised-declaration ::= PUB declaration                   -- only in a prelude; §3.2
-module-indicant     ::= bold-TAG
+module-declaration  ::= MODULE module-definition { "," module-definition }   -- a declaration: LB 4.9.1.a, 4.1.1.A
+module-definition   ::= module-indication "=" module-text                    -- LB 4.9.1.b
+module-text         ::= [ revelation ] DEF module-series FED                 -- LB 4.9.1.c
+module-series       ::= module-prelude [ POSTLUDE postlude ]                 -- LB 4.9.1.d
+module-prelude      ::= prelude-item { ";" prelude-item }                    -- LB 4.9.1.e
+prelude-item        ::= unit | declaration                                   -- the unit strong and void
+postlude            ::= unit { ";" unit }                                    -- strong and void; LB 4.9.1.f
+declaration         ::= [ PUB ] common-declaration { "," [ PUB ] common-declaration }
+                                                                             -- PUB only in a module prelude; LB 4.1.1.e
+revelation          ::= ACCESS module-call { "," module-call }               -- LB 3.6.1.b, c
+module-call         ::= [ PUB ] module-indication [ "[" import-list "]" ]    -- PUB only in the revelation of a module text; LB 3.6.1.d
+access-clause       ::= revelation enclosed-clause                           -- an enclosed clause: LB 3.6.1.a, 1.2.2.A
+import-list         ::= import { "," import }                                -- Extension: §4.3
+import              ::= indicator [ AS indicator ]                           -- Extension: §4.4
+module-indication   ::= bold-TAG
+packet              ::= { pragmat } ( particular-program | prelude-packet | stuffing-packet | definition-module-packet )
+prelude-packet      ::= module-declaration                                   -- LB 10.6.1.d
 ```
 
-* A `module-indicant` is a bold word (RR 9.4.2.1), distinct from mode and operator indications by position only; `MODE JSON = …` and `MODULE JSON = …` may coexist.
-* `AS` is a **contextual bold word**: it is recognised only inside an `import-list`, where no indicant can occur in that position, and remains an ordinary indicant elsewhere. The same device is used for language indicants in formal holes (companion document F). No new word is reserved in the Report profile by this facility beyond §1.2(2).
-* Formal holes (`NEST …`) are units of the module facility reserved for communication with other languages; their syntax and semantics are specified in companion document F.
+* A module declaration is a declaration like any other: it may stand in any range, also in a module prelude, where it may be publicized (LB p. 20, 23).
+* `PUB` stands before one common declaration (RR 4.1.1.a: a mode, priority, identity, variable, operation or module declaration with its joined definitions) and publicizes all that one declares. In `PUB INT a = 1, INT b = 2` there are two declarations and `b` is not publicized; in `PUB INT a = 1, b = 2` there is one.
+* A module prelude may end with a declaration (LB 4.9.1.e). It has no labels and no completers: the syntax does not produce them.
+* An access clause is an enclosed clause (LB 1.2.2.A): it stands wherever one may, as a primary, in a cast, as the enclosed clause of another access clause (`ACCESS A ACCESS B (…)`), and as the particular program, whose labels, if any, stand before it (LB p. 33).
+* A module indication is a bold word (RR 9.4.2.1). In one reach it is not independent of a mode indication or an operator of the same bold word (RR 7.1.1, which LB extends by no rule for module indications and applies to them in 10.6.1.e; LB p. 27): `MODE JSON = …` beside `MODULE JSON = …` is an error, as two modes `JSON` are.
+* **Extension.** `AS` is a contextual bold word: it is recognised only inside an import list, where no indication can occur in that position, and remains an ordinary indication elsewhere. The same device is used for language indications in formal holes (companion document F).
+* Formal holes of other languages (`NEST C "symbol"`; LB 5.6) are specified in companion document F; LB's holes for ALGOL 68 text are §6.4.
 
 ---
 
 ## 3. Modules
 
-### 3.1 Module definition
+### 3.1 Module declarations
 
-A prelude packet defines exactly one module. The module text is ascribed to the module indicant. The indicant is the module's name for access clauses, interface lookup (§6) and diagnostics.
+The elaboration of a module declaration ascribes to each of its module indications the module composed of the module text and the environ necessary for it. Nothing of the text is elaborated (LB 4.9.2.b, c). A module may apply what the ranges around its declaration declare.
 
 ```algol68
 MODULE LOGGER =
@@ -75,41 +87,37 @@ FED
 
 ### 3.2 The prelude
 
-The prelude is a **restricted serial clause** in a void strong position:
+The prelude is a sequence of declarations and of units in a strong void position, elaborated in order when the module is invoked (LB 4.9.2.d).
 
-* it consists of declarations and units, and, as every serial clause (RR 3.2.1), ends with a unit — a prelude consisting of declarations only shall end with `SKIP`;
-* it shall contain no label and no completer (`EXIT`); a jump out of the prelude is rejected (`E-MOD-6`);
-* every declaration in it may be prefixed by `PUB`, which **publicises** the declared indications: identifiers, mode indications, operators and priorities. Within one declaration `PUB` applies to every indication it declares;
-* an access clause may occur in the prelude as a unit or enclose a part of it; declarations inside such a controlled clause are not publicisable (`E-MOD-7`);
-* a prelude may contain `PAR` clauses and create futures; its publicised values are ready in the sense of Foundation §5.3.2a when activation completes (§3.4).
-
-Publicising an identifier publicises the **name or value ascribed to it**, with its mode. A publicised variable is a shared location (Foundation §4.4.4: potentially shared if any parallel clause exists in the program). A publicised routine value that is a `PURE PROC` or `PURE OP` has a frozen environment (Foundation §6.2.2); its captured values are the module's prelude values at the moment of its creation.
+* A declaration prefixed by `PUB` is **publicized**: the identifiers, mode indications, operators, priorities and module indications it declares are visible where the module is accessed. The others are visible in the module text only. Publicizing an identifier publicizes the name or value ascribed to it, with its mode. There are no secret modes: a publicized mode is its structure (RR 7.3; LB p. 22).
+* An access clause may occur in a prelude as a unit; the declarations inside its enclosed clause belong to that clause and cannot be publicized (`E-MOD-7`).
+* A unit of a prelude may be a jump. A jump out of the invocation leaves it without its postlude (§3.4 (6)).
+* **PA/68.** A prelude may contain `PAR` clauses and create futures. A publicized routine value that is a `PURE PROC` or `PURE OP` has a frozen environment (Foundation §6.2.2); its captured values are the prelude's values at the moment of its creation. A publicized variable is a potentially shared location under Foundation §4.4.4 as a variable of the same range would be.
 
 ### 3.3 The postlude
 
-The postlude is a serial clause in a void strong position consisting of units only: no declarations, no labels, no access clauses (`E-MOD-6`). It may apply every indication of the prelude, publicised or not.
+The postlude is a series of units in a strong void position: no declarations and no labels (LB 4.9.1.f). It may apply every indicator of the prelude, publicized or not, and may contain access clauses.
 
-### 3.4 Activation and revocation
+### 3.4 Invocation and revocation
 
-**Activation** of a module elaborates its prelude once, in the environ of the library prelude extended by the modules the module itself accesses. Elaboration order:
+These are LB 3.6.2 and 4.9.2 in prose.
 
-1. A module is activated at most once per program.
-2. A module is activated when the **first** access clause naming it is elaborated. Within one access list, items are activated in textual order; a module's own access prefix is activated, in textual order, before its prelude begins.
-3. Access clauses elaborated in a parallel clause activate modules in some merged order (Foundation §4.4.3); activation itself is an inseparable action (I6 analogue) and a second access clause naming a module that is being activated by another task waits for that activation to complete. Programs whose result depends on which of several concurrent first accesses activates first are category 2 (Foundation §10.4).
-4. A later access clause naming an already activated module only makes its publicised indications visible in the controlled clause. Modules are not classes; there is one instance of each module's storage per program.
+1. An access clause *N* is elaborated in an environ *E* as follows. While the revelation of *N* has a **first uninvoked module** *M* (2): *M* is **invoked**: its prelude is elaborated in a new environ established around the environ necessary for *M*, in which the indicators publicized by the modules of *M*'s own revelation are visible; then *N* is elaborated further with *M* invoked; when that has yielded, *M* is **revoked**: its postlude, if any, is elaborated in the environ of that invocation. When the revelation has no uninvoked module, the enclosed clause of *N* is elaborated in an environ in which the indicators the revelation reveals are declared, and its yield is the yield of *N* (LB 3.6.2.a). So the modules invoked for *N* are revoked in the inverse order of their invocation, when the enclosed clause has yielded, each time *N* is elaborated.
+2. The first uninvoked module of a revelation is the module of its textually first module call that is not invoked in the nest of *N*, unless the text of that module has a revelation with a first uninvoked module of its own, which then is the one (LB 3.6.2.b). A module's own accessed modules are therefore invoked before it, in textual order.
+3. Whether a module is invoked in a nest is a property of the text: a module is invoked in the nest of everything inside an access clause that invokes it, and inside its own module text (a module text that accesses its own module finds it invoked; LB 3.6.2.c). The choice of what an access clause invokes is therefore made at compile time (LB p. 34).
+4. Every invocation has storage of its own. Access clauses neither of which contains the other invoke a module separately, one after the other or, in the constituents of a parallel clause, side by side; a module is shared by everything inside the access clause or module text that has invoked it. One access clause around the particular program gives its modules the life of the program.
+5. The environs of the invocations made for *N* are newer in scope than *E* and older than every environ of the enclosed clause. The yield of *N* shall not be newer in scope than *E* (LB 3.6.2.a): a name of a variable that a module declares, or a routine that needs an invocation, cannot be yielded out of the access clause that made the invocation. A violation is `F-scope`, reported at compile time where it is seen there.
+6. A jump out of an access clause, to a label of an enclosing range or to `stop`, leaves the invocations made for it without elaborating their postludes, as a jump leaves any range (LB p. 50). `stop` may be applied in a module (LB 10.6.1.d; the routines and the postlude of LB's own example of a stack end the program so, p. 21).
+7. **PA/68.** A program failure (Foundation §8.8) elaborates no postlude: the runtime terminates all tasks, completes pending standard output and ends the program. A failure inside a postlude is a program failure. A task that is cancelled (Foundation §8.1) while it elaborates an access clause leaves it as a jump does.
+8. **Extension: `fin`.** The standard environment has, beside `stop`, the label `fin`. A jump to `fin` revokes, innermost first, every module that the jumping task has invoked and not yet revoked (their postludes are elaborated by that task, each in the environ of its invocation), and then is a jump to `stop`. A jump to `fin` while a postlude is being elaborated for it continues with the next module. `fin` is declared in the standard environment as `stop` is, so a declaration of the program hides it.
 
-**Revocation** elaborates the postlude. PA/68 fixes the moment precisely:
+### 3.5 Modules accessing modules
 
-5. Postludes are elaborated by the user task after the particular program has completed, normally or by a jump to `stop` (RR 10.5.2), and **before** the particular postlude locks the standard files. Postludes run in the **reverse order of activation**.
-6. A postlude may await futures and join parallel clauses it starts; it is Report code (Foundation §8.8). Futures created anywhere in the program that are still unobserved when the last postlude completes are cancelled or abandoned under Foundation §8.9.
-7. On a **program failure** (Foundation §8.8) no postlude is elaborated: the runtime terminates all tasks, completes pending standard output and ends the program. A failure inside a postlude is a program failure.
-8. A module that was never activated has no postlude elaboration.
+A module text may begin with a revelation: `MODULE A = ACCESS B, C DEF … FED`. What `B` and `C` publicize is visible in `A`'s prelude and postlude, and not where `A` is accessed, unless the module call has `PUB`: `ACCESS PUB B` makes `A` reveal what `B` reveals, and the invocation of `B` it shares (LB 4.9.1.c and the remark on p. 31).
 
-### 3.5 Modules accessing modules and re-export
+A declaration that reaches one revelation by two ways is one declaration and no conflict: with `B = ACCESS PUB A DEF … FED` and `C = ACCESS PUB A DEF … FED`, `ACCESS B, C (…)` sees what `A` publicizes once (LB 3.6.1.e, p. 33), and `A` is invoked once for it (§3.4 (2)).
 
-A module definition may be prefixed by access clauses: `MODULE A = ACCESS B, C DEF … FED`. The publicised indications of `B` and `C` are visible in `A`'s prelude and postlude but **not** to units accessing `A`, unless the access item is marked `PUB`: `ACCESS PUB B` re-exports every publicised indication of `B` through `A`, with `B`'s interface entries (profile, trust, readiness) unchanged. Selective re-export uses an import list: `ACCESS PUB B [ json string, JSONVAL ]`.
-
-Access graphs shall be acyclic; a cycle is `E-MOD-8`.
+LB leaves a module that accesses itself through others without a meaning (the search for the first uninvoked module does not end). Here it is an error at compile time: a cycle among module texts' revelations is `E-MOD-8`. An access clause *inside* the text of the module it names is no cycle (§3.4 (3)).
 
 ---
 
@@ -117,69 +125,74 @@ Access graphs shall be acyclic; a cycle is `E-MOD-8`.
 
 ### 4.1 Form and value
 
-`ACCESS access-list enclosed-clause` is a unit. It makes the publicised indications of the listed modules visible in the **controlled clause**, which is any enclosed clause (closed, collateral, conditional, case, loop). The access clause yields the value of the controlled clause; the strength and required mode of the access clause's position are those of the controlled clause (coercions pass into the enclosed clause as RR 6 prescribes).
+`ACCESS A, B enclosed-clause` is an enclosed clause. It invokes what §3.4 says and makes the indicators that the modules of its revelation reveal visible in its enclosed clause, which is any enclosed clause of the profile: closed, collateral, parallel, conditional, case, conformity, loop, access, and those of the extended profile. The access clause yields the value of its enclosed clause; the strength and required mode of its position are passed to that clause (LB 3.6.1.a). `PUB` has no place in the revelation of an access clause (`E-MOD-7`).
 
 ### 4.2 Identification
 
-The publicised indications of the modules in one access list form **one range** enclosing the controlled clause. Two modules of the same list publicising the same identifier, the same mode indication, or an operator with the same symbol and operand modes that the Report would consider non-independent (RR 4.5) are rejected: `E-MOD-3`. Nested access clauses (`ACCESS A ACCESS B …`) form nested ranges and follow the Report's identification rules: an inner declaration hides an outer one.
+What one revelation reveals forms **one range** around the enclosed clause. The declarations revealed shall be independent as RR 7.1.1 has it for the declarations of one range (LB 3.6.1.f): two modules of one revelation publicizing the same identifier, the same bold word as a mode indication, an operator or a module indication, firmly related operators of one symbol, or two priorities of one operator, are `E-MOD-3`. The same declaration revealed twice is no conflict (§3.5). Nested access clauses are nested ranges and follow the Report's identification: an inner declaration hides an outer one.
 
-Operator identification, coercion and balancing inside the controlled clause are the Report's. A publicised priority declaration applies in the controlled clause as if declared in its enclosing range.
+An applied indicator may identify a declaration through one or more module calls (LB 7.2.2.b). Operator identification, coercion and balancing inside the enclosed clause are the Report's. A publicized priority declaration applies there as if declared in the range.
 
 ### 4.3 Selective import
 
-`ACCESS A [ x, y, OPNAME, MODENAME ]` makes only the listed indications of `A` visible. The list shall name publicised indications of `A` (`E-MOD-4`). Priorities of listed operators are imported with them. Selective import does not change activation (§3.4): the whole module is activated.
+**Extension.** LB's accessor sees all that a module reveals. `ACCESS A [ x, y, OPNAME, MODENAME ]` makes only the listed indicators of `A` visible. The list shall name indicators that `A` reveals (`E-MOD-4`). Priorities of listed operators come with them. A selective import changes nothing in invocation (§3.4): the whole module is invoked. In the revelation of a module text, `ACCESS PUB B [ … ]` reveals the listed indicators only.
 
 ### 4.4 Renaming and lexical collisions
 
-An import `OLD AS NEW` makes `A`'s indication `OLD` visible under the spelling `NEW`. Only the spelling changes: modes remain equivalent under RR 7.3, routine and operator identity is preserved, and a renamed operator keeps its priority.
+**Extension.** An import `OLD AS NEW` makes `A`'s indicator `OLD` visible under the spelling `NEW`. Only the spelling changes: modes remain equivalent under RR 7.3, routine and operator identity is preserved, and a renamed operator keeps its priority.
 
-Renaming exists for the collision Foundation §1.7 describes: an extended-profile unit cannot apply an indication spelled `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT` or `PURE`, since those are reserved in its profile. When an extended-profile unit accesses a module publicising such an indication without renaming it, the access is rejected with `E-LEX-1` and the diagnostic names the renaming form. Collisions are never resolved silently.
+Renaming exists for the collision Foundation §1.7 describes: an extended-profile unit cannot apply an indication spelled `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT` or `PURE`, since those are reserved in its profile. When an extended-profile unit accesses a module publicizing such an indication without renaming it, the access is rejected with `E-LEX-1` and the diagnostic names the renaming form. Collisions are never resolved silently.
 
-Design rationale for the syntax: a bracketed list after the module indicant cannot be confused with a controlled closed clause (`ACCESS A (…)` is a closed clause; `ACCESS A [ … ]` cannot be a slice because a module indicant is not a value), and `AS` as a contextual word reserves nothing (§2).
+A bracketed list after the module indication cannot be confused with an enclosed clause (`ACCESS A (…)` is a closed clause; `ACCESS A [ … ]` cannot be a slice because a module indication is no value), and `AS` as a contextual word reserves nothing (§2).
 
 ### 4.5 Profiles
 
-Every unit has a profile (Foundation §0.3), recorded in its interface. Access across profiles:
+**PA/68.** Every unit has a profile (Foundation §0.3), recorded in its interface. Access across profiles:
 
-| Importer | Module | Rule |
+| Accessor | Module | Rule |
 |---|---|---|
 | extended | extended | ordinary |
 | extended | Report | ordinary, subject to §4.4 renaming of colliding spellings |
 | Report | Report | ordinary |
-| Report | extended | permitted only with a selective import list that names no indication whose mode contains `PURE PROC` or `FUT` and no `PURE OP`; otherwise `E-MOD-5` |
+| Report | extended | permitted only with a selective import list that names no indicator whose mode contains `PURE PROC` or `FUT` and no `PURE OP`; otherwise `E-MOD-5` |
 
 The last rule keeps every qualified mode out of Report-profile text, where the profile's coercion and identification rules know nothing about them.
 
 ---
 
-## 5. Interface descriptions
+## 5. Interfaces
 
 ### 5.1 Role
 
-Compiling a prelude packet yields, besides its object code, an **interface description** of the module: everything another compilation needs to check and use the module without its source. Interface descriptions are the contract between separately compiled units; the Foundation's static checks (§2, §5, §6) are performed against them exactly as against declarations in the same packet.
+Compiling a prelude packet yields, besides its object code, an **interface** of each module it declares: everything another compilation needs to check and use the module without its source (LB 10.7.2). LB leaves the notation to the implementation; this section defines PA/68's. Interfaces are the contract between separately compiled units; the Foundation's static checks (§2, §5, §6) are performed against them exactly as against declarations in the same packet.
 
 ### 5.2 Content
 
-An interface description carries, in a canonical and deterministic text form (`.pa68i`) that is also embedded in the object file in a section named `.pa68_exports`:
+An interface carries, in a canonical and deterministic text form (`.pa68i`) that is also embedded in the object file in a section named `.pa68_exports`:
 
 | Entry | Content |
 |---|---|
 | header | facility version, baseline manifest version (Foundation §0.2), profile of the unit, compilation options that affect meaning (Foundation §7.5) |
-| modes | the mode graph of every publicised mode indication and of every publicised identifier and operator, hash-consed, with `PURE PROC` and `FUT` as constructor tags (Foundation §2.13.1); equivalence across units is structural (RR 7.3), never by spelling |
+| modes | the mode graph of every publicized mode indication and of every publicized identifier and operator, hash-consed, with `PURE PROC` and `FUT` as constructor tags (Foundation §2.13.1); equivalence across units is structural (RR 7.3), never by spelling |
 | identifiers | spelling, mode, whether a name (variable) or a value |
 | operators | symbol, operand modes, result mode, priority for dyadic operators |
 | mode indications | spelling and the mode graph node |
-| contracts | for every publicised routine value and operation: `none`, `verified pure` (the module's source was checked against Foundation §6.2 and §6.3 by the compiler), or `trusted pure` (declared through a foreign interface or imported with trusted status; companion document F) |
-| readiness | the statement that every publicised binding is ready when activation completes (§3.4), and for every publicised `PURE PROC`/`PURE OP` value that it is fully frozen (Foundation §6.2.2); a module cannot publicise an incomplete recursive closure group |
-| re-exports | the interface entries of modules accessed with `PUB`, attributed to their origin |
+| modules | the module indications the module publicizes, with their interfaces |
+| contracts | for every publicized routine value and operation: `none`, `verified pure` (the module's source was checked against Foundation §6.2 and §6.3 by the compiler), or `trusted pure` (declared through a foreign interface or imported with trusted status; companion document F) |
+| readiness | the statement that every publicized binding is ready when the invocation's prelude has been elaborated, and for every publicized `PURE PROC`/`PURE OP` value that it is fully frozen (Foundation §6.2.2); a module cannot publicize an incomplete recursive closure group |
+| revelation | the interface entries of modules accessed with `PUB`, attributed to their origin, and the modules the module invokes (what LB calls its access algorithms) |
 | requirements | the modules accessed, with their interface digests; foreign libraries required (companion document F) |
-| digest | a hash of the above; importers record it, so a stale object is detected at link time (`E-MOD-9`) |
+| digest | a hash of the above (LB's unique code, 10.7.2); accessors record it, so a stale object is detected at link time (`E-MOD-9`) |
 
 ### 5.3 Trust
 
-A `trusted pure` contract is a programmer assertion that the compiler cannot verify. The compiler accepts it for eligibility decisions (Foundation §5.12, §6.3) and records in every artifact that the program depends on trusted contracts. A `verified pure` contract is established by the compiler of the module. An importer shall treat the two differently only in reporting; neither waives initialisation or scope requirements (Foundation §6.3).
+**PA/68.** A `trusted pure` contract is a programmer assertion that the compiler cannot verify. The compiler accepts it for eligibility decisions (Foundation §5.12, §6.3) and records in every artifact that the program depends on trusted contracts. A `verified pure` contract is established by the compiler of the module. An accessor shall treat the two differently only in reporting; neither waives initialisation or scope requirements (Foundation §6.3).
 
-An attempt to import a routine recorded `none` into a position requiring `PURE PROC` is a mode error (`E-MODE-3`), not a trust error. A mismatch between the trust status recorded in an interface and the status the importer's options allow (for example an option forbidding trusted contracts in a build) is `E-MOD-10`.
+An attempt to use a routine recorded `none` in a position requiring `PURE PROC` is a mode error (`E-MODE-3`), not a trust error. A mismatch between the trust status recorded in an interface and the status the accessor's options allow (for example an option forbidding trusted contracts in a build) is `E-MOD-10`.
+
+### 5.4 Imposed interfaces
+
+An interface of an earlier compilation may be **imposed** on the compilation of a module: the compiler then yields that interface again, so that the module's accessors need no recompilation, and fails if the module no longer fits it (LB p. 27, 41).
 
 ---
 
@@ -187,25 +200,35 @@ An attempt to import a routine recorded `none` into a position requiring `PURE P
 
 ### 6.1 Base names
 
-The **base name** of a module is its indicant with bold letters as lowercase letters and bold digits as digits; stropping artefacts contribute nothing (`GRAMP GRAMMAR` → `grampgrammar`). Interface descriptions are searched by base name in the search path, trying in order `base.pa68i`, `base.a`, `base.o`, `base.so` (archive, object and shared object files are searched for a `.pa68_exports` section).
+LB leaves to the compilation system how a module that no packet at hand declares is found. The **base name** of a module is its indication with bold letters as lowercase letters and bold digits as digits (`GRAMPGRAMMAR` → `grampgrammar`). Interfaces are searched by base name in the search path, trying in order `base.pa68i`, `base.a`, `base.o`, `base.so` (archive, object and shared object files are searched for a `.pa68_exports` section).
 
 ### 6.2 Search path and module map
 
-The search path is the current working directory, the directories given by `-I` and `-L` options in command-line order, and the installation's library directories. A **module map** (`--modules-map=basename=INDICANT[,INDICANT]…` or `--modules-map-file=file`) associates indicants with another base name, so that one archive may provide several modules. When no interface is found: `E-MOD-2`.
+The search path is the current working directory, the directories given by `-I` and `-L` options in command-line order, and the installation's library directories. A **module map** (`--modules-map=basename=INDICATION[,INDICATION]…` or `--modules-map-file=file`) associates indications with another base name, so that one archive may provide several modules. When no interface is found: `E-MOD-2`.
 
 ### 6.3 Programs and libraries
 
-Exactly one packet of a program is a particular-program packet (`E-MOD-11` otherwise). Packets are compiled separately to object files and combined by the system linker; the toolchain emits the module requirements as link inputs. All packets of a program shall be compiled against the same baseline manifest and compatible options (§5.2 header), checked at link time through the digests (`E-MOD-9`).
+The meaning of a collection of packets is that of the particular program in a user task whose user-prelude holds the module declarations of the prelude packets and nothing else (LB 10.6.2.a, 10.1.1.f): the modules of the packets are declared around the particular program and invoked by its access clauses. The packets of the standard environment are the standard prelude; no module call names them.
+
+Exactly one packet of a program is a particular program (`E-MOD-11` otherwise). The module indications of a packet shall be absent from the nest they go into (LB 10.6.1.c to e): a module indication declared by two packets of a program, or found for a module call in two places of the search path that both declare it, is `E-MOD-12`. Packets are compiled separately to object files and combined by the system linker; the toolchain emits the module requirements as link inputs. All packets of a program shall be compiled against the same baseline manifest and compatible options (§5.2 header), checked at link time through the digests (`E-MOD-9`).
+
+### 6.4 Holes and egg packets
+
+LB's holes for ALGOL 68 text belong to the facility as LB 5.6 and 10.6 define them: `NEST "a"` is a formal hole in a program text, a **stuffing packet** `EGG "a" = enclosed-clause` fills it, and a **definition module packet** `EGG "a" = MODULE …` declares modules for the text that is stuffed there; a hole indication used twice, or a packet left over, leaves the program without a meaning (LB 10.6.2.a), which here is an error of the composition. A routine text with a formal hole has the scope LB 7.2.2.c gives it. Holes of other languages are companion document F's.
 
 ---
 
-## 7. Interaction with the Foundation
+## 7. The Foundation's extensions
 
-* **Program structure (Foundation §4.9).** Modules are conceptually part of the library prelude (RR 10.1.1.b): their preludes are elaborated inside the user task before or during the particular program, as §3.4 states; a module may not introduce a second user task or a system task.
-* **Scope (Foundation §2.10).** Module storage has the scope of the library prelude's environ; a publicised name may be ascribed anywhere in the program. A routine value publicised by a module has the necessary environ of its routine text as RR 5.4.1.2 defines.
-* **Memory model (Foundation §4.4).** Publicised variables are potentially shared locations as soon as the program contains a parallel clause; activation and revocation are ordered by happens-before with the first access clause and program completion respectively.
-* **Determinism (Foundation §5).** A publicised shareable value may be captured by deterministic bodies (C1). A publicised variable is captured by value (C2). Access clauses inside deterministic bodies are permitted only for modules already activated; an access clause whose module would be activated by the body is rejected (`E-EFF-9`), since activation is a shared effect.
-* **Transput (Foundation §3.8).** Module preludes and postludes may perform transput; the standard files are open during both.
+LB defines the facility for the Report's language. These are the rules the extensions of the Foundation need; they add to LB and take nothing of it back.
+
+* **Deterministic bodies and pure routine texts (Foundation §5, §6).** An access clause inside a deterministic body or a pure routine text shall invoke nothing: every module of its revelation is invoked in its nest outside that body or text, else `E-EFF-9`. (Whether it is, is seen from the text: §3.4 (3).) What an invocation outside declares is for the body what a declaration of an enclosing range is: a publicized shareable value may be captured (C1), a publicized variable is captured by value (C2), a routine or operator comes under Foundation §5.3 and §6.2 as one of the program does.
+* **What counts as a standard facility.** A module's declarations are no standard facilities: only the packets of the standard environment are exempt from the rules of Foundation §5.3 and §6.2, their facilities being bound statically (§5.12).
+* **Report parallelism (Foundation §4.4).** Access clauses in the constituents of a parallel clause invoke each for itself (§3.4 (4)); no invocation waits for another. A publicized variable of an invocation that several constituents are inside of is a shared location.
+* **Futures (Foundation §2.13.8, §8).** A future created during an invocation has the scope the Foundation gives it; one that holds something of the invocation cannot leave the access clause (§3.4 (5)). A postlude may await futures and join parallel clauses it starts.
+* **Failures and cancellation.** §3.4 (7).
+* **Transput (Foundation §3.8).** Preludes and postludes may perform transput; the standard files are open during both.
+* **Program structure (Foundation §4.9).** Module declarations stand in the user-prelude of the user task (§6.3); a module may not introduce a second user task or a system task.
 
 ---
 
@@ -213,19 +236,21 @@ Exactly one packet of a program is a particular-program packet (`E-MOD-11` other
 
 | Code | Meaning |
 |---|---|
-| `E-MOD-1` | a module facility word used as an indicant while the facility is enabled |
-| `E-MOD-2` | no interface description found for an accessed module |
-| `E-MOD-3` | conflicting publicised indications within one access list |
-| `E-MOD-4` | selective import or renaming of an indication the module does not publicise |
-| `E-MOD-5` | profile mismatch: Report-profile unit accessing qualified publicised indications |
-| `E-MOD-6` | label, completer, jump out of a prelude, or declaration/access clause in a postlude |
-| `E-MOD-7` | `PUB` on a declaration not in the module's own prelude range |
-| `E-MOD-8` | cyclic access graph |
+| `E-MOD-1` | a module facility word used as an indication while the facility is enabled |
+| `E-MOD-2` | no interface (no source, §10) found for an accessed module |
+| `E-MOD-3` | declarations revealed by one revelation that are not independent |
+| `E-MOD-4` | selective import or renaming of an indicator the module does not reveal |
+| `E-MOD-5` | profile mismatch: Report-profile unit accessing qualified publicized indicators |
+| `E-MOD-6` | a label or completer in a module prelude, a declaration or label in a postlude |
+| `E-MOD-7` | `PUB` where nothing can be publicized: on a declaration outside a module prelude's own range, or in the revelation of an access clause |
+| `E-MOD-8` | a cycle among the revelations of module texts |
 | `E-MOD-9` | interface digest mismatch between compilation and link |
-| `E-MOD-10` | trust status not permitted by the importer's options |
-| `E-MOD-11` | a program with no, or more than one, particular-program packet |
+| `E-MOD-10` | trust status not permitted by the accessor's options |
+| `E-MOD-11` | a program with no, or more than one, particular program |
+| `E-MOD-12` | a module indication declared twice among the packets of a program |
 | `E-LEX-1` | (Foundation §1.7) import of an indication spelled like a reserved extension word, without renaming |
-| `E-EFF-9` | access clause that would activate a module inside a deterministic body |
+| `E-EFF-9` | an access clause that invokes a module inside a deterministic body or a pure routine text |
+| `F-scope` | the yield of an access clause is newer in scope than the clause's environ (§3.4 (5)) |
 
 ---
 
@@ -233,50 +258,46 @@ Exactly one packet of a program is a particular-program packet (`E-MOD-11` other
 
 The stage-0 compiler is compiled by GNU Algol 68 (`doc/bootstrap.md`). The following part of this facility is what ga68 implements today and is therefore all that bootstrap sources use:
 
-* `MODULE X = [ACCESS A, B] DEF … [POSTLUDE …] FED`, `PUB` on declarations, `ACCESS A, B` before an enclosed clause, `ACCESS PUB B` for re-export; the prelude ends with a unit (write `SKIP` after a declaration-only prelude);
-* ga68 reserves the module words whenever its `gnu68` dialect is selected (its default), which the bootstrap build uses;
+* `MODULE X = [ACCESS A, B] DEF … [POSTLUDE …] FED` as the whole of a source file, `PUB` on declarations, `ACCESS A, B` before an enclosed clause, `ACCESS PUB B` in a module's revelation; ga68 wants a prelude to end with a unit (write `SKIP` after a declaration-only prelude);
+* the bootstrap sources access their modules in the revelation of each module text and around each particular program only, where the invocation of §3.4 and one elaboration per program are the same thing;
+* ga68 reserves the module words whenever its `gnu68` dialect is selected (its default), which the bootstrap build uses; a module indication and a mode indication of the same bold word clash there as in §2;
 * exports live in an object-file section named `.a68_exports`; an accessed module is found by its lowercase base name as `base.m68`, `base.so`, `base.a` or `base.o` in the current directory and the `-I`/`-L` directories, in that order; ga68 offers `-fmodules-map` and `-fmodules-map-file`;
-* **not available** in ga68 and therefore not used in bootstrap sources: import lists, renaming, profiles, trust and readiness entries, `.pa68i` files, the digests of §5.2, and the postlude ordering guarantees of §3.4 beyond "once per program".
+* **not used** in bootstrap sources: module declarations inside a range, joined module definitions, `PUB MODULE`, access clauses that invoke inside a program, postludes, `fin`, import lists, renaming, profiles, trust and readiness entries, `.pa68i` files and the digests of §5.2.
 
-Bootstrap sources that need an indication from another module's interface mode (for example a `DIAGNOSTIC` from module `LEXER` used by module `NEUTRALIZE`'s interface) access that module explicitly: ga68 does not re-export the modes an interface mentions.
+Bootstrap sources that need an indication from another module's interface mode (for example a `DIAGNOSTIC` from module `LEXER` used by module `NEUTRALIZE`'s interface) access that module explicitly: ga68 does not reveal the modes an interface mentions.
 
 ---
 
-## 10. Implementation status (stage 1, 2026-11-06; locating modules 2026-11-11)
+## 10. Implementation status (stage 1, 2026-11-13)
 
-Stage 1 compiles **programs as wholes**: every accessed module is given to the compiler as a
-prelude packet in dependency order (the standard prelude first), lexed with one symbol table,
-skeletoned and parsed in parallel (`DPAR FOR`) and linked into one program before analysis, so
-that one analysis sees every declaration (`src/syntax/compilation.a68`). Of this document the
-following is implemented: §2 syntax of module definitions and access clauses as the bootstrap
-subset of §9 defines it (`MODULE … = ACCESS … DEF … FED`, `PUB`, `ACCESS` prefixes), §3.1–3.2
-preludes (a prelude is a module routine whose frame stays as the program's globals, activated
-once in the given order before the particular program), §4.1–4.2 identification of publicised
-indications (the DEF range of every prelude encloses the units after it), §7 program structure
-(module routines run in the user task before the particular program). Not implemented yet:
-postludes and revocation (§3.3–3.4 items 5–8), re-export marking (`ACCESS PUB`: every accessed
-module's publicised indications are visible to all later units), selective import and renaming
-(§4.3–4.4), profiles across modules (§4.5), interface descriptions and digests (§5), the module
-map (§6.2), and the diagnostics `E-MOD-3` to `E-MOD-7` and `E-MOD-9` to `E-MOD-11`. Separate
-compilation through `.pa68i` files is the next module work package.
+Stage 1 compiles **programs as wholes**: every accessed module is given to the compiler as a prelude packet or found by its name (below), in dependency order (the standard prelude first), lexed with one symbol table, skeletoned and parsed in parallel (`DPAR FOR`) and linked into one program before analysis, so that one analysis sees every declaration (`src/syntax/compilation.a68`).
 
-**Locating modules (2026-11-11).** Since programs are compiled as wholes, what §6 says of interface
-descriptions holds of sources for now: a module that a unit accesses and that no packet given
-defines is searched by its base name (§6.1) as `base.a68` or `base.a68.md`, and the file is taken
-when it defines the module (a file of that name which holds something else is passed over). The
-search path is that of §6.2 with two additions that a compilation from sources needs: the working
-directory, *the directory of the particular program*, the `-I` and `-L` directories in command-line
-order, *the directories of the environment variable `PA68_LIB`*, and the installation's library
-(the directory `lib` beside the directory of each prelude packet). A module found is PA/68 text; it
-is placed, and so activated, before the first packet that accesses it and after the modules it
-accesses itself. `E-MOD-2` reports a module for which no such file is found, with the directories
-searched; `E-MOD-8` an access that closes a cycle among the modules found (packets given by name
-keep their order and are not checked for cycles).
+**What Draft 2 changed and the implementation has not yet followed** (work package M2):
 
-**Modules and the deterministic extensions (2026-11-11).** A module's declarations are no standard
-facilities. Inside a pure routine text or a deterministic body, a publicised variable, routine or
-operator of a module comes under the rules of the Foundation Specification §5.3 and §6.2 exactly as a
-declaration of the particular program does, and so does everything a module's own routine texts
-apply. Only the packets that define the standard environment (the modules `STANDARD`, `GA68` and
-`JIT`) are exempt, their facilities being bound statically (§5.12). The implementation took every
-packet before the particular program for the standard environment until this date.
+* *Invocation.* Every module given or found is elaborated once, in dependency order, before the particular program begins, whether an access clause that names it is elaborated or not (a prelude is a module routine whose frame stays as the program's globals). For a program whose modules are accessed around the particular program and in module texts' revelations, that is what §3.4 yields. An access clause inside a program invokes nothing of its own, postludes are not elaborated, and the scope requirement of §3.4 (5) is not checked (module storage has the scope of the program). `fin` does not exist.
+* *Visibility.* The `DEF` range of every prelude encloses the units after it: a declaration without `PUB` is visible to later units, and so is everything an accessed module publicizes, with or without `PUB` on its module call. `PUB` is taken for a whole joined declaration list. `PUB` in the revelation of an access clause is accepted. A module may publicize a mode of its own bold word.
+* *Syntax.* A module declaration is accepted as a packet only, one module to a packet (inside a program it is `E-SYN-28`); a prelude that ends with a declaration is `E-SYN-42`.
+* Not implemented: selective import and renaming (§4.3, §4.4), profiles across modules (§4.5), interfaces, digests and imposed interfaces (§5), the module map (§6.2), holes and egg packets (§6.4), and the diagnostics `E-MOD-3` to `E-MOD-7` and `E-MOD-9` to `E-MOD-12`. Separate compilation through `.pa68i` files is a work package of its own.
+
+**Locating modules (2026-11-11).** Since programs are compiled as wholes, what §6 says of interfaces holds of sources for now: a module that a unit accesses and that no packet given declares is searched by its base name (§6.1) as `base.a68` or `base.a68.md`, and the file is taken when it declares the module (a file of that name which holds something else is passed over). The search path is that of §6.2 with two additions that a compilation from sources needs: the working directory, *the directory of the particular program*, the `-I` and `-L` directories in command-line order, *the directories of the environment variable `PA68_LIB`*, and the installation's library (the directory `lib` beside the directory of each prelude packet). A module found is PA/68 text; it is placed before the first packet that accesses it and after the modules it accesses itself. `E-MOD-2` reports a module for which no such file is found, with the directories searched; `E-MOD-8` an access that closes a cycle among the modules found (packets given by name keep their order and are not checked for cycles).
+
+**Modules and the deterministic extensions (2026-11-11).** The second rule of §7 is implemented: inside a pure routine text or a deterministic body, a publicized variable, routine or operator of a module comes under the rules of the Foundation Specification §5.3 and §6.2 exactly as a declaration of the particular program does, and so does everything a module's own routine texts apply. Only the packets that define the standard environment (the modules `STANDARD`, `GA68` and `JIT`) are exempt. The implementation took every packet before the particular program for the standard environment until that date.
+
+---
+
+## 11. This document and Lindsey and Boom
+
+| Place | Kind | What |
+|---|---|---|
+| §1.3 | PA/68 | the words of the facility are reserved only where the facility is enabled (the Foundation's obligation to the Report profile); LB adds them to the Report's symbols |
+| §3.2, §7 | PA/68 | purity, shared locations, futures, deterministic bodies: rules for what LB's language does not have |
+| §3.4 (7) | PA/68 | failures and cancellation elaborate no postlude |
+| §3.4 (8) | Extension | the label `fin`: an end of the program that revokes |
+| §3.5 | PA/68 | a cycle among revelations is an error at compile time; LB leaves it without a meaning |
+| §4.3, §4.4 | Extension | selective import and renaming, with the contextual word `AS` |
+| §4.5, §5.3 | PA/68 | profiles; contracts and trust in interfaces |
+| §5, §6.1, §6.2 | implementation matter | the notation of interfaces and the finding of modules, which LB leaves to the compilation system |
+| §6.3 | PA/68 | a module indication declared twice is an error with a code |
+| §6.4, §5.4 | LB, not implemented | holes for ALGOL 68 text, egg packets, imposed interfaces |
+
+Draft 1 differed from LB in more, without saying so: modules as packets only and one to a packet; a prelude ending with a unit; an access clause as a unit; one elaboration of a module per program with every postlude at the program's end, also after `stop`; module storage with the scope of the program; `PUB` for a whole declaration list and in every access list; a conflict where one declaration is revealed twice; a module and a mode of one bold word side by side; no access clause in a postlude; no holes for ALGOL 68 text. All of these are LB's now.

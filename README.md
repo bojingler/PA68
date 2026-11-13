@@ -79,6 +79,9 @@ build/stage0/pa68i --native --prelude rt/prelude/standard.a68
 A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
 directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`). The
+module facility is the one of Lindsey and Boom (ALGOL Bulletin 43); `spec/modules.md` restates it, marks what
+PA/68 adds, and lists in its section 10 what the implementation does not do yet (modules are elaborated once
+before the program, not per access clause; there are no postludes). The
 library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
 (`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting,
 comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;
