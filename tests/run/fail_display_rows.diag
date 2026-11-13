@@ -1,0 +1,1 @@
+fail_display_rows.a68:10:17: error F-bounds: the rows of a row display differ in their bounds in task main

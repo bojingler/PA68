@@ -1,0 +1,12 @@
+COMMENT the rows of a row display of rows must have the same bounds (RR 3.3.2.b Case C: one descriptor).  No engine
+  checked it: the first row decided, and a shorter one behind it was read past its end (a longer one written past
+  its place by the compiled engines).  The failure of the bounds, at the display.  Found by the MC Test Set COMMENT
+BEGIN
+  [] INT short = (1, 2), long = (3, 4, 5), other = (6, 7, 8);
+  [, ] INT fine = (long, other);
+  print ((whole (1 UPB fine, 0), " ", whole (2 UPB fine, 0), " ", whole (fine[2, 3], 0), newline));
+  [, ] INT moved = (long[@ 0], other[@ 0]);
+  print ((whole (2 LWB moved, 0), " ", whole (moved[2, 0], 0), newline));
+  [, ] INT m = (long, short);
+  print ((whole (2 UPB m, 0), newline))
+END

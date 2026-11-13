@@ -148,6 +148,7 @@ DEF
       and the language's 64: a bound beyond them cannot be kept there, and that is said (it was narrowed silently and
       printed as another bound).  From the second stage on the host's integers are the language's COMMENT
     BOOL index_lost := FALSE;   # (the instruction that lost one fails: step) #
+    BOOL display_fault := FALSE;   # (the rows of a row display of rows differ in their bounds: the instruction fails, op display) #
     PROC host_index = (Value v) INT:
       BEGIN LONG INT x = int_of (v);
             (x > LENG max_int OR x < - LENG max_int | index_lost := TRUE; 0 | SHORTEN x)
@@ -434,7 +435,8 @@ DEF
       END;
     PROC op_display = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            set_reg (act, pc, display (act, m, a, b))
+            set_reg (act, pc, display (act, m, a, b));
+            IF display_fault THEN display_fault := FALSE; fail (task, "bounds", node OF in, "the rows of a row display differ in their bounds") FI
       END;
     PROC op_closure = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1230,7 +1232,10 @@ DEF
                    INT per = (first IS REF RowVal (NIL) | 0 | row_elements (first)); INT pos := 0;
                    FOR i TO n DO
                      REF RowVal e = row_of (reg (act, extra[f + i - 1]));
-                     FOR q TO per DO pos +:= 1; v OF (cells OF r)[pos] := (e IS REF RowVal (NIL) | Value (undefined) | v OF nth_cell (e, q)) OD
+                     IF (e IS REF RowVal (NIL) | FALSE | first ISNT REF RowVal (NIL)) THEN   # (RR 3.3.2.b Case C: one descriptor for all) #
+                       FOR d TO sub DO IF (lwb OF e)[d] /= (lwb OF first)[d] OR (upb OF e)[d] /= (upb OF first)[d] THEN display_fault := TRUE FI OD
+                     FI;
+                     FOR q TO (display_fault | 0 | per) DO pos +:= 1; v OF (cells OF r)[pos] := (e IS REF RowVal (NIL) | Value (undefined) | v OF nth_cell (e, q)) OD
                    OD;
                    r
                  FI

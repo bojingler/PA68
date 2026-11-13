@@ -1535,6 +1535,7 @@ DEF
               FOR j FROM nd - 1 BY -1 TO 1 DO line (("    ", reg (i), ".st[", w (j - 1), "] = ", reg (i), ".st[", w (j), "] * pa_elems(", reg (i), ".lw[", w (j), "], ", reg (i), ".up[", w (j), "]);")) OD;
               FOR j TO b DO
                 STRING ej = reg (extra[a + j - 1]);
+                IF j > 1 THEN line (("    pa_check_display(", ej, ".lw, ", ej, ".up, ", f, ".lw, ", f, ".up, ", w (nd - 1), ", ", w (node OF in), ");")) FI;
                 line (("    pa_linearize(", reg (i), ".data + (size_t)", w (j - 1), " * per * ", es, ", ", ej, ".data, ", ej, ".off, ", w (nd - 1), ", ", ej, ".lw, ", ej, ".up, ", ej, ".st, ", es, ");"))
               OD;
               line ("  }")

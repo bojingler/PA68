@@ -2119,6 +2119,11 @@ DEF
                   FOR j FROM nd - 1 BY -1 TO 1 DO line (("        movq ", ist (j + 1), ", %rax")); elems_into_rcx (ilw (j + 1), iup (j + 1)); line ("        imulq %rcx, %rax"); line (("        movq %rax, ", ist (j))) OD;
                   FOR j TO b DO   { pa_linearize (dst, src, off, dims, lw, up, st, es) }
                     INT ej = extra[a + j - 1];
+                    IF j > 1 THEN   { pa_check_display (lw, up, the first one's lw, up as the display has them, dims, node): RR 3.3.2.b Case C }
+                      line (("        leaq ", addr (ej, 16), ", %rdi")); line (("        leaq ", addr (ej, 16 + 8 * sn), ", %rsi"));
+                      line (("        leaq ", ilw (2), ", %rdx")); line (("        leaq ", iup (2), ", %rcx")); line (("        movq $", w (sn), ", %r8")); line (("        movq ", nd_of (i), ", %r9"));
+                      line ("        call pa_x_check_display")
+                    FI;
                     line (("        movq ", val (i), ", %rdi")); line (("        movq 0", t1, ", %rax")); line (("        imulq $", w ((j - 1) * es), ", %rax")); line ("        addq %rax, %rdi");
                     line (("        movq ", val (ej), ", %rsi")); line (("        movq ", addr (ej, 8), ", %rdx")); line (("        movl $", w (sn), ", %ecx"));
                     line (("        leaq ", addr (ej, 16), ", %r8")); line (("        leaq ", addr (ej, 16 + 8 * sn), ", %r9"));
