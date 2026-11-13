@@ -30,7 +30,7 @@ appl14  run                        0b1f4774fa14  # as Genie's
 appl15  fail F-transput            -             # it reads a file named program and numbers from standard input: none is given
 appl16  run                        9cf2e90cd5f0  # as Genie's
 appl17  run                        f54b05a5c912  # as Genie's but for the layout of numbers
-appl18  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse  # associate takes a name of a string only (RR 10.3.1.4.e has REF [][][] CHAR, a row of characters is rowed); bold comments in formats
+appl18  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse  # associate takes a name of a string only (RR 10.3.1.4.e has REF [][][] CHAR, a row of characters is rowed; assessment A-3)
 appl19  refuse                     -             # rightly: written for ALGOL 68 H, it gives a trim of a string variable where REF STRING is wanted (RR 5.3.2.1)
 clau01  run                        b2436748f447
 clau02  run                        b55e89bddc82
@@ -186,7 +186,7 @@ smio11  run                        15b62453989d  # as Genie's but for the layout
 smio12  run                        bf138c49ccbc  # 72 lines: its own fixed gives up digits where the Report's precondition fails; error characters by the letter (RR 10.3.2.1.c), as Genie
 stan01  refuse                     -             # the text has place-holders for characters outside its character set
 stan02  run                        29956959292b
-stan03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # formats: bold comments and enclosed clauses in a format are refused; a routine text with a jump in a format runs away; backspace on standard output
+stan03  run                        !de62d5154826 # read line by line against the Report: right but for twelve lines with y or k, since backspace and set char number do nothing on standard output
 stow01  run                        28929509a234
 stow02  fail F-bounds              -
 stow03  fail F-bounds              -

@@ -242,13 +242,15 @@ DEF
     # 0 = normal text, 1 = inside a format text, 2 = inside a unit embedded in a format #
     INT state_cap := 64; REF [] INT state_stack := HEAP [1 : state_cap] INT, depth_stack := HEAP [1 : state_cap] INT; INT sp := 0;
     REF [] CHAR unit_letter := HEAP [1 : state_cap] CHAR; REF [] INT unit_count := HEAP [1 : state_cap] INT, unit_base := HEAP [1 : state_cap] INT;
+    REF [] BOOL unit_bold := HEAP [1 : state_cap] BOOL;   # the unit is a bold enclosed clause (BEGIN, IF, CASE): its own closing symbol ends it #
     PROC grow_states = VOID:   # the rows indexed by sp grow together: nesting is never dropped #
       BEGIN INT c = 2 * state_cap; REF [] INT s2 = HEAP [1 : c] INT, d2 = HEAP [1 : c] INT, uc2 = HEAP [1 : c] INT, ub2 = HEAP [1 : c] INT; REF [] CHAR ul2 = HEAP [1 : c] CHAR;
-            FOR q TO sp DO s2[q] := state_stack[q]; d2[q] := depth_stack[q]; uc2[q] := unit_count[q]; ub2[q] := unit_base[q]; ul2[q] := unit_letter[q] OD;
-            state_stack := s2; depth_stack := d2; unit_count := uc2; unit_base := ub2; unit_letter := ul2; state_cap := c
+            REF [] BOOL bo2 = HEAP [1 : c] BOOL;
+            FOR q TO sp DO s2[q] := state_stack[q]; d2[q] := depth_stack[q]; uc2[q] := unit_count[q]; ub2[q] := unit_base[q]; ul2[q] := unit_letter[q]; bo2[q] := unit_bold[q] OD;
+            state_stack := s2; depth_stack := d2; unit_count := uc2; unit_base := ub2; unit_letter := ul2; unit_bold := bo2; state_cap := c
       END;
     PROC state = INT: (sp = 0 | 0 | state_stack[sp]);
-    PROC push_state = (INT s) VOID: BEGIN IF sp = state_cap THEN grow_states FI; state_stack[sp +:= 1] := s; depth_stack[sp] := 0 END;
+    PROC push_state = (INT s) VOID: BEGIN IF sp = state_cap THEN grow_states FI; state_stack[sp +:= 1] := s; depth_stack[sp] := 0; unit_bold[sp] := FALSE END;
     PROC pop_state = VOID: (sp > 0 | sp -:= 1);
     CHAR prev_fmt_letter := " ";
     COMMENT the canonical text of each open format text (nested through units): blanks and comments gone, a
@@ -453,7 +455,14 @@ DEF
               # RR 10.1.3 Step 3: EQ, NE, LT, OVER, MOD, PLUSAB ... are bold-TAG operators of their own,
                 declared in the standard prelude beside the symbols; they are not spellings of symbols #
               emit (tk_bold_tag, intern (canonical (from, to, TRUE)), start, stop)
-            ELSE emit (kind, 0, start, stop)
+            ELSE emit (kind, 0, start, stop);
+                 # the closing symbol of a bold enclosed clause that is a unit of a format: the unit ends behind it #
+                 IF (kind = tk_end OR kind = tk_fi OR kind = tk_esac) AND state = 2 THEN
+                   IF unit_bold[sp] AND depth = unit_base[sp] THEN
+                     IF unit_letter[sp] = "g" THEN note_fmt ("(1)") FI;
+                     pop_state; emit (tk_fmt_unit_close, 0, i, i)
+                   FI
+                 FI
             FI
       END;
 
@@ -681,6 +690,23 @@ DEF
             FI
       END;
 
+    COMMENT a bold word inside a format text (upper stropping).  A comment symbol begins a comment, as anywhere between two
+      symbols (RR 9.2.1.d).  BEGIN, IF and CASE behind n, f or g begin the enclosed clause of a dynamic replicator, a
+      format pattern or the width of a general pattern (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b: an ENCLOSED
+      clause, of which the one in parentheses is only the brief style); the clause goes on to its own END, FI or
+      ESAC, and the parser gets it between the two marks that a clause in parentheses has COMMENT
+    PROC scan_format_bold = VOID:
+      BEGIN INT start = i; INT to = bold_run (i); INT kind = classify_range (i, to);
+            IF kind = kw_co OR kind = kw_comment THEN scan_bold_comment (kind, start, to)
+            ELIF kind = kw_note THEN scan_note_comment (start, to)
+            ELIF kind = kw_pr OR kind = kw_pragmat THEN scan_pragmat (kind, start, to)
+            ELIF (kind = tk_begin OR kind = tk_if OR kind = tk_case) AND (prev_fmt_letter = "n" OR prev_fmt_letter = "g" OR prev_fmt_letter = "f") THEN
+              emit (tk_fmt_unit_open, 0, start, start); push_state (2);
+              unit_letter[sp] := prev_fmt_letter; unit_count[sp] := 1; unit_base[sp] := depth; unit_bold[sp] := TRUE;
+              prev_fmt_letter := " "   # (the word itself is scanned as the first symbol of the unit) #
+            ELSE error_at (i, "E-LEX-107", "character not allowed in a format text"); emit (tk_bad, 0, start, to)
+            FI
+      END;
     # ---- format text items ---- #
     PROC scan_format_item = VOID:
       BEGIN CHAR c = at (i); INT start = i;
@@ -706,6 +732,7 @@ DEF
               FI;
               prev_fmt_letter := " "
             ELIF c = ")" THEN emit (tk_fmt_paren_close, 0, start, i + 1); note_fmt (")"); prev_fmt_letter := " "
+            ELIF is_upper (c) AND NOT supper AND NOT point THEN scan_format_bold
             ELSE error_at (i, "E-LEX-107", "character not allowed in a format text"); emit (tk_bad, 0, start, i + 1)
             FI
       END;
@@ -739,6 +766,7 @@ DEF
           emit (tk_open, 0, i, i + 1)
         ELIF c = ")" THEN
           IF state /= 2 THEN emit (tk_close, 0, i, i + 1)
+          ELIF unit_bold[sp] THEN (depth_stack[sp] > 0 | depth_stack[sp] -:= 1); emit (tk_close, 0, i, i + 1)
           ELIF depth_stack[sp] = 0 THEN
             IF unit_letter[sp] = "g" THEN
               STRING spec := "("; spec +:= REPR (ABS "0" + (unit_count[sp] > 9 | 9 | unit_count[sp])); spec +:= ")"; note_fmt (spec)

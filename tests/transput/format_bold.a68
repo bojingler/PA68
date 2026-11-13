@@ -1,0 +1,15 @@
+COMMENT format_bold - bold words inside a format text.  A comment may stand between any two symbols of it (RR 9.2.1.d), in
+  the bold styles too.  The enclosed clause of a dynamic replicator, of a format pattern and of the width of a
+  general pattern (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) may be written in the bold style: BEGIN ... END,
+  IF ... FI, CASE ... ESAC, with clauses and formats nested in it. COMMENT
+BEGIN
+  INT k := 3;
+  FORMAT three = $ 3d $;
+  printf (($ n BEGIN k END d, l $, 42));
+  printf (($ CO a comment CO 2d COMMENT and another, with a $ in it COMMENT l $, 7));
+  printf (($ n IF k > 2 THEN 4 ELSE 1 FI d, " ", n CASE k - 1 IN 1, 2, 3 ESAC d, l $, 5, 9));
+  printf (($ f BEGIN three END, " ", f IF k = 3 THEN $ 2d $ ELSE three FI, l $, 1, 2));
+  printf (($ g BEGIN 5 END, " ", n BEGIN INT twice = 2 * k; (twice > 5 | twice | 1) END d l $, 12, 34));
+  printf (($ n BEGIN IF k > 0 THEN CASE k IN 1, 2, 3 ESAC ELSE 9 FI END d # a comment in the brief style # l $, 56));
+  printf (($ n (k - 1) d, n BEGIN k - 2 END d l $, 78, 9))
+END
