@@ -87,6 +87,7 @@ DEF
                   ext[nxu +:= 1] := v; nxu
             END;
           PROC is_void_mode = (INT m) BOOL: (m = 0 | TRUE | kind_of_mode (t, canonical (t, m)) = mk_void);
+          INT void_of_unit = void_mode OF t;
           # every value list gets one owner first: the callers' lists are remapped in place #
           BEGIN REF [] BOOL claimed = HEAP [1 : nx0 + 1] BOOL;
                 FOR q TO nx0 + 1 DO claimed[q] := FALSE OD;
@@ -247,6 +248,7 @@ DEF
                       cmap[k] := emit_body (callee2, d2 - 1 + link_depth, env_depth + depth_here, level + 1, iargs, mode OF ok, node OF ok)
                     ELSE
                       Instr ck := copy_instr (ok, cf, lab);
+                      IF cop = io_unite AND a OF ck = 0 THEN a OF ck := emit ((io_const, void_of_unit, 0, 0, 0, node OF ck)) FI;   # (as below) #
                       IF cop = io_ld OR cop = io_st THEN
                         IF a OF ck = 0 THEN b OF ck := base + b OF ck ELSE a OF ck := a OF ck - 1 + link_depth FI
                       ELIF cop = io_enter THEN a OF ck := base + a OF ck
@@ -287,7 +289,10 @@ DEF
                 map[i] := emit_body (callee, depth, env_depth, 1, args, mode OF in, node OF in)
               ELSE
                 PROC f = (INT v) INT: (v >= lo AND v <= hi | map[v] | v);
-                Instr nin = copy_instr (in, f, (INT l) INT: l);
+                Instr nin := copy_instr (in, f, (INT l) INT: l);
+                # a void call that became nothing has no value to name; where one is united (UNION (INT, VOID) u := nothing (3)) the
+                  void value stands for it #
+                IF op = io_unite AND a OF nin = 0 THEN a OF nin := emit ((io_const, void_of_unit, 0, 0, 0, node OF nin)) FI;
                 IF op = io_void AND a OF nin = 0 THEN map[i] := 0   # the void of a call that became nothing #
                 ELSE map[i] := emit (nin) FI
               FI

@@ -371,6 +371,12 @@ DEF
     PURE PROC cm = (INT m) INT: (m < 1 OR m > nm | 0 | canon_of[m]);
     PURE PROC kd = (INT m) INT: (m < 1 OR m > nm | mk_void | kind_of[m]);
     PURE PROC is_void = (INT m) BOOL: m < 1 OR kd (m) = mk_void;
+    { the mode of the value an instruction leaves in its slot: its own, except that a spawn keeps its unit's result and that a
+      conformity test, whose mode is the alternative's, leaves a truth value (sized by the alternative, a test for VOID had no
+      slot at all and wrote its truth value over the head of the frame) }
+    INT bool_mode = bool_mode OF t;
+    PURE PROC value_mode = (INT i) INT:
+      (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] |: op OF instrs[i] = io_conforms | bool_mode | mode OF instrs[i]);
     PURE PROC csize = (INT m) INT: (m < 1 OR m > nm | 0 | bytes_of[m]);
     PURE PROC calign = (INT m) INT: (m < 1 OR m > nm | 1 | alignment_of[m]);
     PURE PROC flat = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flat_of[m]);
@@ -668,7 +674,7 @@ DEF
       off := round_up (off, 16); temp_off_n[r] := off; IF NOT heap_frame THEN off +:= 112 FI;
       values_start_n[r] := off;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-        INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);   { a spawn keeps its unit's result }
+        INT m = value_mode (i);
         IF indirect_base_n[i] /= 0 OR fused_deref_n[i] THEN value_off_n[i] := 0   { read through a base register (X4) }
         ELIF fused_ld_n[i] THEN value_off_n[i] := slot_off_n[slot_base_n[r] + b OF instrs[i]]   { the load reads its slot (X3) }
         ELIF fused_st_n[i] > 0 THEN value_off_n[i] := slot_off_n[slot_base_n[r] + fused_st_n[i]]   { the value is computed into the slot it is stored to }
@@ -874,7 +880,7 @@ DEF
                 written before it is read, the collector sees the slots the map names); the argument registers rdi and rcx survive in r10 and r11 }
               INT ptr_qwords := 14;
               FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
-                IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN ptr_qwords +:= round_up (csize (m), 8) OVER 8 FI FI
+                IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = value_mode (i); IF may_point (m) THEN ptr_qwords +:= round_up (csize (m), 8) OVER 8 FI FI
               OD;
               BOOL whole = NOT bare AND 2 * ptr_qwords >= (frame_size[r] - values_start[r]) OVER 8;
               { the zeroing: sixteen-byte vector stores for a frame of up to 512 bytes, a string store beyond that (a string
@@ -891,7 +897,7 @@ DEF
               FI;
               IF NOT whole AND NOT bare THEN
                 FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
-                  IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]); IF may_point (m) THEN zero (csize (m), "+" + w (value_off[i]) + "(%r12)") FI FI
+                  IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = value_mode (i); IF may_point (m) THEN zero (csize (m), "+" + w (value_off[i]) + "(%r12)") FI FI
                 OD
               FI;
               IF NOT bare THEN
@@ -2927,7 +2933,7 @@ DEF
             OD;
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
               IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN
-                INT m = (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] | mode OF instrs[i]);
+                INT m = value_mode (i);
                 IF may_point (m) THEN ro (("        .long ", w (value_off[i]), ", 0")); ro (("        .quad ", desc (m))) FI
               FI
             OD;
