@@ -16,7 +16,9 @@ both compiled paths (`make stage1 check-fixpoint` natively, `make stage1-c check
 
 Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus, and with Algol 68 Genie and
 GNU Algol 68 on generated programs (`make check`, `make fuzz`, generated calls of C functions against C itself by `make fuzz-ffi`,
-the whole matrix with a report by `make nightly`; `doc/validation.md`):
+generated parallel clauses by `make fuzz-par`, the whole matrix with a report by `make nightly`; `doc/validation.md`). Where the
+workspace has the MC ALGOL 68 Test Set (D. Grune, 1979; not distributed here), `make check` runs its 190 programs against a
+table of what each must come to (`tests/mcts/expect.txt`; the marks `known:` in it are the open defects):
 
 | Engine | Tools | Notes |
 |---|---|---|

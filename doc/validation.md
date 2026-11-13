@@ -15,6 +15,8 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-run`, `check-c`, `check-native-run`, `check-jit-corpus` | each engine over the corpora (GCC's Algol 68 testsuite, MCTS) and the own programs, with goldens where they exist |
 | `check-diff-engines`, `check-diff-native`, `check-opt-corpus` | E1, E2 and E3 against each other over the corpora and the own programs; E2 against E3 with the overflow check; the three with `--opt` |
 | `check-workers` | the parallel programs on both compiled engines under 1, 4 and 128 workers, and under the collector's stress mode |
+| `check-par`, `fuzz-par` | generated programs of nested parallel clauses: the reference interpreter against the compiled engines, whose runtime has the same discipline written a second time (below) |
+| `check-mcts` | the MC ALGOL 68 Test Set, where the workspace has the file: every program on three engines against a table of outcomes and output hashes (below) |
 | `check-fp`, `check-fp-stage1` | the determinism suite: bitwise results of arithmetic, functions, conversions and reductions across the engines (§10.9), also on the stage-1 interpreter |
 | `check-math` | the elementary functions against MPFR, in every format, fast and slow path, directly and through the prelude (`doc/floating.md`) |
 | `check-fuzz`, `fuzz` | generated programs across the engines and the oracles (below) |
@@ -171,6 +173,59 @@ after it (49), lending storage for a name of an object where the object's own ad
 the cells inside a structure (31) or noting them at the object's address (25), and yielding an object's own cells
 for its value (10). The last was not found at first: no generated program looked at a value again after the
 object had changed. A value read before a call is shown again after it now.
+
+## Generated programs of parallel clauses (`tests/tools/par-gen.py`)
+
+The Report leaves the interleaving of the constituents of a parallel clause open; PA/68's engines have one
+discipline (one list of the live constituents of every nesting level in the order of their creation; the next one
+able to run behind the one that ran, each until it halts at a `DOWN`, starts a clause of its own or ends), and it is
+written twice: in the reference interpreter and in the runtime of the compiled engines (`rt/c/pa68par.c`). So one
+implementation checks the other. A generated program is a parallel clause whose constituents print, raise and lower
+three semaphores, count, loop, jump to labels of the clauses around them, stop the program and start parallel
+clauses of their own, to three levels; it has no unbounded loop and jumps forward only, so it ends or comes to the
+deadlock failure. What it prints, the failure with every halted constituent by path and position, and the status
+must be the same on every engine.
+
+`make check-par` runs 60 programs on the reference interpreter, both compiled engines, the optimised native one and
+the interactive engine; `make fuzz-par SEED=n COUNT=n` more. It was written when the reference interpreter got the
+compiled engines' discipline (it had run an inner clause to its end inside the constituent that started it): with
+the old interpreter 112 of 300 programs differ (the order of what nested clauses print, a deadlock where an outer
+constituent would have raised the semaphore, a `stop` in a constituent that did not stop the program), with the new
+one none of 700 on three compiled variants. A third of the programs come to a deadlock, more than half have a
+clause inside a clause, a third a jump.
+
+## The MC ALGOL 68 Test Set (`tests/tools/mcts-check.py`, `tests/mcts/expect.txt`)
+
+D. Grune's Revised MC ALGOL 68 Test Set (Mathematisch Centrum 1979, version 3.1) is 190 programs in 21 categories,
+one file whose text marks the bold words so that every stropping can be made of it. Its terms of distribution are
+not clear, so it is not in the repository and nothing of its text is: `make check-mcts` looks for the file beside
+the prerequisite cache (`MCTS_SET=file` names another place) and checks nothing without it. The tool writes the
+programs into the build directory in the upper style, by the rule in the file's head and with a blank where a bold
+word ends before a small letter or a digit (a bold word of PA/68 goes on through them, manifest 4.2), and runs
+each in a directory of its own on the reference engine and both compiled ones (`MCTS_ENGINES=` for more), with a
+time limit and a limit on the memory in use.
+
+What must happen is a table in the repository, a line a program: the outcome (`run`, `refuse` for a compile-time
+error, `fail` with the class of the failure, `skip`), the hash of the output where somebody has judged the output
+against what the program says of itself (`?` where nobody has yet: the engines must then agree), and the engines
+known to do otherwise. A `known:` mark is an open defect: the check passes while the engine does what the mark
+says and reports the mark when it does so no longer, so the table shrinks as the defects are corrected. The
+outcomes come from a triage of every program against the Report (three reviewers, a third of the set each, every
+finding reproduced with a program of our own before anything was changed; Algol 68 Genie as a second opinion that
+decides nothing: `--genie`).
+
+The first run (2026-11-12) and the triage found, and the series MC1 to MC6 corrected (`ROADMAP.md`): a jump where a
+value is required ended the native compiler; a clause that declares a priority only was taken as a local range and
+the DO part of a loop was not placed in the environ of its WHILE part (storage released under names that lived
+on); strings whose upper bound lies far below the lower one were not empty for the compiled engines' operators;
+the reference interpreter called a deadlock what an outer constituent would have resolved, and ended itself on a
+semaphore nobody gave a level, on `REPR` of a surrogate code and at bounds as far apart as integers can be; the
+native engine wrote the truth value of a conformity test for `VOID` over the head of its frame; the optimiser left
+the unite of an inlined void call without an operand. As the table stands, of 190 programs 120 run, 45 are refused
+at compile time and 21 fail as they must or as PA/68 has decided, 4 are not run (three write blanks until the line
+of standard output ends, which a stream's line does not; one runs until the machine gives up); 26 lines carry a
+`known:` mark (legal programs refused, wrong programs accepted, failures not found, and what the first-stage
+reference engine cannot hold) and 29 outputs are not judged yet. The open marks are listed in the ROADMAP.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)
 

@@ -1,0 +1,203 @@
+# What the programs of the MC ALGOL 68 Test Set (version 3.1) must come to on PA/68: tests/tools/mcts-check.py reads this.
+# The test set is not part of the repository; this table has identifications, outcomes and hashes of outputs, no text of it.
+#
+#   id  outcome  output  [known: engine=outcome ...]  [# note]
+#
+# outcome: what must happen (run; refuse: a compile-time error; fail CLASS: a failure of the run; skip: not run).
+# output:  sha256 (12 digits) of the standard output where somebody has judged it against what the program says of itself;
+#          ? where nobody has yet (the engines must then agree with each other); - where nothing is compared.
+# known:   an engine that does something else today (outcome with _ for a blank; e1=skip: not run on that engine).
+#          Every such mark is a defect of PA/68, or of the first-stage reference engine, that is still open:
+#          the check passes while it is so and reports the mark when it is so no longer.
+# The programs are written in the upper style with a blank where a bold word ends before a small letter (PA/68's
+# bold words go on through small letters, manifest 4.2).  The triage of 2026-11-12/13 is the source of the notes.
+appl01  run                        ?             # not judged yet
+appl02  run                        ?             # not judged yet
+appl03  run                        ?             # not judged yet
+appl04  run                        ?             # not judged yet
+appl05  refuse                     -             # not judged yet
+appl06  run                        ?             # not judged yet
+appl07  run                        ?             # not judged yet
+appl08  run                        ?             # not judged yet
+appl09  run                        ?             # not judged yet
+appl10  run                        ?             # not judged yet
+appl11  fail F-scope               -             # not judged yet
+appl12  run                        ?             # not judged yet
+appl13  run                        ?             # not judged yet
+appl14  run                        ?             # not judged yet
+appl15  fail F-transput            -             # not judged yet
+appl16  run                        ?             # not judged yet
+appl17  run                        ?             # not judged yet
+appl18  refuse                     -             # not judged yet
+appl19  refuse                     -             # not judged yet
+clau01  run                        d4f922e7b327
+clau02  run                        b55e89bddc82
+clau03  refuse                     -             # 6 of the 11 wrong choice clauses are reported
+clau04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # the rows of a row display of rows may differ in their bounds: not checked, the first row decides (RR 3.3.2.b Case C)
+clau05  run                        7411d882aea4
+clau06  fail F-bounds              -
+clau07  run                        d6bf15f711d2
+clau08  run                        e3b0c44298fc
+clau09  run                        df6b5367cf04
+coer01  run                        def4c9ac455e
+coer02  run                        9444aab80973
+coer03  run                        47aef6b06477
+coer04  refuse                     -
+coer05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a row display in a balance under UPB is accepted
+coer06  refuse                     -
+coer07  run                        3916b015ef05
+coer08  run                        b66a06662bf2
+coer09  run                        e632b7095b0b
+coer10  run                        dc051bbc37ec
+coer11  run                        7f85a8e83925
+coer12  refuse                     -             # one of the four reported for the right reason; a cast of a loop is not parsed (E-SYN-29)
+coer13  run                        905eb764549c
+coer14  run                        959b2e2b066a
+decl01  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # bounds in formal and virtual declarers and a selector twice in a structure are accepted
+decl02  refuse                     -             # 26 of the 27 wrong modes are reported; UNION (INT, UNION (BOOL, G)) alone is accepted and ends the native compiler
+decl03  run                        903c96e1f364
+decl04  run                        8f3e158e7296
+decl05  run                        d593dc5d9af5
+decl06  fail F-undefined-value     -             # a compile test: the program then calls a routine variable nobody assigned to
+decl07  refuse                     -             # an actual declarer without bounds and a bound in a formal declarer are not reported alone
+flex01  run                        321af3a069d5
+flex02  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # the rowing of a name of a flexible row in a balance is refused (E-MODE-112)
+flex03  refuse                     -             # one of the four uses of a transient name is reported; ascribing, assigning, passing and comparing one are accepted alone
+flex04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an assignation to a flexible row of fixed rows does not check the bounds of the elements (RR 5.2.1.2.b)
+garb01  refuse                     -             # uses names outside the Report (collections, garbage, collect seconds); with them declared it runs
+garb02  refuse                     -             # as garb01
+garb03  refuse                     -             # as garb01
+garb04  refuse                     -             # as garb01
+idef01  run                        8f3e158e7296
+idef02  run                        9bf2ab821eb0
+idef03  run                        8f3e158e7296
+idef04  run                        bad5c2178d38
+idef05  run                        16d8df96c9c8
+idef06  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a row or a structure that is united, or yielded by a clause, in a transput list is refused (E-MODE-110)
+idef07  run                        bfdcb839e4da
+idef08  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an operator of an outer range stays applicable where an inner range declares a firmly related one (RR 7.2.1.a); Genie accepts it too
+idef09  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # as idef08, for LWB and UPB of the standard environment
+idef10  refuse                     -
+idef11  run                        76725b8ae94a
+idef12  run                        db04fe0d5a47
+idrl01  run                        ccb86e5788b0
+idrl02  refuse                     -             # an identity relation with SKIP is accepted alone
+jump01  run                        3a3afa0e8161
+jump02  fail F-nil-dereference     -             # a variable whose declaration was jumped over: undefined by the Report
+jump03  run                        e3b3bb93f728
+jump04  run                        7f4ba0af65fb
+jump05  run                        43dff08c48b3
+mdeq01  refuse                     -
+mdeq02  run                        e3b0c44298fc
+mdeq03  refuse                     -
+mdeq04  run                        e3b0c44298fc
+mdeq05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # unions whose constituents are firmly related are accepted (RR 4.7.1.f)
+mdeq06  refuse                     -
+misc01  refuse                     -             # a new line inside a denotation (manifest 4.3, provisional) and two string denotations in succession (not the Report's)
+misc02  refuse                     -
+misc03  refuse                     -
+misc04  fail F-scope               -             # OPEN: a routine that uses the outermost range, assigned to a heap name (the letter of RR 5.2.3.2 and 3.2.2.b against the test set's expectation; plan/mcts_triage.md)
+misc05  run                        97e966a06d65
+misc06  skip                       -              # runs until the machine gives up (the Ackermann function)
+misc07  run                        b2039542c288
+null01  run                        e3b0c44298fc
+null02  run                        e3b0c44298fc
+null03  run                        e3b0c44298fc
+null04  run                        e3b0c44298fc
+null05  run                        e3b0c44298fc
+null06  run                        e3b0c44298fc
+null07  run                        e3b0c44298fc
+null08  run                        e3b0c44298fc
+null09  run                        e3b0c44298fc
+numr01  run                        5e7df25822d7
+numr02  run                        96f320164224
+numr03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a row or a structure that is united, or yielded by a clause, in a transput list is refused (E-MODE-110)
+numr04  refuse                     -             # uses clock, a name outside the Report; with a stand-in it runs with Genie's values
+numr05  run                        66c455ad0b64
+numr06  run                        9f6fc6acae96
+numr07  run                        ffd3a062f102
+numr08  run                        c9c6d6db919c
+numr09  run                        7b78c4aaa297
+numr10  run                        42e9de6fdd53
+numr11  run                        1f41d00e8881
+numr12  run                        1bb327d1c2db
+numr13  run                        17d3925ff1a3
+oper01  run                        692dfddbc979
+oper02  run                        e3b3bb93f728
+oper03  run                        aeb92a76e02f
+oper04  run                        7c707fc14ddc
+oper05  fail F-resource-exhaustion -             known: e1=skip e4=memory   # a recursion without an end; the first-stage reference engine fills the memory instead
+oper06  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # two firmly related operators in one range are accepted (RR 7.1.1)
+oper07  run                        9dadc1be50bd
+oper08  run                        3e4d32a4f9bd
+oper09  run                        e6b70f5c064a
+oper10  run                        e6b70f5c064a
+oper11  run                        3a1492b8bf05
+oper12  refuse                     -
+oper13  refuse                     -             # monadic operators that begin with a nomad and operators of three operands are accepted alone
+oper14  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # UPB and LWB of a union of rows (RR 10.2.3.1.a to e) are refused
+oper15  refuse                     -
+oper16  fail F-scope               -             # the program assigns a local name to an older one (RR 5.2.1.2.b) before its 400 checks; with that made a heap name they pass
+parl01  run                        87cce50abad1
+parl02  run                        87315b16ae85
+parl03  fail F-deadlock            -             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a cast of a parallel clause is not parsed (E-SYN-29); without the cast the deadlock is reported
+parl04  fail F-nil-dereference     -             # a semaphore nobody gave a level
+parl05  fail F-deadlock            -             # a DOWN that halts outside every parallel clause
+parl06  run                        3a3afa0e8161
+scop01  fail F-scope               -
+scop02  fail F-scope               -
+scop03  run                        604bac91b0ef
+scop04  fail F-scope               -
+scop05  run                        2297634fdb4f
+scop06  fail F-scope               -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a local generator in a bound of an actual declarer: the scope is not checked (Genie does not either)
+scop07  fail F-scope               -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a local generator in an operand and in an actual parameter: the scope is not checked (Genie does not either)
+scop08  fail F-scope               -
+scop09  fail F-scope               -             # the second of its two routines (a mode without bounds of the yielding clause) would pass alone
+scop10  run                        e3b0c44298fc
+simp01  run                        a9fa6b2e8903
+simp02  run                        293e011387d7
+simp03  run                        090ab20e0dc8
+simp04  run                        c0157d1e7db7
+simp05  run                        fe69474297cf
+simp06  fail F-undefined-value     -             known: e1=skip   # PA/68: a character is a Unicode scalar value (manifest 3.1), REPR of a surrogate code fails; the first-stage reference engine needs too much memory before it gets there
+simp07  run                        91cecc0509f8
+simp08  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a row or a structure that is united, or yielded by a clause, in a transput list is refused (E-MODE-110); then a jump in a display (corrected)
+simp09  run                        08278dd9fde0
+simp10  run                        3c7608c80f4e
+simp11  run                        9343476f5645
+simp12  run                        409b970cfb57
+simp13  run                        244578f08984
+simp14  run                        865767172329
+simp15  refuse                     -             # four of the ten erroneous clauses are not reported when they stand alone (a mode indication or a priority twice, a label and a variable of one name)
+simp16  fail F-transput            -             # reads standard input: no input given yet (with input: the read behind a string that ends at a terminator starts one character early)
+smio01  fail F-transput            -             # not judged yet
+smio02  refuse                     -             # not judged yet
+smio03  skip                       -              # writes blanks until the line of standard output ends: the lines of an output stream have no end in PA/68 (doc/transput.md)
+smio04  skip                       -              # as smio03
+smio05  skip                       -              # as smio03
+smio06  run                        ?             # not judged yet
+smio07  run                        ?             # not judged yet
+smio08  run                        ?             # not judged yet
+smio09  run                        ?             # not judged yet
+smio10  run                        ?             known: e1=skip   # not judged yet; the first-stage reference engine needs too much memory
+smio11  run                        ?             # not judged yet
+smio12  run                        ?             # not judged yet
+stan01  refuse                     -             # the text has place-holders for characters outside its character set
+stan02  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # last random and next random are missing (RR 10.2.3.12.k, 10.5.1.a)
+stan03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # formats: bold comments and enclosed clauses in a format are refused; a routine text with a jump in a format runs away; backspace on standard output
+stow01  run                        05248ed813d6
+stow02  fail F-bounds              -
+stow03  fail F-bounds              -
+stow04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # as clau04
+stow05  refuse                     -
+stow06  run                        42101f6ca86e
+stow07  run                        a6b3f15f4ba5
+stow08  run                        ?             known: e1=fail_F-implementation   # bounds up to max int: the first-stage reference engine has the integers of its host (32 bits) and says so
+synt01  refuse                     -
+synt02  refuse                     -
+synt03  refuse                     -
+synt04  refuse                     -
+synt05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # the empty program is accepted (RR 10.1.1.g)
+synt06  refuse                     -
+synt07  refuse                     -
+synt08  refuse                     -

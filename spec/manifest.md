@@ -441,7 +441,7 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | as specified in compiled code (`long double`); the stage-0 reference engine, compiled by ga68, computes the `LONG` reals in its host's binary64 and is not the reference for them (the stage-1 engine is); every size's conversions to text run in that size (`tests/run/longreal.a68`) |
 | §2.4 enquiries | derived | as specified; the stage-0 reference engine reports its host's `long max real` and `long small real` |
 | §4 representation | D24, D25 | implemented: mixed-case bold words, `{ }`, Markdown units (`tests/lex/conventions.a68`, `literate.a68.md`) |
-| §3.1 `REPR` out of range | failure `undefined value` | not checked |
+| §3.1 `REPR` out of range | failure `undefined value` | checked on every engine: a negative integer, a surrogate code, an integer above `max abs char` (`tests/run/fail_repr*.a68`, `repr_range.a68`) |
 | §3.3 encodings | UTF-8 default, channels | UTF-8 only; standard input is line-buffered; binary transput stores the Report's book characters in each value's own size (`doc/transput.md`), a `BYTES` value as the characters of its row |
 | §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode (D16: `CHAR` blank, rows `[1 : 0]`), everywhere |
 | §7 real exceptions | `trap` | as specified (D37, `doc/floating.md`): every real result is tested in all three engines; `--check=no-real` or `PR real exceptions ieee PR` selects `ieee` |
