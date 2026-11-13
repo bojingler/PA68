@@ -1,0 +1,10 @@
+COMMENT fail_heap_scope - a routine text that uses a declaration of the outermost range is newer than a heap name: the
+  serial clause of the program establishes an environ of its own (RR 3.2.2.b), a heap name has the scope of the
+  program's label layer (RR 5.2.3.2.a).  The Report leaves the assignation undefined; PA/68 keeps the letter
+  (manifest 7, decision D63). COMMENT
+BEGIN
+  INT base := 40;
+  print (("before", newline));
+  HEAP PROC (INT) INT p := (INT k) INT: base + k;
+  print ((p (2), newline))
+END

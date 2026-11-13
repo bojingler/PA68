@@ -327,6 +327,27 @@ A program failure terminates all logical tasks, completes pending output on the 
 files and emits the diagnostic (Foundation §8.8). Programs reaching any of these situations
 are category 4 or 5 (Foundation §10.4) and obtain no compatibility guarantee.
 
+**The scope of a heap name (decision D63).** A name made by a heap generator has the scope of the
+environ of the particular program's label layer (RR 5.2.3.2.a, Case B). That environ is older than
+every range of the program, the outermost one included: the serial clause of the program
+establishes an environ of its own when it declares (RR 3.2.2.b). A routine text that uses a
+declaration of the outermost range, and a name of a variable declared there, are therefore newer
+than a heap name, and assigning one of them to a heap name is a scope violation:
+
+```
+BEGIN INT base := 40;
+      HEAP PROC (INT) INT p := (INT k) INT: base + k;   # failure: scope #
+      SKIP
+END
+```
+
+The Report leaves the situation undefined. The outermost range lives as long as the program, so an
+implementation could take it for as old as the heap, and others run such programs (Algol 68 Genie
+does; two programs of the MC ALGOL 68 Test Set expect it). PA/68 keeps the letter: the program
+fails with class `scope`, as for any other range. A routine text that uses nothing of the
+program's ranges has the primal scope and may be assigned to a heap name; so may a value, and a
+name that is itself made by a heap generator.
+
 ---
 
 ## 8. Memory model (Foundation §4.4)

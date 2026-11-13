@@ -1,0 +1,2 @@
+fail_heap_scope.a68:8:23: warning W-scope: a value of scope = clause@6:3 is assigned to a name of primal scope (RR 5.2.1.2.b)
+fail_heap_scope.a68:8:23: error F-scope: a value is assigned to a name of an older scope in task main

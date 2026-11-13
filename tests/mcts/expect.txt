@@ -23,7 +23,7 @@ appl07  run                        6c5d450b7a10  # as Genie's but for the layout
 appl08  run                        5aa86bd7e584  # as Genie's
 appl09  run                        9bc76ff49486  # the rows are sorted in the end (the numbers drawn are not Genie's)
 appl10  run                        bc429e1a3627  # as Genie's
-appl11  fail F-scope               -             # a routine of the outermost range assigned to a heap name: by the letter of RR 5.2.3.2 a failure, the test set expects it to run; to be decided
+appl11  fail F-scope               -             # by the letter (RR 5.2.3.2.a, 3.2.2.b; manifest 7, D63): a routine that uses the outermost range is newer than a heap name; the test set expects it to run
 appl12  run                        29c03af8e764  # as Genie's but for the layout of numbers
 appl13  run                        c4609e31ef20  # as Genie's
 appl14  run                        0b1f4774fa14  # as Genie's
@@ -98,7 +98,7 @@ mdeq06  refuse                     -
 misc01  refuse                     -             # a new line inside a denotation (manifest 4.3, provisional) and two string denotations in succession (not the Report's)
 misc02  refuse                     -
 misc03  refuse                     -
-misc04  fail F-scope               -             # OPEN: a routine that uses the outermost range, assigned to a heap name (the letter of RR 5.2.3.2 and 3.2.2.b against the test set's expectation; plan/mcts_triage.md)
+misc04  fail F-scope               -             # by the letter (RR 5.2.3.2.a, 3.2.2.b; manifest 7, D63): a routine that uses the outermost range is newer than a heap name; the test set expects it to run
 misc05  run                        97e966a06d65
 misc06  skip                       -              # runs until the machine gives up (the Ackermann function)
 misc07  run                        b2039542c288
