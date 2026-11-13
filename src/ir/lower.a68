@@ -452,6 +452,31 @@ DEF
     PROC load_decl = (INT n, INT d, INT mode) INT:   # (inside a body the identifier has the value's mode, Foundation 5.3.2b) #
       value_in ((foreign_body /= 0 | foreign_body |: body_kind[n] /= 0 | n | body_of_node[n]), n, d, mode);
 
+    COMMENT the straightening of a united value (RR 10.3.2.3; the item's mode is united from modes of which some are stowed,
+      10.3.2.2.b): which value is there is known at run time only, so a conformity test for every mode of the union.  A
+      value that unites into the list's element is united and rowed, a stowed one is straightened COMMENT
+    PROC in_union = (INT u, INT m) BOOL:
+      BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
+            FOR i TO arity (t, cu) WHILE NOT found DO found := canonical (t, child (t, cu, i)) = canonical (t, m) OD;
+            found
+      END;
+    PROC straighten_united = (INT n, INT uv, INT um, INT target) INT:
+      BEGIN INT cm = canonical (t, um); INT elem = child (t, canonical (t, target), 1);
+            INT tmp = new_slot; INT lend = new_label;
+            FOR j TO arity (t, cm) DO
+              INT cj = child (t, cm, j); INT lnext = new_label;
+              INT cv = emit (io_conforms, cj, uv, 0, 0, n); VOID (emit (io_brfalse, 0, cv, lnext, 0, n));
+              INT part = emit (io_unwrap, cj, uv, 0, 0, n);
+              INT row = (in_union (elem, deflex (t, cj)) | emit (io_rowed, target, emit (io_unite, elem, part, 0, 0, n), 0, 0, n) | emit (io_straighten, target, part, 0, 0, n));
+              VOID (emit (io_st, 0, 0, tmp, row, n)); VOID (emit (io_br, 0, lend, 0, 0, n));
+              VOID (emit (io_label, 0, lnext, env_depth, 0, n))
+            OD;
+            INT none = emit (io_skip, target, 0, 0, 0, n);   # (a united value nobody assigned: undefined) #
+            VOID (emit (io_st, 0, 0, tmp, none, n));
+            VOID (emit (io_label, 0, lend, env_depth, 0, n));
+            emit (io_ld, target, 0, tmp, 0, n)
+      END;
+
     # ---- coercions recorded at a node ---- #
     PROC coerce = (INT n, INT v) INT:
       BEGIN INT i := step_first[n]; INT stop = step_first[n] + step_count[n]; INT val := v; INT vm := apriori[n];
@@ -475,7 +500,9 @@ DEF
               ELIF s = cs_widen THEN   # L BYTES widens to its only field, the row of characters (RR 6.5.2 Case C, 10.2.2.h) #
                 BOOL bytes = is_bytes (t, vm); vm := target; val := (bytes | emit (io_select, vm, val, 1, 0, n) | emit (io_widen, vm, val, 0, 0, n))
               ELIF s = cs_row THEN vm := target; val := emit (io_rowed, vm, val, 0, 0, n)
-              ELIF s = cs_straighten THEN INT src = vm; vm := target; val := emit (io_straighten, vm, val, (kind (src) = mk_ref | 1 | 0), 0, n)
+              ELIF s = cs_straighten THEN
+                INT src = vm; vm := target;
+                val := (kind (src) = mk_union | straighten_united (n, val, src, target) | emit (io_straighten, vm, val, (kind (src) = mk_ref | 1 | 0), 0, n))
               ELIF s = cs_void THEN VOID (emit (io_void, 0, val, 0, 0, n)); val := 0
               ELIF s = cs_relax THEN   # the value's mode loses PURE; when relaxing is not the last step (relax, then unite) the mode is built here #
                 vm := (rm /= 0 | rm | intern_proc (t, (INT cm = canonical (t, vm); INT np = arity (t, cm) - 1; [1 : np] INT ps; FOR j TO np DO ps[j] := child (t, cm, j) OD; ps), proc_result (vm), FALSE));

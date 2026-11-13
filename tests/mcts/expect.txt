@@ -73,7 +73,7 @@ idef02  run                        9bf2ab821eb0
 idef03  run                        8f3e158e7296
 idef04  run                        bad5c2178d38
 idef05  run                        16d8df96c9c8
-idef06  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a united value with a row or a structure among its modes in a transput list is refused (E-MODE-110)
+idef06  run                        80fa29c980a4  # operators over united values, a united row printed (refused until MC13); Genie's values
 idef07  run                        bfdcb839e4da
 idef08  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an operator of an outer range stays applicable where an inner range declares a firmly related one (RR 7.2.1.a); Genie accepts it too
 idef09  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # as idef08, for LWB and UPB of the standard environment
@@ -161,7 +161,7 @@ simp04  run                        c0157d1e7db7
 simp05  run                        fe69474297cf
 simp06  fail F-undefined-value     -             known: e1=skip   # PA/68: a character is a Unicode scalar value (manifest 3.1), REPR of a surrogate code fails; the first-stage reference engine needs too much memory before it gets there
 simp07  run                        91cecc0509f8
-simp08  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # a united value with a row or a structure among its modes in a transput list is refused (E-MODE-110)
+simp08  run                        782825d10940  # coercions; a united value with rows printed and a jump in a display (refused, then a crash, until MC13 and MC1); Genie's values
 simp09  run                        08278dd9fde0
 simp10  run                        3c7608c80f4e
 simp11  run                        9343476f5645

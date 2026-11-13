@@ -1,0 +1,25 @@
+COMMENT a united value as an item of a transput list when some of its modes are rows or structures (RR 10.3.2.2.b:
+  the outtype is united from modes none of which is flexible, a name, a routine or a union; 10.3.2.3: the item is
+  straightened).  Which value is there is known at run time: a test for every mode of the union, a value that
+  unites into the list's element is rowed, a stowed one straightened.  It was refused (E-MODE-110).  Found by the
+  MC Test Set COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT n, REAL x);
+  [] INT three = (1, 2, 3);
+  [1 : 2, 1 : 2] INT square;
+  FOR i TO 2 DO FOR j TO 2 DO square[i, j] := 10 * i + j OD OD;
+  UNION (REAL, [] INT, [, ] INT, STRING, Pair) u := 2.5;
+  print ((u, newline));
+  u := three;
+  print ((u, newline));
+  u := square;
+  print (("<", u, ">", newline));
+  u := STRING ("text");
+  print ((u, "!", newline));
+  u := Pair (7, 1.5);
+  print ((u, newline));
+  PROC show = (UNION (INT, [] BOOL) v) VOID: print ((v, newline));
+  show (9);
+  [] BOOL flags = (TRUE, FALSE, TRUE);
+  show (flags)
+END

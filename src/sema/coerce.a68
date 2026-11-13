@@ -431,13 +431,19 @@ DEF
            found
       FI;
     COMMENT a row or structure (a name of one for input) is straightenable when every component unites into the
-      union or is straightenable itself COMMENT
+      union or is straightenable itself.  So is a united value, as an item itself, when every one of its modes
+      does (the outtype is united from modes that may be stowed, RR 10.3.2.2.b): which one is there is known at
+      run time, and the lowering tests for each COMMENT
     PROC straightenable = (INT a, INT u, INT depth) BOOL:
       IF depth > 20 OR a < 1 THEN FALSE
       ELSE INT k = kind (a); INT ca = canonical (t, a);
            IF k = mk_row THEN
              INT e = child (t, ca, 1);
              (union_has (u, deflex (t, e)) | TRUE | straightenable (e, u, depth + 1))
+           ELIF k = mk_union AND depth = 0 THEN
+             BOOL ok := TRUE;
+             FOR i TO arity (t, ca) WHILE ok DO INT c = child (t, ca, i); ok := (union_has (u, deflex (t, c)) | TRUE | straightenable (c, u, depth + 1)) OD;
+             ok
            ELIF k = mk_struct THEN
              BOOL ok := TRUE;
              FOR i TO arity (t, ca) WHILE ok DO INT f = child (t, ca, i); ok := (union_has (u, deflex (t, f)) | TRUE | straightenable (f, u, depth + 1)) OD;
