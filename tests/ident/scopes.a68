@@ -11,5 +11,5 @@ BEGIN
   GOTO l; l: SKIP;
   here; here: SKIP;
   f (1, 2); g;                                       # g is undeclared #
-  BEGIN INT a = 7; INT a := 8 END                    # declared twice #
+  BEGIN INT a = 7; INT a := 8; SKIP END              # declared twice #
 END

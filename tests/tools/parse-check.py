@@ -54,6 +54,7 @@ def corpus(binary, prereq, testdir, own):
         if "fstropping=upper" not in head and path.startswith(prereq):
             flags.append("--supper")
         rc, out, err = run(binary, flags, path)
+        err = "".join(l + "\n" for l in err.splitlines() if ": warning " not in l)   # (a warning is no failure: W-separator)
         if (rc != 0 or err) and os.path.basename(path) not in allow:
             bad += 1
             print(f"CORPUS FAIL {path}\n" + "\n".join("   " + l for l in err.splitlines()[:4]))

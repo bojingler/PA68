@@ -110,12 +110,16 @@ packet @1:1
           identity-decl i @9:7
             int 1 @9:11
             INT @9:3
-          variable-decl j @9:14
-            int 2 @9:19
+          identity-decl i2 @9:14
+            int 3 @9:19
             INT @9:3
-          variable-decl k @9:22
-            - @9:23
-            INT @9:3
+        declarations @9:22
+          variable-decl j @9:26
+            int 2 @9:31
+            INT @9:22
+          variable-decl k @9:34
+            - @9:35
+            INT @9:22
         declarations @10:3
           variable-decl x @10:8
             - @10:9
@@ -143,20 +147,21 @@ packet @1:1
               INT @12:20
               id a @12:25
             - @12:26
-          variable-decl g @12:28
-            routine #1 @12:33
-              param a @12:38
-                INT @12:34
-              INT @12:41
-              dyadic + #6 @12:48
-                id a @12:46
-                int 1 @12:50
-            - @12:51
-          identity-decl h2 @12:53
-            routine @12:58
-              VOID @12:58
-              SKIP @12:64
-            - @12:68
+          identity-decl h2 @12:28
+            routine @12:33
+              VOID @12:33
+              SKIP @12:39
+            - @12:43
+        declarations @12:45
+          variable-decl g @12:50
+            routine #1 @12:55
+              param a @12:60
+                INT @12:56
+              INT @12:63
+              dyadic + #6 @12:70
+                id a @12:68
+                int 1 @12:72
+            - @12:73
         declarations @13:3
           identity-decl p @13:28
             routine #2 @13:32

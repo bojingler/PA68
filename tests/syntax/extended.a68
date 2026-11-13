@@ -8,5 +8,6 @@ BEGIN
   REF FUT REAL fr = HEAP FUT REAL;
   STRUCT (INT v, FUT INT rest) t = (1, ASYNC (2));
   PROC (INT) INT relaxed = sq;
-  INT total = SUM squares + AWAIT f
+  INT total = SUM squares + AWAIT f;
+  SKIP
 END

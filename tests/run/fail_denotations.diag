@@ -1,0 +1,15 @@
+fail_denotations.a68:6:11: error E-MODE-139: the denotation is too large for INT: the largest is 9223372036854775807
+fail_denotations.a68:7:11: error E-MODE-139: the denotation is too large for INT: the largest is 9223372036854775807
+fail_denotations.a68:8:17: error E-MODE-139: the denotation is too large for SHORT INT: the largest is 2147483647
+fail_denotations.a68:9:23: error E-MODE-139: the denotation is too large for SHORT SHORT INT: the largest is 32767
+fail_denotations.a68:10:16: error E-MODE-139: the denotation is too large for LONG INT: the largest is 170141183460469231731687303715884105727
+fail_denotations.a68:11:12: error E-MODE-139: the denotation has 65 bits: too many for BITS, which has 64
+fail_denotations.a68:12:18: error E-MODE-139: the denotation has 33 bits: too many for SHORT BITS, which has 32
+fail_denotations.a68:13:12: error E-MODE-140: 2 is no digit of radix 2
+fail_denotations.a68:14:12: error E-MODE-140: 8 is no digit of radix 8
+fail_denotations.a68:15:12: error E-MODE-140: 4 is no digit of radix 4
+fail_denotations.a68:16:12: error E-MODE-139: the denotation is too large for REAL: it rounds beyond the largest real of that size
+fail_denotations.a68:17:12: error E-MODE-139: the denotation is too large for REAL: it rounds beyond the largest real of that size
+fail_denotations.a68:18:18: error E-MODE-139: the denotation is too large for SHORT REAL: it rounds beyond the largest real of that size
+fail_denotations.a68:19:17: error E-MODE-139: the denotation is too large for LONG REAL: it rounds beyond the largest real of that size
+fail_denotations.a68:20:3: error E-MODE-118: an empty display needs a strong row position

@@ -1,0 +1,10 @@
+COMMENT separator - a semicolon before the closing symbol of a clause has no unit behind it (RR 3.2.1.b).  It is told
+  (W-separator) and taken as if it were not there: Algol 68 Genie and GNU Algol 68 take it silently, and programs
+  written for them have it. COMMENT
+BEGIN
+  INT i := 0;
+  TO 3 DO i +:= 1; OD;
+  IF i = 3 THEN i +:= 10; ELSE i := 0; FI;
+  INT j = (i +:= 100; i;);
+  print ((i, j, newline));
+END

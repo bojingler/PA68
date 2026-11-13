@@ -753,9 +753,96 @@ DEF
       the balance of a clause met where no mode is required ---- COMMENT
     PROC apriori_unexpected = (INT n, INT s, INT m) Yield:
       BEGIN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]); error_mode END;
-    PROC apriori_int_den = (INT n, INT s, INT m) Yield: intern_sized (t, mk_int, aux OF nodes[n]);
-    PROC apriori_real_den = (INT n, INT s, INT m) Yield: intern_sized (t, mk_real, aux OF nodes[n]);
-    PROC apriori_bits_den = (INT n, INT s, INT m) Yield: intern_sized (t, mk_bits, aux OF nodes[n]);
+    COMMENT A denotation that its mode cannot hold has no value (RR 8.1.1.2, 8.1.2.2, 8.2.2 give the yield for the integers,
+      reals and bits of the size); it was taken wrapped to the size, a real as an infinity.  The sizes are the
+      manifest's (D29): integers and bits of 8, 16, 32, 64 and 128 bits; reals FP4, FP8, binary32, binary64 and the
+      extended format.  A real denotation is too large when it rounds beyond the largest real: the bound is the middle
+      between that and the next power of two.  Of the bounds of binary64 and of the extended format the first forty
+      digits stand here; a denotation that equals them so far is left to the conversion.  A digit of a bits denotation
+      is one of its radix (RR 8.2.1.d to k) COMMENT
+    [1 : nn] BOOL den_done; FOR q TO nn DO den_done[q] := FALSE OD;   # (a node is asked for its mode more than once) #
+    PROC den_text = (INT n) STRING: (sym OF nodes[n] > 0 | symbols[sym OF nodes[n]] | "");
+    PROC is_digit = (CHAR c) BOOL: c >= "0" AND c <= "9";
+    PROC significant = (STRING s, INT from, INT to) STRING:   # the decimal digits of s[from : to] without the leading zeros #
+      BEGIN [1 : (to >= from | to - from + 1 | 0)] CHAR d; INT k := 0;
+            FOR q FROM from TO to DO IF is_digit (s[q]) THEN IF k > 0 OR s[q] /= "0" THEN d[k +:= 1] := s[q] FI FI OD;
+            d[1 : k]
+      END;
+    PROC digits_compare = (STRING a, STRING b, INT length) INT:   # the first digits of two numbers, zeros where one has no more: -1, 0, 1 #
+      BEGIN INT r := 0;
+            FOR q TO length WHILE r = 0 DO
+              CHAR x = (q <= UPB a | a[q] | "0"), y = (q <= UPB b | b[q] | "0");
+              r := (x > y | 1 |: x < y | -1 | 0)
+            OD;
+            r
+      END;
+    PROC check_int_den = (INT n, INT m) VOID:
+      BEGIN STRING s = den_text (n); STRING d = significant (s, LWB s, UPB s); INT size = aux OF nodes[n];
+            STRING most = (size <= -3 | "127" |: size = -2 | "32767" |: size = -1 | "2147483647" |: size = 0 | "9223372036854775807"
+                           | "170141183460469231731687303715884105727");
+            IF (UPB d /= UPB most | UPB d > UPB most | digits_compare (d, most, UPB most) > 0) THEN
+              error (n, "E-MODE-139", "the denotation is too large for " + sp (m) + ": the largest is " + most)
+            FI
+      END;
+    PROC check_bits_den = (INT n, INT m) VOID:
+      BEGIN STRING s = den_text (n); INT rpos := 0;
+            FOR q FROM LWB s TO UPB s DO IF s[q] = "r" AND rpos = 0 THEN rpos := q FI OD;
+            INT radix := 0;
+            FOR q FROM LWB s TO rpos - 1 DO IF is_digit (s[q]) AND radix < 100 THEN radix := radix * 10 + (ABS s[q] - ABS "0") FI OD;
+            INT shift = (radix = 2 | 1 |: radix = 4 | 2 |: radix = 8 | 3 |: radix = 16 | 4 | 0);
+            IF rpos > 0 AND shift > 0 THEN
+              INT bits := 0; BOOL wrong := FALSE;
+              FOR q FROM rpos + 1 TO UPB s DO
+                CHAR c = s[q];
+                INT d = (is_digit (c) | ABS c - ABS "0" |: c >= "a" AND c <= "f" | ABS c - ABS "a" + 10 |: c >= "A" AND c <= "F" | ABS c - ABS "A" + 10 | -1);
+                IF d >= radix THEN
+                  IF NOT wrong THEN error (n, "E-MODE-140", STRING (c) + " is no digit of radix " + whole (radix, 0)) FI;
+                  wrong := TRUE
+                ELIF d >= 0 THEN
+                  IF bits > 0 THEN bits +:= shift ELIF d > 0 THEN bits := (d >= 8 | 4 |: d >= 4 | 3 |: d >= 2 | 2 | 1) FI
+                FI
+              OD;
+              INT size = aux OF nodes[n]; INT width = (size <= -3 | 8 |: size = -2 | 16 |: size = -1 | 32 |: size = 0 | 64 | 128);
+              IF bits > width AND NOT wrong THEN
+                error (n, "E-MODE-139", "the denotation has " + whole (bits, 0) + " bits: too many for " + sp (m) + ", which has " + whole (width, 0))
+              FI
+            FI
+      END;
+    PROC check_real_den = (INT n, INT m) VOID:
+      BEGIN STRING s = den_text (n); INT epos := 0, ppos := 0;
+            FOR q FROM LWB s TO UPB s DO IF s[q] = "e" AND epos = 0 THEN epos := q ELIF s[q] = "." AND epos = 0 THEN ppos := q FI OD;
+            INT mant_end = (epos = 0 | UPB s | epos - 1);
+            INT behind = (ppos = 0 | 0 | mant_end - ppos);   # the digits behind the point #
+            INT exp := 0; BOOL negative := FALSE;
+            IF epos > 0 THEN
+              FOR q FROM epos + 1 TO UPB s DO
+                IF s[q] = "-" THEN negative := TRUE ELIF is_digit (s[q]) AND exp < 100000 THEN exp := exp * 10 + (ABS s[q] - ABS "0") FI
+              OD
+            FI;
+            STRING d = significant (s, LWB s, mant_end);
+            INT before = UPB d + (negative | -exp | exp) - behind;   # the digits before the point of the number written out #
+            INT size = aux OF nodes[n];
+            STRING bound = (size <= -3 | "7" |: size = -2 | "464" |: size = -1 | "340282356779733661637539395458142568448"
+                            |: size = 0 | "1797693134862315807937289714053034150799" | "1189731495357231765053511589829488667966");
+            INT bound_before = (size <= -3 | 1 |: size = -2 | 3 |: size = -1 | 39 |: size = 0 | 309 | 4933);
+            INT c = digits_compare (d, bound, UPB bound);
+            IF UPB d > 0 THEN
+              IF (before /= bound_before | before > bound_before |: c /= 0 | c > 0 | size < 0) THEN
+                error (n, "E-MODE-139", "the denotation is too large for " + sp (m) + ": it rounds beyond the largest real of that size")
+              FI
+            FI
+      END;
+    PROC den_mode = (INT n, INT base_kind) INT:
+      BEGIN INT m = intern_sized (t, base_kind, aux OF nodes[n]);
+            IF NOT den_done[n] THEN
+              den_done[n] := TRUE;
+              (base_kind = mk_int | check_int_den (n, m) |: base_kind = mk_bits | check_bits_den (n, m) | check_real_den (n, m))
+            FI;
+            m
+      END;
+    PROC apriori_int_den = (INT n, INT s, INT m) Yield: den_mode (n, mk_int);
+    PROC apriori_real_den = (INT n, INT s, INT m) Yield: den_mode (n, mk_real);
+    PROC apriori_bits_den = (INT n, INT s, INT m) Yield: den_mode (n, mk_bits);
     PROC apriori_char_den = (INT n, INT s, INT m) Yield: char_mode;
     PROC apriori_string_den = (INT n, INT s, INT m) Yield: intern_row (t, char_mode, 1, FALSE);
     PROC apriori_bool_den = (INT n, INT s, INT m) Yield: bool_mode;

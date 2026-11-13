@@ -1,0 +1,22 @@
+COMMENT fail_denotations - a denotation that its mode cannot hold has no value (RR 8.1.1.2, 8.1.2.2, 8.2.2): one beyond
+  the largest integer of its size, a bits denotation with more bits than its size has, a real that rounds beyond
+  the largest real; a digit of a bits denotation is one of its radix.  And an empty clause is a row display without
+  elements, in the bold style too: it needs a position that wants a row. COMMENT
+BEGIN
+  INT i = 9223372036854775808;
+  INT j = 123456789012345678901234567890;
+  SHORT INT k = SHORT 2147483648;
+  SHORT SHORT INT l = SHORT SHORT 32768;
+  LONG INT m = LONG 170141183460469231731687303715884105728;
+  BITS b = 16r1ffffffffffffffff;
+  SHORT BITS c = SHORT 2r100000000000000000000000000000000;
+  BITS d = 2r0102;
+  BITS e = 8r178;
+  BITS f = 4r0124;
+  REAL x = 1.0e309;
+  REAL y = 17976931348623159.0e292;
+  SHORT REAL z = SHORT 3.5e38;
+  LONG REAL w = LONG 1.2e4932;
+  BEGIN END;
+  SKIP
+END

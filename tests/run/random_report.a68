@@ -15,7 +15,7 @@ BEGIN
   print ((fixed (a, 0, 12), " ", fixed (b, 0, 12), " ", whole (kept, 0), " ", whole (seed, 0), newline));
   last_random := 12345;
   print (((random = a | "the sequence begins anew" | "another sequence"), newline));
-  INT below := 0, n = 20000;
+  INT below := 0; INT n = 20000;
   REAL sum := 0.0, least := 1.0, most := 0.0;
   TO n DO REAL x = random; sum +:= x; (x < 0.5 | below +:= 1); (x < least | least := x); (x > most | most := x) OD;
   print (((least >= 0.0 AND most < 1.0 | "in [0, 1)" | "outside"), " ", (ABS (sum / n - 0.5) < 0.01 | "mean near a half" | "mean off"), " ",

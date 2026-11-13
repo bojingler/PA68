@@ -104,7 +104,8 @@ DEF
   PUB PROC report_early = (STRING name, [] DIAGNOSTIC ds) VOID:
     FOR q FROM LWB ds TO UPB ds DO
       DIAGNOSTIC d = ds[q];
-      write_stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error " + code OF d + ": " + message OF d + newline_char)
+      write_stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + (severity OF d = severity_warning | ": warning " | ": error ")
+                    + code OF d + ": " + message OF d + newline_char)
     OD;
   # the faults of the IR verifier, which name an instruction #
   PUB PROC report_faults = (STRING name, [] DIAGNOSTIC faults) VOID:

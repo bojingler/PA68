@@ -1,0 +1,22 @@
+COMMENT denotation_limits - the largest denotations of the sizes are taken (the checks of fail_denotations refuse the next
+  ones): integers, bits, a real that rounds to the largest real and no further; leading zeros count for nothing;
+  BEGIN END is the row display without elements where a row is wanted. COMMENT
+BEGIN
+  INT i = 9223372036854775807, j = 000009223372036854775807;
+  SHORT INT k = SHORT 2147483647;
+  SHORT SHORT INT l = SHORT SHORT 32767;
+  LONG INT m = LONG 170141183460469231731687303715884105727;
+  print ((i = max_int, j = i, k = short_max_int, l = short_short_max_int, m = long_max_int, newline));
+  BITS b = 16rffffffffffffffff, c = 2r0000000000000000000000000000000000000000000000000000000000000000001;
+  SHORT BITS d = SHORT 8r37777777777;
+  LONG BITS e = LONG 16rffffffffffffffffffffffffffffffff;
+  print ((b = NOT 16r0, ABS c, d = NOT SHORT 16r0, e = NOT LONG 16r0, newline));
+  REAL x = 1.7976931348623157e308, y = 1.7976931348623158e308, z = 0.00017976931348623157e312;
+  SHORT REAL s = SHORT 3.4028235e38;
+  print ((x = max_real, y = max_real, z = max_real, s = short_max_real, newline));
+  REAL tiny = 1.0e-400;
+  print ((tiny = 0.0, newline));
+  [] INT none = BEGIN END;
+  [] REAL also = ();
+  print ((UPB none, UPB also, newline))
+END

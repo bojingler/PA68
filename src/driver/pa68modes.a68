@@ -25,7 +25,7 @@ BEGIN
           OD;
           flush (out);
           report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]);
-          IF UPB diagnostics OF p + nd OF t > 0 THEN status := 1 FI
+          IF errors_in (diagnostics OF p) + nd OF t > 0 THEN status := 1 FI
     END;
 
   parse_options (args,

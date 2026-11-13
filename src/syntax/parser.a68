@@ -163,13 +163,17 @@ DEF
     PROC omitted = INT: new_node (nk_omitted, tok, 0, 0);
 
     # ---- diagnostics ---- #
-    FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0;
-    PROC error = (INT p, STRING code, STRING message) VOID:
+    FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0; INT nerrors := 0;
+    PROC diagnose = (INT severity, INT p, STRING code, STRING message) VOID:
       BEGIN IF ndiag = UPB diags THEN
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : ndiag] := diags[1 : ndiag]; diags := bigger
             FI;
             TOKEN t = toks[tok_at (p)];
-            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity_error, line OF t, column OF t, code, message, tok_at (p)) FI
+            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity, line OF t, column OF t, code, message, tok_at (p)) FI
+      END;
+    PROC warning = (INT p, STRING code, STRING message) VOID: diagnose (severity_warning, p, code, message);
+    PROC error = (INT p, STRING code, STRING message) VOID:
+      BEGIN nerrors +:= 1; diagnose (severity_error, p, code, message)
       END;
     PROC expect = (INT k, STRING what) BOOL:
       IF kind = k THEN advance; TRUE
@@ -402,6 +406,14 @@ DEF
       BEGIN INT saved = pos; pos := p; INT r = starts_declaration; pos := saved; r END;
 
     # a declaration, or several joined by commas (RR 4.1.1: INT i, REAL x, OP + = ...) #
+    COMMENT the definitions behind one declarer are identity definitions or variable definitions, not both (RR 4.4.1.a, 4.8.1.a:
+      a declaration is a declarer and a list of definitions of one kind): `INT a = 1, b := 2` is two declarations
+      and needs its declarer twice COMMENT
+    PROC one_kind = (REF INT defined, INT this, INT at) VOID:
+      IF defined = 0 THEN defined := this
+      ELIF defined /= this THEN
+        error (pos_of[at], "E-SYN-43", "identity definitions (=) and variable definitions behind one declarer: write the declarer again before this one")
+      FI;
     PROC parse_declaration = INT:   # yields nk declaration group #
       BEGIN INT g = new_node (nk_declaration_group, tok, 0, 0); INT last := 0;
             BOOL more := TRUE;
@@ -458,10 +470,11 @@ DEF
             ELIF (k = tk_proc AND kind_at (pos + 1) = tk_tag) OR (k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag) THEN
               # PROC f = ..., g := ...; PURE PROC f = ... qualifies its routine text (aux 1 of the identity declaration) #
               BOOL pure = k = tk_pure; IF pure THEN advance FI;
-              advance; BOOL more := TRUE;
+              advance; BOOL more := TRUE; INT defined := 0;
               WHILE more DO
                 INT t = tok; INT s = sym;
                 IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-17", "procedure identifier expected") FI;
+                one_kind (defined, (kind = tk_becomes | 2 | 1), t);
                 IF kind = tk_becomes THEN
                   advance; INT d = new_node (nk_variable_decl, t, s, gen); INT dl := 0;
                   add_child (d, dl, parse_unit); add_child (d, dl, omitted); add_child (g, last, d)
@@ -472,10 +485,11 @@ DEF
                 IF kind = tk_comma AND kind_at (pos + 1) = tk_tag THEN advance ELSE more := FALSE FI
               OD
             ELSE   # declarer id (= unit | := unit | ) , ... #
-              INT decl = parse_declarer; BOOL more := TRUE;
+              INT decl = parse_declarer; BOOL more := TRUE; INT defined := 0;
               WHILE more DO
                 INT t = tok; INT s = sym;
                 IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-18", "identifier expected in declaration") FI;
+                one_kind (defined, (kind = tk_equals | 1 | 2), t);
                 IF kind = tk_equals THEN
                   advance; INT d = new_node (nk_identity_decl, t, s, 0); INT dl := 0;
                   add_child (d, dl, parse_unit); add_child (d, dl, decl); add_child (g, last, d)
@@ -502,14 +516,24 @@ DEF
             OD
       END;
 
-    PROC parse_serial = INT:
+    COMMENT A series (RR 3.2.1.b): declarations, labels and units with their separators, and a unit at its end.  The parser took
+      less: nothing at all (`DO OD`, `THEN FI`), a separator, a label or EXIT with no unit behind it, a declaration as
+      the last thing.  `met` says what was read last; a series the parser has already complained about is not judged.
+      A semicolon before the closing symbol is told and taken as if it were not there (`W-separator`): Algol 68 Genie
+      and GNU Algol 68 take it silently, and programs of both their test suites have it.
+      The text of a packet is taken as it comes (an input of a session is a declaration or a unit alone) COMMENT
+    INT met_nothing = 0, met_unit = 1, met_declaration = 2, met_label = 3, met_separator = 4, met_exit = 5;
+    PROC parse_serial = INT: parse_series (FALSE);
+    PROC parse_series = (BOOL packet) INT:
       BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0; INT comma_pos := -1;
             BOOL more := NOT is_closer_kind (kind);
             BOOL labelled := FALSE, told := FALSE;   # a label has been met; the declaration after it has been reported #
+            INT met := met_nothing; INT met_at := pos; INT errors_before = nerrors; INT met_before := met_nothing;   # (what stood before a separator) #
             WHILE more DO
               # labels #
               WHILE kind = tk_tag AND kind_at (pos + 1) = tk_colon DO
-                add_child (s, last, new_node (nk_label, tok, sym, 0)); advance; advance; set_bit (flags, 2); labelled := TRUE
+                add_child (s, last, new_node (nk_label, tok, sym, 0)); advance; advance; set_bit (flags, 2); labelled := TRUE;
+                met := met_label; met_at := pos - 1
               OD;
               IF is_closer_kind (kind) THEN more := FALSE   # a label may end the clause? no: unit expected #
               ELSE
@@ -520,14 +544,15 @@ DEF
                     error (pos, "E-SYN-35", "a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own");
                     told := TRUE
                   FI;
+                  met := met_declaration; met_at := pos;
                   add_child (s, last, parse_declaration); set_bit (flags, 2)
-                ELSE add_child (s, last, parse_unit)
+                ELSE met := met_unit; add_child (s, last, parse_unit)
                 FI;
                 IF pos = before THEN error (pos, "E-SYN-19", "cannot parse " + kind_name[kind]); advance FI;
                 INT k = kind;
-                IF k = tk_semicolon THEN advance; set_bit (flags, 2)
-                ELIF k = tk_comma THEN comma_pos := pos; advance; set_bit (flags, 1)
-                ELIF k = tk_exit THEN advance; add_child (s, last, new_node (nk_completer, tok, 0, 0)); set_bit (flags, 2)
+                IF k = tk_semicolon THEN met_before := met; met := met_separator; met_at := pos; advance; set_bit (flags, 2)
+                ELIF k = tk_comma THEN met_before := met_nothing; met := met_separator; met_at := pos; comma_pos := pos; advance; set_bit (flags, 1)
+                ELIF k = tk_exit THEN met := met_exit; met_at := pos; advance; add_child (s, last, new_node (nk_completer, tok, 0, 0)); set_bit (flags, 2)
                 ELIF is_closer_kind (k) OR k = tk_do THEN more := FALSE
                 ELSE error (pos, "E-SYN-20", "unexpected " + kind_name[k] + " after a unit"); recover;
                      IF is_separator_kind (kind) THEN advance ELSE more := FALSE FI
@@ -535,6 +560,20 @@ DEF
                 IF more AND is_closer_kind (kind) THEN more := FALSE FI
               FI
             OD;
+            IF NOT packet AND nerrors = errors_before THEN
+              CASE met + 1 IN
+                error (pos, "E-SYN-41", "a unit is expected before " + kind_name[kind] + ": a clause is not empty (SKIP is the unit that does nothing)"),
+                SKIP,
+                error (met_at, "E-SYN-42", "a clause ends with a unit, not with a declaration (RR 3.2.1.b)"),
+                error (met_at, "E-SYN-41", "a unit is expected behind the label"),
+                IF kind_at (met_at) = tk_semicolon AND met_before = met_unit THEN
+                  warning (met_at, "W-separator", "this semicolon has no unit behind it (RR 3.2.1.b): it is taken as if it were not there")
+                ELIF kind_at (met_at) = tk_semicolon THEN error (met_at, "E-SYN-42", "a clause ends with a unit, not with a declaration (RR 3.2.1.b)")
+                ELSE error (met_at, "E-SYN-41", "a unit is expected behind this comma")
+                FI,
+                error (met_at, "E-SYN-41", "a labelled unit is expected behind EXIT")
+              ESAC
+            FI;
             IF has_bit (flags, 1) AND has_bit (flags, 2) THEN   # found by the generated programs of WP V: Genie rejects the text #
               error (comma_pos, "E-SYN-34", "units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them")
             FI;
@@ -585,7 +624,7 @@ DEF
               IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity FI
             FI;
             add_child (c, last, part);
-            IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause)); # the nested clause consumes the FI/ESAC #
+            IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause))   # the nested clause consumes the FI/ESAC #
             ELSE
               IF kind = tk_else OR kind = tk_out THEN advance; add_child (c, last, parse_serial) FI;
               IF kind_of_clause = choice_conditional THEN VOID (expect (tk_fi, "FI")) ELSE VOID (expect (tk_esac, "ESAC")) FI
@@ -666,7 +705,11 @@ DEF
     PROC parse_enclosed = INT:
       BEGIN INT k = kind; INT t = tok;
             IF k = tk_open THEN parse_parenthesised
-            ELIF k = tk_begin THEN advance; INT s = parse_serial; VOID (expect (tk_end, "END")); wrap_closed (s, t, coll_plain)
+            ELIF k = tk_begin THEN
+              advance;
+              IF kind = tk_end THEN advance; new_node (nk_vacuum, t, 0, 0)   # (EMPTY PACK in the bold style, RR 3.3.1.d) #
+              ELSE INT s = parse_serial; VOID (expect (tk_end, "END")); wrap_closed (s, t, coll_plain)
+              FI
             ELIF k = tk_if THEN parse_bold_choice (choice_conditional)
             ELIF k = tk_case THEN parse_bold_choice (choice_case)
             ELIF k = tk_par OR k = tk_dpar THEN
@@ -939,7 +982,7 @@ DEF
             ELSE
               # (a particular program is an enclosed clause, RR 10.1.1.g: a text of comments and pragmats alone is none) #
               IF kind = tk_eof THEN error (pos, "E-SYN-38", "the text is empty: a program is a clause") FI;
-              add_child (p, last, parse_serial)
+              add_child (p, last, parse_series (TRUE))
             FI;
             IF kind /= tk_eof THEN error (pos, "E-SYN-33", "text after the end of the program: " + kind_name[kind]) FI;
             p

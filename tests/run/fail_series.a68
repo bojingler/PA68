@@ -1,0 +1,19 @@
+COMMENT fail_series - what a series must have (RR 3.2.1.b) and the parser took without: a unit in every clause, a unit
+  behind a comma, a label and EXIT, a unit and no declaration at the end; and the definitions behind one declarer are
+  identity definitions or variable definitions, not both (RR 4.4.1.a, 4.8.1.a). COMMENT
+BEGIN
+  INT i := 0;
+  TO 3 DO OD;
+  IF i = 0 THEN FI;
+  IF i = 0 THEN SKIP ELSE FI;
+  CASE i IN SKIP OUT ESAC;
+  [] INT v = (1, 2, );
+  BEGIN i := 1; last: END;
+  BEGIN i := 1 EXIT other: i := 2 EXIT END;
+  BEGIN INT k = 1 END;
+  BEGIN INT k = 1; INT l = 2; END;
+  INT a = 1, b := 2;
+  INT c := 1, d = 2;
+  PROC p = VOID: SKIP, q := VOID: SKIP;
+  SKIP
+END

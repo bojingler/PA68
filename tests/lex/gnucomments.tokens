@@ -8,5 +8,7 @@
 4:12 tag |c| =c
 4:14 = |=| ==
 4:16 string |"'(  u0041 , U00000042  )"| =AB
-5:1 END |END|
-6:1 eof
+4:42 ; |;|
+5:7 SKIP |SKIP|
+6:1 END |END|
+7:1 eof

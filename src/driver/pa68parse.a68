@@ -17,7 +17,7 @@ BEGIN
               [] STRING symbols = symbols OF r;
               [] Node nodes = nodes OF p;
               [] TOKEN toks = tokens OF r;
-              INT errors = UPB diagnostics OF r + UPB diagnostics OF s + UPB diagnostics OF p;
+              INT errors = errors_in (diagnostics OF r) + errors_in (diagnostics OF s) + errors_in (diagnostics OF p);   # (a warning stops no tool) #
               IF counts_only THEN
                 put_line (out, (name, ": ", whole (UPB nodes, 0), " nodes, ", whole (errors, 0), " diagnostics"))
               ELSE
