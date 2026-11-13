@@ -1,0 +1,14 @@
+COMMENT no constituent of a union may be firmly coerced to another one or to the union of the others (RR 4.7.1.f and the
+  remark behind it): a name or a parameterless routine of another constituent, or of a union of other constituents.
+  Uniting a variable to UNION (REF INT, INT) could mean the name or its value.  The three declarations were
+  accepted; the fourth union is in order (a routine with a parameter is not deprocedured).  Found by the MC Test Set COMMENT
+BEGIN
+  MODE Either = UNION (INT, REAL);
+  MODE Named = UNION (REF INT, INT);
+  MODE Called = UNION (INT, PROC INT);
+  MODE Wrapped = UNION (INT, REAL, REF Either);
+  MODE Fine = UNION (INT, REF REAL, PROC (INT) INT);
+  INT k := 3;
+  Fine f := k;
+  print (((f | (INT i): whole (i, 0) | "other"), newline))
+END

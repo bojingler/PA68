@@ -1,0 +1,13 @@
+COMMENT the form of an operator declaration: an operator has one operand or two (RR 4.5.1.c), and a symbol that begins
+  with <, >, /, = or * (a nomad, RR 9.4.2.1.F, K) is the symbol of a dyadic operator only.  The four wrong
+  declarations were accepted; their operators could not be applied.  The last two are in order.  Found by the MC
+  Test Set COMMENT
+BEGIN
+  OP <= = (INT i) INT: -i;
+  OP * = (INT i) INT: i + 3;
+  OP TRI = (INT a, b, c) INT: a + b + c;
+  OP NIX = INT: 5;
+  OP % = (INT i) INT: i + 1;
+  OP <= = (BOOL a, b) BOOL: (a | b | TRUE);
+  print ((% 1, TRUE <= FALSE, newline))
+END

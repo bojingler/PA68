@@ -41,7 +41,7 @@ BEGIN
   PURE PROC pure_mixed = (INT k) FloatsInt: (SHORTEN (k + 0.5), SHORTEN (k + 1.5), SHORTEN (k + 40));
   PURE PROC pure_other = (INT k) IntsFloat: (SHORTEN (k + 7), SHORTEN (k + 9), SHORTEN (k + 2.25));
   PURE PROC pure_lone = (INT k) Lone: BEGIN Lone made; x OF made := LONG 0.5 + LENG k; made END;
-  [1 : 4] FloatsInt row = DPAR FOR k TO 4 DO pure_mixed (k) OD;
+  [] FloatsInt row = DPAR FOR k TO 4 DO pure_mixed (k) OD;
   FUT IntsFloat later = ASYNC (pure_other (6)); FUT Lone alone = ASYNC (pure_lone (7));
   IntsFloat awaited = AWAIT later; Lone awaited_too = AWAIT alone;
   print ((text (row[3], awaited), " ", fixed (x OF awaited_too, 0, 2), " ", whole (calls, 0), " ", fixed (weight, 0, 2), newline))

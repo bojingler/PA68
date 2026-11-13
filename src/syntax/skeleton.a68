@@ -192,6 +192,10 @@ DEF
               IF kind = tk_mode THEN add_indicant (sym, role_mode, 0, range_of[k], j)
               ELIF kind = tk_prio THEN
                 INT prio = (kind OF toks[j + 2] = tk_int_denotation | ABS symbols[sym OF toks[j + 2]][1] - ABS "0" | 0);
+                # (a priority is one digit from 1 to 9, RR 4.3.1.b: 0 declared nothing, 10 was taken for 1) #
+                IF (kind OF toks[j + 2] = tk_int_denotation | UPB symbols[sym OF toks[j + 2]] /= 1 OR prio < 1 | FALSE) THEN
+                  error (j + 2, "E-SYN-40", "a priority is one digit from 1 to 9")
+                FI;
                 IF sym > 0 THEN add_indicant (sym, role_operator, prio, range_of[k], j) FI
               ELSE   # OP #
                 IF sym > 0 THEN add_indicant (sym, role_operator, 0, range_of[k], j) FI
@@ -206,6 +210,25 @@ DEF
       FI
     OD;
 
+    COMMENT a bold word is declared once in a range as a mode indication, and its priority once; a mode indication is not an
+      operator of the same range too (RR 4.8.1.a with 7.1.1.c, d and the remarks behind them: a mode indication is
+      independent of no other property with its word).  Operators may be declared several times (they overload).
+      The first of two declarations was taken and nothing said COMMENT
+    FOR i FROM 2 TO ninds DO
+      Indicant a = inds[i]; BOOL said := FALSE;
+      FOR q TO i - 1 WHILE NOT said DO
+        Indicant b = inds[q];
+        IF sym OF b = sym OF a AND range OF b = range OF a THEN
+          IF role OF a = role_mode AND role OF b = role_mode THEN
+            error (tok OF a, "E-SYN-39", "mode indication " + symbols[sym OF a] + " is declared twice in the same range"); said := TRUE
+          ELIF role OF a /= role OF b THEN
+            error (tok OF a, "E-SYN-39", symbols[sym OF a] + " is declared as a mode indication and as an operator in the same range"); said := TRUE
+          ELIF prio OF a > 0 AND prio OF b > 0 THEN
+            error (tok OF a, "E-SYN-39", "the priority of " + symbols[sym OF a] + " is declared twice in the same range"); said := TRUE
+          FI
+        FI
+      OD
+    OD;
     (match, range_of, ranges[1 : nranges], inds[1 : ninds], diags[1 : ndiag])
   END;
 

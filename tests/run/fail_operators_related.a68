@@ -1,0 +1,14 @@
+COMMENT two operators of one symbol in one range whose operand modes are firmly related, one to the other, are not
+  independent (RR 7.1.1.d with 7.3.1): a formula could mean either.  A value and its name, a mode and a union it
+  unites into, the same modes twice.  Only a formula that both fitted was refused (E-MODE-114); the declarations
+  are, used or not.  The operators of the last line differ in an operand that is not related.  Found by the MC
+  Test Set COMMENT
+BEGIN
+  OP ? = (REAL a) INT: 1;
+  OP ? = (REF REAL a) INT: 2;
+  OP MIX = (INT a, REAL b) INT: 1;
+  OP MIX = (UNION (INT, BOOL) a, REF REAL b) INT: 2;
+  OP SAME = (CHAR c) INT: 1, SAME = (CHAR c) INT: 2;
+  OP KIND = (INT a) INT: 1, KIND = (REAL a) INT: 2, KIND = (BOOL a) INT: 3;
+  print ((KIND 1, KIND 1.5, KIND TRUE, newline))
+END

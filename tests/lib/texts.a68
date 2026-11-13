@@ -90,7 +90,7 @@ BEGIN
     check ("long count_char", count_char (long, "X"), 1); check ("long find_in_set", find_in_set (long, "XYZ"), p);
     check ("long find_not_in_set", find_not_in_set (long, "edcba"), p);
     IF p + 5 <= n THEN
-      [1 : 6] CHAR were = long[p : p + 5]; long[p : p + 5] := "Xneedl";
+      [] CHAR were = long[p : p + 5]; long[p : p + 5] := "Xneedl";
       check ("long find_text", find_text (long, "Xneedl"), p); check ("long find_last_text", find_last_text (long, "Xneedl"), p);
       check ("long count_text", count_text (long, "needl"), 1);
       long[p : p + 5] := were

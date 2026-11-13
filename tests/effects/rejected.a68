@@ -26,9 +26,9 @@ BEGIN
   PURE PROC (INT) INT p3 = (INT i) INT: p3b (i), p3b = h;    # E-PURE-3: p3b is not initialized by a routine text, so there is no group #
   PRIO += = 1;
   OP += = (REF [] INT a, INT b) REF [] INT: a;
-  PURE OP += = ([] INT a, INT b) [] INT: a;
   [] INT one = (1, 2);
-  [] INT pure4 = DPAR ((one += 1)[1], 2);                    # E-PURE-4: reference-distinguished family of += #
+  # (the two declarations in two ranges: in one they are not independent, RR 7.1.1, E-ID-7) #
+  [] INT pure4 = (PURE OP += = ([] INT a, INT b) [] INT: a; DPAR ((one += 1)[1], 2));   # E-PURE-4: reference-distinguished family of += #
   PURE PROC VOID leave = GOTO done;                          # E-CAP-3: a jump as a pure routine would leave the routine it makes #
   PROC VOID may_leave = GOTO done;                           # allowed: the Report's routine of a jump (RR 5.4.4.2 Case B) #
   done: SKIP

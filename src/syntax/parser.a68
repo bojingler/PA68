@@ -937,6 +937,8 @@ DEF
               VOID (expect (tk_fed, "FED"));
               add_child (p, last, m)
             ELSE
+              # (a particular program is an enclosed clause, RR 10.1.1.g: a text of comments and pragmats alone is none) #
+              IF kind = tk_eof THEN error (pos, "E-SYN-38", "the text is empty: a program is a clause") FI;
               add_child (p, last, parse_serial)
             FI;
             IF kind /= tk_eof THEN error (pos, "E-SYN-33", "text after the end of the program: " + kind_name[kind]) FI;

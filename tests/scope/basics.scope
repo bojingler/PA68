@@ -46,10 +46,10 @@
 22:3 id ri: = clause@2:3
 22:9 selection f: <= clause@2:3
 22:14 id s: = clause@2:3
-23:8 serial: <= clause@2:3
-23:33 id i: <= clause@2:3
-23:36 id u: <= clause@2:3
-23:54 id ri: = clause@2:3
-23:60 id r: <= clause@2:3
+23:8 serial: = clause@2:3
+23:34 id i: = clause@2:3
+23:37 id u: = clause@2:3
+23:55 id ri: = clause@2:3
+23:61 id r: <= clause@2:3
 24:17 id ri: = clause@2:3
 24:23 id i: = clause@2:3

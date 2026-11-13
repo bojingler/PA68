@@ -89,8 +89,8 @@ BEGIN
   total +:= creator_26 (26);
   total +:= creator_27 (27);
   # the body of a deterministic loop yields such a structure for every index: the result row takes them #
-  [1 : 6] Twelve row = DPAR FOR k TO 6 DO twelve (k) OD;
-  [1 : 6] FloatsInt mixed = DPAR FOR k TO 6 DO floats_int (k) OD;
+  [] Twelve row = DPAR FOR k TO 6 DO twelve (k) OD;
+  [] FloatsInt mixed = DPAR FOR k TO 6 DO floats_int (k) OD;
   FOR k TO 6 DO total +:= i32 (a OF row[k]) + i32 (c OF row[k]) + i32 (n OF mixed[k]) OD;
   print ((whole (total, 0), newline))
 END

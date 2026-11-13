@@ -1,0 +1,7 @@
+fail_unique.a68:10:16: error E-SYN-40: a priority is one digit from 1 to 9
+fail_unique.a68:10:26: error E-SYN-40: a priority is one digit from 1 to 9
+fail_unique.a68:7:23: error E-SYN-39: mode indication TWICE is declared twice in the same range
+fail_unique.a68:8:20: error E-SYN-39: the priority of OFTEN is declared twice in the same range
+fail_unique.a68:9:24: error E-SYN-39: BOTH is declared as a mode indication and as an operator in the same range
+fail_unique.a68:11:37: error E-MODE-135: the selector a occurs twice in the structure
+fail_unique.a68:12:21: error E-ID-3: tag is declared twice in the same range

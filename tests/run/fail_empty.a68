@@ -1,0 +1,2 @@
+COMMENT a text of comments alone is no program: a particular program is an enclosed clause (RR 10.1.1.g).  It was
+  accepted and did nothing.  Found by the MC Test Set COMMENT

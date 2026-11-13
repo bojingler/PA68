@@ -1,0 +1,3 @@
+fail_operators_related.a68:8:6: error E-ID-7: operator ? is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_operators_related.a68:10:6: error E-ID-7: operator MIX is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_operators_related.a68:11:30: error E-ID-7: operator SAME is declared twice in the same range for operands that are firmly related: a formula could mean either

@@ -1,0 +1,3 @@
+fail_union_related.a68:7:16: error E-MODE-138: a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)
+fail_union_related.a68:8:17: error E-MODE-138: a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)
+fail_union_related.a68:9:18: error E-MODE-138: a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)

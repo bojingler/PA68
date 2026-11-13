@@ -226,7 +226,7 @@ refused at compile time and 21 failed as they must or as PA/68 has decided, 4 ar
 the line of standard output ends, which a stream's line does not; one runs until the machine gives up); 26 lines
 carried a `known:` mark (legal programs refused, wrong programs accepted, failures not found, and what the
 first-stage reference engine cannot hold) and 29 outputs were not judged. The second series (MC7 to MC12) took
-four marks out: the table is the current state (`grep -c known: tests/mcts/expect.txt`), the open ones are
+four marks out, the third (MC13, MC14) six more: the table is the current state (`grep -c known: tests/mcts/expect.txt`), the open ones are
 listed in the ROADMAP.
 
 ## Bootstrap timings (2026-11-11, a 128-core box, other work running alongside)

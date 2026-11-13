@@ -208,6 +208,51 @@ DEF
     PROC symbol = (STRING word) INT:
       BEGIN INT found := 0; FOR s TO UPB symbols WHILE found = 0 DO IF symbols[s] = word THEN found := s FI OD; found END;
 
+    COMMENT the bounds of declarers (RR 4.6.1): an actual declarer, that of a variable declaration or of a generator, has
+      bounds for every row of its own (j: `[] REAL c` declares no row; it made an empty one); a formal declarer (an
+      identity declaration, a parameter, the yield of a routine, a constituent of a union, a cast, a specification) and
+      a virtual one (behind REF) have none (k, l: `REF [1 : 3] INT`; they were read and ignored).  The declarer of a
+      mode declaration is taken as it is written, with bounds or without (the Report wants an actual one; a mode of
+      rows without bounds is common and applied where no bounds are asked) COMMENT
+    INT dc_free = 0, dc_actual = 1, dc_formal = 2, dc_virtual = 3;
+    [1 : nn] BOOL declarer_seen; FOR q TO nn DO declarer_seen[q] := FALSE OD;
+    PROC check_declarer = (INT d, INT ctx) VOID:
+      IF (d < 1 | FALSE | NOT declarer_seen[d]) THEN
+        declarer_seen[d] := TRUE;
+        INT k = kind OF nodes[d];
+        IF k = nk_d_ref THEN check_declarer (first OF nodes[d], dc_virtual)
+        ELIF k = nk_d_proc OR k = nk_d_union THEN
+          INT c := first OF nodes[d]; WHILE c /= 0 DO check_declarer (c, dc_formal); c := next OF nodes[c] OD
+        ELIF k = nk_d_struct THEN
+          INT f := first OF nodes[d]; WHILE f /= 0 DO check_declarer (first OF nodes[f], ctx); f := next OF nodes[f] OD
+        ELIF k = nk_d_row THEN
+          INT c := first OF nodes[d]; INT with := 0, without := 0;
+          WHILE (c = 0 | FALSE | kind OF nodes[c] = nk_d_bound) DO IF aux OF nodes[c] = 0 THEN without +:= 1 ELSE with +:= 1 FI; c := next OF nodes[c] OD;
+          IF ctx = dc_actual AND without > 0 THEN
+            error (d, "E-MODE-136", "a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j)")
+          ELIF (ctx = dc_formal OR ctx = dc_virtual) AND with > 0 THEN
+            error (d, "E-MODE-137", "bounds in a " + (ctx = dc_formal | "formal" | "virtual") + " declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)")
+          FI;
+          check_declarer (c, ctx)
+        FI
+      FI;
+    # (after an error of the parser the tree has other nodes where declarers stand: nothing is said about it then) #
+    BOOL tree_whole := TRUE;
+    FOR q FROM LWB diagnostics OF p TO UPB diagnostics OF p DO IF severity OF (diagnostics OF p)[q] = severity_error THEN tree_whole := FALSE FI OD;
+    FOR q TO (tree_whole | nn | 0) DO
+      INT k = kind OF nodes[q]; INT c = first OF nodes[q];
+      IF k = nk_variable_decl OR k = nk_identity_decl THEN
+        INT d = (c = 0 | 0 | next OF nodes[c]); check_declarer (d, (k = nk_variable_decl | dc_actual | dc_formal))
+      ELIF k = nk_generator THEN check_declarer (c, dc_actual)
+      ELIF k = nk_cast OR k = nk_param OR k = nk_conf_alt THEN check_declarer (c, dc_formal)
+      ELIF k = nk_routine_text THEN
+        INT r := c; FOR i TO aux OF nodes[q] DO IF r /= 0 THEN r := next OF nodes[r] FI OD;
+        check_declarer (r, dc_formal)
+      ELIF k = nk_op_decl THEN check_declarer ((c = 0 | 0 | next OF nodes[c]), dc_formal)
+      ELIF k = nk_mode_decl THEN check_declarer (c, dc_free)
+      FI
+    OD;
+
     # ---- standard modes, in the fixed order the table header assumes ---- #
     INT error_mode = new_mode (t, mk_error, 0, 0, 0, 0);                                        # 1 #
     INT int_mode = new_mode (t, mk_int, 0, 0, 0, 0), real_mode = new_mode (t, mk_real, 0, 0, 0, 0);   # 2 3 #
@@ -306,7 +351,15 @@ DEF
             WHILE f /= 0 DO VOID (mode_of (first OF nodes[f])); count +:= 1; f := next OF nodes[f] OD;
             INT m = new_mode (t, mk_struct, 0, nk OF t + 1, count, 0);
             f := first OF nodes[n];
-            WHILE f /= 0 DO add_kid (t, mode_of_node[first OF nodes[f]], sym OF nodes[f]); f := next OF nodes[f] OD;
+            WHILE f /= 0 DO
+              # (the selectors of a structure differ: RR 4.8.1 with 7.1.1.c, a field with a selector that is there is not independent) #
+              INT g := first OF nodes[n];
+              WHILE g /= f DO
+                IF sym OF nodes[g] = sym OF nodes[f] AND sym OF nodes[f] > 0 THEN error (f, "E-MODE-135", "the selector " + symbols[sym OF nodes[f]] + " occurs twice in the structure") FI;
+                g := next OF nodes[g]
+              OD;
+              add_kid (t, mode_of_node[first OF nodes[f]], sym OF nodes[f]); f := next OF nodes[f]
+            OD;
             m
       END;
     PROC union_mode = (INT n) INT: constituents_mode (n, mk_union, 0);
@@ -428,6 +481,36 @@ DEF
         IF kept < 2 AND n >= 2 AND sound THEN
           INT at := 0; FOR q TO nn WHILE at = 0 DO IF mode_of_node[q] = m THEN at := q FI OD;   # (the declarer that wrote it) #
           error (at, "E-MODE-103", "the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)")
+        ELIF sound THEN
+          COMMENT no constituent may be firmly coerced to another one or to the union of the others (RR 4.7.1.f and the
+            remark behind it: the union would be incestuous): a name or a parameterless routine of another constituent,
+            as in UNION (INT, REF INT) and UNION (INT, PROC INT), or of a union of others, as in
+            UNION (INT, REAL, REF UNION (INT, REAL)); a value could be united with or without the coercion COMMENT
+          BOOL related := FALSE;
+          FOR a FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 WHILE NOT related DO
+            INT x := canon OF modes[kids[a]]; INT steps := 0; BOOL more := TRUE;
+            WHILE more AND NOT related AND steps < 64 DO
+              INT kx = kind OF modes[x]; steps +:= 1;
+              IF kx = mk_ref OR (kx = mk_proc AND count OF modes[x] = 1) THEN
+                x := canon OF modes[kids[first OF modes[x]]];
+                IF kind OF modes[x] = mk_union THEN
+                  BOOL subset := count OF modes[x] > 0;
+                  FOR c FROM first OF modes[x] TO first OF modes[x] + count OF modes[x] - 1 WHILE subset DO
+                    BOOL among := FALSE;
+                    FOR b FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF b /= a AND canon OF modes[kids[b]] = canon OF modes[kids[c]] THEN among := TRUE FI OD;
+                    subset := among
+                  OD;
+                  IF subset THEN related := TRUE FI
+                ELSE FOR b FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF b /= a AND canon OF modes[kids[b]] = x THEN related := TRUE FI OD
+                FI
+              ELSE more := FALSE
+              FI
+            OD
+          OD;
+          IF related THEN
+            INT at := 0; FOR q TO nn WHILE at = 0 DO IF mode_of_node[q] = m THEN at := q FI OD;
+            error (at, "E-MODE-138", "a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)")
+          FI
         FI
       FI
     OD;

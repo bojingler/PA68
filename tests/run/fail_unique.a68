@@ -1,0 +1,18 @@
+COMMENT what a range declares once (RR 4.8.1 with 7.1.1.c, d and the remarks behind them): a bold word as a mode
+  indication, its priority, a mode indication that is no operator of the same range, a tag as a label and as an
+  identifier, a selector in a structure; and a priority is one digit from 1 to 9 (4.3.1.b).  Each of these was
+  accepted: the first declaration was taken, a priority of 10 was 1.  Operators declared several times and a
+  declaration of an inner range are no errors.  Found by the MC Test Set COMMENT
+BEGIN
+  (MODE Twice = REAL, Twice = INT; Twice q := 1; print ((q, newline)));
+  (PRIO OFTEN = 6, OFTEN = 7; OP OFTEN = (INT a, b) INT: a + b; print ((1 OFTEN 2, newline)));
+  (MODE Both = INT; OP BOTH = (INT a) INT: a; print ((2, newline)));
+  (PRIO NONE = 0, MANY = 10; SKIP);
+  (MODE Fields = STRUCT (REAL a, b, a); SKIP);
+  (REAL tag := 1.0; tag: print ((tag, newline)));
+  PRIO PLUS = 6;
+  OP PLUS = (INT a, b) INT: a + b, PLUS = (REAL a, b) REAL: a + b;
+  MODE Fine = INT;
+  (MODE Fine = REAL; Fine x := 1.5; print ((x, newline)));
+  print ((1 PLUS 2, newline))
+END

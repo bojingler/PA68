@@ -20,7 +20,7 @@ BEGIN
   [] REF INT row = (i, ri);                         # a display: the newest of its elements #
   STRUCT (REF INT f, INT g) s := (i, 1);
   ri := f OF s;                                     # a subname of a local structure #
-  CASE UNION (INT, REF INT) u = i; u IN (REF INT r): ri := r, (INT n): SKIP ESAC;
+  CASE UNION (BOOL, REF INT) u = i; u IN (REF INT r): ri := r, (BOOL b): SKIP ESAC;
   FOR k TO 2 DO ri := i OD;
   SKIP
 END

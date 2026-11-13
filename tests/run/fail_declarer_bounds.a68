@@ -1,0 +1,23 @@
+COMMENT the bounds of declarers (RR 4.6.1): an actual declarer, that of a variable declaration or a generator, has bounds
+  for its rows (j); a formal declarer (an identity declaration, a parameter, the yield of a routine, a constituent of
+  a union, a cast) and a virtual one (behind REF) have none (k, l).  Bounds where none belong were read and ignored,
+  and a variable declared without them was an empty row.  The declarations behind the first seven are in order.
+  Found by the MC Test Set COMMENT
+BEGIN
+  [1 : 3] INT r := (1, 2, 3);
+  REF [1 : 3] INT behind_ref = r;
+  PROC [1 : 3] INT yields = [] INT: (1, 2, 3);
+  PROC ([1 : 3] INT) VOID takes = ([] INT x) VOID: SKIP;
+  UNION ([1 : 3] INT, BOOL) united := TRUE;
+  [1 : 3] INT identity = (1, 2, 3);
+  [] REAL no_bounds;
+  REF [] INT made = LOC [] INT;
+  STRUCT (INT n, [] INT part) record;
+  [] INT fine = (1, 2, 3);
+  REF [] INT name = r;
+  [1 : 2] STRUCT (INT n, [1 : 2] INT part) records;
+  PROC ([] INT, REF [] INT) [] INT routine = ([] INT a, REF [] INT b) [] INT: a;
+  MODE Vector = [] INT, Sized = [1 : 3] INT;
+  Sized sized := fine;
+  print ((whole (UPB fine + UPB name + UPB sized, 0), newline))
+END

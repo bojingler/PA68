@@ -58,13 +58,56 @@ DEF
             depth +:= 1; range_mark[depth] := sp
       END;
     PROC pop_range = VOID: BEGIN sp := range_mark[depth]; depth -:= 1 END;
+    COMMENT whether a value of the mode x is firmly coerced to the mode y: by dereferencing and deproceduring to y itself,
+      or to a mode y is united from (RR 6.1.1.A: firm is meek and united).  Two operators of one symbol whose operand modes
+      are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either COMMENT
+    PROC firm_to = (INT x0, INT y) BOOL:
+      BEGIN INT x := canonical (t, x0); INT cy = canonical (t, y); BOOL found := FALSE, more := TRUE; INT steps := 0;
+            WHILE more AND NOT found AND steps < 64 DO
+              steps +:= 1;
+              IF x = cy THEN found := TRUE
+              ELIF kind OF (modes OF t)[cy] = mk_union AND kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #
+                BOOL all := arity (t, x) > 0;
+                FOR j TO arity (t, x) WHILE all DO
+                  BOOL among := FALSE; FOR i TO arity (t, cy) WHILE NOT among DO among := canonical (t, child (t, cy, i)) = canonical (t, child (t, x, j)) OD;
+                  all := among
+                OD;
+                found := all
+              ELIF kind OF (modes OF t)[cy] = mk_union THEN
+                FOR i TO arity (t, cy) WHILE NOT found DO found := canonical (t, child (t, cy, i)) = x OD
+              FI;
+              INT kx = kind OF (modes OF t)[x];
+              IF kx = mk_ref OR (kx = mk_proc AND arity (t, x) = 1) THEN x := canonical (t, child (t, x, 1)) ELSE more := FALSE FI
+            OD;
+            found
+      END;
+    PROC operators_related = (INT p, INT r) BOOL:
+      IF p < 1 OR r < 1 THEN FALSE
+      ELSE INT cp = canonical (t, p), cr = canonical (t, r);
+           IF kind OF (modes OF t)[cp] /= mk_proc OR kind OF (modes OF t)[cr] /= mk_proc THEN FALSE
+           ELIF arity (t, cp) /= arity (t, cr) THEN FALSE
+           ELSE BOOL all := TRUE;
+                FOR i TO arity (t, cp) - 1 WHILE all DO INT a = child (t, cp, i), b = child (t, cr, i); all := (firm_to (a, b) | TRUE | firm_to (b, a)) OD;
+                all
+           FI
+      FI;
     PROC declare = (INT kind, INT sym, INT node, INT mode) INT:
-      BEGIN # RR 4.8.1: one declaration per identifier per range (operators may overload) #
+      BEGIN # RR 4.8.1 with 7.1.1.c: one declaration per identifier per range, a label and an identifier of one tag too
+              (they were taken for independent); operators may overload #
             IF kind /= dk_operator THEN
               FOR q FROM range_mark[depth] + 1 TO sp DO
                 Decl d = decls[stack[q]];
-                IF sym OF d = sym AND (kind OF d = dk_label) = (kind = dk_label) AND kind OF d /= dk_operator THEN
+                IF sym OF d = sym AND kind OF d /= dk_operator THEN
                   error (node, "E-ID-3", symbols[sym] + " is declared twice in the same range")
+                FI
+              OD
+            ELSE
+              BOOL said := FALSE;
+              FOR q FROM range_mark[depth] + 1 TO sp WHILE NOT said DO
+                Decl d = decls[stack[q]];
+                IF (sym OF d = sym AND kind OF d = dk_operator | operators_related (mode OF d, mode) | FALSE) THEN
+                  error (node, "E-ID-7", "operator " + symbols[sym] + " is declared twice in the same range for operands that are firmly related: a formula could mean either");
+                  said := TRUE
                 FI
               OD
             FI;
@@ -99,6 +142,18 @@ DEF
             FI
       END;
 
+    COMMENT an operator has one operand or two (RR 4.5.1.c: a monadic or a dyadic formula applies it), and the symbol of a
+      monadic one does not begin with a nomad, <, >, /, = or * (RR 9.4.2.1.F, K: these begin dyadic operators only).
+      OP <= = (INT i) INT: ..., OP TRI = (INT a, b, c) INT: ... and OP NIX = INT: 5 were accepted and could not be applied COMMENT
+    PROC operator_form = (INT node, INT sym, INT m) VOID:
+      IF (m > 0 | kind OF (modes OF t)[canonical (t, m)] = mk_proc | FALSE) THEN
+        INT np = arity (t, canonical (t, m)) - 1; STRING word = (sym > 0 | symbols[sym] | "");
+        IF np < 1 OR np > 2 THEN error (node, "E-ID-5", "operator " + word + " is declared with " + whole (np, 0) + " operands: an operator has one or two")
+        ELIF (np = 1 AND UPB word >= 1 | word[1] = "<" OR word[1] = ">" OR word[1] = "/" OR word[1] = "=" OR word[1] = "*" | FALSE) THEN
+          error (node, "E-ID-6", "operator " + word + " is declared with one operand: a symbol that begins with <, >, /, = or * is dyadic")
+        FI
+      FI;
+
     # ---- collecting the declarations of a serial clause (its direct elements only) ---- #
     PROC collect = (INT serial) VOID:
       BEGIN INT e := first OF nodes[serial];
@@ -116,6 +171,7 @@ DEF
                   ELIF dk = nk_op_decl THEN
                     INT unit = first OF dn; INT plan = next OF nodes[unit];
                     INT m = (kind OF nodes[plan] /= nk_omitted | mode_of_node[plan] |: kind OF nodes[unit] = nk_routine_text | routine_mode (unit, aux OF dn = 1) | 0);
+                    operator_form (d, sym OF dn, m);
                     VOID (declare (dk_operator, sym OF dn, d, m))
                   FI;
                   d := next OF dn

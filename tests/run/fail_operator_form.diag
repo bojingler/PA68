@@ -1,0 +1,4 @@
+fail_operator_form.a68:6:6: error E-ID-6: operator <= is declared with one operand: a symbol that begins with <, >, /, = or * is dyadic
+fail_operator_form.a68:7:6: error E-ID-6: operator * is declared with one operand: a symbol that begins with <, >, /, = or * is dyadic
+fail_operator_form.a68:8:6: error E-ID-5: operator TRI is declared with 3 operands: an operator has one or two
+fail_operator_form.a68:9:6: error E-ID-5: operator NIX is declared with 0 operands: an operator has one or two

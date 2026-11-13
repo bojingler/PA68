@@ -39,15 +39,19 @@ def main():
             if "fstropping=upper" not in head: flags.append("--supper")
         p = subprocess.run([a.tool] + flags + [path], capture_output=True, text=True, timeout=120)
         failed = p.returncode != 0 or any(": warning " not in l for l in p.stderr.splitlines())   # warnings are not failures #
-        if "dg-error" in open(path, errors="replace").read():
+        must_refuse = "dg-error" in open(path, errors="replace").read()
+        if must_refuse:
             failed = p.returncode < 0 or p.returncode >= 128   # expected to be rejected; only a crash counts #
-        return path, failed, p
-    bad = 0
+        return path, failed, p, must_refuse
+    bad = 0; to_refuse = accepted = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
-        for path, failed, p in ex.map(one, sorted(files)):
+        for path, failed, p, must_refuse in ex.map(one, sorted(files)):
+            to_refuse += must_refuse; accepted += must_refuse and p.returncode == 0
             if failed and not allowed(os.path.basename(path)):
                 bad += 1
                 print(f"CORPUS FAIL {path}\n" + "\n".join("   " + l for l in p.stderr.splitlines()[:4]) + (f"\n   status {p.returncode}" if p.returncode != 0 else ""))   # (always: a failure without a diagnostic line said nothing, 2026-11-10)
+    # (told, not judged: a pass may come before the one that would refuse the program, and many of these are of GNU Algol 68's dialect)
+    print(f"corpus: of {to_refuse} programs that must be refused (dg-error) this pass accepts {accepted}")
     print(f"corpus: {len(files)} files, {bad} unexpected failures")
     sys.exit(1 if bad else 0)
 

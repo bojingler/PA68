@@ -1,0 +1,8 @@
+fail_declarer_bounds.a68:8:7: error E-MODE-137: bounds in a virtual declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)
+fail_declarer_bounds.a68:9:8: error E-MODE-137: bounds in a formal declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)
+fail_declarer_bounds.a68:10:9: error E-MODE-137: bounds in a formal declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)
+fail_declarer_bounds.a68:11:10: error E-MODE-137: bounds in a formal declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)
+fail_declarer_bounds.a68:12:3: error E-MODE-137: bounds in a formal declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)
+fail_declarer_bounds.a68:13:3: error E-MODE-136: a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j)
+fail_declarer_bounds.a68:14:25: error E-MODE-136: a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j)
+fail_declarer_bounds.a68:15:18: error E-MODE-136: a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j)

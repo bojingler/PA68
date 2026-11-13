@@ -53,13 +53,13 @@ coer11  run                        c4e36d3ef35b
 coer12  refuse                     -             # one of the four reported for the right reason; a cast of a loop is not parsed (E-SYN-29)
 coer13  run                        905eb764549c
 coer14  run                        959b2e2b066a
-decl01  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # bounds in formal and virtual declarers and a selector twice in a structure are accepted
+decl01  refuse                     -             # bounds in formal and virtual declarers and a selector twice in a structure (each reported since MC14)
 decl02  refuse                     -             # the 27 wrong modes are reported and none of the 29 right ones (a union on a cycle of unions alone was missed until MC7)
 decl03  run                        903c96e1f364
 decl04  run                        8f3e158e7296
 decl05  run                        d593dc5d9af5
 decl06  fail F-undefined-value     -             # a compile test: the program then calls a routine variable nobody assigned to
-decl07  refuse                     -             # an actual declarer without bounds and a bound in a formal declarer are not reported alone
+decl07  refuse                     -             # about fifty errors; an actual declarer without bounds and bounds in a formal one are reported alone too since MC14
 flex01  run                        321af3a069d5
 flex02  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # the rowing of a name of a flexible row in a balance is refused (E-MODE-112)
 flex03  refuse                     -             # one of the four uses of a transient name is reported; ascribing, assigning, passing and comparing one are accepted alone
@@ -91,7 +91,7 @@ mdeq01  refuse                     -
 mdeq02  run                        e3b0c44298fc
 mdeq03  refuse                     -
 mdeq04  run                        e3b0c44298fc
-mdeq05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # unions whose constituents are firmly related are accepted (RR 4.7.1.f)
+mdeq05  refuse                     -             # unions whose constituents are firmly related (refused since MC14, RR 4.7.1.f)
 mdeq06  refuse                     -
 misc01  refuse                     -             # a new line inside a denotation (manifest 4.3, provisional) and two string denotations in succession (not the Report's)
 misc02  refuse                     -
@@ -127,14 +127,14 @@ oper02  run                        e3b3bb93f728
 oper03  run                        aeb92a76e02f
 oper04  run                        7c707fc14ddc
 oper05  fail F-resource-exhaustion -             known: e1=skip e4=memory   # a recursion without an end; the first-stage reference engine fills the memory instead
-oper06  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # two firmly related operators in one range are accepted (RR 7.1.1)
+oper06  refuse                     -             # two firmly related operators in one range (refused since MC14, RR 7.1.1)
 oper07  run                        9dadc1be50bd
 oper08  run                        3e4d32a4f9bd
 oper09  run                        e6b70f5c064a
 oper10  run                        e6b70f5c064a
 oper11  run                        3a1492b8bf05
 oper12  refuse                     -
-oper13  refuse                     -             # monadic operators that begin with a nomad and operators of three operands are accepted alone
+oper13  refuse                     -             # monadic operators that begin with a nomad and operators of three operands are reported alone too since MC14
 oper14  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # UPB of a balance of rows of different modes is refused (the bounds of a united row are taken since MC12)
 oper15  refuse                     -
 oper16  fail F-scope               -             # the program assigns a local name to an older one (RR 5.2.1.2.b) before its 400 checks; with that made a heap name they pass
@@ -168,7 +168,7 @@ simp11  run                        9343476f5645
 simp12  run                        409b970cfb57
 simp13  run                        244578f08984
 simp14  run                        865767172329
-simp15  refuse                     -             # four of the ten erroneous clauses are not reported when they stand alone (a mode indication or a priority twice, a label and a variable of one name)
+simp15  refuse                     -             # the ten erroneous clauses are refused; each of them alone is too since MC14 (a mode indication or a priority twice, a label and a variable of one name)
 simp16  fail F-transput            -             # reads standard input: no input given yet (with input: the read behind a string that ends at a terminator starts one character early)
 smio01  fail F-transput            -             # not judged yet
 smio02  refuse                     -             # not judged yet
@@ -197,7 +197,7 @@ synt01  refuse                     -
 synt02  refuse                     -
 synt03  refuse                     -
 synt04  refuse                     -
-synt05  refuse                     -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # the empty program is accepted (RR 10.1.1.g)
+synt05  refuse                     -             # the empty program (refused since MC14, RR 10.1.1.g)
 synt06  refuse                     -
 synt07  refuse                     -
 synt08  refuse                     -
