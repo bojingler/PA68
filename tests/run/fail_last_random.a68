@@ -1,0 +1,11 @@
+COMMENT the generator's state inside deterministic bodies (Foundation 9.3: random and last random are ineligible, they
+  keep shared state).  random was refused there; last random, the first variable of the standard environment, is
+  no free variable of the program that a body takes as a value, and its use is refused too.  next random on a
+  name of the body's own is a step without shared state and is in order COMMENT
+BEGIN
+  [] REAL a = DPAR (random, 1.0);
+  [] INT b = DPAR ((last_random := 7; 1), 2);
+  [] INT c = DPAR (last_random, 2);
+  [] REAL d = DPAR ((INT seed := 5; next_random (seed)), 2.0);
+  print ((d[1] < 1.0, newline))
+END

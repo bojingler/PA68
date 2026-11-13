@@ -74,7 +74,6 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `arcsin` | `(REAL x) REAL` | eligible | mathematical function |
 | `tan` | `(REAL x) REAL` | eligible | mathematical function |
 | `arctan` | `(REAL x) REAL` | eligible | mathematical function |
-| `random` | `REAL` | ineligible | shared read / write: the generator's state (RR 10.5.1) |
 | `long_bits_pack` | `([] BOOL a) LONG BITS` | eligible | packing (RR 10.2.3.8) |
 | `long_sqrt` | `(LONG REAL x) LONG REAL` | eligible | mathematical function (RR 10.2.3.12) |
 | `long_exp` | `(LONG REAL x) LONG REAL` | eligible | mathematical function |
@@ -97,6 +96,8 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `long_long_tan` | `(LONG LONG REAL x) LONG LONG REAL` | eligible | mathematical function |
 | `long_long_arctan` | `(LONG LONG REAL x) LONG LONG REAL` | eligible | mathematical function |
 | `long_long_random` | `LONG LONG REAL` | ineligible | shared read / write: the generator's state (RR 10.5.1) |
+| `next_random` | `(REF INT a) REAL` | eligible | the step of the generator (RR 10.2.3.12.k: its REF INT is the caller's name) |
+| `random` | `REAL` | ineligible | shared read / write: the generator's state (RR 10.5.1) |
 | `short_short_bytes_pack` | `(STRING a) SHORT SHORT BYTES` | eligible | packing |
 | `short_bytes_pack` | `(STRING a) SHORT BYTES` | eligible | packing |
 | `bytes_pack` | `(STRING a) BYTES` | eligible | packing |
@@ -1693,4 +1694,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1640 declarations: 1560 eligible, 80 ineligible.
+1641 declarations: 1561 eligible, 80 ineligible.

@@ -235,7 +235,6 @@ DEF
   PUB PROC sqrt = (REAL x) REAL: NEST PA68 "sqrt", exp = (REAL x) REAL: NEST PA68 "exp", ln = (REAL x) REAL: NEST PA68 "ln",
            cos = (REAL x) REAL: NEST PA68 "cos", arccos = (REAL x) REAL: NEST PA68 "arccos", sin = (REAL x) REAL: NEST PA68 "sin",
            arcsin = (REAL x) REAL: NEST PA68 "arcsin", tan = (REAL x) REAL: NEST PA68 "tan", arctan = (REAL x) REAL: NEST PA68 "arctan";
-  PUB PROC random = REAL: NEST PA68 "random";
   # LONG INT #
   PUB OP + = (LONG INT a, b) LONG INT: NEST PA68 "longint plus", - = (LONG INT a, b) LONG INT: NEST PA68 "longint minus", * = (LONG INT a, b) LONG INT: NEST PA68 "longint times",
          / = (LONG INT a, b) LONG REAL: NEST PA68 "longint div", % = (LONG INT a, b) LONG INT: NEST PA68 "longint over", %* = (LONG INT a, b) LONG INT: NEST PA68 "longint mod",
@@ -332,6 +331,15 @@ DEF
            long_long_cos = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongcos", long_long_arccos = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarccos", long_long_sin = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongsin",
            long_long_arcsin = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarcsin", long_long_tan = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongtan", long_long_arctan = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarctan";
   PUB PROC long_long_random = LONG LONG REAL: NEST PA68 "longlongrandom";
+  # the Report's generator (RR 10.2.3.12.k, 10.5.1.a, b): random is next random of last random, a variable that a program may
+    set to begin a sequence anew.  The step is a multiplication and an addition modulo 2 ** 63 (the constants of Knuth's MMIX),
+    worked in the long integers so that nothing overflows; the real is made of the upper 53 bits, so it lies below 1 #
+  PUB INT last_random := ROUND (max_int / 2);
+  PUB PROC next_random = (REF INT a) REAL:
+    BEGIN a := SHORTEN ((LENG a * LONG 6364136223846793005 + LONG 1442695040888963407) MOD (LENG max_int + LONG 1));
+          REAL (a OVER 1024) / 9007199254740992.0
+    END;
+  PUB PROC random = REAL: next_random (last_random);
   # COMPL (RR 10.2.3.7) #
   PUB OP + = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl plus", - = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl minus", * = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl times",
          / = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl div", = = (SHORT SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortshortcompl eq", /= = (SHORT SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortshortcompl ne",

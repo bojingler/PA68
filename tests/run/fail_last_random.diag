@@ -1,0 +1,3 @@
+fail_last_random.a68:6:21: error E-EFF-4: call of random (shared read / write), which is not in the deterministic primitive set, inside DPAR
+fail_last_random.a68:7:21: error E-EFF-4: use of lastrandom, a variable of the standard environment (shared read / write), inside DPAR
+fail_last_random.a68:8:20: error E-EFF-4: use of lastrandom, a variable of the standard environment (shared read / write), inside DPAR

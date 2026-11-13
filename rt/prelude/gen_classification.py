@@ -76,13 +76,14 @@ def base_name(name):
             if name.startswith(w): name = name[len(w):]
     return name
 ELIGIBLE_ROUTINES = {"sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "whole", "fixed", "float",
-                     "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoint", "stringtoreal"}
+                     "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoint", "stringtoreal", "nextrandom"}
 GROUP = {"sqrt": "mathematical function (RR 10.2.3.12)", "exp": "mathematical function", "ln": "mathematical function", "log": "mathematical function (GNU)",
          "cos": "mathematical function", "arccos": "mathematical function", "sin": "mathematical function", "arcsin": "mathematical function",
          "tan": "mathematical function", "arctan": "mathematical function", "whole": "conversion (RR 10.3.2.1)", "fixed": "conversion",
          "float": "conversion", "charinstring": "conversion (its REF INT is a private name)", "stringinstring": "conversion",
          "bitspack": "packing (RR 10.2.3.8)", "bytespack": "packing", "complparts": "complex parts", "assert": "failure only",
-         "stringtoint": "conversion (GNU)", "stringtoreal": "conversion (GNU)"}
+         "stringtoint": "conversion (GNU)", "stringtoreal": "conversion (GNU)",
+         "nextrandom": "the step of the generator (RR 10.2.3.12.k: its REF INT is the caller's name)"}
 SHARED = {"random": "shared read / write: the generator's state (RR 10.5.1)", "lastrandom": "shared read / write (RR 10.5.1)",
           "errno": "shared read: the process's error number"}
 

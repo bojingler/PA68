@@ -305,6 +305,10 @@ DEF
               # a routine declared inside a body may be called there because its text is checked with the body (D21): a hole
                 onto C has no text, and what it calls is outside the language (spec/foreign_interface.md 5.1) #
               error (n, "E-EFF-4", "a hole onto C inside " + body_name (b) + ": a C function is no deterministic routine")
+            ELIF (k = nk_identifier AND binding[n] > 0 | kind OF decls[binding[n]] = dk_variable AND in_prelude (binding[n]) | FALSE) THEN
+              # a variable of the standard environment is state every task shares (last random, RR 10.5.1.a; Foundation 9.3):
+                it is no free variable of the program that a body takes as a value #
+              error (n, "E-EFF-4", "use of " + decl_name (binding[n]) + ", a variable of the standard environment (shared read / write), inside " + body_name (b))
             ELIF k = nk_identifier AND transput_mode (m) AND kind (m) /= mk_proc THEN
               # (routines are checked where they are called; other transput values cannot arise from user code without capture) #
               error (n, "E-EFF-2", "a value of mode " + sp (m) + " (transput) inside " + body_name (b))

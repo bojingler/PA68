@@ -1,0 +1,23 @@
+COMMENT the Report's generator of pseudo-random numbers (RR 10.2.3.12.k, 10.5.1.a, b): next random steps the integer it
+  is given and yields the real that belongs to it, in [0, 1); last random is a variable of the standard
+  environment, and random is next random of it, so a program that sets last random begins a sequence anew.
+  There was a random of its own in every engine and neither of the other two.  The first values are those of the
+  step written in the prelude, worked out apart (a multiplication and an addition modulo 2 ** 63).  Found by the
+  MC Test Set COMMENT
+BEGIN
+  print ((whole (last_random, 0), newline));
+  REAL first = random, second = random;
+  print ((fixed (first, 0, 12), " ", fixed (second, 0, 12), " ", whole (last_random, 0), newline));
+  INT seed := 12345;
+  REAL a = next_random (seed);
+  INT kept = seed;
+  REAL b = next_random (seed);
+  print ((fixed (a, 0, 12), " ", fixed (b, 0, 12), " ", whole (kept, 0), " ", whole (seed, 0), newline));
+  last_random := 12345;
+  print (((random = a | "the sequence begins anew" | "another sequence"), newline));
+  INT below := 0, n = 20000;
+  REAL sum := 0.0, least := 1.0, most := 0.0;
+  TO n DO REAL x = random; sum +:= x; (x < 0.5 | below +:= 1); (x < least | least := x); (x > most | most := x) OD;
+  print (((least >= 0.0 AND most < 1.0 | "in [0, 1)" | "outside"), " ", (ABS (sum / n - 0.5) < 0.01 | "mean near a half" | "mean off"), " ",
+          (ABS (below - n OVER 2) < 300 | "halves even" | "halves uneven"), newline))
+END

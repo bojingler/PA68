@@ -30,7 +30,7 @@ appl16  run                        ?             # not judged yet
 appl17  run                        ?             # not judged yet
 appl18  refuse                     -             # not judged yet
 appl19  refuse                     -             # not judged yet
-clau01  run                        d4f922e7b327
+clau01  run                        b2436748f447
 clau02  run                        b55e89bddc82
 clau03  refuse                     -             # 6 of the 11 wrong choice clauses are reported
 clau04  fail F-bounds              -      # the rows of a row display of rows differ in their bounds (RR 3.3.2.b Case C)
@@ -117,9 +117,9 @@ numr05  run                        66c455ad0b64
 numr06  run                        9f6fc6acae96
 numr07  run                        ffd3a062f102
 numr08  run                        c9c6d6db919c
-numr09  run                        7b78c4aaa297
-numr10  run                        42e9de6fdd53
-numr11  run                        1f41d00e8881
+numr09  run                        5b4903f83fe0
+numr10  run                        9bb61a14d00c
+numr11  run                        df2df7cef160
 numr12  run                        1bb327d1c2db
 numr13  run                        17d3925ff1a3
 oper01  run                        692dfddbc979
@@ -139,7 +139,7 @@ oper14  run                        ?             known: e1=refuse e2=refuse e2op
 oper15  refuse                     -
 oper16  fail F-scope               -             # the program assigns a local name to an older one (RR 5.2.1.2.b) before its 400 checks; with that made a heap name they pass
 parl01  run                        87cce50abad1
-parl02  run                        87315b16ae85
+parl02  run                        9bc76ff49486
 parl03  fail F-deadlock            -      # a deadlock of two constituents (the cast of a parallel clause it begins with is parsed since MC9)
 parl04  fail F-nil-dereference     -             # a semaphore nobody gave a level
 parl05  fail F-deadlock            -             # a DOWN that halts outside every parallel clause
@@ -183,7 +183,7 @@ smio10  run                        ?             known: e1=skip   # not judged y
 smio11  run                        ?             # not judged yet
 smio12  run                        ?             # not judged yet
 stan01  refuse                     -             # the text has place-holders for characters outside its character set
-stan02  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # last random and next random are missing (RR 10.2.3.12.k, 10.5.1.a)
+stan02  run                        29956959292b
 stan03  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # formats: bold comments and enclosed clauses in a format are refused; a routine text with a jump in a format runs away; backspace on standard output
 stow01  run                        28929509a234
 stow02  fail F-bounds              -
