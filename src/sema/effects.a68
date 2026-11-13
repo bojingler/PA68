@@ -9,8 +9,9 @@ COMMENT EFFECTS - eligibility of deterministic bodies and pure routine texts (Fo
   (C6), calls must be of PURE PROC values or eligible standard routines (E-EFF-4), transput,
   semaphores and PAR are excluded (E-EFF-2, 3, 5), captured identifiers are values (the coercion
   pass gives them the value's mode and reports E-EFF-1 where the name was needed, 5.3.2b),
-  results must be shareable (E-EFF-6), and reference-distinguished operator families are
-  rejected (E-PURE-4).  The pass records the captures of every body for lowering. COMMENT
+  results must be shareable (E-EFF-6).  Reference-distinguished operator families (E-PURE-4)
+  need no check: the Report's rules leave none (the note before the walk).  The pass records the
+  captures of every body for lowering. COMMENT
 MODULE EFFECTS =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, PRIMITIVES
 DEF
@@ -235,57 +236,13 @@ DEF
             FI
       END;
 
-    # ---- reference-distinguished operator families (2.13.5.1) ---- #
-    PROC ref_layers = (INT m, REF INT core) INT:
-      BEGIN INT x := m; INT n := 0; WHILE kind (x) = mk_ref DO x := referent (x); n +:= 1 OD; core := deflex (t, x); n END;
-    PROC reference_variants = (INT a, INT b) BOOL:
-      BEGIN INT ca := 0, cb := 0; INT la = ref_layers (a, ca); INT lb = ref_layers (b, cb);
-            la /= lb AND equivalent (t, ca, cb) AND shareable_mode (ca)
-      END;
-    PROC reference_distinguished = (INT ma, INT mb) BOOL:
-      BEGIN INT a = canonical (t, ma), b = canonical (t, mb);
-            IF kind (a) /= mk_proc OR kind (b) /= mk_proc OR arity (t, a) /= arity (t, b) THEN FALSE
-            ELSE BOOL ok := TRUE; BOOL changed := FALSE;
-                 FOR i TO arity (t, a) - 1 WHILE ok DO   # (the last kid is the result) #
-                   INT pa = child (t, a, i), pb = child (t, b, i);
-                   IF equivalent (t, pa, pb) THEN SKIP
-                   ELIF reference_variants (pa, pb) THEN changed := TRUE
-                   ELSE ok := FALSE
-                   FI
-                 OD;
-                 ok AND changed
-            FI
-      END;
-    COMMENT (the family of an operator is the same at every application that sees the same candidates: the pairs are compared
-       once per symbol and candidate list, and the verdict is reported at the first application; a large pure text
-       applies the standard operators thousands of times, 2026-11-08) COMMENT
-    INT nsyms = UPB symbols;
-    REF [] INT fam_node = HEAP [0 : nsyms] INT; FOR s FROM 0 TO nsyms DO fam_node[s] := 0 OD;
-    PROC same_candidates = (INT n, INT n0) BOOL:   # the applications n and n0 see the same candidate declarations #
-      BEGIN BOOL same := cand_count[n] = cand_count[n0];
-            FOR k FROM 0 TO cand_count[n] - 1 WHILE same DO same := cands[cand_first[n] + k] = cands[cand_first[n0] + k] OD;
-            same
-      END;
-    PROC check_family = (INT n) VOID:   # at an operator application inside a body or pure text #
-      BEGIN INT s = sym OF nodes[n]; INT n0 = (s >= 0 AND s <= nsyms | fam_node[s] | 0);
-            IF (n0 > 0 | same_candidates (n, n0) | FALSE) THEN SKIP
-            ELSE
-              IF s >= 0 AND s <= nsyms THEN fam_node[s] := n FI;
-              INT lo = cand_first[n]; INT hi = lo + cand_count[n] - 1;
-              FOR i FROM lo TO hi DO
-                FOR j FROM i + 1 TO hi DO
-                  INT di = cands[i], dj = cands[j];
-                  INT mi = (mode OF decls[di] > 0 | mode OF decls[di] | mode_of_unit[first OF nodes[decl_node_of (di)]]);
-                  INT mj = (mode OF decls[dj] > 0 | mode OF decls[dj] | mode_of_unit[first OF nodes[decl_node_of (dj)]]);
-                  # (a reference-distinguished pair is firmly related: of two ranges the inner declaration hides the outer one,
-                     RR 7.2.1.a, and a declaration that cannot be identified is not of the family, Foundation 2.13.5.1) #
-                  IF (depth OF decls[di] = depth OF decls[dj] | reference_distinguished (mi, mj) | FALSE) THEN
-                    error (n, "E-PURE-4", "operator " + symbols[sym OF nodes[n]] + " has reference-distinguished declarations " + sp (mi) + " and " + sp (mj))
-                  FI
-                OD
-              OD
-            FI
-      END;
+    COMMENT Reference-distinguished operator families (Foundation 2.13.5.1, E-PURE-4) have no check here.  The section lets
+      the Report's independence and identification apply first, and they leave it nothing: two operators of one
+      symbol whose operand tuples differ by reference layers alone are firmly related (a name is firmly coerced to
+      its value), so in one range the pair is refused (E-ID-7, RR 7.1.1) and of two ranges the inner declaration
+      hides the outer one (RR 7.2.1.a), which then is no declaration the application could identify.  The check
+      stood here until operators were hidden as the Report has it (MC22); it was taken out by the owner's decision
+      of 2026-11-13 (D66; spec/manifest.md section 12) COMMENT
 
     # ---- the walk ---- #
     PROC walk_children = (INT n) VOID:
@@ -394,7 +351,6 @@ DEF
       BEGIN inside_checks (n); walk_children (n);
             INT d = operator_of[n];
             IF body_top /= 0 AND d > 0 THEN
-              check_family (n);
               INT dn = decl_node_of (d);
               IF in_prelude (d) THEN
                 IF is_sema (mode_of_unit[n]) THEN error (n, "E-EFF-3", "a SEMA operation inside " + body_name (body_top)) FI

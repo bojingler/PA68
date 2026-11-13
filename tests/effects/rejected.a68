@@ -29,7 +29,7 @@ BEGIN
   [] INT one = (1, 2);
   # allowed: the += of the outer range is hidden where the inner one is declared (RR 7.2.1.a), so no reference-distinguished pair is in reach #
   [] INT pure4 = (PURE OP += = ([] INT a, INT b) [] INT: a; DPAR ((one += 1)[1], 2));
-  # E-PURE-4: a reference-distinguished family of -= (the two in one range are not independent either, RR 7.1.1: E-ID-7) #
+  # a reference-distinguished pair in one range is refused by the Report's rule (RR 7.1.1, E-ID-7): Foundation 2.13.5.1 has no check of its own #
   [] INT pure4b = (PRIO -= = 1; OP -= = (REF [] INT a, INT b) REF [] INT: a; PURE OP -= = ([] INT a, INT b) [] INT: a; DPAR ((one -= 1)[1], 2));
   PURE PROC VOID leave = GOTO done;                          # E-CAP-3: a jump as a pure routine would leave the routine it makes #
   PROC VOID may_leave = GOTO done;                           # allowed: the Report's routine of a jump (RR 5.4.4.2 Case B) #

@@ -171,3 +171,5 @@ file is closed and at every `newline` (so a partially written buffer is visible)
 of the row's or string's name is the program's responsibility, as today (the file table counts
 it primal). This belongs to WP R3 (transput completion); it is a conformance fix, not a
 behaviour change for existing PA/68 programs.
+
+**Decided on 2026-11-13 (decision D64): (c) is adopted as recommended.**

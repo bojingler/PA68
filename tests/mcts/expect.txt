@@ -27,7 +27,7 @@ appl11  fail F-scope               -             # by the letter (RR 5.2.3.2.a, 
 appl12  run                        29c03af8e764  # as Genie's but for the layout of numbers
 appl13  run                        c4609e31ef20  # as Genie's
 appl14  run                        0b1f4774fa14  # as Genie's
-appl15  fail F-transput            -             # it reads a file named program and numbers from standard input: none is given
+appl15  fail F-transput            -             # it reads a file named program and numbers from standard input: none is given, and it counts as checked while every engine ends it alike (D67)
 appl16  run                        9cf2e90cd5f0  # as Genie's
 appl17  run                        f54b05a5c912  # as Genie's but for the layout of numbers
 appl18  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse  # associate takes a name of a string only (RR 10.3.1.4.e has REF [][][] CHAR, a row of characters is rowed; assessment A-3)
@@ -171,7 +171,7 @@ simp12  run                        409b970cfb57
 simp13  run                        244578f08984
 simp14  run                        865767172329
 simp15  refuse                     -             # the ten erroneous clauses are refused; each of them alone is too since MC14 (a mode indication or a priority twice, a label and a variable of one name)
-simp16  fail F-transput            -             # reads standard input: no input given yet (with input: the read behind a string that ends at a terminator starts one character early)
+simp16  fail F-transput            -             # reads standard input: none is given, and it counts as checked while every engine ends it alike (D67; Genie ends it at the same read)
 smio01  run                        ?             known: e1=fail_F-transput e2=fail_F-transput e2opt=fail_F-transput e3=fail_F-transput e3opt=fail_F-transput e4=fail_F-transput  # a file established on the stand back channel cannot be reset: it is an output stream
 smio02  run                        526938a84236  # as Genie's but for the layout of numbers
 smio03  skip                       -              # writes blanks until the line of standard output ends: the lines of an output stream have no end in PA/68 (doc/transput.md)
