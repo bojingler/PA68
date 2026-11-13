@@ -1,0 +1,36 @@
+COMMENT strings whose upper bound lies below the lower one by more than one (a trim yields them, RR 5.3.2.2) are
+  empty strings for the operators (RR 10.2.3.10.a, i: the Report's texts take a length below zero for zero), and an
+  index found by char_in_string or string_in_string may be zero or negative.  The runtime of the compiled engines
+  took upper minus lower plus one for the length (two empty strings were unequal, a sum had the bounds 1 : -6) and
+  "found" for an index above zero.  Found by the MC Test Set COMMENT
+BEGIN
+  PROC show = (STRING s) VOID: print (("[", s, "] ", whole (LWB s, 0), ":", whole (UPB s, 0), newline));
+  STRING text = "abcdef";
+  FOR low FROM -1 TO 1 DO
+    FOR size FROM -3 TO 1 DO
+      STRING a = text[2 : 1 + size @ low];
+      show (a);
+      FOR size_b FROM -3 TO 1 DO
+        STRING b = text[4 : 3 + size_b @ 5];
+        print (((a = b | "=" | "/"), (a < b | "<" | "-"), (a >= b | "g" | "-"), " "));
+        show (a + b);
+        STRING c := a;
+        c +:= b;
+        show (c);
+        STRING d := b;
+        a +=: d;
+        show (d);
+        show (a * 2);
+        print ((whole (ELEMS (a + b), 0), newline))
+      OD
+    OD
+  OD;
+  [] CHAR low_row = "vwxyz"[@ -3];
+  INT at := 99;
+  FOR k FROM LWB low_row TO UPB low_row DO
+    print ((whole ((char_in_string (low_row[k], at, low_row) | at | 99), 0), " "))
+  OD;
+  print ((whole ((char_in_string ("q", at, low_row) | at | 99), 0), newline));
+  print ((whole ((string_in_string ("wx", at, low_row) | at | 99), 0), " ", whole ((string_in_string ("yz", at, low_row) | at | 99), 0), " ",
+          whole ((string_in_string ("zv", at, low_row) | at | 99), 0), " ", whole ((string_in_string (text[3 : 0], at, low_row) | at | 99), 0), newline))
+END

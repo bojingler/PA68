@@ -1990,15 +1990,18 @@ DEF
                      BEGIN r := int_of_text (string_of (a1)) END,
                      BEGIN r := real_of_text (string_of (a1)) END,
                      BEGIN
+                       # (RR 10.3.2.1.l: the index is the row's own, which may be zero or negative; the host's text counts from one) #
                        STRING s = string_of (args[3]); CHAR ch = char_of (a1); INT found := 0;
+                       REF RowVal sr = row_of (args[3]); INT base = (sr IS REF RowVal (NIL) | 0 | (lwb OF sr)[1] - 1);
                        FOR q FROM LWB s TO UPB s WHILE found = 0 DO IF s[q] = ch THEN found := q FI OD;
-                       IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG found FI FI;
+                       IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG (found + base) FI FI;
                        r := found > 0
                      END,
                      BEGIN
                        STRING s = string_of (args[3]); STRING sub = string_of (a1); INT found := 0; INT n = UPB sub - LWB sub + 1;
+                       REF RowVal sr = row_of (args[3]); INT base = (sr IS REF RowVal (NIL) | 0 | (lwb OF sr)[1] - 1);
                        FOR q FROM LWB s TO UPB s - n + 1 WHILE found = 0 DO IF s[q : q + n - 1] = sub THEN found := q FI OD;
-                       IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG found FI FI;
+                       IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG (found + base) FI FI;
                        r := found > 0
                      END,
                      # transput #
