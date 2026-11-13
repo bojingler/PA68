@@ -960,9 +960,12 @@ DEF
     END;
   # a real of any size in the Report's form for print (RR 10.3.3.1.a): the widths of its own size #
   PROC pa68_real_text = (NUMBER x, INT rw, INT ew) STRING: float (x, rw + ew + 4, rw - 1, ew + 1);
-  PROC pa68_compl_text = (NUMBER re, NUMBER im, INT rw, INT ew) STRING: pa68_real_text (re, rw, ew) + "I" + pa68_real_text (im, rw, ew);
+  # (RR 10.3.3.1.cc: the picture has a blank before the frame of the mark) #
+  PROC pa68_compl_text = (NUMBER re, NUMBER im, INT rw, INT ew) STRING: pa68_real_text (re, rw, ew) + " I" + pa68_real_text (im, rw, ew);
+  # the number of characters of a row: none when the upper bound lies below the lower one, by whatever amount (RR 5.3.2.2) #
+  PROC pa68_chars = ([] CHAR s) INT: (UPB s < LWB s | 0 | UPB s - LWB s + 1);
   PROC pa68_bits_text = ([] BOOL b) STRING:
-    BEGIN INT n = UPB b - LWB b + 1; [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
+    BEGIN INT n = (UPB b < LWB b | 0 | UPB b - LWB b + 1); [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
   PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
     BEGIN pa68_set_write_mood (f); char_mood OF pa68_rec (f) := TRUE;
           FOR i FROM LWB x TO UPB x DO
@@ -1102,8 +1105,7 @@ DEF
                                            ELSE pa68_get_char (f, k); INT i; k_empty := NOT char_in_string (k, i, term OF r); k_empty
                                            FI
                                      DO t +:= k OD;
-                                     IF NOT k_empty THEN backspace (f) FI;
-                                     ss := t
+                                     ss := t   # (the terminator that was read goes back once, behind the ESAC: RR 10.3.3.2.a) #
                                END
             ESAC;
             IF NOT k_empty THEN backspace (f) FI;
@@ -1663,7 +1665,7 @@ DEF
             ESAC,
             CASE y IN
               (CHAR c): (charcount = 1 | s := c | incomp := TRUE),
-              ([] CHAR t): (charcount = UPB t - LWB t + 1 | s := t | incomp := TRUE)
+              ([] CHAR t): (charcount = pa68_chars (t) | s := t | incomp := TRUE)
             OUT incomp := TRUE
             ESAC,
             CASE y IN
@@ -1886,7 +1888,7 @@ DEF
             END,
             CASE y IN
               (REF CHAR cc): (UPB s = 1 | cc := s[1] | incomp := TRUE),
-              (REF [] CHAR ss): IF UPB ss - LWB ss + 1 = UPB s THEN FOR i TO UPB s DO ss[LWB ss + i - 1] := s[i] OD ELSE incomp := TRUE FI,
+              (REF [] CHAR ss): IF pa68_chars (ss) = UPB s THEN FOR i TO UPB s DO ss[LWB ss + i - 1] := s[i] OD ELSE incomp := TRUE FI,
               (REF STRING ss): ss := s
             OUT incomp := TRUE
             ESAC,
@@ -2033,7 +2035,7 @@ DEF
           v
     END;
   PROC pa68_char_bytes = ([] CHAR s) STRING:
-    BEGIN INT n = UPB s - LWB s + 1; [1 : 4 * n] CHAR r;
+    BEGIN INT n = pa68_chars (s); [1 : 4 * n] CHAR r;
           FOR i TO n DO STRING b = pa68_bytes_of (BIN (LENG ABS s[LWB s + i - 1]), 4); FOR k TO 4 DO r[4 * (i - 1) + k] := b[k] OD OD;
           r
     END;
@@ -2094,8 +2096,8 @@ DEF
       (REF COMPL zz): 16,
       (REF BOOL bb): 1,
       (REF CHAR cc): 4,
-      (REF [] CHAR ss): 4 * (UPB ss - LWB ss + 1),
-      (REF STRING ss): 4 * (UPB ss - LWB ss + 1),
+      (REF [] CHAR ss): 4 * pa68_chars (ss),
+      (REF STRING ss): 4 * pa68_chars (ss),
       (PROC (REF FILE) VOID pf): 0
     OUT 8
     ESAC;

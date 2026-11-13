@@ -387,9 +387,12 @@
     END;
   # a real of any size in the Report's form for print (RR 10.3.3.1.a): the widths of its own size #
   PROC pa68_real_text = (NUMBER x, INT rw, INT ew) STRING: float (x, rw + ew + 4, rw - 1, ew + 1);
-  PROC pa68_compl_text = (NUMBER re, NUMBER im, INT rw, INT ew) STRING: pa68_real_text (re, rw, ew) + "I" + pa68_real_text (im, rw, ew);
+  # (RR 10.3.3.1.cc: the picture has a blank before the frame of the mark) #
+  PROC pa68_compl_text = (NUMBER re, NUMBER im, INT rw, INT ew) STRING: pa68_real_text (re, rw, ew) + " I" + pa68_real_text (im, rw, ew);
+  # the number of characters of a row: none when the upper bound lies below the lower one, by whatever amount (RR 5.3.2.2) #
+  PROC pa68_chars = ([] CHAR s) INT: (UPB s < LWB s | 0 | UPB s - LWB s + 1);
   PROC pa68_bits_text = ([] BOOL b) STRING:
-    BEGIN INT n = UPB b - LWB b + 1; [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
+    BEGIN INT n = (UPB b < LWB b | 0 | UPB b - LWB b + 1); [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
   PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
     BEGIN pa68_set_write_mood (f); char_mood OF pa68_rec (f) := TRUE;
           FOR i FROM LWB x TO UPB x DO
@@ -529,8 +532,7 @@
                                            ELSE pa68_get_char (f, k); INT i; k_empty := NOT char_in_string (k, i, term OF r); k_empty
                                            FI
                                      DO t +:= k OD;
-                                     IF NOT k_empty THEN backspace (f) FI;
-                                     ss := t
+                                     ss := t   # (the terminator that was read goes back once, behind the ESAC: RR 10.3.3.2.a) #
                                END
             ESAC;
             IF NOT k_empty THEN backspace (f) FI;

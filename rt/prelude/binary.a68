@@ -70,7 +70,7 @@
           v
     END;
   PROC pa68_char_bytes = ([] CHAR s) STRING:
-    BEGIN INT n = UPB s - LWB s + 1; [1 : 4 * n] CHAR r;
+    BEGIN INT n = pa68_chars (s); [1 : 4 * n] CHAR r;
           FOR i TO n DO STRING b = pa68_bytes_of (BIN (LENG ABS s[LWB s + i - 1]), 4); FOR k TO 4 DO r[4 * (i - 1) + k] := b[k] OD OD;
           r
     END;
@@ -131,8 +131,8 @@
       (REF COMPL zz): 16,
       (REF BOOL bb): 1,
       (REF CHAR cc): 4,
-      (REF [] CHAR ss): 4 * (UPB ss - LWB ss + 1),
-      (REF STRING ss): 4 * (UPB ss - LWB ss + 1),
+      (REF [] CHAR ss): 4 * pa68_chars (ss),
+      (REF STRING ss): 4 * pa68_chars (ss),
       (PROC (REF FILE) VOID pf): 0
     OUT 8
     ESAC;

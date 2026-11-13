@@ -1,0 +1,14 @@
+COMMENT a string is read up to a terminator, and the terminator stays in the book for what is read next (RR 10.3.3.2.a:
+  the character read too far goes back once).  It went back twice: the read behind the string began with the last
+  character of the string.  Found by the MC Test Set COMMENT
+BEGIN
+  STRING s, t;
+  CHAR c, d;
+  make_term (stand_in, ":;");
+  read ((s, c, d));
+  print (("[", s, "] [", c, d, "]", newline));
+  read ((s, c, t));
+  print (("[", s, "] [", c, "] [", t, "]", newline));
+  read ((newline, s));
+  print (("[", s, "]", newline))
+END

@@ -1,0 +1,13 @@
+COMMENT a complex number without a format (RR 10.3.3.1.cc): the two reals with a blank and the mark between them
+  (the blank was missing), a blank before the number when it does not begin a line; on input the mark in either
+  case with blanks around it or none COMMENT
+BEGIN
+  COMPL z = 1.5 I -2.5;
+  LONG COMPL wide = LONG 1.0 I LONG 2.0;
+  print ((z, newline));
+  print ((1, z, newline));
+  print ((wide, newline));
+  COMPL a, b;
+  read ((a, b));
+  print ((fixed (re OF a, 0, 2), " ", fixed (im OF a, 0, 2), " ", fixed (re OF b, 0, 2), " ", fixed (im OF b, 0, 2), newline))
+END

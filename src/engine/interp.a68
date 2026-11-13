@@ -1629,7 +1629,7 @@ DEF
         (LONG BITS b): BEGIN STRING s := ""; FOR i TO 64 DO s +:= ((i ELEM b) | "T" | "F") OD; out (s) END,
         (REF RowVal r): IF (kind (m) = mk_row | kind (child (t, canonical (t, m), 1)) = mk_char | FALSE) THEN out (string_of (r)) ELSE FOR q TO row_elements (r) DO put_item (task, v OF nth_cell (r, q), node) OD FI,
         (REF StructVal s): BEGIN LONG REAL re := LONG 0.0, im := LONG 0.0; compl_parts (v, re, im);
-                                 out ((column > 0 | " " | "") + float_real (re, real_width + exp_width + 4, real_width - 1, exp_width + 1) + "I" + float_real (im, real_width + exp_width + 4, real_width - 1, exp_width + 1)) END,
+                                 out ((column > 0 | " " | "") + float_real (re, real_width + exp_width + 4, real_width - 1, exp_width + 1) + " I" + float_real (im, real_width + exp_width + 4, real_width - 1, exp_width + 1)) END,
         (REF Closure cl): BEGIN # a layout routine: newline, space ... #
                                 INT r = routine OF cl; INT body = first OF routines[r]; BOOL done := FALSE;
                                 FOR i FROM body TO body + count OF routines[r] - 1 WHILE NOT done DO

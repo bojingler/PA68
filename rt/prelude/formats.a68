@@ -550,7 +550,7 @@
             ESAC,
             CASE y IN
               (CHAR c): (charcount = 1 | s := c | incomp := TRUE),
-              ([] CHAR t): (charcount = UPB t - LWB t + 1 | s := t | incomp := TRUE)
+              ([] CHAR t): (charcount = pa68_chars (t) | s := t | incomp := TRUE)
             OUT incomp := TRUE
             ESAC,
             CASE y IN
@@ -773,7 +773,7 @@
             END,
             CASE y IN
               (REF CHAR cc): (UPB s = 1 | cc := s[1] | incomp := TRUE),
-              (REF [] CHAR ss): IF UPB ss - LWB ss + 1 = UPB s THEN FOR i TO UPB s DO ss[LWB ss + i - 1] := s[i] OD ELSE incomp := TRUE FI,
+              (REF [] CHAR ss): IF pa68_chars (ss) = UPB s THEN FOR i TO UPB s DO ss[LWB ss + i - 1] := s[i] OD ELSE incomp := TRUE FI,
               (REF STRING ss): ss := s
             OUT incomp := TRUE
             ESAC,

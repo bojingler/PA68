@@ -116,7 +116,7 @@ the Report's text:
 |---|---|---|
 | `$+zd.11d$` with 3.14159 | `+ 3.14159000000` (the sign mould is `+` alone, the zero of the integral mould becomes a space, RR 10.3.4.1.1.jj) | ` +3.14159000000` |
 | `$zd"-"zd"-19"2d$` with 180168 | `18- 1-1968` (the Report's own example) | `18-01-1968` |
-| complex marker on output | `I` (also accepted on input, with `i`) | `i` |
+| complex marker on output | `I`, behind a blank without a format (RR 10.3.3.1.cc: `+1.5e +0 I-2.5e +0`); also accepted on input, with `i` | `i`, and no mark without a format |
 | `$zd.1d$` with 2.25 | `2.2` (the Report's `subfixed` in binary64: 2.25 + 0.05 lies below 2.3) | `2.3` |
 | `$3z+.d$` with 0.25 | `   +.3` (the sign is shifted across the suppressed zeroes, 10.3.4.1.1.jj) | `   .3` |
 | a new format from `on format end` | taken, as 10.3.4.1.1.gg describes | run-time error |
