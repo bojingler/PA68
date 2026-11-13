@@ -1,0 +1,34 @@
+COMMENT a local generator belongs to the nearest local environ, and an environ whose declarations are priorities and
+  labels only is nonlocal (RR 3.2.2.b), as are those of a loop's control and of a conformity alternative: the rows
+  made here are the outer clause's and live as long as it does.  The compiled engines took a clause with a priority
+  declaration as local and released the storage of its generators at every turn of the loop (found by the MC Test
+  Set) COMMENT
+BEGIN
+  [1 : 6] REF [] INT rows;
+  FOR i TO UPB rows WHILE PRIO + = 3; TRUE DO
+    CASE UNION (INT, REAL) (i) IN
+      (INT k): BEGIN
+                 here: rows[k] := LOC [1 : k] INT;
+                 FOR j TO k DO rows[k][j] := 10 * k + j OD
+               END
+    OUT SKIP
+    ESAC
+  OD;
+  INT sum := 0;
+  FOR i TO UPB rows DO
+    PRIO MINUS = 6;
+    [1 : 40] INT filler;
+    FOR j TO UPB filler DO filler[j] := -j OD;
+    FOR j TO i DO sum +:= rows[i][j] + filler[j]; print ((whole (rows[i][j], 0), " ")) OD;
+    print (newline)
+  OD;
+  print ((whole (sum, 0), newline));
+  REF INT kept;
+  BEGIN
+    PRIO PLUS = 6;
+    kept := LOC INT := 41
+  END;
+  [1 : 40] INT more;
+  FOR j TO UPB more DO more[j] := j OD;
+  print ((whole (kept + more[1], 0), newline))
+END

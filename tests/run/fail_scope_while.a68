@@ -1,0 +1,15 @@
+COMMENT the DO part of a loop is elaborated in the environ its WHILE part establishes (RR 3.5.1, 3.5.2): when that
+  part declares, a local generator of the DO part is that environ's, newer than the name it is assigned to here.
+  The scope pass placed the DO part beside the WHILE part: no check was made, and the compiled engines handed out
+  storage released at the turn's end COMMENT
+BEGIN
+  [1 : 6] REF [] INT rows;
+  FOR i TO UPB rows WHILE INT limit = 7; i < limit DO
+    rows[i] := LOC [1 : i] INT;
+    FOR j TO i DO rows[i][j] := 10 * i + j OD
+  OD;
+  FOR i TO UPB rows DO
+    FOR j TO i DO print ((whole (rows[i][j], 0), " ")) OD;
+    print (newline)
+  OD
+END

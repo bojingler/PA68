@@ -107,20 +107,28 @@ DEF
     # ---- pass 1: place every node in its environ ---- #
     PROC place_children = (INT n, INT env) VOID:
       BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO place (ch, env); ch := next OF nodes[ch] OD END;
+    PROC declares_a_value = (INT group) BOOL:   # whether a group of declarations declares anything but priorities #
+      BEGIN BOOL found := FALSE; INT d := first OF nodes[group];
+            WHILE d /= 0 DO IF kind OF nodes[d] /= nk_prio_decl THEN found := TRUE FI; d := next OF nodes[d] OD;
+            found
+      END;
     PROC place = (INT n, INT env) VOID:
       IF n /= 0 THEN
         Node nd = nodes[n]; INT k = kind OF nd; env_of_node[n] := env;
         IF k = nk_serial THEN
-          # local when it declares something (RR 3.2.2.b): priorities and labels do not count #
+          # local when it declares something (RR 3.2.2.b): an environ of priorities and labels only is nonlocal, and a
+            local generator in it belongs to the environ around it #
           BOOL local := FALSE; INT ch := first OF nd;
-          WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_declaration_group THEN local := TRUE FI; ch := next OF nodes[ch] OD;
+          WHILE ch /= 0 DO IF (kind OF nodes[ch] = nk_declaration_group | declares_a_value (ch) | FALSE) THEN local := TRUE FI; ch := next OF nodes[ch] OD;
           establish (n, env, local); place_children (n, n)
         ELIF k = nk_routine_text OR k = nk_async THEN establish (n, env, TRUE); place_children (n, n)
         ELIF k = nk_conf_alt THEN establish (n, env, FALSE); place_children (n, n)
         ELIF k = nk_loop THEN
           INT from = first OF nd; INT by = next OF nodes[from]; INT to = next OF nodes[by]; INT wh = next OF nodes[to]; INT body = next OF nodes[wh];
           place (from, env); place (by, env); place (to, env);
-          establish (n, env, FALSE); place (wh, n); place (body, n)
+          # the DO part is elaborated in the environ the WHILE part establishes (RR 3.5.1, 3.5.2): what that part declares
+            is older than a generator of the DO part only by that environ #
+          establish (n, env, FALSE); place (wh, n); place (body, (kind OF nodes[wh] = nk_serial | wh | n))
         ELIF k = nk_choice THEN
           # the parts are elaborated in the environ the enquiry establishes (RR 3.4.2) #
           INT enquiry = first OF nd; place (enquiry, env);
