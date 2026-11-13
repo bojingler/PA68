@@ -130,7 +130,7 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `establish` | `(REF FILE f, STRING idf, CHANNEL chan, INT p, INT l, INT c) INT` | ineligible | transput |
 | `create` | `(REF FILE f, CHANNEL chan) INT` | ineligible | transput |
 | `open` | `(REF FILE f, STRING idf, CHANNEL chan) INT` | ineligible | transput |
-| `associate` | `(REF FILE f, REF STRING s) VOID` | ineligible | transput |
+| `associate` | `(REF FILE f, UNION (REF [] [] [] CHAR, REF [] [] CHAR, REF [] CHAR, REF STRING) text) VOID` | ineligible | transput |
 | `close` | `(REF FILE f) VOID` | ineligible | transput |
 | `lock` | `(REF FILE f) VOID` | ineligible | transput |
 | `scratch` | `(REF FILE f) VOID` | ineligible | transput |

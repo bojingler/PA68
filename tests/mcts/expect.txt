@@ -30,7 +30,7 @@ appl14  run                        0b1f4774fa14  # as Genie's
 appl15  fail F-transput            -             # it reads a file named program and numbers from standard input: none is given, and it counts as checked while every engine ends it alike (D67)
 appl16  run                        9cf2e90cd5f0  # as Genie's
 appl17  run                        f54b05a5c912  # as Genie's but for the layout of numbers
-appl18  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse  # associate takes a name of a string only (RR 10.3.1.4.e has REF [][][] CHAR, a row of characters is rowed; assessment A-3)
+appl18  run                        7bd8ac7d077c  # it reads the seed of its random numbers: appl18.in has one of our own; 43 lines of the shapes its comments give, cut at blanks to the 80 characters of the associated row by its event routines (Genie has neither the row nor last random)
 appl19  refuse                     -             # rightly: written for ALGOL 68 H, it gives a trim of a string variable where REF STRING is wanted (RR 5.3.2.1)
 clau01  run                        b2436748f447
 clau02  run                        b55e89bddc82

@@ -1,0 +1,9 @@
+COMMENT The text given to associate has the lower bounds 1 (RR 10.3.1.4.e): another one is a failure. COMMENT
+BEGIN
+  [0 : 4] CHAR line;
+  FOR i FROM 0 TO 4 DO line[i] := "." OD;
+  FILE f;
+  print (("before", newline));
+  associate (f, line);
+  print (("after", newline))
+END

@@ -1,0 +1,134 @@
+COMMENT associate (RR 10.3.1.4.e, ee; assessment A-3): a file associated with rows of characters has a book of their
+  size, read and written in place; one associated with a string has a book that grows and hands its text to the
+  string at every newline that is written and when the file is closed. COMMENT
+BEGIN
+  PROC where = (REF FILE f) STRING: whole (page_number (f), 0) + "." + whole (line_number (f), 0) + "." + whole (char_number (f), 0);
+  PROC visible = (STRING s) STRING:   { a newline as a stroke, a form feed as a caret }
+    BEGIN STRING t := ""; FOR i FROM LWB s TO UPB s DO t +:= (s[i] = REPR 10 | "/" |: s[i] = REPR 12 | "^" | s[i]) OD; t END;
+  PROC possibilities = (REF FILE f) STRING:   { get, put, bin, set, reset, compressible, reidf }
+    BEGIN PROC mark = (BOOL b) CHAR: (b | "T" | "F");
+          mark (get_possible (f)) + mark (put_possible (f)) + mark (bin_possible (f)) + mark (set_possible (f)) + mark (reset_possible (f))
+          + mark (compressible (f)) + mark (reidf_possible (f))
+    END;
+
+  { one line: what is put stands in the row at once, and what is not written over stays }
+  [1 : 12] CHAR line := "............";
+  FILE a;
+  associate (a, line);
+  print ((possibilities (a), " ", where (a), " "));
+  put (a, ("ab", whole (42, 4)));
+  print ((line, " ", where (a), newline));
+  { space moves on and leaves the character, backspace steps back (RR 10.3.1.6.bb) }
+  space (a);
+  space (a);
+  put (a, "X");
+  backspace (a);
+  backspace (a);
+  put (a, "Y");
+  print ((line, " ", where (a), " "));
+  { the file reads what the program has put into the row }
+  line := "  17   25   ";
+  reset (a);
+  INT i, j;
+  get (a, (i, j));
+  print ((whole (i + j, 0), " ", where (a), newline));
+  { beyond the line the line end event, whose default is the next line; the page has one line: the page end event, whose
+    default is the next page; the book has one page: the physical file end event, which here begins the book again }
+  INT line_ends := 0, page_ends := 0, file_ends := 0;
+  on_line_end (a, (REF FILE f) BOOL: (line_ends +:= 1; FALSE));
+  on_page_end (a, (REF FILE f) BOOL: (page_ends +:= 1; FALSE));
+  on_physical_file_end (a, (REF FILE f) BOOL: (file_ends +:= 1; reset (f); TRUE));
+  put (a, "abcdef");
+  print ((line, " ", whole (line_ends, 0), whole (page_ends, 0), whole (file_ends, 0), " ", where (a), newline));
+  close (a);
+
+  { one page: reading ends at the logical end, which stands behind the last page }
+  [1 : 2] [1 : 3] CHAR page := ("abc", "def");
+  FILE b;
+  associate (b, page);
+  BOOL ended := FALSE;
+  on_logical_file_end (b, (REF FILE f) BOOL: (ended := TRUE; reset (f); TRUE));
+  STRING s1, s2;
+  CHAR k;
+  get (b, (s1, newline, s2));
+  print ((s1, s2, " ", where (b), " "));
+  get (b, (newline, k));
+  print ((k, " ", ended, " ", where (b), " "));
+  { set takes a position inside the book; what is written there replaces what stood there }
+  set (b, 1, 2, 2);
+  put (b, "X");
+  print ((page[1], page[2], " ", where (b), newline));
+  close (b);
+
+  { pages: a new line and a new page move on and write nothing (the logical end is behind the book) }
+  [1 : 2] [1 : 2] [1 : 4] CHAR book;
+  FOR p TO 2 DO FOR l TO 2 DO book[p][l] := "----" OD OD;
+  FILE c;
+  associate (c, book);
+  put (c, ("one", newline, "two", newpage, "3", newline, "four"));
+  print ((book[1][1], book[1][2], book[2][1], book[2][2], " ", where (c), " "));
+  reset (c);
+  STRING w;
+  get (c, w);
+  print ((w, " "));
+  get (c, (newpage, w));
+  print ((w, " ", where (c), newline));
+  close (c);
+
+  { formatted transput into a field; a trim of a row is a line; a row of a routine that has ended its use; a row on the heap }
+  [1 : 10] CHAR field := "          ";
+  FILE d;
+  associate (d, field);
+  putf (d, ($3d, "/", 2d$, 7, 5));
+  print (("[", field, "] "));
+  close (d);
+  [1 : 10] CHAR wide := "0123456789";
+  associate (d, wide[4 : 7]);
+  put (d, "ab");
+  print ((wide, " "));
+  close (d);
+  PROC formatted = (INT n) STRING:
+    BEGIN [1 : 6] CHAR buffer := "      "; FILE f; associate (f, buffer); putf (f, ($4d$, n)); close (f); buffer END;
+  print ((formatted (42), "| "));
+  REF [] CHAR kept = HEAP [1 : 4] CHAR := "wxyz";
+  associate (d, kept);
+  CHAR first;
+  get (d, first);
+  put (d, "!");
+  print ((first, " ", kept, " "));
+  close (d);
+  { the file holds its row: one that nothing else names stays while the file is associated }
+  associate (d, HEAP [1 : 6] CHAR := "hidden");
+  FOR n TO 200 DO STRING junk := n * "x"; SKIP OD;
+  STRING back;
+  get (d, back);
+  print ((back, newline));
+  close (d);
+
+  { a string: the book grows, and the string has the text at every newline that is written and when the file is closed }
+  STRING s := "";
+  FILE g;
+  associate (g, s);
+  print ((possibilities (g), " "));
+  put (g, ("one", newline));
+  print ((visible (s), " "));
+  put (g, "two");
+  print ((visible (s), " "));
+  close (g);
+  print ((visible (s), " "));
+  { a text that ends in a newline is read with it: the logical end stands at the start of the line behind it }
+  s := "12" + REPR 10;
+  associate (g, s);
+  INT n;
+  get (g, (n, newline));
+  print ((whole (n, 0), " ", where (g), " "));
+  close (g);
+  print ((visible (s), " "));
+  { a file that was only read leaves its string as it was }
+  s := "a" + REPR 12 + "b";
+  associate (g, s);
+  CHAR q;
+  get (g, q);
+  close (g);
+  print ((visible (s), newline))
+END

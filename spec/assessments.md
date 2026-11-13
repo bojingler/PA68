@@ -141,7 +141,9 @@ the registry is empty, so the current behaviour is the special case.
 file with a book whose text is the given row: pages, lines and characters with the bounds of
 the row, fixed for the life of the association. Writing starts at the beginning of the book
 (the current position is reset), and the row is overwritten in place; the book is readable,
-writable, random access and binary; its logical end is the row's end.
+writable and of random access (it may be reset and set), not binary and not compressible (the
+Report's channel for it has `bin`, `compress` and `reidf` false); its logical end stands behind
+the last page.
 
 ### PA/68 today
 
@@ -172,4 +174,10 @@ of the row's or string's name is the program's responsibility, as today (the fil
 it primal). This belongs to WP R3 (transput completion); it is a conformance fix, not a
 behaviour change for existing PA/68 programs.
 
-**Decided on 2026-11-13 (decision D64): (c) is adopted as recommended.**
+**Decided on 2026-11-13 (decision D64): (c) is adopted as recommended.** Implemented in the
+prelude (`rt/prelude/transput.a68`; `doc/transput.md` has the section): a fourth kind of book
+whose text is the associated rows, a name of a page or of a line taken as the Report's rowing
+has it; the string's book hands its text over at every `newline` and `newpage` that is written
+and at `close`, and keeps its pages (form feeds), which the recommendation's "one page" did not
+foresee. The Report's own example with an associated row of 80 characters (program appl18 of
+the MC Test Set) runs on every engine.

@@ -13,21 +13,54 @@ hidden fields of `FORMAT`, and `transput error` (the Report's `undefined`).
 
 A `FILE` is an opaque value holding one `INT`, a handle into the prelude's file table
 (`Pa68File`); a `CHANNEL` is a channel number (1 stand in, 2 stand out, 3 stand back, 4
-associated string). A book is the Report's: pages of lines of characters, with a current
+an associated text). A book is the Report's: pages of lines of characters, with a current
 position and a logical end, moods, possibilities, the `term` string and the seven event
 routines. The record keeps the positions under the Report's names: `cpos` (RR 10.3.1.3.a) and
 `lpos` (RR 10.3.1.1.a) are values of `Pa68Pos`, the Report's `STRUCT (INT p, l, c)`, and are
 compared with its operator `BEYOND` (RR 10.3.1.1.d), page first: the logical file has ended when
 `lpos` is not beyond `cpos`, writing moves `lpos` when `cpos` gets beyond it, and `set` refuses
-a position beyond `lpos`. Three kinds exist:
+a position beyond `lpos`. Four kinds exist:
 
 * output streams (stand out, `establish`/`open` for writing): characters are written
   through the descriptor as they are put; positions are counted;
 * input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
   position advances, so standard input works interactively;
-* memory books (`create`, `associate`, and stand back, the Report's scratch book): random
-  access over the lines of the text in page order, with the index of each page's first line;
-  an associated string is written back when the file is closed.
+* memory books (`create`, `associate` with a string, and stand back, the Report's scratch book):
+  random access over the lines of the text in page order, with the index of each page's first
+  line; they grow as they are written;
+* books of fixed size (`associate` with rows of characters, RR 10.3.1.4.e): the rows are the
+  text, read and written in place.
+
+### `associate` (RR 10.3.1.4.e, ee; assessment A-3, decision D64)
+
+`associate` takes one of four names: `PROC (REF FILE, UNION (REF [] [] [] CHAR, REF [] [] CHAR,
+REF [] CHAR, REF STRING)) VOID`. The first three are the Report's (its text has `REF [] [] [] CHAR`
+and lets a name of a page or of a line be rowed, RR 10.3.1.4.ee); the fourth is PA/68's own.
+
+*Rows of characters* are a book of fixed size: pages of lines of characters with the bounds of the
+rows, whose lower bounds must be 1 (another one is the failure `F-transput`). A name of rows of rows
+is one page, a name of a row one page of one line. The file reads and writes the rows themselves:
+what is put stands in the row at once, what the program assigns to the row is what the file reads
+next, and what is not written over stays. The logical end stands behind the last page from the
+start (RR: `(UPB sss + 1, 1, 1)`), so the whole text can be read at once, `space`, `newline` and
+`newpage` move on and write nothing, and `set` takes any position of the book. The file can be
+reset and set, read and written, not transput in binary, and is not compressible. What does not
+fit is an event: beyond a line the line end event (default: the next line), beyond the last line
+of a page the page end event (default: the next page), beyond the last page the physical file
+end event on writing and the logical file end event on reading (default of both: the failure).
+An event routine that prints the row and resets the file makes the row a buffer of lines, which
+is how the Report's own example program uses it (`tests/transput/associate.a68`,
+`fail_associate_end.a68`, `fail_associate_bounds.a68`).
+
+*A string* is a book that grows: the string's text is taken when the file is associated (pages
+end at form feeds, lines at newlines; a text that ends in a newline has its logical end at the
+start of the line behind it), and the string receives the text of the book up to its logical
+end at every `newline` and `newpage` that is written and when the file is closed. Between those
+moments the string does not show what was put; a file that was only read leaves its string as
+it was. Handing the text over copies it, so a long text written line by line into a string
+costs a copy of the text per line: rows of fixed size, or a scratch file (`create`), cost
+nothing of the kind. Until 2026-11-13 the string received the text only at `close`, and a
+newline written last was missing from it.
 
 A book is in the chain of backfiles from the closing of its file on (RR 10.3.1.4.ff). So while a file puts to a book
 no other file opens it, and a book that some file has open is neither opened for putting nor established anew
@@ -172,9 +205,6 @@ Handlers run on the task that installed them at its next cancellation point (Fou
 meaningful (assessment A-2).
 
 ## Not yet implemented
-
-The Report's `associate` with a `REF [] [] [] CHAR` (only the `REF STRING` form exists;
-assessment A-3 recommends a united parameter that accepts both).
 
 `BYTES` needs no transput text of its own: `L BYTES` is the structure of RR 10.2.2.h, so a
 value is straightened to its row of `L bytes width` characters and a name to the name of that

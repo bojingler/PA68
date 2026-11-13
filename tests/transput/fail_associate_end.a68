@@ -1,0 +1,11 @@
+COMMENT A book of fixed size has a last page (RR 10.3.1.5.h, 10.3.1.6.g): what is put beyond it is the physical file end
+  event, and where no event routine mends it the transput fails. What fitted stands in the row. COMMENT
+BEGIN
+  [1 : 2] [1 : 3] CHAR page := ("...", "...");
+  FILE f;
+  associate (f, page);
+  put (f, "abcde");
+  print ((page[1], page[2], newline));
+  put (f, "fgh");
+  print ((page[1], page[2], newline))
+END
