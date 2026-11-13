@@ -807,7 +807,10 @@ DEF
     PROC parse_cast = INT:
       BEGIN INT t = tok; INT c = new_node (nk_cast, t, 0, 0); INT cl := 0;
             add_child (c, cl, parse_declarer);
-            IF kind = tk_open OR kind = tk_begin OR kind = tk_if OR kind = tk_case THEN add_child (c, cl, parse_enclosed)
+            # (any enclosed clause: RR 5.5.1.1.a; VOID TO 2 DO ... OD and VOID PAR (...) are casts too) #
+            IF kind = tk_open OR kind = tk_begin OR kind = tk_if OR kind = tk_case OR kind = tk_par OR kind = tk_dpar OR kind = tk_for OR kind = tk_from
+               OR kind = tk_by OR kind = tk_to OR kind = tk_while OR kind = tk_do
+            THEN add_child (c, cl, parse_enclosed)
             ELSE error (pos, "E-SYN-29", "enclosed clause expected after the declarer of a cast"); add_child (c, cl, omitted)
             FI;
             c

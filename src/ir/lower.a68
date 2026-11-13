@@ -463,7 +463,10 @@ DEF
               INT target := 0;
               IF s = cs_unite OR s = cs_widen OR s = cs_row OR s = cs_straighten THEN target := steps[i + 1]; i +:= 1 FI;
               INT rm = (i + 1 >= stop | mode_of_unit[n] | 0);   # the last step yields the node's mode #
-              IF val = 0 THEN SKIP
+              IF val = 0 THEN
+                # a void value has no instruction of its own (a cast to VOID, a closed clause that is voided); where it is
+                  united, the void value is (RR 6.4.1): UNION (VOID, INT) u := VOID (n +:= 1) left u as it was #
+                IF s = cs_unite AND (vm > 0 | kind (vm) = mk_void | FALSE) THEN vm := target; val := emit (io_unite, vm, emit (io_const, void_mode, 0, 0, 0, n), 0, 0, n) FI
               ELIF s = cs_deproc THEN vm := (rm /= 0 | rm | proc_result (vm)); val := emit (io_deproc, vm, val, 0, 0, n); check_yield (n, val)
               ELIF s = cs_deref THEN
                 vm := (rm /= 0 | rm | referent (vm));

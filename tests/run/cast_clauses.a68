@@ -1,0 +1,20 @@
+COMMENT a cast is a declarer and an enclosed clause (RR 5.5.1.1.a), and loops and parallel clauses are enclosed
+  clauses: VOID TO 2 DO ... OD is a cast.  The parser took only a closed, a conditional and a case clause behind
+  the declarer (E-SYN-29).  A clause cast to VOID is a void value that can be united: the lowering has no instruction
+  for the value of a voided clause and skipped the uniting with it, so a variable declared with such a source was
+  neither of its union's modes.  Found by the MC Test Set COMMENT
+BEGIN
+  INT n := 0;
+  VOID TO 2 DO n +:= 1 OD;
+  VOID FOR i FROM 2 BY 2 TO 6 DO n +:= i OD;
+  VOID WHILE n < 20 DO n +:= 5 OD;
+  VOID FROM 1 TO 2 DO n +:= 1 OD;
+  VOID BY 1 TO 1 DO n +:= 1 OD;
+  [] INT squares = [] INT DPAR FOR i TO 3 DO i * i OD;
+  UNION (VOID, INT) u := VOID TO 1 DO n +:= 1 OD, v := VOID (n +:= 1), w := VOID BEGIN n +:= 1 END;
+  PROC kind = (UNION (VOID, INT) x) STRING: (x | (VOID): "void", (INT): "int" | "neither");
+  print ((kind (u), " ", kind (v), " ", kind (w), " ", whole (n, 0), " ", whole (squares[1] + squares[2] + squares[3], 0), newline));
+  VOID DO n +:= 1; GOTO done OD;
+  done: VOID PAR (print ("a"), print ("b"));
+  print ((newline, whole (n, 0), newline))
+END
