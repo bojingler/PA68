@@ -46,6 +46,9 @@ class Engines:
         for n, c in self.named:
             if n == name:
                 rc, out, err = run(c.split() + [src], None, self.timeout)   # the engines' paths are relative to the caller's directory
+                if tool_crashed(err):   # the stage-0 tool or the C compiler died on itself: not the program's result; once more, and counted
+                    flakes.append("%s on %s: %s" % (name, os.path.basename(src), (err.strip().split("\n") or [""])[0][:120]))
+                    rc, out, err = run(c.split() + [src], None, self.timeout)
                 return rc, out, clean(err)
         if name == "a68g":
             rc, out, err = run([self.a68g, "--strict", "--quiet", src], None, self.timeout)
@@ -57,6 +60,12 @@ class Engines:
             rc, out, err = run([exe], None, self.timeout)
             return rc, out, err
         raise KeyError(name)
+
+flakes = []
+def tool_crashed(err):
+    """as in run-check.py: the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error (seen
+    once in a whole check, 2026-11-13: 'during RTL pass: cmpelim', and never again for the same text)"""
+    return bool(re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err))
 
 def verdict(results):
     """'agree', 'invalid' (every engine failed) or 'DISAGREE'; the key compared is (stdout, exit status is zero)"""
@@ -144,6 +153,7 @@ def main():
             open(base + ".a68", "w").write(final)
             for n, r in results.items(): open("%s.%s.out" % (base, n), "w").write("status %s\n%s%s" % (r[0], r[1], ("stderr:\n" + r[2]) if r[2].strip() else ""))
     shutil.rmtree(tmp, ignore_errors=True)   # (130 of these directories had gathered in /tmp, a tmpfs, by 2026-11-11)
+    for f in flakes: print("FLAKE (the tool crashed, rerun) " + f)
     print("fuzz: %d programs, %d disagreements, %d invalid (profile %s, seed %d, engines %s)" % (len(ks), bad, invalid, a.profile, a.seed, " ".join(names)))
     sys.exit(1 if bad or invalid else 0)
 

@@ -1,0 +1,13 @@
+COMMENT leading_zeros - zeros before a denotation count for nothing (RR 8.1.1.2: the digits are a decimal numeral).  The C
+  backend wrote the digits as they stood, and C reads a numeral that begins with 0 as an octal one: 0010 was 8
+  there, and a 9 behind a zero did not compile. COMMENT
+BEGIN
+  INT a = 0010, b = 017, c = 00, d = 0009;
+  SHORT INT e = SHORT 0077;
+  SHORT SHORT INT f = SHORT SHORT 010;
+  LONG INT g = LONG 000123;
+  REAL x = 010.5, y = 0010e1, z = 00.0625;
+  [0010 : 0012] INT row;
+  FOR i FROM 010 TO 012 DO row[i] := i * 010 OD;
+  print ((a, b, c, d, newline, e, f, newline, g, newline, x, y, z, newline, LWB row, UPB row, row[011], newline))
+END

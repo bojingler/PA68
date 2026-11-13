@@ -62,7 +62,10 @@ class Gen:
     def leaf_int(self):
         name = self.ident(INT)
         if name and self.chance(0.6): return name
-        return str(self.r.randint(0, 99))
+        v = self.r.randint(0, 99)
+        # one denotation in seven with zeros before it (no further draw: the programs of a seed keep their shape).  The C
+        # backend wrote the digits into its text as they stood, where a numeral that begins with 0 is an octal one
+        return "0" * (v % 3 + 1) + str(v) if v % 7 == 3 else str(v)
 
     def int_expr(self, depth):
         if depth >= 3 or self.chance(0.25): return self.leaf_int()

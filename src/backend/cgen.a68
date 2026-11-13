@@ -1110,9 +1110,10 @@ DEF
     line ("");
 
     # ---- the routines ---- #
+    # (without its leading zeros: C reads a numeral that begins with 0 as an octal one, and `0010` came out as 8) #
     PURE PROC literal_int = (STRING s) STRING:
-      BEGIN STRING r := ""; FOR i FROM LWB s TO UPB s DO IF s[i] /= " " THEN r +:= s[i] FI OD;
-            (r = "9223372036854775808" | "INT64_MIN" | r + "LL")
+      BEGIN STRING r := ""; FOR i FROM LWB s TO UPB s DO IF s[i] /= " " AND (r /= "" OR s[i] /= "0") THEN r +:= s[i] FI OD;
+            (r = "" | "0LL" |: r = "9223372036854775808" | "INT64_MIN" | r + "LL")
       END;
     PURE PROC c_int64 = (LONG INT v) STRING: (v = -max_long - LENG 1 | "INT64_MIN" | whole (v, 0) + "LL");
     # a denotation of a 128-bit size: two 64-bit halves (the text may exceed the C literal range) #
