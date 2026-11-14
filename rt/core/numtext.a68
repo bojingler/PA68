@@ -206,56 +206,75 @@ DEF
     FI;
   # the digits a call of float keeps: those of the mantissa, before and behind its point (float_decimal) #
   PURE PROC float_keeps = (INT width, INT after, INT exp) INT: ABS width - ABS exp - (after /= 0 | after + 1 | 0) - 2 + after;
-  COMMENT the digits before and after the decimal point of the decimal rounded to 'after' fraction digits, half away
-    from zero (D26; on a magnitude: the first dropped digit decides) COMMENT
-  PURE PROC fixed_digits = (Decimal d, INT after, REF STRING int_part, REF STRING frac_part) VOID:
-    BEGIN STRING ds = digits OF d; INT point = point OF d; INT keep = point + after;
-          STRING kept := (keep <= 0 | "" |: keep >= UPB ds | ds | ds[1 : keep]); INT newpoint := point;
-          IF keep >= 0 AND keep < UPB ds THEN
-            IF ds[keep + 1] >= "5" THEN
-              INT i := UPB kept; BOOL carry := TRUE;
-              WHILE carry AND i >= 1 DO IF kept[i] = "9" THEN kept[i] := "0"; i -:= 1 ELSE kept[i] := REPR (ABS kept[i] + 1); carry := FALSE FI OD;
-              IF carry THEN kept := "1" + kept; newpoint +:= 1 FI
-            FI
-          FI;
-          STRING full := (newpoint < 0 | (-newpoint) * "0" | "") + kept;   # leading fraction zeros #
-          INT ints = (newpoint > 0 | newpoint | 0); INT need = ints + after;
-          IF UPB full < need THEN full := full + (need - UPB full) * "0" FI;
-          int_part := full[1 : ints]; frac_part := full[ints + 1 : need]
+  PURE PROC stars = (INT width) STRING: (width = 0 | 1 | ABS width) * "*";   # (one for width 0: the failure is seen) #
+
+  COMMENT ---- the Report's conversions on the digits (RR 10.3.2.1.c, d, f, g) ----
+    A text is laid out once, in a row of its length.  How the digits round is found first, without a copy of them:
+    half away from zero (D26; on a magnitude: the first dropped digit decides) COMMENT
+  MODE Rounding = STRUCT (BOOL add, INT last, INT ints);
+  COMMENT the digits ds (a number 0.ds * 10^point) rounded to `after` places behind the point: whether a unit is added
+    at the last kept place, the kept digit that takes it (the nines behind it become zeros; 0 where every kept digit
+    is a nine, or none is kept: a one comes before them), and the digits that stand before the point then COMMENT
+  PURE PROC rounding = (STRING ds, INT point, INT after) Rounding:
+    BEGIN INT keep = point + after;
+          BOOL add = (keep < 0 | FALSE |: keep >= UPB ds | FALSE | ds[keep + 1] >= "5");
+          INT last := (add | keep | 0); WHILE (last >= 1 | ds[last] = "9" | FALSE) DO last -:= 1 OD;
+          INT newpoint = point + (add AND last = 0 | 1 | 0);
+          (add, last, (newpoint > 0 | newpoint | 0))
     END;
-  PURE PROC has_star = (STRING s) BOOL: BEGIN BOOL b := FALSE; FOR q FROM LWB s TO UPB s DO IF s[q] = "*" THEN b := TRUE FI OD; b END;
-  # subfixed (RR 10.3.2.1.f): the digits of a positive number with 'after' fraction digits, stars when they exceed width #
-  PURE PROC subfixed = (Decimal d, INT width, INT after) STRING:
-    BEGIN STRING ip, fp; fixed_digits (d, after, ip, fp);
-          STRING s = ip + (after > 0 | "." + fp | "");
-          (UPB s > width | width * "*" | s)
+  # the rounded digits into r from place `at`: those before the point, the point where digits follow it, those behind it #
+  PURE PROC put_rounded = (REF [] CHAR r, INT at, STRING ds, INT point, INT after, Rounding q) VOID:
+    BEGIN BOOL unit = add OF q; INT taker = last OF q, before = ints OF q;
+          BOOL carried = unit AND taker = 0;
+          INT newpoint = point + (carried | 1 | 0);
+          INT zeros = (newpoint < 0 | -newpoint | 0), n = UPB ds;
+          INT pos := at;
+          IF before = 0 AND after > 0 THEN r[pos] := "."; pos +:= 1 FI;
+          FOR j TO before + after DO
+            INT k = j - zeros;   # the place among the kept digits (the last place written is the last kept one) #
+            r[pos] := IF k < 1 THEN "0"
+                      ELIF carried THEN (k = 1 | "1" | "0")
+                      ELIF k > n THEN "0"
+                      ELIF NOT unit OR k < taker THEN ds[k]
+                      ELIF k = taker THEN REPR (ABS ds[k] + 1)
+                      ELSE "0"
+                      FI;
+            pos +:= 1;
+            IF j = before AND after > 0 THEN r[pos] := "."; pos +:= 1 FI
+          OD
     END;
-  COMMENT fixed (RR 10.3.2.1.c) on the exact decimal of ABS x.  Two things are not as the Report's text has them.  The
-    text puts a zero before the digits when there is room and the number is below 1 (`y < 1.0`): for a number that
-    is rounded up to 1 that gives `01` (fixed (0.9945, 4, 0) is ` +01` by the letter).  The zero stands where the
-    rounded number has no digit before the point.  And where the call is undefined the text yields ABS width error
-    characters, which is the empty string for width 0: here it is one, so that the failure is seen COMMENT
+  COMMENT the text of fixed in r[from : from + total - 1]: blanks, the sign, a zero where no digit stands before the
+    point and there is room for one, the rounded digits COMMENT
+  PURE PROC put_fixed = (REF [] CHAR r, INT from, INT total, BOOL negative, BOOL plus, BOOL zero, STRING ds, INT point, INT after, Rounding q) VOID:
+    BEGIN INT body = ints OF q + (after > 0 | after + 1 | 0), sign = (negative OR plus | 1 | 0);
+          INT pos := from + total - body - (zero | 1 | 0) - sign;
+          FOR i FROM from TO pos - 1 DO r[i] := " " OD;
+          IF sign = 1 THEN r[pos] := (negative | "-" | "+"); pos +:= 1 FI;
+          IF zero THEN r[pos] := "0"; pos +:= 1 FI;
+          put_rounded (r, pos, ds, point, after, q)
+    END;
+  COMMENT fixed (RR 10.3.2.1.c, with subfixed, f) on the digits of ABS x.  Two things are not as the Report's text has
+    them.  The text puts a zero before the digits when there is room and the number is below 1 (`y < 1.0`): for a
+    number that is rounded up to 1 that gives `01` (fixed (0.9945, 4, 0) is ` +01` by the letter).  The zero stands
+    where the rounded number has no digit before the point.  And where the call is undefined the text yields ABS
+    width error characters, which is the empty string for width 0: here it is one, so that the failure is seen.
+    Where the digits do not fit the width the Report calls itself with a place less behind the point: the loop COMMENT
   PURE PROC fixed_decimal = (BOOL negative, Decimal d, INT width, INT after) STRING:
-    BEGIN INT length := ABS width - (negative OR width > 0 | 1 | 0);
-          IF after >= 0 AND (length > after OR width = 0) THEN
-            IF width = 0 THEN
-              STRING ip, fp; fixed_digits (d, after, ip, fp);
-              length := UPB ip; IF after = 0 AND length = 0 THEN length := 1 FI;
-              length +:= (after = 0 | 0 | after + 1)
-            FI;
-            STRING s := subfixed (d, length, after);
-            IF NOT has_star (s) THEN
-              IF length > UPB s AND (UPB s = 0 | TRUE | s[1] = ".") THEN s := "0" + s FI;
-              s := (negative | "-" |: width > 0 | "+" | "") + s;
-              IF width /= 0 THEN s := (ABS width - UPB s) * " " + s FI;
-              s
-            ELIF after > 0 THEN fixed_decimal (negative, d, width, after - 1)
-            ELSE ABS width * "*"
-            FI
-          ELSE (width = 0 | 1 | ABS width) * "*"
+    BEGIN INT room = ABS width - (negative OR width > 0 | 1 | 0);   # the Report's length #
+          IF after < 0 OR (width /= 0 AND room <= after) THEN stars (width)
+          ELSE STRING ds = digits OF d; INT point = point OF d;
+               INT a := after; Rounding q := rounding (ds, point, a);
+               WHILE (width = 0 | FALSE |: ints OF q + (a > 0 | a + 1 | 0) <= room | FALSE | a > 0) DO a -:= 1; q := rounding (ds, point, a) OD;
+               INT body = ints OF q + (a > 0 | a + 1 | 0);
+               IF width /= 0 AND body > room THEN ABS width * "*"
+               ELSE BOOL zero = ints OF q = 0 AND (width = 0 | a = 0 | room > body);
+                    INT total = (width = 0 | (negative | 1 | 0) + (zero | 1 | 0) + body | ABS width);
+                    [1 : total] CHAR r;
+                    put_fixed (r, 1, total, negative, width > 0, zero, ds, point, a, q);
+                    r
+               FI
           FI
     END;
-  # float (RR 10.3.2.1.d) with standardize (g): the mantissa has 'before' integer digits #
   PUB PURE PROC whole_int = (LONG INT x, INT width) STRING:   # one allocation: the padding, the sign and the digits into one row #
     BEGIN LONG INT v := (x < LENG 0 | x | -x);   # negative, so that the most negative integer has digits too (D27) #
           INT n := 0; LONG INT t := v; WHILE t < LENG 0 DO n +:= 1; t := t OVER LENG 10 OD; IF n = 0 THEN n := 1 FI;
@@ -269,21 +288,37 @@ DEF
                r
           FI
     END;
+  COMMENT float (RR 10.3.2.1.d) with standardize (g): the mantissa has `before` digits before its point and is laid
+    out as fixed has it, in the width the exponent leaves; a rounding that carries into a new digit makes it 1 and
+    the power one more.  Where the power does not fit its width, the Report calls itself with a place less behind
+    the point and one more for the power: so here.  The power is written as whole has it COMMENT
   PURE PROC float_decimal = (BOOL negative, Decimal d, INT width, INT after, INT exp) STRING:
     BEGIN INT before = ABS width - ABS exp - (after /= 0 | after + 1 | 0) - 2;
-          IF SIGN before + SIGN after > 0 THEN
-            INT p := (digits OF d = "" | 0 | point OF d - before);
-            Decimal mant := (digits OF d, (digits OF d = "" | 0 | before));
-            STRING ip, fp; fixed_digits (mant, after, ip, fp);
-            IF UPB ip > before THEN p +:= 1; mant := ("1", before) FI;   # the rounding carried into a new digit #
-            STRING s := fixed_decimal (negative, mant, SIGN width * (ABS width - ABS exp - 1), after) + "e" + whole_int (LENG p, exp);
-            IF exp = 0 OR has_star (s) THEN float_decimal (negative, d, width, (after /= 0 | after - 1 | 0), (exp > 0 | exp + 1 | exp - 1))
-            ELSE s
-            FI
-          ELSE (width = 0 | 1 | ABS width) * "*"   # (one for width 0, as in fixed) #
+          IF SIGN before + SIGN after <= 0 THEN stars (width)
+          ELSE STRING ds = digits OF d; BOOL nothing = UPB ds = 0;
+               INT mpoint = (nothing | 0 | before);
+               Rounding q = rounding (ds, mpoint, after);
+               BOOL carried = ints OF q > before;
+               INT p = (nothing | 0 | point OF d - before) + (carried | 1 | 0);
+               INT pdigits := 1; INT t := ABS p OVER 10; WHILE t > 0 DO pdigits +:= 1; t := t OVER 10 OD;
+               IF pdigits + (p < 0 OR exp > 0 | 1 | 0) > ABS exp THEN   # (always where exp is 0: the Report asks that first) #
+                 float_decimal (negative, d, width, (after /= 0 | after - 1 | 0), (exp > 0 | exp + 1 | exp - 1))
+               ELSE INT lead = ABS width - ABS exp - 1;
+                    [1 : ABS width] CHAR r;
+                    Rounding m = (carried | rounding ("1", before, after) | q);
+                    BOOL zero = ints OF m = 0 AND lead - (negative OR width > 0 | 1 | 0) > ints OF m + (after > 0 | after + 1 | 0);
+                    IF carried THEN put_fixed (r, 1, lead, negative, width > 0, zero, "1", before, after, m)
+                    ELSE put_fixed (r, 1, lead, negative, width > 0, zero, ds, mpoint, after, m)
+                    FI;
+                    r[lead + 1] := "e";
+                    INT pos := ABS width, v := ABS p;
+                    WHILE r[pos] := REPR (ABS "0" + v MOD 10); pos -:= 1; v := v OVER 10; v > 0 DO SKIP OD;
+                    IF p < 0 OR exp > 0 THEN r[pos] := (p < 0 | "-" | "+"); pos -:= 1 FI;
+                    FOR i FROM lead + 2 TO pos DO r[i] := " " OD;
+                    r
+               FI
           FI
     END;
-  PURE PROC stars = (INT width) STRING: (width = 0 | 1 | ABS width) * "*";
 
   # ---- the Report's conversions (RR 10.3.2.1) ---- #
   PUB PURE PROC digits_of = (LONG INT x) STRING:   # the decimal digits of ABS x #

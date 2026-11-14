@@ -112,26 +112,26 @@ The digits of a real and the value of a text come from exact arithmetic on natur
 decimal expansion of a real was made whatever was asked of it: `fixed (1.0e-300, 0, 6)` made 1074 digits and a
 megabyte of numbers to write six zeros, and a program compiled through C, which gives nothing back, held that
 megabyte until its end. Now a conversion works on rows that are its local storage, and the digits behind the
-point are made only as far as they are asked for. On the native engine, a call:
+point are made only as far as they are asked for (X59); and `fixed` and `float`, which put their text together
+from a dozen strings, write it once into a row of its length (X60). On the native engine, a call:
 
-| the call | before | now |
-|---|---|---|
-| `float` with 17 digits of a `REAL` near one | 13 µs | 2.6 µs |
-| the same near 1e290 | 100 µs | 13 µs |
-| the same near 1e-300 | 550 µs | 12 µs |
-| `fixed` with six places of a `REAL` near 1e-300 | 545 µs | 2 µs |
-| `float` with 21 digits of a `LONG REAL` near 1e4900 | 25 ms | 1.9 ms |
-| the same near 1e-4900 | 188 ms | 1.4 ms |
-| a `REAL` of seven digits read (the conversion with the reading of its characters) | 20 µs | 5 µs |
-| a `LONG REAL` read, exponents to 4900 either way | 1.9 ms | 0.7 ms |
+| the call | before | the digits in place | the text written once |
+|---|---|---|---|
+| `float` with 17 digits of a `REAL` near one | 13 µs | 2.6 µs | 0.8 µs |
+| the same near 1e290 | 100 µs | 13 µs | 8 µs |
+| the same near 1e-300 | 550 µs | 12 µs | 8 µs |
+| `fixed` with six places of a `REAL` near 1e-300 | 545 µs | 2 µs | 0.5 µs |
+| `float` with 21 digits of a `LONG REAL` near 1e4900 | 25 ms | 1.9 ms | 1.8 ms |
+| the same near 1e-4900 | 188 ms | 1.4 ms | 1.4 ms |
+| a `REAL` of seven digits read (the conversion with the reading of its characters) | 20 µs | 5 µs | |
+| a `LONG REAL` read, exponents to 4900 either way | 1.9 ms | 0.7 ms | |
 
-and what such a call leaves behind in a program compiled through C: 22 KB before and 4 KB now for a `REAL` near
-one, 1.5 MB and 8 KB near 1e-300, 316 MB and a few KB for a `LONG REAL` near 1e-4900, 25 KB and half a KB for a
-`REAL` that is read. `print ((x, new_line))` of 200 000 reals took 3.9 s and 4.7 GB through C; it takes 1.2 s and
-1.0 GB.
+and what such a call leaves behind in a program compiled through C: 22 KB, then 4 KB, now 0.3 KB for a `REAL`
+near one (its digits and its text); 1.5 MB, 8 KB and 0.3 KB near 1e-300; 316 MB for a `LONG REAL` near 1e-4900 and
+next to nothing now; 25 KB and half a KB for a `REAL` that is read. `print ((x, new_line))` of 200 000 reals took
+3.9 s and 4.7 GB through C; it takes 0.6 s and 0.26 GB, a fifth more than as many integers.
 
-What a call costs now is mostly not its digits. `fixed` and `float` make their text out of a dozen strings: the
-4 KB, and most of the 2.6 µs (ROADMAP). The digits cost where a number has many of them *before* the point, since
+What a call costs now is its digits where a number has many of them *before* the point, since
 all of those are made (309 for the largest `REAL`, 4933 for the largest `LONG REAL`), or thousands of zeros
 before the first digit that `float` wants. A limb of a number takes three nanoseconds at a step, in the runtime
 core as the C backend compiles it (the optimiser, tried on the core, takes a fifth off a call and nothing off the
@@ -256,7 +256,9 @@ digits under any picture: a value error (`on value error`).
 some three thousand numbers an engine under pictures of every length and compares with the digits of the exact
 value, worked out in rational arithmetic: values over the whole range, exact ties of the picture and their
 neighbours, nines that carry. The same check writes numbers by `fixed` and by `float` with as many digits as the
-value has (a thousand behind the point for a `REAL`, sixteen thousand for a `LONG REAL`) and a few more or fewer.
+value has (a thousand behind the point for a `REAL`, sixteen thousand for a `LONG REAL`) and a few more or fewer,
+and in any width, with any number of places and any width of the exponent, too small as often as not: against the
+text of RR 10.3.2.1.b to g worked out in rational arithmetic.
 
 Formatless input of reals reads its digits with the brief conditional
 (`tests/transput/readreal.a68`, with `readreal.in` as standard input: a `FILE.in` beside a test program is fed to it).

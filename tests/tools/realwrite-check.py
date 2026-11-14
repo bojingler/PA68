@@ -11,6 +11,10 @@ on the value of the format (53, 24 or 64 significand bits).
 And the same numbers by `fixed (x, 0, a)` and by `float` with b digits before the point and a behind it, where a
 goes as far as the value has digits (a thousand for a REAL, sixteen thousand for a LONG REAL) and beyond: the cut
 lies among the zeros before the first digit, in the middle, at the last digit, behind it.
+And `fixed (x, width, after)` and `float (x, width, after, exp)` with widths, places and exponent widths of either
+sign, too small as often as not: the texts of RR 10.3.2.1.b to g worked out in rational arithmetic, with the two
+things that are not as the Report's letter has them (the zero before the point stands where the rounded number has
+no digit there; an undefined call with width 0 yields one error character).
 Usage: realwrite-check.py --engine "COMMAND ..." [--tree DIR] [--seed N] [--count N] [--long] [--timeout S]
 (--long: the engine's LONG REAL is the x87 format; the first-stage reference interpreter computes it in binary64)"""
 import argparse, decimal, math, os, random, struct, sys, tempfile
@@ -81,6 +85,65 @@ def float_text(b, a, w, q, negative):
     if r >= 10 ** (b + a): r, p = 10 ** (b + a - 1), p + 1
     digits = str(r)
     return (("-" if negative else "+") + digits[:b] + ("." + digits[b:] if a else "") + "e" + ("%+d" % p).rjust(w + 1))
+
+def report_whole(v, width):
+    """whole (RR 10.3.2.1.b) of an integer"""
+    s = str(abs(v)); s = ("-" if v < 0 else "+" if width > 0 else "") + s
+    if width == 0: return s
+    return abs(width) * "*" if len(s) > abs(width) else s.rjust(abs(width))
+
+def report_subfixed(y, width, after):
+    """subfixed (f) of a Fraction y >= 0: the digits of y rounded to `after` places, error characters where they exceed width"""
+    r = (y.numerator * 10 ** after * 2 + y.denominator) // (2 * y.denominator)
+    before, behind = divmod(r, 10 ** after)
+    s = (str(before) if before > 0 else "") + ("." + str(behind).rjust(after, "0") if after > 0 else "")
+    return width * "*" if len(s) > width else s
+
+def report_fixed(q, negative, width, after):
+    """fixed (c) of the Fraction q >= 0 with its sign"""
+    length = abs(width) - (1 if negative or width > 0 else 0)
+    if not (after >= 0 and (length > after or width == 0)): return (1 if width == 0 else abs(width)) * "*"
+    if width == 0:
+        length = 1 if after == 0 else 0
+        while q + Fraction(1, 2) / 10 ** after >= 10 ** length: length += 1
+        length += 0 if after == 0 else after + 1
+    s = report_subfixed(q, length, after)
+    if "*" in s: return report_fixed(q, negative, width, after - 1) if after > 0 else abs(width) * "*"
+    if length > len(s) and s[:1] in ("", "."): s = "0" + s
+    s = ("-" if negative else "+" if width > 0 else "") + s
+    return s.rjust(abs(width)) if width != 0 else s
+
+def report_float(q, negative, width, after, exp):
+    """float (d) with standardize (g) of the Fraction q >= 0 with its sign"""
+    before = abs(width) - abs(exp) - (after + 1 if after != 0 else 0) - 2
+    sign = lambda v: (v > 0) - (v < 0)
+    if sign(before) + sign(after) <= 0: return (1 if width == 0 else abs(width)) * "*"
+    y, p = q, 0
+    if q != 0:
+        p = first_power(q) + 1 - before; y = q / Fraction(10) ** p
+        if y + Fraction(1, 2) / 10 ** after >= 10 ** before: y, p = Fraction(10) ** (before - 1), p + 1
+    s = report_fixed(y, negative, sign(width) * (abs(width) - abs(exp) - 1), after) + "e" + report_whole(p, exp)
+    if exp == 0 or "*" in s:
+        return report_float(q, negative, width, after - 1 if after != 0 else 0, exp + 1 if exp > 0 else exp - 1)
+    return s
+
+def any_width(rng, count, size):
+    """lines (form, width, after, exp, text) for fixed (form 6) and float (form 7) in any width"""
+    bits, emin = FORMATS[size]
+    out = []
+    def number():
+        k = rng.randrange(8)
+        if k < 3: return rng.choice(("", "-")) + str(rng.randint(0, 99999)) + "e" + str(rng.randint(-8, 4))
+        if k < 5: return rng.choice(("", "-")) + "9" * rng.randint(1, 8) + rng.choice(("", "4", "5", "49", "51")) + "e" + str(rng.randint(-12, 3))
+        if k < 6: return rng.choice(("0", "-0.0", "1", "0.5", "0.05", "9.5", "0.95", "0.0995", "-0.45", "1e10", "1e-10"))
+        d = str(rng.randint(1, 10 ** rng.randint(1, 17)))    # (the number stays within the smallest of the ranges asked for)
+        e = rng.randint(-30, 30 - len(d)) if size == "short" else rng.randint(-300, 300 - len(d)) if rng.randrange(3) else rng.randint(-20, 20)
+        return rng.choice(("", "-")) + d + "e" + str(e)
+    while len(out) < count:
+        t = number()
+        if rng.randrange(2): out.append((6, rng.randint(-26, 26), rng.randint(-1, 20), 0, t))
+        else: out.append((7, rng.randint(-28, 28), rng.randint(-1, 18), rng.randint(-5, 5), t))
+    return out
 
 def deep(rng, count, size):
     """lines (form, b, a, w, text) for fixed (form 4) and float (form 5) with the digits a value has"""
@@ -189,9 +252,9 @@ def main():
     rng = random.Random(a.seed)
     decimal.getcontext().prec = 12000                        # (the texts of the neighbours are exact)
     sys.set_int_max_str_digits(0)                            # (a LONG REAL has five thousand digits before the point)
-    sets = [("real", cases(rng, a.count, "real") + deep(rng, a.count // 3, "real")),
-            ("short", cases(rng, a.count // 3, "short") + deep(rng, a.count // 8, "short")),
-            ("long", cases(rng, a.count // 2, "long") + deep(rng, a.count // 5, "long") if a.long else [])]
+    sets = [("real", cases(rng, a.count, "real") + deep(rng, a.count // 3, "real") + any_width(rng, a.count * 2, "real")),
+            ("short", cases(rng, a.count // 3, "short") + deep(rng, a.count // 8, "short") + any_width(rng, a.count // 3, "short")),
+            ("long", cases(rng, a.count // 2, "long") + deep(rng, a.count // 5, "long") + any_width(rng, a.count // 2, "long") if a.long else [])]
     text = "%d %d %d\n" % tuple(len(c) for _, c in sets)
     text += "".join("%d %d %d %d %s\n" % line for _, c in sets for line in c)
     with tempfile.TemporaryDirectory(prefix="realwrite-") as tmp:
@@ -207,6 +270,8 @@ def main():
         for form, b, n_after, w, t in c:
             q, negative = value_of(t, size)
             want = (fixed_text(n_after, q, negative) if form == 4 else float_text(b, n_after, w, q, negative) if form == 5
+                    else "[" + report_fixed(q, negative, b, n_after) + "]" if form == 6
+                    else "[" + report_float(q, negative, b, n_after, w) + "]" if form == 7
                     else written(form, b, n_after, w, q, negative))
             if lines[k] != want: wrong.append((size, t, form, b, n_after, want, lines[k]))
             k += 1
@@ -214,7 +279,7 @@ def main():
         at = next((i for i, (x, y) in enumerate(zip(want, got)) if x != y), min(len(want), len(got)))
         print("REALWRITE FAIL %s %s, form %d with %d and %d digits: the digits of the value are %s, written %s (%d and %d characters, the first difference at %d)"
               % (size, t[:50], form, b, n_after, want[max(at - 30, 0):at + 12], got[max(at - 30, 0):at + 12], len(want), len(got), at + 1))
-    print("realwrite: %d REAL, %d SHORT REAL, %d LONG REAL written under a picture, by fixed and by float: %d differ from the digits of the value"
+    print("realwrite: %d REAL, %d SHORT REAL, %d LONG REAL written under a picture, by fixed and by float: %d differ from the text of the value"
           % (len(sets[0][1]), len(sets[1][1]), len(sets[2][1]), len(wrong)))
     sys.exit(1 if wrong else 0)
 

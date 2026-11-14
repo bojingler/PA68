@@ -57,12 +57,12 @@ before the repository is public: until then the number and the commit are all th
   The two programs that read more than a number are given no input and count as checked while every engine ends them alike (D67). GNU Algol 68's own executables fault on three of thirty generated programs
   of its profile (seed 7), with or without what this series added to the generator: the shapes are to be found
   and kept out of that profile.
-- What `fixed` and `float` make of the digits (measured with X59, `doc/transput.md` "What a conversion costs"):
-  the digits are made in place now, but the text is put together from a dozen strings a call, 4 KB that a program
-  compiled through C never gives back and most of the 2.6 µs a `REAL` takes. One row for the text would do.
-  Beside it, measured there too: a real under a picture leaves 12 KB (the format's own text in the prelude); the
-  limb loops of the runtime core take three nanoseconds a limb as the C backend compiles them, which is what the
-  2 ms of a `LONG REAL` near 1e4900 are made of.
+- What a number costs under a picture (measured with X59 and X60, `doc/transput.md` "What a conversion costs"):
+  `fixed` and `float` leave a quarter of a kilobyte a call now, but a real under a picture leaves 8 KB in a
+  program compiled through C and takes a dozen microseconds: the picture editor of the prelude puts its text together from
+  strings, as `fixed` and `float` did. And `print` of anything leaves a kilobyte a call. The limb loops of the
+  runtime core take three nanoseconds a limb as the C backend compiles them, which is what the 2 ms of a
+  `LONG REAL` near 1e4900 are made of.
 - From the review of X40 (2026-11-12), left open. A pure text applied in a unit of a `DPAR` or the body of a
   `DPAR FOR` is frozen although its holder waits for the units: only a future made inside could take it along,
   which the body's text shows.

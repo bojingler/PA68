@@ -61,7 +61,9 @@ natural numbers of `BIGNUM` (`rt/core/bignum.a68`, 15-bit limbs so that the modu
 of a real, half away from zero on the first digit they drop, and those digits are made as far as that
 digit and no further (`decimal_of`): the number is laid out in limbs around its binary point, the part
 before the point is divided by 10000 for four digits at a time from the right, the part behind it is
-multiplied by 10000 for four digits at a time from the left. A denotation becomes the correctly
+multiplied by 10000 for four digits at a time from the left. The text is written once, into a row of
+its length: how the digits round (a unit at the last kept place, the nines it passes, a new digit
+before them) is found without a copy of them (`rounding`, `put_fixed`). A denotation becomes the correctly
 rounded value of its format (`real_of_text_fmt` with the format's significand bits and smallest normal
 exponent): its digits are an integer, which is the value where the exponent is not negative and is
 divided by a power of five otherwise, one binary place at a time, as many places as the format has and

@@ -10,7 +10,8 @@ and a bound on that set, both well above what it takes and well below what it to
 - six places of LONG REAL numbers near 1e-4900 (the digits asked for are zeros: 16445 digits each if all are made,
   4900 if the zeros are made until a digit comes);
 - 21 digits of LONG REAL numbers near 1e4900 and near 1e-4900, and 17 digits of REAL numbers near 1e290, near
-  1e-300 and near one (a megabyte a number, and up to 300 for a LONG REAL, when a number is made anew at each step);
+  1e-300 and near one (a megabyte a number, and up to 300 for a LONG REAL, when a number is made anew at each step;
+  four kilobytes a number when fixed and float put their text together from a dozen strings);
 - LONG REAL numbers read whose exponents go to five thousand either way;
 - numbers read whose exponent alone says that they are zero (1e-400000 was 64 GiB and two minutes).
 Usage: realcost-check.py --cc "COMMAND ..." [--tree DIR] [--seed N] [--show]
@@ -40,12 +41,12 @@ def main():
     far = texts(2000, -4900, 4900)
     above = sum(1 for t in far.split("\n") if t and int(t.partition("e")[2]) >= 0)
     # (what is run, its input, what it writes, seconds, megabytes)
-    cases = [("six places of 100000 LONG REAL near 1e-4900", "100000 1 1.2345678e-4900 1.0001\n", 100000 * 7, 60, 256),
+    cases = [("six places of 100000 LONG REAL near 1e-4900", "100000 1 1.2345678e-4900 1.0001\n", 100000 * 7, 60, 48),
              ("21 digits of 400 LONG REAL near 1e4900", "400 2 1.2345678e4900 1.01\n", 400 * 31, 60, 64),
              ("21 digits of 400 LONG REAL near 1e-4900", "400 2 1.2345678e-4900 1.01\n", 400 * 31, 60, 64),
-             ("17 digits of 20000 REAL near 1e290", "20000 3 1.2345678e290 1.001\n", 20000 * 24, 60, 256),
-             ("17 digits of 20000 REAL near 1e-300", "20000 3 1.2345678e-300 1.001\n", 20000 * 24, 60, 256),
-             ("17 digits of 50000 REAL near one", "50000 3 1.2345678 1.0002\n", 50000 * 24, 60, 320),
+             ("17 digits of 20000 REAL near 1e290", "20000 3 1.2345678e290 1.001\n", 20000 * 24, 60, 48),
+             ("17 digits of 20000 REAL near 1e-300", "20000 3 1.2345678e-300 1.001\n", 20000 * 24, 60, 48),
+             ("17 digits of 50000 REAL near one", "50000 3 1.2345678 1.0002\n", 50000 * 24, 60, 64),
              ("2000 LONG REAL read, exponents to 4900 either way", "2000 4\n" + far, above, 60, 64),
              ("2000 numbers read that their exponents make zero", "2000 4\n" + texts(2000, -900000000, -400000), 0, 60, 64)]
     bad = 0
