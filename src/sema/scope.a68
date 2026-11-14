@@ -183,7 +183,31 @@ DEF
               FI
             OD
       END;
-    PROC depend = (INT d) VOID: IF d > 0 THEN depend_env (decl_env (d)) FI;
+    COMMENT (D69) what a module declares in its outermost range is primal, and so is a routine text that applies
+      nothing else.  But the body of a future holds what it applies from outside as values of its own, whatever
+      range declares it, the standard environment's alone excepted (the effects pass makes them parameters of the
+      body): a routine text inside the body that applies such a declaration needs the body's environ, where the
+      value lies, in a module as in a program.  Taken for primal, the routine left the body of a module's future
+      and was an F-scope in a program (the owner's decision, 2026-11-14: F-scope in both). COMMENT
+    [] Unit all_units = units OF p; [] BOOL env_unit = environment_units (all_units, nodes, symbols);
+    PROC held_by_bodies = (INT d) BOOL:   # d: a declaration of the primal environ; whether a body holds it #
+      (node OF decls[d] <= 0 | FALSE | NOT in_environment (all_units, env_unit, node OF decls[d]));
+    PROC body_open = BOOL:
+      BEGIN BOOL found := FALSE; FOR i TO rtn WHILE NOT found DO found := kind OF nodes[rt_stack[i]] = nk_async OD; found END;
+    PROC depend_body = VOID:   # the texts being walked inside a body need the environ of the innermost body around each #
+      BEGIN INT de := 0;
+            FOR i TO rtn DO
+              INT rt = rt_stack[i];
+              IF kind OF nodes[rt] = nk_async THEN de := rt
+              ELIF de /= 0 THEN INT nk := 0, ne := 0; newest (skind[rt], senv[rt], sc_exact, de, nk, ne); skind[rt] := nk; senv[rt] := ne
+              FI
+            OD
+      END;
+    PROC depend = (INT d) VOID:
+      IF d > 0 THEN
+        INT de = decl_env (d);
+        IF de /= 0 THEN depend_env (de) ELIF (body_open | held_by_bodies (d) | FALSE) THEN depend_body FI
+      FI;
     COMMENT (Foundation 2.13.8) the scope of a future is that of the values its body captures: a value of mode m and
       scope (vk, ve), declared by d outside every body between the declaration and its application, is held by each of
       them (an inner body takes it from the one around it) COMMENT

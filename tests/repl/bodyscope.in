@@ -1,0 +1,13 @@
+MODE Fn = PURE PROC (INT) INT
+INT base := 10
+PURE PROC shifted = (INT i) INT: i + 100
+PROC over_variable = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: i + base; add END; AWAIT f)
+PROC over_routine = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: shifted (i); add END; AWAIT f)
+PROC over_nothing = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: i + 7; add END; AWAIT f)
+PROC called_inside = INT: (FUT INT f = ASYNC BEGIN PURE PROC add = (INT i) INT: shifted (i) + base; add (1) END; AWAIT f)
+Fn a = over_nothing
+a (5)
+called_inside
+Fn b = over_variable
+Fn c = over_routine
+a (6)

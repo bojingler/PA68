@@ -1,0 +1,9 @@
+COMMENT the scopes of routine texts made inside the bodies of futures in a module (tests/mod/holder.a68, found through
+  the flags beside this file; D69).  A text that applies what the body holds of the module has the scope of that
+  body, the innermost one around it; a text that applies the standard environment alone is primal.  A run does not
+  show either decision apart from the other (the engines take the age from what the text captures) COMMENT
+ACCESS HOLDER
+BEGIN
+  Fn a = over_nothing;
+  print ((whole (a (1), 0), newline))
+END

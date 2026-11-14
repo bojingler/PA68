@@ -1,0 +1,8 @@
+COMMENT the result of a future in a module is a routine made in the body over a value the body holds, here the
+  module's variable: newer than the future, as in a program (D69; it ran until then) COMMENT
+ACCESS HOLDER
+BEGIN
+  print (("before", newline));
+  Fn f = over_variable;
+  print ((whole (f (5), 0), newline))
+END

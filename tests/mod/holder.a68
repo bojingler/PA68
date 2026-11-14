@@ -1,0 +1,34 @@
+COMMENT a module whose routines make futures: what a routine text made inside the body of a future may apply of
+  the module and still leave the body as its result.  The body holds what it applies of the module as values of
+  its own (Foundation 5.3.1, 5.3.2b), so a routine made inside over one of them has the body's scope, as in a
+  program (the owner's decision D69): for tests/mod/body_values.a68 and tests/mod/fail_body_*.a68 COMMENT
+MODULE HOLDER =
+DEF
+  PUB MODE Fn = PURE PROC (INT) INT;
+  PUB INT base := 10;
+  INT step = 3;
+  PURE PROC shifted = (INT i) INT: i + 100;
+  # the result is a routine over a value the body holds: it is newer than the future #
+  PUB PROC over_variable = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: i + base; add END; AWAIT f);
+  PUB PROC over_constant = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: i + step; add END; AWAIT f);
+  PUB PROC over_routine = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: shifted (i); add END; AWAIT f);
+  # a body inside a body: the inner future holds a routine of the outer body and so has that body's scope; its result
+    is a routine over a value of the module, which the inner body holds: newer still #
+  PUB PROC over_nested = INT:
+    BEGIN FUT INT outer = ASYNC BEGIN PURE PROC local = (INT i) INT: i + base;
+                                      FUT Fn inner = ASYNC BEGIN PURE PROC add = (INT i) INT: i + step; INT unused = local (1); add END;
+                                      Fn got = AWAIT inner;
+                                      got (1)
+                                END;
+          AWAIT outer
+    END;
+  # legal: a result that applies the standard environment alone; a routine over the body's values called inside
+    the body; a routine made outside every body #
+  PUB PROC over_nothing = Fn: (FUT Fn f = ASYNC BEGIN PURE PROC add = (INT i) INT: i + ABS (-7) + int_width; add END; AWAIT f);
+  PUB PROC called_inside = INT: (FUT INT f = ASYNC BEGIN PURE PROC add = (INT i) INT: shifted (i) + step + base; add (1) END; AWAIT f);
+  PUB PROC outside_bodies = Fn: (PURE PROC add = (INT i) INT: shifted (i) + step; add);
+  # the same at the module's own level, as its elaboration meets them #
+  FUT Fn early = ASYNC BEGIN PURE PROC add = (INT i) INT: i * 2; add END;
+  PUB Fn doubled = AWAIT early;
+  SKIP
+FED

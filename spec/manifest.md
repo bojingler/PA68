@@ -348,6 +348,25 @@ fails with class `scope`, as for any other range. A routine text that uses nothi
 program's ranges has the primal scope and may be assigned to a heap name; so may a value, and a
 name that is itself made by a heap generator.
 
+**The scope of a routine made inside the body of a future (decision D69).** The body of a future
+holds what it applies from outside as values of its own, taken when the future is created
+(Foundation §5.3.1, §5.3.2b). A routine text inside the body that applies one of them needs the
+environ of the body, where the value lies, and so is newer than the future: it cannot be the
+future's result (Foundation §2.13.8).
+
+```
+INT base := 10;
+FUT PURE PROC (INT) INT f = ASYNC BEGIN PURE PROC add = (INT i) INT: i + base; add END;
+PURE PROC (INT) INT g = AWAIT f                         # failure: scope #
+```
+
+This holds wherever `base` is declared: in a range of the program, in the outermost range of a
+module (whose declarations are primal for everything else), in an earlier input of a session; and
+for a constant or a routine as for a variable. Only the declarations of the standard environment
+are not held by a body: a routine made inside a body that applies nothing else is primal and may
+be its result. A routine over the body's values may be called inside the body, whose result is
+then the value worked out.
+
 ---
 
 ## 8. Memory model (Foundation §4.4)

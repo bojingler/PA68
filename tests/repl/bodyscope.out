@@ -1,0 +1,8 @@
+> > > > > > > > >                  +12
+>                 +111
+> input 4:1:44: error F-scope: the result of a future is newer than the scope of the future in task main/ASYNC@input 4:1:38
+input 4:1:98: note: propagated through AWAIT
+> input 5:1:43: error F-scope: the result of a future is newer than the scope of the future in task main/ASYNC@input 5:1:37
+input 5:1:100: note: propagated through AWAIT
+>                  +13
+> 

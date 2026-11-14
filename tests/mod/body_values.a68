@@ -1,0 +1,8 @@
+COMMENT what leaves the body of a future in a module (D69): a routine that applies nothing the body holds; values
+  worked out inside by routines over what the body holds; a routine of the module made outside every body COMMENT
+ACCESS HOLDER
+BEGIN
+  Fn a = over_nothing, b = outside_bodies;
+  base := 20;
+  print ((whole (a (5), 0), " ", whole (called_inside, 0), " ", whole (b (5), 0), " ", whole (doubled (21), 0), newline))
+END

@@ -1,0 +1,8 @@
+COMMENT a future made inside the body of a future, in a module: its result is a routine over a value of the module that
+  the inner body holds, so it is newer than the inner future, whose scope is the outer body's (D69: the innermost
+  body around a routine text is the one whose environ it needs) COMMENT
+ACCESS HOLDER
+BEGIN
+  print (("before", newline));
+  print ((whole (over_nested, 0), newline))
+END

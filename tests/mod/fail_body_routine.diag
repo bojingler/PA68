@@ -1,0 +1,2 @@
+tests/mod/holder.a68:14:49: error F-scope: the result of a future is newer than the scope of the future in task main/ASYNC@tests/mod/holder.a68:14:43
+tests/mod/holder.a68:14:106: note: propagated through AWAIT
