@@ -25,5 +25,6 @@
             pa68_postludes_held -:= 1;
             postlude
           OD;
+          pa68_books_left;   # (the books of files left open on the stand back channel, transput.a68) #
           GOTO stop
     END;

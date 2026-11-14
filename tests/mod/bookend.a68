@@ -1,0 +1,7 @@
+COMMENT The same book where the program runs to its end: the access clause revokes the module, whose postlude puts its
+  line, and the end of the program writes the book. COMMENT
+ACCESS KEEPER
+BEGIN
+  print ((whole (made, 0), newline));
+  put (log, ("the program", newline))
+END

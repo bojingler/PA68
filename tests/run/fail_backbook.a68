@@ -1,0 +1,9 @@
+COMMENT A program that fails writes no book: the file of a book that was established is left as it was made, empty
+(manifest 12). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE o; print ((whole (establish (o, dir + "/pa68-book-failed.txt", stand_back_channel, 1, 10, 40), 0), new_line));
+  put (o, ("never written", new_line));
+  INT zero := 0;
+  print ((whole (1 OVER zero, 0), new_line))
+END

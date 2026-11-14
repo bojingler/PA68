@@ -1,0 +1,8 @@
+COMMENT A file comes to the stand back channel also through chan of a file that is on it: the book of such a file is
+written at the end of the program like any other (the harness compares what is left behind). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE o; print ((whole (establish (o, dir + "/pa68-book-chan.txt", chan (stand_back), 1, 10, 40), 0), new_line));
+  put (o, ("by the channel of stand back", new_line));
+  reset (o); STRING s; get (o, s); print ((s, new_line))
+END

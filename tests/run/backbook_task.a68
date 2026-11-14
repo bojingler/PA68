@@ -1,0 +1,10 @@
+COMMENT A jump to stop inside the body of a future ends the program and writes no book: the body is no place for the
+transput of the task around it, as it is none for its postludes (Companion M 3.4 (8)).  The file is left as it was
+made, empty. COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE o; print ((whole (establish (o, dir + "/pa68-book-task.txt", stand_back_channel, 1, 10, 40), 0), new_line));
+  put (o, ("not written", new_line));
+  FUT INT f = ASYNC BEGIN INT k := 1; (k > 0 | GOTO stop); k END;
+  print ((whole (AWAIT f, 0), new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT A jump to fin elaborates the postludes pending and then writes the books of the files that are open on the stand
+  back channel: what a postlude puts into such a book is in its file (the harness compares what is left behind). COMMENT
+ACCESS KEEPER
+BEGIN
+  print ((whole (made, 0), newline));
+  put (log, ("the program", newline));
+  GOTO fin;
+  print (("not reached", newline))
+END

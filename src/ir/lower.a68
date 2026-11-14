@@ -112,6 +112,9 @@ DEF
             found
       END;
     INT pending_decl := 0, taken_decl := 0, left_decl := 0, fin_decl := 0;
+    # (MC29) the prelude's routine that writes the books of files left open on the stand back channel, and whether
+      the program can have such a file at all: only then is the routine called where the program ends #
+    INT books_decl := 0; BOOL books_used := FALSE;
     INT nslots := 0;       # slots allocated so far #
     INT env_depth := 0;    # enter/leave nesting #
     COMMENT ---- the ages of environs (X30). The scope of a routine is that of its necessary environ (RR 7.2.2.c), which the
@@ -945,8 +948,11 @@ DEF
           particular program says so.  Not inside a deterministic body or a pure routine text: such a text invokes
           nothing, and what the task around it has invoked is not its to revoke #
         BOOL revoking = (sym OF decls[d] > 0 | symbols[sym OF decls[d]] = "fin" | FALSE) OR stop_revoking;
-        IF revoking AND postludes_used AND body_of_node[n] = 0 AND body_kind[n] = 0 THEN
-          IF NOT in_environment (all_units, of_environment, n) THEN prelude_call (n, fin_decl, proc_void_mode, 0) FI   # (the prelude's own routine ends with the jump) #
+        IF body_of_node[n] = 0 AND body_kind[n] = 0 THEN
+          IF in_environment (all_units, of_environment, n) THEN SKIP   # (the prelude's own routine ends with the jump) #
+          ELIF revoking AND postludes_used THEN prelude_call (n, fin_decl, proc_void_mode, 0)   # (it writes the books too) #
+          ELIF books_used THEN prelude_call (n, books_decl, proc_void_mode, 0)
+          FI
         FI;
         VOID (emit (io_stop, 0, 0, 0, 0, n))
       ELSE IF label_of_decl[d] = 0 THEN label_of_decl[d] := new_label FI;
@@ -1504,8 +1510,10 @@ DEF
                 INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
               FI
             ELIF k = rk_par_unit THEN prepare_slots_body (n); INT v = unit (n); VOID (emit (io_ret, 0, 0, 0, 0, n))
-            ELSE # program or module: the clause #
-              prepare_slots_body (n); INT v = unit (n); VOID (emit (io_ret, 0, 0, 0, 0, n))
+            ELSE # program or module: the clause; (MC29) where the particular program ends, the books left open are written #
+              prepare_slots_body (n); INT v = unit (n);
+              IF books_used AND r = main_routine THEN prelude_call (n, books_decl, proc_void_mode, 0) FI;
+              VOID (emit (io_ret, 0, 0, 0, 0, n))
             FI;
             first OF routines[r] := first; count OF routines[r] := ni - first + 1; nslots OF routines[r] := nslots;
             cur := saved_cur; nslots := saved_slots; env_depth := saved_env; cur_body := saved_body; cur_env_slot := saved_env_slot
@@ -1592,6 +1600,19 @@ DEF
           FOR i TO invokes[q] DO IF has_postlude (invokes[q + i]) THEN postludes_used := TRUE FI OD
         FI
       OD;
+      # (MC29) a file comes to the stand back channel through that channel's identifier or through chan of a file:
+        a program whose text (the standard environment aside) applies neither has no book to write at its end #
+      books_decl := prelude_decl ("pa68_books_left");
+      INT back_decl = prelude_decl ("stand_back_channel"), chan_decl = prelude_decl ("chan");
+      IF books_decl /= 0 THEN
+        FOR n TO nn WHILE NOT books_used DO
+          IF kind OF nodes[n] = nk_identifier THEN
+            IF (binding[n] = 0 | FALSE | binding[n] = back_decl OR binding[n] = chan_decl) THEN
+              books_used := NOT in_environment (all_units, of_environment, n)
+            FI
+          FI
+        OD
+      FI;
       IF postludes_used AND (pending_decl = 0 OR taken_decl = 0 OR left_decl = 0 OR fin_decl = 0) THEN
         error (0, "E-IR-6", "a module has a postlude, and the standard prelude given has no routines for the postludes pending (rt/prelude/modules.a68)");
         postludes_used := FALSE

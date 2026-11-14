@@ -222,7 +222,8 @@ MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/m
              tests/mod/visible.a68 tests/mod/hidden.a68 tests/mod/hidden_mode.a68 tests/mod/hidden_priority.a68 tests/mod/unaccessed.a68 tests/mod/revealed_twice.a68 tests/mod/public_access.a68 tests/mod/declared_twice.a68 tests/mod/hidden_standard.a68 tests/mod/hidden_standard_priority.a68 \
              tests/mod/body_values.a68 tests/mod/fail_body_variable.a68 tests/mod/fail_body_constant.a68 tests/mod/fail_body_routine.a68 tests/mod/fail_body_nested.a68 \
              tests/mod/invoked.a68 tests/mod/fin_ends.a68 tests/mod/stop_ends.a68 tests/mod/stop_revokes.a68 tests/mod/jump_out.a68 tests/mod/fail_invoked.a68 \
-             tests/mod/invoke_refused.a68 tests/mod/invoked_inside.a68 tests/mod/invoke_in_module.a68 tests/mod/stray_pragmat.a68 tests/mod/fin_later.a68 tests/mod/fin_in_pure.a68 tests/mod/standard_named.a68
+             tests/mod/invoke_refused.a68 tests/mod/invoked_inside.a68 tests/mod/invoke_in_module.a68 tests/mod/stray_pragmat.a68 tests/mod/fin_later.a68 tests/mod/fin_in_pure.a68 tests/mod/standard_named.a68 \
+             tests/mod/bookfin.a68 tests/mod/bookend.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

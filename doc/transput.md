@@ -21,12 +21,13 @@ compared with its operator `BEYOND` (RR 10.3.1.1.d), page first: the logical fil
 `lpos` is not beyond `cpos`, writing moves `lpos` when `cpos` gets beyond it, and `set` refuses
 a position beyond `lpos`. Four kinds exist:
 
-* output streams (stand out, `establish`/`open` for writing): characters go to the descriptor as they are put,
+* output streams (stand out, `establish`/`open` on the stand out channel): characters go to the descriptor as they are put,
   where the line being written is held until it is ended (see "The line of an output stream"); positions are
   counted;
 * input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
   position advances, so standard input works interactively;
-* memory books (`create`, `associate` with a string, and stand back, the Report's scratch book):
+* memory books (`create`, `associate` with a string, stand back, the Report's scratch book, and a file established
+  or opened on the stand back channel, see "Books on the stand back channel"):
   random access over the lines of the text in page order, with the index of each page's first
   line; they grow as they are written;
 * books of fixed size (`associate` with rows of characters, RR 10.3.1.4.e): the rows are the
@@ -87,6 +88,26 @@ formatless transput uses to move on). Event routines and associated names are st
 file table through the holes `primal routine`/`primal name`, which count them as primal: the
 Report's scope rule for them is not checked at run time, and a program must keep them alive
 while the file is open.
+
+### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
+
+The stand back channel is the one on which everything is possible: a file established or opened on it is linked
+with a book that may be read and written, `reset` and `set` at will. The book is in memory; its identification
+names the file in which the book lies while no file is linked with it. `establish` makes that file, empty (and
+says so where it cannot be made); `open` reads it, with the position at the start of the book and the logical end
+behind its text, and does not succeed where there is no such file; `close` and `lock` write the book to it if
+anything was put (the Report's book goes to the chain of backfiles then, and "may be output on some external
+device"); `scratch` writes nothing, so the file stays as it was made or as it was opened. While a file is linked
+with a book, the book is neither established anew nor opened on any channel (the busy status, 16).
+
+The Report leaves the book of a file that is never closed where it is. PA/68 writes the books of files that are
+still open when the particular program ends: at its end, and at a jump to `stop` or `fin` that is not inside a
+deterministic body or a pure routine text (after the postludes, so that what a postlude puts is in the file).
+A program that fails writes none of them, and neither does the end of a session: there a book is written when
+its file is closed. (The lowering calls the prelude's `pa68_books_left` at those places, and only in a program
+whose text applies `stand back channel` or `chan`: no other program can have such a file.)
+`tests/run/backbook.a68`, `backbook_stop.a68`, `fail_backbook.a68`, `tests/mod/bookfin.a68`, `bookend.a68`,
+`tests/repl/backbook.in`.
 
 ### The line of an output stream (RR 10.3.1.6 `backspace`, `set char number`)
 

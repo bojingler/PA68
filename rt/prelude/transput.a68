@@ -15,6 +15,7 @@
        pa68_fclose = (INT fd) INT: NEST PA68 "fclose",
        pa68_fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
        pa68_fback = (INT fd, INT n) INT: NEST PA68 "fback",
+       pa68_fsize = (INT fd) INT: NEST PA68 "fsize",
        pa68_fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
        pa68_errno = INT: NEST PA68 "errno",
        pa68_file_handle = (REF FILE f) INT: NEST PA68 "file handle",
@@ -186,18 +187,34 @@
     establish or open does not succeed: it yields pa68_busy (the number the system has for a device that is busy).
     A book matches by its identification string as it is written COMMENT
   INT pa68_busy = 16;
+  COMMENT A file established or opened on the stand back channel is linked with a book as the Report has it: it may
+    be read and written, reset and set at will.  The book is in memory.  Its identification names the file in
+    which the book lies while no file is linked with it: made empty when the book is established (RR 10.3.1.4.cc),
+    read when it is opened (dd), and written when the file is closed or locked (ff, gg: the book may be output on
+    some external device) if anything was put.  A book that is scratched is not written (hh) COMMENT
+  PROC pa68_named_book = (REF Pa68File r) BOOL: kind OF r = pa68_memory AND chan OF r = 3 AND idf OF r /= "";
   PROC pa68_book_in_use = (STRING idf, BOOL by_a_putter) BOOL:   # whether an open file is linked with the book (one that may put, where asked) #
     BEGIN BOOL found := FALSE;
           FOR h TO pa68_nfiles WHILE NOT found DO
             REF Pa68File r = pa68_files[h];
-            found := (opened OF r AND fd OF r > 2 | (idf OF r = idf | NOT by_a_putter OR put_possible OF r | FALSE) | FALSE)
+            found := (opened OF r AND (fd OF r > 2 OR pa68_named_book (r)) | (idf OF r = idf | NOT by_a_putter OR put_possible OF r | FALSE) | FALSE)
           OD;
           found
+    END;
+  PROC pa68_establish_book = (REF FILE f, STRING idf, INT l, INT c) INT:
+    BEGIN INT fd = pa68_fcreate (idf, 8r644);
+          IF fd < 0 THEN pa68_errno
+          ELSE VOID (pa68_fclose (fd));
+               INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
+               maxl OF pa68_files[h] := (l > 0 | l | max_int); maxc OF pa68_files[h] := (c > 0 | c | max_int);
+               pa68_link (f, h); 0
+          FI
     END;
   PUB PROC establish = (REF FILE f, STRING idf, CHANNEL chan, INT p, INT l, INT c) INT:
     BEGIN INT n = pa68_channel_number (chan);
           IF NOT estab_possible (chan) THEN 1
           ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
+          ELIF n = 3 THEN pa68_establish_book (f, idf, l, c)
           ELSE INT fd = pa68_fcreate (idf, 8r644);
                IF fd < 0 THEN pa68_errno
                ELSE INT h = pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE);
@@ -220,11 +237,22 @@
     ELSE INT fd = pa68_fcreate (idf, 8r644);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE)); 0 END)
     FI;
+  PROC pa68_open_book = (REF FILE f, STRING idf) INT:   # the book as its file holds it: the position at its start, the logical end behind its text #
+    IF idf = "" THEN pa68_set_file_handle (f, pa68_stand_back_handle); 0
+    ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
+    ELSE INT fd = pa68_fopen (idf, 2r10);
+         IF fd < 0 THEN pa68_errno
+         ELSE INT size = pa68_fsize (fd); STRING text = (size > 0 | pa68_fgets (fd, size) | "");
+              VOID (pa68_fclose (fd));
+              INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
+              pa68_take_text (pa68_files[h], text); pa68_link (f, h); 0
+         FI
+    FI;
   PUB PROC open = (REF FILE f, STRING idf, CHANNEL chan) INT:
     CASE pa68_channel_number (chan) IN
       pa68_open_for_reading (f, idf),
       pa68_open_for_writing (f, idf, 2, pa68_stand_out_handle),
-      pa68_open_for_writing (f, idf, 3, pa68_stand_back_handle)
+      pa68_open_book (f, idf)
     OUT 1
     ESAC;
   COMMENT associate (RR 10.3.1.4.e, ee; assessment A-3, decision D64).  The Report's text is rows of characters, pages
@@ -263,20 +291,35 @@
   PROC pa68_fixed_char = (REF Pa68File r, Pa68Pos at) REF CHAR:   # the character at a position inside the text #
     BEGIN REF [] [] [] CHAR t = rows OF r; t[p OF at][l OF at][c OF at] END;
   PROC pa68_in_memory = (REF Pa68File r) BOOL: kind OF r = pa68_memory OR kind OF r = pa68_fixed;
-  PROC pa68_unlink = (REF FILE f) VOID:
+  PROC pa68_write_book = (REF Pa68File r) VOID:   # the book of a file on the stand back channel goes to the file its identification names #
+    BEGIN INT fd = pa68_fcreate (idf OF r, 8r644);
+          IF fd < 0 THEN pa68_undefined ("the book cannot be written to its file")
+          ELSE VOID (pa68_fputs (fd, pa68_text_of (r))); VOID (pa68_fclose (fd))
+          FI
+    END;
+  COMMENT The end of the program: the books of the files that are still open on the stand back channel are written, as
+    if the files were closed (the Report leaves them where they are; a stream has its text in its file all along).
+    Called where the particular program ends or jumps to stop or fin outside a deterministic body; a program that
+    fails writes none COMMENT
+  PROC pa68_books_left = VOID:
+    FOR h TO pa68_nfiles DO
+      REF Pa68File r = pa68_files[h];
+      IF (opened OF r | written OF r AND pa68_named_book (r) | FALSE) THEN pa68_write_book (r) FI
+    OD;
+  PROC pa68_unlink = (REF FILE f, BOOL keep) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           CASE kind OF r IN
             (fd OF r > 2 | VOID (pa68_fclose (fd OF r))),
             (fd OF r > 2 | VOID (pa68_fclose (fd OF r))),
-            (written OF r | pa68_hand_over (r)),
+            BEGIN (written OF r | pa68_hand_over (r)); (keep AND written OF r AND pa68_named_book (r) | pa68_write_book (r)) END,
             SKIP   # (the rows are the text) #
           ESAC;
           IF fd OF r > 2 OR pa68_in_memory (r) THEN opened OF r := FALSE; assoc OF r := NIL; rows OF r := NIL FI;
           pa68_set_file_handle (f, 0)
     END;
-  PUB PROC close = (REF FILE f) VOID: pa68_unlink (f),
-           lock = (REF FILE f) VOID: pa68_unlink (f),
-           scratch = (REF FILE f) VOID: pa68_unlink (f);
+  PUB PROC close = (REF FILE f) VOID: pa68_unlink (f, TRUE),
+           lock = (REF FILE f) VOID: pa68_unlink (f, TRUE),
+           scratch = (REF FILE f) VOID: pa68_unlink (f, FALSE);
 
   # ---- position enquiries and layout (RR 10.3.1.5, 10.3.1.6) ---- #
   PUB PROC char_number = (REF FILE f) INT: c OF cpos OF pa68_rec (f),

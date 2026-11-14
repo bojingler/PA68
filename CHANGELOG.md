@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-14
 
+- **MC29**: a file established or opened on the stand back channel is linked with a book, as the Report has it: it is
+  read and written, `reset` and `set` at will. It was an output stream, so a program could only write it. The book
+  is in memory and lies in the file its identification names: read at `open`, written at `close` and `lock`, and
+  also where the program ends with the file still open (not when it fails). The program of the MC Test Set that
+  waited for it runs; it shows an older defect, now listed: a real read without a format is not correctly rounded.
 - **MC28** `25e1fc4`: `backspace` and `set char number` work on output streams. They did nothing on the standard
   output and on a file being written, since a stream had given every character away at once; now the engines hold
   the line that is being written until it is ended, and what is put after a step back takes the place of what

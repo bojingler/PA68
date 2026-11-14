@@ -173,7 +173,7 @@ simp13  run                        244578f08984
 simp14  run                        865767172329
 simp15  refuse                     -             # the ten erroneous clauses are refused; each of them alone is too since MC14 (a mode indication or a priority twice, a label and a variable of one name)
 simp16  fail F-transput            -             # reads standard input: none is given, and it counts as checked while every engine ends it alike (D67; Genie ends it at the same read)
-smio01  run                        ?             known: e1=fail_F-transput e2=fail_F-transput e2opt=fail_F-transput e3=fail_F-transput e3opt=fail_F-transput e4=fail_F-transput  # a file established on the stand back channel cannot be reset: it is an output stream
+smio01  run                        !e248e0a37800 # the book on the stand back channel is right (written, stepped back in, reset, read to its end); its Error2 is the reading of a real without a format, which is not correctly rounded: 2.01 comes back a unit in the last place high
 smio02  run                        526938a84236  # as Genie's but for the layout of numbers
 smio03  skip                       -              # writes blanks until the line of standard output ends: the lines of an output stream have no end in PA/68 (doc/transput.md)
 smio04  skip                       -              # as smio03

@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/bookfin.a68: it keeps a book on the stand back channel, and its postlude puts the last
+  line into it COMMENT
+MODULE KEEPER =
+DEF
+  PUB FILE log;
+  STRING tmp = getenv ("TMPDIR");
+  PUB INT made = establish (log, (tmp = "" | "/tmp" | tmp) + "/pa68-keeper.txt", stand_back_channel, 1, 10, 60);
+  SKIP
+POSTLUDE
+  put (log, ("the postlude", newline))
+FED

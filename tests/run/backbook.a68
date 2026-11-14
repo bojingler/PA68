@@ -1,0 +1,37 @@
+COMMENT A file established or opened on the stand back channel is linked with a book (RR 10.3.1.4.cc, dd): it is
+written, reset, read and set at will.  The book is in the file its identification names when the file has been
+closed (ff); a book that is open is neither established anew nor opened; a book that is scratched is not written
+(hh); and the books of files that are open when the program ends are written as if the files were closed (the
+harness compares what is left behind). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp); STRING path = dir + "/pa68-book.txt";
+  FILE f, g; STRING s; INT n;
+  print ((whole (establish (f, path, stand_back_channel, 2, 10, 40), 0), new_line));
+  print ((reset_possible (f), set_possible (f), get_possible (f), put_possible (f), new_line));
+  put (f, ("first line", new_line, "second line", new_line, 42, new_line));
+  reset (f);
+  get (f, (s, new_line)); print (("[", s, "]", new_line));
+  get (f, (s, new_line)); print (("[", s, "]", new_line));
+  get (f, (n, new_line)); print ((whole (n, 0), new_line));
+  set (f, 1, 2, 8); put (f, "LINE");   # in its place, in the second line #
+  set (f, 1, 1, 7); get (f, (s, new_line)); print (("[", s, "]", new_line));
+  get (f, (s, new_line)); print (("[", s, "]", new_line));
+  # the book is open: it is not established again, and not opened, on any channel #
+  print ((whole (establish (g, path, stand_back_channel, 1, 1, 1), 0), " ", whole (open (g, path, stand_back_channel), 0), " ",
+          whole (open (g, path, stand_in_channel), 0), new_line));
+  close (f);
+  # the book again, as its file holds it: the position at its start, the logical end behind its text #
+  print ((whole (open (g, path, stand_back_channel), 0), " ", whole (line_number (g), 0), " ", whole (char_number (g), 0), new_line));
+  get (g, (s, new_line)); print (("[", s, "]", new_line));
+  get (g, (s, new_line)); get (g, (n, new_line)); print (("[", s, "] ", whole (n, 0), new_line));
+  put (g, ("appended", new_line));
+  lock (g);
+  # a book that does not exist is not opened #
+  print ((open (g, dir + "/pa68-no-such-book.txt", stand_back_channel) /= 0, new_line));
+  # scratched: nothing of it is written #
+  print ((whole (establish (g, dir + "/pa68-book-scratched.txt", stand_back_channel, 1, 10, 40), 0), new_line));
+  put (g, ("this is thrown away", new_line)); scratch (g);
+  # left open #
+  FILE o; print ((whole (establish (o, dir + "/pa68-book-open.txt", stand_back_channel, 1, 10, 40), 0), new_line));
+  put (o, ("left open", new_line, "with a line without its end"))
+END

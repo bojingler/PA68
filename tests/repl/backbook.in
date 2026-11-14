@@ -1,0 +1,13 @@
+STRING path = getenv ("TMPDIR") + "/pa68-session-book.txt"
+FILE f
+establish (f, path, stand_back_channel, 1, 10, 40)
+put (f, ("one", new_line, "two", new_line))
+reset (f)
+STRING s
+get (f, (s, new_line)); print ((s, new_line))
+close (f)
+open (f, path, stand_back_channel)
+get (f, (s, new_line)); get (f, (s, new_line)); print ((s, new_line))
+set (f, 1, 1, 1); put (f, "ONE"); close (f)
+open (f, path, stand_in_channel)
+get (f, (s, new_line)); print ((s, new_line))

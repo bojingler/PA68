@@ -1,0 +1,10 @@
+COMMENT The books of files open on the stand back channel are written also where the program ends by a jump to stop,
+here from inside a routine (RR 10.3.1.4.ff has the book kept when its file is closed; that an open one is kept at the
+end is PA/68's own). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE o; print ((whole (establish (o, dir + "/pa68-book-stop.txt", stand_back_channel, 1, 10, 40), 0), new_line));
+  PROC finish = (INT n) VOID: (put (o, ("written before the stop, ", whole (n, 0), new_line)); (n > 0 | GOTO stop));
+  finish (0); finish (7);
+  print (("not reached", new_line))
+END
