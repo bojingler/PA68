@@ -1,0 +1,16 @@
+COMMENT realcost - conversions between reals and their texts, as many as tests/tools/realcost-check.py asks for: it
+  bounds the time and the storage they take.  Read: a count and a kind; for the kinds that write, a number and the
+  factor it walks by; kind 4 reads that many LONG REAL from the lines that follow.
+  1 fixed with six places of a LONG REAL, 2 float with 21 digits of a LONG REAL, 3 float with 17 digits of a REAL,
+  4 a LONG REAL read.  Written: the characters made, or the numbers read that are above one. COMMENT
+BEGIN
+  INT n, kind; read ((n, kind));
+  INT total := 0;
+  CASE kind IN
+    BEGIN LONG REAL x, f; read ((x, f)); TO n DO total +:= UPB fixed (x, 0, 6); x *:= f OD END,
+    BEGIN LONG REAL x, f; read ((x, f)); TO n DO total +:= UPB float (x, 31, 20, 5); x *:= f OD END,
+    BEGIN REAL x, f; read ((x, f)); TO n DO total +:= UPB float (x, 24, 16, 3); x *:= f OD END,
+    TO n DO LONG REAL x; read (x); total +:= (x > LONG 1.0 | 1 | 0) OD
+  ESAC;
+  print ((whole (total, 0), new_line))
+END

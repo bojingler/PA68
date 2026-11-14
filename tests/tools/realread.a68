@@ -7,5 +7,5 @@ BEGIN
   TO plain DO REAL x; read (x); print ((float (x, 25, 16, 3), new_line)) OD;
   read (new_line);   # (a picture does not go to the next line by itself) #
   TO pictured DO REAL x; readf (($ +d.16d e+3d l $, x)); print ((float (x, 25, 16, 3), new_line)) OD;
-  TO long DO LONG REAL x; read (x); print ((float (x, 30, 20, 4), new_line)) OD
+  TO long DO LONG REAL x; read (x); print ((float (x, 31, 20, 5), new_line)) OD
 END

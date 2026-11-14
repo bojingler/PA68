@@ -5,53 +5,33 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-15
+
+- **X59**: the conversions between reals and their texts work in place. Every step of their exact arithmetic made
+  its number anew, and `fixed` and `float` made every digit of a real whatever was asked: a `REAL` near one cost
+  13 µs and left 22 KB behind in a program compiled through C (which gives nothing back), one near 1e-300 half a
+  millisecond and 1.5 MB, a `LONG REAL` near 1e-4900 a fifth of a second and 316 MB; reading `1e-400000` took two
+  minutes and 64 GiB. Now a conversion works on rows that are its local storage, the digits behind the point are
+  made only as far as they are asked for, and a text whose exponent alone decides is answered at once: 2.6 µs and
+  4 KB, 12 µs and 8 KB, 1.4 ms and a few KB. No digit moved: two generated checks compare with another
+  implementation, now also `fixed` and `float` with sixteen thousand digits and `LONG REAL` texts over their whole
+  range, and a third bounds time and storage. Listed: the text that `fixed` and `float` put together is what a
+  call costs now.
+
 ## 2026-11-14
 
-- **MC31**: a real written under a format with an exponent frame has the digits of its value. The picture editor
-  multiplied the number by ten or by a tenth until it had the picture's digits before the point (the Report's
-  `standardize`), and every multiplication rounded: 1.0e-300 under `+d.16de+3d` came out as
-  9.9999999999999929e-301, the largest real as a number that could not be read back, and an infinity made the
-  program run for ever. The digits and the power of ten are now those of `float`, taken from the exact value and
-  rounded once; a value that is no number is a value error. A check compares two thousand numbers an engine with
-  another implementation. Measured on the way and listed: the digits of a real with a large exponent cost much, in
-  every conversion.
-- **MC30** `2039fa8`: a real that is read is the correctly rounded value of its format, without a format and under one. The
-  formatless reader took the digits as an integer and divided by ten step by step: 2.01 came back a unit in the last
-  place high, a `LONG REAL` was read with the precision of `REAL`, and a text of many digits with a large exponent
-  ended the program with a real overflow although its value was in range. The readers now use the exact
-  conversion that denotations have. A check compares two thousand texts an engine with another implementation.
-  The program of the MC Test Set that showed it is right. Found on the way and listed: a real written under a
-  format with an exponent frame is not exact.
-- **MC29** `998ac5b`: a file established or opened on the stand back channel is linked with a book, as the Report has it: it is
-  read and written, `reset` and `set` at will. It was an output stream, so a program could only write it. The book
-  is in memory and lies in the file its identification names: read at `open`, written at `close` and `lock`, and
-  also where the program ends with the file still open (not when it fails). The program of the MC Test Set that
-  waited for it runs; it shows an older defect, now listed: a real read without a format is not correctly rounded.
-- **MC28** `25e1fc4`: `backspace` and `set char number` work on output streams. They did nothing on the standard
-  output and on a file being written, since a stream had given every character away at once; now the engines hold
-  the line that is being written until it is ended, and what is put after a step back takes the place of what
-  stood there. A line that had to be written out unfinished (before the standard input is read, when the same file
-  is read beside its writer, at `close`) cannot be stepped back into: `F-transput`. The two outputs of the MC Test
-  Set that were judged wrong are right. Files are written a line at a time instead of a call at a time.
-- **M2c-1** `bd61c21`: an access clause invokes the modules it names, in Lindsey and Boom's order, and revokes them when
-  its clause has yielded; a postlude is elaborated then, and a module nobody accesses is never elaborated. `stop`
-  elaborates no postlude, `GOTO fin` does, and `stop` does under `PR stop: revoke PR`. A module is elaborated at most
-  once in a program: an access clause that would invoke in a routine, a loop, a parallel clause, behind a label or a
-  second time is refused (`E-MOD-14`); a session keeps its modules.
-- **X56** `bd61c21`: the JIT engine runs a program given as a file as one attempt with its preludes; a failing prelude
-  had status 2 there, and a module beside the program was not found.
-- **X57** `3f9f6dd`: `GOTO stop` inside a unit of a `DPAR`, the body of a `DPAR FOR` or of a future ends the program on
-  the reference interpreter too, which died of it.
-- **X58** `0209f2b`: a jump without a label (`GOTO TRUE`) is a syntax error; it ended the front end before any
-  diagnostic was written.
-- **The MC Test Set** `0a1ddd3`: the documents refer to it through <https://www.algol68.org>.
-- **M2a2** `2eded54`: Companion M, Draft 3: `stop` and the postludes, `fin`, the pragmat; holes for ALGOL 68 text and
-  egg packets are not provided.
-- **X54** `dff5dd2`: a routine made inside a deterministic body over a value the body holds has the body's scope, in a
-  module as in a program: as the body's result it fails with `F-scope`; one that applies the standard environment
-  alone may leave.
-- **X55** `961d5ae`: a failure inside a routine of an earlier input of a session is reported at the same line by the
-  interpreting and the compiled session.
+- **MC31** `75f51b3`: a real written under an exponent frame has the digits of its value
+- **MC30** `2039fa8`: a real that is read is the correctly rounded value of its format
+- **MC29** `998ac5b`: a file on the stand back channel is linked with a book
+- **MC28** `25e1fc4`: the current line of an output stream: backspace and set char number
+- **M2c-1** `bd61c21`: modules are invoked and revoked by access clauses
+- **X56** `bd61c21`: the JIT engine runs a program given as a file as one attempt with its preludes
+- **X57** `3f9f6dd`: a task that stops the program
+- **X58** `0209f2b`: a jump without a label ended the front end
+- **The MC Test Set** `0a1ddd3`: the documents refer to it through algol68.org
+- **M2a2** `2eded54`: Companion M, Draft 3
+- **X54** `dff5dd2`: a routine over what a body holds has the body's scope, in a module too
+- **X55** `961d5ae`: the lines of a session's earlier inputs
 
 ## 2026-11-13
 

@@ -247,6 +247,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --count 500
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --long
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --long
+> python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > for e in pa68run pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 8 --timeout 600 || exit 1; \
 >   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \

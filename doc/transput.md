@@ -99,9 +99,52 @@ conversion that denotations have (the hole `text to real`: `real_of_text_fmt` of
 through big integers, ties to even), so a text between two neighbouring values goes to the even one and a digit
 more decides. A text beyond the largest value of the format is a value error (`on value error`). The
 first-stage reference interpreter, whose `LONG REAL` is binary64, reads a `LONG REAL` in that.
-`tests/run/realread.a68`; `tests/tools/realread-check.py` (in `make check-lib`) compares some two thousand texts
+`tests/run/realread.a68`; `tests/tools/realread-check.py` (in `make check-lib`) compares some three thousand texts
 an engine with another implementation: Python's conversion for `REAL`, exact rational arithmetic for the format
-of `LONG REAL`.
+of `LONG REAL`, whose texts go over its own range. Among the texts: the middle of two neighbouring values written
+out exactly (eleven thousand digits for two small `LONG REAL` values), a digit to either side of it, and a
+sixteenth of the gap to either side.
+
+### What a conversion costs
+
+The digits of a real and the value of a text come from exact arithmetic on natural numbers of any size
+(`doc/floating.md`, "Conversions"). Until X59 every step of that arithmetic made its number anew, and the whole
+decimal expansion of a real was made whatever was asked of it: `fixed (1.0e-300, 0, 6)` made 1074 digits and a
+megabyte of numbers to write six zeros, and a program compiled through C, which gives nothing back, held that
+megabyte until its end. Now a conversion works on rows that are its local storage, and the digits behind the
+point are made only as far as they are asked for. On the native engine, a call:
+
+| the call | before | now |
+|---|---|---|
+| `float` with 17 digits of a `REAL` near one | 13 µs | 2.6 µs |
+| the same near 1e290 | 100 µs | 13 µs |
+| the same near 1e-300 | 550 µs | 12 µs |
+| `fixed` with six places of a `REAL` near 1e-300 | 545 µs | 2 µs |
+| `float` with 21 digits of a `LONG REAL` near 1e4900 | 25 ms | 1.9 ms |
+| the same near 1e-4900 | 188 ms | 1.4 ms |
+| a `REAL` of seven digits read (the conversion with the reading of its characters) | 20 µs | 5 µs |
+| a `LONG REAL` read, exponents to 4900 either way | 1.9 ms | 0.7 ms |
+
+and what such a call leaves behind in a program compiled through C: 22 KB before and 4 KB now for a `REAL` near
+one, 1.5 MB and 8 KB near 1e-300, 316 MB and a few KB for a `LONG REAL` near 1e-4900, 25 KB and half a KB for a
+`REAL` that is read. `print ((x, new_line))` of 200 000 reals took 3.9 s and 4.7 GB through C; it takes 1.2 s and
+1.0 GB.
+
+What a call costs now is mostly not its digits. `fixed` and `float` make their text out of a dozen strings: the
+4 KB, and most of the 2.6 µs (ROADMAP). The digits cost where a number has many of them *before* the point, since
+all of those are made (309 for the largest `REAL`, 4933 for the largest `LONG REAL`), or thousands of zeros
+before the first digit that `float` wants. A limb of a number takes three nanoseconds at a step, in the runtime
+core as the C backend compiles it (the optimiser, tried on the core, takes a fifth off a call and nothing off the
+limbs).
+
+A real that is read costs what its digits say, not what its exponent says: `1e-400000` is zero and `1e400000` a
+value error at once (they took two minutes and 64 GiB). An exponent no integer holds is a value error by the
+Report's text (`string to l real`, RR 10.3.2.2.c).
+
+`tests/run/realdigits.a68` has every digit of some values and the texts whose exponent decides.
+`tests/tools/realcost-check.py` (in `make check-lib`) runs conversions compiled through C under limits of time and
+bounds on what they leave behind: a result does not show a conversion that makes every digit of a number to
+write six zeros, only time and storage do.
 
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 
@@ -210,9 +253,10 @@ same `REAL`. Each size has the digits of its own value (a `SHORT REAL` those of 
 number (an infinity, a result that is undefined: they arise only where the check of real results is off) has no
 digits under any picture: a value error (`on value error`).
 `tests/run/expframe.a68`, `expframe_nonfinite.a68`; `tests/tools/realwrite-check.py` (in `make check-lib`) writes
-some two thousand numbers an engine under pictures of every length and compares with the digits of the exact
+some three thousand numbers an engine under pictures of every length and compares with the digits of the exact
 value, worked out in rational arithmetic: values over the whole range, exact ties of the picture and their
-neighbours, nines that carry.
+neighbours, nines that carry. The same check writes numbers by `fixed` and by `float` with as many digits as the
+value has (a thousand behind the point for a `REAL`, sixteen thousand for a `LONG REAL`) and a few more or fewer.
 
 Formatless input of reals reads its digits with the brief conditional
 (`tests/transput/readreal.a68`, with `readreal.in` as standard input: a `FILE.in` beside a test program is fed to it).

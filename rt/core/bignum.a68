@@ -1,8 +1,8 @@
 COMMENT BIGNUM - natural numbers of any size for the exact conversions between texts and reals (NUMTEXT,
   manifest 9: correctly rounded conversions; plan/d_design.md D4).  A Big holds its limbs least significant
   first in 15-bit pieces, so that every intermediate of the limb arithmetic fits a 32-bit INT: the module is
-  compiled by ga68 (INT 32 bits) at stage 0 and by PA/68 later.  Values are immutable except where a routine
-  says it updates its argument. COMMENT
+  compiled by ga68 (INT 32 bits) at stage 0 and by PA/68 later.  A Big is immutable; the routines at the end
+  work on a number in place. COMMENT
 
 MODULE BIGNUM =
 DEF
@@ -158,6 +158,74 @@ DEF
          INT k := 1; WHILE k < UPB s AND s[k] = "0" DO k +:= 1 OD;
          s[k : UPB s]
     FI;
+
+  COMMENT ---- numbers worked on in place ----
+    The conversions of NUMTEXT multiply and divide one number hundreds of times.  Made anew at every step, a number
+    of n limbs costs n * n words that way (a megabyte for the digits of 1.0e-300).  So the owner of the number
+    declares a row, and these routines work on limbs of it, least significant first; where a number grows its owner
+    has left room above.  A number of n limbs is w[1 : n] with a top limb that is not zero; zero has no limb COMMENT
+
+  { w[low : high] * m + add in place, m and add from 0 to 65535; what is carried out of w[high] is yielded }
+  PUB PURE PROC limbs_times = (REF [] INT w, INT low, INT high, INT m, INT add) INT:
+    BEGIN INT carry := add;
+          FOR i FROM low TO high DO INT p = w[i] * m + carry; carry := p OVER big_base; w[i] := p - carry * big_base OD;
+          carry
+    END;
+
+  { w[low : high] OVER 10000 in place; the remainder is yielded: four decimal digits }
+  PUB PURE PROC limbs_over_10000 = (REF [] INT w, INT low, INT high) INT:
+    BEGIN INT r := 0;
+          FOR i FROM high BY -1 TO low DO INT v = r * big_base + w[i]; INT q = v OVER 10000; w[i] := q; r := v - q * 10000 OD;
+          r
+    END;
+
+  { w[1 : n] * m + add in place, the number of limbs kept in n }
+  PUB PURE PROC limbs_scale = (REF [] INT w, REF INT n, INT m, INT add) VOID:
+    BEGIN INT carry = limbs_times (w, 1, n, m, add); IF carry > 0 THEN n +:= 1; w[n] := carry FI END;
+
+  { the number of significant bits of w[1 : n] }
+  PUB PURE PROC limbs_bits = (REF [] INT w, INT n) INT:
+    IF n = 0 THEN 0 ELSE INT k := 0; INT v := w[n]; WHILE v > 0 DO v := v OVER 2; k +:= 1 OD; (n - 1) * big_bits_per_limb + k FI;
+
+  { bit i of w[1 : n], from 0 at the least significant end }
+  PUB PURE PROC limbs_bit = (REF [] INT w, INT n, INT i) BOOL:
+    (i < 0 OR i >= n * big_bits_per_limb | FALSE | ODD (w[i OVER big_bits_per_limb + 1] OVER pow2 (i MOD big_bits_per_limb)));
+
+  { whether any bit of w[1 : n] below bit i is set }
+  PUB PURE PROC limbs_any_below = (REF [] INT w, INT n, INT i) BOOL:
+    IF i <= 0 THEN FALSE
+    ELSE INT whole = (i >= n * big_bits_per_limb | n | i OVER big_bits_per_limb); BOOL any := FALSE;
+         FOR k TO whole WHILE NOT any DO any := w[k] /= 0 OD;
+         (any | TRUE |: whole >= n | FALSE | w[whole + 1] MOD pow2 (i MOD big_bits_per_limb) /= 0)
+    FI;
+
+  { w[1 : n] * 2^bits in place, bits >= 0; the new number of limbs is yielded }
+  PUB PURE PROC limbs_shift_left = (REF [] INT w, INT n, INT bits) INT:
+    IF n = 0 THEN 0
+    ELSE INT whole = bits OVER big_bits_per_limb; INT m := n;
+         limbs_scale (w, m, pow2 (bits MOD big_bits_per_limb), 0);
+         IF whole > 0 THEN FOR i FROM m BY -1 TO 1 DO w[i + whole] := w[i] OD; FOR i TO whole DO w[i] := 0 OD FI;
+         m + whole
+    FI;
+
+  { -1, 0, 1 as a[1 : na] is less than, equal to, greater than b[1 : nb] }
+  PUB PURE PROC limbs_compare = (REF [] INT a, INT na, REF [] INT b, INT nb) INT:
+    IF na /= nb THEN (na < nb | -1 | 1)
+    ELSE INT c := 0;
+         FOR i FROM na BY -1 TO 1 WHILE c = 0 DO INT x = a[i], y = b[i]; c := (x < y | -1 |: x > y | 1 | 0) OD;
+         c
+    FI;
+
+  { a[1 : na] - b[1 : nb] in place, a >= b; the new number of limbs of a is yielded }
+  PUB PURE PROC limbs_minus = (REF [] INT a, INT na, REF [] INT b, INT nb) INT:
+    BEGIN INT borrow := 0;
+          FOR i TO na DO
+            INT d = a[i] - (i <= nb | b[i] | 0) - borrow;
+            IF d < 0 THEN a[i] := d + big_base; borrow := 1 ELSE a[i] := d; borrow := 0 FI
+          OD;
+          INT k := na; WHILE (k > 0 | a[k] = 0 | FALSE) DO k -:= 1 OD;
+          k
+    END;
 
   SKIP
 FED

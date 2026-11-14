@@ -1,0 +1,47 @@
+COMMENT The digits of a real are those of its value, however many are asked for, and they are made only as far as
+they are asked for (the conversions of the runtime core work in place: doc/transput.md, "What a conversion costs").
+Every digit of a power of two; the cut among the zeros before the first digit, at it, and behind the last one; the
+1074 digits behind the point of the smallest real, the 309 before the point of the largest, the 302 of 2^1000; a
+SHORT REAL and a LONG REAL have the digits of their own values.  A real that is read: an exponent that alone says
+the value is zero, or that it cannot be held; hundreds of zeros that say nothing; an exponent no integer holds.
+tests/tools/realwrite-check.py and realread-check.py compare thousands of numbers with another implementation. COMMENT
+BEGIN
+  REAL p := 1.0; TO 20 DO p /:= 2.0 OD;
+  print ((fixed (p, 0, 25), " ", fixed (p, 0, 20), " ", fixed (p, 0, 19), " ", fixed (p, 0, 7), " ", fixed (p, 0, 6), " ", fixed (p, 0, 0), new_line));
+  print ((fixed (1.0e-10, 0, 9), " ", fixed (1.0e-10, 0, 10), " ", fixed (9.5e-10, 0, 9), " ", fixed (1.0e-10, 0, 12), " ", fixed (-4.0e-10, 0, 3), new_line));
+  print ((fixed (0.1, 0, 55), " ", fixed (0.1, 0, 58), " ", fixed (123456789.125, 0, 3), " ", fixed (123456789.125, 0, 2), new_line));
+  print ((float (0.1, 70, 60, 3), " ", float (p, 30, 20, 3), " ", float (p, 14, 4, 3), new_line));
+  # the smallest real: its first digit is the 324th behind the point, its last the 1074th #
+  REAL least := 1.0; TO 1074 DO least /:= 2.0 OD;
+  STRING all = fixed (least, 0, 1074), more = fixed (least, 0, 1080), some = fixed (least, 0, 330), none = fixed (least, 0, 323);
+  print ((whole (UPB all, 0), " ", all[1 : 6], " ", all[320 : 345], " ", all[UPB all - 23 : UPB all], new_line));
+  print ((whole (UPB more, 0), " ", more[UPB more - 12 : UPB more], " ", some[320 : UPB some], " ", none[318 : UPB none], new_line));
+  STRING wide = float (least, 760, 750, 4);
+  print ((whole (UPB wide, 0), " ", wide[1 : 24], " ", wide[UPB wide - 22 : UPB wide], " ", float (least, 12, 4, 4), new_line));
+  # the largest real and a large power of two: every digit before the point #
+  STRING most = fixed (max_real, 0, 2);
+  REAL big := 1.0; TO 1000 DO big *:= 2.0 OD;
+  STRING power = fixed (big, 0, 0);
+  print ((whole (UPB most, 0), " ", most[1 : 22], " ", most[UPB most - 24 : UPB most], new_line));
+  print ((whole (UPB power, 0), " ", power[1 : 22], " ", power[UPB power - 21 : UPB power], " ", float (big, 44, 34, 4), new_line));
+  # the sizes: the digits of the value of each (the LONG REAL values are such that every engine holds them) #
+  LONG REAL lp := LONG 1.0; TO 70 DO lp /:= LONG 2.0 OD;
+  LONG REAL lbig := LONG 1.0; TO 1000 DO lbig *:= LONG 2.0 OD;
+  STRING lpower = fixed (lbig, 0, 1);
+  print ((fixed (SHORTEN 0.1, 0, 30), " ", fixed (lp, 0, 72), " ", float (lp, 40, 30, 4), new_line));
+  print ((whole (UPB lpower, 0), " ", lpower[1 : 22], " ", lpower[UPB lpower - 21 : UPB lpower], new_line));
+  # read: the exponent alone decides, either way, and the reading goes on #
+  STRING far := "1e-400 7e-5000 1e-400000 3.55e-9223372036854775807 0e99999 1e400000 8e9223372036854775807 2e99999999999999999999 2.5";
+  FILE w; associate (w, far);
+  INT errors := 0; on_value_error (w, (REF FILE f) BOOL: (errors +:= 1; TRUE));
+  TO 9 DO REAL y := -1.0; get (w, y); print ((fixed (y, 0, 1), " ")) OD;
+  print ((whole (errors, 0), new_line));
+  # hundreds of zeros before the digits or behind them, and an exponent that takes them back #
+  STRING zeros = 400 * "0";
+  STRING padded := "0." + zeros + "123e400 123" + zeros + "e-400 0." + zeros + "5e399 5" + zeros + "e-401";
+  FILE z; associate (z, padded);
+  REAL z1, z2, z3, z4; get (z, (z1, z2, z3, z4));
+  print ((z1 = 0.123, " ", z2 = 123.0, " ", z3 = 0.05, " ", z4 = 0.5, new_line));
+  # and so in a denotation #
+  print ((3.5e-18446744073709551621 = 0.0, " ", 0.0e18446744073709551621 = 0.0, " ", 0.000000000000000000000000000000000000000000000125e48 = 125.0, new_line))
+END

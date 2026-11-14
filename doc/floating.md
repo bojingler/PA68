@@ -57,11 +57,19 @@ directly and through the prelude's functions) and their tables were computed wit
 Widening, `ENTIER`, `ROUND` (half away from zero, D26), denotations and `whole`, `fixed`, `float` are
 correctly rounded. The text conversions are the `NUMTEXT` module, shared by the engines, over the exact
 natural numbers of `BIGNUM` (`rt/core/bignum.a68`, 15-bit limbs so that the module compiles with a 32-bit
-`INT` at stage 0): a real becomes its exact decimal expansion (significand times a power of two or of
-five) before the Report's `fixed` and `float` round it to the requested digits, half away from zero on
-the exact digits; a denotation becomes the correctly rounded value of its format (`real_of_text_fmt`
-with the format's significand bits and smallest normal exponent: a scaled integer quotient, ties to
-even, subnormals with fewer bits), the host's LONG REAL for the `LONG` sizes. The reference engine
+`INT` at stage 0). The Report's `fixed` and `float` round on the digits of the exact decimal expansion
+of a real, half away from zero on the first digit they drop, and those digits are made as far as that
+digit and no further (`decimal_of`): the number is laid out in limbs around its binary point, the part
+before the point is divided by 10000 for four digits at a time from the right, the part behind it is
+multiplied by 10000 for four digits at a time from the left. A denotation becomes the correctly
+rounded value of its format (`real_of_text_fmt` with the format's significand bits and smallest normal
+exponent): its digits are an integer, which is the value where the exponent is not negative and is
+divided by a power of five otherwise, one binary place at a time, as many places as the format has and
+three more, with what is left over as the last word; ties to even, subnormals with fewer bits, the
+host's LONG REAL for the `LONG` sizes. A text whose exponent alone puts it beyond every value, or below
+half the smallest one, is answered before its number is made. Both conversions work on rows of limbs
+that are their local storage (`limbs_times` and the routines beside it in `BIGNUM`): no number is made
+anew at a step. What they cost is in `doc/transput.md`, "What a conversion costs". The reference engine
 converts every real denotation this way; the C backend hands the decimal text to the C compiler, which
 rounds correctly; the native backend emits the bit pattern it computes itself (`real_bits_text`), since
 the assembler's conversion of a decimal text is not always correctly rounded. Infinities and NaNs print

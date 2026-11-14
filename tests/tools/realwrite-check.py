@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The digits of a real written under a picture with an exponent frame, against another implementation.
+"""The digits of a real that is written, against another implementation.
 
 tests/tools/realwrite.a68 reads numbers and writes each under a picture of the form `+n(b)d.n(a)d e+n(w)d`: b digits
 before the point, a behind it, and the power of ten that was taken out.  This tool makes the numbers by a rule
@@ -8,6 +8,9 @@ on a tie of the picture, and their neighbours to either side; nines that carry i
 and the largest values) and the pictures with them (from one digit to more than tell two values apart), and compares
 what the program writes with the digits of the exact value, rounded once, a tie away from zero: rational arithmetic
 on the value of the format (53, 24 or 64 significand bits).
+And the same numbers by `fixed (x, 0, a)` and by `float` with b digits before the point and a behind it, where a
+goes as far as the value has digits (a thousand for a REAL, sixteen thousand for a LONG REAL) and beyond: the cut
+lies among the zeros before the first digit, in the middle, at the last digit, behind it.
 Usage: realwrite-check.py --engine "COMMAND ..." [--tree DIR] [--seed N] [--count N] [--long] [--timeout S]
 (--long: the engine's LONG REAL is the x87 format; the first-stage reference interpreter computes it in binary64)"""
 import argparse, decimal, math, os, random, struct, sys, tempfile
@@ -52,6 +55,75 @@ def written(form, b, a, w, q, negative):
     return ((negative and "-" or plus) + digits[:b] + ("" if form == 2 else ".") + digits[b:]
             + "e" + (p < 0 and "-" or plus) + str(abs(p)).zfill(w))
 
+def first_power(q):
+    """the power of ten of the first digit of the Fraction q > 0"""
+    t = (q.numerator.bit_length() - q.denominator.bit_length()) * 30103 // 100000
+    while Fraction(10) ** t > q: t -= 1
+    while Fraction(10) ** (t + 1) <= q: t += 1
+    return t
+
+def fixed_text(a, q, negative):
+    """fixed (x, 0, a): the digits the number needs before the point (none below one), a behind it"""
+    r = (q.numerator * 10 ** a * 2 + q.denominator) // (2 * q.denominator)    # rounded once, a tie away from zero
+    before, behind = divmod(r, 10 ** a)
+    return (("-" if negative else "") + (str(before) if before > 0 or a == 0 else "")
+            + ("." + str(behind).rjust(a, "0") if a else ""))
+
+def float_text(b, a, w, q, negative):
+    """float with b digits before the point, a behind it and an exponent of a sign and w digits"""
+    if q == 0:
+        body = "+" + ("0" if b > 0 else "") + ("." + "0" * a if a else "")
+        return body.rjust(1 + b + (a + 1 if a else 0)) + "e" + "+0".rjust(w + 1)
+    p = first_power(q) + 1 - b
+    scale = p - a                                                              # the last digit kept counts 10**scale
+    num, den = (q.numerator, q.denominator * 10 ** scale) if scale >= 0 else (q.numerator * 10 ** -scale, q.denominator)
+    r = (num * 2 + den) // (2 * den)
+    if r >= 10 ** (b + a): r, p = 10 ** (b + a - 1), p + 1
+    digits = str(r)
+    return (("-" if negative else "+") + digits[:b] + ("." + digits[b:] if a else "") + "e" + ("%+d" % p).rjust(w + 1))
+
+def deep(rng, count, size):
+    """lines (form, b, a, w, text) for fixed (form 4) and float (form 5) with the digits a value has"""
+    bits, emin = FORMATS[size]
+    w = 5 if size == "long" else 4
+    out = []
+    def text_of(v):                                         # 25 digits: more than tell the value from its neighbours
+        return format(Decimal(v.numerator) / Decimal(v.denominator), ".24e")
+    def value():
+        k = rng.randrange(10)
+        if k < 5:                                           # the significand and the exponent at random
+            m = rng.getrandbits(bits) | 1 << (bits - 1) if rng.randrange(8) else rng.getrandbits(rng.randint(1, bits))
+            e = rng.randint(emin - bits + 1, -emin + 1 - bits + 1)
+            if rng.randrange(3) == 0: e = rng.randint(-bits - 40, 40)          # around one
+            v = rounded(Fraction(m) * Fraction(2) ** e, bits, emin)
+        elif k < 7: v = Fraction(2) ** rng.randint(emin - bits + 1, -emin)     # a power of two: its digits end early
+        elif k < 9: v = rounded(Fraction(Decimal(str(rng.randint(1, 99999)) + "e" + str(rng.randint(-30, 30)))), bits, emin)
+        else: v = rounded(Fraction(rng.randint(1, 10 ** rng.randint(1, 18))), bits, emin)   # an integer
+        if v == 0 or v >= Fraction(2) ** (-emin + 2) - Fraction(2) ** (-emin + 2 - bits): return None
+        return v
+    while len(out) < count:
+        v = value()
+        if v is None: continue
+        behind = v.denominator.bit_length() - 1             # the digits behind the point (the denominator is 2**behind)
+        t = first_power(v)
+        zeros = -t - 1 if t < 0 else 0                      # zeros between the point and the first digit
+        all_digits = (t + 1 if t >= 0 else -zeros) + behind # the digits from the first to the last
+        text = rng.choice(("", "-")) + text_of(v)
+        if rng.randrange(2):
+            a = rng.choice((rng.randint(0, 25), behind + rng.randint(-3, 3), zeros + rng.randint(-2, 6),
+                            rng.randint(0, behind + 8), 4 * rng.randint(0, (behind + 8) // 4) + rng.randint(-1, 1)))
+            out.append((4, 0, max(a, 0), w, text))
+        else:
+            b = rng.choice((0, 1, 1, 1, 2, 3, rng.randint(4, 40)))
+            n = rng.choice((rng.randint(1, 25), all_digits + rng.randint(-3, 3), rng.randint(1, all_digits + 8),
+                            4 * rng.randint(0, (all_digits + 8) // 4) + rng.randint(-1, 1)))
+            a = max(n - b, 0)
+            if a + b == 0: a = 1
+            out.append((5, b, a, w, text))
+    for t in ["0", "-0.0", "1", "0.1", "0.5", "0.9995", "9.9995", "0.00049999"]:
+        out += [(4, 0, 3, w, t), (5, 1, 3, w, t), (5, 0, 4, w, t), (4, 0, 0, w, t)]
+    return out
+
 def exact(text, size):
     q = Fraction(Decimal(text))
     return rounded(abs(q), *FORMATS[size]) == abs(q)
@@ -77,9 +149,8 @@ def cases(rng, count, size):
         if size == "short":
             x = struct.unpack("<f", struct.pack("<I", rng.getrandbits(32)))[0]
             return None if x != x or abs(x) == float("inf") else repr(x)
-        # (the whole range for one in sixteen: the digits of such a value cost 70 MB, which the C path does not free)
         d = "".join(rng.choice("0123456789") for _ in range(rng.randint(1, 24))).lstrip("0") or "3"
-        e = rng.randint(-4940, 4920) if rng.randrange(16) == 0 else rng.randint(-400, 400)
+        e = rng.randint(-4940, 4920) if rng.randrange(2) == 0 else rng.randint(-400, 400)
         return rng.choice(("", "-")) + d[0] + "." + (d[1:] or "0") + "e" + str(e)
     while len(out) < count * 5 // 10:                       # drawn at random over the whole range
         t = at_random()
@@ -117,8 +188,10 @@ def main():
     a = ap.parse_args()
     rng = random.Random(a.seed)
     decimal.getcontext().prec = 12000                        # (the texts of the neighbours are exact)
-    sets = [("real", cases(rng, a.count, "real")), ("short", cases(rng, a.count // 3, "short")),
-            ("long", cases(rng, a.count // 2, "long") if a.long else [])]
+    sys.set_int_max_str_digits(0)                            # (a LONG REAL has five thousand digits before the point)
+    sets = [("real", cases(rng, a.count, "real") + deep(rng, a.count // 3, "real")),
+            ("short", cases(rng, a.count // 3, "short") + deep(rng, a.count // 8, "short")),
+            ("long", cases(rng, a.count // 2, "long") + deep(rng, a.count // 5, "long") if a.long else [])]
     text = "%d %d %d\n" % tuple(len(c) for _, c in sets)
     text += "".join("%d %d %d %d %s\n" % line for _, c in sets for line in c)
     with tempfile.TemporaryDirectory(prefix="realwrite-") as tmp:
@@ -133,13 +206,15 @@ def main():
     for size, c in sets:
         for form, b, n_after, w, t in c:
             q, negative = value_of(t, size)
-            want = written(form, b, n_after, w, q, negative)
+            want = (fixed_text(n_after, q, negative) if form == 4 else float_text(b, n_after, w, q, negative) if form == 5
+                    else written(form, b, n_after, w, q, negative))
             if lines[k] != want: wrong.append((size, t, form, b, n_after, want, lines[k]))
             k += 1
     for size, t, form, b, n_after, want, got in wrong[:12]:
-        print("REALWRITE FAIL %s %s, form %d with %d and %d digits: the digits of the value are %s, written %s"
-              % (size, t[:50], form, b, n_after, want, got))
-    print("realwrite: %d REAL, %d SHORT REAL, %d LONG REAL written under a picture with an exponent: %d differ from the digits of the value"
+        at = next((i for i, (x, y) in enumerate(zip(want, got)) if x != y), min(len(want), len(got)))
+        print("REALWRITE FAIL %s %s, form %d with %d and %d digits: the digits of the value are %s, written %s (%d and %d characters, the first difference at %d)"
+              % (size, t[:50], form, b, n_after, want[max(at - 30, 0):at + 12], got[max(at - 30, 0):at + 12], len(want), len(got), at + 1))
+    print("realwrite: %d REAL, %d SHORT REAL, %d LONG REAL written under a picture, by fixed and by float: %d differ from the digits of the value"
           % (len(sets[0][1]), len(sets[1][1]), len(sets[2][1]), len(wrong)))
     sys.exit(1 if wrong else 0)
 
