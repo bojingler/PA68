@@ -1,0 +1,1 @@
+--prelude tests/mod/ordera.a68 --prelude tests/mod/orderlone.a68 --prelude tests/mod/orderb.a68

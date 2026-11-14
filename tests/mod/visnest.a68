@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/visible.a68 and the refusals beside it: it accesses VISINNER, and with it VISBASE, for
+  itself.  An access clause around a program that names it has both invoked and reveals nothing of them, so the
+  access clauses inside reveal what each test is about and invoke nothing (a module is elaborated once in a
+  program, Companion M 10) COMMENT
+MODULE VISNEST =
+ACCESS VISINNER
+DEF
+  SKIP
+FED

@@ -74,7 +74,7 @@ BEGIN
   PROC shown_text = (INT n, STRING body) STRING:   { the input shown through print: its text starts on line 3 }
     "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + "print ((" + newline_char + body + newline_char + ", newline));" + newline_char + "SKIP" + newline_char + "FED" + newline_char;
   { the program unit: trivial (in the dialect of the options: the last unit takes them), or the FILE }
-  STRING program_text := (regime OF options = regime_supper | "begin skip end" | "BEGIN SKIP END") + newline_char, program_name := "pa68i";
+  STRING program_text := (regime OF options = regime_supper | "begin skip end" | "BEGIN SKIP END") + newline_char, program_name := session_program;   { (the name says which it is: a session elaborates every module when it first appears, a program by its access clauses; a FILE gives its own name below) }
 
   { ---- reading an input: lines until the brackets balance ---- }
   PROC balance = (STRING text) INT:   { open brackets minus closed ones, by the lexer's tokens }
@@ -186,16 +186,22 @@ BEGIN
           yes
     END;
 
-  { ---- the compiled mode starts with the preludes: attempt 0, every unit of the empty session ---- }
+  { ---- a compiled session starts with the preludes: attempt 0, every unit of the empty session.  A FILE is one
+         attempt, its preludes with it (X56): as an attempt of their own they were compiled without the program
+         (an error in them ended the engine with status 2, where a program that does not compile ends with 3; a
+         module they access that lies beside the program was not found; and the modules among them would be
+         elaborated before the program, which its access clauses do) ---- }
   IF native THEN
     IF jit_init (check_bits) /= 0 THEN write_stderr ("pa68i: the JIT cannot start (no directory for the objects)" + newline_char); terminate (2) FI;
     { the program's arguments (argc, argv): the file and the arguments after it, or the engine's name in a session }
     BEGIN STRING joined := (file /= "" | file | "pa68i"); FOR q TO UPB program_args DO joined +:= null_char + program_args[q] OD; VOID (jit_args (joined)) END;
-    Compiled base = compile ("", 0, FALSE);
-    IF NOT ok OF base THEN terminate (2) FI;
-    attempt := -1;   { the preludes are attempt 0 }
-    IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2) FI;
-    kept_units := UPB units OF (p OF base) - 1
+    attempt := -1;   { the first attempt is attempt 0 }
+    IF file = "" THEN
+      Compiled base = compile ("", 0, FALSE);
+      IF NOT ok OF base THEN terminate (2) FI;
+      IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2) FI;
+      kept_units := UPB units OF (p OF base) - 1
+    FI
   FI;
   { ---- one input: compiled, run, kept when it succeeded; yields its status ---- }
   PROC one_input = (STRING input, BOOL show) INT:

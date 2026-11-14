@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/invoked.a68: it accesses ORDERC as ORDERA does COMMENT
+MODULE ORDERB =
+ACCESS ORDERC
+DEF
+  print (("B begins", newline));
+  PUB INT b = c + 2
+POSTLUDE
+  print (("B ends", newline))
+FED

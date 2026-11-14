@@ -1,0 +1,9 @@
+PR stop: revoke PR
+COMMENT The particular program specifies that stop revokes (Companion M 3.4 (8), an extension): every jump to stop, the
+  one the module makes too, elaborates the postludes pending as a jump to fin does. COMMENT
+ACCESS ORDERA
+BEGIN
+  print (("inside: ", whole (a, 0), newline));
+  halt;
+  print (("not reached", newline))
+END

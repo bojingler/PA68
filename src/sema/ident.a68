@@ -368,6 +368,8 @@ DEF
     [] BOOL standard_unit = environment_units (units, nodes, symbols), session_unit = session_units (units, nodes, symbols);
     push_range;
     VOID (declare (dk_label, (symbol ("stop")), 0, 0));   # the standard postlude's label (RR 10.5.2) #
+    # (M2c-1) and beside it fin, the end that revokes (Companion M 3.4 (8)): declared where a text spells the word #
+    IF symbol ("fin") /= 0 THEN VOID (declare (dk_label, (symbol ("fin")), 0, 0)) FI;
     INT open_ranges := 1;
     FOR u TO nunits - 1 DO
       INT c := first OF nodes[root OF units[u]];

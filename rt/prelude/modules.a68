@@ -1,0 +1,29 @@
+  COMMENT ---- the postludes pending (Companion M 3.4): of the modules that an access clause has invoked and not yet
+    revoked those that have a postlude, the innermost last.  The text of the program keeps this list, by the calls
+    the lowering writes: after the prelude of such a module its postlude is noted; at the revocation it is taken off
+    and elaborated; at a label of the program the list is cut to the modules invoked around the label (a jump out
+    of an access clause leaves its invocations without their postludes, as a jump leaves any range: Lindsey and
+    Boom p. 50).  A jump to fin, and one to stop in a program that says PR stop: revoke PR, elaborates what is
+    pending, the innermost first, and then stops (Companion M 3.4 (8)); a jump to fin while a postlude is elaborated
+    for it goes on with the next.  One text for every engine; the names are the implementation's (pa68). COMMENT
+  INT pa68_postludes_held := 0;
+  REF [] PROC VOID pa68_postludes := HEAP [1 : 2] PROC VOID;   # (it grows; two are enough for most programs, and three pending make it grow in the tests) #
+  PROC pa68_postlude_pending = (PROC VOID postlude) VOID:
+    BEGIN IF pa68_postludes_held = UPB pa68_postludes THEN
+            REF [] PROC VOID more = HEAP [1 : 2 * pa68_postludes_held] PROC VOID;
+            FOR q TO pa68_postludes_held DO more[q] := pa68_postludes[q] OD;
+            pa68_postludes := more
+          FI;
+          pa68_postludes_held +:= 1;
+          pa68_postludes[pa68_postludes_held] := postlude
+    END;
+  PROC pa68_postlude_taken = VOID: (pa68_postludes_held > 0 | pa68_postludes_held -:= 1);
+  PROC pa68_postludes_left = (INT held) VOID: (held < pa68_postludes_held | pa68_postludes_held := held);
+  PROC pa68_fin = VOID:
+    BEGIN WHILE pa68_postludes_held > 0 DO
+            PROC VOID postlude = pa68_postludes[pa68_postludes_held];
+            pa68_postludes_held -:= 1;
+            postlude
+          OD;
+          GOTO stop
+    END;

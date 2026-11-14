@@ -1,7 +1,7 @@
 COMMENT What an accessor sees of a module (Companion M 3.2, 3.5, 4.2; Lindsey and Boom 3.6.1, 4.1.1.e): what the module
   publicizes and what the modules reveal that it accesses with PUB, in the range of the access clause.  The refusals
   are hidden.a68, hidden_priority.a68, unaccessed.a68, revealed_twice.a68 and public_access.a68. COMMENT
-ACCESS VISLEFT, VISRIGHT
+ACCESS VISLEFT, VISRIGHT, VISNEST
 BEGIN
   { VISBASE comes through both modules: a declaration revealed by two ways is one }
   Pair p = (one, three);

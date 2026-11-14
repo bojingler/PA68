@@ -1,0 +1,8 @@
+COMMENT A jump to stop elaborates no postlude (Lindsey and Boom p. 50; Companion M 3.4 (6)): the program ends where
+  it is.  The jump is made inside a module. COMMENT
+ACCESS ORDERA
+BEGIN
+  print (("inside: ", whole (a, 0), newline));
+  halt;
+  print (("not reached", newline))
+END

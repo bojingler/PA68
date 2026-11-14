@@ -1,0 +1,7 @@
+PR stop: revoke PR
+COMMENT a module of tests/mod/stray_pragmat.a68: its packet says how stop ends a program, which is the particular
+  program's to say (Companion M 3.4 (8)) COMMENT
+MODULE REVOKER =
+DEF
+  PUB INT revoked = 1
+FED

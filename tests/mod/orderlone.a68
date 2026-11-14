@@ -1,0 +1,9 @@
+COMMENT a module that is given with tests/mod/invoked.a68 and that no access clause names: it is declared and never
+  elaborated (Companion M 6.3) COMMENT
+MODULE ORDERLONE =
+DEF
+  print (("LONE begins", newline));
+  SKIP
+POSTLUDE
+  print (("LONE ends", newline))
+FED

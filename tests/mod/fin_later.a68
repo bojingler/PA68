@@ -1,0 +1,10 @@
+COMMENT A module that an access clause has revoked is not revoked again: the access clause of ORDERB ends, its postlude is
+  elaborated, and the jump to fin behind it elaborates what is still pending, the postlude of ORDERC, and no more
+  (Companion M 3.4 (1), (8)). COMMENT
+ACCESS ORDERC
+BEGIN
+  ACCESS ORDERB (print (("inside: ", whole (b, 0), newline)));
+  print (("between", newline));
+  GOTO fin;
+  print (("not reached", newline))
+END

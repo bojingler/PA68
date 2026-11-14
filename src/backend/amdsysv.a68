@@ -3081,7 +3081,18 @@ DEF
     FI;
     BEGIN INT link_r := 0;   { the frame of the previous module, 0 for none }
           PROC link = VOID: IF link_r = 0 THEN line ("        xorl %edi, %edi") ELSE line (lea_pieces (gname (link_r), own_routine (link_r), "%rdi")) FI;
-          FOR r TO nr DO IF kind OF routines[r] = rk_module THEN IF own_routine (r) THEN link; line (("        call ", rname (r))) FI; link_r := r FI OD;
+          { the modules of the standard environment (and every module of a session) are elaborated here, in order; a module
+            that access clauses invoke (it has a routine mode, M2c-1) only gets its place in the static chain, which goes
+            through every module's frame: its link is stored, as its prologue will store it again }
+          FOR r TO nr DO
+            IF kind OF routines[r] = rk_module THEN
+              IF NOT own_routine (r) THEN SKIP
+              ELIF mode OF routines[r] = 0 THEN link; line (("        call ", rname (r)))
+              ELSE link; line (lea_pieces (gname (r), TRUE, "%rax")); line ("        movq %rdi, (%rax)")
+              FI;
+              link_r := r
+            FI
+          OD;
           link; line (("        call ", rname (main OF u)))
     END;
     line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");

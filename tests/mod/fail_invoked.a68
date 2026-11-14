@@ -1,0 +1,8 @@
+COMMENT A program failure elaborates no postlude (Companion M 3.4 (7)): the program ends with the failure. COMMENT
+ACCESS ORDERA
+BEGIN
+  INT zero = a - a;
+  print (("inside: ", whole (a, 0), newline));
+  print ((whole (a OVER zero, 0), newline));
+  print (("not reached", newline))
+END

@@ -1,0 +1,6 @@
+COMMENT An access clause inside the text of a module that would invoke another module is not implemented (Companion M
+  10; E-MOD-14): the module names what it needs in its own revelation. COMMENT
+ACCESS INNERINVOKE
+BEGIN
+  print ((whole (got, 0), newline))
+END

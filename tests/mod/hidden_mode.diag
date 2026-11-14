@@ -1,2 +1,2 @@
-hidden_mode.a68:4:25: error E-ID-1: mode indication SECRET is not declared
-hidden_mode.a68:5:26: error E-ID-1: mode indication TRIPLE is not declared
+hidden_mode.a68:5:25: error E-ID-1: mode indication SECRET is not declared
+hidden_mode.a68:6:26: error E-ID-1: mode indication TRIPLE is not declared

@@ -1,0 +1,9 @@
+COMMENT An access clause may name a module of the standard environment: the standard prelude lies around every
+  program and is elaborated before it, so such a clause finds the module invoked and invokes nothing, as often as
+  it stands and wherever (it revealed nothing new either: what the standard prelude publicizes is seen
+  everywhere). COMMENT
+BEGIN
+  ACCESS STANDARD (print (("one", newline)));
+  ACCESS STANDARD (print (("two", newline)));
+  FOR i TO 2 DO ACCESS STANDARD (print ((whole (i, 0), newline))) OD
+END

@@ -29,17 +29,38 @@ pa68run --prelude rt/prelude/standard.a68 -I ../mylib prog.a68
 
 A file of that name which holds something else is passed over (a program `rows.a68` that accesses `ROWS`
 finds the library's). A module found is PA/68 text, like a prelude; the modules it accesses are looked for
-in turn. It is activated once, before the first unit that accesses it and after the modules it accesses
-itself. A module is checked like the program: its declarations are no standard facilities, so a pure
+in turn. A module is checked like the program: its declarations are no standard facilities, so a pure
 routine or a deterministic body applies a variable, routine or operator of a module under the same rules as
 one of the program's own (`doc/purity.md`). A module that nobody defines is the error `E-MOD-2`, which lists the directories searched; modules
 found that access each other in a cycle are `E-MOD-8`. A module may still be given as a prelude
 (`--prelude rt/lib/rows.a68`): what is given is not looked for. Given or found, a module is seen through
 access clauses alone: what it publicizes (`PUB`) is visible in the clause behind `ACCESS` and nowhere else,
 and what it accesses for itself is not passed on unless its own `ACCESS` says `PUB` (`spec/modules.md` §3.5,
-§4.2; until 2026-11-13 a unit saw every declaration of the units before it). Not there yet: invocation and
-postludes by access clause (modules are elaborated once, before the program), the module map, interface
-files and separate compilation.
+§4.2; until 2026-11-13 a unit saw every declaration of the units before it).
+
+## When a module is elaborated
+
+A module is elaborated by the access clause that names it, not before the program (`spec/modules.md` §3.4,
+after Lindsey and Boom; since 2026-11-14). `ACCESS A, B BEGIN … END` invokes `A` and then `B`, and before each
+the modules that its own text accesses and that are not invoked yet; when the clause between `BEGIN` and `END`
+has yielded, the modules are revoked in the inverse order, and a module that has a postlude (`POSTLUDE` before
+`FED`) has it elaborated then. A module that no access clause names is never elaborated, though its file was
+given.
+
+```
+MODULE LOG = DEF print (("log opened", newline)); PUB INT lines := 0
+             POSTLUDE print ((whole (lines, 0), " lines", newline)) FED
+```
+
+A jump out of an access clause, a jump to `stop` and a failure leave the modules without their postludes. PA/68
+adds two ends that do elaborate them: a jump to the label `fin`, anywhere, and `stop` itself in a program whose
+text holds the pragmat `PR stop: revoke PR`.
+
+What the implementation cannot do yet: a module is elaborated at most once in a program. An access clause that
+would invoke a module in a routine, a loop, a parallel clause, behind a label, or a second time is refused
+(`E-MOD-14`); write the access clause around the program, inside which further access clauses of the same modules
+are free and invoke nothing. In a session of `pa68i` a module is elaborated when an input first accesses it and
+stays for the session. Not there yet either: the module map, interface files and separate compilation.
 
 ## The platform record (in the standard prelude)
 

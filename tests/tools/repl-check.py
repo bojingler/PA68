@@ -13,7 +13,8 @@ def main():
     for src in sorted(glob.glob(os.path.join(a.testdir, "*.in"))):
         base = os.path.splitext(src)[0]
         tmp = tempfile.mkdtemp(prefix="pa68repl.")
-        try: p = subprocess.run([a.tool] + a.flags.split(), stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp))
+        flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []   # (a transcript's own options, as a program's)
+        try: p = subprocess.run([a.tool] + a.flags.split() + flags, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp))
         finally: shutil.rmtree(tmp, ignore_errors=True)
         out = p.stdout
         if p.returncode < 0 or p.returncode >= 128:

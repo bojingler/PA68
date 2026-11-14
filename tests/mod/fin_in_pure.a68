@@ -1,0 +1,9 @@
+COMMENT A jump to fin in a pure routine text ends the program as stop does, without the postludes (Companion M 10: such
+  a text invokes nothing, and the postludes pending are elaborated by a jump of the program's own flow only). COMMENT
+ACCESS ORDERA
+BEGIN
+  PURE PROC checked = (INT i) INT: (i > 10 | GOTO fin; 0 | i);
+  print ((whole (checked (a - 1), 0), newline));
+  print ((whole (checked (a), 0), newline));
+  print (("not reached", newline))
+END

@@ -1,0 +1,26 @@
+COMMENT A jump out of an access clause leaves the modules invoked for it without their postludes, as a jump leaves
+  any range (Lindsey and Boom p. 50; Companion M 3.4 (6)).  Once by a routine that jumps to a label of the clause
+  around, once by a jump of the clause itself.  ORDERC, which the access clause around both has invoked, stays
+  invoked: the jump to fin at the end revokes it alone, what the jumps have left is not revoked then either. COMMENT
+ACCESS ORDERC
+BEGIN
+  BEGIN ACCESS ORDERA
+        BEGIN PROC through = VOID: GOTO behind;
+              print (("inside the first: ", whole (a, 0), newline));
+              through;
+              print (("not reached", newline))
+        END;
+        behind:
+        print (("behind the first jump", newline))
+  END;
+  BEGIN ACCESS ORDERB
+        BEGIN print (("inside the second: ", whole (b, 0), newline));
+              GOTO out;
+              print (("not reached", newline))
+        END;
+        out:
+        print (("behind the second jump: ", whole (c, 0), newline))
+  END;
+  GOTO fin;
+  print (("not reached", newline))
+END

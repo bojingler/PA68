@@ -1,0 +1,13 @@
+COMMENT a module of tests/mod/invoked.a68 and the tests beside it: it accesses ORDERC, which is therefore invoked before
+  it and revoked after it (Lindsey and Boom 3.6.2.b) COMMENT
+MODULE ORDERA =
+ACCESS ORDERC
+DEF
+  print (("A begins", newline));
+  PUB INT a = c + 1;
+  PUB PROC leave = VOID: GOTO fin;   # an end made inside a module: it revokes what is invoked (Companion M 3.4 (8)) #
+  PUB PROC halt = VOID: GOTO stop
+POSTLUDE
+  print (("A ends", newline));
+  c +:= 100
+FED

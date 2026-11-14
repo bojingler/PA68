@@ -1,0 +1,1 @@
+fail_invoked.a68:6:20: error F-division-by-zero: integral division by zero in task main

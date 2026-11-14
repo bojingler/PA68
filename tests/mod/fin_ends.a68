@@ -1,0 +1,14 @@
+COMMENT A jump to fin revokes, the innermost first, the modules invoked and not yet revoked, and then stops (Companion
+  M 3.4 (8), an extension).  Here it is made inside a module, by a routine the program calls; ORDERC, which the
+  access clause around has invoked, is revoked after ORDERA and ORDERB.  The postlude of ORDERA sees what the
+  program left in ORDERC. COMMENT
+ACCESS ORDERC
+BEGIN
+  c := 30;
+  ACCESS ORDERB, ORDERA
+  BEGIN print (("inside: ", whole (a + b, 0), newline));
+        leave;
+        print (("not reached", newline))
+  END;
+  print (("not reached either", newline))
+END

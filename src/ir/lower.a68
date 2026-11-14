@@ -67,6 +67,51 @@ DEF
 
     # ---- the current routine ---- #
     INT cur := 0;          # routine index #
+
+    COMMENT ---- (M2c-1) invocation and revocation by access clause (Companion M 3.4; Lindsey and Boom 3.6.2).
+      Where the modules are invoked by access clauses (`invoked by access`: a particular program outside a session),
+      the engines elaborate the standard environment before the program and nothing else; the program's own routine
+      calls the routine of every module an access clause invokes, in the order `invocations` gives, then elaborates
+      the enclosed clause, then the postludes in the inverse order.  A module so invoked has the routine mode
+      PROC VOID (mode 0 says: elaborated by the engine before the program); its frame is static storage on the
+      static chain as ever, and it is elaborated at most once in a run (the effects pass refuses the access clauses
+      that could do otherwise: E-MOD-14).  A postlude is a routine of its own, a child of its module's routine.
+      Where postludes exist, the prelude's list of those pending is kept by calls written here (rt/prelude/modules.a68):
+      noted behind the module's prelude, taken off before the postlude is elaborated, cut at every label of the
+      program's routine to what is invoked around the label; a jump to fin, and one to stop under PR stop: revoke PR,
+      calls the prelude's routine that elaborates what is pending before the program stops. ---- COMMENT
+    [] Unit all_units = units OF p;
+    BOOL by_access = invoked_by_access (all_units, nodes, symbols);
+    [] BOOL of_environment = environment_units (all_units, nodes, symbols);
+    [] INT invokes = invocations (all_units, nodes, symbols);
+    BOOL stop_revoking = stop_revokes (all_units, nodes, symbols);
+    [1 : UPB all_units + 1] INT module_routine, postlude_routine; FOR q TO UPB all_units + 1 DO module_routine[q] := postlude_routine[q] := 0 OD;
+    [1 : nn] INT postlude_of; FOR q TO nn DO postlude_of[q] := 0 OD;   # per postlude (its serial clause): its routine #
+    INT main_routine := 0;       # the routine of the particular program #
+    INT pending_here := 0;       # the postludes pending at the place being lowered in the program's routine #
+    BOOL postludes_used := FALSE;   # some module that an access clause invokes has a postlude #
+    INT proc_void_mode := 0, proc_proc_void_mode := 0, proc_int_void_mode := 0;
+    PROC routine_modes = VOID:
+      IF proc_void_mode = 0 THEN
+        [1 : 0] INT none; proc_void_mode := intern_proc (t, none, void_mode, FALSE);
+        [1 : 1] INT one; one[1] := proc_void_mode; proc_proc_void_mode := intern_proc (t, one, void_mode, FALSE);
+        one[1] := int_mode; proc_int_void_mode := intern_proc (t, one, void_mode, FALSE)
+      FI;
+    # a declaration of the standard prelude by its name (0: the prelude given has none); a tag is kept without its underscores #
+    PROC prelude_decl = (STRING written) INT:
+      BEGIN STRING name := ""; FOR i TO UPB written DO IF written[i] /= "_" THEN name +:= written[i] FI OD;
+            INT sy := 0; FOR q TO UPB symbols WHILE sy = 0 DO IF symbols[q] = name THEN sy := q FI OD;
+            INT found := 0;
+            IF sy /= 0 THEN
+              FOR d TO ndecls WHILE found = 0 DO
+                IF sym OF decls[d] = sy AND kind OF decls[d] = dk_identity THEN
+                  IF (node OF decls[d] > 0 | in_environment (all_units, of_environment, node OF decls[d]) | FALSE) THEN found := d FI
+                FI
+              OD
+            FI;
+            found
+      END;
+    INT pending_decl := 0, taken_decl := 0, left_decl := 0, fin_decl := 0;
     INT nslots := 0;       # slots allocated so far #
     INT env_depth := 0;    # enter/leave nesting #
     COMMENT ---- the ages of environs (X30). The scope of a routine is that of its necessary environ (RR 7.2.2.c), which the
@@ -422,6 +467,14 @@ DEF
             ELSE emit (io_ld, mode, depth_to (r), slot_of_decl[d], 0, n)
             FI
       END;
+    # (M2c-1) a call of one of the prelude's routines for the postludes pending: no argument (0), or one #
+    PROC prelude_call = (INT n, INT d, INT mode, INT arg) VOID:
+      IF d /= 0 THEN
+        INT rv = slot_load (n, d, mode);
+        IF arg = 0 THEN VOID (emit (io_deproc, void_mode, rv, 0, 0, n))
+        ELSE INT f = nx + 1; VOID (push_extra (arg)); VOID (emit (io_call, void_mode, rv, f, 1, n))
+        FI
+      FI;
     COMMENT the value of declaration d as the code inside ctx sees it, ctx being the innermost deterministic body or pure
       routine text around that code (0: none): a parameter of the body, a slot of the text's frozen environment, a member
       of the text's own recursive group (the routine over the environment at hand), or the declaration's slot COMMENT
@@ -835,7 +888,31 @@ DEF
     PROC lower_access = (INT n) INT:
       BEGIN INT ch := first OF nodes[n]; INT last := 0;
             WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
-            (last = 0 | 0 | unit (last))
+            # what it invokes, where it can (in the program's routine; a refused clause invokes nothing) #
+            INT q = (cur = main_routine AND cur /= 0 | invokes[n] | 0);
+            INT count = (q = 0 | 0 |: invokes[q + invokes[q] + 1] /= inv_fine | 0 | invokes[q]);
+            FOR i TO count DO
+              INT u = invokes[q + i]; INT r = module_routine[u];
+              IF r /= 0 THEN
+                INT up = (parent OF routines[r] = 0 | depth_of_routine[cur] | depth_to (parent OF routines[r]));   # (no unit before it: no link) #
+                INT made = emit (io_closure, proc_void_mode, r, 0, 4 * up + 2, n);
+                VOID (emit (io_deproc, void_mode, made, 0, 0, n));
+                IF postlude_routine[u] /= 0 THEN
+                  INT post = emit (io_closure, proc_void_mode, postlude_routine[u], 0, 4 * depth_to (r) + 2, n);
+                  prelude_call (n, pending_decl, proc_proc_void_mode, post); pending_here +:= 1
+                FI
+              FI
+            OD;
+            INT v = (last = 0 | 0 | unit (last));
+            FOR i FROM count BY -1 TO 1 DO
+              INT u = invokes[q + i]; INT r = module_routine[u];
+              IF (r = 0 | FALSE | postlude_routine[u] /= 0) THEN
+                prelude_call (n, taken_decl, proc_void_mode, 0); pending_here -:= 1;
+                INT post = emit (io_closure, proc_void_mode, postlude_routine[u], 0, 4 * depth_to (r) + 2, n);
+                VOID (emit (io_deproc, void_mode, post, 0, 0, n))
+              FI
+            OD;
+            v
       END;
     PROC lower_assert = (INT n) INT: BEGIN INT v = unit (first OF nodes[n]); VOID (emit (io_assert, 0, v, 0, 0, n)); 0 END;
 
@@ -863,7 +940,15 @@ DEF
       FI;
     PROC jump_to = (INT n, INT d) VOID:
       IF d = 0 THEN VOID (emit (io_stop, 0, 0, 0, 0, n))
-      ELIF node OF decls[d] = 0 THEN VOID (emit (io_stop, 0, 0, 0, 0, n))   # the standard label stop #
+      ELIF node OF decls[d] = 0 THEN
+        # the standard labels stop and fin: fin elaborates the postludes pending first, and so does stop where the
+          particular program says so.  Not inside a deterministic body or a pure routine text: such a text invokes
+          nothing, and what the task around it has invoked is not its to revoke #
+        BOOL revoking = (sym OF decls[d] > 0 | symbols[sym OF decls[d]] = "fin" | FALSE) OR stop_revoking;
+        IF revoking AND postludes_used AND body_of_node[n] = 0 AND body_kind[n] = 0 THEN
+          IF NOT in_environment (all_units, of_environment, n) THEN prelude_call (n, fin_decl, proc_void_mode, 0) FI   # (the prelude's own routine ends with the jump) #
+        FI;
+        VOID (emit (io_stop, 0, 0, 0, 0, n))
       ELSE IF label_of_decl[d] = 0 THEN label_of_decl[d] := new_label FI;
            INT r = routine_of_decl[d];
            IF r = 0 OR r = cur THEN VOID (emit (io_br, 0, label_of_decl[d], 0, 0, n)); IF r = 0 THEN routine_of_decl[d] := cur FI
@@ -1032,7 +1117,12 @@ DEF
               ELIF k = nk_label THEN
                 INT d = decl_of_node[e];
                 IF d > 0 THEN IF label_of_decl[d] = 0 THEN label_of_decl[d] := new_label FI; routine_of_decl[d] := cur;
-                              VOID (emit (io_label, 0, label_of_decl[d], env_depth, 0, e)) FI
+                              VOID (emit (io_label, 0, label_of_decl[d], env_depth, 0, e));
+                              # (M2c-1) a jump to this label has left the access clauses that do not enclose it, without their postludes #
+                              IF postludes_used AND cur = main_routine THEN
+                                prelude_call (e, left_decl, proc_int_void_mode, emit (io_const, int_mode, 0, 0, pending_here, e))
+                              FI
+                FI
               ELIF k = nk_completer THEN VOID (emit (io_br, 0, lend, 0, 0, e))
               ELSE INT v = unit (e);
                    IF is_yield (e) THEN
@@ -1348,7 +1438,11 @@ DEF
             INT saved_cur = cur, saved_slots = nslots, saved_env = env_depth, saved_body = cur_body, saved_env_slot = cur_env_slot;
             cur := r; nslots := env_depth := cur_env_slot := 0;
             INT first = ni + 1; INT np := 0;
-            IF k = rk_routine AND thunk_of[n] = r THEN
+            IF k = rk_routine AND postlude_of[n] = r THEN
+              # (M2c-1) the postlude of a module: its units, voided, in the module's frame #
+              nparams OF routines[r] := 0; prepare_slots (n);
+              VOID (unit (n)); VOID (emit (io_ret, 0, 0, 0, 0, n))
+            ELIF k = rk_routine AND thunk_of[n] = r THEN
               # a bound of a mode declaration (X42): parameterless, its value the yield #
               nparams OF routines[r] := 0; prepare_slots (n);
               INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
@@ -1475,19 +1569,56 @@ DEF
     lower_by_kind[nk_omitted] := lower_omitted;
     # ---- the units: preludes become module routines, the last unit the program ---- #
     [] Unit units = units OF p; INT main := 0; INT outer := 0;
+    IF by_access THEN
+      routine_modes;
+      pending_decl := prelude_decl ("pa68_postlude_pending"); taken_decl := prelude_decl ("pa68_postlude_taken");
+      left_decl := prelude_decl ("pa68_postludes_left"); fin_decl := prelude_decl ("pa68_fin");
+      # whether a module that an access clause invokes has a postlude: the list of those pending is kept only then.
+        Known before any unit is lowered: a module's own jumps to stop and fin ask #
+      PROC has_postlude = (INT u) BOOL:
+        BEGIN BOOL has := FALSE; INT ch := first OF nodes[root OF units[u]];
+              WHILE ch /= 0 DO
+                IF kind OF nodes[ch] = nk_module_def THEN
+                  INT head = first OF nodes[ch]; INT prelude = (head = 0 | 0 | next OF nodes[head]); INT postlude = (prelude = 0 | 0 | next OF nodes[prelude]);
+                  IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN has := TRUE FI
+                FI;
+                ch := next OF nodes[ch]
+              OD;
+              has
+        END;
+      FOR n TO nn DO
+        INT q = invokes[n];
+        IF (q = 0 | FALSE | invokes[q + invokes[q] + 1] = inv_fine) THEN
+          FOR i TO invokes[q] DO IF has_postlude (invokes[q + i]) THEN postludes_used := TRUE FI OD
+        FI
+      OD;
+      IF postludes_used AND (pending_decl = 0 OR taken_decl = 0 OR left_decl = 0 OR fin_decl = 0) THEN
+        error (0, "E-IR-6", "a module has a postlude, and the standard prelude given has no routines for the postludes pending (rt/prelude/modules.a68)");
+        postludes_used := FALSE
+      FI
+    FI;
     FOR u TO UPB units DO
       INT root = root OF units[u];
       IF u = UPB units THEN
         INT body := root;   # a program is a packet with one serial clause, or a module #
         INT ch := first OF nodes[root]; WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_serial OR kind OF nodes[ch] = nk_module_def THEN body := ch FI; ch := next OF nodes[ch] OD;
         IF kind OF nodes[body] = nk_module_def THEN body := next OF nodes[first OF nodes[body]] FI;
-        cur := outer; main := define_routine (rk_program, 0, body, 0)
+        cur := outer; main := define_routine (rk_program, 0, body, 0); main_routine := (by_access | main | 0)
       ELSE
         INT ch := first OF nodes[root];
         WHILE ch /= 0 DO
           IF kind OF nodes[ch] = nk_module_def THEN
             INT body = next OF nodes[first OF nodes[ch]];
-            cur := outer; outer := define_routine (rk_module, sym OF nodes[ch], body, 0)
+            # (M2c-1) a module that access clauses invoke is called by the program: its routine has the mode of that call #
+            BOOL invocable = by_access AND NOT of_environment[u];
+            cur := outer; outer := define_routine (rk_module, sym OF nodes[ch], body, (invocable | proc_void_mode | 0));
+            IF invocable THEN
+              module_routine[u] := outer;
+              INT postlude = (body = 0 | 0 | next OF nodes[body]);
+              IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN
+                postlude_routine[u] := define_routine_in (outer, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := postlude_routine[u]
+              FI
+            FI
           FI;
           ch := next OF nodes[ch]
         OD

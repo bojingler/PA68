@@ -1,0 +1,6 @@
+COMMENT The pragmat that makes stop revoke stands in the packet of the particular program; in a prelude packet it is
+  refused (Companion M 3.4 (8); E-MOD-13). COMMENT
+ACCESS REVOKER
+BEGIN
+  print ((whole (revoked, 0), newline))
+END

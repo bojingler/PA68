@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/invoked.a68 and the tests beside it: its prelude and its postlude say when they are
+  elaborated (Companion M 3.3, 3.4) COMMENT
+MODULE ORDERC =
+DEF
+  print (("C begins", newline));
+  PUB INT c := 10
+POSTLUDE
+  print (("C ends with ", whole (c, 0), newline))
+FED

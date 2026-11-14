@@ -1,0 +1,15 @@
+COMMENT (M2c-1) What the lowering writes for an access clause that invokes (Companion M 3.4; the modules are those of
+  tests/mod, found through the flags beside this file).  The program's routine calls the routine of every module in
+  the order of the invocation: ORDERC first, which ORDERA accesses, then ORDERA, then VISBASE.  The two that have a
+  postlude are noted in the prelude's list of the postludes pending; VISBASE, which has none, costs its call and
+  nothing more.  At the label the list is cut to what is invoked there, the jump to fin calls the prelude's routine
+  that elaborates what is pending, and behind the enclosed clause the postludes are taken off and called in the
+  inverse order.  A program whose modules have no postlude has none of the calls for the list. COMMENT
+ACCESS ORDERA, VISBASE
+BEGIN
+  INT x := a + one;
+  again:
+  x +:= 1;
+  (x < 14 | GOTO again);
+  (x > 100 | GOTO fin)
+END

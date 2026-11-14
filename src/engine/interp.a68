@@ -208,6 +208,14 @@ DEF
             FOR i TO n DO slots[i] := undefined OD;
             HEAP Frame := (r, link, slots, (kind OF routines[r] = rk_module | 0 | new_env))
       END;
+    # (M2c-1) the frames of the module routines, all made before the program runs (the static chain goes through them
+      whatever is elaborated): a module that an access clause invokes is called on the frame the chain holds #
+    [1 : (UPB routines > 0 | UPB routines | 1)] REF Frame module_frame; FOR q TO UPB module_frame DO module_frame[q] := NIL OD;
+    PROC frame_for = (INT r, REF Frame link) REF Frame:
+      IF kind OF routines[r] /= rk_module THEN new_frame (r, link)
+      ELIF module_frame[r] IS REF Frame (NIL) THEN new_frame (r, link)
+      ELSE module_frame[r]
+      FI;
     PROC push_act = (REF Task task, INT r, REF Frame frame, INT caller_instr) VOID:
       BEGIN IF depth OF task = UPB stack OF task THEN
               REF [] Act bigger = HEAP [1 : 2 * depth OF task + 8] Act; FOR i TO depth OF task DO bigger[i] := (stack OF task)[i] OD; stack OF task := bigger
@@ -1379,7 +1387,7 @@ DEF
     # ---- calls ---- #
     PROC call_value = (REF Task task, REF Act act, INT pc, Value f, REF [] Value args, INT node) VOID:
       CASE f IN
-        (REF Closure cl): BEGIN INT r = routine OF cl; REF Frame frame = new_frame (r, env OF cl);
+        (REF Closure cl): BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
                                 FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
                                 push_act (task, r, frame, pc)
                           END,
@@ -2289,10 +2297,12 @@ DEF
     FOR r TO UPB routines DO
       IF kind OF routines[r] = rk_module THEN
         mi +:= 1;
-        IF mi <= UPB frames OF session THEN outer := (frames OF session)[mi]   # an earlier input's module: its frame lives on (X6) #
+        IF mi <= UPB frames OF session THEN outer := (frames OF session)[mi]; module_frame[r] := outer   # an earlier input's module: its frame lives on (X6) #
         ELIF NOT finished THEN
-          REF Frame f = new_frame (r, outer); depth OF main_task := 0; push_act (main_task, r, f, 0);
-          run (main_task); outer := f;
+          REF Frame f = new_frame (r, outer); module_frame[r] := f;
+          # (M2c-1) a module with a routine mode is elaborated by the access clause that invokes it: here its frame only #
+          IF mode OF routines[r] = 0 THEN depth OF main_task := 0; push_act (main_task, r, f, 0); run (main_task) FI;
+          outer := f;
           IF state OF main_task = ts_failed THEN
             report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE;
             # the modules this run added go with the failed one: a module found for the input is found again with the next (X22) #

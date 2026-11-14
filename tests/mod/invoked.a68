@@ -1,0 +1,16 @@
+COMMENT An access clause invokes the modules of its revelation that are not invoked yet, in the order of its module
+  calls and before each module those of that module's own revelation; when its enclosed clause has yielded it revokes
+  them in the inverse order, each postlude in the environ of its module (Companion M 3.4; Lindsey and Boom 3.6.2).
+  ORDERC, which the revelation names last, is invoked first: ORDERB accesses it.  The flags give the modules in
+  another order, and one that nobody accesses: the order is the revelation's, and that one is never elaborated
+  (it stands between the others, so the static chain of the program goes through its frame all the same).
+  The value of the access clause is that of its enclosed clause, kept over the postludes. COMMENT
+BEGIN
+  print (("the program begins", newline));
+  INT sum = ACCESS ORDERB, ORDERA, ORDERC
+            BEGIN print (("inside: ", whole (a, 0), " ", whole (b, 0), " ", whole (c, 0), newline));
+                  c := 20;
+                  a + b + c
+            END;
+  print (("the program ends with ", whole (sum, 0), newline))
+END

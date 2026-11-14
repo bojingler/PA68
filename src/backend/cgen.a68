@@ -1232,7 +1232,12 @@ DEF
       IF activation THEN line (("  struct f", w (r), " frame; struct f", w (r), " *fp = &frame;")) ELSE line (("  struct f", w (r), " *fp = &g", w (r), ";")) FI;
       # (a prelude module's frame is primal: its routines and names are older than the heap, D14) #
       BOOL primal = k = rk_module OR (runtime_unit AND r = main OF u);
-      line (("  memset(fp, 0, sizeof *fp); fp->hdr.link = link; fp->hdr.env = ", (primal | "0" | "++pa_env_counter"), "; fp->d = 0; fp->marks[0] = pa_ds_top;"));
+      # (M2c-1) a module that an access clause invokes (it has a routine mode) is elaborated at most once, into static storage
+        that is zero, and the start has linked its frame: nothing here writes its head, which a task may be walking
+        the static chain through (a future left running before the access clause) #
+      IF k = rk_module AND mode OF rt /= 0 THEN line ("  fp->marks[0] = pa_ds_top;")
+      ELSE line (("  memset(fp, 0, sizeof *fp); fp->hdr.link = link; fp->hdr.env = ", (primal | "0" | "++pa_env_counter"), "; fp->d = 0; fp->marks[0] = pa_ds_top;"))
+      FI;
       FOR s TO nslots OF rt DO STRING st = init_stmt (slot_type (r, s), "&fp->s" + w (s)); IF st /= "" THEN line (("  ", st)) FI OD;
       FOR i TO np DO line (("  fp->s", w (i), " = p", w (i), ";")) OD;
       IF jump_target[r] = 1 THEN
@@ -1976,7 +1981,14 @@ DEF
       line ("  pa_init(); pa_pos_hook = pa_pos; pa68rt_init();");
       line ("  if (setjmp(pa_stop_jb) == 0) {");
       STRING link := "NULL";
-      FOR r TO nr DO IF kind OF routines[r] = rk_module THEN line (("    ", rname (r), "(", link, ");")); link := "(pa_frame *)&g" + w (r) FI OD;
+      # the modules of the standard environment are elaborated here, in order; a module that access clauses invoke (it
+        has a routine mode, M2c-1) only gets its place in the static chain, which goes through every module's frame #
+      FOR r TO nr DO
+        IF kind OF routines[r] = rk_module THEN
+          IF mode OF routines[r] = 0 THEN line (("    ", rname (r), "(", link, ");")) ELSE line (("    g", w (r), ".hdr.link = ", link, ";")) FI;
+          link := "(pa_frame *)&g" + w (r)
+        FI
+      OD;
       line (("    ", rname (main_r), "(", link, ");"));
       line ("  }");
       line ("  pa68_sys_flush(1); return pa_status;"); line ("}")

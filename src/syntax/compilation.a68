@@ -62,6 +62,140 @@ DEF
           OD;
           found
     END;
+  COMMENT (M2c-1) What the access clauses of a program invoke (Companion M 3.4; Lindsey and Boom 3.6.2.a to c).  Whether a
+    module is invoked in the nest of an access clause is seen from the text: it is, when an access clause around this
+    one has invoked it or found it invoked, and, inside a module text, for that module and for what its own
+    revelation calls, each with what its revelation calls in turn.  An access clause invokes, in this order, every
+    module its revelation calls that is not invoked in its nest: the calls as they are written, and before a module
+    the uninvoked ones of that module's own revelation (3.6.2.b).
+
+    The row yielded has an entry for every node: 0, or for an access clause that invokes, the place q behind the
+    nodes where its list stands: the count at q, behind it the units of the modules in the order of their
+    invocation, and behind them the reason why the clause cannot invoke where it stands (inv fine: it can).  The
+    reasons are the implementation's (Companion M 10): the engines keep a module's storage once for a program, so
+    a module is elaborated at most once in a run, by an access clause of the particular program that is elaborated
+    once.  Nothing is invoked where the last unit is no particular program (a module compiled for itself, the
+    runtime core) and in a session of the interactive engine (its inputs are modules, and the unit that stands for
+    its program has a name of its own): there every module is elaborated when it first appears, as the units
+    stand. COMMENT
+  PUB STRING session_program = "pa68i session";   # the name of the unit that stands for the program in a session of the interactive engine #
+  # whether the modules of these units are elaborated by the access clauses that invoke them (else: every one when it first appears, as the units stand) #
+  PUB PROC invoked_by_access = ([] Unit units, [] Node nodes, [] STRING symbols) BOOL:
+    BEGIN INT nu = UPB units; BOOL yes := nu > 0;
+          IF yes THEN
+            INT c := first OF nodes[root OF units[nu]];
+            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN yes := FALSE FI; c := next OF nodes[c] OD;
+            IF name OF units[nu] = session_program THEN yes := FALSE FI;
+            [] BOOL session = session_units (units, nodes, symbols);
+            FOR u TO nu DO IF session[u] THEN yes := FALSE FI OD
+          FI;
+          yes
+    END;
+  PUB INT inv_fine = 0, inv_routine = 1, inv_loop = 2, inv_label = 3, inv_parallel = 4, inv_format = 5, inv_bound = 6, inv_module = 7, inv_again = 8;
+  PUB PROC invocations = ([] Unit units, [] Node nodes, [] STRING symbols) [] INT:
+    BEGIN INT nn = UPB nodes, nu = UPB units;
+          INT cap := nn + 64, top := nn; REF [] INT row := HEAP [1 : cap] INT; FOR q TO cap DO row[q] := 0 OD;
+          PROC put = (INT v) VOID:
+            BEGIN IF top = cap THEN REF [] INT bigger = HEAP [1 : 2 * cap] INT; FOR q TO top DO bigger[q] := row[q] OD; row := bigger; cap *:= 2 FI;
+                  row[top +:= 1] := v
+            END;
+          [] BOOL standard = environment_units (units, nodes, symbols);
+          [1 : nu] INT module_def;   # the module each unit declares (0: none) #
+          FOR u TO nu DO
+            module_def[u] := 0; INT c := first OF nodes[root OF units[u]];
+            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN module_def[u] := c FI; c := next OF nodes[c] OD
+          OD;
+          IF invoked_by_access (units, nodes, symbols) THEN
+            # the node around each node, from the roots: the parser leaves nodes behind that still name children they have
+              handed on (the serial clause of a format's unit), and such a node around an access clause hid the format #
+            [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;
+            PROC adopt = (INT q) VOID:
+              BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
+            FOR u TO nu DO adopt (root OF units[u]) OD;
+            PROC unit_of = (INT sy) INT:   # the unit that declares the module of that indication, 0 when none does #
+              BEGIN INT found := 0;
+                    FOR u TO nu WHILE found = 0 DO IF (module_def[u] /= 0 | sym OF nodes[module_def[u]] = sy | FALSE) THEN found := u FI OD;
+                    found
+              END;
+            PROC revelation_of = (INT u) INT:   # the revelation in the head of unit u's module text: its node, or 0 #
+              (module_def[u] = 0 | 0 |: first OF nodes[module_def[u]] = 0 | 0 |: kind OF nodes[first OF nodes[module_def[u]]] = nk_access | first OF nodes[module_def[u]] | 0);
+            [1 : nu] BOOL invoked, busy; [1 : nu] INT invoked_by; FOR u TO nu DO invoked_by[u] := 0 OD;
+            PROC found_invoked = (INT u) VOID:   # u and what its revelation calls are invoked in the nest #
+              IF (u = 0 | FALSE | NOT invoked[u]) THEN
+                invoked[u] := TRUE; INT r = revelation_of (u);
+                IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (unit_of (sym OF nodes[c])) FI; c := next OF nodes[c] OD FI
+              FI;
+            INT count := 0;
+            PROC invoke = (INT u) VOID:   # the first uninvoked module of a call of u: those of its own revelation before it #
+              IF (u = 0 | FALSE | NOT invoked[u] AND NOT busy[u]) THEN
+                busy[u] := TRUE; INT r = revelation_of (u);
+                IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (unit_of (sym OF nodes[c])) FI; c := next OF nodes[c] OD FI;
+                invoked[u] := TRUE; put (u); count +:= 1
+              FI;
+            FOR n TO nn DO
+              IF (kind OF nodes[n] = nk_access | (parent[n] = 0 | FALSE | kind OF nodes[parent[n]] /= nk_module_def) | FALSE) THEN
+                FOR u TO nu DO invoked[u] := standard[u]; busy[u] := FALSE OD;
+                # the nest, and the reason why nothing can be invoked here (the innermost one) #
+                INT reason := inv_fine; INT child := n, up := parent[n];
+                WHILE up /= 0 DO
+                  INT k = kind OF nodes[up];
+                  IF k = nk_access AND (parent[up] = 0 | TRUE | kind OF nodes[parent[up]] /= nk_module_def) THEN
+                    INT c := first OF nodes[up]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (unit_of (sym OF nodes[c])) FI; c := next OF nodes[c] OD
+                  ELIF k = nk_module_def THEN
+                    FOR u TO nu DO IF module_def[u] = up THEN found_invoked (u) FI OD;
+                    (reason = inv_fine | reason := inv_module)
+                  ELIF reason /= inv_fine THEN SKIP
+                  ELIF k = nk_routine_text THEN reason := inv_routine
+                  ELIF k = nk_loop THEN reason := inv_loop
+                  ELIF k = nk_async OR (k = nk_collateral | aux OF nodes[up] /= coll_plain | FALSE) THEN reason := inv_parallel
+                  ELIF k = nk_format OR k = nk_fmt_unit THEN reason := inv_format
+                  ELIF k = nk_d_bound THEN reason := inv_bound
+                  ELIF k = nk_serial THEN
+                    INT e := first OF nodes[up];
+                    WHILE e /= 0 AND e /= child DO IF kind OF nodes[e] = nk_label THEN reason := inv_label FI; e := next OF nodes[e] OD
+                  FI;
+                  child := up; up := parent[up]
+                OD;
+                INT at = top + 1; put (0); count := 0;
+                INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (unit_of (sym OF nodes[c])) FI; c := next OF nodes[c] OD;
+                IF count = 0 THEN top := at - 1
+                ELSE row[at] := count;
+                     FOR q FROM at + 1 TO at + count DO
+                       IF invoked_by[row[q]] /= 0 THEN (reason = inv_fine | reason := inv_again) ELSE invoked_by[row[q]] := n FI
+                     OD;
+                     put (reason); row[n] := at
+                FI
+              FI
+            OD
+          FI;
+          [1 : top] INT result; FOR q TO top DO result[q] := row[q] OD;
+          result
+    END;
+  COMMENT PR stop: revoke PR in the packet of the particular program specifies that a jump to stop revokes the modules
+    invoked, as a jump to fin does (Companion M 3.4 (8); the owner's decision D70).  The words in small letters or in
+    capitals, layout as one likes. COMMENT
+  PUB PROC stop_pragmat = (STRING text) BOOL:
+    BEGIN STRING want = "stop:revoke"; INT at := 1; BOOL same := TRUE;
+          FOR i FROM LWB text TO UPB text WHILE same DO
+            CHAR c = text[i];
+            IF c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13 THEN SKIP
+            ELIF at > UPB want THEN same := FALSE
+            ELSE CHAR small = (c >= "A" AND c <= "Z" | REPR (ABS c + 32) | c); same := small = want[at]; at +:= 1
+            FI
+          OD;
+          same AND at = UPB want + 1
+    END;
+  # whether the particular program (the last unit) specifies that stop revokes #
+  PUB PROC stop_revokes = ([] Unit units, [] Node nodes, [] STRING symbols) BOOL:
+    BEGIN BOOL found := FALSE;
+          IF UPB units > 0 THEN
+            Unit un = units[UPB units];
+            FOR n FROM node_base OF un + 1 TO node_base OF un + node_count OF un DO
+              IF kind OF nodes[n] = nk_pragmat THEN IF stop_pragmat (symbols[sym OF nodes[n]]) THEN found := TRUE FI FI
+            OD
+          FI;
+          found
+    END;
   COMMENT the unit a (global) token belongs to; takes the units row, never the program (ga68 copies a
     value parameter whole, and this is called per node) COMMENT
   PUB PURE PROC unit_of_token = ([] Unit units, INT tok) INT:

@@ -1,0 +1,18 @@
+COMMENT Inside an access clause that has a module invoked, an access clause that names the module invokes nothing
+  (Lindsey and Boom 3.6.2.b, c): it stands in a routine, a loop, a parallel clause, behind a label, in a deterministic
+  body and in a pure routine text, and the module is elaborated once.  (Outside such a clause these are the
+  refusals of tests/mod/invoke_refused.a68.) COMMENT
+ACCESS ORDERB, ORDERC
+BEGIN
+  PROC in_routine = INT: ACCESS ORDERC (c);
+  INT sum := 0;
+  FOR i TO 2 DO sum +:= ACCESS ORDERC (c + i) OD;
+  PAR (sum +:= ACCESS ORDERC (c), SKIP);
+  FUT INT in_future = ASYNC (ACCESS ORDERB (b));
+  [] INT in_units = DPAR (ACCESS ORDERB (b), 2);
+  [] INT in_loop = DPAR FOR i TO 2 DO ACCESS ORDERB (b + i) OD;
+  PURE PROC in_pure = (INT i) INT: ACCESS ORDERB (b + i);
+  print ((whole (sum + in_routine + AWAIT in_future + in_units[1] + in_loop[2] + in_pure (1), 0), newline));
+  behind:
+  print ((whole (ACCESS ORDERC (c), 0), newline))
+END
