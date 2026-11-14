@@ -279,9 +279,12 @@ DEF
             IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
       END;
     PROC identify_jump = (INT n) VOID:
-      BEGIN INT sy = sym OF nodes[n]; INT d = lookup (sy, TRUE);
-            IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
-      END;
+      # (X58) a jump the parser found no label for has no symbol: it has said so, and nothing is looked up
+        (the message below indexed the symbols with 0, and the tool ended before any diagnostic was written) #
+      IF sym OF nodes[n] > 0 THEN
+        INT sy = sym OF nodes[n]; INT d = lookup (sy, TRUE);
+        IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
+      FI;
     PROC identify_formula = (INT n) VOID:
       # visible operator declarations with this symbol, innermost first #
       BEGIN INT sy = sym OF nodes[n]; cand_first[n] := ncand + 1; INT n_cands := 0;

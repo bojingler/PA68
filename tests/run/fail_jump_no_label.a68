@@ -1,0 +1,10 @@
+COMMENT A jump names a label (RR 5.4.4.1): GOTO before anything else is refused, and the passes behind the parser
+  leave such a jump alone (the identification indexed the symbols with nothing for its message, and the tool ended
+  before a diagnostic was written; found by the mutants of the front end's comparison). COMMENT
+BEGIN
+  INT k := 0;
+  k +:= 1;
+  (k < 3 | GOTO TRUE);
+  (k < 5 | GOTO 7);
+  print ((whole (k, 0), newline))
+END

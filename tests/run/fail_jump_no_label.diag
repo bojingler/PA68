@@ -1,0 +1,4 @@
+fail_jump_no_label.a68:7:17: error E-SYN-32: label expected after GOTO
+fail_jump_no_label.a68:7:17: error E-SYN-20: unexpected TRUE after a unit
+fail_jump_no_label.a68:8:17: error E-SYN-32: label expected after GOTO
+fail_jump_no_label.a68:8:17: error E-SYN-20: unexpected int after a unit

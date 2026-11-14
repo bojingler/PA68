@@ -963,7 +963,7 @@ DEF
       BEGIN INT k = kind; INT t = tok; INT result;
             IF k = tk_goto OR (k = tk_go AND kind_at (pos + 1) = tk_to) THEN
               advance; IF kind = tk_to THEN advance FI;
-              result := new_node (nk_jump, t, sym, 0);
+              result := new_node (nk_jump, t, (kind = tk_tag | sym | 0), 0);   # (no label: no symbol; what stands there is left for the unit that follows) #
               IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-32", "label expected after GOTO") FI
             ELIF k = tk_async THEN
               advance; result := new_node (nk_async, t, 0, 0); INT al := 0; add_child (result, al, parse_enclosed)
