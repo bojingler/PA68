@@ -1389,15 +1389,21 @@ DEF
 
     # ---- tasks of the extension ---- #
     PROC run_child = (REF Task child) VOID: run (child);
+    COMMENT (X57) a task may stop the program (a jump to stop, RR 10.5.2: the standard label is no label outside a
+      body in the sense of rule C4, and stop ends every task).  The task that waits for it has ended with it: it
+      takes no result, for none was left (the interpreter went on, and died on its own nil dereference). COMMENT
+    PROC stopped_with = (REF Task task) BOOL:
+      IF finished THEN state OF task := ts_done; depth OF task := 0; TRUE ELSE FALSE FI;
     PROC dpar = (REF Task task, REF Act act, INT pc, Instr in) VOID:
       BEGIN INT n = b OF in; INT f = a OF in; INT m = mode OF in;
             [1 : n] Value results; BOOL failed := FALSE; INT first_fail := 0;
             FOR i TO n DO
               Value tv = reg (act, extra[f + i - 1]);
               CASE tv IN
-                (REF Task child): IF NOT failed THEN
+                (REF Task child): IF NOT failed AND NOT finished THEN
                                     path OF child := path OF child + "[" + whole (i, 0) + "]"; run_child (child);
-                                    IF state OF child = ts_failed THEN failed := TRUE; first_fail := i; failure OF task := failure OF child; state OF task := ts_failed
+                                    IF stopped_with (task) THEN SKIP
+                                    ELIF state OF child = ts_failed THEN failed := TRUE; first_fail := i; failure OF task := failure OF child; state OF task := ts_failed
                                     ELIF state OF child = ts_jumped THEN fail (task, "implementation", node OF in, "a jump out of a deterministic body")
                                     ELSE results[i] := v OF result OF child
                                     FI
@@ -1421,18 +1427,19 @@ DEF
             IF by = LENG 0 THEN fail (task, "loop step", node OF in, "DPAR FOR with a zero step")
             ELSE INT count = (by > LENG 0 | (to >= from | SHORTEN ((to - from) OVER by) + 1 | 0) | (to <= from | SHORTEN ((from - to) OVER (-by)) + 1 | 0));
                  [1 : count] Value results; BOOL failed := FALSE; LONG INT control := from;
-                 FOR k TO count WHILE NOT failed DO
+                 FOR k TO count WHILE NOT failed AND NOT finished DO
                    # the body is a chunk routine: control, the captures, then the iterations k to k, the step, no result storage #
                    REF [] Value args = HEAP [1 : ncap + 5] Value; args[1] := control; FOR i TO ncap DO args[i + 1] := caps[i] OD;
                    args[ncap + 2] := LENG k; args[ncap + 3] := LENG k; args[ncap + 4] := by; args[ncap + 5] := LENG 0;
                    REF Task child = new_task (r, frame OF act, args, task, path OF task + "/DPAR FOR@" + position (node OF in) + "[" + whole (k, 0) + "]");
                    run_child (child);
-                   IF state OF child = ts_failed THEN failed := TRUE; failure OF task := failure OF child; state OF task := ts_failed
+                   IF stopped_with (task) THEN SKIP
+                   ELIF state OF child = ts_failed THEN failed := TRUE; failure OF task := failure OF child; state OF task := ts_failed
                    ELSE results[k] := v OF result OF child
                    FI;
                    control +:= by
                  OD;
-                 IF NOT failed THEN set_reg (act, pc, gathered (act, mode OF in, results)) FI
+                 IF NOT failed AND NOT finished THEN set_reg (act, pc, gathered (act, mode OF in, results)) FI
             FI
       END;
     PROC await = (REF Task task, REF Act act, INT pc, Value fv, INT node) VOID:
@@ -1440,15 +1447,19 @@ DEF
         (REF Future fut): BEGIN
           IF state OF fut = fs_pending THEN
             state OF fut := fs_running; REF Task child = task OF fut; run_child (child);
-            # the result is valid wherever the future may be awaited (Foundation 2.13.8): not newer than the future #
-            IF (state OF child /= ts_failed | scope_of (v OF result OF child) > scope OF fut | FALSE) THEN
-              fail (child, "scope", node OF routines[routine OF child], "the result of a future is newer than the scope of the future")
-            FI;
-            IF state OF child = ts_failed THEN state OF fut := fs_failed; failure OF fut := failure OF child
-            ELSE state OF fut := fs_value; result OF fut := result OF child
+            IF stopped_with (task) THEN SKIP
+            ELSE
+              # the result is valid wherever the future may be awaited (Foundation 2.13.8): not newer than the future #
+              IF (state OF child /= ts_failed | scope_of (v OF result OF child) > scope OF fut | FALSE) THEN
+                fail (child, "scope", node OF routines[routine OF child], "the result of a future is newer than the scope of the future")
+              FI;
+              IF state OF child = ts_failed THEN state OF fut := fs_failed; failure OF fut := failure OF child
+              ELSE state OF fut := fs_value; result OF fut := result OF child
+              FI
             FI
           FI;
-          IF state OF fut = fs_value THEN set_reg (act, pc, copy_value (v OF result OF fut, current_env (act)))
+          IF finished THEN SKIP
+          ELIF state OF fut = fs_value THEN set_reg (act, pc, copy_value (v OF result OF fut, current_env (act)))
           ELIF state OF fut = fs_failed THEN
             REF Failure f = failure OF fut;
             REF [] INT tr = HEAP [1 : UPB trace OF f + 1] INT; FOR q TO UPB trace OF f DO tr[q] := (trace OF f)[q] OD; tr[UPB tr] := node;

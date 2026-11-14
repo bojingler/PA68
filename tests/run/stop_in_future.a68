@@ -1,0 +1,9 @@
+COMMENT A jump to stop inside the body of a future ends the program, also for the task that awaits the future (see
+  stop_in_dpar.a68). COMMENT
+BEGIN
+  INT limit := 3;
+  print (("before", newline));
+  FUT INT f = ASYNC BEGIN (limit > 2 | GOTO stop); 1 END;
+  INT v = AWAIT f;
+  print (("not reached ", whole (v, 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT A jump to stop inside the body of a deterministic loop ends the program (see stop_in_dpar.a68). COMMENT
+BEGIN
+  INT limit := 3;
+  print (("before", newline));
+  [] INT r = DPAR FOR i TO 4 DO (i = limit | GOTO stop); i * i OD;
+  print (("not reached ", whole (r[1], 0), newline))
+END
