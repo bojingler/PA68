@@ -1,0 +1,13 @@
+COMMENT A line of a file that a reader of the same file has been shown cannot be stepped back into (manifest 12): every
+read through a descriptor of the file shows it, also one that finds what it reads in its own buffer. COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-shown.txt";
+  FILE f; establish (f, path, stand_out_channel, 1, 100, 100);
+  put (f, "one"); new_line (f); put (f, "abc"); backspace (f); put (f, "d");
+  INT r = fopen (path, file_o_rdonly);
+  print (("[", fgets (r, 3), "] ", whole (fsize (r), 0), new_line));
+  put (f, "e"); backspace (f); put (f, "f"); put (f, "g");
+  print (("[", fgets (r, 2), "]", new_line));
+  backspace (f);
+  print (("not reached", new_line))
+END

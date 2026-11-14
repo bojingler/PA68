@@ -39,7 +39,10 @@ DEF
     of a process share a file (paths are compared as they are written).  A book is written to its file when a writer of it
     is closed, and at the end of every run for the writers still open COMMENT
   MODE Book = STRUCT (STRING path, REF [] CHAR data, INT size, INT cap, INT users);
-  MODE OpenFile = STRUCT (REF Book book, INT pos, BOOL writing, BOOL open);
+  COMMENT A writer stands `behind` characters before the end of its book while its position is stepped back in the
+  current line; `frozen` characters of the book are behind it for good: what stood there when it was opened and
+  what a reader of the book has been shown since (the compiled engines write the line out then). COMMENT
+  MODE OpenFile = STRUCT (REF Book book, INT pos, BOOL writing, BOOL open, INT behind, INT frozen);
   REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
   REF [] REF Book books := NIL; INT nbooks := 0, books_cap := 0;
 
@@ -80,10 +83,33 @@ DEF
     INT next_env := 0;
     PROC new_env = INT: (next_env +:= 1);
     INT column := 0;   # of the standard output #
+    # the current line of the standard output: held until a newline or a form feed ends it, so that the position can
+      be stepped back in it (RR 10.3.1.6 backspace); written out unfinished before the standard input is read,
+      before anything goes to the standard error and when the run ends, and then no longer stepped back into #
+    REF [] CHAR line := HEAP [1 : 256] CHAR; INT line_cap := 256, line_len := 0, line_pos := 0;
+    PROC flush_line = VOID:
+      IF line_len > 0 THEN
+        [1 : line_len] CHAR text; FOR q TO line_len DO text[q] := line[q] OD;
+        line_len := line_pos := 0; write_stdout (text)
+      FI;
     PROC out = (STRING s) VOID:
-      BEGIN write_stdout (s);
-            FOR q FROM LWB s TO UPB s DO IF s[q] = newline_char THEN column := 0 ELSE column +:= 1 FI OD
-      END;
+      FOR q FROM LWB s TO UPB s DO
+        CHAR c = s[q];
+        IF c = newline_char OR c = REPR 12 THEN line_pos := line_len FI;   # the end of a line ends all of it #
+        IF line_pos = line_len THEN
+          IF line_len = line_cap THEN
+            REF [] CHAR bigger = HEAP [1 : 2 * line_cap] CHAR; FOR k TO line_len DO bigger[k] := line[k] OD;
+            line := bigger; line_cap := 2 * line_cap
+          FI;
+          line_len +:= 1
+        FI;
+        line[line_pos +:= 1] := c;
+        IF c = newline_char THEN column := 0 ELSE column +:= 1 FI;
+        IF c = newline_char OR c = REPR 12 THEN flush_line FI
+      OD;
+    PROC out_back = (INT n) INT:   # the steps taken: not behind what has been written out #
+      BEGIN INT steps = (n < 0 | 0 |: n > line_pos | line_pos | n); line_pos -:= steps; column -:= steps; steps END;
+    PROC err = (STRING s) VOID: BEGIN flush_line; write_stderr (s) END;
     INT status := 0; BOOL finished := FALSE;
 
     # ---- the POSIX layer of the GNU prelude: the routines over the process's descriptors and books ---- #
@@ -116,7 +142,7 @@ DEF
               FOR q TO nfiles DO bigger[q] := files[q] OD;
               files := bigger; files_cap := more
             FI;
-            users OF b +:= 1; nfiles +:= 1; files[nfiles] := (b, 0, writing, TRUE); nfiles + 2
+            users OF b +:= 1; nfiles +:= 1; files[nfiles] := (b, 0, writing, TRUE, 0, size OF b); nfiles + 2
       END;
     PROC error_text = (INT e) STRING:
       (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
@@ -141,15 +167,39 @@ DEF
                  FI
             FI
       END;
-    PROC file_write = (INT k, STRING s) VOID:   # behind the end of the book #
-      BEGIN REF Book b = book OF files[k]; INT n = UPB s - LWB s + 1;
+    PROC file_write = (INT k, STRING s) VOID:   # at the writer's position: behind the end of the book, or in its last line #
+      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; INT n = UPB s - LWB s + 1;
             IF size OF b + n > cap OF b THEN
               INT more = 2 * (size OF b + n); REF [] CHAR bigger = HEAP [1 : more] CHAR;
               FOR q TO size OF b DO bigger[q] := (data OF b)[q] OD;
               data OF b := bigger; cap OF b := more
             FI;
-            FOR q TO n DO (data OF b)[size OF b + q] := s[LWB s + q - 1] OD;
-            size OF b +:= n
+            FOR q TO n DO
+              CHAR c = s[LWB s + q - 1];
+              IF c = newline_char OR c = REPR 12 THEN behind OF f := 0 FI;   # the end of a line ends all of it #
+              IF behind OF f > 0 THEN (data OF b)[size OF b - behind OF f + 1] := c; behind OF f -:= 1
+              ELSE (data OF b)[size OF b +:= 1] := c
+              FI
+            OD
+      END;
+    PROC file_back = (INT k, INT n) INT:   # the steps taken: not behind the start of the line, nor behind what is frozen #
+      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; INT steps := 0; BOOL more := TRUE;
+            WHILE more DO
+              INT at = size OF b - behind OF f;   # the characters before the position #
+              IF steps >= n OR at <= frozen OF f THEN more := FALSE
+              ELIF (data OF b)[at] = newline_char OR (data OF b)[at] = REPR 12 THEN more := FALSE
+              ELSE behind OF f +:= 1; steps +:= 1
+              FI
+            OD;
+            steps
+      END;
+    PROC freeze = (INT k) VOID:   # the book of descriptor k is read, sized or positioned: its writers' lines are shown #
+      BEGIN REF Book b = book OF files[k];
+            FOR q TO nfiles DO
+              IF (open OF files[q] | writing OF files[q] | FALSE) THEN
+                IF book OF files[q] IS b THEN behind OF files[q] := 0; frozen OF files[q] := size OF b FI
+              FI
+            OD
       END;
     PROC write_book = (REF Book b) BOOL:
       BEGIN REF [] CHAR text = HEAP [1 : size OF b] CHAR; FOR q TO size OF b DO text[q] := (data OF b)[q] OD; write_text_file (path OF b, text) END;
@@ -159,9 +209,9 @@ DEF
       END;
     PROC write_open_books = VOID:   # what was written is in its file when a run ends, also where the writer is still open #
       FOR k TO nfiles DO IF (open OF files[k] | writing OF files[k] | FALSE) THEN VOID (write_book (book OF files[k])) FI OD;
-    PROC file_size = (INT k) INT: size OF book OF files[k];
+    PROC file_size = (INT k) INT: BEGIN freeze (k); size OF book OF files[k] END;
     PROC file_gets = (INT k, INT n) STRING:   # up to n characters; n <= 0: through the next newline #
-      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; INT start = pos OF f; INT stop := start;
+      BEGIN freeze (k); REF OpenFile f = files[k]; REF Book b = book OF f; INT start = pos OF f; INT stop := start;
             IF start >= size OF b THEN SKIP
             ELIF n > 0 THEN stop := (start + n > size OF b | size OF b | start + n)
             ELSE BOOL more := TRUE;
@@ -171,7 +221,7 @@ DEF
             pos OF f := stop; s
       END;
     PROC file_getc = (INT k) CHAR:
-      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; (pos OF f >= size OF b | eof_char | (data OF b)[pos OF f +:= 1]) END;
+      BEGIN freeze (k); REF OpenFile f = files[k]; REF Book b = book OF f; (pos OF f >= size OF b | eof_char | (data OF b)[pos OF f +:= 1]) END;
 
     # ---- failures ---- #
     PROC position = (INT node) STRING:
@@ -186,8 +236,8 @@ DEF
         state OF task := ts_failed
       FI;
     PROC report = (REF Failure f) VOID:
-      BEGIN write_stderr (position (node OF f) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline_char);
-            FOR q TO UPB trace OF f DO write_stderr (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + newline_char) OD
+      BEGIN err (position (node OF f) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline_char);
+            FOR q TO UPB trace OF f DO err (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + newline_char) OD
       END;
     PROC status_of_class = (STRING class) INT: (class = "deadlock" | 72 |: class = "resource exhaustion" | 71 |: class = "implementation" | 70 | 1);
 
@@ -1113,7 +1163,7 @@ DEF
       BEGIN REF Act act = (stack OF task)[depth OF task];
             INT pc = pc OF act; Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             pc OF act := pc + 1;
-            IF trace THEN write_stderr (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
+            IF trace THEN err (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
             exec_op[op] (task, act, pc);
             IF index_lost THEN index_lost := FALSE; fail (task, "implementation", node OF in, "a bound or a subscript beyond the integers of the host of the reference engine") FI
       END;
@@ -1672,6 +1722,7 @@ DEF
     hole_grp1 ("sema value", 174);
     hole_grp1 ("sema up", 175);
     hole_grp1 ("sema down", 176);
+    hole_grp1 ("fback", 177);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -2163,13 +2214,14 @@ DEF
                      BEGIN
                        INT k = file_of (a1); INT off = SHORTEN int_of (a2); INT whence = (na >= 3 | SHORTEN int_of (args[3]) | 0);
                        IF k = 0 THEN posix_errno := 9; r := LENG (-1)
-                       ELSE INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | file_size (k) + off);
+                       ELSE freeze (k);
+                            INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | file_size (k) + off);
                             IF target < 0 THEN posix_errno := 22; r := LENG (-1) ELSE pos OF files[k] := target; r := LENG target FI
                        FI
                      END,
                      BEGIN
                        STRING s = string_of (a2); INT k = file_of (a1); INT n = UPB s - LWB s + 1;
-                       IF int_of (a1) = LENG 2 THEN write_stderr (s); r := LENG n
+                       IF int_of (a1) = LENG 2 THEN err (s); r := LENG n
                        ELIF int_of (a1) = LENG 1 THEN out (s); r := LENG n
                        ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := LENG 0
                        ELSE file_write (k, s); r := LENG n
@@ -2177,7 +2229,7 @@ DEF
                      END,
                      BEGIN
                        CHAR c = char_of (a2); INT k = file_of (a1);
-                       IF int_of (a1) = LENG 2 THEN write_stderr (STRING (c)); r := a2
+                       IF int_of (a1) = LENG 2 THEN err (STRING (c)); r := a2
                        ELIF int_of (a1) = LENG 1 THEN out (STRING (c)); r := a2
                        ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := eof_char
                        ELSE file_write (k, STRING (c)); r := a2
@@ -2185,6 +2237,7 @@ DEF
                      END,
                      BEGIN
                        INT k = file_of (a1);
+                       IF int_of (a1) = LENG 0 THEN flush_line FI;   # a prompt #
                        STRING text = (int_of (a1) = LENG 0 | fgets (0, SHORTEN int_of (a2)) |: k = 0 | "" | file_gets (k, SHORTEN int_of (a2)));
                        r := new_cell (string_value (text, char_mode, 0), 0)
                      END,
@@ -2215,7 +2268,7 @@ DEF
                        FI
                      END,
                      BEGIN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE END,
-                     BEGIN write_stderr (string_of (a1) + ": " + error_text (posix_errno) + newline_char); r := EMPTY END,
+                     BEGIN err (string_of (a1) + ": " + error_text (posix_errno) + newline_char); r := EMPTY END,
                      BEGIN r := mk_string (act, error_text (SHORTEN int_of (a1))) END,
                      BEGIN r := LENG UPB program_args END,
                      BEGIN INT i = SHORTEN int_of (a1); r := mk_string (act, (i >= 1 AND i <= UPB program_args | program_args[i] | "")) END,
@@ -2243,6 +2296,11 @@ DEF
                        ELSE # halt: this instruction is taken again when the constituent runs again #
                             pc OF act := pc; blocked_on OF task := f; state OF task := ts_blocked; set := FALSE
                        FI
+                     END,
+                     # the write position of a descriptor steps back in its current line: the steps taken #
+                     BEGIN
+                       INT k = file_of (a1); INT n = SHORTEN int_of (a2);
+                       r := LENG (int_of (a1) = LENG 1 | out_back (n) |: (k = 0 | TRUE | NOT writing OF files[k]) | 0 | file_back (k, n))
                      END
                    OUT fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
                    ESAC
@@ -2318,11 +2376,11 @@ DEF
       REF Frame f = new_frame (main OF u, outer); depth OF main_task := 0; push_act (main_task, main OF u, f, 0);
       run (main_task);
       IF state OF main_task = ts_failed THEN report (failure OF main_task); status := status_of_class (class OF failure OF main_task)
-      ELIF state OF main_task = ts_blocked THEN write_stderr ("?: error F-deadlock: the user task is halted at DOWN in task main" + newline_char); status := 72
-      ELIF state OF main_task = ts_jumped THEN write_stderr ("?: error F-implementation: a jump left the program in task main" + newline_char); status := 70
+      ELIF state OF main_task = ts_blocked THEN err ("?: error F-deadlock: the user task is halted at DOWN in task main" + newline_char); status := 72
+      ELIF state OF main_task = ts_jumped THEN err ("?: error F-implementation: a jump left the program in task main" + newline_char); status := 70
       FI
     FI;
-    write_open_books;
+    flush_line; write_open_books;
     status
   END;
   SKIP

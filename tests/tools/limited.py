@@ -261,7 +261,7 @@ def run_limited(cmd, limit, mem_gib=None, **kw):
     """as subprocess.run (cmd, capture_output=True, text=True, **kw); at the limit (seconds) the process group is killed and
     the result has returncode "timeout" and says so on stderr; a program the watcher ended for its memory in use has
     returncode "memory" (mem_gib: a limit for this program in the place of the default)"""
-    proc = watched(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+    proc = watched(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True,
                                     stdin=subprocess.PIPE if "input" in kw else subprocess.DEVNULL,
                                     **{k: v for k, v in kw.items() if k != "input"}), mem_gib)
     try:

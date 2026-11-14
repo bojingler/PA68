@@ -1,0 +1,10 @@
+COMMENT A line of the standard output that has been written out cannot be stepped back into (manifest 12): before the
+standard input is read the unfinished line is written, as a prompt must be. COMMENT
+BEGIN
+  INT n;
+  print ("a number: "); read (n);
+  print (whole (n + 1, 0)); backspace (stand_out); print ("!"); print (new_line);
+  set_char_number (stand_out, 3); print ("answer: "); read (n);
+  backspace (stand_out);
+  print (("not reached", new_line))
+END

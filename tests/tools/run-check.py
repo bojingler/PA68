@@ -8,7 +8,8 @@ implementation (its verdict was ignored anyway, and it held a job until the time
 Every run has a directory of its own as TMPDIR, removed afterwards: the files a program or a wrapper leaves there
 (the executable of a run that timed out, a test's scratch file) meet no other run's and do not pile up.
 A FILE.left beside a program fixes what it leaves behind there: a line '== NAME' for every file and the file's text
-behind it (what a program wrote into a file it never closed is seen nowhere else).
+behind it (what a program wrote into a file it never closed is seen nowhere else); a text whose last line has no
+end is followed by the line '(the last line has no end)'.
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 import limited   # (the watcher on the memory in use of the programs this tool starts)
@@ -53,16 +54,17 @@ def main():
         want_left = open(stem + ".left").read() if os.path.exists(stem + ".left") else None
         left_names = re.findall(r"^== (\S+)$", want_left, re.M) if want_left is not None else []
         def left_in(tmp):
-            def text(n):
-                try: return open(os.path.join(tmp, n), errors="replace").read()
+            def text(n):   # a text that does not end its last line is given the end and a line that says so
+                try: t = open(os.path.join(tmp, n), errors="replace").read()
                 except OSError: return "(no such file)\n"
+                return t if t == "" or t.endswith("\n") else t + "\n(the last line has no end)\n"
             return "".join(f"== {n}\n{text(n)}" for n in left_names)
         # the engine runs in its own process group so that a timeout also ends the program a wrapper script started
         def run_once():
             stdin_path = os.path.splitext(path)[0] + ".in"   # a FILE.in beside a program is its standard input
             stdin = open(stdin_path) if os.path.exists(stdin_path) else subprocess.DEVNULL
             tmp = tempfile.mkdtemp(prefix="pa68run.")
-            proc = limited.watched(subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+            proc = limited.watched(subprocess.Popen([a.engine] + flags + [path], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True,
                                                     env=dict(os.environ, TMPDIR=tmp)))
             try:
                 out, err = proc.communicate(timeout=a.timeout); rc = proc.returncode

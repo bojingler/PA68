@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-14
 
+- **MC28** `pending`: `backspace` and `set char number` work on output streams. They did nothing on the standard
+  output and on a file being written, since a stream had given every character away at once; now the engines hold
+  the line that is being written until it is ended, and what is put after a step back takes the place of what
+  stood there. A line that had to be written out unfinished (before the standard input is read, when the same file
+  is read beside its writer, at `close`) cannot be stepped back into: `F-transput`. The two outputs of the MC Test
+  Set that were judged wrong are right. Files are written a line at a time instead of a call at a time.
 - **M2c-1** `bd61c21`: an access clause invokes the modules it names, in Lindsey and Boom's order, and revokes them when
   its clause has yielded; a postlude is elaborated then, and a module nobody accesses is never elaborated. `stop`
   elaborates no postlude, `GOTO fin` does, and `stop` does under `PR stop: revoke PR`. A module is elaborated at most

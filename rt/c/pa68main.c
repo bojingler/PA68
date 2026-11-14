@@ -16,6 +16,6 @@ extern void pa68rt_init(void);
 int main(void) {
   pa_init(); pa_x_register_unit(pa_native_globals, pa_native_global_count, pa_npos, pa_npos_count, pa_unit_name); pa_pos_hook = pa_x_pos; pa68rt_init();
   if (setjmp(pa_stop_jb) == 0) pa_native_entry();
-  pa68_sys_flush(1); pa68_gc_report(); return pa_status;
+  pa68_sys_flush_all(); pa68_gc_report(); return pa_status;
 }
 #endif

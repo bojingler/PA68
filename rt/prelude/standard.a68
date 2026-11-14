@@ -595,6 +595,7 @@ DEF
        pa68_fcreate = (STRING path, BITS mode) INT: NEST PA68 "fcreate",
        pa68_fclose = (INT fd) INT: NEST PA68 "fclose",
        pa68_fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
+       pa68_fback = (INT fd, INT n) INT: NEST PA68 "fback",
        pa68_fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
        pa68_errno = INT: NEST PA68 "errno",
        pa68_file_handle = (REF FILE f) INT: NEST PA68 "file handle",
@@ -971,7 +972,11 @@ DEF
     END;
   PUB PROC backspace = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
-          IF c OF cpos OF r > 1 THEN c OF cpos OF r -:= 1 ELSE pa68_undefined ("backspace at the start of a line") FI
+          IF c OF cpos OF r <= 1 THEN pa68_undefined ("backspace at the start of a line")
+          ELIF (kind OF r = pa68_stream_out | pa68_fback (fd OF r, 1) = 0 | FALSE) THEN
+            pa68_undefined ("backspace into what has been written out")   # manifest 12: the line of an output stream #
+          ELSE c OF cpos OF r -:= 1
+          FI
     END;
   PUB PROC newline = (REF FILE f) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);

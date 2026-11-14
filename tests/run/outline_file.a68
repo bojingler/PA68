@@ -1,0 +1,29 @@
+COMMENT The current line of a file that is written (RR 10.3.1.6 backspace): as on the standard output, the position
+steps back in the line being written. A reader of the same file is shown the line as far as it stands, and the
+writer goes on behind it; a read of another file shows nothing and leaves the line as it is. A line without its end
+is in the file when the file is closed, and when the program ends with the file open (the harness compares what is
+left behind). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp); STRING path = dir + "/pa68-outline.txt";
+  FILE f; establish (f, path, stand_out_channel, 1, 100, 100);
+  put (f, "abcdef"); backspace (f); put (f, "X"); new_line (f);
+  put (f, "12345"); set_char_number (f, 2); put (f, "ab"); new_line (f);
+  put (f, "a" + REPR 246 + "b"); backspace (f); backspace (f); put (f, "x"); new_line (f);
+  put (f, "xyz"); backspace (f); new_line (f);
+  FILE h; establish (h, dir + "/pa68-outline-closed.txt", stand_out_channel, 1, 100, 100);
+  put (h, "no end"); backspace (h); put (h, "D"); close (h);
+  INT other = fopen (dir + "/pa68-outline-closed.txt", file_o_rdonly);
+  put (f, "12345");
+  print (("[", fgets (other, 3), "] ", whole (fsize (other), 0), new_line));   # another file is read: the line of f stays #
+  set_char_number (f, 2); put (f, "ab"); new_line (f);
+  put (f, "partial");
+  INT r = fopen (path, file_o_rdonly);
+  STRING seen := "";
+  WHILE REF STRING line = fgets (r, 0); UPB line > 0 DO seen +:= "[" + line[1 : (line[UPB line] = REPR 10 | UPB line - 1 | UPB line)] + "]" OD;
+  print ((seen, new_line));
+  put (f, " line"); new_line (f); close (f);
+  print (("[", fgets (r, 0), "]", new_line));
+  print ((whole (fclose (r), 0), " ", whole (fclose (other), 0), new_line));
+  FILE o; establish (o, dir + "/pa68-outline-open.txt", stand_out_channel, 1, 100, 100);
+  put (o, "left open, with no enx"); backspace (o); put (o, "d")
+END

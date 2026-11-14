@@ -1,0 +1,13 @@
+== pa68-outline-closed.txt
+no enD
+(the last line has no end)
+== pa68-outline-open.txt
+left open, with no end
+(the last line has no end)
+== pa68-outline.txt
+abcdeX
+1ab45
+axb
+xyz
+1ab45
+partial line

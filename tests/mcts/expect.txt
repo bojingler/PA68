@@ -178,7 +178,7 @@ smio02  run                        526938a84236  # as Genie's but for the layout
 smio03  skip                       -              # writes blanks until the line of standard output ends: the lines of an output stream have no end in PA/68 (doc/transput.md)
 smio04  skip                       -              # as smio03
 smio05  skip                       -              # as smio03
-smio06  run                        !d2009d75e4a5 # backspace does nothing on standard output: nine blanks stand before the ten dots
+smio06  run                        bf0cea90a4cd  # the ten dots it announces, at the start of their line (backspace on the standard output)
 smio07  run                        1abd84909e07  # as Genie's
 smio08  run                        31cc9b2df318  # as Genie's but for the layout of numbers
 smio09  run                        5a2f7fb7629d  # read line by line against the Report (Genie stops at bytes pack)
@@ -187,7 +187,7 @@ smio11  run                        15b62453989d  # as Genie's but for the layout
 smio12  run                        bf138c49ccbc  # 72 lines: its own fixed gives up digits where the Report's precondition fails; error characters by the letter (RR 10.3.2.1.c), as Genie
 stan01  refuse                     -             # the text has place-holders for characters outside its character set
 stan02  run                        29956959292b
-stan03  run                        !de62d5154826 # read line by line against the Report: right but for twelve lines with y or k, since backspace and set char number do nothing on standard output
+stan03  run                        71d0f45b8da5  # read line by line against the Report, the twelve lines with y or k among them (they step back in the line)
 stow01  run                        28929509a234
 stow02  fail F-bounds              -
 stow03  fail F-bounds              -

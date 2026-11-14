@@ -72,28 +72,164 @@ pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
 
 // ---- output and files ----
 
-/// Writes bytes to a descriptor; yields the count written or -1.
+// The current line of an output descriptor (RR 10.3.1.6: `backspace`, `set char number`). What a program writes
+// stands in the line of its descriptor until the line is ended by a newline or a form feed; until then the write
+// position can be stepped back in it (`pa68_sys_back`) and what is written next takes the place of what stood
+// there. A line is written out unfinished, and can then no longer be stepped back into, when its descriptor is
+// closed or flushed, when the same file is read, sized or positioned through any descriptor, for the standard
+// output also before the standard input is read, when the line grows beyond LINE_LIMIT, and when the program ends.
+// The standard error has no line: what goes there is written at once.
+struct Line { fd: i32, id: (u64, u64), buf: Vec<u8>, pos: usize }
+const LINE_LIMIT: usize = 1 << 16;
+static LINES: std::sync::Mutex<Vec<Line>> = std::sync::Mutex::new(Vec::new());
+static PENDING: AtomicI32 = AtomicI32::new(0);      // lines that hold something: a reader looks only when there are any
+static AT_EXIT: std::sync::Once = std::sync::Once::new();
+
+fn lines() -> std::sync::MutexGuard<'static, Vec<Line>> { LINES.lock().unwrap_or_else(|e| e.into_inner()) }
+
+/// Which file a descriptor is: device and inode, (0, 0) when the system does not say.
+fn identity(fd: i32) -> (u64, u64) {
+    use std::os::unix::fs::MetadataExt;
+    if fd < 0 { return (0, 0); }
+    let f = unsafe { File::from_raw_fd(fd) };
+    let r = f.metadata().map(|m| (m.dev(), m.ino())).unwrap_or((0, 0));
+    let _ = f.into_raw_fd();
+    r
+}
+
+/// Writes bytes to the descriptor itself.
+fn put(fd: i32, s: &[u8]) -> std::io::Result<()> {
+    if s.is_empty() { return Ok(()); }
+    IN_OUTPUT.with(|f| f.set(true));
+    let r = match fd {
+        1 => std::io::stdout().write_all(s),
+        2 => std::io::stderr().write_all(s),
+        _ => { let mut f = unsafe { File::from_raw_fd(fd) }; let r = f.write_all(s); let _ = f.into_raw_fd(); r }
+    };
+    IN_OUTPUT.with(|f| f.set(false));
+    r
+}
+
+fn count_pending(ls: &[Line]) { PENDING.store(ls.iter().filter(|l| !l.buf.is_empty()).count() as i32, Ordering::Relaxed); }
+
+/// Writes a line out as far as it stands; nothing of it can be stepped back into afterwards.
+fn write_out(l: &mut Line) -> std::io::Result<()> {
+    let r = put(l.fd, &l.buf);
+    l.buf.clear(); l.pos = 0;
+    if l.fd == 1 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false)); }
+    r
+}
+
+fn line_of(ls: &mut Vec<Line>, fd: i32) -> usize {
+    if let Some(k) = ls.iter().position(|l| l.fd == fd) { return k; }
+    AT_EXIT.call_once(|| { extern "C" { fn atexit(f: extern "C" fn()) -> i32; } unsafe { atexit(pa68_sys_flush_all); } });
+    ls.push(Line { fd, id: if fd == 1 { (0, 0) } else { identity(fd) }, buf: Vec::new(), pos: 0 });
+    ls.len() - 1
+}
+
+fn char_len(lead: u8) -> usize { if lead < 0x80 { 1 } else if lead < 0xE0 { 2 } else if lead < 0xF0 { 3 } else { 4 } }
+fn ends_line(b: u8) -> bool { b == b'\n' || b == 0x0c }
+
+/// Puts bytes into the line of a descriptor. Behind the end of the line they are appended, and what a newline or a
+/// form feed ends is written out; before the end every character takes the place of the one that stands there,
+/// and a newline or form feed ends the whole line, also what stands behind the position.
+fn line_write(l: &mut Line, s: &[u8]) -> std::io::Result<()> {
+    let mut at = 0;
+    while at < s.len() && l.pos < l.buf.len() {
+        let n = char_len(s[at]).min(s.len() - at);
+        if ends_line(s[at]) {
+            let r = put(l.fd, &l.buf).and_then(|_| put(l.fd, &s[at..at + 1]));
+            l.buf.clear(); l.pos = 0;
+            r?;
+        } else {
+            let old = char_len(l.buf[l.pos]).min(l.buf.len() - l.pos);
+            l.buf.splice(l.pos..l.pos + old, s[at..at + n].iter().copied());
+            l.pos += n;
+        }
+        at += n;
+    }
+    let rest = &s[at..];
+    if rest.is_empty() { return Ok(()); }
+    match rest.iter().rposition(|&b| ends_line(b)) {
+        Some(k) => {
+            let r = put(l.fd, &l.buf).and_then(|_| put(l.fd, &rest[..=k]));
+            l.buf.clear(); l.buf.extend_from_slice(&rest[k + 1..]); l.pos = l.buf.len();
+            r?;
+        }
+        None => { l.buf.extend_from_slice(rest); l.pos = l.buf.len(); }
+    }
+    if l.buf.len() > LINE_LIMIT { write_out(l)?; }
+    Ok(())
+}
+
+/// Steps the write position of a descriptor back by up to n characters in its current line, not behind what has
+/// been written out; yields the number of steps taken.
+#[no_mangle]
+pub extern "C" fn pa68_sys_back(fd: i32, n: i64) -> i64 {
+    let mut ls = lines();
+    let Some(k) = ls.iter().position(|l| l.fd == fd) else { return 0 };
+    let l = &mut ls[k];
+    let mut steps = 0;
+    while steps < n && l.pos > 0 {
+        l.pos -= 1;
+        while l.pos > 0 && l.buf[l.pos] & 0xC0 == 0x80 { l.pos -= 1; }
+        steps += 1;
+    }
+    steps
+}
+
+/// Writes out every unfinished line (the end of the program; registered with the C library's exit as well).
+#[no_mangle]
+pub extern "C" fn pa68_sys_flush_all() {
+    if IN_OUTPUT.with(|f| f.get()) { return; }
+    let Ok(mut ls) = LINES.try_lock() else { return };
+    for l in ls.iter_mut() { if !l.buf.is_empty() { let _ = write_out(l); } }
+    count_pending(&ls);
+    drop(ls);
+    IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false));
+}
+
+/// Before a descriptor is read, sized or positioned: the unfinished lines of the same file are written out, so
+/// that the reader finds them; before the standard input is read, the standard output's (a prompt).
+#[no_mangle]
+pub extern "C" fn pa68_sys_before_read(fd: i32) {
+    if PENDING.load(Ordering::Relaxed) == 0 { return; }
+    let mut ls = lines();
+    if fd == 0 {
+        if let Some(l) = ls.iter_mut().find(|l| l.fd == 1) { if !l.buf.is_empty() { let _ = write_out(l); } }
+    } else {
+        let id = match ls.iter().find(|l| l.fd == fd) { Some(l) => l.id, None => identity(fd) };
+        for l in ls.iter_mut() {
+            if !l.buf.is_empty() && (l.fd == fd || (id != (0, 0) && l.id == id)) { let _ = write_out(l); }
+        }
+    }
+    count_pending(&ls);
+}
+
+/// Writes bytes to a descriptor (into its current line, the standard error at once); yields the count or -1.
 #[no_mangle]
 pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
     let s = bytes(p, n);
-    let r = match fd {
-        1 => { IN_OUTPUT.with(|f| f.set(true)); let r = std::io::stdout().write_all(s); IN_OUTPUT.with(|f| f.set(false)); r }
-        2 => { IN_OUTPUT.with(|f| f.set(true)); let r = std::io::stderr().write_all(s); IN_OUTPUT.with(|f| f.set(false)); r }
-        _ => {
-            let mut f = unsafe { File::from_raw_fd(fd) };
-            let r = f.write_all(s);
-            let _ = f.into_raw_fd();
-            r
-        }
+    let r = if fd == 2 || fd < 0 { put(fd, s) } else {
+        let mut ls = lines();
+        let k = line_of(&mut ls, fd);
+        let r = line_write(&mut ls[k], s);
+        count_pending(&ls);
+        r
     };
     match r { Ok(()) => n as i64, Err(e) => { set_errno(&e); -1 } }
 }
 
+/// Writes out the unfinished line of a descriptor (the standard output's before anything goes to the standard
+/// error, and after an input of a session).
 #[no_mangle]
 pub extern "C" fn pa68_sys_flush(fd: i32) {
-    IN_OUTPUT.with(|f| f.set(true));
-    if fd == 1 { let _ = std::io::stdout().flush(); } else if fd == 2 { let _ = std::io::stderr().flush(); }
-    IN_OUTPUT.with(|f| f.set(false));
+    if fd == 2 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stderr().flush(); IN_OUTPUT.with(|f| f.set(false)); return; }
+    let mut ls = lines();
+    if let Some(l) = ls.iter_mut().find(|l| l.fd == fd) { if !l.buf.is_empty() { let _ = write_out(l); } }
+    count_pending(&ls);
+    drop(ls);
+    if fd == 1 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false)); }
 }
 
 /// Ends the program from a signal handler (the machine stack is exhausted: rt/c/pa68par.c) with a message and a
@@ -102,7 +238,7 @@ pub extern "C" fn pa68_sys_flush(fd: i32) {
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
     extern "C" { fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
-    if !IN_OUTPUT.with(|f| f.get()) { let _ = std::io::stdout().flush(); }
+    pa68_sys_flush_all();          // unless this thread is inside an output call or another holds the lines
     unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
 }
 
@@ -122,14 +258,24 @@ pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_close(fd: i32) -> i32 {
     if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    let mut failed = false;
+    {
+        let mut ls = lines();
+        if let Some(k) = ls.iter().position(|l| l.fd == fd) {
+            if !ls[k].buf.is_empty() { if let Err(e) = write_out(&mut ls[k]) { set_errno(&e); failed = true; } }
+            ls.swap_remove(k);
+        }
+        count_pending(&ls);
+    }
     let f = unsafe { File::from_raw_fd(fd) };
     drop(f);
-    0
+    if failed { -1 } else { 0 }
 }
 
 /// Reads up to n bytes; yields the count (0 at end of file) or -1.
 #[no_mangle]
 pub extern "C" fn pa68_sys_read(fd: i32, buf: *mut u8, n: usize) -> i64 {
+    pa68_sys_before_read(fd);
     if fd == 0 {
         let s = unsafe { std::slice::from_raw_parts_mut(buf, n) };
         return match std::io::stdin().read(s) { Ok(k) => k as i64, Err(e) => { set_errno(&e); -1 } };
@@ -145,6 +291,7 @@ pub extern "C" fn pa68_sys_read(fd: i32, buf: *mut u8, n: usize) -> i64 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_size(fd: i32) -> i64 {
     if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    pa68_sys_before_read(fd);
     let f = unsafe { File::from_raw_fd(fd) };
     let r = f.metadata().map(|m| m.len() as i64);
     let _ = f.into_raw_fd();
@@ -155,6 +302,7 @@ pub extern "C" fn pa68_sys_size(fd: i32) -> i64 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_seek(fd: i32, off: i64, whence: i32) -> i64 {
     if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    pa68_sys_before_read(fd);
     let mut f = unsafe { File::from_raw_fd(fd) };
     let pos = match whence { 0 => SeekFrom::Start(off.max(0) as u64), 1 => SeekFrom::Current(off), _ => SeekFrom::End(off) };
     let r = f.seek(pos);
@@ -181,7 +329,7 @@ pub extern "C" fn pa68_sys_error_text(code: i32, buf: *mut u8, cap: usize) -> i6
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit(code: i32) -> ! {
     gc::pa68_gc_report();
-    let _ = std::io::stdout().flush();
+    pa68_sys_flush_all();
     std::process::exit(code)
 }
 

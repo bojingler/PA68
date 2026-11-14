@@ -21,8 +21,9 @@ compared with its operator `BEYOND` (RR 10.3.1.1.d), page first: the logical fil
 `lpos` is not beyond `cpos`, writing moves `lpos` when `cpos` gets beyond it, and `set` refuses
 a position beyond `lpos`. Four kinds exist:
 
-* output streams (stand out, `establish`/`open` for writing): characters are written
-  through the descriptor as they are put; positions are counted;
+* output streams (stand out, `establish`/`open` for writing): characters go to the descriptor as they are put,
+  where the line being written is held until it is ended (see "The line of an output stream"); positions are
+  counted;
 * input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
   position advances, so standard input works interactively;
 * memory books (`create`, `associate` with a string, and stand back, the Report's scratch book):
@@ -86,6 +87,22 @@ formatless transput uses to move on). Event routines and associated names are st
 file table through the holes `primal routine`/`primal name`, which count them as primal: the
 Report's scope rule for them is not checked at run time, and a program must keep them alive
 while the file is open.
+
+### The line of an output stream (RR 10.3.1.6 `backspace`, `set char number`)
+
+The Report's book has lines in which the position may step back; an output stream has only what it has not yet
+given away. So the engines hold the line that is being written: the runtime's system layer for the compiled
+engines (`rt/sys/src/lib.rs`, a line for every descriptor that is written), the reference interpreter for the
+standard output and in its books. `backspace` steps the position back in that line (the hole `fback`),
+`set char number` goes forward by blanks and back by `backspace`, what is put next takes the place of what stood
+there, character by character, and a new line or a new page ends the whole line, also what stands behind the
+position. A line is written out unfinished, and cannot be stepped back into afterwards (`backspace` then fails
+with `F-transput`), when its stream is closed and when the program ends or fails; when the same file is read,
+sized or positioned through any descriptor, so that a reader finds what a writer beside it has put; for the
+standard output also before the standard input is read (a prompt), before anything goes to the standard error,
+and after an input of a session; and when a line grows beyond 64 KiB without an end. The standard error has no
+line of its own. `tests/run/outline.a68`, `outline_file.a68`, `fail_backspace_written.a68`,
+`fail_backspace_shown.a68`, `tests/repl/outline.in`.
 
 ## Straightening (RR 10.3.2.3)
 

@@ -51,9 +51,7 @@ before the repository is public: until then the number and the commit are all th
   operand or a parameter (the environ the Report establishes around a call's parameters and a formula's operands,
   RR 5.4.3.2.a, 5.4.2.2, is the enclosing range's here).
   Programs the Report forbids that are accepted: transient names stored (a slice of a flexible name ascribed,
-  assigned or passed: the Foundation asks for a static check, 2.2). Transput:
-  `backspace` and `set char number` do nothing on standard output (the current line of an output stream has to be
-  held by both runtimes: the design is noted; two programs of the test set wait for it); the
+  assigned or passed: the Foundation asks for a static check, 2.2). Transput: the
   size given to `establish` bounds lines and characters, not pages. Files: a reader of the compiled engines keeps
   what it has read ahead when another descriptor makes the file anew, and its first read takes all there is, so a
   pipe opened by name is read at its end only; `L next random` of the other sizes are holes of the engines.

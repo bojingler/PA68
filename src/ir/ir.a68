@@ -205,7 +205,7 @@ DEF
                             "stand in", "stand out", "stand back", "read", "get", "assert", "puts", "putchar", "stop", "posix exit", "argc", "argv", "getenv", "errno",
                             "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real",
                             "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
-                            "fopen", "fcreate", "fclose", "fsize", "lseek", "eof char",
+                            "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "eof char",
                             "file handle", "set file handle", "file of handle", "channel of", "channel number", "transput error", "primal name", "primal routine",
                             "format text", "format ints", "format formats", "file fd", "out column",
                             "compl real plus", "compl real minus", "compl real times", "compl real div", "real compl plus", "real compl minus", "real compl times", "real compl div",

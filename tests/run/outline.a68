@@ -1,0 +1,17 @@
+COMMENT The current line of the standard output (RR 10.3.1.6 backspace; set char number is written with it): the
+position steps back in the line that is being written, what is written next takes the place of what stood there, and
+a new line ends the whole line, also what stands behind the position. COMMENT
+BEGIN
+  print ("abcdef"); backspace (stand_out); backspace (stand_out); print ("XY"); print (new_line);
+  print ("12345"); set_char_number (stand_out, 2); print ("ab"); print (new_line);
+  print ("hello"); set_char_number (stand_out, 1); print ("J"); print (new_line);
+  print ("ab"); set_char_number (stand_out, 6); print ("c"); backspace (stand_out); backspace (stand_out); print ("d");
+  print (new_line);
+  print ("a" + REPR 246 + "b"); backspace (stand_out); backspace (stand_out); print ("x"); print (new_line);
+  print ("k" + REPR 8364 + "m"); set_char_number (stand_out, 1); print (REPR 228); print ("o"); print (new_line);
+  print ("xyz"); backspace (stand_out); print (new_line);
+  print (("the position is ", char_number (stand_out), new_line));
+  print ("abcde"); backspace (stand_out); print ((whole (char_number (stand_out), 0), new_line));
+  FOR i TO 3 DO print ("....."); set_char_number (stand_out, i); print (whole (i, 0)); print (new_line) OD;
+  print ("a line without its end is written when the program ends"); backspace (stand_out); print ("S")
+END

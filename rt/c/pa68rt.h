@@ -58,6 +58,9 @@ enum { PA_FUT_PENDING = 0, PA_FUT_RUNNING = 1, PA_FUT_VALUE = 2, PA_FUT_FAILED =
 extern uint8_t *pa68_sys_alloc_zeroed(size_t n);
 extern int64_t pa68_sys_write(int32_t fd, const uint8_t *p, size_t n);
 extern void pa68_sys_flush(int32_t fd);
+extern void pa68_sys_flush_all(void);
+extern int64_t pa68_sys_back(int32_t fd, int64_t n);
+extern void pa68_sys_before_read(int32_t fd);
 extern int32_t pa68_sys_open(const uint8_t *path, size_t len, int32_t mode);
 extern int32_t pa68_sys_close(int32_t fd);
 extern int64_t pa68_sys_read(int32_t fd, uint8_t *buf, size_t n);
@@ -434,6 +437,7 @@ static int pa_fdbuf_more(pa_fdbuf *b) {
 static int pa_fdbuf_has(pa_fdbuf *b, int64_t at) { return at < b->len || (pa_fdbuf_more(b) && at < b->len); }   /* a byte at that place, now */
 /* the buffer of a descriptor: the rest of the file from the current position at the first read, and what came behind it since */
 static pa_fdbuf *pa_fdbuf_fill(int32_t fd) {
+  pa68_sys_before_read(fd);   /* an unfinished line of the same file is written out first: the reader finds it */
   pa_fdbuf *b = pa_fdbuf_of(fd); if (b) return b;
   if (pa_nfdbufs == pa_fdbufs_cap) {
     int cap = pa_fdbufs_cap == 0 ? 16 : 2 * pa_fdbufs_cap; pa_fdbuf *nt = (pa_fdbuf *)pa_heap((size_t)cap * sizeof(pa_fdbuf));
@@ -461,6 +465,7 @@ static pa_int pa_h_fclose(pa_int fd) { if (fd < 3 || !pa_fd_is_open((int32_t)fd)
 static pa_int pa_h_fsize(pa_int fd) { if (fd >= 3 && !pa_fd_is_open((int32_t)fd)) { pa_posix_errno = 9; return -1; } int64_t r = pa68_sys_size((int32_t)fd); if (r < 0) pa_posix_errno = fd < 0 ? 9 : pa68_sys_errno(); return r; }
 static pa_int pa_h_lseek(pa_int fd, pa_int off, pa_int whence) {
   if (fd < 0) { pa_posix_errno = 9; return -1; }
+  pa68_sys_before_read((int32_t)fd);
   pa_fdbuf *b = pa_fdbuf_of((int32_t)fd);
   if (b && whence == 2) pa_fdbuf_more(b);   /* the end as it is now */
   if (b) { int64_t target = whence == 0 ? off : whence == 1 ? b->pos + off : b->len + off; if (target < 0) { pa_posix_errno = 22; return -1; } b->pos = target; return target; }
@@ -468,6 +473,9 @@ static pa_int pa_h_lseek(pa_int fd, pa_int off, pa_int whence) {
 }
 static pa_int pa_h_fputs(pa_int fd, pa_row1 s) { if (fd < 0) { pa_posix_errno = 9; return 0; } int64_t n = pa_write_string((int32_t)fd, s); if (n < 0) { pa_posix_errno = pa68_sys_errno(); return 0; } if (fd == 1) { int64_t len = pa_elems(s.lw[0], s.up[0]); for (int64_t i = 0; i < len; i++) { pa_char c = *(pa_char *)(s.data + s.off + i * s.st[0]); if (c == 10) pa_column = 0; else pa_column++; } } return n; }
 static pa_char pa_h_fputc(pa_int fd, pa_char c) { uint8_t b[4]; size_t k = 0; pa_utf8_put(b, &k, c); pa_before_stderr((int32_t)fd); if (fd < 0 || pa68_sys_write((int32_t)fd, b, k) < 0) { pa_posix_errno = 9; return 0xFFFF; } if (fd == 1) { if (c == 10) pa_column = 0; else pa_column++; } return c; }
+/* the write position of a descriptor steps back in its current line (the system layer holds the line until it is
+   ended): the number of steps taken, fewer than asked where the line begins or has been written out */
+static pa_int pa_h_fback(pa_int fd, pa_int n) { if (fd < 0 || fd == 2 || n <= 0) return 0; int64_t k = pa68_sys_back((int32_t)fd, n); if (fd == 1) pa_column -= k; return k; }
 /* standard input: a line (through the newline) or n characters, read byte by byte so that interactive use works */
 static pa_row1 pa_stdin_get(pa_int n) {
   int64_t cap = 256, len = 0; uint8_t *buf = (uint8_t *)pa_heap_raw((size_t)cap); int64_t chars = 0;
