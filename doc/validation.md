@@ -202,8 +202,9 @@ clause inside a clause, a third a jump.
 ## The MC ALGOL 68 Test Set (`tests/tools/mcts-check.py`, `tests/mcts/expect.txt`)
 
 D. Grune's Revised MC ALGOL 68 Test Set (Mathematisch Centrum 1979, version 3.1) is 190 programs in 21 categories,
-one file whose text marks the bold words so that every stropping can be made of it. Its terms of distribution are
-not clear, so it is not in the repository and nothing of its text is: `make check-mcts` looks for the file beside
+one file whose text marks the bold words so that every stropping can be made of it. It is available through
+<https://www.algol68.org> ("The MC Revised ALGOL 68 Test Set" among the resources there). The file has no copyright
+notice; it is not included in the repository all the same, and nothing of its text is: `make check-mcts` looks for the file beside
 the prerequisite cache (`MCTS_SET=file` names another place) and checks nothing without it. The tool writes the
 programs into the build directory in the upper style, by the rule in the file's head and with a blank where a bold
 word ends before a small letter or a digit (a bold word of PA/68 goes on through them, manifest 4.2), and runs

@@ -292,7 +292,7 @@ fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/par-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/par
 # the MC ALGOL 68 Test Set (D. Grune, version 3.1; 190 programs), where the workspace has it beside the prerequisite cache: every
 # program on the reference engine and both compiled ones against the table tests/mcts/expect.txt (outcome, hash of the output,
-# engines known to differ).  The file is not part of the repository (its terms of distribution are not clear): nothing is checked
+# engines known to differ).  The file is available through https://www.algol68.org and is not part of the repository: nothing is checked
 # without it.  make check-mcts MCTS_SET=file MCTS_ENGINES=e1,e2,e2opt,e3,e3opt,e4 for another place or more engines
 MCTS_SET ?= $(abspath $(PREREQ)/..)/test/The MC Revised ALGOL 68 Test Set.a68
 MCTS_ENGINES ?= e1,e2,e3

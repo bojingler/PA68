@@ -1,5 +1,6 @@
 # What the programs of the MC ALGOL 68 Test Set (version 3.1) must come to on PA/68: tests/tools/mcts-check.py reads this.
-# The test set is not part of the repository; this table has identifications, outcomes and hashes of outputs, no text of it.
+# The test set (D. Grune, The Revised MC ALGOL 68 Test Set; available through https://www.algol68.org) is not part of the
+# repository; this table has identifications, outcomes and hashes of outputs, no text of it.
 #
 #   id  outcome  output  [known: engine=outcome ...]  [# note]
 #

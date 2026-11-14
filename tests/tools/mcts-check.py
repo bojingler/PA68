@@ -6,9 +6,9 @@ a category and a number) and before a line of six `#`.  Its text marks bold word
 several stroppings; this tool makes the upper style by the rule the file's head gives (delete `{`, `}` and `~`, a
 blank for `^`), with one addition: where a bold word ends before a small letter or a digit (`}` there) it writes a
 blank, because a bold word of PA/68 goes on through small letters and digits (`LexResult`, manifest 4.2) where the
-upper style of 1979 ends it at the first of them.  The file is not part of the repository (its terms of
-distribution are not clear): the tool is given its path, writes the programs into a scratch directory and keeps
-nothing of them.
+upper style of 1979 ends it at the first of them.  The file is available through https://www.algol68.org ("The MC
+Revised ALGOL 68 Test Set"); it has no copyright notice and is not part of the repository all the same: the tool is
+given its path, writes the programs into a scratch directory and keeps nothing of them.
 
 Every program is run on every engine named.  What must happen is said by a table in the repository
 (tests/mcts/expect.txt): one line a program,
