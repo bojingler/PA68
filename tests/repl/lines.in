@@ -1,0 +1,6 @@
+PROC f = (INT k) INT: 10 OVER k
+f (0)
+PROC g = (INT k) INT: (INT d = k - 1;
+  10 OVER d)
+g (1)
+f (5)

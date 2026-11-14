@@ -112,7 +112,7 @@ BEGIN
     END;
 
   { a warning in a unit an earlier input brought was shown when that input was compiled: it is not shown again with
-    every later input (and its line would be wrong: the shift is the candidate's). Errors are always shown. }
+    every later input. Errors are always shown. }
   PROC report_new = (Program p, [] DIAGNOSTIC ds) VOID:
     FOR q FROM LWB ds TO UPB ds DO
       DIAGNOSTIC d = ds[q];
@@ -123,12 +123,15 @@ BEGIN
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
   PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
     BEGIN BOOL with_candidate = candidate /= ""; INT n = np + accepted + (with_candidate | 2 | 1);
-          [1 : n] STRING names, texts;
+          [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
-          FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q] OD;
-          IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate FI;
+          { an input that was kept is kept as its module text, which begins on line 2: its lines are the user's in every
+            later compilation too (the interpreting session, which lowers the whole session for every input, positioned a
+            failure inside an earlier input on the line after it; the compiled session keeps the code of the attempt) }
+          FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q]; deltas[np + q] := -1 OD;
+          IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate; deltas[n - 1] := shift FI;
           names[n] := program_name; texts[n] := program_text;
-          Program p = link_texts (names, texts, np, options, (with_candidate | n - 1 | 0), shift, 2);   { the modules accessed are looked for (X22) }
+          Program p = link_texts (names, texts, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);

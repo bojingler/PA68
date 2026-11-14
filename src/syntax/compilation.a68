@@ -632,15 +632,19 @@ DEF
         FI
       OD
     FI;
-  COMMENT link finding, then the lines of the unit given at place unit moved (0: none); the unit stands wherever the
-    modules found before it put it (built here: ga68 crashes on a variable of mode Program in another module) COMMENT
+  COMMENT link finding, then the lines of every unit given moved by its delta (0: not moved); a unit stands wherever the
+    modules found before it put it, so it is found by its name (built here: ga68 crashes on a variable of mode Program
+    in another module) COMMENT
   PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, LEXOPTIONS options, PROC (STRING, INT) STRING file_of_module,
-                                   PROC (STRING) STRING text_of_file, PROC STRING places, INT unit, INT delta) Program:
+                                   PROC (STRING) STRING text_of_file, PROC STRING places, [] INT deltas) Program:
     BEGIN Program p := link_finding (names, texts, options, file_of_module, text_of_file, places);
-          IF unit >= LWB names AND unit <= UPB names THEN
-            INT at := 0; FOR q TO UPB units OF p WHILE at = 0 DO IF name OF (units OF p)[q] = names[unit] THEN at := q FI OD;
-            shift_unit_lines (p, at, delta)
-          FI;
+          FOR unit FROM LWB names TO UPB names DO
+            INT delta = deltas[LWB deltas + unit - LWB names];
+            IF delta /= 0 THEN
+              INT at := 0; FOR q TO UPB units OF p WHILE at = 0 DO IF name OF (units OF p)[q] = names[unit] THEN at := q FI OD;
+              shift_unit_lines (p, at, delta)
+            FI
+          OD;
           p
     END;
   PUB PROC format_diagnostic = (Program p, DIAGNOSTIC d) STRING:

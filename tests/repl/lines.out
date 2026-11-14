@@ -1,0 +1,4 @@
+> > input 1:1:26: error F-division-by-zero: integral division by zero in task main
+> . > input 2:2:6: error F-division-by-zero: integral division by zero in task main
+>                   +2
+> 

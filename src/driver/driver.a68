@@ -27,9 +27,9 @@ DEF
     ELSE STRING up = directory_of (dir); (up = "." | "lib" |: up = "/" | "/lib" | up + "/lib")
     FI;
   COMMENT the units given as texts linked, with the modules they access looked for.  The first np names are the files of
-    the preludes, the last one is the program (a file, or the name of an input).  The lines of the unit given at place
-    unit are moved by delta (unit 0: none).  A file found that cannot be read ends the tool with that status. COMMENT
-  PUB PROC link_texts = ([] STRING names, [] STRING texts, INT np, LEXOPTIONS options, INT unit, INT delta, INT status) Program:
+    the preludes, the last one is the program (a file, or the name of an input).  The lines of every unit given are
+    moved by its delta (0: not moved).  A file found that cannot be read ends the tool with that status. COMMENT
+  PUB PROC link_texts = ([] STRING names, [] STRING texts, INT np, LEXOPTIONS options, [] INT deltas, INT status) Program:
     BEGIN # the directories, each once, in the order of the search #
           INT cap := 8, ndirs := 0; REF [] STRING dirs := HEAP [1 : cap] STRING;
           PROC add = (STRING dir) VOID:
@@ -59,7 +59,7 @@ DEF
                   found
             END;
           PROC places = STRING: BEGIN STRING s := ""; FOR q TO ndirs DO s +:= (q > 1 | ", " | "") + dirs[q] OD; s END;
-          link_finding_shifted (names, texts, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, unit, delta)
+          link_finding_shifted (names, texts, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
     END;
   # the preludes and the program read and linked: the program is the last unit #
   PUB PROC link_files = ([] STRING preludes, STRING program, LEXOPTIONS options, INT status) Program:
@@ -67,7 +67,8 @@ DEF
           [1 : np + 1] STRING names, texts;
           FOR q TO np DO names[q] := preludes[LWB preludes + q - 1]; texts[q] := read_or_die (names[q], status) OD;
           names[np + 1] := program; texts[np + 1] := read_or_die (program, status);
-          link_texts (names, texts, np, options, 0, 0, status)
+          [1 : np + 1] INT as_written; FOR q TO np + 1 DO as_written[q] := 0 OD;
+          link_texts (names, texts, np, options, as_written, status)
     END;
   # the row with x after the elements of xs #
   PUB PROC appended = ([] STRING xs, STRING x) [] STRING:
