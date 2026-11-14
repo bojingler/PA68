@@ -154,7 +154,7 @@ width.
 `make check-ffi` runs 24 seeds, a validation 60 (`make fuzz-ffi SEED=n COUNT=n`, beside the fixpoints), the nightly
 matrix as many as it generates programs of a profile. A disagreement keeps its three texts and the library under
 `build/fuzz/ffi/`. The generator was written after an independent review found, with a generator of its own, a
-sixteen-byte argument misplaced on the stack after an odd number of stack words (`ROADMAP.md`, X52). With that
+sixteen-byte argument misplaced on the stack after an odd number of stack words (`CHANGELOG.md`, X52). With that
 defect put back it finds it in 17 of 60 programs; it also finds, put back one at a time in copies of the tree, a
 stride passed in bytes (41 of 60), a row's offset left out (7), a name passed as the two words it is (55), operands
 on the machine stack read at the wrong place (53), the reference interpreter's names and rows not taken back (48,
@@ -220,7 +220,7 @@ outcomes come from a triage of every program against the Report (three reviewers
 finding reproduced with a program of our own before anything was changed; Algol 68 Genie as a second opinion that
 decides nothing: `--genie`).
 
-The first run (2026-11-12) and the triage found, and the series MC1 to MC6 corrected (`ROADMAP.md`): a jump where a
+The first run (2026-11-12) and the triage found, and the series MC1 to MC6 corrected (`CHANGELOG.md`): a jump where a
 value is required ended the native compiler; a clause that declares a priority only was taken as a local range and
 the DO part of a loop was not placed in the environ of its WHILE part (storage released under names that lived
 on); strings whose upper bound lies far below the lower one were not empty for the compiled engines' operators;

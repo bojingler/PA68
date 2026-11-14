@@ -5,7 +5,7 @@ Report-faithful parallel clauses and a set of explicit, deterministic parallel e
 (`DPAR`, `DPAR FOR`, `ASYNC`/`FUT`/`AWAIT`, `SNAPSHOT`, `PURE PROC`/`PURE OP`).
 The compiler and most of the runtime are written in PA/68 itself.
 
-The normative basis is the Foundation Specification in `spec/`. The roadmap is `ROADMAP.md`.
+The normative basis is the Foundation Specification in `spec/`. What comes next is in `ROADMAP.md`, what has landed in `CHANGELOG.md`.
 
 ## Status
 
