@@ -203,7 +203,7 @@ DEF
                             "max abs char", "null character", "flip", "flop", "errorchar", "blank", "max bits", "infinity", "minus infinity", "replacement char",
                             "whole", "fixed", "float", "char in string", "string in string", "print", "put", "newline", "newpage", "space", "backspace",
                             "stand in", "stand out", "stand back", "read", "get", "assert", "puts", "putchar", "stop", "posix exit", "argc", "argv", "getenv", "errno",
-                            "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real",
+                            "sema level", "sema value", "sema up", "sema down", "compl parts", "string to int", "string to real", "text to real",
                             "stdin", "stdout", "stderr", "fputs", "fputc", "perror", "fgets", "getchar", "fgetc", "gets", "strerror",
                             "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "eof char",
                             "file handle", "set file handle", "file of handle", "channel of", "channel number", "transput error", "primal name", "primal routine",

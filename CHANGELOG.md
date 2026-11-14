@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-14
 
-- **MC29**: a file established or opened on the stand back channel is linked with a book, as the Report has it: it is
+- **MC30**: a real that is read is the correctly rounded value of its format, without a format and under one. The
+  formatless reader took the digits as an integer and divided by ten step by step: 2.01 came back a unit in the last
+  place high, a `LONG REAL` was read with the precision of `REAL`, and a text of many digits with a large exponent
+  ended the program with a real overflow although its value was in range. The readers now use the exact
+  conversion that denotations have. A check compares two thousand texts an engine with another implementation.
+  The program of the MC Test Set that showed it is right. Found on the way and listed: a real written under a
+  format with an exponent frame is not exact.
+- **MC29** `998ac5b`: a file established or opened on the stand back channel is linked with a book, as the Report has it: it is
   read and written, `reset` and `set` at will. It was an output stream, so a program could only write it. The book
   is in memory and lies in the file its identification names: read at `open`, written at `close` and `lock`, and
   also where the program ends with the file still open (not when it fails). The program of the MC Test Set that

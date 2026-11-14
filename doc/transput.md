@@ -89,6 +89,22 @@ file table through the holes `primal routine`/`primal name`, which count them as
 Report's scope rule for them is not checked at run time, and a program must keep them alive
 while the file is open.
 
+### The value of a real that is read (RR 10.3.3.2.a, 10.3.2.2.c)
+
+A real that is read, without a format or under one, is the correctly rounded value of the format of the name it
+is read into: 53 significand bits for `REAL`, 24 for `SHORT REAL`, 64 for `LONG REAL` and `LONG LONG REAL` (the
+two smallest formats are read as `REAL` and shortened). The Report's `string to l real` takes the digits as a
+number and scales it by a power of ten, which rounds at every step; the prelude's readers give the text to the
+conversion that denotations have (the hole `text to real`: `real_of_text_fmt` of `rt/core/numtext.a68`, exact
+through big integers, ties to even), so a text between two neighbouring values goes to the even one and a digit
+more decides. A text beyond the largest value of the format is a value error (`on value error`). The
+first-stage reference interpreter, whose `LONG REAL` is binary64, reads a `LONG REAL` in that.
+`tests/run/realread.a68`; `tests/tools/realread-check.py` (in `make check-lib`) compares some two thousand texts
+an engine with another implementation: Python's conversion for `REAL`, exact rational arithmetic for the format
+of `LONG REAL`.
+
+Not exact yet: a real *written* under a format with an exponent frame (see the ROADMAP).
+
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 
 The stand back channel is the one on which everything is possible: a file established or opened on it is linked

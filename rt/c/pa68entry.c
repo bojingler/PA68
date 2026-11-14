@@ -147,6 +147,7 @@ pa_int pa_x_h_fsize(pa_int fd) { return pa_h_fsize(fd); }
 pa_int pa_x_h_lseek(pa_int fd, pa_int off, pa_int whence) { return pa_h_lseek(fd, off, whence); }
 pa_int pa_x_h_fputs(pa_int fd, pa_row1 s) { return pa_h_fputs(fd, s); }
 pa_char pa_x_h_fputc(pa_int fd, pa_char c) { return pa_h_fputc(fd, c); }
+pa_lreal pa_x_h_text_to_real(pa_row1 s, pa_int bits, pa_int emin) { return pa_h_text_to_real(s, bits, emin); }
 pa_int pa_x_h_fback(pa_int fd, pa_int n) { return pa_h_fback(fd, n); }
 pa_row1 pa_x_stdin_get(pa_int n) { return pa_stdin_get(n); }
 pa_ref pa_x_h_fgets(pa_int fd, pa_int n, int64_t node) { return pa_h_fgets(fd, n, node); }

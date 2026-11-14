@@ -101,6 +101,14 @@ DEF
     (is_long (v) | fixed_real (real_value (v), width, after) | fixed_real_d (real_value_d (v), width, after));
   PUB PROC float = (NUMBER v, INT width, INT after, INT exp) STRING:
     (is_long (v) | float_real (real_value (v), width, after, exp) | float_real_d (real_value_d (v), width, after, exp));
+  COMMENT The value of digits, a point and an exponent, correctly rounded to the format of that many significand bits
+    and that smallest normal exponent (NUMTEXT, as a denotation has it); -1 where the format of the result cannot
+    hold it.  For the prelude's readers of reals (the hole "text to real") COMMENT
+  PUB PROC text_to_real = ([] CHAR s, INT bits, INT emin) LONG REAL:
+    BEGIN BOOL wider = bits > host_real_bits;
+          LONG REAL v = real_of_text_fmt (s, (wider | host_real_bits | bits), (wider | host_real_emin | emin));
+          (finite_long (v) | v | - LONG 1.0)
+    END;
 
   SKIP
 FED

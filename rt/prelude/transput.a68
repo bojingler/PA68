@@ -9,6 +9,10 @@
     the rows themselves are the text, read and written in place).  FILE and CHANNEL values
     are opaque: a FILE is a handle into the file table, a CHANNEL a channel number. COMMENT
 
+  COMMENT The value of an unsigned real denotation, correctly rounded to the format of the given significand bits and
+    smallest normal exponent (53 and -1022: REAL; 24 and -126: SHORT REAL; 64 and -16382: LONG REAL); -1 where the
+    widest format cannot hold it.  The engines ask the conversion that denotations have (rt/core/numtext.a68) COMMENT
+  PROC pa68_text_to_real = (STRING s, INT bits, INT emin) LONG REAL: NEST PA68 "text to real";
   # system holes: descriptors, lines, handles (the same holes carry the GNU names of ga68compat) #
   PROC pa68_fopen = (STRING path, BITS flags) INT: NEST PA68 "fopen",
        pa68_fcreate = (STRING path, BITS mode) INT: NEST PA68 "fcreate",
@@ -610,25 +614,20 @@
                   OD;
                   IF safe THEN i := (neg | -v | v) FI; safe
             END;
-          PROC to_real = (STRING s, REF REAL x) BOOL:
-            BEGIN BOOL neg = s[1] = "-"; REAL v := 0; INT e := 0; INT scale := 0; BOOL in_fraction := FALSE; INT q := 2;
-                  WHILE (q <= UPB s | s[q] = "." OR (s[q] >= "0" AND s[q] <= "9") | FALSE) DO
-                    IF s[q] = "." THEN in_fraction := TRUE
-                    ELSE v := v * 10 + (ABS s[q] - ABS "0"); IF in_fraction THEN scale +:= 1 FI
-                    FI;
-                    q +:= 1
-                  OD;
+          # (the value is the correctly rounded one of the format asked for: its significand bits, its smallest normal
+            exponent and its largest value; the text is a sign, digits, a point, and e with a sign and digits) #
+          PROC to_real = (STRING s, INT bits, INT emin, LONG REAL largest, REF LONG REAL x) BOOL:
+            BEGIN INT q := 2; WHILE (q <= UPB s | s[q] /= "e" | FALSE) DO q +:= 1 OD;
                   BOOL ok := TRUE;
-                  IF q <= UPB s THEN   # the exponent: e, a sign and digits #
-                    INT ev := 0; ok := to_int (s[q + 1 : UPB s], ev); e := ev
-                  FI;
+                  IF q <= UPB s THEN INT ev := 0; ok := to_int (s[q + 1 : UPB s], ev) FI;   # (an exponent no integer holds) #
                   IF ok THEN
-                    INT shift = e - scale;
-                    IF shift >= 0 THEN TO shift DO v *:= 10 OD ELSE TO -shift DO v /:= 10 OD FI;
-                    x := (neg | -v | v)
+                    LONG REAL v = pa68_text_to_real (s[2 : UPB s], bits, emin);
+                    IF v < LONG 0.0 OR v > largest THEN ok := FALSE ELSE x := (s[1] = "-" | -v | v) FI
                   FI;
                   ok
             END;
+          PROC to_real_d = (STRING s, REF REAL x) BOOL:   # a REAL #
+            BEGIN LONG REAL v; (to_real (s, 53, -1022, LENG max_real, v) | x := SHORTEN v; TRUE | FALSE) END;
           PROC value_error = VOID: IF NOT (on_value OF r) (f) THEN pa68_undefined ("a value could not be converted on input") FI;
           PROC read_bits = (INT width) BITS:
             BEGIN BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect (flip + flop, flop) = flip | 2r1 | 2r0) OD; b END;
@@ -641,13 +640,13 @@
               (REF INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := v ELSE value_error FI END,
               (REF LONG INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := LENG v ELSE value_error FI END,
               (REF LONG LONG INT ii): BEGIN skip_initial_spaces; INT v; IF to_int (read_num, v) THEN ii := LENG LENG v ELSE value_error FI END,
-              (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE value_error FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
-              (REF SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := SHORTEN v ELSE value_error FI END,
-              (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := v ELSE value_error FI END,
-              (REF LONG REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := LENG v ELSE value_error FI END,
-              (REF LONG LONG REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real (read_real, v) THEN rr := LENG LENG v ELSE value_error FI END,
-              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := to_real (read_real, a); skip_spaces; VOID (expect ("iI", "I"));
-                                    IF ok AND to_real (read_real, b) THEN zz := a I b ELSE value_error FI END,
+              (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real_d (read_real, v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE value_error FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real_d (read_real, v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
+              (REF SHORT REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF to_real (read_real, 24, -126, LENG LENG short_max_real, v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
+              (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF to_real_d (read_real, v) THEN rr := v ELSE value_error FI END,
+              (REF LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF to_real (read_real, 64, -16382, long_max_real, v) THEN rr := v ELSE value_error FI END,
+              (REF LONG LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF to_real (read_real, 64, -16382, long_max_real, v) THEN rr := LENG v ELSE value_error FI END,
+              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := to_real_d (read_real, a); skip_spaces; VOID (expect ("iI", "I"));
+                                    IF (ok | to_real_d (read_real, b) | FALSE) THEN zz := a I b ELSE value_error FI END,
               (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect (flip + flop, flop) = flip END,
               (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
               (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),

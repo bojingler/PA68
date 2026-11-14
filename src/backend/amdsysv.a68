@@ -249,7 +249,7 @@ DEF
     hole_grp1 ("transput error", 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real"), 109);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;

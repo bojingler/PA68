@@ -1,0 +1,11 @@
+COMMENT realread - reads the texts that tests/tools/realread-check.py makes and writes the values it took them for, each
+  with as many digits as tell the value from every other of its format: first the numbers of texts, then that many
+  reals read without a format, that many read under a format, and that many LONG REAL read without a format.
+  The tool compares with the correctly rounded values, worked out by another implementation. COMMENT
+BEGIN
+  INT plain, pictured, long; read ((plain, pictured, long));
+  TO plain DO REAL x; read (x); print ((float (x, 25, 16, 3), new_line)) OD;
+  read (new_line);   # (a picture does not go to the next line by itself) #
+  TO pictured DO REAL x; readf (($ +d.16d e+3d l $, x)); print ((float (x, 25, 16, 3), new_line)) OD;
+  TO long DO LONG REAL x; read (x); print ((float (x, 30, 20, 4), new_line)) OD
+END

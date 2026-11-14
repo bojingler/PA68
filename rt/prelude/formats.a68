@@ -438,21 +438,22 @@
           IF safe THEN i := ((UPB s >= 1 | s[1] = "-" | FALSE) | -n | n) FI;
           safe
     END;
-  # a sign, digits, a point and an exponent to a real number: TRUE when it is in range #
-  PROC pa68_string_to_real = (STRING s, REF LONG REAL r) BOOL:
+  COMMENT A sign, digits, a point and an exponent to a real number of a format (its significand bits, its smallest
+    normal exponent, its largest value): TRUE when it is in range.  The Report's string to l real (RR 10.3.2.2.c)
+    takes the digits as a number and scales it by a power of ten, which rounds more than once; here the value is
+    the correctly rounded one, by the conversion that denotations have (the hole of transput.a68).  A blank among
+    the digits stands for a zero, as the Report's char dig has it COMMENT
+  PROC pa68_string_to_real = (STRING s, INT bits, INT emin, LONG REAL largest, REF LONG REAL r) BOOL:
     BEGIN INT e := UPB s + 1; VOID (char_in_string ("e", e, s));
-          INT p := e; VOID (char_in_string (".", p, s));
-          INT j := 1, length := 0; LONG REAL x := LONG 0.0;
-          FOR i FROM 2 TO e - 1 WHILE s[i] = "0" OR s[i] = "." OR s[i] = " " DO j := i OD;   # leading zeroes #
-          FOR i FROM j + 1 TO e - 1 WHILE length < long_real_width DO
-            IF s[i] /= "." THEN j := i; x := x * LONG 10.0 + LENG pa68_char_dig (s[j]); length +:= 1 FI
-          OD;
-          INT exp := (p > j | p - j - 1 | p - j); LONG INT expart := LENG 0;
+          LONG INT expart := LENG 0;
           BOOL safe = (e < UPB s | pa68_string_to_int (s[e + 1 : UPB s], 10, expart) | TRUE);
-          LONG REAL max_stag := long_max_real; INT max_exp := 0;
-          pa68_standardize (max_stag, length, 0, max_exp); exp +:= SHORTEN expart;
-          IF NOT safe OR exp > max_exp OR (exp = max_exp AND x > max_stag) THEN FALSE
-          ELSE r := ((UPB s >= 1 | s[1] = "-" | FALSE) | -x | x) * pa68_tenpow (exp); TRUE
+          IF NOT safe OR ABS expart > LENG 1000000 THEN FALSE
+          ELSE STRING t := "";
+               FOR i FROM 2 TO (e > UPB s | UPB s | e - 1) DO t +:= (s[i] = " " | "0" | s[i]) OD;
+               LONG REAL v = pa68_text_to_real (t + "e" + whole (expart, 0), bits, emin);
+               IF v < LONG 0.0 OR v > largest THEN FALSE
+               ELSE r := ((UPB s >= 1 | s[1] = "-" | FALSE) | -v | v); TRUE
+               FI
           FI
     END;
 
@@ -752,18 +753,20 @@
                     ESAC
                   FI
             END,
-            BEGIN LONG REAL v; incomp := NOT pa68_string_to_real (s, v);
-                  IF NOT incomp THEN
-                    CASE y IN
-                      (REF SHORT SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN SHORTEN v, (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN v, (REF SHORT REAL rr): rr := SHORTEN SHORTEN v, (REF REAL rr): rr := SHORTEN v,
-                      (REF LONG REAL rr): rr := v, (REF LONG LONG REAL rr): rr := LENG v
-                    OUT incomp := TRUE
-                    ESAC
-                  FI
+            BEGIN LONG REAL v; LONG REAL most = LENG max_real;   # (each size in its own format; the two smallest through REAL) #
+                  CASE y IN
+                    (REF SHORT SHORT SHORT REAL rr): (pa68_string_to_real (s, 53, -1022, most, v) | rr := SHORTEN SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
+                    (REF SHORT SHORT REAL rr): (pa68_string_to_real (s, 53, -1022, most, v) | rr := SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
+                    (REF SHORT REAL rr): (pa68_string_to_real (s, 24, -126, LENG LENG short_max_real, v) | rr := SHORTEN SHORTEN v | incomp := TRUE),
+                    (REF REAL rr): (pa68_string_to_real (s, 53, -1022, most, v) | rr := SHORTEN v | incomp := TRUE),
+                    (REF LONG REAL rr): (pa68_string_to_real (s, 64, -16382, long_max_real, v) | rr := v | incomp := TRUE),
+                    (REF LONG LONG REAL rr): (pa68_string_to_real (s, 64, -16382, long_max_real, v) | rr := LENG v | incomp := TRUE)
+                  OUT incomp := TRUE
+                  ESAC
             END,
             CASE y IN (REF BOOL bb): bb := s = flip OUT incomp := TRUE ESAC,
             BEGIN INT i := 0; VOID (char_in_string ("I", i, s)); LONG REAL re, im;
-                  BOOL ok = (i > 0 | pa68_string_to_real (s[1 : i - 1], re) AND pa68_string_to_real (s[i + 1 : UPB s], im) | FALSE);
+                  BOOL ok = (i > 0 | (pa68_string_to_real (s[1 : i - 1], 53, -1022, LENG max_real, re) | pa68_string_to_real (s[i + 1 : UPB s], 53, -1022, LENG max_real, im) | FALSE) | FALSE);
                   IF NOT ok THEN incomp := TRUE
                   ELSE CASE y IN
                          (REF COMPL zz): BEGIN REAL a = SHORTEN re, b = SHORTEN im; zz := a I b END

@@ -1,0 +1,45 @@
+COMMENT A real that is read is the correctly rounded value of its format (the text is the Report's, RR 10.3.3.2.a and
+10.3.2.2.c; that the value is exact is manifest 12): what was written with enough digits comes back as the value it
+was, also in a complex number, and exact texts under a format; a text between two neighbours goes to the even one, and a digit
+more decides; the largest and the smallest values; a SHORT REAL and a LONG REAL are read in their own formats; a
+text beyond the largest value is a value error.  tests/tools/realread-check.py compares thousands of texts with
+another implementation. COMMENT
+BEGIN
+  [] REAL values = (2.01, 3.10, 0.1, 1.0 / 3.0, 3.14159, 1.0e22, 1.0e23, 6.02214076e23, 1.0e-300, max_real, small_real, 123456.789e-7, -2.5e-3, -max_real);
+  FILE b; create (b, stand_back_channel);
+  FOR i TO UPB values DO put (b, (float (values[i], 25, 16, 3), new_line)) OD;
+  put (b, (2.01, 3.10, 0.1, 3.14159, new_line));   # (the 15 digits of put tell these four from their neighbours) #
+  put (b, (2.01 I 3.10, new_line));
+  reset (b);
+  STRING same := "";
+  FOR i TO UPB values DO REAL y; get (b, (y, new_line)); same +:= (y = values[i] | "T" | "F") OD;
+  REAL p, q, r, s; get (b, (p, q, r, s, new_line)); same +:= " " + (p = 2.01 AND q = 3.10 AND r = 0.1 AND s = 3.14159 | "T" | "F");
+  COMPL z; get (b, (z, new_line)); same +:= " " + (z = (2.01 I 3.10) | "T" | "F") + " ";
+  print ((same, new_line));
+  # under a format: the texts are written out here (putf with an exponent frame does not write every digit right yet) #
+  STRING pictured := "+2.0099999999999998e+000+1.0000000000000000e-300+1.7976931348623157e+308-9.0071992547409930e+015+4.9406564584124654e-324";
+  FILE g; associate (g, pictured); [1 : 5] REAL got; getf (g, ($ 5(+d.16d e+3d) $, got));
+  print ((got[1] = 2.01, got[2] = 1.0e-300, got[3] = max_real, got[4] = -9007199254740992.0, got[5] > 0.0 AND got[5] / 2.0 = 0.0, new_line));
+  # between two neighbours, and a digit more; the largest value and what rounds to it; below the smallest normal value #
+  STRING text := "9007199254740993 9007199254740995 1.00000000000000011102230246251565404236316680908203125 "
+               + "1.000000000000000111022302462515654042363166809082031251 1.7976931348623158e308 2.2250738585072011e-308 "
+               + "0.000000000000000000000000000000000000000001e42 12345678901234567890123456789e-10";
+  FILE t; associate (t, text);
+  TO 8 DO REAL y; get (t, y); print ((float (y, 25, 16, 3), new_line)) OD;
+  # a SHORT REAL in its own format: this text lies above the middle of two of its values by less than a REAL can tell #
+  STRING short_text := "1.0000000596046447753906250000001 0.1"; FILE u; associate (u, short_text);
+  SHORT REAL a, c; get (u, (a, c)); print ((a > SHORTEN 1.0, " ", c = SHORTEN 0.1, new_line));
+  # a LONG REAL in its own format, not through REAL #
+  STRING long_text := "2.01 0.1"; FILE v; associate (v, long_text);
+  LONG REAL la, lb; get (v, (la, lb)); print ((la = LONG 2.01, " ", lb = LONG 0.1, new_line));
+  # beyond the largest value: a value error, and the reading goes on #
+  STRING far := "1.7976931348623159e308 1e400 7.5"; FILE w; associate (w, far);
+  INT errors := 0; on_value_error (w, (REF FILE f) BOOL: (errors +:= 1; TRUE));
+  REAL e1 := -1.0, e2 := -2.0, e3; get (w, (e1, e2, e3));
+  print ((whole (errors, 0), " ", fixed (e1, 0, 1), " ", fixed (e2, 0, 1), " ", fixed (e3, 0, 1), new_line));
+  # and so under a format #
+  STRING far_pictured := "+1.7976931348623159e+308+7.5000000000000000e+000"; FILE wp; associate (wp, far_pictured);
+  INT pictured_errors := 0; on_value_error (wp, (REF FILE f) BOOL: (pictured_errors +:= 1; TRUE));
+  REAL f1 := -1.0, f2 := -2.0; getf (wp, ($ 2(+d.16d e+3d) $, f1, f2));
+  print ((whole (pictured_errors, 0), " ", fixed (f1, 0, 1), " ", fixed (f2, 0, 1), new_line))
+END

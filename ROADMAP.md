@@ -45,10 +45,10 @@ before the repository is public: until then the number and the commit are all th
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
   Legal programs that are refused: a transient name in a balance.
-  A wrong value: a real read without a format is not correctly rounded (the digits are taken as an integer and
-  divided by ten step by step, in the precision of `REAL` also for a `LONG REAL`); a program of the test set that
-  writes 2.01 and reads it back finds it a unit in the last place high. Reading under a format goes through
-  `LONG REAL` and is right nearly always, not always. It needs the exact conversion the denotations have.
+  A wrong text: a real written under a format with an exponent frame does not get all its digits right (the Report's
+  `standardize` scales the value by powers of ten in the arithmetic of its mode: 1.0e-300 under `+d.16de+3d` comes
+  out as 9.9999999999999929e-301, the same on every engine). `float`, `fixed`, formatless output and the pictures
+  without an exponent are exact. It needs the digits that `float` has.
   Failures that are not found: an assignation to a flexible row of fixed rows with other bounds (the bounds of the
   elements of an empty flexible row are kept nowhere at run time); a local generator in a bound of a declarer, an
   operand or a parameter (the environ the Report establishes around a call's parameters and a formula's operands,
