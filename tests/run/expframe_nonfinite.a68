@@ -1,0 +1,11 @@
+COMMENT expframe_nonfinite - an infinity or a value that is no number under a picture is a value error (it has no
+  digits): under a picture with an exponent frame the program used to run for ever, scaling the infinity down.
+  Such values arise only where the check of real results is off. COMMENT
+BEGIN
+  on_value_error (stand_out, (REF FILE f) BOOL: BEGIN print ("<value error>"); TRUE END);
+  REAL big := max_real; REAL infinity = big * 10.0; REAL no_number = infinity - infinity;
+  LONG REAL long_big := long_max_real; LONG REAL long_infinity = long_big * LONG 10.0;
+  printf (($ +d.3d e+3d l $, infinity, -infinity, no_number, long_infinity));
+  printf (($ +d.3d l $, infinity, no_number));
+  printf (($ +d.3d e+3d l $, big, 1.0))
+END

@@ -1,0 +1,33 @@
+COMMENT realwrite - reads what tests/tools/realwrite-check.py makes and writes each number under a picture with an
+  exponent frame: first the numbers of lines for REAL, SHORT REAL and LONG REAL, then on every line the form of the
+  picture, the digits before the point, the digits behind it, the digits of the exponent and the number.
+  The forms: with a point, without one, and with a blank where a plus would stand.  (A format whose replicators
+  apply b, a and w has their scope: each picture stands where it is used.)
+  The tool compares with the digits of the exact value, worked out by another implementation. COMMENT
+BEGIN
+  INT reals, shorts, longs; read ((reals, shorts, longs));
+  TO reals DO
+    INT form, b, a, w; REAL x; read ((form, b, a, w, x));
+    CASE form IN
+      printf (($ +n (b) d . n (a) d e +n (w) d l $, x)),
+      printf (($ +n (b) d e +n (w) d l $, x)),
+      printf (($ -n (b) d . n (a) d e -n (w) d l $, x))
+    ESAC
+  OD;
+  TO shorts DO
+    INT form, b, a, w; SHORT REAL x; read ((form, b, a, w, x));
+    CASE form IN
+      printf (($ +n (b) d . n (a) d e +n (w) d l $, x)),
+      printf (($ +n (b) d e +n (w) d l $, x)),
+      printf (($ -n (b) d . n (a) d e -n (w) d l $, x))
+    ESAC
+  OD;
+  TO longs DO
+    INT form, b, a, w; LONG REAL x; read ((form, b, a, w, x));
+    CASE form IN
+      printf (($ +n (b) d . n (a) d e +n (w) d l $, x)),
+      printf (($ +n (b) d e +n (w) d l $, x)),
+      printf (($ -n (b) d . n (a) d e -n (w) d l $, x))
+    ESAC
+  OD
+END

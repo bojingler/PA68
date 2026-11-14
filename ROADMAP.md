@@ -45,10 +45,6 @@ before the repository is public: until then the number and the commit are all th
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
   Legal programs that are refused: a transient name in a balance.
-  A wrong text: a real written under a format with an exponent frame does not get all its digits right (the Report's
-  `standardize` scales the value by powers of ten in the arithmetic of its mode: 1.0e-300 under `+d.16de+3d` comes
-  out as 9.9999999999999929e-301, the same on every engine). `float`, `fixed`, formatless output and the pictures
-  without an exponent are exact. It needs the digits that `float` has.
   Failures that are not found: an assignation to a flexible row of fixed rows with other bounds (the bounds of the
   elements of an empty flexible row are kept nowhere at run time); a local generator in a bound of a declarer, an
   operand or a parameter (the environ the Report establishes around a call's parameters and a formula's operands,
@@ -61,6 +57,10 @@ before the repository is public: until then the number and the commit are all th
   The two programs that read more than a number are given no input and count as checked while every engine ends them alike (D67). GNU Algol 68's own executables fault on three of thirty generated programs
   of its profile (seed 7), with or without what this series added to the generator: the shapes are to be found
   and kept out of that profile.
+- The digits of a real with a large exponent cost much (measured with MC31, 2026-11-14): `fixed`, `float`,
+  formatless output and the pictures work out the whole decimal expansion, through big integers that are made anew
+  at every step: 0.15 ms for a `REAL` near 1e300, 46 ms and 70 MB for a `LONG REAL` near 1e4900 (which the C path
+  does not free). The leading digits would do, in storage that is used again.
 - From the review of X40 (2026-11-12), left open. A pure text applied in a unit of a `DPAR` or the body of a
   `DPAR FOR` is frozen although its holder waits for the units: only a future made inside could take it along,
   which the body's text shows.

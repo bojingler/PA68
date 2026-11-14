@@ -1,0 +1,56 @@
+COMMENT expframe - a real under a picture with an exponent frame (RR 10.3.5.1.a edit L real, 10.3.2.1.g
+  standardize): the digits are those of the value, standardized to the picture's digits before the point and rounded
+  once.  The Report scales the number by multiplications, each of which rounds; every number of the first lines
+  came out with a wrong last digit or more that way (1.0e-300 as 9.9999999999999929e-301). COMMENT
+BEGIN
+  # the digits of the value, the smallest and the largest numbers among them #
+  printf (($ +d.16d e+3d l $, 1.0e-300, 1.0e300, 0.1, 123456.789, 1.0e23, 4.9406564584124654e-324, max_real));
+  printf (($ +d.19d e+3d l $, 0.1, 1.0e23, 3.0e-200));
+  # where the point stands: no digit before it, one, three, all #
+  printf (($ +.6d e+3d l $, 123456.789));
+  printf (($ +d.5d e+3d l $, 123456.789));
+  printf (($ +3d.3d e+3d l $, 123456.789));
+  printf (($ +6d e+3d l $, 123456.789));
+  # a rounding that carries into a new digit takes one power of ten more #
+  printf (($ +d.3d e+2d l $, 9.9996, 9.9994));
+  printf (($ +.4d e+2d l $, 0.99996));
+  printf (($ +3d.d e+d l $, 999.96));
+  printf (($ +d e+d l $, 9.5, 9.4));
+  # a tie goes away from zero (D26); 2.675 lies below the tie in binary #
+  printf (($ +d.d e+d l $, 0.125, -0.125, 0.375));
+  printf (($ +d.2d e+d l $, 2.675, 2.625));
+  printf (($ +d e+d l $, 2.5, 0.5, 1.5));
+  # zero has the exponent zero #
+  printf (($ +d.3d e+2d l $, 0.0));
+  printf (($ +3d.d e+d l $, 0.0));
+  printf (($ +.3d e+d l $, 0.0));
+  # the sign frames: a blank for a plus; zeros of the exponent suppressed #
+  printf (($ -d.3d e-2d l $, 5.0e-7, -5.0e7));
+  printf (($ +zzd.dd e+zd l $, 1234.5, 0.012345, -1.0e-10, 0.0));
+  # the sizes: each has the digits of its own value; an integer is widened #
+  SHORT REAL short = SHORTEN 0.1; LONG REAL long = LONG 0.1;
+  printf (($ +d.15d e+2d l $, short, 0.1, long));
+  printf (($ +d.12d e+4d l $, LONG 1.0e-300, LONG 6.02214076e23, -LONG 2.5e-10));
+  printf (($ +d.3d e+d l $, 12345, LENG 12355, SHORTEN 125));
+  # a complex number: two reals #
+  printf (($ +d.2d e+2d i +d.2d e+2d l $, 1.5e10 I -2.5e-10));
+  # seventeen digits tell a REAL from every other: what is written under them is read back as the same value #
+  [1 : 1] [1 : 1] [1 : 24] CHAR page; FILE book; associate (book, page);
+  [] REAL samples = (1.0e-300, 0.1, 123456.789, 1.0e23, 4.9406564584124654e-324, max_real, -2.675, 3.0e-200);
+  INT same := 0;
+  FOR k TO UPB samples DO
+    REAL back;
+    reset (book); putf (book, ($ +d.16d e+3d $, samples[k]));
+    reset (book); getf (book, ($ +d.16d e+3d $, back));
+    IF back = samples[k] THEN same +:= 1 FI
+  OD;
+  print ((whole (same, 0), " of ", whole (UPB samples, 0), " read back", new_line));
+  # what the picture cannot hold is a value error: an exponent of three digits in a frame of one, a negative
+    exponent or a negative number without a sign frame, a picture without a digit #
+  on_value_error (stand_out, (REF FILE f) BOOL: BEGIN print ("<value error>"); TRUE END);
+  printf (($ d.3d e d l $, 1.0e100));
+  printf (($ d.3d e d l $, 1.0e-5));
+  printf (($ d.3d e +d l $, -1.0));
+  INT none = 0; printf (($ +n (none) d . n (none) d e +d l $, 1.0));
+  printf (($ d.3d e d l $, 1.0e5))
+END

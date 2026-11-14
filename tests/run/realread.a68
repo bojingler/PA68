@@ -16,7 +16,7 @@ BEGIN
   REAL p, q, r, s; get (b, (p, q, r, s, new_line)); same +:= " " + (p = 2.01 AND q = 3.10 AND r = 0.1 AND s = 3.14159 | "T" | "F");
   COMPL z; get (b, (z, new_line)); same +:= " " + (z = (2.01 I 3.10) | "T" | "F") + " ";
   print ((same, new_line));
-  # under a format: the texts are written out here (putf with an exponent frame does not write every digit right yet) #
+  # under a format: the texts are written out here (what putf writes is read back in tests/run/expframe.a68) #
   STRING pictured := "+2.0099999999999998e+000+1.0000000000000000e-300+1.7976931348623157e+308-9.0071992547409930e+015+4.9406564584124654e-324";
   FILE g; associate (g, pictured); [1 : 5] REAL got; getf (g, ($ 5(+d.16d e+3d) $, got));
   print ((got[1] = 2.01, got[2] = 1.0e-300, got[3] = max_real, got[4] = -9007199254740992.0, got[5] > 0.0 AND got[5] / 2.0 = 0.0, new_line));

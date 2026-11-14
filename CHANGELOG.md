@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-14
 
-- **MC30**: a real that is read is the correctly rounded value of its format, without a format and under one. The
+- **MC31**: a real written under a format with an exponent frame has the digits of its value. The picture editor
+  multiplied the number by ten or by a tenth until it had the picture's digits before the point (the Report's
+  `standardize`), and every multiplication rounded: 1.0e-300 under `+d.16de+3d` came out as
+  9.9999999999999929e-301, the largest real as a number that could not be read back, and an infinity made the
+  program run for ever. The digits and the power of ten are now those of `float`, taken from the exact value and
+  rounded once; a value that is no number is a value error. A check compares two thousand numbers an engine with
+  another implementation. Measured on the way and listed: the digits of a real with a large exponent cost much, in
+  every conversion.
+- **MC30** `2039fa8`: a real that is read is the correctly rounded value of its format, without a format and under one. The
   formatless reader took the digits as an integer and divided by ten step by step: 2.01 came back a unit in the last
   place high, a `LONG REAL` was read with the precision of `REAL`, and a text of many digits with a large exponent
   ended the program with a real overflow although its value was in range. The readers now use the exact

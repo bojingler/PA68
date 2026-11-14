@@ -385,8 +385,6 @@
     END;
 
   # ---- the Report's conversions for pictures (RR 10.3.2.1.e-k) ---- #
-  PROC pa68_tenpow = (INT n) LONG REAL:
-    BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 10.0 OD ELSE TO -n DO r /:= LONG 10.0 OD FI; r END;
   PROC pa68_dig_char = (INT x) CHAR: "0123456789abcdef"[x + 1];
   PROC pa68_char_dig = (CHAR x) INT:
     BEGIN INT i;
@@ -400,31 +398,28 @@
     END;
   COMMENT a rounded decimal representation of a positive real number with after digits after the point: the digits of fixed, which
     are exact (D37); the Report's own text added half a unit in binary and rounded 2.6675 to 2.668 COMMENT
-  PROC pa68_subfixed = (LONG REAL v, INT width, INT after) STRING:
+  PROC pa68_subfixed = (NUMBER v, INT width, INT after) STRING:
     BEGIN STRING s = fixed (v, 0, after); (UPB s > width | width * errorchar | s) END;
-  # the digits before the point of that representation: one more than asked means the rounding carried #
-  PROC pa68_digits_before = (LONG REAL y, INT after) INT:
-    BEGIN STRING s = fixed (y, 0, after); INT i; (char_in_string (".", i, s) | i - 1 | UPB s) END;
-  # y is scaled to before digits before the point; p counts the powers of ten taken out #
-  PROC pa68_standardize = (REF LONG REAL y, INT before, INT after, REF INT p) VOID:
-    BEGIN LONG REAL g = pa68_tenpow (before); LONG REAL h = g * LONG 0.1;
-          WHILE y >= g DO y *:= LONG 0.1; p +:= 1 OD;
-          IF y /= LONG 0.0 THEN WHILE y < h DO y *:= LONG 10.0; p -:= 1 OD FI;
-          IF pa68_digits_before (y, after) > before THEN y := h; p +:= 1 FI
-    END;
-  # the same conversions in binary64, for REAL and the shorter sizes (the Report defines them for each L) #
-  PROC pa68_tenpow_d = (INT n) REAL:
-    BEGIN REAL r := 1.0; IF n >= 0 THEN TO n DO r *:= 10.0 OD ELSE TO -n DO r /:= 10.0 OD FI; r END;
-  PROC pa68_subfixed_d = (REAL v, INT width, INT after) STRING:
-    BEGIN STRING s = fixed (v, 0, after); (UPB s > width | width * errorchar | s) END;
-  PROC pa68_digits_before_d = (REAL y, INT after) INT:
-    BEGIN STRING s = fixed (y, 0, after); INT i; (char_in_string (".", i, s) | i - 1 | UPB s) END;
-  # y is scaled to before digits before the point; p counts the powers of ten taken out #
-  PROC pa68_standardize_d = (REF REAL y, INT before, INT after, REF INT p) VOID:
-    BEGIN REAL g = pa68_tenpow_d (before); REAL h = g * 0.1;
-          WHILE y >= g DO y *:= 0.1; p +:= 1 OD;
-          IF y /= 0.0 THEN WHILE y < h DO y *:= 10.0; p -:= 1 OD FI;
-          IF pa68_digits_before_d (y, after) > before THEN y := h; p +:= 1 FI
+  COMMENT the same of a positive number standardized for an exponent frame (RR 10.3.2.1.g): before digits before the
+    point, after behind it, and in p the power of ten taken out.  The Report scales the number by multiplications
+    with ten and with a tenth, each of which rounds (1.0e-300 came out as 9.9999999999999929e-301); here the digits
+    and the exponent are those of float, which works on the exact value and rounds once (D37).  float is asked for
+    an exponent with its sign and more digits than any has, and its text is taken apart.  Error characters are
+    yielded as they are: the number is not finite, or the picture has no digit COMMENT
+  PROC pa68_standardized = (NUMBER v, INT before, INT after, REF INT p) STRING:
+    BEGIN INT room = 12;
+          STRING s = float (v, before + (after /= 0 | after + 1 | 0) + room + 2, after, room);
+          INT e := 0;
+          IF NOT char_in_string ("e", e, s) THEN s
+          ELSE INT m := 1;
+               WHILE (m < e | s[m] = " " OR s[m] = "+" | FALSE) DO m +:= 1 OD;
+               INT q := e + 1;
+               WHILE (q < UPB s | s[q] = " " | FALSE) DO q +:= 1 OD;
+               LONG INT power := LENG 0;
+               VOID (pa68_string_to_int (s[q : UPB s], 10, power));
+               p := SHORTEN power;
+               s[m : e - 1]
+          FI
     END;
   # a sign and digits in the radix to an integer: TRUE when it is in range #
   PROC pa68_string_to_int = (STRING s, INT radix, REF LONG INT i) BOOL:
@@ -481,40 +476,31 @@
                   ELSE s := (sign_mould | (i < LENG 0 | "-" | "+") | "") + (l - UPB t) * "0" + t + s
                   FI
             END;
-          PROC edit_real = (LONG REAL x) VOID:
-            BEGIN INT b := 0, a := 0, e := 0; LONG REAL y := ABS x; BOOL sign1, point;
+          # a real number by its magnitude and its sign: one text for every size (fixed and float take the size from the value) #
+          PROC edit_number = (NUMBER y, BOOL negative) VOID:
+            BEGIN INT b := 0, a := 0, e := 0; BOOL sign1, point;
                   b := int_pattern (sign1);
                   IF next_is (".") THEN BOOL dummy; a := int_pattern (dummy); point := TRUE ELSE point := FALSE FI;
-                  IF next_is ("e") THEN pa68_standardize (y, b, a, e); edit_int (LENG e); "e" +=: s FI;
-                  STRING t = pa68_subfixed (y, b + a + (a /= 0 | 1 | 0), a); INT ix;
-                  IF char_in_string (errorchar, ix, t) OR a + b = 0 OR (NOT sign1 AND x < LONG 0.0) THEN incomp := TRUE
+                  STRING t =
+                    IF next_is ("e") THEN STRING digits = pa68_standardized (y, b, a, e); edit_int (LENG e); "e" +=: s; digits
+                    ELSE pa68_subfixed (y, b + a + (a /= 0 | 1 | 0), a)
+                    FI;
+                  INT ix;
+                  IF char_in_string (errorchar, ix, t) OR a + b = 0 OR (NOT sign1 AND negative) THEN incomp := TRUE
                   ELSE # the digits before the point are filled to b with zeroes; the point is the picture's #
                        INT pt := UPB t + 1; VOID (char_in_string (".", pt, t));
                        STRING before = t[1 : pt - 1], after = t[(pt < UPB t | pt + 1 | UPB t + 1) : UPB t];
                        IF UPB before > b THEN incomp := TRUE
-                       ELSE s := (sign1 | (x < LONG 0.0 | "-" | "+") | "") + (b - UPB before) * "0" + before + (point | "." | "") + after + s
+                       ELSE s := (sign1 | (negative | "-" | "+") | "") + (b - UPB before) * "0" + before + (point | "." | "") + after + s
                        FI
                   FI
             END;
+          PROC edit_real = (LONG REAL x) VOID: edit_number (ABS x, x < LONG 0.0);
           PROC edit_compl = (LONG COMPL z) VOID:
             BEGIN WHILE (sfp <= nframes OF p | NOT next_is ("i") | FALSE) DO sfp +:= 1 OD;
                   edit_real (im OF z); "I" +=: s; sfp := 1; edit_real (re OF z)
             END;
-          PROC edit_real_d = (REAL x) VOID:
-            BEGIN INT b := 0, a := 0, e := 0; REAL y := ABS x; BOOL sign1, point;
-                  b := int_pattern (sign1);
-                  IF next_is (".") THEN BOOL dummy; a := int_pattern (dummy); point := TRUE ELSE point := FALSE FI;
-                  IF next_is ("e") THEN pa68_standardize_d (y, b, a, e); edit_int (LENG e); "e" +=: s FI;
-                  STRING t = pa68_subfixed_d (y, b + a + (a /= 0 | 1 | 0), a); INT ix;
-                  IF char_in_string (errorchar, ix, t) OR a + b = 0 OR (NOT sign1 AND x < 0.0) THEN incomp := TRUE
-                  ELSE # the digits before the point are filled to b with zeroes; the point is the picture's #
-                       INT pt := UPB t + 1; VOID (char_in_string (".", pt, t));
-                       STRING before = t[1 : pt - 1], after = t[(pt < UPB t | pt + 1 | UPB t + 1) : UPB t];
-                       IF UPB before > b THEN incomp := TRUE
-                       ELSE s := (sign1 | (x < 0.0 | "-" | "+") | "") + (b - UPB before) * "0" + before + (point | "." | "") + after + s
-                       FI
-                  FI
-            END;
+          PROC edit_real_d = (REAL x) VOID: edit_number (ABS x, x < 0.0);
           PROC edit_compl_d = (COMPL z) VOID:
             BEGIN WHILE (sfp <= nframes OF p | NOT next_is ("i") | FALSE) DO sfp +:= 1 OD;
                   edit_real_d (im OF z); "I" +=: s; sfp := 1; edit_real_d (re OF z)

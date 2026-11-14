@@ -103,8 +103,6 @@ first-stage reference interpreter, whose `LONG REAL` is binary64, reads a `LONG 
 an engine with another implementation: Python's conversion for `REAL`, exact rational arithmetic for the format
 of `LONG REAL`.
 
-Not exact yet: a real *written* under a format with an exponent frame (see the ROADMAP).
-
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 
 The stand back channel is the one on which everything is possible: a file established or opened on it is linked
@@ -196,10 +194,27 @@ takes it:
 
 The picture editor takes the digits of a real from `fixed` (RR 10.3.2.1.c, exact decimal conversion, D37) instead of
 the Report's own text for `subfixed`, which adds half a unit in binary before taking digits and so printed `2.6675`
-as `2.668` under `$zd.3d$` where `fixed` prints `2.667` (the binary64 value lies below the tie). The carry of a float
-pattern (`standardize`, RR 10.3.2.1.g) is decided on the exact digit count as well. A true tie, such as `2.25` under
-`d.1d`, rounds away from zero in both (`fixed`'s rule); formatted and formatless output of one value agree digit for
-digit (`tests/transput/fmtround.a68`). Formatless input of reals reads its digits with the brief conditional
+as `2.668` under `$zd.3d$` where `fixed` prints `2.667` (the binary64 value lies below the tie). A true tie, such as
+`2.25` under `d.1d`, rounds away from zero in both (`fixed`'s rule); formatted and formatless output of one value
+agree digit for digit (`tests/transput/fmtround.a68`).
+
+Under a picture with an exponent frame the Report standardizes the number first (`standardize`, RR 10.3.2.1.g):
+it is multiplied by ten or by a tenth until it has the picture's digits before the point, and every such
+multiplication rounds in the number's own arithmetic. `1.0e-300` under `+d.16de+3d` came out as
+`+9.9999999999999929e-301` that way, the largest real as a number beyond it that could not be read back, and an
+infinity was scaled for ever. The editor takes the digits and the power of ten from `float` instead (RR
+10.3.2.1.d, on the exact decimal expansion of the value, D37): the digits before and behind the point are those of
+the value, rounded once, a tie away from zero, and a rounding that carries into a new digit takes one power of ten
+more, as the Report's text has it. So what is written under seventeen significant digits is read back as the
+same `REAL`. Each size has the digits of its own value (a `SHORT REAL` those of its 24 bits). A value that is no
+number (an infinity, a result that is undefined: they arise only where the check of real results is off) has no
+digits under any picture: a value error (`on value error`).
+`tests/run/expframe.a68`, `expframe_nonfinite.a68`; `tests/tools/realwrite-check.py` (in `make check-lib`) writes
+some two thousand numbers an engine under pictures of every length and compares with the digits of the exact
+value, worked out in rational arithmetic: values over the whole range, exact ties of the picture and their
+neighbours, nines that carry.
+
+Formatless input of reals reads its digits with the brief conditional
 (`tests/transput/readreal.a68`, with `readreal.in` as standard input: a `FILE.in` beside a test program is fed to it).
 
 ### Where Genie differs

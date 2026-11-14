@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""The digits of a real written under a picture with an exponent frame, against another implementation.
+
+tests/tools/realwrite.a68 reads numbers and writes each under a picture of the form `+n(b)d.n(a)d e+n(w)d`: b digits
+before the point, a behind it, and the power of ten that was taken out.  This tool makes the numbers by a rule
+(values drawn at random over the whole range, subnormal ones included; short decimal texts; values that lie exactly
+on a tie of the picture, and their neighbours to either side; nines that carry into a new digit; zero; the smallest
+and the largest values) and the pictures with them (from one digit to more than tell two values apart), and compares
+what the program writes with the digits of the exact value, rounded once, a tie away from zero: rational arithmetic
+on the value of the format (53, 24 or 64 significand bits).
+Usage: realwrite-check.py --engine "COMMAND ..." [--tree DIR] [--seed N] [--count N] [--long] [--timeout S]
+(--long: the engine's LONG REAL is the x87 format; the first-stage reference interpreter computes it in binary64)"""
+import argparse, decimal, math, os, random, struct, sys, tempfile
+from fractions import Fraction
+from decimal import Decimal
+import limited
+from limited import run_limited
+
+FORMATS = {"real": (53, -1022), "short": (24, -126), "long": (64, -16382)}
+
+def unit_of(q, p, emin):
+    """the distance of the values of p significand bits around the Fraction q > 0 (subnormals below 2**emin)"""
+    e = q.numerator.bit_length() - q.denominator.bit_length()
+    if Fraction(2) ** e > q: e -= 1
+    return Fraction(2) ** (max(e, emin) - p + 1)
+
+def rounded(q, p, emin):
+    """the Fraction q >= 0 rounded to p significand bits, ties to even"""
+    if q == 0: return q
+    unit = unit_of(q, p, emin)
+    n, rest = divmod(q, unit)
+    if rest * 2 > unit or (rest * 2 == unit and n % 2 == 1): n += 1
+    return n * unit
+
+def value_of(text, size):
+    """the value a reader of that size takes the text for (the readers are exact: realread-check.py), and its sign"""
+    q = Fraction(Decimal(text))
+    return rounded(abs(q), *FORMATS[size]), q < 0
+
+def written(form, b, a, w, q, negative):
+    """the text of the magnitude q under the picture: b digits, the point, a digits, the exponent in w digits"""
+    if q == 0: digits, p, negative = "0" * (b + a), 0, False
+    else:
+        t = (q.numerator.bit_length() - q.denominator.bit_length()) * 30103 // 100000   # the power of ten of the first digit
+        while Fraction(10) ** t > q: t -= 1
+        while Fraction(10) ** (t + 1) <= q: t += 1
+        p = t + 1 - b
+        r = math.floor(q / Fraction(10) ** (p - a) + Fraction(1, 2))     # rounded once, a tie away from zero
+        if r >= 10 ** (b + a): r, p = 10 ** (b + a - 1), p + 1           # the rounding carried into a new digit
+        digits = str(r)
+    plus = " " if form == 3 else "+"
+    return ((negative and "-" or plus) + digits[:b] + ("" if form == 2 else ".") + digits[b:]
+            + "e" + (p < 0 and "-" or plus) + str(abs(p)).zfill(w))
+
+def exact(text, size):
+    q = Fraction(Decimal(text))
+    return rounded(abs(q), *FORMATS[size]) == abs(q)
+
+def cases(rng, count, size):
+    """lines (form, b, a, w, text) for one size"""
+    bits, emin = FORMATS[size]
+    most = {"real": 17, "short": 9, "long": 21}[size] + 3
+    w = 5 if size == "long" else 4
+    out = []
+    def picture(n=None):
+        n = n or rng.randint(1, most)
+        form = rng.choice((1, 1, 1, 2, 3))
+        b = n if form == 2 else rng.randint(0, min(n, 6))
+        return form, b, n - b
+    def add(text, n=None):
+        form, b, a = picture(n)
+        out.append((form, b, a, w, text))
+    def at_random():
+        if size == "real":
+            x = struct.unpack("<d", struct.pack("<Q", rng.getrandbits(64)))[0]
+            return None if x != x or abs(x) == float("inf") else repr(x)
+        if size == "short":
+            x = struct.unpack("<f", struct.pack("<I", rng.getrandbits(32)))[0]
+            return None if x != x or abs(x) == float("inf") else repr(x)
+        # (the whole range for one in sixteen: the digits of such a value cost 70 MB, which the C path does not free)
+        d = "".join(rng.choice("0123456789") for _ in range(rng.randint(1, 24))).lstrip("0") or "3"
+        e = rng.randint(-4940, 4920) if rng.randrange(16) == 0 else rng.randint(-400, 400)
+        return rng.choice(("", "-")) + d[0] + "." + (d[1:] or "0") + "e" + str(e)
+    while len(out) < count * 5 // 10:                       # drawn at random over the whole range
+        t = at_random()
+        if t is not None: add(t)
+    while len(out) < count * 6 // 10:                       # short decimal texts
+        d = str(rng.randint(1, 99999)); e = rng.randint(-30, 30)
+        add(rng.choice(("", "-")) + d + "e" + str(e))
+    while len(out) < count * 9 // 10:                       # on a tie of the picture, and the neighbours of that value
+        n = rng.randint(1, {"real": 15, "short": 6, "long": 18}[size])
+        d = str(rng.randint(10 ** (n - 1), 10 ** n - 1)) + "5"
+        t = d + "e" + str(rng.randint(-n - 6, 12 - n))
+        if not exact(t, size): continue
+        q = Fraction(Decimal(t)); ulp = unit_of(q, bits, emin)
+        form, b, a = picture(n)
+        for v in (q, q - ulp, q + ulp):
+            dec = Decimal(v.numerator) / Decimal(v.denominator)
+            if Fraction(dec) == v: out.append((form, b, a, w, rng.choice(("", "-")) + format(dec, "e")))
+    while len(out) < count:                                 # nines that carry
+        n = rng.randint(1, most - 3)
+        add("9" * rng.randint(n, n + 4) + rng.choice(("", "4", "5", "6")) + "e" + str(rng.randint(-40, 20)), n)
+    edge = {"real": ["4.9406564584124654e-324", "2.2250738585072014e-308", "1.7976931348623157e308"],
+            "short": ["1.4012984643e-45", "1.17549435e-38", "3.40282347e38"],
+            "long": ["3.6451995318824746025e-4951", "3.3621031431120935063e-4932", "1.18973149535723176502e4932"]}[size]
+    for t in edge + ["0", "-0.0", "1", "0.1", "1e23", "-2.5", "0.125", "123456.789", "1e-300", "1e300"]:
+        if size == "short" and t in ("1e-300", "1e300"): continue
+        for n in (1, 2, most - 3, most):
+            add(t, n)
+    return out
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--engine", required=True); ap.add_argument("--tree", default=".")
+    ap.add_argument("--seed", type=int, default=1); ap.add_argument("--count", type=int, default=1200)
+    ap.add_argument("--long", action="store_true"); ap.add_argument("--timeout", type=int, default=600)
+    a = ap.parse_args()
+    rng = random.Random(a.seed)
+    decimal.getcontext().prec = 12000                        # (the texts of the neighbours are exact)
+    sets = [("real", cases(rng, a.count, "real")), ("short", cases(rng, a.count // 3, "short")),
+            ("long", cases(rng, a.count // 2, "long") if a.long else [])]
+    text = "%d %d %d\n" % tuple(len(c) for _, c in sets)
+    text += "".join("%d %d %d %d %s\n" % line for _, c in sets for line in c)
+    with tempfile.TemporaryDirectory(prefix="realwrite-") as tmp:
+        env = dict(os.environ, TMPDIR=tmp)
+        r = run_limited(a.engine.split() + ["tests/tools/realwrite.a68"], a.timeout, input=text, cwd=a.tree, env=env)
+    lines = r.stdout.split("\n")
+    total = sum(len(c) for _, c in sets)
+    if r.returncode != 0 or len(lines) < total:
+        print("REALWRITE FAIL: the program ended with status %s after %d of %d numbers\n%s" % (r.returncode, len(lines) - 1, total, r.stderr[:400]))
+        sys.exit(1)
+    wrong = []; k = 0
+    for size, c in sets:
+        for form, b, n_after, w, t in c:
+            q, negative = value_of(t, size)
+            want = written(form, b, n_after, w, q, negative)
+            if lines[k] != want: wrong.append((size, t, form, b, n_after, want, lines[k]))
+            k += 1
+    for size, t, form, b, n_after, want, got in wrong[:12]:
+        print("REALWRITE FAIL %s %s, form %d with %d and %d digits: the digits of the value are %s, written %s"
+              % (size, t[:50], form, b, n_after, want, got))
+    print("realwrite: %d REAL, %d SHORT REAL, %d LONG REAL written under a picture with an exponent: %d differ from the digits of the value"
+          % (len(sets[0][1]), len(sets[1][1]), len(sets[2][1]), len(wrong)))
+    sys.exit(1 if wrong else 0)
+
+if __name__ == "__main__":
+    main()
