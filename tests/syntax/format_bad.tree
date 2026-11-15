@@ -1,0 +1,412 @@
+packet @5:1
+  serial @5:1
+    closed @5:1
+      serial #2 @6:3
+        declarations @6:3
+          identity-decl k @6:7
+            int 2 @6:11
+            INT @6:3
+        declarations @7:3
+          identity-decl fa @7:10
+            format @7:15
+              fmt-item d #27 @7:17
+            indicant FORMAT @7:3
+        declarations @9:3
+          identity-decl a1 @9:10
+            format @9:15
+              fmt-item s #27 @9:17
+              fmt-item 3 #28 @9:18
+              fmt-item d #27 @9:19
+            indicant FORMAT @9:3
+          identity-decl a2 @9:24
+            format @9:29
+              fmt-item 2 #28 @9:31
+              fmt-item + #30 @9:32
+              fmt-item d #27 @9:33
+            indicant FORMAT @9:3
+          identity-decl a3 @9:38
+            format @9:43
+              fmt-item 3 #28 @9:45
+              fmt-item #31 @9:46
+            indicant FORMAT @9:3
+          identity-decl a4 @9:51
+            format @9:56
+              fmt-item s #27 @9:58
+              fmt-item z #27 @9:59
+              fmt-item + #30 @9:60
+              fmt-item d #27 @9:61
+            indicant FORMAT @9:3
+          identity-decl a5 @9:66
+            format @9:71
+              fmt-item s #27 @9:73
+              fmt-item + #30 @9:74
+              fmt-item d #27 @9:75
+            indicant FORMAT @9:3
+          identity-decl a6 @9:80
+            format @9:85
+              fmt-item s #27 @9:87
+              fmt-item b #27 @9:88
+            indicant FORMAT @9:3
+          identity-decl a7 @9:93
+            format @9:98
+              fmt-item 3 #28 @9:100
+              fmt-item r #27 @9:101
+              fmt-item 4 #28 @9:102
+              fmt-item d #27 @9:103
+            indicant FORMAT @9:3
+          identity-decl a8 @9:108
+            format @9:113
+              fmt-item n #27 @9:115
+              fmt-unit #1 @9:117
+                int 2 @9:118
+              fmt-item r #27 @9:121
+              fmt-item 4 #28 @9:122
+              fmt-item d #27 @9:123
+            indicant FORMAT @9:3
+          identity-decl a9 @10:10
+            format @10:15
+              fmt-item w #27 @10:17
+            indicant FORMAT @9:3
+          identity-decl a10 @10:22
+            format @10:28
+              fmt-item 3 #28 @10:30
+            indicant FORMAT @9:3
+          identity-decl a11 @10:35
+            format @10:41
+              fmt-item n #27 @10:43
+              fmt-item d #27 @10:45
+            indicant FORMAT @9:3
+          identity-decl a12 @10:50
+            format @10:56
+              fmt-item s #27 @10:58
+              fmt-item #33 @10:60
+              fmt-item d #27 @10:61
+              fmt-item #34 @10:62
+            indicant FORMAT @9:3
+          identity-decl a13 @10:67
+            format @10:73
+              fmt-item 2 #28 @10:75
+              fmt-item c #27 @10:77
+              fmt-item #33 @10:79
+              fmt-item a #29 @10:80
+              fmt-item #34 @10:83
+            indicant FORMAT @9:3
+          identity-decl a14 @10:88
+            format @10:94
+              fmt-item d #27 @10:96
+              fmt-item s #27 @10:98
+            indicant FORMAT @9:3
+          identity-decl a15 @10:103
+            format @10:109
+              fmt-item 2 #28 @10:111
+              fmt-item s #27 @10:112
+              fmt-item r #27 @10:113
+              fmt-item 4 #28 @10:114
+              fmt-item d #27 @10:115
+            indicant FORMAT @9:3
+          identity-decl a16 @11:10
+            format @11:16
+              fmt-item s #27 @11:18
+              fmt-item n #27 @11:19
+              fmt-unit #1 @11:21
+                int 2 @11:22
+              fmt-item d #27 @11:25
+            indicant FORMAT @9:3
+          identity-decl a17 @11:30
+            format @11:36
+              fmt-item s #27 @11:38
+              fmt-item - #30 @11:39
+              fmt-item d #27 @11:40
+            indicant FORMAT @9:3
+        declarations @13:3
+          identity-decl b1 @13:10
+            format @13:15
+              fmt-item ab #29 @13:17
+              fmt-item cd #29 @13:22
+            indicant FORMAT @13:3
+          identity-decl b2 @13:30
+            format @13:35
+              fmt-item d #27 @13:37
+              fmt-item a #29 @13:39
+              fmt-item b #29 @13:43
+            indicant FORMAT @13:3
+          identity-decl b3 @13:50
+            format @13:55
+              fmt-item c #27 @13:57
+              fmt-item #33 @13:59
+              fmt-item a #29 @13:60
+              fmt-item b #29 @13:64
+              fmt-item #34 @13:67
+            indicant FORMAT @13:3
+          identity-decl b4 @13:72
+            format @13:77
+              fmt-item 2 #28 @13:79
+              fmt-item a #29 @13:80
+              fmt-item b #29 @13:84
+            indicant FORMAT @13:3
+          identity-decl b5 @13:91
+            format @13:96
+              fmt-item x #27 @13:98
+              fmt-item a #29 @13:100
+              fmt-item b #29 @13:104
+            indicant FORMAT @13:3
+        declarations @15:3
+          identity-decl c1 @15:10
+            format @15:15
+              fmt-item d #27 @15:17
+              fmt-item x #27 @15:19
+              fmt-item b #27 @15:21
+            indicant FORMAT @15:3
+          identity-decl c2 @15:26
+            format @15:31
+              fmt-item 3 #28 @15:33
+              fmt-item d #27 @15:34
+              fmt-item x #27 @15:36
+              fmt-item 2 #28 @15:38
+              fmt-item #33 @15:40
+              fmt-item d #27 @15:41
+              fmt-item #34 @15:42
+            indicant FORMAT @15:3
+          identity-decl c3 @15:47
+            format @15:52
+              fmt-item 2 #28 @15:54
+              fmt-item #33 @15:56
+              fmt-item d #27 @15:57
+              fmt-item #34 @15:58
+              fmt-item d #27 @15:60
+            indicant FORMAT @15:3
+          identity-decl c4 @15:65
+            format @15:70
+              fmt-item 3 #28 @15:72
+              fmt-item a #27 @15:73
+              fmt-item d #27 @15:75
+            indicant FORMAT @15:3
+          identity-decl c5 @15:80
+            format @15:85
+              fmt-item d #27 @15:87
+              fmt-item a #27 @15:89
+            indicant FORMAT @15:3
+          identity-decl c6 @15:94
+            format @15:99
+              fmt-item d #27 @15:101
+              fmt-item + #30 @15:103
+              fmt-item d #27 @15:104
+            indicant FORMAT @15:3
+          identity-decl c7 @15:109
+            format @15:114
+              fmt-item 2 #28 @15:116
+              fmt-item r #27 @15:117
+              fmt-item 4 #28 @15:118
+              fmt-item d #27 @15:119
+              fmt-item #31 @15:121
+              fmt-item d #27 @15:122
+            indicant FORMAT @15:3
+          identity-decl c8 @16:10
+            format @16:15
+              fmt-item d #27 @16:17
+              fmt-item #32 @16:18
+              fmt-item 2 #28 @16:20
+              fmt-item d #27 @16:21
+              fmt-item b #27 @16:23
+            indicant FORMAT @15:3
+          identity-decl c9 @16:28
+            format @16:33
+              fmt-item 2 #28 @16:35
+              fmt-item #33 @16:37
+              fmt-item d #27 @16:38
+              fmt-item #32 @16:39
+              fmt-item 2 #28 @16:41
+              fmt-item d #27 @16:42
+              fmt-item b #27 @16:44
+              fmt-item #34 @16:45
+            indicant FORMAT @15:3
+        declarations @18:3
+          identity-decl d1 @18:10
+            format @18:15
+              fmt-item 3 #28 @18:17
+              fmt-item z #27 @18:18
+              fmt-item + #30 @18:19
+            indicant FORMAT @18:3
+          identity-decl d2 @18:24
+            format @18:29
+              fmt-item 2 #28 @18:31
+              fmt-item d #27 @18:32
+              fmt-item i #27 @18:34
+              fmt-item 2 #28 @18:36
+              fmt-item d #27 @18:37
+            indicant FORMAT @18:3
+          identity-decl d3 @18:42
+            format @18:47
+              fmt-item d #27 @18:49
+              fmt-item #31 @18:50
+              fmt-item d #27 @18:51
+              fmt-item #31 @18:52
+              fmt-item d #27 @18:53
+            indicant FORMAT @18:3
+          identity-decl d4 @18:58
+            format @18:63
+              fmt-item d #27 @18:65
+              fmt-item e #27 @18:67
+            indicant FORMAT @18:3
+          identity-decl d5 @18:72
+            format @18:77
+              fmt-item #31 @18:79
+            indicant FORMAT @18:3
+          identity-decl d6 @18:84
+            format @18:89
+              fmt-item 2 #28 @18:91
+              fmt-item r #27 @18:92
+            indicant FORMAT @18:3
+          identity-decl d7 @18:97
+            format @18:102
+              fmt-item i #27 @18:104
+              fmt-item d #27 @18:106
+              fmt-item #31 @18:107
+              fmt-item d #27 @18:108
+            indicant FORMAT @18:3
+          identity-decl d8 @18:113
+            format @18:118
+              fmt-item d #27 @18:120
+              fmt-item #31 @18:121
+              fmt-item d #27 @18:122
+              fmt-item i #27 @18:124
+            indicant FORMAT @18:3
+          identity-decl d9 @19:10
+            format @19:15
+              fmt-item d #27 @19:17
+              fmt-item #31 @19:18
+              fmt-item d #27 @19:19
+              fmt-item i #27 @19:21
+              fmt-item 3 #28 @19:23
+              fmt-item a #27 @19:24
+            indicant FORMAT @18:3
+          identity-decl d10 @19:29
+            format @19:35
+              fmt-item e #27 @19:37
+              fmt-item d #27 @19:39
+            indicant FORMAT @18:3
+          identity-decl d11 @19:44
+            format @19:50
+              fmt-item + #30 @19:52
+              fmt-item e #27 @19:53
+              fmt-item + #30 @19:54
+              fmt-item d #27 @19:55
+            indicant FORMAT @18:3
+          identity-decl d12 @19:60
+            format @19:66
+              fmt-item #31 @19:68
+              fmt-item d #27 @19:69
+              fmt-item e #27 @19:70
+            indicant FORMAT @18:3
+          identity-decl d13 @19:75
+            format @19:81
+              fmt-item d #27 @19:83
+              fmt-item #31 @19:84
+              fmt-item d #27 @19:85
+              fmt-item e #27 @19:86
+              fmt-item + #30 @19:87
+              fmt-item d #27 @19:88
+              fmt-item #31 @19:89
+              fmt-item d #27 @19:90
+            indicant FORMAT @18:3
+          identity-decl d14 @19:95
+            format @19:101
+              fmt-item d #27 @19:103
+              fmt-item e #27 @19:104
+              fmt-item + #30 @19:105
+              fmt-item d #27 @19:106
+              fmt-item e #27 @19:107
+              fmt-item + #30 @19:108
+              fmt-item d #27 @19:109
+            indicant FORMAT @18:3
+          identity-decl d15 @19:114
+            format @19:120
+              fmt-item d #27 @19:122
+              fmt-item #31 @19:123
+              fmt-item d #27 @19:124
+              fmt-item i #27 @19:126
+              fmt-item 2 #28 @19:128
+              fmt-item d #27 @19:129
+            indicant FORMAT @18:3
+        declarations @21:3
+          identity-decl e1 @21:10
+            format @21:15
+              fmt-item c #27 @21:17
+              fmt-item #33 @21:19
+              fmt-item a #29 @21:20
+              fmt-item #32 @21:23
+              fmt-item x #27 @21:25
+              fmt-item #34 @21:26
+            indicant FORMAT @21:3
+          identity-decl e2 @21:31
+            format @21:36
+              fmt-item b #27 @21:38
+              fmt-item #33 @21:40
+              fmt-item a #29 @21:41
+              fmt-item #34 @21:44
+            indicant FORMAT @21:3
+          identity-decl e3 @21:49
+            format @21:54
+              fmt-item b #27 @21:56
+              fmt-item #33 @21:58
+              fmt-item a #29 @21:59
+              fmt-item #32 @21:62
+              fmt-item b #29 @21:64
+              fmt-item #32 @21:67
+              fmt-item c #29 @21:69
+              fmt-item #34 @21:72
+            indicant FORMAT @21:3
+          identity-decl e4 @21:77
+            format @21:82
+              fmt-item c #27 @21:84
+            indicant FORMAT @21:3
+          identity-decl e5 @21:89
+            format @21:94
+              fmt-item g #27 @21:96
+              fmt-unit #2 @21:98
+                int 1 @21:99
+                int 2 @21:102
+                int 3 @21:105
+                int 4 @21:108
+            indicant FORMAT @21:3
+          identity-decl e6 @21:114
+            format @21:119
+              fmt-item f #27 @21:121
+            indicant FORMAT @21:3
+          identity-decl e7 @22:10
+            format @22:15
+              fmt-item n #27 @22:17
+              fmt-unit #1 @22:19
+                id k @22:20
+                id k @22:23
+              fmt-item d #27 @22:26
+            indicant FORMAT @21:3
+          identity-decl e8 @22:31
+            format @22:36
+              fmt-item f #27 @22:38
+              fmt-unit #3 @22:40
+                id fa @22:41
+                id fa @22:45
+            indicant FORMAT @21:3
+          identity-decl e9 @22:52
+            format @22:57
+              fmt-item c #27 @22:59
+              fmt-item #33 @22:61
+              fmt-item a #29 @22:62
+              fmt-item x #27 @22:66
+              fmt-item #34 @22:67
+            indicant FORMAT @21:3
+        declarations @24:3
+          identity-decl g1 @24:10
+            format @24:15
+              fmt-item d #27 @24:17
+              fmt-item #10 @24:19
+              fmt-item d #27 @24:21
+            indicant FORMAT @24:3
+          identity-decl g2 @24:26
+            format @24:31
+              fmt-item n #27 @24:33
+              fmt-unit #1 @24:35
+              fmt-item d #27 @24:38
+            indicant FORMAT @24:3
+        SKIP @25:3

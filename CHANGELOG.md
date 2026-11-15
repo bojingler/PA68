@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
-- **X64**: four formats that were read wrongly, or for ever. All four were found by the generated programs that
+- **X65**: the text of a format is checked when the program is compiled. Nothing of the syntax of RR 10.3.4 was
+  checked, so a text the Report does not allow was met when the format was read: as a failure, as another
+  picture, as a search without an end, or not at all (`$ "ab" "cd" $` wrote `ab"cd`). The parser now checks a
+  text it has read, pattern by pattern and frame by frame, and says the first mistake where it stands, with its
+  rule: `E-SYN-46` (two patterns in a picture, a missing comma), `E-SYN-47` (a literal behind a literal),
+  `E-SYN-48` (how a frame is formed), `E-SYN-49` (the moulds of a pattern), `E-SYN-50` (choice, format and
+  general patterns, replicators). What the letter allows is taken: empty pictures, a collection without a
+  replicator, an insertion before any frame. Of 9000 edited texts Algol 68 Genie and the checker agree on 7963;
+  where they differ, the Report's rule is with the checker each time (Genie takes pictures without commas and
+  refuses empty ones). No program of the corpora or of the MC Test Set is touched; three of our own test texts
+  had such mistakes. 88 planted defects are caught. Listed: a routine that gives its file another format
+  in the middle of one.
+- **X64** `c58a993`: four formats that were read wrongly, or for ever. All four were found by the generated programs that
   compared X62 and X63 with the build before, and are older than both. A collection that is repeated no times
   did not pass over the routines of the replicators and patterns inside it, so the pictures behind it took the
   wrong ones: `$ 0 (n (5) d), n (2) d $` wrote `00007`. A format pattern that was the last picture of the format
@@ -17,7 +29,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   434 GB in two minutes. The first two are read as the Report has them now (240 generated formats agree with
   Algol 68 Genie, 187 of them did not), the other two are the failure `F-transput`. Listed: the compiler checks
   nothing of a format's syntax; two literals side by side are written as one with a quote in it.
-- **X63**: a value under a picture makes no storage of its own. It was not the editing that cost: every value made
+- **X63** `92d0661`: a value under a picture makes no storage of its own. It was not the editing that cost: every value made
   three pictures anew, every literal a string, every format that was associated the state it is read in, and the
   text of the value was put together from strings: 8.5 KB and 12 µs for a real under `$+d.16d e+3d l$`, 4.8 KB
   for `printf (($l$))` with no value at all. Now the pictures are taken from spare ones and given back, their
@@ -27,7 +39,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   No text moved: 9000 generated programs with every pattern, insertion, collection and event routine write and
   leave the same on the build before and after. The format code keeps no name of an element of a flexible row
   any more (nine did). Listed: the text of a picture is read again for every value.
-- **X62**: characters are written in runs. The prelude wrote a string as the Report's text has it, a character
+- **X62** `9f56335`: characters are written in runs. The prelude wrote a string as the Report's text has it, a character
   at a time with `next pos` before each, and gave each to the system as a row of one character: a line of 24
   characters took 7 µs and left a kilobyte behind in a program compiled through C. Now as many characters are
   written at once as the line takes, where nothing is asked at any of them; elsewhere a character is asked for
@@ -36,7 +48,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   characters put into one, one by one, took 0.6 s and 4.6 GB. No text moved: 4500 generated programs that write
   to every kind of book, with event routines of every kind, leave the same on the build before and after; a
   check bounds time and storage. Listed: what a call still leaves, a system call a line, reading.
-- **X61**: the record of a file stays where it is. The table of files held the records themselves and copied them
+- **X61** `c50f1fb`: the record of a file stays where it is. The table of files held the records themselves and copied them
   when it grew, with the ninth file a program opens. A transput routine that was working on a file at that
   moment (the file was opened by a routine of its list, by an event routine or by the unit of a replicator) went
   on with the copy that was left behind, and the format of its file lost its place: `printf (($ d, x d, x d l $,

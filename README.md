@@ -29,7 +29,8 @@ open defects):
 | E3, the native x86-64 backend | `pa68c --native`, `pa68nc`, `pa68nrun` | the default toolchain (D50): no C compiler needed beyond assembling and linking; DWARF line tables (`doc/native.md`) |
 | E4, the interactive engine | `pa68i`, `pa68i --native`, `pa68jrun` | a session of inputs on E1 or compiled and loaded into the process (`doc/repl.md`) |
 
-The Report's transput, formats and binary transput are PA/68 text of the prelude (`rt/prelude`); storage is
+The Report's transput, formats and binary transput are PA/68 text of the prelude (`rt/prelude`), and the text of a
+format is checked against the Report's syntax when a program is compiled; storage is
 reclaimed by a precise collector; the parallel runtime runs `DPAR`, `DPAR FOR`, `ASYNC`/`AWAIT` on a worker pool
 (`PA68_WORKERS`) and the Report's parallel clauses as fibers, with the failure outcomes and task paths of the
 specification (`doc/cabi.md`); every worker has a queue of its own, and a parallel loop measures its first

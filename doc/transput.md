@@ -312,15 +312,46 @@ read in, since that format is left before its last picture is elaborated (until 
 pattern that ended the format of a format pattern took the format of the pattern that had
 invoked its own: itself again, for ever).
 
-The text of a format is not checked when the program is compiled (ROADMAP): what the syntax
-of RR 10.3.4 does not allow is met when the format is read. A character where a picture
-begins that begins none is a failure (`a character of the format begins no picture`; a
-suppression before the replicator of its frame, `$ s3d $` for `$ 3sd $`, was read as an
-empty picture at the same place again and again). Two literals side by side are not met at
-all: the Report wants a replicator before the second (10.3.4.1.1.i), the blank between them
-is gone from the canonical text, and the two quotes are read as a quote in one literal
-(`$ "ab" "cd" $` writes `ab"cd`; write `$ "ab" 1"cd" $`). `tests/transput/format_routines.a68`,
-`fail_format_begins.a68`, `fail_format_no_picture.a68`.
+### The text of a format is checked when the program is compiled
+
+The text of a format is checked against the syntax of RR 10.3.4 where the parser has read it
+(X65; `check_format` in `src/syntax/parser.a68`). Until then it was taken as it was written,
+and what the syntax does not allow was met when the format was read: as a failure, as
+another picture, as a search without an end, or not at all. The first mistake of a text is
+said where it stands, with its rule:
+
+| code | what is refused | for example |
+|---|---|---|
+| `E-SYN-46` | two patterns in one picture; a picture or a collection behind another without a comma (10.3.4.1.1.a to c) | `$ d x b $`, `$ 2 (d) d $` |
+| `E-SYN-47` | a literal behind a literal without a replicator (10.3.4.1.1.i) | `$ "ab" "cd" $`, which was written as `ab"cd`: write `$ "ab" 1"cd" $` |
+| `E-SYN-48` | how a frame is formed (10.3.4.1.1.g to l): the replicator behind the suppression; a replicator before a sign, point, exponent, complex or boolean frame; a sign, boolean or radix frame suppressed, or a zero frame of a sign mould; a radix that is not 2, 4, 8 or 16; a replicator or a suppression before nothing; a letter that is no marker | `$ s3d $`, `$ 2+d $`, `$ sz+d $`, `$ 3r4d $`, `$ d s $`, `$ w $` |
+| `E-SYN-49` | the moulds of a pattern (10.3.4.2.1 to 10.3.4.7.1): no digit frames where they are wanted; a point frame without digit frames, or a second one; an exponent that is no integral pattern; a part of a complex pattern that is no real pattern | `$ 3z+ $`, `$ . $`, `$ d.d.d $`, `$ d.de+d.d $`, `$ 2d i 2d $` |
+| `E-SYN-50` | choice, format and general patterns and dynamic replicators (10.3.4.8.1 to 10.3.4.10.1, 10.3.4.1.1.h): an alternative that is no literal; a boolean choice of other than two; `c` without alternatives; `f` without its clause; more than three widths; more than one clause | `$ c ("a", x) $`, `$ b ("a") $`, `$ g (1, 2, 3, 4) $` |
+
+What the letter of the syntax allows is taken, also where it may surprise: a picture may be
+empty (both of its parts are options, c and d: `$ , , l $`, `$ 2 () $`), a collection needs
+no replicator (`$ (d, x) $`), an insertion may stand before any frame, a sign frame
+included (`$ +d "e" e "+" +d $`); the alternatives of a choice pattern are literals, not
+insertions (10.3.4.8.1.c).
+The parentheses of a text are paired by the pass before (`E-SYN-3`), a character that is
+none of a format is the lexer's (`E-LEX-107`), and a text with a mistake in one of its
+clauses is not checked: none of these is said twice.
+
+Algol 68 Genie, which checks formats too, was the second opinion: of 9000 texts, right ones
+with one to three random edits, both take 3490 and both refuse 4473. The 472 that PA/68
+alone refuses are each refused by a rule of the table (Genie reads pictures without commas
+between them, literals side by side, alignments among the alternatives of a choice, a
+radix of 83 and a point frame without digits). The 565 that Genie alone refuses are 558
+with an empty picture, 5 whose mistake is one of modes (a format where a replicator wants
+an integer: the coercer's) and 2 with an insertion before a sign frame.
+
+The reader of the prelude keeps its own test, the failure `a character of the format begins
+no picture`, for a text on which it and the checker should not agree: 1649 generated texts
+that the checker takes were read by the native engine to their end or to a failure of the
+program's own (a value that does not fit, a backspace at the start of a line), none to that
+one. `tests/syntax/format.a68` has what is taken, with the forms of every rule,
+`tests/syntax/format_bad.a68` what is refused, `tests/transput/fail_format_text.a68` a
+refusal on every engine; `tests/transput/format_routines.a68`, `fail_format_no_picture.a68`.
 
 ### The digits of pictures
 

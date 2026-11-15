@@ -289,8 +289,8 @@
             INT sif = nsins OF p + 1; pa68_scan_insertion (s, p, i); pic_first OF p := sif; pic_n OF p := nsins OF p - sif + 1
           FI;
           pa68_sign_moulds (p);
-          COMMENT (a text that the syntax of RR 10.3.4.1.1 does not allow, as a suppression before a replicator, is not refused
-            when the program is compiled: read as a picture it would be an empty one that leaves the cursor where it is) COMMENT
+          COMMENT (the compiler refuses a text that the syntax of RR 10.3.4 does not allow, so this is met only where it and this
+            reader do not agree: read as a picture such a character would be an empty one that leaves the cursor where it is) COMMENT
           IF i = pos OF s THEN pa68_undefined ("a character of the format begins no picture") FI;
           pos OF s := i
     END;

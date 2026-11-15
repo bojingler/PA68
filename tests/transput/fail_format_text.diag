@@ -1,0 +1,1 @@
+fail_format_text.a68:7:15: error E-SYN-48: the replicator of a frame stands before its suppression, as 3sd (RR 10.3.4.1.1.k)

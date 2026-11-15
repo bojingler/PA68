@@ -1,0 +1,26 @@
+COMMENT format_bad - texts of formats that the syntax of RR 10.3.4 does not allow.  They were taken as they were
+  written and met at run time: as a failure, as another picture, as an endless loop (the first), or not at all
+  (the second was written as one literal with a quote in it).  Each declaration has one mistake, which is said
+  where it stands, with its rule. COMMENT
+BEGIN
+  INT k = 2;
+  FORMAT fa = $ d $;
+  # how a frame is formed (RR 10.3.4.1.1.j to l) #
+  FORMAT a1 = $ s3d $, a2 = $ 2+d $, a3 = $ 3. $, a4 = $ sz+d $, a5 = $ s+d $, a6 = $ sb $, a7 = $ 3r4d $, a8 = $ n (2) r4d $,
+         a9 = $ w $, a10 = $ 3 $, a11 = $ n d $, a12 = $ s (d) $, a13 = $ 2 c ("a") $, a14 = $ d s $, a15 = $ 2sr4d $,
+         a16 = $ sn (2) d $, a17 = $ s-d $;
+  # a literal behind a literal (RR 10.3.4.1.1.i) #
+  FORMAT b1 = $ "ab" "cd" $, b2 = $ d "a" "b" $, b3 = $ c ("a" "b") $, b4 = $ 2"a" "b" $, b5 = $ x "a" "b" $;
+  # one pattern a picture, a comma between pictures (RR 10.3.4.1.1.a to c) #
+  FORMAT c1 = $ d x b $, c2 = $ 3d x 2 (d) $, c3 = $ 2 (d) d $, c4 = $ 3a d $, c5 = $ d a $, c6 = $ d +d $, c7 = $ 2r4d .d $,
+         c8 = $ d, 2d b $, c9 = $ 2 (d, 2d b) $;
+  # the moulds of a pattern (RR 10.3.4.2.1 to 10.3.4.7.1) #
+  FORMAT d1 = $ 3z+ $, d2 = $ 2d i 2d $, d3 = $ d.d.d $, d4 = $ d e $, d5 = $ . $, d6 = $ 2r $, d7 = $ i d.d $, d8 = $ d.d i $,
+         d9 = $ d.d i 3a $, d10 = $ e d $, d11 = $ +e+d $, d12 = $ .de $, d13 = $ d.de+d.d $, d14 = $ de+de+d $, d15 = $ d.d i 2d $;
+  # choice, format and general patterns, replicators, collections (RR 10.3.4.8.1 to 10.3.4.10.1, 10.3.4.1.1.b, h) #
+  FORMAT e1 = $ c ("a", x) $, e2 = $ b ("a") $, e3 = $ b ("a", "b", "c") $, e4 = $ c $, e5 = $ g (1, 2, 3, 4) $, e6 = $ f $,
+         e7 = $ n (k, k) d $, e8 = $ f (fa, fa) $, e9 = $ c ("a" x) $;
+  # what an earlier pass has said is not said again: a character that is none of a format, a clause that is empty #
+  FORMAT g1 = $ d : d $, g2 = $ n () d $;
+  SKIP
+END

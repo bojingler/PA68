@@ -8,47 +8,52 @@
 2:19 $letter |x| =x
 2:21 $string |"txt"| =txt
 2:27 $letter |l| =l
-2:29 $digits |2| =2
-2:30 $( |(|
-2:31 $letter |z| =z
-2:32 $letter |d| =d
-2:33 $point |.|
-2:34 $comma |,|
-2:36 $digits |3| =3
-2:37 $letter |z| =z
-2:38 $) |)|
-2:40 $letter |n| =n
-2:41 $unit( |(|
-2:42 tag |k| =k
-2:44 operator |+| =+
-2:46 int |1| =1
-2:47 $unit) |)|
-2:48 $( |(|
-2:49 $letter |d| =d
-2:50 $) |)|
-2:52 $letter |g| =g
-2:53 $unit( |(|
-2:54 int |5| =5
-2:55 , |,|
-2:57 int |2| =2
-2:58 $unit) |)|
-2:60 $letter |c| =c
-2:61 $( |(|
-2:62 $string |"yes"| =yes
-2:67 $comma |,|
-2:69 $string |"no"| =no
-2:73 $) |)|
-2:75 $sign |+| =+
-2:76 $letter |d| =d
-2:77 $point |.|
-2:78 $digits |3| =3
-2:79 $letter |d| =d
-2:80 $letter |e| =e
-2:81 $sign |+| =+
-2:82 $digits |2| =2
-2:83 $letter |d| =d
-2:85 $close |$| =3dx"txt"l2(zd.,3z)n(d)g(2)c("yes","no")+d.3de+2d
-2:86 ; |;|
+2:28 $comma |,|
+2:30 $digits |2| =2
+2:31 $( |(|
+2:32 $letter |z| =z
+2:33 $letter |d| =d
+2:34 $point |.|
+2:35 $comma |,|
+2:37 $digits |3| =3
+2:38 $letter |z| =z
+2:39 $) |)|
+2:40 $comma |,|
+2:42 $letter |n| =n
+2:43 $unit( |(|
+2:44 tag |k| =k
+2:46 operator |+| =+
+2:48 int |1| =1
+2:49 $unit) |)|
+2:50 $( |(|
+2:51 $letter |d| =d
+2:52 $) |)|
+2:53 $comma |,|
+2:55 $letter |g| =g
+2:56 $unit( |(|
+2:57 int |5| =5
+2:58 , |,|
+2:60 int |2| =2
+2:61 $unit) |)|
+2:62 $comma |,|
+2:64 $letter |c| =c
+2:65 $( |(|
+2:66 $string |"yes"| =yes
+2:71 $comma |,|
+2:73 $string |"no"| =no
+2:77 $) |)|
+2:78 $comma |,|
+2:80 $sign |+| =+
+2:81 $letter |d| =d
+2:82 $point |.|
+2:83 $digits |3| =3
+2:84 $letter |d| =d
+2:85 $letter |e| =e
+2:86 $sign |+| =+
+2:87 $digits |2| =2
+2:88 $letter |d| =d
+2:90 $close |$| =3dx"txt"l,2(zd.,3z),n(d),g(2),c("yes","no"),+d.3de+2d
+2:91 ; |;|
 3:3 tag |printf| =printf
 3:10 ( |(|
 3:11 tag |f| =f

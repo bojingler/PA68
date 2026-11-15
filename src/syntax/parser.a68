@@ -757,8 +757,232 @@ DEF
            ELSE STRING letter = symbols[s]; (letter = "n" | 1 |: letter = "g" | 2 |: letter = "f" | 3 | 0)
            FI
       FI;
+    COMMENT The text of a format is checked against the syntax of RR 10.3.4 when it has been read (X65).  It was taken
+      as it was written, and a text that the syntax does not allow was met when the format was read at run time: as
+      a failure, as another picture, or not at all (two literals side by side were written as one with a quote in
+      it).  The items of the text are looked at as characters: a quote for the denotation of a literal, 0 for a
+      numeral, u for the clause of n, f or g, the letters and marks themselves, $ for the end.  An insertion stands
+      before every frame and behind the pattern, so the checker reads an insertion and looks at what follows it
+      (ahead: fm is the marker of the next frame, or what ends the picture).  The first mistake of a text is said COMMENT
+    PROC check_format = (INT f, INT close) VOID:
+      BEGIN INT m := 0; INT ch := first OF nodes[f];
+            WHILE ch /= 0 DO m +:= 1; ch := next OF nodes[ch] OD;
+            [1 : m + 1] INT item; ch := first OF nodes[f];
+            FOR k TO m DO item[k] := ch; ch := next OF nodes[ch] OD;
+            item[m + 1] := 0;
+            INT p := 1; BOOL bad := FALSE;
+            PROC what = (INT k) CHAR:
+              IF k < 1 OR k > m THEN "$"
+              ELSE Node nd = nodes[item[k]]; INT tk = aux OF nd;
+                   IF kind OF nd = nk_fmt_unit THEN "u"
+                   ELIF tk = tk_fmt_string THEN """"
+                   ELIF tk = tk_fmt_digits THEN "0"
+                   ELIF tk = tk_fmt_letter OR tk = tk_fmt_sign THEN symbols[sym OF nd][1]
+                   ELIF tk = tk_fmt_point THEN "."
+                   ELIF tk = tk_fmt_comma THEN ","
+                   ELIF tk = tk_fmt_paren_open THEN "("
+                   ELIF tk = tk_fmt_paren_close THEN ")"
+                   ELSE "?"
+                   FI
+              FI;
+            PROC fail = (INT k, STRING code, STRING message) VOID:
+              IF NOT bad THEN bad := TRUE; error ((k < 1 OR k > m | close | pos_of[tok OF nodes[item[k]]]), code, message) FI;
+            PROC units_of = (INT k) INT:   # the units of the clause that is item k #
+              BEGIN INT n := 0; INT u := first OF nodes[item[k]]; WHILE u /= 0 DO n +:= 1; u := next OF nodes[u] OD; n END;
+            # a replicator at item k (RR 10.3.4.1.1.g, h): the items it takes, none where none stands there #
+            PROC replicator = (INT k) INT:
+              IF what (k) = "0" THEN 1
+              ELIF what (k) /= "n" THEN 0
+              ELIF what (k + 1) /= "u" THEN fail (k, "E-SYN-48", "the letter n is followed by the clause of a replicator (RR 10.3.4.1.1.h)"); 0
+              ELIF units_of (k + 1) /= 1 THEN fail (k + 1, "E-SYN-50", "a dynamic replicator has one clause (RR 10.3.4.1.1.h)"); 0
+              ELSE 2
+              FI;
+            PROC is_alignment = (CHAR c) BOOL: c = "k" OR c = "x" OR c = "y" OR c = "l" OR c = "p" OR c = "q";
+            PROC ends_picture = (CHAR c) BOOL: c = "," OR c = ")" OR c = "$";
+            # an insertion (RR 10.3.4.1.1.d, e, i): literals and alignments; a literal that follows a literal has a replicator #
+            PROC insertion = VOID:
+              BEGIN BOOL more := TRUE, behind_literal := FALSE;
+                    WHILE more AND NOT bad DO
+                      CHAR c = what (p);
+                      IF c = """" THEN
+                        IF behind_literal THEN fail (p, "E-SYN-47", "a literal that follows a literal has a replicator before it, as 1 (RR 10.3.4.1.1.i)")
+                        ELSE p +:= 1; behind_literal := TRUE
+                        FI
+                      ELIF is_alignment (c) THEN p +:= 1; behind_literal := FALSE
+                      ELSE INT r = replicator (p); CHAR d = what (p + r);
+                           IF r = 0 THEN more := FALSE
+                           ELIF d = """" THEN p +:= r + 1; behind_literal := TRUE
+                           ELIF is_alignment (d) THEN p +:= r + 1; behind_literal := FALSE
+                           ELSE more := FALSE
+                           FI
+                      FI
+                    OD
+              END;
+            INT fq := 0, fr := 0; BOOL fs := FALSE; CHAR fm := "$";
+            PROC radix_at = (INT k) BOOL:   # 2, 4, 8 or 16 (RR 8.2.d to g) #
+              IF what (k) /= "0" THEN FALSE
+              ELSE STRING t = symbols[sym OF nodes[item[k]]]; t = "2" OR t = "4" OR t = "8" OR t = "16"
+              FI;
+            COMMENT what follows an insertion: the marker fm of the next frame, at item fq, behind its replicator (fr items)
+              and its suppression (fs); or the letter of a choice, format or general pattern, the parenthesis of a
+              collection, or what ends the picture.  How a frame is formed is checked here (RR 10.3.4.1.1.j, k, l) COMMENT
+            PROC ahead = VOID:
+              BEGIN insertion;
+                    fr := replicator (p); fq := p + fr; fs := what (fq) = "s"; (fs | fq +:= 1); fm := what (fq);
+                    IF bad THEN SKIP
+                    ELIF fs AND (fm = "0" OR fm = "n") THEN fail (fq, "E-SYN-48", "the replicator of a frame stands before its suppression, as 3sd (RR 10.3.4.1.1.k)")
+                    ELIF fm = "d" OR fm = "z" OR fm = "a" THEN SKIP
+                    ELIF fm = "+" OR fm = "-" OR fm = "." OR fm = "e" OR fm = "i" OR fm = "b" THEN
+                      IF fr > 0 THEN fail (p, "E-SYN-48", "a sign, point, exponent, complex or boolean frame has no replicator (RR 10.3.4.1.1.j)")
+                      ELIF fs AND (fm = "+" OR fm = "-" OR fm = "b") THEN fail (fq - 1, "E-SYN-48", "a sign frame and a boolean frame cannot be suppressed (RR 10.3.4.2.1.c, 10.3.4.4.1.a)")
+                      FI
+                    ELIF fm = "r" THEN
+                      IF fs THEN fail (fq - 1, "E-SYN-48", "a radix frame cannot be suppressed (RR 10.3.4.7.1.b)")
+                      ELIF NOT radix_at (p) THEN fail (fq, "E-SYN-48", "the radix of a bits pattern is 2, 4, 8 or 16 (RR 10.3.4.7.1.b)")
+                      FI
+                    ELIF fm = "c" OR fm = "f" OR fm = "g" OR fm = "(" THEN
+                      IF fs THEN fail (fq - 1, "E-SYN-48", "a suppression stands before the marker of a frame (RR 10.3.4.1.1.l)")
+                      ELIF fr > 0 AND fm /= "(" THEN fail (p, "E-SYN-48", "a replicator stands before a frame, a literal, an alignment or a collection (RR 10.3.4.1.1.g)")
+                      FI
+                    ELIF ends_picture (fm) THEN
+                      IF fs THEN fail (fq - 1, "E-SYN-48", "a suppression stands before the marker of a frame (RR 10.3.4.1.1.l)")
+                      ELIF fr > 0 THEN fail (p, "E-SYN-48", "a replicator stands before a frame, a literal, an alignment or a collection (RR 10.3.4.1.1.g)")
+                      FI
+                    ELSE fail (fq, "E-SYN-48", "this is no marker of a frame and no alignment (RR 10.3.4.1.1.f, n)")
+                    FI
+              END;
+            PROC take = VOID: BEGIN p := fq + 1; ahead END;   # the frame is passed #
+            PROC digit_frames = INT:   # digit frames, d and z (RR 10.3.4.2.1.b): how many #
+              BEGIN INT n := 0; WHILE NOT bad AND (fm = "d" OR fm = "z") DO n +:= 1; take OD; n END;
+            COMMENT a mould of digits with the sign mould it may begin with (RR 10.3.4.2.1.a, c): zero frames that a sign frame
+              follows are the zero frames of the sign mould, which cannot be suppressed.  Yields the digit frames behind
+              the sign mould, or all of them where there is none COMMENT
+            PROC signed_digits = INT:
+              BEGIN INT zeros := 0; INT first_zero = fq; BOOL suppressed := FALSE;
+                    WHILE NOT bad AND fm = "z" DO zeros +:= 1; (fs | suppressed := TRUE); take OD;
+                    IF bad THEN 0
+                    ELIF fm /= "+" AND fm /= "-" THEN zeros + digit_frames
+                    ELIF suppressed THEN fail (first_zero, "E-SYN-48", "a zero frame of a sign mould cannot be suppressed (RR 10.3.4.2.1.c)"); 0
+                    ELSE take; digit_frames
+                    FI
+              END;
+            COMMENT an integral or a real pattern (RR 10.3.4.2.1.a, 10.3.4.3.1.a to c): TRUE for a real one, which has a point
+              frame or an exponent frame COMMENT
+            PROC number = BOOL:
+              BEGIN INT before = signed_digits; BOOL real := FALSE;
+                    IF bad THEN SKIP
+                    ELIF fm = "." THEN
+                      INT point = fq; real := TRUE; take;
+                      INT behind = digit_frames;
+                      IF bad THEN SKIP
+                      ELIF before + behind = 0 THEN fail (point, "E-SYN-49", "a point frame has digit frames before it or behind it (RR 10.3.4.3.1.b)")
+                      ELIF fm = "." THEN fail (fq, "E-SYN-49", "a real pattern has one point frame (RR 10.3.4.3.1.b)")
+                      FI
+                    ELIF before = 0 THEN fail (fq, "E-SYN-49", "digit frames are expected here (RR 10.3.4.2.1.a, b)")
+                    FI;
+                    IF bad THEN SKIP
+                    ELIF fm = "e" THEN
+                      real := TRUE; take;
+                      INT digits = signed_digits;
+                      IF bad THEN SKIP
+                      ELIF digits = 0 THEN fail (fq, "E-SYN-49", "digit frames are expected behind an exponent frame (RR 10.3.4.3.1.c)")
+                      ELIF fm = "." OR fm = "e" THEN fail (fq, "E-SYN-49", "the exponent of a real pattern is an integral pattern (RR 10.3.4.3.1.c)")
+                      FI
+                    FI;
+                    real
+              END;
+            # a literal of a choice pattern (RR 10.3.4.8.1.c, 10.3.4.1.1.i): denotations, each behind the first with its replicator #
+            PROC literal = VOID:
+              BEGIN INT r = replicator (p);
+                    IF bad THEN SKIP
+                    ELIF what (p + r) /= """" THEN fail (p, "E-SYN-50", "the alternatives of a choice pattern are literals, with commas between them (RR 10.3.4.8.1.c)")
+                    ELSE p +:= r + 1; BOOL more := TRUE;
+                         WHILE more AND NOT bad DO
+                           IF what (p) = """" THEN fail (p, "E-SYN-47", "a literal that follows a literal has a replicator before it, as 1 (RR 10.3.4.1.1.i)")
+                           ELSE INT again = replicator (p);
+                                IF bad THEN SKIP ELIF again > 0 AND what (p + again) = """" THEN p +:= again + 1 ELSE more := FALSE FI
+                           FI
+                         OD
+                    FI
+              END;
+            # a choice pattern (RR 10.3.4.8.1.a, b): the letter, and in parentheses its alternatives, each a literal; two for b #
+            PROC choice = VOID:
+              BEGIN BOOL boolean = fm = "b"; INT letter = fq; INT count := 0;
+                    IF what (fq + 1) /= "(" THEN fail (fq, "E-SYN-50", "the letter c is followed by the alternatives of a choice pattern, in parentheses (RR 10.3.4.8.1.a)")
+                    ELSE p := fq + 2; BOOL more := TRUE;
+                         WHILE more AND NOT bad DO
+                           literal; count +:= 1;
+                           IF bad THEN SKIP
+                           ELIF what (p) = "," THEN p +:= 1
+                           ELIF what (p) = ")" THEN p +:= 1; more := FALSE
+                           ELSE fail (p, "E-SYN-50", "the alternatives of a choice pattern are literals, with commas between them (RR 10.3.4.8.1.c)")
+                           FI
+                         OD;
+                         IF bad THEN SKIP
+                         ELIF boolean AND count /= 2 THEN fail (letter, "E-SYN-50", "a boolean choice pattern has two alternatives (RR 10.3.4.8.1.b)")
+                         ELSE ahead
+                         FI
+                    FI
+              END;
+            # a pattern (RR 10.3.4.2 to 10.3.4.10), at its first frame or at its letter #
+            PROC pattern = VOID:
+              IF fm = "c" OR (fm = "b" | what (fq + 1) = "(" | FALSE) THEN choice
+              ELIF fm = "f" THEN
+                IF what (fq + 1) /= "u" THEN fail (fq, "E-SYN-50", "the letter f is followed by the clause that yields the format (RR 10.3.4.9.1.a)")
+                ELIF units_of (fq + 1) /= 1 THEN fail (fq + 1, "E-SYN-50", "a format pattern has one clause (RR 10.3.4.9.1.a)")
+                ELSE p := fq + 2; ahead
+                FI
+              ELIF fm = "g" THEN
+                IF what (fq + 1) /= "u" THEN p := fq + 1; ahead
+                ELIF units_of (fq + 1) > 3 THEN fail (fq + 1, "E-SYN-50", "a width specification has one, two or three units (RR 10.3.4.10.1.b to d)")
+                ELSE p := fq + 2; ahead
+                FI
+              ELIF fm = "a" THEN WHILE NOT bad AND fm = "a" DO take OD
+              ELIF fm = "b" THEN take
+              ELIF fm = "r" THEN
+                take;
+                IF bad THEN SKIP ELIF digit_frames = 0 THEN fail (fq, "E-SYN-49", "digit frames are expected behind a radix frame (RR 10.3.4.7.1.a)") FI
+              ELIF fm = "i" THEN fail (fq, "E-SYN-49", "a complex frame stands between two real patterns (RR 10.3.4.5.1.a)")
+              ELSE INT at = fq; BOOL real = number;
+                   IF bad THEN SKIP
+                   ELIF fm /= "i" THEN SKIP
+                   ELIF NOT real THEN fail (at, "E-SYN-49", "the parts of a complex pattern are real patterns, each with a point or an exponent frame (RR 10.3.4.5.1.a)")
+                   ELSE take;
+                        INT second = fq;
+                        IF bad THEN SKIP
+                        ELIF NOT (fm = "d" OR fm = "z" OR fm = "+" OR fm = "-" OR fm = ".") THEN fail (fq, "E-SYN-49", "a real pattern is expected behind a complex frame (RR 10.3.4.5.1.a)")
+                        ELIF NOT number THEN fail (second, "E-SYN-49", "the parts of a complex pattern are real patterns, each with a point or an exponent frame (RR 10.3.4.5.1.a)")
+                        FI
+                   FI
+              FI;
+            # behind a pattern or a collection and the insertion that follows it, the picture has ended #
+            PROC ended = VOID:
+              IF bad THEN SKIP
+              ELIF NOT ends_picture (fm) THEN fail (fq, "E-SYN-46", "a picture has one pattern, and a comma stands between two pictures (RR 10.3.4.1.1.a to c)")
+              FI;
+            # a picture, or a collection of pictures with its replicator and its two insertions (RR 10.3.4.1.1.b, c) #
+            PROC collection = VOID:
+              BEGIN ahead;
+                    IF bad THEN SKIP
+                    ELIF fm = "(" THEN
+                      p := fq + 1; list;
+                      (NOT bad | p +:= 1; ahead; ended)   # (the parentheses of a text are paired, or E-SYN-3 has said that they are not) #
+                    ELIF ends_picture (fm) THEN SKIP   # (a picture without a pattern) #
+                    ELSE pattern; ended
+                    FI
+              END;
+            PROC list = VOID:   # collections with commas between them (RR 10.3.4.1.1.a, b) #
+              BEGIN BOOL more := TRUE;
+                    WHILE more AND NOT bad DO
+                      collection;
+                      IF bad THEN SKIP ELIF what (p) = "," THEN p +:= 1 ELSE more := FALSE FI
+                    OD
+              END;
+            FOR k TO m DO IF what (k) = "?" THEN bad := TRUE FI OD;   # (the lexer has said what is wrong with it) #
+            (NOT bad | list)
+      END;
     PROC parse_format = INT:   # at $ #
-      BEGIN INT f = new_node (nk_format, tok, 0, 0); INT last := 0; advance;
+      BEGIN INT f = new_node (nk_format, tok, 0, 0); INT last := 0; INT errors_before = nerrors; advance;
             WHILE kind /= tk_fmt_close AND kind /= tk_eof DO
               IF kind = tk_fmt_unit_open THEN
                 COMMENT what stands in the parentheses is the inside of an enclosed clause (a dynamic replicator is the
@@ -786,7 +1010,9 @@ DEF
               FI
             OD;
             IF kind = tk_fmt_close THEN sym OF nodes[f] := sym_at (pos) FI;
+            INT close = pos;
             VOID (expect (tk_fmt_close, "$"));
+            (nerrors = errors_before | check_format (f, close));
             f
       END;
 

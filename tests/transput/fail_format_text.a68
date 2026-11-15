@@ -1,0 +1,9 @@
+COMMENT The text of a format is checked when the program is compiled (RR 10.3.4): a suppression before the
+  replicator of its frame is refused here, on every engine, where it was a failure when the format was read
+  (and before that an empty picture at the same place, again and again).  The first format is the same text
+  in the order the syntax has; all the forms that are refused are in tests/syntax/format_bad.a68. COMMENT
+BEGIN
+  printf (($ "ok " 3sd d l $, 1234));
+  printf (($ s3d $, 123));
+  print (("not reached", new_line))
+END

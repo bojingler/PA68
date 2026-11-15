@@ -1,6 +1,18 @@
+COMMENT format - the text of a format (RR 10.3.4): what the syntax allows.  The first format has every kind of item;
+  the others have the forms of the rules 10.3.4.1.1 to 10.3.4.10.1, each in a text of our own, which the check of
+  the text must take. COMMENT
 BEGIN
-  INT n = 3;
-  FORMAT f = $ 3d x "txt" l 2(zd., 3z) n(n + 1)(d) g(5, 2) c("yes", "no") +d.3de+2d $;
+  INT n = 3, lim = 4;
+  FORMAT f = $ 3d x "txt" l, 2(zd., 3z), n(n + 1)(d), g(5, 2), c("yes", "no"), +d.3de+2d $;
+  FORMAT table = $ p "list of" x 8a, l n (lim - 1) ("n=" 6z+d 3x, -.8de+2d 2q "+i*" 2"_" si -.6de+2d l) p $;
+  FORMAT parts = $ l 12k c ("first", "second", "third", "fourth") " part" $;
+  FORMAT moulds = $ "n=" 6z+d, d, -zd.5d, +.8de+2d, zd.5d, .8d, .8de+2d, d.e+d, 9x b, 2r5d11sd, 4r3d, 8r2d, 16r4d $;
+  FORMAT others = $ b ("", "no"), zd"/"zd"/20"2d, +d.2d "_" 2d "_" e z-d, 3z- s. ";" d, g, g (-12, 6, -2) $;
+  FORMAT nested = $ f (f) x, f ((n > 2 | table | parts)) l $;
+  FORMAT empty = $ $, commas = $ , , l $, lists = $ (d, x) "a", "<" 2 (d, x) ">", n (n) (zd, ", ") l, "a" 2"b" x "c" 3"d" l d $;
+  FORMAT insertions = $ "a" x "b" 2y "c" 3"d" 2k "e", 2"a" x 1"b", c ("a" 2"b", 3"c"), zz"," zz+ "." d, +d "e" e "+" +d, d "." . d "i" si d.,
+                      d s. d se +d, a "-" 3a sa, d.d i d.d, d.d i zd.d, d.d i +d.d, d.d i -d.d, d.d i .d, de+d i de+d $;
+  FORMAT packs = $ 2 (d, 3z, a) l, (b, (g, 2a)), n (n) (3d, x) $;
   printf ((f, 1, 2));
   printf (($l$, 3))
 END

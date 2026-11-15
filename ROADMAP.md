@@ -58,12 +58,16 @@ before the repository is public: until then the number and the commit are all th
   The two programs that read more than a number are given no input and count as checked while every engine ends them alike (D67). GNU Algol 68's own executables fault on three of thirty generated programs
   of its profile (seed 7), with or without what this series added to the generator: the shapes are to be found
   and kept out of that profile.
-- The text of a format is taken as it is written: nothing of the syntax of RR 10.3.4 is checked when a program
-  is compiled, so a format the Report does not allow is met when it is read, as a failure, as a wrong picture, or
-  not at all. Found with X64 (2026-11-15), each to be a refusal of the compiler: a suppression before the
-  replicator of its frame (`$ s3d $`); two literals side by side, which the Report wants a replicator between
-  and which are written as one literal with a quote in it (`$ "ab" "cd" $` writes `ab"cd`); a picture of more
-  than one pattern (`$ d x b $` for `$ d x, b $`); a picture behind a collection without a comma.
+- A routine that gives its file another format in the middle of one. Where an event routine (a page head written
+  with `putf` in `on page end`) or the clause of a replicator, of a width or of a format pattern does formatted
+  transput with a format on the file whose format is being read, the Report's model finishes the picture it has
+  taken and goes on with the new format. The reader of the prelude does so only where it stood outside every
+  collection. Inside one it keeps the depth of the old text and fails with `a collection of the format is not
+  closed` (2 of 600 generated programs, with a page end inside a collection); and behind the clause of a
+  replicator (`printf (($ n (two) d $, 12))` with `PROC two = INT: (printf (($ "in" l $)); 2)`) it goes on in
+  the new text at the place it had in the old one (`a format lacks the routine of a replicator`, `a value does
+  not fit its picture`). Algol 68 Genie fails there too. To be the Report's way, with a test for every place
+  from which a routine is called (found with X65, 2026-11-15).
 - What transput costs (measured with X59 to X63, `doc/transput.md` "What a conversion costs", "What a value
   written costs"). A call of `print` or `printf` leaves the row of its values (64 bytes a value, 144 where a
   format may stand among them: the compiler makes a row display on the heap also where the routine called does
