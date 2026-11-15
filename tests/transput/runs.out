@@ -1,0 +1,9 @@
+mended: 7 lines, 4 pages
+unmended: 6 calls
+300 4936120 bcdefklmno 309 zABCDEFGH!
+|nopqrstu| |vwxyzABC| |DEFGH...|
+|x0123456| |789abcde| |fghijklm|
+rows: the end 1 times
+[0123456789abcdefghijklmnopqrstuvwxyzABCDEFGH
+second line]
+[aBCDEF] [GHijkl] [mno]

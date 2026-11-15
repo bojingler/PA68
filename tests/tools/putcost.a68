@@ -1,0 +1,19 @@
+COMMENT putcost - values written to the standard output, as many as tests/tools/putcost-check.py asks for: it bounds
+  the time and the storage they take.  Read: a count and a kind.
+  1 a string of 24 characters and a newline, 2 an integer and a newline, 3 a real and a newline, by print;
+  4 a line of that many characters put into a book in memory, a character at a time (written: its length). COMMENT
+BEGIN
+  INT n, kind; read ((n, kind));
+  STRING s = "abcdefghijklmnopqrstuvwx"; REAL x := 1.2345678;
+  FILE book; create (book, stand_back_channel);
+  FOR i TO n DO
+    CASE kind IN
+      print ((s, new_line)),
+      print ((i, new_line)),
+      print ((x, new_line)),
+      put (book, "x")
+    ESAC;
+    x *:= 1.00001
+  OD;
+  (kind = 4 | print ((whole (char_number (book) - 1, 0), new_line)))
+END

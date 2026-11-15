@@ -178,8 +178,7 @@
           FOR k FROM LWB x TO UPB x DO
             CASE x[k] IN
               (PROC (REF FILE) VOID pf): pf (f)
-            OUT STRING bin = pa68_to_bin (x[k]);
-                FOR i TO UPB bin DO pa68_next_pos (f); pa68_put_char (f, bin[i]) OD
+            OUT pa68_put_string (f, pa68_to_bin (x[k]))
             ESAC
           OD
     END;

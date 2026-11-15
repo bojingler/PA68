@@ -18,6 +18,7 @@
        pa68_fcreate = (STRING path, BITS mode) INT: NEST PA68 "fcreate",
        pa68_fclose = (INT fd) INT: NEST PA68 "fclose",
        pa68_fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
+       pa68_fputc = (INT fd, CHAR c) CHAR: NEST PA68 "fputc",
        pa68_fback = (INT fd, INT n) INT: NEST PA68 "fback",
        pa68_fsize = (INT fd) INT: NEST PA68 "fsize",
        pa68_fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
@@ -51,11 +52,12 @@
     (p OF a < p OF b | FALSE |: p OF a > p OF b | TRUE |: l OF a < l OF b | FALSE |: l OF a > l OF b | TRUE | c OF a > c OF b);
   COMMENT The record of a file holds what RR 10.3.1.3.a keeps in the file and RR 10.3.1.1.a in its book, under the
     Report's names: cpos is the current position, lpos the logical end of the book.  The text of the book is its lines
-    in page order; page_first holds the index of the first line of each page (a stream has one page).  A book of
+    in page order; page_first holds the index of the first line of each page (a stream has one page).  The row of
+    a line may be longer than the line (it grows by doubling): used holds how many characters each line has.  A book of
     fixed size has no lines here: its text is rows, the associated name, and npages the number of its pages.
     written tells that the file has been in write mood, so that the text of its book may have changed COMMENT
   MODE Pa68File = STRUCT (BOOL opened, INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, REF [] [] [] CHAR rows,
-                          FLEX [1 : 0] STRING lines, INT nlines, FLEX [1 : 0] INT page_first, INT npages, BOOL ended, BOOL written,
+                          FLEX [1 : 0] STRING lines, INT nlines, FLEX [1 : 0] INT used, FLEX [1 : 0] INT page_first, INT npages, BOOL ended, BOOL written,
                           Pa68Pos cpos, Pa68Pos lpos, INT maxl, INT maxc,
                           BOOL read_mood, BOOL write_mood, BOOL char_mood, BOOL bin_mood,
                           BOOL get_possible, BOOL put_possible, BOOL bin_possible, BOOL set_possible,
@@ -78,7 +80,7 @@
             REF [] REF Pa68File bigger = HEAP [1 : 2 * pa68_nfiles] REF Pa68File; FOR i TO pa68_nfiles DO bigger[i] := pa68_files[i] OD; pa68_files := bigger
           FI;
           pa68_files[pa68_nfiles +:= 1] := HEAP Pa68File :=
-            (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
+            (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put, "",
              pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, (), 0, 0, pa68_new_picture, FALSE, 0);
           pa68_nfiles
@@ -131,9 +133,10 @@
   # the text grows by lines and by pages: a page begins behind the lines so far #
   PROC pa68_add_line = (REF Pa68File r, STRING line) VOID:
     BEGIN IF nlines OF r = UPB lines OF r THEN
-            [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger
+            [1 : 2 * nlines OF r + 16] STRING bigger; bigger[1 : nlines OF r] := (lines OF r)[1 : nlines OF r]; lines OF r := bigger;
+            [1 : 2 * nlines OF r + 16] INT more; more[1 : nlines OF r] := (used OF r)[1 : nlines OF r]; used OF r := more
           FI;
-          (lines OF r)[nlines OF r +:= 1] := line
+          (lines OF r)[nlines OF r +:= 1] := line; (used OF r)[nlines OF r] := UPB line
     END;
   PROC pa68_add_page = (REF Pa68File r) VOID:
     BEGIN IF npages OF r = UPB page_first OF r THEN
@@ -166,12 +169,12 @@
   PROC pa68_text_of = (REF Pa68File r) STRING:
     BEGIN INT end_line = pa68_line_index (r, lpos OF r);
           INT room := npages OF r + end_line;
-          FOR i TO nlines OF r DO room +:= UPB (lines OF r)[i] OD;
+          FOR i TO nlines OF r DO room +:= (used OF r)[i] OD;
           [1 : room] CHAR s; INT n := 0;
           FOR p TO npages OF r DO
             BOOL completed = p < npages OF r; INT last = (completed | pa68_page_last (r, p) | end_line);
             FOR i FROM (page_first OF r)[p] TO last DO
-              IF i <= nlines OF r THEN FOR c TO UPB (lines OF r)[i] DO s[n +:= 1] := (lines OF r)[i][c] OD FI;
+              IF i <= nlines OF r THEN FOR c TO (used OF r)[i] DO s[n +:= 1] := (lines OF r)[i][c] OD FI;
               (completed OR i < last | s[n +:= 1] := REPR 10)
             OD;
             (completed | s[n +:= 1] := REPR 12)
@@ -185,7 +188,7 @@
     BEGIN REF Pa68File r = pa68_files[h];
           IF kind OF r = pa68_memory THEN   # the logical end stands behind the last character of the text #
             INT n = nlines OF r; INT last = n - (page_first OF r)[npages OF r] + 1;
-            lpos OF r := (npages OF r, (last > 0 | last | 1), (last > 0 | UPB (lines OF r)[n] + 1 | 1))
+            lpos OF r := (npages OF r, (last > 0 | last | 1), (last > 0 | (used OF r)[n] + 1 | 1))
           FI;
           pa68_set_file_handle (f, h)
     END;
@@ -346,8 +349,8 @@
   PROC pa68_line_length = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN
       0,
-      (pa68_have_line (r, l OF at) | UPB (lines OF r)[l OF at] | 0),
-      (INT i = pa68_line_index (r, at); (i <= pa68_page_last (r, p OF at) | UPB (lines OF r)[i] | 0)),
+      (pa68_have_line (r, l OF at) | (used OF r)[l OF at] | 0),
+      (INT i = pa68_line_index (r, at); (i <= pa68_page_last (r, p OF at) | (used OF r)[i] | 0)),
       pa68_fixed_chars (r, at)
     ESAC;
   PROC pa68_line_room = (REF Pa68File r, Pa68Pos at) INT:
@@ -386,13 +389,29 @@
     END;
   # writing through: a stream gets its characters at once, a memory book stores them in its lines #
   PROC pa68_emit = (REF Pa68File r, STRING s) VOID: VOID (pa68_fputs (fd OF r, s));
-  PROC pa68_store_char = (REF Pa68File r, CHAR k) VOID:
-    BEGIN INT i = pa68_line_index (r, cpos OF r); INT c = c OF cpos OF r;
+  COMMENT the line of the current position in a memory book, made to reach the place `last`: blanks where it was
+    shorter.  Where its row is too short the line gets a row of twice its length (or as long as is asked for), so
+    that a line written character by character is not copied at every character COMMENT
+  PROC pa68_line_to = (REF Pa68File r, INT last) INT:
+    BEGIN INT i = pa68_line_index (r, cpos OF r);
           WHILE nlines OF r < i DO pa68_add_line (r, "") OD;
-          STRING line = (lines OF r)[i];
-          IF c <= UPB line THEN (lines OF r)[i][c] := k
-          ELSE STRING padded := line; WHILE UPB padded < c - 1 DO padded +:= " " OD; (lines OF r)[i] := padded + k
-          FI
+          INT have = (used OF r)[i];
+          IF have < last THEN
+            IF UPB (lines OF r)[i] < last THEN
+              [1 : (2 * have > last | 2 * have | last)] CHAR longer;
+              FOR j TO have DO longer[j] := (lines OF r)[i][j] OD;
+              (lines OF r)[i] := longer
+            FI;
+            FOR j FROM have + 1 TO last DO (lines OF r)[i][j] := " " OD;   # (the Report leaves the elements of a new row undefined; every engine yields blanks) #
+            (used OF r)[i] := last
+          FI;
+          i
+    END;
+  PROC pa68_store_char = (REF Pa68File r, CHAR k) VOID:
+    BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c); (lines OF r)[i][c] := k END;
+  PROC pa68_store_run = (REF Pa68File r, [] CHAR s, INT from, INT n) VOID:   # n characters of s from the place `from` on #
+    BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
+          FOR j TO n DO (lines OF r)[i][c + j - 1] := s[from + j - 1] OD
     END;
   # a character into a book of fixed size: in place (a position that no event routine has mended lies outside the text) #
   PROC pa68_store_fixed = (REF Pa68File r, CHAR k) VOID:
@@ -434,7 +453,7 @@
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
           IF NOT pa68_get_good_line (f, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
           IF NOT reading THEN
-            CASE kind OF r IN pa68_emit (r, " "), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")), SKIP ESAC
+            CASE kind OF r IN VOID (pa68_fputc (fd OF r, " ")), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")), SKIP ESAC
           FI;
           c OF cpos OF r +:= 1;
           IF NOT reading THEN (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r) FI
@@ -452,7 +471,7 @@
           IF NOT pa68_get_good_page (f, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
           Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
-            (kind OF r = pa68_stream_out | pa68_emit (r, REPR 10));
+            (kind OF r = pa68_stream_out | VOID (pa68_fputc (fd OF r, REPR 10)));
             (next BEYOND lpos OF r | lpos OF r := next)
           FI;
           cpos OF r := next;
@@ -488,15 +507,37 @@
     END;
 
   # ---- formatless output (RR 10.3.3.1) ---- #
+  COMMENT Characters are written in runs.  While a file is being written and its page has not ended (a book of fixed
+    size whose pages are used up has no line where the position stands: that page has ended), the line takes a
+    number of characters from the current position on, and at none of those places has next pos or check pos
+    anything to do.  So many characters at most are written at once: to a stream by one call, into a memory book
+    by one change of its line.  At any other place a character is asked for by itself, as the Report has it COMMENT
+  PROC pa68_room = (REF Pa68File r) INT:   # the characters the line takes from here on; none, or fewer, where a character must be asked for #
+    IF NOT write_mood OF r THEN 0
+    ELIF pa68_page_ended (r) THEN 0
+    ELSE pa68_line_room (r, cpos OF r) - c OF cpos OF r + 1
+    FI;
   PROC pa68_put_char = (REF FILE f, CHAR k) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
-          CASE kind OF r IN pa68_emit (r, k), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
+          CASE kind OF r IN VOID (pa68_fputc (fd OF r, k)), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
           c OF cpos OF r +:= 1;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
+  # n characters of s from the place `from` on, at the current position and behind it, whatever the line holds #
+  PROC pa68_put_run = (REF Pa68File r, [] CHAR s, INT from, INT n) VOID:
+    BEGIN CASE kind OF r IN
+            BEGIN pa68_emit (r, s[from : from + n - 1]); c OF cpos OF r +:= n END,
+            SKIP,
+            BEGIN pa68_store_run (r, s, from, n); c OF cpos OF r +:= n END,
+            FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, s[i]); c OF cpos OF r +:= 1 OD   # (in place, each at its position) #
+          ESAC;
+          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
+    END;
   PROC pa68_next_pos = (REF FILE f) VOID:
-    IF NOT pa68_get_good_line (f, pa68_reading (f)) THEN
-      pa68_undefined ((pa68_physical_file_ended (pa68_rec (f)) | "the book has no page left (the physical file end)" | "no good position for transput"))
+    IF pa68_room (pa68_rec (f)) < 1 THEN   # (a place that takes a character is good) #
+      IF NOT pa68_get_good_line (f, pa68_reading (f)) THEN
+        pa68_undefined ((pa68_physical_file_ended (pa68_rec (f)) | "the book has no page left (the physical file end)" | "no good position for transput"))
+      FI
     FI;
   # the position is good, or an event routine has mended it; unlike next pos, no default newline (RR 10.3.3.2) #
   PROC pa68_check_pos = (REF FILE f) BOOL:
@@ -507,8 +548,16 @@
           ELSE TRUE
           FI
     END;
+  # the characters of s, each at the next good position (RR 10.3.3.1.a): a run of those the line takes #
   PROC pa68_put_string = (REF FILE f, [] CHAR s) VOID:
-    FOR k FROM LWB s TO UPB s DO pa68_next_pos (f); pa68_put_char (f, s[k]) OD;
+    BEGIN INT k := LWB s;
+          WHILE k <= UPB s DO
+            pa68_next_pos (f);
+            REF Pa68File r = pa68_rec (f); INT room = pa68_room (r), rest = UPB s - k + 1;
+            INT n = (room < 1 | 1 |: room < rest | room | rest);   # (one where next pos has left a place that is not good: it is written there) #
+            pa68_put_run (r, s, k, n); k +:= n
+          OD
+    END;
   # a numeric item: a space separates it from what precedes it on the line, and it stays whole on a line #
   PROC pa68_put_item = (REF FILE f, STRING s) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); INT n = UPB s; INT guard := 0;
@@ -519,7 +568,7 @@
             pa68_set_write_mood (f)
           OD;
           IF c OF cpos OF r /= 1 THEN pa68_put_char (f, " ") FI;
-          FOR k TO n DO pa68_put_char (f, s[k]) OD
+          pa68_put_run (pa68_rec (f), s, 1, n)
     END;
   # a real of any size in the Report's form for print (RR 10.3.3.1.a): the widths of its own size #
   PROC pa68_real_text = (NUMBER x, INT rw, INT ew) STRING: float (x, rw + ew + 4, rw - 1, ew + 1);

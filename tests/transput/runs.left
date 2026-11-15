@@ -1,0 +1,42 @@
+== pa68-runs-book.txt
+012XYZ6789
+abcdefgh##
+#llmnopqrs
+t*Ffar  Z
+five
+(the last line has no end)
+== pa68-runs-default.txt
+0123456789
+abcdefghij
+klmnopqrst
+uvwxyzABCD
+EFGHXT
+exactly 10
+!
+odd..dd. e
+nd
+(the last line has no end)
+== pa68-runs-mended.txt
+0123456789ab
+>cdefghijklm
+[1]>nopqrstu
+>vwxyzABCDEF
+[2]>GHabcdef
+>ghijklmnopq
+[3]>r
+0123456789ab
+[4]>c
+(the last line has no end)
+== pa68-runs-numbers.txt
+                  +1
+                  +2ab
+                  -3c
++2.50000000000000e  +0dT
+                  +4
+(the last line has no end)
+== pa68-runs-unmended.txt
+01234567
+89abcdef
+ghijklmn
+opqrst
+(the last line has no end)

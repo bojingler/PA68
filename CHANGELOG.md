@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
+- **X62**: characters are written in runs. The prelude wrote a string as the Report's text has it, a character
+  at a time with `next pos` before each, and gave each to the system as a row of one character: a line of 24
+  characters took 7 µs and left a kilobyte behind in a program compiled through C. Now as many characters are
+  written at once as the line takes, where nothing is asked at any of them; elsewhere a character is asked for
+  by itself as before. A string of 24 characters with its newline takes 0.9 µs and leaves 0.2 KB, an integer
+  1.1 µs (2.8) and 0.3 KB, a real 2.0 µs (3.9) and 0.5 KB. A line of a book in memory grows by doubling: 20 000
+  characters put into one, one by one, took 0.6 s and 4.6 GB. No text moved: 4500 generated programs that write
+  to every kind of book, with event routines of every kind, leave the same on the build before and after; a
+  check bounds time and storage. Listed: what a call still leaves, a system call a line, reading.
 - **X61**: the record of a file stays where it is. The table of files held the records themselves and copied them
   when it grew, with the ninth file a program opens. A transput routine that was working on a file at that
   moment (the file was opened by a routine of its list, by an event routine or by the unit of a replicator) went

@@ -154,6 +154,36 @@ Report's text (`string to l real`, RR 10.3.2.2.c).
 bounds on what they leave behind: a result does not show a conversion that makes every digit of a number to
 write six zeros, only time and storage do.
 
+### What a value written costs
+
+The Report writes a string character by character: `next pos` before each, then `put char` (RR 10.3.3.1.a).
+Until X62 the prelude did so to the letter and gave every character to the system by itself, as a row of one
+character; a line of a book in memory was a string of its length, made anew for every character that lengthened
+it. Now characters are written in runs. While a file is being written and its page has not ended, the line takes
+a number of characters from the current position on (`pa68_room`), and at none of those places has `next pos` or
+`check pos` anything to do: so many characters at most are written at once, to a stream by one call, into a book
+in memory by one change of its line, and the position and the logical end move by their number. Where the line
+takes none (it has ended, its page has, the file is in read mood), a character is asked for by itself as the
+Report has it, with the event routines and the default actions. A single character goes to a stream by the hole
+that takes a character, and the row of a line in memory grows by doubling (`used` holds how many characters each
+line has). On the native engine, and what is left behind in a program compiled through C:
+
+| written | before | in runs |
+|---|---|---|
+| `print ((s, new_line))`, a string of 24 characters | 7.1 µs, 1.0 KB | 0.9 µs, 0.2 KB |
+| `print ((i, new_line))` | 2.8 µs, 1.0 KB | 1.1 µs, 0.3 KB |
+| `print ((x, new_line))` | 3.9 µs, 1.3 KB | 2.0 µs, 0.5 KB |
+| `print ("a")` | 0.4 µs, 0.1 KB | 0.2 µs, 0.1 KB |
+| a line of 20 000 characters put into a book in memory, one by one | 0.6 s (2.4 s through C), 4.6 GB | 6 ms, next to nothing |
+
+What a call leaves behind now is the row of its values (64 bytes a value; `print ((x, new_line))` makes a row of
+two) and, for a number, its text and its digits. Of the time of a line, 0.4 µs is the system call that writes it:
+a line of an output stream is written out when it ends (below).
+
+`tests/transput/runs.a68` writes across the ends of lines and pages into every kind of book, with event routines
+that mend, that do not, and that say they did; `tests/tools/putcost-check.py` (in `make check-lib`) bounds the time
+of such programs and what they leave behind when compiled through C.
+
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 
 The stand back channel is the one on which everything is possible: a file established or opened on it is linked

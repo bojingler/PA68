@@ -1,0 +1,94 @@
+COMMENT runs - characters are written in runs (X62): a string, a number and the text of a value go to the book as
+  many characters at once as the line takes.  Nothing of what the Report says of each character is lost by that
+  (RR 10.3.3.1.a: next pos before every character): the event routines at the ends of lines and pages are called
+  where they were and the default actions taken where they were, a line of a book in memory grows by what is
+  written into it and keeps what stood behind (its row grows by doubling: what a line has is not what its row
+  holds), a book of fixed size takes what fits, and a file that is in read mood when it is written is written a
+  character at a time, where its text has one.  The harness compares what the streams and the named book leave
+  behind. COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  STRING alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGH";
+  INT lines := 0, pages := 0, ends := 0;
+
+  # a stream with lines of ten characters and pages of three lines, and the default actions #
+  FILE a; establish (a, dir + "/pa68-runs-default.txt", stand_out_channel, 1, 3, 10);
+  put (a, alphabet);
+  put (a, ("", "X", "", TRUE, new_line));
+  put (a, ("exactly 10", "!", new_line));
+  [3 : 7] CHAR odd; FOR i FROM 3 TO 7 DO odd[i] := "odd.."[i - 2] OD;
+  [5 : 2] CHAR flat;
+  put (a, (odd, flat, odd[4 : 6], space, "end"));
+  close (a);
+
+  # the same with event routines that mend: a mark at the start of the line, a heading on the page #
+  FILE b; establish (b, dir + "/pa68-runs-mended.txt", stand_out_channel, 1, 2, 12);
+  on_line_end (b, (REF FILE f) BOOL: (lines +:= 1; newline (f); put (f, ">"); TRUE));
+  on_page_end (b, (REF FILE f) BOOL: (pages +:= 1; newpage (f); put (f, ("[", whole (pages, 0), "]")); TRUE));
+  put (b, alphabet);
+  put (b, ("ab", "cdefghijklmnopq", "r", new_line, alphabet[1 : 13]));
+  close (b);
+  print (("mended: ", whole (lines, 0), " lines, ", whole (pages, 0), " pages", new_line));
+
+  # an event routine that says it mended and did not, every other time: it is asked again #
+  FILE c; establish (c, dir + "/pa68-runs-unmended.txt", stand_out_channel, 1, 50, 8);
+  lines := 0;
+  on_line_end (c, (REF FILE f) BOOL: (lines +:= 1; ODD lines));
+  put (c, alphabet[1 : 30]);
+  close (c);
+  print (("unmended: ", whole (lines, 0), " calls", new_line));
+
+  # numbers stay whole on a line, a blank before each that does not begin one #
+  FILE d; establish (d, dir + "/pa68-runs-numbers.txt", stand_out_channel, 1, 50, 30);
+  put (d, (1, 2, "ab", -3, "c", 2.5, "d", TRUE, 4));
+  close (d);
+
+  # a book in memory with lines of ten characters: a line is written again, in its middle and beyond its end #
+  FILE e; establish (e, dir + "/pa68-runs-book.txt", stand_back_channel, 1, 5, 10);
+  put (e, alphabet[1 : 25]);
+  set (e, 1, 1, 4); put (e, "XYZ");
+  set (e, 1, 3, 3); put (e, "lmnopqrstuvw");
+  set (e, 1, 2, 9); put (e, ("#", "#", "#"));
+  new_line (e); TO 3 DO space (e) OD; put (e, "far");
+  set (e, 1, 4, 2); put (e, ("*", FALSE));
+  set (e, 1, 4, 7); new_line (e); put (e, "five");
+  set (e, 1, 4, 9); put (e, "Z");          # (blanks between what the line had and what is written behind it) #
+  close (e);
+
+  # a line that grows a character at a time, and one that grows by runs: read again, they have what was written #
+  FILE long; create (long, stand_back_channel);
+  FOR i TO 300 DO put (long, REPR (ABS "a" + i MOD 26)) OD;
+  new_line (long);
+  TO 7 DO put (long, alphabet) OD; put (long, "!");
+  reset (long);
+  STRING first, second; get (long, (first, new_line, second));
+  INT sum := 0; FOR i TO UPB first DO sum +:= i * ABS first[i] OD;
+  print ((whole (UPB first, 0), " ", whole (sum, 0), " ", first[1 : 5], first[296 : 300], " ", whole (UPB second, 0), " ", second[300 : 309], new_line));
+
+  # rows of a fixed size: what fits is written in place, the end of the book is an event #
+  [1 : 2] [1 : 3] [1 : 8] CHAR rows;
+  FOR p TO 2 DO FOR l TO 3 DO FOR k TO 8 DO rows[p][l][k] := "." OD OD OD;
+  FILE r; associate (r, rows);
+  on_physical_file_end (r, (REF FILE f) BOOL: (ends +:= 1; reset (f); TRUE));
+  put (r, "12345678");
+  put (r, ("abc", "defghijklm", new_line, "x"));
+  put (r, alphabet);
+  FOR p TO 2 DO FOR l TO 3 DO print (("|", rows[p][l], "|", (l = 3 | new_line | space))) OD OD;
+  print (("rows: the end ", whole (ends, 0), " times", new_line));
+
+  # a book that is a string: its lines take what is written #
+  STRING text := "was here";
+  FILE g; associate (g, text);
+  put (g, (alphabet, new_line, "second", "", " line"));
+  close (g);
+  print (("[", text, "]", new_line));
+
+  # a file in read mood that is written (a routine of the list has read): only where its text has a character #
+  FILE h; create (h, stand_back_channel);
+  put (h, ("abcdef", new_line, "ghijkl", new_line, "mno"));
+  reset (h);
+  put (h, ((REF FILE f) VOID: (CHAR first; get (f, first)), "BCDEF", "GH"));
+  reset (h);
+  STRING l1, l2, l3; get (h, (l1, new_line, l2, new_line, l3));
+  print (("[", l1, "] [", l2, "] [", l3, "]", new_line))
+END
