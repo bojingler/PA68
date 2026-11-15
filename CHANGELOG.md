@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
+- **X63**: a value under a picture makes no storage of its own. It was not the editing that cost: every value made
+  three pictures anew, every literal a string, every format that was associated the state it is read in, and the
+  text of the value was put together from strings: 8.5 KB and 12 µs for a real under `$+d.16d e+3d l$`, 4.8 KB
+  for `printf (($l$))` with no value at all. Now the pictures are taken from spare ones and given back, their
+  rows and those of a format's state are fixed rows that grow by doubling and stay, a literal is characters in
+  the store of its picture, and the text of a value is written once: 0.8 KB and 6.5 µs, 0.2 KB and 3.9 µs for an
+  integer under a format given once. What is left is the row of the call's values and the digits of `float`.
+  No text moved: 9000 generated programs with every pattern, insertion, collection and event routine write and
+  leave the same on the build before and after. The format code keeps no name of an element of a flexible row
+  any more (nine did). Listed: the text of a picture is read again for every value.
 - **X62**: characters are written in runs. The prelude wrote a string as the Report's text has it, a character
   at a time with `next pos` before each, and gave each to the system as a row of one character: a line of 24
   characters took 7 µs and left a kilobyte behind in a program compiled through C. Now as many characters are

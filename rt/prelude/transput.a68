@@ -66,14 +66,13 @@
                           PROC (REF FILE) BOOL on_lfe, PROC (REF FILE) BOOL on_pfe, PROC (REF FILE) BOOL on_page,
                           PROC (REF FILE) BOOL on_line, PROC (REF FILE) BOOL on_format, PROC (REF FILE) BOOL on_value,
                           PROC (REF FILE, REF CHAR) BOOL on_char,
-                          FLEX [1 : 0] Pa68FState fstack, INT fdepth, INT fgen,    # the current format, nested by format patterns #
-                          Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
+                          REF [] REF Pa68FState fstack, INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
+                          REF Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
   COMMENT the table of files: the names of their records.  A record stays where it is made: a routine that works on a
     file while another file is opened (by a routine of a transput list, by an event routine) works on the record
     the table has.  Only the row of names is replaced, by one of twice the size, when it is full COMMENT
   REF [] REF Pa68File pa68_files := HEAP [1 : 8] REF Pa68File; INT pa68_nfiles := 0;
   PROC pa68_false = (REF FILE f) BOOL: FALSE;
-  PROC pa68_new_picture = Pa68Picture: (0, 10, (), 0, (), 0, 1, 0, 1, 0, (), 0, 0, (0, 0, 0), 0);   # (declared before the standard files need it) #
   PROC pa68_false_char = (REF FILE f, REF CHAR c) BOOL: FALSE;
   PROC pa68_new_file = (INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, BOOL get, BOOL put, BOOL random) INT:
     BEGIN IF pa68_nfiles = UPB pa68_files THEN
@@ -82,7 +81,7 @@
           pa68_files[pa68_nfiles +:= 1] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put, "",
-             pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, (), 0, 0, pa68_new_picture, FALSE, 0);
+             pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, NIL, 0, 0, 0, NIL, FALSE, 0);
           pa68_nfiles
     END;
   PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file #
@@ -530,6 +529,19 @@
             SKIP,
             BEGIN pa68_store_run (r, s, from, n); c OF cpos OF r +:= n END,
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, s[i]); c OF cpos OF r +:= 1 OD   # (in place, each at its position) #
+          ESAC;
+          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
+    END;
+  # the same of a row that is held by its name (the text of a value under a picture, the store of a picture's literals) #
+  PROC pa68_put_run_of = (REF Pa68File r, REF [] CHAR b, INT from, INT n) VOID:
+    BEGIN CASE kind OF r IN
+            BEGIN FOR i FROM from TO from + n - 1 DO VOID (pa68_fputc (fd OF r, b[i])) OD; c OF cpos OF r +:= n END,
+            SKIP,
+            BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
+                  FOR j TO n DO (lines OF r)[i][c + j - 1] := b[from + j - 1] OD;
+                  c OF cpos OF r +:= n
+            END,
+            FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, b[i]); c OF cpos OF r +:= 1 OD
           ESAC;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;

@@ -50,22 +50,23 @@ before the repository is public: until then the number and the commit are all th
   operand or a parameter (the environ the Report establishes around a call's parameters and a formula's operands,
   RR 5.4.3.2.a, 5.4.2.2, is the enclosing range's here).
   Programs the Report forbids that are accepted: transient names stored (a slice of a flexible name ascribed,
-  assigned or passed: the Foundation asks for a static check, 2.2). Transput: the
+  assigned or passed: the Foundation asks for a static check, 2.2; the format code of the prelude, which kept
+  nine such names, keeps none since X63). Transput: the
   size given to `establish` bounds lines and characters, not pages. Files: a reader of the compiled engines keeps
   what it has read ahead when another descriptor makes the file anew, and its first read takes all there is, so a
   pipe opened by name is read at its end only; `L next random` of the other sizes are holes of the engines.
   The two programs that read more than a number are given no input and count as checked while every engine ends them alike (D67). GNU Algol 68's own executables fault on three of thirty generated programs
   of its profile (seed 7), with or without what this series added to the generator: the shapes are to be found
   and kept out of that profile.
-- What transput costs (measured with X59 to X62, `doc/transput.md` "What a conversion costs", "What a value
-  written costs"). A real under a picture leaves 8 KB in a program compiled through C and takes a dozen
-  microseconds: not for its digits, but because every value under a format makes pictures, a state of the format
-  and strings anew. A call of `print` leaves the row of its values (64 bytes a value: the compiler makes a row
-  display on the heap also where the routine called does not keep it) and a line that is written is a system
-  call (0.4 µs: the system layer writes a line of an output stream out when it ends, also where the output is
-  not a terminal). Reading is as writing was: a word read leaves 2.3 KB. The limb loops of the runtime core
-  take three nanoseconds a limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near
-  1e4900 are made of.
+- What transput costs (measured with X59 to X63, `doc/transput.md` "What a conversion costs", "What a value
+  written costs"). A call of `print` or `printf` leaves the row of its values (64 bytes a value, 144 where a
+  format may stand among them: the compiler makes a row display on the heap also where the routine called does
+  not keep it). A value under a picture takes 4 to 7 µs, of which two fifths go into reading the text of the
+  picture again for every value: a picture without a routine could be staticized once for a format. A line that
+  is written is a system call (0.4 µs: the system layer writes a line of an output stream out when it ends, also
+  where the output is not a terminal). Reading is as writing was: a word read leaves 2.3 KB, and a value read
+  under a picture is put together from strings. The limb loops of the runtime core take three nanoseconds a
+  limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
 - From the review of X40 (2026-11-12), left open. A pure text applied in a unit of a `DPAR` or the body of a
   `DPAR FOR` is frozen although its holder waits for the units: only a future made inside could take it along,
   which the body's text shows.

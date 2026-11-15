@@ -1,0 +1,27 @@
+== pa68-pictures-aside.txt
+misfit  1
+misfit  2
+misfit  3
+misfit  4
+misfit  5
+misfit  6
+misfit  7
+misfit  8
+misfit  9
+misfit 10
+misfit 11
+== pa68-pictures-book.txt
+ab123456 x
+>yzlit7890
+001 022 33
+>3 444 
+0123456789
+>abc7
+(the last line has no end)
+== pa68-pictures-mood.txt
+1234560000
+987654
+(the last line has no end)
+== pa68-pictures-unmended.txt
+ab123456 xyzlit7890
+(the last line has no end)

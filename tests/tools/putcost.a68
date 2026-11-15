@@ -1,17 +1,28 @@
 COMMENT putcost - values written to the standard output, as many as tests/tools/putcost-check.py asks for: it bounds
   the time and the storage they take.  Read: a count and a kind.
   1 a string of 24 characters and a newline, 2 an integer and a newline, 3 a real and a newline, by print;
-  4 a line of that many characters put into a book in memory, a character at a time (written: its length). COMMENT
+  4 a line of that many characters put into a book in memory, a character at a time (written: its length);
+  under pictures: 5 an integer behind a literal of forty characters, the format in the call; 6 a real with an
+  exponent, the format in the call; 7 an integer under a format given once; 8 a digit under a format of two
+  pictures given once, a value a call (every other call finds a picture taken ahead); 9 a digit under the first of
+  two pictures, the format in the call (the picture taken ahead is dropped); 10 two digits under a collection. COMMENT
 BEGIN
   INT n, kind; read ((n, kind));
   STRING s = "abcdefghijklmnopqrstuvwx"; REAL x := 1.2345678;
   FILE book; create (book, stand_back_channel);
+  CASE kind - 6 IN printf ($ +zzzzzd l $), printf ($ d, x d l $) OUT SKIP ESAC;
   FOR i TO n DO
     CASE kind IN
       print ((s, new_line)),
       print ((i, new_line)),
       print ((x, new_line)),
-      put (book, "x")
+      put (book, "x"),
+      printf (($ "a literal of some forty characters before " zd l $, i MOD 100)),
+      printf (($ +d.16d e+3d l $, x)),
+      printf (i),
+      printf (i MOD 10),
+      printf (($ d, "never " d l $, i MOD 10)),
+      printf (($ 2 (d x) l $, i MOD 10, i MOD 7))
     ESAC;
     x *:= 1.00001
   OD;

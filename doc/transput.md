@@ -180,9 +180,37 @@ What a call leaves behind now is the row of its values (64 bytes a value; `print
 two) and, for a number, its text and its digits. Of the time of a line, 0.4 µs is the system call that writes it:
 a line of an output stream is written out when it ends (below).
 
+A value under a picture cost more than its digits and its characters: every value made the picture it took anew
+(and two more to look ahead with), with a string for every literal; every format that was associated made the
+state it is read in anew, with four rows for its collections; and the text of the value was put together from
+strings. Since X63 the pictures a file works with are taken from spare ones and given back, their rows and
+those of a format's state are fixed rows that are replaced by one of twice the size when they are full and
+stay, a literal is characters in the store of its picture, and the text of a value is written once into a row
+of the places its frames have and from there to the book, at once where the line takes it (`pa68_edit`,
+`pa68_edit_string`). A value under a picture makes no storage of its own any more:
+
+| written | before | characters in runs | pictures that stay |
+|---|---|---|---|
+| `printf (($+d.16d e+3d l$, x))` | 12.0 µs, 8.5 KB | 13.5 µs, 7.6 KB | 6.5 µs, 0.8 KB |
+| `printf (x)` under that picture, given once | 11.5 µs, 6.4 KB | 12.4 µs, 5.5 KB | 6.2 µs, 0.5 KB |
+| `printf (($+zzzzzd l$, i))` | 7.7 µs, 6.7 KB | 8.4 µs, 6.4 KB | 4.2 µs, 0.4 KB |
+| `printf (i)` under that picture, given once | 7.0 µs, 4.6 KB | 7.5 µs, 4.3 KB | 3.9 µs, 0.2 KB |
+| `printf (($24a l$, s))` | 9.8 µs, 7.0 KB | 9.3 µs, 6.1 KB | 3.4 µs, 0.4 KB |
+| `printf (($g l$, x))` | 7.9 µs, 6.4 KB | 6.0 µs, 5.6 KB | 3.3 µs, 0.8 KB |
+| `printf (($l$))` | 3.9 µs, 4.8 KB | 4.0 µs, 4.8 KB | 1.6 µs, 0.3 KB |
+
+What is left behind is the row of the values of the call (144 bytes a value where a format may stand among
+them), the two rows of routines of a format text that is elaborated in the call, and the text and the digits
+that `fixed` or `float` make for a real. Where the time goes now, sampled for an integer under a picture: two
+fifths in reading the text of the picture again for every value (a picture is staticized whenever it is taken,
+RR 10.3.5.b, since its replicators may be routines), an eighth in the system call of the line.
+
 `tests/transput/runs.a68` writes across the ends of lines and pages into every kind of book, with event routines
-that mend, that do not, and that say they did; `tests/tools/putcost-check.py` (in `make check-lib`) bounds the time
-of such programs and what they leave behind when compiled through C.
+that mend, that do not, and that say they did; `tests/transput/pictures.a68` has the cases in which a row grows,
+a state or a picture is used again with other contents, a picture is in use while another transput takes one, a
+routine that holds one is left by a jump, and an event routine leaves the file in read mood in the middle of a
+picture. `tests/tools/putcost-check.py` (in `make check-lib`) bounds the time of such programs and what they
+leave behind when compiled through C.
 
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 
@@ -254,7 +282,8 @@ the Report's `get next picture`): replicated collections are entered, repeated a
 a small stack, their first insertion performed on entry and their second appended to the
 insertion of their last picture, exactly as the Report's `extra` insertion. A picture is
 staticized when it is taken: its replicators are called in textual order and its frames and
-insertions are recorded (`PA68PICTURE`). Output edits a value into the string a pattern
+insertions are recorded (`Pa68Picture`: in rows that stay, the characters of its literals in
+one store; "What a value written costs"). Output edits a value into the string a pattern
 controls (`pa68 edit`, RR 10.3.5.1.a) and writes it under the frames (`pa68 edit string`,
 10.3.5.1.b); input reads the string the frames control (`pa68 indit string`, 10.3.5.2.b) and
 converts it with the Report's `string to L int` and `string to L real`. Choice, general and

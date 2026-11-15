@@ -1,0 +1,45 @@
+a literal of more than thirty-two characters, with a quote " in it: 1 2 3 4 5 6 7 8 9 0 1 2  end
+a literal of more than thirty-two characters, with a quote " in it: 1 2 3 4 5 6 7 8 9 0 1 2  end
+1
+ 0  7|ab
+ 0  7|ab
+plain 001
+02
+  0  14|abab
+  0  14|abab
+plain 002
+003
+   0  021|ababab
+   0  021|ababab
+plain 003
+("[<5>]  6")
+1-only-!second 2
+{<3>} {<4>} 
+zero abab kept --- yes F 
+one six
+<1 2 > 3,  4,  5, .none 6
+   -5     5 +  5   -5 0042 .4
+   12.35 +.250    .05 1.235e+03 +1.234e- 4 12345
+01.5I02.5 1.50e+0I-2.50e+0
+10101101 beef   11
+abc-de x T d
+                 +42   +42   +2.500 +250.0000e-2 42 text
+1  next 2
+1234
+1kept 2
+3 new 4
+~07 (6)008
+? ? ? ?.
+? ? ? ?
+? ? ?
+still 06
+
+after the jump 67
+and on: 1 45
+and on: 02 45
+and on: 003 45
+1<2><3><4><5>
+[1234560000] [987654] asked 2
+12 34, 1 character that is not of the literal
+|+42.rows.2.5| |x=07........|
+lines 3, errors 11, ends 4, calls 6

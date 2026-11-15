@@ -647,14 +647,13 @@ DEF
                           PROC (REF FILE) BOOL on_lfe, PROC (REF FILE) BOOL on_pfe, PROC (REF FILE) BOOL on_page,
                           PROC (REF FILE) BOOL on_line, PROC (REF FILE) BOOL on_format, PROC (REF FILE) BOOL on_value,
                           PROC (REF FILE, REF CHAR) BOOL on_char,
-                          FLEX [1 : 0] Pa68FState fstack, INT fdepth, INT fgen,    # the current format, nested by format patterns #
-                          Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
+                          REF [] REF Pa68FState fstack, INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
+                          REF Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
   COMMENT the table of files: the names of their records.  A record stays where it is made: a routine that works on a
     file while another file is opened (by a routine of a transput list, by an event routine) works on the record
     the table has.  Only the row of names is replaced, by one of twice the size, when it is full COMMENT
   REF [] REF Pa68File pa68_files := HEAP [1 : 8] REF Pa68File; INT pa68_nfiles := 0;
   PROC pa68_false = (REF FILE f) BOOL: FALSE;
-  PROC pa68_new_picture = Pa68Picture: (0, 10, (), 0, (), 0, 1, 0, 1, 0, (), 0, 0, (0, 0, 0), 0);   # (declared before the standard files need it) #
   PROC pa68_false_char = (REF FILE f, REF CHAR c) BOOL: FALSE;
   PROC pa68_new_file = (INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, BOOL get, BOOL put, BOOL random) INT:
     BEGIN IF pa68_nfiles = UPB pa68_files THEN
@@ -663,7 +662,7 @@ DEF
           pa68_files[pa68_nfiles +:= 1] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put, "",
-             pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, (), 0, 0, pa68_new_picture, FALSE, 0);
+             pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, NIL, 0, 0, 0, NIL, FALSE, 0);
           pa68_nfiles
     END;
   PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file #
@@ -1114,6 +1113,19 @@ DEF
           ESAC;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
+  # the same of a row that is held by its name (the text of a value under a picture, the store of a picture's literals) #
+  PROC pa68_put_run_of = (REF Pa68File r, REF [] CHAR b, INT from, INT n) VOID:
+    BEGIN CASE kind OF r IN
+            BEGIN FOR i FROM from TO from + n - 1 DO VOID (pa68_fputc (fd OF r, b[i])) OD; c OF cpos OF r +:= n END,
+            SKIP,
+            BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
+                  FOR j TO n DO (lines OF r)[i][c + j - 1] := b[from + j - 1] OD;
+                  c OF cpos OF r +:= n
+            END,
+            FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, b[i]); c OF cpos OF r +:= 1 OD
+          ESAC;
+          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
+    END;
   PROC pa68_next_pos = (REF FILE f) VOID:
     IF pa68_room (pa68_rec (f)) < 1 THEN   # (a place that takes a character is good) #
       IF NOT pa68_get_good_line (f, pa68_reading (f)) THEN
@@ -1319,66 +1331,119 @@ DEF
        pa68_primal_unit = (PROC INT p) PROC INT: NEST PA68 "primal routine",
        pa68_primal_pattern = (PROC FORMAT p) PROC FORMAT: NEST PA68 "primal routine";
 
+  COMMENT A picture is staticized (RR 10.3.5.a) into rows that are used again.  The pictures a value needs are taken
+    from those that are spare and given back; a row of a picture, or of a format being read, is a fixed row that is
+    replaced by one of twice its size when it is full, and stays; a literal is characters in the store of its
+    picture, not a string of its own.  So a value transput under a picture makes no storage once the rows have
+    their sizes, and the name of an element of such a row may be kept (it is no part of a flexible row) COMMENT
   # a staticized insertion item (RR 10.3.5.c): a replicated literal, or an alignment code with its replicator #
-  MODE Pa68SIns = STRUCT (INT rep, CHAR align, STRING s);   # align = REPR 0: the literal s #
+  MODE Pa68SIns = STRUCT (INT rep, CHAR align, INT at, INT n);   # align = REPR 0: the literal, n characters of the store from the place `at` on #
   # a staticized frame (RR 10.3.5.e): its insertion items, replicator, suppression and marker #
   MODE Pa68SFrame = STRUCT (INT sif, INT nsi, INT rep, BOOL supp, CHAR marker);
+  MODE Pa68SLit = STRUCT (INT at, INT n);   # a literal of a choice pattern: n characters of the store from the place `at` on #
   # a staticized picture (RR 10.3.5.a): the pattern by type, and every insertion in one item buffer #
   INT pa68_void_pattern = 0, pa68_integral_pattern = 1, pa68_real_pattern = 2, pa68_boolean_pattern = 3,
       pa68_complex_pattern = 4, pa68_string_pattern = 5, pa68_bits_pattern = 6, pa68_integral_choice = 7,
       pa68_boolean_choice = 8, pa68_format_pattern = 9, pa68_general_pattern = 10;
   MODE Pa68Picture = STRUCT (INT type, INT radix,
-                             FLEX [1 : 0] Pa68SFrame frames, INT nframes,
-                             FLEX [1 : 0] Pa68SIns sins, INT nsins,
+                             REF [] Pa68SFrame frames, INT nframes,
+                             REF [] Pa68SIns sins, INT nsins,
+                             REF [] CHAR chars, INT nchars,   # the store: the characters of the literals #
                              INT pat_first, INT pat_n,      # the insertion of a choice, format or general pattern #
                              INT pic_first, INT pic_n,      # the picture's own insertion, extended by the collections it ends #
-                             FLEX [1 : 0] STRING lits, INT nlits,   # the literals of a choice pattern #
-                             INT nspec, FLEX [1 : 0] INT spec,   # the width specification of a general pattern #
+                             REF [] Pa68SLit lits, INT nlits,   # the literals of a choice pattern #
+                             INT nspec, REF [] INT spec,    # the width specification of a general pattern #
                              INT fmt);                      # the format routine of a format pattern #
-  PROC pa68_add_item = (REF Pa68Picture p, INT rep, CHAR align, STRING s) VOID:
-    BEGIN IF nsins OF p = UPB sins OF p THEN
-            [1 : 2 * nsins OF p + 8] Pa68SIns bigger; bigger[1 : nsins OF p] := (sins OF p)[1 : nsins OF p]; sins OF p := bigger
+  PROC pa68_new_picture = Pa68Picture:
+    (0, 10, HEAP [1 : 8] Pa68SFrame, 0, HEAP [1 : 8] Pa68SIns, 0, HEAP [1 : 32] CHAR, 0, 1, 0, 1, 0, HEAP [1 : 4] Pa68SLit, 0, 0, HEAP [1 : 3] INT, 0);
+  COMMENT the spare pictures.  Whoever takes one owns it until it is given back, so a transput inside an event
+    routine or a replicator works with others; a routine that a jump leaves gives none back, and another is made
+    when one is wanted COMMENT
+  REF [] REF Pa68Picture pa68_spare := HEAP [1 : 4] REF Pa68Picture; INT pa68_nspare := 0;
+  PROC pa68_take_picture = REF Pa68Picture:
+    IF pa68_nspare > 0 THEN pa68_nspare -:= 1; pa68_spare[pa68_nspare + 1] ELSE HEAP Pa68Picture := pa68_new_picture FI;
+  PROC pa68_give_picture = (REF Pa68Picture p) VOID:
+    BEGIN IF pa68_nspare = UPB pa68_spare THEN
+            REF [] REF Pa68Picture bigger = HEAP [1 : 2 * pa68_nspare] REF Pa68Picture;
+            FOR k TO pa68_nspare DO bigger[k] := pa68_spare[k] OD; pa68_spare := bigger
           FI;
-          (sins OF p)[nsins OF p +:= 1] := (rep, align, s)
+          pa68_spare[pa68_nspare +:= 1] := p
+    END;
+  # a character joins a store of n characters, an item a row of n items #
+  PROC pa68_add_char = (REF REF [] CHAR chars, REF INT n, CHAR c) VOID:
+    BEGIN IF n = UPB chars THEN REF [] CHAR bigger = HEAP [1 : 2 * n] CHAR; FOR k TO n DO bigger[k] := chars[k] OD; chars := bigger FI;
+          chars[n +:= 1] := c
+    END;
+  PROC pa68_add_item = (REF REF [] Pa68SIns items, REF INT n, INT rep, CHAR align, INT at, INT len) VOID:
+    BEGIN IF n = UPB items THEN REF [] Pa68SIns bigger = HEAP [1 : 2 * n] Pa68SIns; FOR k TO n DO bigger[k] := items[k] OD; items := bigger FI;
+          items[n +:= 1] := (rep, align, at, len)
+    END;
+  # an item of another row joins a row of items, the characters of its literal the store of that row #
+  PROC pa68_copy_item = (Pa68SIns item, REF [] CHAR from, REF REF [] Pa68SIns items, REF INT nitems, REF REF [] CHAR chars, REF INT nchars) VOID:
+    BEGIN INT at = nchars + 1;
+          FOR k FROM at OF item TO at OF item + n OF item - 1 DO pa68_add_char (chars, nchars, from[k]) OD;
+          pa68_add_item (items, nitems, rep OF item, align OF item, at, n OF item)
     END;
   PROC pa68_add_frame = (REF Pa68Picture p, INT sif, INT nsi, INT rep, BOOL supp, CHAR marker) VOID:
     BEGIN IF nframes OF p = UPB frames OF p THEN
-            [1 : 2 * nframes OF p + 8] Pa68SFrame bigger; bigger[1 : nframes OF p] := (frames OF p)[1 : nframes OF p]; frames OF p := bigger
+            REF [] Pa68SFrame bigger = HEAP [1 : 2 * nframes OF p] Pa68SFrame;
+            FOR k TO nframes OF p DO bigger[k] := (frames OF p)[k] OD; frames OF p := bigger
           FI;
           (frames OF p)[nframes OF p +:= 1] := (sif, nsi, rep, supp, marker)
     END;
-  PROC pa68_add_literal = (REF Pa68Picture p, STRING s) VOID:
+  PROC pa68_add_literal = (REF Pa68Picture p, INT at, INT n) VOID:
     BEGIN IF nlits OF p = UPB lits OF p THEN
-            [1 : 2 * nlits OF p + 4] STRING bigger; bigger[1 : nlits OF p] := (lits OF p)[1 : nlits OF p]; lits OF p := bigger
+            REF [] Pa68SLit bigger = HEAP [1 : 2 * nlits OF p] Pa68SLit;
+            FOR k TO nlits OF p DO bigger[k] := (lits OF p)[k] OD; lits OF p := bigger
           FI;
-          (lits OF p)[nlits OF p +:= 1] := s
+          (lits OF p)[nlits OF p +:= 1] := (at, n)
     END;
 
   COMMENT a format being read: its text and routines, the cursor, the open replicated collections, and the insertion
-    to perform when the format of a format pattern is exhausted (RR 10.3.5.b: the 'extra' insertion) COMMENT
-  MODE Pa68FState = STRUCT (STRING text, FLEX [1 : 0] PROC INT ints, FLEX [1 : 0] PROC FORMAT formats,
+    to perform when the format of a format pattern is exhausted (RR 10.3.5.b: the 'extra' insertion), its literals
+    in a store of their own.  A state is made once for a depth of formats in a file and used again COMMENT
+  MODE Pa68FState = STRUCT (REF [] CHAR text, INT ntext, REF [] PROC INT ints, REF [] PROC FORMAT formats,
                             INT pos, INT q, INT r, INT depth,
-                            FLEX [1 : 0] INT cstart, FLEX [1 : 0] INT cq, FLEX [1 : 0] INT cr, FLEX [1 : 0] INT ccount,
-                            FLEX [1 : 0] Pa68SIns after, INT nafter);
-  PROC pa68_new_fstate = (FORMAT fmt, [] Pa68SIns after, INT nafter) Pa68FState:
-    BEGIN [1 : 16] INT z; FOR i TO 16 DO z[i] := 0 OD;
+                            REF [] INT cstart, REF [] INT cq, REF [] INT cr, REF [] INT ccount,
+                            REF [] Pa68SIns after, INT nafter, REF [] CHAR achars, INT nachars);
+  PROC pa68_new_fstate = Pa68FState:
+    (HEAP [1 : 32] CHAR, 0, HEAP [1 : 0] PROC INT, HEAP [1 : 0] PROC FORMAT, 1, 1, 1, 0,
+     HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 4] Pa68SIns, 0, HEAP [1 : 16] CHAR, 0);
+  COMMENT a format begins to be read in a state: the cursor at its start, no collection open, no insertion kept.  The
+    text goes into the row of the state where that is long enough, the routines into theirs where they are as
+    many as before COMMENT
+  PROC pa68_begin_format = (REF Pa68FState s, FORMAT fmt) VOID:
+    BEGIN [] CHAR canon = pa68_format_text (fmt);
           [] PROC INT units = pa68_format_ints (fmt); [] PROC FORMAT patterns = pa68_format_formats (fmt);
-          [LWB units : UPB units] PROC INT held; FOR i FROM LWB units TO UPB units DO held[i] := pa68_primal_unit (units[i]) OD;
-          [LWB patterns : UPB patterns] PROC FORMAT nested; FOR i FROM LWB patterns TO UPB patterns DO nested[i] := pa68_primal_pattern (patterns[i]) OD;
-          (pa68_format_text (fmt), held, nested, 1, 1, 1, 0, z, z, z, z, after, nafter)
+          INT n = pa68_chars (canon), nu = (UPB units < LWB units | 0 | UPB units - LWB units + 1),
+              np = (UPB patterns < LWB patterns | 0 | UPB patterns - LWB patterns + 1);
+          IF UPB text OF s < n THEN text OF s := HEAP [1 : n] CHAR FI;
+          FOR i TO n DO (text OF s)[i] := canon[LWB canon + i - 1] OD;
+          ntext OF s := n;
+          IF UPB ints OF s /= nu THEN ints OF s := HEAP [1 : nu] PROC INT FI;
+          FOR i TO nu DO (ints OF s)[i] := pa68_primal_unit (units[LWB units + i - 1]) OD;
+          IF UPB formats OF s /= np THEN formats OF s := HEAP [1 : np] PROC FORMAT FI;
+          FOR i TO np DO (formats OF s)[i] := pa68_primal_pattern (patterns[LWB patterns + i - 1]) OD;
+          pos OF s := q OF s := r OF s := 1; depth OF s := nafter OF s := nachars OF s := 0
     END;
   # a format becomes the current format of a file (RR 10.3.5.k associate format) #
-  PROC pa68_push_format = (REF Pa68File r, FORMAT fmt, [] Pa68SIns after, INT nafter) VOID:
-    BEGIN IF fdepth OF r = UPB fstack OF r THEN
-            [1 : 2 * fdepth OF r + 4] Pa68FState bigger; bigger[1 : fdepth OF r] := (fstack OF r)[1 : fdepth OF r]; fstack OF r := bigger
+  PROC pa68_push_format = (REF Pa68File r, FORMAT fmt) VOID:
+    BEGIN IF fdepth OF r = fcap OF r THEN   # a state more, for this depth from now on #
+            REF [] REF Pa68FState more = HEAP [1 : fcap OF r + 1] REF Pa68FState;
+            FOR k TO fcap OF r DO more[k] := (fstack OF r)[k] OD;
+            more[fcap OF r +:= 1] := HEAP Pa68FState := pa68_new_fstate;
+            fstack OF r := more
           FI;
-          (fstack OF r)[fdepth OF r +:= 1] := pa68_new_fstate (fmt, after, nafter)
+          pa68_begin_format ((fstack OF r)[fdepth OF r +:= 1], fmt)
     END;
   PROC pa68_associate_format = (REF Pa68File r, FORMAT fmt) VOID:
-    BEGIN [1 : 0] Pa68SIns none; fdepth OF r := 0; fgen OF r +:= 1; has_pending OF r := FALSE; pa68_push_format (r, fmt, none, 0) END;
+    BEGIN fdepth OF r := 0; fgen OF r +:= 1;
+          IF has_pending OF r THEN pa68_give_picture (pending OF r); has_pending OF r := FALSE FI;
+          pa68_push_format (r, fmt)
+    END;
 
   # ---- reading the canonical text ---- #
-  PROC pa68_fat = (REF Pa68FState s, INT i) CHAR: (i < 1 OR i > UPB text OF s | REPR 0 | (text OF s)[i]);
+  PROC pa68_fat = (REF Pa68FState s, INT i) CHAR: (i < 1 OR i > ntext OF s | REPR 0 | (text OF s)[i]);
   PROC pa68_is_fmt_digit = (CHAR c) BOOL: c >= "0" AND c <= "9";
   PROC pa68_is_alignment = (CHAR c) BOOL: BEGIN INT i; char_in_string (c, i, "kxylpq") END;
   PROC pa68_is_marker = (CHAR c) BOOL: BEGIN INT i; char_in_string (c, i, "dzeiab+-.r") END;
@@ -1433,25 +1498,28 @@ DEF
       INT v := 0; WHILE pa68_is_fmt_digit (pa68_fat (s, i)) DO v := v * 10 + (ABS pa68_fat (s, i) - ABS "0"); i +:= 1 OD; v
     ELSE 1
     FI;
-  PROC pa68_literal = (REF Pa68FState s, REF INT i) STRING:   # the literal at i, its doubled quotes undone #
-    BEGIN STRING lit := ""; INT j := i + 1; BOOL done := FALSE;
+  # the literal at i joins the store of p, its doubled quotes undone; i moves past it #
+  PROC pa68_scan_literal = (REF Pa68FState s, REF Pa68Picture p, REF INT i) VOID:
+    BEGIN INT j := i + 1; BOOL done := FALSE;
           WHILE NOT done DO
             CHAR c = pa68_fat (s, j);
             IF c = REPR 0 THEN done := TRUE
-            ELIF c /= """" THEN lit +:= c; j +:= 1
-            ELIF pa68_fat (s, j + 1) = """" THEN lit +:= c; j +:= 2
+            ELIF c /= """" THEN pa68_add_char (chars OF p, nchars OF p, c); j +:= 1
+            ELIF pa68_fat (s, j + 1) = """" THEN pa68_add_char (chars OF p, nchars OF p, c); j +:= 2
             ELSE j +:= 1; done := TRUE
             FI
           OD;
-          i := j; lit
+          i := j
     END;
   # the insertion at i, staticized into the items of p (RR 10.3.5.d) #
   PROC pa68_scan_insertion = (REF Pa68FState s, REF Pa68Picture p, REF INT i) VOID:
     BEGIN BOOL more := TRUE;
           WHILE more DO
             INT k = pa68_after_replicator (s, i); CHAR c = pa68_fat (s, k);
-            IF c = """" THEN INT rep = pa68_replicator (s, i); pa68_add_item (p, rep, REPR 0, pa68_literal (s, i))
-            ELIF pa68_is_alignment (c) THEN INT rep = pa68_replicator (s, i); pa68_add_item (p, rep, c, ""); i +:= 1
+            IF c = """" THEN
+              INT rep = pa68_replicator (s, i); INT at = nchars OF p + 1; pa68_scan_literal (s, p, i);
+              pa68_add_item (sins OF p, nsins OF p, rep, REPR 0, at, nchars OF p - at + 1)
+            ELIF pa68_is_alignment (c) THEN INT rep = pa68_replicator (s, i); pa68_add_item (sins OF p, nsins OF p, rep, c, 0, 0); i +:= 1
             ELSE more := FALSE
             FI
           OD
@@ -1460,14 +1528,18 @@ DEF
   PROC pa68_scan_literals = (REF Pa68FState s, REF Pa68Picture p, REF INT i) VOID:
     BEGIN BOOL more := TRUE;
           WHILE more DO
-            STRING lit := ""; BOOL in_literal := TRUE;
+            INT start = nchars OF p + 1; BOOL in_literal := TRUE;
             WHILE in_literal DO
               INT k = pa68_after_replicator (s, i);
-              IF pa68_fat (s, k) = """" THEN INT rep = pa68_replicator (s, i); STRING t = pa68_literal (s, i); TO rep DO lit +:= t OD
+              IF pa68_fat (s, k) = """" THEN   # a replicated literal: so many times in the store #
+                INT rep = pa68_replicator (s, i); INT at = nchars OF p + 1; pa68_scan_literal (s, p, i); INT n = nchars OF p - at + 1;
+                IF rep < 1 THEN nchars OF p := at - 1
+                ELSE TO rep - 1 DO FOR j FROM at TO at + n - 1 DO pa68_add_char (chars OF p, nchars OF p, (chars OF p)[j]) OD OD
+                FI
               ELSE in_literal := FALSE
               FI
             OD;
-            pa68_add_literal (p, lit);
+            pa68_add_literal (p, start, nchars OF p - start + 1);
             CHAR c = pa68_fat (s, i);
             IF c = "," THEN i +:= 1 ELSE more := FALSE; IF c = ")" THEN i +:= 1 FI FI
           OD
@@ -1500,7 +1572,7 @@ DEF
   # the picture at the cursor, staticized (RR 10.3.4.1.1.dd): its routines are called in textual order #
   PROC pa68_scan_picture = (REF Pa68FState s, REF Pa68Picture p) VOID:
     BEGIN INT i := pos OF s; BOOL more := TRUE;
-          type OF p := pa68_void_pattern; radix OF p := 10; nframes OF p := nsins OF p := 0; nlits OF p := nspec OF p := fmt OF p := 0;
+          type OF p := pa68_void_pattern; radix OF p := 10; nframes OF p := nsins OF p := nchars OF p := 0; nlits OF p := nspec OF p := fmt OF p := 0;
           pat_first OF p := 1; pat_n OF p := 0; pic_first OF p := 1; pic_n OF p := 0;
           WHILE more DO
             INT sif = nsins OF p + 1; pa68_scan_insertion (s, p, i); INT nsi = nsins OF p - sif + 1;
@@ -1553,7 +1625,7 @@ DEF
   # the insertion kept by a format pattern's format joins the picture's own insertion #
   PROC pa68_take_after = (REF Pa68FState s, REF Pa68Picture p) VOID:
     BEGIN IF pic_n OF p = 0 THEN pic_first OF p := nsins OF p + 1 FI;
-          FOR k TO nafter OF s DO Pa68SIns item = (after OF s)[k]; pa68_add_item (p, rep OF item, align OF item, s OF item) OD;
+          FOR k TO nafter OF s DO pa68_copy_item ((after OF s)[k], achars OF s, sins OF p, nsins OF p, chars OF p, nchars OF p) OD;
           pic_n OF p := nsins OF p - pic_first OF p + 1
     END;
   COMMENT after a picture: the collections it ends add their second insertions to it; the format of a format pattern,
@@ -1574,23 +1646,30 @@ DEF
     END;
   PROC pa68_perform = (REF FILE f, BOOL read, REF Pa68Picture p, INT from, INT n) VOID:
     (read | pa68_get_insertion (f, p, from, n) | pa68_put_insertion (f, p, from, n));
-  # (when flushing, an exhausted format ends the search with no picture, type -1, and no event: the next value decides) #
-  PROC pa68_next_picture = (REF FILE f, REF Pa68File r, BOOL read, REF Pa68Picture p, BOOL flush) VOID:
-    BEGIN BOOL found := FALSE; Pa68Picture scratch := pa68_new_picture;
+  # an insertion that stands by itself (of a collection, or kept by a format that is exhausted) has a picture of its own while it is performed #
+  PROC pa68_perform_alone = (REF FILE f, BOOL read, REF Pa68Picture alone) VOID:
+    BEGIN pa68_perform (f, read, alone, 1, nsins OF alone); pa68_give_picture (alone) END;
+  PROC pa68_no_picture = REF Pa68Picture:
+    BEGIN REF Pa68Picture alone = pa68_take_picture; nsins OF alone := nchars OF alone := pic_n OF alone := 0; alone END;
+  COMMENT the picture for the next value: the one taken ahead, for which the caller's goes back to the spare ones,
+    or the caller's, staticized.  (When flushing, an exhausted format ends the search with no picture, type -1, and
+    no event: the next value decides) COMMENT
+  PROC pa68_next_picture = (REF FILE f, REF Pa68File r, BOOL read, REF Pa68Picture mine, BOOL flush) REF Pa68Picture:
+    BEGIN BOOL found := FALSE; REF Pa68Picture p := mine;
           WHILE NOT found DO
             IF has_pending OF r THEN   # taken ahead by a flush (perhaps by a putf inside the event routine) #
-              p := pending OF r; has_pending OF r := FALSE; found := TRUE
+              pa68_give_picture (mine); p := pending OF r; has_pending OF r := FALSE; found := TRUE
             ELIF fdepth OF r = 0 THEN pa68_undefined ("formatted transput without a format"); found := TRUE
             ELSE REF Pa68FState s = (fstack OF r)[fdepth OF r]; INT i = pos OF s; CHAR c = pa68_fat (s, i);
                  IF c = REPR 0 THEN   # this format is exhausted #
                    IF depth OF s > 0 THEN pa68_undefined ("a collection of the format is not closed"); found := TRUE
                    ELIF fdepth OF r > 1 THEN   # the format of a format pattern, without a picture: back to the caller #
-                     nsins OF scratch := pic_n OF scratch := 0; pa68_take_after (s, scratch); fdepth OF r -:= 1;
-                     pa68_perform (f, read, scratch, 1, nsins OF scratch)
-                   ELIF flush THEN type OF p := -1; found := TRUE
+                     REF Pa68Picture alone = pa68_no_picture; pa68_take_after (s, alone); fdepth OF r -:= 1;
+                     pa68_perform_alone (f, read, alone)
+                   ELIF flush THEN type OF mine := -1; found := TRUE
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
                         IF NOT (on_format OF r) (f) THEN
-                          IF UPB text OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
+                          IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
                           ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0; frestarts OF r +:= 1
                           FI
                         ELIF fgen OF r = gen THEN pa68_undefined ("the format is exhausted"); found := TRUE
@@ -1599,24 +1678,28 @@ DEF
                  ELIF c = "," THEN pos OF s := i + 1
                  ELIF c = ")" THEN   # a collection's list ends: again, or on past its second insertion #
                    IF NOT pa68_collection_again (s) THEN
-                     INT j := pos OF s; nsins OF scratch := 0; pa68_scan_insertion (s, scratch, j); pos OF s := j;
-                     pa68_perform (f, read, scratch, 1, nsins OF scratch)
+                     REF Pa68Picture alone = pa68_no_picture;
+                     INT j := pos OF s; pa68_scan_insertion (s, alone, j); pos OF s := j;
+                     pa68_perform_alone (f, read, alone)
                    FI
                  ELSE INT j = pa68_after_replicator (s, pa68_after_insertion (s, i));
                       IF pa68_fat (s, j) = "(" THEN   # a replicated collection: its first insertion, then its replicator #
-                        INT k := i; nsins OF scratch := 0; pa68_scan_insertion (s, scratch, k);
-                        pa68_perform (f, read, scratch, 1, nsins OF scratch);
+                        REF Pa68Picture first = pa68_no_picture;
+                        INT k := i; pa68_scan_insertion (s, first, k);
+                        pa68_perform_alone (f, read, first);
                         INT count = pa68_replicator (s, k);
                         IF count > 0 THEN pa68_enter_collection (s, k + 1, count)
                         ELSE   # repeated no times (RR 10.3.4.1.1.gg): only its second insertion #
-                          INT m := pa68_after_matching (s, k); nsins OF scratch := 0; pa68_scan_insertion (s, scratch, m); pos OF s := m;
-                          pa68_perform (f, read, scratch, 1, nsins OF scratch)
+                          REF Pa68Picture second = pa68_no_picture;
+                          INT m := pa68_after_matching (s, k); pa68_scan_insertion (s, second, m); pos OF s := m;
+                          pa68_perform_alone (f, read, second)
                         FI
-                      ELSE pa68_scan_picture (s, p); found := TRUE; pa68_close_collections (r, p)
+                      ELSE pa68_scan_picture (s, mine); found := TRUE; pa68_close_collections (r, mine)
                       FI
                  FI
             FI
-          OD
+          OD;
+          p
     END;
 
   COMMENT after the last value of a call, the pictures without a pattern that follow are performed at once (programs
@@ -1625,22 +1708,36 @@ DEF
     waits for the next value COMMENT
   PROC pa68_flush_pictures = (REF FILE f, REF Pa68File r, BOOL read) VOID:
     IF fdepth OF r > 0 AND NOT has_pending OF r THEN
-      BOOL more := TRUE; Pa68Picture p := pa68_new_picture;
+      BOOL more := TRUE, kept := FALSE; REF Pa68Picture p := pa68_take_picture;
       WHILE more DO
-        pa68_next_picture (f, r, read, p, TRUE);
+        p := pa68_next_picture (f, r, read, p, TRUE);
         INT type = type OF p;
         IF type < 0 THEN more := FALSE
         ELIF type = pa68_void_pattern THEN pa68_perform (f, read, p, pic_first OF p, pic_n OF p)
         ELIF type = pa68_format_pattern THEN pa68_do_format_pattern (f, r, p, read)
-        ELSE pending OF r := p; has_pending OF r := TRUE; more := FALSE
+        ELSE pending OF r := p; has_pending OF r := kept := TRUE; more := FALSE   # kept for the next value #
         FI
-      OD
+      OD;
+      (NOT kept | pa68_give_picture (p))
     FI;
   # a format without a picture for a value would repeat forever (RR 10.3.5.b): one repetition is allowed #
   PROC pa68_check_restarts = (REF Pa68File r, INT restarts) VOID:
     IF frestarts OF r > restarts + 1 THEN pa68_undefined ("the format has no picture for a value") FI;
 
   # ---- insertions and alignments (RR 10.3.5.g, h, i) ---- #
+  COMMENT a character under the control of a format: the position is checked, where an event routine may mend it, and
+    the character is written there whatever came of that (RR 10.3.5.1: check pos has no default action).  A run of
+    characters is written at once as far as the line takes them (pa68_room), since nothing is asked at such places COMMENT
+  PROC pa68_copy_char = (REF FILE f, CHAR c) VOID: BEGIN VOID (pa68_check_pos (f)); pa68_put_char (f, c) END;
+  PROC pa68_copy_run = (REF FILE f, REF [] CHAR b, INT from, INT n) VOID:   # n characters of b from the place `from` on #
+    BEGIN INT k := from; INT last = from + n - 1;
+          WHILE k <= last DO
+            REF Pa68File r = pa68_rec (f); INT room = pa68_room (r);
+            IF room < 1 THEN pa68_copy_char (f, b[k]); k +:= 1
+            ELSE INT m = (room < last - k + 1 | room | last - k + 1); pa68_put_run_of (r, b, k, m); k +:= m
+            FI
+          OD
+    END;
   PROC pa68_alignment = (REF FILE f, INT r, CHAR a, BOOL read) VOID:
     BEGIN INT k; VOID (char_in_string (a, k, "xylpkq"));
           CASE k IN
@@ -1655,7 +1752,7 @@ DEF
                              IF NOT (on_char OF pa68_rec (f)) (f, sugg) THEN pa68_undefined ("a blank was expected on input") FI
                            FI;
                            pa68_set_read_mood (f)
-              ELSE VOID (pa68_check_pos (f)); pa68_put_char (f, blank)
+              ELSE pa68_copy_char (f, blank)
               FI
             OD
           ESAC
@@ -1665,7 +1762,7 @@ DEF
           FOR k FROM from TO from + n - 1 DO
             REF Pa68SIns item = (sins OF p)[k];
             IF align OF item /= REPR 0 THEN pa68_alignment (f, rep OF item, align OF item, FALSE)
-            ELSE TO rep OF item DO FOR i TO UPB s OF item DO VOID (pa68_check_pos (f)); pa68_put_char (f, (s OF item)[i]) OD OD
+            ELSE TO rep OF item DO pa68_copy_run (f, chars OF p, at OF item, n OF item) OD
             FI
           OD
     END;
@@ -1675,10 +1772,10 @@ DEF
             REF Pa68SIns item = (sins OF p)[k];
             IF align OF item /= REPR 0 THEN pa68_alignment (f, rep OF item, align OF item, TRUE)
             ELSE TO rep OF item DO
-                   FOR i TO UPB s OF item DO
+                   FOR i FROM at OF item TO at OF item + n OF item - 1 DO
                      CHAR c; VOID (pa68_check_pos (f)); pa68_get_char (f, c);
-                     IF c /= (s OF item)[i] THEN
-                       CHAR sugg := (s OF item)[i];
+                     IF c /= (chars OF p)[i] THEN
+                       CHAR sugg := (chars OF p)[i];
                        IF NOT (on_char OF r) (f, sugg) THEN pa68_undefined ("a literal of the format was not found on input") FI
                      FI;
                      pa68_set_read_mood (f)
@@ -1694,17 +1791,7 @@ DEF
     BEGIN INT i;
           (x = " " | 0 |: char_in_string (x, i, "0123456789abcdef") | i - 1 |: char_in_string (x, i, "ABCDEF") | i + 9 | 0)
     END;
-  # the decimal digits of a positive integer, errorchars when they exceed width #
-  PROC pa68_subwhole = (LONG INT v, INT width) STRING:
-    BEGIN STRING s := ""; LONG INT n := v;
-          WHILE pa68_dig_char (SHORTEN (n MOD LENG 10)) +=: s; n := n OVER LENG 10; n /= LENG 0 DO SKIP OD;
-          (UPB s > width | width * errorchar | s)
-    END;
-  COMMENT a rounded decimal representation of a positive real number with after digits after the point: the digits of fixed, which
-    are exact (D37); the Report's own text added half a unit in binary and rounded 2.6675 to 2.668 COMMENT
-  PROC pa68_subfixed = (NUMBER v, INT width, INT after) STRING:
-    BEGIN STRING s = fixed (v, 0, after); (UPB s > width | width * errorchar | s) END;
-  COMMENT the same of a positive number standardized for an exponent frame (RR 10.3.2.1.g): before digits before the
+  COMMENT the digits of a positive number standardized for an exponent frame (RR 10.3.2.1.g): before digits before the
     point, after behind it, and in p the power of ten taken out.  The Report scales the number by multiplications
     with ten and with a tenth, each of which rounds (1.0e-300 came out as 9.9999999999999929e-301); here the digits
     and the exponent are those of float, which works on the exact value and rounds once (D37).  float is asked for
@@ -1757,15 +1844,28 @@ DEF
     END;
 
   # ---- formatted output (RR 10.3.5.1) ---- #
-  # a value converted to the string a frame pattern controls, or nothing when the mode or the value does not fit the picture #
-  MODE Pa68Edited = UNION (STRING, VOID);
-  PROC pa68_edit = (REF Pa68Picture p, SIMPLOUT y) Pa68Edited:
-    BEGIN INT sfp := 1; INT rep := 0; BOOL incomp := FALSE; STRING s := "";
+  # the places a text under the frames of p may take: one for every replication of a frame #
+  PROC pa68_frame_places = (REF Pa68Picture p) INT:
+    BEGIN INT places := 0;
+          FOR k TO nframes OF p DO INT rep = rep OF (frames OF p)[k]; (rep > 0 | places +:= rep) OD;
+          places
+    END;
+  COMMENT a value converted to the text a frame pattern controls, in the first n places of s (which has the places of
+    the frames): FALSE when the mode or the value does not fit the picture.  The text is written once, from the
+    left: a sign, a point, a letter where the picture has the frame for it, the digits in the places of theirs
+    (so every character has a replication of a frame, and s has room for the text) COMMENT
+  PROC pa68_edit = (REF Pa68Picture p, SIMPLOUT y, REF [] CHAR s, REF INT n) BOOL:
+    BEGIN INT sfp := 1; INT rep := 0; BOOL incomp := FALSE;
           # RR's op ?: TRUE when the next frame's marker is one of 'set', which is then passed #
           PROC next_is = (STRING set) BOOL:
             IF sfp > nframes OF p THEN FALSE
             ELSE REF Pa68SFrame sf = (frames OF p)[sfp]; rep := rep OF sf; INT i;
                  IF char_in_string (marker OF sf, i, set) THEN sfp +:= 1; TRUE ELSE FALSE FI
+            FI;
+          PROC next_one = (CHAR m) BOOL:   # the same for one marker (no row is made of it) #
+            IF sfp > nframes OF p THEN FALSE
+            ELSE REF Pa68SFrame sf = (frames OF p)[sfp]; rep := rep OF sf;
+                 IF marker OF sf = m THEN sfp +:= 1; TRUE ELSE FALSE FI
             FI;
           PROC int_pattern = (REF BOOL sign_mould) INT:
             BEGIN INT l := 0;
@@ -1774,47 +1874,59 @@ DEF
                   WHILE next_is ("zd") DO IF rep >= 0 THEN l +:= rep FI OD;
                   l
             END;
-          PROC edit_int = (LONG INT i) VOID:
-            BEGIN BOOL sign_mould; INT l = int_pattern (sign_mould); STRING t = pa68_subwhole (ABS i, l); INT ix;
-                  IF char_in_string (errorchar, ix, t) OR l = 0 OR (NOT sign_mould AND i < LENG 0) THEN incomp := TRUE
-                  ELSE s := (sign_mould | (i < LENG 0 | "-" | "+") | "") + (l - UPB t) * "0" + t + s
+          PROC add = (CHAR c) VOID: s[n +:= 1] := c;
+          # the digits of v in the radix, in l places with zeros before them: the value does not fit where they are more #
+          PROC places = (LONG INT v, INT radix, INT l) VOID:
+            BEGIN INT count := 1; LONG INT t := v OVER LENG radix;
+                  WHILE t /= LENG 0 DO count +:= 1; t := t OVER LENG radix OD;
+                  IF count > l THEN incomp := TRUE
+                  ELSE LONG INT u := v; n +:= l;
+                       FOR k FROM n BY -1 TO n - l + 1 DO s[k] := pa68_dig_char (SHORTEN (u MOD LENG radix)); u := u OVER LENG radix OD
                   FI
             END;
-          # a real number by its magnitude and its sign: one text for every size (fixed and float take the size from the value) #
+          PROC edit_int = (LONG INT i) VOID:
+            BEGIN BOOL sign_mould; INT l = int_pattern (sign_mould);
+                  IF NOT sign_mould AND i < LENG 0 THEN incomp := TRUE
+                  ELSE (sign_mould | add ((i < LENG 0 | "-" | "+"))); places (ABS i, 10, l)
+                  FI
+            END;
+          COMMENT a real number by its magnitude and its sign: one text for every size (fixed and float take the size from
+            the value).  The digits are those of fixed, or of float where the picture has an exponent, which are exact
+            (D37; the Report's own text adds half a unit in binary and rounds 2.6675 to 2.668).  Those before the
+            point are filled to the places of the picture with zeros; the point is the picture's COMMENT
           PROC edit_number = (NUMBER y, BOOL negative) VOID:
             BEGIN INT b := 0, a := 0, e := 0; BOOL sign1, point;
                   b := int_pattern (sign1);
-                  IF next_is (".") THEN BOOL dummy; a := int_pattern (dummy); point := TRUE ELSE point := FALSE FI;
-                  STRING t =
-                    IF next_is ("e") THEN STRING digits = pa68_standardized (y, b, a, e); edit_int (LENG e); "e" +=: s; digits
-                    ELSE pa68_subfixed (y, b + a + (a /= 0 | 1 | 0), a)
-                    FI;
+                  IF next_one (".") THEN BOOL dummy; a := int_pattern (dummy); point := TRUE ELSE point := FALSE FI;
+                  BOOL exponent = next_one ("e");
+                  STRING t = (exponent | pa68_standardized (y, b, a, e) | fixed (y, 0, a));
+                  INT pt := UPB t + 1; VOID (char_in_string (".", pt, t));   # the digits before the point end before the place pt #
                   INT ix;
-                  IF char_in_string (errorchar, ix, t) OR a + b = 0 OR (NOT sign1 AND negative) THEN incomp := TRUE
-                  ELSE # the digits before the point are filled to b with zeroes; the point is the picture's #
-                       INT pt := UPB t + 1; VOID (char_in_string (".", pt, t));
-                       STRING before = t[1 : pt - 1], after = t[(pt < UPB t | pt + 1 | UPB t + 1) : UPB t];
-                       IF UPB before > b THEN incomp := TRUE
-                       ELSE s := (sign1 | (negative | "-" | "+") | "") + (b - UPB before) * "0" + before + (point | "." | "") + after + s
-                       FI
+                  IF char_in_string (errorchar, ix, t) OR a + b = 0 OR (NOT sign1 AND negative) OR pt - 1 > b THEN incomp := TRUE
+                  ELSE (sign1 | add ((negative | "-" | "+")));
+                       TO b - (pt - 1) DO add ("0") OD;
+                       FOR k TO pt - 1 DO add (t[k]) OD;
+                       (point | add ("."));
+                       FOR k FROM pt + 1 TO UPB t DO add (t[k]) OD;
+                       IF exponent THEN add ("e"); edit_int (LENG e) FI
                   FI
             END;
           PROC edit_real = (LONG REAL x) VOID: edit_number (ABS x, x < LONG 0.0);
+          # a complex number: the real part, the frame of the letter (whatever frames stand before it still), the imaginary part #
           PROC edit_compl = (LONG COMPL z) VOID:
-            BEGIN WHILE (sfp <= nframes OF p | NOT next_is ("i") | FALSE) DO sfp +:= 1 OD;
-                  edit_real (im OF z); "I" +=: s; sfp := 1; edit_real (re OF z)
+            BEGIN edit_real (re OF z);
+                  WHILE (sfp <= nframes OF p | NOT next_one ("i") | FALSE) DO sfp +:= 1 OD;
+                  add ("I"); edit_real (im OF z)
             END;
           PROC edit_real_d = (REAL x) VOID: edit_number (ABS x, x < 0.0);
           PROC edit_compl_d = (COMPL z) VOID:
-            BEGIN WHILE (sfp <= nframes OF p | NOT next_is ("i") | FALSE) DO sfp +:= 1 OD;
-                  edit_real_d (im OF z); "I" +=: s; sfp := 1; edit_real_d (re OF z)
+            BEGIN edit_real_d (re OF z);
+                  WHILE (sfp <= nframes OF p | NOT next_one ("i") | FALSE) DO sfp +:= 1 OD;
+                  add ("I"); edit_real_d (im OF z)
             END;
           PROC edit_bits = (LONG BITS lb) VOID:
-            BEGIN LONG INT n := ABS lb; INT radix = radix OF p; VOID (next_is ("r")); BOOL dummy; INT l = int_pattern (dummy); STRING digits := "";
-                  WHILE pa68_dig_char (SHORTEN (n MOD LENG radix)) +=: digits; n := n OVER LENG radix; n /= LENG 0 DO SKIP OD;
-                  IF UPB digits <= l THEN s := (l - UPB digits) * "0" + digits + s ELSE incomp := TRUE FI
-            END;
-          PROC charcount = INT: BEGIN INT l := 0; WHILE next_is ("a") DO IF rep >= 0 THEN l +:= rep FI OD; l END;
+            BEGIN INT radix = radix OF p; VOID (next_one ("r")); BOOL dummy; INT l = int_pattern (dummy); places (ABS lb, radix, l) END;
+          PROC charcount = INT: BEGIN INT l := 0; WHILE next_one ("a") DO IF rep >= 0 THEN l +:= rep FI OD; l END;
           CASE type OF p IN
             CASE y IN
               (SHORT SHORT SHORT INT i): edit_int (LENG LENG LENG LENG i), (SHORT SHORT INT i): edit_int (LENG LENG LENG i), (SHORT INT i): edit_int (LENG LENG i), (INT i): edit_int (LENG i),
@@ -1828,7 +1940,7 @@ DEF
               (LONG REAL x): edit_real (x), (LONG LONG REAL x): edit_real (SHORTEN x)
             OUT incomp := TRUE
             ESAC,
-            CASE y IN (BOOL b): s := (b | flip | flop) OUT incomp := TRUE ESAC,
+            CASE y IN (BOOL b): add ((b | flip | flop)) OUT incomp := TRUE ESAC,
             CASE y IN
               (SHORT SHORT SHORT INT i): edit_compl_d (LENG LENG LENG i I 0), (SHORT SHORT INT i): edit_compl_d (LENG LENG i I 0), (SHORT INT i): edit_compl_d (LENG i I 0), (INT i): edit_compl_d (i I 0),
               (LONG INT i): edit_compl (i I LENG 0), (LONG LONG INT i): edit_compl (SHORTEN i I LENG 0),
@@ -1840,8 +1952,8 @@ DEF
             OUT incomp := TRUE
             ESAC,
             CASE y IN
-              (CHAR c): (charcount = 1 | s := c | incomp := TRUE),
-              ([] CHAR t): (charcount = pa68_chars (t) | s := t | incomp := TRUE)
+              (CHAR c): (charcount = 1 | add (c) | incomp := TRUE),
+              ([] CHAR t): (charcount = pa68_chars (t) | FOR i FROM LWB t TO UPB t DO add (t[i]) OD | incomp := TRUE)
             OUT incomp := TRUE
             ESAC,
             CASE y IN
@@ -1850,22 +1962,30 @@ DEF
             OUT incomp := TRUE
             ESAC
           ESAC;
-          (incomp | EMPTY | s)
+          NOT incomp
     END;
-  # the string is written under the control of the frames (RR 10.3.5.1.b edit string) #
-  PROC pa68_edit_string = (REF FILE f, STRING s, REF Pa68Picture p) VOID:
+  COMMENT the text s[1 : n] is written under the control of the frames (RR 10.3.5.1.b edit string).  While the line
+    takes every character the frames can write (pa68_room), nothing is asked at any of them: they are collected
+    and written at once, before an insertion that is not empty and at the end.  Otherwise each is written by
+    itself and every insertion is performed, as the Report has it, and an event routine may be called for any COMMENT
+  PROC pa68_edit_string = (REF FILE f, REF [] CHAR s, INT n, REF Pa68Picture p) VOID:
     BEGIN BOOL supp := FALSE, zs := TRUE, signput := FALSE, again := FALSE; INT j := 0, sign := 0;
-          PROC copy = (CHAR c) VOID: IF NOT supp THEN VOID (pa68_check_pos (f)); pa68_put_char (f, c) FI;
+          INT places = UPB s; [1 : places] CHAR out; INT nout := 0;
+          BOOL at_once := pa68_room (pa68_rec (f)) >= places;
+          PROC copy = (CHAR c) VOID: IF supp THEN SKIP ELIF at_once THEN out[nout +:= 1] := c ELSE pa68_copy_char (f, c) FI;
+          PROC write_out = VOID: BEGIN pa68_copy_run (f, out, 1, nout); nout := 0 END;
           PROC sign_char = (CHAR plus) CHAR: CASE sign IN plus, "-" OUT plus ESAC;
           FOR k TO nframes OF p DO
             REF Pa68SFrame sfk = (frames OF p)[k]; supp := supp OF sfk;
-            pa68_put_insertion (f, p, sif OF sfk, nsi OF sfk);
+            IF NOT at_once OR nsi OF sfk > 0 THEN
+              write_out; pa68_put_insertion (f, p, sif OF sfk, nsi OF sfk); at_once := pa68_room (pa68_rec (f)) >= places
+            FI;
+            INT mi; VOID (char_in_string (marker OF sfk, mi, "dzuv+-.eiabr"));
             TO rep OF sfk DO
               again := TRUE;
               WHILE again DO
                 j +:= 1; again := FALSE;
-                CHAR sj = (j <= UPB s | s[j] | " "), marker = marker OF sfk;
-                INT mi; VOID (char_in_string (marker, mi, "dzuv+-.eiabr"));
+                CHAR sj = (j <= n | s[j] | " ");
                 CASE mi IN
                   BEGIN copy (sj); zs := TRUE END,
                   (sj = "0" | copy ((zs | " " | sj)) |: sj = "+" | again := TRUE | zs := FALSE; copy (sj)),
@@ -1884,7 +2004,8 @@ DEF
                 ESAC
               OD
             OD
-          OD
+          OD;
+          write_out
     END;
   PROC pa68_put_choice = (REF FILE f, REF Pa68Picture p, SIMPLOUT y, REF BOOL incomp) VOID:
     BEGIN pa68_put_insertion (f, p, pat_first OF p, pat_n OF p);
@@ -1893,7 +2014,7 @@ DEF
                    | CASE y IN (INT i): i OUT incomp := TRUE; 0 ESAC);
           IF NOT incomp THEN
             IF l > nlits OF p OR l <= 0 THEN incomp := TRUE
-            ELSE STRING lit = (lits OF p)[l]; FOR i TO UPB lit DO VOID (pa68_check_pos (f)); pa68_put_char (f, lit[i]) OD
+            ELSE Pa68SLit lit = (lits OF p)[l]; pa68_copy_run (f, chars OF p, at OF lit, n OF lit)
             FI
           FI
     END;
@@ -1918,22 +2039,27 @@ DEF
           IF fmt OF p > UPB formats OF s THEN pa68_undefined ("a format lacks the routine of a format pattern")
           ELSE PROC FORMAT pf = (formats OF s)[fmt OF p]; FORMAT nested = pf;
                pa68_perform (f, read, p, pat_first OF p, pat_n OF p);
-               INT n = pic_n OF p; [1 : n] Pa68SIns after; FOR k TO n DO after[k] := (sins OF p)[pic_first OF p + k - 1] OD;
-               pic_n OF p := 0;
-               pa68_push_format (r, nested, after, n)
+               pa68_push_format (r, nested);
+               REF Pa68FState top = (fstack OF r)[fdepth OF r];   # the picture's own insertion waits there #
+               FOR k FROM pic_first OF p TO pic_first OF p + pic_n OF p - 1 DO
+                 pa68_copy_item ((sins OF p)[k], chars OF p, after OF top, nafter OF top, achars OF top, nachars OF top)
+               OD;
+               pic_n OF p := 0
           FI
     END;
   # a value edited by a picture with a pattern and written; FALSE when the value does not fit the picture #
   PROC pa68_put_edited = (REF FILE f, REF Pa68Picture p, SIMPLOUT y) BOOL:
-    CASE pa68_edit (p, y) IN (STRING s): BEGIN pa68_edit_string (f, s, p); TRUE END, (VOID): FALSE ESAC;
+    BEGIN [1 : pa68_frame_places (p)] CHAR s; INT n := 0;
+          IF pa68_edit (p, y, s, n) THEN pa68_edit_string (f, s, n, p); TRUE ELSE FALSE FI
+    END;
   # one value output through the next pictures: those without a pattern only perform their insertions #
   PROC pa68_put_formatted = (REF FILE f, REF Pa68File r, SIMPLOUT y) VOID:
     CASE y IN
       (PROC (REF FILE) VOID pf): pf (f)
     OUT
-      BOOL taken := FALSE; Pa68Picture p := pa68_new_picture; INT restarts = frestarts OF r;
+      BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture; INT restarts = frestarts OF r;
       WHILE NOT taken DO
-        pa68_next_picture (f, r, FALSE, p, FALSE); pa68_check_restarts (r, restarts); pa68_set_write_mood (f);
+        p := pa68_next_picture (f, r, FALSE, p, FALSE); pa68_check_restarts (r, restarts); pa68_set_write_mood (f);
         BOOL incomp := FALSE; INT type = type OF p;
         CASE type + 1 IN
           SKIP,
@@ -1954,7 +2080,8 @@ DEF
           IF NOT (on_value OF r) (f) THEN put (f, y); pa68_undefined ("a value does not fit its picture") FI
         FI;
         pa68_put_insertion (f, p, pic_first OF p, pic_n OF p)
-      OD
+      OD;
+      pa68_give_picture (p)
     ESAC;
   PUB PROC putf = (REF FILE f, [] UNION (SIMPLOUT, FORMAT) x) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
@@ -2086,9 +2213,9 @@ DEF
     BEGIN pa68_get_insertion (f, p, pat_first OF p, pat_n OF p);
           INT c = c OF cpos OF r; INT k := 0; BOOL found := FALSE;
           WHILE k < nlits OF p AND NOT found DO
-            k +:= 1; STRING lit = (lits OF p)[k]; BOOL same := TRUE;
-            FOR jj TO UPB lit WHILE same := same AND NOT pa68_line_ended (r) AND NOT pa68_logical_file_ended (r) DO
-              CHAR kk; pa68_get_char (f, kk); same := kk = lit[jj]
+            k +:= 1; Pa68SLit lit = (lits OF p)[k]; BOOL same := TRUE;
+            FOR jj TO n OF lit WHILE same := same AND NOT pa68_line_ended (r) AND NOT pa68_logical_file_ended (r) DO
+              CHAR kk; pa68_get_char (f, kk); same := kk = (chars OF p)[at OF lit + jj - 1]
             OD;
             found := same; IF NOT found THEN set_char_number (f, c) FI
           OD;
@@ -2104,9 +2231,9 @@ DEF
     CASE y IN
       (PROC (REF FILE) VOID pf): pf (f)
     OUT
-      BOOL taken := FALSE; Pa68Picture p := pa68_new_picture; INT restarts = frestarts OF r;
+      BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture; INT restarts = frestarts OF r;
       WHILE NOT taken DO
-        pa68_next_picture (f, r, TRUE, p, FALSE); pa68_check_restarts (r, restarts); pa68_set_read_mood (f);
+        p := pa68_next_picture (f, r, TRUE, p, FALSE); pa68_check_restarts (r, restarts); pa68_set_read_mood (f);
         BOOL incomp := FALSE; INT type = type OF p;
         CASE type + 1 IN
           SKIP,
@@ -2127,7 +2254,8 @@ DEF
           IF NOT (on_value OF r) (f) THEN pa68_undefined ("a value read does not fit its picture") FI
         FI;
         pa68_get_insertion (f, p, pic_first OF p, pic_n OF p)
-      OD
+      OD;
+      pa68_give_picture (p)
     ESAC;
   PUB PROC getf = (REF FILE f, [] UNION (SIMPLIN, FORMAT) x) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);

@@ -1,0 +1,129 @@
+COMMENT pictures - a value under a picture makes no storage of its own (X63): the pictures a file works with are
+  taken from spare ones and given back, their rows grow by doubling and stay, a literal is characters in the store
+  of its picture, the state of a format is used again, and the text of a value is written once.  Nothing a program
+  writes may show any of that.  So here are the cases in which a row grows, a state or a picture is used again with
+  other contents, a picture is in use while another transput on the same file takes one, a routine that holds a
+  picture is left by a jump, and the characters of a value are written one by one because the line does not take
+  them all. COMMENT
+BEGIN
+  INT lines := 0, errors := 0, ends := 0, calls := 0;
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE aside; establish (aside, dir + "/pa68-pictures-aside.txt", stand_out_channel, 1, 60, 60);
+
+  # rows that grow: more frames, insertions and characters of literals than a picture begins with; then the same again #
+  TO 2 DO
+    printf (($ "a literal of more than thirty-two characters, with a quote "" in it: "
+               d x d x d x d x d x d x d x d x d x d x d x d 2x "end" l $, 123456789012))
+  OD;
+
+  # a state of a format used again: texts of other lengths, other numbers of routines, in turn #
+  FOR i TO 3 DO
+    printf (($ n (i) d l $, i));
+    printf (($ n (i) z d n (2) x n (i) d "|" n (calls +:= 1; i) "ab" l $, 7 * i, 7 * i));
+    printf (($ "plain" x 3d l $, i))
+  OD;
+
+  # format patterns: the insertion of the invoking picture waits, with its literals, while the other format is read #
+  FORMAT inner = $ "<" d ">" $, middle = $ "[" f (inner) "]" 2x, d $, only = $ "-only-" $;
+  printf (($ "(""" f (middle) """)" l $, 5, 6));
+  printf (($ d, f (only) "!", "second " d l $, 1, 2));
+  printf (($ 2 ("{" f (inner) "}" x) l $, 3, 4));
+
+  # choice patterns: literals that are replicated, some no times #
+  FOR i TO 4 DO printf (($ c ("zero", 2"ab", 0"gone" 1"kept", 3"-") x $, i)) OD;
+  printf (($ b ("yes", 2"no") x, b x, b ("", "empty before") l $, TRUE, FALSE, TRUE));
+  printf (($ c ("one", "two", "three", "four", "five", "six") x, c ("one", "two", "three", "four", "five", "six") l $, 1, 6));
+
+  # collections, with their second insertions; one that is repeated no times #
+  INT k = 3;
+  printf (($ "<" 2 (d, x) ">", n (k) (zd, ", ") ".", 0 (d "never") "none" x, d l $, 1, 2, 3, 4, 5, 6));
+
+  # every pattern once more, with what the frames do: zeros, signs, suppression, points #
+  printf (($ 3z+d x, -3zd x, +zzd x, zz-d x, 4d x, 3sd "." d l $, -5, 5, 5, -5, 42, 1234));
+  printf (($ -3zd.2d x, +.3d x, 3z.dd x, d.3de+2d x, +d.3de-zd x, 3d s. 2d l $, 12.345, 0.25, 0.05, 1234.5, 0.00012345, 123.45));
+  printf (($ 2d.d i 2d.d x, d.2de+d i +d.2de+d l $, 1.5 I 2.5, 1.5 I -2.5));
+  printf (($ 2r8d x, 16r4d x, 8r3zd l $, BIN 173, BIN 48879, BIN 9));
+  printf (($ 3a "-" 2a x, a x, b x, 2sa a l $, "abcde", "x", TRUE, "hid"));
+  printf (($ g x, g (5) x, g (8, 3) x, g (12, 4, 2) x, g (0) x, g l $, 42, 42, 2.5, 2.5, 42, "text"));
+
+  # a format that is left inside a collection, and the next one #
+  printf (($ 3 (d, x) "never" l $, 1));
+  printf (($ " next " d l $, 2));
+  # the position behind a text that was written at once #
+  printf (($ 3d $, 123));
+  print ((whole (char_number (stand_out), 0), new_line));
+
+  # a picture kept for the next value, and dropped when another format comes #
+  printf (($ d, "kept " d l $, 1));
+  printf (2);
+  printf (($ d, "dropped " d l $, 3));
+  printf (($ " new " d l $, 4));
+
+  # transput inside a replicator, while its picture is being read #
+  printf (($ n (print ("~"); 2) d x, n (print (("(", whole (calls, 0), ")")); 3) d l $, 7, 8));
+
+  # values that do not fit: the event routine writes on the file itself, and on another under a format #
+  on_value_error (stand_out, (REF FILE f) BOOL: (errors +:= 1; put (f, "?"); putf (aside, ($ "misfit " zd l $, errors)); TRUE));
+  printf (($ 2d x, 3a x, b x, +d.d "." l $, 12345, "toolong", 7, "text"));
+  printf (($ 2d x, d.d x, 2r4d x, 3d l $, -7, -1.5, BIN 99, 2.5));
+  printf (($ 2d.d x, 3a x, +d.de+d l $, 123.5, "ab", 1.0e25));
+  printf (($ "still " 2d l $, 6));
+
+  # an event routine that is left by a jump: the pictures in use are not given back #
+  BEGIN
+    on_value_error (stand_out, (REF FILE f) BOOL: GOTO recovered);
+    printf (($ "before the jump " 2d l $, 12345));
+    print (("not reached", new_line));
+    recovered: (printf (($ l "after the jump " 2d l $, 67)); on_value_error (stand_out, (REF FILE f) BOOL: (errors +:= 1; TRUE)))
+  END;
+  FOR i TO 3 DO printf (($ "and on: " n (i) d x, 2 (d) l $, i, 4, 5)) OD;
+
+  # the end of a format: the event routine gives another, twice #
+  on_format_end (stand_out, (REF FILE f) BOOL: (ends +:= 1; (ends <= 2 | putf (f, $ "<" d ">" $); TRUE | FALSE)));
+  printf (($ d $, 1, 2, 3, 4, 5));
+  print (new_line);
+
+  # a book with lines of ten characters: the characters of a value are written one by one where the line ends in them #
+  FILE m; establish (m, dir + "/pa68-pictures-book.txt", stand_back_channel, 1, 6, 10);
+  on_line_end (m, (REF FILE f) BOOL: (lines +:= 1; newline (f); put (f, ">"); TRUE));
+  putf (m, ($ "ab" 6d x, 3a "lit", 4d l $, 123456, "xyz", 7890));
+  putf (m, ($ 4 (3d x) $, 1, 22, 333, 444));
+  putf (m, ($ l "0123456789abc" d $, 7));
+  close (m);
+  FILE u; establish (u, dir + "/pa68-pictures-unmended.txt", stand_back_channel, 1, 6, 10);
+  putf (u, ($ "ab" 6d x, 3a "lit", 4d $, 123456, "xyz", 7890));
+  close (u);
+
+  COMMENT an event routine that reads from the file it mends: the file is in read mood when the routine has ended, and
+    the characters of the frame it was called in are written so (where each asks whether the book has ended there);
+    the next frame is written in write mood again, as every frame begins (RR 10.3.5.1.b: put insertion) COMMENT
+  INT asked := 0;
+  FILE w; establish (w, dir + "/pa68-pictures-mood.txt", stand_back_channel, 1, 6, 10);
+  on_line_end (w, (REF FILE f) BOOL:
+    BEGIN INT l = line_number (f); newline (f); set (f, 1, 1, 1); CHAR c; get (f, c); set (f, 1, l + 1, 1); TRUE END);
+  on_logical_file_end (w, (REF FILE f) BOOL: (asked +:= 1; FALSE));
+  put (w, "123456");
+  putf (w, ($ 6d 2d 2d $, 987654));
+  on_line_end (w, (REF FILE f) BOOL: FALSE);
+  reset (w);
+  STRING w1, w2; get (w, (w1, new_line, w2));
+  print (("[", w1, "] [", w2, "] asked ", whole (asked, 0), new_line));
+  close (w);
+
+  # a literal that is read: a character that is not the literal's is the character error event #
+  INT chars := 0;
+  FILE in; create (in, stand_back_channel);
+  put (in, ("x=12 y:34", new_line)); reset (in);
+  on_char_error (in, (REF FILE f, REF CHAR c) BOOL: (chars +:= 1; TRUE));
+  INT first, second;
+  getf (in, ($ "x=" 2d, x "y=" 2d $, first, second));
+  print ((whole (first, 0), " ", whole (second, 0), ", ", whole (chars, 0), " character that is not of the literal", new_line));
+
+  # rows of a fixed size take a text at once where it fits #
+  [1 : 1] [1 : 2] [1 : 12] CHAR rows; FOR l TO 2 DO FOR c TO 12 DO rows[1][l][c] := "." OD OD;
+  FILE r; associate (r, rows);
+  putf (r, ($ +2d x, 4a x, d.d l, "x=" 2d $, 42, "rows", 2.5, 7));
+  print (("|", rows[1][1], "| |", rows[1][2], "|", new_line));
+  close (aside);
+  print (("lines ", whole (lines, 0), ", errors ", whole (errors, 0), ", ends ", whole (ends, 0), ", calls ", whole (calls, 0), new_line))
+END
