@@ -1,0 +1,9 @@
+COMMENT A format text that the syntax does not allow and the compiler does not refuse: a suppression before the
+  replicator of its frame (RR 10.3.4.1.1.k has the replicator first).  The character that begins no picture is a
+  failure where the picture is wanted; it was read as an empty picture that left the format where it was, again
+  and again. COMMENT
+BEGIN
+  printf (($ "ok " 3sd d l $, 1234));
+  printf (($ s3d $, 123));
+  print (("not reached", new_line))
+END

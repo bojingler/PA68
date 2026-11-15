@@ -1,0 +1,8 @@
+COMMENT A format with no picture at all for a value (RR 10.3.5.b: it would be begun again and again): a failure
+  where it has been begun a second time and no picture was met.  Without a value its insertions are performed and
+  that is all. COMMENT
+BEGIN
+  printf ($ "a" 0 (d) "b" l $);
+  printf (($ "c" 0 (d) "d" $, 1));
+  print (("not reached", new_line))
+END

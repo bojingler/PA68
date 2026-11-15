@@ -299,6 +299,28 @@ takes it:
   is left for the next value, so `on format end` fires when the Report says;
 * a format that has no picture with a pattern for a value is repeated once and then reported
   (`the format has no picture for a value`), where the Report's model would loop forever.
+  That holds also for a format with no picture at all, as one whose only collection is
+  repeated no times (X64: the search for a picture did not end there).
+
+The routines of a format stand in the order of its text, and the text is read with two
+cursors into them, one for the replicators and width specifications, one for the format
+patterns. In the Report every frame holds its own routine (10.3.5.a), so two things have to
+be done that its model has for nothing. A collection that is repeated no times is not read:
+its routines are passed over, none is called (`pa68_pass_over`). And a format pattern takes
+its format from the routines of the format it stands in: a picture keeps the state it was
+read in, since that format is left before its last picture is elaborated (until X64 a format
+pattern that ended the format of a format pattern took the format of the pattern that had
+invoked its own: itself again, for ever).
+
+The text of a format is not checked when the program is compiled (ROADMAP): what the syntax
+of RR 10.3.4 does not allow is met when the format is read. A character where a picture
+begins that begins none is a failure (`a character of the format begins no picture`; a
+suppression before the replicator of its frame, `$ s3d $` for `$ 3sd $`, was read as an
+empty picture at the same place again and again). Two literals side by side are not met at
+all: the Report wants a replicator before the second (10.3.4.1.1.i), the blank between them
+is gone from the canonical text, and the two quotes are read as a quote in one literal
+(`$ "ab" "cd" $` writes `ab"cd`; write `$ "ab" 1"cd" $`). `tests/transput/format_routines.a68`,
+`fail_format_begins.a68`, `fail_format_no_picture.a68`.
 
 ### The digits of pictures
 
@@ -340,7 +362,6 @@ the Report's text:
 | `$+zd.11d$` with 3.14159 | `+ 3.14159000000` (the sign mould is `+` alone, the zero of the integral mould becomes a space, RR 10.3.4.1.1.jj) | ` +3.14159000000` |
 | `$zd"-"zd"-19"2d$` with 180168 | `18- 1-1968` (the Report's own example) | `18-01-1968` |
 | complex marker on output | `I`, behind a blank without a format (RR 10.3.3.1.cc: `+1.5e +0 I-2.5e +0`); also accepted on input, with `i` | `i`, and no mark without a format |
-| `$zd.1d$` with 2.25 | `2.2` (the Report's `subfixed` in binary64: 2.25 + 0.05 lies below 2.3) | `2.3` |
 | `$3z+.d$` with 0.25 | `   +.3` (the sign is shifted across the suppressed zeroes, 10.3.4.1.1.jj) | `   .3` |
 | a new format from `on format end` | taken, as 10.3.4.1.1.gg describes | run-time error |
 

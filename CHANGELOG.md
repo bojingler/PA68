@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
+- **X64**: four formats that were read wrongly, or for ever. All four were found by the generated programs that
+  compared X62 and X63 with the build before, and are older than both. A collection that is repeated no times
+  did not pass over the routines of the replicators and patterns inside it, so the pictures behind it took the
+  wrong ones: `$ 0 (n (5) d), n (2) d $` wrote `00007`. A format pattern that was the last picture of the format
+  of a format pattern took its format from the invoking format: itself again, without an end. A format with no
+  picture at all for a value was searched for one without an end, and so was a format with a character that
+  begins no picture (`$ s3d $`, which the compiler does not refuse); on the reference engine the last took
+  434 GB in two minutes. The first two are read as the Report has them now (240 generated formats agree with
+  Algol 68 Genie, 187 of them did not), the other two are the failure `F-transput`. Listed: the compiler checks
+  nothing of a format's syntax; two literals side by side are written as one with a quote in it.
 - **X63**: a value under a picture makes no storage of its own. It was not the editing that cost: every value made
   three pictures anew, every literal a string, every format that was associated the state it is read in, and the
   text of the value was put together from strings: 8.5 KB and 12 µs for a real under `$+d.16d e+3d l$`, 4.8 KB
