@@ -7,7 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
-- **X65**: the text of a format is checked when the program is compiled. Nothing of the syntax of RR 10.3.4 was
+- **X66**: a routine gives its file another format while one is being read. An `on page end` routine that writes a
+  page head with `putf`, called while the first insertion of a collection was performed, ended in `a collection
+  of the format is not closed`; the clause of a replicator that printed under a format of its own had the text
+  of its picture written over while the picture was read. The Report makes a new format at every association
+  (10.3.5.k) and its routines go on with what they hold (10.3.5.b, j): now the reader of the prelude does. A
+  picture that has been taken is finished, with the second insertions of the collections it ends; the next
+  picture is of the new format; a routine that gives the file another format while a collection is entered is
+  the failure the Report's `undefined` is there. A collection's replicator is called before its first insertion
+  is performed, as the Report has it (a replicator that writes was seen behind the insertion). Nine hand cases
+  with outputs worked out from the Report's routines; 3000 generated programs move only where one of these
+  shapes is. Listed: a routine of a picture that transputs under the same format.
+- **X65** `91e561d`: the text of a format is checked when the program is compiled. Nothing of the syntax of RR 10.3.4 was
   checked, so a text the Report does not allow was met when the format was read: as a failure, as another
   picture, as a search without an end, or not at all (`$ "ab" "cd" $` wrote `ab"cd`). The parser now checks a
   text it has read, pattern by pattern and frame by frame, and says the first mistake where it stands, with its

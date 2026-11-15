@@ -1,0 +1,8 @@
+COMMENT A routine of a collection gives the file another format while the first insertion of the collection and its
+  replicator are staticized: the Report's get next picture calls undefined there (RR 10.3.5.b: the format of the
+  file is no longer the one whose collection is being entered). COMMENT
+BEGIN
+  PROC twice = INT: (printf (($ "in" l $)); 2);
+  printf (($ "x" n (twice) (d) l $, 1, 2));
+  print (("not reached", new_line))
+END

@@ -89,10 +89,11 @@
   MODE Pa68FState = STRUCT (REF [] CHAR text, INT ntext, REF [] PROC INT ints, REF [] PROC FORMAT formats,
                             INT pos, INT q, INT r, INT depth,
                             REF [] INT cstart, REF [] INT cq, REF [] INT cr, REF [] INT ccount,
-                            REF [] Pa68SIns after, INT nafter, REF [] CHAR achars, INT nachars);
+                            REF [] Pa68SIns after, INT nafter, REF [] CHAR achars, INT nachars,
+                            BOOL busy);   # busy: a picture is staticized from it, and a routine called on the way may give the file another format #
   PROC pa68_new_fstate = Pa68FState:
     (HEAP [1 : 32] CHAR, 0, HEAP [1 : 0] PROC INT, HEAP [1 : 0] PROC FORMAT, 1, 1, 1, 0,
-     HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 4] Pa68SIns, 0, HEAP [1 : 16] CHAR, 0);
+     HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 4] Pa68SIns, 0, HEAP [1 : 16] CHAR, 0, FALSE);
   COMMENT a format begins to be read in a state: the cursor at its start, no collection open, no insertion kept.  The
     text goes into the row of the state where that is long enough, the routines into theirs where they are as
     many as before COMMENT
@@ -120,8 +121,15 @@
           FI;
           pa68_begin_format ((fstack OF r)[fdepth OF r +:= 1], fmt)
     END;
+  COMMENT (RR 10.3.5.k: the format of the file is a newly created name.  The states of the format before are used
+    again, since making them is what a format cost (X63); but not where a reader is in the middle of one, called
+    from which a routine of the format has come here: that reader goes on with the states it holds, as the
+    Report's get next picture goes on with its aleph and forp, and the file is given a row of new ones) COMMENT
   PROC pa68_associate_format = (REF Pa68File r, FORMAT fmt) VOID:
-    BEGIN fdepth OF r := 0; fgen OF r +:= 1;
+    BEGIN BOOL held := FALSE;
+          FOR d TO fcap OF r DO (busy OF (fstack OF r)[d] | held := TRUE) OD;
+          IF held THEN fstack OF r := HEAP [1 : 0] REF Pa68FState; fcap OF r := 0 FI;
+          fdepth OF r := 0; fgen OF r +:= 1;
           IF has_pending OF r THEN pa68_give_picture (pending OF r); has_pending OF r := FALSE FI;
           pa68_push_format (r, fmt)
     END;
@@ -331,20 +339,24 @@
     END;
   COMMENT after a picture: the collections it ends add their second insertions to it; the format of a format pattern,
     exhausted, adds the insertion of the picture that invoked it COMMENT
-  PROC pa68_close_collections = (REF Pa68File r, REF Pa68Picture p) VOID:
+  PROC pa68_close_collections = (REF [] REF Pa68FState stack, REF INT level, REF Pa68Picture p) VOID:
     BEGIN BOOL closing := TRUE;
           WHILE closing DO
-            REF Pa68FState s = (fstack OF r)[fdepth OF r]; CHAR c = pa68_fat (s, pos OF s);
+            REF Pa68FState s = stack[level]; CHAR c = pa68_fat (s, pos OF s);
             IF c = ")" THEN
               IF pa68_collection_again (s) THEN closing := FALSE
               ELSE IF pic_n OF p = 0 THEN pic_first OF p := nsins OF p + 1 FI;
-                   INT j := pos OF s; pa68_scan_insertion (s, p, j); pos OF s := j; pic_n OF p := nsins OF p - pic_first OF p + 1
+                   INT j := pos OF s; busy OF s := TRUE; pa68_scan_insertion (s, p, j); busy OF s := FALSE;
+                   pos OF s := j; pic_n OF p := nsins OF p - pic_first OF p + 1
               FI
-            ELIF c = REPR 0 AND depth OF s = 0 AND fdepth OF r > 1 THEN pa68_take_after (s, p); fdepth OF r -:= 1
+            ELIF c = REPR 0 AND depth OF s = 0 AND level > 1 THEN pa68_take_after (s, p); level -:= 1
             ELSE closing := FALSE
             FI
           OD
     END;
+  # where a collection is entered, no routine of its first insertion or its replicator has given the file another format (RR 10.3.5.b) #
+  PROC pa68_same_format = (REF Pa68File r, INT gen) VOID:
+    (fgen OF r /= gen | pa68_undefined ("a routine of a collection has given the file another format"));
   PROC pa68_perform = (REF FILE f, BOOL read, REF Pa68Picture p, INT from, INT n) VOID:
     (read | pa68_get_insertion (f, p, from, n) | pa68_put_insertion (f, p, from, n));
   # an insertion that stands by itself (of a collection, or kept by a format that is exhausted) has a picture of its own while it is performed #
@@ -381,23 +393,36 @@
                  ELIF c = "," THEN pos OF s := i + 1
                  ELIF c = ")" THEN   # a collection's list ends: again, or on past its second insertion #
                    IF NOT pa68_collection_again (s) THEN
-                     REF Pa68Picture alone = pa68_no_picture;
-                     INT j := pos OF s; pa68_scan_insertion (s, alone, j); pos OF s := j;
+                     REF Pa68Picture alone = pa68_no_picture; INT gen = fgen OF r;
+                     INT j := pos OF s; pa68_scan_insertion (s, alone, j);
+                     pa68_same_format (r, gen); pos OF s := j;
                      pa68_perform_alone (f, read, alone)
                    FI
                  ELSE INT j = pa68_after_replicator (s, pa68_after_insertion (s, i));
-                      IF pa68_fat (s, j) = "(" THEN   # a replicated collection: its first insertion, then its replicator #
-                        REF Pa68Picture first = pa68_no_picture;
+                      IF pa68_fat (s, j) = "(" THEN
+                        COMMENT a collection (RR 10.3.5.b): its first insertion is staticized and its replicator is called; where
+                          it is repeated no times (RR 10.3.4.1.1.gg) its second insertion is staticized too.  Then the cursor
+                          enters the collection or passes it, and only then are the insertions performed: an event routine
+                          called from there may give the file another format, and nothing of this one is touched after that COMMENT
+                        REF Pa68Picture first = pa68_no_picture; INT gen = fgen OF r;
                         INT k := i; pa68_scan_insertion (s, first, k);
-                        pa68_perform_alone (f, read, first);
                         INT count = pa68_replicator (s, k);
-                        IF count > 0 THEN pa68_enter_collection (s, k + 1, count)
-                        ELSE   # repeated no times (RR 10.3.4.1.1.gg): only its second insertion #
-                          REF Pa68Picture second = pa68_no_picture;
-                          INT m := pa68_after_matching (s, k); pa68_pass_over (s, k + 1, m - 1); pa68_scan_insertion (s, second, m); pos OF s := m;
-                          pa68_perform_alone (f, read, second)
+                        IF count > 0 THEN
+                          pa68_same_format (r, gen); pa68_enter_collection (s, k + 1, count);
+                          pa68_perform_alone (f, read, first)
+                        ELSE REF Pa68Picture second = pa68_no_picture;
+                             INT m := pa68_after_matching (s, k); pa68_pass_over (s, k + 1, m - 1); pa68_scan_insertion (s, second, m);
+                             pa68_same_format (r, gen); pos OF s := m;
+                             pa68_perform_alone (f, read, first); pa68_perform_alone (f, read, second)
                         FI
-                      ELSE pa68_scan_picture (s, mine); found := TRUE; pa68_close_collections (r, mine)
+                      ELSE
+                        COMMENT a picture: it is staticized, and the collections it ends give it their second insertions.  A
+                          routine called on the way may give the file another format: the picture is finished from the
+                          states held here, and the depth of the file is left to its new format COMMENT
+                        REF [] REF Pa68FState stack = fstack OF r; INT level := fdepth OF r; INT gen = fgen OF r;
+                        busy OF s := TRUE; pa68_scan_picture (s, mine); busy OF s := FALSE; found := TRUE;
+                        pa68_close_collections (stack, level, mine);
+                        (fgen OF r = gen | fdepth OF r := level)
                       FI
                  FI
             FI

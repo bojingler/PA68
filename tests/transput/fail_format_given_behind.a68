@@ -1,0 +1,7 @@
+COMMENT As fail_format_given, for the second insertion of a collection that no picture stands before (the last
+  collection inside it is repeated no times): a replicator of that insertion gives the file another format. COMMENT
+BEGIN
+  PROC twice = INT: (printf (($ "in" l $)); 2);
+  printf (($ 1 (d, 0 (d)) n (twice) "y" l $, 1));
+  print (("not reached", new_line))
+END

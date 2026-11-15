@@ -353,6 +353,48 @@ one. `tests/syntax/format.a68` has what is taken, with the forms of every rule,
 `tests/syntax/format_bad.a68` what is refused, `tests/transput/fail_format_text.a68` a
 refusal on every engine; `tests/transput/format_routines.a68`, `fail_format_no_picture.a68`.
 
+### A format given while another is read (RR 10.3.5.b, j, k)
+
+A format that is associated with a file is a new one: the Report makes a new name for it
+and a new place in it (10.3.5.k). Whoever is in the middle of the format before goes on with
+what it holds, and the next picture is of the new format. A routine of the program can do
+this while a format is read: an event routine that writes a page head with `putf`, or the
+clause of a replicator that prints under a format of its own. What the Report's routines
+give then, the reader of the prelude gives since X66:
+
+* A picture that has been taken is finished: its frames and its insertion, with the second
+  insertions of the collections it ends and, in the format of a format pattern, the
+  insertion of that pattern's picture. What followed it in the old format is not met.
+* Where the first insertion of a collection is being performed and an event routine gives
+  the file another format, the collection is not entered: the old format is left there.
+  (Until X66 it was entered in the new one, which ended in `a collection of the format is
+  not closed`: 2 of 600 generated programs, a page end inside a collection.)
+* Where a routine that is called while a collection is entered gives the file another
+  format (a replicator of the first insertion, the collection's own, and for a collection
+  of no times one of its second insertion), the Report calls `undefined` (10.3.5.b): the
+  failure `a routine of a collection has given the file another format`.
+
+The states a format is read in are used again from one format to the next ("What a value
+written costs"). A state from which a picture is being staticized is marked, and a format
+that is associated meanwhile gets states of its own; the reader keeps the ones it holds.
+
+A collection's replicator is called before its first insertion is performed, as 10.3.5.b
+has it (the insertion is staticized and the replicator called, then the insertion is put),
+and for a collection of no times the second insertion is staticized before that too. A
+replicator that writes was seen behind the first insertion until X66:
+`printf (($ "[" n (noisy) (d) "]" l $, 1, 2))` with `PROC noisy = INT: (print ("~"); 2)`
+writes `~[12]`, where it wrote `[~12]`.
+
+Not as the Report has it (ROADMAP): a routine of a picture that transputs under the format
+the picture is of, giving the file none. The Report has moved the format past a picture
+before the picture is staticized, so such a routine's value takes the next picture; the
+reader moves on when it has read the picture, and the routine meets the picture it was
+called from.
+
+`tests/transput/format_given.a68` (nine cases, their outputs worked out from the Report's
+routines), `fail_format_given.a68`, `fail_format_given_none.a68`,
+`fail_format_given_behind.a68`.
+
 ### The digits of pictures
 
 The picture editor takes the digits of a real from `fixed` (RR 10.3.2.1.c, exact decimal conversion, D37) instead of

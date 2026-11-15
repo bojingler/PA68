@@ -1,0 +1,7 @@
+COMMENT As fail_format_given, for a collection that is repeated no times: its replicator gives the file another
+  format. COMMENT
+BEGIN
+  PROC none = INT: (printf (($ "in" l $)); 0);
+  printf (($ "x" n (none) (d) "y" l $));
+  print (("not reached", new_line))
+END
