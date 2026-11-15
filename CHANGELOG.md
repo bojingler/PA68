@@ -7,14 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
-- **X60**: `fixed` and `float` write their text once. They put it together from a dozen strings a call (the digits
+- **X61**: the record of a file stays where it is. The table of files held the records themselves and copied them
+  when it grew, with the ninth file a program opens. A transput routine that was working on a file at that
+  moment (the file was opened by a routine of its list, by an event routine or by the unit of a replicator) went
+  on with the copy that was left behind, and the format of its file lost its place: `printf (($ d, x d, x d l $,
+  1, open more files, 2)); printf (3)` wrote the 3 under a picture that had been used, and no newline. The table
+  is a row of names now. Found by asking what holds the name of a record across a call of the program's.
+- **X60** `2b14fd7`: `fixed` and `float` write their text once. They put it together from a dozen strings a call (the digits
   cut, rounded, padded, split and joined again), which was most of what a call cost once its digits were made in
   place. How the digits round is now found without a copy of them, and the text is written into a row of its
   length: a `REAL` near one takes 0.8 µs instead of 2.6 and leaves 0.3 KB instead of 4 KB in a program compiled
   through C; `print` of 200 000 reals takes 0.6 s and 0.26 GB there (3.9 s and 4.7 GB two slices ago). No text
   moved: the generated check now also compares calls in any width, with any number of places, with the Report's
   text worked out in rational arithmetic. Listed: a real under a picture, whose editor still works with strings.
-- **X59**: the conversions between reals and their texts work in place. Every step of their exact arithmetic made
+- **X59** `0be7775`: the conversions between reals and their texts work in place. Every step of their exact arithmetic made
   its number anew, and `fixed` and `float` made every digit of a real whatever was asked: a `REAL` near one cost
   13 µs and left 22 KB behind in a program compiled through C (which gives nothing back), one near 1e-300 half a
   millisecond and 1.5 MB, a `LONG REAL` near 1e-4900 a fifth of a second and 316 MB; reading `1e-400000` took two

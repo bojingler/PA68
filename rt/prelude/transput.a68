@@ -66,15 +66,18 @@
                           PROC (REF FILE, REF CHAR) BOOL on_char,
                           FLEX [1 : 0] Pa68FState fstack, INT fdepth, INT fgen,    # the current format, nested by format patterns #
                           Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
-  REF [] Pa68File pa68_files := HEAP [1 : 8] Pa68File; INT pa68_nfiles := 0;
+  COMMENT the table of files: the names of their records.  A record stays where it is made: a routine that works on a
+    file while another file is opened (by a routine of a transput list, by an event routine) works on the record
+    the table has.  Only the row of names is replaced, by one of twice the size, when it is full COMMENT
+  REF [] REF Pa68File pa68_files := HEAP [1 : 8] REF Pa68File; INT pa68_nfiles := 0;
   PROC pa68_false = (REF FILE f) BOOL: FALSE;
   PROC pa68_new_picture = Pa68Picture: (0, 10, (), 0, (), 0, 1, 0, 1, 0, (), 0, 0, (0, 0, 0), 0);   # (declared before the standard files need it) #
   PROC pa68_false_char = (REF FILE f, REF CHAR c) BOOL: FALSE;
   PROC pa68_new_file = (INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, BOOL get, BOOL put, BOOL random) INT:
     BEGIN IF pa68_nfiles = UPB pa68_files THEN
-            REF [] Pa68File bigger = HEAP [1 : 2 * pa68_nfiles] Pa68File; FOR i TO pa68_nfiles DO bigger[i] := pa68_files[i] OD; pa68_files := bigger
+            REF [] REF Pa68File bigger = HEAP [1 : 2 * pa68_nfiles] REF Pa68File; FOR i TO pa68_nfiles DO bigger[i] := pa68_files[i] OD; pa68_files := bigger
           FI;
-          pa68_files[pa68_nfiles +:= 1] :=
+          pa68_files[pa68_nfiles +:= 1] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put, "",
              pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, (), 0, 0, pa68_new_picture, FALSE, 0);

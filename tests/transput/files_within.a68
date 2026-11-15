@@ -1,0 +1,29 @@
+COMMENT files_within - files opened while a file is transput on (X61): by a routine of the transput list, by an event
+  routine, by the unit of a replicator.  The table of files grows with the ninth file; the record of the file being transput on stays where it
+  is, so what the transput routine notes of the file's format (how far it is read, the picture it has taken ahead,
+  the format of a format pattern) is what the next call finds. COMMENT
+BEGIN
+  [1 : 8] FILE more;
+  PROC many = (REF FILE f) VOID: FOR i TO 8 DO create (more[i], stand_back_channel) OD;
+  PROC again = (REF FILE f) VOID: FOR i TO 8 DO close (more[i]); create (more[i], stand_back_channel) OD;
+  # the format goes on behind the routine, and in the next call #
+  printf (($ d, x d, x d, x d, x d l $, 1, many, 2, 3));
+  printf ((4, 5));
+  # inside the format of a format pattern #
+  FORMAT inner = $ "<" d ">" $;
+  printf (($ d x, f (inner) x, d l $, 1, again, 2, 3));
+  # the picture taken ahead when the call ends is the next call's #
+  printf (($ d, x d, x d l $, 1, again));
+  printf ((2, 3));
+  # by an event routine: a value that does not fit opens files, and the format goes on #
+  INT errors := 0;
+  on_value_error (stand_out, (REF FILE f) BOOL: (errors +:= 1; again (f); put (f, "?"); TRUE));
+  printf (($ d x, 2d x, d x, d l $, 1, 234, 5));
+  printf (6);
+  # by the unit of a replicator #
+  printf (($ d, n (again (stand_out); 2) d, x d l $, 1, 2));
+  printf (3);
+  # formatless: the position is the file's #
+  print (("ab", many, "cd", again, char_number (stand_out), new_line));
+  print ((whole (errors, 0), " error", new_line))
+END

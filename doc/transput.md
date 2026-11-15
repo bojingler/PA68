@@ -33,6 +33,14 @@ a position beyond `lpos`. Four kinds exist:
 * books of fixed size (`associate` with rows of characters, RR 10.3.1.4.e): the rows are the
   text, read and written in place.
 
+The files a program has opened are a table of the names of their records (`pa68_files`), and a record stays
+where it was made. A transput routine works on the record of its file through many calls, some of which are the
+program's own: a routine of the transput list, an event routine, the unit of a replicator. Until X61 the table
+held the records themselves and copied them into a row of twice the size with the ninth file (the seventeenth,
+...); a routine that was working on a file then went on with the record of the old row, and what it noted of the
+file's format (how far it is read, the picture taken ahead, the format of a format pattern) was lost to the
+table: the next call wrote under a picture that had been used already. `tests/transput/files_within.a68`.
+
 ### `associate` (RR 10.3.1.4.e, ee; assessment A-3, decision D64)
 
 `associate` takes one of four names: `PROC (REF FILE, UNION (REF [] [] [] CHAR, REF [] [] CHAR,
