@@ -7,7 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
-- **X66**: a routine gives its file another format while one is being read. An `on page end` routine that writes a
+- **MC32**: a transient name is not kept. The name of an element or of a part of a flexible row has a mode of its
+  own in the Report, transient reference to MODE, which no declarer specifies: it can be dereferenced, assigned
+  to, sliced and selected from where it stands, and nothing else. The compiler took such names everywhere; now
+  it refuses one that is ascribed, assigned, passed as a parameter or an operand (`a[i] +:= 1` for a flexible
+  `a`), yielded, united (`read (a[i])`), put into a display, or compared (`E-MODE-145`, the static check the
+  Foundation asks for in 2.2). A clause one of whose alternatives is transient yields a transient name
+  (RR 3.2.1.g), so `(b | x | a[i]) := 1` stays legal; a name that an element *holds* is no transient name. The
+  test set's flex03 has all its mistakes reported and flex02's legal balances are taken; GNU Algol 68's error
+  program for the rule is refused. The compiler's own sources, the prelude and the libraries keep no such name;
+  one test of ours did (a trim of a string lent to a C function). Algol 68 Genie refuses the same uses but
+  three (a field of an element, twice, and the comparison).
+- **X66** `99cc751`: a routine gives its file another format while one is being read. An `on page end` routine that writes a
   page head with `putf`, called while the first insertion of a collection was performed, ended in `a collection
   of the format is not closed`; the clause of a replicator that printed under a format of its own had the text
   of its picture written over while the picture was read. The Report makes a new format at every association

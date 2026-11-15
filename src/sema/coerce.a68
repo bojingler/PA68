@@ -55,6 +55,23 @@ DEF
     FLEX [1 : 0] INT steps; INT nsteps := 0;
     [1 : nn] INT decl_mode; FOR q TO nn DO decl_mode[q] := 0 OD;   # modes of declarations supplied here #
     [1 : nn] BOOL bounds_done; FOR q TO nn DO bounds_done[q] := FALSE OD;   # (a declarer is shared by joined declarations) #
+    COMMENT A transient name (RR 2.1.3.6.c): the name of an element or of a part of a flexible row, which lives only as
+      long as the row keeps its storage.  In the Report it has a mode of its own, transient reference to MODE: a
+      slice of a name of a flexible row yields it, a slice of one or a selection from one does (5.3.1.1.a to c,
+      5.3.2.1.a), and so does a clause one of whose alternatives yields it (3.2.1.g).  No declarer specifies that
+      mode, so the syntax has such a name only where it is used at once: dereferenced, voided, assigned to (a
+      destination is a REF to MODE, 5.2.1.1.b), sliced or selected from.  Everywhere else the name itself would be
+      kept, as a reference to MODE: ascribed, assigned, passed as a parameter or an operand, yielded by a routine,
+      united, rowed, or compared (5.2.2.1.a has reference to MODE on both sides).
+      `transient` marks the units that yield one; `position_of_alternative` hands the strength of a clause's
+      position to its alternatives, which are themselves coerced strongly COMMENT
+    [1 : nn] BOOL transient; FOR q TO nn DO transient[q] := FALSE OD;
+    [1 : nn] BOOL transient_said; FOR q TO nn DO transient_said[q] := FALSE OD;
+    INT position_of_alternative := 0;
+    PROC kept = (INT n) VOID:   # the unit n stands where its name would be kept #
+      IF NOT transient[n] OR transient_said[n] THEN SKIP
+      ELSE transient_said[n] := TRUE; error (n, "E-MODE-145", "the name of a part of a flexible row is transient (RR 2.1.3.6.c): it is used where it stands (assigned to, sliced, selected from, dereferenced) and is not kept: not ascribed, assigned, passed, yielded, united or compared")
+      FI;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC diagnose = (INT severity, INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
@@ -477,15 +494,17 @@ DEF
       FI;
     # the unit at node n (its a priori mode is apriori[n]) coerced to the mode m at strength s; yields the mode #
     PROC coerce_to = (INT n, INT m, INT s) INT:
-      IF is_error (apriori[n]) OR m = error_mode THEN result_mode[n] := error_mode; error_mode
-      ELSE CASE apriori[n] IN
-             (INT a): coerce_mode (n, a, m, s),
-             (Balance b): coerce_balance (n, b, m, s),
-             (Tentative): unit (n, strong, m)   # the hip or display, now with its required mode #
-           ESAC
-      FI;
+      BEGIN INT position = (position_of_alternative = 0 | s | position_of_alternative); position_of_alternative := 0;
+            IF is_error (apriori[n]) OR m = error_mode THEN result_mode[n] := error_mode; error_mode
+            ELSE CASE apriori[n] IN
+                   (INT a): coerce_mode (n, a, m, s, position),
+                   (Balance b): coerce_balance (n, b, m, s, position),
+                   (Tentative): unit (n, strong, m)   # the hip or display, now with its required mode #
+                 ESAC
+            FI
+      END;
     # the derivation from the mode a to the mode m, recorded as the steps of node n; yields the mode #
-    PROC coerce_mode = (INT n, INT a, INT m, INT s) INT:
+    PROC coerce_mode = (INT n, INT a, INT m, INT s, INT position) INT:
       BEGIN INT mark = sn;
             voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
             IF r = 0 THEN
@@ -497,7 +516,11 @@ DEF
               ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               FI;
               result_mode[n] := error_mode; sn := mark; error_mode
-            ELSE IF sn > mark OR step_count[n] = 0 THEN   # (a hip keeps its step) #
+            ELSE IF transient[n] AND position > weak THEN   # where the name itself goes on from here, it is kept #
+                   BOOL used_here = (sn = mark | FALSE | scratch[mark + 1] = cs_deref OR scratch[mark + 1] = cs_void);
+                   (NOT used_here | kept (n))
+                 FI;
+                 IF sn > mark OR step_count[n] = 0 THEN   # (a hip keeps its step) #
                    step_first[n] := nsteps + 1;
                    FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD;
                    step_count[n] := sn - mark
@@ -506,8 +529,11 @@ DEF
             FI
       END;
     # a balance coerced to a required mode: the pivot with the strength of the position, the rest strongly #
-    PROC coerce_balance = (INT n, Balance b, INT m, INT s) INT:
+    PROC coerce_balance = (INT n, Balance b, INT m, INT s, INT position) INT:
       BEGIN INT lo = first OF b; INT hi = lo + count OF b - 1;
+            COMMENT (position 0: no mode is required here yet; the balance is asked for the mode it settles on, and the
+              position that follows coerces it and judges it) COMMENT
+            INT keeping = (position = 0 | weak | position);
             INT pivot := 0; BOOL any_error := FALSE;
             IF s < strong THEN
               FOR q FROM lo TO hi WHILE pivot = 0 DO
@@ -520,7 +546,19 @@ DEF
                 error (n, "E-MODE-113", "no alternative can be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               FI
             FI;
-            FOR q FROM lo TO hi DO VOID (coerce_to (bal_alts[q], m, (q = pivot | s | strong))) OD;
+            FOR q FROM lo TO hi DO position_of_alternative := keeping; VOID (coerce_to (bal_alts[q], m, (q = pivot | s | strong))) OD;
+            COMMENT (RR 3.2.1.g: the clause yields a transient name where an alternative does and its name is the yield,
+              not where the alternatives are dereferenced to the mode the balance settles on.  In a position that keeps,
+              what is to be said has been said at the alternative) COMMENT
+            BOOL name_yielded := FALSE;
+            FOR q FROM lo TO hi DO
+              INT alt = bal_alts[q];
+              IF transient[alt] THEN
+                BOOL used_here = (step_count[alt] = 0 | FALSE | steps[step_first[alt]] = cs_deref OR steps[step_first[alt]] = cs_void);
+                (NOT used_here | name_yielded := TRUE)
+              FI
+            OD;
+            transient[n] := name_yielded; transient_said[n] := name_yielded AND keeping > weak;
             settle_carriers (b, m); result_mode[n] := m; apriori[n] := m; m
       END;
     COMMENT a balance in a position without a required mode (RR 3.2.1.e): the mode is one that some alternative
@@ -579,7 +617,7 @@ DEF
               FI;
               FOR i TO nl DO IF is_tentative (apriori[leaves[i]]) THEN result_mode[leaves[i]] := error_mode FI OD;
               settle_carriers (a, error_mode); result_mode[n] := error_mode; apriori[n] := error_mode; error_mode
-            ELSE coerce_balance (n, a, chosen, s)
+            ELSE coerce_balance (n, a, chosen, s, 0)
             FI
       END;
     PROC settle = (INT n, Yield a, INT s) INT: CASE a IN (INT m): m, (Balance b): resolve_balance (n, b, s) ESAC;
@@ -616,7 +654,7 @@ DEF
       IF UPB alts = 0 THEN void_mode
       ELSE FOR i TO UPB alts DO alternative (alts[i], s) OD;
            Balance b = new_balance (alts);
-           IF m /= 0 THEN coerce_balance (at, b, m, s) ELSE b FI
+           IF m /= 0 THEN coerce_balance (at, b, m, s, s) ELSE b FI
       FI;
 
     # yields of a serial clause: the last unit and every unit before a completer #
@@ -996,6 +1034,7 @@ DEF
                    FI
               FI
             FI;
+            kept (l); kept (r);
             bool_mode
       END;
     PROC apriori_routine_text = (INT n, INT s, INT m) Yield:
@@ -1078,7 +1117,11 @@ DEF
                  COMMENT RR 5.3.1.1.b: the secondary may be a row of structures, selecting a row of fields
                    (from a flexible name a transient name without the flexibility) COMMENT
                  INT dims := 0;
-                 IF kind (st) = mk_row THEN INT cr = canonical (t, st); dims := count OF modes[cr]; st := child (t, cr, 1) FI;
+                 transient[n] := (named | step_count[sec] = 0 AND transient[sec] | FALSE);   # (RR 5.3.1.1.a with b, c) #
+                 IF kind (st) = mk_row THEN
+                   INT cr = canonical (t, st); dims := count OF modes[cr]; st := child (t, cr, 1);
+                   IF named AND flags OF modes[cr] = 1 THEN transient[n] := TRUE FI
+                 FI;
                  IF kind (st) /= mk_struct THEN error (n, "E-MODE-120", "selection from " + sp (m) + ", which is not a structure"); error_mode
                  ELSE INT cs = canonical (t, st); INT found := 0;
                       FOR i TO arity (t, cs) WHILE found = 0 DO IF child_sym (t, cs, i) = sym OF nd THEN found := child (t, cs, i) FI OD;
@@ -1137,6 +1180,9 @@ DEF
                 c := next OF nodes[c]
               OD;
               INT value = (left = 0 | elem | intern_row (t, elem, left, FALSE));
+              COMMENT (RR 5.3.2.1.a with 5.3.1.1.b, c.  Where the primary is dereferenced on the way, weakly, the row that
+                is sliced is not the one its transient name is a part of) COMMENT
+              transient[n] := (named | flags OF modes[crow] = 1 OR (step_count[prim] = 0 AND transient[prim]) | FALSE);
               (named | intern_ref (t, value) | value)
             ELSE
               IF a /= error_mode THEN error (n, "E-MODE-125", sp (a) + " can be neither called nor sliced") FI;
@@ -1293,7 +1339,7 @@ DEF
                        FI
                      OD;
                      INT united = intern_union (t, members[1 : nm]);
-                     (coerce_balance (operand, b, united, firm) = error_mode | 2 | 1)
+                     (coerce_balance (operand, b, united, firm, firm) = error_mode | 2 | 1)
                 FI
           END
       ESAC;

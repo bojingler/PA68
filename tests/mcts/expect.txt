@@ -65,7 +65,7 @@ decl06  fail F-undefined-value     -             # a compile test: the program t
 decl07  refuse                     -             # about fifty errors; an actual declarer without bounds and bounds in a formal one are reported alone too since MC14
 flex01  run                        321af3a069d5
 flex02  run                        ?             known: e1=refuse e2=refuse e2opt=refuse e3=refuse e3opt=refuse e4=refuse   # the rowing of a name of a flexible row in a balance is refused (E-MODE-112)
-flex03  refuse                     -             # one of the four uses of a transient name is reported; ascribing, assigning, passing and comparing one are accepted alone
+flex03  refuse                     -             # the transient names that are assigned or compared are reported (E-MODE-145), and the balance of a flexible name and a plain one (E-MODE-112)
 flex04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an assignation to a flexible row of fixed rows does not check the bounds of the elements (RR 5.2.1.2.b)
 garb01  refuse                     -             # uses names outside the Report (collections, garbage, collect seconds); with them declared it runs
 garb02  refuse                     -             # as garb01

@@ -1,0 +1,58 @@
+COMMENT transient - the names of the parts of flexible rows (RR 2.1.3.6.c), used where they stand: assigned to,
+  dereferenced, sliced further and selected from, alone and as the alternatives of a clause (RR 3.2.1.g: a clause
+  one of whose alternatives yields a transient name yields one).  What would keep such a name is refused when
+  the program is compiled: fail_transient.a68. COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT x, STRING name);
+  FLEX [1 : 3] INT a := (1, 2, 3);
+  STRING s := "abc";
+  FLEX [1 : 2] Pair ps := ((1, "one"), (2, "two"));
+  [1 : 2] FLEX [1 : 0] INT rows;
+  INT other := 0;
+  # assigned to #
+  a[2] := 20; s[1] := "x"; x OF ps[1] := 10; (name OF ps[2])[1] := "T"; a[1 : 2] := (7, 8);
+  # the value taken #
+  INT v = a[2]; CHAR c = s[3]; [] INT part = a[2 : 3]; STRING n = name OF ps[1]; Pair head = ps[1];
+  # the alternatives of a clause: two transient names, and a transient and a plain one, as a destination and for a value #
+  (v > 0 | a[1] | a[3]) := 70;
+  (v < 0 | other | a[3]) := 30;
+  INT w = (v > 0 | other | a[3]) + 1;
+  # the name of an element of a row that is not flexible is no transient name, also where the element is a flexible row #
+  rows[1] := (4, 5, 6);
+  REF FLEX [] INT r = rows[1];
+  r := (4, 5, 6, 7);
+  rows[1][2] := 50;
+  # nor is the name that an element holds: the row it refers to is another one, and its elements may be kept #
+  [1 : 3] INT plain := (1, 2, 3);
+  FLEX [1 : 2] REF [] INT held := (plain, plain);
+  REF INT e = held[1][2];
+  REF INT f = (v > 0 | held[1] | held[2])[3];
+  REF INT h = (v > 0 | held[1] | plain)[1];   # (one alternative is dereferenced to the name it holds: the clause yields no transient name) #
+  e := 22; f := 33; h := 11;
+  Pair one := (1, "i");
+  FLEX [1 : 2] REF Pair pairs := (one, one);
+  REF INT px = x OF pairs[2];
+  px := 44;
+  # a slice of a value is no name at all; a clause whose alternatives are dereferenced yields a value #
+  CHAR g = n[2];
+  INT w2 = (v > 0 | a[1] | 5) + 1;
+  OP SHOW = (UNION (INT, REAL) u) INT: (u | (INT i): i | 0);
+  INT w3 = SHOW (v > 0 | a[1] | 5);   # (the value of the clause is united, not a name) #
+  # the enquiry of a brief clause is asked for its mode before it is coerced: that keeps nothing #
+  FLEX [1 : 2] BOOL flags := (TRUE, FALSE);
+  INT z = (flags[1] | 1 | 2);
+  # the fields of all elements: assigned to, an element of them assigned to, their values taken #
+  (x OF ps)[2] := 5;
+  [] INT xs = x OF ps;
+  x OF ps := (11, 12);
+  # a name that is voided is used where it stands #
+  VOID (a[3]);
+  # an operator and a routine take the value #
+  PROC sum = ([] INT q) INT: (INT t := 0; FOR i FROM LWB q TO UPB q DO t +:= q[i] OD; t);
+  PROC tail = [] INT: a[2 : 3];   # the value of a trim is yielded #
+  a[1] := a[1] + 1;
+  FOR i TO UPB a DO print ((whole (a[i], 0), " ")) OD;
+  print ((s, " ", whole (v, 0), c, " ", whole (part[1], 0), whole (part[2], 0), " ", n, whole (x OF head, 0), name OF head, " ", name OF ps[2], new_line));
+  print ((whole (other, 0), " ", whole (w, 0), " ", whole (sum (a), 0), " ", whole (sum (a[2 : 3]), 0), " ", whole (sum (rows[1]), 0), new_line));
+  print ((whole (sum (plain), 0), " ", whole (xs[1], 0), whole (xs[2], 0), " ", whole (sum (x OF ps), 0), " ", whole (sum (tail), 0), " ", whole (x OF one, 0), g, whole (w2, 0), " ", whole (w3, 0), whole (z, 0), new_line))
+END

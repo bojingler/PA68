@@ -1,0 +1,34 @@
+COMMENT fail_transient - a transient name is not kept (RR 2.1.3.6.c).  The name of an element or of a part of a
+  flexible row has a mode of its own in the Report, transient reference to MODE, which no declarer specifies: so
+  it is not ascribed, assigned, passed, yielded, united or compared.  Each line keeps one, in the way its remark
+  says.  What may be done with such a name is in transient.a68. COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT x, STRING name);
+  FLEX [1 : 3] INT a := (1, 2, 3);
+  STRING s := "abc";
+  FLEX [1 : 2] Pair ps := ((1, "one"), (2, "two"));
+  INT other := 0;
+  PROC p = (REF INT x) VOID: x := 0;
+  REF INT r1 = a[1];   # ascribed #
+  REF INT r2 := a[2];   # assigned, to a variable of names #
+  r2 := a[3];
+  p (a[1]);   # passed #
+  a[1] +:= 1;   # an operand #
+  PROC q = REF INT: a[1];   # yielded #
+  UNION (REF INT, BOOL) u = a[1];   # united #
+  REF [] INT t = a[1 : 2];   # a trim ascribed #
+  BOOL b = a[1] :=: other;   # compared, on either side #
+  BOOL d = other :/=: a[2];
+  BOOL e = NIL :=: a[1];
+  BOOL f = (other > 0 | a[1] | a[2]) :=: other;   # a clause of transient names compared #
+  REF INT r3 = (other > 0 | other | a[1]);   # through a clause one of whose alternatives is transient (RR 3.2.1.g) #
+  REF CHAR rc = s[1];   # a character of a string #
+  REF INT rx = x OF ps[1];   # a field of an element #
+  REF STRING rn = name OF ps[1];
+  REF [] INT xs = x OF ps;   # the fields of all elements #
+  [] REF INT rs = (a[1], a[2]);   # in a display #
+  read (a[1]);   # given to a transput routine that takes names #
+  REF INT r4 = REF INT (a[1]);   # in a cast #
+  REF INT r5 = (a[1 : 2])[1];   # an element of a trim #
+  SKIP
+END
