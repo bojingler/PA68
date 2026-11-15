@@ -67,7 +67,9 @@ DEF
       position to its alternatives, which are themselves coerced strongly COMMENT
     [1 : nn] BOOL transient; FOR q TO nn DO transient[q] := FALSE OD;
     [1 : nn] BOOL transient_said; FOR q TO nn DO transient_said[q] := FALSE OD;
+    [1 : nn] BOOL rowed_transient; FOR q TO nn DO rowed_transient[q] := FALSE OD;   # a transient name by the rowing of its coercion #
     INT position_of_alternative := 0;
+    BOOL rowed_flexible := FALSE;   # set by derive: a name of a flexible row was rowed #
     PROC kept = (INT n) VOID:   # the unit n stands where its name would be kept #
       IF NOT transient[n] OR transient_said[n] THEN SKIP
       ELSE transient_said[n] := TRUE; error (n, "E-MODE-145", "the name of a part of a flexible row is transient (RR 2.1.3.6.c): it is used where it stands (assigned to, sliced, selected from, dereferenced) and is not kept: not ascribed, assigned, passed, yielded, united or compared")
@@ -390,12 +392,20 @@ DEF
              FI
            FI;
            IF result = 0 AND s >= strong AND ka = mk_ref AND kind (m) = mk_ref THEN
-             # rowing a name: REF M yields REF [] M, a name of a row one of one dimension more #
+             COMMENT rowing a name (RR 6.6.1.a): REF M yields REF [] M, a name of a row of one dimension more.  The name
+               that is rowed may be one of a flexible row: REFLEXETY ROWS2 of MODE, or REFLEXETY MODE where MODE is a
+               row; the name built is then a transient one (REFETY is derived from REFLEXETY, 5.3.1.1.b), which
+               coerce_mode notes COMMENT
              INT rm = referent (m);
-             IF kind (rm) = mk_row THEN
+             IF (kind (rm) = mk_row | flags OF modes[canonical (t, rm)] = 0 | FALSE) THEN   # (the name built is of a row that is not flexible) #
                INT crm = canonical (t, rm); INT dims = count OF modes[crm]; INT elem = child (t, crm, 1);
                INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
                result := derive (a, intern_ref (t, target), s, depth + 1);
+               IF result = 0 AND kind (target) = mk_row THEN
+                 INT ct = canonical (t, target);
+                 result := derive (a, intern_ref (t, intern_row (t, child (t, ct, 1), count OF modes[ct], TRUE)), s, depth + 1);
+                 (result /= 0 | rowed_flexible := TRUE)
+               FI;
                IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
              FI
            FI;
@@ -506,7 +516,9 @@ DEF
     # the derivation from the mode a to the mode m, recorded as the steps of node n; yields the mode #
     PROC coerce_mode = (INT n, INT a, INT m, INT s, INT position) INT:
       BEGIN INT mark = sn;
+            rowed_flexible := FALSE;
             voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
+            BOOL rowed = rowed_flexible; rowed_flexible := FALSE;
             IF r = 0 THEN
               IF (captured_root (n) /= 0 | coercible (intern_ref (t, a), m, s) | FALSE) THEN VOID (capture_error (n))   # the name would do #
               ELIF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
@@ -516,7 +528,9 @@ DEF
               ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               FI;
               result_mode[n] := error_mode; sn := mark; error_mode
-            ELSE IF transient[n] AND position > weak THEN   # where the name itself goes on from here, it is kept #
+            ELSE IF rowed THEN   # (the name this coercion yields is transient, whatever went before the rowing) #
+                   transient[n] := rowed_transient[n] := TRUE; (position > weak | kept (n))
+                 ELIF transient[n] AND position > weak THEN   # where the name itself goes on from here, it is kept #
                    BOOL used_here = (sn = mark | FALSE | scratch[mark + 1] = cs_deref OR scratch[mark + 1] = cs_void);
                    (NOT used_here | kept (n))
                  FI;
@@ -554,7 +568,7 @@ DEF
             FOR q FROM lo TO hi DO
               INT alt = bal_alts[q];
               IF transient[alt] THEN
-                BOOL used_here = (step_count[alt] = 0 | FALSE | steps[step_first[alt]] = cs_deref OR steps[step_first[alt]] = cs_void);
+                BOOL used_here = (step_count[alt] = 0 OR rowed_transient[alt] | FALSE | steps[step_first[alt]] = cs_deref OR steps[step_first[alt]] = cs_void);
                 (NOT used_here | name_yielded := TRUE)
               FI
             OD;

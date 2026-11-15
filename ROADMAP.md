@@ -44,8 +44,6 @@ before the repository is public: until then the number and the commit are all th
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
-  Legal programs that are refused: the rowing of a name of a flexible row in a balance (`(t | s | two) := "xyz"`
-  with a string `s` and a `[1 : 1, 1 : 3] CHAR two`; RR 6.6.1.a with 5.3.1.1.b; Algol 68 Genie refuses it too).
   Failures that are not found: an assignation to a flexible row of fixed rows with other bounds (the bounds of the
   elements of an empty flexible row are kept nowhere at run time); a local generator in a bound of a declarer, an
   operand or a parameter (the environ the Report establishes around a call's parameters and a formula's operands,

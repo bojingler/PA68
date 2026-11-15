@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
-- **MC32**: a transient name is not kept. The name of an element or of a part of a flexible row has a mode of its
+- **MC33**: a name of a flexible row is rowed. The Report rows a name of a flexible row as it rows any name, and
+  the name that is built is a transient one (RR 6.6.1.a with 5.3.1.1.b): so `(t | s | two) := "xyz"` with a
+  string `s` and a `[1 : 1, 1 : 3] CHAR two` is legal, the string standing in the clause as a row of one more
+  dimension over its own elements, and `REF [, ] CHAR m = s` is not. The coercer had no such rowing ("the
+  alternatives cannot be balanced"); the engines needed nothing. The test set's flex02 runs and writes what it
+  says; Algol 68 Genie refuses it. And the name that rowing builds is never one of a flexible row:
+  `REF STRING r = c` for a character variable `c` was taken (by Genie too) and is refused.
+- **MC32** `9c84492`: a transient name is not kept. The name of an element or of a part of a flexible row has a mode of its
   own in the Report, transient reference to MODE, which no declarer specifies: it can be dereferenced, assigned
   to, sliced and selected from where it stands, and nothing else. The compiler took such names everywhere; now
   it refuses one that is ascribed, assigned, passed as a parameter or an operand (`a[i] +:= 1` for a flexible

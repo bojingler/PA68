@@ -1,0 +1,14 @@
+COMMENT fail_rowing_flexible - the name that rowing builds is a name of a row that is not flexible (RR 6.6.1.a: rowed
+  to REFETY ROWS1 of MODE): a name is not rowed into a name of a flexible row, through which the one element
+  could be given other bounds.  The first two lines are the rowing there is. COMMENT
+BEGIN
+  CHAR c := "a";
+  [1 : 3] CHAR f := "abc";
+  STRING s := "abc";
+  REF [] CHAR one = c;
+  REF [, ] CHAR three = f;
+  REF STRING r1 = c;
+  REF FLEX [, ] CHAR r2 = f;
+  (c = "a" | c | s) := "x";
+  SKIP
+END

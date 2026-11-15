@@ -1,0 +1,3 @@
+fail_rowing_flexible.a68:10:19: error E-MODE-110: REF CHAR cannot be coerced to REF FLEX [] CHAR in a strong position
+fail_rowing_flexible.a68:11:27: error E-MODE-110: REF [] CHAR cannot be coerced to REF FLEX [,] CHAR in a strong position
+fail_rowing_flexible.a68:12:3: error E-MODE-112: the alternatives cannot be balanced: REF CHAR, REF FLEX [] CHAR
