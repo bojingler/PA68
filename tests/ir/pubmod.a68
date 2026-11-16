@@ -1,0 +1,11 @@
+COMMENT pubmod - a module that a module publicizes (M2d-2).  The outer module keeps the inner module's routine, made over
+  its own invocation, in a slot, and hands it to its continuation with what else it publicizes; the access
+  clause of the inner module calls the value it was handed, since the inner module's routine is no child of
+  anything on the static chain of that place. COMMENT
+BEGIN
+  MODULE Shop = DEF INT till := 10;
+                    PUB MODULE Counter = DEF PUB PROC sell = (INT n) INT: till +:= n FED;
+                    PUB INT opened = 1
+                FED;
+  print ((whole (ACCESS Shop (ACCESS Counter (sell (2)) + opened), 0), new_line))
+END

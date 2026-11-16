@@ -87,7 +87,7 @@ PA/68 adds, and lists in its section 10 what the implementation does not do yet.
 modules and revokes them behind its clause, postludes included, wherever it stands: around the program, or
 in a routine, a loop or a module's text, where every invocation has storage of its own (`doc/libraries.md`).
 A module may also be declared in any range of a program, like any other declaration, and uses what the
-ranges around it declare.
+ranges around it declare; a module may publicize modules of its own.
 The library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
 (`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting,
 comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;

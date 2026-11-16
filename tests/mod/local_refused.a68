@@ -1,11 +1,9 @@
-COMMENT local_refused - what is refused of modules declared in ranges: one declared twice in a range (E-MOD-12); PUB before
-  a module declared in a module, whose accessors would access it (E-MOD-15: not implemented); a module call
-  that no range around it and no packet answers (E-MOD-2); a mode that a module does not publicize (E-ID-1), and
+COMMENT local_refused - what is refused of modules declared in ranges: one declared twice in a range (E-MOD-12); a module
+  call that no range around it, no revelation there and no packet answers (E-MOD-2); a mode that a module does not publicize (E-ID-1), and
   what a module inside a module publicizes, which is that module's accessors' and not the outer one's (E-ID-2). COMMENT
 BEGIN
   MODULE Twin = DEF PUB INT a = 1 FED;
   MODULE Twin = DEF PUB INT b = 2 FED;
-  MODULE Outer = DEF PUB MODULE Inner = DEF PUB INT deep = 4 FED; PUB INT shallow = 1 FED;
   PROC one = INT: BEGIN MODULE Mine = DEF PUB INT v = 1 FED; ACCESS Mine (v) END;
   PROC two = INT: ACCESS Mine (0);
   MODULE Left = DEF MODE Hidden = INT; PUB INT first = 1 FED;

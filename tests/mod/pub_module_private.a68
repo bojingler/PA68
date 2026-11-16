@@ -1,0 +1,12 @@
+COMMENT pub_module_private - what the accessors of a module may not access: a module of its prelude that is not declared
+  with PUB, and a module that a module publicizes whose accessor called it in its head without PUB (E-MOD-2). COMMENT
+BEGIN
+  MODULE Shop = DEF INT till := 10;
+                    PUB MODULE Counter = DEF PUB PROC sell = (INT n) INT: till +:= n FED;
+                    MODULE Safe = DEF PUB INT locked = till FED;
+                    SKIP
+                FED;
+  MODULE Agent = ACCESS Shop DEF PUB INT dealt = ACCESS Counter (sell (1)) FED;
+  print ((whole (ACCESS Shop (ACCESS Safe (locked)), 0), new_line));
+  print ((whole (ACCESS Agent (dealt + ACCESS Counter (sell (2))), 0), new_line))
+END

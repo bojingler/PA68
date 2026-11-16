@@ -1,0 +1,6 @@
+COMMENT pub_module_stack - the same packet (market.a68) accessed by a routine at every call: an invocation of the outer
+  module for each, and the inner module's routine handed to the clause that accesses it. COMMENT
+BEGIN
+  PROC visit = (INT g) INT: ACCESS Market (ACCESS Scale (weigh (g)) + takings);
+  print ((whole (visit (3) + visit (4), 0), new_line))
+END

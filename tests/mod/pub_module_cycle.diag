@@ -1,0 +1,2 @@
+pub_module_cycle.a68:6:37: error E-MOD-2: module LOST is accessed, but no unit defines it and no file lost.a68 that defines it was found in: ., tests/mod, rt/lib
+pub_module_cycle.a68:5:27: error E-MOD-8: module HEN is accessed in a cycle: it accesses the accessing module itself, directly or through others

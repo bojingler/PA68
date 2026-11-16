@@ -35,6 +35,13 @@ ENGINES = {"e2": ("pa68crun", []), "e3": ("pa68nrun", []), "e2opt": ("pa68crun",
 
 LOCAL_NAMES = ["Alpha", "Beta", "Gamma", "Delta", "Omega", "Sigma"]
 
+def letters(x):
+    """a number in small letters"""
+    t = ""
+    while True:
+        t = chr(ord("a") + x % 26) + t; x //= 26
+        if x == 0: return t
+
 class Mod:
     def __init__(self, **kw): self.__dict__.update(kw)
 
@@ -210,7 +217,8 @@ class Gen:
         if any(m in c.post_nested for m in mods): self.note("a postlude accesses a module of its prelude")
         if any(self.closure(m) & c.own for m in mods if m not in c.own): self.note("the text of a module accesses a module whose head calls it (its own invocation is shared)")
         if any(not self.decl[m].packet for m in new) and c.self_depth > 0: self.note("module of a range invoked inside a routine that calls itself")
-        c2 = c.but(mvis=frozenset(mvis), nest=frozenset(nest), invoking={b: v + (1 if new else 0) for b, v in c.invoking.items()})
+        if any(getattr(self.decl[m], "pub", False) and self.decl[m].outer not in c.own for m in mods): self.note("access of a publicized module outside the text of the module that declares it")
+        c2 = c.but(mods=self.with_publicized(c.mods, mods, c.own), mvis=frozenset(mvis), nest=frozenset(nest), invoking={b: v + (1 if new else 0) for b, v in c.invoking.items()})
         form = self.pick([(6, "closed"), (2, "cond"), (1, "case"), (2, "access"), (1 if not value else 0, "loop")])
         if form == "closed": enc = ("closed", self.block(c2, d - 1, value, "enclosed clause of an access clause"))
         elif form == "cond": enc = ("condb", self.cmp(c2, d - 1), self.block(c2, d - 1, value, "branch"), self.block(c2, d - 1, value, "branch"))
@@ -221,6 +229,17 @@ class Gen:
         else: enc = ("loopb", self.name("ix"), self.expr(c2.but(in_loop=True), 1), self.block(c2.but(in_loop=True), d - 1, False, "loop body"))
         # (the fifth field: what is seen inside, by this generator's rules)
         return ("access", mods, chosen, enc, dict(mvis=sorted(mvis, key=str), own=sorted(c.own, key=str)))
+
+    def with_publicized(self, scope, mods, own):
+        """the modules in scope where these modules are accessed: with those that they, and what they pass on with PUB,
+        publicize (as far as their texts are made; the text of a module that is being made is passed by)"""
+        scope = dict(scope)
+        for m in mods:
+            for q in sorted(self.reveals(m), key=str):
+                if q in own: continue
+                for it in self.decl[q].items:
+                    if it[0] == "mmod" and getattr(it[1], "pub", False): scope[it[1].name] = it[1].id
+        return scope
 
     # ---- statements
     def stmt(self, c, d):
@@ -307,7 +326,7 @@ class Gen:
             for q in self.reveals(h):
                 if q not in own: mvis.add(q)
         nest = set(c.nest) | {m.id} | self.closure(m.id)
-        cm = c.but(mvis=frozenset(mvis), nest=frozenset(nest), own=frozenset(own), in_module=m.id, in_loop=False, in_par=False, clean_only=not m.wild,
+        cm = c.but(mods=self.with_publicized(c.mods, [h for _, h in m.head], own), mvis=frozenset(mvis), nest=frozenset(nest), own=frozenset(own), in_module=m.id, in_loop=False, in_par=False, clean_only=not m.wild,
                    labels=list(c.labels) if m.wild else [], invoking={b: v + 1 for b, v in c.invoking.items()}, mdepth=c.mdepth + 1, mrd=0)
         d = 3 if c.mdepth == 0 else 2
         # nested modules: seen in the whole prelude, used from an item on
@@ -315,6 +334,10 @@ class Gen:
         nested = []; nscope = dict(cm.mods)
         if c.mdepth < 2 and "nonest" not in self.opts and self.r.random() < (0.35 if c.mdepth == 0 else 0.15):
             nested, nscope = self.module_sigs(cm, self.pick([(4, 1), (1, 2)]), "in the prelude of a module")
+            for q in nested:
+                # every second one is publicized (PUB MODULE), under an indication of its own in the whole program
+                q.outer = m.id; q.pub = q.id % 2 == 1
+                if q.pub: q.name = "Pubm" + letters(q.id); self.note("module that a module publicizes")
             av = self.r.randint(0, nitems - 1)
             for q in nested: q.avail = av; q.at = self.r.randint(q.avail, nitems)
         vars_ = list(cm.vars); consts_ = list(cm.consts); procs = list(cm.procs); strs_ = list(cm.strs)
@@ -501,7 +524,7 @@ class Render:
             elif k == "mstr": parts.append(("PUB " if it[1] else "") + f'STRING {it[2]} := "s" + whole ({self.expr(it[3])}, 0)')
             elif k == "mproc": parts.append(("PUB " if it[1] else "") + f"PROC {it[2]} = (INT {it[3]}) INT: {self.expr(it[4])}")
             elif k == "mstmt": parts.append(self.stmt(it[1]))
-            elif k == "mmod": parts.append("MODULE " + self.mdef(it[1]))
+            elif k == "mmod": parts.append(("PUB " if getattr(it[1], "pub", False) else "") + "MODULE " + self.mdef(it[1]))
         text = f"{m.name} = {head}DEF\n" + ";\n".join(parts)
         if m.post: text += "\nPOSTLUDE\n" + ";\n".join(self.stmt(s) for s in m.post)
         return text + "\nFED"
@@ -590,7 +613,13 @@ class Model:
         if m in nest: return
         d = self.decl[m]
         for _, h in d.head: self.invoke(h, nest, a, made)
-        da = self.top if d.packet else a.decl_act(m)
+        if d.packet: da = self.top
+        else:
+            # the activation of the range that declares it: around the place, or, for a module that a module publicizes and
+            # that is accessed outside that module's text, the invocation of that module which the place sees
+            try: da = a.decl_act(m)
+            except Exception:
+                da = a.env[d.outer].act; self.note("invocation of a publicized module outside the text of the module that declares it")
         obj = Inv(m); obj.heads = {h: nest[h] for _, h in d.head}
         env = dict(da.env)
         for _, h in d.head: self.reveal(env, h, nest[h])
@@ -797,7 +826,8 @@ def main():
     def count(table, prefix): return sum(v for key, v in table.items() if key.startswith(prefix))
     print(f"mod-gen: {a.count} programs from seed {a.seed} on e1, {', '.join(engines)}: {bad} with a disagreement "
           f"({count(shapes, 'module declared')} modules declared in ranges, {stats.get('invocation of a module of a range', 0)} invocations of them and "
-          f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, {count(stats, 'jump left')} jumps out of invocations, "
+          f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, "
+          f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
           f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses)")
     sys.exit(1 if bad else 0)
 

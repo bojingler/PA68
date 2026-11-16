@@ -208,12 +208,19 @@ DEF
     [1 : ndecls + 1] BOOL exported; FOR d TO ndecls + 1 DO exported[d] := FALSE OD;
     PROC stack_decl = (INT d) INT:   # the unit of a stack module whose outermost range declares d, else 0 #
       IF NOT any_stack OR d <= 0 THEN 0
-      ELSE INT dn = node OF decls[d]; INT u = (dn <= 0 | 0 | unit_of_node[dn]);
+      ELSE INT dn = node OF decls[d];
+           # (a module's own declaration stands in the text of the module around it: the definition node counts as the module's own text) #
+           INT u = (dn <= 0 | 0 |: kind OF decls[d] = dk_module | outer_module[unit_of_node[dn]] | unit_of_node[dn]);
            IF (u = 0 | TRUE | NOT stack_unit[u]) THEN 0
-           ELIF kind OF decls[d] /= dk_identity AND kind OF decls[d] /= dk_variable AND kind OF decls[d] /= dk_operator THEN 0
+           ELIF kind OF decls[d] /= dk_identity AND kind OF decls[d] /= dk_variable AND kind OF decls[d] /= dk_operator AND kind OF decls[d] /= dk_module THEN 0
            ELSE (env_of_node[dn] = unit_env[u] | u | 0)
            FI
       FI;
+    # (M2d-2) the declaration of a module that is declared with PUB (kind dk_module), by module; 0: none #
+    [1 : UPB module_def + 1] INT mod_decl; FOR m TO UPB module_def + 1 DO mod_decl[m] := 0 OD;
+    FOR d TO ndecls DO
+      IF kind OF decls[d] = dk_module THEN FOR m FROM UPB scope_units + 1 TO UPB module_def DO IF module_def[m] = node OF decls[d] THEN mod_decl[m] := d FI OD FI
+    OD;
     PROC is_import = (INT u, INT d) BOOL:
       BEGIN BOOL found := FALSE; FOR q TO n_imp WHILE NOT found DO found := imp_unit[q] = u AND imp_decl[q] = d OD; found END;
     PROC find_imports = VOID:
@@ -285,6 +292,13 @@ DEF
         FOR q TO nn DO
           occurrence (q, q);
           IF (kind OF nodes[q] = nk_d_indicant AND unit_of_node[q] /= 0 | stack_unit[unit_of_node[q]] | FALSE) THEN reach_named (q, q) FI
+        OD;
+        COMMENT (M2d-2) an access clause applies, where it stands, the publicized modules that it invokes: outside the text of
+          the module that declares one, the module's routine is a value that is handed on like any declaration of
+          that module (exported to the clause's continuation; an import of the module whose text this is) COMMENT
+        FOR n TO nn DO
+          INT q = (kind OF nodes[n] = nk_access | invokes[n] | 0);
+          IF q /= 0 THEN FOR i TO invokes[q] DO INT d = mod_decl[invokes[q + i]]; IF d /= 0 THEN applied (d, n, FALSE) FI OD FI
         OD;
         # the clauses: what an invoked module imports is applied where the clause stands, unless the clause invokes its module too #
         changed := TRUE;
@@ -861,7 +875,7 @@ DEF
               IF kind OF nodes[ch] /= nk_module_name THEN last := ch
               ELIF named[ch] > UPB scope_units THEN
                 # (M2d) a module declared in a range: the clause needs the environ of that declaration, through which the module's routine is reached #
-                depend_env (env_of_node[module_def[named[ch]]])
+                depend_env (seen_from (n, env_of_node[module_def[named[ch]]]))   # (M2d-2: seen from outside the module that declares it) #
               FI;
               ch := next OF nodes[ch]
             OD;

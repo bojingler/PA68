@@ -1,0 +1,6 @@
+COMMENT market - a module of pub_module_static.a68 and pub_module_stack.a68: it publicizes a module, whose text changes
+  a variable of this one. COMMENT
+MODULE Market = DEF INT till := 100;
+                   PUB MODULE Scale = DEF INT weighed := 0; PUB PROC weigh = (INT g) INT: (weighed +:= g; till +:= 1; weighed) FED;
+                   PUB PROC takings = INT: till
+               FED

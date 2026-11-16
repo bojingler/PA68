@@ -1,0 +1,10 @@
+COMMENT pub_module_private_head - the head of a publicized module calls a module of the same prelude that is not
+  publicized: the accessors of the publicized one invoke it too, each time anew, without seeing it. COMMENT
+BEGIN
+  MODULE Works = DEF INT made := 0;
+                     MODULE Forge = DEF made +:= 1; PUB INT heat = 100 * made FED;
+                     PUB MODULE Anvil = ACCESS Forge DEF PUB PROC strike = INT: heat + made FED;
+                     SKIP
+                 FED;
+  ACCESS Works (print ((whole (ACCESS Anvil (strike), 0), new_line)); print ((whole (ACCESS Anvil (strike + strike), 0), new_line)))
+END

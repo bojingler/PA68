@@ -1,0 +1,12 @@
+COMMENT pub_module - a module that a module publicizes (M2d-2; Companion M 3.2): the accessors of Shop may access Counter.
+  Every access clause of Counter invokes it anew, in the invocation of Shop that the clause stands in: the
+  counter starts at nought each time, the till is shared. COMMENT
+BEGIN
+  MODULE Shop = DEF INT till := 10;
+                    PUB MODULE Counter = DEF INT sold := 0; PUB PROC sell = (INT n) INT: (sold +:= n; till +:= n; sold) FED;
+                    PUB PROC cash = INT: till
+                FED;
+  ACCESS Shop (print ((whole (ACCESS Counter (sell (2) + sell (3)), 0), new_line));
+               print ((whole (ACCESS Counter (sell (4)), 0), new_line));
+               print ((whole (cash, 0), new_line)))
+END

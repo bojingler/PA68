@@ -1,0 +1,2 @@
+COMMENT pubfirst - the text of pub_module_packet.a68's module, with PUB where nothing can be publicized. COMMENT
+PUB MODULE Pubfirst = DEF PUB INT zp = 1 FED

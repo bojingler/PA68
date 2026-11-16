@@ -129,7 +129,10 @@ itself, and a routine text with such a clause needs the environ they are in. The
 makes these lists (`find_imports`, in the scope result) and the lowering reads them. A module
 declared in a range (M2d) is such a routine too, defined when the routine its declaration stands
 in is prepared and a child of that routine: its text, and every access clause of the range,
-reach the declaring environ by the static chain (`tests/ir/localmod.a68`). The passes name a
+reach the declaring environ by the static chain (`tests/ir/localmod.a68`). A module declared with
+`PUB` has a slot in the routine of the module around it, which holds its routine (made over that
+invocation) and is handed to the accessors like everything that module publicizes: an access
+clause outside the outer module's text calls the value it was handed (`tests/ir/pubmod.a68`). The passes name a
 module by one index (`module_nodes` in the compilation module: a packet's module by its unit,
 then those declared in ranges) and resolve a module call by one rule (`named_modules`: the
 nearest range around the call that declares the indication, else a packet's). No

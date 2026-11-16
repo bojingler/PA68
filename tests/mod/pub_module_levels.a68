@@ -1,0 +1,15 @@
+COMMENT pub_module_levels - a publicized module called where the module around it is accessed, before the prelude that
+  declares it: the head of a module inside Alpha calls a module that Gamma publicizes, Gamma stands behind
+  Alpha, and Alpha's own text accesses it (the routine of that module is not made yet where Alpha's text is
+  lowered: the value handed on is called). COMMENT
+BEGIN
+  MODULE Alpha = ACCESS PUB Gamma DEF
+                   PUB MODULE Relay = ACCESS PUB Source DEF PUB INT relayed = tap + 1 FED;
+                   PUB INT seen = ACCESS Relay (relayed + tap)
+                 FED;
+  MODULE Gamma = DEF INT level := 4;
+                     PUB MODULE Source = DEF PUB INT tap = level * 10 FED;
+                     SKIP
+                 FED;
+  print ((whole (ACCESS Alpha (seen + ACCESS Relay (relayed) + ACCESS Source (tap)), 0), new_line))
+END

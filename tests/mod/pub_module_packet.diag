@@ -1,0 +1,3 @@
+tests/mod/pubfirst.a68:2:1: error E-MOD-7: PUB before the module of a packet: nothing is publicized there (PUB belongs to what the prelude of a module declares)
+pub_module_packet.a68:4:25: error E-MOD-2: module PUBFIRST is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+pub_module_packet.a68:4:35: error E-ID-2: identifier zp is not declared

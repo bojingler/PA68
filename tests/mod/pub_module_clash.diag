@@ -1,0 +1,2 @@
+pub_module_clash.a68:8:18: error E-MOD-3: TOOL is revealed by two modules of one revelation, as a module indication and as a mode indication
+pub_module_clash.a68:7:31: error E-MOD-3: TOOL is revealed by two modules of one revelation

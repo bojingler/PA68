@@ -1,0 +1,13 @@
+COMMENT pub_module_head - a publicized module through the heads of modules: Branch calls Shop with PUB, so its text and
+  its accessors may access Counter; Agent calls Shop without, so only its own text may.  Each access clause of
+  Branch and of Agent has an invocation of Shop of its own. COMMENT
+BEGIN
+  MODULE Shop = DEF INT till := 10;
+                    PUB MODULE Counter = DEF PUB PROC sell = (INT n) INT: till +:= n FED;
+                    PUB PROC cash = INT: till
+                FED;
+  MODULE Branch = ACCESS PUB Shop DEF PUB INT opened = ACCESS Counter (sell (1)) FED;
+  MODULE Agent = ACCESS Shop DEF PUB PROC deal = INT: ACCESS Counter (sell (5)) FED;
+  print ((whole (ACCESS Branch (opened + ACCESS Counter (sell (2)) + cash), 0), new_line));
+  print ((whole (ACCESS Agent (deal + deal), 0), new_line))
+END

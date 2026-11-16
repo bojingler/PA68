@@ -1,0 +1,2 @@
+COMMENT pubvia - a module of pub_module_found.a68: its head hands on what Pubpack publicizes. COMMENT
+MODULE Pubvia = ACCESS PUB Pubpack DEF PUB INT one = 1 FED

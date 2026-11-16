@@ -1,0 +1,20 @@
+COMMENT pub_module_hidden - which module an indication names where modules are publicized.  A module that the accessor's
+  own range declares hides the publicized one; each of two modules publicizes its own Tool; a module of a
+  prelude that is not publicized is not seen by the accessors, who name the module of their own ranges (its
+  mode too); the calls of a revelation, in a clause and in a head, are resolved outside that revelation. COMMENT
+BEGIN
+  MODULE Left = DEF PUB MODULE Tool = DEF PUB INT t = 1 FED;
+                    MODULE Kit = DEF PUB INT k = 5 FED;
+                    SKIP
+                FED;
+  MODULE Right = DEF PUB MODULE Tool = DEF PUB INT t = 2 FED; SKIP FED;
+  MODULE Kit = DEF PUB MODE Pair = STRUCT (INT a, INT b); PUB INT k = 9 FED;
+  ACCESS Left (MODULE Tool = DEF PUB INT t = 7 FED; print ((whole (ACCESS Tool (t), 0), new_line)));
+  ACCESS Left (print ((whole (ACCESS Tool (t), 0), new_line)));
+  ACCESS Right (print ((whole (ACCESS Tool (t), 0), new_line)));
+  ACCESS Left (print ((whole (ACCESS Kit (Pair p = (k, 1); a OF p + b OF p), 0), new_line)));
+  BEGIN MODULE Tool = DEF PUB INT t = 30 FED;
+        MODULE User = ACCESS Tool, Left DEF PUB INT got = t FED;
+        print ((whole (ACCESS Tool, Left (t) + ACCESS User (got), 0), new_line))
+  END
+END

@@ -1,0 +1,15 @@
+COMMENT pub_module_modes - what the publicized module publicizes itself comes with an access of it, bold words too: a
+  mode of the inner module, and a routine of it that changes a variable of the outer one.  One PUB covers
+  joined definitions: the second module is publicized as well, with its mode. COMMENT
+BEGIN
+  MODULE Box = DEF INT made := 0;
+                   PUB MODULE Kinds = DEF PUB MODE Pair = STRUCT (INT a, INT b); PUB PROC pair = (INT x) Pair: (made +:= 1; (x, made)) FED,
+                              Sorts = DEF PUB MODE Triple = STRUCT (INT a, INT b, INT c); PUB PROC triple = (INT x) Triple: (x, x + 1, made) FED;
+                   PUB PROC count = INT: made
+               FED;
+  MODULE Crate = ACCESS PUB Box DEF SKIP FED;
+  ACCESS Box (ACCESS Kinds (Pair p = pair (5); Pair q = pair (6); print ((whole (a OF p + b OF p + a OF q + b OF q, 0), new_line)));
+              ACCESS Sorts (Triple t = triple (1); print ((whole (a OF t + b OF t + c OF t, 0), new_line)));
+              print ((whole (count, 0), new_line)));
+  ACCESS Crate (ACCESS Kinds (Pair p = pair (1); print ((whole (a OF p * 10 + b OF p, 0), new_line))))
+END

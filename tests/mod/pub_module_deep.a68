@@ -1,0 +1,14 @@
+COMMENT pub_module_deep - a publicized module of a publicized module, accessed in a text that stands before the preludes
+  that declare the two: the modules below the modules of a range are announced with the range, every level. COMMENT
+BEGIN
+  MODULE First = ACCESS PUB Second DEF
+                   PUB INT seen = ACCESS Mid (ACCESS Deep (bottom) + middle)
+                 FED;
+  MODULE Second = DEF PUB MODULE Mid = DEF PUB INT middle = 20;
+                                           PUB MODULE Deep = DEF PUB INT bottom = 3 FED;
+                                           SKIP
+                                       FED;
+                      SKIP
+                  FED;
+  print ((whole (ACCESS First (seen + ACCESS Mid (ACCESS Deep (bottom))), 0), new_line))
+END

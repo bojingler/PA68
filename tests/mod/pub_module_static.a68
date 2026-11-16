@@ -1,0 +1,8 @@
+COMMENT pub_module_static - a publicized module of a module that is accessed around the program (market.a68): the outer
+  module's storage is laid out for the run, and a routine of the program invokes the inner one at every call. COMMENT
+ACCESS Market
+BEGIN
+  PROC twice = INT: ACCESS Scale (weigh (5) + weigh (5));
+  print ((whole (twice + twice, 0), new_line));
+  print ((whole (takings, 0), new_line))
+END

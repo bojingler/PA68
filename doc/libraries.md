@@ -75,8 +75,10 @@ A module need not be a file. `MODULE Counter = DEF INT n := 0; PUB PROC bump = I
 among the declarations of any range: in the program, in a routine, in a loop, in the prelude of another
 module. It is seen in that range (also before its text), hides a module of the same name from a file, and
 its text may use what the ranges around it declare: a module declared in a routine reads the routine's
-parameters. Every access clause of the range invokes it anew. What is not there yet: `PUB MODULE` (a module
-that hands a module on to its own accessors) and a module declared at the prompt of a session (`E-MOD-15`).
+parameters. Every access clause of the range invokes it anew. A module may publicize a module (`PUB MODULE
+Counter = DEF ... FED` in its prelude): whoever accesses the outer one may access `Counter`, each access
+clause invoking it anew inside the outer module's invocation. What is not there yet: a module declared at
+the prompt of a session (`E-MOD-15`).
 In a session of `pa68i` a module is elaborated when an input first accesses it and stays for the session. Not
 there yet either: the module map, interface files and separate compilation.
 

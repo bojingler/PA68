@@ -7,7 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **V6**: generated programs with modules are a check (`tests/tools/mod-gen.py`; `make check-modgen`, `make fuzz-mod`):
+- **M2d-2**: a module publicizes modules. `PUB MODULE Counter = DEF ... FED` in the prelude of a module: its accessors may
+  access `Counter`, in an access clause and behind a head (`ACCESS PUB` hands it on), and every access clause of it
+  invokes it anew inside the invocation of the outer module that the clause stands in.
+- **V6** `af6daf3`: generated programs with modules are a check (`tests/tools/mod-gen.py`; `make check-modgen`, `make fuzz-mod`):
   the generator and the model of the facility that the review of M2d-1 wrote. Every engine is compared with what
   the model says a program prints, the reference interpreter too.
 - **X70** `f067a9c`: a nonlocal jump gives back the data stack of the routines it leaves. Where the label's clause had no range

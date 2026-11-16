@@ -1,0 +1,7 @@
+COMMENT pub_module_cycle - two modules whose heads call each other with PUB (E-MOD-8), and inside an access clause of one
+  a call that nothing answers (E-MOD-2): the search for what the two publicize ends. COMMENT
+BEGIN
+  MODULE Hen = ACCESS PUB Egg DEF PUB INT h = 1 FED,
+         Egg = ACCESS PUB Hen DEF PUB INT e = 2 FED;
+  print ((whole (ACCESS Hen (ACCESS Lost (h + e)), 0), new_line))
+END

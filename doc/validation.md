@@ -193,7 +193,8 @@ reference interpreter as for the compiled engines.
 A program declares modules in the program, in routines (also ones that call themselves), in loops, in the preludes
 of other modules and in the enclosed clauses of access clauses; with heads that call modules of the same range, of
 the ranges around and of packets, with and without `PUB`; with variables, constants, strings and routines, preludes
-that print and postludes; and it accesses them wherever it likes, also textually before the declaration and in the
+that print and postludes; every second module declared in a prelude is publicized (`PUB MODULE`) and accessed by
+the accessors of the module around it; and it accesses them wherever it likes, also textually before the declaration and in the
 constituents of parallel clauses. Texts jump out of access clauses, to `fin` and to `stop`. A module of a range may
 hide a packet's module of its indication. Every third program has packet modules of its own with modules in their
 preludes, every third parallel clauses whose constituents jump.

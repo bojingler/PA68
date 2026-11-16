@@ -1,0 +1,2 @@
+fail_pub_module_leaves.a68:8:19: warning W-scope: the access clause yields a value of scope = access@8:19, local to it (Companion M 3.4 (5))
+fail_pub_module_leaves.a68:8:19: error F-scope: a yield is newer than the environ it leaves in task main

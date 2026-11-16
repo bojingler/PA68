@@ -1,0 +1,10 @@
+COMMENT fail_pub_module_leaves - a routine of the publicized module that applies the outer module's variable is of the
+  outer invocation: it cannot be the yield of the access clause that made that invocation (Companion M 3.4 (5)). COMMENT
+BEGIN
+  MODULE Shop = DEF INT till := 10;
+                    PUB MODULE Counter = DEF PUB PROC peek = INT: till FED;
+                    SKIP
+                FED;
+  PROC INT kept = ACCESS Shop (ACCESS Counter (peek));
+  print ((whole (kept, 0), new_line))
+END

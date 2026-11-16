@@ -1,0 +1,5 @@
+pub_module_private.a68:10:38: error E-MOD-2: module SAFE is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+pub_module_private.a68:10:44: error E-ID-2: identifier locked is not declared
+pub_module_private.a68:11:47: error E-MOD-2: module COUNTER is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+pub_module_private.a68:11:56: error E-ID-2: identifier sell is not declared
+pub_module_private.a68:11:38: error E-MODE-127: no declaration of operator + applies to INT and a balance of ?

@@ -1,0 +1,10 @@
+COMMENT pub_module_scope - a routine of the publicized module that applies only what the module around it declares has the
+  scope of that module's invocation: it leaves the access clause of the inner module and is called when that
+  invocation is gone.  No warning: the .diag is empty. COMMENT
+BEGIN
+  MODULE Shop = DEF INT till := 10;
+                    PUB MODULE Counter = DEF PUB PROC peek = INT: till FED;
+                    PUB PROC add = (INT n) VOID: till +:= n
+                FED;
+  ACCESS Shop (PROC INT kept = ACCESS Counter (peek); add (5); print ((whole (kept, 0), new_line)))
+END

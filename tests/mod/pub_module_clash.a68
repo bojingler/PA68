@@ -1,0 +1,9 @@
+COMMENT pub_module_clash - two modules of one revelation publicize a module of one indication, or one a module and the
+  other a mode of one bold word: the revelation cannot reveal both (Companion M 4.2 with 2: E-MOD-3). COMMENT
+BEGIN
+  MODULE Left = DEF PUB MODULE Tool = DEF PUB INT t = 1 FED; SKIP FED;
+  MODULE Right = DEF PUB MODULE Tool = DEF PUB INT t = 2 FED; SKIP FED;
+  MODULE Third = DEF PUB MODE Tool = STRUCT (INT a, INT b); SKIP FED;
+  print ((whole (ACCESS Left, Right (ACCESS Tool (t)), 0), new_line));
+  print ((whole (ACCESS Left, Third (ACCESS Tool (t)), 0), new_line))
+END

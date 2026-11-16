@@ -1,0 +1,6 @@
+COMMENT pub_module_found - a publicized module of a packet that is found by its name behind the call: Pubvia hands on
+  what Pubpack publicizes, and when the call of Pubtool is read no file of Pubpack has been looked at
+  (pubvia.a68, pubpack.a68). COMMENT
+BEGIN
+  print ((whole (ACCESS Pubvia (ACCESS Pubtool (t + one)), 0), new_line))
+END

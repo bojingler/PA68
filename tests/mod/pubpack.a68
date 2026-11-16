@@ -1,0 +1,2 @@
+COMMENT pubpack - a module of pub_module_found.a68: it publicizes a module. COMMENT
+MODULE Pubpack = DEF PUB MODULE Pubtool = DEF PUB INT t = 41 FED; SKIP FED

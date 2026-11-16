@@ -108,6 +108,7 @@ DEF
     COMMENT (M2d) the rows by module have the index of `module_nodes`: a packet's module by its unit, a module declared in
       a range behind the units.  `unit_of_node`: the module whose text a node stands in, the innermost one COMMENT
     [] INT module_def = module_nodes (all_units, nodes); INT nm = UPB module_def;
+    [] INT outer_module = outer_modules (all_units, nodes);   # (M2d-2) the module in whose text a module is declared #
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
     [1 : nm + 1] INT unit_body, exp_count, imp_count, cont_mode_of, stack_mode_of;
     FOR u TO nm + 1 DO unit_body[u] := exp_count[u] := imp_count[u] := cont_mode_of[u] := stack_mode_of[u] := 0 OD;
@@ -134,9 +135,11 @@ DEF
     # the unit of a stack module whose outermost range declares d, else 0 #
     PROC stack_decl = (INT d) INT:
       IF NOT any_stack OR d <= 0 THEN 0
-      ELSE INT dn = node OF decls[d]; INT u = (dn <= 0 | 0 | unit_of_node[dn]);
+      ELSE INT dn = node OF decls[d];
+           # (a module's own declaration stands in the text of the module around it: the definition node counts as the module's own text) #
+           INT u = (dn <= 0 | 0 |: kind OF decls[d] = dk_module | outer_module[unit_of_node[dn]] | unit_of_node[dn]);
            IF (u = 0 | TRUE | NOT stack_unit[u]) THEN 0
-           ELIF kind OF decls[d] /= dk_identity AND kind OF decls[d] /= dk_variable AND kind OF decls[d] /= dk_operator THEN 0
+           ELIF kind OF decls[d] /= dk_identity AND kind OF decls[d] /= dk_variable AND kind OF decls[d] /= dk_operator AND kind OF decls[d] /= dk_module THEN 0
            ELSE (env_of_node[dn] = unit_body[u] | u | 0)
            FI
       FI;
@@ -158,21 +161,33 @@ DEF
       OD;
       FOR d TO ndecls DO IF exported[d] THEN INT u = stack_decl (d); exp_index[d] := (exp_count[u] +:= 1) FI OD
     FI;
+    COMMENT (M2d-2) a module declared with PUB has a declaration (kind dk_module): `mod_decl` by module, `decl_module` by
+      declaration.  What is handed on for it is the module's routine, a value of that routine's mode COMMENT
+    [1 : ndecls + 1] INT decl_module; FOR d TO ndecls + 1 DO decl_module[d] := 0 OD;
+    [1 : nm + 1] INT mod_decl; FOR m TO nm + 1 DO mod_decl[m] := 0 OD;
+    FOR d TO ndecls DO
+      IF kind OF decls[d] = dk_module THEN
+        FOR m FROM UPB all_units + 1 TO nm DO IF module_def[m] = node OF decls[d] THEN decl_module[d] := m; mod_decl[m] := d FI OD
+      FI
+    OD;
+    [1 : nm + 1] BOOL mode_asked; FOR m TO nm + 1 DO mode_asked[m] := FALSE OD;   # (behind an error of the front end the modes may lead round) #
+    PROC handed_mode = (INT d) INT: (decl_module[d] = 0 | mode OF decls[d] | stack_mode (decl_module[d]));
     # the mode of the continuation a stack module calls, and of the module's own routine #
     PROC cont_mode = (INT u) INT:
       BEGIN IF cont_mode_of[u] = 0 THEN
               [1 : exp_count[u]] INT ps;
-              FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN ps[exp_index[d]] := mode OF decls[d] FI OD;
+              FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN ps[exp_index[d]] := handed_mode (d) FI OD;
               cont_mode_of[u] := intern_proc (t, ps, void_mode, FALSE)
             FI;
             cont_mode_of[u]
       END;
     PROC stack_mode = (INT u) INT:
-      BEGIN IF stack_mode_of[u] = 0 THEN
+      BEGIN IF stack_mode_of[u] = 0 AND NOT mode_asked[u] THEN
+              mode_asked[u] := TRUE;
               [1 : imp_count[u] + 1] INT ps; INT k := 0;
-              FOR q TO n_imp DO IF imp_unit[q] = u THEN ps[k +:= 1] := mode OF decls[imp_decl[q]] FI OD;
+              FOR q TO n_imp DO IF imp_unit[q] = u THEN ps[k +:= 1] := handed_mode (imp_decl[q]) FI OD;
               ps[imp_count[u] + 1] := cont_mode (u);
-              stack_mode_of[u] := intern_proc (t, ps, void_mode, FALSE)
+              stack_mode_of[u] := intern_proc (t, ps, void_mode, FALSE); mode_asked[u] := FALSE
             FI;
             stack_mode_of[u]
       END;
@@ -1069,13 +1084,21 @@ DEF
             depth_of_routine[c] := depth_of_routine[cur] + 1; queue (c);
             cont_access[c] := an; cont_index[c] := i; cont_unit[c] := u;
             IF is_last AND last /= 0 THEN routine_of_node[last] := c FI;
-            IF mr = 0 THEN error (an, "E-IR-7", "the module that the access clause invokes on the stack has no routine")
+            IF mr = 0 AND mod_decl[u] = 0 THEN error (an, "E-IR-7", "the module that the access clause invokes on the stack has no routine")
             ELSE
               [1 : imp_count[u] + 1] INT vals; INT k := 0;
-              FOR j TO n_imp DO IF imp_unit[j] = u THEN vals[k +:= 1] := slot_load (an, imp_decl[j], mode OF decls[imp_decl[j]]) FI OD;
+              FOR j TO n_imp DO IF imp_unit[j] = u THEN vals[k +:= 1] := slot_load (an, imp_decl[j], handed_mode (imp_decl[j])) FI OD;
               vals[imp_count[u] + 1] := emit (io_closure, cont_mode (u), c, 0, 0, an);
-              INT up = (parent OF routines[mr] = 0 | depth_of_routine[cur] | depth_to (parent OF routines[mr]));   # (no unit before it: no link) #
-              INT made = emit (io_closure, stack_mode (u), mr, 0, 4 * up + 2, an);
+              COMMENT (M2d-2) the module's routine: made here where the routine it is a child of is on the static chain of this
+                place.  Else the module is one declared with PUB and accessed outside the text of the module around
+                it: its routine is the value handed on (a parameter of that module's continuation, one of the
+                module whose text this is, or that module's slot where its storage is laid out for the run) COMMENT
+              # (a routine that is not made yet, mr = 0: the routine its declaration stands in is not prepared, so it is none of those around this place) #
+              INT pr = (mr = 0 | 0 | parent OF routines[mr]); BOOL in_reach := mr /= 0 AND pr = 0; INT x := (mr = 0 | 0 | cur);
+              WHILE x /= 0 AND NOT in_reach DO in_reach := x = pr; x := parent OF routines[x] OD;
+              INT made = (in_reach OR mod_decl[u] = 0
+                         | emit (io_closure, stack_mode (u), mr, 0, 4 * (pr = 0 | depth_of_routine[cur] | depth_to (pr)) + 2, an)   # (no unit before it: no link) #
+                         | slot_load (an, mod_decl[u], stack_mode (u)));
               INT f = nx + 1; FOR j TO imp_count[u] + 1 DO VOID (push_extra (vals[j])) OD;
               VOID (emit (io_call, void_mode, made, f, imp_count[u] + 1, an))
             FI
@@ -1420,6 +1443,12 @@ DEF
                     VOID (emit (io_assign, nm, name, v, 0, d))
                   FI
                 FI
+              ELIF k = nk_module_def THEN
+                # (M2d-2) a module declared with PUB: its routine over this environ, in the slot from which it is handed on #
+                IF (di = 0 | FALSE | slot_of_decl[di] /= 0 AND decl_module[di] /= 0) THEN
+                  INT mr = module_routine[decl_module[di]];
+                  IF mr /= 0 THEN VOID (emit (io_st, 0, 0, slot_of_decl[di], emit (io_closure, stack_mode (decl_module[di]), mr, 0, 2, d), d)) FI
+                FI
               ELIF k = nk_mode_decl THEN bound_thunks (first OF nodes[d], d)   # (X42) the routines of its bounds are made with the declaration, whoever applies the mode first #
               ELIF k = nk_prio_decl THEN SKIP
               FI;
@@ -1709,7 +1738,10 @@ DEF
               IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN
                 postlude_routine[m] := define_routine_in (r, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := postlude_routine[m]
               FI
-            FI
+            FI;
+            COMMENT (M2d-2) a slot for the module's routine where the declaration is handed on (applied outside the text of the
+              module around it, which is on the stack).  Elsewhere the routine is made where the module is invoked COMMENT
+            INT dm = decl_of_node[n]; IF (dm = 0 | FALSE | exp_index[dm] /= 0) THEN VOID (declare_slot (dm)) FI
           ELSE INT ch := first OF nd; WHILE ch /= 0 DO prepare_slots (ch); ch := next OF nodes[ch] OD
           FI
         FI
@@ -1727,7 +1759,7 @@ DEF
               nparams OF routines[r] := np; prepare_slots_body (n);
               VOID (serial_clause (n, FALSE));
               [1 : exp_count[u] + 1] INT vals;
-              FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN vals[exp_index[d]] := slot_load (n, d, mode OF decls[d]) FI OD;
+              FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN vals[exp_index[d]] := slot_load (n, d, handed_mode (d)) FI OD;
               INT cont = emit (io_ld, cont_mode (u), 0, np, 0, n);
               INT f = nx + 1; FOR j TO exp_count[u] DO VOID (push_extra (vals[j])) OD;
               COMMENT the postlude is pending while the continuation runs (for a jump to fin).  The list is the

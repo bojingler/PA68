@@ -1,5 +1,4 @@
-local_refused.a68:13:22: error E-ID-1: mode indication HIDDEN is not declared
-local_refused.a68:7:3: error E-MOD-12: module TWIN is declared twice in the same range
-local_refused.a68:8:26: error E-MOD-15: PUB before the declaration of module INNER: a module that a module publicizes is not implemented (its accessors cannot access it)
-local_refused.a68:10:26: error E-MOD-2: module MINE is accessed, but no range around the access clause declares it, and no packet does
-local_refused.a68:13:78: error E-ID-2: identifier secret is not declared
+local_refused.a68:11:22: error E-ID-1: mode indication HIDDEN is not declared
+local_refused.a68:6:3: error E-MOD-12: module TWIN is declared twice in the same range
+local_refused.a68:8:26: error E-MOD-2: module MINE is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+local_refused.a68:11:78: error E-ID-2: identifier secret is not declared

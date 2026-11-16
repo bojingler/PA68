@@ -1,0 +1,18 @@
+COMMENT pub_module_chain - a loop as the enclosed clause of the access clause of the outer module, in a block of its own
+  (the compiler did not end on this until a revelation stopped asking itself for its own calls); a chain of
+  revelations in which the second names a module that the first one's module publicizes, with a mode of that
+  module; and a chain of two modules that both publicize a module Gear: the inner one's is meant, with its
+  mode and its priority. COMMENT
+BEGIN
+  MODULE Box = DEF INT made := 0;
+                   PUB MODULE Kinds = DEF PUB MODE Pair = STRUCT (INT a, INT b); PUB PROC pair = (INT x) Pair: (made +:= 1; (x, made)) FED;
+                   PUB PROC count = INT: made
+               FED;
+  MODULE Early = DEF PUB MODULE Gear = DEF PUB MODE Duo = STRUCT (INT p, INT q); PUB PRIO WITH = 9; PUB OP WITH = (INT x, INT y) INT: x * 10 + y FED; SKIP FED;
+  MODULE Late = DEF PUB MODULE Gear = DEF PUB MODE Duo = STRUCT (INT q, INT p); PUB PRIO WITH = 1; PUB OP WITH = (INT x, INT y) INT: x * 10 + y FED; SKIP FED;
+  INT sum := 0;
+  BEGIN ACCESS Box FOR i TO 3 DO sum +:= ACCESS Kinds (Pair p = pair (i); a OF p + b OF p) OD END;
+  print ((whole (sum, 0), new_line));
+  print ((whole (ACCESS Box ACCESS Kinds (Pair q = pair (7); a OF q * 10 + b OF q), 0), new_line));
+  print ((whole (ACCESS Early ACCESS Late (ACCESS Gear (Duo d = (1, 2); p OF d * 10 + q OF d + (1 + 2 WITH 3))), 0), new_line))
+END

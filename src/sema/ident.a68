@@ -19,7 +19,8 @@ DEF
   PUB INT dk_identity = 1,     # identity declaration, parameter, loop identifier, conformity identifier: a value #
           dk_variable = 2,     # variable declaration: a name #
           dk_label = 3,
-          dk_operator = 4;     # mode: the routine mode; dyadic when it has two parameters #
+          dk_operator = 4,     # mode: the routine mode; dyadic when it has two parameters #
+          dk_module = 5;       # (M2d-2) a module declared in a range: the indication; the node is its definition; no mode #
   PUB MODE IdentResult = STRUCT (FLEX [1 : 0] Decl decls,
                                  FLEX [1 : 0] INT binding_of_node,    # per node: decl index for identifiers and jumps #
                                  FLEX [1 : 0] INT cand_first, FLEX [1 : 0] INT cand_count,   # per operator node #
@@ -116,13 +117,6 @@ DEF
       `named_modules` of COMPILATION: the one rule, by the ranges around the call COMMENT
     [] Unit all_units = units OF p;
     [] INT module_def = module_nodes (all_units, nodes), named = named_modules (all_units, nodes);
-    PROC unit_holding = (INT node) INT:   # the unit whose text holds the node #
-      BEGIN INT found := 0;
-            FOR u TO UPB all_units WHILE found = 0 DO
-              IF node > node_base OF all_units[u] AND node <= node_base OF all_units[u] + node_count OF all_units[u] THEN found := u FI
-            OD;
-            found
-      END;
     [1 : nn] INT mod_of_node, predeclared; FOR q TO nn DO mod_of_node[q] := predeclared[q] := 0 OD;
     INT mod_cap := 32, nmod := 0;
     REF [] INT mod_sym := HEAP [1 : mod_cap] INT, mod_first := HEAP [1 : mod_cap] INT, mod_count := HEAP [1 : mod_cap] INT,
@@ -166,7 +160,8 @@ DEF
     PROC declare_new = (INT kind, INT sym, INT node, INT mode) INT:
       BEGIN # RR 4.8.1 with 7.1.1.c: one declaration per identifier per range, a label and an identifier of one tag too
               (they were taken for independent); operators may overload #
-            IF kind /= dk_operator THEN
+            IF kind = dk_module THEN SKIP   # (two modules of one indication in a range: E-MOD-12, told where the modules are announced) #
+            ELIF kind /= dk_operator THEN
               FOR q FROM range_mark[depth] + 1 TO sp DO
                 Decl d = decls[stack[q]];
                 IF sym OF d = sym AND kind OF d /= dk_operator THEN
@@ -249,6 +244,12 @@ DEF
                     INT m = (kind OF nodes[plan] /= nk_omitted | mode_of_node[plan] |: kind OF nodes[unit] = nk_routine_text | routine_mode (unit, aux OF dn = 1) | 0);
                     IF predeclared[d] = 0 THEN operator_form (d, sym OF dn, m) FI;
                     INT made = declare (dk_operator, sym OF dn, d, m); decl_flag[made] := flag
+                  ELIF dk = nk_module_def THEN
+                    COMMENT (M2d-2) a module has a declaration: with PUB it is publicized like any other, and the accessors of
+                      the module around it may call it; with or without, it is what the scope pass and the lowering
+                      name where the module's routine is handed on (a module that the head of a publicized module
+                      calls is invoked by that one's accessors too) COMMENT
+                    INT made = declare (dk_module, sym OF dn, d, 0); decl_flag[made] := flag
                   FI;
                   d := next OF dn
                 OD
@@ -263,8 +264,8 @@ DEF
       module inside may call the one around it with PUB, and reveals what that one reveals) COMMENT
     PROC collect_modules = (INT serial) VOID:
       BEGIN INT e := 0;
-            PROC twice = (INT d) BOOL:   # a module definition of the same indication stands before d in this range #
-              BEGIN BOOL found := FALSE, reached := FALSE; INT g := first OF nodes[serial];
+            PROC twice = (INT range, INT d) BOOL:   # a module definition of the same indication stands before d in that range #
+              BEGIN BOOL found := FALSE, reached := FALSE; INT g := first OF nodes[range];
                     WHILE g /= 0 AND NOT reached DO
                       IF kind OF nodes[g] = nk_declaration_group THEN
                         INT x := first OF nodes[g];
@@ -288,10 +289,7 @@ DEF
                     IF kind OF nodes[d] = nk_module_def THEN
                       IF phase = 2 THEN complete_head (mod_of_node[d])
                       ELIF mod_of_node[d] = 0 THEN
-                        IF twice (d) THEN error (d, "E-MOD-12", "module " + symbols[sym OF nodes[d]] + " is declared twice in the same range") FI;
-                        IF aux OF nodes[e] = 1 THEN
-                          error (d, "E-MOD-15", "PUB before the declaration of module " + symbols[sym OF nodes[d]] + ": a module that a module publicizes is not implemented (its accessors cannot access it)")
-                        FI;
+                        IF twice (serial, d) THEN error (d, "E-MOD-12", "module " + symbols[sym OF nodes[d]] + " is declared twice in the same range") FI;
                         announce (d)
                       FI
                     FI;
@@ -300,7 +298,38 @@ DEF
                 FI;
                 e := next OF nodes[e]
               OD
-            OD
+            OD;
+            COMMENT (M2d-2) then the modules of their preludes, level by level: all of a level announced, then their heads.  A
+              module that a module publicizes is called where the module around it is accessed, which may be before
+              the prelude that declares it is walked, and in the head of a module of another prelude of the same
+              level.  The modules of the levels above are complete by then (an inner head may call the module
+              around it with PUB).  The ranges of each module text around are opened as its walk will open them COMMENT
+            PROC below = (INT range, INT level, INT phase) INT:   # the modules so many levels below that range: announced (1), their heads completed (2); their number #
+              BEGIN INT count := 0; INT g := first OF nodes[range];
+                    WHILE g /= 0 DO
+                      IF kind OF nodes[g] = nk_declaration_group THEN
+                        INT d := first OF nodes[g];
+                        WHILE d /= 0 DO
+                          IF kind OF nodes[d] = nk_module_def THEN
+                            IF level > 0 THEN
+                              push_range; push_range; count +:= below (next OF nodes[first OF nodes[d]], level - 1, phase); pop_range; pop_range
+                            ELSE
+                              count +:= 1;
+                              IF phase = 2 THEN complete_head (mod_of_node[d])
+                              ELIF mod_of_node[d] = 0 THEN
+                                IF twice (range, d) THEN error (d, "E-MOD-12", "module " + symbols[sym OF nodes[d]] + " is declared twice in the same range") FI;
+                                announce (d)
+                              FI
+                            FI
+                          FI;
+                          d := next OF nodes[d]
+                        OD
+                      FI;
+                      g := next OF nodes[g]
+                    OD;
+                    count
+              END;
+            FOR level WHILE below (serial, level, 1) > 0 DO VOID (below (serial, level, 2)) OD
       END;
     PROC announce = (INT n) VOID:
       IF mod_of_node[n] = 0 THEN
@@ -402,13 +431,12 @@ DEF
             INT k = module_of_call (c);
             IF named[c] = 0 THEN
               COMMENT where no unit declares a module of that indication the finder has said so (E-MOD-2).  Where a range of
-                this unit declares one, it has not looked for a file, and the call stands outside that range COMMENT
+                some unit declares one, the finder is silent (the module may be revealed where it is accessed), and
+                here the call stands outside that range and nothing reveals the module to it COMMENT
               BOOL elsewhere := FALSE;
-              FOR m FROM UPB all_units + 1 TO UPB module_def WHILE NOT elsewhere DO
-                elsewhere := sym OF nodes[module_def[m]] = sym OF nodes[c] AND unit_holding (module_def[m]) = unit_holding (c)
-              OD;
+              FOR m FROM UPB all_units + 1 TO UPB module_def WHILE NOT elsewhere DO elsewhere := sym OF nodes[module_def[m]] = sym OF nodes[c] OD;
               IF elsewhere THEN
-                error (c, "E-MOD-2", "module " + symbols[sym OF nodes[c]] + " is accessed, but no range around the access clause declares it, and no packet does")
+                error (c, "E-MOD-2", "module " + symbols[sym OF nodes[c]] + " is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it")
               FI
             FI;
             IF (k /= 0 | mod_state[k] = complete | FALSE) THEN

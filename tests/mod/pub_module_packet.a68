@@ -1,0 +1,5 @@
+COMMENT pub_module_packet - PUB before the module of a packet (pubfirst.a68) publicizes nothing and is told (E-MOD-7);
+  the text is no packet of that module. COMMENT
+BEGIN
+  print ((whole (ACCESS Pubfirst (zp), 0), new_line))
+END
