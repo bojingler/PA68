@@ -64,7 +64,12 @@ share storage freely.
   A frame records the data-stack top at entry and at every `enter`; `leave`, a label reached
   by a jump and the return of a routine release to the recorded mark. Names into the data stack
   are valid exactly as long as their environ, which the scope checks guarantee for checked
-  programs.
+  programs. A routine that a nonlocal jump enters also keeps the top of its *own* data stack
+  (`own` beside the jump buffer): what its own generators have taken, noted behind each of
+  them, behind `leave`, where a label releases brackets and behind the call of a module's
+  routine, whose storage stays. A label that a jump comes to sets the top to it, so the
+  storage of the routines that the jump left is given back at once, also where the label's
+  clause has no bracket of its own.
 * Storage starts as the **zero pattern** of its mode (D16): zero bytes, except `CHAR` is a blank
   and a row is `[1 : 0]`; `init_K` functions establish the pattern where it is not all zeros.
 * Assignment (`assign_K`, RR 5.2.1.2.b): a non-flexible row name receives the elements of the

@@ -1,0 +1,9 @@
+COMMENT jump_keeps - what a module that the program invokes for the run has taken of the data stack stays when a jump comes
+  back into the program (X70): the top that the label sets lies behind the module's row, and a row made at
+  the label does not lie over it (holdfast.a68). COMMENT
+ACCESS Holdfast
+BEGIN
+  PROC hop = (PROC VOID out) VOID: out;
+  hop (VOID: GOTO back);
+  back: ([1 : 4] INT other; other[1] := -1; other[4] := -1; print ((whole (held[1] + held[4] + other[1] + other[4], 0), new_line)))
+END

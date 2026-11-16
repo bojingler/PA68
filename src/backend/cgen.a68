@@ -1154,7 +1154,7 @@ DEF
     FOR r TO nr DO
      IF needed[r] OR is_capture (r) THEN
       put (("struct f", w (r), " { pa_frame hdr; int32_t d; char *marks[", w (max_depth[r] + 1), "]; int64_t envs[", w (max_depth[r] + 1), "];"));
-      IF jump_target[r] = 1 THEN put (" jmp_buf jb;") FI;
+      IF jump_target[r] = 1 THEN put (" jmp_buf jb; char *own;") FI;   # (X70) own: the top of the routine's own data stack #
       FOR k TO nslots OF routines[r] DO INT m = slot_type (r, k); put ((" ", (m = 0 | "pa_int" | ctype (m)), " s", w (k), ";")) OD;
       line (" };")
      FI
@@ -1335,6 +1335,13 @@ DEF
       FI;
       FOR s TO nslots OF rt DO STRING st = init_stmt (slot_type (r, s), "&fp->s" + w (s)); IF st /= "" THEN line (("  ", st)) FI OD;
       FOR i TO np DO line (("  fp->s", w (i), " = p", w (i), ";")) OD;
+      COMMENT (X70) a routine that a nonlocal jump enters keeps the top of its own data stack (`own`): noted here, behind
+        a local generator, behind `leave`, where a label releases brackets and behind the call of a module's
+        routine, whose storage stays.  A label that a jump comes to sets the top to it: the storage of the routines
+        that the jump left is given back (it stayed until an enclosing range ended, and a loop that was left so at
+        every turn exhausted the data stack) COMMENT
+      PROC own_noted = STRING: (jump_target[r] = 1 | " fp->own = pa_ds_top;" | "");
+      IF jump_target[r] = 1 THEN line ((" ", own_noted)) FI;
       IF jump_target[r] = 1 THEN
         put ("  switch (setjmp(fp->jb)) { case 0: break;");
         FOR j TO njt DO IF jt_routine[j] = r THEN put ((" case ", w (jt_label[j]), ": goto L", w (jt_label[j]), ";")) FI OD;
@@ -1447,7 +1454,8 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT rm = referent (m); BOOL on_heap = op = io_heap;
           line (("  ", held (i), "pa_ref ", reg (i), "; ", reg (i), ".env = ", (on_heap | "0" | "PA_CURENV"), "; ", reg (i), ".p = ", (on_heap | "pa_heap" | "pa_ds_alloc"), "(", csize (rm), ");"));
-          INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap)
+          INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap);
+          IF NOT on_heap AND jump_target[r] = 1 THEN line ((" ", own_noted)) FI
         END;
       # a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes
         the elements from the name's own storage and moves them as if through a copy (pa_assign_flat, or its copy on the
@@ -1467,7 +1475,9 @@ DEF
       PROC op_deproc = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
           line (("  if (!", reg (a), ".fn) pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("calling an undefined routine"), ");"));
-          def (i, call_expr (a, mode OF instrs[a], no_args))
+          def (i, call_expr (a, mode OF instrs[a], no_args));
+          # (X70) the routine of a module keeps what it has taken of the data stack: it is this routine's own from here on #
+          IF (jump_target[r] = 1 AND op OF instrs[a] = io_closure | global_frame (a OF instrs[a]) | FALSE) THEN line ((" ", own_noted)) FI
         END;
       PROC op_widen = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1775,7 +1785,9 @@ DEF
       PROC op_label = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           line (("L", w (a), ": ;"));
-          line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), "; }"));
+          BOOL entered := FALSE; FOR j TO njt DO IF jt_routine[j] = r AND jt_label[j] = a THEN entered := TRUE FI OD;
+          IF entered THEN line ("  pa_ds_top = fp->own;") FI;
+          line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), ";", own_noted, " }"));
           IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI
         END;
       PROC op_br = (INT i) VOID:
@@ -1924,7 +1936,7 @@ DEF
         END;
       PROC op_leave = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-        line ("  pa_ds_top = fp->marks[fp->d]; fp->d--;")
+        line (("  pa_ds_top = fp->marks[fp->d]; fp->d--;", own_noted))
         END;
       PROC op_loop_test = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

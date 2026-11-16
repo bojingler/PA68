@@ -1,0 +1,2 @@
+COMMENT holdfast - a module of jump_keeps.a68: a row variable, whose storage the module keeps for the run. COMMENT
+MODULE Holdfast = DEF PUB [1 : 4] INT held; held[1] := 5; held[4] := 7 FED

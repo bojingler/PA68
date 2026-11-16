@@ -7,9 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **X69**: a formal hole with no language indication and no symbol behind `NEST` is told by the parser, and no tool
+- **X70**: a nonlocal jump gives back the data stack of the routines it leaves. Where the label's clause had no range
+  of its own their storage stayed until an enclosing range ended, and a loop that was left by such a jump at every
+  turn ended in `F-resource-exhaustion` in the compiled engines.
+- **X69** `09697dc`: a formal hole with no language indication and no symbol behind `NEST` is told by the parser, and no tool
   ends behind that (the lowering looked the missing symbol up and ended with status 134).
-- **M2d-1**: a module is declared in any range. `MODULE Counter = DEF ... FED` among the declarations of a program,
+- **M2d-1** `510085d`: a module is declared in any range. `MODULE Counter = DEF ... FED` among the declarations of a program,
   a routine, a loop or another module's prelude, with joined definitions; the indication is identified by the
   ranges (a module of a range hides a packet's, an access clause may stand before the declaration, one module
   of a range may call another in its head). Its text is elaborated in the environ of its declaration at every

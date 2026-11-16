@@ -228,7 +228,7 @@ MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/m
              tests/mod/bookfin.a68 tests/mod/bookend.a68 \
              tests/mod/local_module.a68 tests/mod/local_recursion.a68 tests/mod/local_behind.a68 tests/mod/local_hides.a68 tests/mod/local_par.a68 tests/mod/local_inner.a68 \
              tests/mod/local_scope.a68 tests/mod/local_reveals.a68 tests/mod/local_in_packet.a68 tests/mod/fail_local_yield.a68 tests/mod/fail_local_leaves.a68 tests/mod/local_refused.a68 tests/mod/local_beside.a68 \
-             tests/mod/local_enquiry.a68 tests/mod/local_postlude.a68 tests/mod/local_cycle.a68 tests/mod/local_within.a68 tests/mod/local_own_text.a68 tests/mod/local_unused.a68 tests/mod/local_reach.a68 tests/mod/local_clash.a68 tests/mod/local_plan.a68
+             tests/mod/local_enquiry.a68 tests/mod/local_postlude.a68 tests/mod/local_cycle.a68 tests/mod/local_within.a68 tests/mod/local_own_text.a68 tests/mod/local_unused.a68 tests/mod/local_reach.a68 tests/mod/local_clash.a68 tests/mod/local_plan.a68 tests/mod/jump_keeps.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

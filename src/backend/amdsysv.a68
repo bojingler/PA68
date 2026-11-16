@@ -669,7 +669,8 @@ DEF
       INT off := (heap_frame | 16 | 40);   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
       marks_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
       envs_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
-      IF jump_target_n[r] THEN off := round_up (off, 16); jb_off_n[r] := off; off +:= jmp_buf_size ELSE jb_off_n[r] := 0 FI;
+      { (X70) behind the jump buffer a word: the top of the routine's own data stack (`own_top`) }
+      IF jump_target_n[r] THEN off := round_up (off, 16); jb_off_n[r] := off; off +:= jmp_buf_size + 8 ELSE jb_off_n[r] := 0 FI;
       FOR k TO nslots OF rt DO
         INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
         off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
@@ -764,6 +765,15 @@ DEF
     PROC lea_runtime = (STRING sym, STRING reg) VOID: line (lea_pieces (sym, NOT pic, reg));
     PROC tls_addr = (STRING name, STRING scratch) STRING:   { the operand of a thread-local variable of the runtime: local exec, or initial exec through scratch }
       IF pic THEN line (("        movq ", name, "@gottpoff(%rip), ", scratch)); "%fs:(" + scratch + ")" ELSE "%fs:" + name + "@tpoff" FI;
+    { (X70) a routine that a nonlocal jump enters keeps the top of its own data stack in its frame: what its own
+      generators have taken.  Noted (from rax, which holds the top) at the entry, behind a local generator, behind
+      `leave`, where a label releases brackets and behind the call of a module's routine, whose storage stays.
+      A label that a jump comes to sets the top to it: the storage of the routines that the jump left is given
+      back (it stayed until an enclosing range ended; a loop left so at every turn exhausted the data stack) }
+    PROC own_off = (INT r) INT: jb_off[r] + jmp_buf_size;
+    PROC note_own = (INT r) VOID: IF jump_target[r] THEN line (("        movq %rax, ", w (own_off (r)), "(%r12)")) FI;   { rax holds the top }
+    PROC note_own_now = (INT r) VOID:   { the top as it is, through rcx: rax may hold a value }
+      IF jump_target[r] THEN STRING top = tls_addr ("pa_ds_top", "%r11"); line (("        movq ", top, ", %rcx")); line (("        movq %rcx, ", w (own_off (r)), "(%r12)")) FI;
     PROC poll_flag = VOID:   { cmpb $0, pa_gc_pending: rax is free at every poll }
       IF pic THEN lea_runtime ("pa_gc_pending", "%rax"); line ("        cmpb $0, (%rax)") ELSE line ("        cmpb $0, pa_gc_pending(%rip)") FI;
     { the fusion marks this routine's emission adds (a consumer fused into its producer): a copy of the range }
@@ -1163,7 +1173,7 @@ DEF
             IF NOT uses_environ THEN SKIP
             ELIF primal THEN line ("        movq $0, 8(%r12)")
             ELSE STRING ctr = tls_addr ("pa_env_counter", "%rcx"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr)); line ("        movq %rax, 8(%r12)") FI;
-            IF uses_environ THEN line ("        movl $0, 16(%r12)"); STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", dst, ", %rax")); line (("        movq %rax, ", w (marks_off[r]), "(%r12)")) FI;
+            IF uses_environ THEN line ("        movl $0, 16(%r12)"); STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", dst, ", %rax")); line (("        movq %rax, ", w (marks_off[r]), "(%r12)")); note_own (r) FI;
             { the zero pattern of the declaration slots that need one (the frame is zero already; the parameters keep their values) }
             FOR k FROM np + 1 TO nslots OF rt DO
               INT m = slot_type (r, k);
@@ -1446,11 +1456,14 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               IF align_power > 0 AND lab_max_src[a] > i THEN line (("        .p2align ", w (align_power), ",,10")) FI;   { a loop head }
               line ((label (r, a), ":"));
+              IF (a >= 0 AND a <= UPB lab_jumped | lab_jumped[a] | FALSE) THEN   { (X70) the top of the routine's own data stack }
+                STRING own_dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", w (own_off (r)), "(%r12), %rax")); line (("        movq %rax, ", own_dst))
+              FI;
               { leave the environs entered since the label's depth: only where a branch from a deeper bracket or a nonlocal jump
                 arrives; a routine without brackets is always at depth 0 }
               IF has_enter AND (a >= 0 AND a <= UPB lab_max_depth | lab_max_depth[a] > b OR lab_jumped[a] | TRUE) THEN
                 line (("        cmpl $", w (b), ", 16(%r12)")); STRING ok = const_label; line (("        jle ", ok));
-                STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", w (marks_off[r] + 8 * (b + 1)), "(%r12), %rax")); line (("        movq %rax, ", dst)); line (("        movl $", w (b), ", 16(%r12)")); line ((ok, ":"))
+                STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", w (marks_off[r] + 8 * (b + 1)), "(%r12), %rax")); line (("        movq %rax, ", dst)); line (("        movl $", w (b), ", 16(%r12)")); note_own (r); line ((ok, ":"))
               FI;
               { a loop whose body never allocates polls at its head: a collection another worker requests is not held up by it (R0.3) }
               IF lab_max_src[a] > i AND NOT allocates_between (i + 1, lab_max_src[a]) THEN
@@ -1493,7 +1506,8 @@ DEF
       END;
     PROC op_leave = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-            line ("        movslq 16(%r12), %rcx"); line (("        movq ", w (marks_off[r]), "(%r12, %rcx, 8), %rax")); STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq %rax, ", dst)); line ("        decl 16(%r12)")
+            line ("        movslq 16(%r12), %rcx"); line (("        movq ", w (marks_off[r]), "(%r12, %rcx, 8), %rax")); STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq %rax, ", dst)); line ("        decl 16(%r12)");
+            note_own (r)
       END;
     PROC op_stop = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -1643,7 +1657,8 @@ DEF
                 OD;
                 line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        movq ", val (i), ", %rsi")); line ("        movq %rsp, %rdx"); line (("        movq $", w (nb), ", %rcx")); line (("        movl $", (on_heap | "1" | "0"), ", %r8d"));
                 line ("        call pa_n_init_storage"); line (("        addq $", w (bytes), ", %rsp"))
-              FI
+              FI;
+              IF NOT on_heap THEN note_own_now (r) FI
       END;
     PROC op_rowed = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -1898,7 +1913,9 @@ DEF
       END;
     PROC op_deproc = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-            [1 : 0] INT none; call_routine_value (a, none, m, i)
+            [1 : 0] INT none; call_routine_value (a, none, m, i);
+            { (X70) the routine of a module keeps what it has taken of the data stack: it is this routine's own from here on }
+            IF (op OF instrs[a] = io_closure | NOT is_activation (a OF instrs[a]) | FALSE) THEN note_own_now (r) FI
       END;
     PROC op_hole = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;

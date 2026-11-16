@@ -1,0 +1,34 @@
+COMMENT jump_releases - a nonlocal jump gives back the data stack of the routines it leaves (X70).  A constituent of a
+  parallel clause has a data stack of 256 MiB, and a row here takes 1.6 MB.  First loop: every turn calls a
+  routine with such a row that is left by a jump to a label of the loop's body, behind a block with a row that
+  is left in the ordinary way: 200 turns would leave 320 MB behind, of either.  Second loop: the jump arrives
+  from inside a block with a row, at a label before another label that a jump may come to: nothing of the
+  block stays.  Last: a row of the range declared before the call is whole behind the jump, and a row made
+  there afterwards does not lie over it. COMMENT
+BEGIN
+  INT sum := 0;
+  PROC work = (INT i, PROC VOID out) VOID:
+    BEGIN [1 : 100000] LONG LONG INT big; big[i] := LENG LENG i; sum +:= SHORTEN SHORTEN big[i]; out; sum +:= 1000000 END;
+  PROC hop = (PROC VOID out) VOID: (out; sum +:= 1000000);
+  PROC turns = VOID:
+    BEGIN
+      FOR i TO 200 DO
+        BEGIN BEGIN [1 : 100000] LONG LONG INT scratch; scratch[i] := LONG LONG 1; sum +:= SHORTEN SHORTEN scratch[i] END;
+              work (i, VOID: GOTO next);
+              next: SKIP
+        END
+      OD;
+      FOR i TO 200 DO
+        BEGIN BEGIN [1 : 100000] LONG LONG INT inner; inner[i] := LONG LONG 2; hop (VOID: (i > 0 | GOTO first | GOTO second)) END;
+              first: sum +:= 10;
+              second: SKIP
+        END
+      OD;
+      BEGIN [1 : 4] INT keep; keep[1] := 5; keep[4] := 7;
+            work (1, VOID: GOTO behind);
+            behind: ([1 : 4] INT other; other[1] := -1; other[4] := -1; sum +:= keep[1] + keep[4] + other[1] + other[4])
+      END
+    END;
+  PAR (turns, SKIP);
+  print ((whole (sum, 0), new_line))
+END
