@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/stack_bounds.a68 and stack_bound_refused.a68: a mode whose bound declares, and so is
+  elaborated as a routine of the module (RR 4.6.2.a) COMMENT
+MODULE Wide =
+DEF
+  INT width := 2;
+  PUB MODE Pair = [1 : (INT k = width; k * 2)] INT;
+  PUB PROC grow = VOID: width +:= 1;
+  PUB PROC own = INT: (Pair p; UPB p);
+  SKIP
+FED

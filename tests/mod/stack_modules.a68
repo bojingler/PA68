@@ -1,0 +1,13 @@
+COMMENT stack_modules - a module that accesses a module, invoked in a routine: the accessed module first, then the module,
+  each anew at every call; the postludes in the inverse order.  An access clause inside that names a module
+  again finds it invoked and shares it (Companion M 3.4 (3)); two access clauses neither of which contains the
+  other invoke it separately (3.4 (4)). COMMENT
+BEGIN
+  PROC sum = (INT a, INT b) INT: ACCESS Tally (VOID (add (a)); add (b));
+  print ((whole (sum (1, 2), 0), " ", whole (sum (10, 20), 0), new_line));
+  PROC shared = INT: ACCESS Bracket (deeper; ACCESS Bracket (deeper; inside));
+  print ((whole (shared, 0), new_line));
+  INT first = ACCESS Bracket (deeper; inside);
+  INT second = ACCESS Bracket (deeper; deeper; inside);
+  print ((whole (first, 0), " ", whole (second, 0), new_line))
+END

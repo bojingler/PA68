@@ -1,0 +1,10 @@
+COMMENT stackmod - a module that an access clause invokes in a routine (M2c-2; Companion M 3.4 (4)).  The module is a routine
+  with the continuation as its parameter: its prelude, the call of the continuation with the declarations of the
+  module that are applied outside it (two routines here), the postlude, all inside the environ of the prelude.
+  The access clause is the call of that routine with a continuation, a child of the routine the clause stands
+  in, whose parameters are those declarations; the continuation is the enclosed clause and stores what it yields
+  into a slot of the routine around, which reads it behind the call. COMMENT
+BEGIN
+  PROC depth_of = (INT n) INT: ACCESS Bracket (FOR i TO n DO deeper OD; inside);
+  print ((whole (depth_of (2), 0), new_line))
+END

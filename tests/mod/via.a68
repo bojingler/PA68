@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/stack_imports.a68 and stack_program.a68: a routine of it invokes a module at every call,
+  and that module takes what it applies of Bracket from this one, which has it from whoever invoked it COMMENT
+MODULE Via = ACCESS Bracket
+DEF
+  PUB PROC through = (INT k) INT: ACCESS Tally (add (k));
+  SKIP
+FED

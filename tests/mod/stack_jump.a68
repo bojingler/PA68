@@ -1,0 +1,20 @@
+COMMENT stack_jump - a jump out of an access clause leaves the invocations made for it without their postludes, as a jump
+  leaves any range (Companion M 3.4 (6); Lindsey and Boom p. 50): out of a loop, and out of two clauses inside
+  one another in a routine, to a label of that routine.  The invocations that are left are not revoked later
+  either: the jump to fin at the end elaborates the one postlude that is pending then. COMMENT
+BEGIN
+  INT seen := 0;
+  FOR i TO 3 DO
+    ACCESS Bracket (deeper; seen +:= inside; IF i = 2 THEN GOTO out FI; print (("turn ", whole (i, 0), new_line)))
+  OD;
+  out: print (("out ", whole (seen, 0), new_line));
+  BEGIN
+    PROC try = (INT n) INT:
+      BEGIN INT got := 0;
+            ACCESS Bracket (deeper; ACCESS Tally (got := add (n); IF n > 1 THEN GOTO done FI; got := add (n)));
+            done: got
+      END;
+    print ((whole (try (1), 0), " ", whole (try (2), 0), new_line));
+    ACCESS Bracket (print (("last", new_line)); GOTO fin)
+  END
+END

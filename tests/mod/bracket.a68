@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/stack_loop.a68 and the tests beside it: its prelude and its postlude say when they are
+  elaborated, and it counts how deep its accessor went.  Every invocation has a count of its own (Companion M 3.4 (4)). COMMENT
+MODULE Bracket =
+DEF
+  INT depth := 0;
+  PUB PROC inside = INT: depth;
+  PUB PROC deeper = VOID: depth +:= 1;
+  print (("down", new_line))
+POSTLUDE
+  print (("up ", whole (depth, 0), new_line))
+FED

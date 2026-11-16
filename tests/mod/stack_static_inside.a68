@@ -1,0 +1,6 @@
+COMMENT stack_static_inside - a module that is invoked once in the program, by a clause that stands inside one that
+  invokes at every elaboration: it is invoked there, where its clause stands (it was never elaborated). COMMENT
+BEGIN
+  ACCESS Bracket (deeper; ACCESS Shop (print ((whole (base, 0), " ", whole (scaled (3), 0), " ", whole (stock + inside, 0), new_line))));
+  ACCESS Bracket (deeper; deeper)
+END

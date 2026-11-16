@@ -92,6 +92,8 @@ DEF
           yes
     END;
   PUB INT inv_fine = 0, inv_routine = 1, inv_loop = 2, inv_label = 3, inv_parallel = 4, inv_format = 5, inv_bound = 6, inv_module = 7, inv_again = 8;
+  # the reasons for which the implementation refuses the clause (`E-MOD-14`); for the others the module is invoked on the stack #
+  PUB PROC inv_refused = (INT reason) BOOL: reason = inv_parallel OR reason = inv_format OR reason = inv_bound;
   PUB PROC invocations = ([] Unit units, [] Node nodes, [] STRING symbols) [] INT:
     BEGIN INT nn = UPB nodes, nu = UPB units;
           INT cap := nn + 64, top := nn; REF [] INT row := HEAP [1 : cap] INT; FOR q TO cap DO row[q] := 0 OD;
@@ -135,7 +137,8 @@ DEF
             FOR n TO nn DO
               IF (kind OF nodes[n] = nk_access | (parent[n] = 0 | FALSE | kind OF nodes[parent[n]] /= nk_module_def) | FALSE) THEN
                 FOR u TO nu DO invoked[u] := standard[u]; busy[u] := FALSE OD;
-                # the nest, and the reason why nothing can be invoked here (the innermost one) #
+                # the nest, and the reason why nothing can be invoked here: the innermost construct that refuses the clause
+                  (`inv_refused`) wherever it stands around it, else the innermost one that asks for an invocation of its own #
                 INT reason := inv_fine; INT child := n, up := parent[n];
                 WHILE up /= 0 DO
                   INT k = kind OF nodes[up];
@@ -144,12 +147,13 @@ DEF
                   ELIF k = nk_module_def THEN
                     FOR u TO nu DO IF module_def[u] = up THEN found_invoked (u) FI OD;
                     (reason = inv_fine | reason := inv_module)
-                  ELIF reason /= inv_fine THEN SKIP
-                  ELIF k = nk_routine_text THEN reason := inv_routine
-                  ELIF k = nk_loop THEN reason := inv_loop
+                  ELIF inv_refused (reason) THEN SKIP
                   ELIF k = nk_async OR (k = nk_collateral | aux OF nodes[up] /= coll_plain | FALSE) THEN reason := inv_parallel
                   ELIF k = nk_format OR k = nk_fmt_unit THEN reason := inv_format
                   ELIF k = nk_d_bound THEN reason := inv_bound
+                  ELIF reason /= inv_fine THEN SKIP
+                  ELIF k = nk_routine_text THEN reason := inv_routine
+                  ELIF k = nk_loop THEN reason := inv_loop
                   ELIF k = nk_serial THEN
                     INT e := first OF nodes[up];
                     WHILE e /= 0 AND e /= child DO IF kind OF nodes[e] = nk_label THEN reason := inv_label FI; e := next OF nodes[e] OD
@@ -171,6 +175,59 @@ DEF
           [1 : top] INT result; FOR q TO top DO result[q] := row[q] OD;
           result
     END;
+  COMMENT (M2c-2) The form of every module (Companion M 3.4 (4): every invocation has storage of its own).  A module is
+    either *static*, as M2c-1 has it (a frame for the run, elaborated at most once, by an access clause of the
+    particular program that is elaborated once), or *on the stack*: an activation of its routine for every
+    invocation, which hands a record of what the module publicizes to the clause it is invoked for.  A module has
+    one form in a compilation, decided here for the effects pass, the scope pass and the lowering:
+    - on the stack, when some access clause invokes it where it cannot be elaborated once (the reasons of
+      `invocations`: in a routine text, a loop, behind a label, in a parallel constituent, in the text of a
+      module, a second time);
+    - on the stack, when an access clause invokes it together with a module on the stack (the list of a clause
+      is of one form: the lowering has two cases and no mixture);
+    - on the stack, when the access clause that invokes it stands inside one that invokes on the stack (its
+      enclosed clause is a routine of those invocations, and a static module is invoked by the program's own
+      routine only).
+    So a module that accesses a module on the stack is on the stack itself, and takes that module's declarations
+    as parameters: the clause that invokes it invokes the other one too, or stands inside the clause or the
+    module text that has it invoked.  A static module applies static modules only, through the static chain; a
+    routine of its own may invoke.  (A rule of its own for "its text names a module on the stack" was there
+    until the last rule came; no program could tell it from its absence.)
+    The row yielded has an entry for every unit: TRUE for a module on the stack.  `invokes_on_stack`: whether the
+    access clause n (its place q in the row of `invocations`) invokes its modules so. COMMENT
+  PUB PROC stack_modules = ([] Unit units, [] Node nodes, [] STRING symbols) [] BOOL:
+    BEGIN INT nn = UPB nodes, nu = UPB units;
+          [1 : nu] BOOL stack; FOR u TO nu DO stack[u] := FALSE OD;
+          [] INT inv = invocations (units, nodes, symbols);
+          FOR n TO nn DO
+            INT q = inv[n];
+            IF q /= 0 THEN
+              INT count = inv[q];
+              IF inv[q + count + 1] /= inv_fine THEN FOR i TO count DO stack[inv[q + i]] := TRUE OD FI
+            FI
+          OD;
+          [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;   # the node around each node, from the roots (as in `invocations`) #
+          PROC adopt = (INT q) VOID:
+            BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
+          FOR u TO nu DO adopt (root OF units[u]) OD;
+          BOOL changed := TRUE;
+          WHILE changed DO
+            changed := FALSE;
+            FOR n TO nn DO
+              INT q = inv[n];
+              IF q /= 0 THEN
+                INT count = inv[q]; BOOL some := FALSE, all := TRUE;
+                FOR i TO count DO IF stack[inv[q + i]] THEN some := TRUE ELSE all := FALSE FI OD;
+                INT up := parent[n];
+                WHILE up /= 0 AND NOT some DO IF (inv[up] = 0 | FALSE | stack[inv[inv[up] + 1]]) THEN some := TRUE FI; up := parent[up] OD;
+                IF some AND NOT all THEN FOR i TO count DO stack[inv[q + i]] := TRUE OD; changed := TRUE FI
+              FI
+            OD
+          OD;
+          stack
+    END;
+  PUB PROC invokes_on_stack = ([] INT inv, [] BOOL stack, INT n) BOOL:
+    (inv[n] = 0 | FALSE | stack[inv[inv[n] + 1]]);
   COMMENT PR stop: revoke PR in the packet of the particular program specifies that a jump to stop revokes the modules
     invoked, as a jump to fin does (Companion M 3.4 (8); the owner's decision D70).  The words in small letters or in
     capitals, layout as one likes. COMMENT

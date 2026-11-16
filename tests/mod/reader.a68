@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/stack_bounds.a68: its text applies a mode of the module it accesses, whose bounds read a
+  variable and a constant of a third module, which this text does not name COMMENT
+MODULE Reader = ACCESS Lines
+DEF
+  PUB PROC make = INT: (Page p; UPB head OF p + 100 * UPB tail OF p + lines);
+  SKIP
+FED

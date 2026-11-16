@@ -1,0 +1,8 @@
+COMMENT stack_mixed - the modules that one access clause invokes are of one kind.  The first clause stands where its modules
+  could be elaborated once, but one of them is invoked again in a routine and is therefore elaborated at every
+  invocation; the other is invoked with it and goes the same way. COMMENT
+BEGIN
+  INT first = ACCESS Shop, Bracket (deeper; stock + inside);
+  PROC again = INT: ACCESS Bracket (deeper; deeper; inside);
+  print ((whole (first, 0), " ", whole (again, 0), new_line))
+END

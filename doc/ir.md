@@ -61,9 +61,10 @@ declares is a call, no deterministic body captures it, and no pure text that is 
 value applies it (the lowering computes the texts that *escape* as the least set closed
 under "what an escaping text applies escapes"). What an escaping pure
 text applies from outside is captured when the text is elaborated, unless it is
-*permanent*: declared in a range that is elaborated once (the outermost range of a module or
-of the program, or the range of a closed clause standing directly in such a range with no
-label before it) and held by no body between the declaration and the text. The captured
+*permanent*: declared in a range that is elaborated once (the outermost range of a module
+whose storage is laid out for the run or of the program, or the range of a closed clause
+standing directly in such a range with no label before it) and held by no body between the
+declaration and the text. The captured
 values are the slots of a **capture routine** (`rk capture`), a child of the program or the
 module the text stands in; the text's routine is the capture routine's child, so inside the
 text a captured value is an ordinary `ld 1 slot`. `capture` makes a frame of the capture
@@ -107,6 +108,36 @@ that is dereferenced at once, a routine that is called at once, is used behind t
 what is local to the call or to the routine called is gone then (RR 5.4.3.2.a requires it of
 the yield; only a yield that is voided is not checked). A bound of a mode declaration with a local generator is a routine of its own, as one that
 declares or loops (RR 4.6.2.a): its frame is that environ.
+
+**Modules on the stack (M2c-2).** A module that an access clause invokes where it cannot be
+elaborated once (in a routine, a loop, behind a label, in a module's text, a second time), a
+module invoked together with one, and a module that a clause inside such an invocation invokes
+(a static module is invoked by the program's own routine only), is no `module`
+routine with a frame for the run but an ordinary routine, a child of the last static unit
+before it: `M (imports..., continuation)`. It elaborates its prelude, calls the continuation
+with the declarations of its outermost range that are applied outside its text, and
+elaborates its postlude when the continuation has returned, all inside the environ of the
+prelude. The access clause that invokes `U1 .. Uk` is a chain of continuation routines, each a
+child of the one before and the first of the routine the clause stands in; the i-th has the
+declarations of `Ui` as its parameters and calls the next module, the last is the enclosed
+clause and stores what it yields into a slot of the routine the clause stands in, where the
+yield is checked against the environ around. A declaration of such a module is therefore a
+parameter slot on the static chain, and the imports of a module are the declarations of other
+such modules that its text applies, handed on by its caller; an access clause applies the
+imports of the modules it invokes where it stands, so a module whose text invokes takes them
+itself, and a routine text with such a clause needs the environ they are in. The scope pass
+makes these lists (`find_imports`, in the scope result) and the lowering reads them. No
+instruction and no engine knows of this; `tests/ir/stackmod.a68` shows the routines. The postlude is noted as pending while the
+continuation runs (for `fin`), in the prelude's list (`rt/prelude/modules.a68`), with a number
+that grows and with the *strand* that noted it: the program is strand 0 and every constituent
+of a parallel clause is a strand made under the one that elaborates the clause, where a module
+on the stack has a postlude (elsewhere nothing of this is written). The lowering writes the
+calls that say which strand runs: at the beginning and the end of a constituent, behind the
+parallel clause and behind a `DOWN` (the places where a strand waits and others run), and at
+a label in a routine, where the clause of the label has kept its strand and the number of the
+last postlude noted when it was entered: what that strand or a strand under it has noted since
+is left behind by the jump. In the program's own routine the number pending at a label is
+known from the text.
 
 ## Operations
 

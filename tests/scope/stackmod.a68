@@ -1,0 +1,11 @@
+COMMENT stackmod - the scopes of a module that is invoked on the stack (M2c-2; Companion M 3.4 (5)): the access clause is
+  an environ, what the module declares is of that environ for the enclosed clause, and what the clause yields
+  leaves it.  The first routine yields a value and is fine; the second would yield a routine of the invocation
+  and the third a name of the module's variable: the compiler says so, and the check behind the clause is asked
+  for. COMMENT
+BEGIN
+  PROC depth_of = (INT n) INT: ACCESS Bracket (FOR i TO n DO deeper OD; inside);
+  PROC leak = PROC INT: ACCESS Bracket (inside);
+  PROC name_of = REF INT: ACCESS Shop (stock);
+  print ((whole (depth_of (2), 0), new_line))
+END

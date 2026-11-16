@@ -1,5 +1,5 @@
-COMMENT An access clause inside the text of a module that would invoke another module is not implemented (Companion M
-  10; E-MOD-14): the module names what it needs in its own revelation. COMMENT
+COMMENT An access clause inside the text of a module that invokes another module (Companion M 3.4): the module is invoked
+  for that clause and revoked behind it, while the prelude of the module around is being elaborated. COMMENT
 ACCESS INNERINVOKE
 BEGIN
   print ((whole (got, 0), newline))

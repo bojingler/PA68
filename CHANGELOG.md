@@ -7,6 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
+- **M2c-2**: an access clause invokes wherever it stands. A module was elaborated at most once in a program, and an
+  access clause that would have invoked one in a routine, a loop, behind a label, in a module's text or a second
+  time was refused (`E-MOD-14`). Now it invokes there, with storage of its own for every invocation (Companion M
+  3.4 (4)): `PROC twice = INT: ACCESS COUNTER (bump; bump)` yields 2 at every call, a prelude and a postlude
+  bracket every call, a recursion gives invocations inside one another, and a jump to `fin` revokes them all,
+  the innermost first. Such a module is elaborated by a routine that hands its declarations to the enclosed
+  clause, which is a routine too; a module that is invoked once around the program keeps its storage for the run
+  and its direct calls. What a module on the stack declares has the scope of the invocation: a name or a
+  routine of it that the clause would yield is `F-scope`, with a `W-scope` where the compiler sees it (3.4 (5)).
+  No instruction and no engine changed. Still refused: in the text of a constituent of a parallel clause, of a
+  format text and of a bound. An independent review found seven defects before the landing, all repaired
+  here: the postludes pending are kept by the constituents of a parallel clause that take turns; a module
+  takes what its own access clauses need, and a routine text with such a clause needs the invocation
+  around it; a module invoked inside an invocation is invoked there; lifetimes between two invocations are
+  checked in the run; the ordinary form of a program in an access clause keeps its pure texts.
 - **X67**: what a routine has in hand when a jump comes back into it, in programs compiled through C. A routine
   that a jump from a routine it called enters again comes back through `setjmp`, and its value registers were
   plain C variables: `INT x := BEGIN PROC hop = VOID: GOTO l; hop; l: 4 END` lost the name of `x` and ended

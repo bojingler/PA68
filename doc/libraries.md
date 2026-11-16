@@ -56,11 +56,23 @@ A jump out of an access clause, a jump to `stop` and a failure leave the modules
 adds two ends that do elaborate them: a jump to the label `fin`, anywhere, and `stop` itself in a program whose
 text holds the pragmat `PR stop: revoke PR`.
 
-What the implementation cannot do yet: a module is elaborated at most once in a program. An access clause that
-would invoke a module in a routine, a loop, a parallel clause, behind a label, or a second time is refused
-(`E-MOD-14`); write the access clause around the program, inside which further access clauses of the same modules
-are free and invoke nothing. In a session of `pa68i` a module is elaborated when an input first accesses it and
-stays for the session. Not there yet either: the module map, interface files and separate compilation.
+An access clause invokes its modules wherever it stands: in a routine at every call, in a loop at every turn,
+and every invocation has storage of its own. `PROC twice = INT: ACCESS COUNTER (bump; bump)` yields 2 at every
+call, with a prelude that prints "down" and a postlude that prints "up" you get a bracket around every call,
+and in a recursion the brackets lie inside one another. What a module declares belongs to the invocation: a
+name or a routine of it cannot be yielded out of the access clause (`F-scope`). The cheap form is still the
+access clause around the program: its modules are elaborated once, their storage is laid out for the run and
+their routines are called directly, where a module that is invoked anywhere else hands its declarations to
+the clause at every invocation. What the implementation cannot do yet: an access clause that invokes and stands in the text
+of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; write an access clause
+around that, or a routine with the clause and call it there), and a mode of such a module whose bound
+declares, loops or holds a routine text, applied outside the module. Between two invocations the run watches
+the lifetimes: a routine or a name of a module invoked later (the second of one access clause; a module
+that accesses another) cannot be kept by a variable of the one invoked before it (`F-scope`). And a routine
+text that you write in the access clause and hand to the module itself has the lifetime of your clause, also
+when it applies nothing but what the module declares.
+In a session of `pa68i` a module is elaborated when an input first accesses it and stays for the session. Not
+there yet either: the module map, interface files and separate compilation.
 
 ## The platform record (in the standard prelude)
 

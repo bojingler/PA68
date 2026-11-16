@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/fail_stack_borrower.a68: in its prelude it gives the module it accesses a routine of its
+  own, which needs this invocation and would be called by the postlude of the other when this one is gone COMMENT
+MODULE Borrower = ACCESS Warden
+DEF
+  INT mine := 5;
+  PUB PROC touch = VOID: mine +:= 1;
+  kept := INT: mine;
+  SKIP
+FED

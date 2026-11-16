@@ -1,0 +1,18 @@
+COMMENT stack_between - what may go from one invocation to another (Companion M 3.4 (5)).  One access clause invokes two
+  modules, the second after the first: a routine and a name of the first go into places of the first and of
+  the second, and the postludes use them when the enclosed clause has ended.  A module gives the module it
+  accesses a routine of that module.  Nothing here is newer than the place it goes to: no warning, no failure. COMMENT
+BEGIN
+  PROC run = (INT k) INT:
+    ACCESS Warden, Lender
+      (own +:= k;
+       kept := own_value;
+       kept_name := own;
+       borrowed := own_value;
+       borrowed_name := own;
+       borrowed + kept + lent);
+  print ((whole (run (1), 0), new_line));
+  print ((whole (run (2), 0), new_line));
+  PROC through = INT: ACCESS Steward (count);
+  print ((whole (through, 0), new_line))
+END

@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/stack_imports.a68: a routine of it invokes two modules at every call, of which the
+  second takes what it applies of the first from the clause: this module has nothing to do with that COMMENT
+MODULE Alone =
+DEF
+  PUB PROC fresh = (INT k) INT: ACCESS Tally (add (k));
+  SKIP
+FED

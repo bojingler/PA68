@@ -1,0 +1,8 @@
+COMMENT fail_stack_borrower - a module that gives the module it accesses a routine of its own: the other is invoked
+  before it and revoked after it, and its postlude would call the routine (Companion M 3.4 (5)).  The
+  assignation in the prelude of the module fails. COMMENT
+BEGIN
+  PROC run = VOID: ACCESS Borrower (touch);
+  run;
+  print (("not reached", new_line))
+END

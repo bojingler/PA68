@@ -1,0 +1,16 @@
+COMMENT stack_values - what the enclosed clause has of a module that is invoked for it at every call: the variable of this
+  invocation, the operator and the routines over it, a mode whose bound is elaborated in this invocation, the
+  constant.  A row may be yielded out of the clause; a pure routine text and a deterministic body inside it hold
+  the module's values as they are when they are made. COMMENT
+BEGIN
+  PROC run = (INT k) INT: ACCESS Shop (stock +:= k; stock := stock * 2; 1 PLUSS 2);
+  print ((whole (run (1), 0), " ", whole (run (4), 0), new_line));
+  PROC sizes = INT: ACCESS Shop (Shelf a; widen; Shelf b; 10 * UPB a + UPB b);
+  print ((whole (sizes, 0), " ", whole (sizes, 0), new_line));
+  PROC value = [] INT: ACCESS Shop (Shelf s; FOR i TO UPB s DO s[i] := i * stock OD; s);
+  [] INT v = value;
+  print ((whole (UPB v, 0), " ", whole (v[3], 0), new_line));
+  PROC twice = (INT k) INT:
+    ACCESS Shop (PURE PROC (INT) INT f = (INT x) INT: scaled (x) + base; [] INT r = DPAR FOR i TO 4 DO f (i) + base OD; r[1] + r[4] + k);
+  print ((whole (twice (0), 0), " ", whole (twice (5), 0), new_line))
+END

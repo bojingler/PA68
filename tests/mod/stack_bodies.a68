@@ -1,0 +1,13 @@
+COMMENT stack_bodies - tasks inside an access clause that invokes its module at every call: futures and the units of a
+  collateral deterministic clause hold the module's constant and its pure routine as values of this invocation
+  (one future is never awaited), and the constituents of a parallel clause work on the variable and through
+  the operator and the routine of this invocation. COMMENT
+BEGIN
+  PROC run = (INT k) INT:
+    ACCESS Shop (FUT INT a = ASYNC (scaled (k) + base); FUT INT lost = ASYNC (scaled (k + 1));
+                 [] INT u = DPAR (scaled (1), base + k); AWAIT a + u[1] + u[2]);
+  print ((whole (run (1), 0), " ", whole (run (2), 0), new_line));
+  PROC both = (INT k) INT:
+    ACCESS Shop (INT a := 0, b := 0; PAR (a := stock + k, (widen; b := 1 PLUSS k)); a * 100 + b);
+  print ((whole (both (1), 0), " ", whole (both (2), 0), new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT stack_in_hand - a jump out of an access clause to a label of the routine the clause stands in, while that
+  routine has something in hand: the name an assignation waits with, the place of an element.  The jump leaves
+  the invocation without its postlude. COMMENT
+BEGIN
+  INT x := BEGIN ACCESS Bracket (deeper; GOTO l1); l1: 4 END;
+  [1 : 3] INT r := (1, 2, 3);
+  r[x - 2] := BEGIN ACCESS Bracket (GOTO l2); l2: 7 END;
+  print ((whole (x, 0), " ", whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), new_line))
+END

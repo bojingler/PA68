@@ -1,0 +1,8 @@
+COMMENT a module of tests/mod/stack_between.a68: in its prelude it gives the module it accesses a routine of that
+  module, which is as old as the place it goes to COMMENT
+MODULE Steward = ACCESS Warden
+DEF
+  kept := own_value;
+  PUB PROC count = INT: kept;
+  SKIP
+FED

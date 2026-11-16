@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/stack_between.a68: like Warden, and invoked beside it by one access clause.  Its postlude
+  calls the routine it keeps and reads through the name it keeps. COMMENT
+MODULE Lender =
+DEF
+  PUB INT lent := 40;
+  PUB PROC lent_value = INT: lent;
+  PUB PROC INT borrowed := INT: 0;
+  PUB REF INT borrowed_name := NIL;
+  SKIP
+POSTLUDE
+  print (("lender ", whole (borrowed, 0), " ", whole ((borrowed_name IS REF INT (NIL) | -1 | borrowed_name), 0), new_line))
+FED

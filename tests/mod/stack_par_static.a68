@@ -1,0 +1,11 @@
+COMMENT stack_par_static - a module that is invoked once, around the program, beside one that is invoked at every call
+  of a routine, each with a postlude: a jump out of a parallel clause to a label of the program, and the
+  program goes on as before, invokes again, and the module around it is revoked at its end. COMMENT
+ACCESS Bracket
+BEGIN
+  PROC run = INT: ACCESS Warden (own +:= 1; own);
+  print ((whole (run, 0), new_line));
+  PAR (GOTO out, SKIP);
+  out: deeper;
+  print ((whole (run, 0), new_line))
+END

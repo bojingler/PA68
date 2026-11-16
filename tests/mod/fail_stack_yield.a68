@@ -1,0 +1,8 @@
+COMMENT fail_stack_yield - what an access clause yields may not be newer in scope than the environ it stands in (Companion
+  M 3.4 (5); Lindsey and Boom 3.6.2.a): a routine of a module that was invoked for the clause needs that
+  invocation, which is gone when the clause has yielded.  The compiler sees it. COMMENT
+BEGIN
+  PROC leak = PROC INT: ACCESS Bracket (inside);
+  PROC INT kept = leak;
+  print (("not reached", whole (kept, 0), new_line))
+END

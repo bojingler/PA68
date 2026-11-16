@@ -1,0 +1,2 @@
+stackmod.a68:8:25: warning W-scope: the access clause yields a value of scope = access@8:25, local to it (Companion M 3.4 (5))
+stackmod.a68:9:27: warning W-scope: the access clause yields a value of scope = access@9:27, local to it (Companion M 3.4 (5))

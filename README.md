@@ -83,9 +83,9 @@ clause: the module `ROWS` is the file `rows.a68` in the working directory, the p
 directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`). The
 module facility is the one of Lindsey and Boom (ALGOL Bulletin 43); `spec/modules.md` restates it, marks what
 PA/68 adds, and lists in its section 10 what the implementation does not do yet. An access clause invokes its
-modules and revokes them behind its clause, postludes included (`doc/libraries.md`); a module is elaborated at
-most once in a program for now. The
-library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
+modules and revokes them behind its clause, postludes included, wherever it stands: around the program, or
+in a routine, a loop or a module's text, where every invocation has storage of its own (`doc/libraries.md`).
+The library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
 (`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting,
 comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;
 `split`, `lines`, `words`, `join`, `replace_text`, `translate`) and the classes and the case of the characters

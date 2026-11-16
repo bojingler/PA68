@@ -1,0 +1,15 @@
+COMMENT a module of tests/mod/stack_values.a68: every kind of declaration that an accessor can apply, a constant, a
+  variable, a mode whose bound reads a variable that is not publicized, an operator with its priority, a routine
+  that changes the module, and a pure routine COMMENT
+MODULE Shop =
+DEF
+  PUB INT base = 10;
+  INT width := 3;
+  PUB INT stock := 5;
+  PUB MODE Shelf = [1 : width] INT;
+  PUB PRIO PLUSS = 6;
+  PUB OP PLUSS = (INT a, INT b) INT: a + b + stock;
+  PUB PROC widen = VOID: width +:= 1;
+  PUB PURE PROC scaled = (INT k) INT: k * base;
+  SKIP
+FED

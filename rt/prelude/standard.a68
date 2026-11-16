@@ -2587,23 +2587,77 @@ DEF
     of an access clause leaves its invocations without their postludes, as a jump leaves any range: Lindsey and
     Boom p. 50).  A jump to fin, and one to stop in a program that says PR stop: revoke PR, elaborates what is
     pending, the innermost first, and then stops (Companion M 3.4 (8)); a jump to fin while a postlude is elaborated
-    for it goes on with the next.  One text for every engine; the names are the implementation's (pa68). COMMENT
-  INT pa68_postludes_held := 0;
-  REF [] PROC VOID pa68_postludes := HEAP [1 : 2] PROC VOID;   # (it grows; two are enough for most programs, and three pending make it grow in the tests) #
-  PROC pa68_postlude_pending = (PROC VOID postlude) VOID:
-    BEGIN IF pa68_postludes_held = UPB pa68_postludes THEN
-            REF [] PROC VOID more = HEAP [1 : 2 * pa68_postludes_held] PROC VOID;
-            FOR q TO pa68_postludes_held DO more[q] := pa68_postludes[q] OD;
-            pa68_postludes := more
+    for it goes on with the next.  One text for every engine; the names are the implementation's (pa68).
+
+    The constituents of a parallel clause take turns, and each may invoke (a routine with an access clause, called
+    in each): what one of them notes, takes off and leaves behind is its own.  So a postlude is noted with the
+    *strand* that noted it and with a number that grows: the program is strand 0, and every constituent of a
+    parallel clause that is elaborated in a program where a module on the stack has a postlude is a strand made
+    under the one that elaborates the clause.  The text says which strand runs (the lowering writes the calls:
+    where a constituent begins and ends, behind the parallel clause, behind a DOWN, at a label).  A strand that a
+    jump has left behind, by going out of its parallel clause, is known by the strand the jump came to: it was
+    made under that one, and that one waits for no parallel clause while it runs. ---- COMMENT
+  MODE Pa68Postlude = STRUCT (PROC VOID postlude, INT strand, INT number);
+  INT pa68_postludes_held := 0, pa68_postludes_room := 2, pa68_postludes_noted := 0;
+  REF [] Pa68Postlude pa68_postludes := HEAP [1 : 2] Pa68Postlude;   # (it grows; two are enough for most programs, and three pending make it grow in the tests) #
+  INT pa68_strand := 0, pa68_strands_room := 0;
+  REF [] INT pa68_strand_maker := HEAP [1 : 0] INT;   # per strand: the strand it was made under; -1: it has ended, and its number is free #
+  PROC pa68_strand_now = INT: pa68_strand;
+  PROC pa68_strand_set = (INT strand) VOID: pa68_strand := strand;
+  PROC pa68_strand_begin = (INT maker) VOID:
+    BEGIN INT free := 0;
+          FOR q TO pa68_strands_room WHILE free = 0 DO IF pa68_strand_maker[q] < 0 THEN free := q FI OD;
+          IF free = 0 THEN
+            INT room = 2 * pa68_strands_room + 2; REF [] INT more = HEAP [1 : room] INT;
+            FOR q TO pa68_strands_room DO more[q] := pa68_strand_maker[q] OD;
+            FOR q FROM pa68_strands_room + 1 TO room DO more[q] := -1 OD;
+            free := pa68_strands_room + 1; pa68_strand_maker := more; pa68_strands_room := room
           FI;
-          pa68_postludes_held +:= 1;
-          pa68_postludes[pa68_postludes_held] := postlude
+          pa68_strand_maker[free] := maker; pa68_strand := free
     END;
-  PROC pa68_postlude_taken = VOID: (pa68_postludes_held > 0 | pa68_postludes_held -:= 1);
-  PROC pa68_postludes_left = (INT held) VOID: (held < pa68_postludes_held | pa68_postludes_held := held);
+  # a constituent ends: its number is free again (a strand that a jump leaves behind keeps its number, and nothing asks for it any more) #
+  PROC pa68_strand_end = VOID: pa68_strand_maker[pa68_strand] := -1;
+  # whether a strand is the other one or was made under it #
+  PROC pa68_strand_under = (INT strand, INT other) BOOL:
+    BEGIN INT s := strand; WHILE s /= other AND s > 0 DO s := pa68_strand_maker[s] OD; s = other END;
+  PROC pa68_postlude_pending = (PROC VOID postlude) VOID:
+    BEGIN IF pa68_postludes_held = pa68_postludes_room THEN
+            REF [] Pa68Postlude more = HEAP [1 : 2 * pa68_postludes_room] Pa68Postlude;
+            FOR q TO pa68_postludes_held DO more[q] := pa68_postludes[q] OD;
+            pa68_postludes := more; pa68_postludes_room *:= 2
+          FI;
+          pa68_postludes_held +:= 1; pa68_postludes_noted +:= 1;
+          pa68_postludes[pa68_postludes_held] := (postlude, pa68_strand, pa68_postludes_noted)
+    END;
+  # the invocation that ends is the last one of the strand that runs; those of other strands noted after it stay #
+  PROC pa68_postlude_taken = VOID:
+    BEGIN INT at := pa68_postludes_held;
+          WHILE (at > 0 | strand OF pa68_postludes[at] /= pa68_strand | FALSE) DO at -:= 1 OD;
+          FOR q FROM at TO pa68_postludes_held - 1 DO pa68_postludes[q] := pa68_postludes[q + 1] OD;
+          pa68_postludes_held -:= 1
+    END;
+  # the number of the last postlude noted: a clause with a label that lies in a routine keeps it, for the jumps that come to the label (M2c-2) #
+  PROC pa68_postludes_now = INT: pa68_postludes_noted;
+  # at a label of the program's routine: so many were pending where the label stands, and the program's own strand runs #
+  PROC pa68_postludes_left = (INT held) VOID:
+    BEGIN IF held < pa68_postludes_held THEN pa68_postludes_held := held FI;
+          pa68_strand := 0
+    END;
+  COMMENT at a label in a routine, with the strand of the label's clause running again: what that strand or a strand
+    made under it has noted since the clause was entered (behind the postlude of number `last`) is left behind
+    by the jump COMMENT
+  PROC pa68_postludes_since = (INT last) VOID:
+    BEGIN INT kept := 0;
+          FOR q TO pa68_postludes_held DO
+            IF (number OF pa68_postludes[q] > last | NOT pa68_strand_under (strand OF pa68_postludes[q], pa68_strand) | TRUE) THEN
+              kept +:= 1; pa68_postludes[kept] := pa68_postludes[q]
+            FI
+          OD;
+          pa68_postludes_held := kept
+    END;
   PROC pa68_fin = VOID:
     BEGIN WHILE pa68_postludes_held > 0 DO
-            PROC VOID postlude = pa68_postludes[pa68_postludes_held];
+            PROC VOID postlude = postlude OF pa68_postludes[pa68_postludes_held];
             pa68_postludes_held -:= 1;
             postlude
           OD;

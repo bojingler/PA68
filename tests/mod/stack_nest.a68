@@ -1,0 +1,12 @@
+COMMENT stack_nest - which modules are elaborated at every invocation is decided for a compilation as a whole.  The routine
+  invokes a module where it stands, so that module is one of them; the clause behind it invokes it again, and
+  the clause inside that one invokes a module whose own text calls it: that module takes what it applies of the
+  other from the invocation around, so it is one of them too, although it is invoked only here, where it could
+  have been elaborated once. COMMENT
+BEGIN
+  PROC lone = INT: ACCESS Bracket (inside);
+  ACCESS Bracket (deeper; ACCESS Tally (print ((whole (add (1), 0), new_line))));
+  print ((whole (lone, 0), new_line));
+  PROC nested = INT: ACCESS Bracket (deeper; BEGIN INT k = 3; PROC q = INT: inside + k; q END);
+  print ((whole (nested, 0), new_line))
+END

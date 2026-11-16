@@ -1,0 +1,9 @@
+COMMENT fail_stack_between - of two modules that one access clause invokes the second is invoked after the first and
+  revoked before it: a routine of the second, given to a variable of the first, would be called by the postlude
+  of the first when the second is gone (Companion M 3.4 (5)).  Which of two invocations is the newer one only
+  the run knows: no warning, and the assignation fails. COMMENT
+BEGIN
+  PROC run = VOID: ACCESS Warden, Lender (lent +:= 1; kept := lent_value);
+  run;
+  print (("not reached", new_line))
+END

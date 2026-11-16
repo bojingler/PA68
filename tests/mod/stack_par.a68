@@ -1,0 +1,48 @@
+COMMENT stack_par - the constituents of a parallel clause take turns, and a routine that invokes is called in each: what
+  one of them invokes, revokes and leaves behind by a jump is its own (Companion M 3.4 (4), (6)).  First two
+  invocations that end the other way round than a stack would have it.  Then a constituent that has waited for
+  a parallel clause of its own while another ran, and leaves its invocation by a jump.  Then a routine whose
+  invocation is left by a jump out of a parallel clause inside it, and one whose constituent invokes and
+  jumps out of the parallel clause, called by the program and by a constituent.  Then one that leaves its invocation by a
+  jump while the other's is pending; the other makes a jump near by and ends the program by a jump to fin,
+  which revokes what is pending then: its own invocation, and none of those that were left. COMMENT
+BEGIN
+  SEMA first = LEVEL 0, second = LEVEL 0;
+  PROC work = (INT k) VOID:
+    ACCESS Bracket (FOR i TO k DO deeper OD;
+                    (k = 1 | DOWN first | UP first; DOWN second);
+                    print (("at ", whole (inside, 0), new_line));
+                    (k = 1 | UP second));
+  PAR (work (1), work (2));
+  print (("both ended", new_line));
+  SEMA gate = LEVEL 0;
+  PROC waiter = VOID: (DOWN gate; SKIP);
+  PROC maker = VOID:
+    BEGIN PAR (SKIP, UP gate);
+          ACCESS Bracket (deeper; GOTO away);
+          away: print (("away", new_line))
+    END;
+  PAR (waiter, maker);
+  PROC jumper = VOID:
+    BEGIN ACCESS Bracket (deeper; PAR (GOTO over, SKIP));
+          over: print (("over", new_line))
+    END;
+  jumper;
+  PROC deep = VOID:
+    BEGIN PROC inner = VOID: ACCESS Bracket (deeper; GOTO beyond);
+          PAR (inner, SKIP);
+          beyond: print (("beyond", new_line))
+    END;
+  deep;
+  PAR (deep, SKIP);
+  SEMA third = LEVEL 0, fourth = LEVEL 0;
+  PROC leaver = VOID:
+    BEGIN DOWN third;
+          ACCESS Bracket (deeper; GOTO out);
+          out: print (("left", new_line));
+          UP fourth
+    END;
+  PROC stayer = VOID: ACCESS Bracket (deeper; deeper; UP third; DOWN fourth; print (("stayed ", whole (inside, 0), new_line)); BEGIN GOTO near; near: SKIP END; GOTO fin);
+  PAR (leaver, stayer);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,12 @@
+COMMENT stack_imports - a module takes what it applies of the modules it accesses from the clause that invokes it, and
+  that clause must have it at hand wherever it stands: in a routine text inside a clause that has invoked the
+  other module (the routine needs that invocation), and in a routine of a module, which then takes it from
+  its own invoker, unless the clause invokes the other module itself. COMMENT
+BEGIN
+  PROC outer = INT: ACCESS Bracket (deeper; PROC p = INT: ACCESS Tally (add (1)); p + p);
+  print ((whole (outer, 0), new_line));
+  PROC far = INT: ACCESS Via (through (5) + through (6));
+  print ((whole (far, 0), new_line));
+  PROC lone = INT: ACCESS Alone (fresh (4));
+  print ((whole (lone, 0), new_line))
+END

@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/stack_modules.a68: it accesses another module, which is invoked before it wherever it is
+  invoked (Companion M 3.4 (2)), and keeps a total of its own COMMENT
+MODULE Tally = ACCESS Bracket
+DEF
+  INT total := 100;
+  PUB PROC add = (INT k) INT: (deeper; total +:= k + inside)
+FED

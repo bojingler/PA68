@@ -1,0 +1,2 @@
+stack_bound_refused.a68:7:33: error E-MOD-14: a bound of mode PAIR is elaborated as a routine of its module (it declares, loops or holds a routine text), and the module is invoked anew wherever it is accessed: not implemented; apply the mode inside the module
+stack_bound_refused.a68:7:47: error E-MOD-14: a bound of mode PAIR is elaborated as a routine of its module (it declares, loops or holds a routine text), and the module is invoked anew wherever it is accessed: not implemented; apply the mode inside the module

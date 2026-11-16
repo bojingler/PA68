@@ -1,5 +1,5 @@
 COMMENT a module of tests/mod/invoke_in_module.a68: an access clause in its prelude names a module that its own
-  revelation does not call, and so would invoke it for itself COMMENT
+  revelation does not call, and so invokes it for itself COMMENT
 MODULE INNERINVOKE =
 DEF
   PUB INT got = ACCESS ORDERC (c)

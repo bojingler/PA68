@@ -1,0 +1,15 @@
+COMMENT stack_labels - a jump out of several invocations at once, to a label of the program: a routine invokes a module
+  that accesses another, calls a routine that invokes a module at every level of a recursion, and the innermost
+  call jumps out of all of them.  None of the invocations left is revoked, then or by the jump to fin at the end
+  (Companion M 3.4 (6), (8)); the program does it twice. COMMENT
+BEGIN
+  INT turns := 0;
+  PROC inner = (INT n) VOID: ACCESS Bracket (deeper; IF n = 0 THEN GOTO out ELSE inner (n - 1) FI);
+  PROC outer = VOID: ACCESS Tally (VOID (add (1)); inner (2));
+  again:
+  turns +:= 1;
+  IF turns < 3 THEN outer FI;
+  print (("turns ", whole (turns, 0), new_line));
+  GOTO fin;
+  out: print (("out", new_line)); GOTO again
+END

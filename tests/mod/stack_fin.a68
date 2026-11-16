@@ -1,0 +1,10 @@
+COMMENT stack_fin - a jump to fin revokes every module that is invoked and not yet revoked, the innermost first, and then
+  ends the program (Companion M 3.4 (8)): here three invocations of one module, made by a recursion.  An
+  invocation that was revoked before, behind its clause, is not revoked again. COMMENT
+BEGIN
+  PROC once = INT: ACCESS Bracket (deeper; inside);
+  print ((whole (once, 0), new_line));
+  PROC work = (INT n) VOID: ACCESS Bracket (FOR i TO n DO deeper OD; (n = 0 | GOTO fin | work (n - 1)));
+  work (2);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT stack_bound_refused - a mode of a module that is elaborated at every invocation, with a bound that is a routine of the
+  module, applied outside the module's text: not implemented (E-MOD-14; the routine would have to be handed to the
+  accessor with the module's declarations).  Inside the module's text it is applied freely
+  (tests/mod/stack_bounds.a68), and so it is everywhere when the module is invoked once, around the program
+  (tests/mod/boundmode.a68). COMMENT
+BEGIN
+  PROC size = INT: ACCESS Wide (Pair a; grow; Pair b; 10 * UPB a + UPB b);
+  print ((whole (size, 0), new_line))
+END

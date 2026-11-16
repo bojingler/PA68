@@ -1,0 +1,9 @@
+COMMENT stack_loop - an access clause that stands in a loop or in a routine invokes its module at every turn and at every
+  call (Companion M 3.4 (1), (4); Lindsey and Boom 3.6.2.a): the prelude is elaborated, then the enclosed clause,
+  then the postlude, and every invocation has storage of its own.  In a recursion the invocations lie inside one
+  another, each with its own count, and are revoked in the inverse order. COMMENT
+BEGIN
+  FOR i TO 3 DO ACCESS Bracket (deeper; print ((whole (i, 0), " ", whole (inside, 0), new_line))) OD;
+  PROC down = (INT n) INT: ACCESS Bracket (FOR i TO n DO deeper OD; (n = 0 | 0 | inside + down (n - 1)));
+  print ((whole (down (3), 0), new_line))
+END

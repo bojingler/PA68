@@ -1,0 +1,13 @@
+COMMENT a module of tests/mod/stack_inner.a68: a deterministic loop in its prelude and an access clause in its postlude,
+  which invokes another module for itself while this one is being revoked COMMENT
+MODULE Deep =
+DEF
+  [] INT squares = DPAR FOR i TO 4 DO i * i OD;
+  INT sum := 0;
+  FOR i TO UPB squares DO sum +:= squares[i] OD;
+  PUB PROC total = INT: sum;
+  PUB PROC more = (INT k) VOID: sum +:= k;
+  print (("deep ", whole (sum, 0), new_line))
+POSTLUDE
+  ACCESS Bracket (deeper; print (("post ", whole (sum + inside, 0), new_line)))
+FED

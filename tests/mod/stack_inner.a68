@@ -1,0 +1,8 @@
+COMMENT stack_inner - a module that is elaborated at every call of a routine and whose own text does what any text may: a
+  deterministic loop in the prelude, and in the postlude an access clause that invokes a second module, which
+  is revoked before the postlude ends. COMMENT
+BEGIN
+  PROC run = (INT k) INT: ACCESS Deep (more (k); total);
+  print ((whole (run (1), 0), new_line));
+  print ((whole (run (5), 0), new_line))
+END

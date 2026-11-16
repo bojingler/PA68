@@ -334,9 +334,9 @@ DEF
       IF is_pure (mode_of_unit[n]) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
     COMMENT (M2c-1) An access clause that invokes a module (Companion M 3.4; which clauses do is seen from the text:
       invocations in the parser's module).  Inside a deterministic body or a pure routine text the language refuses
-      it (Companion M 7: E-EFF-9).  Elsewhere the implementation refuses the places in which a module would be
-      elaborated more than once in a run (E-MOD-14, Companion M 10: the engines keep a module's storage once for a
-      program). COMMENT
+      it (Companion M 7: E-EFF-9).  The implementation refuses it in a constituent of a parallel clause, in a format
+      text and in a bound, at whatever depth inside (E-MOD-14, Companion M 10); everywhere else the module is
+      invoked where the clause stands, on the stack where it cannot be elaborated once (M2c-2: `stack_modules`). COMMENT
     [] INT invokes = invocations (units, nodes, symbols);
     PROC module_name = (INT u) STRING:
       BEGIN STRING name := "?"; INT c := first OF nodes[root OF units[u]];
@@ -349,12 +349,12 @@ DEF
               INT reason = invokes[q + invokes[q] + 1]; STRING name = module_name (invokes[q + 1]);
               IF body_top /= 0 THEN
                 error (n, "E-EFF-9", "the access clause invokes module " + name + " inside " + body_name (body_top) + ": access the module outside it")
-              ELIF reason /= inv_fine THEN
+              ELIF inv_refused (reason) THEN   # (M2c-2: elsewhere the module is invoked on the stack) #
                 [] STRING where = ("at every call of the routine text it stands in", "at every turn of the loop it stands in",
                                    "again after a jump to the label before it", "inside a task or a constituent of a parallel clause",
                                    "inside a format text", "inside a bound of a declarer", "inside the text of a module", "a second time in this program");
                 error (n, "E-MOD-14", "the access clause would invoke module " + name + " " + where[reason]
-                       + ": a module is elaborated once in a program (not implemented otherwise); access it around the program")
+                       + ": not implemented; access the module around that")
               FI
             FI;
             effects_default (n)

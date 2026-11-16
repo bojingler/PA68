@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/stack_bounds.a68: modes whose bounds read a variable and a constant of the module it
+  accesses, one directly, one through the fields of a structure: through a mode named there, and through a mode
+  named inside a bound COMMENT
+MODULE Lines = ACCESS Shop
+DEF
+  PUB MODE Line = [1 : stock] INT;
+  PUB MODE Tens = [1 : base] INT;
+  PUB MODE Page = STRUCT (Line head, [1 : UPB (HEAP Tens)] INT tail);
+  PUB PROC lines = INT: (Line l; UPB l);
+  SKIP
+FED

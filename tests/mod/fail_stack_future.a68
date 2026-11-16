@@ -1,0 +1,7 @@
+COMMENT fail_stack_future - a future made inside an access clause holds the pure routine of the module's invocation; it cannot
+  be yielded out of the clause, for the invocation is gone then (Companion M 3.4 (5)). COMMENT
+BEGIN
+  PROC leak = FUT INT: ACCESS Shop (FUT INT a = ASYNC (scaled (2)); a);
+  FUT INT got = leak;
+  print ((whole (AWAIT got, 0), new_line))
+END

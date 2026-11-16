@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/stack_between.a68 and the tests beside it: a place for a routine and a place for a name,
+  which its accessors fill, and a routine and a variable of its own.  Its postlude calls the routine it keeps. COMMENT
+MODULE Warden =
+DEF
+  PUB INT own := 7;
+  PUB PROC own_value = INT: own;
+  PUB PROC INT kept := INT: 0;
+  PUB REF INT kept_name := NIL;
+  SKIP
+POSTLUDE
+  print (("warden ", whole (kept, 0), new_line))
+FED

@@ -1,0 +1,19 @@
+COMMENT stack_program - the ordinary form of a program, one block in an access clause, when the module accessed is
+  invoked anew wherever it is accessed (a routine of it invokes): what the block declares is of that
+  invocation, and a pure routine text that is a value takes it along, also into a deterministic loop.  The
+  same inside the block, for a module accessed twice. COMMENT
+ACCESS Via
+BEGIN
+  INT k = 5;
+  PURE PROC look = (INT i) INT: i + k;
+  PURE PROC (INT) INT held = look;
+  [] INT all = DPAR FOR i TO 3 DO look (i) OD;
+  print ((whole (held (2), 0), " ", whole (all[1] + all[2] + all[3], 0), " ", whole (through (1), 0), new_line));
+  ACCESS Shop BEGIN
+    INT m = 2;
+    PURE PROC scale = (INT i) INT: i * m + base;
+    PURE PROC (INT) INT kept = scale;
+    print ((whole (kept (4) + k, 0), new_line))
+  END;
+  ACCESS Shop (stock +:= 1; print ((whole (stock, 0), new_line)))
+END

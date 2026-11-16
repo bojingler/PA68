@@ -1,1 +1,0 @@
-tests/mod/innerinvoke.a68:5:17: error E-MOD-14: the access clause would invoke module ORDERC inside the text of a module: a module is elaborated once in a program (not implemented otherwise); access it around the program

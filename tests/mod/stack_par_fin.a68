@@ -1,0 +1,8 @@
+COMMENT stack_par_fin - a jump to fin in one constituent of a parallel clause, when the invocations of the others have
+  ended: each of the three has waited for a parallel clause of its own in between, so the invocations that
+  ended were not the one made last.  The jump revokes the one that is pending, once. COMMENT
+BEGIN
+  PROC work = (INT k) VOID: ACCESS Bracket (FOR i TO k DO deeper OD; PAR (SKIP, SKIP); (k = 3 | GOTO fin));
+  PAR (work (1), work (2), work (3));
+  print (("not reached", new_line))
+END

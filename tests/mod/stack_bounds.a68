@@ -1,0 +1,12 @@
+COMMENT stack_bounds - the bounds of the modes of a module that is elaborated at every invocation.  A bound is elaborated
+  where its mode is applied (RR 4.6.2.a), in the invocation the applier has: here in the text of a module that
+  accesses the mode's module, the bounds reading a variable and a constant of a third module (through the
+  fields of a structure, a mode named there and a mode named inside a bound); the accessor changes the
+  variable first.  A bound that declares is a routine of its module; applied inside the module's own text it reads
+  the module's variable as it is then. COMMENT
+BEGIN
+  PROC size = (INT k) INT: ACCESS Reader, Shop (stock +:= k; make);
+  print ((whole (size (1), 0), " ", whole (size (3), 0), new_line));
+  PROC pairs = INT: ACCESS Wide (INT before = own; grow; 10 * before + own);
+  print ((whole (pairs, 0), " ", whole (pairs, 0), new_line))
+END

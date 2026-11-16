@@ -1,0 +1,20 @@
+COMMENT stack_inside - an access clause that invokes nothing is legal wherever one that invokes is refused.  The module is
+  invoked at every call of the routine, by the clause around; inside it the module is named again in a
+  deterministic loop, a pure routine text, a future, a constituent of a parallel clause, a bound, a format text,
+  a routine and a loop, and every one of these shares the invocation around (Companion M 3.4 (3)). COMMENT
+BEGIN
+  PROC run = (INT k) INT:
+    ACCESS Shop (stock +:= k;
+                 [] INT in_loop = DPAR FOR i TO 2 DO ACCESS Shop (base + i) OD;
+                 PURE PROC in_pure = (INT i) INT: ACCESS Shop (scaled (i));
+                 FUT INT in_future = ASYNC (ACCESS Shop (base * 2));
+                 INT a := 0;
+                 PAR (a := ACCESS Shop (stock), SKIP);
+                 [1 : ACCESS Shop (stock)] INT row;
+                 printf (($n (ACCESS Shop (stock - 4)) d, l$, 7));
+                 PROC in_routine = INT: ACCESS Shop (stock + 1);
+                 FOR i TO 2 DO a +:= ACCESS Shop (stock) OD;
+                 in_loop[1] + in_loop[2] + in_pure (3) + AWAIT in_future + a + UPB row + in_routine);
+  print ((whole (run (1), 0), new_line));
+  print ((whole (run (2), 0), new_line))
+END
