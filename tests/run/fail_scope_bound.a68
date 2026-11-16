@@ -1,0 +1,10 @@
+COMMENT A bound of a mode declaration is elaborated, where the mode is applied, in an environ established around that of
+  the declaration (RR 4.6.2.a): a name generated there is local to it, and assigned to a name outside it is a
+  failure. COMMENT
+BEGIN
+  REF INT keep;
+  MODE Row = [keep := LOC INT := 3] BOOL;
+  print (("before", new_line));
+  LOC Row;
+  print (("not reached", keep, new_line))
+END

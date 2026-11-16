@@ -1,0 +1,37 @@
+9:16 routine: primal
+10:16 routine: primal
+11:14 routine: primal
+12:15 routine: primal
+14:11 id twice: primal
+14:18 generator: = apply@14:17
+14:26 assign: = apply@14:17
+15:12 generator: = dyadic@15:26
+16:12 serial: primal
+16:12 id kept: = clause@9:3
+16:20 generator: = clause@9:3
+16:28 assign: = clause@9:3
+16:34 id twice: primal
+16:11 closed: primal
+16:42 generator: = apply@16:41
+16:50 assign: = apply@16:41
+17:11 id apply: primal
+17:18 routine: primal
+17:23 generator: = routine@17:18
+18:11 id inc: primal
+18:17 generator: = dyadic@18:31
+19:11 id inc: primal
+19:16 id twice: primal
+19:23 generator: = apply@19:22
+19:31 assign: = apply@19:22
+20:11 id inc: primal
+20:41 generator: = clause@20:17
+20:49 assign: = clause@20:17
+21:11 id size: primal
+21:17 generator: primal
+21:28 generator: = apply@21:16
+22:11 id inc: primal
+22:17 serial: <= apply@22:15
+22:17 generator: = apply@22:15
+22:36 assign: <= apply@22:15
+22:39 id inc: primal
+22:16 closed: <= apply@22:15

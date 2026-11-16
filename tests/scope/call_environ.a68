@@ -1,0 +1,24 @@
+COMMENT call_environ - the environ of the parameters of a call and of the operands of a formula (RR 5.4.3.2.a, 5.4.2.2):
+  which local generators belong to it.  The dump shows for every generator the environ it is local to: the call or
+  the formula where it stands among the parameters or the operands; the range around where it stands in the
+  primary of the call; the inner formula, the inner call, the clause that declares or the routine text where
+  one of these lies around it, and the outer call has no environ of its own then.  A bound of a heap generator
+  and the primary of a call inside a parameter are elaborated in the environ of the parameters they stand in.
+  Nothing here keeps a name it may not keep: there is no warning. COMMENT
+BEGIN
+  PROC twice = (REF INT x) INT: 2 * x;
+  PROC apply = (PROC INT f) INT: f;
+  PROC inc = (INT x) INT: x + 1;
+  PROC size = (REF [] INT r) INT: UPB r;
+  REF INT kept;
+  INT a = twice (LOC INT := 1);
+  INT b = (LOC INT := 2) + 3;
+  INT c = (kept := LOC INT := 4; twice) (LOC INT := 5);
+  INT d = apply (INT: LOC INT := 6);
+  INT e = inc ((LOC INT := 7) + 8);
+  INT f = inc (twice (LOC INT := 9));
+  INT g = inc ((INT q = 10; REF INT r = LOC INT := q; r));
+  INT h = size (HEAP [1 : (LOC INT := 11)] INT);
+  INT i = inc ((LOC PROC (INT) INT := inc) (12));
+  SKIP
+END

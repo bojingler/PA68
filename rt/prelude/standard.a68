@@ -613,6 +613,9 @@ DEF
        # the name itself, counted as primal: associate keeps the string's name in the file table, which
          the Report's scope rules forbid; the program must keep the string alive while the file is open #
        pa68_primal_name = (REF STRING s) REF STRING: NEST PA68 "primal name",
+       # (MC34) what a file keeps may not be newer in scope than the file: the Report's associate assigns the name to the file (RR 10.3.1.4.e, 5.2.1.2.b) #
+       pa68_rows_kept_by = (REF FILE f, REF [] [] [] CHAR t) VOID: NEST PA68 "kept by",
+       pa68_string_kept_by = (REF FILE f, REF STRING s) VOID: NEST PA68 "kept by",
        pa68_primal_rows = (REF [] [] [] CHAR t) REF [] [] [] CHAR: NEST PA68 "primal name",
        # event routines live in the file table too; a routine counted as primal must outlive the file's use #
        pa68_primal_event = (PROC (REF FILE) BOOL p) PROC (REF FILE) BOOL: NEST PA68 "primal routine",
@@ -855,13 +858,15 @@ DEF
     (LWB t /= 1 | FALSE |: UPB t < 1 | TRUE |: LWB t[1] /= 1 | FALSE |: UPB t[1] < 1 | TRUE | LWB t[1][1] = 1);
   PROC pa68_associate_rows = (REF FILE f, REF [] [] [] CHAR t) VOID:
     IF NOT pa68_rows_from_one (t) THEN pa68_undefined ("associate: a lower bound of the text is not 1")
-    ELSE INT h = pa68_new_file (4, "", pa68_fixed, -1, NIL, TRUE, TRUE, TRUE); REF Pa68File r = pa68_files[h];
+    ELSE pa68_rows_kept_by (f, t);
+         INT h = pa68_new_file (4, "", pa68_fixed, -1, NIL, TRUE, TRUE, TRUE); REF Pa68File r = pa68_files[h];
          rows OF r := pa68_primal_rows (t); npages OF r := (UPB t > 0 | UPB t | 0);
          compressible OF r := FALSE; lpos OF r := (npages OF r + 1, 1, 1);
          pa68_link (f, h)
     FI;
   PROC pa68_associate_string = (REF FILE f, REF STRING s) VOID:
-    BEGIN INT h = pa68_new_file (4, "", pa68_memory, -1, pa68_primal_name (s), TRUE, TRUE, TRUE);
+    BEGIN pa68_string_kept_by (f, s);
+          INT h = pa68_new_file (4, "", pa68_memory, -1, pa68_primal_name (s), TRUE, TRUE, TRUE);
           pa68_take_text (pa68_files[h], s); pa68_link (f, h)
     END;
   PUB PROC associate = (REF FILE f, UNION (REF [] [] [] CHAR, REF [] [] CHAR, REF [] CHAR, REF STRING) text) VOID:

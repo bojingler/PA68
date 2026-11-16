@@ -77,7 +77,9 @@ DEF
   node_name[nk_vacuum] := "vacuum"; node_name[nk_assert] := "ASSERT";
 
   COMMENT (X42) Per node: whether it is a bound of a mode declaration that needs a frame or routines of its own: it
-    declares, loops, has a label, or holds a routine text, a format text or a clause of tasks. The Report elaborates
+    declares, loops, has a label, or holds a routine text, a format text, a clause of tasks or a local generator (a
+    name that is generated there is local to the environ of the bound, not to the one that applies the mode: the
+    test set's scop06 assigns one to a variable outside, which is a failure). The Report elaborates
     the declarer of a mode declaration, wherever its mode indication is applied as an actual declarer, in an environ
     established around that of the mode declaration (RR 4.6.2.a, 4.6.2.c), as it elaborates a routine that is
     called; such a bound is lowered so, a routine over that environ called where the mode is applied. A plain bound
@@ -90,7 +92,8 @@ DEF
             IF u = 0 THEN FALSE
             ELSE INT k = kind OF nodes[u];
                  IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl OR k = nk_mode_decl OR k = nk_loop OR k = nk_conf_alt OR k = nk_label
-                    OR k = nk_routine_text OR k = nk_async OR k = nk_format OR k = nk_fmt_unit OR (k = nk_collateral | aux OF nodes[u] /= coll_plain | FALSE) THEN TRUE
+                    OR k = nk_routine_text OR k = nk_async OR k = nk_format OR k = nk_fmt_unit OR (k = nk_collateral | aux OF nodes[u] /= coll_plain | FALSE)
+                    OR (k = nk_generator | aux OF nodes[u] = gen_loc | FALSE) THEN TRUE
                  ELSE BOOL found := FALSE; INT ch := first OF nodes[u];
                       WHILE ch /= 0 AND NOT found DO found := needs_frame (ch); ch := next OF nodes[ch] OD;
                       found

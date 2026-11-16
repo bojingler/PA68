@@ -41,5 +41,20 @@ BEGIN
   show ((local (4), local (7)));
   { applied at every depth of a recursion }
   PROC down = (INT depth) INT: (depth = 0 | 0 | Decl d; UPB d + down (depth - 1));
-  show ((down (3), down (0)))
+  show ((down (3), down (0)));
+  { a bound that is elaborated in place holds a heap generator with a bound of its own: that one too is elaborated
+    at every application, in the routine of the declaration and in another }
+  PROC upper = (REF [] INT r) INT: UPB r;
+  INT width := 3;
+  MODE Span = [1 : upper (HEAP [1 : width] INT)] INT;
+  MODE Spans = STRUCT (Span s, INT k);
+  Span first_span;
+  width := 5;
+  Span second_span;
+  PROC span_there = INT: (Span s; UPB s);
+  width := 7;
+  INT third = span_there;
+  width := 9;
+  Spans both;
+  show ((UPB first_span, UPB second_span, third, UPB s OF both, span_there))
 END

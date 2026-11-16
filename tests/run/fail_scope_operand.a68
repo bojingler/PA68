@@ -1,0 +1,7 @@
+COMMENT A name generated in an operand is local to the environ of the operands (RR 5.4.2.2), and what the formula
+  yields may not be newer than the environ around: the standard operator yields the name it was given. COMMENT
+BEGIN
+  print (("before", new_line));
+  REF INT keep = (LOC INT := 0) +:= 1;
+  print (("not reached", keep, new_line))
+END

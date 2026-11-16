@@ -1,0 +1,11 @@
+COMMENT The primary of a call is elaborated in the environ the call stands in (RR 5.4.3.2.a); for a call that is
+  itself an actual parameter that is the environ of the parameters around it, and a name generated in its
+  primary is local to that one. COMMENT
+BEGIN
+  REF INT keep;
+  PROC next = (INT x) INT: x + 1;
+  PROC note = (INT x) VOID: SKIP;
+  print (("before", new_line));
+  note ((keep := LOC INT := 3; next) (5));
+  print (("not reached", keep, new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT fail_scope_deprocedured - a routine without parameters yields a name of its own environ, and where it is
+  called by deproceduring its yield is dereferenced at once (RR 6.3.2 with 5.4.3.2.b): behind the call, when the
+  routine's locals are gone.  The yield is judged before it is dereferenced. COMMENT
+BEGIN
+  PROC fresh = REF INT: LOC INT := 3;
+  print (("before", new_line));
+  INT value = fresh;
+  print (("not reached", value, new_line))
+END

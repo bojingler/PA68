@@ -1,0 +1,2 @@
+fail_scope_operand.a68:5:33: warning W-scope: the formula yields a value of scope = dyadic@5:33, local to it (RR 5.4.2.2)
+fail_scope_operand.a68:5:33: error F-scope: a yield is newer than the environ it leaves in task main

@@ -1,0 +1,2 @@
+fail_scope_heap_bound.a68:7:25: warning W-scope: a value of scope = apply@7:8 is assigned to a name of scope = clause@4:3 (RR 5.2.1.2.b)
+fail_scope_heap_bound.a68:7:25: error F-scope: a value is assigned to a name of an older scope in task main

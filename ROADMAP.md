@@ -45,9 +45,7 @@ before the repository is public: until then the number and the commit are all th
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
   Failures that are not found: an assignation to a flexible row of fixed rows with other bounds (the bounds of the
-  elements of an empty flexible row are kept nowhere at run time); a local generator in a bound of a declarer, an
-  operand or a parameter (the environ the Report establishes around a call's parameters and a formula's operands,
-  RR 5.4.3.2.a, 5.4.2.2, is the enclosing range's here).
+  elements of an empty flexible row are kept nowhere at run time).
   Transput: the
   size given to `establish` bounds lines and characters, not pages. Files: a reader of the compiled engines keeps
   what it has read ahead when another descriptor makes the file anew, and its first read takes all there is, so a
@@ -75,10 +73,15 @@ before the repository is public: until then the number and the commit are all th
 - From the review of X40 (2026-11-12), left open. A pure text applied in a unit of a `DPAR` or the body of a
   `DPAR FOR` is frozen although its holder waits for the units: only a future made inside could take it along,
   which the body's text shows.
-- What X42 leaves. A mode whose bound declares, loops or holds a routine text, declared outside a deterministic
-  body or a pure routine text and applied inside it, is refused (`E-EFF-4`): the body elaborates the bounds of
-  such a mode over what it has captured, and the bound is a routine over the environ of the declaration. It
-  would need a copy of that routine inside the body.
+- What X42 leaves. A mode whose bound declares, loops, generates locally or holds a routine text, declared outside
+  a deterministic body or a pure routine text and applied inside it, is refused (`E-EFF-4`): the body elaborates
+  the bounds of such a mode over what it has captured, and the bound is a routine over the environ of the
+  declaration. It would need a copy of that routine inside the body.
+- The scope of an event routine. A routine given to `on logical file end` and its like is kept by the file as a
+  primal one (the hole `primal routine`): where it needs an environ that ends before the file does, it is called
+  over storage given back, and nothing notices. The Report's routines assign it to a field of the file
+  (RR 10.3.1.3.l to r), which requires the scope (5.2.1.2.b), as `associate` checks it for the name it keeps since
+  MC34 (found by the review of MC34, 2026-11-15).
 - A unit of a `DPAR` that is itself a routine text is refused (`E-IR-5`: the unit's routine and the text's would be
   one; write the unit as a clause that declares the routine).
 - Also from that review: the collector's stress mode on the native engine takes minutes for a program of tasks
@@ -126,6 +129,12 @@ before the repository is public: until then the number and the commit are all th
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the
   shared extension `.a68` and the samples are on a local branch; it is submitted when this repository is public,
   since the package refers to it.
+- The checks and the tools of the system. A harness runs a tool once more when the tool itself has died (`FLAKE`,
+  V5); it does not yet where the system's assembler refuses the text its C compiler wrote (`Assembler messages:`
+  for one program of the MC Test Set through C, once, in a whole check beside a defects run on 2026-11-16; the
+  same check alone passed). To be the same case, with a planted proof. And the GNU profile of the generated
+  programs: GNU Algol 68's own executables fault on about one program in ten (8 of 80 for one seed, equally with
+  the generator before MC34), so that profile is no oracle until the shape is found and kept out of it.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
   constructs go into the program generator as well as into the tests.
 - The foreign interface (`spec/foreign_interface.md`, whose section 12 says what is implemented): every scalar,

@@ -1,0 +1,29 @@
+COMMENT call_environ - where a call or a formula has an environ of its own (MC34; RR 5.4.3.2.a, 5.4.2.2): only where a
+  parameter or an operand generates locally.  The dump shows enter and leave around the first call (behind its
+  primary) and around the formula; inside the routine texts around the inner call and the inner formula, and
+  none around the calls that are given those texts; none for a heap generator and none for a variable.  Then
+  what lies between a generator and the outer call and has the environ instead of it: a routine text, a formula,
+  a call, a clause that declares.  Last, a call and a formula of the program's own routines that yield names:
+  one check of the yield, behind the leave. COMMENT
+BEGIN
+  PROC twice = (REF INT x) INT: 2 * x;
+  PROC apply = (PROC INT f) INT: f;
+  INT a = twice (LOC INT := 1);
+  INT b = (LOC INT := 2) + 3;
+  INT c = apply (INT: twice (LOC INT := 4));
+  INT d = apply (INT: (LOC INT := 5) + 6);
+  INT e = twice (HEAP INT := 7);
+  INT v := 8;
+  INT g = twice (v);
+  PROC inc = (INT x) INT: x + 1;
+  INT h = apply (INT: LOC INT := 9);
+  INT i = inc ((LOC INT := 10) + 11);
+  INT j = inc (twice (LOC INT := 12));
+  INT k = inc ((INT q = 13; REF INT r = LOC INT := q; r));
+  PROC one_of = (BOOL b, REF INT x, REF INT y) REF INT: (b | x | y);
+  PRIO PICK = 5;
+  OP PICK = (REF INT x, REF INT y) REF INT: (x > y | x | y);
+  INT l = one_of (TRUE, v, LOC INT := 14);
+  INT m = v PICK (LOC INT := 0);
+  SKIP
+END

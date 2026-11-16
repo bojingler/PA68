@@ -1,0 +1,9 @@
+COMMENT A bound of a generator among the actual parameters is elaborated there, in the environ of the parameters
+  (RR 5.4.3.2.a), whatever the generator itself is: a name generated in the bound is local to that environ. COMMENT
+BEGIN
+  REF INT keep;
+  PROC note = (REF [] INT r) VOID: SKIP;
+  print (("before", new_line));
+  note (HEAP [1 : (keep := LOC INT := 3)] INT);
+  print (("not reached", keep, new_line))
+END

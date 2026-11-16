@@ -71,7 +71,10 @@ class Gen:
         if depth >= 3 or self.chance(0.25): return self.leaf_int()
         d = depth + 1
         k = self.r.randint(0, 32 if self.wide else 30)   # (the other profiles keep their programs)
-        if k <= 2: return "(%s + %s)" % (self.int_expr(d), self.int_expr(d))
+        if k <= 2:
+            # at the last level the left operand is generated locally (no further draw: the programs of a seed keep their
+            # shape): the formula has an environ of its own, which ends behind it (RR 5.4.2.2)
+            return ("((LOC INT := %s) + %s)" if d == 3 else "(%s + %s)") % (self.int_expr(d), self.int_expr(d))
         if k == 3: return "(%s - %s)" % (self.int_expr(d), self.int_expr(d))
         if k == 4: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (self.int_expr(d), self.int_expr(d))   # a product of two values below 5001 in magnitude: every integer stays below 2^31
         if k == 5:
@@ -628,7 +631,12 @@ class Gen:
         if k == 13:
             gs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == "VOID")
             vs = self.visible(lambda dd: dd.mode == INT and dd.var)
-            if gs and vs: self.emit("%s (%s, %s);" % (self.pick(gs).name, self.pick(vs).name, self.int_expr(1))); return
+            if gs and vs:
+                g, v = self.pick(gs).name, self.pick(vs).name
+                self.emit("%s (%s, %s);" % (g, v, self.int_expr(1)))
+                # the same routine once more with a name generated in the call (no further draw): it is local to the environ of
+                # the parameters and gone behind the call (RR 5.4.3.2.a); the routine writes through it and nothing keeps it
+                self.emit("%s (LOC INT := %s, %s);" % (g, v, v)); return
         if k == 14:
             hs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == ["PROC", INT])
             if hs: self.emit(self.show(INT, self.call(self.pick(hs), 1)) + ";"); return

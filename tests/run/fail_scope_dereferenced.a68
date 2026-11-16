@@ -1,0 +1,12 @@
+COMMENT fail_scope_dereferenced - what a call yields may not be newer in scope than the environ of the call
+  (RR 5.4.3.2.a), and that is required of the yield itself: a name that is yielded and dereferenced at once is
+  dereferenced behind the call, when the environ of the parameters is gone.  The first call yields the variable
+  of the range around; the second the name its parameter generated. COMMENT
+BEGIN
+  PROC one_of = (BOOL b, REF INT x, REF INT y) REF INT: (b | x | y);
+  INT outer := 7;
+  INT first = one_of (TRUE, outer, LOC INT := 0);
+  print ((whole (first, 0), new_line));
+  INT second = one_of (FALSE, outer, LOC INT := 9);
+  print (("not reached", second, new_line))
+END

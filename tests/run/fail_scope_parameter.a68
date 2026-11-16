@@ -1,0 +1,10 @@
+COMMENT A name generated in an actual parameter is local to the environ of the parameters (RR 5.4.3.2.a): assigned to a
+  name of the range around, it is a name of a newer scope than that one, which is a failure (RR 5.2.1.2.b).  Until
+  MC34 it was local to the range the call stands in, and nothing was noticed. COMMENT
+BEGIN
+  REF INT keep;
+  PROC note = (INT x) VOID: SKIP;
+  print (("before", new_line));
+  note (keep := LOC INT := 1);
+  print (("not reached", keep, new_line))
+END

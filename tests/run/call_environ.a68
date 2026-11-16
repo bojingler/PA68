@@ -1,0 +1,34 @@
+COMMENT call_environ - the actual parameters of a call and the operands of a formula are elaborated in an environ of
+  their own, established around that of the call (RR 5.4.3.2.a, 5.4.2.2): what a local generator generates there
+  lives as long as the call does, the routine is given it as a name, and behind the call it is gone.  So it is with a
+  bound of a mode declaration that holds a local generator (RR 4.6.2.a).  Here are the uses that are legal; the
+  ways to keep such a name are fail_scope_parameter.a68, fail_scope_operand.a68, fail_scope_yield.a68 and
+  fail_scope_bound.a68. COMMENT
+BEGIN
+  PROC twice = (REF INT x) INT: 2 * x;
+  PROC fill = (REF [] INT r, INT v) INT: (INT s := 0; FOR i FROM LWB r TO UPB r DO r[i] := v; s +:= r[i] OD; s);
+  PROC one_of = (BOOL b, REF INT x, REF INT y) REF INT: (b | x | y);
+  INT outer := 7;
+  print ((whole (twice (LOC INT := 21), 0), " ", whole ((LOC INT := 3) + 4, 0), " ", whole (ABS (LOC CHAR := "A"), 0), " ", whole (fill (LOC [1 : 5] INT, 9), 0), new_line));
+  # a name of the environ around is yielded through the call, beside a local one that is not #
+  one_of (TRUE, outer, LOC INT := 0) := 8;
+  print ((whole (outer, 0), new_line));
+  # every call has its environ anew, and the storage of the one before is given back #
+  INT sum := 0;
+  FOR i TO 1000 DO sum +:= twice (LOC INT := i) + fill (LOC [1 : 100] INT, 1) OD;
+  print ((whole (sum, 0), new_line));
+  # the primary of a call is elaborated in the environ around: what it generates stays, and so does a routine it makes #
+  REF INT kept;
+  PROC (REF INT) INT held;
+  INT pv = (kept := LOC INT := 5; twice) (LOC INT := 1);
+  INT qv = (held := (REF INT a) INT: a + outer) (LOC INT := 1);
+  INT rv = held (LOC INT := 2) + twice (LOC INT := 3) + fill (LOC [1 : 50] INT, 1);
+  print ((whole (pv, 0), " ", whole (kept, 0), " ", whole (qv, 0), " ", whole (rv, 0), new_line));
+  # a call inside a parameter has an environ of its own #
+  print ((whole (twice (LOC INT := twice (LOC INT := 5)), 0), new_line));
+  # the bound of a mode declaration with a local generator: a routine of its own, called where the mode is applied #
+  MODE Line = [1 : twice (LOC INT := 3)] CHAR;
+  Line l;
+  [1 : 2] Line ls;
+  print ((whole (UPB l, 0), whole (UPB ls[2], 0), new_line))
+END

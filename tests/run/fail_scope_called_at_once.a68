@@ -1,0 +1,9 @@
+COMMENT fail_scope_called_at_once - a call yields a routine that needs the environ of the routine that made it, and the
+  yield is called at once by deproceduring: behind the first call, when that environ is gone.  The yield is
+  judged as it is yielded (RR 5.4.3.2.a), not as its coercions leave it. COMMENT
+BEGIN
+  PROC adder = (INT k) PROC INT: INT: k + 1;
+  print (("before", new_line));
+  INT value = adder (3);
+  print (("not reached", value, new_line))
+END

@@ -582,6 +582,23 @@ DEF
       END;
     PROC check_yield = (INT n, INT v) VOID:
       IF (checks[n] OVER chk_yield) MOD 2 = 1 AND v /= 0 THEN yield_check (n, v) FI;
+    COMMENT (MC34) The environ of a call's parameters and of a formula's operands (RR 5.4.3.2.a, 5.4.2.2), where the scope
+      pass has given the call or the formula one (a parameter or an operand generates locally).  It is entered
+      before they are elaborated and left behind the call: the storage of the local generators is given back
+      at every call.  What the call yields may not be newer than the environ around: one check behind the
+      environ, where the scope pass saw the yield to be local (chk_clause) or the routine's yield is not known
+      (chk_yield; without an environ of the call's own that check is `check_yield` above).  The environ declares
+      nothing, so no routine text, format or jump has it as its necessary environ and its age is kept nowhere COMMENT
+    PROC enter_own = (INT n) INT:   # yields the slot of the environ around, for `leave_own` #
+      BEGIN INT outer_env_slot = cur_env_slot;
+            VOID (emit (io_enter, 0, 0, 0, 0, n)); env_depth +:= 1; cur_env_slot := 0;
+            outer_env_slot
+      END;
+    PROC leave_own = (INT n, INT outer_env_slot, INT v) VOID:
+      BEGIN env_depth -:= 1; VOID (emit (io_leave, 0, 0, 0, 0, n)); cur_env_slot := outer_env_slot;
+            BOOL asked = (checks[n] OVER chk_clause) MOD 2 = 1 OR (checks[n] OVER chk_yield) MOD 2 = 1;
+            IF asked AND v /= 0 THEN yield_check (n, v) FI
+      END;
 
     COMMENT ---- (X42) a bound of a mode declaration that needs a frame or routines of its own (`routine_bounds` in the
       parser's module) is a parameterless routine over the environ of the mode declaration, called wherever the mode
@@ -647,8 +664,20 @@ DEF
           WHILE f /= 0 DO bound_thunks ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), md); f := next OF nodes[f] OD
         FI
       FI;
+    COMMENT (MC34) A bound of a mode declaration that is no routine of its own is lowered where the mode is applied, at
+      every application (RR 4.6.2.a: the declarer of the declaration is elaborated each time).  What the lowering
+      keeps for a node must not last from one application to the next: the bound list of an actual declarer
+      inside the unit (a heap generator's; `bounds_of` elaborates it once for its node) is forgotten before the
+      unit is lowered again.  Kept, the second application had the values of the first in the same routine and
+      instructions of another routine elsewhere COMMENT
+    PROC forget_bounds = (INT u) VOID:
+      IF u /= 0 THEN
+        bounds_count[u] := 0; INT ch := first OF nodes[u];
+        WHILE ch /= 0 DO forget_bounds (ch); ch := next OF nodes[ch] OD
+      FI;
     PROC bound_value = (INT u) INT:   # the value of bound unit u for the actual declarer being elaborated #
-      IF (bounds_md = 0 | TRUE | NOT bound_routine[u]) THEN unit (u)
+      IF bounds_md = 0 THEN unit (u)
+      ELIF NOT bound_routine[u] THEN forget_bounds (u); unit (u)
       ELIF foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (inside a body, of a mode declared outside it: refused by the effects pass) #
       ELSE INT r = bound_thunk (u, bounds_md);
            INT made = emit (io_closure, proc_int_mode, r, 0, 4 * depth_to (parent OF routines[r]) + 2, u);
@@ -964,8 +993,16 @@ DEF
 
     COMMENT a hole with its arguments in the extra row.  "bytes of" reaches no engine: the structure L BYTES is (RR 10.2.2.h)
       has one field, so no structure display can be written for it, and the prelude's L bytes pack builds its value here COMMENT
+    COMMENT "kept by" reaches no engine either: the name a file keeps (the rows or the string of associate) may not be
+      newer in scope than the file, which in the Report the assignation in associate requires (RR 10.3.1.4.e with
+      5.2.1.2.b); the two arguments are the file and the name COMMENT
     PROC emit_hole = (INT m, INT name, INT f, INT cnt, INT n) INT:
-      (strip_sizes (symbols[name]) = "bytes of" | emit (io_display, m, f, cnt, 0, n) | emit (io_hole, m, name, f, cnt, n));
+      BEGIN STRING hn = strip_sizes (symbols[name]);
+            IF hn = "bytes of" THEN emit (io_display, m, f, cnt, 0, n)
+            ELIF hn = "kept by" THEN emit (io_check_scope, 0, extra[f + 1], extra[f], 0, n); 0
+            ELSE emit (io_hole, m, name, f, cnt, n)
+            FI
+      END;
     # a call of a hole: the enclosing routine's parameters, or explicit arguments #
     PROC hole_call = (INT n, INT name, INT f, INT cnt) INT:
       IF cnt > 0 OR f > 0 THEN emit_hole (mode_of_unit[n], name, f, cnt, n)
@@ -1001,11 +1038,17 @@ DEF
     PROC application = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT prim = first OF nd; INT m = apriori[n];
             IF apply_kind[n] = 1 THEN
+              INT hole = (kind OF nodes[prim] = nk_identifier | hole_of_decl (binding[prim]) | 0);
+              INT foreign = (kind OF nodes[prim] = nk_identifier | foreign_of_decl (binding[prim]) | 0);
+              COMMENT (MC34) a call with an environ of its own (`enter_own`).  The primary is elaborated in the environ
+                around, so here before the environ is entered (the order of primary and parameters is free): inside
+                it, what the primary generates would die with the call COMMENT
+              BOOL own = env_local_flag[n];
+              INT early = (own AND hole = 0 AND foreign = 0 | unit (prim) | 0);
+              INT outer_env_slot = (own | enter_own (n) | 0);
               # arguments first, then the routine (RR 5.4.3.2: collateral) #
               [1 : siblings (next OF nodes[prim])] INT vals; INT nv := 0; INT c := next OF nodes[prim];
               WHILE c /= 0 DO vals[nv +:= 1] := unit (c); c := next OF nodes[c] OD;
-              INT hole = (kind OF nodes[prim] = nk_identifier | hole_of_decl (binding[prim]) | 0);
-              INT foreign = (kind OF nodes[prim] = nk_identifier | foreign_of_decl (binding[prim]) | 0);
               INT v := 0;
               IF hole /= 0 THEN
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
@@ -1013,11 +1056,12 @@ DEF
               ELIF foreign /= 0 THEN
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                 v := emit (io_foreign, m, hole_name (foreign), f, nv, n)
-              ELSE INT rv = unit (prim);
+              ELSE INT rv = (own | early | unit (prim));
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                    v := emit (io_call, m, rv, f, nv, n)
               FI;
-              check_yield (n, v); v
+              IF own THEN leave_own (n, outer_env_slot, v) ELSE check_yield (n, v) FI;
+              v
             ELSE INT rv = unit (prim);
                  INT ecap := 128; REF [] INT ent := HEAP [1 : ecap] INT; INT ne := 0; INT c := next OF nodes[prim];
                  PROC push_ent = (INT v) VOID:   # grows, never drops #
@@ -1046,6 +1090,7 @@ DEF
       BEGIN Node nd = nodes[n]; INT m = apriori[n]; INT l = first OF nd; BOOL dyadic = kind OF nd = nk_dyadic;
             INT r = (dyadic | next OF nodes[l] | 0);
             INT d = operator_of[n]; INT v := 0;
+            BOOL own = env_local_flag[n]; INT outer_env_slot = (own | enter_own (n) | 0);   # (MC34) the environ of the operands #
             # the built-in bounds enquiries take a name as it is: dereferencing would copy the whole row #
             IF d < 0 THEN
               STRING op0 = (sym OF nd > 0 | symbols[sym OF nd] | "");
@@ -1070,8 +1115,9 @@ DEF
                  IF hole /= 0 THEN v := emit_hole (m, hole, f, (dyadic | 2 | 1), n)
                  ELSE INT rvv = load_decl (n, d, mode OF decls[d]); v := emit (io_call, m, rvv, f, (dyadic | 2 | 1), n)
                  FI;
-                 check_yield (n, v)
+                 IF NOT own THEN check_yield (n, v) FI
             FI;
+            IF own THEN leave_own (n, outer_env_slot, v) FI;
             v
       END;
 

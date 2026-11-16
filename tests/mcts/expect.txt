@@ -152,8 +152,8 @@ scop02  fail F-scope               -
 scop03  run                        604bac91b0ef
 scop04  fail F-scope               -
 scop05  run                        2297634fdb4f
-scop06  fail F-scope               -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a local generator in a bound of an actual declarer: the scope is not checked (Genie does not either)
-scop07  fail F-scope               -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # a local generator in an operand and in an actual parameter: the scope is not checked (Genie does not either)
+scop06  fail F-scope               -             # a local generator in a bound of a mode declaration: the name is local to the environ of the bound (Genie does not notice)
+scop07  fail F-scope               -             # a local generator in an operand and in an actual parameter: the name is local to the environ of the operands (Genie does not notice)
 scop08  fail F-scope               -
 scop09  fail F-scope               -             # the second of its two routines (a mode without bounds of the yielding clause) would pass alone
 scop10  run                        e3b0c44298fc

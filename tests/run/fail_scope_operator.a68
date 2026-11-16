@@ -1,0 +1,13 @@
+COMMENT fail_scope_operator - a formula whose operator is a routine of the program: what it yields is known only when it
+  is called.  The operands are elaborated in an environ of their own (RR 5.4.2.2), and what the formula yields
+  may not be newer than the environ around: the first formula yields the variable of the range around, which is
+  assigned to; the second yields the name its operand generated, which is gone behind the formula. COMMENT
+BEGIN
+  PRIO PICK = 5;
+  OP PICK = (REF INT a, REF INT b) REF INT: (a > b | a | b);
+  INT outer := 7;
+  outer PICK (LOC INT := 0) := 8;
+  print ((whole (outer, 0), new_line));
+  outer PICK (LOC INT := 9) := 1;
+  print (("not reached", new_line))
+END

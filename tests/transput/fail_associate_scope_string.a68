@@ -1,0 +1,11 @@
+COMMENT As fail_associate_scope, for the name of a string, PA/68's own form of associate; the string of a range
+  inside the file's, which ends while the file is open. COMMENT
+BEGIN
+  FILE f;
+  print (("before", new_line));
+  BEGIN
+    STRING inner := "text";
+    associate (f, inner)
+  END;
+  print (("not reached", new_line))
+END

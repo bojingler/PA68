@@ -1,0 +1,9 @@
+COMMENT fail_scope_operand_value - an assigning operator yields its left operand, a name (RR 10.2.3.11).  Where that
+  operand is generated locally among the operands, the name is local to the environ of the operands (RR 5.4.2.2)
+  and the formula may not yield it, although only its value is wanted here: it would be dereferenced behind the
+  formula.  The compiler sees it. COMMENT
+BEGIN
+  print (("before", new_line));
+  INT value = (LOC INT := 0) +:= 1;
+  print (("not reached", value, new_line))
+END

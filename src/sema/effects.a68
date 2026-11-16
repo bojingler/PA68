@@ -425,7 +425,7 @@ DEF
                 IF kind OF nodes[u] = nk_omitted THEN SKIP
                 ELIF NOT bound_routine[u] THEN walk (u)
                 ELSE error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (body_top)
-                            + " is elaborated inside it, and it declares, loops or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration")
+                            + " is elaborated inside it, and it declares, loops, generates locally or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration")
                 FI;
                 u := next OF nodes[u]
               OD

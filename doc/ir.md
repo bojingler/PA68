@@ -96,6 +96,18 @@ the check names that environ's age as its second operand). The result of a futur
 when the body has ended: it may not be newer than the future (Foundation 2.13.8). A label records the
 environ depth at its position so that a jump restores it.
 
+A call or a formula has a bracket of its own where one of its parameters or operands generates
+locally (RR 5.4.3.2.a, 5.4.2.2: they are elaborated in an environ established around that of the
+call). The primary of a call is elaborated in the environ around, so its instructions stand
+before the `enter`; the `leave` stands behind the call, and behind it one `check yield` where the
+scope pass could not show that the yield is old enough. Calls and formulas without such a
+generator have no bracket: nothing in them could tell. `tests/ir/call_environ.a68` has each
+case. The check is made of the yield as it is yielded, before the coercions of the call: a name
+that is dereferenced at once, a routine that is called at once, is used behind the call, and
+what is local to the call or to the routine called is gone then (RR 5.4.3.2.a requires it of
+the yield; only a yield that is voided is not checked). A bound of a mode declaration with a local generator is a routine of its own, as one that
+declares or loops (RR 4.6.2.a): its frame is that environ.
+
 ## Operations
 
 | op | defines | operands |

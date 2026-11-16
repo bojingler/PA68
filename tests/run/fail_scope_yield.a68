@@ -1,0 +1,10 @@
+COMMENT What a call yields may not be newer than the environ the call stands in (RR 5.4.3.2.a): a routine that yields
+  one of its parameters yields, with the second one, a name that was generated among the actual parameters. COMMENT
+BEGIN
+  PROC one_of = (BOOL b, REF INT x, REF INT y) REF INT: (b | x | y);
+  INT outer := 7;
+  one_of (TRUE, outer, LOC INT := 0) := 8;
+  print ((whole (outer, 0), new_line));
+  one_of (FALSE, outer, LOC INT := 0) := 9;
+  print (("not reached", new_line))
+END

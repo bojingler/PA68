@@ -1,0 +1,1 @@
+fail_scope_dereferenced.a68:10:23: error F-scope: a yield is newer than the environ it leaves in task main

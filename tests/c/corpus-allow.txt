@@ -10,6 +10,12 @@ oper12.a68          deliberately bad operator line
 oper15.a68          deliberate error
 idef10.a68          loop identifier applied in its own BY part
 oper16.a68          stores local names in an outer row: Report-undefined, fails the scope check
+# a formula yields the name its operand generated locally and uses its value: the name is local to the environ of the
+# operands and the formula may not yield it (RR 5.4.2.2; the MC Test Set's scop07 calls it a scope error). GNU Algol 68
+# has the generator local to the range around
+plusab-4.a68        ASSERT ((LOC INT +:= 12) = 12): F-scope
+minusab-4.a68       ASSERT ((LOC INT -:= 12) = -12): F-scope
+multab-3.a68        the same with *:=: F-scope
 # ga68 elaborates routine-text identity declarations at range entry; the Report leaves a call before the declaration undefined
 proc-2.a68
 proc-4.a68

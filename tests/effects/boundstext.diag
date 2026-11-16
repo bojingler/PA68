@@ -1,1 +1,2 @@
-boundstext.a68:4:39: error E-EFF-4: a bound of a mode declared outside DPAR FOR is elaborated inside it, and it declares, loops or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration
+boundstext.a68:5:39: error E-EFF-4: a bound of a mode declared outside DPAR FOR is elaborated inside it, and it declares, loops, generates locally or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration
+boundstext.a68:7:39: error E-EFF-4: a bound of a mode declared outside DPAR FOR is elaborated inside it, and it declares, loops, generates locally or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration

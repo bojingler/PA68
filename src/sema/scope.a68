@@ -105,6 +105,7 @@ DEF
       FI;
 
     # ---- pass 1: place every node in its environ ---- #
+    [] BOOL bound_routine = routine_bounds (nodes);
     PROC place_children = (INT n, INT env) VOID:
       BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO place (ch, env); ch := next OF nodes[ch] OD END;
     PROC declares_a_value = (INT group) BOOL:   # whether a group of declarations declares anything but priorities #
@@ -112,6 +113,30 @@ DEF
             WHILE d /= 0 DO IF kind OF nodes[d] /= nk_prio_decl THEN found := TRUE FI; d := next OF nodes[d] OD;
             found
       END;
+    PROC declares_in = (INT clause) BOOL:   # whether a serial clause is a local range (RR 3.2.2.b) #
+      BEGIN BOOL local := FALSE; INT ch := first OF nodes[clause];
+            WHILE ch /= 0 DO IF (kind OF nodes[ch] = nk_declaration_group | declares_a_value (ch) | FALSE) THEN local := TRUE FI; ch := next OF nodes[ch] OD;
+            local
+      END;
+    COMMENT (MC34) The actual parameters of a call and the operands of a formula are elaborated in an environ established
+      locally around that of the call or the formula (RR 5.4.3.2.a, 5.4.2.2), and what the call yields may not be
+      newer than the environ around.  That environ matters where a parameter or an operand generates locally: the
+      name is local to it, not to the range the call stands in.  `generates_locally`: a local generator in the unit
+      u that no local environ of its own lies around (a clause that declares, a routine text, a task; the
+      parameters of a call inside and the operands of a formula inside have an environ of their own where they
+      need one, the primary of a call inside has not) COMMENT
+    PROC generates_locally = (INT u) BOOL:
+      IF u = 0 THEN FALSE
+      ELSE Node un = nodes[u]; INT k = kind OF un;
+           IF k = nk_generator AND aux OF un = gen_loc THEN TRUE   # (a heap generator: the bounds of its declarer are looked into) #
+           ELIF k = nk_routine_text OR k = nk_async OR k = nk_dyadic OR k = nk_monadic THEN FALSE
+           ELIF (k = nk_apply | apply_kind[u] = 1 | FALSE) THEN generates_locally (first OF un)   # (the primary of a call inside is elaborated here) #
+           ELIF k = nk_serial AND declares_in (u) THEN FALSE
+           ELSE BOOL found := FALSE; INT ch := first OF un;
+                WHILE ch /= 0 AND NOT found DO found := generates_locally (ch); ch := next OF nodes[ch] OD;
+                found
+           FI
+      FI;
     PROC place = (INT n, INT env) VOID:
       IF n /= 0 THEN
         Node nd = nodes[n]; INT k = kind OF nd; env_of_node[n] := env;
@@ -134,6 +159,25 @@ DEF
           INT enquiry = first OF nd; place (enquiry, env);
           INT inner = (kind OF nodes[enquiry] = nk_serial | enquiry | env);
           INT part := next OF nodes[enquiry]; WHILE part /= 0 DO place (part, inner); part := next OF nodes[part] OD
+        ELIF k = nk_dyadic OR k = nk_monadic THEN
+          BOOL own := FALSE; INT o := first OF nd;
+          WHILE o /= 0 DO (generates_locally (o) | own := TRUE); o := next OF nodes[o] OD;
+          IF own THEN establish (n, env, TRUE); place_children (n, n) ELSE place_children (n, env) FI
+        ELIF (k = nk_apply | apply_kind[n] = 1 | FALSE) THEN
+          INT prim = first OF nd; BOOL own := FALSE; INT a := next OF nodes[prim];
+          WHILE a /= 0 DO (generates_locally (a) | own := TRUE); a := next OF nodes[a] OD;
+          IF own THEN
+            establish (n, env, TRUE); place (prim, env);   # (the primary is elaborated in the environ around) #
+            a := next OF nodes[prim]; WHILE a /= 0 DO place (a, n); a := next OF nodes[a] OD
+          ELSE place_children (n, env)
+          FI
+        ELIF k = nk_d_bound THEN
+          COMMENT (MC34) a bound of a mode declaration that is a routine of its own (`routine_bounds`) is elaborated in an
+            environ established around that of the declaration (RR 4.6.2.a, c), the frame of that routine: what a
+            local generator in it generates is local to that environ, and does not outlive the bound COMMENT
+          BOOL routine := FALSE; INT u := first OF nd;
+          WHILE u /= 0 DO (bound_routine[u] | routine := TRUE); u := next OF nodes[u] OD;
+          IF routine THEN establish (n, env, TRUE); place_children (n, n) ELSE place_children (n, env) FI
         ELSE place_children (n, env)
         FI
       FI;
@@ -253,7 +297,6 @@ DEF
       of the mode declaration, called where the mode is applied (`routine_bounds` in the parser's module; RR 4.6.2.a,
       4.6.2.c): a text that applies the mode needs the environ of the mode declaration, through which that routine
       is reached. A plain bound is elaborated in place, and the text needs what the bound applies. COMMENT
-    [] BOOL bound_routine = routine_bounds (nodes);
     INT bounds_md := 0;   # the mode declaration whose bounds are being walked for a text that applies the mode #
     PROC depend_tree = (INT n) VOID:   # everything a unit applies #
       IF n /= 0 THEN
@@ -319,10 +362,26 @@ DEF
       FI;
     PROC routine_of_primary = (INT prim) INT:
       IF kind OF nodes[prim] = nk_identifier THEN routine_of_decl (binding[prim]) ELSE 0 FI;
+    COMMENT (MC34) Whether what a call, a formula or a deproceduring at n yields has a scope.  That is asked of the yield
+      itself, not of what the coercions of n make of it (those from step `from` on): the Report requires of the
+      yield that it be not newer in scope than the environ of the call (RR 5.4.3.2.a), and a name that is yielded
+      and dereferenced at once, a routine that is called at once, is used behind the call, when what is local to
+      the call or to the routine is gone.  Only a yield that is voided is let go COMMENT
+    PROC yields_scoped = (INT n, INT from) BOOL:
+      BEGIN BOOL yes := scoped (mode_of_unit[n]); INT i := from; INT stop = step_first[n] + step_count[n];
+            WHILE i < stop AND NOT yes DO
+              INT s = steps[i];
+              IF s = cs_deref OR s = cs_deproc THEN yes := TRUE FI;
+              IF s = cs_unite OR s = cs_widen OR s = cs_row OR s = cs_straighten THEN i +:= 1 FI;
+              i +:= 1
+            OD;
+            yes
+      END;
     COMMENT the yield of calling a routine (RR 5.4.3.2, 5.4.2.2, 6.3.2): the routine's yield scope when
-      known, otherwise a dynamic check that the yield is not newer than the environ of the call COMMENT
-    PROC called = (INT n, INT rt, INT first_arg) VOID:
-      IF NOT scoped (mode_of_unit[n]) THEN set (n, sc_primal, 0)
+      known, otherwise a dynamic check that the yield is not newer than the environ of the call.  `from`: the
+      first coercion step of n behind the call COMMENT
+    PROC called = (INT n, INT rt, INT first_arg, INT from) VOID:
+      IF NOT yields_scoped (n, from) THEN set (n, sc_primal, 0)
       ELIF (rt /= 0 | rt_state[rt] = 2 AND rt_yield_kind[rt] = sc_args | FALSE) THEN
         INT k := sc_primal, e := 0; INT a := first_arg;
         WHILE a /= 0 DO INT nk := 0, ne := 0; newest (k, e, skind[a], senv[a], nk, ne); k := nk; e := ne; a := next OF nodes[a] OD;
@@ -336,7 +395,7 @@ DEF
       BEGIN INT i := step_first[n]; INT stop = step_first[n] + step_count[n];
             WHILE i < stop DO
               INT s = steps[i];
-              IF s = cs_deproc THEN called (n, routine_of_primary (n), 0)
+              IF s = cs_deproc THEN called (n, routine_of_primary (n), 0, i + 1)
               ELIF s = cs_deref THEN weaken (n)
               ELIF s = cs_void OR s = cs_hip THEN set (n, sc_primal, 0)
               FI;
@@ -410,22 +469,36 @@ DEF
             OD;
             IF NOT any THEN yk := sc_primal FI
       END;
+    # what leaves: a clause's coercions stand at its yields, so its mode is the yield's; a call's and a formula's stand behind the yield #
+    PROC has_scope = (INT clause) BOOL:
+      BEGIN INT ck = kind OF nodes[clause];
+            (ck = nk_apply OR ck = nk_dyadic OR ck = nk_monadic | yields_scoped (clause, step_first[clause]) | scoped (mode_of_unit[clause]))
+      END;
     COMMENT a yield of scope (yk, ye) leaves the environ env, which the clause establishes (RR 3.2.2.a for a serial
       clause, 3.4.2.a for a choice clause and the environ of its enquiry): it may not be newer than the environ the
       clause is elaborated in COMMENT
     PROC leaves = (INT clause, INT env, INT yk, INT ye, STRING rule) VOID:
       IF yk = sc_exact AND is_ancestor (env, ye) THEN
-        IF scoped (mode_of_unit[clause]) THEN
-          warn (clause, "W-scope", "the clause yields a value of scope " + sp_scope (yk, ye) + ", local to it (" + rule + ")");
+        IF has_scope (clause) THEN
+          INT ck = kind OF nodes[clause];
+          warn (clause, "W-scope", "the " + (ck = nk_apply | "call" |: ck = nk_dyadic OR ck = nk_monadic | "formula" | "clause") + " yields a value of scope "
+                                   + sp_scope (yk, ye) + ", local to it (" + rule + ")");
           need (clause, chk_clause)
         FI;
         set (clause, sc_atleast, env_parent[env])
       ELIF (yk = sc_atleast | is_ancestor (env, ye) | yk = sc_dynamic) THEN
-        IF scoped (mode_of_unit[clause]) THEN need (clause, chk_clause) FI;
+        IF has_scope (clause) THEN need (clause, chk_clause) FI;
         set (clause, sc_atleast, env_parent[env])
       ELSE set (clause, yk, ye)
       FI;
     PROC serial = (INT n) VOID: BEGIN INT yk := sc_primal, ye := 0; series (n, yk, ye); leaves (n, n, yk, ye, "RR 3.2.2.a") END;
+    COMMENT (MC34) What a call or a formula with an environ of its own yields leaves that environ: `leaves` is applied to it
+      where it is seen to be of that environ (a warning, and the check behind it, chk_clause).  That is seen only
+      where the routine yields nothing newer than its arguments and says so (`sc_args`: an intrinsic; the
+      assigning operators are such).  Where the yield of the routine is not known, `called` has asked for the
+      check against the environ the call is elaborated in (chk_yield), and the lowering makes that check behind
+      the environ of the parameters too.  No routine that a program calls is an intrinsic that yields one of its
+      arguments today, so at a call `leaves` finds nothing yet: it stands there for the day one does COMMENT
 
     PROC routine_text = (INT n) VOID:
       BEGIN Node nd = nodes[n]; INT np = aux OF nd; INT ch := first OF nd;
@@ -471,7 +544,9 @@ DEF
     PROC scope_routine_text = (INT n) VOID: BEGIN routine_text (n); coerced (n) END;
     PROC scope_apply = (INT n) VOID:
       BEGIN INT prim = first OF nodes[n]; walk_children (n);
-            IF apply_kind[n] = 1 THEN called (n, routine_of_primary (prim), next OF nodes[prim])
+            IF apply_kind[n] = 1 THEN
+              called (n, routine_of_primary (prim), next OF nodes[prim], step_first[n]);
+              (is_env[n] | leaves (n, n, skind[n], senv[n], "RR 5.4.3.2.a"))   # (MC34: the environ of its parameters) #
             ELSE copy (n, prim); IF kind (mode_of_unit[prim]) /= mk_ref THEN weaken (n) FI
             FI;
             coerced (n)
@@ -560,8 +635,9 @@ DEF
             IF d < 0 THEN
               INT tkind = kind OF toks[tok OF nodes[n]]; INT l = first OF nodes[n];
               IF tkind = tk_await OR tkind = tk_snapshot THEN copy (n, l); weaken (n) ELSE set (n, sc_primal, 0) FI
-            ELSE called (n, routine_of_decl (d), first OF nodes[n])
+            ELSE called (n, routine_of_decl (d), first OF nodes[n], step_first[n])
             FI;
+            (is_env[n] | leaves (n, n, skind[n], senv[n], "RR 5.4.2.2"));   # (MC34: the environ of its operands) #
             coerced (n)
       END;
     PROC scope_loop = (INT n) VOID: BEGIN walk_children (n); IF aux OF nodes[n] = loop_dpar THEN published (n) ELSE set (n, sc_primal, 0) FI END;

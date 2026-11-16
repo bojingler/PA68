@@ -5,9 +5,39 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-16
+
+- **MC34**: the environ of parameters, operands and bounds. The Report elaborates the actual parameters of a call
+  and the operands of a formula in an environ established around that of the call, and requires that what the
+  call yields is not newer than the environ around (RR 5.4.3.2.a, 5.4.2.2); the bound of a mode declaration is
+  elaborated in an environ around that of the declaration (4.6.2.a). A name that a local generator makes there
+  was local to the range the call stood in, so `note (keep := LOC INT := 1)` kept a name beyond the call and
+  nothing was noticed. Now a call or a formula whose parameters or operands generate locally has its environ
+  (entered behind the primary and before them, left behind the call: the storage is given back at every call),
+  a bound with a local generator is a routine of its own, and keeping such a name is `F-scope`, with a `W-scope`
+  where the compiler sees it. The test set's scop06 and scop07 fail as they say. An independent review found
+  four things, all corrected here: the primary of a call was elaborated inside the parameters' environ; a local
+  generator in a bound of a heap generator and in the primary of a call inside a parameter was not seen;
+  `associate (f, LOC ...)` kept a name of storage given back and ended in a fault, so `associate` now checks the
+  scope of the name the file keeps (`F-scope`); and, an old defect beside it, a bound elaborated in place that
+  holds a generator with bounds of its own took those bounds from the first application of the mode
+  (`MODE Span = [1 : upper (HEAP [1 : width] INT)] INT` gave the first width again, and an IR fault in another
+  routine). The planted defects found one more: the yield of a call was judged as its coercions leave it, so a
+  name that is yielded and dereferenced at once was let go and read behind the call, from storage given back
+  (`[] STRING t = pass (LOC [1 : 3] STRING := ...)` printed blanks under the collector's stress mode; with a
+  routine that yields a name of its own frame this was an old defect). The yield is judged as it is yielded
+  now (the Report requires it of the yield), and Algol 68 Genie reports the two old cases as we do. Three programs
+  of GNU Algol 68's test suite fail by that rule (`ASSERT ((LOC INT +:= 12) = 12)`: a formula that yields the name
+  its operand generated; the MC Test Set calls the shape a scope error) and stand in the run allow-lists;
+  `spec/manifest.md` section 7 says what PA/68 does. A mode whose bound generates locally, declared outside a
+  deterministic body and applied inside, is refused as the other bounds that are routines (`E-EFF-4`). 240
+  programs of the reviewer's generator on the final text and 37 planted defects, all caught (13 were missed at
+  the first run); the generator of the repository writes the new shapes. Listed: the scope of an event routine
+  given to a file; the assembler's refusal as a tool's failure; the GNU profile of the generated programs.
+
 ## 2026-11-15
 
-- **MC33**: a name of a flexible row is rowed. The Report rows a name of a flexible row as it rows any name, and
+- **MC33** `41befa5`: a name of a flexible row is rowed. The Report rows a name of a flexible row as it rows any name, and
   the name that is built is a transient one (RR 6.6.1.a with 5.3.1.1.b): so `(t | s | two) := "xyz"` with a
   string `s` and a `[1 : 1, 1 : 3] CHAR two` is legal, the string standing in the clause as a row of one more
   dimension over its own elements, and `REF [, ] CHAR m = s` is not. The coercer had no such rowing ("the
@@ -155,32 +185,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-12
 
-- **F5** `80c7bf9`: C objects as values and names
-- **SL4** `48620da`: UTF-8 in the library (ENCODINGS) and texts as C has them (CTEXTS)
-- **F4** `b5c3868`: structures by value through C, names of structures, FOREIGN
-- **X53** `be9b5c0`: small structures as results in the native backend, two defects
-- **V4** `a044996`: generated calls of C functions
-- **X52** `c6d9373`: what the review of the foreign interface found
-- **F3** `baeeff3`: names and rows lent to a C function for the call
-- **X51** `f168191`: the session shows an input that begins with an earlier input's operator
-- **F2** `38a4cee`: libraries named in a link pragmat, and every scalar through a C hole
-- **F1** `2ddecd2`: a C function called through a formal hole, on every engine
-- **X50** `93da78b`: the routines of a format have the scope and the frame of its environ
-- **X49** `94e2477`: a dynamic replicator takes an enclosed clause
-- **X48** `9fdbf49`: a format is assigned to a FORMAT variable
-- **SL3** `4229fdb`: the classes and the case of the characters, for all of Unicode (CHARS)
-- **X47** `fa46287`: a real and an integral operand of I make a complex number
-- **SL2** `8e58a98`: the texts made of texts (split, lines, words, join, replace, translate)
-- **X46** `8b3ca22`: the enclosed clause of an access clause stands in the position of the access clause
-- **X45** `ed66d79`: a lone number given to a transput routine is printed as the number
-- **X44** `6b0cc85`: a mode declaration without an indication no longer ends the mode pass in a fault
-- **X42** `86eb41e`: a bound of a mode declaration that declares is a routine of its own
-- **X43** `b1cf3e1`: a stack or a heap that runs out is the failure resource exhaustion
-- **X41** `3fa18c9`: a DPAR FOR has a TO part and no WHILE part
-- **V3** `e79360c`: a program that takes memory without an end is ended by the check that runs it
-- **X40** `fc1e4fe`: a pure routine text that is never a value stays a closure
-- **V2** `ca09f27`: a tool that recurses without an end fails by itself
-- **X35** `7a0c15f`: the frozen environment of a pure routine text
+- **The foreign interface** (F1 `2ddecd2`, F2 `38a4cee`, F3 `baeeff3`, X52 `c6d9373`, V4 `a044996`, F4 `b5c3868`, X53 `be9b5c0`, F5 `80c7bf9`): a C function is called through a formal hole on every engine; libraries are named
+  in a link pragmat and every scalar goes through a C hole; names and rows are lent for the call; structures by
+  value, names of structures, `FOREIGN`; C objects as values and names. What the review found, generated calls of
+  C functions as a check, and two defects of small structures as results in the native backend.
+- **The library** (SL2 `8e58a98`, SL3 `4229fdb`, SL4 `48620da`): the texts made of texts (split, lines, words, join, replace, translate); the classes and
+  the case of the characters for all of Unicode (CHARS); UTF-8 (ENCODINGS) and texts as C has them (CTEXTS).
+- **Formats** (X48 `9fdbf49`, X49 `94e2477`, X50 `93da78b`): a format is assigned to a FORMAT variable, a dynamic replicator takes an enclosed clause, the
+  routines of a format have the scope and the frame of its environ.
+- **Pure routine texts and bounds** (X35 `7a0c15f`, X40 `fc1e4fe`, X42 `86eb41e`, X44 `6b0cc85`): the frozen environment of a pure routine text; one that is never a value
+  stays a closure; a bound of a mode declaration that declares is a routine of its own; a mode declaration without
+  an indication no longer ends the mode pass in a fault.
+- **Limits** (V2 `ca09f27`, V3 `e79360c`, X43 `b1cf3e1`): a tool that recurses without an end fails by itself; a program that takes memory without an end
+  is ended by the check that runs it; a stack or a heap that runs out is the failure resource exhaustion.
+- **Corrections** (X41 `3fa18c9`, X45 `ed66d79`, X46 `8b3ca22`, X47 `fa46287`, X51 `f168191`): a DPAR FOR has a TO part and no WHILE part; a lone number given to a transput routine is
+  printed as the number; the enclosed clause of an access clause stands in the position of the access clause; a
+  real and an integral operand of I make a complex number; the session shows an input that begins with an earlier
+  input's operator.
 
 ## 2026-11-09 to 2026-11-11
 

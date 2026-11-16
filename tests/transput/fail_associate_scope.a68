@@ -1,0 +1,9 @@
+COMMENT associate keeps the name it is given: the Report assigns it to the file (RR 10.3.1.4.e), so it may not be newer
+  in scope than the file (RR 5.2.1.2.b).  Rows generated among the actual parameters are local to the environ of
+  the parameters (RR 5.4.3.2.a) and gone behind the call, while the file is of the range around. COMMENT
+BEGIN
+  FILE f;
+  print (("before", new_line));
+  associate (f, LOC [1 : 1] [1 : 2] [1 : 10] CHAR);
+  print (("not reached", new_line))
+END

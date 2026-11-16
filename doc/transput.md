@@ -62,6 +62,14 @@ An event routine that prints the row and resets the file makes the row a buffer 
 is how the Report's own example program uses it (`tests/transput/associate.a68`,
 `fail_associate_end.a68`, `fail_associate_bounds.a68`).
 
+The file keeps the name it is given, so the name may not be newer in scope than the file: the
+Report's `associate` assigns it to a field of the file (RR 10.3.1.4.e with 5.2.1.2.b). Rows or a
+string of a range that ends before the file's does, and above all what a local generator makes
+among the parameters (`associate (f, LOC [1 : 2] [1 : 3] [1 : 8] CHAR)`: the storage is given
+back when the call has ended, RR 5.4.3.2.a), are the failure `F-scope` when the file is
+associated. Until MC34 nothing was checked, and the file read and wrote storage that was
+something else by then (`fail_associate_scope.a68`, `fail_associate_scope_string.a68`).
+
 *A string* is a book that grows: the string's text is taken when the file is associated (pages
 end at form feeds, lines at newlines; a text that ends in a newline has its logical end at the
 start of the line behind it), and the string receives the text of the book up to its logical
@@ -93,9 +101,10 @@ The Report's distinction between a line's content and its room matters for memor
 reading stops at the content, writing may fill the room (`maxc`). `check pos` performs the
 event routines and nothing else (no default newline: the Report's `next pos` is what
 formatless transput uses to move on). Event routines and associated names are stored in the
-file table through the holes `primal routine`/`primal name`, which count them as primal: the
-Report's scope rule for them is not checked at run time, and a program must keep them alive
-while the file is open.
+file table through the holes `primal routine`/`primal name`, which count them as primal. The
+scope of an associated name is checked where the file is associated (above); that of an event
+routine is not (ROADMAP), and a program must keep what the routine needs alive while the file
+is open.
 
 ### The value of a real that is read (RR 10.3.3.2.a, 10.3.2.2.c)
 

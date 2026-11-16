@@ -348,6 +348,29 @@ fails with class `scope`, as for any other range. A routine text that uses nothi
 program's ranges has the primal scope and may be assigned to a heap name; so may a value, and a
 name that is itself made by a heap generator.
 
+**The environ of parameters and operands, and what a call yields.** The actual parameters of a
+call and the operands of a formula are elaborated in an environ of their own, established around
+that of the call, and what the call yields may not be newer in scope than the environ around
+(RR 5.4.3.2.a, 5.4.2.2); a bound of a mode declaration is elaborated in an environ around that of
+the declaration (RR 4.6.2.a). A name that a local generator makes there is local to that environ:
+the routine may use it, and it is gone when the call has ended.
+
+```
+PROC note = (REF INT x) VOID: SKIP;
+REF INT keep;
+note (keep := LOC INT := 1);                # failure: scope (the assignation) #
+REF INT r = (LOC INT := 0) +:= 1;           # failure: scope (the formula yields the name) #
+INT v = (LOC INT := 0) +:= 1                # failure: scope, although only the value is wanted #
+```
+
+The requirement is on the yield itself, so the third line fails like the second: the name would
+be dereferenced behind the formula. The same holds for a routine that yields a name of its own
+locals, or a routine made over them, wherever the caller uses the yield at once. Only a yield
+that is voided is not checked. The Report leaves these situations undefined; implementations
+that take such a generator for local to the range around run the lines above (GNU Algol 68 and
+Algol 68 Genie do, and three programs of GNU's test suite expect it), while the MC ALGOL 68 Test
+Set calls the formula a scope error. PA/68 keeps the letter.
+
 **The scope of a routine made inside the body of a future (decision D69).** The body of a future
 holds what it applies from outside as values of its own, taken when the future is created
 (Foundation §5.3.1, §5.3.2b). A routine text inside the body that applies one of them needs the
