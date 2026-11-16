@@ -506,6 +506,29 @@ DEF
                  FI
             FI
       END;
+    COMMENT (X67, X68) What a routine has in hand across a jump into it.  A routine that a nonlocal jump enters comes back
+      through setjmp, and a register that was assigned behind the setjmp is indeterminate after the longjmp unless
+      it is volatile (C11 7.13.2.1).  A register is assigned once, where its instruction stands, and what stands
+      behind a label that a jump comes to is entered without passing that place: so the registers that must be
+      volatile are those assigned before such a label and used behind it (the name an assignation waits with,
+      an operand of a formula, the parameters of a call before the last), and no others (a loop in such a
+      routine took three times as long when every register was volatile).  `behind`: the last such label before
+      the instruction; the operands through the operand table of the IR COMMENT
+    REF [] BOOL held_reg_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO held_reg_n[i] := FALSE OD;
+    FOR r TO nr DO
+      IF jump_target_n[r] = 1 THEN
+        INT behind := 0;
+        FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+          INT label = behind;
+          IF label > 0 THEN
+            visit_operands (instrs[i], (INT q) INT: extra[q], (INT v) INT: BEGIN (v >= 1 AND v < label | held_reg_n[v] := TRUE); v END)
+          FI;
+          IF op OF instrs[i] = io_label THEN
+            FOR j TO njt_n DO IF jt_routine_n[j] = r AND jt_label_n[j] = a OF instrs[i] THEN behind := i FI OD
+          FI
+        OD
+      FI
+    OD;
     REF [] INT reg_uses_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO reg_uses_n[i] := 0 OD;
     PROC use = (INT x) VOID: IF x >= 1 AND x <= ni THEN reg_uses_n[x] +:= 1 FI;
     PROC use_list = (INT f, INT n) VOID: FOR k TO n DO use (extra[f + k - 1]) OD;
@@ -551,7 +574,7 @@ DEF
     { ---- the prepass facts as values (X9 step 4): the helpers below and the pure body of the routine map read these ---- }
     [] INT slot_base = slot_base_n, slot_mode = slot_mode_n, max_depth = max_depth_n, jump_target = jump_target_n, jt_routine = jt_routine_n, jt_label = jt_label_n,
            spawn_index = spawn_index_n, spawn_group = spawn_group_n, routine_of_instr = routine_of_instr_n, reg_uses = reg_uses_n;
-    [] BOOL slot_read = slot_read_n, needed = needed_n, loop_head = loop_head_n;
+    [] BOOL slot_read = slot_read_n, needed = needed_n, loop_head = loop_head_n, held_reg = held_reg_n;
     [] INT hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n;
     INT njt = njt_n;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
@@ -1322,15 +1345,14 @@ DEF
       BOOL makes_calls := FALSE;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO IF op OF instrs[i] = io_call OR op OF instrs[i] = io_deproc THEN makes_calls := TRUE FI OD;
       IF makes_calls AND k = rk_routine THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI;
-      COMMENT (X67) a routine that a nonlocal jump enters comes back through setjmp, and a register that was assigned
-        behind the setjmp is indeterminate after the longjmp unless it is volatile (C11 7.13.2.1): what was in hand
-        before the label (the name an assignation waits with, an operand of a formula) is used behind it.  Every
-        declaration of a register begins with `held`; tests/tools/held-check.py reads the text for it COMMENT
-      STRING held = (jump_target[r] = 1 | "volatile " | "");
+      COMMENT (X67, X68) every declaration of a register begins with `held (i)`: volatile for a register that the routine
+        has in hand across a jump into it (`held_reg`, found by the prepass); tests/tools/held-check.py works the
+        same out from the C text COMMENT
+      PROC held = (INT i) STRING: (held_reg[i] | "volatile " | "");
       PROC def = (INT i, [] STRING expr) VOID:   # the register of instruction i defined by the expression's pieces, a statement for a void one #
         IF is_void (mode OF instrs[i]) OR mode OF instrs[i] = 0 THEN
           IF NOT empty_or_block (expr) THEN put ("  "); put (expr); line (";") FI
-        ELSE put (("  ", held, rtype (i), " ", reg (i), " = ")); put (expr); line (";")
+        ELSE put (("  ", held (i), rtype (i), " ", reg (i), " = ")); put (expr); line (";")
         FI;
       PROC empty_or_block = ([] STRING s) BOOL:   # nothing to say, or a block (a statement already) #
         BEGIN INT q := LWB s; WHILE (q <= UPB s | UPB s[q] < 1 | FALSE) DO q +:= 1 OD; (q > UPB s | TRUE | s[q][1] = "{") END;
@@ -1409,7 +1431,7 @@ DEF
       PROC op_skip = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           IF NOT is_void (m) THEN
-            line (("  ", held, rtype (i), " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), ");"));
+            line (("  ", held (i), rtype (i), " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), ");"));
             STRING st = init_stmt (m, "&" + reg (i)); IF st /= "" THEN line (("  ", st)) FI
           FI
         END;
@@ -1424,7 +1446,7 @@ DEF
       PROC op_loc_heap = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT rm = referent (m); BOOL on_heap = op = io_heap;
-          line (("  ", held, "pa_ref ", reg (i), "; ", reg (i), ".env = ", (on_heap | "0" | "PA_CURENV"), "; ", reg (i), ".p = ", (on_heap | "pa_heap" | "pa_ds_alloc"), "(", csize (rm), ");"));
+          line (("  ", held (i), "pa_ref ", reg (i), "; ", reg (i), ".env = ", (on_heap | "0" | "PA_CURENV"), "; ", reg (i), ".p = ", (on_heap | "pa_heap" | "pa_ds_alloc"), "(", csize (rm), ");"));
           INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap)
         END;
       # a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes
@@ -1455,7 +1477,7 @@ DEF
           ELIF k = mk_row AND sk = mk_bits THEN   # the row has L bits width elements #
             INT wd = width_of_size (sz (mode OF instrs[a]));
             STRING elem = (wd > 64 | "pa_welem(k + 1, " | "pa_elem(k + " + w (65 - wd) + ", ");
-            line (("  ", held, "pa_row1 ", reg (i), " = pa_new_row1(", w (wd), ", sizeof(pa_bool)); for (int k = 0; k < ", w (wd), "; k++) ((pa_bool *)", reg (i), ".data)[k] = ", elem, reg (a), ");"))
+            line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", w (wd), ", sizeof(pa_bool)); for (int k = 0; k < ", w (wd), "; k++) ((pa_bool *)", reg (i), ".data)[k] = ", elem, reg (a), ");"))
           ELSE def (i, reg (a))
           FI
         END;
@@ -1463,7 +1485,7 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT am = mode OF instrs[a]; STRING ct = ctype (m);
           IF kd (am) = mk_union THEN
-            line (("  ", held, ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), ");"));
+            line (("  ", held (i), ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), ");"));
             put (("  switch (", reg (a), ".tag) {"));
             FOR j TO nkids (am) DO
               INT cj = kid (am, j); INT tj = constituent (m, cj);
@@ -1472,7 +1494,7 @@ DEF
             line (" default: break; }")
           ELSE
             INT tj = constituent (m, am);
-            line (("  ", held, ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), "); ", reg (i), ".tag = ", w (tj), ";"));
+            line (("  ", held (i), ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), "); ", reg (i), ".tag = ", w (tj), ";"));
             IF tj > 0 THEN IF NOT is_void (am) THEN line (("  ", reg (i), ".u.a", w (tj), " = ", reg (a), ";")) FI FI
           FI
         END;
@@ -1481,7 +1503,7 @@ DEF
           INT am = mode OF instrs[a];
           IF kd (m) = mk_ref THEN
             INT rm = referent (m); INT nd = dims (rm); INT e = kid (rm, 1); STRING ct = ctype (rm); INT sm = referent (am);
-            line (("  ", held, "pa_ref ", reg (i), "; ", reg (i), ".env = ", reg (a), ".env;"));
+            line (("  ", held (i), "pa_ref ", reg (i), "; ", reg (i), ".env = ", reg (a), ".env;"));
             line (("  if (", reg (a), ".p == NULL) ", reg (i), ".p = NULL; else {"));
             line (("    ", ct, " *d = (", ct, " *)pa_heap(sizeof(", ct, ")); ", reg (i), ".p = d;"));
             IF kd (sm) = mk_row AND nd > 1 THEN
@@ -1495,7 +1517,7 @@ DEF
             line ("  }")
           ELSE
             INT nd = dims (m); INT e = kid (m, 1); STRING ct = ctype (m);
-            line (("  ", held, ct, " ", reg (i), ";"));
+            line (("  ", held (i), ct, " ", reg (i), ";"));
             IF kd (am) = mk_row AND nd > 1 THEN
               line (("  ", reg (i), ".data = ", reg (a), ".data; ", reg (i), ".off = ", reg (a), ".off; ", reg (i), ".lw[0] = 1; ", reg (i), ".up[0] = 1; ", reg (i), ".st[0] = 0;"));
               FOR j TO nd - 1 DO line (("  ", reg (i), ".lw[", w (j), "] = ", reg (a), ".lw[", w (j - 1), "]; ", reg (i), ".up[", w (j), "] = ", reg (a), ".up[", w (j - 1), "]; ", reg (i), ".st[", w (j), "] = ", reg (a), ".st[", w (j - 1), "];")) OD
@@ -1528,7 +1550,7 @@ DEF
             FI
           ELSE # a row of structures: the row of the fields #
             INT em = kid (am, 1); INT nd = dims (am); INT fm = kid (em, b); STRING ct = ctype (m);
-            line (("  ", held, ct, " ", reg (i), " = copy_", w (cm (am)), "(", reg (a), "); /* fields of a row of structures */"));
+            line (("  ", held (i), ct, " ", reg (i), " = copy_", w (cm (am)), "(", reg (a), "); /* fields of a row of structures */"));
             line ("  { int64_t n = 1;"); FOR j TO nd DO line (("    n *= pa_elems(", reg (i), ".lw[", w (j - 1), "], ", reg (i), ".up[", w (j - 1), "]);")) OD;
             line (("    char *fd = (char *)pa_heap((size_t)n * ", csize (fm), " + 1);"));
             line (("    for (int64_t k = 0; k < n; k++) ((", ctype (fm), " *)fd)[k] = ((", ctype (em), " *)", reg (i), ".data)[k].f", w (b), ";"));
@@ -1600,19 +1622,19 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
           INT k = kd (m); STRING ct = ctype (m);
           IF k = mk_struct THEN
-            put (("  ", held, ct, " ", reg (i), " = {"));
+            put (("  ", held (i), ct, " ", reg (i), " = {"));
             FOR j TO b DO put (((j > 1 | ", " | " "), reg (extra[a + j - 1]))) OD;
             line (" };")
           ELSE
             INT nd = dims (m); INT e = kid (m, 1); STRING es = csize (e);
             IF nd = 1 THEN
-              line (("  ", held, "pa_row1 ", reg (i), " = pa_new_row1(", w (b), ", ", es, ");"));
+              line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", w (b), ", ", es, ");"));
               FOR j TO b DO line (("  ((", ctype (e), " *)", reg (i), ".data)[", w (j - 1), "] = ", reg (extra[a + j - 1]), ";")) OD
             ELIF b = 0 THEN
-              line (("  ", held, ct, " ", reg (i), "; init_", w (cm (m)), "(&", reg (i), ");"))
+              line (("  ", held (i), ct, " ", reg (i), "; init_", w (cm (m)), "(&", reg (i), ");"))
             ELSE
               STRING f = reg (extra[a]);
-              line (("  ", held, ct, " ", reg (i), "; ", reg (i), ".lw[0] = 1; ", reg (i), ".up[0] = ", w (b), ";"));
+              line (("  ", held (i), ct, " ", reg (i), "; ", reg (i), ".lw[0] = 1; ", reg (i), ".up[0] = ", w (b), ";"));
               FOR j TO nd - 1 DO line (("  ", reg (i), ".lw[", w (j), "] = ", f, ".lw[", w (j - 1), "]; ", reg (i), ".up[", w (j), "] = ", f, ".up[", w (j - 1), "];")) OD;
               line ("  { int64_t per = 1;"); FOR j TO nd - 1 DO line (("    per *= pa_elems(", f, ".lw[", w (j - 1), "], ", f, ".up[", w (j - 1), "]);")) OD;
               line (("    ", reg (i), ".off = 0; ", reg (i), ".data = (char *)pa_heap((size_t)per * ", w (b), " * ", es, " + 1);"));
@@ -1630,12 +1652,12 @@ DEF
       PROC op_straighten = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT u = kid (m, 1); STRING h = straighten_helper (mode OF instrs[a], u, b = 1);
-          line (("  ", held, "pa_row1 ", reg (i), " = pa_new_row1(", h, "_n(", reg (a), "), sizeof(", ctype (u), ")); { int64_t k = 0; ", h, "_f(", reg (a), ", (", ctype (u), " *)", reg (i), ".data, &k); }"))
+          line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", h, "_n(", reg (a), "), sizeof(", ctype (u), ")); { int64_t k = 0; ", h, "_f(", reg (a), ", (", ctype (u), " *)", reg (i), ".data, &k); }"))
         END;
       PROC op_splice = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT u = kid (m, 1); STRING ct = ctype (u);
-          line (("  ", held, "pa_row1 ", reg (i), "; { int64_t n = 0;"));
+          line (("  ", held (i), "pa_row1 ", reg (i), "; { int64_t n = 0;"));
           FOR j TO b DO
             INT x = extra[a + j - 1];
             IF same_mode (mode OF instrs[x], m) THEN line (("    n += pa_elems(", reg (x), ".lw[0], ", reg (x), ".up[0]);")) ELSE line ("    n += 1;") FI
@@ -1815,7 +1837,7 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
         # a DPAR unit: its task spawned into the group of its DPAR, the value into the register (pa68par.c) #
           REF [] INT args = hole_args (in); STRING rt = ret_type (a); INT d = spawn_group[i];
-          IF rt /= "void" THEN line (("  ", held, rt, " ", reg (i), ";")) FI;
+          IF rt /= "void" THEN line (("  ", held (i), rt, " ", reg (i), ";")) FI;
           line (("  struct as", w (i), " *args", w (i), " = (struct as", w (i), " *)pa_heap(sizeof(struct as", w (i), "));"));
           FOR j TO UPB args DO line (("  args", w (i), "->a", w (j), " = ", reg (args[j]), ";")) OD;
           IF spawn_index[i] = 1 THEN line (("  pa_group *g", w (d), " = pa_x_group_begin(", q ("DPAR"), ", ", w (node OF instrs[d]), ", ", w (b OF instrs[d]), ");")) FI;
@@ -1828,10 +1850,10 @@ DEF
           line (("  pa_x_group_join(g", w (i), ");"));
           IF is_void (m) THEN SKIP
           ELIF k = mk_struct THEN
-            put (("  ", held, ctype (m), " ", reg (i), " = {")); FOR j TO b DO put (((j > 1 | ", " | " "), reg (extra[a + j - 1]))) OD; line (" };")
+            put (("  ", held (i), ctype (m), " ", reg (i), " = {")); FOR j TO b DO put (((j > 1 | ", " | " "), reg (extra[a + j - 1]))) OD; line (" };")
           ELSE
             INT e = kid (m, 1);
-            line (("  ", held, "pa_row1 ", reg (i), " = pa_new_row1(", w (b), ", ", csize (e), ");"));
+            line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", w (b), ", ", csize (e), ");"));
             FOR j TO b DO line (("  ((", ctype (e), " *)", reg (i), ".data)[", w (j - 1), "] = ", reg (extra[a + j - 1]), ";")) OD
           FI
         END;
@@ -1839,7 +1861,7 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
         # the count bodies as tasks of the runtime, their values straight into the row #
           INT e = kid (m, 1); STRING es = csize (e); INT ncap = c - 3;
-          line (("  ", held, "pa_row1 ", reg (i), ";"));
+          line (("  ", held (i), "pa_row1 ", reg (i), ";"));
           line (("  { pa_int from = ", reg (extra[b]), ", by = ", reg (extra[b + 1]), ", to = ", reg (extra[b + 2]), ";"));
           line (("    if (by == 0) pa_fail(", q ("loop step"), ", ", nd, ", ", q ("DPAR FOR with a zero step"), ");"));
           line ("    pa_int count = by > 0 ? (to >= from ? (to - from) / by + 1 : 0) : (to <= from ? (from - to) / (-by) + 1 : 0);");
@@ -1931,7 +1953,7 @@ DEF
       PROC op_conforms = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT am = mode OF instrs[a];
-          PROC def_bool = (STRING e) VOID: line (("  ", held, "pa_bool ", reg (i), " = ", e, ";"));   # (the instruction's mode is the alternative's) #
+          PROC def_bool = (STRING e) VOID: line (("  ", held (i), "pa_bool ", reg (i), " = ", e, ";"));   # (the instruction's mode is the alternative's) #
           IF kd (am) /= mk_union THEN def_bool ((same_mode (deflexed_mode (am), deflexed_mode (m)) | "1" | "0"))
           ELIF kd (m) = mk_union THEN
             STRING s := "((pa_bool)(0";
@@ -1946,7 +1968,7 @@ DEF
           IF kd (am) /= mk_union THEN IF NOT is_void (m) THEN def (i, reg (a)) FI
           ELIF kd (m) = mk_union THEN
             STRING ct = ctype (m);
-            line (("  ", held, ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), ");"));
+            line (("  ", held (i), ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), ");"));
             put (("  switch (", reg (a), ".tag) {"));
             FOR j TO nkids (am) DO
               INT cj = kid (am, j); INT tj = constituent (m, cj);

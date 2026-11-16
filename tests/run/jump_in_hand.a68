@@ -1,7 +1,8 @@
 COMMENT jump_in_hand - what a routine has in hand when a jump comes back into it: the name an assignation waits
   with, the first operand of a formula, the place of an element, the parameters of a call before the last, the
   operand of an assigning operator, a string, the count of a loop.  Each jump is made by a routine called inside
-  the unit that is still to come, so it leaves that routine and enters this one again at the label. COMMENT
+  the unit that is still to come, so it leaves that routine and enters this one again at the label.  Then every
+  other kind of value, in hand as a parameter while the next parameter makes the jump. COMMENT
 BEGIN
   INT x := BEGIN PROC hop = VOID: GOTO l1; hop; l1: 4 END;
   print ((whole (x, 0), new_line));
@@ -24,32 +25,35 @@ BEGIN
   INT total := 0;
   FOR i TO 3 DO total +:= i * BEGIN PROC hop = VOID: GOTO l7; hop; l7: 10 END OD;
   print ((whole (total, 0), new_line));
-  COMMENT the other kinds of values a routine can have in hand, each declared by the C backend in a place of its own
-    (tests/tools/held-check.py reads the text of this routine, which the jumps above enter): a skip, a row of
-    truth values widened from bits, a united value united again, a name and a value rowed, a field of a row of
-    structures, displays of a structure and of rows (two of them empty), a row that a transput list straightens, what the units of
-    a deterministic collateral and a deterministic loop yield, a conformity test, a united alternative COMMENT
-  REAL chosen = (x > 0 | 1.5 | SKIP);
-  [] BOOL flags = 2r101;
+  COMMENT the other kinds of values, each declared by the C backend in a place of its own: a skip, a row of truth
+    values widened from bits, a united value united again, a value united, a name and a value rowed, a field of
+    a row of structures, displays of a structure and of rows (one of them empty), what the units of a
+    deterministic collateral and a deterministic loop yield, and a row that a transput list straightens COMMENT
+  PROC real_and = (REAL r, INT k) INT: k;
+  PROC flags_and = ([] BOOL b, INT k) INT: (INT n := k; FOR i TO UPB b DO (b[i] | n +:= 1) OD; n);
+  PROC wide_and = (UNION (INT, REAL, CHAR) u, INT k) INT: CASE u IN (INT v): v + k, (REAL): k, (CHAR): k ESAC;
+  PROC name_row_and = (REF [] INT row, INT k) INT: row[1] + k;
+  PROC row_and = ([] INT row, INT k) INT: (UPB row >= 1 | row[UPB row] + k | k);
+  PROC both_and = (STRUCT (INT a, REAL b) both, INT k) INT: a OF both + k;
+  PROC square_and = ([,] INT square, INT k) INT: (1 UPB square >= 2 | square[2, 1] + k | k);
   UNION (INT, REAL) number = x;
-  UNION (INT, REAL, CHAR) wider = number;
-  REF [] INT as_row = x;
-  [] INT one = y;
   [] STRUCT (INT a, INT b) pairs = ((1, 2), (3, 4));
-  [] INT firsts = a OF pairs;
-  STRUCT (INT a, REAL b) both = (x, chosen);
-  [] INT none = ();
-  [,] INT square = ((1, 2), (3, 4));
-  [,] INT no_square = ();
   [] STRING words = ("ab", "cd");
-  print ((words, new_line));
-  STRUCT (INT a, REAL b) made = DPAR (y + 1, 2.5);
-  [] INT two = DPAR (y + 1, y + 2);
-  [] INT squares = DPAR FOR i TO 3 DO i * i OD;
-  INT from_number = CASE number IN (INT k): k, (REAL): 0 ESAC;
-  INT from_wider = CASE wider IN (UNION (INT, REAL) n): (n | (INT k): k + 1 | 0), (CHAR): 0 ESAC;
-  INT count := 0;
-  FOR i TO UPB flags DO (flags[i] | count +:= 1) OD;
-  print ((whole (ENTIER (chosen * 2) + count + as_row[1] + one[1] + firsts[2] + a OF both + UPB none + 2 UPB no_square + square[2, 1] + a OF made + two[2] + squares[3]
-                 + from_number + from_wider, 0), new_line))
+  INT others := 0;
+  others +:= real_and (SKIP, BEGIN PROC hop = VOID: GOTO m1; hop; m1: 1 END);
+  others +:= flags_and (2r101, BEGIN PROC hop = VOID: GOTO m2; hop; m2: 0 END);
+  others +:= wide_and (number, BEGIN PROC hop = VOID: GOTO m3; hop; m3: 0 END);
+  others +:= wide_and (x, BEGIN PROC hop = VOID: GOTO m4; hop; m4: 0 END);
+  others +:= name_row_and (x, BEGIN PROC hop = VOID: GOTO m5; hop; m5: 0 END);
+  others +:= row_and (y, BEGIN PROC hop = VOID: GOTO m6; hop; m6: 0 END);
+  others +:= row_and (a OF pairs, BEGIN PROC hop = VOID: GOTO m7; hop; m7: 0 END);
+  others +:= both_and ((x, 2.5), BEGIN PROC hop = VOID: GOTO m8; hop; m8: 0 END);
+  others +:= row_and ((1, 2), BEGIN PROC hop = VOID: GOTO m9; hop; m9: 0 END);
+  others +:= square_and ((), BEGIN PROC hop = VOID: GOTO m10; hop; m10: 0 END);
+  others +:= square_and (((1, 2), (3, 4)), BEGIN PROC hop = VOID: GOTO m11; hop; m11: 0 END);
+  others +:= both_and (DPAR (y + 1, 2.5), BEGIN PROC hop = VOID: GOTO m12; hop; m12: 0 END);
+  others +:= row_and (DPAR (y + 1, y + 2), BEGIN PROC hop = VOID: GOTO m13; hop; m13: 0 END);
+  others +:= row_and (DPAR FOR i TO 3 DO i * i OD, BEGIN PROC hop = VOID: GOTO m14; hop; m14: 0 END);
+  print ((words, BEGIN PROC hop = VOID: GOTO m15; hop; m15: "!" END, new_line));
+  print ((whole (others, 0), new_line))
 END
