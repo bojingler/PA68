@@ -1,0 +1,10 @@
+COMMENT localreach - a module declared in the prelude of a module on the stack (M2d).  Its text applies a variable of the
+  module around it and reaches it by the static chain, as the text of a routine there would: the inner
+  module's routine has the continuation as its only parameter, and the outer one hands nothing on. COMMENT
+BEGIN
+  MODULE Outer = DEF INT base := 5;
+                     MODULE Inner = DEF PUB INT twice = base * 2 FED;
+                     PUB INT got = ACCESS Inner (twice)
+                 FED;
+  print ((whole (ACCESS Outer (got), 0), new_line))
+END

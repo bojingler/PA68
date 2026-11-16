@@ -1,0 +1,26 @@
+COMMENT local_within - a module declared inside a module's text may call that module in its head (M2d; Companion M 3.4 (3):
+  inside its own text a module is invoked, so the call invokes nothing and closes no cycle), also with PUB; the
+  same through a module beside the two, whose routine then reaches the accessor inside by that way alone; a
+  module text whose head calls its own module; a joined definition whose head calls two modules; and one bold
+  word as a mode indication in one range and as a module indication in a range beside it. COMMENT
+BEGIN
+  MODULE Ground = DEF PUB INT gv = 5;
+                      MODULE Over = ACCESS PUB Ground DEF PUB INT ov = gv + 1 FED;
+                      PUB INT both = ACCESS Over (ov + gv)
+                  FED;
+  MODULE Delta = ACCESS PUB Gamma DEF PUB PROC dp = INT: cv + 1 FED;
+  MODULE Gamma = DEF PUB INT cv := 7;
+                     MODULE Omega = ACCESS PUB Delta DEF PUB INT wv = dp + cv FED;
+                     PUB PROC through = INT: ACCESS Omega (wv + dp + cv)
+                 FED;
+  MODULE Selfish = ACCESS Selfish DEF PUB INT sv = 3 FED;
+  MODULE First = DEF PUB INT f = 1 FED, Second = DEF PUB INT s = 2 FED, Sum = ACCESS PUB First, Second DEF PUB INT t = f + s FED;
+  PROC as_mode = INT: BEGIN MODE Token = INT; Token k = 1; k END;
+  PROC as_module = INT: BEGIN MODULE Token = DEF PUB INT k = 2 FED; ACCESS Token (k) END;
+  print ((whole (ACCESS Ground (gv + both), 0), new_line));
+  print ((whole (ACCESS Delta (dp + cv), 0), new_line));
+  print ((whole (ACCESS Gamma (through), 0), new_line));
+  print ((whole (ACCESS Selfish (sv), 0), new_line));
+  print ((whole (ACCESS Sum (t + f), 0), new_line));
+  print ((whole (as_mode + as_module, 0), new_line))
+END

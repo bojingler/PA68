@@ -1,0 +1,13 @@
+COMMENT reachpk - a module of local_reach.a68, which that program invokes twice.  A module declared in a routine inside a
+  routine of this one applies a variable of the outer routine, and a routine of a module of its prelude
+  applies its variable. COMMENT
+MODULE Reachpk = DEF INT floor := 10;
+                     MODULE Cellar = DEF PUB PROC level = INT: floor FED;
+                     PUB PROC depth = (INT n) INT:
+                       BEGIN INT steps := n;
+                             PROC down = INT: BEGIN MODULE Stair = DEF PUB INT at = steps + floor FED; steps +:= 1; ACCESS Stair (at) END;
+                             PROC INT kept = ACCESS Cellar (level);
+                             floor +:= 1;
+                             down + kept
+                       END
+                 FED

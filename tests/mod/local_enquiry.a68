@@ -1,0 +1,24 @@
+COMMENT local_enquiry - a module declared in an enquiry clause (M2d; RR 3.4.1, 3.5.1).  The parts of a choice clause lie
+  in the range of its enquiry clause and the DO part of a loop in that of its WHILE part: a module declared
+  there is the one that their access clauses name, also where a range around declares one of that indication.
+  The FROM part of the loop lies outside and names the one of the range around. COMMENT
+BEGIN
+  MODULE Gauge = DEF PUB INT mark = 100; PUB MODE Reading = INT FED;
+  INT x := 4;
+  IF MODULE Gauge = DEF PUB INT mark = x * 2; PUB MODE Reading = STRING FED; ACCESS Gauge (mark) = 8
+  THEN ACCESS Gauge (Reading r = "then " + whole (mark, 0); print ((r, new_line)))
+  ELSE print (("else", new_line))
+  FI;
+  IF x > 9 THEN print (("no", new_line))
+  ELIF MODULE Gauge = DEF PUB INT mark = x + 1 FED; x = 4 THEN print ((whole (ACCESS Gauge (mark), 0), new_line))
+  FI;
+  CASE MODULE Gauge = DEF PUB INT mark = 2 FED; ACCESS Gauge (mark)
+  IN print (("one", new_line)), print ((whole (ACCESS Gauge (mark * 10), 0), new_line))
+  OUT print (("out", new_line))
+  ESAC;
+  print ((whole ((MODULE Gauge = DEF PUB INT mark = 7 FED; x > 3 | ACCESS Gauge (mark) | 0), 0), new_line));
+  INT k := 0;
+  FOR i FROM ACCESS Gauge (mark) BY 100 TO 300 WHILE MODULE Gauge = DEF PUB INT mark = i + k FED; k +:= 1; k < 3
+  DO print ((whole (ACCESS Gauge (mark), 0), new_line)) OD;
+  print ((whole (ACCESS Gauge (Reading r = mark; r), 0), new_line))
+END

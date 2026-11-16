@@ -99,12 +99,18 @@ DEF
       this. ---- COMMENT
     [] BOOL stack_unit = stack_modules (all_units, nodes, symbols);
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
-    # where the effects pass has refused the program (an access clause that invokes inside a body), what is not at hand here has been said #
+    COMMENT where a pass before has refused the program (the effects pass an access clause that invokes inside a body or a
+      module declared where nothing invokes, the identification a cycle of modules), what is not at hand here or
+      has no slot is a consequence, and has been said COMMENT
     BOOL refused_before := FALSE;
     FOR q TO UPB diagnostics OF e DO IF severity OF (diagnostics OF e)[q] = severity_error THEN refused_before := TRUE FI OD;
+    FOR q TO UPB diagnostics OF id DO IF severity OF (diagnostics OF id)[q] = severity_error THEN refused_before := TRUE FI OD;
+    COMMENT (M2d) the rows by module have the index of `module_nodes`: a packet's module by its unit, a module declared in
+      a range behind the units.  `unit_of_node`: the module whose text a node stands in, the innermost one COMMENT
+    [] INT module_def = module_nodes (all_units, nodes); INT nm = UPB module_def;
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
-    [1 : UPB all_units + 1] INT unit_body, exp_count, imp_count, cont_mode_of, stack_mode_of;
-    FOR u TO UPB all_units + 1 DO unit_body[u] := exp_count[u] := imp_count[u] := cont_mode_of[u] := stack_mode_of[u] := 0 OD;
+    [1 : nm + 1] INT unit_body, exp_count, imp_count, cont_mode_of, stack_mode_of;
+    FOR u TO nm + 1 DO unit_body[u] := exp_count[u] := imp_count[u] := cont_mode_of[u] := stack_mode_of[u] := 0 OD;
     [1 : ndecls + 1] INT exp_index; FOR d TO ndecls + 1 DO exp_index[d] := 0 OD;   # an exported declaration: its place among its module's #
     INT imp_cap := 64; REF [] INT imp_unit := HEAP [1 : imp_cap] INT, imp_decl := HEAP [1 : imp_cap] INT; INT n_imp := 0;
     IF any_stack THEN
@@ -117,6 +123,12 @@ DEF
           FI;
           c := next OF nodes[c]
         OD
+      OD;
+      PROC within = (INT q, INT m) VOID:
+        BEGIN unit_of_node[q] := m; INT ch := first OF nodes[q]; WHILE ch /= 0 DO within (ch, m); ch := next OF nodes[ch] OD END;
+      FOR m FROM UPB all_units + 1 TO nm DO
+        within (module_def[m], m);
+        INT head = first OF nodes[module_def[m]]; unit_body[m] := (head = 0 | 0 | next OF nodes[head])
       OD
     FI;
     # the unit of a stack module whose outermost range declares d, else 0 #
@@ -168,7 +180,7 @@ DEF
     FOR q TO nn DO stack_unit_of[q] := cont_access[q] := cont_index[q] := cont_unit[q] := 0 OD;
     [1 : nn] INT cont_home, cont_result;   # by access clause: the routine it stands in, and the slot there for what it yields #
     FOR q TO nn DO cont_home[q] := cont_result[q] := 0 OD;
-    [1 : UPB all_units + 1] INT module_routine, postlude_routine; FOR q TO UPB all_units + 1 DO module_routine[q] := postlude_routine[q] := 0 OD;
+    [1 : nm + 1] INT module_routine, postlude_routine; FOR q TO nm + 1 DO module_routine[q] := postlude_routine[q] := 0 OD;
     [1 : nn] INT postlude_of; FOR q TO nn DO postlude_of[q] := 0 OD;   # per postlude (its serial clause): its routine #
     INT main_routine := 0;       # the routine of the particular program #
     INT pending_here := 0;       # the postludes pending at the place being lowered in the program's routine #
@@ -581,7 +593,9 @@ DEF
                 emit (io_skip, mode, 0, 0, 0, n)
               ELSE emit (io_ld, mode, depth_to (found), slot, 0, n)
               FI
-            ELIF r = 0 OR slot_of_decl[d] = 0 THEN error (n, "E-IR-2", "identifier " + symbols[sym OF decls[d]] + " has no slot yet"); emit (io_skip, mode, 0, 0, 0, n)
+            ELIF r = 0 OR slot_of_decl[d] = 0 THEN
+              IF NOT refused_before THEN error (n, "E-IR-2", "identifier " + symbols[sym OF decls[d]] + " has no slot yet") FI;
+              emit (io_skip, mode, 0, 0, 0, n)
             ELSE emit (io_ld, mode, depth_to (r), slot_of_decl[d], 0, n)
             FI
       END;
@@ -1681,7 +1695,22 @@ DEF
             INT d = decl_of_node[n]; IF d > 0 THEN routine_of_decl[d] := cur FI
           ELIF k = nk_mode_decl THEN mode_home[n] := cur   # (X42) the routines of its bounds are children of this one #
           FI;
-          INT ch := first OF nd; WHILE ch /= 0 DO prepare_slots (ch); ch := next OF nodes[ch] OD
+          IF k = nk_module_def THEN
+            COMMENT (M2d) a module declared in the range being prepared: its routine is a child of this one, so its text
+              reaches the environ of its declaration by the static chain, and so does every access clause of the
+              range that invokes it.  Its text is that routine's own: nothing of it has a slot here COMMENT
+            INT m := 0; FOR u FROM UPB all_units + 1 TO nm WHILE m = 0 DO IF module_def[u] = n THEN m := u FI OD;
+            IF (m = 0 | FALSE | stack_unit[m] AND module_routine[m] = 0) THEN
+              INT body = next OF nodes[first OF nd];
+              INT r = define_routine (rk_routine, sym OF nd, body, stack_mode (m));
+              stack_unit_of[r] := m; module_routine[m] := r;
+              INT postlude = (body = 0 | 0 | next OF nodes[body]);
+              IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN
+                postlude_routine[m] := define_routine_in (r, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := postlude_routine[m]
+              FI
+            FI
+          ELSE INT ch := first OF nd; WHILE ch /= 0 DO prepare_slots (ch); ch := next OF nodes[ch] OD
+          FI
         FI
       FI;
     # lowering one queued routine #
@@ -1878,16 +1907,10 @@ DEF
       # whether a module that an access clause invokes has a postlude: the list of those pending is kept only then.
         Known before any unit is lowered: a module's own jumps to stop and fin ask #
       PROC has_postlude = (INT u) BOOL:
-        BEGIN BOOL has := FALSE; INT ch := first OF nodes[root OF units[u]];
-              WHILE ch /= 0 DO
-                IF kind OF nodes[ch] = nk_module_def THEN
-                  INT head = first OF nodes[ch]; INT prelude = (head = 0 | 0 | next OF nodes[head]); INT postlude = (prelude = 0 | 0 | next OF nodes[prelude]);
-                  IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN has := TRUE FI
-                FI;
-                ch := next OF nodes[ch]
-              OD;
-              has
-        END;
+        IF module_def[u] = 0 THEN FALSE
+        ELSE INT head = first OF nodes[module_def[u]]; INT prelude = (head = 0 | 0 | next OF nodes[head]); INT postlude = (prelude = 0 | 0 | next OF nodes[prelude]);
+             (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted)
+        FI;
       FOR n TO nn DO
         INT q = invokes[n];
         IF (q = 0 | FALSE | invokes[q + invokes[q] + 1] = inv_fine OR invokes_on_stack (invokes, stack_unit, n)) THEN

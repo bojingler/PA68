@@ -1,0 +1,9 @@
+COMMENT local_module - a module declared in the program (Companion M 3.1: a module declaration is a declaration like any
+  other).  Its text reads and changes a variable of the range that declares it, and an access clause of that range
+  invokes it. COMMENT
+BEGIN
+  INT outer := 3;
+  MODULE Local = DEF PUB INT twice = outer * 2; PUB PROC bump = VOID: outer +:= 1; SKIP FED;
+  print ((whole (ACCESS Local (bump; twice), 0), new_line));
+  print ((whole (outer, 0), new_line))
+END

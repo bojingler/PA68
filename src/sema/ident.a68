@@ -107,28 +107,63 @@ DEF
     BOOL in_session := FALSE, sees_session := FALSE;   # it is an input of a session; it sees what the inputs declare (an input, the program behind them) #
     # (hidden: a declaration of the standard environment without PUB; of a session: one of an input, which a module found for a later input does not see) #
     PROC seen = (INT d) BOOL: (decl_flag[d] = flag_hidden | in_standard |: decl_flag[d] = flag_session | sees_session | TRUE);
-    INT mod_cap := 32, nmod := 0;
-    REF [] INT mod_sym := HEAP [1 : mod_cap] INT, mod_first := HEAP [1 : mod_cap] INT, mod_count := HEAP [1 : mod_cap] INT;
-    INT rev_cap := 1024, nrev := 0; REF [] INT revealed := HEAP [1 : rev_cap] INT;
-    PROC begin_module = (INT sy) VOID:   # the module being walked is the last of the table; its revealed declarations follow #
-      BEGIN IF nmod = mod_cap THEN
-              REF [] INT s2 = HEAP [1 : 2 * mod_cap] INT, f2 = HEAP [1 : 2 * mod_cap] INT, c2 = HEAP [1 : 2 * mod_cap] INT;
-              FOR q TO nmod DO s2[q] := mod_sym[q]; f2[q] := mod_first[q]; c2[q] := mod_count[q] OD;
-              mod_sym := s2; mod_first := f2; mod_count := c2; mod_cap *:= 2
-            FI;
-            nmod +:= 1; mod_sym[nmod] := sy; mod_first[nmod] := nrev + 1; mod_count[nmod] := 0
+    COMMENT (M2d) A module is *announced* when the range that declares it is collected (the module of a packet: where its
+      walk begins): its entry in the table, the declarations of its prelude's own range made and kept by their
+      nodes (`predeclared`), the publicized ones noted as its own.  What it reveals is written when its head is
+      done: its own, and what the modules reveal that the head calls with PUB, those first (`complete_head`; the
+      lists of `revealed` are contiguous).  So an access clause finds a module of its range that is declared
+      behind it, and one module of a range may call another in its head.  Which module a call names is
+      `named_modules` of COMPILATION: the one rule, by the ranges around the call COMMENT
+    [] Unit all_units = units OF p;
+    [] INT module_def = module_nodes (all_units, nodes), named = named_modules (all_units, nodes);
+    PROC unit_holding = (INT node) INT:   # the unit whose text holds the node #
+      BEGIN INT found := 0;
+            FOR u TO UPB all_units WHILE found = 0 DO
+              IF node > node_base OF all_units[u] AND node <= node_base OF all_units[u] + node_count OF all_units[u] THEN found := u FI
+            OD;
+            found
       END;
-    PROC module_of = (INT sy) INT:   # the latest module of that indication, 0 when none #
-      BEGIN INT found := 0; FOR k FROM nmod BY -1 TO 1 WHILE found = 0 DO IF mod_sym[k] = sy THEN found := k FI OD; found END;
-    PROC reveal = (INT d) VOID:   # the module being walked reveals d (once) #
+    [1 : nn] INT mod_of_node, predeclared; FOR q TO nn DO mod_of_node[q] := predeclared[q] := 0 OD;
+    INT mod_cap := 32, nmod := 0;
+    REF [] INT mod_sym := HEAP [1 : mod_cap] INT, mod_first := HEAP [1 : mod_cap] INT, mod_count := HEAP [1 : mod_cap] INT,
+               mod_node := HEAP [1 : mod_cap] INT, mod_state := HEAP [1 : mod_cap] INT, own_first := HEAP [1 : mod_cap] INT, own_count := HEAP [1 : mod_cap] INT;
+    INT rev_cap := 1024, nrev := 0; REF [] INT revealed := HEAP [1 : rev_cap] INT;
+    INT own_cap := 256, nown := 0; REF [] INT own := HEAP [1 : own_cap] INT;   # the publicized declarations of the modules announced #
+    INT announced = 1, heading = 2, complete = 3;
+    PROC begin_module = (INT n) INT:   # a new entry for the module definition n #
+      BEGIN IF nmod = mod_cap THEN
+              REF [] INT s2 = HEAP [1 : 2 * mod_cap] INT, f2 = HEAP [1 : 2 * mod_cap] INT, c2 = HEAP [1 : 2 * mod_cap] INT,
+                         n2 = HEAP [1 : 2 * mod_cap] INT, t2 = HEAP [1 : 2 * mod_cap] INT, o2 = HEAP [1 : 2 * mod_cap] INT, p2 = HEAP [1 : 2 * mod_cap] INT;
+              FOR q TO nmod DO
+                s2[q] := mod_sym[q]; f2[q] := mod_first[q]; c2[q] := mod_count[q]; n2[q] := mod_node[q]; t2[q] := mod_state[q]; o2[q] := own_first[q]; p2[q] := own_count[q]
+              OD;
+              mod_sym := s2; mod_first := f2; mod_count := c2; mod_node := n2; mod_state := t2; own_first := o2; own_count := p2; mod_cap *:= 2
+            FI;
+            nmod +:= 1; mod_sym[nmod] := sym OF nodes[n]; mod_first[nmod] := nrev + 1; mod_count[nmod] := 0;
+            mod_node[nmod] := n; mod_state[nmod] := announced; own_first[nmod] := nown + 1; own_count[nmod] := 0;
+            mod_of_node[n] := nmod;
+            nmod
+      END;
+    PROC module_of_call = (INT c) INT:   # the entry of the module that the call c names, 0 when none is known #
+      BEGIN INT m = named[c]; (m = 0 | 0 |: module_def[m] = 0 | 0 | mod_of_node[module_def[m]]) END;
+    PROC reveal_to = (INT k, INT d) VOID:   # module k, whose list is being written, reveals d (once) #
       BEGIN BOOL have := FALSE;
-            FOR q FROM mod_first[nmod] TO nrev WHILE NOT have DO have := revealed[q] = d OD;
+            FOR q FROM mod_first[k] TO nrev WHILE NOT have DO have := revealed[q] = d OD;
             IF NOT have THEN
               IF nrev = rev_cap THEN REF [] INT r2 = HEAP [1 : 2 * rev_cap] INT; FOR q TO nrev DO r2[q] := revealed[q] OD; revealed := r2; rev_cap *:= 2 FI;
-              nrev +:= 1; revealed[nrev] := d; mod_count[nmod] +:= 1
+              nrev +:= 1; revealed[nrev] := d; mod_count[k] +:= 1
             FI
       END;
     PROC declare = (INT kind, INT sym, INT node, INT mode) INT:
+      IF (node > 0 | predeclared[node] /= 0 | FALSE) THEN
+        # (M2d) made when its module was announced: taken up again where the module's text is walked, and nothing is told twice #
+        INT d = predeclared[node];
+        IF sp = UPB stack THEN [1 : 2 * UPB stack + 256] INT bigger; bigger[1 : sp] := stack[1 : sp]; stack := bigger FI;
+        stack[sp +:= 1] := d;
+        d
+      ELSE declare_new (kind, sym, node, mode)
+      FI;
+    PROC declare_new = (INT kind, INT sym, INT node, INT mode) INT:
       BEGIN # RR 4.8.1 with 7.1.1.c: one declaration per identifier per range, a label and an identifier of one tag too
               (they were taken for independent); operators may overload #
             IF kind /= dk_operator THEN
@@ -194,7 +229,8 @@ DEF
       FI;
 
     # ---- collecting the declarations of a serial clause (its direct elements only) ---- #
-    PROC collect = (INT serial) VOID:
+    PROC collect = (INT serial) VOID: BEGIN collect_declarations (serial); collect_modules (serial) END;
+    PROC collect_declarations = (INT serial) VOID:
       BEGIN INT e := first OF nodes[serial];
             WHILE e /= 0 DO
               Node en = nodes[e]; INT k = kind OF en;
@@ -211,7 +247,7 @@ DEF
                   ELIF dk = nk_op_decl THEN
                     INT unit = first OF dn; INT plan = next OF nodes[unit];
                     INT m = (kind OF nodes[plan] /= nk_omitted | mode_of_node[plan] |: kind OF nodes[unit] = nk_routine_text | routine_mode (unit, aux OF dn = 1) | 0);
-                    operator_form (d, sym OF dn, m);
+                    IF predeclared[d] = 0 THEN operator_form (d, sym OF dn, m) FI;
                     INT made = declare (dk_operator, sym OF dn, d, m); decl_flag[made] := flag
                   FI;
                   d := next OF dn
@@ -219,6 +255,120 @@ DEF
               FI;
               e := next OF en
             OD
+      END;
+    COMMENT (M2d) the modules declared in a range: announced when everything else of the range is declared, then their
+      heads (one may call another of the range, also one that stands behind it).  Where a module is announced only
+      the declarations of its prelude are made: the modules of that prelude are announced when the prelude is
+      walked, and then the module around them and every module of the ranges around are complete (the head of a
+      module inside may call the one around it with PUB, and reveals what that one reveals) COMMENT
+    PROC collect_modules = (INT serial) VOID:
+      BEGIN INT e := 0;
+            PROC twice = (INT d) BOOL:   # a module definition of the same indication stands before d in this range #
+              BEGIN BOOL found := FALSE, reached := FALSE; INT g := first OF nodes[serial];
+                    WHILE g /= 0 AND NOT reached DO
+                      IF kind OF nodes[g] = nk_declaration_group THEN
+                        INT x := first OF nodes[g];
+                        WHILE x /= 0 AND NOT reached DO
+                          IF x = d THEN reached := TRUE
+                          ELIF kind OF nodes[x] = nk_module_def AND sym OF nodes[x] = sym OF nodes[d] THEN found := TRUE
+                          FI;
+                          x := next OF nodes[x]
+                        OD
+                      FI;
+                      g := next OF nodes[g]
+                    OD;
+                    found
+              END;
+            FOR phase TO 2 DO
+              e := first OF nodes[serial];
+              WHILE e /= 0 DO
+                IF kind OF nodes[e] = nk_declaration_group THEN
+                  INT d := first OF nodes[e];
+                  WHILE d /= 0 DO
+                    IF kind OF nodes[d] = nk_module_def THEN
+                      IF phase = 2 THEN complete_head (mod_of_node[d])
+                      ELIF mod_of_node[d] = 0 THEN
+                        IF twice (d) THEN error (d, "E-MOD-12", "module " + symbols[sym OF nodes[d]] + " is declared twice in the same range") FI;
+                        IF aux OF nodes[e] = 1 THEN
+                          error (d, "E-MOD-15", "PUB before the declaration of module " + symbols[sym OF nodes[d]] + ": a module that a module publicizes is not implemented (its accessors cannot access it)")
+                        FI;
+                        announce (d)
+                      FI
+                    FI;
+                    d := next OF nodes[d]
+                  OD
+                FI;
+                e := next OF nodes[e]
+              OD
+            OD
+      END;
+    PROC announce = (INT n) VOID:
+      IF mod_of_node[n] = 0 THEN
+        INT k = begin_module (n); INT access = first OF nodes[n]; INT prelude = next OF nodes[access];
+        push_range; push_range; collect_declarations (prelude);   # (the two ranges of its walk: the head's revelation, the prelude) #
+        FOR q FROM range_mark[depth] + 1 TO sp DO
+          INT d = stack[q];
+          IF node OF decls[d] > 0 THEN predeclared[node OF decls[d]] := d FI;
+          IF decl_flag[d] = flag_pub THEN
+            IF nown = own_cap THEN REF [] INT o2 = HEAP [1 : 2 * own_cap] INT; FOR i TO nown DO o2[i] := own[i] OD; own := o2; own_cap *:= 2 FI;
+            nown +:= 1; own[nown] := d; own_count[k] +:= 1
+          FI
+        OD;
+        pop_range; pop_range
+      FI;
+    PROC complete_head = (INT k) VOID:
+      IF (k = 0 | FALSE | mod_state[k] = announced) THEN
+        mod_state[k] := heading; INT access = first OF nodes[mod_node[k]];
+        PROC calls = (BOOL take) VOID:   # the modules its head calls with PUB: completed (take is FALSE), or what they reveal taken #
+          IF kind OF nodes[access] = nk_access THEN
+            INT c := first OF nodes[access];
+            WHILE c /= 0 DO
+              IF kind OF nodes[c] = nk_module_name AND aux OF nodes[c] = 1 THEN
+                INT x = module_of_call (c);
+                IF x /= 0 THEN
+                  IF NOT take THEN complete_head (x)
+                  ELIF mod_state[x] = complete THEN
+                    INT lo = mod_first[x], n = mod_count[x];
+                    FOR i FROM lo TO lo + n - 1 DO reveal_to (k, revealed[i]) OD
+                  FI
+                FI
+              FI;
+              c := next OF nodes[c]
+            OD
+          FI;
+        calls (FALSE);
+        mod_first[k] := nrev + 1; mod_count[k] := 0;
+        FOR i FROM own_first[k] TO own_first[k] + own_count[k] - 1 DO reveal_to (k, own[i]) OD;
+        calls (TRUE);
+        mod_state[k] := complete
+      FI;
+    COMMENT (M2d) a cycle among the heads of the modules of ranges is E-MOD-8 (Companion M 3.5: the search for the first
+      uninvoked module would not end).  A module whose head calls its own module closes none: there the module
+      is invoked (3.4 (3)).  Nor does the head of a module declared inside a module's text that calls that
+      module: no head leads from that one back inside its text.  A module of a packet is not looked at: no head
+      of a packet calls a module of a range, and among the packets the finder has looked COMMENT
+    PROC head_cycles = VOID:
+      BEGIN INT nu = UPB all_units, nm = UPB module_def;
+            [1 : nm + 1] INT state; FOR m TO nm + 1 DO state[m] := 0 OD;   # 1: its head is being looked through, 2: done #
+            PROC look = (INT m) VOID:
+              IF state[m] = 0 THEN
+                state[m] := 1; INT access = first OF nodes[module_def[m]];
+                IF (access = 0 | FALSE | kind OF nodes[access] = nk_access) THEN
+                  INT c := first OF nodes[access];
+                  WHILE c /= 0 DO
+                    INT x = (kind OF nodes[c] = nk_module_name | named[c] | 0);
+                    IF x > nu AND x /= m THEN
+                      IF state[x] = 1 THEN
+                        error (c, "E-MOD-8", "module " + symbols[sym OF nodes[c]] + " is accessed in a cycle: it accesses the accessing module itself, directly or through others")
+                      ELSE look (x)
+                      FI
+                    FI;
+                    c := next OF nodes[c]
+                  OD
+                FI;
+                state[m] := 2
+              FI;
+            FOR m FROM nu + 1 TO nm DO look (m) OD
       END;
     COMMENT what the modules of a revelation reveal comes into the range just opened (one range for one revelation, LB 3.6.1.b).
       The declarations revealed are independent as those of one range are (LB 3.6.1.f, RR 7.1.1); the same declaration
@@ -249,13 +399,21 @@ DEF
         INT c := first OF nodes[access];
         WHILE c /= 0 DO
           IF kind OF nodes[c] = nk_module_name THEN
-            INT k = module_of (sym OF nodes[c]);
-            IF k /= 0 THEN
-              INT lo = mod_first[k], n = mod_count[k];   # (reveal may move the row: indices, not a name) #
-              FOR i FROM lo TO lo + n - 1 DO
-                INT d = revealed[i]; bring (c, d);
-                IF of_module_text AND aux OF nodes[c] = 1 THEN reveal (d) FI
-              OD
+            INT k = module_of_call (c);
+            IF named[c] = 0 THEN
+              COMMENT where no unit declares a module of that indication the finder has said so (E-MOD-2).  Where a range of
+                this unit declares one, it has not looked for a file, and the call stands outside that range COMMENT
+              BOOL elsewhere := FALSE;
+              FOR m FROM UPB all_units + 1 TO UPB module_def WHILE NOT elsewhere DO
+                elsewhere := sym OF nodes[module_def[m]] = sym OF nodes[c] AND unit_holding (module_def[m]) = unit_holding (c)
+              OD;
+              IF elsewhere THEN
+                error (c, "E-MOD-2", "module " + symbols[sym OF nodes[c]] + " is accessed, but no range around the access clause declares it, and no packet does")
+              FI
+            FI;
+            IF (k /= 0 | mod_state[k] = complete | FALSE) THEN
+              INT lo = mod_first[k], n = mod_count[k];
+              FOR i FROM lo TO lo + n - 1 DO bring (c, revealed[i]) OD
             FI
           FI;
           c := next OF nodes[c]
@@ -334,10 +492,10 @@ DEF
     PROC identify_module_def = (INT n) VOID:
       # a range with what the revelation reveals; in it the prelude, whose publicized declarations the module reveals, and the postlude #
       BEGIN INT access = first OF nodes[n]; INT prelude = next OF nodes[access]; INT postlude = next OF nodes[prelude];
-            begin_module (sym OF nodes[n]);
+            IF mod_of_node[n] = 0 THEN announce (n) FI;   # (the module of a packet; one declared in a range was announced by that range) #
+            complete_head (mod_of_node[n]);
             push_range; import (access, TRUE);
             push_range; collect (prelude);
-            FOR q FROM range_mark[depth] + 1 TO sp DO IF decl_flag[stack[q]] = flag_pub THEN reveal (stack[q]) FI OD;
             walk_children (prelude); walk (postlude);
             pop_range; pop_range
       END;
@@ -366,6 +524,7 @@ DEF
       closed behind it.  The inputs of a session stay open too, with all they declare ---- COMMENT
     [] Unit units = units OF p; INT nunits = UPB units;
     [] BOOL standard_unit = environment_units (units, nodes, symbols), session_unit = session_units (units, nodes, symbols);
+    head_cycles;
     push_range;
     VOID (declare (dk_label, (symbol ("stop")), 0, 0));   # the standard postlude's label (RR 10.5.2) #
     # (M2c-1) and beside it fin, the end that revokes (Companion M 3.4 (8)): declared where a text spells the word #

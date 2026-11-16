@@ -71,6 +71,12 @@ the lifetimes: a routine or a name of a module invoked later (the second of one 
 that accesses another) cannot be kept by a variable of the one invoked before it (`F-scope`). And a routine
 text that you write in the access clause and hand to the module itself has the lifetime of your clause, also
 when it applies nothing but what the module declares.
+A module need not be a file. `MODULE Counter = DEF INT n := 0; PUB PROC bump = INT: n +:= 1 FED` may stand
+among the declarations of any range: in the program, in a routine, in a loop, in the prelude of another
+module. It is seen in that range (also before its text), hides a module of the same name from a file, and
+its text may use what the ranges around it declare: a module declared in a routine reads the routine's
+parameters. Every access clause of the range invokes it anew. What is not there yet: `PUB MODULE` (a module
+that hands a module on to its own accessors) and a module declared at the prompt of a session (`E-MOD-15`).
 In a session of `pa68i` a module is elaborated when an input first accesses it and stays for the session. Not
 there yet either: the module map, interface files and separate compilation.
 

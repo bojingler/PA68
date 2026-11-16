@@ -1,0 +1,13 @@
+COMMENT local_reveals - what a module of a range publicizes besides identifiers: modes, operators, a priority.  Two modules
+  of one range, each with its own, accessed apart and by one clause; a mode that is not publicized stays inside
+  (it is the mode of a field here); a module that passes on what two others reveal. COMMENT
+BEGIN
+  MODULE Shapes = DEF PUB MODE Pair = STRUCT (INT a, INT b); PUB PRIO JOIN = 6; PUB OP JOIN = (INT x, INT y) Pair: (x, y); PUB PROC total = (Pair p) INT: a OF p + b OF p FED;
+  print ((whole (ACCESS Shapes (Pair p = 3 JOIN 4; total (p)), 0), new_line));
+  MODULE Left = DEF MODE Hidden = INT; PUB MODE Item = STRUCT (Hidden v); PUB OP MAKE = (INT k) Item: (Hidden h = k; Item it; v OF it := h; it); PUB PROC value = (Item it) INT: v OF it FED;
+  MODULE Right = DEF PUB MODE Tag = STRUCT (INT w); PUB PRIO WITH = 5; PUB OP WITH = (INT a, INT b) Tag: (Tag t; w OF t := a * b; t) FED;
+  print ((whole (ACCESS Left (value (MAKE 6)), 0), " ", whole (ACCESS Right (w OF (3 WITH 4)), 0), new_line));
+  print ((whole (ACCESS Left, Right (value (MAKE 2) + w OF (2 WITH 5)), 0), new_line));
+  MODULE Both = ACCESS PUB Left, PUB Right DEF SKIP FED;
+  print ((whole (ACCESS Both (value (MAKE 1) + w OF (1 WITH 1)), 0), new_line))
+END

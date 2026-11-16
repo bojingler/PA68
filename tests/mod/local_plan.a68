@@ -1,0 +1,8 @@
+COMMENT local_plan - an operator declared with a plan may be an access clause's yield, and `Dbl = ACCESS ...` is then no
+  joined definition of a module (M2d): a module call of that word names nothing, and is told (E-MOD-2). COMMENT
+BEGIN
+  MODULE Carry = DEF PUB PROC twice = (INT a) INT: 2 * a FED;
+  OP (INT) INT Dbl = ACCESS Carry (twice);
+  print ((whole (Dbl 4, 0), new_line));
+  ACCESS Dbl (SKIP)
+END

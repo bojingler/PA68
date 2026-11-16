@@ -1,0 +1,9 @@
+COMMENT local_clash - a module indication is not independent of a mode indication or an operator of the same bold word
+  declared in the same range (M2d; Companion M 2: E-SYN-39), in a joined definition as well. COMMENT
+BEGIN
+  MODE Json = INT;
+  MODULE Json = DEF PUB INT j = 1 FED;
+  MODULE Plus = DEF PUB INT p = 2 FED, Minus = DEF PUB INT m = 3 FED;
+  OP Minus = (INT a) INT: -a;
+  print ((whole (ACCESS Json, Plus, Minus (j + p + m), 0), new_line))
+END

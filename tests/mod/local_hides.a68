@@ -1,0 +1,8 @@
+COMMENT local_hides - a module of the range hides the packet's module of the same indication (tests/mod/bracket.a68, which is
+  there and is not invoked); a module declared in a routine accesses the module of the program in its prelude. COMMENT
+BEGIN
+  MODULE Bracket = DEF PUB PROC inside = INT: 77; PUB PROC deeper = VOID: SKIP FED;
+  print ((whole (ACCESS Bracket (deeper; inside), 0), new_line));
+  PROC other = INT: BEGIN INT k = 5; MODULE Inner = DEF PUB INT got = k + ACCESS Bracket (inside) FED; ACCESS Inner (got) END;
+  print ((whole (other, 0), new_line))
+END

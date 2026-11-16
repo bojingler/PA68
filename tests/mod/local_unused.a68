@@ -1,0 +1,13 @@
+COMMENT local_unused - a module that no access clause invokes (M2d).  Nothing accesses the module Unused of the range, so the
+  module Lamplight that its head calls is found and never invoked; a second Lamplight, of an inner range, hides
+  that one where it is accessed.  The head of the packet's Lamplight calls Lantern, which a routine of the
+  program invokes at every call: a module that nothing invokes is compiled all the same, in the form of the
+  module that its head calls. COMMENT
+BEGIN
+  MODULE Unused = ACCESS Lamplight DEF PUB INT u = glow FED;
+  PROC p = INT: ACCESS Lantern (wick +:= 1);
+  print ((whole (p + p, 0), new_line));
+  BEGIN MODULE Lamplight = DEF PUB INT glow = 40 FED;
+        print ((whole (ACCESS Lamplight (glow) + p, 0), new_line))
+  END
+END

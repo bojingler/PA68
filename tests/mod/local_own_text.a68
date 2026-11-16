@@ -1,0 +1,8 @@
+COMMENT local_own_text - a module found by its name whose text names the module itself (M2d; Companion M 3.5, the last
+  sentence): in the head of a module declared in its prelude, and in an access clause of a routine of its own
+  (hearth.a68).  Neither is a cycle among the modules found. COMMENT
+BEGIN
+  ACCESS Hearth (print ((whole (embers + warmth, 0), new_line));
+                 print ((whole (stoke + stoke, 0), new_line));
+                 print ((whole (embers, 0), new_line)))
+END

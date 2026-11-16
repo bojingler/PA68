@@ -1,0 +1,12 @@
+COMMENT local_par - a module declared in the program and accessed in a routine that two constituents of a parallel clause
+  call; a jump to fin in the second, when the invocation of the first has ended. COMMENT
+BEGIN
+  INT count := 0;
+  MODULE Guard = DEF count +:= 1; PUB INT mine = count; print (("enter ", whole (mine, 0), new_line))
+                 POSTLUDE print (("leave ", whole (mine, 0), new_line)) FED;
+  SEMA first = LEVEL 0, second = LEVEL 0;
+  PROC work = (INT k) VOID:
+    ACCESS Guard ((k = 1 | DOWN first | UP first; DOWN second); print (("at ", whole (mine, 0), new_line)); (k = 1 | UP second | GOTO fin));
+  PAR (work (1), work (2));
+  print (("not reached", new_line))
+END

@@ -1,0 +1,5 @@
+> > input 2:1:1: error E-MOD-15: module LOCAL is declared in a range, and here no access clause invokes (a session, or a module compiled for itself): not implemented; declare the module in a packet of its own
+>                   +3
+> input 3:1:7: error E-MOD-15: module INBLOCK is declared in a range, and here no access clause invokes (a session, or a module compiled for itself): not implemented; declare the module in a packet of its own
+>                   +4
+> 

@@ -1,0 +1,2 @@
+localmod.a68:9:20: warning W-scope: the access clause yields a value of scope = access@9:20, local to it (Companion M 3.4 (5))
+localmod.a68:14:17: warning W-scope: a value of scope = clause@12:11 is assigned to a name of scope = clause@6:3 (RR 5.2.1.2.b)

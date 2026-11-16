@@ -1,0 +1,7 @@
+COMMENT hearth - a module of local_own_text.a68: inside its own text a module is invoked (Companion M 3.4 (3)).  The head
+  of a module declared in its prelude calls it with PUB, and a routine of it accesses it: neither is a cycle. COMMENT
+MODULE Hearth = DEF PUB INT embers := 5;
+                    MODULE Flue = ACCESS PUB Hearth DEF PUB INT draught = embers + 1 FED;
+                    PUB INT warmth = ACCESS Flue (draught + embers);
+                    PUB PROC stoke = INT: ACCESS Hearth (embers +:= 1)
+                FED

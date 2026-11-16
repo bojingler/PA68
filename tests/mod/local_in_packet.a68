@@ -1,0 +1,6 @@
+COMMENT local_in_packet - a module declared in the prelude of a packet's module.  The packet's module is invoked once,
+  around the program, and its routine invokes the inner one at every call. COMMENT
+ACCESS Carrier
+BEGIN
+  print ((whole (whole_of, 0), " ", whole (whole_of, 0), new_line))
+END

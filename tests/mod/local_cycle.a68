@@ -1,0 +1,10 @@
+COMMENT local_cycle - a cycle among the heads of the modules of a range is refused (M2d; Companion M 3.5: E-MOD-8): of two
+  and of three, whatever they apply of each other. COMMENT
+BEGIN
+  MODULE Hen = ACCESS Egg DEF PUB INT h = e + 1 FED,
+         Egg = ACCESS Hen DEF PUB INT e = h + 1 FED;
+  MODULE Rock = ACCESS Paper DEF PUB INT r = 1 FED;
+  MODULE Paper = ACCESS PUB Scissors DEF PUB INT p = 2 FED;
+  MODULE Scissors = ACCESS Rock DEF PUB INT s = 3 FED;
+  print ((whole (ACCESS Hen (h) + ACCESS Paper (p), 0), new_line))
+END

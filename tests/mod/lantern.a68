@@ -1,0 +1,2 @@
+COMMENT lantern - a module of local_unused.a68, which a routine of that program invokes at every call. COMMENT
+MODULE Lantern = DEF PUB INT wick := 3; print (("lit", new_line)) POSTLUDE print (("out", new_line)) FED

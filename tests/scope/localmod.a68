@@ -1,0 +1,17 @@
+COMMENT localmod - the scopes around a module declared in a range (M2d).  A routine of the module that applies only what
+  the range around declares has that range's scope; one that applies a variable of the module has the scope of
+  the invocation, which an accessor sees as the scope of its access clause; a routine text with an access clause
+  needs the range that declares the module (two warnings: the yield of the second clause, the assignation). COMMENT
+BEGIN
+  INT base := 1;
+  MODULE Local = DEF INT own := 3; PUB PROC outer_only = INT: base; PUB PROC of_module = INT: own FED;
+  PROC INT fine = ACCESS Local (outer_only);
+  PROC INT leaks = ACCESS Local (of_module);
+  PROC INT later := INT: 0;
+  PROC make = VOID:
+    BEGIN INT k := 5;
+          MODULE Inner = DEF PUB INT got = k FED;
+          later := INT: ACCESS Inner (got)
+    END;
+  SKIP
+END

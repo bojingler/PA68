@@ -1,0 +1,2 @@
+local_cycle.a68:5:23: error E-MOD-8: module HEN is accessed in a cycle: it accesses the accessing module itself, directly or through others
+local_cycle.a68:8:28: error E-MOD-8: module ROCK is accessed in a cycle: it accesses the accessing module itself, directly or through others

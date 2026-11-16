@@ -1,0 +1,12 @@
+COMMENT fail_local_leaves - a routine text with an access clause needs the range that declares the module, through which the
+  module is reached: it cannot be kept by a name that is older than that range. COMMENT
+BEGIN
+  PROC INT later := INT: 0;
+  PROC make = VOID:
+    BEGIN INT k := 5;
+          MODULE Local = DEF PUB INT got = k FED;
+          later := INT: ACCESS Local (got)
+    END;
+  make;
+  print ((whole (later, 0), new_line))
+END

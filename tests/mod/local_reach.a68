@@ -1,0 +1,22 @@
+COMMENT local_reach - the text of a module declared inside another module reaches what that one declares by the ranges
+  (M2d).  A routine of the inner module that applies only the outer module's variable has the scope of the
+  outer invocation and leaves the inner access clause; a module declared in a routine inside a routine of a
+  module applies a variable of the outer routine.  Likewise where the outer module is one of a packet that the
+  program invokes twice (reachpk.a68).  No warning: the .diag is empty. COMMENT
+BEGIN
+  MODULE Outer = DEF INT base := 5;
+                     MODULE Inner = DEF PUB PROC of_outer = INT: base; PUB INT seen = base * 2 FED;
+                     PUB PROC call = INT: (PROC INT kept = ACCESS Inner (of_outer); base := 7; kept + ACCESS Inner (seen))
+                 FED;
+  MODULE Alpha = DEF
+                   PUB PROC mp = (INT start) INT:
+                     BEGIN INT va := start;
+                           PROC pr = INT: BEGIN MODULE Gamma = DEF PUB INT mc = va + start FED; va +:= 1; ACCESS Gamma (mc) END;
+                           pr + pr
+                     END
+                 FED;
+  print ((whole (ACCESS Outer (call), 0), new_line));
+  print ((whole (ACCESS Alpha (mp (4)), 0), new_line));
+  print ((whole (ACCESS Reachpk (depth (2)), 0), new_line));
+  print ((whole (ACCESS Reachpk (depth (3)), 0), new_line))
+END

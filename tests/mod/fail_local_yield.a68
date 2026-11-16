@@ -1,0 +1,7 @@
+COMMENT fail_local_yield - a routine of a module of the range that applies a variable of the module is of the invocation: it
+  cannot be the yield of the access clause (Companion M 3.4 (5)). COMMENT
+BEGIN
+  MODULE Local = DEF INT own := 3; PUB PROC get = INT: own FED;
+  PROC INT kept = ACCESS Local (get);
+  print ((whole (kept, 0), new_line))
+END

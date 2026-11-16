@@ -1,0 +1,15 @@
+7:58 routine: = clause@6:3
+7:90 routine: = clause@7:22
+8:19 access: = clause@6:3
+8:33 serial: = clause@6:3
+8:33 id outeronly: = clause@6:3
+8:32 closed: = clause@6:3
+9:20 access: <= clause@6:3 [check clause yield]
+9:34 serial: = access@9:20
+9:34 id ofmodule: = access@9:20
+9:33 closed: = access@9:20
+10:21 routine: primal
+11:15 routine: = clause@6:3
+14:11 id later: = clause@6:3
+14:17 assign: primal [check assignation]
+14:20 routine: = clause@12:11

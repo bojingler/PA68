@@ -1,0 +1,10 @@
+COMMENT local_inner - a module declared inside the prelude of another and accessed there, by a routine of the outer one; the
+  outer one is invoked twice, and every invocation has an inner module of its own. COMMENT
+BEGIN
+  MODULE Outer = DEF INT base := 10;
+                     MODULE Inner = DEF PUB PROC next = INT: base +:= 1 FED;
+                     PUB PROC step = INT: ACCESS Inner (next + next)
+                 FED;
+  print ((whole (ACCESS Outer (step + step), 0), new_line));
+  print ((whole (ACCESS Outer (step), 0), new_line))
+END

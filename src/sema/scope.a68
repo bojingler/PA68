@@ -150,13 +150,25 @@ DEF
     [] INT invokes = invocations (scope_units, nodes, symbols);
     [] BOOL stack_unit = stack_modules (scope_units, nodes, symbols);
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
+    COMMENT (M2d) `unit_of_node`: the module whose text a node stands in, by the index of `module_nodes`: the innermost
+      module declared in a range around the node, else the unit.  `named`: the module a module call names COMMENT
+    [] INT module_def = module_nodes (scope_units, nodes); [] INT named = named_modules (scope_units, nodes);
+    COMMENT (M2d) `holds (a, b)`: the text of module a holds the declaration of module b.  Then the text of b reaches what a
+      declares by the ranges, like any text inside a's: nothing is handed on, and an environ of a is, where b's
+      text sees it, that environ COMMENT
+    [] INT outer_module = outer_modules (scope_units, nodes);
+    PROC holds = (INT a, INT b) BOOL:   # (a and b: modules, never 0) #
+      BEGIN INT m := outer_module[b]; WHILE m /= 0 AND m /= a DO m := outer_module[m] OD; m = a END;
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
     IF any_stack THEN
       FOR u TO UPB scope_units DO
         FOR q FROM node_base OF scope_units[u] + 1 TO node_base OF scope_units[u] + node_count OF scope_units[u] DO unit_of_node[q] := u OD
-      OD
+      OD;
+      PROC within = (INT q, INT m) VOID:
+        BEGIN unit_of_node[q] := m; INT ch := first OF nodes[q]; WHILE ch /= 0 DO within (ch, m); ch := next OF nodes[ch] OD END;
+      FOR m FROM UPB scope_units + 1 TO UPB module_def DO within (module_def[m], m) OD   # (in the order of the nodes: an inner one behind the one around it) #
     FI;
-    [1 : UPB scope_units + 1] INT unit_env; FOR u TO UPB scope_units + 1 DO unit_env[u] := 0 OD;   # a stack module's environ: its prelude #
+    [1 : UPB stack_unit + 1] INT unit_env; FOR u TO UPB stack_unit + 1 DO unit_env[u] := 0 OD;   # a stack module's environ: its prelude #
     PROC invoked_here = (INT access, INT u) BOOL:   # whether the access clause invokes the module of unit u #
       BEGIN INT q = invokes[access]; BOOL found := FALSE;
             IF q /= 0 THEN FOR i TO invokes[q] WHILE NOT found DO found := invokes[q + i] = u OD FI;
@@ -169,6 +181,7 @@ DEF
             IF NOT any_stack OR e = 0 OR x = 0 THEN e
             ELSE INT ue = unit_of_node[e], ux = unit_of_node[x];
                  IF (ue = 0 OR ue = ux | TRUE | NOT stack_unit[ue]) THEN e
+                 ELIF holds (ue, ux) THEN e
                  ELSE INT found := 0; INT c := (is_env[x] | x | env_of_node[x]);
                       WHILE c /= 0 AND found = 0 DO
                         IF (kind OF nodes[c] = nk_access | invoked_here (c, ue) | FALSE) THEN found := c FI;
@@ -210,19 +223,20 @@ DEF
           BEGIN BOOL now = inside OR kind OF nodes[q] = nk_d_bound; in_bound[q] := now;
                 INT ch := first OF nodes[q]; WHILE ch /= 0 DO mark_bound (ch, now); ch := next OF nodes[ch] OD
           END;
-        FOR u TO UPB scope_units DO IF stack_unit[u] THEN mark_bound (root OF scope_units[u], FALSE) FI OD;
+        FOR u TO UPB scope_units DO mark_bound (root OF scope_units[u], FALSE) OD;   # (M2d: a module on the stack may stand in any unit) #
         BOOL changed := FALSE;
         # declaration d is applied at node `at` (in a bound of its own module's modes or not) #
         PROC applied = (INT d, INT at, BOOL bound) VOID:
           BEGIN INT u = stack_decl (d); INT w = unit_of_node[at];
                 IF u /= 0 THEN
-                  IF w /= u OR bound THEN exported[d] := TRUE FI;   # (a bound of the module's own modes may be elaborated where the mode is applied) #
+                  BOOL own = w = u OR holds (u, w);   # in the module's own text, or in that of a module declared inside it #
+                  IF NOT own OR bound THEN exported[d] := TRUE FI;   # (a bound of the module's own modes may be elaborated where the mode is applied) #
                   BOOL inner := FALSE; INT c := env_of_node[at];
                   WHILE c /= 0 AND NOT inner DO
                     IF (kind OF nodes[c] = nk_access | invoked_here (c, u) | FALSE) THEN inner := TRUE FI;
                     c := env_parent[c]
                   OD;
-                  IF (w = u OR w = 0 OR inner | FALSE | stack_unit[w]) THEN
+                  IF (own OR w = 0 OR inner | FALSE | stack_unit[w]) THEN
                     IF NOT is_import (w, d) THEN
                       IF n_imp = imp_cap THEN
                         REF [] INT bu = HEAP [1 : 2 * imp_cap] INT, bd = HEAP [1 : 2 * imp_cap] INT;
@@ -327,6 +341,19 @@ DEF
           FI
         ELIF (k = nk_access | invokes_on_stack (invokes, stack_unit, n) | FALSE) THEN
           establish (n, env, TRUE); place_children (n, n)   # (M2c-2) the invocations and, inside them, the enclosed clause #
+        ELIF k = nk_module_def THEN
+          COMMENT (M2d) a module declared in a range (a packet's module is placed with the units, below): its prelude is the
+            environ of an invocation, established in the environ of the declaration, which the module's text
+            needs as any text needs the ranges around it; the postlude is elaborated in the environ of the prelude COMMENT
+          INT m := 0; FOR u FROM UPB scope_units + 1 TO UPB module_def WHILE m = 0 DO IF module_def[u] = n THEN m := u FI OD;
+          INT ch := first OF nd;
+          WHILE ch /= 0 DO
+            IF kind OF nodes[ch] /= nk_serial OR m = 0 THEN place (ch, env)
+            ELIF unit_env[m] = 0 THEN env_of_node[ch] := env; establish (ch, env, TRUE); unit_env[m] := ch; place_children (ch, ch)
+            ELSE place (ch, unit_env[m])
+            FI;
+            ch := next OF nodes[ch]
+          OD
         ELIF k = nk_d_bound THEN
           COMMENT (MC34) a bound of a mode declaration that is a routine of its own (`routine_bounds`) is elaborated in an
             environ established around that of the declaration (RR 4.6.2.a, c), the frame of that routine: what a
@@ -611,7 +638,7 @@ DEF
                   copy (d, u);
                   IF di > 0 THEN dsk[di] := skind[u]; dse[di] := senv[u]; dstate[di] := 2 FI
                 FI
-              ELIF k = nk_mode_decl THEN walk_children (d)
+              ELIF k = nk_mode_decl OR k = nk_module_def THEN walk_children (d)   # (M2d: the text of a module declared here) #
               FI;
               d := next OF dn
             OD
@@ -830,7 +857,14 @@ DEF
               OD
             FI;
             walk_children (n); INT ch := first OF nodes[n]; INT last := 0;
-            WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
+            WHILE ch /= 0 DO
+              IF kind OF nodes[ch] /= nk_module_name THEN last := ch
+              ELIF named[ch] > UPB scope_units THEN
+                # (M2d) a module declared in a range: the clause needs the environ of that declaration, through which the module's routine is reached #
+                depend_env (env_of_node[module_def[named[ch]]])
+              FI;
+              ch := next OF nodes[ch]
+            OD;
             IF last /= 0 THEN copy (n, last) FI;
             # (M2c-2) what the clause yields leaves the environ of the invocations it made (Companion M 3.4 (5); LB 3.6.2.a) #
             IF is_env[n] THEN leaves (n, n, skind[n], senv[n], "Companion M 3.4 (5)") FI;

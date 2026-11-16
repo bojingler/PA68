@@ -1,0 +1,13 @@
+COMMENT local_postlude - the postlude of a module text lies in the range of its prelude (M2d; Companion M 3.3): it names a
+  module declared there, also where a range around declares one of that indication.  The head of the module
+  text lies outside that range and names the one of the range around. COMMENT
+BEGIN
+  MODULE Bin = DEF PUB INT v = 100 FED;
+  MODULE Shelf = ACCESS Bin DEF
+                   INT outer = v;
+                   MODULE Bin = DEF PUB INT v = 4 FED;
+                   INT own := 1;
+                   PUB PROC fill = VOID: own +:= 1
+                 POSTLUDE print ((whole (ACCESS Bin (v + own) + outer, 0), new_line)) FED;
+  ACCESS Shelf (fill; fill; print (("filled", new_line)))
+END

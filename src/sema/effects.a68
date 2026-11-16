@@ -338,10 +338,19 @@ DEF
       text and in a bound, at whatever depth inside (E-MOD-14, Companion M 10); everywhere else the module is
       invoked where the clause stands, on the stack where it cannot be elaborated once (M2c-2: `stack_modules`). COMMENT
     [] INT invokes = invocations (units, nodes, symbols);
+    [] INT module_def = module_nodes (units, nodes);   # (M2d) the node of every module #
     PROC module_name = (INT u) STRING:
-      BEGIN STRING name := "?"; INT c := first OF nodes[root OF units[u]];
-            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN IF sym OF nodes[c] > 0 THEN name := symbols[sym OF nodes[c]] FI FI; c := next OF nodes[c] OD;
-            name
+      (module_def[u] = 0 | "?" |: sym OF nodes[module_def[u]] > 0 | symbols[sym OF nodes[module_def[u]]] | "?");
+    COMMENT (M2d) a module declared in a range is invoked by the access clauses of that range.  Where modules are not
+      invoked by access clauses (a session of the interactive engine, a module compiled for itself: every module
+      is elaborated when it first appears) it has no place yet COMMENT
+    BOOL modules_invoked = invoked_by_access (units, nodes, symbols);
+    PROC effects_module_def = (INT n) VOID:
+      BEGIN INT at := 0; FOR u FROM UPB units + 1 TO UPB module_def WHILE at = 0 DO IF module_def[u] = n THEN at := u FI OD;
+            IF at /= 0 AND NOT modules_invoked THEN
+              error (n, "E-MOD-15", "module " + module_name (at) + " is declared in a range, and here no access clause invokes (a session, or a module compiled for itself): not implemented; declare the module in a packet of its own")
+            FI;
+            effects_default (n)
       END;
     PROC effects_access = (INT n) VOID:
       BEGIN INT q = invokes[n];
@@ -482,6 +491,7 @@ DEF
     effects_by_kind[nk_async] := effects_async;
     effects_by_kind[nk_routine_text] := effects_routine_text;
     effects_by_kind[nk_access] := effects_access; effects_by_kind[nk_pragmat] := effects_pragmat;
+    effects_by_kind[nk_module_def] := effects_module_def;
     effects_by_kind[nk_identifier] := effects_identifier;
     effects_by_kind[nk_jump] := effects_jump;
     effects_by_kind[nk_dyadic] := effects_by_kind[nk_monadic] := effects_formula;

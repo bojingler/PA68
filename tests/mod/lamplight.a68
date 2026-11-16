@@ -1,0 +1,2 @@
+COMMENT lamplight - a module of local_unused.a68 whose head calls Lantern: the program has it found and never invokes it. COMMENT
+MODULE Lamplight = ACCESS Lantern DEF PUB INT glow = wick + 1 FED

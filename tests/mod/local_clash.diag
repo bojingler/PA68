@@ -1,0 +1,2 @@
+local_clash.a68:5:10: error E-SYN-39: JSON is declared as a module indication and as a mode indication in the same range
+local_clash.a68:6:40: error E-SYN-39: MINUS is declared as a module indication and as an operator in the same range

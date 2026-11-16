@@ -1,0 +1,13 @@
+COMMENT local_behind - modules declared in a loop body behind the access clause that names them (a declaration is seen in the
+  whole of its range), as joined definitions, the second of which calls the first in its head with PUB; a new
+  pair at every turn. COMMENT
+BEGIN
+  INT sum := 0;
+  FOR i TO 3 DO
+    sum +:= ACCESS Twice (doubled + one);
+    MODULE Once = DEF PUB INT one = i FED,
+           Twice = ACCESS PUB Once DEF PUB INT doubled = one * 2 FED;
+    SKIP
+  OD;
+  print ((whole (sum, 0), new_line))
+END

@@ -1,0 +1,10 @@
+COMMENT local_recursion - a module declared in a routine that calls itself: every activation of the routine has a module of
+  its own, over its own parameter, and the preludes and postludes lie around every level of the recursion. COMMENT
+BEGIN
+  PROC depth = (INT n) INT:
+    BEGIN MODULE Level = DEF PUB INT here = n; PUB PROC below = INT: (n = 0 | 0 | depth (n - 1)); print (("in ", whole (n, 0), new_line))
+                         POSTLUDE print (("out ", whole (n, 0), new_line)) FED;
+          ACCESS Level (here * 10 + below)
+    END;
+  print ((whole (depth (2), 0), new_line))
+END

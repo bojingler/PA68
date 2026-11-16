@@ -733,6 +733,10 @@ DEF
                   decl_mode[d] := (k = nk_variable_decl | intern_ref (t, a) | a)
                 FI
               ELIF k = nk_mode_decl THEN bounds_in_declarer (first OF dn)
+              ELIF k = nk_module_def THEN   # (M2d) a module declared here: its prelude and its postlude, as for a packet's module below #
+                INT access = first OF dn; INT body = next OF nodes[access]; INT post = next OF nodes[body];
+                VOID (serial (body, strong, void_mode));
+                IF kind OF nodes[post] /= nk_omitted THEN VOID (serial (post, strong, void_mode)) FI
               FI;
               d := next OF dn
             OD

@@ -1,0 +1,9 @@
+COMMENT local_scope - a routine of a module of the range that applies only what the range around declares has that range's
+  scope: it may be the yield of the access clause, and reads the variable when the invocation is gone.  No warning. COMMENT
+BEGIN
+  INT base := 1;
+  MODULE Local = DEF PUB PROC get = INT: base FED;
+  PROC INT kept = ACCESS Local (get);
+  base := 7;
+  print ((whole (kept, 0), new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/local_in_packet.a68: a module declared in the prelude of a packet's module, and a routine
+  of the packet's module that invokes it at every call COMMENT
+MODULE Carrier =
+DEF
+  INT calls := 0;
+  MODULE Part = DEF calls +:= 1; PUB INT piece = 3 * calls FED;
+  PUB PROC whole_of = INT: ACCESS Part (piece * 2);
+  SKIP
+FED

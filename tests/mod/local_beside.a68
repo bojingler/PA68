@@ -1,0 +1,9 @@
+COMMENT local_beside - a module of a range hides the packet's module of the same indication inside that range only: outside
+  the block the access clauses name the module of tests/mod/bracket.a68, inside it the one declared there. COMMENT
+BEGIN
+  print ((whole (ACCESS Bracket (deeper; inside), 0), new_line));
+  BEGIN MODULE Bracket = DEF PUB PROC inside = INT: 77; PUB PROC deeper = VOID: SKIP FED;
+        print ((whole (ACCESS Bracket (deeper; inside), 0), new_line))
+  END;
+  print ((whole (ACCESS Bracket (inside), 0), new_line))
+END

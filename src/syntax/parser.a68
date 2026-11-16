@@ -398,7 +398,7 @@ DEF
     # ---- declarations ---- #
     PROC starts_declaration = INT:   # 0 no, 1 yes #
       BEGIN INT k = kind;
-            IF k = tk_mode OR k = tk_prio OR k = tk_op OR k = tk_pub THEN 1
+            IF k = tk_mode OR k = tk_prio OR k = tk_op OR k = tk_pub OR k = tk_module THEN 1
             ELIF k = tk_pure AND kind_at (pos + 1) = tk_op THEN 1
             ELIF k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag THEN 1
             ELIF k = tk_proc AND kind_at (pos + 1) = tk_tag THEN 1
@@ -446,7 +446,14 @@ DEF
             INT gen := gen_none;
             IF kind = tk_loc THEN gen := gen_loc; advance ELIF kind = tk_heap THEN gen := gen_heap; advance FI;
             INT k = kind;
-            IF k = tk_mode THEN
+            IF k = tk_module THEN
+              # (M2d) a module declaration, with its joined definitions: MODULE A = DEF ... FED, B = DEF ... FED #
+              INT at := tok; advance; BOOL more := TRUE;
+              WHILE more DO
+                add_child (g, last, parse_module_definition (at));
+                IF kind = tk_comma AND kind_at (pos + 1) = tk_bold_tag AND kind_at (pos + 2) = tk_equals THEN advance; at := tok ELSE more := FALSE FI
+              OD
+            ELIF k = tk_mode THEN
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_mode_decl, tok, sym, 0); INT dl := 0;
@@ -1213,29 +1220,35 @@ DEF
             result
       END;
 
+    COMMENT a module definition, the symbol MODULE (or the comma of a joined definition) read: the indication, the
+      revelation of the module text or none, the prelude, the postlude or none.  `at`: the token the node is named by COMMENT
+    PROC parse_module_definition = (INT at) INT:
+      BEGIN INT m = new_node (nk_module_def, at, 0, 0); INT ml := 0;
+            IF kind = tk_bold_tag THEN sym OF nodes[m] := sym; advance ELSE error (pos, "E-SYN-21", "module indication expected") FI;
+            VOID (expect (tk_equals, "="));
+            IF kind = tk_access THEN
+              INT a = new_node (nk_access, tok, 0, 0); INT al := 0; advance; BOOL more := TRUE;
+              WHILE more DO
+                BOOL pub = kind = tk_pub; IF pub THEN advance FI;
+                IF kind = tk_bold_tag THEN add_child (a, al, new_node (nk_module_name, tok, sym, (pub | 1 | 0))); advance ELSE more := FALSE FI;
+                IF kind = tk_comma THEN advance ELSE more := FALSE FI
+              OD;
+              add_child (m, ml, a)
+            ELSE add_child (m, ml, omitted)
+            FI;
+            VOID (expect (tk_def, "DEF"));
+            prelude_next := TRUE; add_child (m, ml, parse_serial);
+            IF kind = tk_postlude THEN advance; add_child (m, ml, parse_serial) ELSE add_child (m, ml, omitted) FI;
+            VOID (expect (tk_fed, "FED"));
+            m
+      END;
+
     # ---- packets ---- #
     PROC parse_packet = INT:
       BEGIN INT p = new_node (nk_packet, 1, 0, 0); INT last := 0;
             FOR q TO npragmat DO add_child (p, last, new_node (nk_pragmat, pragmats[q], sym OF toks[pragmats[q]], 0)) OD;
             IF kind = tk_module THEN
-              INT m = new_node (nk_module_def, tok, 0, 0); INT ml := 0; advance;
-              IF kind = tk_bold_tag THEN sym OF nodes[m] := sym; advance ELSE error (pos, "E-SYN-21", "module indication expected") FI;
-              VOID (expect (tk_equals, "="));
-              IF kind = tk_access THEN
-                INT a = new_node (nk_access, tok, 0, 0); INT al := 0; advance; BOOL more := TRUE;
-                WHILE more DO
-                  BOOL pub = kind = tk_pub; IF pub THEN advance FI;
-                  IF kind = tk_bold_tag THEN add_child (a, al, new_node (nk_module_name, tok, sym, (pub | 1 | 0))); advance ELSE more := FALSE FI;
-                  IF kind = tk_comma THEN advance ELSE more := FALSE FI
-                OD;
-                add_child (m, ml, a)
-              ELSE add_child (m, ml, omitted)
-              FI;
-              VOID (expect (tk_def, "DEF"));
-              prelude_next := TRUE; add_child (m, ml, parse_serial);
-              IF kind = tk_postlude THEN advance; add_child (m, ml, parse_serial) ELSE add_child (m, ml, omitted) FI;
-              VOID (expect (tk_fed, "FED"));
-              add_child (p, last, m)
+              INT at = tok; advance; add_child (p, last, parse_module_definition (at))
             ELSE
               # (a particular program is an enclosed clause, RR 10.1.1.g: a text of comments and pragmats alone is none) #
               IF kind = tk_eof THEN error (pos, "E-SYN-38", "the text is empty: a program is a clause") FI;

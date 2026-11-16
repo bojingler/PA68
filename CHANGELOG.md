@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **X68**: only what a routine has in hand across a jump is kept apart, in programs compiled through C. X67 made
+- **M2d-1**: a module is declared in any range. `MODULE Counter = DEF ... FED` among the declarations of a program,
+  a routine, a loop or another module's prelude, with joined definitions; the indication is identified by the
+  ranges (a module of a range hides a packet's, an access clause may stand before the declaration, one module
+  of a range may call another in its head). Its text is elaborated in the environ of its declaration at every
+  invocation and uses what the ranges around it declare: a module declared in a routine that calls itself is
+  a module of every activation. A routine text with an access clause of such a module cannot leave the range
+  that declares the module (`F-scope`). A cycle among heads is `E-MOD-8`; a module beside a mode or an
+  operator of its bold word in one range is `E-SYN-39`; an access inside the text of the module it names is no
+  cycle for the finder any more. Not yet: `PUB MODULE`, and a module declared at the prompt of a session
+  (`E-MOD-15`).
+- **X68** `2b49481`: only what a routine has in hand across a jump is kept apart, in programs compiled through C. X67 made
   every value register of a routine that a jump enters volatile, and a loop in such a routine (a program with an
   error exit out of a routine it calls) took nearly three times as long. A register is volatile now when it is
   assigned before a label that a jump comes to and used behind it, and no other; the check tool works the same

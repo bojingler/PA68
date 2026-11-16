@@ -1,0 +1,5 @@
+INT base := 2
+MODULE Local = DEF PUB INT twice = base * 2 FED
+base + 1
+BEGIN MODULE Inblock = DEF PUB INT v = base FED; ACCESS Inblock (v) END
+base + 2

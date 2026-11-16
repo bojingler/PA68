@@ -1,0 +1,11 @@
+COMMENT localmod - a module declared in a routine (M2d; Companion M 3.1).  The module is a routine with the continuation as
+  its parameter, like a module of a packet that is invoked on the stack, but a child of the routine that declares
+  it: so its text reaches the parameter of that routine by the static chain, and so does the routine it
+  publicizes, which needs nothing of the invocation and is a child of the declaring routine too. COMMENT
+BEGIN
+  PROC depth = (INT n) INT:
+    BEGIN MODULE Level = DEF PUB PROC below = INT: n + 1 FED;
+          ACCESS Level (below)
+    END;
+  print ((whole (depth (2), 0), new_line))
+END
