@@ -919,6 +919,7 @@ DEF
     PROC lower_hole = (INT n) INT:
       (is_c_hole (n) | (is_c_object (n) | foreign_object (n) | foreign_routine (n))
        |: mode_of_unit[n] < 1 | emit (io_skip, int_mode, 0, 0, 0, n)   # (a hole the coercer has refused) #
+       |: hole_name (n) < 1 | emit (io_skip, mode_of_unit[n], 0, 0, 0, n)   # (X69: one the parser found no name for, and has said so) #
        | hole_call (n, hole_name (n), 0, 0));
     PROC lower_jump = (INT n) INT: jump_unit (n, binding[n]);
     PROC lower_omitted = (INT n) INT: 0;

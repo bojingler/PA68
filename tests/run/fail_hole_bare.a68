@@ -1,0 +1,6 @@
+COMMENT fail_hole_bare - a formal hole without a language indication and a symbol.  The parser says what is missing
+  (E-SYN-25, E-SYN-26) and the passes behind it go on with a hole that has no name: no tool ends there. COMMENT
+BEGIN
+  INT answer = NEST 42;
+  print ((whole (answer, 0), new_line))
+END

@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
+- **X69**: a formal hole with no language indication and no symbol behind `NEST` is told by the parser, and no tool
+  ends behind that (the lowering looked the missing symbol up and ended with status 134).
 - **M2d-1**: a module is declared in any range. `MODULE Counter = DEF ... FED` among the declarations of a program,
   a routine, a loop or another module's prelude, with joined definitions; the indication is identified by the
   ranges (a module of a range hides a packet's, an access clause may stand before the declaration, one module
