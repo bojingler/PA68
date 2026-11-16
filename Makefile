@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables version check-version check check-generated check-dispatch check-limits check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime chartables version check-version check check-generated check-dispatch check-limits check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -304,6 +304,14 @@ check-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/par-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
 fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/par-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/par
+# programs with modules, generated (tests/tools/mod-gen.py): modules declared in ranges and in packets, accessed wherever a
+# program likes, with heads, postludes, jumps out of access clauses, fin and stop.  What a program prints is worked out by a
+# model of the facility in the tool, and every engine is compared with that, the reference interpreter too.
+# make fuzz-mod SEED=n COUNT=n for more
+check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
+> python3 tests/tools/mod-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
+fuzz-mod: runtime $(S0)/pa68run $(S0)/pa68jrun
+> python3 tests/tools/mod-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/mod
 # the MC ALGOL 68 Test Set (D. Grune, version 3.1; 190 programs), where the workspace has it beside the prerequisite cache: every
 # program on the reference engine and both compiled ones against the table tests/mcts/expect.txt (outcome, hash of the output,
 # engines known to differ).  The file is available through https://www.algol68.org and is not part of the repository: nothing is checked
@@ -433,7 +441,7 @@ check-version: stage0 runtime
 > for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune; do \
 >   got=$$($(S0)/$$t --version); [ "$$got" = "$$t (PA/68) $(VERSION), Foundation Specification $(SPECIFICATION)" ] || { echo "VERSION FAIL: $$t says: $$got"; exit 1; }; done
 > echo "version: $(VERSION), every tool says so"
-check: check-style check-version check-prelude check-generated check-dispatch check-limits check-ffi check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-mcts check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
+check: check-style check-version check-prelude check-generated check-dispatch check-limits check-ffi check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-mcts check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \

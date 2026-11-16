@@ -16,6 +16,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-diff-engines`, `check-diff-native`, `check-opt-corpus` | E1, E2 and E3 against each other over the corpora and the own programs; E2 against E3 with the overflow check; the three with `--opt` |
 | `check-workers` | the parallel programs on both compiled engines under 1, 4 and 128 workers, and under the collector's stress mode |
 | `check-par`, `fuzz-par` | generated programs of nested parallel clauses: the reference interpreter against the compiled engines, whose runtime has the same discipline written a second time (below) |
+| `check-modgen`, `fuzz-mod` | generated programs with modules declared in ranges and in packets: every engine, the reference interpreter too, against a model of the facility that says what each program prints (below) |
 | `check-mcts` | the MC ALGOL 68 Test Set, where the workspace has the file: every program on three engines against a table of outcomes and output hashes (below) |
 | `check-fp`, `check-fp-stage1` | the determinism suite: bitwise results of arithmetic, functions, conversions and reductions across the engines (§10.9), also on the stage-1 interpreter |
 | `check-math` | the elementary functions against MPFR, in every format, fast and slow path, directly and through the prelude (`doc/floating.md`) |
@@ -178,6 +179,35 @@ after it (49), lending storage for a name of an object where the object's own ad
 the cells inside a structure (31) or noting them at the object's address (25), and yielding an object's own cells
 for its value (10). The last was not found at first: no generated program looked at a value again after the
 object had changed. A value read before a call is shown again after it now.
+
+## Generated programs with modules (`tests/tools/mod-gen.py`)
+
+The module facility is one implementation for all engines down to the lowering: the engines agree with each other
+whatever the front end decides. So these programs are not compared engine with engine. Every generated program is a
+tree, and the tool has a second, small implementation of Companion M for such trees (which module a call names, by
+the ranges; what an access clause invokes, heads first and nothing twice in a nest; storage for every invocation,
+elaborated in the environ of the declaration; postludes in inverse order when the enclosed clause has yielded and
+not after a jump; `fin`, `stop` and `PR stop: revoke PR`). What that model prints is the expectation, for the
+reference interpreter as for the compiled engines.
+
+A program declares modules in the program, in routines (also ones that call themselves), in loops, in the preludes
+of other modules and in the enclosed clauses of access clauses; with heads that call modules of the same range, of
+the ranges around and of packets, with and without `PUB`; with variables, constants, strings and routines, preludes
+that print and postludes; and it accesses them wherever it likes, also textually before the declaration and in the
+constituents of parallel clauses. Texts jump out of access clauses, to `fin` and to `stop`. A module of a range may
+hide a packet's module of its indication. Every third program has packet modules of its own with modules in their
+preludes, every third parallel clauses whose constituents jump.
+
+`make check-modgen` runs 60 programs on the reference interpreter, both compiled engines, the optimised native one
+and the interactive engine; `make fuzz-mod SEED=n COUNT=n` more, a validation 120. The generator and the model were
+written by the independent review of the slice that brought module declarations into ranges (M2d-1), which found
+four of its seven defects with them, each in about a twentieth of the programs; the last line of a run counts what
+the programs held (modules declared in ranges, invocations in the model, jumps that left invocations). The tool
+alone, with the 60 programs of the check, was run against the 45 defects planted for that slice and its review:
+25 make programs disagree with the model (one to all 60 of them), the other 20 need what is not generated:
+module declarations in enquiry clauses, modes and operators that a module publicizes, a module's text that
+accesses a packet module of its own name, cycles and everything else that must be refused, sessions, deterministic
+bodies, semaphores. The tests of `tests/mod` have those.
 
 ## Generated programs of parallel clauses (`tests/tools/par-gen.py`)
 

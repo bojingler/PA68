@@ -7,7 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **X70**: a nonlocal jump gives back the data stack of the routines it leaves. Where the label's clause had no range
+- **V6**: generated programs with modules are a check (`tests/tools/mod-gen.py`; `make check-modgen`, `make fuzz-mod`):
+  the generator and the model of the facility that the review of M2d-1 wrote. Every engine is compared with what
+  the model says a program prints, the reference interpreter too.
+- **X70** `f067a9c`: a nonlocal jump gives back the data stack of the routines it leaves. Where the label's clause had no range
   of its own their storage stayed until an enclosing range ended, and a loop that was left by such a jump at every
   turn ended in `F-resource-exhaustion` in the compiled engines.
 - **X69** `09697dc`: a formal hole with no language indication and no symbol behind `NEST` is told by the parser, and no tool

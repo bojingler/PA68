@@ -9,7 +9,7 @@ optimiser, the worker counts and the oracles. Every step's output goes to OUT/<d
 OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
 and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
-The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi is a target itself)."""
+The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi and fuzz-mod are targets themselves)."""
 import argparse, datetime, os, re, shutil, subprocess, sys, time
 # no memory watch: this tool starts whole checks, and the tools of a check watch the programs they start (limited.py)
 
@@ -75,6 +75,8 @@ def main():
               for k, prof in enumerate(["report", "pa68", "ga68"])]
     # generated calls of C functions (tests/tools/ffi-gen.py): as many seeds as generated programs of a profile
     steps += [("fuzz-ffi", make + ["fuzz-ffi", "SEED=%d" % (seed + 3), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-ffi")])]
+    # generated programs with modules against their model (tests/tools/mod-gen.py)
+    steps += [("fuzz-mod", make + ["fuzz-mod", "SEED=%d" % (seed + 4), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-mod")])]
     only = set(a.only.split(",")) if a.only else None; skip = set(a.skip.split(",")) if a.skip else set()
     steps = [(n, c) for n, c in steps if (only is None or n in only) and n not in skip]
     rows = []; failed = []
