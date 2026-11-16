@@ -157,7 +157,10 @@ loop (the name modes straightening asks for, the deflexed rows) and read only th
 and pure routines; the runtime runs the bodies in parallel once it has workers (R0).
 
 Non-local jumps (`jump depth label`) `longjmp` to the target frame's `jb`; a routine with jump
-targets starts with `setjmp` and dispatches on the label. `stop` jumps to the postlude in `main`.
+targets starts with `setjmp` and dispatches on the label, and its value registers are declared
+`volatile`: what the routine had in hand before the jump (the name an assignation waits with, an
+operand) is used behind the label, and a register that is not volatile is indeterminate after a
+`longjmp` (`tests/tools/held-check.py` reads the text for it). `stop` jumps to the postlude in `main`.
 
 ## Holes
 

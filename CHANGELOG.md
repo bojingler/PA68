@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **MC35**: the ghost element of a flexible row. A value assigned to a name of a flexible row replaces the old one,
+- **X67**: what a routine has in hand when a jump comes back into it, in programs compiled through C. A routine
+  that a jump from a routine it called enters again comes back through `setjmp`, and its value registers were
+  plain C variables: `INT x := BEGIN PROC hop = VOID: GOTO l; hop; l: 4 END` lost the name of `x` and ended
+  in a fault. The registers of such a routine are volatile now; `tests/tools/held-check.py` reads the C text.
+- **MC35** `3cfce13`: the ghost element of a flexible row. A value assigned to a name of a flexible row replaces the old one,
   and the Report assigns its elements to variants of some element of the old row, "possibly a ghost element"
   (RR 5.2.1.2.b, Case C; 2.1.3.4.c): where the elements are rows, they keep the bounds of the declarer, also
   while the row is empty. PA/68 replaced the row as a whole, so `FLEX [1 : 0] [1 : 3] CHAR lines; lines := "abcd"`
