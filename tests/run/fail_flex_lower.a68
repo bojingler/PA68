@@ -1,0 +1,10 @@
+COMMENT fail_flex_lower - the descriptors must be identical (RR 5.2.1.2.b, Case B): three characters from 1 are not three
+  characters from 0. COMMENT
+BEGIN
+  FLEX [1 : 0] [0 : 2] CHAR shifted;
+  [0 : 2] CHAR text := "abc"[@0];
+  shifted := text;
+  print ((shifted[1], new_line));
+  shifted := "abc";
+  print (("not reached", shifted[1], new_line))
+END

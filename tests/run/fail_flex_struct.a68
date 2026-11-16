@@ -1,0 +1,10 @@
+COMMENT fail_flex_struct - the elements of a flexible row are structures that hold a row: its bounds are those of the
+  declarer for every element that is assigned (RR 5.2.1.2.b, Case C, then Cases A and B for the field). COMMENT
+BEGIN
+  MODE Entry = STRUCT (INT key, [1 : 2] INT pair);
+  FLEX [1 : 0] Entry table;
+  table := ((1, (10, 11)), (2, (20, 21)));
+  print ((whole ((pair OF table[2])[1], 0), new_line));
+  table := ((1, (10, 11, 12)), (2, (20, 21, 22)));
+  print (("not reached", whole (key OF table[1], 0), new_line))
+END

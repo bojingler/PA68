@@ -1,0 +1,11 @@
+COMMENT fail_flex_elements - the elements of the value assigned to a flexible name are assigned to variants of an element
+  of the old row (RR 5.2.1.2.b, Case C): they must have its bounds.  The number of elements may change, their own
+  bounds may not. COMMENT
+BEGIN
+  FLEX [1 : 0] [1 : 3] CHAR lines;
+  lines := ("abc", "def");
+  lines := ("ghi", "jkl", "mno");
+  print ((lines[3], new_line));
+  lines := ("abcd", "efgh");
+  print (("not reached", lines[1], new_line))
+END

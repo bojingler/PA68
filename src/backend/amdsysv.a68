@@ -356,6 +356,9 @@ DEF
     [] BOOL flat_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := flat_t (m) OD; f END;
     [] BOOL scope_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := has_scope_t (m) OD; f END;
     [] BOOL point_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := may_point_t (m) OD; f END;
+    { (MC35) an assignation to a name of the mode compares a descriptor somewhere inside (`compares_bounds` in the modes' module):
+      a flexible row of such elements has a ghost where it has none (`PA_F_BOUNDED`, rt/c/pa68desc.c) }
+    [] BOOL bounded_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := compares_bounds (t, m) OD; f END;
     [] BOOL init_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := needs_init_t (m) OD; f END;
     [] BOOL flex_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := is_flex_t (m) OD; f END;
     [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := (kd_t (m) = mk_row | deflex (t, m) | cm_t (m)) OD; d END;
@@ -382,6 +385,7 @@ DEF
     PURE PROC flat = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flat_of[m]);
     PURE PROC has_scope = (INT m) BOOL: (m < 1 OR m > nm | FALSE | scope_of[m]);
     PURE PROC may_point = (INT m) BOOL: (m < 1 OR m > nm | FALSE | point_of[m]);
+    PURE PROC bounded = (INT m) BOOL: (m < 1 OR m > nm | FALSE | bounded_of[m]);
     PURE PROC needs_init = (INT m) BOOL: (m < 1 OR m > nm | FALSE | init_of[m]);
     PURE PROC is_flex = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flex_of[m]);
     PURE PROC desc = (INT m) STRING: "pa_desc_" + w (cm (m));
@@ -694,7 +698,7 @@ DEF
     FOR m TO nm DO
       IF canon OF modes_n[m] = m THEN   { VOID too: a union's constituent or a routine's result refers to it }
         INT k = kind OF modes_n[m]; INT n = (k = mk_row | count OF modes_n[m] |: k = mk_struct OR k = mk_union | arity_of (m) | 0);
-        INT fl = (flat (m) | 1 | 0) + (has_scope (m) | 2 | 0) + (is_flex (m) | 4 | 0);
+        INT fl = (flat (m) | 1 | 0) + (has_scope (m) | 2 | 0) + (is_flex (m) | 4 | 0) + (bounded (m) | 8 | 0);
         IF k = mk_struct OR k = mk_union THEN
           ro (("pa_fields_", w (m), ":")); FOR i TO n DO ro (("        .quad ", desc (kid_of (m, i)))) OD;
           IF k = mk_struct THEN ro (("pa_offsets_", w (m), ":")); FOR i TO n DO ro (("        .long ", w (offset_of_field (m, i)))) OD FI

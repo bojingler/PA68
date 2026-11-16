@@ -1,0 +1,10 @@
+COMMENT fail_flex_field - a structure is assigned field by field (RR 5.2.1.2.b, Case A), and a field that is a flexible
+  row of rows keeps the bounds of its elements (Case C). COMMENT
+BEGIN
+  MODE Book = STRUCT (INT number, FLEX [1 : 0] [1 : 2] CHAR codes);
+  Book book;
+  book := (1, ("ab", "cd"));
+  print (((codes OF book)[2], new_line));
+  book := (2, "abc");
+  print (("not reached", whole (number OF book, 0), new_line))
+END

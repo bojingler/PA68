@@ -1,0 +1,1 @@
+fail_flex_whole.a68:10:9: error F-bounds: the bounds of the assigned row differ from those of the name in task main

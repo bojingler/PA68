@@ -44,8 +44,9 @@ before the repository is public: until then the number and the commit are all th
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
-  Failures that are not found: an assignation to a flexible row of fixed rows with other bounds (the bounds of the
-  elements of an empty flexible row are kept nowhere at run time).
+  Modes: a value keeps the flexibility of the rows inside it, where the Report deflexes all the way (RR 4.7.1,
+  5.2.1.1.c): `FLEX [1 : 0] FLEX [1 : 0] INT a; [1 : 2] [1 : 2] INT b; a := b` is refused (`E-MODE-110`; Algol 68
+  Genie takes it; found by the review of MC35, 2026-11-16).
   Transput: the
   size given to `establish` bounds lines and characters, not pages. Files: a reader of the compiled engines keeps
   what it has read ahead when another descriptor makes the file anew, and its first read takes all there is, so a

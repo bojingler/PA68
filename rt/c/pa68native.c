@@ -54,10 +54,12 @@ static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb
     for (int j = 0; j < nd; j++) { lw[j] = *pos < nb ? b[(*pos)++] : 1; up[j] = *pos < nb ? b[(*pos)++] : 0; }
     int64_t n = 1; for (int j = 0; j < nd; j++) n *= pa_elems(lw[j], up[j]);
     st[nd - 1] = es; for (int j = nd - 1; j >= 1; j--) st[j - 1] = st[j] * pa_elems(lw[j], up[j]);
-    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap_d(d->elem, (size_t)n, (size_t)es) : pa_ds_alloc((size_t)n * (size_t)es + 1));
+    /* a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c; pa68desc.c) */
+    int64_t places = (n == 0 && (d->flags & PA_F_FLEX) && (d->elem->flags & PA_F_BOUNDED)) ? 1 : n;
+    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap_d(d->elem, (size_t)places, (size_t)es) : pa_ds_alloc((size_t)places * (size_t)es + 1));
     if (pa_n_needs_init(d->elem)) {
       int64_t save = *pos;
-      for (int64_t k = 0; k < n; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, on_heap); }
+      for (int64_t k = 0; k < places; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, on_heap); }
       *pos = save + pa_n_slots_of(d->elem);
     }
   } else if (d->kind == PA_K_STRUCT) {

@@ -1,0 +1,11 @@
+COMMENT flex_unchecked - without the bounds check (--check=no-bounds, decision D28) an assignation compares no descriptors,
+  and a value assigned to a flexible name replaces the old one as a whole: its elements are not assigned to
+  variants of the old elements (tests/run/flex_ghost.a68), whose storage they need not fit.  The compiled
+  engines only: the reference engine always checks. COMMENT
+BEGIN
+  FLEX [1 : 0] [1 : 3] CHAR lines;
+  lines := "abcd";
+  print ((whole (UPB lines[1], 0), " ", lines[1], new_line));
+  lines := ("ab", "cdefg");
+  print ((whole (UPB lines[2], 0), " ", lines[2], new_line))
+END

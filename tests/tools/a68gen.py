@@ -372,6 +372,9 @@ class Gen:
             name = self.fresh("fl")
             self.emit("FLEX [1 : 0] INT %s := (%s, %s);" % (name, self.int_expr(1), self.int_expr(1)))
             self.declare(Decl(name, "FLEX", True))
+            # beside it a flexible row of pairs, without an element at first: its elements keep the bounds of the declarer
+            # (the ghost element, RR 2.1.3.4.c).  It is used where the row above is (no further draw)
+            self.emit("FLEX [1 : 0] [1 : 2] INT %sp;" % name)
         elif k == 14:   # a matrix with static bounds
             name = self.fresh("m")
             rows = ", ".join("(%s)" % ", ".join(self.int_expr(1) for _ in range(3)) for _ in range(2))
@@ -644,9 +647,16 @@ class Gen:
             fls = self.visible(lambda dd: dd.mode == "FLEX")
             if fls:
                 f = self.pick(fls); c = self.r.randint(0, 2)
-                if c == 0: self.emit("%s := (%s, %s, %s);" % (f.name, self.int_expr(1), self.int_expr(1), self.int_expr(1)))
-                elif c == 1: self.emit("IF UPB %s > 1 THEN %s := %s[2 : UPB %s] FI;" % (f.name, f.name, f.name, f.name))
-                else: self.emit("show (whole (UPB %s, 0) + \":\" + whole ((UPB %s > 0 | %s[UPB %s] | -1), 0));" % (f.name, f.name, f.name, f.name))
+                n, p = f.name, f.name + "p"   # (the row of pairs declared beside it)
+                if c == 0:
+                    self.emit("%s := (%s, %s, %s);" % (n, self.int_expr(1), self.int_expr(1), self.int_expr(1)))
+                    self.emit("%s := ((%s[1], %s[2]), (%s[2], %s[3]));" % (p, n, n, n, n))
+                elif c == 1:
+                    self.emit("IF UPB %s > 1 THEN %s := %s[2 : UPB %s] FI;" % (n, n, n, n))
+                    self.emit("IF UPB %s > 0 THEN %s := %s[2 : UPB %s] FI;" % (p, p, p, p))   # (to no element in the end: the ghost stays)
+                else:
+                    self.emit("show (whole (UPB %s, 0) + \":\" + whole ((UPB %s > 0 | %s[UPB %s] | -1), 0));" % (n, n, n, n))
+                    self.emit("show (whole (UPB %s, 0) + \":\" + whole ((UPB %s > 0 | %s[UPB %s][2] | -1), 0));" % (p, p, p, p))
                 return
         if k == 16:
             # the routine may not be newer than the name (RR 5.2.1.2.b): one declared no deeper than the variable

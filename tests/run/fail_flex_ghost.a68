@@ -1,0 +1,11 @@
+COMMENT fail_flex_ghost - a flexible row of rows without elements has a ghost element with the bounds of its declarer
+  (RR 2.1.3.4.c), and what is assigned to the name is assigned element by element to variants of it (RR 5.2.1.2.b,
+  Case C).  A row of three characters is taken, one of four is not: the bounds of the element differ. COMMENT
+BEGIN
+  FLEX [1 : 0] [1 : 3] CHAR lines;
+  lines := "abc";
+  print ((lines[1], new_line));
+  FLEX [1 : 0] [1 : 3] CHAR others;
+  others := "abcd";
+  print (("not reached", others[1], new_line))
+END

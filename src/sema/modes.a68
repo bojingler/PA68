@@ -198,6 +198,23 @@ DEF
          ELSE -1
          FI
     FI;
+  COMMENT (MC35) Whether an assignation to a name of the mode compares a descriptor somewhere inside (RR 5.2.1.2.b, Case B):
+    a row that is not flexible, or a flexible row or a structure that holds such a value.  The elements of a
+    flexible row keep such bounds: the row has a ghost element while it has none (RR 2.1.3.4.c), what is assigned
+    to its name is assigned element by element to variants of an old element (Case C), and no pass may take
+    that assignation for a plain store.  One rule for the reference interpreter, the two emitters and the
+    optimiser COMMENT
+  PUB PROC compares_bounds = (ModeTable t, INT m) BOOL:
+    IF m < 1 THEN FALSE
+    ELSE INT c = canonical (t, m); INT k = kind OF (modes OF t)[c];
+         IF k = mk_row THEN (flags OF (modes OF t)[c] = 1 | compares_bounds (t, child (t, c, 1)) | TRUE)
+         ELIF k = mk_struct THEN
+           BOOL any := FALSE;
+           FOR i TO arity (t, c) WHILE NOT any DO any := compares_bounds (t, child (t, c, i)) OD;
+           any
+         ELSE FALSE
+         FI
+    FI;
   PUB PROC deflex = (ModeTable t, INT m) INT:   # the deflexed mode (RR 4.6): FLEX [] M -> [] M #
     BEGIN INT r = canonical (t, m);
           IF kind OF (modes OF t)[r] = mk_row AND flags OF (modes OF t)[r] = 1 THEN

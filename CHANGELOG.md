@@ -7,7 +7,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **MC34**: the environ of parameters, operands and bounds. The Report elaborates the actual parameters of a call
+- **MC35**: the ghost element of a flexible row. A value assigned to a name of a flexible row replaces the old one,
+  and the Report assigns its elements to variants of some element of the old row, "possibly a ghost element"
+  (RR 5.2.1.2.b, Case C; 2.1.3.4.c): where the elements are rows, they keep the bounds of the declarer, also
+  while the row is empty. PA/68 replaced the row as a whole, so `FLEX [1 : 0] [1 : 3] CHAR lines; lines := "abcd"`
+  was taken. Now a flexible row whose elements have bounds of their own (rows that are not flexible, or
+  structures or flexible rows that hold one) has the place of one element also while it has none, the ghost: a
+  generator gives it the declarer's bounds, the assignation to the name builds the new row from variants of it,
+  element by element, and a wrong element is `F-bounds`. In the reference interpreter and in the runtime of the compiled
+  engines (`doc/cabi.md`, "Storage"); strings and rows of strings are assigned as before, and without the bounds
+  check nothing changes. An independent review found two things, corrected here: with `--opt` a flexible row that
+  is only assigned and handed on as a whole became a slot and nothing was compared (the rule is one routine
+  now, `compares_bounds`, which the optimiser asks too); and a refused assignation left the name changed in the
+  reference interpreter, not in the compiled engines (a session showed it: the name stays as it was on both).
+  A row display with `SKIP` as an element is refused for a flexible name as it is for a fixed one. The test
+  set's flex04 fails as it says; the four marks left in its table are limits of single engines (the
+  first-stage reference engine on four programs, the JIT on one).
+- **MC34** `3658ae3`: the environ of parameters, operands and bounds. The Report elaborates the actual parameters of a call
   and the operands of a formula in an environ established around that of the call, and requires that what the
   call yields is not newer than the environ around (RR 5.4.3.2.a, 5.4.2.2); the bound of a mode declaration is
   elaborated in an environ around that of the declaration (4.6.2.a). A name that a local generator makes there

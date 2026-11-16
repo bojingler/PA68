@@ -11,7 +11,10 @@ enum pa_kind { PA_K_VOID = 0, PA_K_INT, PA_K_REAL, PA_K_BOOL, PA_K_CHAR, PA_K_BI
                PA_K_ROW, PA_K_STRUCT, PA_K_UNION };
 enum pa_desc_flags { PA_F_FLAT = 1,     /* a plain store copies a value completely (no row inside) */
                      PA_F_SCOPE = 2,    /* the value may carry an environ age (a name, routine or future inside) */
-                     PA_F_FLEX = 4 };   /* a flexible row: assignation replaces the descriptor */
+                     PA_F_FLEX = 4,     /* a flexible row: assignation replaces the descriptor */
+                     PA_F_BOUNDED = 8 };/* an assignation to a name of the mode compares a descriptor somewhere inside (RR 5.2.1.2.b,
+                                           Case B): a row that is not flexible, or a structure or a flexible row that holds
+                                           such a value.  A row of such elements has a ghost where it has none (pa68desc.c) */
 
 typedef struct pa_desc pa_desc;
 struct pa_desc {
@@ -40,6 +43,7 @@ static inline size_t pa_rd_size(int n) { return 16 + 24 * (size_t)n; }
 /* ---- the table-driven routines (pa68desc.c) ---- */
 void pa_init_d(const pa_desc *d, void *p);                               /* the zero pattern of the mode at p (D16) */
 void pa_copy_d(const pa_desc *d, const void *v, void *out);              /* a copy of the value v into out: fresh element storage, recursively */
+void pa_variant_d(const pa_desc *d, const void *v, void *out);           /* a variant (RR 4.4.2.c) of the value v, which a name refers to: its descriptors and ghosts */
 int64_t pa_scope_d(const pa_desc *d, const void *v);                     /* the newest environ age among the names, routines and futures inside */
 void pa_assign_d(const pa_desc *d, void *name, const void *v, int64_t node);   /* RR 5.2.1.2.b into the storage a name refers to */
 int64_t pa_elements_d(const pa_desc *d, const void *row);                /* the number of elements of a row value */

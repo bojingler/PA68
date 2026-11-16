@@ -180,6 +180,17 @@ DEF
     [] BOOL flat_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := flat_t (m) OD; f END;
     [] BOOL init_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := needs_init_t (m) OD; f END;
     [] BOOL scope_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := has_scope_t (m) OD; f END;
+    COMMENT (MC35) `bounded`: an assignation to a name of the mode compares a descriptor somewhere inside (`compares_bounds`
+      in the modes' module).  A flexible row of such
+      elements has the place of one element also while it has none, its ghost (RR 2.1.3.4.c): a generator gives it
+      the bounds of the declarer (`emit_init_storage`), the assignation to the name those of the old value
+      (`assign_K`, through `variant_K`).  The copy of a value gives it the zero pattern (`copy_K`: no bounds
+      known), a net under the assignation, which reads the first place of the old row; no test reaches it,
+      since a name of such a mode has its storage from a generator.  A row that is not flexible needs no ghost:
+      it never gets an element.  rt/c/pa68desc.c has the same for the native backend COMMENT
+    [] BOOL bounded_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := compares_bounds (t, m) OD; f END;
+    PURE PROC bounded = (INT m) BOOL: (m < 1 OR m > nm | FALSE | bounded_of[m]);
+    PURE PROC ghosted = (INT m) BOOL: (is_flex (m) | bounded (kid (cm (m), 1)) | FALSE);
     PURE PROC flat = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flat_of[m]);
     PURE PROC needs_init = (INT m) BOOL: (m < 1 OR m > nm | FALSE | init_of[m]);
     PURE PROC has_scope = (INT m) BOOL: (m < 1 OR m > nm | FALSE | scope_of[m]);
@@ -913,6 +924,7 @@ DEF
         STRING ct = ctype (m), id = w (m);
         IF wants_init_fn (m) THEN line (("static void init_", id, "(void *p);")) FI;
         IF wants_copy_fn (m) THEN line (("static ", ct, " copy_", id, "(", ct, " v);")) FI;
+        IF bounded (m) THEN line (("static ", ct, " variant_", id, "(", ct, " v);")) FI;
         IF wants_scope_fn (m) THEN line (("static int64_t scope_", id, "(", ct, " v);")) FI;
         IF wants_assign_fn (m) THEN line (("static void assign_", id, "(void *p, ", ct, " v, int64_t node);")) FI
       FI
@@ -936,7 +948,11 @@ DEF
             INT e = kid (m, 1); INT nd = dims (m); STRING es = csize (e);
             line (("  ", ct, " r = v; int64_t n = 1;"));
             FOR i TO nd DO line (("  n *= pa_elems(v.lw[", w (i - 1), "], v.up[", w (i - 1), "]);")) OD;
-            line (("  r.data = (char *)pa_heap((size_t)n * ", es, " + 1); r.off = 0;"));
+            IF ghosted (m) THEN   # (the ghost of a copy: the zero pattern) #
+              line (("  r.data = (char *)pa_heap((size_t)(n > 0 ? n : 1) * ", es, " + 1); r.off = 0;"));
+              line (("  if (n == 0) { ", init_stmt (e, "r.data"), " }"))
+            ELSE line (("  r.data = (char *)pa_heap((size_t)n * ", es, " + 1); r.off = 0;"))
+            FI;
             line (("  r.st[", w (nd - 1), "] = ", es, ";"));
             FOR i FROM nd - 1 BY -1 TO 1 DO line (("  r.st[", w (i - 1), "] = r.st[", w (i), "] * pa_elems(v.lw[", w (i), "], v.up[", w (i), "]);")) OD;
             line (("  pa_linearize(r.data, v.data, v.off, ", w (nd), ", v.lw, v.up, v.st, ", es, ");"));
@@ -950,6 +966,43 @@ DEF
             line (("  ", ct, " r = v;")); line ("  switch (v.tag) {");
             FOR i TO nk DO INT f = kid (m, i); IF NOT flat (f) THEN line (("  case ", w (i), ": r.u.a", w (i), " = copy_", w (cm (f)), "(v.u.a", w (i), "); break;")) FI OD;
             line ("  default: break; }"); line ("  return r;")
+          FI;
+          line ("}")
+        FI;
+        IF bounded (m) THEN
+          COMMENT a variant (RR 4.4.2.c) of a value that a name refers to, or of a part of one: the same descriptors all
+            the way down, storage of its own, the ghosts of the rows without elements; the elements themselves are
+            the zero pattern (a value is assigned there next).  A flexible row comes without elements, with its
+            ghost alone: the assignation replaces its descriptor anyway COMMENT
+          line (("static ", ct, " variant_", id, "(", ct, " v) {"));
+          IF k = mk_row THEN
+            INT e = kid (m, 1); INT nd = dims (m); STRING es = csize (e), et = ctype (e);
+            line (("  ", ct, " r = v; int64_t n = 1;"));
+            line (("  if (v.data == NULL) { ", init_stmt (m, "&r"), " return r; }"));
+            FOR i TO nd DO line (("  n *= pa_elems(v.lw[", w (i - 1), "], v.up[", w (i - 1), "]);")) OD;
+            IF is_flex (m) THEN   # (its ghost alone, from the first place of v: an element or its ghost) #
+              FOR i TO nd DO line (("  r.lw[", w (i - 1), "] = 1; r.up[", w (i - 1), "] = 0;")) OD;
+              line ("  int64_t places = 1;")
+            ELSE line ("  int64_t places = n;")
+            FI;
+            line (("  r.data = (char *)pa_heap((size_t)places * ", es, " + 1); r.off = 0;"));
+            line (("  r.st[", w (nd - 1), "] = ", es, ";"));
+            FOR i FROM nd - 1 BY -1 TO 1 DO line (("  r.st[", w (i - 1), "] = r.st[", w (i), "] * pa_elems(r.lw[", w (i), "], r.up[", w (i), "]);")) OD;
+            IF bounded (e) THEN
+              STRING from = (is_flex (m) | "0" | "pa_row_offset(k, " + w (nd) + ", v.lw, v.up, v.st)");
+              line (("  for (int64_t k = 0; k < places; k++) ((", et, " *)r.data)[k] = variant_", w (cm (e)), "(*(", et, " *)(v.data + v.off + ", from, "));"))
+            ELIF needs_init (e) THEN line (("  for (int64_t k = 0; k < places; k++) { ", init_stmt (e, "r.data + (size_t)k * " + es), " }"))
+            FI;
+            line ("  return r;")
+          ELSE
+            line (("  ", ct, " r = v;"));
+            FOR i TO nk DO
+              INT f = kid (m, i);
+              IF bounded (f) THEN line (("  r.f", w (i), " = variant_", w (cm (f)), "(v.f", w (i), ");"))
+              ELIF needs_init (f) THEN line (("  ", init_stmt (f, "&r.f" + w (i))))
+              FI
+            OD;
+            line ("  return r;")
           FI;
           line ("}")
         FI;
@@ -987,6 +1040,21 @@ DEF
             ELSE line (("    assign_", w (cm (e)), "(dst, ((", ctype (e), " *)tmp)[k], node); }"))
             FI;
             line ("  pa_ds_top = mark;")
+          ELIF (k = mk_row | bounded (kid (m, 1)) | FALSE) THEN
+            COMMENT Case C for a flexible name whose elements have bounds: the name is made to refer to a row with the
+              descriptor of the value, whose elements are variants of some element of the old row, possibly its
+              ghost, and the elements of the value are assigned to those (so an element that is a row must have
+              the bounds the old elements have, also where the old row is empty).  Where the bounds are not
+              checked, or the old row is the zero pattern, the value replaces the old one as a whole COMMENT
+            INT e = kid (m, 1); INT nd = dims (m); STRING et = ctype (e), ev = w (cm (e));
+            line (("  ", ct, " *d = (", ct, " *)p;"));
+            line (("  if (!PA_CHECK_BOUNDS || d->data == NULL) { *d = copy_", id, "(v); return; }"));
+            line (("  ", ct, " nv = copy_", id, "(v); int64_t n = 1;"));
+            FOR i TO nd DO line (("  n *= pa_elems(nv.lw[", w (i - 1), "], nv.up[", w (i - 1), "]);")) OD;
+            line (("  ", et, " *some = (", et, " *)(d->data + d->off), *place = (", et, " *)nv.data;"));
+            line (("  if (n == 0) { nv.data = (char *)pa_heap(", csize (e), " + 1); place = (", et, " *)nv.data; place[0] = variant_", ev, "(*some); }"));   # (no element: the ghost stays) #
+            line (("  for (int64_t k = 0; k < n; k++) { ", et, " w = place[k]; place[k] = variant_", ev, "(*some); assign_", ev, "(&place[k], w, node); }"));
+            line ("  *d = nv;")
           ELIF k = mk_row THEN line (("  *(", ct, " *)p = copy_", id, "(v);"))
           ELIF k = mk_struct THEN
             FOR i TO nk DO
@@ -1286,9 +1354,11 @@ DEF
                 put ("    int64_t n = 1;"); FOR i TO nd DO put ((" n *= pa_elems(", dn, "->lw[", w (i - 1), "], ", dn, "->up[", w (i - 1), "]);")) OD; line ("");
                 line (("    ", dn, "->st[", w (nd - 1), "] = ", es, ";"));
                 FOR i FROM nd - 1 BY -1 TO 1 DO line (("    ", dn, "->st[", w (i - 1), "] = ", dn, "->st[", w (i), "] * pa_elems(", dn, "->lw[", w (i), "], ", dn, "->up[", w (i), "]);")) OD;
-                line (("    ", dn, "->off = 0; ", dn, "->data = (char *)", (on_heap | "pa_heap" | "pa_ds_alloc"), "((size_t)n * ", es, " + 1);"));
+                # a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c) #
+                STRING places = (ghosted (m) | "(n > 0 ? n : 1)" | "n");
+                line (("    ", dn, "->off = 0; ", dn, "->data = (char *)", (on_heap | "pa_heap" | "pa_ds_alloc"), "((size_t)", places, " * ", es, " + 1);"));
                 IF needs_init (e) THEN   # (the element's slots follow the row's: every element gets the same bounds) #
-                  line (("    for (int64_t k = 0; k < n; k++) { char *e = ", dn, "->data + k * ", es, ";"));
+                  line (("    for (int64_t k = 0; k < ", places, "; k++) { char *e = ", dn, "->data + k * ", es, ";"));
                   emit_init_storage ("e", e, pos, stop, on_heap);
                   line ("    }")
                 FI;

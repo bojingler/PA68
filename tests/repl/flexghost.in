@@ -1,0 +1,11 @@
+FLEX [1 : 0] [1 : 3] CHAR lines
+lines := "abcd"
+UPB lines
+lines := ("abc", "def")
+lines := ("ghi", "jklm", "nop")
+print ((whole (UPB lines, 0), " ", lines[1], lines[2], new_line))
+lines := LOC [1 : 0] [1 : 5] CHAR
+lines := "abcde"
+print ((whole (UPB lines, 0), new_line))
+lines := "xyz"
+print ((lines[1], new_line))

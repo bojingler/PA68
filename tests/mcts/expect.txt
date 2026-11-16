@@ -66,7 +66,7 @@ decl07  refuse                     -             # about fifty errors; an actual
 flex01  run                        321af3a069d5
 flex02  run                        870822651f64  # it writes what it says: a, bcd, efg (transient names in balances, and the rowing of a name of a flexible row)
 flex03  refuse                     -             # the transient names that are assigned or compared are reported (E-MODE-145), and the balance of a flexible name and a plain one (E-MODE-112)
-flex04  fail F-bounds              -             known: e1=run e2=run e2opt=run e3=run e3opt=run e4=run   # an assignation to a flexible row of fixed rows does not check the bounds of the elements (RR 5.2.1.2.b)
+flex04  fail F-bounds              -             # the ghost element: a flexible row of rows of three takes a row of three and refuses one of four, as it says (RR 5.2.1.2.b, Case C)
 garb01  refuse                     -             # uses names outside the Report (collections, garbage, collect seconds); with them declared it runs
 garb02  refuse                     -             # as garb01
 garb03  refuse                     -             # as garb01

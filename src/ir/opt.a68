@@ -697,8 +697,14 @@ DEF
           [] Instr old = instrs OF u;
           PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
           PROC referent = (INT m) INT: (kind (m) = mk_ref | child (t, canonical (t, m), 1) | 0);
-          PROC replaceable = (INT m) BOOL:   # a scalar, or a flexible row: assigned whole, never sliced through the name #
-            BEGIN INT k = kind (m); k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR (k = mk_row | flags OF (modes OF t)[canonical (t, m)] = 1 | FALSE) END;
+          COMMENT a scalar, or a flexible row: assigned whole, never sliced through the name.  Not a flexible row whose
+            elements have bounds: what is assigned to its name is assigned element by element to variants of an old
+            element, whose bounds it must have (RR 5.2.1.2.b, Case C; MC35), and a store compares nothing COMMENT
+          PROC replaceable = (INT m) BOOL:
+            BEGIN INT k = kind (m);
+                  BOOL flexible = (k = mk_row | flags OF (modes OF t)[canonical (t, m)] = 1 | FALSE);
+                  k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR (flexible | NOT compares_bounds (t, child (t, canonical (t, m), 1)) | FALSE)
+            END;
           COMMENT the plain operation of an assigning operator: "int plusab" is "int plus"; not for strings, whose +:= grows the name's
             storage in place (D48) where a chain of + would copy the whole text at every step (the yardstick of X5b: 4 GB of
             copies in the compiler on itself through quoted and the mode speller, 2026-11-09) COMMENT

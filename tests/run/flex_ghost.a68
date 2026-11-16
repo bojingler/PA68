@@ -1,0 +1,58 @@
+COMMENT flex_ghost - a value assigned to a name of a flexible row replaces the old one, and its elements are assigned to
+  variants of some element of the old row, "possibly a ghost element" (RR 5.2.1.2.b, Case C; 2.1.3.4.c).  So the
+  elements of a flexible row of rows keep the bounds their declarer gave them, also while the row has no
+  element.  Here is what is legal: values whose elements have those bounds, for a row of rows, of structures
+  that hold a row, of flexible rows of rows; as a variable, a field, an element, behind a name given to a routine,
+  on the heap.  What is not: fail_flex_ghost.a68 and the tests beside it. COMMENT
+BEGIN
+  FLEX [1 : 0] [1 : 3] CHAR lines;
+  print ((whole (UPB lines, 0), new_line));
+  lines := "abc";
+  print ((whole (UPB lines, 0), " ", lines[1], new_line));
+  lines := ("abc", "def", "ghi");
+  print ((whole (UPB lines, 0), " ", lines[3], new_line));
+  # a part of the old row #
+  lines := lines[2 : 3];
+  print ((whole (UPB lines, 0), " ", lines[1], lines[2], new_line));
+  # no element again: the ghost stays #
+  lines := LOC [1 : 0] [1 : 3] CHAR;
+  print ((whole (UPB lines, 0), new_line));
+  lines := ("xyz", "uvw");
+  print ((lines[1], lines[2], new_line));
+  # structures that hold a row #
+  MODE Entry = STRUCT (INT key, [1 : 2] INT pair);
+  FLEX [1 : 0] Entry table;
+  table := ((1, (10, 11)), (2, (20, 21)));
+  print ((whole (key OF table[2], 0), " ", whole ((pair OF table[2])[2], 0), new_line));
+  # a flexible row of flexible rows of pairs: the inner rows have ghosts of their own #
+  FLEX [1 : 0] FLEX [1 : 0] [1 : 2] INT groups;
+  [1 : 2] [1 : 2] INT two := ((1, 2), (3, 4));
+  [1 : 1] [1 : 2] INT one;
+  one[1] := (5, 6);
+  groups := (two, one);
+  print ((whole (UPB groups, 0), whole (UPB groups[1], 0), whole (UPB groups[2], 0), " ", whole (groups[2][1][2], 0), new_line));
+  groups[2] := two;
+  print ((whole (UPB groups[2], 0), new_line));
+  # a flexible field, and flexible elements of a row that is not #
+  STRUCT (INT n, FLEX [1 : 0] [1 : 2] CHAR codes) book;
+  codes OF book := ("ab", "cd");
+  print (((codes OF book)[2], new_line));
+  [1 : 2] FLEX [1 : 0] [1 : 2] CHAR shelves;
+  shelves[1] := "xy";
+  shelves[2] := ("pq", "rs");
+  print ((whole (UPB shelves[1], 0), whole (UPB shelves[2], 0), shelves[2][2], new_line));
+  # behind a name given to a routine #
+  PROC refill = (REF FLEX [] [] CHAR r, [] CHAR text) VOID: r := (text, text);
+  refill (lines, "mno");
+  print ((whole (UPB lines, 0), lines[2], new_line));
+  # on the heap, with elements of two dimensions #
+  REF FLEX [] [, ] INT grids = HEAP FLEX [1 : 0] [1 : 2, 1 : 2] INT;
+  [1 : 2, 1 : 2] INT g := ((1, 2), (3, 4));
+  grids := g;
+  print ((whole (UPB grids, 0), whole (grids[1][2, 1], 0), new_line));
+  # a flexible row of strings has no such bounds: any strings are taken #
+  FLEX [1 : 0] STRING words;
+  words := ("a", "bcd", "");
+  words := ("longer than before", "x");
+  print ((words[1], whole (UPB words[2], 0), new_line))
+END

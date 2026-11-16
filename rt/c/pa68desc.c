@@ -37,6 +37,16 @@ void pa_init_d(const pa_desc *d, void *p) {
   }
 }
 
+/* ---- a flexible row without elements and its ghost (RR 2.1.3.4.c; MC35) ----
+   Where the elements of a flexible row have descriptors that an assignation compares (PA_F_BOUNDED), the row has
+   the place of one element also while it has none: its ghost, which holds those descriptors.  A generator fills
+   it from the bounds of its declarer (pa_n_init_at), the assignation to the name from the old value
+   (pa_assign_d).  The copy of a value gives it the zero pattern (no bounds known: what is assigned there is
+   taken as it is): that is a net under the assignation, which reads the first place of the old row; no test
+   reaches it, since a name of such a mode has its storage from a generator.  A row that is not flexible needs
+   no ghost: it never gets an element. */
+static int64_t pa_places_d(const pa_desc *d, int64_t n) { return (n == 0 && (d->flags & PA_F_FLEX) && (d->elem->flags & PA_F_BOUNDED)) ? 1 : n; }
+
 /* ---- a copy: rows get fresh contiguous storage, recursively ---- */
 void pa_copy_d(const pa_desc *d, const void *v, void *out) {
   if (d->flags & PA_F_FLAT) { if (out != v) memcpy(out, v, (size_t)d->size); return; }
@@ -44,8 +54,9 @@ void pa_copy_d(const pa_desc *d, const void *v, void *out) {
   case PA_K_ROW: {
     int nd = d->n; const pa_desc *e = d->elem; size_t es = (size_t)e->size;
     const int64_t *lw = pa_rd_lw((void *)v, nd), *up = pa_rd_up((void *)v, nd), *st = pa_rd_st((void *)v, nd);
-    int64_t n = pa_elements_d(d, v);
-    char *data = (char *)pa_heap_d(e, (size_t)n, es);
+    int64_t n = pa_elements_d(d, v); int64_t places = pa_places_d(d, n);
+    char *data = (char *)pa_heap_d(e, (size_t)places, es);
+    if (places > n) pa_init_d(e, data);   /* (the ghost of a copy: the zero pattern) */
     pa_linearize(data, *pa_rd_data((void *)v), *pa_rd_off((void *)v), nd, lw, up, st, es);
     if (!(e->flags & PA_F_FLAT)) for (int64_t k = 0; k < n; k++) pa_copy_d(e, data + (size_t)k * es, data + (size_t)k * es);
     if (out != v) memcpy(out, v, pa_rd_size(nd));
@@ -70,6 +81,36 @@ void pa_copy_d(const pa_desc *d, const void *v, void *out) {
     }
     break; }
   default: if (out != v) memcpy(out, v, (size_t)d->size); break;
+  }
+}
+
+/* ---- a variant (RR 4.4.2.c) of a value that a name refers to, or of a part of one: the same descriptors all the
+   way down, storage of its own, and the ghosts of the rows without elements.  The elements themselves are the
+   zero pattern: a value is assigned there next (pa_assign_d).  A flexible row comes without elements, with its
+   ghost alone: the assignation replaces its descriptor anyway. ---- */
+void pa_variant_d(const pa_desc *d, const void *v, void *out) {
+  if (!(d->flags & PA_F_BOUNDED)) { memset(out, 0, (size_t)d->size); pa_init_d(d, out); return; }
+  switch (d->kind) {
+  case PA_K_ROW: {
+    int nd = d->n; const pa_desc *e = d->elem; size_t es = (size_t)e->size;
+    if (*pa_rd_data((void *)v) == NULL) { memset(out, 0, pa_rd_size(nd)); pa_init_d(d, out); return; }   /* (no storage: no bounds known) */
+    const int64_t *lw = pa_rd_lw((void *)v, nd), *up = pa_rd_up((void *)v, nd), *st = pa_rd_st((void *)v, nd);
+    int64_t n = pa_elements_d(d, v); const char *src = *pa_rd_data((void *)v) + *pa_rd_off((void *)v);
+    int flex = (d->flags & PA_F_FLEX) != 0;
+    int64_t places = flex ? 1 : n;   /* a flexible row: its ghost alone, from the first place of v (an element or its ghost) */
+    char *data = (char *)pa_heap_d(e, (size_t)places, es);
+    for (int64_t k = 0; k < places; k++) pa_variant_d(e, flex ? src : src + pa_row_offset(k, nd, lw, up, st), data + (size_t)k * es);
+    if (out != v) memcpy(out, v, pa_rd_size(nd));
+    *pa_rd_data(out) = data; *pa_rd_off(out) = 0;
+    int64_t *olw = pa_rd_lw(out, nd), *oup = pa_rd_up(out, nd), *ost = pa_rd_st(out, nd);
+    if (flex) for (int i = 0; i < nd; i++) { olw[i] = 1; oup[i] = 0; }
+    ost[nd - 1] = (int64_t)es;
+    for (int i = nd - 2; i >= 0; i--) ost[i] = ost[i + 1] * pa_elems(olw[i + 1], oup[i + 1]);
+    break; }
+  case PA_K_STRUCT:
+    for (int i = 0; i < d->n; i++) pa_variant_d(d->fields[i], (const char *)v + d->offsets[i], (char *)out + d->offsets[i]);
+    break;
+  default: memset(out, 0, (size_t)d->size); pa_init_d(d, out); break;
   }
 }
 
@@ -101,7 +142,30 @@ int64_t pa_scope_d(const pa_desc *d, const void *v) {
 void pa_assign_d(const pa_desc *d, void *name, const void *v, int64_t node) {
   switch (d->kind) {
   case PA_K_ROW:
-    if (d->flags & PA_F_FLEX) { pa_copy_d(d, v, name); return; }
+    if (d->flags & PA_F_FLEX) {
+      /* Case C: the name is made to refer to a row with the descriptor of the value, whose elements are variants of
+         some element of the old row, possibly its ghost; the elements of the value are assigned to those.  So
+         an element that is a row must have the bounds the old elements have, also where the old row is empty
+         (MC35).  Where the elements have no such bounds, where the bounds are not checked, or where the old
+         row is the zero pattern, the value replaces the old one as a whole. */
+      const pa_desc *e = d->elem; int nd = d->n; size_t es = (size_t)e->size;
+      if (!(e->flags & PA_F_BOUNDED) || !PA_CHECK_BOUNDS || *pa_rd_data(name) == NULL) { pa_copy_d(d, v, name); return; }
+      char nv[pa_rd_size(nd)];
+      pa_copy_d(d, v, nv);   /* (a copy first: the value may be a part of the old row) */
+      const char *some = *pa_rd_data(name) + *pa_rd_off(name);
+      int64_t n = pa_elements_d(d, nv); char *data = *pa_rd_data(nv);
+      if (n == 0) { data = (char *)pa_heap_d(e, 1, es); *pa_rd_data(nv) = data; pa_variant_d(e, some, data); }   /* no element: the ghost stays */
+      else {
+        char *mark = pa_ds_top; char *w = (char *)pa_ds_alloc(es);
+        for (int64_t k = 0; k < n; k++) {
+          char *place = data + (size_t)k * es;
+          memcpy(w, place, es); pa_variant_d(e, some, place); pa_assign_d(e, place, w, node);
+        }
+        pa_ds_top = mark;
+      }
+      memcpy(name, nv, pa_rd_size(nd));
+      return;
+    }
     if (*pa_rd_data(name) == NULL) { pa_copy_d(d, v, name); return; }
     else {
       int nd = d->n; const pa_desc *e = d->elem; size_t es = (size_t)e->size;

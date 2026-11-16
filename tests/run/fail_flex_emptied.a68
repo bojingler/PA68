@@ -1,0 +1,11 @@
+COMMENT fail_flex_emptied - the bounds of the elements belong to the name: a value without elements leaves them as they
+  are, whatever its own declarer says (the ghost of the value is not asked, RR 5.2.1.2.b, Case C), and the next
+  value must have them again. COMMENT
+BEGIN
+  FLEX [1 : 0] [1 : 3] CHAR lines;
+  lines := ("abc", "def");
+  lines := LOC [1 : 0] [1 : 5] CHAR;
+  print ((whole (UPB lines, 0), new_line));
+  lines := "abcde";
+  print (("not reached", lines[1], new_line))
+END

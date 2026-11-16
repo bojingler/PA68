@@ -71,6 +71,31 @@ share storage freely.
   value into its existing storage after a bounds comparison (through a temporary on the data
   stack, since source and destination may overlap); a flexible name receives a fresh copy and a
   new descriptor; structures are assigned field by field; flat values are stored.
+* The ghost element (RR 2.1.3.4.c). The Report assigns the elements of a value to *variants of
+  some element (possibly a ghost element)* of the old value of a flexible name (Case C; 4.4.2.c):
+  so where the elements have bounds of their own, the new elements must have the old ones',
+  also while the row is empty. `FLEX [1 : 0] [1 : 3] CHAR lines; lines := "abcd"` is `F-bounds`.
+  A mode is *bounded* where an assignation compares a descriptor somewhere inside it: a row
+  that is not flexible, or a structure or a flexible row that holds one (`PA_F_BOUNDED` in a
+  mode descriptor). A flexible row of bounded elements has the place of one element also while
+  it has none: a generator gives that place the bounds of its declarer, and the assignation to
+  the name those of the old value (`variant_K`, `pa_variant_d`: the same descriptors all the
+  way down, the ghosts included). The assignation builds the new row with the descriptor of
+  the value, makes every element a variant of the first place of the old row (an element, or
+  the ghost) and assigns the value's element to it; a value without elements leaves the ghost
+  as it was. The copy of a value gives such a row a place with the zero pattern (no bounds
+  known: whatever is assigned there is taken), so that the first place of a row a name refers
+  to can be read however the row came there. A row that is not flexible needs no ghost: it
+  never gets an element. The new row is built aside and the name made to refer to it when
+  every element has been assigned: an assignation that is refused leaves the name as it was
+  (a session shows it; `tests/repl/flexghost.in`). Where the bounds are not checked
+  (`--check=no-bounds`) the value replaces the old one as a whole, as before. Strings and rows
+  of strings are not bounded and are assigned as they were. The rule "bounded" is one routine
+  (`compares_bounds` in `src/sema/modes.a68`) for the reference interpreter, the two emitters
+  and the optimiser, which keeps a flexible variable in a slot only where an assignation to it
+  is a plain store. The reference interpreter gives a row without elements a cell for its
+  ghost in the same places (`put_ghost`, `ghost_cell`, `variant_value`).
+  `tests/run/flex_ghost.a68`, `fail_flex_*.a68`.
 
 ## The heap and the collector
 
