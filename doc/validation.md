@@ -208,7 +208,9 @@ alone, with the 60 programs of the check, was run against the 45 defects planted
 25 make programs disagree with the model (one to all 60 of them), the other 20 need what is not generated:
 module declarations in enquiry clauses, modes and operators that a module publicizes, a module's text that
 accesses a packet module of its own name, cycles and everything else that must be refused, sessions, deterministic
-bodies, semaphores. The tests of `tests/mod` have those.
+bodies, semaphores. The tests of `tests/mod` have those. Of the 35 defects planted for publicized modules (M2d-2)
+it reaches 16: it gives every publicized module an indication of its own and no modes, so hiding, clashes and the
+bold words that come through a revelation are the hand tests' (and a denser generator's, to follow).
 
 ## Generated programs of parallel clauses (`tests/tools/par-gen.py`)
 

@@ -1,0 +1,3 @@
+COMMENT fail_module_nameless - a text that begins with MODULE and has no module indication behind it.  The parser says
+  what is missing (E-SYN-21) and the passes behind it go on with a module that has no name: no tool ends there. COMMENT
+MODULE DEF PUB INT lost = 1 FED

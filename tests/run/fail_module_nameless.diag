@@ -1,0 +1,2 @@
+fail_module_nameless.a68:3:8: error E-SYN-21: module indication expected
+fail_module_nameless.a68:3:8: error E-SYN-10: expected = but found DEF

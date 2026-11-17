@@ -31,7 +31,8 @@ DEF
           FOR u FROM LWB units TO UPB units DO
             INT c := first OF nodes[root OF units[u]]; env[u] := FALSE;
             WHILE c /= 0 DO
-              IF kind OF nodes[c] = nk_module_def THEN STRING name = symbols[sym OF nodes[c]]; env[u] := standard_module (name) FI;
+              # (X71: a module definition for which the parser found no indication has no symbol; it has said so) #
+              IF kind OF nodes[c] = nk_module_def THEN STRING name = (sym OF nodes[c] > 0 | symbols[sym OF nodes[c]] | ""); env[u] := standard_module (name) FI;
               c := next OF nodes[c]
             OD
           OD;
