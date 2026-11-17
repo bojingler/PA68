@@ -340,7 +340,8 @@ class Program:
         # (F6a) a function that reads what it is given and nothing else is a pure routine by the programmer's word
         pure = not touched and all(p.how in ("value", "row") for p in params)
         mode = ("PURE PROC " if pure else "PROC ") + (f"({', '.join(modes)}) " if modes else "") + (ret.mode if ret else "VOID")
-        self.decl.append(f'  {mode} {sym} = NEST {"PURE " if pure else ""}C "{sym}";')
+        waits = not pure and k % 2 == 1   # (F6b) of the others every second is marked BLOCKING: the mark changes no result
+        self.decl.append(f'  {mode} {sym} = NEST {"PURE " if pure else "BLOCKING " if waits else ""}C "{sym}";')
         for n in range(r.randint(1, 2)): self.call(sym, mode, params, ret, touched, body=pure and n == 0)
 
     def call(self, sym, mode, params, ret, touched=(), body=False):
@@ -506,7 +507,14 @@ class Program:
             self.main += ["  " + l for l in lines[:-1]] + ["  " + lines[-1] + ";"]
 
     def texts(self):
-        prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.modes + self.decl + self.main) + "\n  SKIP\nEND\n"
+        # (F6b) two futures that allocate, created before the program's calls and awaited behind them: with more than one worker
+        # the pool's threads exist and their collections come while the first thread is inside the functions.  A wrong sum
+        # is a line the C driver does not write.
+        beside = ["  PURE PROC ffi_beside = (INT n) INT:",
+                  '    BEGIN INT s := 0; FOR i TO n DO [] INT r = (i, i + 1, i + 2); STRING t := "abcdefgh"; t +:= "ijkl"; HEAP INT h := i; s +:= r[2] - i + UPB t + h - i OD; s END;',
+                  f"  FUT INT ffi_busy = ASYNC (ffi_beside ({BESIDE}));", f"  FUT INT ffi_busy_too = ASYNC (ffi_beside ({BESIDE} + 1));"]
+        behind = [f'  IF AWAIT ffi_busy + AWAIT ffi_busy_too /= 13 * (2 * {BESIDE} + 1) THEN print (("the futures beside the calls are wrong", newline)) FI;']
+        prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.modes + self.decl + beside + self.main + behind) + "\n  SKIP\nEND\n"
         types = "".join(self.types)
         driver = HEAD + types + SHOWERS + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
                  "\n".join(d for d in self.drv_decl if not d.startswith("extern")) + "\n" + "\n".join(self.drv) + "\n  return 0;\n}\n"
@@ -518,9 +526,11 @@ def emit(seed, d):
     open(os.path.join(d, p.name + "_driver.c"), "w").write(driver)
     return p.name
 
+BESIDE = 1500   # the turns of a future beside the calls (three blocks a turn: a collection each under the stress mode)
 ENGINES = [("e1", "pa68run", [], {}), ("e2", "pa68crun", [], {}), ("e3", "pa68nrun", [], {}), ("e4", "pa68jrun", [], {}),
            ("e1opt", "pa68run", ["--opt"], {}), ("e2opt", "pa68crun", ["--opt"], {}), ("e3opt", "pa68nrun", ["--opt"], {}),
-           ("e3gc", "pa68nrun", [], {"PA68_GC": "stress"})]
+           ("e3gc", "pa68nrun", [], {"PA68_GC": "stress"}),
+           ("e3w", "pa68nrun", [], {"PA68_WORKERS": "4", "PA68_GC": "stress"}), ("e3wopt", "pa68nrun", ["--opt"], {"PA68_WORKERS": "4", "PA68_GC": "stress"})]
 
 def one(a, seed):
     d = tempfile.mkdtemp(prefix=f"ffigen{seed}.", dir=a.out)

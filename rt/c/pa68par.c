@@ -233,6 +233,15 @@ static void ack(void) { if (owes && atomic_load(&owes[pa_worker])) { lock(); ack
 static void abandon_open(void);
 static void cancellation_point(void) { ack(); if (cancelled(pa_cur_task)) { abandon_open(); longjmp(pa_task_jb, 2); } }   /* never in the user task: it is no child */
 void pa_x_cancel_poll(void) { cancellation_point(); }   /* the C backend's poll at loop heads (no collection there) */
+/* a call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3; F6b): only the user task makes
+   one (its routine is an unqualified PROC, which no deterministic body may call), on the main thread.  For the call
+   the thread is no active worker: its roots are published as at a wait in the pool, so that a collection another
+   worker starts does not wait for the function to return; coming back, it waits out a collection that runs.  Between
+   the two the compiled code loads arguments and calls: no allocation, no poll (the emitters see to it).  The frame
+   that holds what is lent to the function is in the published chain (a routine with a foreign call is never
+   bare), and the collector moves nothing. */
+void pa_x_block_begin(void) { if (!threads_started) return; lock(); park_begin(); unlock(); }
+void pa_x_block_end(void) { if (!threads_started) return; lock(); park_end(); unlock(); }
 int pa_x_stop_world(void) {
   cancellation_point();
   if (!threads_started) return 1;

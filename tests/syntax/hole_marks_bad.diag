@@ -1,0 +1,5 @@
+hole_marks_bad.a68:7:40: error E-SYN-51: a formal hole has one mark (NEST PURE C, NEST BLOCKING C): this one is given twice
+hole_marks_bad.a68:8:41: error E-SYN-51: a formal hole has one mark (NEST PURE C, NEST BLOCKING C): this one is given twice
+hole_marks_bad.a68:8:50: error E-SYN-51: a formal hole has one mark (NEST PURE C, NEST BLOCKING C): this one is given twice
+hole_marks_bad.a68:9:46: error E-SYN-51: a formal hole has one mark (NEST PURE C, NEST BLOCKING C): this one is given twice
+hole_marks_bad.a68:11:52: error E-SYN-51: a formal hole has one mark (NEST PURE C, NEST BLOCKING C): this one is given twice

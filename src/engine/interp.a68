@@ -1753,6 +1753,7 @@ DEF
     hole_grp1 ("sema down", 176);
     hole_grp1 ("fback", 177);
     hole_grp1 ("text to real", 178);
+    hole_grp (("blocking begin", "blocking end"), 179);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -2338,7 +2339,9 @@ DEF
                        INT bits = SHORTEN int_of (a2); BOOL wider = bits > host_real_bits;
                        LONG REAL v = real_of_text_fmt (string_of (a1), (wider | host_real_bits | bits), (wider | host_real_emin | SHORTEN int_of (args[3])));
                        r := (finite_long (v) | v | - LONG 1.0)
-                     END
+                     END,
+                     # around a call that may wait (NEST BLOCKING C): this engine has one thread, nobody else to leave room for #
+                     BEGIN r := EMPTY END
                    OUT fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
                    ESAC
                  FI;

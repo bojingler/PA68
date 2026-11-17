@@ -176,6 +176,8 @@ for n, (L, l) in enumerate(BYTES):
 p('  PUB PROC compl parts = (COMPL z) [] REAL: (re OF z, im OF z);   # also makes the selectors re and im known #')
 p("  # semaphores (RR 10.2.4) #")
 p('  PUB OP LEVEL = (INT a) SEMA: NEST PA68 "sema level", LEVEL = (SEMA s) INT: NEST PA68 "sema value", UP = (SEMA s) VOID: NEST PA68 "sema up", DOWN = (SEMA s) VOID: NEST PA68 "sema down";')
+p("  # around the call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3): the compiler writes the two calls #")
+p('  PROC pa68 blocking begin = VOID: NEST PA68 "blocking begin", pa68 blocking end = VOID: NEST PA68 "blocking end";')
 p("  # conversions and strings (RR 10.3.2.1) #")
 p('  PUB PROC whole = (NUMBER v, INT width) STRING: NEST PA68 "whole", fixed = (NUMBER v, INT width, after) STRING: NEST PA68 "fixed",')
 p('           float = (NUMBER v, INT width, after, exp) STRING: NEST PA68 "float",')

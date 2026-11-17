@@ -1,0 +1,20 @@
+PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep"
+PROC (INT) INT c_labs = NEST BLOCKING C "labs"
+PROC nap = (INT us) INT: (VOID (c_usleep (SHORTEN BIN us)); us)
+PURE PROC churn = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO [] INT r = (i, i + 1, i + 2); STRING t := "abcdefgh"; t +:= "ijkl"; s +:= r[2] - i + UPB t OD; s END
+FUT INT one = ASYNC (churn (3000))
+STRING kept := "kept"
+INT a := 0, b := 0
+SEMA gate = LEVEL 0
+nap (2000) + c_labs (-14)
+FUT INT two = ASYNC (churn (3000))
+1 OVER (a + b)
+nap (2000) + UPB (kept +:= " more")
+PAR (BEGIN DOWN gate; a := nap (1000) END, BEGIN b := c_labs (-5); UP gate END)
+PAR (BEGIN DOWN gate; a := 1 END, BEGIN b := nap (500) OVER (a - 1000); UP gate END)
+nap (500) + a + b
+AWAIT one + AWAIT two + c_labs (-1)
+PROC hold = (INT k) INT: BEGIN STRING mine := "abcdefgh"; mine +:= "ijkl"; [] INT r = (k, k + 1, k + 2, k + 3); VOID (nap (300)); UPB mine * 1000 + r[1] + r[4] + ABS mine[12] END
+INT total := 0
+FOR k TO 20 DO total +:= hold (k) OD
+kept + whole (total + AWAIT two, 0)

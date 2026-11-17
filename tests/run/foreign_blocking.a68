@@ -1,0 +1,47 @@
+COMMENT foreign_blocking - C functions that may wait (NEST BLOCKING C; spec/foreign_interface.md 5.3).  The thread that makes
+  such a call is no active worker of the pool while the function runs: futures that allocate go on beside it, and
+  their collections do not wait for the function to return.  What the calls yield and write is what it would be
+  without the mark: values, a name and a row lent for the call, a routine variable, a constituent of a parallel
+  clause, and a read that finds its bytes in a pipe.  The functions are the C library's own. COMMENT
+BEGIN
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";             # int usleep (useconds_t) #
+  PROC (INT) INT c_labs = NEST BLOCKING C "labs";                      # a function that never waits may be marked too #
+  PROC (REAL, REF INT32) REAL c_frexp = NEST BLOCKING C "frexp";       # double frexp (double, int *) #
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";                    # int pipe (int [2]): the row's first element #
+  PROC (INT32, [] BITS8) INT c_write = NEST C "write";                 # ssize_t write (int, const void *, size_t) #
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";      # ssize_t read (int, void *, size_t) #
+  PROC (INT32) INT32 c_close = NEST C "close";
+
+  # values; a name lent for the call #
+  INT32 exponent := SHORT 0;
+  REAL mantissa = c_frexp (48.0, exponent);
+  print ((whole (c_labs (-5), 0), " ", whole (c_usleep (SHORT 16r3e8), 0), " ", fixed (mantissa, 0, 2), " ", whole (exponent, 0), new_line));
+
+  # futures that allocate while the user task waits #
+  FUT INT first = ASYNC (INT s := 0; FOR i TO 3000 DO STRING t := "ab"; t +:= "cd"; s +:= UPB t OD; s);
+  FUT INT second = ASYNC (INT s := 0; FOR i TO 2000 DO STRING t := "x"; t +:= "yz"; s +:= UPB t OD; s);
+  INT slept := 0;
+  FOR k TO 20 DO slept +:= LENG c_usleep (SHORT 16r7d0) + 1 OD;
+  print ((whole (slept, 0), " ", whole (AWAIT first, 0), " ", whole (AWAIT second, 0), new_line));
+
+  # through a routine variable, and as a parameter #
+  PROC (INT) INT waits := c_labs;
+  PROC twice = (PROC (INT) INT f, INT x) INT: f (x) + f (- x);
+  print ((whole (waits (-7), 0), " ", whole (twice (c_labs, 21), 0), new_line));
+
+  # in a constituent of a parallel clause (the other constituents wait with it) #
+  INT a := 0, b := 0;
+  PAR (a := c_labs (-3) + LENG c_usleep (SHORT 16r3e8), b := c_labs (4));
+  print ((whole (a, 0), " ", whole (b, 0), new_line));
+
+  # a read that finds its bytes: a row lent for the wait #
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  [] BITS8 sent = (SHORT SHORT SHORT 16r41, SHORT SHORT SHORT 16r36, SHORT SHORT SHORT 16r38);
+  INT written = c_write (ends[2], sent);
+  [1 : 8] BITS8 got;
+  INT taken = c_read (ends[1], got);
+  print ((whole (made, 0), " ", whole (written, 0), " ", whole (taken, 0), " ", REPR LENG LENG LENG ABS got[1], REPR LENG LENG LENG ABS got[2], REPR LENG LENG LENG ABS got[3], new_line));
+  VOID (c_close (ends[1]));
+  VOID (c_close (ends[2]))
+END

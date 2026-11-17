@@ -1,0 +1,6 @@
+> > > >                  +41
+>                +8000
+> > >                +8009
+> input 9:1:29: error E-FFI-12: a hole marked BLOCKING is a C function that may wait (PROC (INT) INT f = NEST BLOCKING C "name"), not an object
+>                +8010
+> 

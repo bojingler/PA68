@@ -787,7 +787,7 @@ class Gen:
         self.emit("PROC bump = (REF [] INT a, INT k) VOID: FOR i FROM LWB a TO UPB a DO a[i] := wrap (a[i] + k) OD;")
         if self.wide:   # C functions through formal holes (WP F, spec/foreign_interface.md 2.2): called outside deterministic bodies and pure routines only,
             # but for the one that is marked PURE (5.2), which the bodies call
-            self.emit('PROC (INT) INT c_labs = NEST C "labs"; PROC (SHORT INT) SHORT INT c_abs = NEST C "abs";')
+            self.emit('PROC (INT) INT c_labs = NEST C "labs"; PROC (SHORT INT) SHORT INT c_abs = NEST BLOCKING C "abs";')   # (F6b: one that may wait)
             self.emit('PURE PROC (INT) INT pure_labs = NEST PURE C "labs";')
             self.emit('PROC (REAL) REAL c_floor = NEST C "floor", c_fabs = NEST C "fabs";')
         if self.wide:   # routines that yield structures of twelve bytes whose eightbytes are of two classes: a real register and an integer one (X53)

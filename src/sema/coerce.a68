@@ -953,7 +953,8 @@ DEF
            IF language = "" THEN error_mode   # (the parser has said so) #
            ELIF language /= "C" AND language /= "PA68" THEN error (n, "E-FFI-7", "a formal hole names the language C or PA68, not " + language); error_mode
            ELIF marks = 3 THEN error (n, "E-FFI-6", "a formal hole is marked PURE or BLOCKING, not both: a function that waits is no pure routine"); error_mode
-           ELIF marks = 2 THEN error (n, "E-FFI-11", "the hole mark BLOCKING is not implemented yet"); error_mode
+           ELIF (marks = 2 | language /= "C" | FALSE) THEN
+             error (n, "E-FFI-12", "a hole marked BLOCKING is a C function that may wait (PROC (INT) INT f = NEST BLOCKING C ""name""), not an intrinsic"); error_mode
            ELIF (marks = 1 | (language = "C" | NOT is_pure_proc (m) | TRUE) | FALSE) THEN
              # (5.2) the mark is the programmer's word for a C function, and it is given where a pure routine is required #
              error (n, "E-FFI-5", "a hole marked PURE is a C function required as a pure routine (PURE PROC (REAL) REAL f = NEST PURE C ""name""), not "
@@ -967,6 +968,8 @@ DEF
            ELIF STRING text = hole_text (n); BOOL address = (UPB text >= 1 | text[1] = "&" | FALSE);
                 NOT c_identifier ((address | text[2 : UPB text] | text)) THEN
              error (n, "E-FFI-9", "a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)"); error_mode
+           ELIF (marks = 2 | (address | TRUE | kind (m) /= mk_proc) | FALSE) THEN   # (5.3) what may wait is a call #
+             error (n, "E-FFI-12", "a hole marked BLOCKING is a C function that may wait (PROC (INT) INT f = NEST BLOCKING C ""name""), not an object"); error_mode
            ELIF address THEN   # the name of a C object (2.1): a name of a value with a C type #
              IF (kind (m) = mk_ref | maps_to_c (t, referent (m)) | FALSE) THEN m
              ELSE error (n, "E-FFI-2", "the address of a C object is a name of a value with a C type (REF INT place = NEST C ""&name""), not " + sp (m)); error_mode
@@ -978,7 +981,7 @@ DEF
              ELSE error (n, "E-FFI-2", "the C object has the mode " + sp (m) + ", which has no C type here (a C function is declared with the mode of a routine, PROC (INT) INT f = NEST C ""name"")");
                   error_mode
              FI
-           ELIF (marks = 0 | is_pure_proc (m) | FALSE) THEN
+           ELIF (marks /= 1 | is_pure_proc (m) | FALSE) THEN
              error (n, "E-FFI-4", "a hole onto C is required as " + sp (m) + ": a C function is no pure routine unless the hole says so (NEST PURE C)");
              error_mode
            ELSE BOOL mappable := TRUE; INT rm = proc_result (m);

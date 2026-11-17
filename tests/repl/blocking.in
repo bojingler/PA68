@@ -1,0 +1,10 @@
+PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep"
+PROC (INT) INT c_labs = NEST BLOCKING C "labs"
+FUT INT work = ASYNC (INT s := 0; FOR i TO 2000 DO STRING t := "ab"; t +:= "cd"; s +:= UPB t OD; s)
+c_labs (-41) + LENG c_usleep (SHORT 16r7d0)
+AWAIT work
+PROC (INT) INT waits := c_labs
+INT late = waits (-9) + AWAIT work
+late
+PROC (INT, INT) INT wrong = NEST BLOCKING C "&timezone"
+late + c_labs (-1)

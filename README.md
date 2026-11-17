@@ -54,7 +54,9 @@ with names and rows as parameters, which the function borrows for the call
 (`PROC (REAL, REF INT32) REAL c_frexp = NEST C "frexp"`); an object of a C library is read as a value or taken as a
 name (`REF INT32 option = NEST C "&optind"`); a C function that is a pure routine by the programmer's word is
 marked so and may be called where only pure routines may, in the iterations of a `DPAR FOR` for one
-(`PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"`); a library the program needs is named in a pragmat,
+(`PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"`); one that may wait is marked `BLOCKING`, and the collector
+does not wait for it (`PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"`); a library the program
+needs is named in a pragmat,
 `PR link "name" PR`, and found through `-L` (`spec/foreign_interface.md`, whose last section says what is implemented).
 
 ## Building the bootstrap stage

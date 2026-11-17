@@ -137,7 +137,9 @@ library of functions with random signatures, a PA/68 program that declares them 
 and a C program that makes the same calls on storage of the same shape and prints the same lines; the C program's
 output is what every engine must print (the reference interpreter, the C backend, the native backend and the
 interactive engine, the first three with the optimiser too, the native backend also under the collector's stress
-mode). Generated: every scalar mode as a parameter and as the result, up to fourteen parameters, so that every class
+mode, and under it at four workers with and without the optimiser). Every program makes two futures that allocate
+before its calls and awaits them behind: with more than one worker threads run and collect beside the functions,
+of which every second without `PURE` is marked `BLOCKING`. Generated: every scalar mode as a parameter and as the result, up to fourteen parameters, so that every class
 runs out of registers in every order; names of scalars (variables, elements of rows, the nil name, one name twice, an
 element of a row that the same call lends), which the function reads and writes; rows by value and behind names,
 whole and trimmed, of every length from none; structures of one to six fields, one inside another, weighted so

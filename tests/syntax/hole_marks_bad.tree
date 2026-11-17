@@ -1,0 +1,54 @@
+packet @4:1
+  serial @4:1
+    closed @4:1
+      serial #2 @5:3
+        declarations @5:3
+          identity-decl once @5:18
+            hole C #2 @5:25
+              string labs @5:41
+            PROC #1 @5:3
+              INT @5:9
+              INT @5:14
+        declarations @6:3
+          identity-decl pureonce @6:23
+            hole C #1 @6:35
+              string labs @6:47
+            PROC #1 @6:8
+              INT @6:14
+              INT @6:19
+        declarations @7:3
+          identity-decl twice @7:18
+            hole C #2 @7:26
+              string labs @7:51
+            PROC #1 @7:3
+              INT @7:9
+              INT @7:14
+        declarations @8:3
+          identity-decl thrice @8:18
+            hole C #2 @8:27
+              string labs @8:61
+            PROC #1 @8:3
+              INT @8:9
+              INT @8:14
+        declarations @9:3
+          identity-decl puretwice @9:23
+            hole C #1 @9:36
+              string labs @9:53
+            PROC #1 @9:8
+              INT @9:14
+              INT @9:19
+        declarations @10:3
+          identity-decl both @10:18
+            hole C #3 @10:25
+              string labs @10:46
+            PROC #1 @10:3
+              INT @10:9
+              INT @10:14
+        declarations @11:3
+          identity-decl bothandone @11:18
+            hole C #3 @11:33
+              string labs @11:63
+            PROC #1 @11:3
+              INT @11:9
+              INT @11:14
+        SKIP @12:3

@@ -1,0 +1,14 @@
+COMMENT foreign_blocking - where the bracket of a call that may wait stands (F6b; spec/foreign_interface.md 5.3).  A hole
+  marked BLOCKING is called between the holes `blocking begin` and `blocking end`: at the call of the identifier
+  declared as the hole (the call in place) and in the routine of the hole (what a routine variable calls); a hole
+  without the mark has none.  A run does not show it.  The text applies nothing of the standard prelude, so that
+  the check can lower it without one too: the two routines are missing then, and the mark is refused (E-FFI-11)
+  where the call would have gone without its bracket. COMMENT
+BEGIN
+  PROC (INT) INT waiting = NEST BLOCKING C "labs", plain = NEST C "labs";
+  PROC (INT) INT either := waiting;
+  INT a = waiting (plain (4));
+  either := plain;
+  INT b = either (a);
+  SKIP
+END

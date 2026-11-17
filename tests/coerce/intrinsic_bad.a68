@@ -6,5 +6,6 @@ BEGIN
   PROC (INT, INT) STRING text_of = NEST PA68 "whole";
   PROC rooted = (REAL x) REAL: NEST PA68 "real sqrt";
   PROC (REAL) REAL marked = NEST PURE PA68 "real sqrt";
+  PROC (REAL) REAL waiting = NEST BLOCKING PA68 "real sqrt";
   SKIP
 END

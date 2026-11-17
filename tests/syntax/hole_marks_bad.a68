@@ -1,0 +1,13 @@
+COMMENT A formal hole has one mark (spec/foreign_interface.md 2.1): a mark given twice is E-SYN-51, whichever it is
+  and for every time more.  One mark is no mistake, and both marks are none of the syntax (the coercion pass
+  refuses them, E-FFI-6). COMMENT
+BEGIN
+  PROC (INT) INT once = NEST BLOCKING C "labs";
+  PURE PROC (INT) INT pure_once = NEST PURE C "labs";
+  PROC (INT) INT twice = NEST BLOCKING BLOCKING C "labs";
+  PROC (INT) INT thrice = NEST BLOCKING BLOCKING BLOCKING C "labs";
+  PURE PROC (INT) INT pure_twice = NEST PURE PURE C "labs";
+  PROC (INT) INT both = NEST PURE BLOCKING C "labs";
+  PROC (INT) INT both_and_one = NEST BLOCKING PURE BLOCKING C "labs";
+  SKIP
+END

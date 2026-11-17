@@ -7,16 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **F6a**: the hole mark `PURE`. `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"` is a pure routine by the
+- **F6b-1**: the hole mark `BLOCKING`. `PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"` says that the
+  function may wait: for the call the thread is no active worker of the pool, a collection that another worker
+  starts does not wait for the function to return, and what is lent stays alive. Only the user task can make
+  such a call. A constituent of a parallel clause inside one still holds the other constituents (next). A hole
+  has one mark (`E-SYN-51` for one given twice; `PURE` with `BLOCKING` is refused in either order).
+- **F6a** `06b0d36`: the hole mark `PURE`. `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"` is a pure routine by the
   programmer's word: it is called in the iterations of a `DPAR FOR`, in a `DPAR`, an `ASYNC` clause and pure
   routine texts, on as many threads as there are workers, and the hole may stand inside such a body. The mark
   elsewhere is `E-FFI-5`; `BLOCKING` waits for its slice. The generators call marked functions inside bodies.
-- **X73**: a field of a field of an element of a row value is read where the element lies. Natively and in the
+- **X73** `a1de450`: a field of a field of an element of a row value is read where the element lies. Natively and in the
   interactive engine `letter OF in OF mid OF row[2]`, for a row that is a value, and the same of a structure behind
   a name taken as a value, read the routine's frame at the field's offset and gave that for the field: a wrong
   value without a word (the reference interpreter and the C path were right). Old; the generated calls of C
   functions met it when they began to show results as fields of row elements.
-- **V7**: the generator with a model that the independent review of M2d-2 wrote is the second kind of
+- **V7** `621f172`: the generator with a model that the independent review of M2d-2 wrote is the second kind of
   `tests/tools/mod-gen.py` (`--kind publicized`, `tests/tools/modpub.py`): modules that publicize modules to four
   levels, hiding among them, modes that come through revelations, chains of revelations, loops and choices as
   enclosed clauses; and of a program a text that must be refused. `make check-modgen` and `make fuzz-mod` run both

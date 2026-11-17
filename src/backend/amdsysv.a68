@@ -107,6 +107,7 @@ DEF
             OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
             OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
             OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
+            OR head = "blocking"   { (F6b) no safepoint between `blocking begin` and `blocking end`: the thread is not counted as active there }
       END;
     { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
     PURE PROC rax_hole = (STRING name) BOOL:
@@ -249,7 +250,7 @@ DEF
     hole_grp1 ("transput error", 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end"), 109);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;

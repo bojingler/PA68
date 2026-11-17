@@ -1,0 +1,34 @@
+COMMENT blocking - a call that may wait (NEST BLOCKING C) inside a constituent of a parallel clause, while another
+  constituent is halted with a row and a string of its own, and a future on another worker allocates: the
+  collections that run meanwhile find what the halted constituent holds (its stack is not the one the call was made
+  on).  Then a row that is made for a call and for nothing else, lent to a function that may wait.  The compiled
+  engines run this under the stress mode of the collector and at 4 and 128 workers. COMMENT
+BEGIN
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  PROC (INT32, [] BITS8) INT c_write = NEST BLOCKING C "write";
+  SEMA gate = LEVEL 0;
+  STRING seen := "";
+  # (the worker makes strings and rows of the sizes the halted constituent holds: what a collection lost is taken at once) #
+  FUT INT work = ASYNC (INT s := 0; FOR i TO 4000 DO STRING t := "work"; t +:= " done"; [] INT r = (i, i + 1, i + 2); s +:= UPB t + r[2] - i - 1 OD; s);
+  PAR (BEGIN [] INT mine = (11, 22, 33); STRING text := "kept"; text +:= " here"; DOWN gate; seen +:= text + whole (mine[2], 0) END,
+       BEGIN STRING other := "x"; FOR k TO 10 DO VOID (c_usleep (SHORT 16r7d0)); other +:= "y" OD; seen +:= other; UP gate END);
+  print ((seen, " ", whole (AWAIT work, 0), new_line));
+  # a row made for the call and nothing else, written to the standard output by a function that may wait #
+  FUT INT more = ASYNC (INT s := 0; FOR i TO 2000 DO STRING t := "ab"; t +:= "cd"; s +:= UPB t OD; s);
+  INT n := 0;
+  FOR k TO 5 DO n +:= c_write (SHORT 1, (SHORT SHORT SHORT 16r6f, SHORT SHORT SHORT 16r6b, SHORT SHORT SHORT 16r0a)) OD;
+  print ((whole (n, 0), " ", whole (AWAIT more, 0), new_line));
+  # what a routine has made since the thread last stopped for a collection: a string and a row of this call's own, held by
+    its frame alone while it waits; the worker's strings are of the same size, so what was lost would be taken at once #
+  PROC hold = (INT k) INT:
+    BEGIN STRING mine := "abcdefgh";
+          mine +:= "ijkl";
+          [] INT row = (k, k + 1, k + 2, k + 3);
+          VOID (c_usleep (SHORT 16r1388));
+          UPB mine * 1000 + row[1] + row[4] + ABS mine[12]
+    END;
+  FUT INT busy = ASYNC (INT s := 0; FOR i TO 20000 DO STRING t := "abcdefgh"; t +:= "wxyz"; s +:= UPB t OD; s);
+  INT total := 0;
+  FOR k TO 40 DO total +:= hold (k) OD;
+  print ((whole (total, 0), " ", whole (AWAIT busy, 0), new_line))
+END

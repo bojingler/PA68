@@ -1077,11 +1077,15 @@ DEF
             ELIF k = tk_tag THEN advance; result := new_node (nk_identifier, t, sym_at (pos - 1), 0)
             ELIF k = tk_fmt_open THEN result := parse_format
             ELIF k = tk_nest THEN
-              # NEST [mark ...] language "text": the marks PURE (the reserved word) and BLOCKING (a bold word that is a mark only before
-                the language indicant) are kept in aux, 1 for PURE, 2 for BLOCKING; the coercion pass says what they may stand with #
+              # NEST [mark] language "text": the marks PURE (the reserved word) and BLOCKING (a bold word that is a mark only before
+                the language indicant) are kept in aux, 1 for PURE, 2 for BLOCKING; the coercion pass says what they may stand with
+                (both together: E-FFI-6 there).  The syntax has one mark (spec/foreign_interface.md 2.1): one given twice is E-SYN-51 #
               advance; result := new_node (nk_hole, t, 0, 0); INT hl := 0; BOOL pure_mark := FALSE, blocking_mark := FALSE;
-              WHILE (kind = tk_pure | TRUE |: kind = tk_bold_tag AND sym_blocking /= 0 | sym = sym_blocking AND peek (1) = tk_bold_tag | FALSE) DO
-                IF kind = tk_pure THEN pure_mark := TRUE ELSE blocking_mark := TRUE FI; advance
+              WHILE (kind = tk_pure | TRUE |: kind = tk_bold_tag AND sym_blocking /= 0 | sym = sym_blocking AND (peek (1) = tk_bold_tag OR peek (1) = tk_pure) | FALSE) DO
+                BOOL pure = kind = tk_pure;
+                IF (pure | pure_mark | blocking_mark) THEN error (pos, "E-SYN-51", "a formal hole has one mark (NEST PURE C, NEST BLOCKING C): this one is given twice") FI;
+                IF pure THEN pure_mark := TRUE ELSE blocking_mark := TRUE FI;
+                advance
               OD;
               aux OF nodes[result] := (pure_mark | 1 | 0) + (blocking_mark | 2 | 0);
               IF kind = tk_bold_tag THEN sym OF nodes[result] := sym; advance ELSE error (pos, "E-SYN-25", "language indication expected after NEST") FI;

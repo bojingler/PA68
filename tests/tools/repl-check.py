@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Transcripts of the interactive engine: for every TESTDIR/*.in, feed it to TOOL on standard input and compare the
 merged output (standard output and diagnostics, in order) with FILE.out.  Every transcript runs with a directory of its
-own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).
+own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).  FILE.flags holds a transcript's
+own options, FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector).
 Usage: repl-check.py --tool BIN [--flags "..."] [--update] TESTDIR"""
 import argparse, difflib, glob, os, shutil, subprocess, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
@@ -14,7 +15,8 @@ def main():
         base = os.path.splitext(src)[0]
         tmp = tempfile.mkdtemp(prefix="pa68repl.")
         flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []   # (a transcript's own options, as a program's)
-        try: p = subprocess.run([a.tool] + a.flags.split() + flags, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp))
+        own = dict(l.split("=", 1) for l in open(base + ".env").read().split()) if os.path.exists(base + ".env") else {}
+        try: p = subprocess.run([a.tool] + a.flags.split() + flags, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp, **own))
         finally: shutil.rmtree(tmp, ignore_errors=True)
         out = p.stdout
         if p.returncode < 0 or p.returncode >= 128:

@@ -257,7 +257,9 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
 | `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
 | `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
-| `E-FFI-11` | a hole mark that this implementation does not provide yet (`BLOCKING`; §12; the code goes when the mark is there) |
+| `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`): the mark cannot be kept, and the call is not made without it |
+| `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine (an intrinsic, an object) |
+| `E-SYN-51` | a hole mark given twice (`NEST BLOCKING BLOCKING C`): a formal hole has one mark (§2.1) |
 
 ---
 
@@ -345,12 +347,12 @@ the C function (§2.2), on every engine:
 * an unmarked hole onto C that stands inside a deterministic body or a pure routine text is refused where it
   stands (`E-EFF-4`): a routine declared inside such a text may be called there because its own text is checked
   with it, and a hole has no text;
-* the marks: `PURE` is there (slice F6a, below); `BLOCKING` is read and refused (`E-FFI-11`) until it is
-  implemented; both together are `E-FFI-6`. An intrinsic (`NEST PA68`) outside the units of the standard
+* the marks: `PURE` (slice F6a) and `BLOCKING` (slice F6b, its first part) are there, below; both together are
+  `E-FFI-6`. An intrinsic (`NEST PA68`) outside the units of the standard
   environment is `E-FFI-8`; an unknown intrinsic name inside them is still a failure when it is reached, not
   `E-FFI-7`;
 * diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-5`, `E-FFI-6`, `E-FFI-7` (the language indicant), `E-FFI-8`,
-  `E-FFI-9`, `E-FFI-10`, `E-FFI-11`.
+  `E-FFI-9`, `E-FFI-10`, `E-FFI-11`, `E-FFI-12`, and of the syntax `E-SYN-51` (a mark given twice: §2.1 has one).
 
 **The mark `PURE` (slice F6a, §5.2).** `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"`: a hole of the
 language C that is marked `PURE`, in a position that requires a `PURE PROC` mode, yields a pure routine. Elsewhere
@@ -364,6 +366,29 @@ buffer of its own, a generator's state, a result left in `errno`) is not what th
 the program. On every engine the call is what it was, the instruction `foreign`: a barrier for the optimiser,
 which moves nothing across it and makes one call of two with equal arguments nowhere. The contract is not
 recorded in a module's interface yet (§5.2; a module's interface description is no file).
+
+**The mark `BLOCKING` (slice F6b, first part; §5.3).** `PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C
+"read"`: a hole of the language C that is marked `BLOCKING` and required as a routine says that the function may
+wait. On an intrinsic or an object the mark is `E-FFI-12`; where a pure routine is required the hole is `E-FFI-4`,
+and inside a deterministic body or a pure routine text it is refused as every hole without `PURE` (`E-EFF-4`). So
+only the user task calls such a routine, on the program's first thread. For the call that thread is no active
+worker of the pool: what it holds is published to the collector as at a wait in the pool, a collection that
+another worker starts does not wait for the function to return, and coming back the thread waits out a collection
+that runs. What is lent to the function stays where it is (the collector moves nothing) and alive (the frame that
+holds it is scanned). The other workers go on with the tasks that are queued, the first thread's too. With one
+worker a future that is pending waits for its `AWAIT`, as it does behind any computation of the user task: time is
+lost and no outcome, since a future has no effect that the call could wait for. The reference engine has one
+thread and a program compiled through C never collects: for them the mark changes nothing. Between the function's
+return and the thread's coming back the compiled code stores the result and makes the truth values in what was
+lent 0 or 1: plain bytes of storage the thread holds, written while a collection may run; nothing is allocated
+there and no reference is written.
+
+Not yet: the constituents of a parallel clause are fibers of that one thread, so a constituent inside a blocking
+call holds the others until the function returns. A program whose constituents need each other's progress across
+such a call (one writes into a pipe what another reads) does not get it: the helper thread that §5.3 allows for
+this is the second part of the slice. And the runtime's own waits of the first thread are as an unmarked call
+still: while a program reads the standard input, or a session waits for its next input, a collection that another
+worker needs waits with it.
 
 **Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
 The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
@@ -398,6 +423,7 @@ given to a C function is the object's own address on every engine. One object ta
 of reading one storage in a compiled program and a failure of class `implementation` in the reference engine.
 An object hole inside a deterministic body or a pure routine text is refused like every hole onto C (`E-EFF-4`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); the
-mark `BLOCKING` (§5.3). Variadic C functions have no mapping at all (a hole's
+**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); for the
+mark `BLOCKING` the progress of the other constituents of a parallel clause (§5.3, above). Variadic C functions
+have no mapping at all (a hole's
 mode fixes the number of parameters).

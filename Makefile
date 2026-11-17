@@ -274,6 +274,8 @@ check-gc: runtime
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" \
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
+> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
+>   --waits usleep,labs,frexp,read --plain pipe,write,close --min 12 tests/run/foreign_blocking.a68 || exit 1; done
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68
 > PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
@@ -297,7 +299,7 @@ check-gc: runtime
 # the size of a chunk (X17): tests/gc/loops.a68 with the report read: loops were left whole and loops were cut;
 # the library's kernels (KERNELS, TEXTS): their tests with the report read: the long ranges were searched by tasks
 WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68 \
-                tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68 tests/run/foreign_pure.a68
+                tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68 tests/run/foreign_pure.a68 tests/run/foreign_blocking.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more
@@ -340,7 +342,10 @@ check-workers: runtime
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
-> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/longcopy.a68 --jobs 8 --timeout 900 || exit 1; done
+# a call that may wait and a collection beside it (tests/native/block_test.c, F6b): the time limit is the failure
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/block_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/block_test
+> for w in 2 4 128; do for g in verbose stress; do PA68_WORKERS=$$w PA68_GC=$$g timeout 120 $(RT)/block_test 20 > $(RT)/block_test.out 2>&1 && grep -q "^block_test ok" $(RT)/block_test.out || { echo "BLOCK TEST FAIL: $$w workers, PA68_GC=$$g"; tail -n 3 $(RT)/block_test.out; exit 1; }; done; done
+> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/longcopy.a68 tests/run/foreign_blocking.a68 --jobs 8 --timeout 900 || exit 1; done
 check-diff-native: runtime
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \
@@ -576,6 +581,9 @@ check-dispatch:
 # (which pure texts are values is a decision a program's output does not show: asserted from the IR dump, X40)
 check-ir: $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68" tests/ir
+# (F6b) a hole marked BLOCKING with a standard prelude that has not the routines of the bracket: refused, not called without
+> $(S0)/pa68ir tests/ir/foreign_blocking.a68 2>&1 >/dev/null | grep -c "error E-FFI-11: a hole marked BLOCKING needs the routine pa68_blocking_" | grep -qx 4 || \
+>   { echo "IR FAIL foreign_blocking.a68 without a prelude: E-FFI-11 is expected for both routines at both places"; exit 1; }
 > python3 tests/tools/captures-check.py --tool $(S0)/pa68ir --flags "--prelude rt/prelude/standard.a68" \
 >   --frozen f_passed,f_kept,f_unit,f_text,g_text,h_text,g_down,g_up,f_bound,f_alias,f_round,f_renamed --plain f_called,g_called,slow tests/run/frozen_values.a68
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68ir --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \

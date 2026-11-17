@@ -145,9 +145,12 @@ before the repository is public: until then the number and the commit are all th
 - The foreign interface (`spec/foreign_interface.md`, whose section 12 says what is implemented): every scalar,
   the libraries, names and rows as parameters, structures by value and the `FOREIGN` mode are there (F1 to F4).
   C objects are read as values and taken as names (F5), and the library has the texts as C takes and gives
-  them (`CTEXTS`, SL4). A C function is a pure routine where the hole says so (`NEST PURE C`, F6a). The slices to
-  come, in this order: the mark `BLOCKING` (the worker parks around the call, so that a collection does not wait
-  for it); callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
+  them (`CTEXTS`, SL4). A C function is a pure routine where the hole says so (`NEST PURE C`, F6a), and for one
+  that may wait (`NEST BLOCKING C`, F6b-1) a collection does not wait. The slices to come, in this order: a
+  constituent of a parallel clause that is inside a blocking call must not hold the other constituents (they are
+  fibers of one thread: a helper thread makes the call or runs the others, F6b-2), and the runtime's own waits of
+  that thread (a read of the standard input, a session at its prompt) get the bracket of such a call, which they
+  lack: a collection waits with them; callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
   the Foundation Specification. A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached

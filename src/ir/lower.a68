@@ -1212,6 +1212,19 @@ DEF
             ELSE emit (io_hole, m, name, f, cnt, n)
             FI
       END;
+    COMMENT (F6b) around the call of a C function whose hole is marked BLOCKING (spec/foreign_interface.md 5.3): the thread
+      leaves the pool's count of active workers for the call and comes back to it.  The two holes are the bodies of two
+      routines of the standard prelude; no instruction that may allocate stands between them (the arguments are values
+      already).  A standard prelude that has not the routines cannot keep what the mark says: E-FFI-11, not a call
+      without its bracket COMMENT
+    PROC waiting_call = (INT hole, INT n, BOOL begin) VOID:
+      IF aux OF nodes[hole] = 2 THEN
+        STRING routine = (begin | "pa68_blocking_begin" | "pa68_blocking_end");
+        INT sy = hole_of_decl (prelude_decl (routine));
+        IF sy /= 0 THEN VOID (emit (io_hole, void_mode, sy, nx + 1, 0, n))
+        ELSE error (hole, "E-FFI-11", "a hole marked BLOCKING needs the routine " + routine + " of the standard prelude, and the prelude given has none")
+        FI
+      FI;
     # a call of a hole: the enclosing routine's parameters, or explicit arguments #
     PROC hole_call = (INT n, INT name, INT f, INT cnt) INT:
       IF cnt > 0 OR f > 0 THEN emit_hole (mode_of_unit[n], name, f, cnt, n)
@@ -1264,7 +1277,9 @@ DEF
                 v := emit_hole (m, hole, f, nv, n)
               ELIF foreign /= 0 THEN
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
-                v := emit (io_foreign, m, hole_name (foreign), f, nv, n)
+                waiting_call (foreign, n, TRUE);
+                v := emit (io_foreign, m, hole_name (foreign), f, nv, n);
+                waiting_call (foreign, n, FALSE)
               ELSE INT rv = (own | early | unit (prim));
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                    v := emit (io_call, m, rv, f, nv, n)
@@ -1802,7 +1817,9 @@ DEF
               nparams OF routines[r] := np;
               [1 : np + 1] INT ps; FOR i TO np DO VOID (new_slot); ps[i] := emit (io_ld, child (t, cm, i), 0, i, 0, n) OD;
               INT f = nx + 1; FOR i TO np DO VOID (push_extra (ps[i])) OD;
+              waiting_call (n, n, TRUE);
               INT v = emit (io_foreign, rm, hole_name (n), f, np, n);
+              waiting_call (n, n, FALSE);
               VOID (emit (io_ret, 0, (kind (rm) = mk_void | 0 | v), 0, 0, n))
             ELIF k = rk_routine AND (kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier) THEN
               # a routine made from a jump: it performs the jump out of its own frame #

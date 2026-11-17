@@ -37,13 +37,17 @@ BEGIN
   REF INT nothing = NEST C "&";                                  # E-FFI-9 #
   PURE PROC (INT) INT pure = NEST C "labs";                      # E-FFI-4 #
   PROC (REAL) REAL marked = NEST PURE C "sin";                   # E-FFI-5: the mark where no pure routine is required #
-  PROC (INT) INT waiting = NEST BLOCKING C "labs";               # E-FFI-11: the mark is read and not implemented yet #
+  INT waiting = NEST BLOCKING C "timezone";                      # E-FFI-12: what may wait is a call, not an object #
+  REF INT waiting_place = NEST BLOCKING C "&timezone";           # E-FFI-12 #
+  PURE PROC (INT) INT waiting_pure = NEST BLOCKING C "labs";     # E-FFI-4: a function that may wait is no pure routine #
   PROC (INT) INT both = NEST PURE BLOCKING C "labs";             # E-FFI-6 #
+  PROC (INT) INT both_too = NEST BLOCKING PURE C "labs";         # E-FFI-6: in either order #
   REF INT pure_place = NEST PURE C "&timezone";                  # E-FFI-5: an object is no routine #
   PURE PROC ([] STRING) INT pure_texts = NEST PURE C "atoi";     # E-FFI-2: the mark says nothing about the C types #
   PURE PROC inside = (INT a) INT: (PROC (INT) INT g = NEST C "labs"; g (a));   # E-EFF-4: a hole inside a pure text #
   [1 : 4] INT s := DPAR FOR i TO 4 DO (PROC (INT) INT g = NEST C "labs"; g (i)) OD;   # E-EFF-4: inside a deterministic body #
   FUT INT z = ASYNC (PROC (INT) INT g = NEST C "labs"; g (1));   # E-EFF-4 #
+  FUT INT zz = ASYNC (PROC (INT) INT g = NEST BLOCKING C "labs"; g (1));   # E-EFF-4: a hole that may wait is no other #
   [1 : 4] INT r := DPAR FOR i TO 4 DO c_labs (-i) OD;            # E-CAP-1, E-EFF-4: no deterministic routine #
   PURE PROC twice = (INT a) INT: 2 * c_labs (a);                 # E-CAP-1, E-EFF-4 #
   print ((whole (r[3] + twice (4) + weak, 0), newline));

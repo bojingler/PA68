@@ -212,7 +212,7 @@ DEF
                             "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
                             "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
                             "compl real plusab", "compl real minusab", "compl real timesab", "compl real divab", "compl int plusab", "compl int minusab", "compl int timesab", "compl int divab",
-                            "jit init", "jit load", "jit args");
+                            "jit init", "jit load", "jit args", "blocking begin", "blocking end");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:
