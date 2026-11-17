@@ -72,6 +72,11 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   `PA68_CHECK_MEM_VERBOSE=1` lists the largest programs a tool saw. What the watcher does not see: the files a
   program writes into a temporary directory that is memory (they lower what is left, so the reserve rule acts,
   on whatever program is largest), and the compilers a recipe starts itself (the stage-1 builds).
+- `make check-writes` (`tests/tools/writes-check.py`) looks at compiled programs from outside, natively and through
+  C: how often a program asks the system to write (two writes for 20 000 lines into a pipe, one a line on a
+  pseudo-terminal and with `PA68_OUT_LINES=1`, counted by `tests/native/countwrites.c` loaded before the C
+  library), in what order three descriptors of one pipe written by turns come, and that a line written to a pipe
+  of the tool is there before the program waits for the answer (`doc/transput.md`, "When the lines are written").
 - `make check-limits` runs a recursion without an end under a small stack and an allocation without an end under a
   small data limit, with one worker, on every engine: each must end by itself, and on the engines with the runtime
   (the compiled ones and the interactive engine) with the failure `resource exhaustion`, status 71, after what the

@@ -422,6 +422,12 @@ at every read, a collection that another worker needs waits with the read, and s
 a parallel clause. While a jump waits for the functions it leaves, the
 constituents that it does not leave do not run. And a jump waits also where nothing of what it leaves was lent.
 
+**Output and C functions.** What a program has written through its own transput comes before what a C function writes
+to the same descriptor itself, and is there when a C function waits for an answer to it: the finished lines that
+the runtime of a compiled program holds back (output into a file or a pipe is written in blocks, `doc/transput.md`)
+are written out before every call of a C function. A line that is not finished stays the program's, as before: a
+function that writes to the standard output while the program's line is open comes before that line.
+
 **Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
 The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
 them to the linker (`-lname`) together with their `-L` directories; the run wrappers `pa68nrun` and `pa68crun`

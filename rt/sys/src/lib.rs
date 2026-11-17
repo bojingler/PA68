@@ -79,8 +79,26 @@ pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
 // closed or flushed, when the same file is read, sized or positioned through any descriptor, for the standard
 // output also before the standard input is read, when the line grows beyond LINE_LIMIT, and when the program ends.
 // The standard error has no line: what goes there is written at once.
-struct Line { fd: i32, id: (u64, u64), buf: Vec<u8>, pos: usize }
+//
+// (X76) Lines that are finished are written as they end only where the descriptor is a terminal. Elsewhere (a file, a
+// pipe) they wait in `done` until LINE_LIMIT bytes have come together (a write was a system call a line: 0.2 µs
+// of the 0.3 a line of `puts` took). What a program can tell stays, and so they are written out
+// - before the unfinished line, at every one of the events above;
+// - before anything goes to the standard error (pa68_sys_flush), every descriptor's;
+// - before the system is asked for input on any descriptor (pa68_sys_read) or to write to another one
+//   (pa68_sys_write), before a call of a C function (compiled code calls pa68_sys_flush_done) and before the
+//   main thread waits for such functions: there the program may wait, and whoever it waits for may wait for
+//   what it wrote; and a C function may write to a descriptor itself. A program never waits with a line held;
+// - before another descriptor of the same file is written, and before a file is opened by its name (pa68_sys_open:
+//   it may be the same file, made again): the lines of a file stay in the order of the program.
+// What moves is when another process sees the lines (PA68_OUT_LINES=1 in the environment: as they end), and
+// where the system's refusal of a write to a descriptor that is open for writing shows (a full device): at the
+// write that fills the block, or at the close; at the end of the program nobody is told, as before.
+struct Line { fd: i32, id: (u64, u64), same: (u64, u64), buf: Vec<u8>, pos: usize, done: Vec<u8>, hold: bool }
 const LINE_LIMIT: usize = 1 << 16;
+/// How many descriptors hold finished lines back: compiled code looks at it before a call of a C function.
+#[no_mangle]
+pub static pa68_out_held: AtomicI32 = AtomicI32::new(0);
 static LINES: std::sync::Mutex<Vec<Line>> = std::sync::Mutex::new(Vec::new());
 static PENDING: AtomicI32 = AtomicI32::new(0);      // lines that hold something: a reader looks only when there are any
 static AT_EXIT: std::sync::Once = std::sync::Once::new();
@@ -110,11 +128,37 @@ fn put(fd: i32, s: &[u8]) -> std::io::Result<()> {
     r
 }
 
-fn count_pending(ls: &[Line]) { PENDING.store(ls.iter().filter(|l| !l.buf.is_empty()).count() as i32, Ordering::Relaxed); }
+fn holds(l: &Line) -> bool { !l.buf.is_empty() || !l.done.is_empty() }
+fn count_pending(ls: &[Line]) {
+    PENDING.store(ls.iter().filter(|l| holds(l)).count() as i32, Ordering::Relaxed);
+    pa68_out_held.store(ls.iter().filter(|l| !l.done.is_empty()).count() as i32, Ordering::Relaxed);
+}
 
-/// Writes a line out as far as it stands; nothing of it can be stepped back into afterwards.
+/// What is finished of a line (the line as it stands, and what ends it) is written, or, where the descriptor holds
+/// finished lines back, kept until a block has come together.
+fn finish(l: &mut Line, tail: &[u8]) -> std::io::Result<()> {
+    if l.hold {
+        l.done.extend_from_slice(&l.buf); l.done.extend_from_slice(tail);
+        l.buf.clear(); l.pos = 0;
+        if l.done.len() < LINE_LIMIT { return Ok(()); }
+        let r = put(l.fd, &l.done);
+        l.done.clear();
+        r
+    } else {
+        let r = put(l.fd, &l.buf).and_then(|_| put(l.fd, tail));
+        l.buf.clear(); l.pos = 0;
+        r
+    }
+}
+
+/// Writes out the finished lines that are held back, of every descriptor.
+fn write_done(ls: &mut Vec<Line>) { for l in ls.iter_mut() { let _ = put(l.fd, &l.done); l.done.clear(); } }
+
+/// Writes out what a descriptor holds: the finished lines, then the line as far as it stands; nothing of it can be
+/// stepped back into afterwards.
 fn write_out(l: &mut Line) -> std::io::Result<()> {
-    let r = put(l.fd, &l.buf);
+    let r = put(l.fd, &l.done).and_then(|_| put(l.fd, &l.buf));
+    l.done.clear();
     l.buf.clear(); l.pos = 0;
     if l.fd == 1 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false)); }
     r
@@ -123,7 +167,15 @@ fn write_out(l: &mut Line) -> std::io::Result<()> {
 fn line_of(ls: &mut Vec<Line>, fd: i32) -> usize {
     if let Some(k) = ls.iter().position(|l| l.fd == fd) { return k; }
     AT_EXIT.call_once(|| { extern "C" { fn atexit(f: extern "C" fn()) -> i32; } unsafe { atexit(pa68_sys_flush_all); } });
-    ls.push(Line { fd, id: if fd == 1 { (0, 0) } else { identity(fd) }, buf: Vec::new(), pos: 0 });
+    // (X76) finished lines wait where the descriptor is one that can be written and is no terminal, unless the environment
+    // asks for every line as it ends. A descriptor that is not open, or not for writing, holds nothing back: a write
+    // to it fails at the write, as it did
+    extern "C" { fn isatty(fd: i32) -> i32; fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
+    let how = unsafe { fcntl(fd, 3) };                          // F_GETFL: -1 for no descriptor, else the access mode in the low two bits
+    let as_they_end = std::env::var_os("PA68_OUT_LINES").map_or(false, |v| v != "0");
+    let hold = how >= 0 && how & 3 != 0 && unsafe { isatty(fd) } == 0 && !as_they_end;
+    let same = identity(fd);
+    ls.push(Line { fd, id: if fd == 1 { (0, 0) } else { same }, same, buf: Vec::new(), pos: 0, done: Vec::new(), hold });
     ls.len() - 1
 }
 
@@ -138,9 +190,7 @@ fn line_write(l: &mut Line, s: &[u8]) -> std::io::Result<()> {
     while at < s.len() && l.pos < l.buf.len() {
         let n = char_len(s[at]).min(s.len() - at);
         if ends_line(s[at]) {
-            let r = put(l.fd, &l.buf).and_then(|_| put(l.fd, &s[at..at + 1]));
-            l.buf.clear(); l.pos = 0;
-            r?;
+            finish(l, &s[at..at + 1])?;
         } else {
             let old = char_len(l.buf[l.pos]).min(l.buf.len() - l.pos);
             l.buf.splice(l.pos..l.pos + old, s[at..at + n].iter().copied());
@@ -152,8 +202,8 @@ fn line_write(l: &mut Line, s: &[u8]) -> std::io::Result<()> {
     if rest.is_empty() { return Ok(()); }
     match rest.iter().rposition(|&b| ends_line(b)) {
         Some(k) => {
-            let r = put(l.fd, &l.buf).and_then(|_| put(l.fd, &rest[..=k]));
-            l.buf.clear(); l.buf.extend_from_slice(&rest[k + 1..]); l.pos = l.buf.len();
+            let r = finish(l, &rest[..=k]);
+            l.buf.extend_from_slice(&rest[k + 1..]); l.pos = l.buf.len();
             r?;
         }
         None => { l.buf.extend_from_slice(rest); l.pos = l.buf.len(); }
@@ -183,10 +233,21 @@ pub extern "C" fn pa68_sys_back(fd: i32, n: i64) -> i64 {
 pub extern "C" fn pa68_sys_flush_all() {
     if IN_OUTPUT.with(|f| f.get()) { return; }
     let Ok(mut ls) = LINES.try_lock() else { return };
-    for l in ls.iter_mut() { if !l.buf.is_empty() { let _ = write_out(l); } }
+    for l in ls.iter_mut() { if holds(l) { let _ = write_out(l); } }
     count_pending(&ls);
     drop(ls);
     IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false));
+}
+
+/// (X76) Writes out the finished lines that are held back: before a call of a C function (it may write to a descriptor
+/// itself, or wait for an answer to what the program wrote), before the system is asked for input, before the main
+/// thread waits for the functions the constituents of a parallel clause are in. The unfinished lines stay.
+#[no_mangle]
+pub extern "C" fn pa68_sys_flush_done() {
+    if pa68_out_held.load(Ordering::Relaxed) == 0 { return; }          // nothing held: no lock is taken
+    let mut ls = lines();
+    write_done(&mut ls);
+    count_pending(&ls);
 }
 
 /// Before a descriptor is read, sized or positioned: the unfinished lines of the same file are written out, so
@@ -200,7 +261,7 @@ pub extern "C" fn pa68_sys_before_read(fd: i32) {
     } else {
         let id = match ls.iter().find(|l| l.fd == fd) { Some(l) => l.id, None => identity(fd) };
         for l in ls.iter_mut() {
-            if !l.buf.is_empty() && (l.fd == fd || (id != (0, 0) && l.id == id)) { let _ = write_out(l); }
+            if holds(l) && (l.fd == fd || (id != (0, 0) && l.id == id)) { let _ = write_out(l); }
         }
     }
     count_pending(&ls);
@@ -213,6 +274,13 @@ pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
     let r = if fd == 2 || fd < 0 { put(fd, s) } else {
         let mut ls = lines();
         let k = line_of(&mut ls, fd);
+        if pa68_out_held.load(Ordering::Relaxed) > 0 {
+            // (X76) what other descriptors hold back goes out first where it could be told: those of the same file (the order of
+            // its lines), and all of them where this call may ask the system to write (the program may wait there for a
+            // reader that waits for one of those lines)
+            let (same, asks) = { let l = &ls[k]; (l.same, !l.hold || l.done.len() + l.buf.len() + s.len() >= LINE_LIMIT) };
+            for (j, l) in ls.iter_mut().enumerate() { if j != k && (asks || l.same == same) { let _ = put(l.fd, &l.done); l.done.clear(); } }
+        }
         let r = line_write(&mut ls[k], s);
         count_pending(&ls);
         r
@@ -226,6 +294,7 @@ pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
 pub extern "C" fn pa68_sys_flush(fd: i32) {
     if fd == 2 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stderr().flush(); IN_OUTPUT.with(|f| f.set(false)); return; }
     let mut ls = lines();
+    write_done(&mut ls);                                   // (X76) nothing finished is held back anywhere when something goes to the standard error
     if let Some(l) = ls.iter_mut().find(|l| l.fd == fd) { if !l.buf.is_empty() { let _ = write_out(l); } }
     count_pending(&ls);
     drop(ls);
@@ -247,6 +316,7 @@ pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
 #[no_mangle]
 pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
     let name = String::from_utf8_lossy(bytes(path, len)).into_owned();
+    pa68_sys_flush_done();          // (X76) a file that is made again loses what the program had written to it, not what is written later
     let r = match mode {
         0 => File::open(&name),
         1 => File::create(&name),
@@ -262,7 +332,7 @@ pub extern "C" fn pa68_sys_close(fd: i32) -> i32 {
     {
         let mut ls = lines();
         if let Some(k) = ls.iter().position(|l| l.fd == fd) {
-            if !ls[k].buf.is_empty() { if let Err(e) = write_out(&mut ls[k]) { set_errno(&e); failed = true; } }
+            if holds(&ls[k]) { if let Err(e) = write_out(&mut ls[k]) { set_errno(&e); failed = true; } }
             ls.swap_remove(k);
         }
         count_pending(&ls);
@@ -276,6 +346,7 @@ pub extern "C" fn pa68_sys_close(fd: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_read(fd: i32, buf: *mut u8, n: usize) -> i64 {
     pa68_sys_before_read(fd);
+    pa68_sys_flush_done();          // (X76) the program may wait here for an answer to what it wrote: that goes out first
     if fd == 0 {
         let s = unsafe { std::slice::from_raw_parts_mut(buf, n) };
         return match std::io::stdin().read(s) { Ok(k) => k as i64, Err(e) => { set_errno(&e); -1 } };

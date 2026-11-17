@@ -41,7 +41,8 @@ reclaimed by a precise collector; the parallel runtime runs `DPAR`, `DPAR FOR`, 
 specification (`doc/cabi.md`); every worker has a queue of its own, and a parallel loop measures its first
 iterations and cuts the rest by what they cost; a long row is copied by several workers, each in a chiplet of its
 own, their number measured in while the copy runs; `--opt` selects the IR optimiser (`--explain-opt` reports what it did, with positions), `pa68tune` measures the
-processor's settings in, and `PA68_GC=sites` reports a run's allocation by mode and size.
+processor's settings in, and `PA68_GC=sites` reports a run's allocation by mode and size. Output into a file or a
+pipe is written in blocks, on a terminal line by line (`PA68_OUT_LINES=1`: every line as it ends; `doc/transput.md`).
 The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.
 Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`
 sizes (8, 16, 32) and `LONG` = 128 bits for integers and bits, binary32 / binary64 / FP80 and the FP8 and FP4

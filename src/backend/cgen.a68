@@ -1715,6 +1715,11 @@ DEF
         that name: the call is the library's function, never a folded constant (8) COMMENT
       PROC op_foreign = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+          # (X76) finished lines of output that are held back go out before the function is called (it may write to a descriptor
+            itself, or wait for an answer); behind `blocking begin` the runtime has done it #
+          IF NOT (i > 1 | (op OF instrs[i - 1] = io_hole | symbols[a OF instrs[i - 1]] = "blocking begin" | FALSE) | FALSE) THEN
+            line ("  if (pa68_out_held) pa68_sys_flush_done();")
+          FI;
           REF [] INT args = hole_args (in); STRING params := "", actuals := "", truths := "";   # truths: what to do after the call for truth values that were lent #
           # an integral parameter narrower than a register is declared by the register: the C compiler would extend it to 32 bits
             only, the other engines fill the register, and a callee that reads more than its type sees the same everywhere #

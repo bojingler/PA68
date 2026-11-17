@@ -70,11 +70,13 @@ before the repository is public: until then the number and the commit are all th
   written costs"). A call of `print` or `printf` leaves the row of its values (64 bytes a value, 144 where a
   format may stand among them: the compiler makes a row display on the heap also where the routine called does
   not keep it). A value under a picture takes 4 to 7 µs, of which two fifths go into reading the text of the
-  picture again for every value: a picture without a routine could be staticized once for a format. A line that
-  is written is a system call (0.4 µs: the system layer writes a line of an output stream out when it ends, also
-  where the output is not a terminal). Reading is as writing was: a word read leaves 2.3 KB, and a value read
+  picture again for every value: a picture without a routine could be staticized once for a format. Reading is
+  as writing was: a word read leaves 2.3 KB, and a value read
   under a picture is put together from strings. The limb loops of the runtime core take three nanoseconds a
   limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
+- What X76 leaves. A program cannot ask for its lines to be written out itself: `PA68_OUT_LINES=1` holds for the
+  whole run, and the prelude has no routine for it (the Report has none; a C program has `fflush`). Met there:
+  `fopen` of the GNU layer opens a file for reading whatever its flags say (`fcreate` is the way to write one).
 - From the review of X40 (2026-11-12), left open. A pure text applied in a unit of a `DPAR` or the body of a
   `DPAR FOR` is frozen although its holder waits for the units: only a future made inside could take it along,
   which the body's text shows.

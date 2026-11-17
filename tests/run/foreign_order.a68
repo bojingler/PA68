@@ -1,0 +1,25 @@
+COMMENT foreign_order - what a program wrote comes before what a C function writes to the same descriptor itself (X76).  The
+  finished lines of an output that is no terminal are held back until a block has come together (the harness reads
+  the standard output through a pipe); before a call of a C function they are written out, for a function with
+  the mark BLOCKING as for one without, in a constituent of a parallel clause too. COMMENT
+BEGIN
+  PROC (INT32, [] BITS8) INT c_write = NEST C "write", c_write_waiting = NEST BLOCKING C "write";
+  PROC (INT) INT c_labs = NEST C "labs";
+  PROC byte = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  PROC digit_line = (INT d) [] BITS8: (byte (48 + d), byte (10));
+  print (("1", new_line));
+  VOID (c_write (SHORT 1, digit_line (2)));
+  print (("3", new_line));
+  VOID (c_write_waiting (SHORT 1, digit_line (4)));
+  print (("5", new_line));
+  PAR (BEGIN print (("6", new_line)); VOID (c_write_waiting (SHORT 1, digit_line (7))); print (("8", new_line)) END, SKIP);
+  # (the argument of labs is worked out by the instruction before the call, while a line is held back: it is still there
+    when the line has been written out) #
+  FOR k TO 3 DO
+    print ((whole (k, 0), " of three", new_line));
+    INT far = c_labs (k - 10);
+    VOID (c_write (SHORT 1, digit_line (k)));
+    print ((whole (far, 0), new_line))
+  OD;
+  print (("the end", new_line))
+END

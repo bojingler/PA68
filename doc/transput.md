@@ -257,6 +257,41 @@ and after an input of a session; and when a line grows beyond 64 KiB without an 
 line of its own. `tests/run/outline.a68`, `outline_file.a68`, `fail_backspace_written.a68`,
 `fail_backspace_shown.a68`, `tests/repl/outline.in`.
 
+### When the lines are written
+
+The lines that are finished are written as they end only where the stream is a terminal. Into a file or a pipe
+the system layer of a compiled program holds them until 64 KiB have come together (a write was a system call a
+line: two million lines by `puts` took 0.56 s and take 0.14 s, by `print` of a number 1.79 s and 1.32 s). What a
+program itself can tell is as it was, because what is held back is written out
+
+- before the unfinished line, at every event of the paragraph above: what a program wrote is in the file when
+  the file is read, sized or positioned through any descriptor, when the descriptor is closed, and when the
+  program ends or fails;
+- before anything goes to the standard error, for every descriptor;
+- before another descriptor of the same file is written, and before a file is opened by its name (it may be
+  the same file, made again), so that the lines of a file stand in the order in which the program wrote them;
+- before the program may wait, so that it never waits with a line held: before the system is asked for input on
+  any descriptor (a line to another process that answers elsewhere) or asked to write to another descriptor
+  (whoever reads that one may wait for the line), before every call of a C function (it may wait too, or write
+  to a descriptor itself), and before the main thread waits for the functions that constituents of a parallel
+  clause are in.
+
+What changes is when another process sees the output: into a pipe it comes in blocks, as a C program's does, and
+a program that is killed leaves up to 64 KiB unwritten. `PA68_OUT_LINES=1` in the environment (anything but `0`)
+makes a program write every line as it ends, whatever the output is. One more thing moves: where the system
+refuses a write to a descriptor that is open for writing (a device that is full), the write that fills the
+block says so, or the `close`; a write to a descriptor that is not open for writing fails at once, as it did.
+The reference interpreter built by the bootstrap compiler writes every line as it ends; built by PA/68 it is a
+compiled program, and what it writes for the program it runs is held like any other program's.
+
+`tests/run/foreign_order.a68` (what the program wrote stands before what a C function writes), `files_held.a68`
+(finished lines alone, looked at through another descriptor; a file made again); `tests/tools/writes-check.py`
+looks from outside:
+two writes for 20 000 lines into a pipe, one a line on a terminal and with the switch, two files written by turns
+each with its block, three descriptors of one pipe by turns in the program's order, and a line written to a peer
+that is there before the program waits: for the answer in a read of its own, in a constituent's C function, and
+in a write to a pipe or a terminal that nobody reads yet.
+
 ## Straightening (RR 10.3.2.3)
 
 Straightening is a coercion: in a strong position requiring a row of a transput union

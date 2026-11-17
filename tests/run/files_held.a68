@@ -1,0 +1,21 @@
+COMMENT files_held - the finished lines that a writer holds back (X76: into a file they wait for a block) are in the file
+  wherever a program can look: when the file is sized, read or positioned through another descriptor and when the
+  writer is closed (the harness compares what is left behind).  A descriptor that cannot be written holds nothing
+  back: a write to it fails at the write.  A file that is made again is empty, also of what a writer held. COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-held.txt";
+  STRING nl = REPR 10;
+  INT w = fcreate (path, 8r644);
+  INT r = fopen (path, file_o_rdonly);
+  print ((whole (fputs (w, "one" + nl + "two" + nl), 0), " ", whole (fsize (r), 0), newline));
+  print ((whole (fputs (w, "three" + nl), 0), " ", whole (UPB fgets (r, 100), 0), newline));
+  print ((whole (fputs (w, "four" + nl), 0), " ", whole (lseek (r, LONG LONG 0, seekend), 0), newline));
+  print ((whole (fputs (w, "five" + nl), 0), " ", whole (fclose (w), 0), " ", whole (fsize (r), 0), newline));
+  print ((whole (fputs (r, "no" + nl), 0), " ", whole (errno, 0), " ", whole (fputs (99, "no" + nl), 0), " ", whole (errno, 0), " ", whole (fsize (r), 0), newline));
+  # the file is made again while a writer holds a line for it: the line was written before, and is gone with the rest #
+  INT again = fcreate (path, 8r644);
+  INT put_again = fputs (again, "six" + nl);
+  INT third = fcreate (path, 8r644);
+  print ((whole (put_again, 0), " ", whole (fsize (r), 0), newline));
+  print ((whole (fputs (third, "seven" + nl), 0), " ", whole (fclose (again), 0), " ", whole (fclose (third), 0), " ", whole (fsize (r), 0), newline))
+END

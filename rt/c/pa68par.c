@@ -244,6 +244,7 @@ static int fiber_call_out(void);    /* below: 1 when the calling constituent was
 static int fiber_call_home(void);   /* below: 1 on a helper thread: the constituent goes back to the main thread, on which this returns */
 static int parked_for_call = 0;     /* the main thread has left the count for a call it makes in place (main thread only) */
 void pa_x_block_begin(void) {
+  if (pa68_out_held) pa68_sys_flush_done();   /* (X76) what the program wrote before the function writes or waits: here, since nothing stands between this and the function */
   if (fiber_call_out()) return;
   if (!threads_started) return;
   lock(); park_begin(); unlock(); parked_for_call = 1;
@@ -1340,6 +1341,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
   pa_fiber *f;
   while (!(f = pick(idle_from))) {
     if (calls_out == 0) { unlock(); deadlock(); }
+    if (pa68_out_held) { unlock(); pa68_sys_flush_done(); lock(); continue; }   /* (X76) a function that is out may wait for what a constituent wrote since: that goes out before the thread waits */
     if (threads_started) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
   }
   unlock();

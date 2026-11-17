@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **F6b-3**: a compiled program that reads the standard input waits as inside a call that may wait: a collection
+- **X76**: the finished lines of an output that is no terminal wait in the system layer until 64 KiB have come
+  together (a write was a system call a line: two million lines by `puts` took 0.56 s and take 0.14 s). They are
+  written out wherever a program could tell: where an unfinished line was written out, before the standard error
+  and another descriptor of the same file are written, and before the program may wait (a read, a call of a C
+  function). On a terminal, and with `PA68_OUT_LINES=1`, every line comes as it ends.
+- **F6b-3** `7f7e809`: a compiled program that reads the standard input waits as inside a call that may wait: a collection
   that another worker needs does not wait for the input, and the other constituents of a parallel clause go on.
   What is read lies in C memory while the thread waits (the old text held a block of the heap in C alone).
 - **F6b-2** `fd24605`: a constituent of a parallel clause inside a call of a C function that may wait (`NEST BLOCKING C`) does

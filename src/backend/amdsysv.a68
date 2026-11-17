@@ -1576,6 +1576,15 @@ DEF
     PROC op_foreign = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             REF [] INT args = args_of (in); STRING dst = (value_off[i] > 0 | at_val (i) | "");
+            { (X76) finished lines of output that the system layer holds back are written out before the function is called: it
+              may write to a descriptor itself, or wait for an answer.  One word is tested; rax is free (this instruction
+              takes no forwarded value: consumes_rax).  Not behind `blocking begin`: nothing stands between that and
+              the function, and the runtime has done it there (pa_x_block_begin) }
+            IF NOT (i > 1 | (op OF instrs[i - 1] = io_hole | symbols[a OF instrs[i - 1]] = "blocking begin" | FALSE) | FALSE) THEN
+              STRING none_held = const_label;
+              IF pic THEN lea_runtime ("pa68_out_held", "%rax"); line ("        cmpl $0, (%rax)") ELSE line ("        cmpl $0, pa68_out_held(%rip)") FI;
+              line (("        je ", none_held)); line ("        call pa68_sys_flush_done"); line ((none_held, ":"))
+            FI;
             { the C arguments: a value by its mode; a name lends what it refers to, its pointer word; a row lends its elements,
               three integral arguments (the first element, their number, the stride in elements) worked out on the machine
               stack before the arguments are loaded (spec 3.1, 4.1).  The row behind a nil name is no elements }

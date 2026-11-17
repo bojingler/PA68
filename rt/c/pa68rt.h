@@ -59,6 +59,8 @@ extern uint8_t *pa68_sys_alloc_zeroed(size_t n);
 extern int64_t pa68_sys_write(int32_t fd, const uint8_t *p, size_t n);
 extern void pa68_sys_flush(int32_t fd);
 extern void pa68_sys_flush_all(void);
+extern int32_t pa68_out_held;            /* (X76) descriptors that hold finished lines back: written out before a call of a C function */
+extern void pa68_sys_flush_done(void);
 extern int64_t pa68_sys_back(int32_t fd, int64_t n);
 extern void pa68_sys_before_read(int32_t fd);
 extern int32_t pa68_sys_open(const uint8_t *path, size_t len, int32_t mode);
