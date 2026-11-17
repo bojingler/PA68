@@ -1,0 +1,19 @@
+COMMENT lend_call_large - a row variable given to a pure routine that only reads it in place is lent to the call (X83):
+  forty calls over a local row of 8 MB (sixteen thousand structures of 512 bytes) make no copy of the row, and the
+  creator assigns to the row between them.  make check-gc bounds what the program allocates in all
+  (PA68_GC=verbose), and through C what it holds at its end, which no output shows. COMMENT
+BEGIN
+  MODE Four = STRUCT (LONG INT a, b, c, d);
+  MODE Wide = STRUCT (Four p, q, r, s, t, u, v, w);
+  INT n = 16000, rounds = 20;
+  PURE PROC picked = ([] Wide row, INT k) INT: SHORTEN (a OF p OF row[k] + d OF w OF row[k]);
+  PURE PROC spread = ([] Wide row) [] INT: DPAR FOR i FROM LWB row TO UPB row DO SHORTEN (a OF p OF row[i]) OD;
+  [1 : n] Wide wide; FOR i TO n DO a OF p OF wide[i] := LENG i; d OF w OF wide[i] := LENG (2 * i) OD;
+  INT sum := 0;
+  FOR round TO rounds DO
+    [] INT b = spread (wide);
+    sum +:= picked (wide, round) + b[n];
+    a OF p OF wide[1] := LENG round
+  OD;
+  print (("lend_call_large ", whole (sum, 0), newline))
+END

@@ -1,0 +1,76 @@
+COMMENT lend_call - a row variable given to a pure routine that only reads it in place is lent to the call (X83): the
+  routine reads the variable's own elements.  No program can tell: what a routine yields is what the row was when
+  it was called, whatever becomes of the variable afterwards and whatever the call itself does to it.  Routines
+  that read in place (subscripts, the bounds, a loop over the row, a recursion, the units of a DPAR); routines
+  that keep the row, a part of it or a future over it (copied, as before); a routine that writes the variable
+  through another parameter while it reads the row; an actual parameter that assigns to the row while the
+  parameters are elaborated; a routine that is not pure and assigns to the row it was given; a routine variable
+  that holds another routine than the text it was declared with; a row of the heap, a part of a row, a flexible row, a row a routine has by name, a
+  row of a task, constituents of a parallel clause; a routine's yield assigned to the row it read. COMMENT
+BEGIN
+  INT n = 8;
+  PURE PROC total = ([] REAL r, INT lo, hi) REAL: (lo > hi | 0.0 | r[lo] + total (r, lo + 1, hi));
+  PURE PROC sum = ([] REAL r) REAL: total (r, LWB r, UPB r);
+  PURE PROC doubled = ([] REAL r) [] REAL: DPAR FOR i FROM LWB r TO UPB r DO r[i] * 2.0 OD;
+  PURE PROC halves = ([] REAL r, INT lo, hi) REAL:
+    (lo = hi | r[lo] | ([] REAL two = DPAR (halves (r, lo, (lo + hi) OVER 2), halves (r, (lo + hi) OVER 2 + 1, hi)); two[1] + two[2]));
+  PURE PROC itself = ([] REAL r) [] REAL: r;
+  PURE PROC part = ([] REAL r) [] REAL: r[2 : 3];
+  PURE PROC later = ([] REAL r) FUT REAL: ASYNC (total (r, 1, UPB r));
+  PURE PROC shift = ([] REAL r, REF [] REAL out) VOID: FOR i FROM 2 TO UPB r DO out[i] := r[i - 1] OD;
+  PURE PROC plus = ([] REAL r, REAL x) REAL: r[1] + x;
+  PURE PROC by_itself = ([] REAL r) [] REAL: itself (r);
+  PURE PROC second_of = ([] [] REAL r) [] REAL: r[2];
+  PROC show = (STRING what, [] REAL r) VOID:
+    BEGIN REAL s := 0; FOR i TO UPB r DO s +:= i * r[i] OD;
+          print ((what, " ", fixed (s, 0, 2), newline))
+    END;
+  [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  REAL of_sum = sum (a);
+  [] REAL twice = doubled (a);
+  a[1] := 100.0;
+  REAL of_halves = halves (a, 1, n);
+  print (("sum ", fixed (of_sum, 0, 2), " halves ", fixed (of_halves, 0, 2), newline));
+  show ("doubled", twice);
+  [] REAL whole_row = itself (a); [] REAL two = part (a); FUT REAL kept = later (a); [] REAL handed = by_itself (a);
+  [1 : 3] [1 : 2] REAL pairs; FOR i TO 3 DO pairs[i] := (i, i / 2) OD;
+  [] REAL pair = second_of (pairs);
+  FOR i TO n DO a[i] := 0.5 OD; pairs[2] := (9.0, 9.0);
+  show ("itself", whole_row); show ("part", two); show ("by itself", handed); show ("pair", pair);
+  print (("later ", fixed (AWAIT kept, 0, 2), newline));
+  FOR i TO n DO a[i] := i OD;
+  shift (a, a);
+  show ("shifted", a);
+  PROC bump = REAL: (a[1] := 50.0; 1.0);
+  REAL of_plus = plus (a, bump);
+  REAL of_clause = plus (a, (a[1] := 30.0; 2.0));
+  PROC sneaky = ([] REAL r) REAL: (a[2] := 70.0; r[2]);
+  REAL of_sneaky = sneaky (a);
+  PURE PROC ([] REAL) [] REAL keeper := ([] REAL r) [] REAL: DPAR FOR i FROM LWB r TO UPB r DO r[i] OD;
+  keeper := itself;
+  [] REAL held = keeper (a);
+  a[3] := 90.0;
+  print (("plus ", fixed (of_plus, 0, 2), " ", fixed (of_clause, 0, 2), " ", fixed (a[1], 0, 2),
+          " sneaky ", fixed (of_sneaky, 0, 2), " ", fixed (a[2], 0, 2), " keeper ", fixed (held[3], 0, 2), newline));
+  REF [] REAL h = HEAP [1 : n] REAL; FOR i TO n DO h[i] := i * 0.25 OD;
+  REF [] REAL mid = a[3 : 6];
+  FLEX [1 : 0] REAL f; f := (1.5, 2.5);
+  REAL of_flex := sum (f); f := (9.0, 9.0, 9.0); of_flex +:= sum (f);
+  print (("heap ", fixed (sum (h), 0, 2), " mid ", fixed (sum (mid), 0, 2), " flex ", fixed (of_flex, 0, 2), newline));
+  PROC by_name = (REF [] REAL r) REAL: (REAL s = sum (r); r[1] := 0.0; s + sum (r));
+  REAL of_name = by_name (a);
+  print (("by name ", fixed (of_name, 0, 2), newline));
+  FUT REAL in_task = ASYNC (BEGIN [1 : n] REAL mine; FOR i TO n DO mine[i] := i * 3.0 OD;
+                                  REAL s = sum (mine); mine[1] := 0.0;
+                                  s + sum (mine)
+                            END);
+  print (("in a task ", fixed (AWAIT in_task, 0, 2), newline));
+  REAL first := 0, second := 0; SEMA gate = LEVEL 0;
+  PAR BEGIN
+    (first := sum (a); a[2] := 60.0; UP gate),
+    (DOWN gate; second := sum (a))
+  END;
+  print (("constituents ", fixed (first, 0, 2), " ", fixed (second, 0, 2), newline));
+  a := doubled (a);
+  show ("turned", a)
+END

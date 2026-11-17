@@ -18,7 +18,7 @@ DEF
     [] BOOL bound_routine = routine_bounds (nodes);   # a bound of a mode declaration that is a routine of its own (X42) #
     [] INT scope_kind_of = scope_kind OF sc, scope_env_of = scope_env OF sc, env_of_node = env_of_node OF sc, env_parent = env_parent OF sc;
     [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
-    [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e;
+    [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e, lent_arg = lent_arg OF e;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
     INT int_mode = int_mode OF t, bool_mode = bool_mode OF t, void_mode = void_mode OF t, error_mode = error_mode OF t;
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
@@ -695,7 +695,8 @@ DEF
               ELIF s = cs_deproc THEN vm := (rm /= 0 | rm | proc_result (vm)); val := emit (io_deproc, vm, val, 0, 0, n); check_yield (n, val)
               ELIF s = cs_deref THEN
                 vm := (rm /= 0 | rm | referent (vm));
-                IF keep_name AND i + 1 >= stop THEN SKIP ELSE val := emit (io_deref, vm, val, 0, 0, n) FI
+                # (X83) an actual parameter whose row is lent to the call: the row as the name has it (b = 1, as X82's captures) #
+                IF keep_name AND i + 1 >= stop THEN SKIP ELSE val := emit (io_deref, vm, val, (lent_arg[n] = 1 | 1 | 0), 0, n) FI
               ELIF s = cs_unite THEN vm := target; val := emit (io_unite, vm, val, 0, 0, n)
               ELIF s = cs_widen THEN   # L BYTES widens to its only field, the row of characters (RR 6.5.2 Case C, 10.2.2.h) #
                 BOOL bytes = is_bytes (t, vm); vm := target; val := (bytes | emit (io_select, vm, val, 1, 0, n) | emit (io_widen, vm, val, 0, 0, n))

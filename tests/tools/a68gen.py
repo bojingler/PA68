@@ -444,6 +444,13 @@ class Gen:
         for row in reversed(self.row_variables()):
             if not self.names(body, row): return "(%s) + %s[1 + (%s MOD %d)]" % (body, row.name, idx, row.mode[1])
         return body
+    def reader_text(self, v):
+        """(X83) a pure routine that only reads its row in place, declared where a parallel loop stands; reader_call
+        gives it a row variable behind the loop (the row is lent to the call).  No draw."""
+        return "PURE PROC rd%s = ([] INT r, INT k) INT: r[LWB r + k MOD (UPB r - LWB r + 1)] + UPB r; " % v if self.row_variables() else ""
+    def reader_call(self, v, n):
+        rows = self.row_variables()
+        return "; " + self.show(INT, "rd%s (%s, %d)" % (v, rows[-1].name, n)) if rows else ""
     def touch_row(self, n, body):
         """behind a parallel loop: the creator assigns to an element of a row variable before the loop's values are shown
         and its futures awaited (X82: what a body made must hold what the row was).  No draw: a row that the body
@@ -544,7 +551,8 @@ class Gen:
         elif k == 0:
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
             body = self.lent_use(self.body_int(0, i), i)
-            self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD END;" % (v, i, n, body, self.touch_row(n, body), j, n, self.show(INT, "%s[%s]" % (v, j))))
+            self.emit("BEGIN %s[] INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD%s END;"
+                      % (self.reader_text(v), v, i, n, body, self.touch_row(n, body), j, n, self.show(INT, "%s[%s]" % (v, j)), self.reader_call(v, n)))
         elif k == 1:
             es = [self.body_int(0, None) for _ in range(3)]
             self.emit("BEGIN [] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((v,) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
@@ -563,8 +571,8 @@ class Gen:
             spare = [row for row in reversed(self.row_variables()) if not self.names(body, row)]
             if spare:   # (X82) an element of a row the future does not name, taken by the body itself: the body is lent that row
                 t = self.fresh("t"); unit = "(INT %s = %s[1 + (%s MOD %d)]; ASYNC (%s + %s))" % (t, spare[0].name, i, spare[0].mode[1], body, t)
-            self.emit("BEGIN [] FUT INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD END;"
-                      % (v, i, n, unit, self.touch_row(n, unit), j, n, self.show(INT, "AWAIT %s[%s]" % (v, j))))
+            self.emit("BEGIN %s[] FUT INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD%s END;"
+                      % (self.reader_text(v), v, i, n, unit, self.touch_row(n, unit), j, n, self.show(INT, "AWAIT %s[%s]" % (v, j)), self.reader_call(v, n)))
         elif k == 6:   # a pure routine over values of its block (X35): called here, by a future awaited here and by one left behind
             t, p, x, lost = self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("lost")
             self.emit("BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; FUT INT %s = ASYNC (%s (%s (3))); FUT INT %s = ASYNC (%s (%s)); %s; %s END;"

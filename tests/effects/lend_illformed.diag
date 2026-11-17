@@ -1,0 +1,4 @@
+lend_illformed.a68:6:8: error E-MODE-2: mode CHAIN is not well formed (RR 7.4)
+lend_illformed.a68:7:8: error E-MODE-2: mode EITHER is not well formed (RR 7.4)
+lend_illformed.a68:8:8: error E-MODE-2: mode LEFT is not well formed (RR 7.4)
+lend_illformed.a68:8:37: error E-MODE-2: mode RIGHT is not well formed (RR 7.4)

@@ -1,0 +1,66 @@
+COMMENT at which calls a row variable is lent to the routine called (X83: the row as the variable has it) and at which it
+  is copied: lent where the routine is a pure one declared with its text, only reads the parameter in place
+  (subscripts, the standard bounds, handing it on to a parameter that is read in place), has no parameter that
+  could reach the variable, and the other actual parameters are identifiers or denotations COMMENT
+BEGIN
+  INT n = 6;
+  [1 : n] REAL a; [1 : n] STRING texts; REAL x := 1.0;
+  PURE PROC first = ([] REAL r) REAL: r[LWB r];
+  PURE PROC total = ([] REAL r, INT lo, hi) REAL: (lo > hi | 0.0 | r[lo] + total (r, lo + 1, hi));
+  PURE PROC sum = ([] REAL r) REAL: total (r, LWB r, UPB r);
+  PURE PROC doubled = ([] REAL r) [] REAL: DPAR FOR i FROM LWB r TO UPB r DO r[i] * 2.0 OD;
+  PURE PROC halves = ([] REAL r, INT lo, hi) REAL: (lo = hi | r[lo] | ([] REAL two = DPAR (halves (r, lo, (lo + hi) OVER 2), halves (r, (lo + hi) OVER 2 + 1, hi)); two[1] + two[2]));
+  PURE PROC scaled = ([] REAL r, REAL by) REAL: r[1] * by;
+  PURE PROC ([] REAL) REAL declared = ([] REAL r) REAL: r[1];
+  COMMENT read in place: lent COMMENT
+  REAL l1 = first (a);
+  REAL l2 = total (a, 1, n);
+  REAL l3 = sum (a);
+  [] REAL l4 = doubled (a);
+  REAL l5 = halves (a, 1, n);
+  REAL l6 = scaled (a, x);
+  REAL l7 = declared (a);
+  COMMENT the routine keeps the row or a part of it, hands it to a routine that is not known, to an operator of the
+    program, into an ASYNC clause or a routine text: copied COMMENT
+  PURE PROC itself = ([] REAL r) [] REAL: r;
+  PURE PROC part = ([] REAL r) [] REAL: r[2 : 3];
+  PURE PROC later = ([] REAL r) FUT REAL: ASYNC (r[1]);
+  PURE PROC through = ([] REAL r, PURE PROC ([] REAL) REAL g) REAL: g (r);
+  PRIO WEIGH = 5; PURE OP WEIGH = ([] REAL r, INT k) REAL: r[k];
+  PURE PROC weighed = ([] REAL r) REAL: r WEIGH 1;
+  PURE PROC inner = ([] REAL r) REAL: (PURE PROC at = (INT k) REAL: r[k]; at (1));
+  PURE PROC closed = ([] REAL r) REAL: (r)[1];
+  PURE PROC by_itself = ([] REAL r) [] REAL: itself (r);
+  [] REAL c1 = itself (a);
+  [] REAL c2 = part (a);
+  FUT REAL c3 = later (a);
+  REAL c4 = through (a, first);
+  REAL c5 = weighed (a);
+  REAL c6 = inner (a);
+  REAL c7 = closed (a);
+  [] REAL c14 = by_itself (a);
+  COMMENT a parameter that could reach the variable, an actual parameter that is elaborated, a routine that is not
+    pure, one that is another routine by a second name, one that a variable holds, elements that are rows: copied
+    COMMENT
+  PURE PROC into = ([] REAL r, REF REAL out) VOID: out := r[1];
+  PROC plain = ([] REAL r) REAL: (x := 2.0; r[1]);
+  PURE PROC ([] REAL) REAL renamed = first;
+  PURE PROC ([] REAL) REAL held := ([] REAL r) REAL: r[1];
+  PURE PROC lengths = ([] STRING r) INT: UPB r[1];
+  into (a, x);
+  REAL c8 = scaled (a, x + 1.0);
+  REAL c9 = total (a, 1, UPB a);
+  REAL c10 = plain (a);
+  REAL c11 = renamed (a);
+  REAL c13 = held (a);
+  INT c12 = lengths (texts);
+  COMMENT the program's own UPB for rows: the routine hands the row to it COMMENT
+  REAL c15 = BEGIN PURE OP UPB = ([] REAL r) INT: 1;
+                   PURE PROC last = ([] REAL r) REAL: r[UPB r];
+                   last (a)
+             END;
+  COMMENT a row value: nothing to lend COMMENT
+  [] REAL value = a;
+  REAL v1 = first (value);
+  SKIP
+END

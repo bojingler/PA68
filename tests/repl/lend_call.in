@@ -1,0 +1,10 @@
+PURE PROC total = ([] REAL r, INT lo, hi) REAL: (lo > hi | 0.0 | r[lo] + total (r, lo + 1, hi))
+PURE PROC at = ([] REAL r, INT k) REAL: r[k]
+[1 : 6] REAL a
+FOR i TO 6 DO a[i] := i OD
+REAL s = total (a, 1, 6)
+a[1] := 50.0
+print ((fixed (s, 0, 1), " ", fixed (total (a, 1, 6), 0, 1), new_line))
+at (a, 9)
+a[2] := 60.0
+print ((fixed (at (a, 2), 0, 1), " ", fixed (total (a, 1, 6), 0, 1), new_line))

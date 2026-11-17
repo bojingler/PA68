@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X82**: a row variable that the body of a `DPAR FOR` only subscripts is lent to the loop, not copied: the
+- **X83**: a row variable given to a known pure routine that only reads it in place is lent to the call, not
+  copied (X82's rule at a call, and what the withdrawn X25 was after: the routine's text is looked at, so that it
+  can keep the row nowhere and nothing it reaches can assign to it). `map_real` of the library takes 4.0 ms a
+  round over eight million reals at 16 workers (5.5 ms), `sum_real` 6.2 ms (8.5 ms), each as with a row value.
+  Repaired with it, a defect that X82 had brought: the front end died on a mode that is not well formed
+  (`MODE A = STRUCT (A x)`) where such a rule asked about a row of it, instead of saying `E-MODE-2`.
+- **X82** `d9f63dc`: a row variable that the body of a `DPAR FOR` only subscripts is lent to the loop, not copied: the
   creator waits for the loop, and a body that only subscripts can hand the row to nobody who outlives it (the
   effects pass decides it from the text; a body that hands the row on, trims it, asks its bounds or holds it in
   an `ASYNC` clause or a routine text takes a copy as before, and so does every loop while a C function that

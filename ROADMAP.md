@@ -100,11 +100,13 @@ before the repository is public: until then the number and the commit are all th
   value the body holds, so its call is not direct and it is not put in place), `map_real` of the library 9.2 ns,
   `sum_real` 8.2 ns against 3 for the loop (the tree of the sum is a call for every four elements). At 16
   workers a loop over a row variable takes 3.3 ms a round, as over a row value (the row is lent to a body
-  that only subscripts it, X82), `map_real` 5.8 ms and `sum_real` 8.4 ms against the loop's 24. What the
-  library's routines lose: a row variable is copied at the call of a routine (64 MB a round, 1.5 ms at 16
-  workers, and as garbage it doubles the collections; X25 below). The rule of X82 carries over to a call where
-  the routine called is known and its parameter is only subscripted or lent on in turn, and no other parameter
-  can reach the variable. Met by the review of X82, the same before it: `E-EFF-1` for a mode that is declared
+  that only subscripts it, X82), `map_real` 4.0 ms and `sum_real` 6.2 ms against the loop's 24, each as with a
+  row value (the row is lent to a known pure routine that only reads it in place, X83). What is left of the
+  library's routines is in their own text: the call of the routine for every element (`map_real` at one worker
+  9 ns an element, the loop in place 4.5) and the tree of the sum. A row is still copied at a call where the
+  routine is not known (a routine variable or parameter), is not pure, or where another actual parameter is
+  elaborated (`total (a, 1, UPB a)`: only identifiers and denotations count as quiet). Met by the review of X82,
+  the same before it: `E-EFF-1` for a mode that is declared
   inside the body of a `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
 - A row beyond the address space. The makers of a row multiply the number of its elements by their size without
   asking whether the product fits: `[1 : m] INT a` with m = 2^61 in a routine is taken with 16 bytes and the
@@ -125,15 +127,6 @@ before the repository is public: until then the number and the commit are all th
   participants, each bound to a chiplet while the copy runs). Most likely it gets a long copy of its own that
   takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
-- X25, a row taken from a variable only to be passed to a pure routine without a copy: built
-  (ten searches of a long text in a variable at 16 workers 0.09 s for 0.54 s), reviewed, withdrawn.
-  The review showed four ways in which the copy could be told from the variable's storage: an
-  operation of the prelude that writes through a name was taken for one that does not; a future
-  the routine leaves behind acts on what the caller writes afterwards (a correct program died);
-  and two gaps of the purity checks (modules not checked, closed by X26; the bounds of modes
-  declared outside, closed by X27) made "pure" something the front end did not establish. It
-  needs operations judged by the modes of their operands, and no future outliving the call that
-  holds a lent row.
 - A diagnostic of the compiler for an application that is elaborated before its declaration (now a
   checker beside the compiler, X23; the engines differ on such a program: the reference engine and
   the C backend fail, the native backend runs it), and the reference engine's failure class for it.

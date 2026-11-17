@@ -1,0 +1,14 @@
+COMMENT modes that are not well formed (a structure that holds itself, a union that holds itself, two that hold each
+  other: E-MODE-2) as the elements of a row that the rules of lending ask about: a parameter of a pure routine, a
+  row variable in the body of a DPAR FOR.  The pass that decides runs behind the error, and its question whether
+  the elements are plain must end (the front end died here: found by the review of X83) COMMENT
+BEGIN
+  MODE Chain = STRUCT (INT k, Chain next);
+  MODE Either = UNION (INT, Either);
+  MODE Left = STRUCT (Right other), Right = STRUCT (INT n, Left other);
+  PURE PROC first = ([] Chain r) INT: k OF r[1];
+  PURE PROC count = ([] Either r, [] Left l) INT: UPB r + UPB l;
+  [1 : 3] Chain chains;
+  [] INT ks = DPAR FOR i TO 3 DO k OF chains[i] OD;
+  print ((whole (first (chains) + ks[1], 0), newline))
+END

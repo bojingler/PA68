@@ -62,6 +62,18 @@ row. So the compiled text asks at a lent `deref` whether such a function is out
 while the loop runs, since its creator is in the loop and a body calls no such function
 (`tests/run/lend_beside.a68`, found by the review). The units of a `DPAR` and an `ASYNC`
 clause take a copy, as does every body that hands the row on, trims it or asks its bounds.
+The same holds at a call (X83, `lent_arg` in `effects.a68`): an actual parameter that is a
+row variable is lent to the routine called where the routine is known (the primary is an
+identifier of a routine declared with a routine text that is pure and no part of the
+standard environment), its text only reads the parameter in place (subscripts, the
+standard `LWB`, `UPB`, `ELEMS`, and handing it on, as it is, to a parameter of such a
+routine that is read in place in turn; in no `ASYNC` clause and no routine text), no
+parameter of the routine has a mode that holds a name or an unqualified routine, and every
+other actual parameter is an identifier that is not deprocedured or a denotation. A pure
+text applies no variable and calls pure routines only, so nothing the routine reaches can
+assign to the row, and it can hand the row to nobody who outlives the call. The library's
+`map_real` and `sum_real` are of that form. `pa68effects` says where a row is lent to a
+call (`tests/effects/lend_call.a68`).
 `DPAR FOR` bodies take the control value first. The body of a future (`rk async`) is a
 child of the program or the module it stands in, not of the routine that creates it:
 everything it applies from outside is one of its parameters or a declaration of a module,

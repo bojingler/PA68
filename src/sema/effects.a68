@@ -24,6 +24,7 @@ DEF
                                    FLEX [1 : 0] INT cap_mode,           # and the mode of the value the body holds #
                                    FLEX [1 : 0] INT captured_of_node,   # per identifier node: the capture it applies, else 0 #
                                    FLEX [1 : 0] INT body_of_node,       # per node: the innermost body containing it, else 0 #
+                                   FLEX [1 : 0] INT lent_arg,           # per node: 1 for an actual parameter whose row is lent to the call (X83) #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
@@ -506,15 +507,25 @@ DEF
       nobody who outlives the loop: every applied occurrence of the variable inside it is the primary of a slice
       whose indexers are all subscripts, in no ASYNC clause and no routine text, and an element holds no name, row,
       routine or future, so that a subscript yields a value of its own COMMENT
+    COMMENT (a mode that is being asked counts as not plain: a structure or union that holds itself without a name
+      between is not well formed, E-MODE-2, and this pass runs behind that error.  Without the mark the question
+      never ended for MODE A = STRUCT (A x): the front end died where it had refused the mode, with X82 for a row
+      of such a mode in the body of a DPAR FOR, with X83 for every pure routine with such a row parameter; found
+      by the review of X83) COMMENT
+    [1 : nm OF t + 1] INT plain_memo; FOR q TO nm OF t + 1 DO plain_memo[q] := 0 OD;   # 1 being asked, 2 plain, 3 not #
     PROC plain_mode = (INT m) BOOL:
-      BEGIN INT cm = canonical (t, m); INT k = kind OF modes[cm];
-            IF k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits THEN TRUE
-            ELIF k = mk_struct OR k = mk_union THEN
-              BOOL all := TRUE; FOR i TO arity (t, cm) WHILE all DO all := plain_mode (child (t, cm, i)) OD;
-              all
-            ELSE FALSE
-            FI
-      END;
+      IF m < 1 OR m > nm OF t THEN FALSE
+      ELSE INT cm = canonical (t, m);
+           IF plain_memo[cm] = 0 THEN
+             INT k = kind OF modes[cm]; plain_memo[cm] := 1;
+             BOOL yes := k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits;
+             IF k = mk_struct OR k = mk_union THEN
+               yes := TRUE; FOR i TO arity (t, cm) DO IF NOT plain_mode (child (t, cm, i)) THEN yes := FALSE FI OD
+             FI;
+             plain_memo[cm] := (yes | 2 | 3)
+           FI;
+           plain_memo[cm] = 2
+      FI;
     PROC row_of_plain = (INT m) BOOL: (kind (m) = mk_row | plain_mode (child (t, canonical (t, m), 1)) | FALSE);
     PROC subscripted = (INT n, INT b) BOOL:   # the occurrence n inside the body b yields an element, and no future or routine holds it #
       BEGIN INT p = parent[n];
@@ -542,7 +553,134 @@ DEF
         OD
       FI
     OD;
-    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
+    COMMENT a row lent at a call (X83).  An actual parameter that is a row variable is dereferenced where the call
+      stands: a copy of the row.  The routine called gets the row as the variable has it where no program can tell.
+      (1) The routine is known: the primary is an identifier, without a coercion, of a routine declared with a
+      routine text that is pure and no part of the standard environment (whose texts are not checked for purity).
+      (2) Its text only reads the parameter in place: every applied occurrence of the parameter is the primary of a
+      slice whose indexers are all subscripts, an operand of the standard LWB, UPB or ELEMS, or an actual parameter,
+      as it is, of a call of such a routine at a parameter that is only read in place in turn; in no ASYNC clause
+      and no routine text inside (in the bodies of DPAR FOR and the units of DPAR it may stand: their creator
+      waits).  So the routine can hand the row to nobody who outlives the call.  (3) Nobody assigns meanwhile: a
+      pure text applies no variable and calls pure routines only, no parameter of the routine has a mode that
+      holds a name or an unqualified routine, and every other actual parameter is an identifier that is not
+      deprocedured or a denotation (they are elaborated behind the dereferencing).  (4) An element holds no name,
+      row, routine or future COMMENT
+    [1 : nn] INT lent_arg, decl_of_node; FOR q TO nn DO lent_arg[q] := decl_of_node[q] := 0 OD;
+    [1 : ndecls] INT text_of_param, param_ok;   # a parameter that may be lent a row: its routine text; 1 read in place so far, 2 not #
+    FOR d TO ndecls DO text_of_param[d] := param_ok[d] := 0 OD;
+    PROC is_text = (INT u) BOOL: (u > 0 | kind OF nodes[u] = nk_routine_text | FALSE);
+    FOR d TO ndecls DO
+      INT dn = decl_node_of (d);
+      IF dn > 0 THEN
+        decl_of_node[dn] := d;
+        IF kind OF nodes[dn] = nk_param THEN
+          INT u = parent[dn];
+          IF (is_text (u) | body_kind[u] = body_pure AND NOT in_prelude (d) | FALSE) THEN
+            IF row_of_plain (mode OF decls[d]) THEN text_of_param[d] := u; param_ok[d] := 1 FI
+          FI
+        FI
+      FI
+    OD;
+    PROC known_text = (INT call) INT:   # the routine text that the call calls for certain (its primary is an identifier declared with it), else 0 #
+      BEGIN INT prim = first OF nodes[call]; INT d = (kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
+            INT dn = (d > 0 | decl_node_of (d) | 0);
+            IF dn = 0 THEN 0
+            ELIF kind OF nodes[dn] /= nk_identity_decl THEN 0
+            ELSE INT u = first OF nodes[dn]; (is_text (u) | u | 0)
+            FI
+      END;
+    PROC param_at = (INT u, INT j) INT:   # the declaration of the jth parameter of the text u, else 0 #
+      BEGIN INT ch := first OF nodes[u]; INT k := 0; INT found := 0;
+            WHILE ch /= 0 AND found = 0 DO
+              IF kind OF nodes[ch] = nk_param THEN k +:= 1; IF k = j THEN found := decl_of_node[ch] FI FI;
+              ch := next OF nodes[ch]
+            OD;
+            found
+      END;
+    PROC place_of = (INT call, INT n) INT:   # n is the jth actual parameter of the call: j, else 0 #
+      BEGIN INT ch := next OF nodes[first OF nodes[call]]; INT j := 0; INT found := 0;
+            WHILE ch /= 0 AND found = 0 DO j +:= 1; IF ch = n THEN found := j FI; ch := next OF nodes[ch] OD;
+            found
+      END;
+    PROC bounds_operator = (INT p) BOOL:   # the formula p applies the standard LWB, UPB or ELEMS #
+      IF kind OF nodes[p] /= nk_monadic AND kind OF nodes[p] /= nk_dyadic THEN FALSE
+      ELSE STRING s = symbols[sym OF nodes[p]];
+           (s = "LWB" OR s = "UPB" OR s = "ELEMS" | (operator_of[p] > 0 | in_prelude (operator_of[p]) | TRUE) | FALSE)
+      FI;
+    # where a parameter is handed on to a parameter of another routine: it is read in place only if that one is #
+    INT nedges := 0; INT edge_cap := 64; REF [] INT edge_from := HEAP [1 : edge_cap] INT, edge_to := HEAP [1 : edge_cap] INT;
+    PROC add_edge = (INT from, INT to) VOID:
+      BEGIN IF nedges = edge_cap THEN
+              REF [] INT f2 = HEAP [1 : 2 * edge_cap] INT, t2 = HEAP [1 : 2 * edge_cap] INT;
+              FOR q TO nedges DO f2[q] := edge_from[q]; t2[q] := edge_to[q] OD;
+              edge_from := f2; edge_to := t2; edge_cap *:= 2
+            FI;
+            nedges +:= 1; edge_from[nedges] := from; edge_to[nedges] := to
+      END;
+    FOR n TO nn DO
+      IF (kind OF nodes[n] = nk_identifier | (binding[n] > 0 | param_ok[binding[n]] = 1 | FALSE) | FALSE) THEN
+        INT d = binding[n]; INT u = text_of_param[d]; INT p = parent[n]; BOOL fine := FALSE;
+        IF p = 0 THEN SKIP
+        ELIF kind OF nodes[p] = nk_apply THEN
+          IF first OF nodes[p] = n THEN   # a slice of it: subscripts only #
+            INT ch := next OF nodes[n]; fine := TRUE;
+            WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_trimmer THEN fine := FALSE FI; ch := next OF nodes[ch] OD
+          ELIF apply_kind[p] = 1 THEN   # handed on to a known pure routine (as it is: a row of that parameter's mode needs no coercion) #
+            INT v = known_text (p); INT to = (v > 0 | param_at (v, place_of (p, n)) | 0);
+            IF (to > 0 | text_of_param[to] = v | FALSE) THEN fine := TRUE; add_edge (d, to) FI
+          FI
+        ELIF bounds_operator (p) THEN fine := TRUE
+        FI;
+        INT up := p;
+        WHILE up /= 0 AND up /= u DO
+          IF kind OF nodes[up] = nk_async OR kind OF nodes[up] = nk_routine_text THEN fine := FALSE FI;
+          up := parent[up]
+        OD;
+        IF NOT fine THEN param_ok[d] := 2 FI
+      FI
+    OD;
+    BOOL moved := TRUE;
+    WHILE moved DO
+      moved := FALSE;
+      FOR q TO nedges DO
+        IF param_ok[edge_from[q]] = 1 AND param_ok[edge_to[q]] /= 1 THEN param_ok[edge_from[q]] := 2; moved := TRUE FI
+      OD
+    OD;
+    PROC quiet = (INT a) BOOL:   # an actual parameter whose elaboration assigns nothing: an identifier that is not deprocedured, a denotation #
+      BEGIN INT k = kind OF nodes[a];
+            IF k = nk_identifier THEN
+              BOOL plain := TRUE;
+              FOR q FROM step_first[a] TO step_first[a] + step_count[a] - 1 DO IF steps[q] = cs_deproc THEN plain := FALSE FI OD;
+              plain
+            ELSE k = nk_int_den OR k = nk_real_den OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den OR k = nk_true OR k = nk_false
+            FI
+      END;
+    PROC row_variable = (INT a) BOOL:   # the identifier a is a name that is dereferenced once where it stands, to the parameter's row #
+      (step_count[a] = 1 | steps[step_first[a]] = cs_deref | FALSE);
+    FOR p TO nn DO
+      IF (kind OF nodes[p] = nk_apply | apply_kind[p] = 1 | FALSE) THEN
+        INT u = known_text (p);
+        IF u > 0 THEN
+          BOOL calm := TRUE; INT j := 0; INT a := next OF nodes[first OF nodes[p]];
+          WHILE a /= 0 DO
+            INT f = param_at (u, (j +:= 1));
+            IF (f = 0 | TRUE | NOT shareable_mode (mode OF decls[f])) THEN calm := FALSE FI;
+            IF NOT quiet (a) THEN calm := FALSE FI;
+            a := next OF nodes[a]
+          OD;
+          IF calm THEN
+            j := 0; a := next OF nodes[first OF nodes[p]];
+            WHILE a /= 0 DO
+              INT f = param_at (u, (j +:= 1));
+              IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
+              a := next OF nodes[a]
+            OD
+          FI
+        FI
+      FI
+    OD;
+    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg, diags[1 : nd])
   END;
   SKIP
 FED

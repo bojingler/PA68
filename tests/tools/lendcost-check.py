@@ -17,7 +17,10 @@ def main():
     a = ap.parse_args()
     cases = [("twenty loops over a row of 8 MB", "", "lend_large 1020921", 60, 60)]
     bad = cost.bounded("lendcost", "tests/gc/lend_large.a68", a.cc, a.tree, cases, a.show)
-    print("lendcost: %d run of parallel loops over a row variable with a bound on storage, %d beyond it or wrong" % (len(cases), bad))
+    # (X83) the same for a row given to a pure routine that only reads it in place: 18 MB held, 338 with the copies
+    calls = [("forty calls over a row of 8 MB", "", "lend_call_large 320630", 60, 60)]
+    bad += cost.bounded("lendcost", "tests/gc/lend_call_large.a68", a.cc, a.tree, calls, a.show)
+    print("lendcost: %d runs of loops and calls over a row variable with a bound on storage, %d beyond it or wrong" % (len(cases) + len(calls), bad))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":
