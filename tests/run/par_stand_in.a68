@@ -1,0 +1,13 @@
+COMMENT par_stand_in - a constituent of a parallel clause reads the standard input while another goes on (F6b-3): in a
+  compiled program the runtime's read is a wait like a call of a C function that may wait, made on a helper thread
+  where other constituents exist.  The input is the file beside this one; nothing printed depends on who is
+  faster. COMMENT
+BEGIN
+  INT a := 0, b := 0, steps := 0;
+  STRING word := "";
+  PAR (BEGIN read ((a, b, new_line)); read ((word, new_line)) END,
+       BEGIN SEMA turn = LEVEL 0; FOR k TO 10 DO steps +:= 1; UP turn; DOWN turn OD END);
+  INT c;
+  read (c);
+  print ((whole (a + b, 0), " ", word, " ", whole (steps, 0), " ", whole (c, 0), new_line))
+END

@@ -7,7 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **F6b-2**: a constituent of a parallel clause inside a call of a C function that may wait (`NEST BLOCKING C`) does
+- **F6b-3**: a compiled program that reads the standard input waits as inside a call that may wait: a collection
+  that another worker needs does not wait for the input, and the other constituents of a parallel clause go on.
+  What is read lies in C memory while the thread waits (the old text held a block of the heap in C alone).
+- **F6b-2** `fd24605`: a constituent of a parallel clause inside a call of a C function that may wait (`NEST BLOCKING C`) does
   not hold the other constituents. The call is made on a helper thread; the others go on, one may write what the
   first one's `read` waits for; a program waits for a function where no constituent can run and a call is out,
   and that is no deadlock. On every engine, the reference interpreter too (it starts the call on a thread and

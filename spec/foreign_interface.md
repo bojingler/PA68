@@ -411,9 +411,15 @@ such a call has the stack of a constituent (256 MiB); its end is `F-resource-exh
 function that carries the mark is not the program's to rely on (the program's own where the call is made outside
 every parallel clause).
 
-Not yet: the runtime's own waits of the first thread are as an unmarked call still: while a program reads the
-standard input, or a session waits for its next input, a collection that another worker needs waits with it,
-and so do the other constituents of a parallel clause. While a jump waits for the functions it leaves, the
+**The wait for the standard input (slice F6b, third part).** A compiled program that reads the standard input waits
+as inside a call that may wait: a collection that another worker needs does not wait for the input, and the other
+constituents of a parallel clause go on. A jump that leaves a constituent which waits for input is done when the
+input has come or has ended.
+
+Not yet: the runtime's other waits are as an unmarked call still. While a program reads a descriptor other than
+the standard input (a file that is a pipe), while a session waits for its next input, and on the reference engine
+at every read, a collection that another worker needs waits with the read, and so do the other constituents of
+a parallel clause. While a jump waits for the functions it leaves, the
 constituents that it does not leave do not run. And a jump waits also where nothing of what it leaves was lent.
 
 **Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.

@@ -75,6 +75,33 @@ static void *late_writer(void *arg) {
   return NULL;
 }
 
+/* (F6b-3) the body of a future: blocks until a collection has run, then blocks of the sizes a reader of the standard input could
+   wrongly hold in the heap while it waits (the cell of its result, its line), every byte marked; then the line; then a
+   look whether a mark went (a block freed under the reader and taken here would be written by it).  Its value: the
+   bytes that changed */
+enum { MARKED = 3000 };
+static void line_writer(pa_fut *t) {
+  int64_t before = collections(), n = 0;
+  while (collections() == before) {
+    char *p = (char *)pa_heap_raw(1 << 16); p[0] = 1; n++;
+    poll();
+    if (n > 400000) die("no collection became due in 24 GiB of blocks");
+  }
+  unsigned char **marked = (unsigned char **)pa_ds_alloc(2 * MARKED * sizeof *marked);
+  for (int i = 0; i < MARKED; i++) {
+    marked[i] = (unsigned char *)pa_heap_raw(40); memset(marked[i], 0x5a, 40);
+    marked[MARKED + i] = (unsigned char *)pa_heap_raw(256); memset(marked[MARKED + i], 0x5a, 256);
+  }
+  if (write(fds[1], "ab\n", 3) != 3) die("the line could not be written");
+  struct timespec nap = {0, 20000000}; nanosleep(&nap, NULL);   /* the reader stores what it read */
+  int64_t wrong = 0;
+  for (int i = 0; i < MARKED; i++) {
+    for (int j = 0; j < 40; j++) if (marked[i][j] != 0x5a) wrong++;
+    for (int j = 0; j < 256; j++) if (marked[MARKED + i][j] != 0x5a) wrong++;
+  }
+  int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = wrong; t->value = slot;
+}
+
 int main(int argc, char **argv) {
   long rounds = argc > 1 ? atol(argv[1]) : 20; int park = getenv("HARNESS_NO_PARK") == NULL;
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) < 2) { puts("block_test: PA68_WORKERS must be 2 or more"); return 2; }
@@ -137,6 +164,23 @@ int main(int argc, char **argv) {
   }
   if (met == 0) die("no call came back inside a collection: the heap of the test is too small for this machine");
   pa_ds_top = (char *)head;
+  /* (F6b-3) the runtime's own read of the standard input is such a wait.  The standard input is a pipe of the test's from
+     here on, and a line comes only when a collection has run beside the read: without the parking it never comes */
+  int64_t lines = 0;
+  for (long r = 0; r < 3; r++) {
+    if (pipe(fds) != 0 || dup2(fds[0], 0) < 0) die("no pipe for the standard input");
+    pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h);
+    int64_t before = collections();
+    *h = pa_x_async(line_writer, NULL, NULL, 0, 1);
+    pa_ref got = pa_h_fgets(0, 0, 0);
+    pa_row1 *line = (pa_row1 *)got.p; pa_char *text = (pa_char *)line->data;
+    if (pa_elems(line->lw[0], line->up[0]) != 3 || text[0] != 'a' || text[1] != 'b' || text[2] != 10) die("the line read is not the line written");
+    if (collections() == before) die("the line came and no collection had run");
+    pa_x_await(*h, 2);
+    if (*(int64_t *)(*h)->value != 0) die("the reader wrote into a block of the writer's: it held something of the heap in C alone while it waited");
+    lines++; close(fds[0]); close(fds[1]); pa_ds_top = (char *)h;
+  }
+  printf("block_test: %lld lines of the standard input read beside a collection\n", (long long)lines);
   printf("block_test ok: %ld rounds, %lld collections beside a call that waited, %lld blocks; %lld collections held while the main thread ran; %lld calls came back inside a collection and waited for its end\n", rounds, (long long)beside, (long long)blocks, (long long)held, (long long)met);
   return 0;
 }

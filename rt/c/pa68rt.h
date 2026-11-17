@@ -479,21 +479,33 @@ static pa_lreal pa_h_text_to_real(pa_row1 s, pa_int bits, pa_int emin) { return 
 /* the write position of a descriptor steps back in its current line (the system layer holds the line until it is
    ended): the number of steps taken, fewer than asked where the line begins or has been written out */
 static pa_int pa_h_fback(pa_int fd, pa_int n) { if (fd < 0 || fd == 2 || n <= 0) return 0; int64_t k = pa68_sys_back((int32_t)fd, n); if (fd == 1) pa_column -= k; return k; }
-/* standard input: a line (through the newline) or n characters, read byte by byte so that interactive use works */
+/* standard input: a line (through the newline) or n characters, read byte by byte so that interactive use works.
+   (F6b-3) The read is a wait of the runtime's own, and it is made as a call of a C function that may wait is
+   (pa_x_block_begin, pa_x_block_end; rt/c/pa68par.c): a collection that another worker needs does not wait for the
+   input, and the other constituents of a parallel clause go on (a helper thread runs what stands between the two,
+   on the constituent's stack).  So nothing between them touches the heap or the state of a thread: what is read
+   lies in an array of this routine and, beyond 256 bytes, in storage of the C library, and becomes a row behind
+   the read.  (A constituent that a jump ends while it waits here leaves such storage behind: bytes of a long line.) */
+extern void pa_x_block_begin(void); extern void pa_x_block_end(void);
+extern void *malloc(size_t); extern void free(void *);   /* (the C library's own, declared here: this header takes none of its headers for them) */
 static pa_row1 pa_stdin_get(pa_int n) {
-  int64_t cap = 256, len = 0; uint8_t *buf = (uint8_t *)pa_heap_raw((size_t)cap); int64_t chars = 0;
+  int64_t cap = 256, len = 0, chars = 0; uint8_t first[256]; uint8_t *buf = first;
+  pa_x_block_begin();
   for (;;) {
     if (n > 0 && chars >= n) break;
     uint8_t c; int64_t k = pa68_sys_read(0, &c, 1); if (k <= 0) break;
-    if (len == cap) { uint8_t *nb = (uint8_t *)pa_heap_raw((size_t)cap * 2); memcpy(nb, buf, (size_t)len); buf = nb; cap *= 2; }
+    if (len == cap) { uint8_t *nb = (uint8_t *)malloc((size_t)cap * 2); if (!nb) break; memcpy(nb, buf, (size_t)len); if (buf != first) free(buf); buf = nb; cap *= 2; }
     buf[len++] = c; if ((c & 0xC0) != 0x80) chars++;
     if (n <= 0 && c == 10) break;
   }
-  return pa_string_from_bytes(buf, len);
+  pa_x_block_end();
+  pa_row1 s = pa_string_from_bytes(buf, len);
+  if (buf != first) free(buf);
+  return s;
 }
 static pa_ref pa_h_fgets(pa_int fd, pa_int n, int64_t node) {
   (void)node;
-  if (fd == 0) { pa_row1 *cell = (pa_row1 *)pa_heap(sizeof(pa_row1)); *cell = pa_stdin_get(n); pa_ref r; r.p = cell; r.env = 0; return r; }
+  if (fd == 0) { pa_row1 s = pa_stdin_get(n); pa_row1 *cell = (pa_row1 *)pa_heap(sizeof(pa_row1)); *cell = s; pa_ref r; r.p = cell; r.env = 0; return r; }   /* (the cell behind the read: nothing of the heap is held in C alone while the thread waits) */
   pa_fdbuf *b = fd < 3 ? NULL : pa_fdbuf_fill((int32_t)fd);
   int64_t start = b ? b->pos : 0, stop = start;
   if (b) {

@@ -147,9 +147,10 @@ before the repository is public: until then the number and the commit are all th
   C objects are read as values and taken as names (F5), and the library has the texts as C takes and gives
   them (`CTEXTS`, SL4). A C function is a pure routine where the hole says so (`NEST PURE C`, F6a), and for one
   that may wait (`NEST BLOCKING C`, F6b) neither a collection waits nor the other constituents of a parallel clause.
-  The slices to come, in this order: the runtime's own waits of the first thread (a read of the standard input, a
-  session at its prompt) get the bracket of such a call, which they lack: a collection and the other constituents
-  wait with them (every read of the runtime is to be looked at for what it holds in C alone while it waits); a jump
+  A compiled program's read of the standard input is such a wait too (F6b-3). The slices to come, in this order:
+  the runtime's other waits get the bracket of such a call, which they lack (a read of a descriptor that is a pipe:
+  the reader keeps a place in a table that another constituent may move while it waits; the session at its
+  prompt; the reference interpreter's reads): a collection and the other constituents wait with them; a jump
   out of a parallel clause waits for the functions of the constituents it leaves also where nothing of what it
   leaves was lent to them (the compiler can know that for arguments that are the constituent's own or of the
   heap), and lets no other constituent run meanwhile; callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
