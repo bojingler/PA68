@@ -276,11 +276,14 @@ check-gc: runtime
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68" \
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" \
->   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
+>   --bare pure_mix,pure_third --absent pop,swap,push,second_value,third,weigh,mix,is_last,framed,pop_noting tests/gc/bare.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
->   --waits usleep,labs,frexp,read --plain pipe,write,close --min 12 tests/run/foreign_blocking.a68 || exit 1; done
+>   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
->   --waits usleep,read,write,gettid --plain pipe,close,getpid,pthread_self --min 11 tests/run/foreign_blocking_par.a68 || exit 1; done
+>   --waits usleep,read,write,gettid --plain pipe,close,getpid,pthread_self --min 8 tests/run/foreign_blocking_par.a68 || exit 1; done
+> python3 tests/tools/needs-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" \
+>   --with called,passed,stored,inarowone,inarowtwo,inafield,yielded,throughreaches,reaches,apply,choose,inabody \
+>   --without never,onlyfromnever,callernever,itselfalone,pingalone,pongalone tests/run/needs.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68
 > PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68

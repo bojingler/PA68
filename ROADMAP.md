@@ -127,9 +127,13 @@ before the repository is public: until then the number and the commit are all th
   the C backend fail, the native backend runs it), and the reference engine's failure class for it.
 - What a program's start costs. Measured 2026-11-11 on a program that prints one line: 2.2 ms
   (a trivial process 0.2 ms), 1.2 ms of it in the program and 1.0 ms in the system for 1230 page
-  faults; the executable is 13 MB, since the whole standard prelude is compiled into every program
-  and elaborated at its start. Leaving out what a program does not use, and a start that touches
-  less, are the levers; the test suites start tens of thousands of programs.
+  faults. Since X78 the text of a program has bodies only for the routines it needs (55 of the standard
+  prelude's 1800 for that program), which made its compilation two to three times as fast and left its
+  start where it was: the prelude is elaborated whole, the native text still stores a routine value for
+  every declaration (the C text leaves those stores out), and the descriptors of every mode are in the
+  data (0.8 MB). A start that touches less is the lever left; the test suites start tens of thousands of
+  programs. Of the time of compiling such a program natively most is now the front end's work on the
+  prelude (1.8 GB in the compiler built by the bootstrap compiler, whose runtime gives nothing back).
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the

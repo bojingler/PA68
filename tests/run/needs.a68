@@ -1,0 +1,34 @@
+COMMENT needs - which routines a program needs (X78).  A routine that is called, passed, kept in a variable, a row or a
+  structure, yielded, taken into a deterministic body, written where it is passed, or reached only through another
+  needed routine has its body in the program's text.  One that no needed routine loads has none (tests/tools/needs-check.py reads that from the
+  native text): also where it calls itself, where two call each other, and where only such a routine calls it. COMMENT
+BEGIN
+  PROC called = (INT n) INT: n + 1;
+  PROC passed = (INT n) INT: n + 2;
+  PROC stored = (INT n) INT: n + 3;
+  PROC in_a_row_one = (INT n) INT: n + 4, in_a_row_two = (INT n) INT: n + 5;
+  PROC in_a_field = (INT n) INT: n + 6;
+  PROC yielded = (INT n) INT: n + 7;
+  PROC through_reaches = (INT n) INT: n * 2;
+  PROC reaches = (INT n) INT: through_reaches (n) + 1;
+  PROC apply = (PROC (INT) INT f, INT n) INT: f (n);
+  PROC choose = PROC (INT) INT: yielded;
+  PURE PROC in_a_body = (INT n) INT: n + 100;
+  PROC never = (INT n) INT: n - 1;
+  PROC only_from_never = (INT n) INT: n - 2;
+  PROC caller_never = (INT n) INT: only_from_never (n);
+  PROC itself_alone = (INT n) INT: (n <= 0 | 0 | itself_alone (n - 1));
+  PROC ping_alone = (INT n) INT: (n <= 0 | 0 | pong_alone (n - 1)), pong_alone = (INT n) INT: (n <= 0 | 1 | ping_alone (n - 1));
+  OP TWICE = (INT n) INT: 2 * n;
+  OP THRICE = (INT n) INT: 3 * n;
+  PROC (INT) INT variable := stored;
+  [] PROC (INT) INT row = (in_a_row_one, in_a_row_two);
+  STRUCT (INT weight, PROC (INT) INT rule) pair = (1, in_a_field);
+  FUT INT later = ASYNC (in_a_body (1));
+  # two ranges beside each other take the same slots: the routine of the second is stored where the first's was loaded #
+  INT first_range = BEGIN PROC local = (INT n) INT: n + 10; local (1) END;
+  INT second_range = BEGIN PROC local = (INT n) INT: n + 20; local (1) END;
+  print ((whole (called (1), 0), " ", whole (apply (passed, 1), 0), " ", whole (variable (1), 0), " ", whole (row[1] (1) + row[2] (1), 0), " ",
+          whole ((rule OF pair) (1), 0), " ", whole (choose (1), 0), " ", whole (reaches (1), 0), " ", whole (TWICE 4, 0), " ", whole (AWAIT later, 0), " ",
+          whole (first_range, 0), " ", whole (second_range, 0), " ", whole (apply ((INT n) INT: n + 30, 1), 0), newline))
+END

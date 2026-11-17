@@ -755,6 +755,17 @@ DEF
     Cpu cpu = cpu OF tg;   { the processor's facts (D45): loop heads aligned, the prefetch hint in subscript paths, short immediates }
     INT align_power = (loop_align OF cpu >= 64 | 6 |: loop_align OF cpu >= 32 | 5 |: loop_align OF cpu >= 16 | 4 |: loop_align OF cpu >= 8 | 3 | 0);
 
+    { (X78) the routines the program needs (needed_routines in IR).  Another gets no body: its name stands before two
+      instructions that report the failure `implementation` at the routine's place, since a routine value is made of every
+      declared routine where its declaration is elaborated.  In a session and in the runtime core every routine is needed }
+    [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit);
+    BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
+    PURE PROC stub_chunk = (INT r) RoutineText:
+      BEGIN Text tx := new_text;
+            emit (tx, ("        .text")); emit (tx, ("        .globl ", rname (r))); emit (tx, ("        .type ", rname (r), ", @function"));
+            emit (tx, (rname (r), ":")); emit (tx, ("        movq $", w (node OF routines[r]), ", %rsi")); emit (tx, ("        jmp .Lleft_out"));
+            (text_of (tx), "", "")
+      END;
     { ---- one routine's chunk (text, thunks, rodata): a pure routine over the facts above, the body of the deterministic map
            below (X9 step 4).  Everything the emission of a routine writes lives in this activation ---- }
     PURE PROC emit_chunk = (INT r) RoutineText:
@@ -3072,8 +3083,14 @@ DEF
     FOR k TO UPB units DO line (("        .file ", w (k), " ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
     STRING head = text_of (text), head_ro = text_of (rodata), head_th = text_of (thunks);   { the descriptors and the file names so far }
     RoutineText no_chunk = ("", "", "");
-    [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) AND NOT is_capture (r) | emit_chunk (r) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
+    [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) AND NOT is_capture (r) | (live[r] | emit_chunk (r) | stub_chunk (r)) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
     start_chunk;
+    IF some_left_out THEN   { (X78) where the names of the routines without a body lead: the failure, at the place the name put into rsi }
+      ro (".Lleft_class:"); ro (("        .string ", REPR 34, "implementation", REPR 34));
+      ro (".Lleft_msg:"); ro (("        .string ", REPR 34, "a routine that the program was found not to need is called", REPR 34));
+      line ("        .text"); line (".Lleft_out:"); line ("        subq $8, %rsp");
+      line ("        leaq .Lleft_class(%rip), %rdi"); line ("        leaq .Lleft_msg(%rip), %rdx"); line ("        call pa_x_fail")
+    FI;
     { the frames of the modules and the program stay as the globals; the collector reaches them through the registered table (pa_native_globals
       of a whole program, registered by rt/c/pa68main.c; an attempt's entry registers its own) }
     STRING globals_sym = (pic | prefix + "globals" | "pa_native_globals"), npos_sym = (pic | prefix + "npos" | "pa_npos"), names_sym = (pic | prefix + "unit_name" | "pa_unit_name");

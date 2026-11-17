@@ -299,6 +299,41 @@ then the field of a field of an element of a row value read the frame at the fie
 `$PA68_TOOL_WRAP` when it is set (a backtrace or memory-checker wrapper for whole harness runs). Next: the
 same fusion for slices of row values, register homes for scalars, the collector's thresholds.
 
+## The routines a program needs (X78)
+
+A program is compiled with every routine of every unit it is given, the standard prelude's 1800 among them, and a
+program of one line calls 55 of them. `needed_routines` (`src/ir/ir.a68`) finds the routines a program needs: the
+units' own (the program, the modules: the engine elaborates them), and those a needed routine refers to: it
+spawns them or runs them beside each other, it uses the routine value made of them otherwise than by storing it
+into a slot, or it stores that value into a slot that a needed routine loads. The declaration of a routine stores
+it into a slot of its range, and what no needed routine loads from there is never called, whoever else would
+have called it (a routine that calls itself, two that call each other, one that only such a routine calls).
+
+The native emitter writes a body for the needed routines only. Of another, the name stands before two
+instructions that report the failure `implementation` at the routine's place: a routine value is made of every
+declared routine where its declaration is elaborated, so the name must exist, and a compiler that left a
+routine out wrongly says so at the first call. The C emitter has left out what nothing refers to since long; it
+now counts a slot as read where a needed routine loads it, which is the same rule. In a session
+(position-independent mode) and in the runtime core every routine is needed: what is declared there is used from
+outside the text.
+
+For a program of one line (`print`):
+
+| | before | now |
+|---|---|---|
+| routines with a body in the native text | 1809 | 55 |
+| the native text | 12.3 MB | 3.7 MB |
+| `pa68c --native` (the compiler built by the bootstrap compiler) | 1.22 s, 2.9 GB | 0.75 s, 1.8 GB |
+| compiled and run natively (`pa68nrun`) | 1.5 s | 0.9 s |
+| routines with a body in the C text | 205 | 55 |
+| the C text | 1.9 MB | 0.9 MB |
+| compiled and run through C (`pa68crun`) | 4.2 s | 1.5 s |
+
+The start of the program is where it was: the prelude is elaborated whole, and the native text still
+stores a routine value for every declaration. `tests/run/needs.a68` uses routines in every way a program can and
+declares others that nothing needs; `tests/tools/needs-check.py` (in `make check-gc`) reads from the native text
+which of them have a body, and bounds the number of bodies in the two texts of a program of one line.
+
 ## Position-independent mode (the JIT's objects, X6b)
 
 `generate_native_pic` (module `NATIVE`) emits an *attempt* of a session (`doc/repl.md`): the routines of the units from

@@ -491,10 +491,13 @@ DEF
     REF [] INT routine_of_instr_n = HEAP [1 : ni + 1] INT; FOR i TO ni + 1 DO routine_of_instr_n[i] := 0 OD;
     FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO routine_of_instr_n[i] := r OD OD;
     REF [] BOOL slot_read_n = HEAP [1 : total_slots + 1] BOOL; FOR i TO total_slots + 1 DO slot_read_n[i] := FALSE OD;
+    # (X78) a slot counts as read where a routine the program needs loads it (needed_routines in IR): what only a routine
+      that is never called loads is not read, and the routine stored there is left out with it #
+    [] BOOL live_n = needed_routines (instrs, routines, extra, runtime_unit);
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
-        IF op OF in = io_ld THEN INT tr = up_routine (r, a OF in); IF (tr > 0 | b OF in >= 1 AND b OF in <= nslots OF routines[tr] | FALSE) THEN slot_read_n[slot_base_n[tr] + b OF in] := TRUE FI FI
+        IF (live_n[r] | op OF in = io_ld | FALSE) THEN INT tr = up_routine (r, a OF in); IF (tr > 0 | b OF in >= 1 AND b OF in <= nslots OF routines[tr] | FALSE) THEN slot_read_n[slot_base_n[tr] + b OF in] := TRUE FI FI
       OD
     OD;
     PROC skipped_st_n = (INT i) BOOL:   # a store of a routine value into an unread slot of a global frame #

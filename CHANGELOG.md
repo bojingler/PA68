@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X77**: formatless input reads in runs, as output writes: the characters of a value stand in one row of the
+- **X78**: the text of a program has bodies only for the routines the program needs: those a needed routine
+  spawns, uses as a value, or loads from the slot their declaration stored them into. A program of one line has
+  55 of the standard prelude's 1800 (natively 1809 before, through C 205); it is compiled and run in 0.9 s
+  natively (1.5 s) and in 1.5 s through C (4.2 s).
+- **X77** `759ad44`: formatless input reads in runs, as output writes: the characters of a value stand in one row of the
   routine, the digits of a number and the characters of a string are taken from the line as far as they stand
   there, and a stream that is read holds one line instead of every line it has read. A line of 42 characters
   read as a string took 15 µs and takes 2.7, an integer 3.3 µs and 1.7 to 2.1; a text is read in the storage of

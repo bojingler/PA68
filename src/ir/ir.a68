@@ -174,6 +174,64 @@ DEF
             fa, (fa; fb; fc), fb
           ESAC
     END;
+  COMMENT ---- the routines a program needs (X78) ----
+    A routine is needed when it is a unit's (the program, a module: the engines elaborate them), or when a needed
+    routine refers to it: it spawns it or runs it beside others, it uses the routine value made of it (closure,
+    capture) otherwise than by storing it into a slot, or it stores that value into a slot that a needed routine
+    loads.  The declaration of a routine stores it into a slot of its range, and what no needed routine loads from
+    there is never called.  An emitter may leave the others without a body.  With `every` all are needed (a
+    session, whose later inputs use what an earlier one declares; the runtime core, called from outside) ---- COMMENT
+  PUB PROC needed_routines = ([] Instr instrs, [] Routine routines, [] INT extra, BOOL every) [] BOOL:
+    BEGIN INT nr = UPB routines, ni = UPB instrs;
+          [1 : nr] INT slot_base; INT total := 0;
+          FOR r TO nr DO slot_base[r] := total; total +:= nslots OF routines[r] OD;
+          REF [] BOOL loaded = HEAP [1 : total + 1] BOOL; REF [] INT waiting = HEAP [1 : total + 1] INT;
+          FOR k TO total + 1 DO loaded[k] := FALSE; waiting[k] := 0 OD;
+          # the stores of routines into a slot that is not loaded yet: a list through the store instructions (after: the
+            store that waited there before this one), the last of a slot in waiting #
+          REF [] INT after = HEAP [1 : ni + 1] INT;
+          REF [] BOOL needed = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO needed[r] := every OD;
+          REF [] INT work = HEAP [1 : nr + 1] INT; INT nwork := 0, done := 0;
+          PROC need = (INT r) VOID: IF (r >= 1 AND r <= nr | NOT needed[r] | FALSE) THEN needed[r] := TRUE; work[nwork +:= 1] := r FI;
+          # the place among all slots of the slot `slot` of the frame `depth` static links above routine r; 0 when there is none #
+          PROC slot_at = (INT r, INT depth, INT slot) INT:
+            BEGIN INT x := r; TO depth WHILE x > 0 DO x := parent OF routines[x] OD;
+                  (x > 0 | (slot >= 1 AND slot <= nslots OF routines[x] | slot_base[x] + slot | 0) | 0)
+            END;
+          PROC is_routine_value = (INT v) BOOL: (v >= 1 AND v <= ni | op OF instrs[v] = io_closure OR op OF instrs[v] = io_capture | FALSE);
+          PROC ext = (INT q) INT: (q >= LWB extra AND q <= UPB extra | extra[q] | 0);
+          PROC used = (INT v) INT: BEGIN IF is_routine_value (v) THEN need (a OF instrs[v]) FI; v END;
+          IF NOT every THEN
+            FOR r TO nr DO IF kind OF routines[r] = rk_program OR kind OF routines[r] = rk_module THEN need (r) FI OD;
+            WHILE done < nwork DO
+              done +:= 1; INT r = work[done];
+              FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+                Instr in = instrs[i]; INT op = op OF in;
+                IF op = io_ld THEN
+                  INT s = slot_at (r, a OF in, b OF in);
+                  IF (s > 0 | NOT loaded[s] | FALSE) THEN
+                    loaded[s] := TRUE; INT p := waiting[s]; WHILE p > 0 DO need (a OF instrs[c OF instrs[p]]); p := after[p] OD
+                  FI
+                ELIF op = io_st THEN
+                  IF is_routine_value (c OF in) THEN   # a routine stored: needed when a needed routine loads the slot #
+                    INT s = slot_at (r, a OF in, b OF in); INT x = a OF instrs[c OF in];
+                    # (a slot that is loaded already, or none: the lowering stores a routine before anything that loads its
+                      slot is scanned, a routine's own instructions before its children's; the rule does not rely on it) #
+                    IF (s = 0 | TRUE | loaded[s]) THEN need (x) ELSE after[i] := waiting[s]; waiting[s] := i FI
+                  FI
+                ELSE
+                  IF op = io_spawn OR op = io_async OR op = io_dpar_for THEN need (a OF in)
+                  ELIF op = io_par THEN FOR k TO b OF in DO need (ext (a OF in + k - 1)) OD
+                  FI;
+                  visit_operands (in, ext, used)
+                FI
+              OD
+            OD
+          FI;
+          [1 : nr] BOOL result; FOR r TO nr DO result[r] := needed[r] OD;
+          result
+    END;
+
   # ---- the verifier: structural invariants of an IR unit (Foundation 7.3) ---- #
   # ---- the holes of the standard environment (X10): one catalogue for the three engines ----
     A hole is named by its size-free text (strip_sizes: "long int plus" is "int plus"; the size it carries is prefix_size);
