@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X79**: a program in a file whose name has a quote, a backslash or a newline in it is compiled (the emitters
+- **V9**: the checks run more side by side: the session transcripts six at a time (they were a quarter of the
+  whole check), the generators 24 programs at a time, and the check itself is two halves (`make check-one`,
+  `make check-two`) that a validation runs as lanes of their own. `make check` takes 8 min 50 s
+  (13 min 20 s before), its halves side by side 5 min 15 s, a validation 7 min 20 s (14 min 30 s).
+- **X79** `0abb00b`: a program in a file whose name has a quote, a backslash or a newline in it is compiled (the emitters
   wrote such names into their texts unescaped: it was neither an assembler text nor a C text). Found where the
   compiler built by the bootstrap compiler gets its storage: a third went into the names of the modes, put
   together a character at a time. That compiler writes the native text of a small program in 0.50 s and 1.0 GB

@@ -43,6 +43,12 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   `FLAKE`; a validation's scan counts such lines, so one is looked at and not lost.
 - Every program run has a time limit, and the limit ends the whole process group (`tests/tools/limited.py` for the
   tools that run one program at a time): a program that does not end is a failure of that program.
+- The whole check is two halves that may run side by side (`make check-one` and `make check-two` at once;
+  `make check` is the two, one after the other; `make print-checks` lists the targets). What makes that right is
+  said where the Makefile names them: every target writes only files of its own in the build directory, every
+  program has a directory of its own, and what both halves need (stage 0 and the runtime: `make all`) is made
+  before either starts. A new target goes into one of the two lists, and one that writes where another target or
+  `make fuzz` writes goes into the same half as that one.
 - Every program a recipe starts runs under a stack limit, which it hands on to whatever it starts (`tools/limits.sh`,
   the shell of the Makefile's recipes: `PA68_STACK_KB`, 8 GiB unless set): a tool or a program that recurses without
   an end fails by itself and does not take the machine's memory. The tools used to lift the stack limit altogether
@@ -95,7 +101,10 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   all, because it does not end here in any useful time (two of GCC's: 10^8 allocating iterations, a count to
   `max int`). The summary line counts them.
 - The corpus sweeps of the front-end tools and the engine runs take `--jobs` (`CHECK_JOBS`, 32): one process a file,
-  failures reported in the order of the file names. A fixpoint compiles `FIXPOINT_JOBS` sources at once (5; each is six
+  failures reported in the order of the file names. The generators of a check run 24 programs at a time, and
+  the session transcripts six (`repl-check.py --jobs`: a session compiles everything again for every input, so a
+  transcript of twenty inputs takes ten seconds and, at the first stage, up to 18 GiB; one after the other the 44
+  transcripts were a quarter of the whole check). A fixpoint compiles `FIXPOINT_JOBS` sources at once (5; each is six
   compiles, the largest about 18 GiB), and each of its six compiles must succeed: two dumps that fail alike are not
   equal dumps.
 - The list of the compiler's modules is the Makefile's `ALL_MODULES` (`make print-modules`); no tool keeps a copy.
@@ -303,8 +312,8 @@ listed in the ROADMAP.
 | stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 80 s, the two at once | gcc dominates |
 | stage 1, native path: the same through E3 | 14 s | 18 GiB a compile under stage 0 |
 | a fixpoint (either path): the 15 drivers by stage 0 and by stage 1, the C texts, the native texts and the IR dumps compared | 116 s with five sources at once (`FIXPOINT_JOBS`), 9.6 min one after the other | per source: stage 0 takes 3 s for the C text, 8 s (27 GiB) for the native text, 4 s (9 GiB) for the IR dump; stage 1 6 to 10 s each |
-| `make check` | 5 min 20 s | 23 min until V1: the corpus sweeps ran one file at a time, and two programs that never end were waited for |
-| a slice's whole validation (check, both fixpoints side by side, the stage-1 determinism suite, 160 generated programs), in two lanes | 9 min | 98 min until 2026-11-11 |
+| `make check` | 8 min 50 s one target after the other, 5 min 15 s with the two halves side by side (2026-11-17) | 13 min 20 s before that, with the session transcripts one after the other; 22 min 40 s that morning, when the text of a small program still had a body for every routine of the prelude (X78) |
+| a slice's whole validation (check, both fixpoints side by side, the stage-1 determinism suite, 160 generated programs, 60 generated foreign calls, 240 generated module programs), in three lanes | 7 min 20 s (2026-11-17) | 14 min 30 s before that, in two lanes; 27 min that morning; 98 min until 2026-11-11 |
 
 Until X38 a fixpoint took 32 minutes, 25 of them in the IR dumps: the dumper handed the symbol row, which it held as
 a name, to a routine with a value parameter, once an instruction, and a row is copied when it is dereferenced: 47 s

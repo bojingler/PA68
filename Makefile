@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables version check-version check check-generated check-dispatch check-limits check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime chartables version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -191,7 +191,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_struct.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_object.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --reference-fails "two modes" tests/ffi/twomodes.a68
-> python3 tests/tools/ffi-gen.py --build $(S0) --seed 1 --count 24 --jobs 8
+> python3 tests/tools/ffi-gen.py --build $(S0) --seed 1 --count 24 --jobs 24
 # generated calls of C functions (tests/tools/ffi-gen.py, V4): for every seed a C library of functions with random signatures, a
 # program that calls them and a C program that makes the same calls, whose output every engine must print; a
 # disagreement is kept under $(FUZZ_OUT)/ffi. check-ffi runs 24 seeds, a validation 60, `make fuzz-ffi SEED=n COUNT=n` any
@@ -259,11 +259,11 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > for e in pa68run pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 8 --timeout 600 || exit 1; \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 24 --timeout 600 || exit 1; \
 >   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \
 > done
 # the module tests on the JIT engine too: it compiles the preludes given as an attempt of their own, before the program's
-> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 8 --timeout 600
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 24 --timeout 600
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
@@ -273,7 +273,7 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 8 --timeout 600
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68" \
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
@@ -314,7 +314,7 @@ WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more
 check-par: runtime $(S0)/pa68run $(S0)/pa68jrun
-> python3 tests/tools/par-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
+> python3 tests/tools/par-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
 fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/par-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/par
 # programs with modules, generated (tests/tools/mod-gen.py): modules declared in ranges and in packets, accessed wherever a
@@ -323,11 +323,11 @@ fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 # The second kind (tests/tools/modpub.py): modules that publicize modules to four levels, hiding among them, modes that
 # come through revelations; and of a program a text that must be refused.  make fuzz-mod SEED=n COUNT=n for more
 check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
-> python3 tests/tools/mod-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
-> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
+> python3 tests/tools/mod-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
+> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
 fuzz-mod: runtime $(S0)/pa68run $(S0)/pa68jrun
-> python3 tests/tools/mod-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/mod
-> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/modpub
+> python3 tests/tools/mod-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 32 --out $(FUZZ_OUT)/mod
+> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 32 --out $(FUZZ_OUT)/modpub
 # the MC ALGOL 68 Test Set (D. Grune, version 3.1; 190 programs), where the workspace has it beside the prerequisite cache: every
 # program on the reference engine and both compiled ones against the table tests/mcts/expect.txt (outcome, hash of the output,
 # engines known to differ).  The file is available through https://www.algol68.org and is not part of the repository: nothing is checked
@@ -460,7 +460,19 @@ check-version: stage0 runtime
 > for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune; do \
 >   got=$$($(S0)/$$t --version); [ "$$got" = "$$t (PA/68) $(VERSION), Foundation Specification $(SPECIFICATION)" ] || { echo "VERSION FAIL: $$t says: $$got"; exit 1; }; done
 > echo "version: $(VERSION), every tool says so"
-check: check-style check-version check-prelude check-generated check-dispatch check-limits check-writes check-ffi check-repl check-jit check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-mcts check-gc check-dwarf check-purity check-fp check-lib check-opt check-fuzz
+# The whole check, in two halves that may run side by side (`make check-one` and `make check-two` at once: the lanes of a
+# validation, doc/validation.md).  What makes that right: every target writes only files of its own in the build
+# directory, the tools give every program a directory of its own, and what both halves need (stage 0, the runtime)
+# is built before either starts.  check-fuzz stands in the first half: the generated programs of a validation
+# (`make fuzz`), which write beside it, follow that half in its lane.  The halves take about the same time.
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
+CHECKS_TWO := check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt
+check: $(CHECKS_ONE) $(CHECKS_TWO)
+check-one: $(CHECKS_ONE)
+check-two: $(CHECKS_TWO)
+# the targets of the whole check, for the scripts and tools that take them one by one
+print-checks:
+> @echo $(CHECKS_ONE) $(CHECKS_TWO)
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
@@ -540,8 +552,8 @@ check-limits: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68
 check-repl: $(S0)/pa68i runtime
-> python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
-> python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \

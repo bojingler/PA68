@@ -19,9 +19,18 @@ EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1"]
 
 def check_targets(makefile):
-    """the sub-targets of the Makefile's check target"""
-    for line in open(makefile):
-        if line.startswith("check:"): return line.split(":", 1)[1].split()
+    """the sub-targets of the Makefile's check target; a prerequisite written $(NAME) stands for the list `NAME := ...` gives"""
+    lines = open(makefile).read().split("\n"); lists = {}
+    for line in lines:
+        m = re.match(r"^([A-Z_]+) *:= *(.*)$", line)
+        if m: lists[m.group(1)] = m.group(2).split()
+    for line in lines:
+        if line.startswith("check:"):
+            found = []
+            for word in line.split(":", 1)[1].split():
+                m = re.match(r"^\$\(([A-Z_]+)\)$", word)
+                found += lists.get(m.group(1), []) if m else [word]
+            return found
     return []
 
 def summarise(text):
@@ -68,7 +77,9 @@ def main():
     seed = a.seed if a.seed is not None else int(a.date.replace("-", "")) % 100000
     make = ["make", "-C", repo] + (["O=" + os.path.abspath(a.build)] if a.build else [])   # (a worktree's matrix into its own build)
     steps = [("stage0", make + ["-j8", "stage0", "runtime"])]
-    steps += [(t, make + [t]) for t in check_targets(os.path.join(repo, "Makefile"))]
+    targets = check_targets(os.path.join(repo, "Makefile"))
+    if not targets: sys.exit("matrix: the Makefile's check target names no targets")   # (a matrix without the check's suites would pass as one)
+    steps += [(t, make + [t]) for t in targets]
     steps += [(t, make + [t]) for t in EXTRA]
     fuzz_out = lambda prof: os.path.join(logdir, "fuzz-" + prof)
     steps += [("fuzz-" + prof, make + ["fuzz", "SEED=%d" % (seed + k), "COUNT=%d" % a.count, "PROFILE=" + prof, "FUZZ_OUT=" + fuzz_out(prof)])
