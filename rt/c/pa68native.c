@@ -56,7 +56,10 @@ static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb
     st[nd - 1] = es; for (int j = nd - 1; j >= 1; j--) st[j - 1] = st[j] * pa_elems(lw[j], up[j]);
     /* a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c; pa68desc.c) */
     int64_t places = (n == 0 && (d->flags & PA_F_FLEX) && (d->elem->flags & PA_F_BOUNDED)) ? 1 : n;
-    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap_d(d->elem, (size_t)places, (size_t)es) : pa_ds_alloc((size_t)places * (size_t)es + 1));
+    /* a local row of elements that hold no pointer lies at the far end of the data stack, which no collection reads (X81) */
+    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap_d(d->elem, (size_t)places, (size_t)es)
+                                              : places > 0 && pa68_gc_plain(d->elem) ? pa_ds_alloc_plain((size_t)places * (size_t)es + 1, p)
+                                              : pa_ds_alloc((size_t)places * (size_t)es + 1));
     if (pa_n_needs_init(d->elem)) {
       int64_t save = *pos;
       for (int64_t k = 0; k < places; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, on_heap); }
@@ -149,13 +152,13 @@ void pa_x_collect(void) {
   void *ft; char *db, *dt;
   for (int w = 0; pa_x_worker_roots(w, &ft, &db, &dt); w++) {
     for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
-    if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
+    if (db) pa68_gc_mark_stack(db, (size_t)(dt - db));   /* the near end; the far end holds no pointer (rt/c/pa68rt.h, pa_ds_alloc_plain) */
   }
   for (int k = 0; pa_x_fiber_roots(k, &ft, &db, &dt); k++) {   /* the suspended constituents of parallel clauses (R1) */
     for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
-    if (db) pa68_gc_mark_words(db, (size_t)(dt - db));
+    if (db) pa68_gc_mark_stack(db, (size_t)(dt - db));
   }
-  for (int k = 0; pa_x_jit_roots(k, &db, &dt); k++) if (db) pa68_gc_mark_words(db, (size_t)(dt - db));   /* the inactive data stack of a JIT session (rt/c/pa68jit.c) */
+  for (int k = 0; pa_x_jit_roots(k, &db, &dt); k++) if (db) pa68_gc_mark_stack(db, (size_t)(dt - db));   /* the inactive data stack of a JIT session (rt/c/pa68jit.c) */
   for (int u = 0; u < pa_nunits; u++)
     for (int64_t k = 0; k < pa_units[u].nglobals; k++) pa_scan_frame((const char *)pa_units[u].globals[2 * k], (const pa_map *)pa_units[u].globals[2 * k + 1]);
   pa68_gc_end();

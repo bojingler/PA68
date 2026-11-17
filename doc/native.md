@@ -177,17 +177,28 @@ row at every collection, with the world stopped. Three live rows of 64 MB made a
 1.8 ms. That was most of the time of a parallel map, whose workers make garbage faster than one thread marked:
 a round over eight million reals at 16 workers (the plain loop takes 32 ms):
 
-| a round of 8 million elements, 16 workers | before | now |
-|---|---|---|
-| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD`, `a` a row value | 8.2 ms | 3.3 ms |
-| the same, `a` a row variable (copied when the loop takes it) | 16.0 ms | 7.8 ms |
-| `map_real (a, f)` of the library | 17.8 ms | 8.2 ms |
-| `sum_real (a)` of the library (the loop that sums: 24 ms) | 18.5 ms | 13.0 ms |
+| a round of 8 million elements, 16 workers | before | X80 | X81 |
+|---|---|---|---|
+| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD`, `a` a row value | 8.2 ms | 3.3 ms | 3.3 ms |
+| the same, `a` a row variable (copied when the loop takes it) | 16.0 ms | 7.8 ms | 5.1 ms |
+| `map_real (a, f)` of the library | 17.8 ms | 8.2 ms | 5.8 ms |
+| `sum_real (a)` of the library (the loop that sums: 24 ms) | 18.5 ms | 13.0 ms | 8.4 ms |
 
 The report of `PA68_GC=verbose` says how many elements the collections walked one by one, and
 `gc-check.py --max-walked` bounds that number for `tests/gc/large.a68` (129 now, 18 million before; no output
 shows the difference, and on a loaded machine no time does). `tests/gc/rows_of.a68` has the rows that must be walked: of names, of rows,
 of structures with a name and a row in later fields, of unions, of futures, of routines over values of their own.
+
+A collection reads the near end of every data stack word by word, and until X81 the elements of every local row
+lay there: a row of eight million reals declared in a program was eight million words read at every collection,
+10 ms. The elements of a local row that hold no pointer lie at the far end of the data stack now (`doc/cabi.md`,
+"Storage"), which no collection reads: the third column above, where the row is a variable. The report says how
+many words of data stacks the collections read, and `gc-check.py --max-stack-words` bounds the number for
+`tests/gc/far_large.a68` (three local rows of a million elements: 1092 words in 13 collections, 52 million
+before). `tests/native/ds_test.c` tries the two ends against a model (`make check-native`), and
+`tests/gc/far_rows.a68` has the shapes of programs: ranges that come and go, a recursion, a jump out of routines
+that hold rows, the bodies of parallel loops, constituents that take turns, and the local rows that must stay
+where a collection reads them.
 
 ## Targets
 

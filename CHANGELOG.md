@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X80**: the collector passes over a marked block whose elements hold no pointer (it walked every element of
+- **X81**: the elements of a local row that hold no pointer lie at the far end of the data stack, which no
+  collection reads (a collection read every data stack word by word: 10 ms for a local row of eight million
+  reals, every time). The far end has no marks: a block there is given up when the near end is found released
+  below its owner, the row's descriptor. A `DPAR FOR` over a row variable of eight million reals at 16 workers takes 5.1 ms a
+  round (7.8 ms), `map_real` 5.8 ms (8.2 ms), `sum_real` 8.4 ms (13.0 ms).
+- **X80** `59e2121`: the collector passes over a marked block whose elements hold no pointer (it walked every element of
   every row: 12 ms for a row of eight million reals at every collection, with the world stopped). A collection
   with three live rows of 64 MB takes 1.8 ms (36 ms); a `DPAR FOR` over eight million reals at 16 workers 3.3 ms
   a round (8.2 ms; the plain loop 32 ms), `map_real` of the library 8.2 ms (17.8 ms).

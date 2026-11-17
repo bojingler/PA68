@@ -1,0 +1,16 @@
+[1 : 6] INT a
+FOR i TO 6 DO a[i] := i * i OD
+PROC fill = (INT n) INT: BEGIN [1 : n] INT t; FOR i TO n DO t[i] := i OD; INT s := 0; FOR i TO n DO s +:= t[i] OD; s END
+fill (100)
+PROC fails = (INT n) INT: BEGIN [1 : n] INT t; FOR i TO n DO t[i] := i OD; t[n + 1] END
+fails (50)
+[1 : 4] REAL b
+FOR i TO 4 DO b[i] := i / 2 OD
+fill (1000)
+print ((whole (a[1] + a[6], 0), " ", fixed (b[1] + b[4], 0, 1), new_line))
+[1 : 3] STRING names
+names[2] := "two"
+fails (20)
+[1 : 5] INT c
+FOR i TO 5 DO c[i] := 10 * i OD
+print ((whole (a[2] + a[5] + c[1] + c[5], 0), " ", fixed (b[2] + b[3], 0, 1), " ", names[2], new_line))

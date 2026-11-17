@@ -1,0 +1,22 @@
+COMMENT far_large - a collection reads the data stacks word by word, but not the elements of a local row that hold no
+  pointer (X81): they lie at the far end.  Three local rows of a million elements each are in use while rows of
+  the heap come and go and a routine takes a row of its own at every round; make check-gc bounds the words of data
+  stacks that the collections read (PA68_GC=verbose), which no output shows. COMMENT
+BEGIN
+  INT n = 1000000, rounds = 40;
+  [1 : n] INT numbers; [1 : n] REAL reals; [1 : n] STRUCT (INT a, REAL b) pairs;
+  FOR i BY 1000 TO n DO numbers[i] := i; reals[i] := i / 4; pairs[i] := (i, i * 0.5) OD;
+  PROC local = (INT k) INT:
+    BEGIN [1 : 1000] INT mine; FOR i TO 1000 DO mine[i] := k OD;
+          mine[1] + mine[1000]
+    END;
+  INT checksum := 0;
+  FOR r TO rounds DO
+    REF [] INT row = HEAP [1 : n] INT;   { 8 MB a round that nothing keeps }
+    row[1] := r; row[n] := 2 * r;
+    checksum := (checksum + row[1] + row[n] + local (r)) MOD 1000003
+  OD;
+  INT kept := 0; REAL kept_reals := 0;
+  FOR i BY 1000 TO n DO kept +:= numbers[i] + a OF pairs[i]; kept_reals +:= reals[i] + b OF pairs[i] OD;
+  print (("far_large ", whole (checksum, 0), " ", whole (kept, 0), " ", fixed (kept_reals, 0, 2), newline))
+END

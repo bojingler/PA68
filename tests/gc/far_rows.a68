@@ -1,0 +1,153 @@
+COMMENT far_rows - the elements of a local row that hold no pointer lie at the far end of the data stack (X81), which no
+  collection reads and nobody releases: a block there is given up when its range is found left.  Rows of numbers
+  beside rows of names and of strings in ranges that come and go; a row at every level of a recursion, read after
+  the deeper levels are gone; a routine with rows left by a jump; rows of rows, of structures and of unions, and a
+  structure with rows among its fields; rows of the bodies of a parallel loop, with a loop of their own between
+  the writing and the reading; the constituents of a parallel clause taking turns; in a constituent (whose data
+  stack is 256 MiB), rows of 320 MiB in all, one after the other; and local rows of structures with a name, of
+  unions with a name among their modes, of futures and of routines, which stay where a collection reads them.
+  make check-gc runs this with a collection after every allocation. COMMENT
+BEGIN
+  COMMENT storage of the heap that comes and goes: blocks of every small size, filled COMMENT
+  PROC churn = (INT rounds) VOID:
+    FOR k TO rounds DO
+      REF [] INT t = HEAP [1 : k MOD 40 + 1] INT; FOR j TO k MOD 40 + 1 DO t[j] := 7777777 OD;
+      REF STRING s = HEAP STRING := "garbage " + whole (k, 0);
+      SKIP
+    OD;
+  COMMENT rows of numbers, of names and of strings in one range, many times: each keeps its own, and a new row
+    reads as zeros where the rows of the round before held other values COMMENT
+  PROC in_a_loop = (INT rounds, n) INT:
+    BEGIN INT s := 0, zeros := 0;
+          FOR r TO rounds DO
+            [1 : n] INT plain; [1 : 4] REF INT named; [1 : n] REAL halves; [1 : 3] STRING texts;
+            IF plain[1] = 0 AND plain[n] = 0 AND halves[1] = 0 AND halves[n] = 0 THEN zeros +:= 1 FI;
+            FOR i TO n DO plain[i] := r * i; halves[i] := i / 2 OD;
+            FOR i TO 4 DO named[i] := HEAP INT := r + i OD;
+            FOR i TO 3 DO texts[i] := "text " + whole (r * i, 0) OD;
+            churn (3);
+            INT t := 0;
+            FOR i TO n DO t +:= plain[i] + ENTIER halves[i] OD;
+            FOR i TO 4 DO t +:= named[i] OD;
+            FOR i TO 3 DO t +:= UPB texts[i] + ABS (texts[i])[UPB texts[i]] OD;
+            s := (s + t) MOD 1000003
+          OD;
+          s + zeros
+    END;
+  COMMENT a row at every level, read after the deeper levels have come and gone and another row was taken COMMENT
+  PROC deep = (INT d) INT:
+    IF d = 0 THEN 0
+    ELSE [1 : d + 2] INT own; FOR i TO d + 2 DO own[i] := d * 100 + i OD;
+         INT below = deep (d - 1);
+         [1 : 3] INT after; FOR i TO 3 DO after[i] := d + i OD;
+         INT t := 0; FOR i TO d + 2 DO t +:= own[i] OD; FOR i TO 3 DO t +:= after[i] OD;
+         (below + t) MOD 1000003
+    FI;
+  COMMENT a routine that holds a row at every level is left by a jump: the row of the range the jump comes to is
+    what it was, and the next row is taken where theirs were COMMENT
+  PROC jumps = (INT rounds) INT:
+    BEGIN INT s := 0;
+          FOR r TO rounds DO
+            [1 : 6] INT outer; FOR i TO 6 DO outer[i] := r + i OD;
+            PROC leaver = (INT d) VOID:
+              BEGIN [1 : 50] INT mine; FOR i TO 50 DO mine[i] := -d OD;
+                    IF d = 0 THEN GOTO out ELSE leaver (d - 1) FI
+              END;
+            leaver (r MOD 5);
+            out:
+            BEGIN [1 : 8] INT fresh; FOR i TO 8 DO fresh[i] := r * i OD;
+                  INT t := 0; FOR i TO 6 DO t +:= outer[i] OD; FOR i TO 8 DO t +:= fresh[i] OD;
+                  s := (s + t) MOD 1000003
+            END
+          OD;
+          s
+    END;
+  COMMENT rows of rows, of structures and of unions, a structure with rows among its fields, a flexible row and an
+    empty one COMMENT
+  PROC shapes = (INT n) INT:
+    BEGIN [1 : 3] [1 : n] INT grid;
+          STRUCT (INT k, [1 : n] REAL values, STRING label, [1 : 2] REF INT pair) rec;
+          [1 : n] STRUCT (INT count, REAL weight) pairs; [1 : n] UNION (INT, REAL) either;
+          FLEX [1 : 0] INT grown; [1 : 0] REAL none;
+          FOR i TO 3 DO FOR j TO n DO grid[i][j] := i * j OD OD;
+          k OF rec := n; FOR j TO n DO (values OF rec)[j] := j + 0.5 OD; label OF rec := "a label";
+          FOR j TO 2 DO (pair OF rec)[j] := HEAP INT := 10 * j OD;
+          FOR j TO n DO pairs[j] := (j, j * 1.5); IF ODD j THEN either[j] := j ELSE either[j] := j + 0.25 FI OD;
+          grown := (5, 6, 7, 8);
+          churn (5);
+          INT t := 0;
+          FOR i TO 3 DO FOR j TO n DO t +:= grid[i][j] OD OD;
+          FOR j TO n DO t +:= ENTIER (values OF rec)[j] + count OF pairs[j] + ENTIER weight OF pairs[j] OD;
+          FOR j TO n DO t +:= CASE either[j] IN (INT whole_one): whole_one, (REAL real_one): 2 * ENTIER real_one ESAC OD;
+          t +:= k OF rec + UPB label OF rec + (pair OF rec)[1] + (pair OF rec)[2];
+          FOR j TO UPB grown DO t +:= grown[j] OD;
+          t + UPB none
+    END;
+  COMMENT the bodies of a parallel loop have rows of their own, and a loop of their own between the writing and the
+    reading: its bodies run on the same data stack above them COMMENT
+  PURE PROC body_sum = (INT i, n) INT:
+    BEGIN [1 : n] INT mine; FOR k TO n DO mine[k] := i * k OD;
+          [] INT inner = DPAR FOR j TO 4 DO ([1 : 8] INT small; FOR k TO 8 DO small[k] := i + j + k OD; INT u := 0; FOR k TO 8 DO u +:= small[k] OD; u) OD;
+          INT t := 0; FOR k TO n DO t +:= mine[k] OD; FOR j TO 4 DO t +:= inner[j] OD;
+          t
+    END;
+  PROC tasks = INT:
+    BEGIN [] INT per = DPAR FOR i TO 40 DO body_sum (i, 30) OD;
+          INT t := 0; FOR i TO 40 DO t +:= per[i] OD;
+          t
+    END;
+  COMMENT two constituents take turns, each with a row it keeps and a row for every turn COMMENT
+  PROC turns = INT:
+    BEGIN SEMA turn_a = LEVEL 0, turn_b = LEVEL 0; INT sa := 0, sb := 0;
+          PAR BEGIN
+            ([1 : 20] INT a; FOR i TO 20 DO a[i] := i OD;
+             FOR r TO 5 DO UP turn_b; DOWN turn_a; [1 : 10] INT x; FOR i TO 10 DO x[i] := r * i OD; FOR i TO 10 DO sa +:= x[i] OD OD;
+             FOR i TO 20 DO sa +:= a[i] OD;
+             UP turn_b),
+            ([1 : 20] INT b; FOR i TO 20 DO b[i] := 2 * i OD;
+             FOR r TO 5 DO DOWN turn_b; [1 : 10] INT y; FOR i TO 10 DO y[i] := r + i OD; FOR i TO 10 DO sb +:= y[i] OD; UP turn_a OD;
+             DOWN turn_b;
+             FOR i TO 20 DO sb +:= b[i] OD)
+          END;
+          sa * 1000 + sb
+    END;
+  COMMENT in a constituent: 200 rows of 1.6 MB, one after the other, where the data stack is 256 MiB COMMENT
+  PROC long_rows = (INT rounds) INT:
+    BEGIN INT s := 0;
+          PAR BEGIN
+            FOR r TO rounds DO
+              [1 : 100000] LONG INT big; big[1] := LENG r; big[50000] := LENG (2 * r); big[100000] := LENG (3 * r);
+              s := (s + SHORTEN (big[1] + big[50000] + big[100000])) MOD 1000003
+            OD,
+            SKIP
+          END;
+          s
+    END;
+  COMMENT local rows whose elements hold names, rows and routines: each is all that refers to what its elements
+    hold, while other storage comes and goes COMMENT
+  MODE Fn = PURE PROC (INT) INT;
+  MODE Item = STRUCT (INT weight, REF INT counter, STRING label);
+  MODE Either = UNION (INT, STRING, REF REAL);
+  PROC kept = (INT n) INT:
+    BEGIN [] INT held = (7, 11, 13);
+          [1 : n] Item items; [1 : n] Either eithers; [1 : n] FUT INT later; [1 : n] Fn made;
+          FOR i TO n DO
+            items[i] := (i, HEAP INT := 10 * i, "item " + whole (i, 0));
+            CASE i MOD 3 + 1 IN eithers[i] := i, eithers[i] := "either " + whole (i, 0), eithers[i] := HEAP REAL := i + 0.5 ESAC;
+            FUT INT f = ASYNC (i * i);
+            later[i] := f;
+            made[i] := (INT x) INT: held[x] + x;
+            churn (3)
+          OD;
+          churn (400);
+          INT t := 0;
+          FOR i TO n DO
+            t +:= weight OF items[i] + counter OF items[i] + UPB label OF items[i];
+            t +:= CASE eithers[i] IN (INT k): k, (STRING s): UPB s, (REF REAL r): ENTIER r OUT 0 ESAC;
+            t +:= AWAIT later[i] + (made[i]) (i MOD 3 + 1)
+          OD;
+          t
+    END;
+  print ((whole (in_a_loop (60, 40), 0), " ", whole (deep (60), 0), " ", whole (jumps (40), 0), " ", whole (shapes (25), 0), " ",
+          whole (tasks, 0), " ", whole (turns, 0), " ", whole (long_rows (200), 0), " ", whole (kept (24), 0), newline))
+END

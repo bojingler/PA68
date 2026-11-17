@@ -109,6 +109,7 @@ struct Gc {
     total: usize,
     collections: usize,
     walked: usize,   // elements of marked blocks that the collections walked one by one (the report of PA68_GC=verbose)
+    stack_words: usize,   // words of data stacks that the collections read (the same report)
     mode: Mode,
     verbose: bool,
     started: Option<std::time::Instant>,
@@ -142,7 +143,7 @@ fn gc() -> &'static mut Gc {
             }
             GC = Box::into_raw(Box::new(Gc {
                 caches: Vec::new(), map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
-                allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0, walked: 0,
+                allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0, walked: 0, stack_words: 0,
                 mode, verbose, started: None, gc_time: std::time::Duration::ZERO,
                 sites: if sites { Some(std::collections::HashMap::new()) } else { None },
             }));
@@ -423,8 +424,8 @@ impl Gc {
 
     fn report(&self) {
         if self.verbose {
-            let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections in {} ms, peak heap {} KiB, {} KiB allocated in all, {} elements walked",
-                             self.collections, self.gc_time.as_millis(), self.peak >> 10, self.total >> 10, self.walked);
+            let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections in {} ms, peak heap {} KiB, {} KiB allocated in all, {} elements walked, {} words of data stacks read",
+                             self.collections, self.gc_time.as_millis(), self.peak >> 10, self.total >> 10, self.walked, self.stack_words);
         }
     }
 }
@@ -481,6 +482,15 @@ pub extern "C" fn pa68_gc_begin() { gc().begin(); }
 /// Marks from a range of conservative words.
 #[no_mangle]
 pub extern "C" fn pa68_gc_mark_words(p: *const u8, n: usize) { gc().mark_words(p as usize, n); }
+
+/// Marks from the words of a data stack (its near end: `pa_ds_alloc` in rt/c/pa68rt.h), and counts them.
+#[no_mangle]
+pub extern "C" fn pa68_gc_mark_stack(p: *const u8, n: usize) { let g = gc(); g.stack_words += n / 8; g.mark_words(p as usize, n); }
+
+/// Whether no value of the descriptor's mode holds a pointer the collector follows: storage of such values needs no
+/// reading (the far end of a data stack, `pa_ds_alloc_plain`).
+#[no_mangle]
+pub extern "C" fn pa68_gc_plain(d: *const PaDesc) -> i32 { Gc::pointer_free(d) as i32 }
 
 /// Marks from a value of the descriptor's mode at p.
 #[no_mangle]

@@ -70,6 +70,23 @@ share storage freely.
   routine, whose storage stays. A label that a jump comes to sets the top to it, so the
   storage of the routines that the jump left is given back at once, also where the label's
   clause has no bracket of its own.
+* The data stack has **two ends** (X81; `rt/c/pa68rt.h`). All of the above is the near end, which
+  grows upward and which a collection reads word by word. The elements of a local row that
+  is not empty and whose elements hold no pointer (numbers, characters, truth values, and
+  structures and unions of such: the collector's rule `pa68_gc_plain`) come from the far end
+  (`pa_ds_alloc_plain`), which grows downward from the region's limit and which no collection
+  reads. The far end has no marks and nothing releases it. A far block notes its *owner*,
+  the place at the near end that names it (the row's descriptor), and lives as long as that
+  place is taken: whoever takes from either end first gives up the far blocks whose owners
+  lie at or above the near top (`pa_ds_settle`), for the near end was released below them,
+  and it cannot have grown past them again without taking. The far blocks are a list,
+  newest first, with owners that rise; the word below the limit names the newest. So the
+  marks, the releases, the jumps and the regions of constituents and sessions are what
+  they were, and a new way to release the near end needs nothing for the far one; a new
+  way to *raise* the near top without taking would only keep far blocks longer. What it
+  costs: 16 bytes of every region, and 16 bytes for each such row (a routine with a row of
+  one character took 64 bytes of data stack a call and takes 80). The C backend's programs
+  take everything from the near end (they have no collector).
 * Storage starts as the **zero pattern** of its mode (D16): zero bytes, except `CHAR` is a blank
   and a row is `[1 : 0]`; `init_K` functions establish the pattern where it is not all zeros.
 * Assignment (`assign_K`, RR 5.2.1.2.b): a non-flexible row name receives the elements of the
@@ -125,7 +142,7 @@ The roots are the active native frames through a dynamic chain (`pa_gc_frame_top
 offset 24 and its frame map at 32, a table of slots whose mode may hold a pointer with their
 descriptors, and the scratch areas as words; the frame's static link too, which is a block of the heap
 when the routine runs over a frozen environment), the module and program frames through the emitted table
-`pa_native_globals`, the data stack as words, and registered ranges (`pa68_gc_root_range`: the runtime's
+`pa_native_globals`, the near end of every data stack as words, and registered ranges (`pa68_gc_root_range`: the runtime's
 file buffers and the module frames of the runtime core). The runtime core never holds the only
 reference to a heap block across a call into compiled code; `PA68_GC=stress` collects after every
 allocation to find violations, `PA68_GC=verbose` reports every collection and the peak heap at exit,

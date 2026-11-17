@@ -11,7 +11,10 @@ static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node)
 void * pa_x_heap(size_t n) { return pa_heap(n); }
 void * pa_x_heap_raw(size_t n) { return pa_heap_raw(n); }
 void * pa_x_heap_d(const void *desc, size_t count, size_t elem_size) { return pa_heap_d(desc, count, elem_size); }
+char * pa_x_ds_settle(void) { return pa_ds_settle(); }
+void pa_x_ds_exhausted(void) { pa_ds_exhausted(); }
 void * pa_x_ds_alloc(size_t n) { return pa_ds_alloc(n); }
+void * pa_x_ds_alloc_plain(size_t n, const void *owner) { return pa_ds_alloc_plain(n, owner); }
 int64_t pa_x_elems(int64_t lw, int64_t up) { return pa_elems(lw, up); }
 int64_t pa_x_row_offset(int64_t k, int dims, const int64_t *lw, const int64_t *up, const int64_t *st) { return pa_row_offset(k, dims, lw, up, st); }
 void pa_x_mem_copy(void *dst, const void *src, size_t n) { pa_mem_copy(dst, src, n); }
