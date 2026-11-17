@@ -17,17 +17,27 @@ M (spec/modules.md), never by an engine:
     what is pending, innermost first; a module's text finds itself and the modules invoked for it invoked.
 So the reference interpreter is judged like the compiled engines.  The programs have no input and no unbounded loop.
 
-Usage: mod-gen.py --build STAGE0 [--seed N] [--count N] [--engines e2,e3,e3opt,e4] [--jobs N] [--out DIR] [--opts a,b]
+Usage: mod-gen.py --build STAGE0 [--kind ranges|publicized] [--seed N] [--count N] [--engines e2,e3,e3opt,e4] [--jobs N]
+                  [--out DIR] [--opts a,b]
 Program k of a seed is made with the options of its place in a round of three: none; `parjump` (parallel clauses stand
 in the program's own flow only, and their constituents may jump out of the clause, to `fin` or `stop`, and call every
 routine); `genpk,parjump` (one to three packet modules of the program's own, with modules in their preludes).  --opts
 gives every program the same options instead (also: nopar, nojump, nopacket, nohide, nohead, nonest, nostr).
 A disagreement leaves its program, its packet modules and what the model expects in DIR (a temporary directory unless
-given, removed when nothing disagreed)."""
+given, removed when nothing disagreed).
+
+--kind publicized runs the programs of the second generator, tests/tools/modpub.py, in the same way: modules that
+publicize modules to four levels, with hiding among them, modes that come through revelations and chains of
+revelations (its heading says what a program holds and what its model follows; its options are nopk, noearly, nohide,
+nohead).  The packets of such a program are found by their names; every second program is given them with --prelude.
+Where a program has a publicized module of a unique indication that is called through a revelation, the program
+with that PUB taken out is given to the reference interpreter as well, which must refuse it (E-MOD-2 for a module
+of that declaration)."""
 import argparse, os, random, shutil, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from limited import run_limited
 import limited
+import modpub   # (the second generator: --kind publicized)
 
 threading.stack_size(64 << 20)   # (a finite stack limit gives every thread the whole of it otherwise; the generator and the model recurse)
 sys.setrecursionlimit(20000)
@@ -783,53 +793,81 @@ def main():
     ap.add_argument("--build", required=True); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--count", type=int, default=60)
     ap.add_argument("--engines", default="e2,e3,e3opt,e4"); ap.add_argument("--jobs", type=int, default=16); ap.add_argument("--out", default=None)
     ap.add_argument("--prelude", default="rt/prelude/standard.a68"); ap.add_argument("--timeout", type=int, default=300); ap.add_argument("--opts", default=None)
+    ap.add_argument("--kind", default="ranges", choices=["ranges", "publicized"])
     a = ap.parse_args()
     out = a.out or tempfile.mkdtemp(prefix="pa68mod."); os.makedirs(out, exist_ok=True)
     build = os.path.abspath(a.build); prelude = os.path.abspath(a.prelude); engines = [e for e in a.engines.split(",") if e]
     # the programs and what the model says of them, one after the other (the generator keeps counts)
     made = []; shapes = {}; stats = {}
     for k in range(a.count):
-        opts = [o for o in a.opts.split(",") if o] if a.opts is not None else ROUND[k % 3]
-        p, g, expect, st = make2(a.seed * 1000 + k, opts)
         d = os.path.join(out, f"s{a.seed}p{k}"); os.makedirs(d, exist_ok=True)
-        open(os.path.join(d, "prog.a68"), "w").write(Render(g.decl).program(p)); open(os.path.join(d, "prog.expect"), "w").write(expect)
-        write_packets(d)
-        for m in g.genpk:
-            open(os.path.join(d, m.name.lower() + ".a68"), "w").write("COMMENT a packet module of this program's own (tests/tools/mod-gen.py) COMMENT\nMODULE " + Render(g.decl).mdef(m) + "\n")
-        for key, v in g.shapes.items(): shapes[key] = shapes.get(key, 0) + v
+        if a.kind == "ranges":
+            opts = [o for o in a.opts.split(",") if o] if a.opts is not None else ROUND[k % 3]
+            p, g, expect, st = make2(a.seed * 1000 + k, opts)
+            text = Render(g.decl).program(p); flags = []; refused = None; noted = g.shapes
+            write_packets(d)
+            for m in g.genpk:
+                open(os.path.join(d, m.name.lower() + ".a68"), "w").write("COMMENT a packet module of this program's own (tests/tools/mod-gen.py) COMMENT\nMODULE " + Render(g.decl).mdef(m) + "\n")
+        else:
+            g, p, expect, mo = modpub.make(a.seed * 1000 + k, [o for o in (a.opts or "").split(",") if o])
+            text = modpub.Render().program(p); st = mo.stats; noted = g.shapes
+            for m in g.packets:
+                open(os.path.join(d, m.name.lower() + ".a68"), "w").write("COMMENT a packet module of this program's own (tests/tools/modpub.py) COMMENT\nMODULE " + modpub.Render().mdef(m) + "\n")
+            flags = [x for m in g.packets for x in ("--prelude", m.name.lower() + ".a68")] if k % 2 == 1 else []   # (given, where the others are found by their names)
+            mu = modpub.mutant(g, p); refused = None
+            if mu is not None: open(os.path.join(d, "refused.a68"), "w").write(mu[0]); refused = mu[1]
+        open(os.path.join(d, "prog.a68"), "w").write(text); open(os.path.join(d, "prog.expect"), "w").write(expect)
+        for key, v in noted.items(): shapes[key] = shapes.get(key, 0) + v
         for key, v in st.items(): stats[key] = stats.get(key, 0) + v
-        made.append((k, d, expect))
+        made.append((k, d, expect, flags, refused))
+
+    def run(k, d, tool, more, text):
+        cmd = [os.path.join(build, tool), "--prelude", prelude] + more + [text]
+        p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
+        if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):   # (the tool on itself, not the program: once more)
+            limited.flake(f"mod-gen s{a.seed}p{k}, {tool} {' '.join(more)}", p.stderr)
+            p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
+        return p.returncode, p.stdout, p.stderr
 
     def one(item):
-        k, d, expect = item; res = []
-        for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]:
-            cmd = [os.path.join(build, tool), "--prelude", prelude] + more + ["prog.a68"]
-            p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
-            if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):   # (the tool on itself, not the program: once more)
-                limited.flake(f"mod-gen s{a.seed}p{k}, {tool} {' '.join(more)}", p.stderr)
-                p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
-            res.append((p.returncode, p.stdout, p.stderr))
+        k, d, expect, flags, refused = item
+        res = [run(k, d, tool, more + flags, "prog.a68") for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]]
         good = all(r == (0, expect, "") for r in res)
-        if good: shutil.rmtree(d, ignore_errors=True)
-        return k, good, res, expect
+        accepted = None   # (the text that must be refused: what the reference interpreter said of it, where it did not refuse it so)
+        if refused is not None:
+            status, _, err = run(k, d, "pa68run", flags, "refused.a68")
+            if status != 3 or "IR fault" in err or "E-IR-" in err or not any(f"E-MOD-2: module {w.upper()} " in err for w in refused): accepted = (status, err)
+        if good and accepted is None: shutil.rmtree(d, ignore_errors=True)
+        return k, good, res, expect, refused, accepted
 
-    bad = 0
+    bad = texts = unrefused = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
-        for k, good, res, expect in ex.map(one, made):
+        for k, good, res, expect, refused, accepted in ex.map(one, made):
             if not good:
                 bad += 1
                 print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/prog.a68; the model: {len(expect.splitlines())} lines in prog.expect):\n" +
                       "\n".join(f"   {name}: " + ("as the model says" if r == (0, expect, "") else f"status {r[0]}: {(r[2] or first_difference(expect, r[1]))[:200]!r}")
                                  for name, r in zip(["e1"] + engines, res)), flush=True)
-    if not bad and not a.out: shutil.rmtree(out, ignore_errors=True)
+            if refused is not None: texts += 1
+            if accepted is not None:
+                unrefused += 1
+                print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/refused.a68): PUB is taken from the declaration of {', '.join(refused)}, and the reference "
+                      f"interpreter does not refuse the text with E-MOD-2 for one of them: status {accepted[0]}: {accepted[1][:200]!r}", flush=True)
+    if not bad and not unrefused and not a.out: shutil.rmtree(out, ignore_errors=True)
     limited.report_flakes()
     def count(table, prefix): return sum(v for key, v in table.items() if key.startswith(prefix))
-    print(f"mod-gen: {a.count} programs from seed {a.seed} on e1, {', '.join(engines)}: {bad} with a disagreement "
-          f"({count(shapes, 'module declared')} modules declared in ranges, {stats.get('invocation of a module of a range', 0)} invocations of them and "
-          f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, "
-          f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
-          f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses)")
-    sys.exit(1 if bad else 0)
+    if a.kind == "ranges":
+        print(f"mod-gen: {a.count} programs from seed {a.seed} on e1, {', '.join(engines)}: {bad} with a disagreement "
+              f"({count(shapes, 'module declared')} modules declared in ranges, {stats.get('invocation of a module of a range', 0)} invocations of them and "
+              f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, "
+              f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
+              f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses)")
+    else:
+        print(f"mod-gen: {a.count} programs with publicized modules from seed {a.seed} on {', '.join(['e1'] + engines)}: {bad} with a disagreement "
+              f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {shapes.get('call.publicized', 0)} calls of them through revelations, "
+              f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
+              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses); {texts} texts that must be refused, {unrefused} not refused")
+    sys.exit(1 if bad or unrefused else 0)
 
 def first_difference(expect, got):
     e = expect.splitlines(); g = got.splitlines()

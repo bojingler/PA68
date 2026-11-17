@@ -308,11 +308,14 @@ fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 # programs with modules, generated (tests/tools/mod-gen.py): modules declared in ranges and in packets, accessed wherever a
 # program likes, with heads, postludes, jumps out of access clauses, fin and stop.  What a program prints is worked out by a
 # model of the facility in the tool, and every engine is compared with that, the reference interpreter too.
-# make fuzz-mod SEED=n COUNT=n for more
+# The second kind (tests/tools/modpub.py): modules that publicize modules to four levels, hiding among them, modes that
+# come through revelations; and of a program a text that must be refused.  make fuzz-mod SEED=n COUNT=n for more
 check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mod-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
+> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 8
 fuzz-mod: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mod-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/mod
+> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 16 --out $(FUZZ_OUT)/modpub
 # the MC ALGOL 68 Test Set (D. Grune, version 3.1; 190 programs), where the workspace has it beside the prerequisite cache: every
 # program on the reference engine and both compiled ones against the table tests/mcts/expect.txt (outcome, hash of the output,
 # engines known to differ).  The file is available through https://www.algol68.org and is not part of the repository: nothing is checked

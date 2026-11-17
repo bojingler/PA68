@@ -5,13 +5,21 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
-## 2026-11-16
+## 2026-11-17
 
-- **X72**: a loop is a range from its first symbol for the bold words. An access clause whose enclosed clause is a loop
+- **V7**: the generator with a model that the independent review of M2d-2 wrote is the second kind of
+  `tests/tools/mod-gen.py` (`--kind publicized`, `tests/tools/modpub.py`): modules that publicize modules to four
+  levels, hiding among them, modes that come through revelations, chains of revelations, loops and choices as
+  enclosed clauses; and of a program a text that must be refused. `make check-modgen` and `make fuzz-mod` run both
+  kinds.
+- **X72** `1b754ab`: a loop is a range from its first symbol for the bold words. An access clause whose enclosed clause is a loop
   that begins with `FOR`, `FROM`, `BY` or `TO` revealed its modes, operators and priorities into the range around
   it: a mode of that range was taken inside the loop where the module's was meant, and the module's stayed behind.
-- **X71**: a text that begins with `MODULE` and has no module indication behind it is told by the parser, and no tool
+- **X71** `c5d2005`: a text that begins with `MODULE` and has no module indication behind it is told by the parser, and no tool
   ends behind that (the units' kinds were asked of a module without a name).
+
+## 2026-11-16
+
 - **M2d-2** `c205857`: a module publicizes modules. `PUB MODULE Counter = DEF ... FED` in the prelude of a module: its accessors may
   access `Counter`, in an access clause and behind a head (`ACCESS PUB` hands it on), and every access clause of it
   invokes it anew inside the invocation of the outer module that the clause stands in.
@@ -103,99 +111,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-15
 
-- **MC33** `41befa5`: a name of a flexible row is rowed. The Report rows a name of a flexible row as it rows any name, and
-  the name that is built is a transient one (RR 6.6.1.a with 5.3.1.1.b): so `(t | s | two) := "xyz"` with a
-  string `s` and a `[1 : 1, 1 : 3] CHAR two` is legal, the string standing in the clause as a row of one more
-  dimension over its own elements, and `REF [, ] CHAR m = s` is not. The coercer had no such rowing ("the
-  alternatives cannot be balanced"); the engines needed nothing. The test set's flex02 runs and writes what it
-  says; Algol 68 Genie refuses it. And the name that rowing builds is never one of a flexible row:
-  `REF STRING r = c` for a character variable `c` was taken (by Genie too) and is refused.
-- **MC32** `9c84492`: a transient name is not kept. The name of an element or of a part of a flexible row has a mode of its
-  own in the Report, transient reference to MODE, which no declarer specifies: it can be dereferenced, assigned
-  to, sliced and selected from where it stands, and nothing else. The compiler took such names everywhere; now
-  it refuses one that is ascribed, assigned, passed as a parameter or an operand (`a[i] +:= 1` for a flexible
-  `a`), yielded, united (`read (a[i])`), put into a display, or compared (`E-MODE-145`, the static check the
-  Foundation asks for in 2.2). A clause one of whose alternatives is transient yields a transient name
-  (RR 3.2.1.g), so `(b | x | a[i]) := 1` stays legal; a name that an element *holds* is no transient name. The
-  test set's flex03 has all its mistakes reported and flex02's legal balances are taken; GNU Algol 68's error
-  program for the rule is refused. The compiler's own sources, the prelude and the libraries keep no such name;
-  one test of ours did (a trim of a string lent to a C function). Algol 68 Genie refuses the same uses but
-  three (a field of an element, twice, and the comparison).
-- **X66** `99cc751`: a routine gives its file another format while one is being read. An `on page end` routine that writes a
-  page head with `putf`, called while the first insertion of a collection was performed, ended in `a collection
-  of the format is not closed`; the clause of a replicator that printed under a format of its own had the text
-  of its picture written over while the picture was read. The Report makes a new format at every association
-  (10.3.5.k) and its routines go on with what they hold (10.3.5.b, j): now the reader of the prelude does. A
-  picture that has been taken is finished, with the second insertions of the collections it ends; the next
-  picture is of the new format; a routine that gives the file another format while a collection is entered is
-  the failure the Report's `undefined` is there. A collection's replicator is called before its first insertion
-  is performed, as the Report has it (a replicator that writes was seen behind the insertion). Nine hand cases
-  with outputs worked out from the Report's routines; 3000 generated programs move only where one of these
-  shapes is. Listed: a routine of a picture that transputs under the same format.
-- **X65** `91e561d`: the text of a format is checked when the program is compiled. Nothing of the syntax of RR 10.3.4 was
-  checked, so a text the Report does not allow was met when the format was read: as a failure, as another
-  picture, as a search without an end, or not at all (`$ "ab" "cd" $` wrote `ab"cd`). The parser now checks a
-  text it has read, pattern by pattern and frame by frame, and says the first mistake where it stands, with its
-  rule: `E-SYN-46` (two patterns in a picture, a missing comma), `E-SYN-47` (a literal behind a literal),
-  `E-SYN-48` (how a frame is formed), `E-SYN-49` (the moulds of a pattern), `E-SYN-50` (choice, format and
-  general patterns, replicators). What the letter allows is taken: empty pictures, a collection without a
-  replicator, an insertion before any frame. Of 9000 edited texts Algol 68 Genie and the checker agree on 7963;
-  where they differ, the Report's rule is with the checker each time (Genie takes pictures without commas and
-  refuses empty ones). No program of the corpora or of the MC Test Set is touched; three of our own test texts
-  had such mistakes. 88 planted defects are caught. Listed: a routine that gives its file another format
-  in the middle of one.
-- **X64** `c58a993`: four formats that were read wrongly, or for ever. All four were found by the generated programs that
-  compared X62 and X63 with the build before, and are older than both. A collection that is repeated no times
-  did not pass over the routines of the replicators and patterns inside it, so the pictures behind it took the
-  wrong ones: `$ 0 (n (5) d), n (2) d $` wrote `00007`. A format pattern that was the last picture of the format
-  of a format pattern took its format from the invoking format: itself again, without an end. A format with no
-  picture at all for a value was searched for one without an end, and so was a format with a character that
-  begins no picture (`$ s3d $`, which the compiler does not refuse); on the reference engine the last took
-  434 GB in two minutes. The first two are read as the Report has them now (240 generated formats agree with
-  Algol 68 Genie, 187 of them did not), the other two are the failure `F-transput`. Listed: the compiler checks
-  nothing of a format's syntax; two literals side by side are written as one with a quote in it.
-- **X63** `92d0661`: a value under a picture makes no storage of its own. It was not the editing that cost: every value made
-  three pictures anew, every literal a string, every format that was associated the state it is read in, and the
-  text of the value was put together from strings: 8.5 KB and 12 µs for a real under `$+d.16d e+3d l$`, 4.8 KB
-  for `printf (($l$))` with no value at all. Now the pictures are taken from spare ones and given back, their
-  rows and those of a format's state are fixed rows that grow by doubling and stay, a literal is characters in
-  the store of its picture, and the text of a value is written once: 0.8 KB and 6.5 µs, 0.2 KB and 3.9 µs for an
-  integer under a format given once. What is left is the row of the call's values and the digits of `float`.
-  No text moved: 9000 generated programs with every pattern, insertion, collection and event routine write and
-  leave the same on the build before and after. The format code keeps no name of an element of a flexible row
-  any more (nine did). Listed: the text of a picture is read again for every value.
-- **X62** `9f56335`: characters are written in runs. The prelude wrote a string as the Report's text has it, a character
-  at a time with `next pos` before each, and gave each to the system as a row of one character: a line of 24
-  characters took 7 µs and left a kilobyte behind in a program compiled through C. Now as many characters are
-  written at once as the line takes, where nothing is asked at any of them; elsewhere a character is asked for
-  by itself as before. A string of 24 characters with its newline takes 0.9 µs and leaves 0.2 KB, an integer
-  1.1 µs (2.8) and 0.3 KB, a real 2.0 µs (3.9) and 0.5 KB. A line of a book in memory grows by doubling: 20 000
-  characters put into one, one by one, took 0.6 s and 4.6 GB. No text moved: 4500 generated programs that write
-  to every kind of book, with event routines of every kind, leave the same on the build before and after; a
-  check bounds time and storage. Listed: what a call still leaves, a system call a line, reading.
-- **X61** `c50f1fb`: the record of a file stays where it is. The table of files held the records themselves and copied them
-  when it grew, with the ninth file a program opens. A transput routine that was working on a file at that
-  moment (the file was opened by a routine of its list, by an event routine or by the unit of a replicator) went
-  on with the copy that was left behind, and the format of its file lost its place: `printf (($ d, x d, x d l $,
-  1, open more files, 2)); printf (3)` wrote the 3 under a picture that had been used, and no newline. The table
-  is a row of names now. Found by asking what holds the name of a record across a call of the program's.
-- **X60** `2b14fd7`: `fixed` and `float` write their text once. They put it together from a dozen strings a call (the digits
-  cut, rounded, padded, split and joined again), which was most of what a call cost once its digits were made in
-  place. How the digits round is now found without a copy of them, and the text is written into a row of its
-  length: a `REAL` near one takes 0.8 µs instead of 2.6 and leaves 0.3 KB instead of 4 KB in a program compiled
-  through C; `print` of 200 000 reals takes 0.6 s and 0.26 GB there (3.9 s and 4.7 GB two slices ago). No text
-  moved: the generated check now also compares calls in any width, with any number of places, with the Report's
-  text worked out in rational arithmetic. Listed: a real under a picture, whose editor still works with strings.
-- **X59** `0be7775`: the conversions between reals and their texts work in place. Every step of their exact arithmetic made
-  its number anew, and `fixed` and `float` made every digit of a real whatever was asked: a `REAL` near one cost
-  13 µs and left 22 KB behind in a program compiled through C (which gives nothing back), one near 1e-300 half a
-  millisecond and 1.5 MB, a `LONG REAL` near 1e-4900 a fifth of a second and 316 MB; reading `1e-400000` took two
-  minutes and 64 GiB. Now a conversion works on rows that are its local storage, the digits behind the point are
-  made only as far as they are asked for, and a text whose exponent alone decides is answered at once: 2.6 µs and
-  4 KB, 12 µs and 8 KB, 1.4 ms and a few KB. No digit moved: two generated checks compare with another
-  implementation, now also `fixed` and `float` with sixteen thousand digits and `LONG REAL` texts over their whole
-  range, and a third bounds time and storage. Listed: the text that `fixed` and `float` put together is what a
-  call costs now.
+- **MC33** `41befa5`: a name of a flexible row is rowed, and the name built is transient
+- **MC32** `9c84492`: a transient name is not kept
+- **X66** `99cc751`: a routine gives its file another format while one is being read
+- **X65** `91e561d`: the text of a format is checked when the program is compiled
+- **X64** `c58a993`: four formats that were read wrongly, or for ever
+- **X63** `92d0661`: a value under a picture makes no storage of its own
+- **X62** `9f56335`: characters are written in runs
+- **X61** `c50f1fb`: the record of a file stays where it is
+- **X60** `2b14fd7`: fixed and float write their text once
+- **X59** `0be7775`: the conversions between reals and their texts work in place
 
 ## 2026-11-14
 

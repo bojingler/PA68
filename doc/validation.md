@@ -208,9 +208,27 @@ alone, with the 60 programs of the check, was run against the 45 defects planted
 25 make programs disagree with the model (one to all 60 of them), the other 20 need what is not generated:
 module declarations in enquiry clauses, modes and operators that a module publicizes, a module's text that
 accesses a packet module of its own name, cycles and everything else that must be refused, sessions, deterministic
-bodies, semaphores. The tests of `tests/mod` have those. Of the 35 defects planted for publicized modules (M2d-2)
-it reaches 16: it gives every publicized module an indication of its own and no modes, so hiding, clashes and the
-bold words that come through a revelation are the hand tests' (and a denser generator's, to follow).
+bodies, semaphores. The tests of `tests/mod` have those.
+
+The second kind (`--kind publicized`; the generator, renderer and model are `tests/tools/modpub.py`) is for what a
+module publicizes. A module declares modules in its prelude, to four levels, most of them publicized (`PUB
+MODULE`), many under an indication that a module of a range around or another publicized module has too. Modules
+publicize identifiers and modes: structures of two fields in one order or the other, so that a mode taken from the
+wrong module shows in a value. Heads call siblings, the module around and publicized modules, with and without
+`PUB`; access clauses call what is seen where they stand, in one revelation or a chain of two, around a closed
+clause, a loop or a choice, also textually before the declaration. A program has one or two packets of its own,
+found by their names; every second program is given them. Where a program has a publicized module of an
+indication of its own that is called through a revelation, the program is written once more without that `PUB`,
+and the reference interpreter must refuse that text (`E-MOD-2` for a module of that declaration). This generator
+and its model were written by the independent review of M2d-2 for that slice's defects; with the loops standing
+bare it also meets the old defect that X72 corrected, in three programs of 240.
+
+`make check-modgen` runs 60 programs of each kind, a validation 120 of each. What the tool reaches by itself was
+measured with the 60 programs of the check against the defects planted for the module slices whose places are
+still in the sources: of the 35 planted for publicized modules (M2d-2) both kinds together reach 27 (the first
+kind alone 14), of the 39 planted for M2d-1 and its review 24 (the first kind alone 19). What is
+left needs what neither kind makes: module declarations in enquiry clauses, operators that a module publicizes,
+cycles, clashes and the other texts that must be refused, sessions, deterministic bodies, semaphores.
 
 ## Generated programs of parallel clauses (`tests/tools/par-gen.py`)
 
