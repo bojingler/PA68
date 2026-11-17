@@ -1,0 +1,37 @@
+COMMENT which row variables the body of a DPAR FOR is lent (X82: the row as the variable has it) and which it gets as
+  a copy: lent where every applied occurrence inside the body is subscripted to an element that holds no row,
+  outside ASYNC clauses and routine texts COMMENT
+BEGIN
+  INT n = 6;
+  PURE PROC total = ([] REAL r) REAL:
+    BEGIN REAL s := 0; FOR i TO UPB r DO s +:= r[i] OD;
+          s
+    END;
+  [1 : n] REAL a; [1 : n, 1 : 2] INT grid; [1 : n] STRING texts; [1 : n] [1 : 2] REAL pairs; [1 : n] INT index;
+  [1 : n] STRUCT (INT k, REAL x) records;
+  COMMENT lent COMMENT
+  [] REAL lent_twice = DPAR FOR i TO n DO a[i] + a[n + 1 - i] OD;
+  [] INT lent_grid = DPAR FOR i TO n DO grid[i, 1] + grid[i, 2] OD;
+  [] REAL lent_both = DPAR FOR i TO n DO a[index[i]] OD;
+  [] REAL lent_records = DPAR FOR i TO n DO x OF records[i] + k OF records[i] OD;
+  [] REAL lent_outer = DPAR FOR i TO n DO (REAL s := 0; [] REAL inner = DPAR FOR j TO n DO a[j] OD; FOR j TO n DO s +:= inner[j] OD; s) OD;
+  COMMENT copied: handed on whole, also behind an occurrence that is subscripted, trimmed, asked for its bounds, not
+    the primary of the slice itself, in an ASYNC clause, in a routine text, elements that are rows (twice), a
+    trimmer among the indexers COMMENT
+  [] REAL copied_whole = DPAR FOR i TO n DO total (a) OD;
+  [] REAL copied_second = DPAR FOR i TO n DO a[i] + total (a) OD;
+  [] REAL copied_trim = DPAR FOR i TO n DO total (a[1 : i]) OD;
+  [] INT copied_bounds = DPAR FOR i TO n DO UPB a + i OD;
+  [] REAL copied_closed = DPAR FOR i TO n DO (a)[i] OD;
+  [] FUT REAL copied_async = DPAR FOR i TO n DO ASYNC (a[i]) OD;
+  [] REAL copied_text = DPAR FOR i TO n DO (PURE PROC at = (INT k) REAL: a[k]; at (i)) OD;
+  [] INT copied_strings = DPAR FOR i TO n DO UPB texts[i] OD;
+  [] REAL copied_rows = DPAR FOR i TO n DO pairs[i][1] OD;
+  [] INT copied_trimmer = DPAR FOR i TO n DO UPB grid[i, ] OD;
+  COMMENT no loop: a unit of a DPAR and an ASYNC clause take a copy; a value is taken as it is COMMENT
+  [] REAL of_units = DPAR (a[1] + 1.0, a[2] + 1.0);
+  FUT REAL of_async = ASYNC (a[1]);
+  [] REAL value = a;
+  [] REAL of_value = DPAR FOR i TO n DO value[i] OD;
+  SKIP
+END

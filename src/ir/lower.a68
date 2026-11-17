@@ -1705,10 +1705,10 @@ DEF
     PROC capture_args = (INT bn, REF INT f, REF INT cnt) VOID:
       BEGIN [1 : cap_count[bn]] INT vals; INT nv := 0;
             FOR q FROM cap_first[bn] TO cap_first[bn] + cap_count[bn] - 1 DO
-              INT d = cap_decl[q]; INT dm = mode OF decls[d]; BOOL deref = cap_rule[q] = cap_deref;
+              INT d = cap_decl[q]; INT dm = mode OF decls[d]; BOOL lend = cap_rule[q] = cap_lend; BOOL deref = cap_rule[q] = cap_deref OR lend;
               # the value of d in the context that creates the body: the name itself under C2, else the value as it is held there #
               INT v := value_in (body_of_node[bn], bn, d, (deref | dm | cap_mode[q]));
-              IF deref THEN v := emit (io_deref, referent (dm), v, 0, 0, bn) FI;
+              IF deref THEN v := emit (io_deref, referent (dm), v, (lend | 1 | 0), 0, bn) FI;   # (lent: the row as the name has it, X82) #
               vals[nv +:= 1] := v
             OD;
             f := nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD; cnt := nv

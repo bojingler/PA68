@@ -1,0 +1,17 @@
+COMMENT lend_large - the body of a DPAR FOR that only subscripts a row variable is lent the row (X82): twenty loops over
+  a local row of 8 MB (sixteen thousand structures of 512 bytes) make twenty short rows of results and no copy of
+  the row, and the creator assigns to the row between them.  make check-gc bounds what the program allocates in all
+  (PA68_GC=verbose), which no output shows. COMMENT
+BEGIN
+  MODE Four = STRUCT (LONG INT a, b, c, d);
+  MODE Wide = STRUCT (Four p, q, r, s, t, u, v, w);
+  INT n = 16000, rounds = 20;
+  [1 : n] Wide wide; FOR i TO n DO a OF p OF wide[i] := LENG i; d OF w OF wide[i] := LENG (2 * i) OD;
+  INT sum := 0;
+  FOR round TO rounds DO
+    [] INT b = DPAR FOR i TO n DO SHORTEN (a OF p OF wide[i] + d OF w OF wide[i]) + round OD;
+    a OF p OF wide[1] := LENG round;
+    sum +:= b[1] + b[1001] + b[n]
+  OD;
+  print (("lend_large ", whole (sum, 0), newline))
+END

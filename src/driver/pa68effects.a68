@@ -31,7 +31,7 @@ BEGIN
                   put (out, ": captures");
                   FOR i FROM cap_first[q] TO cap_first[q] + cap_count[q] - 1 DO
                     INT d = cap_decl[i];
-                    put (out, (" ", symbols[sym OF decls[d]], (cap_rule[i] = cap_value | " (C1 value)" | " (C2 dereferenced)")))
+                    put (out, (" ", symbols[sym OF decls[d]], (cap_rule[i] = cap_value | " (C1 value)" |: cap_rule[i] = cap_lend | " (C2 lent)" | " (C2 dereferenced)")))
                   OD
                 FI;
                 put_char (out, newline_char)

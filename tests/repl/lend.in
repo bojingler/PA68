@@ -1,0 +1,12 @@
+[1 : 8] REAL a
+FOR i TO 8 DO a[i] := i OD
+[] REAL b = DPAR FOR i TO 8 DO a[i] * 2.0 OD
+a[1] := 50.0
+print ((fixed (b[1], 0, 1), " ", fixed (b[8], 0, 1), new_line))
+[] REAL c = DPAR FOR i TO 8 DO a[i + (i = 5 | 100 | 0)] OD
+a[2] := 60.0
+[] REAL d = DPAR FOR i TO 8 DO a[i] + 1.0 OD
+print ((fixed (d[1], 0, 1), " ", fixed (d[2], 0, 1), " ", fixed (d[8], 0, 1), new_line))
+FUT REAL e = ASYNC (a[1] + a[2])
+a[1] := 0.0
+print ((fixed (AWAIT e, 0, 1), new_line))

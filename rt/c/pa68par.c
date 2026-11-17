@@ -1290,7 +1290,8 @@ static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creatio
 typedef struct pa_helper { pthread_cond_t cv; pa_fiber *job; void *sp; struct pa_helper *next; } pa_helper;
 static __thread pa_helper *my_helper = NULL;    /* in a helper thread: its record */
 static pa_helper *free_helpers = NULL;          /* helpers with no call (under mu) */
-static _Atomic int calls_out = 0;               /* calling constituents the main thread will run again (changed under mu) */
+_Atomic int pa_calls_beside = 0;   /* calling constituents the main thread will run again (changed under mu): their functions run beside the program.
+                                       Compiled code asks it before it lends a row to a parallel loop (X82: such a function may write into the row) */
 static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */
 static pa_fiber *handoff = NULL;                /* the constituent to hand over as soon as nothing runs on its stack (main thread) */
 static pa_fiber idle_fiber = { .state = FB_WAITING, .path = "main" };   /* the main thread's place while no constituent can run and calls are out: no member of all_fibers */
@@ -1307,7 +1308,7 @@ static void *helper_main(void *arg) {
     pa_fiber_switch(&h->sp, f->sp);   /* into the constituent: pa_x_block_begin returns there, the function is called, pa_x_block_end switches back to here */
     lock();
     h->job = NULL;
-    f->state = FB_RUNNABLE; calls_out--; pthread_cond_signal(&home_cv);   /* only now: nothing runs on its stack */
+    f->state = FB_RUNNABLE; pa_calls_beside--; pthread_cond_signal(&home_cv);   /* only now: nothing runs on its stack */
     h->next = free_helpers; free_helpers = h;
   }
   return NULL;
@@ -1332,7 +1333,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
   if (handoff) {
     pa_fiber *f = handoff; handoff = NULL;
     if (!give(f)) {   /* no thread: the call is made in place, and the others wait for it */
-      lock(); f->state = FB_RUNNABLE; calls_out--; unlock();
+      lock(); f->state = FB_RUNNABLE; pa_calls_beside--; unlock();
       cur_fiber = f; load_context(f); pa_fiber_switch(&scrap, f->sp);
     }
   }
@@ -1340,7 +1341,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
   lock();
   pa_fiber *f;
   while (!(f = pick(idle_from))) {
-    if (calls_out == 0) { unlock(); deadlock(); }
+    if (pa_calls_beside == 0) { unlock(); deadlock(); }
     if (pa68_out_held) { unlock(); pa68_sys_flush_done(); lock(); continue; }   /* (X76) a function that is out may wait for what a constituent wrote since: that goes out before the thread waits */
     if (threads_started) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
   }
@@ -1362,7 +1363,7 @@ static void to_idle(pa_fiber *start) {   /* the running fiber leaves the main th
 static int fiber_call_out(void) {   /* on the main thread, at the begin of a call that may wait */
   pa_fiber *me = cur_fiber;
   if (nfibers == 1 || me == &root_fiber) return 0;   /* no other constituent: the call is made in place (F6b-1) */
-  lock(); me->state = FB_CALLING; calls_out++; unlock();
+  lock(); me->state = FB_CALLING; pa_calls_beside++; unlock();
   handoff = me;
   to_idle(me->next ? me->next : all_fibers);
   return helper_here() != NULL;
@@ -1395,7 +1396,7 @@ static void wait_calls(const pa_fiber *below) {   /* on the main thread */
 static int last_entry = 0;
 void pa_x_session_last(void) { last_entry = 1; }
 static void calls_at_an_end(int status) {
-  if (calls_out == 0) return;
+  if (pa_calls_beside == 0) return;
   if (last_entry) { pa68_sys_flush_all(); pa68_sys_exit(status); }
   wait_calls(NULL);
 }
@@ -1403,12 +1404,12 @@ static void calls_at_an_end(int status) {
    and does not wait: the frames a function may still write into stay where they are until the process is gone */
 extern void pa68_gc_report(void);
 void pa_x_before_stop(void) {
-  if (calls_out == 0) return;
+  if (pa_calls_beside == 0) return;
   if (session) { calls_at_an_end(pa_status); return; }
   pa68_sys_flush_all(); pa68_gc_report(); pa68_sys_exit(pa_status);
 }
 static void schedule_from(pa_fiber *start) {   /* the running fiber has halted, ended or started a clause: run another */
-  int out = calls_out;   /* (read before the look: a call that comes home between the two is found by the idle context, under mu) */
+  int out = pa_calls_beside;   /* (read before the look: a call that comes home between the two is found by the idle context, under mu) */
   pa_fiber *f = pick(start);
   if (!f) { if (out == 0) deadlock(); to_idle(start); return; }
   if (f != cur_fiber) switch_to(f);

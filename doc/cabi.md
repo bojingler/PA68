@@ -505,6 +505,10 @@ name only to be assigned by the next instruction is not copied first where its e
 (`lent` in both emitters): the assignation takes the elements from the name's own storage, so `c := a` of two
 row names copies once, not twice (`tests/run/rowassign.a68` holds the cases where the difference could show:
 a name assigned to itself, trims that overlap, a flexible name taking a part of itself, rows of rows).
+A row that the lowering lends to the bodies of a `DPAR FOR` (X82, `doc/ir.md`) is not copied either: the bodies
+subscript the variable's own elements while its creator waits (`tests/run/lend.a68`: what a loop yields is what
+the row was when it began, and what the creator assigns afterwards changes nothing that an earlier loop or a
+future made in one holds; `tests/effects/lend.a68` pins which rows are lent).
 
 ## Shared state
 

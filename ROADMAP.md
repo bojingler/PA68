@@ -94,17 +94,18 @@ before the repository is public: until then the number and the commit are all th
   that the C path runs in 0.04 s (52 s, 83 s and 232 s at 1, 2 and 4 workers for one generated program).
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision.
-- What a parallel map and sum cost (measured 2026-11-17 behind X81, a round over eight million reals with a
+- What a parallel map and sum cost (measured 2026-11-17 behind X82, a round over eight million reals with a
   body of two operations; the plain loop takes 32 ms, 4.1 ns an element). At one worker a `DPAR FOR` with the
-  body in place takes 4.3 ns an element (5.5 where its row is a variable), one that calls a routine named
-  outside 9 ns (the routine is a value the body holds, so its call is not direct and it is not put in place),
-  `map_real` of the library 9.2 ns, `sum_real` 8.2 ns against 3 for the loop (the tree of the sum is a call for
-  every four elements). At 16 workers a map takes 3.3 ms a round where its row is a value and 5.1 ms where
-  it is a variable, `map_real` 5.8 ms, and `sum_real` 8.4 ms against the loop's 24. What the difference consists
-  of now: a row variable is copied when a loop or a routine takes it (64 MB a round, 1.5 ms at 16 workers, and
-  as garbage it doubles the collections; X25 below). A parallel loop could take the row of a variable as it
-  stands where its body only subscripts it: the creator waits for the loop, and a body that only subscripts can
-  hand the row to nobody who outlives it.
+  body in place takes 4.3 ns an element, one that calls a routine named outside 9 ns (the routine is a
+  value the body holds, so its call is not direct and it is not put in place), `map_real` of the library 9.2 ns,
+  `sum_real` 8.2 ns against 3 for the loop (the tree of the sum is a call for every four elements). At 16
+  workers a loop over a row variable takes 3.3 ms a round, as over a row value (the row is lent to a body
+  that only subscripts it, X82), `map_real` 5.8 ms and `sum_real` 8.4 ms against the loop's 24. What the
+  library's routines lose: a row variable is copied at the call of a routine (64 MB a round, 1.5 ms at 16
+  workers, and as garbage it doubles the collections; X25 below). The rule of X82 carries over to a call where
+  the routine called is known and its parameter is only subscripted or lent on in turn, and no other parameter
+  can reach the variable. Met by the review of X82, the same before it: `E-EFF-1` for a mode that is declared
+  inside the body of a `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
 - A row beyond the address space. The makers of a row multiply the number of its elements by their size without
   asking whether the product fits: `[1 : m] INT a` with m = 2^61 in a routine is taken with 16 bytes and the
   program runs on (found by the review of X81, 2026-11-17, the same before it; 2^40 and 2^60 are refused as

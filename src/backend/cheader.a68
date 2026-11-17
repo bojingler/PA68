@@ -64,6 +64,7 @@ DEF
     "extern void pa68_sys_flush(int32_t fd);",
     "extern void pa68_sys_flush_all(void);",
     "extern int32_t pa68_out_held;            /* (X76) descriptors that hold finished lines back: written out before a call of a C function */",
+    "extern _Atomic int pa_calls_beside;      /* (X82) functions that may wait and run beside the program on helper threads (rt/c/pa68par.c): no row is lent to a parallel loop meanwhile */",
     "extern void pa68_sys_flush_done(void);",
     "extern int64_t pa68_sys_back(int32_t fd, int64_t n);",
     "extern void pa68_sys_before_read(int32_t fd);",

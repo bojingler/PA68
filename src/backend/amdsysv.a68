@@ -1410,6 +1410,20 @@ DEF
                 INT rm = kid_of (cm (mode OF instrs[a]), 1);
                 check_nil (a, i, "dereferencing NIL");
                 IF flat (rm) OR lent (i, rm) THEN line (("        movq ", val (a), ", %rsi")); move (csize (rm), "+0(%rsi)", at_val (i))
+                ELIF b = 1 THEN
+                  { (X82) a row that the lowering lends to a parallel loop: its descriptor, the elements stay where the name has
+                    them (the loop's bodies only subscript it, and its creator waits).  Not while a function that may wait
+                    runs beside the program on a thread of its own (F6b-2; pa_calls_beside in rt/c/pa68par.c): another
+                    constituent may have lent it this row, and it writes when it pleases, so the loop takes a copy as it
+                    did before.  No such function begins while the loop runs: its creator is in the loop, and a body calls none }
+                  STRING copied = const_label, taken = const_label;
+                  line (("        movq ", val (a), ", %rsi"));
+                  IF pic THEN lea_runtime ("pa_calls_beside", "%rdi"); line ("        cmpl $0, (%rdi)") ELSE line ("        cmpl $0, pa_calls_beside(%rip)") FI;
+                  line (("        jne ", copied));
+                  move (csize (rm), "+0(%rsi)", at_val (i));
+                  line (("        jmp ", taken)); line ((copied, ":"));
+                  line (("        leaq ", desc (rm), "(%rip), %rdi")); lea_val (i, "%rdx"); line ("        call pa_copy_d");
+                  line ((taken, ":"))
                 ELSE line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        movq ", val (a), ", %rsi")); lea_val (i, "%rdx"); line ("        call pa_copy_d") FI
             FI
       END;

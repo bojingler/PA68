@@ -1,0 +1,19 @@
+COMMENT lend_after - no row is lent to a parallel loop while a C function that may wait runs beside the program
+  (X82), and rows are lent again when it has come back: a constituent of a parallel clause is in such a function
+  while another runs a loop over a row of 8 MB (a copy), and ten loops over the same row follow the clause (none).
+  make check-gc bounds what the program allocates in all (PA68_GC=verbose). COMMENT
+BEGIN
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  MODE Four = STRUCT (LONG INT a, b, c, d);
+  MODE Wide = STRUCT (Four p, q, r, s, t, u, v, w);
+  INT n = 16000;
+  [1 : n] Wide wide; FOR i TO n DO a OF p OF wide[i] := LENG i OD;
+  INT sum := 0, slept := 0;
+  PAR (slept := LENG c_usleep (SHORTEN BIN 200000),
+       BEGIN [] INT b = DPAR FOR i TO n DO SHORTEN (a OF p OF wide[i]) OD; sum +:= b[n] END);
+  FOR round TO 10 DO
+    [] INT b = DPAR FOR i TO n DO SHORTEN (a OF p OF wide[i]) + round OD;
+    sum +:= b[1] + b[n]
+  OD;
+  print (("lend_after ", whole (sum + slept, 0), newline))
+END

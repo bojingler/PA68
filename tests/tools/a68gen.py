@@ -15,7 +15,7 @@ differently). Output goes through one procedure, show, declared per profile:
           (its REAL is binary32)                                       variables, rows and structures are captured by value
 Usage: a68gen.py --seed N [--profile report|ga68|pa68] [--size N] > program.a68
 One statement per line and SKIP as the last unit of every serial clause, so that a reducer may drop any line."""
-import argparse, random, sys
+import argparse, random, re, sys
 
 INT, BOOL, CHAR, STRING, REAL, LONGINT, BITS = "INT", "BOOL", "CHAR", "STRING", "REAL", "LONG INT", "BITS"
 SCALARS = [INT, BOOL, CHAR, STRING, REAL]
@@ -436,6 +436,23 @@ class Gen:
         return self.expr(mode, 1)
 
     # ---- statements ----
+    def row_variables(self): return self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW" and dd.var)
+    def names(self, text, d): return re.search(r"\b%s\b" % re.escape(d.name), text) is not None
+    def lent_use(self, body, idx):
+        """the body of a DPAR FOR with a subscripted element of a row variable that it does not name otherwise: it is
+        lent that row (X82).  No draw: the newest such row, the subscript from the control identifier."""
+        for row in reversed(self.row_variables()):
+            if not self.names(body, row): return "(%s) + %s[1 + (%s MOD %d)]" % (body, row.name, idx, row.mode[1])
+        return body
+    def touch_row(self, n, body):
+        """behind a parallel loop: the creator assigns to an element of a row variable before the loop's values are shown
+        and its futures awaited (X82: what a body made must hold what the row was).  No draw: a row that the body
+        names if there is one, else the newest; the element and the value come from the loop's length."""
+        rows = self.row_variables()
+        if not rows: return ""
+        named = [row for row in rows if self.names(body, row)]
+        row = named[-1] if named else rows[-1]
+        return "%s[%d] := %d - %s[%d]; " % (row.name, 1 + n % row.mode[1], 100 + n, row.name, 1 + n % row.mode[1])
     # ---- deterministic bodies (profile pa68; Foundation 5.3): DPAR FOR, DPAR and ASYNC over the visible integers ----
     def body_int(self, depth, idx, inside=True):
         """an integer expression that may stand in a deterministic body: no call of a declared routine or operator and
@@ -526,7 +543,8 @@ class Gen:
                          size, inner, c, t, c, t, inner, first, size, b, self.show(INT, first), self.show(INT, size)))
         elif k == 0:
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
-            self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; FOR %s TO %d DO %s OD END;" % (v, i, n, self.body_int(0, i), j, n, self.show(INT, "%s[%s]" % (v, j))))
+            body = self.lent_use(self.body_int(0, i), i)
+            self.emit("BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD END;" % (v, i, n, body, self.touch_row(n, body), j, n, self.show(INT, "%s[%s]" % (v, j))))
         elif k == 1:
             es = [self.body_int(0, None) for _ in range(3)]
             self.emit("BEGIN [] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((v,) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
@@ -541,8 +559,12 @@ class Gen:
                       % (mk, q, q, self.body_int(1, None), v, mk, self.body_int(1, None, False), self.show(INT, "AWAIT %s" % v)))
         elif k == 5:   # the bodies of a DPAR FOR yield futures, which hold the control value
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 4)
-            self.emit("BEGIN [] FUT INT %s = DPAR FOR %s TO %d DO ASYNC (%s) OD; FOR %s TO %d DO %s OD END;"
-                      % (v, i, n, self.body_int(1, i), j, n, self.show(INT, "AWAIT %s[%s]" % (v, j))))
+            body = self.body_int(1, i); unit = "ASYNC (%s)" % body
+            spare = [row for row in reversed(self.row_variables()) if not self.names(body, row)]
+            if spare:   # (X82) an element of a row the future does not name, taken by the body itself: the body is lent that row
+                t = self.fresh("t"); unit = "(INT %s = %s[1 + (%s MOD %d)]; ASYNC (%s + %s))" % (t, spare[0].name, i, spare[0].mode[1], body, t)
+            self.emit("BEGIN [] FUT INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD END;"
+                      % (v, i, n, unit, self.touch_row(n, unit), j, n, self.show(INT, "AWAIT %s[%s]" % (v, j))))
         elif k == 6:   # a pure routine over values of its block (X35): called here, by a future awaited here and by one left behind
             t, p, x, lost = self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("lost")
             self.emit("BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; FUT INT %s = ASYNC (%s (%s (3))); FUT INT %s = ASYNC (%s (%s)); %s; %s END;"

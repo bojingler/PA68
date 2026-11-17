@@ -27,7 +27,7 @@ routine 1809 program at 4:1: 0 parameters, 12 slots, parent 1
   29827: const INT 1
   29828: const INT 1
   29829: const INT 6
-  29830: deref [] INT %29806
+  29830: deref [] INT %29806 lent
   29831: dpar-for [] INT routine 1811 (%29827 %29828 %29829 %29803 %29830)
   29832: const INT 0
   29833: st [0:11] %29832

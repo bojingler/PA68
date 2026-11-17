@@ -34,7 +34,7 @@ DEF
           io_st = 5,           # a: depth, b: slot, c: value #
           io_loc = 6,          # mode (a name); a: extra first, b: count of bound values (lo, hi pairs; 0 = default) #
           io_heap = 7,         # as loc, in the heap #
-          io_deref = 8,        # mode; a #
+          io_deref = 8,        # mode; a; b = 1: a row lent to a dpar-for (X82): its descriptor, the elements where the name has them #
           io_deproc = 9,       # mode; a: a parameterless routine value #
           io_widen = 10,       # mode; a #
           io_unite = 11,       # mode; a #
@@ -464,6 +464,7 @@ DEF
   PROC operands_env = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
     (a OF in = 0 | " current" |: a OF in = 1 | " fresh" | join ((" frame ", w0 (b OF in))));
   PROC operands_select = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " field ", w0 (b OF in)));
+  PROC operands_deref = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), (b OF in = 1 | " lent" | "")));
   PROC operands_ab = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" %", w0 (a OF in), " %", w0 (b OF in)));
   PROC operands_identity = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:
     join ((" %", w0 (a OF in), (c OF in = 2 | " isnt " | " is "), "%", w0 (b OF in)));
@@ -489,7 +490,7 @@ DEF
   operand_text[io_capture] := operands_routine_list;
   operand_text[io_display] := operands_list; operand_text[io_dpar] := operands_list; operand_text[io_par] := operands_list; operand_text[io_splice] := operands_list;
   operand_text[io_straighten] := operands_straighten; operand_text[io_closure] := operands_closure; operand_text[io_select] := operands_select;
-  operand_text[io_check_yield] := operands_yield; operand_text[io_env] := operands_env;
+  operand_text[io_check_yield] := operands_yield; operand_text[io_env] := operands_env; operand_text[io_deref] := operands_deref;
   operand_text[io_assign] := operands_ab; operand_text[io_check_scope] := operands_ab; operand_text[io_loop_step] := operands_ab;
   operand_text[io_identity] := operands_identity; operand_text[io_label] := operands_label; operand_text[io_br] := operands_label;
   operand_text[io_brfalse] := operands_brfalse; operand_text[io_brcase] := operands_brcase; operand_text[io_jump] := operands_jump;

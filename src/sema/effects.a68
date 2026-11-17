@@ -16,7 +16,8 @@ MODULE EFFECTS =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, PRIMITIVES
 DEF
   PUB INT body_dpar = 1, body_dpar_for = 2, body_async = 3, body_pure = 4;
-  PUB INT cap_value = 1, cap_deref = 2;   # C1: the value as ascribed; C2: the name dereferenced once at initiation #
+  PUB INT cap_value = 1, cap_deref = 2,   # C1: the value as ascribed; C2: the name dereferenced once at initiation #
+          cap_lend = 3;                   # C2 where the body only subscripts the row: the row as the name has it (below) #
   PUB MODE EffectsResult = STRUCT (FLEX [1 : 0] INT body_kind,          # per node: body dpar .. body pure for the construct, else 0 #
                                    FLEX [1 : 0] INT cap_first, FLEX [1 : 0] INT cap_count,   # per body node: its captures #
                                    FLEX [1 : 0] INT cap_decl, FLEX [1 : 0] INT cap_rule,     # the captures: declaration, rule #
@@ -499,6 +500,48 @@ DEF
     effects_by_kind[nk_apply] := effects_apply;
     effects_by_kind[nk_generator] := effects_generator; effects_by_kind[nk_variable_decl] := effects_variable_decl;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
+    COMMENT a row lent (X82).  The body of a DPAR FOR that takes a row variable under C2 gets the row as the variable has
+      it, not a copy, where no program can tell the two apart.  The creator waits for the loop and assigns nothing
+      meanwhile, no other task has the name, and the body's routines are pure.  And the body can hand the row to
+      nobody who outlives the loop: every applied occurrence of the variable inside it is the primary of a slice
+      whose indexers are all subscripts, in no ASYNC clause and no routine text, and an element holds no name, row,
+      routine or future, so that a subscript yields a value of its own COMMENT
+    PROC plain_mode = (INT m) BOOL:
+      BEGIN INT cm = canonical (t, m); INT k = kind OF modes[cm];
+            IF k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits THEN TRUE
+            ELIF k = mk_struct OR k = mk_union THEN
+              BOOL all := TRUE; FOR i TO arity (t, cm) WHILE all DO all := plain_mode (child (t, cm, i)) OD;
+              all
+            ELSE FALSE
+            FI
+      END;
+    PROC row_of_plain = (INT m) BOOL: (kind (m) = mk_row | plain_mode (child (t, canonical (t, m), 1)) | FALSE);
+    PROC subscripted = (INT n, INT b) BOOL:   # the occurrence n inside the body b yields an element, and no future or routine holds it #
+      BEGIN INT p = parent[n];
+            IF p = 0 THEN FALSE
+            ELIF kind OF nodes[p] /= nk_apply OR first OF nodes[p] /= n THEN FALSE
+            ELSE BOOL ok := TRUE; INT ch := next OF nodes[n]; INT up := p;
+                 WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_trimmer THEN ok := FALSE FI; ch := next OF nodes[ch] OD;
+                 WHILE up /= 0 AND up /= b DO
+                   IF kind OF nodes[up] = nk_async OR kind OF nodes[up] = nk_routine_text THEN ok := FALSE FI;
+                   up := parent[up]
+                 OD;
+                 ok
+            FI
+      END;
+    FOR b TO nn DO
+      IF body_kind[b] = body_dpar_for THEN
+        FOR q FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 DO
+          IF (cap_rule[q] = cap_deref | row_of_plain (cap_mode[q]) | FALSE) THEN
+            INT d = cap_decl[q]; BOOL all := TRUE;
+            FOR n TO nn WHILE all DO
+              IF (kind OF nodes[n] = nk_identifier | binding[n] = d AND inside (b, n) | FALSE) THEN all := subscripted (n, b) FI
+            OD;
+            IF all THEN cap_rule[q] := cap_lend FI
+          FI
+        OD
+      FI
+    OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, diags[1 : nd])
   END;
   SKIP

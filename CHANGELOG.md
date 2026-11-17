@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X81**: the elements of a local row that hold no pointer lie at the far end of the data stack, which no
+- **X82**: a row variable that the body of a `DPAR FOR` only subscripts is lent to the loop, not copied: the
+  creator waits for the loop, and a body that only subscripts can hand the row to nobody who outlives it (the
+  effects pass decides it from the text; a body that hands the row on, trims it, asks its bounds or holds it in
+  an `ASYNC` clause or a routine text takes a copy as before, and so does every loop while a C function that
+  may wait runs beside the program). A loop over a row variable of eight million reals takes 3.3 ms a
+  round at 16 workers (5.1 ms), as over a row value.
+- **X81** `44f21b0`: the elements of a local row that hold no pointer lie at the far end of the data stack, which no
   collection reads (a collection read every data stack word by word: 10 ms for a local row of eight million
   reals, every time). The far end has no marks: a block there is given up when the near end is found released
   below its owner, the row's descriptor. A `DPAR FOR` over a row variable of eight million reals at 16 workers takes 5.1 ms a

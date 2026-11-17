@@ -1,0 +1,21 @@
+COMMENT lend_beside - a C function that may wait runs beside the program on a thread of its own while the other
+  constituents of its parallel clause go on (F6b-2).  It was lent a row and writes into it when it ends: poll, with
+  descriptors that it ignores, clears the upper bits of every element when its time is over.  A DPAR FOR of
+  another constituent over the same row gives each of its bodies what the row was when the loop began (Foundation
+  5.3.1, C2), although the body only subscripts the row: no row is lent to a loop while such a function is out
+  (X82).  The bodies wait, each longer than the one before, so that the later ones read after the function has
+  written.  The engines differ in when the second constituent runs (through C the function is called in place
+  and the loop comes behind it), so what is printed is that the bodies saw one row, and what the row is at the
+  end. COMMENT
+BEGIN
+  PROC (REF INT, INT, INT32) INT32 c_poll = NEST BLOCKING C "poll";     # int poll (struct pollfd *, nfds_t, int) #
+  PURE PROC (BITS32) INT32 c_nap = NEST PURE C "usleep";                # by the programmer's word: a body may call it #
+  [1 : 4] INT buffer; FOR i TO 4 DO buffer[i] := -1 OD;
+  INT32 polled := SHORTEN 0; BOOL alike := FALSE;
+  PAR (BEGIN polled := c_poll (buffer[1], 4, SHORTEN 600) END,
+       BEGIN [] INT seen = DPAR FOR i TO 4 DO (INT32 slept = c_nap (SHORTEN BIN (i * 250000)); buffer[i] + LENG slept) OD;
+             alike := seen[1] = seen[2] AND seen[2] = seen[3] AND seen[3] = seen[4]
+       END);
+  print (("the bodies saw one row: ", (alike | "yes" | "no"), new_line,
+          "poll gave ", whole (polled, 0), ", the row is ", whole (buffer[1], 0), " ", whole (buffer[4], 0), new_line))
+END

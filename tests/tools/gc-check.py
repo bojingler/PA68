@@ -5,7 +5,8 @@ as usual (FILE.out).  With --max-walked N the collections walked at most N eleme
 a block whose elements hold no pointer is passed over whole (X80), which no output and, on a loaded machine, no
 time shows.  With --max-stack-words N they read at most N words of data stacks (X81: a local row of plain elements
 lies where no collection reads).  Usage: gc-check.py --engine BIN [--flags "..."] [--max-peak-kib N] [--max-walked N]
-[--max-stack-words N] FILE..."""
+[--max-stack-words N] [--max-total-kib N] FILE...  With --max-total-kib N the program allocates at most N KiB in all
+(X82: a row lent to a parallel loop is not copied); no collection is asked for then."""
 import argparse, os, re, subprocess, sys
 from limited import run_limited
 
@@ -16,6 +17,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=600, help="seconds for one program")
     ap.add_argument("--max-walked", type=int, default=None, help="elements the collections may walk one by one")
     ap.add_argument("--max-stack-words", type=int, default=None, help="words of data stacks the collections may read")
+    ap.add_argument("--max-total-kib", type=int, default=None, help="KiB the program may allocate in all")
     a = ap.parse_args()
     bad = 0
     for path in a.files:
@@ -30,7 +32,8 @@ def main():
         if not m: problems.append("no collector report on stderr")
         else:
             collections, ms, peak, total = (int(x) for x in m.groups()[:4]); walked = m.group(5); stack_words = m.group(6)
-            if collections == 0: problems.append("no collection happened")
+            if collections == 0 and a.max_total_kib is None: problems.append("no collection happened")
+            if a.max_total_kib is not None and total > a.max_total_kib: problems.append(f"{total} KiB allocated in all, at most {a.max_total_kib} expected")
             if peak > a.max_peak_kib: problems.append(f"peak heap {peak} KiB exceeds {a.max_peak_kib} KiB")
             if a.max_walked is not None:
                 if walked is None: problems.append("the collector's report does not say how many elements it walked")

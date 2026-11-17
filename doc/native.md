@@ -177,12 +177,12 @@ row at every collection, with the world stopped. Three live rows of 64 MB made a
 1.8 ms. That was most of the time of a parallel map, whose workers make garbage faster than one thread marked:
 a round over eight million reals at 16 workers (the plain loop takes 32 ms):
 
-| a round of 8 million elements, 16 workers | before | X80 | X81 |
-|---|---|---|---|
-| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD`, `a` a row value | 8.2 ms | 3.3 ms | 3.3 ms |
-| the same, `a` a row variable (copied when the loop takes it) | 16.0 ms | 7.8 ms | 5.1 ms |
-| `map_real (a, f)` of the library | 17.8 ms | 8.2 ms | 5.8 ms |
-| `sum_real (a)` of the library (the loop that sums: 24 ms) | 18.5 ms | 13.0 ms | 8.4 ms |
+| a round of 8 million elements, 16 workers | before | X80 | X81 | X82 |
+|---|---|---|---|---|
+| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD`, `a` a row value | 8.2 ms | 3.3 ms | 3.3 ms | 3.3 ms |
+| the same, `a` a row variable (copied when the loop took it, lent since X82) | 16.0 ms | 7.8 ms | 5.1 ms | 3.3 ms |
+| `map_real (a, f)` of the library (the row is copied at the call) | 17.8 ms | 8.2 ms | 5.8 ms | 5.8 ms |
+| `sum_real (a)` of the library (the loop that sums: 24 ms) | 18.5 ms | 13.0 ms | 8.4 ms | 8.4 ms |
 
 The report of `PA68_GC=verbose` says how many elements the collections walked one by one, and
 `gc-check.py --max-walked` bounds that number for `tests/gc/large.a68` (129 now, 18 million before; no output

@@ -1,0 +1,99 @@
+COMMENT lend - a row variable that the body of a DPAR FOR only subscripts is lent to the loop (X82): the bodies read
+  the variable's own elements.  No program can tell: a loop yields what the elements were when it began, in every
+  shape it may take the variable in, and what the creator assigns afterwards changes nothing that an earlier loop
+  or a future made in one holds.  A row of two dimensions, a loop inside a body, futures made in the bodies, a row
+  handed to a routine and a trim of one (copied, as before), a row of the heap, a part of a row, a flexible row, a
+  row a routine has by its name, a row of a task, two constituents of a parallel clause over one row, a loop whose
+  yield is assigned to the row it read, and futures left behind that hold the row, an element of it or a trim of
+  it. COMMENT
+BEGIN
+  INT n = 12;
+  PURE PROC total = ([] REAL r) REAL:
+    BEGIN REAL s := 0; FOR i TO UPB r DO s +:= r[i] OD;
+          s
+    END;
+  PROC show = (STRING what, [] REAL r) VOID:
+    BEGIN REAL s := 0; FOR i TO UPB r DO s +:= i * r[i] OD;
+          print ((what, " ", fixed (s, 0, 2), newline))
+    END;
+  [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL doubled = DPAR FOR i TO n DO a[i] * 2.0 OD;
+  a[1] := 100.0; a[n] := -100.0;
+  show ("doubled", doubled);
+  [] REAL again = DPAR FOR i TO n DO a[i] * 2.0 OD;
+  show ("again", again);
+  [1 : n, 1 : 2] INT grid; FOR i TO n DO grid[i, 1] := i; grid[i, 2] := i * i OD;
+  [] INT sums = DPAR FOR i TO n DO grid[i, 1] + grid[i, 2] OD;
+  grid[2, 2] := 1000;
+  INT of_grid := 0; FOR i TO n DO of_grid +:= sums[i] OD;
+  print (("grid ", whole (of_grid, 0), newline));
+  [] REAL nested = DPAR FOR i TO n DO (REAL s := 0; [] REAL inner = DPAR FOR j TO n DO a[j] + i OD; FOR j TO n DO s +:= inner[j] OD; s) OD;
+  show ("nested", nested);
+  [] FUT REAL later = DPAR FOR i TO n DO ASYNC (a[i] + 0.5) OD;
+  FOR i TO n DO a[i] := 0.0 OD;
+  REAL of_futures := 0; FOR i TO n DO of_futures +:= AWAIT later[i] OD;
+  print (("futures ", fixed (of_futures, 0, 2), newline));
+  FOR i TO n DO a[i] := i / 2 OD;
+  [] REAL handed = DPAR FOR i TO n DO total (a) + a[i] OD;
+  [] REAL trims = DPAR FOR i TO n DO total (a[1 : i]) OD;
+  a[3] := 77.0;
+  show ("handed", handed); show ("trims", trims);
+  REF [] REAL h = HEAP [1 : n] REAL; FOR i TO n DO h[i] := i * 0.25 OD;
+  [] REAL from_heap = DPAR FOR i TO n DO h[i] + 1.0 OD;
+  h[1] := -1.0;
+  REF [] REAL part = a[2 : 5];
+  [] REAL from_part = DPAR FOR i TO 4 DO part[i] * 10.0 OD;
+  part[1] := 0.0;
+  FLEX [1 : 0] REAL f; f := (1.5, 2.5, 3.5);
+  [] REAL from_flex = DPAR FOR i TO 3 DO f[i] + i OD;
+  f := (9.0, 9.0);
+  show ("heap", from_heap); show ("part", from_part); show ("flex", from_flex);
+  PROC scaled = (REF [] REAL r, REAL by) REAL:
+    BEGIN [] REAL t = DPAR FOR i TO UPB r DO r[i] * by OD;
+          r[1] := 0.0;
+          total (t)
+    END;
+  REAL by_name = scaled (a, 2.0);
+  print (("by name ", fixed (by_name, 0, 2), " ", fixed (a[1], 0, 2), newline));
+  FUT REAL in_task = ASYNC (BEGIN [1 : n] REAL mine; FOR i TO n DO mine[i] := i * 3.0 OD;
+                                  [] REAL t = DPAR FOR i TO n DO mine[i] + 1.0 OD;
+                                  mine[1] := 0.0;
+                                  total (t)
+                            END);
+  print (("in a task ", fixed (AWAIT in_task, 0, 2), newline));
+  REAL first := 0, second := 0; SEMA gate = LEVEL 0;
+  PAR BEGIN
+    ([] REAL t = DPAR FOR i TO n DO a[i] + 1.0 OD; first := total (t); a[2] := 50.0; UP gate),
+    (DOWN gate; [] REAL t = DPAR FOR i TO n DO a[i] + 1.0 OD; second := total (t))
+  END;
+  print (("constituents ", fixed (first, 0, 2), " ", fixed (second, 0, 2), newline));
+  COMMENT what the loop yields is assigned to the variable it read COMMENT
+  FOR i TO n DO a[i] := i OD;
+  a := DPAR FOR i TO n DO a[n + 1 - i] * 2.0 OD;
+  show ("turned", a);
+  COMMENT a routine called in the bodies leaves a future that holds the row; a future made in a body holds an
+    element that is a row; a future over the variable itself: each holds what the variable was COMMENT
+  PURE PROC sum_later = ([] REAL r) FUT REAL: ASYNC (total (r));
+  [] FUT REAL sums_later = DPAR FOR i TO 3 DO sum_later (a) OD;
+  a[1] := 1000.0;
+  REAL left_behind := 0; FOR i TO 3 DO left_behind +:= AWAIT sums_later[i] OD;
+  print (("left behind ", fixed (left_behind, 0, 2), newline));
+  [1 : 4] [1 : 2] REAL pairs; FOR i TO 4 DO pairs[i] := (i, i / 2) OD;
+  [] FUT REAL pairs_later = DPAR FOR i TO 4 DO ([] REAL pair = pairs[i]; ASYNC (pair[1] + pair[2])) OD;
+  pairs[2] := (100.0, 100.0);
+  REAL of_pairs := 0; FOR i TO 4 DO of_pairs +:= AWAIT pairs_later[i] OD;
+  print (("pairs ", fixed (of_pairs, 0, 2), newline));
+  FUT REAL alone = ASYNC (a[2] + a[3]);
+  a[2] := -1.0; a[3] := -1.0;
+  print (("alone ", fixed (AWAIT alone, 0, 2), newline));
+  COMMENT a future made in a body holds a trim of the row; a body takes an element first and hands the whole row
+    to a future then (a routine of the body that reads the row cannot leave the body: its scope is the body's,
+    D69) COMMENT
+  FOR i TO n DO a[i] := i OD;
+  [] FUT REAL trims_later = DPAR FOR i TO 4 DO ([] REAL front = a[1 : i]; ASYNC (total (front))) OD;
+  [] FUT REAL mixed_later = DPAR FOR i TO 3 DO (REAL head = a[i]; ASYNC (head + total (a))) OD;
+  FOR i TO n DO a[i] := 0.0 OD;
+  REAL of_trims := 0, of_mixed := 0;
+  FOR i TO 4 DO of_trims +:= AWAIT trims_later[i] OD; FOR i TO 3 DO of_mixed +:= AWAIT mixed_later[i] OD;
+  print (("trims later ", fixed (of_trims, 0, 2), " mixed later ", fixed (of_mixed, 0, 2), newline))
+END

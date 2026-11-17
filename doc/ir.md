@@ -45,6 +45,23 @@ gives a variable captured under C2 its value's mode there (Foundation 5.3.2b), s
 a trim or a selection of it is of a value and no dereference follows; a use that needs the
 name is `E-EFF-1`. The effects pass records with every capture the mode of the value the
 body holds, and a body inside a body takes the value from the body around it.
+A row variable that the body of a `DPAR FOR` takes under C2 is *lent* where no program can
+tell (X82, `cap_lend` in `effects.a68`; `deref` with b = 1, "lent" in the dump): the body
+gets the row as the variable has it, its descriptor and no copy of the elements. The
+rule: every applied occurrence of the variable inside the body is the primary of a slice
+whose indexers are all subscripts, in no `ASYNC` clause and no routine text, and an
+element holds no name, row, routine or future. Then the body can hand the row to nobody
+who outlives the loop (a subscript yields a value of its own), and nobody assigns to the
+variable while the loop runs: its creator waits for it (at the join, and where it leaves
+before the join it waits for the units it has begun), no other task has the name, and the
+bodies run pure routines only. One thing else can write: a C function that may wait
+(`NEST BLOCKING C`), which runs beside the program on a helper thread while the other
+constituents of its `PAR` clause go on, and which another constituent may have lent the
+row. So the compiled text asks at a lent `deref` whether such a function is out
+(`pa_calls_beside` in `rt/c/pa68par.c`) and takes a copy then, as before; none can begin
+while the loop runs, since its creator is in the loop and a body calls no such function
+(`tests/run/lend_beside.a68`, found by the review). The units of a `DPAR` and an `ASYNC`
+clause take a copy, as does every body that hands the row on, trims it or asks its bounds.
 `DPAR FOR` bodies take the control value first. The body of a future (`rk async`) is a
 child of the program or the module it stands in, not of the routine that creates it:
 everything it applies from outside is one of its parameters or a declaration of a module,
