@@ -634,7 +634,9 @@ DEF
         Instr in = instrs[i];
         IF op OF in = io_select AND nuses_n[i] > 0 AND uses_in_block_n[i] AND indirect_base_n[i] = 0 THEN
           INT x = a OF in; INT am = mode OF instrs[x];
-          IF kd (am) = mk_struct AND NOT is_void (mode OF in) AND NOT fused_sel_n[x] AND NOT fused_deref_n[x] THEN
+          { (X73) not where the operand is itself read through a base (a field of an element of a row value, of the value a
+            name refers to): it has no place in the frame that the field's offset could be added to }
+          IF kd (am) = mk_struct AND NOT is_void (mode OF in) AND NOT fused_sel_n[x] AND NOT fused_deref_n[x] AND indirect_base_n[x] = 0 THEN
             fused_sel_n[i] := (fused_ld_n[x] | slot_stable (b OF instrs[x], x + 1, last_use_n[i]) |: fused_st_n[x] > 0 | slot_stable (fused_st_n[x], x + 2, last_use_n[i]) | TRUE)
           FI
         FI

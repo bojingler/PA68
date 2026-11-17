@@ -291,7 +291,11 @@ over a compiler run, 7.9 s. The stage-1 builds take the optimised IR (`PA68_OPT`
 text of a line is given to `line` as a display of pieces, `line (("        movq ", val (a), ", %rax"))`, which `emit` appends
 in place: no concatenation per line (X11; one native emission of the interpreter allocated 7.5 million short strings before). The
 address of the emitter is formed by `val`/`addr`, which know the indirect values; a hand-formed `value_off + k`
-once read the high eightbyte of a 128-bit field past the frame instead of the base register. The harness scripts `pa68nc` and `pa68cc` run the compiler through
+once read the high eightbyte of a 128-bit field past the frame instead of the base register. One sum of that kind
+is the emitter's own: a selection from a structure value has no storage where it can lie inside its operand's
+(`fused_sel`), and its place is the operand's place plus the field's offset. That holds only for an operand with a
+place in the frame: a selection from a field that is itself read through a base copies its field out (X73; until
+then the field of a field of an element of a row value read the frame at the field's offset). The harness scripts `pa68nc` and `pa68cc` run the compiler through
 `$PA68_TOOL_WRAP` when it is set (a backtrace or memory-checker wrapper for whole harness runs). Next: the
 same fusion for slices of row values, register homes for scalars, the collector's thresholds.
 

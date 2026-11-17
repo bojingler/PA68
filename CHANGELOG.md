@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
+- **X73**: a field of a field of an element of a row value is read where the element lies. Natively and in the
+  interactive engine `letter OF in OF mid OF row[2]`, for a row that is a value, and the same of a structure behind
+  a name taken as a value, read the routine's frame at the field's offset and gave that for the field: a wrong
+  value without a word (the reference interpreter and the C path were right). Old; the generated calls of C
+  functions met it when they began to show results as fields of row elements.
 - **V7**: the generator with a model that the independent review of M2d-2 wrote is the second kind of
   `tests/tools/mod-gen.py` (`--kind publicized`, `tests/tools/modpub.py`): modules that publicize modules to four
   levels, hiding among them, modes that come through revelations, chains of revelations, loops and choices as

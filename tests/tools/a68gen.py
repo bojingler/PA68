@@ -87,7 +87,8 @@ class Gen:
         if k == 8: return "ABS %s" % self.char_expr(d)
         if k == 9: return "ABS %s" % self.bool_expr(d)
         if k == 10: return "SIGN %s" % self.int_expr(d)
-        if k == 11: return "- %s" % self.leaf_int()
+        if k == 11:   # (X73) at the second level through a field of a field of an element of a row value
+            return ("- x OF p OF crates[1 + ABS %s MOD 3]" if d == 2 else "- %s") % self.leaf_int()
         if k == 12: return "(%s | %s | %s)" % (self.bool_expr(d), self.int_expr(d), self.int_expr(d))
         if k == 13: return "CASE 1 + (%s MOD 3) IN %s, %s OUT %s ESAC" % (self.int_expr(d), self.int_expr(d), self.int_expr(d), self.int_expr(d))
         if k == 14:
@@ -771,6 +772,8 @@ class Gen:
         self.emit("MODE PAIR = STRUCT (INT x, y), NAMED = STRUCT (STRING name, INT value), CHOICE = UNION (INT, BOOL, STRING%s);" % (", VOID" if self.has_void() else ""))
         self.emit("MODE NODE = STRUCT (INT v, REF NODE next);")
         self.emit("PRIO PLUSP = 6, MAXP = 7;")
+        self.emit("MODE CRATE = STRUCT (PAIR p, INT tag);")
+        self.emit("[] CRATE crates = (((3, 4), 5), ((60, 70), 8), ((900, 1000), 11));")
         self.emit("OP PLUSP = (PAIR a, b) PAIR: (wrap (x OF a + x OF b), wrap (y OF a + y OF b));")
         self.emit("OP MAXP = (PAIR a, b) PAIR: (x OF a > x OF b | a | b);")
         self.emit("OP NORM = (PAIR a) INT: wrap (ABS x OF a + ABS y OF a);")

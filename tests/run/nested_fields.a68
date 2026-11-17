@@ -1,0 +1,43 @@
+COMMENT nested_fields - a field of a field of an element of a row value, and of the value a name refers to (X73).  The native
+  emitter reads such fields where the element lies, through the element's address; the field of a field read the
+  routine's frame.  Two and three selections deep, by a constant and by a variable subscript, in a routine over a row
+  it is given, in formulas over two rows and over three, of a structure behind a name that is taken as a value, and of
+  an element of a row that is a field of an element. COMMENT
+BEGIN
+  MODE Inner = STRUCT (BOOL flag, CHAR letter), Mid = STRUCT (Inner in, INT n), Outer = STRUCT (Mid mid, INT tag);
+  PROC make = (INT k) Outer: (((ODD k, REPR (64 + k)), k * 10), k * 100);
+  [] Outer row = (make (1), make (2), make (3));
+  print ((letter OF in OF mid OF row[2], " ", whole (n OF mid OF row[3], 0), " ", whole (tag OF row[1], 0), " ", (flag OF in OF mid OF row[3] | "T" | "F"), new_line));
+
+  # by a variable subscript, in a loop #
+  INT total := 0;
+  STRING letters := "";
+  FOR i TO 3 DO total +:= n OF mid OF row[i] + tag OF row[i]; letters +:= letter OF in OF mid OF row[i] OD;
+  print ((whole (total, 0), " ", letters, new_line));
+
+  # in a routine over a row it is given #
+  PROC odd_letters = ([] Outer r) STRING:
+    BEGIN STRING s := "";
+          FOR i FROM LWB r TO UPB r DO IF flag OF in OF mid OF r[i] THEN s +:= letter OF in OF mid OF r[i] FI OD;
+          s
+    END;
+  print ((odd_letters (row), " ", odd_letters (row[2 : 3]), new_line));
+
+  # two rows in one formula, and three #
+  [] Outer other = (make (4), make (5));
+  [] Outer third = (make (6), make (7));
+  print ((whole (n OF mid OF row[1] + n OF mid OF other[2], 0), " ", whole (n OF mid OF row[2] * n OF mid OF other[1] - n OF mid OF third[2], 0), new_line));
+
+  # the value a name refers to, taken as a value #
+  Outer cell := make (5);
+  REF Outer name = cell;
+  print ((letter OF in OF mid OF Outer (name), " ", whole (n OF mid OF Outer (cell), 0), new_line));
+
+  # an element of a row that is a field of an element #
+  MODE Shelf = STRUCT ([1 : 2] Outer books, INT count);
+  Shelf shelf;
+  books OF shelf := (make (8), make (9));
+  count OF shelf := 2;
+  [] Shelf shelves = (shelf, shelf);
+  print ((letter OF in OF mid OF (books OF shelves[2])[1], " ", whole (n OF mid OF (books OF shelves[1])[2], 0), new_line))
+END
