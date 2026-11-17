@@ -540,7 +540,7 @@ def make(seed, opts=()):
         p = g.program()
         mo = Model()
         try: exp = mo.run(g, p)
-        except Budget: continue
+        except (Budget, RecursionError): continue   # (a recursion deeper than this interpreter goes is beyond the budget too: it came before the steps ran out)
         if mo.stats.get("invoked publicized", 0) < 2 or len(mo.lines) < 3: continue
         return g, p, exp, mo
     raise SystemExit(f"no program for seed {seed}")

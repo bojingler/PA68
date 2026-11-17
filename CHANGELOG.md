@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
+- **V8**: the generator of publicized modules (`tests/tools/modpub.py`) takes a candidate program whose routine
+  recurses deeper than its model can follow for one beyond the budget, and tries the next. One such candidate
+  ended a whole run of 120 programs with Python's `RecursionError` (seed 2495).
 - **X75**: the reference interpreter brings back to C only the objects the program has changed. It wrote every
   C object it had read back before every call of a C function, and an object in storage that cannot be written
   (a constant of a library) ended it there with a segmentation fault; the compiled engines never had it. Found
