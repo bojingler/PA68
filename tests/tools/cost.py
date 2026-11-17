@@ -7,7 +7,8 @@ largest resident set of a run is what the run left behind.  `bounded` compiles a
 once for every case, with a limit on its time and a bound on that set (measured exactly: the run is started by
 this file as its own helper, which asks the system for the set when the program has ended; the watcher of
 limited.py looks five times a second and would miss a short run).  The check tools give the cases:
-realcost-check.py (conversions between reals and their texts), putcost-check.py (values written)."""
+realcost-check.py (conversions between reals and their texts), putcost-check.py (values written), getcost-check.py
+(values read)."""
 import os, sys, tempfile
 import limited
 from limited import run_limited

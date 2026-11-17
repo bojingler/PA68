@@ -1,0 +1,12 @@
+COMMENT getcost - values read, for the bounds on time and storage of tests/tools/getcost-check.py: the first line of the
+  input is how many and of what kind, the values follow. COMMENT
+BEGIN
+  INT n, kind; read ((n, kind, newline));
+  INT i := 0, sum := 0; REAL x := 0; STRING s;
+  CASE kind IN
+    FOR k TO n DO read (i); sum +:= i OD,
+    FOR k TO n DO read (x); sum +:= ENTIER x OD,
+    FOR k TO n DO read ((s, newline)); sum +:= UPB s OD
+  ESAC;
+  print ((whole (sum, 0), newline))
+END

@@ -221,6 +221,43 @@ routine that holds one is left by a jump, and an event routine leaves the file i
 picture. `tests/tools/putcost-check.py` (in `make check-lib`) bounds the time of such programs and what they
 leave behind when compiled through C.
 
+### What a value read costs
+
+The Report reads a number character by character into a string and converts the string (RR 10.3.3.2.a: `read dig`,
+`read num`, `read real`, `string to int`), and a string likewise up to a terminator or the end of its line. Until
+X77 the prelude did so to the letter: a new string for every character that was appended, a row of one character
+wherever a single character was tested (`" "`, `"."`), 17 blocks for an integer of five digits. And a stream
+that was read kept every line it had read, in a flexible row of strings that was copied, strings and all,
+whenever it grew: a text was held four times over while it was read.
+
+Now the characters of the value that is being read stand in one row of the routine (twice the size when it is
+full), and the conversions read them there. Characters are read in runs, as they are written: while a stream or
+a book in memory is being read, the line has a number of characters from the current position on
+(`pa68_ahead`), and at none of those places has `next pos` or `check pos` anything to do; so the digits of a
+number, and the characters of a string up to a terminator, are taken from the line as far as they stand there,
+and a terminator met there stays unread. At any other place (the end of a line, of a page, of the text; a book
+of fixed size) a character is asked for by itself as the Report has it, with the event routines. And a stream
+that is read holds one line, the last it has fetched (its position never returns to an earlier line: it can be
+neither set nor reset): a text is read in the storage of its longest line. On the native engine, and what is left
+behind in a program compiled through C, for 200 000 values:
+
+| read | before | now |
+|---|---|---|
+| `read (i)`, an integer a line | 3.3 µs, 1.4 KB | 2.1 µs, 0.3 KB |
+| `read (i)`, ten integers a line | 3.3 µs, 0.9 KB | 1.7 µs, 0.1 KB |
+| `read (x)`, a real a line | 8.7 µs, 1.9 KB | 7.1 µs, 0.4 KB |
+| `read ((s, new_line))`, a line of 42 characters | 15.3 µs, 4.1 KB | 2.7 µs, 0.9 KB |
+| the most storage in use while 200 000 such lines are read, natively | 313 MB | 22 MB |
+
+What a value leaves behind now is the row of the values of its call and, for a line, what the system layer makes
+when it fetches it (the bytes and the characters of the line). Most of the time of a real is its conversion.
+Values read under pictures are as they were (`pa68_indit_string`: the roadmap).
+
+`tests/transput/get_runs.a68` reads numbers and strings from a stream, a book in memory and a book of fixed size:
+values longer than the row they are collected in, terminators, a string that an event routine carries on in the
+next line, the line number and a step back after many lines, a last line without a newline, the end by a jump.
+`tests/tools/getcost-check.py` (in `make check-lib`) bounds what reading leaves behind through C.
+
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 
 The stand back channel is the one on which everything is possible: a file established or opened on it is linked

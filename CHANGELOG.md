@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X76**: the finished lines of an output that is no terminal wait in the system layer until 64 KiB have come
+- **X77**: formatless input reads in runs, as output writes: the characters of a value stand in one row of the
+  routine, the digits of a number and the characters of a string are taken from the line as far as they stand
+  there, and a stream that is read holds one line instead of every line it has read. A line of 42 characters
+  read as a string took 15 µs and takes 2.7, an integer 3.3 µs and 1.7 to 2.1; a text is read in the storage of
+  its longest line (200 000 lines: 313 MB at the most before, 22 MB now).
+- **X76** `e2979db`: the finished lines of an output that is no terminal wait in the system layer until 64 KiB have come
   together (a write was a system call a line: two million lines by `puts` took 0.56 s and take 0.14 s). They are
   written out wherever a program could tell: where an unfinished line was written out, before the standard error
   and another descriptor of the same file are written, and before the program may wait (a read, a call of a C

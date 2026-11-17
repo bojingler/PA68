@@ -68,9 +68,10 @@ before the repository is public: until then the number and the commit are all th
   written costs"). A call of `print` or `printf` leaves the row of its values (64 bytes a value, 144 where a
   format may stand among them: the compiler makes a row display on the heap also where the routine called does
   not keep it). A value under a picture takes 4 to 7 µs, of which two fifths go into reading the text of the
-  picture again for every value: a picture without a routine could be staticized once for a format. Reading is
-  as writing was: a word read leaves 2.3 KB, and a value read
-  under a picture is put together from strings. The limb loops of the runtime core take three nanoseconds a
+  picture again for every value: a picture without a routine could be staticized once for a format. A value
+  read under a picture is put together from strings still (`pa68_indit_string`; formatless input is in runs
+  since X77), and a line that a stream fetches is made three times (the bytes, the characters, the line held): a
+  hole that reads into the row of the line would leave nothing. The limb loops of the runtime core take three nanoseconds a
   limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
 - What X76 leaves. A program cannot ask for its lines to be written out itself: `PA68_OUT_LINES=1` holds for the
   whole run, and the prelude has no routine for it (the Report has none; a C program has `fflush`). Met there:

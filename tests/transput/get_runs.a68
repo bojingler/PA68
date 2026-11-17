@@ -1,0 +1,55 @@
+COMMENT get_runs - formatless input takes what a line has as a run (X77): the digits of a number and the characters of a
+  string up to a terminator, which stays unread.  A stream, a book in memory and a book of fixed size read alike; a
+  value longer than the row it is collected in; a string that an event routine carries on in the next line; and
+  a stream, which holds one line, still knows the number of its line, steps back in it, and goes on behind it at
+  a new page. COMMENT
+BEGIN
+  PROC show = (STRING what, STRING s) VOID: print ((what, " [", s, "] ", whole (UPB s, 0), newline));
+  # the standard input, a stream: numbers on a line, a number that a letter ends #
+  INT a, b, c; REAL x, y, z; CHAR ch; STRING s;
+  read ((a, b, c)); print ((whole (a, 0), " ", whole (b, 0), " ", whole (c, 0), newline));
+  read ((x, y, z, ch)); print ((fixed (x, 0, 2), " ", fixed (y, 0, 2), " ", fixed (z, 0, 2), " ", ch, newline));
+  # strings up to a terminator, which is what is read next #
+  make_term (stand_in, ";,");
+  read ((newline, s)); show ("up to a terminator", s);
+  read ((ch, s)); show (ch, s);
+  read ((ch, s)); show (ch, s);
+  make_term (stand_in, "");
+  # a line of 200 characters, and a real of 100 digits: longer than the row they are collected in #
+  read ((newline, s));
+  INT sum := 0; FOR i FROM LWB s TO UPB s DO sum +:= ABS s[i] OD;
+  print ((whole (UPB s, 0), " ", whole (sum, 0), " ", s[1 : 12], " ", s[189 : 200], newline));
+  INT errors := 0; on_value_error (stand_in, (REF FILE f) BOOL: (errors +:= 1; TRUE));
+  read ((newline, x, a)); print ((fixed (x, 0, 6), " ", whole (errors, 0), " ", whole (a, 0), newline));
+  # an event routine carries a string on in the next line, once #
+  BOOL carry := TRUE;
+  on_line_end (stand_in, (REF FILE f) BOOL: (carry | carry := FALSE; newline (f); TRUE | FALSE));
+  read ((newline, s)); show ("carried on", s);
+  # the line a stream is in: its number, and a step back in it #
+  read ((newline, a)); print ((whole (a, 0), " ", whole (line_number (stand_in), 0), " ", whole (char_number (stand_in), 0), " "));
+  backspace (stand_in); read (ch); print ((ch, newline));
+  # a new page on a stream goes on in the next line: its one page ends where what it has fetched does #
+  read ((newline, a, newpage, b)); print ((whole (a, 0), " ", whole (b, 0), " ", whole (line_number (stand_in), 0), newline));
+  read ((newline, s)); show ("an empty line", s);
+  read ((newline, s)); show ("the last line", s);
+  # a book in memory: the same runs, and the last line ends where the text does #
+  STRING text := "17 4;x" + REPR 10 + "the tail of the text";
+  FILE m; associate (m, text); make_term (m, ";");
+  INT p, q; CHAR mark; STRING w;
+  get (m, (p, q, mark, w, newline)); print ((whole (p, 0), " ", whole (q, 0), " ", mark, " [", w, "]", newline));
+  get (m, w); show ("to the end of the text", w);
+  get (m, w); show ("and behind it", w);
+  # a book of fixed size is read character by character #
+  [1 : 16] CHAR row := "25 61 abc;def   ";
+  FILE fx; associate (fx, row); make_term (fx, ";");
+  get (fx, (p, q, w)); print ((whole (p, 0), " ", whole (q, 0), " [", w, "]", newline));
+  get (fx, (mark, w)); show (mark, w);
+  # truth values, as many as a value of bits has #
+  STRING flags := 32 * "FT"; FILE fl; associate (fl, flags);
+  BITS set; BOOL first, second;
+  get (fl, set); reset (fl); get (fl, (first, second)); print ((whole (ABS set, 0), " ", first, second, newline));
+  # the end of the standard input #
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: GOTO ended);
+  read ((newline, a)); print (("not reached", newline));
+  ended: print (("the end of the input", newline))
+END
