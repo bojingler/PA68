@@ -133,7 +133,9 @@ before the repository is public: until then the number and the commit are all th
   every declaration (the C text leaves those stores out), and the descriptors of every mode are in the
   data (0.8 MB). A start that touches less is the lever left; the test suites start tens of thousands of
   programs. Of the time of compiling such a program natively most is now the front end's work on the
-  prelude (1.8 GB in the compiler built by the bootstrap compiler, whose runtime gives nothing back).
+  prelude (1.0 GB in the compiler built by the bootstrap compiler, whose runtime gives nothing back; X79 took
+  the two largest askers out of the native emitter, what is left there is the text itself, copied six times on
+  its way to the file).
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the

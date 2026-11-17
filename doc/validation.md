@@ -58,8 +58,8 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   program the tool has started (a child of the tool with everything below it, and what such a program left behind
   in its session), adds up the resident memory of its processes and ends the program, with everything below it,
   - when it holds more than the limit for one program: `PA68_CHECK_MEM_GIB`, 64 unless set (the largest program of
-    the checks is the stage-0 compiler on the compiler, about 30 GiB; a session of the interactive engine reaches
-    23), 0 for no limit;
+    the checks is the stage-0 compiler on the compiler, about 18 GiB since X79 (it was 34); a session of the
+    interactive engine reaches 23), 0 for no limit;
   - when it is the largest program running and the memory left has fallen below the reserve: `PA68_CHECK_RESERVE_GIB`,
     a sixteenth of the memory unless set, 0 for none. The next largest follows until the reserve is whole again; a
     program below 256 MiB is never ended for the reserve. "The memory" is the machine's (`MemAvailable`), or that
@@ -96,7 +96,7 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   `max int`). The summary line counts them.
 - The corpus sweeps of the front-end tools and the engine runs take `--jobs` (`CHECK_JOBS`, 32): one process a file,
   failures reported in the order of the file names. A fixpoint compiles `FIXPOINT_JOBS` sources at once (5; each is six
-  compiles, the largest about 30 GiB), and each of its six compiles must succeed: two dumps that fail alike are not
+  compiles, the largest about 18 GiB), and each of its six compiles must succeed: two dumps that fail alike are not
   equal dumps.
 - The list of the compiler's modules is the Makefile's `ALL_MODULES` (`make print-modules`); no tool keeps a copy.
 
@@ -301,7 +301,7 @@ listed in the ROADMAP.
 |---|---|---|
 | stage 0: ga68 compiles the compiler (`make stage0`) | 37 s with 8 jobs, 71 s serial; 0.9 GB | as long as its chain of module interfaces: more jobs gain nothing |
 | stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 80 s, the two at once | gcc dominates |
-| stage 1, native path: the same through E3 | 14 s | 30 GiB a compile under stage 0 |
+| stage 1, native path: the same through E3 | 14 s | 18 GiB a compile under stage 0 |
 | a fixpoint (either path): the 15 drivers by stage 0 and by stage 1, the C texts, the native texts and the IR dumps compared | 116 s with five sources at once (`FIXPOINT_JOBS`), 9.6 min one after the other | per source: stage 0 takes 3 s for the C text, 8 s (27 GiB) for the native text, 4 s (9 GiB) for the IR dump; stage 1 6 to 10 s each |
 | `make check` | 5 min 20 s | 23 min until V1: the corpus sweeps ran one file at a time, and two programs that never end were waited for |
 | a slice's whole validation (check, both fixpoints side by side, the stage-1 determinism suite, 160 generated programs), in two lanes | 9 min | 98 min until 2026-11-11 |

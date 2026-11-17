@@ -334,6 +334,32 @@ stores a routine value for every declaration. `tests/run/needs.a68` uses routine
 declares others that nothing needs; `tests/tools/needs-check.py` (in `make check-gc`) reads from the native text
 which of them have a body, and bounds the number of bodies in the two texts of a program of one line.
 
+## Names in the emitted texts, and what writing them cost (X79)
+
+The emitters write names into a program's text: of its files (for the positions of failures and for the
+debugger), of its modes (in their descriptors). Between the quotes of a string a quote and a backslash are
+escaped and a newline is written by its escape, in the assembler text (`quoted`) as in the C text (`q`); in a
+comment a newline becomes a blank, and in a comment of the C text the mark that ends a comment is broken up. Until
+X79 `quoted` did not quote (its backslash was a string of two characters, which no character equals) and the C
+emitter put names between quotes as they were: a program in a file with a quote in its name was neither an
+assembler text nor a C text. `tests/tools/names-check.py` (in `make check-native-run`) runs a program whose file has
+a quote, a backslash, a blank and a newline in its name, in a directory called `starred*`, on every engine.
+
+It was found by asking where the compiler built by the bootstrap compiler gets its storage (that compiler's
+runtime gives nothing back; the calls of `malloc` were counted by their callers): a third of what `pa68c --native` asked
+for on a program of one line went into `quoted`, which put the name of every mode together a character at a
+time, a new string each; a tenth into the symbols of the program, copied whole for every mode that was spelled
+(a row given as a value is a copy there). Written once into a row of its length, and spelled through a name:
+
+| the compiler built by the bootstrap compiler | before | now |
+|---|---|---|
+| the native text of a program of one line | 0.81 s, 1.84 GB | 0.50 s, 1.03 GB |
+| the native text of the compiler itself | 12.8 s, 33.7 GiB | 7.7 s, 18.0 GiB |
+| the C text of the compiler itself | 4.5 s, 8.4 GiB | 4.3 s, 8.0 GiB |
+
+The texts are the same, byte for byte. `tests/tools/needs-check.py --ratio 1.5` bounds what the compiler holds for
+the native text of a program of one line by what it holds for the C text (1.4 times; it was 2.4).
+
 ## Position-independent mode (the JIT's objects, X6b)
 
 `generate_native_pic` (module `NATIVE`) emits an *attempt* of a session (`doc/repl.md`): the routines of the units from

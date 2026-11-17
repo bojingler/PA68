@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X78**: the text of a program has bodies only for the routines the program needs: those a needed routine
+- **X79**: a program in a file whose name has a quote, a backslash or a newline in it is compiled (the emitters
+  wrote such names into their texts unescaped: it was neither an assembler text nor a C text). Found where the
+  compiler built by the bootstrap compiler gets its storage: a third went into the names of the modes, put
+  together a character at a time. That compiler writes the native text of a small program in 0.50 s and 1.0 GB
+  (0.81 s, 1.8 GB), of the compiler itself in 18 GiB (34).
+- **X78** `e6ae2a8`: the text of a program has bodies only for the routines the program needs: those a needed routine
   spawns, uses as a value, or loads from the slot their declaration stored them into. A program of one line has
   55 of the standard prelude's 1800 (natively 1809 before, through C 205); it is compiled and run in 0.9 s
   natively (1.5 s) and in 1.5 s through C (4.2 s).

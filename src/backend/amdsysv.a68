@@ -696,8 +696,25 @@ DEF
     OD;
 
     { ---- mode descriptors (rt/c/pa68desc.h) in .rodata: one per canonical mode ---- }
+    { what stands between the quotes of a string directive: a backslash before a quote and a backslash, a newline by its
+      escape.  Written once into a row of its length: put together by +:= it was made anew at every character (X79: a
+      third of what the compiler asked for on a small program went into the names of the modes) }
     PURE PROC quoted = (STRING s) STRING:
-      BEGIN STRING r := ""; FOR q FROM LWB s TO UPB s DO CHAR c = s[q]; r +:= (c = REPR 34 OR c = "\\" | "\\" + c | STRING (c)) OD; r END;
+      BEGIN CHAR quote_mark = REPR 34, backslash = REPR 92, newline_char = REPR 10; INT more := 0;
+            FOR k FROM LWB s TO UPB s DO IF s[k] = quote_mark OR s[k] = backslash OR s[k] = newline_char THEN more +:= 1 FI OD;
+            [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1) + more] CHAR r; INT n := 0;
+            FOR k FROM LWB s TO UPB s DO
+              CHAR c = s[k];
+              IF c = quote_mark OR c = backslash THEN r[n +:= 1] := backslash; r[n +:= 1] := c
+              ELIF c = newline_char THEN r[n +:= 1] := backslash; r[n +:= 1] := "n"
+              ELSE r[n +:= 1] := c
+              FI
+            OD;
+            r
+      END;
+    { a name for the speller of modes: the row as a value is copied whole, strings and all, at every call under the bootstrap
+      compiler (X79: 167 MB for the 686 modes of a small program) }
+    REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
     ro (("        .section ", relro_section OF tg));   { constants and the descriptors, whose pointers are relocated }
     FOR m TO nm DO
       IF canon OF modes_n[m] = m THEN   { VOID too: a union's constituent or a routine's result refers to it }
@@ -712,7 +729,7 @@ DEF
           ELIF rk = mk_struct THEN ro (("pa_fields_", w (m), ":")); FOR i TO arity_of (rm) DO ro (("        .quad ", desc (intern_ref (t, kid_of (rm, i))))) OD
           FI
         FI;
-        ro (("pa_name_", w (m), ":")); ro (("        .string ", REPR 34, quoted (spell (t, symbols, m)), REPR 34));
+        ro (("pa_name_", w (m), ":")); ro (("        .string ", REPR 34, quoted (spell_named (t, symr, m)), REPR 34));
         ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", desc (m))) FI; ro ((desc (m), ":"));
         ro (("        .long ", w (pa_kind (m)), ", ", w (csize (m)), ", ", w (calign (m)), ", ", w (n), ", ", w (fl), ", ", w ((k = mk_union | payload_of_union (m) | 0))));
         ro (("        .quad ", (k = mk_row OR k = mk_ref | desc (kid_of (m, 1)) | "0")));
@@ -1136,11 +1153,16 @@ DEF
           IF un >= 1 AND un <= UPB units THEN line (("        .loc ", w (un), " ", w (line OF tt), " ", w (column OF tt))) FI
         FI
       FI;
+    PROC one_line = (STRING s) STRING:   { a name for a comment: a newline in it would end the comment (X79) }
+      BEGIN [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1)] CHAR r; INT n := 0;
+            FOR k FROM LWB s TO UPB s DO r[n +:= 1] := (s[k] = REPR 10 | " " | s[k]) OD;
+            r
+      END;
     PROC pos_of = (INT node) STRING:   { unit:line:column of a node, for the comments }
       IF node < 1 OR node > nn THEN "?"
       ELSE INT tk = tok OF nodes[node];
            IF tk < 1 OR tk > UPB toks THEN "?"
-           ELSE TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk); (un >= 1 AND un <= UPB units | name OF units[un] | "?") + ":" + w (line OF tt) + ":" + w (column OF tt) FI
+           ELSE TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk); (un >= 1 AND un <= UPB units | one_line (name OF units[un]) | "?") + ":" + w (line OF tt) + ":" + w (column OF tt) FI
       FI;
     PROC emit_routine = (INT r) VOID:
       BEGIN Routine rt = routines[r]; INT k = kind OF rt; BOOL activation = is_activation (r);

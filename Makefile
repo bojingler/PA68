@@ -198,7 +198,9 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 fuzz-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > mkdir -p $(FUZZ_OUT)/ffi
 > python3 tests/tools/ffi-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --jobs 16 --out $(FUZZ_OUT)/ffi
-check-native-run: runtime
+check-native-run: runtime $(S0)/pa68run $(S0)/pa68jrun
+> python3 tests/tools/names-check.py --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" \
+>   --engine "$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --prelude rt/prelude/standard.a68"
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 check-native-corpus: runtime
@@ -281,7 +283,7 @@ check-gc: runtime
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,read,write,gettid --plain pipe,close,getpid,pthread_self --min 8 tests/run/foreign_blocking_par.a68 || exit 1; done
-> python3 tests/tools/needs-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" \
+> python3 tests/tools/needs-check.py --ratio 1.5 --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" \
 >   --with called,passed,stored,inarowone,inarowtwo,inafield,yielded,throughreaches,reaches,apply,choose,inabody \
 >   --without never,onlyfromnever,callernever,itselfalone,pingalone,pongalone tests/run/needs.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68

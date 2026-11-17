@@ -395,9 +395,8 @@ DEF
     value parameter whole, and this is called per node) COMMENT
   PUB PURE PROC unit_of_token = ([] Unit units, INT tok) INT:
     BEGIN INT found := 0;
-          FOR u FROM LWB units TO UPB units WHILE found = 0 DO
-            Unit un = units[u];
-            IF tok > token_base OF un AND tok <= token_base OF un + token_count OF un THEN found := u FI
+          FOR u FROM LWB units TO UPB units WHILE found = 0 DO   # (the fields where they stand: a unit taken out is copied with its strings, X79) #
+            IF tok > token_base OF units[u] AND tok <= token_base OF units[u] + token_count OF units[u] THEN found := u FI
           OD;
           found
     END;

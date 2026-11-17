@@ -40,7 +40,23 @@ DEF
     PROC put = ([] STRING s) VOID: FOR p FROM LWB s TO UPB s DO append (cur, s[p]) OD;   { the pieces, appended in place (X11) }
     PROC line = ([] STRING s) VOID: BEGIN put (s); append (cur, nl) END;
     PURE PROC w = (INT i) STRING: whole (i, 0);
-    PURE PROC q = (STRING s) STRING: quote + s + quote;
+    # s as a string of the C text: between quotes, a backslash before a quote and a backslash, a newline by its escape (X79:
+      a unit's name is a file's name) #
+    PURE PROC q = (STRING s) STRING:
+      BEGIN CHAR quote_mark = REPR 34, backslash = REPR 92, newline_char = REPR 10; INT more := 2;
+            FOR k FROM LWB s TO UPB s DO IF s[k] = quote_mark OR s[k] = backslash OR s[k] = newline_char THEN more +:= 1 FI OD;
+            [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1) + more] CHAR r; INT n := 0;
+            r[n +:= 1] := quote_mark;
+            FOR k FROM LWB s TO UPB s DO
+              CHAR c = s[k];
+              IF c = quote_mark OR c = backslash THEN r[n +:= 1] := backslash; r[n +:= 1] := c
+              ELIF c = newline_char THEN r[n +:= 1] := backslash; r[n +:= 1] := "n"
+              ELSE r[n +:= 1] := c
+              FI
+            OD;
+            r[n +:= 1] := quote_mark;
+            r
+      END;
 
     # ---- modes ---- #
     PROC cm_t = (INT m) INT: (m < 1 | 0 | canonical (t, m));
@@ -194,13 +210,19 @@ DEF
     PURE PROC flat = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flat_of[m]);
     PURE PROC needs_init = (INT m) BOOL: (m < 1 OR m > nm | FALSE | init_of[m]);
     PURE PROC has_scope = (INT m) BOOL: (m < 1 OR m > nm | FALSE | scope_of[m]);
-    # the position of a node as the diagnostics print it #
+    # a name inside a comment of the C text: the mark that ends a comment may not stand in it (X79: a directory may be called x*) #
+    PURE PROC in_comment = (STRING s) STRING:
+      BEGIN [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1)] CHAR r; INT n := 0;
+            FOR k FROM LWB s TO UPB s DO r[n +:= 1] := ((k > LWB s | s[k - 1] = "*" AND s[k] = "/" | FALSE) | " " | s[k]) OD;
+            r
+      END;
+    # the position of a node as the diagnostics print it, for the comments #
     PURE PROC pa_pos = (INT node) STRING:
       IF node <= 0 OR node > nn THEN "?"
       ELSE INT tk = tok OF nodes[node];
            IF tk <= 0 OR tk > UPB toks THEN "?"
            ELSE TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk);
-                (un > 0 | name OF units[un] | "?") + ":" + w (line OF tt) + ":" + w (column OF tt)
+                (un > 0 | in_comment (name OF units[un]) | "?") + ":" + w (line OF tt) + ":" + w (column OF tt)
            FI
       FI;
 
@@ -907,6 +929,7 @@ DEF
       IF canon OF modes[m] = m THEN INT k = kind OF modes[m]; IF k = mk_struct OR k = mk_union THEN line (("typedef struct s", w (m), " s", w (m), ";")) FI FI
     OD;
     [1 : nm] INT defined; FOR m TO nm DO defined[m] := 0 OD;
+    REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller of modes: a value is copied whole at every call (X79) #
     PROC define_type = (INT m0) VOID:
       BEGIN INT m = cm (m0);
             IF m > 0 THEN
@@ -914,7 +937,7 @@ DEF
                 defined[m] := 1; INT k = kind OF modes[m];
                 IF k = mk_struct OR k = mk_union THEN
                   FOR i TO nkids (m) DO INT f = kid (m, i); INT fk = kd (f); IF fk = mk_struct OR fk = mk_union THEN define_type (f) FI OD;
-                  line (("/* ", spell (t, symbols, m), " */"));
+                  line (("/* ", spell_named (t, symr, m), " */"));
                   IF k = mk_struct THEN
                     put (("struct s", w (m), " { "));
                     FOR i TO nkids (m) DO put ((ctype (kid (m, i)), " f", w (i), "; ")) OD;
