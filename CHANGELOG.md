@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **V9**: the checks run more side by side: the session transcripts six at a time (they were a quarter of the
+- **X80**: the collector passes over a marked block whose elements hold no pointer (it walked every element of
+  every row: 12 ms for a row of eight million reals at every collection, with the world stopped). A collection
+  with three live rows of 64 MB takes 1.8 ms (36 ms); a `DPAR FOR` over eight million reals at 16 workers 3.3 ms
+  a round (8.2 ms; the plain loop 32 ms), `map_real` of the library 8.2 ms (17.8 ms).
+- **V9** `7c804da`: the checks run more side by side: the session transcripts six at a time (they were a quarter of the
   whole check), the generators 24 programs at a time, and the check itself is two halves (`make check-one`,
   `make check-two`) that a validation runs as lanes of their own. `make check` takes 8 min 50 s
   (13 min 20 s before), its halves side by side 5 min 15 s, a validation 7 min 20 s (14 min 30 s).

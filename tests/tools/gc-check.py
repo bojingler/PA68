@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Runs a program under the native engine with PA68_GC=verbose and checks the collector's report: at least
 one collection happened and the peak heap stayed under the bound; the program's status and output must be
-as usual (FILE.out). Usage: gc-check.py --engine BIN [--flags "..."] [--max-peak-kib N] FILE..."""
+as usual (FILE.out).  With --max-walked N the collections walked at most N elements of marked blocks one by one:
+a block whose elements hold no pointer is passed over whole (X80), which no output and, on a loaded machine, no
+time shows.  Usage: gc-check.py --engine BIN [--flags "..."] [--max-peak-kib N] [--max-walked N] FILE..."""
 import argparse, os, re, subprocess, sys
 from limited import run_limited
 
@@ -10,6 +12,7 @@ def main():
     ap.add_argument("--engine", required=True); ap.add_argument("--flags", default="")
     ap.add_argument("--max-peak-kib", type=int, default=65536); ap.add_argument("files", nargs="+")
     ap.add_argument("--timeout", type=int, default=600, help="seconds for one program")
+    ap.add_argument("--max-walked", type=int, default=None, help="elements the collections may walk one by one")
     a = ap.parse_args()
     bad = 0
     for path in a.files:
@@ -17,15 +20,19 @@ def main():
         proc = run_limited([a.engine] + a.flags.split() + [path], a.timeout, env=env)
         stem = path[:-4]
         expected = open(stem + ".out").read() if os.path.exists(stem + ".out") else None
-        m = re.search(r"pa68 gc: (\d+) collections in (\d+) ms, peak heap (\d+) KiB, (\d+) KiB allocated in all", proc.stderr)
+        m = re.search(r"pa68 gc: (\d+) collections in (\d+) ms, peak heap (\d+) KiB, (\d+) KiB allocated in all(?:, (\d+) elements walked)?", proc.stderr)
         problems = []
         if proc.returncode != 0: problems.append(f"status {proc.returncode}")
         if expected is not None and proc.stdout != expected: problems.append("output differs from the .out file")
         if not m: problems.append("no collector report on stderr")
         else:
-            collections, ms, peak, total = (int(x) for x in m.groups())
+            collections, ms, peak, total = (int(x) for x in m.groups()[:4]); walked = m.group(5)
             if collections == 0: problems.append("no collection happened")
             if peak > a.max_peak_kib: problems.append(f"peak heap {peak} KiB exceeds {a.max_peak_kib} KiB")
+            if a.max_walked is not None:
+                if walked is None: problems.append("the collector's report does not say how many elements it walked")
+                elif int(walked) > a.max_walked: problems.append(f"the collections walked {walked} elements one by one, at most {a.max_walked} expected")
+                elif int(walked) < 1: problems.append("the collections walked no element at all: the report counts nothing")
         if problems:
             bad += 1; print(f"GC FAIL {path}: " + "; ".join(problems))
         else:

@@ -286,7 +286,7 @@ check-gc: runtime
 > python3 tests/tools/needs-check.py --ratio 1.5 --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" \
 >   --with called,passed,stored,inarowone,inarowtwo,inafield,yielded,throughreaches,reaches,apply,choose,inabody \
 >   --without never,onlyfromnever,callernever,itselfalone,pingalone,pongalone tests/run/needs.a68
-> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 tests/gc/large.a68
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 --max-walked 10000 tests/gc/large.a68
 > PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the

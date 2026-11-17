@@ -170,6 +170,25 @@ and structures, flexible rows, jumps out of and into activations, futures, union
 natively with a collection after every allocation (`PA68_GC=stress`) and checks the churn program's peak
 heap through `tests/tools/gc-check.py`.
 
+A marked block whose elements hold no pointer is passed over whole (X80): its descriptor is of a plain value, or
+of a structure or a union of such. Until then the collector walked every element of every marked block that has
+a descriptor, and a row of eight million reals was eight million steps that found nothing: 12 ms for each such
+row at every collection, with the world stopped. Three live rows of 64 MB made a collection 36 ms; it takes
+1.8 ms. That was most of the time of a parallel map, whose workers make garbage faster than one thread marked:
+a round over eight million reals at 16 workers (the plain loop takes 32 ms):
+
+| a round of 8 million elements, 16 workers | before | now |
+|---|---|---|
+| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD`, `a` a row value | 8.2 ms | 3.3 ms |
+| the same, `a` a row variable (copied when the loop takes it) | 16.0 ms | 7.8 ms |
+| `map_real (a, f)` of the library | 17.8 ms | 8.2 ms |
+| `sum_real (a)` of the library (the loop that sums: 24 ms) | 18.5 ms | 13.0 ms |
+
+The report of `PA68_GC=verbose` says how many elements the collections walked one by one, and
+`gc-check.py --max-walked` bounds that number for `tests/gc/large.a68` (129 now, 18 million before; no output
+shows the difference, and on a loaded machine no time does). `tests/gc/rows_of.a68` has the rows that must be walked: of names, of rows,
+of structures with a name and a row in later fields, of unions, of futures, of routines over values of their own.
+
 ## Targets
 
 Platform specific parts carry the name of what they implement and are selected through a target

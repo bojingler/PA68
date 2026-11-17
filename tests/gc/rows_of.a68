@@ -1,0 +1,68 @@
+COMMENT rows_of - whether the collector walks a marked block is decided by what its elements may hold (X80): a block
+  of plain elements is passed over whole.  Rows on the heap whose elements are names, rows, structures with a name
+  and a row in their later fields, unions with a row and a name among their modes, futures, and routines over
+  values of their own keep what only they refer to, while other storage comes and goes between; rows of plain
+  elements (reals, structures of numbers and truth values) keep their own.  make check-gc runs this with a
+  collection after every allocation. COMMENT
+BEGIN
+  INT n = 24;
+  MODE Fn = PURE PROC (INT) INT;
+  MODE Item = STRUCT (INT weight, REAL factor, REF INT counter, STRING label);
+  MODE Plain = STRUCT (INT weight, REAL factor, BOOL set);
+  MODE Either = UNION (INT, STRING, REF REAL);
+  COMMENT storage that comes and goes: blocks of every small size, filled, so that a block the collector gave up
+    wrongly is taken again at once and holds something else when its owner looks COMMENT
+  PROC churn = (INT rounds) VOID:
+    FOR k TO rounds DO
+      REF [] INT t = HEAP [1 : k MOD 40 + 1] INT; FOR j TO k MOD 40 + 1 DO t[j] := 7777777 OD;
+      REF STRING s = HEAP STRING := "garbage " + whole (k, 0);
+      SKIP
+    OD;
+  COMMENT routines over values of their own (a routine cannot leave the range of what it applies, so the row that holds
+    them is a value of that range): every text made in the loop has a frame of its own on the heap, and once the
+    variable they were made in is given other routines the copy of the row is all that refers to the frames COMMENT
+  PURE PROC same = (INT x) INT: x;
+  PROC routines_kept = INT:
+    BEGIN [] INT held = (7, 11, 13);
+          [1 : n] Fn made; FOR i TO n DO made[i] := (INT x) INT: held[x] + x OD;
+          [] Fn rules = made;
+          FOR i TO n DO made[i] := same OD;
+          churn (400);
+          INT s := 0; FOR i TO n DO s +:= (rules[i]) (i MOD 3 + 1) OD;
+          s
+    END;
+  REF [] REF INT names = HEAP [1 : n] REF INT;
+  REF [] STRING texts = HEAP [1 : n] STRING;
+  REF [] Item items = HEAP [1 : n] Item;
+  REF [] Either eithers = HEAP [1 : n] Either;
+  REF [] FUT INT later = HEAP [1 : n] FUT INT;
+  REF [] REAL reals = HEAP [1 : n] REAL;
+  REF [] Plain plains = HEAP [1 : n] Plain;
+  FOR i TO n DO
+    names[i] := HEAP INT := i;
+    texts[i] := "text " + whole (i, 0);
+    items[i] := (i, i / 2, HEAP INT := 10 * i, "item " + whole (i, 0));
+    CASE i MOD 3 + 1 IN eithers[i] := i, eithers[i] := "either " + whole (i, 0), eithers[i] := HEAP REAL := i + 0.5 ESAC;
+    FUT INT f = ASYNC (i * i);
+    later[i] := f;
+    reals[i] := i / 4;
+    plains[i] := (i, i * 1.5, ODD i);
+    churn (3)
+  OD;
+  churn (200);
+  INT sum_rules = routines_kept;
+  INT sum_names := 0, sum_texts := 0, sum_items := 0, sum_eithers := 0, sum_later := 0;
+  REAL sum_reals := 0, sum_plains := 0;
+  FOR i TO n DO
+    sum_names +:= names[i];
+    sum_texts +:= UPB texts[i];
+    sum_items +:= weight OF items[i] + counter OF items[i] + UPB label OF items[i] + ENTIER factor OF items[i];
+    sum_eithers +:= CASE eithers[i] IN (INT k): k, (STRING s): UPB s, (REF REAL r): ENTIER r OUT 0 ESAC;
+    sum_later +:= AWAIT later[i];
+    sum_reals +:= reals[i];
+    sum_plains +:= factor OF plains[i] + (set OF plains[i] | 1 | 0) + weight OF plains[i];
+    churn (2)
+  OD;
+  print ((whole (sum_names, 0), " ", whole (sum_texts, 0), " ", whole (sum_items, 0), " ", whole (sum_eithers, 0), " ", whole (sum_later, 0), " ",
+          whole (sum_rules, 0), " ", fixed (sum_reals, 0, 1), " ", fixed (sum_plains, 0, 1), newline))
+END

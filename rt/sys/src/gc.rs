@@ -108,6 +108,7 @@ struct Gc {
     peak: usize,
     total: usize,
     collections: usize,
+    walked: usize,   // elements of marked blocks that the collections walked one by one (the report of PA68_GC=verbose)
     mode: Mode,
     verbose: bool,
     started: Option<std::time::Instant>,
@@ -141,7 +142,7 @@ fn gc() -> &'static mut Gc {
             }
             GC = Box::into_raw(Box::new(Gc {
                 caches: Vec::new(), map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(), free: [0; 22], stack: Vec::new(), roots: Vec::new(),
-                allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0,
+                allocated_since: 0, threshold: MIN_THRESHOLD, growth, heap_bytes: 0, peak: 0, total: 0, collections: 0, walked: 0,
                 mode, verbose, started: None, gc_time: std::time::Duration::ZERO,
                 sites: if sites { Some(std::collections::HashMap::new()) } else { None },
             }));
@@ -335,6 +336,18 @@ impl Gc {
         }
     }
 
+    /// Whether no value of the descriptor's mode holds a pointer the collector follows: a plain value, or a structure or
+    /// a union of such (a mode contains itself only through a name, a row or a routine, so this ends).
+    fn pointer_free(d: *const PaDesc) -> bool {
+        if d.is_null() { return true; }
+        let d = unsafe { &*d };
+        match d.kind {
+            K_REF | K_ROW | K_FUT | K_PROC => false,
+            K_STRUCT | K_UNION => (0..d.n as usize).all(|i| Self::pointer_free(unsafe { *d.fields.add(i) })),
+            _ => true,
+        }
+    }
+
     fn drain(&mut self) {
         while let Some(user) = self.stack.pop() {
             let layout = unsafe { *((user - HEADER) as *const usize) };
@@ -344,7 +357,11 @@ impl Gc {
                 self.mark_words(user, w1);
             } else {
                 let d = layout as *const PaDesc;
+                // (X80) a block of elements that hold no pointer is passed over whole: a row of eight million reals was
+                // eight million calls that found nothing, 12 ms at every collection
+                if Self::pointer_free(d) { continue; }
                 let size = unsafe { (*d).size } as usize;
+                self.walked += w1;
                 for k in 0..w1 { self.mark_value(user + k * size, d); }
             }
         }
@@ -406,8 +423,8 @@ impl Gc {
 
     fn report(&self) {
         if self.verbose {
-            let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections in {} ms, peak heap {} KiB, {} KiB allocated in all",
-                             self.collections, self.gc_time.as_millis(), self.peak >> 10, self.total >> 10);
+            let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections in {} ms, peak heap {} KiB, {} KiB allocated in all, {} elements walked",
+                             self.collections, self.gc_time.as_millis(), self.peak >> 10, self.total >> 10, self.walked);
         }
     }
 }

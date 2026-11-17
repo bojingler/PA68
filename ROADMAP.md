@@ -93,11 +93,17 @@ before the repository is public: until then the number and the commit are all th
 - Also from that review: the collector's stress mode on the native engine takes minutes for a program of tasks
   that the C path runs in 0.04 s (52 s, 83 s and 232 s at 1, 2 and 4 workers for one generated program).
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
-  under the floating-point policy, atomic elision. Measured 2026-11-10: with a body of two
-  operations the library's `map_real` and `sum_real` cost 44 ns an element against 5.5 ns for a
-  loop, and do not catch up at 16 workers. X12 halved the map, X18 made a chunk one routine and
-  X19 wrote out the leaves of the reduction; the cost of a call comes next (a routine named in a
-  body is a captured value there, so its call is not direct yet).
+  under the floating-point policy, atomic elision.
+- What a parallel map and sum cost (measured 2026-11-17 behind X80, a round over eight million reals with a
+  body of two operations; the plain loop takes 32 ms, 4.1 ns an element). At one worker a `DPAR FOR` with the
+  body in place takes 4.4 ns an element (5.5 where its row is a variable), one that calls a routine named
+  outside 9 ns (the routine is a value the body holds, so its call is not direct and it is not put in place),
+  `map_real` of the library 9.3 ns, `sum_real` 8.8 ns against 3 for the loop (the tree of the sum is a call for
+  every four elements). At 16 workers a map takes 3.3 ms a round where its row is a value and 7.8 ms where it is
+  a variable, `map_real` 8.2 ms, and `sum_real` 13 ms against the loop's 24. What these consist of now: a row
+  variable is copied when a loop or a routine takes it (64 MB a round; X25 below); at every collection the data
+  stack is read word by word, 10 ms for a local row of 64 MB (the collector does not know that its elements are
+  plain); and the garbage of a round, a row of 64 MB, brings a collection every other round.
 - Found while reworking the queue, not done: the chunks of a loop are not split again when its
   iterations turn out uneven after the measuring; a cancelled task that is running, in place, a
   future created outside the cancelled part ends only when that future does.
