@@ -1,6 +1,6 @@
 # PA/68 roadmap
 
-    *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
+*ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
 What comes next, and by what the releases are reached (last update 2026-11-14). What has landed is in
 `CHANGELOG.md`. The normative basis is the Foundation Specification in `spec/`; the implementation documents are
