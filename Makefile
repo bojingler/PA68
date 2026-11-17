@@ -180,11 +180,11 @@ FFI_FLAGS := --prelude rt/prelude/standard.a68 -L $(RT)
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
 > for e in pa68run pa68i; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 --jobs 3 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/pure.a68 --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" tests/ffi/missing.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar.a68
@@ -265,7 +265,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 --jobs 4 --timeout 900
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 8 --timeout 600

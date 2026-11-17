@@ -417,8 +417,10 @@ through which the program reads and writes the object itself; the mode is a scal
 call. The compiled engines address the object as the linker resolves it (the C backend through a declaration
 of its own with an assembler label, the native backend through the global offset table, in a session too). The
 reference engine keeps a cell for an object, one for an address, so that two names of one object are one name;
-C code runs only inside the call of a C function, so before a call every scalar of every object a program has
-taken is written to it and after the call every one is read back. A name of an object, or of a field of one,
+C code runs only inside the call of a C function, so before a call every scalar that the program has changed in
+an object it has taken is written to it, and after the call every one is read back. (What the program has not
+changed is not written: an object may be a constant of its library, in storage that cannot be written. Until
+2026-11-17 every scalar was written, and the first call behind a constant ended the interpreter.) A name of an object, or of a field of one,
 given to a C function is the object's own address on every engine. One object taken with two modes is two ways
 of reading one storage in a compiled program and a failure of class `implementation` in the reference engine.
 An object hole inside a deterministic body or a pure routine text is refused like every hole onto C (`E-EFF-4`).

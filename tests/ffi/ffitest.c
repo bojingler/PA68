@@ -463,3 +463,17 @@ double ffitest_o_field(double *x, struct s_int_real *whole) {
 }
 /* a truth value with another byte than 0 or 1 in it */
 void ffitest_o_flag_byte(uint8_t v) { __builtin_memcpy(&ffitest_o_flag, &v, 1); }
+/* ---- (X75) constants: objects in storage that cannot be written; a program reads them and calls functions beside them ---- */
+const int32_t ffitest_k_count = 41;
+const int64_t ffitest_k_word = -600613;
+const double ffitest_k_ratio = 2.75;
+const float ffitest_k_float = 0.125f;
+const long double ffitest_k_long = 6.5L;
+const long double ffitest_k_tenth = 0.1L;   /* no binary64 holds it */
+const __int128 ffitest_k_wide = 3000;
+const bool ffitest_k_flag = true;
+const uint32_t ffitest_k_char = 'k';
+const uint8_t ffitest_k_byte = 201;
+const struct s_int_real ffitest_k_pair = {9, 0.75};
+const struct s_nested ffitest_k_nested = {{1.5f, 2.5f}, {6, true, 7}, 8};
+int64_t ffitest_k_twice(int64_t v) { return 2 * v; }

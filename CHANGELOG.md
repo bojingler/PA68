@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
+- **X75**: the reference interpreter brings back to C only the objects the program has changed. It wrote every
+  C object it had read back before every call of a C function, and an object in storage that cannot be written
+  (a constant of a library) ended it there with a segmentation fault; the compiled engines never had it. Found
+  by the review of F6b-1.
 - **X74**: a module of the standard environment is given to the tool, never found by its name. A file `jit.a68` on
   the search path that called its module `JIT` was taken for the standard environment where a program accessed
   `JIT`: no check of purity or of captures, the intrinsics allowed. No file is looked for under `STANDARD`, `GA68`

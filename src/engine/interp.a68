@@ -713,7 +713,34 @@ DEF
       BEGIN INT f = object_first[known]; part_bytes[f] = value_bytes (om) AND part_kind[f] = (is_struct (om) | mk_struct | kind (om)) END;
     PROC object_place = (REF Cell x) TINT:   # where the cell lies when it is a part of a C object, else zero #
       BEGIN TINT at := tint_zero; FOR k TO nparts WHILE at = tint_zero DO IF part_cell[k] IS x THEN at := part_at[k] FI OD; at END;
-    PROC objects_to_c = VOID: FOR k TO nparts DO IF part_kind[k] /= mk_struct THEN to_c_as (part_at[k], part_kind[k], part_size[k], v OF part_cell[k]) FI OD;
+    COMMENT (X75) Before a call the objects go back to C: those the program has changed, and no other.  An object that is
+      only read may lie in storage that cannot be written (a constant of a library), and writing its own value into it
+      ended the interpreter.  A part is changed when its cell holds another value than the object would give if it
+      were read now: both are written as their C type into storage of the caller (`was`, `now`) and compared by their
+      bytes, so that neither the sign of a zero nor what this interpreter holds less exactly than C decides wrongly.
+      (Reading a character may note a code that is none: that note is the call's, it is kept as it was.) COMMENT
+    PROC changed_part = (INT k, TINT was, TINT now) BOOL:
+      IF is_undefined (v OF part_cell[k]) THEN FALSE
+      ELSE BOOL noted = bad_character;
+           to_c_as (was, part_kind[k], part_size[k], from_c_as (part_at[k], part_kind[k], part_size[k]));
+           to_c_as (now, part_kind[k], part_size[k], v OF part_cell[k]);
+           bad_character := noted;
+           BOOL differs := FALSE;
+           FOR i FROM 0 TO part_bytes[k] - 1 WHILE NOT differs DO
+             differs := foreign_get_int (foreign_offset (was, i), foreign_bits8) /= foreign_get_int (foreign_offset (now, i), foreign_bits8)
+           OD;
+           differs
+      FI;
+    PROC objects_to_c = VOID:
+      IF nparts > 0 THEN
+        TINT was = foreign_storage (32); TINT now = foreign_offset (was, 16);
+        FOR k TO nparts DO
+          IF part_kind[k] /= mk_struct THEN
+            # (no storage to compare in: every part is written, as before X75) #
+            IF (was = tint_zero | TRUE | changed_part (k, was, now)) THEN to_c_as (part_at[k], part_kind[k], part_size[k], v OF part_cell[k]) FI
+          FI
+        OD
+      FI;
     PROC objects_from_c = VOID: FOR k TO nparts DO IF part_kind[k] /= mk_struct THEN v OF part_cell[k] := from_c_as (part_at[k], part_kind[k], part_size[k]) FI OD;
     PROC op_foreign_object = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in; INT m = mode OF in; INT node = node OF in;

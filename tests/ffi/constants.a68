@@ -1,0 +1,38 @@
+COMMENT constants - C objects in storage that cannot be written (spec/foreign_interface.md 2.1, 12; tests/ffi/ffitest.c): a
+  program reads them, as values and through their names, and calls C functions beside.  The reference interpreter
+  keeps an object in cells of its own and brings the objects back to C before a call: those the program has changed,
+  and no other (it wrote every object back, and the first call behind a constant ended it: X75).  An object that
+  can be written is still brought back when the program has changed it.  The tenth is no value a binary64 holds:
+  the interpreter of the first stage has it less exactly than C, and that is no change either. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE IntReal = STRUCT (INT n, REAL x), Floats = STRUCT (REAL32 a, b), Small = STRUCT (INT8 a, BOOL t, BITS16 c), Nested = STRUCT (Floats f, Small s, INT16 n);
+  PROC truth = (BOOL b) STRING: (b | "T" | "F");
+  PROC (INT) INT c_twice = NEST C "ffitest_k_twice";
+  PROC REAL c_sum = NEST C "ffitest_o_sum";
+  PROC count_now = INT32: NEST C "ffitest_o_count";
+
+  { the constants as values, of every scalar kind and two structures, and a call behind every group }
+  INT32 count = NEST C "ffitest_k_count"; INT word = NEST C "ffitest_k_word"; REAL ratio = NEST C "ffitest_k_ratio"; REAL32 float = NEST C "ffitest_k_float";
+  INT first = c_twice (1);
+  REAL80 long = NEST C "ffitest_k_long"; INT128 wide = NEST C "ffitest_k_wide"; BOOL flag = NEST C "ffitest_k_flag"; CHAR char = NEST C "ffitest_k_char";
+  INT second = c_twice (first);
+  BITS8 byte = NEST C "ffitest_k_byte"; IntReal pair = NEST C "ffitest_k_pair"; Nested nested = NEST C "ffitest_k_nested"; REAL80 tenth = NEST C "ffitest_k_tenth";
+  INT third = c_twice (second);
+  print ((whole (count, 0), " ", whole (word, 0), " ", fixed (ratio, 0, 2), " ", fixed (float, 0, 3), " ", fixed (long, 0, 2), " ", whole (wide, 0), " ", truth (flag), " ",
+          char, " ", whole (ABS LENG LENG LENG byte, 0), " ", whole (n OF pair, 0), " ", fixed (x OF pair, 0, 2), " ", fixed (a OF f OF nested, 0, 1), " ",
+          fixed (b OF f OF nested, 0, 1), " ", whole (a OF s OF nested, 0), " ", truth (t OF s OF nested), " ", whole (n OF nested, 0), " ", fixed (tenth, 0, 2), " ",
+          whole (third, 0), newline));
+
+  { the names of constants: the program reads through them and assigns nothing; calls between the reads }
+  REF INT word_name = NEST C "&ffitest_k_word"; REF IntReal pair_name = NEST C "&ffitest_k_pair"; REF REAL80 long_name = NEST C "&ffitest_k_long";
+  INT fourth = c_twice (word_name);
+  print ((whole (fourth, 0), " ", whole (n OF pair_name + c_twice (n OF pair_name), 0), " ", fixed (x OF pair_name, 0, 2), " ", fixed (long_name, 0, 2), newline));
+
+  { an object that can be written: what the program assigns the C side sees at the next call, with the constants beside it as they were }
+  REF INT32 count_name = NEST C "&ffitest_o_count";
+  REAL before = c_sum;
+  count_name := SHORT 50;
+  REAL after = c_sum;
+  print ((fixed (after - before, 0, 2), " ", whole (count_now, 0), " ", whole (word_name, 0), " ", whole (c_twice (n OF pair_name), 0), newline))
+END
