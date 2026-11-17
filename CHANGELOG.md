@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
+- **X72**: a loop is a range from its first symbol for the bold words. An access clause whose enclosed clause is a loop
+  that begins with `FOR`, `FROM`, `BY` or `TO` revealed its modes, operators and priorities into the range around
+  it: a mode of that range was taken inside the loop where the module's was meant, and the module's stayed behind.
 - **X71**: a text that begins with `MODULE` and has no module indication behind it is told by the parser, and no tool
   ends behind that (the units' kinds were asked of a module without a name).
 - **M2d-2** `c205857`: a module publicizes modules. `PUB MODULE Counter = DEF ... FED` in the prelude of a module: its accessors may

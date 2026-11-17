@@ -1,0 +1,7 @@
+COMMENT fail_loop_headless - the head of a loop that no DO follows, in a closed clause: the parser says what is missing, and
+  the closing bracket is not told as one that does not match (for the ranges a loop begins at its first symbol). COMMENT
+BEGIN
+  INT n = 3;
+  (FOR i TO n);
+  print ((whole (n, 0), new_line))
+END

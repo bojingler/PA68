@@ -1,0 +1,3 @@
+fail_loop_headless.a68:5:14: error E-SYN-10: expected DO but found )
+fail_loop_headless.a68:5:14: error E-SYN-41: a unit is expected before ): a clause is not empty (SKIP is the unit that does nothing)
+fail_loop_headless.a68:5:14: error E-SYN-10: expected OD but found )

@@ -1,0 +1,5 @@
+COMMENT access_no_clause - a revelation with no enclosed clause behind it (a syntax error): the search for what it reveals
+  ends, although for the tokens such a revelation stands in the range it would reveal into (bracket.a68). COMMENT
+BEGIN
+  print ((whole (ACCESS Bracket 1, 0), new_line))
+END

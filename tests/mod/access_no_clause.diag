@@ -1,0 +1,7 @@
+access_no_clause.a68:4:33: error E-SYN-23: enclosed clause expected but found int
+access_no_clause.a68:4:33: error E-SYN-10: expected ) but found int
+access_no_clause.a68:4:33: error E-SYN-20: unexpected int after a unit
+access_no_clause.a68:4:49: error E-SYN-10: expected END but found )
+access_no_clause.a68:4:49: error E-SYN-33: text after the end of the program: )
+access_no_clause.a68:4:9: error E-MODE-122: call with 2 arguments of a routine with 1 parameters
+access_no_clause.a68:4:17: error E-MODE-122: call with 1 arguments of a routine with 2 parameters

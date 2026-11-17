@@ -1,0 +1,11 @@
+COMMENT fail_goto_ranges - GO TO begins no loop: the declarations before and behind it are of one range, and a mode
+  indication declared twice there is told (E-SYN-39). COMMENT
+BEGIN
+  INT k := 0;
+  MODE Twice = INT;
+  IF k > 0 THEN SKIP FI;
+  GO TO further;
+  SKIP;
+  MODE Twice = REAL;
+  further: print ((whole (k, 0), new_line))
+END

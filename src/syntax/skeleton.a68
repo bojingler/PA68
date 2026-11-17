@@ -110,10 +110,23 @@ DEF
 
     # loops: DO ... OD is a bracket too, but FOR/FROM/BY/TO/WHILE open no bracket; the DO
       is matched with its OD.  #
+    COMMENT (X72) a loop clause is a range from its first symbol (RR 3.5.1): it is opened at FOR, FROM, BY or TO where no loop
+      is being read in the innermost bracket (and TO is no part of GO TO); WHILE and DO open theirs inside it, and the
+      OD closes all of them.  What an access clause reveals into a loop that is its enclosed clause is revealed
+      into that range; it went into the range around the clause.  A loop head that no DO follows is given up at
+      the next closer without a word (the parser tells what is missing) COMMENT
+    PROC loop_head = (INT kind) BOOL: kind = tk_for OR kind = tk_from OR kind = tk_by OR kind = tk_to;
+    PROC loop_begins = (INT k) BOOL:
+      IF NOT loop_head (kind OF toks[k]) THEN FALSE
+      ELIF (kind OF toks[k] = tk_to AND k > 1 | kind OF toks[k - 1] = tk_go | FALSE) THEN FALSE
+      ELSE (sp = 0 | TRUE | NOT loop_head (kind OF toks[stack_tok[sp]]))
+      FI;
+    PROC drop_loop_heads = VOID: WHILE (sp > 0 | loop_head (kind OF toks[stack_tok[sp]]) | FALSE) DO current := stack_range[sp]; sp -:= 1 OD;
     FOR k TO ntok DO
       INT kind = kind OF toks[k];
+      IF is_closer (kind) THEN drop_loop_heads FI;
       range_of[k] := current;
-      IF closer_for (kind) /= 0 OR kind = tk_do OR kind = tk_while THEN
+      IF closer_for (kind) /= 0 OR kind = tk_do OR kind = tk_while OR loop_begins (k) THEN
         # a WHILE opens a range that the DO ... OD lies in; the OD closes both #
         IF sp < 1024 THEN
           sp +:= 1; stack_tok[sp] := k; stack_range[sp] := current;
@@ -130,7 +143,8 @@ DEF
              FI;
              match[k] := opener; match[opener] := k;
              current := stack_range[sp]; sp -:= 1;
-             IF kind = tk_od AND sp > 0 THEN IF kind OF toks[stack_tok[sp]] = tk_while THEN current := stack_range[sp]; sp -:= 1 FI FI
+             IF kind = tk_od AND sp > 0 THEN IF kind OF toks[stack_tok[sp]] = tk_while THEN current := stack_range[sp]; sp -:= 1 FI FI;
+             IF kind = tk_od AND sp > 0 THEN IF loop_head (kind OF toks[stack_tok[sp]]) THEN current := stack_range[sp]; sp -:= 1 FI FI
         FI
       ELIF is_part (kind) AND sp > 0 THEN
         # a new part of the enclosing bracket: a range inside the bracket's own range, so that
@@ -139,7 +153,9 @@ DEF
       FI
     OD;
     IF sp > 0 THEN
-      FOR q TO sp DO error (stack_tok[q], "E-SYN-4", "bracket " + kind_name[kind OF toks[stack_tok[q]]] + " is not closed") OD
+      FOR q TO sp DO
+        IF NOT loop_head (kind OF toks[stack_tok[q]]) THEN error (stack_tok[q], "E-SYN-4", "bracket " + kind_name[kind OF toks[stack_tok[q]]] + " is not closed") FI
+      OD
     FI;
 
     # ---- standard environment ---- #

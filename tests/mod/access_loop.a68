@@ -1,0 +1,21 @@
+COMMENT access_loop - a loop as the enclosed clause of an access clause (X72).  The bold words that the module publicizes
+  are meant inside the loop, also where the range around declares the same words (a mode with its fields the
+  other way round, a priority, an operator), from the loop's first symbol on, and they are gone behind the OD. COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT b, INT a);
+  PRIO WITH = 9;
+  OP WITH = (INT x, INT y) INT: x * 10 + y;
+  MODULE Sigma = DEF PUB MODE Pair = STRUCT (INT a, INT b); PUB PRIO WITH = 1; PUB OP WITH = (INT x, INT y) INT: x * 100 + y FED;
+  INT sum := 0;
+  ACCESS Sigma TO 1 DO Pair zz = (6, 1); sum +:= a OF zz * 3 + b OF zz OD;
+  print ((whole (sum, 0), new_line));
+  ACCESS Sigma FOR i TO 2 DO sum := 1 + 2 WITH i OD;
+  print ((whole (sum, 0), new_line));
+  Pair behind = (6, 1);
+  print ((whole (a OF behind * 3 + b OF behind, 0), " ", whole (1 + 2 WITH 3, 0), new_line));
+  ACCESS Sigma FROM 1 BY 1 TO 1 DO sum := 1 + 2 WITH 3 OD;
+  print ((whole (sum, 0), new_line));
+  INT count := 0;
+  ACCESS Sigma WHILE count < 1 DO count +:= 1; Pair ww = (2, 5); sum := a OF ww OD;
+  print ((whole (sum, 0), new_line))
+END

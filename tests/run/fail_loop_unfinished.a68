@@ -1,0 +1,6 @@
+COMMENT fail_loop_unfinished - a text that ends in the head of a loop: told by the parser, and not as a bracket that is
+  not closed. COMMENT
+BEGIN
+  INT n = 3;
+  print ((whole (n, 0), new_line));
+  FROM 1 TO n
