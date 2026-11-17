@@ -22,7 +22,9 @@ DEF
     routine text applies them without a capture, and its calls of them are judged by the deterministic primitive
     set.  Every other unit is checked alike, a module as much as the program: a declaration of a module is no
     standard facility.  (Until X26 every unit before the program counted as one, so a pure routine or the body of a
-    DPAR FOR could write a public variable of a module and nothing was said.) COMMENT
+    DPAR FOR could write a public variable of a module and nothing was said.)  A unit of the standard environment is
+    given to the tool: the finder looks for no file under these indications (X74, in link_units), or a file of a
+    user's that lies on the path would be taken on trust as the installation's preludes are COMMENT
   PROC standard_module = (STRING name) BOOL: name = "STANDARD" OR name = "GA68" OR name = "JIT";
   PROC begins = (STRING s, STRING with) BOOL: (UPB s < UPB with | FALSE | s[1 : UPB with] = with);
   PROC session_module = (STRING module, STRING unit) BOOL: begins (module, "SESSION") AND begins (unit, "input ");
@@ -634,7 +636,9 @@ DEF
       WHILE looked < na_mod DO
         looked +:= 1; INT sy = acc_sym[looked];
         IF (defining_unit (sy) = 0 | NOT given_up (sy) | FALSE) THEN
-          BOOL settled := FALSE;
+          # (X74) a module of the standard environment is given, never found: no file is looked for #
+          BOOL settled := standard_module (symbol_table[sy]);
+          IF settled THEN note_fault (looked, not_found) FI;
           FOR nth WHILE NOT settled DO
             STRING file = file_of_module (symbol_table[sy], nth);
             IF file = "" THEN
@@ -1168,6 +1172,8 @@ DEF
       BOOL cycle = fault_kind[k] = in_cycle;
       STRING text = (cycle
                      | "module " + module + " is accessed in a cycle: it accesses the accessing module itself, directly or through others"
+                     |: standard_module (module)
+                     | "module " + module + " is accessed, but no unit given defines it: a module of the standard environment is given to the tool, no file is looked for under its name"
                      | "module " + module + " is accessed, but no unit defines it and no file " + base_name (module) + ".a68 that defines it was found in: " + places);
       IF nd = UPB diags THEN
         REF [] DIAGNOSTIC bigger = HEAP [1 : 2 * nd] DIAGNOSTIC; FOR q TO nd DO bigger[q] := diags[q] OD; diags := bigger

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
+- **X74**: a module of the standard environment is given to the tool, never found by its name. A file `jit.a68` on
+  the search path that called its module `JIT` was taken for the standard environment where a program accessed
+  `JIT`: no check of purity or of captures, the intrinsics allowed. No file is looked for under `STANDARD`, `GA68`
+  and `JIT` now (`E-MOD-2`). Found by the review of F6b-1.
 - **F6b-1**: the hole mark `BLOCKING`. `PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"` says that the
   function may wait: for the call the thread is no active worker of the pool, a collection that another worker
   starts does not wait for the function to return, and what is lent stays alive. Only the user task can make

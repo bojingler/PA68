@@ -1,0 +1,6 @@
+COMMENT environment_found - the modules of the standard environment (STANDARD, GA68, JIT) are given to the tool: no file
+  is looked for under their indications (X74; spec/modules.md 6.2).  tests/mod/jit.a68 lies on the path (the flags)
+  and defines a module JIT: the access is E-MOD-2 and nothing of the file is taken. COMMENT
+BEGIN
+  ACCESS JIT (print ((fixed (square_root (2.0), 0, 3), new_line)))
+END

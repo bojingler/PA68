@@ -1,0 +1,9 @@
+COMMENT jit - a file that calls its module JIT, the indication of a module of the standard environment, and lies where
+  the finder looks for the modules of the tests around it (X74).  It is never taken: a module of the standard
+  environment is given to the tool.  Were it found, its text would be trusted as the installation's preludes are, and
+  the intrinsic below, which only they may have, would pass (tests/coerce/environment_found.a68). COMMENT
+MODULE JIT =
+DEF
+  PUB PROC square_root = (REAL x) REAL: NEST PA68 "real sqrt";
+  SKIP
+FED
