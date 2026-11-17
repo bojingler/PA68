@@ -257,7 +257,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
 | `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
 | `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
-| `E-FFI-11` | a hole mark that this implementation does not provide yet (§12; the code goes when the marks are there) |
+| `E-FFI-11` | a hole mark that this implementation does not provide yet (`BLOCKING`; §12; the code goes when the mark is there) |
 
 ---
 
@@ -339,17 +339,31 @@ the C function (§2.2), on every engine:
   compiled engines hold the bits, the reference engine fails the call (class `implementation`);
 * a real result is taken as it comes, of every format: an infinity or a NaN is not a failure of the call (the
   next operation on it is checked as any other), and it goes back to a C function with its bits;
-* the effects of §5.1 hold through the mode: the routine is an unqualified `PROC`, so a call inside a deterministic
-  body or a pure routine text is refused (`E-CAP-1`, `E-EFF-4`), and a hole required as `PURE PROC` is `E-FFI-4`;
-* a hole onto C that stands inside a deterministic body or a pure routine text is refused where it stands
-  (`E-EFF-4`): a routine declared inside such a text may be called there because its own text is checked with
-  it, and a hole has no text;
-* the marks are read (`NEST PURE C`, `NEST BLOCKING C`) and refused: both together `E-FFI-6`, one alone
-  `E-FFI-11` until they are implemented. An intrinsic (`NEST PA68`) outside the units of the standard
+* the effects of §5.1 hold through the mode: the routine of an unmarked hole is an unqualified `PROC`, so a call
+  inside a deterministic body or a pure routine text is refused (`E-CAP-1`, `E-EFF-4`), and an unmarked hole
+  required as `PURE PROC` is `E-FFI-4`;
+* an unmarked hole onto C that stands inside a deterministic body or a pure routine text is refused where it
+  stands (`E-EFF-4`): a routine declared inside such a text may be called there because its own text is checked
+  with it, and a hole has no text;
+* the marks: `PURE` is there (slice F6a, below); `BLOCKING` is read and refused (`E-FFI-11`) until it is
+  implemented; both together are `E-FFI-6`. An intrinsic (`NEST PA68`) outside the units of the standard
   environment is `E-FFI-8`; an unknown intrinsic name inside them is still a failure when it is reached, not
   `E-FFI-7`;
-* diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-6`, `E-FFI-7` (the language indicant), `E-FFI-8`, `E-FFI-9`,
-  `E-FFI-10`, `E-FFI-11`.
+* diagnostics: `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-5`, `E-FFI-6`, `E-FFI-7` (the language indicant), `E-FFI-8`,
+  `E-FFI-9`, `E-FFI-10`, `E-FFI-11`.
+
+**The mark `PURE` (slice F6a, §5.2).** `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"`: a hole of the
+language C that is marked `PURE`, in a position that requires a `PURE PROC` mode, yields a pure routine. Elsewhere
+the mark is `E-FFI-5`: where an unqualified routine or an object is required, and on an intrinsic. The compiler
+checks nothing about the function, it takes the programmer's word: the routine is called in the iterations of a
+`DPAR FOR`, in the units of a `DPAR`, in an `ASYNC` clause and in pure routine texts, it is handed on as any pure
+routine, and the hole itself may stand inside a deterministic body or a pure routine text. Parameters and result
+have C types as for every hole, names and rows are lent for the call as ever. The tasks of a program call the
+function side by side, on as many threads as there are workers: a function that keeps something between calls (a
+buffer of its own, a generator's state, a result left in `errno`) is not what the mark says, and nothing tells
+the program. On every engine the call is what it was, the instruction `foreign`: a barrier for the optimiser,
+which moves nothing across it and makes one call of two with equal arguments nowhere. The contract is not
+recorded in a module's interface yet (§5.2; a module's interface description is no file).
 
 **Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
 The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
@@ -385,5 +399,5 @@ of reading one storage in a compiled program and a failure of class `implementat
 An object hole inside a deterministic body or a pure routine text is refused like every hole onto C (`E-EFF-4`).
 
 **Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); the
-marks `PURE` and `BLOCKING` (§5.2, §5.3). Variadic C functions have no mapping at all (a hole's
+mark `BLOCKING` (§5.3). Variadic C functions have no mapping at all (a hole's
 mode fixes the number of parameters).

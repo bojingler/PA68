@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
+- **F6a**: the hole mark `PURE`. `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"` is a pure routine by the
+  programmer's word: it is called in the iterations of a `DPAR FOR`, in a `DPAR`, an `ASYNC` clause and pure
+  routine texts, on as many threads as there are workers, and the hole may stand inside such a body. The mark
+  elsewhere is `E-FFI-5`; `BLOCKING` waits for its slice. The generators call marked functions inside bodies.
 - **X73**: a field of a field of an element of a row value is read where the element lies. Natively and in the
   interactive engine `letter OF in OF mid OF row[2]`, for a row that is a value, and the same of a structure behind
   a name taken as a value, read the routine's frame at the field's offset and gave that for the field: a wrong

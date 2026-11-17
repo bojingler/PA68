@@ -337,11 +337,14 @@ class Program:
         modes = []
         for p in params:
             modes.append({"value": p.t.mode, "name": f"REF {p.t.mode}", "row": f"[] {p.t.mode}", "rows": f"REF [] {p.t.mode}", "array": f"REF {p.t.mode}, INT"}[p.how])
-        mode = "PROC " + (f"({', '.join(modes)}) " if modes else "") + (ret.mode if ret else "VOID")
-        self.decl.append(f'  {mode} {sym} = NEST C "{sym}";')
-        for _ in range(r.randint(1, 2)): self.call(sym, mode, params, ret, touched)
+        # (F6a) a function that reads what it is given and nothing else is a pure routine by the programmer's word
+        pure = not touched and all(p.how in ("value", "row") for p in params)
+        mode = ("PURE PROC " if pure else "PROC ") + (f"({', '.join(modes)}) " if modes else "") + (ret.mode if ret else "VOID")
+        self.decl.append(f'  {mode} {sym} = NEST {"PURE " if pure else ""}C "{sym}";')
+        for n in range(r.randint(1, 2)): self.call(sym, mode, params, ret, touched, body=pure and n == 0)
 
-    def call(self, sym, mode, params, ret, touched=()):
+    def call(self, sym, mode, params, ret, touched=(), body=False):
+        """body: the call stands in the iterations of a DPAR FOR (a pure routine that yields a value)"""
         r = self.r; args = []; cargs = []; after = []; cafter = []; pre = []; names = []
         direct = any(p.how == "array" for p in params)   # the call names the hole itself, not a routine variable (below)
         before = []; cbefore = []   # what the program does with the objects before the call, and the driver likewise
@@ -475,6 +478,17 @@ class Program:
         for o, t in touched: after.append(shown(t, f"{o}_name")); cafter.append(c_shown(t, o))
         if ret is None:
             lines.append(f"{call}; print (({label}));"); self.drv += cbefore + pre + [f"  {ccall}; fputs({label}, stdout);"]
+        elif body:
+            # three iterations call the function side by side: the arguments are values the body holds (identities
+            # declared before it: a routine that makes a structure is no pure routine), every result is the driver's one
+            held = []
+            for p, arg in zip(params, args):
+                name = self.fresh("a"); held.append(name)
+                lines.append(f"{'[] ' if p.how == 'row' else ''}{p.t.mode} {name} = {arg};")
+            v = self.fresh("y"); first, last = f"{v}[1]", f"{v}[3]"
+            lines.append(f"[] {ret.mode} {v} = DPAR FOR turn TO 3 DO {callee}{' (' + ', '.join(held) + ')' if held else ''} OD; "
+                         f'print (({label}, {shown(ret, first)}, " ", {shown(ret, last)}));')
+            self.drv += cbefore + pre + [f"  {ret.c} {v} = {ccall}; fputs({label}, stdout); {c_shown(ret, v)} putchar(' '); {c_shown(ret, v)}"]
         else:
             v = self.fresh("y")
             lines.append(f"{ret.mode} {v} = {call}; print (({label}, {shown(ret, v)}));")

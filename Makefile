@@ -180,11 +180,11 @@ FFI_FLAGS := --prelude rt/prelude/standard.a68 -L $(RT)
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
 > for e in pa68run pa68i; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 --jobs 3 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" tests/ffi/missing.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar.a68
@@ -265,7 +265,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 --jobs 4 --timeout 900
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 8 --timeout 600
@@ -297,7 +297,7 @@ check-gc: runtime
 # the size of a chunk (X17): tests/gc/loops.a68 with the report read: loops were left whole and loops were cut;
 # the library's kernels (KERNELS, TEXTS): their tests with the report read: the long ranges were searched by tasks
 WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68 \
-                tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68
+                tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68 tests/run/foreign_pure.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more

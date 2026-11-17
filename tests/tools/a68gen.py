@@ -452,7 +452,8 @@ class Gen:
         sub = lambda: self.body_int(d, idx, inside)
         rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
         if k <= 1: return "(%s + %s)" % (sub(), sub())
-        if k == 2: return "(%s - %s)" % (sub(), sub())
+        if k == 2:   # (F6a) every second difference through a C function that is pure by the programmer's word (NEST PURE C)
+            return ("pure_labs (%s - %s)" if depth % 2 == 0 else "(%s - %s)") % (sub(), sub())
         if k == 3: return "((%s MOD 10007 - 5000) * (%s MOD 10007 - 5000))" % (sub(), sub())
         if k == 4: return "(%s > %s | %s | %s)" % (sub(), sub(), sub(), sub())
         if k == 5 and rows:
@@ -472,6 +473,9 @@ class Gen:
             if rp:
                 r = self.pick(rp); return "%s OF %s[1 + (%s MOD %d)]" % (self.pick(["x", "y"]), r.name, sub(), r.mode[1])
         if k == 10 and rows: return "UPB %s" % self.pick(rows).name
+        if k == 11 and depth == 1:   # (F6a) the hole itself in the body: a routine of the body's own
+            v = self.fresh("t")
+            return 'BEGIN PURE PROC (INT) INT %sc = NEST PURE C "labs"; INT %s = %sc (%s); %s + %s END' % (v, v, v, sub(), v, sub())
         if k == 11:
             v = self.fresh("t"); return "BEGIN INT %s = %s; %s + %s END" % (v, sub(), v, sub())
         if k == 12 and depth <= 1:   # a body inside the body: it captures the values this one holds
@@ -781,8 +785,10 @@ class Gen:
         self.emit("PROC sum = (REF NODE h) INT: BEGIN INT t := 0; REF NODE p := h; WHILE p ISNT REF NODE (NIL) DO t := wrap (t + v OF p); p := next OF p OD; t END;")
         self.emit("PROC rowsum = ([] INT a) INT: BEGIN INT t := 0; FOR k FROM LWB a TO UPB a DO t := wrap (t + a[k]) OD; t END;")
         self.emit("PROC bump = (REF [] INT a, INT k) VOID: FOR i FROM LWB a TO UPB a DO a[i] := wrap (a[i] + k) OD;")
-        if self.wide:   # C functions through formal holes (WP F, spec/foreign_interface.md 2.2): called outside deterministic bodies and pure routines only
+        if self.wide:   # C functions through formal holes (WP F, spec/foreign_interface.md 2.2): called outside deterministic bodies and pure routines only,
+            # but for the one that is marked PURE (5.2), which the bodies call
             self.emit('PROC (INT) INT c_labs = NEST C "labs"; PROC (SHORT INT) SHORT INT c_abs = NEST C "abs";')
+            self.emit('PURE PROC (INT) INT pure_labs = NEST PURE C "labs";')
             self.emit('PROC (REAL) REAL c_floor = NEST C "floor", c_fabs = NEST C "fabs";')
         if self.wide:   # routines that yield structures of twelve bytes whose eightbytes are of two classes: a real register and an integer one (X53)
             self.emit("MODE MIXED = STRUCT (SHORT REAL a, b, SHORT INT n), DEXIM = STRUCT (SHORT INT m, n, SHORT REAL a);")

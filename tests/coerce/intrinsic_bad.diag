@@ -1,3 +1,3 @@
 intrinsic_bad.a68:6:36: error E-FFI-8: NEST PA68 names an intrinsic of the standard environment, which no other unit may reach: a C function is NEST C
 intrinsic_bad.a68:7:32: error E-FFI-8: NEST PA68 names an intrinsic of the standard environment, which no other unit may reach: a C function is NEST C
-intrinsic_bad.a68:8:29: error E-FFI-11: the hole mark PURE is not implemented yet
+intrinsic_bad.a68:8:29: error E-FFI-5: a hole marked PURE is a C function required as a pure routine (PURE PROC (REAL) REAL f = NEST PURE C "name"), not an intrinsic

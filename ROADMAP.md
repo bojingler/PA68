@@ -145,9 +145,9 @@ before the repository is public: until then the number and the commit are all th
 - The foreign interface (`spec/foreign_interface.md`, whose section 12 says what is implemented): every scalar,
   the libraries, names and rows as parameters, structures by value and the `FOREIGN` mode are there (F1 to F4).
   C objects are read as values and taken as names (F5), and the library has the texts as C takes and gives
-  them (`CTEXTS`, SL4). The slices to come, in this order: the marks
-  `PURE` (trusted) and `BLOCKING` (the worker parks around the call, so that a collection does not wait for
-  it); callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
+  them (`CTEXTS`, SL4). A C function is a pure routine where the hole says so (`NEST PURE C`, F6a). The slices to
+  come, in this order: the mark `BLOCKING` (the worker parks around the call, so that a collection does not wait
+  for it); callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
   the Foundation Specification. A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached

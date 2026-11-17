@@ -260,9 +260,10 @@ DEF
             ELIF k = nk_collateral AND aux OF nodes[n] = coll_par THEN error (n, "E-EFF-5", "PAR inside " + body_name (b))
             ELIF is_sema (m) THEN error (n, "E-EFF-3", "a SEMA value inside " + body_name (b))
             ELIF k = nk_format THEN error (n, "E-EFF-2", "a format inside " + body_name (b))
-            ELIF (k = nk_hole | (sym OF nodes[n] > 0 | symbols[sym OF nodes[n]] = "C" | FALSE) | FALSE) THEN
+            ELIF (k = nk_hole | (sym OF nodes[n] > 0 | symbols[sym OF nodes[n]] = "C" AND aux OF nodes[n] /= 1 | FALSE) | FALSE) THEN
               # a routine declared inside a body may be called there because its text is checked with the body (D21): a hole
-                onto C has no text, and what it calls is outside the language (spec/foreign_interface.md 5.1) #
+                onto C has no text, and what it calls is outside the language (spec/foreign_interface.md 5.1).  A hole
+                marked PURE is the programmer's word that the function is a pure routine (5.2): it may stand here #
               error (n, "E-EFF-4", "a hole onto C inside " + body_name (b) + ": a C function is no deterministic routine")
             ELIF (k = nk_identifier AND binding[n] > 0 | kind OF decls[binding[n]] = dk_variable AND in_prelude (binding[n]) | FALSE) THEN
               # a variable of the standard environment is state every task shares (last random, RR 10.5.1.a; Foundation 9.3):

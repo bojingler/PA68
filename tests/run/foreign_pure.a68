@@ -1,0 +1,58 @@
+COMMENT foreign_pure - C functions that are pure routines by the programmer's word (NEST PURE C; spec/foreign_interface.md
+  5.2).  Such a routine is called where it is declared, in the iterations of a DPAR FOR, in the units of a DPAR, in an
+  ASYNC clause and in pure routine texts, one of which is handed on as a value; it is handed on itself; and the hole
+  stands inside a body and inside a pure text.  The functions are the C library's own. COMMENT
+BEGIN
+  PURE PROC (INT) INT c_labs = NEST PURE C "labs";                      # long labs (long) #
+  PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";
+  PURE PROC (REAL, REAL) REAL c_fmod = NEST PURE C "fmod";
+  PURE PROC (REAL, SHORT INT) REAL c_ldexp = NEST PURE C "ldexp";       # double ldexp (double, int) #
+  PROC show = ([] INT v) VOID: BEGIN FOR i FROM LWB v TO UPB v DO print ((whole (v[i], 0), " ")) OD; print (new_line) END;
+  PROC show_real = ([] REAL v) VOID: BEGIN FOR i FROM LWB v TO UPB v DO print ((fixed (v[i], 0, 2), " ")) OD; print (new_line) END;
+
+  # where it is declared #
+  print ((whole (c_labs (-12), 0), " ", fixed (c_floor (-2.5), 0, 1), " ", fixed (c_fmod (10.5, 3.0), 0, 2), " ", fixed (c_ldexp (0.75, SHORT 4), 0, 2), new_line));
+
+  # in the iterations of a DPAR FOR: a long one, so that the workers call the function side by side #
+  INT n = 2000;
+  [] INT distances = DPAR FOR i TO n DO c_labs (i - 1000) OD;
+  INT sum := 0;
+  FOR i TO n DO sum +:= distances[i] OD;
+  print ((whole (sum, 0), " ", whole (distances[1], 0), " ", whole (distances[1000], 0), " ", whole (distances[n], 0), new_line));
+  show_real (DPAR FOR i TO 6 DO c_fmod (c_ldexp (1.5, SHORTEN i), 7.0) + c_floor (i / 4) OD);
+
+  # in the units of a DPAR and in ASYNC clauses #
+  show (DPAR (c_labs (-3), c_labs (4) + c_labs (-5), c_labs (0)));
+  FUT INT far = ASYNC (c_labs (-70000) + c_labs (5));
+  FUT REAL part = ASYNC (c_fmod (17.5, 5.0));
+  print ((whole (AWAIT far, 0), " ", fixed (AWAIT part, 0, 2), new_line));
+
+  # in a pure routine text; in one that is handed on as a value; handed on itself #
+  MODE Fn = PURE PROC (INT) INT;
+  PURE PROC distance = (INT a, INT b) INT: c_labs (a - b);
+  PURE PROC doubled = (INT x) INT: c_labs (x) * 2;
+  PROC apply = (Fn f, INT m) [] INT: DPAR FOR i TO m DO f (i - 3) OD;
+  print ((whole (distance (3, 10), 0), " ", whole (distance (10, 3), 0), new_line));
+  show (apply (doubled, 5));
+  show (apply (c_labs, 5));
+  Fn kept := c_labs;
+  print ((whole (kept (-41), 0), " "));
+  kept := doubled;
+  print ((whole (kept (-41), 0), new_line));
+
+  # the hole inside a body and inside a pure text: a routine of its own every time #
+  show (DPAR FOR i TO 4 DO (PURE PROC (INT) INT inner = NEST PURE C "labs"; inner (i - 10)) OD);
+  PURE PROC rounded = (REAL x) REAL: (PURE PROC (REAL) REAL down = NEST PURE C "floor"; down (x + 0.5));
+  FUT REAL half = ASYNC (PURE PROC (REAL, REAL) REAL rest = NEST PURE C "fmod"; rest (9.0, 4.0) / 2);
+  print ((fixed (rounded (2.5), 0, 1), " ", fixed (rounded (-2.6), 0, 1), " ", fixed (AWAIT half, 0, 2), new_line));
+
+  # a local one, in a routine that ends before its future is awaited #
+  PROC later = (INT x) FUT INT: (PURE PROC (INT) INT mine = NEST PURE C "labs"; ASYNC (mine (x) + 1));
+  FUT INT left = later (-99);
+  print ((whole (AWAIT left, 0), new_line));
+
+  # the routine of a local hole leaves the routine that declares it: it needs nothing of that routine #
+  PROC local_hole = Fn: (PURE PROC (INT) INT local = NEST PURE C "labs"; local);
+  Fn left_behind = local_hole;
+  show (apply (left_behind, 3))
+END

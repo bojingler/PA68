@@ -1,0 +1,46 @@
+COMMENT pure - C functions of a library of our own as pure routines (NEST PURE C; spec/foreign_interface.md 5.2;
+  tests/ffi/ffitest.c).  The iterations of a DPAR FOR lend rows to a C function side by side: each its own part of a
+  row and all of them one part together, the columns and the rows of a table, two rows at once.  Structures by value,
+  as an argument and as the result, in the units of a DPAR and in an ASYNC clause.  A pure routine text around such
+  calls, handed on as a value, and the routine of a hole handed on itself. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC ([] INT) INT c_sum = NEST PURE C "ffitest_sum";
+  PURE PROC ([] REAL, [] REAL) REAL c_dot = NEST PURE C "ffitest_dot";
+  MODE Ints = STRUCT (INT a, INT b);
+  PURE PROC (Ints) INT c_ints = NEST PURE C "ffitest_s_ints";
+  PURE PROC (INT, INT) Ints c_make_ints = NEST PURE C "ffitest_s_make_ints";
+  PROC show = ([] INT v) VOID: BEGIN FOR i FROM LWB v TO UPB v DO print ((whole (v[i], 0), " ")) OD; print (new_line) END;
+
+  # parts of one row: every iteration its own hundred, and all of them the first ten #
+  INT n = 4000;
+  [1 : n] INT numbers;
+  FOR i TO n DO numbers[i] := i OD;
+  [] INT parts = DPAR FOR k TO 40 DO c_sum (numbers[(k - 1) * 100 + 1 : k * 100]) + c_sum (numbers[1 : 10]) OD;
+  INT total := 0;
+  FOR k TO 40 DO total +:= parts[k] OD;
+  print ((whole (total, 0), " ", whole (parts[1], 0), " ", whole (parts[40], 0), new_line));
+
+  # the columns of a table (a stride of three elements) and some of its rows #
+  [1 : 20, 1 : 3] INT grid;
+  FOR i TO 20 DO FOR j TO 3 DO grid[i, j] := i * 10 + j OD OD;
+  show (DPAR FOR j TO 3 DO c_sum (grid[, j]) OD);
+  show (DPAR FOR i TO 4 DO c_sum (grid[i * 5, ]) OD);
+
+  # two rows at once #
+  [1 : 6] REAL xs := (1.0, 2.0, 3.0, 4.0, 5.0, 6.0);
+  [] REAL dots = DPAR FOR k TO 3 DO c_dot (xs[k : k + 2], xs[4 - k : 6 - k]) OD;
+  print ((fixed (dots[1], 0, 1), " ", fixed (dots[2], 0, 1), " ", fixed (dots[3], 0, 1), new_line));
+
+  # structures by value #
+  show (DPAR (c_ints ((3, 4)), c_ints (c_make_ints (5, 6)), a OF c_make_ints (7, 8) + b OF c_make_ints (7, 8)));
+  FUT Ints made = ASYNC (c_make_ints (c_sum (numbers[1 : 4]), c_sum (numbers[n - 1 : n])));
+  Ints got = AWAIT made;
+  print ((whole (a OF got, 0), " ", whole (b OF got, 0), new_line));
+
+  # a pure routine text around such calls, handed on as a value; the routine of a hole handed on #
+  PURE PROC both = ([] INT v) INT: c_ints (c_make_ints (c_sum (v), UPB v - LWB v + 1));
+  PROC over = (PURE PROC ([] INT) INT f) [] INT: DPAR FOR k TO 3 DO f (numbers[k : 2 * k]) OD;
+  show (over (both));
+  show (over (c_sum))
+END
