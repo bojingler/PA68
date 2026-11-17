@@ -1,8 +1,6 @@
 # PA/68 — Parallel ALGOL 68
 
-```
-Orthogonality is the will to power of the language designer: no exceptions, no mercy, no users.
-```
+    *Orthogonality is the will to power of the language designer: no exceptions, no mercy, no users.*
 
 PA/68 is a new implementation of ALGOL 68 as defined by the Revised Report, with
 Report-faithful parallel clauses and a set of explicit, deterministic parallel extensions
@@ -134,7 +132,5 @@ MIT, see `LICENSE`. One file holds data that is not ours: the tables of `rt/lib/
 from the Unicode Character Database and are used under the Unicode License V3, whose notice is
 `rt/lib/UNICODE-LICENSE.txt`.
 
-```
-"A great improvement on its successors."
-    - Tony Hoare on ALGOL 60
-```
+    *"A great improvement on its successors."*
+        *- Tony Hoare on ALGOL 60*
