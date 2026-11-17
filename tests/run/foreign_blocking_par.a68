@@ -1,0 +1,87 @@
+COMMENT foreign_blocking_par - a constituent of a parallel clause inside a call of a C function that may wait (NEST
+  BLOCKING C, spec/foreign_interface.md 5.3) does not hold the other constituents: a reader that waits for what a
+  later constituent writes, in both orders; a constituent halted at a DOWN that only a waiting one can lift (no
+  deadlock while a call is out); every constituent in a call at once; a parallel clause inside a constituent; a
+  jump out of the clause while a constituent is inside a call (the jump is done when the function has returned);
+  a call made by a helper thread where other constituents exist and by the program's own thread where none
+  does; a future that allocates beside it all.  The functions are the C library's
+  own; no output depends on who was faster.  Also a worker test, and under the stress mode of the collector. COMMENT
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";                   # int pipe (int [2]) #
+  PROC (INT32, [] BITS8) INT c_write = NEST BLOCKING C "write";       # ssize_t write (int, const void *, size_t) #
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";     # ssize_t read (int, void *, size_t) #
+  PROC (INT32) INT32 c_close = NEST C "close";
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  PROC INT32 c_gettid = NEST BLOCKING C "gettid", c_getpid = NEST C "getpid";
+  PROC INT c_thread = NEST C "pthread_self";                          # pthread_t pthread_self (void): a word #
+  PROC nap = (INT microseconds) VOID: VOID (c_usleep (SHORTEN BIN microseconds));
+  PROC byte = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  PROC number = (BITS8 b) INT: ABS LENG LENG LENG b;
+  PROC truth = (BOOL b) STRING: (b | "T" | "F");
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  # beside it all a future allocates blocks of the sizes the constituents hold: with more than one worker collections come
+    while the program's own thread stands still, and what they lost would be taken at once #
+  PURE PROC churn = (INT n) INT:
+    BEGIN INT s := 0; FOR i TO n DO STRING t := "work"; t +:= " done"; [] INT r = (i, i + 1, i + 2); s +:= UPB t + r[2] - i - 1 OD; s END;
+  FUT INT busy = ASYNC (churn (6000));
+
+  # the reader first: it waits in read for what the second constituent writes after a nap, five times; a third goes on meanwhile #
+  INT got := 0, sum := 0, steps := 0;
+  PAR (BEGIN [1 : 4] BITS8 buffer;
+             FOR k TO 5 DO got +:= c_read (ends[1], buffer); sum +:= number (buffer[1]) + number (buffer[4]) OD
+       END,
+       BEGIN FOR k TO 5 DO
+               nap (2000);
+               [] BITS8 sent = (byte (k), byte (1), byte (2), byte (10 * k));
+               VOID (c_write (ends[2], sent))
+             OD
+       END,
+       BEGIN SEMA turn = LEVEL 0; FOR k TO 20 DO steps +:= 1; UP turn; DOWN turn OD END);
+  print ((whole (made, 0), " ", whole (got, 0), " ", whole (sum, 0), " ", whole (steps, 0), new_line));
+
+  # the writer first: what it wrote lies in the pipe when the reader comes #
+  got := sum := 0;
+  PAR (BEGIN FOR k TO 3 DO VOID (c_write (ends[2], (byte (k), byte (k + 1)))) OD END,
+       BEGIN [1 : 2] BITS8 pair; FOR k TO 3 DO got +:= c_read (ends[1], pair); sum +:= 10 * number (pair[1]) + number (pair[2]) OD END);
+  print ((whole (got, 0), " ", whole (sum, 0), new_line));
+
+  # halted at a DOWN that only a constituent inside a call can lift: no deadlock while a call is out #
+  SEMA gate = LEVEL 0;
+  STRING order := "";
+  PAR (BEGIN STRING mine := "kept"; mine +:= " here"; [] INT row = (11, 22, 33); DOWN gate; order +:= "b" + mine + whole (row[2], 0) END,
+       BEGIN nap (3000); order +:= "a"; UP gate END);
+  print ((order, new_line));
+
+  # every constituent inside a call at once, and a parallel clause inside a constituent #
+  INT count := 0;
+  PAR (BEGIN nap (2000); count +:= 1 END,
+       BEGIN nap (2000); count +:= 10 END,
+       BEGIN PAR (BEGIN nap (1000); count +:= 100 END, BEGIN nap (3000); count +:= 1000 END); count +:= 10000 END,
+       BEGIN nap (1000); count +:= 100000 END);
+  print ((whole (count, 0), new_line));
+
+  # who makes the call: a helper thread where other constituents exist, the program's own thread where none does, and for
+    a function without the mark always, also behind one with it #
+  INT32 own = c_getpid;
+  INT own_thread = c_thread;
+  BOOL first := TRUE, second := TRUE, unmarked := FALSE;
+  PAR (first := c_gettid = own, BEGIN second := c_gettid = own; unmarked := c_thread = own_thread END);
+  BOOL alone = c_gettid = own;
+  print ((truth (first), truth (second), truth (unmarked), truth (alone), new_line));
+
+  # a jump out of the clause while a constituent is inside a call: the jump is done when the function has returned (what was
+    lent to it may lie in what the jump leaves).  What the function wrote stands; the constituent never goes on #
+  INT left := 0;
+  REF [] BITS8 lent = HEAP [1 : 4] BITS8;
+  FOR j TO 4 DO lent[j] := byte (j) OD;
+  BEGIN
+    PAR (BEGIN VOID (c_read (ends[1], lent)); nap (50000); left := -1 END,
+         BEGIN nap (2000); VOID (c_write (ends[2], (byte (201), byte (202), byte (203), byte (204)))); GOTO out END);
+    left := -2;
+    out: SKIP
+  END;
+  print ((whole (left, 0), " ", whole (number (lent[1]) + number (lent[4]), 0), " ", whole (AWAIT busy, 0), new_line));
+  VOID (c_close (ends[1]));
+  VOID (c_close (ends[2]))
+END

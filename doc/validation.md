@@ -139,7 +139,9 @@ output is what every engine must print (the reference interpreter, the C backend
 interactive engine, the first three with the optimiser too, the native backend also under the collector's stress
 mode, and under it at four workers with and without the optimiser). Every program makes two futures that allocate
 before its calls and awaits them behind: with more than one worker threads run and collect beside the functions,
-of which every second without `PURE` is marked `BLOCKING`. Generated: every scalar mode as a parameter and as the result, up to fourteen parameters, so that every class
+of which every second without `PURE` is marked `BLOCKING`. The programs of odd seeds make their calls in a
+constituent of a parallel clause beside one that ends at once: there a marked function is called on a helper
+thread (the reference interpreter starts it on one), with every shape of signature. Generated: every scalar mode as a parameter and as the result, up to fourteen parameters, so that every class
 runs out of registers in every order; names of scalars (variables, elements of rows, the nil name, one name twice, an
 element of a row that the same call lends), which the function reads and writes; rows by value and behind names,
 whole and trimmed, of every length from none; structures of one to six fields, one inside another, weighted so

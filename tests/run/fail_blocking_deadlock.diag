@@ -1,0 +1,1 @@
+fail_blocking_deadlock.a68:22:8: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@fail_blocking_deadlock.a68:22:8[1] at fail_blocking_deadlock.a68:22:29) in task main

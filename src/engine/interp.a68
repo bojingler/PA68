@@ -32,6 +32,17 @@ DEF
   INT nobjects := 0, objects_cap := 0, nparts := 0, parts_cap := 0;
   REF [] TINT object_at := NIL; REF [] INT object_first := NIL;
   REF [] REF Cell part_cell := NIL; REF [] TINT part_at := NIL; REF [] INT part_kind := NIL, part_size := NIL, part_bytes := NIL;
+  REF [] Value part_seen := NIL;   # what a part held when it was last exchanged with C: the program has changed it when its cell differs (F6b-2) #
+  COMMENT (F6b-2) the storage lent to calls of C functions that are out: a constituent of a parallel clause inside a call
+    that may wait, started on a thread of its own.  While the function runs the other constituents go on, and what
+    one of them assigns to a name or a row that was lent must reach the function, as it does in a compiled program,
+    where a name is an address.  So the scalars of such storage are exchanged with C as the objects are, at every
+    call of any C function: each with its cell, its place in the storage, its C type, what it held at the last
+    exchange, its call, and whether the function may write it.  The calls that are out are listed too.  The
+    process's and not a run's: a failed input of a session leaves its calls to the next one COMMENT
+  INT naway := 0, away_cap := 0, ncalls_away := 0, calls_away_cap := 0;
+  REF [] REF Cell away_cell := NIL; REF [] TINT away_at := NIL; REF [] INT away_kind := NIL, away_size := NIL, away_bytes := NIL, away_call := NIL;
+  REF [] Value away_seen := NIL; REF [] BOOL away_back := NIL; REF [] INT calls_away := NIL;
 
   COMMENT the descriptors of the POSIX layer of the GNU prelude (SYSIO reads and writes files as wholes, so they are virtual).
     They are the process's and not a run's, like the C objects: a file of a session lives on from input to input.  A book is
@@ -361,6 +372,24 @@ DEF
             fibers[nfibers +:= 1] := f
       END;
     PROC drop_fiber = (INT k) VOID: BEGIN FOR i FROM k TO nfibers - 1 DO fibers[i] := fibers[i + 1] OD; nfibers -:= 1 END;
+    COMMENT (F6b-2) A constituent inside a call of a C function that may wait does not hold the others (spec/foreign_interface.md
+      5.3).  Behind the hole `blocking begin` the call of a constituent is started on a thread of its own (FOREIGNCALLS)
+      and the task is calling: `schedule` passes it over until the function has returned, the instruction is taken
+      again then and finishes.  A record for every call a task of this run waits for COMMENT
+    MODE Pending = STRUCT (REF Task task, INT handle, TINT result_at);
+    REF [] REF Pending pendings := HEAP [1 : 8] REF Pending; INT npending := 0, pending_cap := 8;
+    BOOL wait_wanted := FALSE;   # the hole `blocking begin` has just been passed: the call that follows may wait #
+    PROC pending_of = (REF Task f) INT: BEGIN INT found := 0; FOR k TO npending WHILE found = 0 DO IF task OF pendings[k] IS f THEN found := k FI OD; found END;
+    PROC drop_pending = (INT k) VOID: BEGIN FOR i FROM k TO npending - 1 DO pendings[i] := pendings[i + 1] OD; npending -:= 1 END;
+    PROC add_pending = (REF Pending p) VOID:
+      BEGIN IF npending = pending_cap THEN
+              REF [] REF Pending bigger = HEAP [1 : 2 * pending_cap] REF Pending; FOR i TO npending DO bigger[i] := pendings[i] OD; pendings := bigger; pending_cap *:= 2
+            FI;
+            pendings[npending +:= 1] := p
+      END;
+    PROC call_returned = (REF Task f) BOOL: BEGIN INT k = pending_of (f); (k = 0 | TRUE | foreign_done (handle OF pendings[k])) END;
+    # a task that ends by a failure or with the program while its call is out: the call stays the process's (the next run of a session waits for it) #
+    PROC forget_call = (REF Task f) VOID: BEGIN INT k = pending_of (f); IF k > 0 THEN drop_pending (k) FI END;
     PROC no_clause = (REF Task t) BOOL: clause OF t IS REF [] REF Task (NIL);
     PROC clause_ended = (REF Task t) BOOL:   # whether every constituent of the clause t waits for has ended #
       BEGIN REF [] REF Task cs = clause OF t; BOOL all := TRUE;
@@ -369,7 +398,8 @@ DEF
       END;
     PROC can_run = (REF Task f) BOOL:
       BEGIN INT s = state OF f;
-            (s = ts_new OR s = ts_running | TRUE |: s = ts_blocked | int_of (v OF blocked_on OF f) > LENG 0 |: s = ts_waiting | clause_ended (f) | FALSE)
+            (s = ts_new OR s = ts_running | TRUE |: s = ts_blocked | int_of (v OF blocked_on OF f) > LENG 0 |: s = ts_waiting | clause_ended (f)
+             |: s = ts_calling | call_returned (f) | FALSE)
       END;
     PROC below = (REF Task f, REF Task owner) BOOL:   # whether f is a constituent of a clause of owner, at whatever depth #
       BEGIN REF Task t := parent OF f; BOOL found := FALSE;
@@ -378,7 +408,7 @@ DEF
       END;
     PROC end_below = (REF Task owner, INT base) VOID:   # the constituents below owner end: a jump leaves them, or the program ends #
       BEGIN INT k := base + 1;
-            WHILE k <= nfibers DO IF below (fibers[k], owner) THEN state OF fibers[k] := ts_cancelled; drop_fiber (k) ELSE k +:= 1 FI OD
+            WHILE k <= nfibers DO IF below (fibers[k], owner) THEN forget_call (fibers[k]); state OF fibers[k] := ts_cancelled; drop_fiber (k) ELSE k +:= 1 FI OD
       END;
     PROC deadlock = (REF Task root, INT base) VOID:   # the halted DOWNs in the order of creation, as the compiled engines report them #
       BEGIN STRING where := ""; REF Task first := NIL;
@@ -403,6 +433,7 @@ DEF
               WHILE (d > 0 | frame OF (stack OF owner)[d] ISNT target | FALSE) DO d -:= 1 OD;
               IF d > 0 THEN searching := FALSE ELIF owner IS root THEN searching := FALSE ELSE owner := parent OF owner FI
             OD;
+            calls_home (owner, base);   # (F6b-2) not before the functions of the constituents the jump leaves have returned #
             end_below (owner, base); clause OF owner := NIL;
             IF d > 0 THEN depth OF owner := d; branch ((stack OF owner)[d], label); state OF owner := ts_running
             ELSE jump_up OF owner := up - 1; jump_label OF owner := label; jump_frame OF owner := target; state OF owner := ts_jumped; depth OF owner := 0
@@ -415,7 +446,9 @@ DEF
             WHILE state OF root = ts_running AND nfibers > base DO
               INT n = nfibers - base; INT found := 0;
               FOR k FROM 0 TO n - 1 WHILE found = 0 DO INT q = base + 1 + (cur - base - 1 + k) MOD n; IF can_run (fibers[q]) THEN found := q FI OD;
-              IF found = 0 THEN deadlock (root, base); end_below (root, base)
+              BOOL out := FALSE; FOR k FROM base + 1 TO nfibers DO IF state OF fibers[k] = ts_calling THEN out := TRUE FI OD;
+              IF found = 0 AND out THEN foreign_wait   # (F6b-2) no constituent can run and calls are out: until a function has returned #
+              ELIF found = 0 THEN deadlock (root, base); end_below (root, base)
               ELSE
                 REF Task f = fibers[found]; run (f); INT s = state OF f;
                 IF finished THEN end_below (root, base); state OF root := ts_done; depth OF root := 0   # (a constituent has stopped the program) #
@@ -680,11 +713,11 @@ DEF
       BEGIN IF nparts = parts_cap THEN
               INT bigger = (parts_cap = 0 | 16 | 2 * parts_cap);
               REF [] REF Cell cells = HEAP [1 : bigger] REF Cell; REF [] TINT ats = HEAP [1 : bigger] TINT;
-              REF [] INT kinds = HEAP [1 : bigger] INT, sizes = HEAP [1 : bigger] INT, lengths = HEAP [1 : bigger] INT;
-              FOR k TO nparts DO cells[k] := part_cell[k]; ats[k] := part_at[k]; kinds[k] := part_kind[k]; sizes[k] := part_size[k]; lengths[k] := part_bytes[k] OD;
-              part_cell := cells; part_at := ats; part_kind := kinds; part_size := sizes; part_bytes := lengths; parts_cap := bigger
+              REF [] INT kinds = HEAP [1 : bigger] INT, sizes = HEAP [1 : bigger] INT, lengths = HEAP [1 : bigger] INT; REF [] Value seens = HEAP [1 : bigger] Value;
+              FOR k TO nparts DO cells[k] := part_cell[k]; ats[k] := part_at[k]; kinds[k] := part_kind[k]; sizes[k] := part_size[k]; lengths[k] := part_bytes[k]; seens[k] := part_seen[k] OD;
+              part_cell := cells; part_at := ats; part_kind := kinds; part_size := sizes; part_bytes := lengths; part_seen := seens; parts_cap := bigger
             FI;
-            nparts +:= 1; part_cell[nparts] := x; part_at[nparts] := at; part_bytes[nparts] := value_bytes (sm);
+            nparts +:= 1; part_cell[nparts] := x; part_at[nparts] := at; part_bytes[nparts] := value_bytes (sm); part_seen[nparts] := v OF x;
             IF is_struct (sm) THEN
               part_kind[nparts] := mk_struct; part_size[nparts] := 0;
               REF StructVal s = struct_of (v OF x);
@@ -713,35 +746,116 @@ DEF
       BEGIN INT f = object_first[known]; part_bytes[f] = value_bytes (om) AND part_kind[f] = (is_struct (om) | mk_struct | kind (om)) END;
     PROC object_place = (REF Cell x) TINT:   # where the cell lies when it is a part of a C object, else zero #
       BEGIN TINT at := tint_zero; FOR k TO nparts WHILE at = tint_zero DO IF part_cell[k] IS x THEN at := part_at[k] FI OD; at END;
-    COMMENT (X75) Before a call the objects go back to C: those the program has changed, and no other.  An object that is
-      only read may lie in storage that cannot be written (a constant of a library), and writing its own value into it
-      ended the interpreter.  A part is changed when its cell holds another value than the object would give if it
-      were read now: both are written as their C type into storage of the caller (`was`, `now`) and compared by their
-      bytes, so that neither the sign of a zero nor what this interpreter holds less exactly than C decides wrongly.
-      (Reading a character may note a code that is none: that note is the call's, it is kept as it was.) COMMENT
-    PROC changed_part = (INT k, TINT was, TINT now) BOOL:
-      IF is_undefined (v OF part_cell[k]) THEN FALSE
-      ELSE BOOL noted = bad_character;
-           to_c_as (was, part_kind[k], part_size[k], from_c_as (part_at[k], part_kind[k], part_size[k]));
-           to_c_as (now, part_kind[k], part_size[k], v OF part_cell[k]);
-           bad_character := noted;
+    COMMENT (X75, F6b-2) The exchange with C.  A C object, and storage lent to a call that is out, is cells here and bytes
+      there.  Before a call of any C function the parts that the program has changed go to C; behind it the parts
+      that C has changed come back.  Changed is judged against what the part held at the last exchange (`seen`).  So
+      an object that is only read is never written (it may be a constant of its library, in storage that cannot be
+      written: writing its own value into it ended the interpreter, X75); what another constituent assigned while a
+      function was out is not taken back by that function's return; and what a function wrote is not written over
+      with what the interpreter still held.  Two values are compared as their C type, by their bytes, in storage
+      of the caller (`was`, `now`): neither the sign of a zero nor what this interpreter holds less exactly than C
+      decides wrongly.  (Reading a character may note a code that is none: the note is the call's.) COMMENT
+    PROC differ = (INT kd, INT sz, INT bytes, Value a, Value b, TINT was, TINT now) BOOL:
+      IF was = tint_zero THEN TRUE   # (no storage to compare in: as changed, which is what was done before X75) #
+      ELIF is_undefined (a) THEN NOT is_undefined (b)
+      ELIF is_undefined (b) THEN TRUE
+      ELSE to_c_as (was, kd, sz, a); to_c_as (now, kd, sz, b);
            BOOL differs := FALSE;
-           FOR i FROM 0 TO part_bytes[k] - 1 WHILE NOT differs DO
+           FOR i FROM 0 TO bytes - 1 WHILE NOT differs DO
              differs := foreign_get_int (foreign_offset (was, i), foreign_bits8) /= foreign_get_int (foreign_offset (now, i), foreign_bits8)
            OD;
            differs
       FI;
     PROC objects_to_c = VOID:
-      IF nparts > 0 THEN
-        TINT was = foreign_storage (32); TINT now = foreign_offset (was, 16);
+      IF nparts + naway > 0 THEN
+        TINT was = foreign_storage (32); TINT now = (was = tint_zero | tint_zero | foreign_offset (was, 16));
         FOR k TO nparts DO
           IF part_kind[k] /= mk_struct THEN
-            # (no storage to compare in: every part is written, as before X75) #
-            IF (was = tint_zero | TRUE | changed_part (k, was, now)) THEN to_c_as (part_at[k], part_kind[k], part_size[k], v OF part_cell[k]) FI
+            Value mine = v OF part_cell[k];
+            IF (is_undefined (mine) | FALSE | differ (part_kind[k], part_size[k], part_bytes[k], mine, part_seen[k], was, now)) THEN
+              to_c_as (part_at[k], part_kind[k], part_size[k], mine); part_seen[k] := mine
+            FI
+          FI
+        OD;
+        FOR k TO naway DO
+          Value mine = v OF away_cell[k];
+          IF (is_undefined (mine) | FALSE | differ (away_kind[k], away_size[k], away_bytes[k], mine, away_seen[k], was, now)) THEN
+            to_c_as (away_at[k], away_kind[k], away_size[k], mine); away_seen[k] := mine
           FI
         OD
       FI;
-    PROC objects_from_c = VOID: FOR k TO nparts DO IF part_kind[k] /= mk_struct THEN v OF part_cell[k] := from_c_as (part_at[k], part_kind[k], part_size[k]) FI OD;
+    PROC objects_from_c = VOID:
+      IF nparts + naway > 0 THEN
+        TINT was = foreign_storage (32); TINT now = (was = tint_zero | tint_zero | foreign_offset (was, 16));
+        FOR k TO nparts DO
+          IF part_kind[k] /= mk_struct THEN
+            Value there = from_c_as (part_at[k], part_kind[k], part_size[k]);
+            IF differ (part_kind[k], part_size[k], part_bytes[k], there, part_seen[k], was, now) THEN v OF part_cell[k] := there; part_seen[k] := there FI
+          FI
+        OD;
+        FOR k TO naway DO
+          IF away_back[k] THEN
+            Value there = from_c_as (away_at[k], away_kind[k], away_size[k]);
+            IF differ (away_kind[k], away_size[k], away_bytes[k], there, away_seen[k], was, now) THEN v OF away_cell[k] := there; away_seen[k] := there FI
+          FI
+        OD
+      FI;
+    # (F6b-2) a cell of storage lent to a call that is out, and the cells in it: exchanged from now on #
+    PROC note_away = (REF Cell x, INT sm, TINT at, INT call, BOOL back) VOID:
+      IF is_struct (sm) THEN
+        REF StructVal st = struct_of (v OF x);
+        IF st ISNT REF StructVal (NIL) THEN
+          FOR f TO UPB fields OF st DO note_away ((fields OF st)[f], field_mode (sm, f), foreign_offset (at, field_offset (t, sm, f)), call, back) OD
+        FI
+      ELSE
+        IF naway = away_cap THEN
+          INT bigger = (away_cap = 0 | 16 | 2 * away_cap);
+          REF [] REF Cell cells = HEAP [1 : bigger] REF Cell; REF [] TINT ats = HEAP [1 : bigger] TINT; REF [] Value seens = HEAP [1 : bigger] Value;
+          REF [] INT kinds = HEAP [1 : bigger] INT, sizes = HEAP [1 : bigger] INT, lengths = HEAP [1 : bigger] INT, calls = HEAP [1 : bigger] INT;
+          REF [] BOOL backs = HEAP [1 : bigger] BOOL;
+          FOR k TO naway DO
+            cells[k] := away_cell[k]; ats[k] := away_at[k]; seens[k] := away_seen[k]; kinds[k] := away_kind[k]; sizes[k] := away_size[k]; lengths[k] := away_bytes[k];
+            calls[k] := away_call[k]; backs[k] := away_back[k]
+          OD;
+          away_cell := cells; away_at := ats; away_seen := seens; away_kind := kinds; away_size := sizes; away_bytes := lengths; away_call := calls; away_back := backs; away_cap := bigger
+        FI;
+        naway +:= 1; away_cell[naway] := x; away_at[naway] := at; away_seen[naway] := v OF x; away_kind[naway] := kind (sm); away_size[naway] := size_of (sm);
+        away_bytes[naway] := value_bytes (sm); away_call[naway] := call; away_back[naway] := back
+      FI;
+    PROC note_call_away = (INT call) VOID:
+      BEGIN IF ncalls_away = calls_away_cap THEN
+              INT bigger = (calls_away_cap = 0 | 8 | 2 * calls_away_cap);
+              REF [] INT calls = HEAP [1 : bigger] INT; FOR k TO ncalls_away DO calls[k] := calls_away[k] OD; calls_away := calls; calls_away_cap := bigger
+            FI;
+            ncalls_away +:= 1; calls_away[ncalls_away] := call
+      END;
+    PROC forget_away = (INT call) VOID:   # the call is over: its storage is exchanged no more #
+      BEGIN INT kept := 0;
+            FOR k TO naway DO
+              IF away_call[k] /= call THEN
+                kept +:= 1;
+                away_cell[kept] := away_cell[k]; away_at[kept] := away_at[k]; away_seen[kept] := away_seen[k]; away_kind[kept] := away_kind[k]; away_size[kept] := away_size[k];
+                away_bytes[kept] := away_bytes[k]; away_call[kept] := away_call[k]; away_back[kept] := away_back[k]
+              FI
+            OD;
+            naway := kept;
+            INT left := 0;
+            FOR k TO ncalls_away DO IF calls_away[k] /= call THEN left +:= 1; calls_away[left] := calls_away[k] FI OD;
+            ncalls_away := left
+      END;
+    COMMENT a call that nobody will finish: the program does not go on before its function has returned (what was lent to it may
+      lie in what a jump leaves, or in the frames of an input of a session that failed: the review of F6b-2).  What
+      the function wrote into the storage lent stands, its result is dropped COMMENT
+    PROC call_home = (INT call) VOID:
+      BEGIN foreign_wait_for (call); BOOL noted = bad_character; objects_from_c; bad_character := noted; forget_away (call); foreign_drop (call) END;
+    PROC calls_home = (REF Task owner, INT base) VOID:   # those of the constituents below owner, which a jump leaves #
+      FOR k FROM base + 1 TO nfibers DO
+        REF Task f = fibers[k];
+        IF (state OF f = ts_calling | below (f, owner) | FALSE) THEN
+          INT p = pending_of (f);
+          IF p > 0 THEN INT h = handle OF pendings[p]; drop_pending (p); call_home (h) FI
+        FI
+      OD;
     PROC op_foreign_object = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in; INT m = mode OF in; INT node = node OF in;
             TINT at = object_address (a); INT om = (b = 0 | referent (m) | m);
@@ -761,7 +875,68 @@ DEF
             REF [] Value args = arguments (act, b, c);
             BOOL undefined_arg := FALSE; FOR i TO c DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
             TINT function = foreign_function (a);
-            IF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
+            BOOL may_wait = wait_wanted; wait_wanted := FALSE;   # (F6b-2) the call stands behind `blocking begin` #
+            INT out = pending_of (task);                         # this instruction has started its call before: it is taken again because the function has returned #
+            ArgClass result_class = (is_struct (m) | classify (t, m) | ArgClass (class_none, class_none));
+            INT size = size_of (m);
+            INT k = kind (m);   # 1 to 5: INT REAL BOOL CHAR BITS of at most a word; 6: a 128-bit integer or word; 7: LONG REAL; 8: a structure; else no result #
+            INT form = (is_struct (m) | 8 |: k < mk_int OR k > mk_bits | 0 |: size <= 0 | k |: k = mk_real | 7 |: k = mk_int OR k = mk_bits | 6 | k);
+            COMMENT the call, and its result by its form.  For a call made in place the foreign_call_... routines call; for one that
+              was started on a thread of its own and has been taken (foreign_take) they yield its result (F6b-2) COMMENT
+            PROC results = (TINT result_at) VOID:
+              BEGIN
+                    PROC wide_result = Value: BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high); wide_from (low, high) END;
+                    CASE form IN
+                      set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step_of (m)))))),   # INT #
+                      set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
+                      set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
+                      BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32));                             # CHAR #
+                            IF no_character (code) THEN fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
+                            ELSE set_reg (act, pc, Value (REPR SHORTEN code))
+                            FI
+                      END,
+                      set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step_of (m)))))),   # BITS #
+                      set_reg (act, pc, fit (m, wide_result)),                                                                     # 6: LONG INT, LONG BITS #
+                      set_reg (act, pc, Value (foreign_call_long_real (function))),                                                # 7: LONG REAL #
+                      BEGIN   # 8: a structure: in memory, or one long double from the x87 stack, or its eightbytes from the registers of their classes #
+                            IF c1 OF result_class = class_memory THEN VOID (foreign_call_int (function, foreign_none))
+                            ELIF c1 OF result_class = class_x87 THEN foreign_put_long_real (result_at, foreign_call_long_real (function))
+                            ELSE foreign_call_aggregate (function, result_at, c1 OF result_class, c2 OF result_class)
+                            FI;
+                            Value yielded = value_from_c (result_at, m);
+                            IF bad_character THEN
+                              bad_character := FALSE; fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
+                            ELSE set_reg (act, pc, yielded)
+                            FI
+                      END
+                    OUT VOID (foreign_call_int (function, foreign_none)); set_reg (act, pc, Value (EMPTY))
+                    ESAC
+              END;
+            # what follows every call: the objects, and the storage of the calls that are out, as C has them now #
+            PROC after_call = VOID:
+              BEGIN objects_from_c;
+                    IF bad_character THEN fail (task, "implementation", node, "the C function " + symbols[a] + " left a value that is no character in what it was lent") FI
+              END;
+            # the call started on a thread of its own, by the form of its result: the handle, 0 when it could not be started #
+            PROC started = (TINT result_at) INT:
+              CASE form IN
+                foreign_start (function, foreign_form_int, foreign_int8 + step_of (m), tint_zero, 0, 0),
+                foreign_start (function, foreign_form_real, (size = -1 | 1 | 0), tint_zero, 0, 0),
+                foreign_start (function, foreign_form_int, foreign_bool, tint_zero, 0, 0),
+                foreign_start (function, foreign_form_int, foreign_bits32, tint_zero, 0, 0),
+                foreign_start (function, foreign_form_int, foreign_bits8 + step_of (m), tint_zero, 0, 0),
+                foreign_start (function, foreign_form_wide, 0, tint_zero, 0, 0),
+                foreign_start (function, foreign_form_long_real, 0, tint_zero, 0, 0),
+                (c1 OF result_class = class_memory | foreign_start (function, foreign_form_int, foreign_none, tint_zero, 0, 0)
+                 |: c1 OF result_class = class_x87 | foreign_start (function, foreign_form_long_real, 0, tint_zero, 0, 0)
+                 | foreign_start (function, foreign_form_aggregate, 0, result_at, c1 OF result_class, c2 OF result_class))
+              OUT foreign_start (function, foreign_form_int, foreign_none, tint_zero, 0, 0)
+              ESAC;
+            IF out > 0 THEN
+              REF Pending p = pendings[out]; drop_pending (out);
+              foreign_take (handle OF p); bad_character := FALSE;
+              results (result_at OF p); after_call; forget_away (handle OF p)
+            ELIF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
             ELSE foreign_begin; bad_character := FALSE; objects_to_c;
                  PROC mode_of_arg = (INT i) INT: mode OF instrs[extra[b + i - 1]];
@@ -883,7 +1058,6 @@ DEF
                    address of what a name refers to (zero for NIL); a row as its first element, the number of its
                    elements and the stride in elements.  A structure that C returns in memory is written where the
                    first argument, unseen in the declaration, points COMMENT
-                 ArgClass result_class = (is_struct (m) | classify (t, m) | ArgClass (class_none, class_none));
                  TINT result_at = (is_struct (m) | foreign_storage ((c_size_of (t, m) > 16 | c_size_of (t, m) | 16)) | tint_zero);
                  IF (is_struct (m) | result_at = tint_zero | FALSE) THEN no_storage := TRUE FI;
                  IF c1 OF result_class = class_memory THEN foreign_int (result_at) FI;
@@ -906,43 +1080,23 @@ DEF
                  OD;
                  IF no_storage THEN fail (task, "implementation", node, "no memory for the storage lent to the C function " + symbols[a])
                  ELIF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
-                 ELSE INT size = size_of (m);
-                      PROC wide_result = Value: BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high); wide_from (low, high) END;
-                      INT k = kind (m);   # 1 to 5: INT REAL BOOL CHAR BITS of at most a word; 6: a 128-bit integer or word; 7: LONG REAL; 8: a structure; else no result #
-                      INT form = (is_struct (m) | 8 |: k < mk_int OR k > mk_bits | 0 |: size <= 0 | k |: k = mk_real | 7 |: k = mk_int OR k = mk_bits | 6 | k);
-                      CASE form IN
-                        set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step_of (m)))))),   # INT #
-                        set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
-                        set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
-                        BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32));                             # CHAR #
-                              IF no_character (code) THEN fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
-                              ELSE set_reg (act, pc, Value (REPR SHORTEN code))
-                              FI
-                        END,
-                        set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step_of (m)))))),   # BITS #
-                        set_reg (act, pc, fit (m, wide_result)),                                                                     # 6: LONG INT, LONG BITS #
-                        set_reg (act, pc, Value (foreign_call_long_real (function))),                                                # 7: LONG REAL #
-                        BEGIN   # 8: a structure: in memory, or one long double from the x87 stack, or its eightbytes from the registers of their classes #
-                              IF c1 OF result_class = class_memory THEN VOID (foreign_call_int (function, foreign_none))
-                              ELIF c1 OF result_class = class_x87 THEN foreign_put_long_real (result_at, foreign_call_long_real (function))
-                              ELSE foreign_call_aggregate (function, result_at, c1 OF result_class, c2 OF result_class)
-                              FI;
-                              Value yielded = value_from_c (result_at, m);
-                              IF bad_character THEN
-                                bad_character := FALSE; fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
-                              ELSE set_reg (act, pc, yielded)
-                              FI
-                        END
-                      OUT VOID (foreign_call_int (function, foreign_none)); set_reg (act, pc, Value (EMPTY))
-                      ESAC;
-                      # what the function may have written comes back: every storage lent to be written, whole #
-                      FOR q TO nlent DO
-                        IF written[q] THEN
-                          FOR k TO lent_n[q] DO back_from_c (foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), lent_mode[q], block_cell (q, k)) OD
-                        FI
-                      OD;
-                      objects_from_c;
-                      IF bad_character THEN fail (task, "implementation", node, "the C function " + symbols[a] + " left a value that is no character in what it was lent") FI
+                 ELSE INT handle = (may_wait AND constituent OF task | started (result_at) | 0);
+                      IF handle = 0 THEN
+                        results (result_at);
+                        # what the function may have written comes back: every storage lent to be written, whole #
+                        FOR q TO nlent DO
+                          IF written[q] THEN
+                            FOR k TO lent_n[q] DO back_from_c (foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), lent_mode[q], block_cell (q, k)) OD
+                          FI
+                        OD;
+                        after_call
+                      ELSE   # the call is out: its storage is exchanged from now on, the instruction is taken again when the function has returned #
+                        FOR q TO nlent DO
+                          FOR k TO lent_n[q] DO note_away (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), handle, written[q]) OD
+                        OD;
+                        note_call_away (handle); add_pending (HEAP Pending := (task, handle, result_at));
+                        pc OF act := pc; state OF task := ts_calling
+                      FI
                  FI
             FI
       END;
@@ -2367,8 +2521,8 @@ DEF
                        LONG REAL v = real_of_text_fmt (string_of (a1), (wider | host_real_bits | bits), (wider | host_real_emin | SHORTEN int_of (args[3])));
                        r := (finite_long (v) | v | - LONG 1.0)
                      END,
-                     # around a call that may wait (NEST BLOCKING C): this engine has one thread, nobody else to leave room for #
-                     BEGIN r := EMPTY END
+                     # around a call that may wait (NEST BLOCKING C): `blocking begin` says so to the call that follows (op_foreign), `blocking end` takes it back #
+                     BEGIN wait_wanted := variant = 1; r := EMPTY END
                    OUT fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
                    ESAC
                  FI;
@@ -2415,6 +2569,7 @@ DEF
     PROC next_random = LONG REAL: BEGIN random_state := (random_state * LONG 9821.0 + LONG 0.211327); random_state := random_state - ENTIER random_state; random_state END;
 
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
+    WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;
     main_task := new_task (main OF u, NIL, HEAP [1 : 0] Value, NIL, "main");
     # modules run in the main task, each framed on the previous one #

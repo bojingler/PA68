@@ -1,0 +1,25 @@
+COMMENT fail_blocking_deadlock - a deadlock is still found where calls of C functions that may wait have been made (F6b-2).
+  A jump leaves a constituent that is inside a call (it waits for the function, and the constituent never goes on):
+  that call counts for nothing afterwards.  Then a clause in which one constituent halts at a DOWN and the other
+  only waits a while: no deadlock while that call is out, and the failure when it has come back and the
+  constituent has ended. COMMENT
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";
+  PROC (INT32, [] BITS8) INT c_write = NEST BLOCKING C "write";
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  INT got := 0;
+  BEGIN
+    PAR (BEGIN [1 : 2] BITS8 buffer; VOID (c_read (ends[1], buffer)); VOID (c_usleep (SHORT 16rc350)); got := -2 END,
+         BEGIN VOID (c_write (ends[2], (SHORT SHORT SHORT 16r41, SHORT SHORT SHORT 16r42))); GOTO out END);
+    got := -1;
+    out: print (("left ", whole (got, 0), new_line))
+  END;
+  SEMA gate = LEVEL 0;
+  STRING order := "";
+  PAR (BEGIN order +:= "a"; DOWN gate; order +:= "never" END,
+       BEGIN VOID (c_usleep (SHORT 16r7d0)); order +:= "b"; print ((order, new_line)) END);
+  print (("not reached", new_line))
+END

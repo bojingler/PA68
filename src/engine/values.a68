@@ -28,7 +28,8 @@ DEF
     started and waits for, clause_node its node; constituent: the task is a constituent of a parallel clause itself }
   PUB MODE Value = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, Wide, REF Cell, REF RowVal, REF StructVal, REF Closure, REF United,
                           REF Future, REF Task, Undef);   { Wide: the 128-bit integers and words, whatever the host's word }
-  PUB INT ts_new = 0, ts_running = 1, ts_blocked = 2, ts_done = 3, ts_failed = 4, ts_jumped = 5, ts_cancelled = 6, ts_waiting = 7;
+  PUB INT ts_new = 0, ts_running = 1, ts_blocked = 2, ts_done = 3, ts_failed = 4, ts_jumped = 5, ts_cancelled = 6, ts_waiting = 7,
+          ts_calling = 8;   { a constituent whose call of a C function that may wait is out (F6b-2) }
   PUB INT fs_pending = 0, fs_running = 1, fs_value = 2, fs_failed = 3, fs_cancelled = 4;
   PUB Undef undefined = SKIP;
   PUB REF Cell nil_cell = NIL;

@@ -1,0 +1,20 @@
+PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe"
+PROC (INT32, [] BITS8) INT c_write = NEST BLOCKING C "write"
+PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"
+PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep"
+[1 : 2] INT32 ends
+c_pipe (ends)
+[1 : 2] BITS8 got
+INT n := 0
+PAR (n := c_read (ends[1], got), BEGIN VOID (c_usleep (SHORT 16r7d0)); VOID (c_write (ends[2], (SHORT SHORT SHORT 16r41, SHORT SHORT SHORT 16r42))) END)
+n + ABS LENG LENG LENG got[1] + ABS LENG LENG LENG got[2]
+INT zero := 0
+MODE Watch = STRUCT (INT32 fd, SHORT SHORT INT events, SHORT SHORT INT revents)
+PROC (REF Watch, INT, INT32) INT32 c_poll = NEST BLOCKING C "poll"
+Watch watch := (ends[1], SHORT SHORT 1, SHORT SHORT 7)
+PAR (n := LENG c_poll (watch, 1, SHORT 300), n := 1 OVER zero)
+n + LENG LENG revents OF watch
+[1 : 2] INT32 more
+c_pipe (more)
+PAR (n := c_read (more[1], got), BEGIN VOID (c_usleep (SHORT 16r3e8)); VOID (c_write (more[2], (SHORT SHORT SHORT 16r45, SHORT SHORT SHORT 16r46))) END)
+n + ABS LENG LENG LENG got[1] + ABS LENG LENG LENG got[2]

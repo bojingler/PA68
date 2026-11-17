@@ -1,0 +1,15 @@
+COMMENT fail_blocking_par - a constituent fails while another is inside a call of a C function that may wait (F6b-2): the
+  failure is the program's, at once.  The function has not returned and never will (a read from a pipe nobody writes
+  into): the program does not wait for it. COMMENT
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  INT zero := 0, got := 0;
+  print (("before", new_line));
+  PAR (BEGIN [1 : 4] BITS8 buffer; got := c_read (ends[1], buffer); print (("never", new_line)) END,
+       BEGIN VOID (c_usleep (SHORT 16r7d0)); print ((whole (1 OVER zero, 0), new_line)) END);
+  print (("not reached", new_line))
+END

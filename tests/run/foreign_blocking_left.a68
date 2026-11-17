@@ -1,0 +1,30 @@
+COMMENT foreign_blocking_left - a constituent lends a variable of the routine that holds the parallel clause to a function
+  that may wait, and a sibling jumps out of that routine (F6b-2; the review of the slice).  The function writes into
+  what it was lent when it returns: so the jump is not done before that, or the write would go into whatever lies
+  there afterwards.  poll waits thirty milliseconds for a pipe nobody writes into and then sets `revents` of the
+  record it was given; a routine as deep as the one that was left then fills its own records and looks whether
+  any was touched. COMMENT
+BEGIN
+  MODE Watch = STRUCT (INT32 fd, SHORT SHORT INT events, SHORT SHORT INT revents);    # struct pollfd #
+  PROC (REF Watch, INT, INT32) INT32 c_poll = NEST BLOCKING C "poll";                   # int poll (struct pollfd *, nfds_t, int) #
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  INT result := -1, touched := 0;
+  PROC holder = (INT depth) VOID:
+    IF depth > 0 THEN Watch above := (ends[1], SHORT SHORT 1, SHORT SHORT 7); holder (depth - 1); touched +:= ABS (revents OF above /= SHORT SHORT 7)
+    ELSE Watch watch := (ends[1], SHORT SHORT 1, SHORT SHORT 7);
+         PAR (result := LENG c_poll (watch, 1, SHORT 30),
+              BEGIN VOID (c_usleep (SHORT 16r3e8)); GOTO out END)
+    FI;
+  PROC later = (INT depth) VOID:
+    BEGIN Watch mine := (ends[1], SHORT SHORT 1, SHORT SHORT 7), too := (ends[1], SHORT SHORT 7, SHORT SHORT 7);
+          IF depth > 0 THEN later (depth - 1) ELSE VOID (c_usleep (SHORT 16rc350)) FI;
+          touched +:= ABS (revents OF mine /= SHORT SHORT 7) + ABS (events OF too /= SHORT SHORT 7) + ABS (revents OF too /= SHORT SHORT 7)
+    END;
+  holder (6);
+  print (("not reached", new_line));
+  out: later (12);
+  print ((whole (made, 0), " ", whole (result, 0), " ", whole (touched, 0), new_line))
+END

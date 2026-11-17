@@ -10,6 +10,8 @@ program itself:
   - a call of a function named by --waits stands between a begin and its end;
   - between a begin and its end stand the loading of arguments, exactly one call, of such a function, and the
     storing of its result: no poll (pa_gc_pending), no other call;
+  - nothing between a begin and its end touches the state of the thread (%fs:): for a constituent of a parallel clause
+    a helper thread runs there, on the constituent's stack (F6b-2);
   - a function named by --plain is called outside every such bracket;
   - there are at least --min bracketed calls.
 Usage: waits-check.py --compiler "PA68C --native [options]" --waits NAME,... [--plain NAME,...] [--min N] FILE"""
@@ -61,6 +63,7 @@ def main():
                 elif name in waits: bad.append(f"{where}: {name} is called outside a begin and its end")
                 if inside and name in plain: bad.append(f"{where}: {name}, whose hole has no mark, is called between a begin and its end")
             elif inside and "pa_gc_pending" in t: bad.append(f"{where}: a poll between a begin and its end")
+            elif inside and "%fs:" in t: bad.append(f"{where}: the state of the thread is touched between a begin and its end: {t[:60]}")
         if inside: bad.append(f"{where}: a begin without its end")
         i = j
     if routines == 0: bad.append("no routine of the program in the native text")

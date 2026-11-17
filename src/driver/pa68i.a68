@@ -53,7 +53,9 @@ BEGIN
   PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
     BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
           STRING text = generate_native_pic (tg, p, t, u, FALSE, checks, TRUE, pfx, first_unit, unit_prefix);
-          INT status = jit_load (text, attempt, pfx + "entry");
+          { (F6b-2) a program run on the engine is the process's last entry, and the host is told so with its number: a failure or
+            a stop then ends the process where it stands, and waits for no function that has not returned (rt/c/pa68par.c) }
+          INT status = jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry");
           IF status = -1 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be built" + newline_char)
           ELIF status = -2 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be loaded" + newline_char) FI;
           IF status = 0 THEN FOR q FROM first_unit TO UPB units OF p DO note_unit (q, pfx) OD FI;

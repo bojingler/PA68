@@ -30,6 +30,8 @@ DEF
   PROC (TINT, TINT, TINT, TINT, TINT) TINT c_aggregate = NEST C "pa_x_ffi_aggregate";
   PROC (TINT, TINT, TINT, TINT) TINT c_call_aggregate = NEST C "pa_x_ffi_call_aggregate";
   PROC (TINT, TINT) TREAL c_get_real = NEST C "pa_x_ffi_get_real";
+  PROC (TINT, TINT, TINT, TINT, TINT, TINT) TINT c_start = NEST C "pa_x_ffi_start";
+  PROC (TINT) TINT c_done = NEST C "pa_x_ffi_done", c_wait = NEST C "pa_x_ffi_wait", c_take = NEST C "pa_x_ffi_take", c_drop = NEST C "pa_x_ffi_drop";
 
   { the kinds of an integral result, by the C type the register is read as (pa_x_ffi_call_int) }
   PUB INT foreign_none = 0, foreign_int8 = 1, foreign_int16 = 2, foreign_int32 = 3, foreign_int64 = 4,
@@ -112,6 +114,22 @@ DEF
     VOID (c_aggregate (address, tint_of (LENG bytes), tint_of (LENG align), tint_of (LENG class_one), tint_of (LENG class_two)));
   PUB PROC foreign_call_aggregate = (TINT function, TINT address, INT class_one, INT class_two) VOID:
     VOID (c_call_aggregate (function, address, tint_of (LENG class_one), tint_of (LENG class_two)));
+
+  { (F6b-2) a call started on a thread of its own, for a constituent of a parallel clause that must not hold the others
+    while its function waits (rt/c/pa68ffi.c).  foreign_start takes the call in the making, with the storage lent for
+    it: its form is that of the foreign_call_... routine that would have made it (an integral result of a kind or
+    none; a real one, kind 1 a float; a 128-bit one; a structure out of registers to an address by its classes; a
+    long double).  It yields a handle, 0 when the call could not be started.  When foreign_done says so the
+    function has returned; foreign_take then makes the next foreign_call_... of that form yield its result
+    without a call, and the storage lent may be read }
+  PUB INT foreign_form_int = 1, foreign_form_real = 2, foreign_form_wide = 3, foreign_form_aggregate = 4, foreign_form_long_real = 5;
+  PUB PROC foreign_start = (TINT function, INT form, INT kind, TINT address, INT class_one, INT class_two) INT:
+    SHORTEN long_of_tint (c_start (function, tint_of (LENG form), tint_of (LENG kind), address, tint_of (LENG class_one), tint_of (LENG class_two)));
+  PUB PROC foreign_done = (INT handle) BOOL: c_done (tint_of (LENG handle)) /= tint_zero;
+  PUB PROC foreign_wait = VOID: VOID (c_wait (tint_zero));          { until a started call has returned; at once when none is out }
+  PUB PROC foreign_wait_for = (INT handle) VOID: VOID (c_wait (tint_of (LENG handle)));   { until that one has returned }
+  PUB PROC foreign_take = (INT handle) VOID: VOID (c_take (tint_of (LENG handle)));
+  PUB PROC foreign_drop = (INT handle) VOID: VOID (c_drop (tint_of (LENG handle)));   { nobody will take it; 0: every call that is out }
 
   { the libraries of link pragmats (spec/foreign_interface.md 7): the file loaded into the process, by its path or, for a
     bare file name, by the system's search; whether a library of that name is part of the process already }

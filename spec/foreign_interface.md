@@ -371,24 +371,50 @@ recorded in a module's interface yet (§5.2; a module's interface description is
 "read"`: a hole of the language C that is marked `BLOCKING` and required as a routine says that the function may
 wait. On an intrinsic or an object the mark is `E-FFI-12`; where a pure routine is required the hole is `E-FFI-4`,
 and inside a deterministic body or a pure routine text it is refused as every hole without `PURE` (`E-EFF-4`). So
-only the user task calls such a routine, on the program's first thread. For the call that thread is no active
+only the user task calls such a routine: on the program's first thread, or, where it is a constituent of a parallel
+clause beside others, on a helper thread (the next paragraph). For the call the first thread is no active
 worker of the pool: what it holds is published to the collector as at a wait in the pool, a collection that
 another worker starts does not wait for the function to return, and coming back the thread waits out a collection
 that runs. What is lent to the function stays where it is (the collector moves nothing) and alive (the frame that
 holds it is scanned). The other workers go on with the tasks that are queued, the first thread's too. With one
 worker a future that is pending waits for its `AWAIT`, as it does behind any computation of the user task: time is
 lost and no outcome, since a future has no effect that the call could wait for. The reference engine has one
-thread and a program compiled through C never collects: for them the mark changes nothing. Between the function's
+thread and a program compiled through C never collects: for them this part of the mark changes nothing. Between the function's
 return and the thread's coming back the compiled code stores the result and makes the truth values in what was
 lent 0 or 1: plain bytes of storage the thread holds, written while a collection may run; nothing is allocated
 there and no reference is written.
 
-Not yet: the constituents of a parallel clause are fibers of that one thread, so a constituent inside a blocking
-call holds the others until the function returns. A program whose constituents need each other's progress across
-such a call (one writes into a pipe what another reads) does not get it: the helper thread that §5.3 allows for
-this is the second part of the slice. And the runtime's own waits of the first thread are as an unmarked call
-still: while a program reads the standard input, or a session waits for its next input, a collection that another
-worker needs waits with it.
+**A constituent inside such a call (slice F6b, second part; §5.3).** The constituents of a parallel clause take
+turns in one thread. A constituent that calls a function marked `BLOCKING` while other constituents exist does not
+hold them: the call is made on a helper thread, and the others go on. One of them may write into a pipe what the
+first one's `read` waits for, or lift the semaphore that only the caller will raise again. Where no constituent can
+run and a call is out, the program waits for a function to return; the deadlock of Foundation §4.3 is found when
+no constituent can run and no call is out. The constituent goes on in the program's own thread, when its function
+has returned and the clause's order comes to it. A function without the mark is called in place, always.
+
+A constituent is not ended while its function has not returned. A jump out of the clause that leaves a constituent
+inside such a call is done when the function has returned: what was lent to the function may be a variable or a
+row of an activation that the jump leaves, the function writes there when it returns, and nothing can keep a frame
+after its routine. What the function wrote stands, its result is dropped, the constituent does not go on. A
+function that never returns holds the jump for ever (before this slice it held the whole clause from its call on).
+A failure ends the program at once, and so does `stop`: the process goes with the function in it. In a session
+the input that follows a failed one is taken when the functions that one left have returned.
+
+On every engine. The compiled ones let the helper run the constituent's own stack between the two ends of the
+call (nothing there touches the state of a thread, which `tests/tools/waits-check.py` reads from the text). The
+reference engine starts the call on a thread with the call's storage and takes its results when the function has
+returned; while the function is out, the storage lent to it and the C objects are exchanged with C at every call
+of any C function, each scalar judged against what it held at the last exchange: what another constituent
+assigns to a name that was lent reaches the function there (in a compiled program a name is an address, and the
+function sees the assignment at once), and what the function did not write is not written back. The thread of
+such a call has the stack of a constituent (256 MiB); its end is `F-resource-exhaustion`. Which thread calls a
+function that carries the mark is not the program's to rely on (the program's own where the call is made outside
+every parallel clause).
+
+Not yet: the runtime's own waits of the first thread are as an unmarked call still: while a program reads the
+standard input, or a session waits for its next input, a collection that another worker needs waits with it,
+and so do the other constituents of a parallel clause. While a jump waits for the functions it leaves, the
+constituents that it does not leave do not run. And a jump waits also where nothing of what it leaves was lent.
 
 **Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
 The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
@@ -425,7 +451,6 @@ given to a C function is the object's own address on every engine. One object ta
 of reading one storage in a compiled program and a failure of class `implementation` in the reference engine.
 An object hole inside a deterministic body or a pure routine text is refused like every hole onto C (`E-EFF-4`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4); for the
-mark `BLOCKING` the progress of the other constituents of a parallel clause (§5.3, above). Variadic C functions
-have no mapping at all (a hole's
+**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4). Variadic
+C functions have no mapping at all (a hole's
 mode fixes the number of parameters).

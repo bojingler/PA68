@@ -335,6 +335,89 @@ static void structures(void) {
   expect(pa_x_ffi_long_double(0) == 0.75, "a structure that is one long double comes on the x87 stack");
 }
 
+/* ---- (F6b-2) calls started on threads of their own: the reference interpreter's way to let the other constituents of a
+   parallel clause run while a function waits.  Every function here waits for a byte in a pipe, so that the test
+   says when it returns. */
+extern int64_t pa_x_ffi_start(int64_t, int64_t, int64_t, int64_t, int64_t, int64_t);
+extern int64_t pa_x_ffi_done(int64_t);
+extern int64_t pa_x_ffi_wait(int64_t);
+extern int64_t pa_x_ffi_take(int64_t);
+extern int64_t pa_x_ffi_drop(int64_t);
+static int64_t wait_and_add(int64_t fd, int64_t a, int64_t *into) {
+  uint8_t b = 0;
+  if (read((int)fd, &b, 1) != 1) return -1;
+  if (into) *into = a + b;
+  return 1000 * a + b;
+}
+static double wait_and_halve(int64_t fd, double x) { uint8_t b = 0; return read((int)fd, &b, 1) == 1 ? x / 2 + b : -1; }
+static unsigned __int128 wait_and_widen(int64_t fd, int64_t a) {
+  uint8_t b = 0;
+  return read((int)fd, &b, 1) == 1 ? ((unsigned __int128)(uint64_t)a << 64) | b : 0;
+}
+static long double wait_and_extend(int64_t fd) { uint8_t b = 0; return read((int)fd, &b, 1) == 1 ? 2.5L + b : -1; }
+static void put_byte(int fd, uint8_t b) { expect(write(fd, &b, 1) == 1, "a byte goes into the pipe"); }
+static void started_calls(void) {
+  int one[2], two[2];
+  expect(pipe(one) == 0 && pipe(two) == 0, "two pipes");
+  /* a call that waits, with storage lent to it; a call made in place beside it; then the first one's result and storage */
+  pa_x_ffi_begin(0);
+  int64_t lent = pa_x_ffi_storage(8);
+  pa_x_ffi_put_int(lent, 8, 77);
+  pa_x_ffi_int(one[0]); pa_x_ffi_int(5); pa_x_ffi_int(lent);
+  int64_t h = pa_x_ffi_start((int64_t)(intptr_t)&wait_and_add, 1, 4, 0, 0, 0);
+  expect(h > 0, "a call is started");
+  expect(pa_x_ffi_done(h) == 0, "a started call has not returned while its function waits");
+  pa_x_ffi_begin(0);   /* (gives back this thread's storage of the call before: the started call's is its own now) */
+  int64_t beside = pa_x_ffi_storage(8);
+  pa_x_ffi_put_int(beside, 8, -1);
+  expect(beside != lent, "the storage of a started call is not given to the call that begins next");
+  pa_x_ffi_int(-9);
+  expect(pa_x_ffi_call_int((int64_t)(intptr_t)&labs, 4) == 9, "a call in place beside a started one has its own arguments");
+  put_byte(one[1], 2);
+  pa_x_ffi_wait(0);
+  expect(pa_x_ffi_done(h) == 1, "the wait ends when the function has returned");
+  expect(pa_x_ffi_take(h) == 1, "a returned call is taken");
+  expect(pa_x_ffi_call_int(0, 4) == 5002, "the next call yields the taken call's result and calls nothing");
+  expect(pa_x_ffi_get_int(lent, 4) == 7, "the storage lent to a started call holds what the function wrote, after other calls began");
+  pa_x_ffi_begin(0);
+  pa_x_ffi_int(-3);
+  expect(pa_x_ffi_call_int((int64_t)(intptr_t)&labs, 4) == 3, "and the call after that is a call again");
+  expect(pa_x_ffi_take(h) == 0, "a call is taken once");
+  /* two out, the second back first: a real result and a 128-bit one */
+  pa_x_ffi_begin(0);
+  pa_x_ffi_int(one[0]); pa_x_ffi_real(9.0);
+  int64_t first = pa_x_ffi_start((int64_t)(intptr_t)&wait_and_halve, 2, 0, 0, 0, 0);
+  pa_x_ffi_begin(0);
+  pa_x_ffi_int(two[0]); pa_x_ffi_int(3);
+  int64_t second = pa_x_ffi_start((int64_t)(intptr_t)&wait_and_widen, 3, 0, 0, 0, 0);
+  expect(first > 0 && second > 0 && first != second, "two calls are out");
+  put_byte(two[1], 4);
+  pa_x_ffi_wait(0);
+  expect(pa_x_ffi_done(second) == 1 && pa_x_ffi_done(first) == 0, "the wait ends for the one that returned, whichever");
+  expect(pa_x_ffi_take(second) == 1 && pa_x_ffi_call_wide(0) == 4 && pa_x_ffi_high(0) == 3, "a taken 128-bit result has both words");
+  put_byte(one[1], 1);
+  pa_x_ffi_wait(0);
+  expect(pa_x_ffi_take(first) == 1 && pa_x_ffi_call_real(0, 0) == 5.5, "a taken real result");
+  /* a long double */
+  pa_x_ffi_begin(0);
+  pa_x_ffi_int(one[0]);
+  h = pa_x_ffi_start((int64_t)(intptr_t)&wait_and_extend, 5, 0, 0, 0, 0);
+  put_byte(one[1], 3);
+  pa_x_ffi_wait(0);
+  expect(pa_x_ffi_take(h) == 1 && pa_x_ffi_call_long_real(0) == 0 && pa_x_ffi_long_double(0) == 5.5, "a taken long double result");
+  /* a call that nobody will take: no wait is held up by it, and it gives its record back by itself */
+  pa_x_ffi_begin(0);
+  pa_x_ffi_int(one[0]); pa_x_ffi_int(1); pa_x_ffi_int(0);
+  h = pa_x_ffi_start((int64_t)(intptr_t)&wait_and_add, 1, 4, 0, 0, 0);
+  pa_x_ffi_drop(h);
+  pa_x_ffi_wait(0);   /* (at once: no call is out that somebody waits for; a wait here would be the test's time limit) */
+  expect(pa_x_ffi_take(h) == 0, "a dropped call is not taken");
+  put_byte(one[1], 9);
+  pa_x_ffi_drop(0);
+  pa_x_ffi_wait(0);
+  close(one[0]); close(one[1]); close(two[0]); close(two[1]);
+}
+
 int main(void) {
   structures();
   /* the lookup: the C library's, this program's own (linked with -rdynamic), none, and names that are refused */
@@ -625,6 +708,8 @@ int main(void) {
   expect(pa_x_ffi_fits(0) == 0, "thirty-nine integers do not fit");
   pa_x_ffi_begin(0);
   expect(pa_x_ffi_fits(0) == 1, "a new call starts afresh");
+
+  started_calls();
 
   if (failures == 0) printf("ffi_test: every call as expected\n");
   return failures != 0;

@@ -240,8 +240,19 @@ void pa_x_cancel_poll(void) { cancellation_point(); }   /* the C backend's poll 
    the two the compiled code loads arguments and calls: no allocation, no poll (the emitters see to it).  The frame
    that holds what is lent to the function is in the published chain (a routine with a foreign call is never
    bare), and the collector moves nothing. */
-void pa_x_block_begin(void) { if (!threads_started) return; lock(); park_begin(); unlock(); }
-void pa_x_block_end(void) { if (!threads_started) return; lock(); park_end(); unlock(); }
+static int fiber_call_out(void);    /* below: 1 when the calling constituent was handed to a helper thread, on which this returns (F6b-2) */
+static int fiber_call_home(void);   /* below: 1 on a helper thread: the constituent goes back to the main thread, on which this returns */
+static int parked_for_call = 0;     /* the main thread has left the count for a call it makes in place (main thread only) */
+void pa_x_block_begin(void) {
+  if (fiber_call_out()) return;
+  if (!threads_started) return;
+  lock(); park_begin(); unlock(); parked_for_call = 1;
+}
+void pa_x_block_end(void) {
+  if (fiber_call_home()) return;
+  if (!parked_for_call) return;
+  parked_for_call = 0; lock(); park_end(); unlock();
+}
 int pa_x_stop_world(void) {
   cancellation_point();
   if (!threads_started) return 1;
@@ -273,11 +284,12 @@ static void free_failure(pa_failure *f) { if (f) { free(f->text); free(f); } }
 /* raises f in the current context: recorded in the running task, which unwinds; or the program ends (8.8) */
 static int session = 0;   /* a JIT session (X6b): a failure of the main thread ends the input, not the process (pa_x_jit_load runs the entry under pa_stop_jb) */
 void pa_x_session_begin(void) { session = 1; }
+static void calls_at_an_end(int status);   /* (F6b-2, with the fibers) */
 static void raise_failure(pa_failure *f) {
   if (pa_cur_task || session) abandon_open();   /* the frames above the entry go: no child may be left writing into them */
   if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; longjmp(pa_task_jb, 1); }
   pa68_sys_flush(1); pa_write_cstr(2, f->text);
-  if (session) { pa_status = f->status; free_failure(f); longjmp(pa_stop_jb, 1); }
+  if (session) { if (pa_worker == 0) calls_at_an_end(f->status); pa_status = f->status; free_failure(f); longjmp(pa_stop_jb, 1); }   /* (F6b-2: no function is left writing into the input's frames) */
   pa68_sys_exit(f->status);
 }
 void pa_x_raise_text(int status, const char *text) { raise_failure(new_failure(status, text, NULL)); }
@@ -1175,7 +1187,7 @@ void pa_x_await(pa_fut *f, int64_t node) {
    run the program fails with class deadlock, naming the halted DOWNs (4.3).  A jump out of a constituent
    (pa_x_jump) terminates the fibers the jump leaves and resumes the fiber owning the target frame. */
 #include <sys/mman.h>
-enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3 };
+enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3, FB_CALLING = 4 };   /* (F6b-2) FB_CALLING: inside a call of a C function that may wait, on a helper thread */
 typedef struct pa_par pa_par;
 typedef struct pa_fiber {
   void *sp;                              /* the saved stack pointer; the callee-saved registers lie above it */
@@ -1183,7 +1195,7 @@ typedef struct pa_fiber {
   char *ds_base, *ds_top, *ds_limit;     /* its data stack region, as saved when suspended */
   void *frame_top;                       /* its collector chain when suspended */
   char *path;                            /* its logical task path */
-  int state, index;
+  _Atomic int state; int index;          /* (a helper thread writes the state of a constituent that calls, under mu) */
   pa_int *sema; int64_t sema_node;       /* halted: the semaphore's cell and the position of the DOWN */
   pa_par *clause;                        /* the clause it is a constituent of, NULL for the root */
   pa_par *waiting;                       /* the clause it is waiting for, while it has one running */
@@ -1197,9 +1209,11 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
-static int in_constituent_guard(uintptr_t at) {   /* (read in a signal handler, in the thread that runs the constituents) */
+static int in_constituent_guard(uintptr_t at) {   /* (read in a signal handler: in the thread that runs the constituents, or in a helper thread, which is on the stack of a constituent that calls, F6b-2) */
   const pa_fiber *f = cur_fiber;
-  return f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD;
+  if (f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD) return 1;
+  for (f = all_fibers; f; f = f->next) if (f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD) return 1;
+  return 0;
 }
 static pa_fiber *reap_list = NULL;             /* fibers that ended: their stacks are unmapped once nothing runs on them */
 static int nfibers = 1;
@@ -1265,13 +1279,141 @@ static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creatio
   pa_append_cstr(msg, sizeof msg, ")");
   pa_fail("deadlock", node, msg);
 }
+/* (F6b-2) A constituent inside a call of a C function that may wait (pa_x_block_begin ... pa_x_block_end) does not hold the
+   others.  The calling fiber is handed to a helper thread (no worker of the pool: it runs the C function and the few
+   instructions around it, on the fiber's own stack) and the main thread goes on with the other constituents.  The
+   compiled code between the two calls touches no thread-local state and reaches no poll (the emitters see to it;
+   tests/tools/waits-check.py reads it from the text).  What the lists of fibers hold is the main thread's alone: a
+   helper writes a state and a counter under mu and nothing else, so a collection, which stops the main thread and not
+   the helpers, reads lists that stand still.  The frames of a calling fiber are roots as a halted fiber's are. */
+typedef struct pa_helper { pthread_cond_t cv; pa_fiber *job; void *sp; struct pa_helper *next; } pa_helper;
+static __thread pa_helper *my_helper = NULL;    /* in a helper thread: its record */
+static pa_helper *free_helpers = NULL;          /* helpers with no call (under mu) */
+static _Atomic int calls_out = 0;               /* calling constituents the main thread will run again (changed under mu) */
+static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */
+static pa_fiber *handoff = NULL;                /* the constituent to hand over as soon as nothing runs on its stack (main thread) */
+static pa_fiber idle_fiber = { .state = FB_WAITING, .path = "main" };   /* the main thread's place while no constituent can run and calls are out: no member of all_fibers */
+static char *idle_stack = NULL; static pa_fiber *idle_from = NULL;
+#define IDLE_STACK ((size_t)1 << 20)
+/* read behind a switch of stacks, by a call: an address of thread-local state worked out before the switch is another thread's */
+static __attribute__((noinline)) pa_helper *helper_here(void) { return my_helper; }
+static void *helper_main(void *arg) {
+  pa_helper *h = (pa_helper *)arg; my_helper = h; alt_stack();
+  lock();
+  for (;;) {
+    while (!h->job) pthread_cond_wait(&h->cv, &mu);
+    pa_fiber *f = h->job; unlock();
+    pa_fiber_switch(&h->sp, f->sp);   /* into the constituent: pa_x_block_begin returns there, the function is called, pa_x_block_end switches back to here */
+    lock();
+    h->job = NULL;
+    f->state = FB_RUNNABLE; calls_out--; pthread_cond_signal(&home_cv);   /* only now: nothing runs on its stack */
+    h->next = free_helpers; free_helpers = h;
+  }
+  return NULL;
+}
+static int give(pa_fiber *f) {   /* in the idle context: nothing runs on f's stack any more; 0 when no thread is to be had */
+  lock();
+  pa_helper *h = free_helpers;
+  if (h) { free_helpers = h->next; h->job = f; pthread_cond_signal(&h->cv); unlock(); return 1; }
+  unlock();
+  h = (pa_helper *)calloc(1, sizeof *h); if (!h) return 0;
+  pthread_cond_init(&h->cv, NULL); h->job = f;
+  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)1 << 20);
+  pthread_t th; int rc = pthread_create(&th, &attr, helper_main, h); pthread_attr_destroy(&attr);
+  if (rc != 0) { pthread_cond_destroy(&h->cv); free(h); return 0; }
+  pthread_detach(th);
+  return 1;
+}
+static void deadlock(void);
+static pa_fiber *pick(pa_fiber *start);
+static void idle_main(void) {   /* entered afresh at every to_idle, left by a switch that keeps nothing of it */
+  void *scrap;
+  if (handoff) {
+    pa_fiber *f = handoff; handoff = NULL;
+    if (!give(f)) {   /* no thread: the call is made in place, and the others wait for it */
+      lock(); f->state = FB_RUNNABLE; calls_out--; unlock();
+      cur_fiber = f; load_context(f); pa_fiber_switch(&scrap, f->sp);
+    }
+  }
+  reap();
+  lock();
+  pa_fiber *f;
+  while (!(f = pick(idle_from))) {
+    if (calls_out == 0) { unlock(); deadlock(); }
+    if (threads_started) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
+  }
+  unlock();
+  cur_fiber = f; load_context(f);
+  pa_fiber_switch(&scrap, f->sp);
+  __builtin_unreachable();
+}
+static void to_idle(pa_fiber *start) {   /* the running fiber leaves the main thread to the idle context, which looks for a runnable one from start on */
+  pa_fiber *me = cur_fiber;
+  if (!idle_stack) { idle_stack = (char *)map_region(IDLE_STACK + STACK_GUARD); mprotect(idle_stack, STACK_GUARD, PROT_NONE); }
+  void **top = (void **)(idle_stack + IDLE_STACK + STACK_GUARD);
+  top[-1] = (void *)pa_fiber_trampoline; top[-2] = NULL; top[-3] = NULL; top[-4] = (void *)&idle_fiber; top[-5] = NULL; top[-6] = NULL; top[-7] = NULL;
+  idle_fiber.sp = (void *)(top - 7); idle_from = start;
+  save_context(me); cur_fiber = &idle_fiber; load_context(&idle_fiber);
+  pa_fiber_switch(&me->sp, idle_fiber.sp);
+  /* here again when this fiber runs again: on the main thread, or, handed over, on its helper */
+}
+static int fiber_call_out(void) {   /* on the main thread, at the begin of a call that may wait */
+  pa_fiber *me = cur_fiber;
+  if (nfibers == 1 || me == &root_fiber) return 0;   /* no other constituent: the call is made in place (F6b-1) */
+  lock(); me->state = FB_CALLING; calls_out++; unlock();
+  handoff = me;
+  to_idle(me->next ? me->next : all_fibers);
+  return helper_here() != NULL;
+}
+static int fiber_call_home(void) {   /* at the end of such a call: a helper leaves the fiber's stack, and the main thread goes on from here */
+  pa_helper *h = helper_here();
+  if (!h) return 0;
+  pa_fiber_switch(&h->job->sp, h->sp);
+  return 1;
+}
+/* A constituent is not ended while its function has not returned (the review of this slice): the function writes into what
+   it was lent, and that may be a variable or a row of an activation that the jump, the stop or the failure leaves;
+   nothing can keep a frame after its routine, and the runtime does not know what was lent.  So a jump out of a clause
+   waits here for the functions of the constituents it leaves (below: those under that fiber; NULL: every one), and
+   so does the end of an input of a session.  Their results are dropped: the constituents never run again. */
+static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc);
+static void wait_calls(const pa_fiber *below) {   /* on the main thread */
+  lock();
+  for (;;) {
+    int out = 0;
+    for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_CALLING && (!below || descends_from_fiber(f, below))) out++;
+    if (!out) break;
+    if (threads_started) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
+  }
+  unlock();
+}
+/* An input of a session ends, by a failure or a stop, while functions are out: the next input waits for them (its frames
+   will lie where this one's did).  Not so the last entry of the process, a program run on the interactive engine
+   (pa_x_session_last, told by the host with the entry): the process ends here, on this stack, as a program's does */
+static int last_entry = 0;
+void pa_x_session_last(void) { last_entry = 1; }
+static void calls_at_an_end(int status) {
+  if (calls_out == 0) return;
+  if (last_entry) { pa68_sys_flush_all(); pa68_sys_exit(status); }
+  wait_calls(NULL);
+}
+/* at a stop (pa_stop, rt/c/pa68rt.h), before the frames above the program's entry go.  A program ends here, on this stack,
+   and does not wait: the frames a function may still write into stay where they are until the process is gone */
+extern void pa68_gc_report(void);
+void pa_x_before_stop(void) {
+  if (calls_out == 0) return;
+  if (session) { calls_at_an_end(pa_status); return; }
+  pa68_sys_flush_all(); pa68_gc_report(); pa68_sys_exit(pa_status);
+}
 static void schedule_from(pa_fiber *start) {   /* the running fiber has halted, ended or started a clause: run another */
+  int out = calls_out;   /* (read before the look: a call that comes home between the two is found by the idle context, under mu) */
   pa_fiber *f = pick(start);
-  if (!f) deadlock();
+  if (!f) { if (out == 0) deadlock(); to_idle(start); return; }
   if (f != cur_fiber) switch_to(f);
 }
 static void schedule(void) { schedule_from(cur_fiber->next ? cur_fiber->next : all_fibers); }
 void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then the clause's bookkeeping; never returns */
+  if (f == &idle_fiber) idle_main();
   f->routine(f->link);
   f->state = FB_DONE;
   pa_par *c = f->clause;
@@ -1329,6 +1471,7 @@ static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc) {   /* f 
 void pa_x_jump(void *jb, void *frame, int label) {
   pa_fiber *target = owner_of(frame);
   if (target != cur_fiber) {
+    wait_calls(target);   /* (F6b-2) not before the functions they are inside have returned */
     /* the constituents the jump leaves end here: every fiber below the target (RR 2.1.4.3, 5.4.4) */
     for (pa_fiber *f = all_fibers, *nx; f; f = nx) {
       nx = f->next;

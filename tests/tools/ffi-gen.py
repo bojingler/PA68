@@ -514,7 +514,10 @@ class Program:
                   '    BEGIN INT s := 0; FOR i TO n DO [] INT r = (i, i + 1, i + 2); STRING t := "abcdefgh"; t +:= "ijkl"; HEAP INT h := i; s +:= r[2] - i + UPB t + h - i OD; s END;',
                   f"  FUT INT ffi_busy = ASYNC (ffi_beside ({BESIDE}));", f"  FUT INT ffi_busy_too = ASYNC (ffi_beside ({BESIDE} + 1));"]
         behind = [f'  IF AWAIT ffi_busy + AWAIT ffi_busy_too /= 13 * (2 * {BESIDE} + 1) THEN print (("the futures beside the calls are wrong", newline)) FI;']
-        prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.modes + self.decl + beside + self.main + behind) + "\n  SKIP\nEND\n"
+        # (F6b-2) the programs of odd seeds make their calls in a constituent of a parallel clause beside one that ends at once:
+        # the functions marked BLOCKING are called on a helper thread there (the reference interpreter starts them on one)
+        calls = self.main if self.seed % 2 == 0 else ["  PAR (BEGIN"] + ["    " + l for l in self.main] + ["         SKIP", "       END,", "       SKIP);"]
+        prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.modes + self.decl + beside + calls + behind) + "\n  SKIP\nEND\n"
         types = "".join(self.types)
         driver = HEAD + types + SHOWERS + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
                  "\n".join(d for d in self.drv_decl if not d.startswith("extern")) + "\n" + "\n".join(self.drv) + "\n  return 0;\n}\n"

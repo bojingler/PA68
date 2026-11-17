@@ -1,0 +1,11 @@
+COMMENT deep - the stack of a constituent runs out inside a call of a C function that may wait (F6b-2; tests/ffi/ffitest.c):
+  the failure F-resource-exhaustion of a constituent's stack, on every engine (the function is on a helper thread
+  there; the reference interpreter's thread has the stack of a constituent). COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT c_deep = NEST BLOCKING C "ffitest_w_deep";
+  INT down := 0;
+  print (("before", newline));
+  PAR (down := c_deep (10000), SKIP);
+  print (("not reached", newline))
+END

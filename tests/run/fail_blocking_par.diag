@@ -1,0 +1,1 @@
+fail_blocking_par.a68:13:63: error F-division-by-zero: integral division by zero in task main/PAR@fail_blocking_par.a68:12:8[2]

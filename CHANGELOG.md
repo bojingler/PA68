@@ -7,18 +7,25 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **V8**: the generator of publicized modules (`tests/tools/modpub.py`) takes a candidate program whose routine
+- **F6b-2**: a constituent of a parallel clause inside a call of a C function that may wait (`NEST BLOCKING C`) does
+  not hold the other constituents. The call is made on a helper thread; the others go on, one may write what the
+  first one's `read` waits for; a program waits for a function where no constituent can run and a call is out,
+  and that is no deadlock. On every engine, the reference interpreter too (it starts the call on a thread and
+  finishes the instruction when the function has returned). A jump out of the clause is done when the functions
+  of the constituents it leaves have returned (what they were lent may lie in what the jump leaves); a failure
+  ends the program at once.
+- **V8** `8e22d55`: the generator of publicized modules (`tests/tools/modpub.py`) takes a candidate program whose routine
   recurses deeper than its model can follow for one beyond the budget, and tries the next. One such candidate
   ended a whole run of 120 programs with Python's `RecursionError` (seed 2495).
-- **X75**: the reference interpreter brings back to C only the objects the program has changed. It wrote every
+- **X75** `5e98bea`: the reference interpreter brings back to C only the objects the program has changed. It wrote every
   C object it had read back before every call of a C function, and an object in storage that cannot be written
   (a constant of a library) ended it there with a segmentation fault; the compiled engines never had it. Found
   by the review of F6b-1.
-- **X74**: a module of the standard environment is given to the tool, never found by its name. A file `jit.a68` on
+- **X74** `c1c6a63`: a module of the standard environment is given to the tool, never found by its name. A file `jit.a68` on
   the search path that called its module `JIT` was taken for the standard environment where a program accessed
   `JIT`: no check of purity or of captures, the intrinsics allowed. No file is looked for under `STANDARD`, `GA68`
   and `JIT` now (`E-MOD-2`). Found by the review of F6b-1.
-- **F6b-1**: the hole mark `BLOCKING`. `PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"` says that the
+- **F6b-1** `2e0a90c`: the hole mark `BLOCKING`. `PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"` says that the
   function may wait: for the call the thread is no active worker of the pool, a collection that another worker
   starts does not wait for the function to return, and what is lent stays alive. Only the user task can make
   such a call. A constituent of a parallel clause inside one still holds the other constituents (next). A hole

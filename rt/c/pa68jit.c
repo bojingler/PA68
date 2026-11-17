@@ -75,7 +75,9 @@ static int64_t run_entry(void (*entry)(void)) {
 /* the assembly text written as a<serial>.s, assembled and linked into a<serial>.so (-Bsymbolic: the object's own symbols
    bind locally), loaded for the later objects to resolve against (RTLD_GLOBAL), and entered: the input's status, -1 when the
    build fails (the assembler's or linker's diagnostics went to standard error), -2 when the object cannot be loaded */
+extern void pa_x_session_last(void);
 int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_t serial, const uint32_t *e, size_t elen, size_t estride) {
+  if (serial >= 1000000) { serial -= 1000000; pa_x_session_last(); }   /* (F6b-2) the process's last entry: its failure or stop is the process's end (rt/c/pa68par.c) */
   char base[340], path[360], entry[256];
   if (!jit_ready) return -2;
   snprintf(base, sizeof base, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;

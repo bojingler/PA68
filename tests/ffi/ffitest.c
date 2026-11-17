@@ -477,3 +477,32 @@ const uint8_t ffitest_k_byte = 201;
 const struct s_int_real ffitest_k_pair = {9, 0.75};
 const struct s_nested ffitest_k_nested = {{1.5f, 2.5f}, {6, true, 7}, 8};
 int64_t ffitest_k_twice(int64_t v) { return 2 * v; }
+
+#include <unistd.h>
+/* ---- (F6b-2) functions that wait, for the constituents of a parallel clause: each reads a byte from a descriptor first (the
+   test writes it when the function is to go on) and looks at what it was lent, or at an object, only then ---- */
+int64_t ffitest_w_sum(int32_t fd, const int64_t *e, size_t n, ptrdiff_t stride) {
+  uint8_t b = 0;
+  if (read(fd, &b, 1) != 1) return -1;
+  int64_t s = b;
+  for (size_t i = 0; i < n; i++) s += e[(ptrdiff_t)i * stride];
+  return s;
+}
+int64_t ffitest_w_add(int32_t fd, int64_t *p) {
+  uint8_t b = 0;
+  if (read(fd, &b, 1) != 1) return -1;
+  *p += b;
+  return *p;
+}
+int64_t ffitest_w_word(int32_t fd) {
+  uint8_t b = 0;
+  if (read(fd, &b, 1) != 1) return -1;
+  return ffitest_o_word + b;
+}
+int64_t ffitest_w_put(int32_t fd, uint8_t b) { return write(fd, &b, 1); }
+/* more stack than a constituent has (256 MiB): the end of the stack inside a call that may wait */
+__attribute__((noinline)) int64_t ffitest_w_deep(int64_t n) {
+  volatile char pad[65536];
+  pad[0] = (char)n; pad[65535] = (char)(n >> 8);
+  return n == 0 ? 0 : ffitest_w_deep(n - 1) + pad[0] + pad[65535];
+}

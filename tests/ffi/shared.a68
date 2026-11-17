@@ -1,0 +1,49 @@
+COMMENT shared - what a constituent assigns while another is inside a call that may wait reaches the function, and what the
+  function did not write is not taken back (F6b-2; the review of the slice; tests/ffi/ffitest.c).  Each function
+  waits for a byte in a pipe and looks at what it was lent, or at a C object, only then; the other constituent
+  assigns first and writes the byte afterwards, so nothing depends on who is faster.  In a compiled program a
+  name is an address; the reference interpreter exchanges the storage lent to a call that is out, and the
+  objects, with C at every call of a C function. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, REF [] INT) INT c_sum = NEST BLOCKING C "ffitest_w_sum";
+  PROC (INT32, REF INT) INT c_add = NEST BLOCKING C "ffitest_w_add";
+  PROC (INT32) INT c_word = NEST BLOCKING C "ffitest_w_word";
+  PROC (INT32, BITS8) INT c_put = NEST C "ffitest_w_put";
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";
+  PROC (INT32, [] BITS8) INT c_write = NEST C "write";
+  PROC byte = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  PROC number = (BITS8 b) INT: ABS LENG LENG LENG b;
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  PROC go = (INT n) VOID: VOID (c_put (ends[2], byte (n)));
+
+  { a row lent by its name: the element another constituent assigns is in the function's sum, and stays }
+  [1 : 4] INT row := (1, 2, 3, 4);
+  INT total := 0;
+  PAR (total := c_sum (ends[1], row), BEGIN row[2] := 20; go (5) END);
+  print ((whole (made, 0), " ", whole (total, 0), " ", whole (row[2], 0), newline));
+
+  { a variable lent by its name: assigned by another constituent, then added to by the function }
+  INT x := 1, after := 0;
+  PAR (after := c_add (ends[1], x), BEGIN x := 10; go (7) END);
+  print ((whole (after, 0), " ", whole (x, 0), newline));
+
+  { the elements the function does not write keep what another constituent assigned while it was out, before the write that
+    lets the function go on (the third) and behind it (the fourth); those it writes are its }
+  [1 : 4] BITS8 buffer;
+  FOR j TO 4 DO buffer[j] := byte (j) OD;
+  INT got := 0;
+  PAR (got := c_read (ends[1], buffer),
+       BEGIN buffer[2] := byte (55); buffer[3] := byte (66); VOID (c_write (ends[2], (byte (9), byte (8)))); buffer[4] := byte (77) END);
+  print ((whole (got, 0), " ", whole (number (buffer[1]), 0), " ", whole (number (buffer[2]), 0), " ", whole (number (buffer[3]), 0), " ", whole (number (buffer[4]), 0), newline));
+
+  { C objects: one assigned by another constituent while a function that reads it is out, one that the function does not look
+    at assigned behind the write that lets it go on }
+  REF INT word = NEST C "&ffitest_o_word";
+  REF REAL ratio = NEST C "&ffitest_o_ratio";
+  INT seen := 0;
+  PAR (seen := c_word (ends[1]), BEGIN word := 100; go (2); ratio := 9.5 END);
+  print ((whole (seen, 0), " ", whole (word, 0), " ", fixed (ratio, 0, 1), newline))
+END

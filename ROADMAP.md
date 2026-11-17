@@ -146,11 +146,13 @@ before the repository is public: until then the number and the commit are all th
   the libraries, names and rows as parameters, structures by value and the `FOREIGN` mode are there (F1 to F4).
   C objects are read as values and taken as names (F5), and the library has the texts as C takes and gives
   them (`CTEXTS`, SL4). A C function is a pure routine where the hole says so (`NEST PURE C`, F6a), and for one
-  that may wait (`NEST BLOCKING C`, F6b-1) a collection does not wait. The slices to come, in this order: a
-  constituent of a parallel clause that is inside a blocking call must not hold the other constituents (they are
-  fibers of one thread: a helper thread makes the call or runs the others, F6b-2), and the runtime's own waits of
-  that thread (a read of the standard input, a session at its prompt) get the bracket of such a call, which they
-  lack: a collection waits with them; callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
+  that may wait (`NEST BLOCKING C`, F6b) neither a collection waits nor the other constituents of a parallel clause.
+  The slices to come, in this order: the runtime's own waits of the first thread (a read of the standard input, a
+  session at its prompt) get the bracket of such a call, which they lack: a collection and the other constituents
+  wait with them (every read of the runtime is to be looked at for what it holds in C alone while it waits); a jump
+  out of a parallel clause waits for the functions of the constituents it leaves also where nothing of what it
+  leaves was lent to them (the compiler can know that for arguments that are the constituent's own or of the
+  heap), and lets no other constituent run meanwhile; callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
   the Foundation Specification. A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached

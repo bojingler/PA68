@@ -1,0 +1,24 @@
+COMMENT blocking_idle - every constituent of a parallel clause is halted or inside a call that may wait, and a task on
+  another worker needs a collection before it writes what that call waits for (F6b-2).  The program's own thread
+  stands in its idle context then, and must not count as running there: the collection would wait for it, and it
+  for the collection.  (The task's write is a C function marked PURE for the sake of this test; it has an effect.)
+  Under the stress mode of the collector, at 4 and 128 workers; the time limit is the failure. COMMENT
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";
+  PURE PROC (INT32, [] BITS8) INT c_write_from_a_task = NEST PURE C "write";
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  INT32 to = ends[2];
+  INT got := 0;
+  SEMA gate = LEVEL 0;
+  FOR round TO 20 DO
+    FUT INT writer = ASYNC (INT s := 0;
+                            FOR i TO 50 DO STRING t := "work"; t +:= " done"; s +:= UPB t OD;
+                            s + c_write_from_a_task (to, (SHORT SHORT SHORT 16r2a, SHORT SHORT SHORT 16r2b)));
+    PAR (BEGIN [1 : 2] BITS8 buffer; got +:= c_read (ends[1], buffer); UP gate END,
+         BEGIN DOWN gate END);
+    got +:= AWAIT writer
+  OD;
+  print ((whole (made, 0), " ", whole (got, 0), new_line))
+END

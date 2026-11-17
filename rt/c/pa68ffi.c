@@ -31,7 +31,7 @@
 #define STACK_WORDS 32
 
 /* one call in the making, per thread: a worker hands a call over and makes it without a switch between */
-static __thread struct {
+static __thread struct call_state {
   char name[NAME_MAX_CHARS];
   int name_chars;
   int64_t ints[INT_REGS];
@@ -290,10 +290,15 @@ int64_t pa_x_ffi_fits(int64_t unused) {
       call.stack[22], call.stack[23], call.stack[24], call.stack[25], call.stack[26], call.stack[27], call.stack[28], \
       call.stack[29], call.stack[30], call.stack[31]
 
+/* (F6b-2) the result of a call that was started on a thread of its own and has been taken (pa_x_ffi_take, below): the next
+   pa_x_ffi_call_... of this thread yields it and calls nothing */
+static __thread struct { int active; int64_t ints; double reals; } taken;
+
 /* the call of a function with an integral result or none; kind names the C type of the result: 0 none, 1 to 4 the
    signed integers of 8, 16, 32 and 64 bits, 5 to 8 the unsigned ones, 9 bool. The register holds the result in its
    low bits only: it is extended here as its type says */
 int64_t pa_x_ffi_call_int(int64_t function, int64_t kind) {
+  if (taken.active) { taken.active = 0; return taken.ints; }
   int64_t r = ((int64_t (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   switch (kind) {
     case 1: return (int8_t)r;
@@ -311,12 +316,14 @@ int64_t pa_x_ffi_call_int(int64_t function, int64_t kind) {
 
 /* the call of a function with a double (kind 0) or a float (kind 1) as its result */
 double pa_x_ffi_call_real(int64_t function, int64_t kind) {
+  if (taken.active) { taken.active = 0; return taken.reals; }
   if (kind == 1) return ((float (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   return ((double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
 }
 
 /* the call of a function with a 128-bit integral result: its low word; pa_x_ffi_high yields the high one */
 int64_t pa_x_ffi_call_wide(int64_t function) {
+  if (taken.active) { taken.active = 0; return taken.ints; }   /* (call.high is the taken call's) */
   unsigned __int128 r = ((unsigned __int128 (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   call.high = (int64_t)(r >> 64);
   return (int64_t)r;
@@ -330,6 +337,7 @@ int64_t pa_x_ffi_high(int64_t unused) {
    integral eightbyte comes in rax and the second in rdx, the first real one in xmm0 and the second in xmm1, each class
    counting for itself; they go to the sixteen bytes at the address in the order of the structure */
 int64_t pa_x_ffi_call_aggregate(int64_t function, int64_t address, int64_t class1, int64_t class2) {
+  if (taken.active) { taken.active = 0; return taken.ints; }   /* (the eightbytes lie at the address already) */
   struct two_ints { int64_t a, b; };
   struct two_reals { double a, b; };
   struct int_real { int64_t a; double b; };
@@ -360,6 +368,7 @@ int64_t pa_x_ffi_call_aggregate(int64_t function, int64_t address, int64_t class
    the result exactly (pa_x_ffi_long_double yields it), 1 when it is to be taken in parts (pa_x_ffi_long_part: 0 whether
    it is negative, 1 and 2 the halves of the significand, 3 the exponent) */
 int64_t pa_x_ffi_call_long_real(int64_t function) {
+  if (taken.active) { taken.active = 0; return taken.ints; }   /* (call.long_result is the taken call's) */
   long double r = ((long double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   call.long_result = r;
   return !(r != r || (long double)(double)r == r);
@@ -378,6 +387,145 @@ int64_t pa_x_ffi_long_part(int64_t which) {
     case 2: return (int64_t)(significand & 0xFFFFFFFF);
     default: return e - 64;
   }
+}
+
+/* (F6b-2) A call started on a thread of its own.  The reference interpreter runs the constituents of a parallel clause as
+   tasks of its one thread; a constituent inside a call of a function that may wait (NEST BLOCKING C) must not hold the
+   others (spec/foreign_interface.md 5.3).  pa_x_ffi_start takes the call in the making (the registers, the stack
+   words) and the storage lent for it, and makes the call on a new thread by the routines above (form: 1 an
+   integral result of that kind or none, 2 a real one, 3 a 128-bit one, 4 a structure out of registers to the
+   address, 5 a long double); its yield names the call, 0 when no thread is to be had (the caller then calls in
+   place).  pa_x_ffi_done: whether the function has returned.  pa_x_ffi_wait: until some started call that nobody
+   has taken or dropped has returned, at once when none is out; with a call's name: until that one has returned.  pa_x_ffi_take: the returned call's results are
+   what the next pa_x_ffi_call_... of this thread yields, and its storage is this thread's again (given back at the
+   next begin, after the caller has read it).  pa_x_ffi_drop: nobody will take the call (0: any call that is out);
+   its storage lasts until the function has returned. */
+#include <pthread.h>
+#include <signal.h>
+#include <unistd.h>
+#define STARTED_STACK ((size_t)256 << 20)   /* what a constituent of a compiled program has */
+#define STARTED_GUARD ((size_t)1 << 20)
+struct started {
+  struct started *next;
+  int64_t id, function, form, kind, address, class1, class2;
+  struct call_state image;
+  struct lent *blocks;
+  int64_t ints, high; double reals; long double long_result;
+  int done, dropped;
+};
+static pthread_mutex_t started_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t started_cv = PTHREAD_COND_INITIALIZER;
+static struct started *started_calls;   /* under started_mu */
+static int64_t started_ids;
+static void forget_started(struct started *s) {   /* under started_mu: out of the list, its storage and itself given back */
+  struct started **q = &started_calls;
+  while (*q && *q != s) q = &(*q)->next;
+  if (*q) *q = s->next;
+  while (s->blocks) { struct lent *b = s->blocks; s->blocks = b->next; free(b); }
+  free(s);
+}
+/* the end of a started thread's stack is the failure of a constituent's stack on the compiled engines, not a fault without
+   a word: the handler is installed where the process has none (from stage 1 on the runtime has its own, which asks
+   the same of every thread), and every started thread has a stack of its own for it to run on */
+static __thread uintptr_t started_low;   /* the lowest address of this thread's stack; 0 in every other thread */
+static void started_fault(int sig, siginfo_t *si, void *context) {
+  (void)context;
+  uintptr_t at = (uintptr_t)si->si_addr;
+  if (started_low && at + 2 * STARTED_GUARD >= started_low && at < started_low + STARTED_GUARD) {
+    static const char text[] = "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted\n";
+    if (write(2, text, sizeof text - 1) < 0) { }
+    _exit(71);
+  }
+  signal(sig, SIG_DFL);   /* not this stack: the instruction faults again, and the system ends the program */
+}
+static void watch_started(void) {   /* under started_mu, before the first thread is made */
+  static int asked;
+  if (asked) return;
+  asked = 1;
+  struct sigaction old;
+  if (sigaction(SIGSEGV, NULL, &old) != 0 || (old.sa_flags & SA_SIGINFO) || old.sa_handler != SIG_DFL) return;
+  struct sigaction sa; memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = started_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
+  sigaction(SIGSEGV, &sa, NULL);
+}
+static void *started_main(void *arg) {
+  struct started *s = (struct started *)arg;
+  stack_t ss; ss.ss_sp = malloc(64 << 10); ss.ss_size = 64 << 10; ss.ss_flags = 0;
+  if (ss.ss_sp) sigaltstack(&ss, NULL);
+  pthread_attr_t self; void *low = NULL; size_t size = 0;
+  if (pthread_getattr_np(pthread_self(), &self) == 0) { pthread_attr_getstack(&self, &low, &size); pthread_attr_destroy(&self); }
+  started_low = (uintptr_t)low;
+  call = s->image;
+  switch (s->form) {
+    case 1: s->ints = pa_x_ffi_call_int(s->function, s->kind); break;
+    case 2: s->reals = pa_x_ffi_call_real(s->function, s->kind); break;
+    case 3: s->ints = pa_x_ffi_call_wide(s->function); break;
+    case 4: s->ints = pa_x_ffi_call_aggregate(s->function, s->address, s->class1, s->class2); break;
+    default: s->ints = pa_x_ffi_call_long_real(s->function); break;
+  }
+  s->high = call.high; s->long_result = call.long_result;
+  pthread_mutex_lock(&started_mu);
+  s->done = 1;
+  if (s->dropped) forget_started(s);
+  pthread_cond_broadcast(&started_cv);
+  pthread_mutex_unlock(&started_mu);
+  return NULL;
+}
+int64_t pa_x_ffi_start(int64_t function, int64_t form, int64_t kind, int64_t address, int64_t class1, int64_t class2) {
+  struct started *s = calloc(1, sizeof *s);
+  if (!s) return 0;
+  s->function = function; s->form = form; s->kind = kind; s->address = address; s->class1 = class1; s->class2 = class2;
+  s->image = call;
+  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, STARTED_STACK); pthread_attr_setguardsize(&attr, STARTED_GUARD);
+  pthread_mutex_lock(&started_mu);
+  watch_started();
+  s->id = ++started_ids; s->next = started_calls; started_calls = s;
+  pthread_t th; int rc = pthread_create(&th, &attr, started_main, s);
+  if (rc != 0) { s->blocks = NULL; forget_started(s); pthread_mutex_unlock(&started_mu); pthread_attr_destroy(&attr); return 0; }
+  pthread_detach(th);
+  s->blocks = lent_blocks; lent_blocks = NULL;   /* the storage lent is the call's from now on (the thread reads it by the addresses in the registers only) */
+  int64_t id = s->id;
+  pthread_mutex_unlock(&started_mu); pthread_attr_destroy(&attr);
+  return id;
+}
+static struct started *started_of(int64_t id) { struct started *s = started_calls; while (s && s->id != id) s = s->next; return s; }
+int64_t pa_x_ffi_done(int64_t id) {
+  pthread_mutex_lock(&started_mu);
+  struct started *s = started_of(id); int done = s ? s->done : 1;
+  pthread_mutex_unlock(&started_mu);
+  return done;
+}
+int64_t pa_x_ffi_wait(int64_t id) {
+  pthread_mutex_lock(&started_mu);
+  for (;;) {
+    int out = 0, back = 0;
+    for (struct started *s = started_calls; s; s = s->next) if (!s->dropped && (id == 0 || s->id == id)) { out++; if (s->done) back++; }
+    if (out == 0 || back > 0) break;
+    pthread_cond_wait(&started_cv, &started_mu);
+  }
+  pthread_mutex_unlock(&started_mu);
+  return 0;
+}
+int64_t pa_x_ffi_take(int64_t id) {
+  pthread_mutex_lock(&started_mu);
+  struct started *s = started_of(id);
+  if (!s || !s->done) { pthread_mutex_unlock(&started_mu); return 0; }
+  taken.active = 1; taken.ints = s->ints; taken.reals = s->reals; call.high = s->high; call.long_result = s->long_result;
+  struct lent **end = &lent_blocks; while (*end) end = &(*end)->next;
+  *end = s->blocks; s->blocks = NULL;
+  forget_started(s);
+  pthread_mutex_unlock(&started_mu);
+  return 1;
+}
+int64_t pa_x_ffi_drop(int64_t id) {
+  pthread_mutex_lock(&started_mu);
+  for (struct started *s = started_calls, *nx; s; s = nx) {
+    nx = s->next;
+    if (id != 0 && s->id != id) continue;
+    if (s->done) forget_started(s); else s->dropped = 1;
+  }
+  pthread_mutex_unlock(&started_mu);
+  return 0;
 }
 
 /* a library loaded into the process, its symbols for every later lookup: the name handed over by pa_x_ffi_name is the
