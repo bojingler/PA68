@@ -198,7 +198,12 @@ before the repository is public: until then the number and the commit are all th
 - The checks and the tools of the system. A harness runs a tool once more when the tool itself has died (`FLAKE`,
   V5); it does not yet where the system's assembler refuses the text its C compiler wrote (`Assembler messages:`
   for one program of the MC Test Set through C, once, in a whole check beside a defects run on 2026-11-16; the
-  same check alone passed). To be the same case, with a planted proof. And the GNU profile of the generated
+  same check alone passed). To be the same case, with a planted proof. The checks run every program under the
+  recipes' stack limit of 8 GiB; a program that PA/68 has compiled and a user starts from a shell has the
+  shell's 8 MiB, so a deep recursion that passes in a check ends with `resource exhaustion` by hand (the tools
+  of the bootstrap stage ask for their stack themselves since X91, and `make check-limits` runs the README's
+  first program under a shell's limit; whether a compiled program should ask too is open, and so is a run of
+  the documents' other command lines as they stand). And the GNU profile of the generated
   programs: GNU Algol 68's own executables fault on about one program in ten (8 of 80 for one seed, equally with
   the generator before MC34), so that profile is no oracle until the shape is found and kept out of it.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language

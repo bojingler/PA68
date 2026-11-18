@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
+- **X91**: a tool of the bootstrap stage gives itself the stack it needs. `pa68i --native`, the second line of the
+  README's first program, ended with `F-resource-exhaustion: the stack is exhausted` before its first input when
+  it was started from a shell (reported by the owner): the compiled session needs 64 MiB of stack for the
+  standard prelude and `pa68c --native` alone 16, a shell gives 8, and every check runs under the 8 GiB of the
+  recipes. Every program of the stage now sets its soft limit to `PA68_STACK_KB` (8 GiB unless set) or to the
+  hard limit where that is lower, and executes itself once more where the limit grew (`src/sysio/ownstack.c`).
+  `make check-limits` runs the tools as a user starts them and the README's lines as they stand
+  (`tests/tools/byhand-check.py`); the README names the build where `make` puts it (`../build`) and writes the
+  program its first line compiles.
 - **V10**: the generator of module programs takes a model that recurses deeper than the interpreter goes for a
   candidate beyond its budget, as the second generator has since V8. The repository's validation of X84 lost
   its lane of generated modules to the tool itself (Python's `RecursionError` on a candidate for program 32 of

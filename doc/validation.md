@@ -55,7 +55,25 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   (the stage-0 compiler's stack grows with its input; the compiler on itself needs 0.36 GiB): a recursion without an
   end in the compiler then took 120 GiB in half a minute and the machine's 876 GiB in three, and the kernel ended a
   process of its own choosing. The wrappers `pa68cc`, `pa68nc` and `pa68jrun` ask for the same stack when they are
-  used by hand. Under a stack limit the C library gives a thread that names no stack size the whole limit as its
+  used by hand, and since X91 every program of the bootstrap stage asks for itself when it starts
+  (`src/sysio/ownstack.c`, linked into each of the Makefile's `PROGRAMS`): its soft limit becomes `PA68_STACK_KB`
+  or the hard limit where that is lower; where the limit had to grow the program executes itself once more,
+  because the system lays the address space out from the limit it finds at exec (whatever the limit becomes
+  later, the stack meets the mappings below it after 128 MiB and a distance drawn at random: a limit raised in
+  place holds by chance), and where there was none it is set in place.
+  A program that PA/68 compiles has its local rows on the data stack of the runtime and needs none of it.
+- The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
+  the second. The compiled session, the second line the README shows a reader, ended with `the stack is
+  exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner
+  reported it on 2026-11-18), and the compiler alone faulted on native text; no check saw either. `make
+  check-limits` therefore runs the tools as a user starts them, under a soft limit of 8 MiB
+  (`tests/tools/byhand-check.py`): the rule on a program linked with the object
+  (`tests/native/ownstack_test.c`: the limit named, a hard limit below it, a limit set in place, a gigabyte of
+  stack from the limit of a shell with the address space not randomised, where a limit raised in place ends at
+  128 MiB for certain, the arguments kept), the object among the symbols of every program of the
+  stage, the compiler alone, and the lines of the README's first program as they stand there, in their order.
+  A new program of the bootstrap stage goes into `PROGRAMS` and has the object from there; a line a reader is
+  told to type goes into that block of the README, or into the check. Under a stack limit the C library gives a thread that names no stack size the whole limit as its
   stack: the pools of the check tools give their threads 4 MiB, the runtime's workers have always named their size.
 - An allocation without an end is ended by a watcher in the check tools, which goes by the memory in use
   (`tests/tools/limited.py`). The system's own data limit cannot be a default: it counts address space, and a program

@@ -80,12 +80,18 @@ The checks limit themselves: every program they start has a time limit, a stack 
 has in use, which ends a program above 64 GiB and, when the machine runs short, the largest one running
 (`PA68_CHECK_MEM_GIB`, `PA68_CHECK_RESERVE_GIB`; `doc/validation.md`, "How the checks themselves behave").
 
-A first program, compiled natively or typed into the interactive engine:
+A first program, compiled natively or typed into the interactive engine (from the repository's directory):
 
 ```
-build/stage0/pa68nc --prelude rt/prelude/standard.a68 hello.a68 -o hello && ./hello
-build/stage0/pa68i --native --prelude rt/prelude/standard.a68
+echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
+../build/stage0/pa68nc --prelude rt/prelude/standard.a68 hello.a68 -o hello && ./hello
+../build/stage0/pa68i --native --prelude rt/prelude/standard.a68
 ```
+
+The session takes declarations and units behind its prompt and shows the value of a unit (`6 * 7` answers `+42`);
+the end of its input ends it (`doc/repl.md`). A tool of the bootstrap stage asks for the stack it needs when it
+starts (8 GiB of address space unless `PA68_STACK_KB` names a number of kilobytes), so these lines run from an
+ordinary shell; `make check-limits` runs them as they stand here.
 
 A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
@@ -124,7 +130,7 @@ The standard prelude `rt/prelude/standard.a68` is generated from the texts besid
 
 Editor support lives in a repository of its own, [`language-algol-68`](https://github.com/bojingler/language-algol-68): ALGOL 68 in
 Atom and Pulsar (grammar, snippets, editor settings), with a TextMate grammar that GitHub's Linguist can take for highlighting on
-github.com. Its tests compare the grammar with this compiler's lexer (`test/lexer-diff.js --lexer build/stage0/pa68lex`).
+github.com. Its tests compare the grammar with this compiler's lexer (`test/lexer-diff.js --lexer ../build/stage0/pa68lex`).
 
 ## Licence
 

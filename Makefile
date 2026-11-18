@@ -130,6 +130,13 @@ $(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/tar
 > $(GA68) $(GA68FLAGS) $(filter-out %.a,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a -lm -lpthread -ldl -rdynamic -o $@
 $(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
+# every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
+# started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
+# compiler alone faulted on native text; the recipes and the wrappers had asked for more all along (tools/limits.sh).
+# One line gives the object to every program: their link recipes take all prerequisites
+$(S0)/ownstack.o: src/sysio/ownstack.c $(RT)/flags | $(S0)
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
+$(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o
 
 # ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
 CARGO       ?= cargo
@@ -587,7 +594,7 @@ check-run: $(S0)/pa68run
 check-writes: runtime
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
 > for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
-check-limits: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
+check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
 > $(RT)/exhaust_test 2> $(RT)/exhaust_test.err; st=$$?; if [ $$st = 71 ] && grep -q "F-resource-exhaustion: out of memory" $(RT)/exhaust_test.err; then echo "limits: memory refused to the system layer: the failure resource exhaustion"; \
@@ -597,6 +604,11 @@ check-limits: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 >   --engine e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68
+# (X91) the tools as a user starts them, under the stack limit of a shell and not of these recipes: the rule of
+# src/sysio/ownstack.c on a program linked with that object, the object in every program of the stage, the compiler
+# alone on native text, and the lines of the README's first program as they stand there
+> $(CC) $(PA68_CFLAGS) tests/native/ownstack_test.c $(S0)/ownstack.o -o $(RT)/ownstack_test
+> python3 tests/tools/byhand-check.py --build $(O) --programs "$(PROGRAMS)" --unit $(RT)/ownstack_test --readme README.md
 check-repl: $(S0)/pa68i runtime
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
