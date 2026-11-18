@@ -191,6 +191,12 @@ their `--help` lists them.
 | `pa68jrun [switches] FILE` | `pa68i --native` on the file | |
 | `pa68tune` | measures the tuning items in (`--cpu NAME`, `--repeat N`, `--workloads DIR`, `--program FILE`, `--dry`) | writes `cpu.tune` |
 
+The wrappers read their own switches as the tools read theirs. `-o` or `-L` that stands last needs a value;
+`pa68nrun` and `pa68crun` refuse `-o`, because they run the program and remove it again; a lone `--` ends
+the wrapper's switches as it ends the compiler's; a wrapper that is given nothing prints its own usage line.
+Each of these is one line on the standard error and status 2. `pa68jrun` hands everything on to `pa68i`
+(given nothing, it is the session).
+
 The libraries of a program's link pragmats are linked by the wrappers (`spec/foreign_interface.md`).
 
 ## The status a tool ends with

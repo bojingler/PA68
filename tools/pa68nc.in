@@ -12,6 +12,8 @@ for a in "$@"; do   # (wherever they stand before a lone --; X93)
             "@S0@/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
+# given nothing: this wrapper's own usage line (X94)
+[ $# -gt 0 ] || { echo "usage: pa68nc [switch]... FILE -o PROGRAM (pa68nc --help lists the switches)" >&2; exit 2; }
 set -e
 # the stage-0 compiler's stack grows with its input, so the default of 8 MiB is too little; no limit at all let a
 # recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
@@ -21,6 +23,8 @@ target=@TARGET@
 out=a.out; args=(); dirs=()
 while [ $# -gt 0 ]; do
   case "$1" in
+    --) args+=("$@"); break;;   # (behind a lone -- nothing is a switch of the wrapper's; X94)
+    -o|-L) [ $# -ge 2 ] || { echo "pa68nc: the switch $1 needs a value (pa68nc --help lists the switches)" >&2; exit 2; };;&
     -o) out="$2"; shift 2;;
     --target=*) target="${1#--target=}"; shift;;
     -L) dirs+=("-L$2"); args+=("$1" "$2"); shift 2;;   # where modules are found, and the libraries of link pragmats by the linker

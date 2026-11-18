@@ -11,6 +11,8 @@ for a in "$@"; do   # (wherever they stand before a lone --; X93)
             "@S0@/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
+# given nothing: this wrapper's own usage line (X94)
+[ $# -gt 0 ] || { echo "usage: pa68cc [switch]... FILE -o PROGRAM (pa68cc --help lists the switches)" >&2; exit 2; }
 set -e
 # the stage-0 compiler is built by ga68, whose LOC rows inside loops live until the routine returns: the
 # compiler needs a stack that grows with the size of its input (the whole compiler as preludes)
@@ -21,6 +23,8 @@ ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null || ulimit -s 4194304 2>/dev/nu
 out=a.out; args=(); dirs=()
 while [ $# -gt 0 ]; do
   case "$1" in
+    --) args+=("$@"); break;;   # (behind a lone -- nothing is a switch of the wrapper's; X94)
+    -o|-L) [ $# -ge 2 ] || { echo "pa68cc: the switch $1 needs a value (pa68cc --help lists the switches)" >&2; exit 2; };;&
     -o) out="$2"; shift 2;;
     -L) dirs+=("-L$2"); args+=("$1" "$2"); shift 2;;   # where modules are found, and the libraries of link pragmats by the linker
     -L?*) dirs+=("$1"); args+=("$1"); shift;;

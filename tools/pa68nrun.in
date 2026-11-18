@@ -12,8 +12,16 @@ for a in "$@"; do   # (wherever they stand before a lone --; X93)
             "@S0@/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
+# given nothing: this wrapper's own usage line; -o among the switches is refused: the program is run and removed (X94)
+[ $# -gt 0 ] || { echo "usage: pa68nrun [switch]... FILE (pa68nrun --help lists the switches)" >&2; exit 2; }
+for a in "$@"; do
+  case "$a" in
+    --) break;;
+    -o) echo "pa68nrun: the switch -o is not taken: the program is run and removed (pa68nrun --help lists the switches)" >&2; exit 2;;
+  esac
+done
 exe=$(mktemp "${TMPDIR:-/tmp}/pa68nrun.XXXXXX")
-"@S0@/pa68nc" "$@" -o "$exe"; made=$?
+"@S0@/pa68nc" -o "$exe" "$@"; made=$?
 if [ $made = 0 ]; then
   # a shared library that the linker found in a -L directory is found there when the program runs
   libpath=""; prev=""

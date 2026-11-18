@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X93**: every tool refuses a switch it does not know and answers `--help` (asked for by the owner). An
+- **X94**: the wrappers read their own switches as the tools do since X93 (found trying X93 by hand). `pa68nc`
+  and `pa68cc` given `-o` or `-L` as the last argument ended with status 1 and not a word: it is "the switch
+  -o needs a value" and status 2. `pa68nrun` and `pa68crun` passed an `-o` over, or compiled their own
+  temporary file where it stood alone: they refuse it (the program is run and removed). A lone `--` ends the
+  wrappers' own switches too, and a wrapper given nothing prints its own usage line, not the compiler's.
+- **X93** `e3d6c74`: every tool refuses a switch it does not know and answers `--help` (asked for by the owner). An
   argument written as a switch that a tool does not take was taken for a file, so a misspelt switch was not
   reported (`pa68c --optimise` compiled without the optimiser and said nothing): it is one line on the standard
   error and status 2 now, as is a value switch without its value; a lone `--` ends the switches. `--help` prints
