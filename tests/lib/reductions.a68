@@ -1,0 +1,86 @@
+COMMENT the reductions of the PARALLEL library (doc/libraries.md) yield the value of one tree for every number of
+  elements: at every node the first (n + 1) OVER 2 elements are the left half.  Every number of elements from 0 to
+  130 and five longer rows, at and beyond the numbers from which a reduction makes tasks of its halves (more than
+  1024 elements with a routine, more than 16384 for a sum), against that tree as the recursion `tree` and
+  `whole_tree` write it here, with operations that show the association: the sum of reals whose magnitudes differ
+  by eighty binary places, of zeros of both signs and values that cancel, a routine that is neither associative
+  nor commutative, and the same for integers.  The bits of the results enter numbers that are printed and that
+  were worked out apart: the tree is not only what the library and this text agree on.  A row with other bounds,
+  a column of a matrix, a field of a row of structures and empty rows reduce as the same values do from one on.
+  (Another association of a sum rounds differently at few rows only: which tree a sum is,
+  tests/lib/reduction_trees.a68 tells with certainty.) COMMENT
+ACCESS PARALLEL
+BEGIN
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;
+  PROC same = (REAL x, y) BOOL: bits_of (x) = bits_of (y);
+  INT hash := 7;
+  PROC fold = (REAL x) VOID: hash := (hash * 131 + ABS bits_of (x) MOD 1000003) MOD 1000000007;
+  PROC fold_whole = (INT k) VOID: hash := (hash * 131 + k MOD 1000003) MOD 1000000007;
+  PROC folded = INT: BEGIN INT h = hash; hash := 7; h END;
+
+  PURE PROC plus = (REAL x, y) REAL: x + y;
+  PURE PROC shape = (REAL x, y) REAL: x * 0.75 - y * 1.25 + 0.125;   { neither associative nor commutative }
+  PURE PROC mixed = (INT x, y) INT: (x * 31 + y) MOD 1000003;   { the same for integers }
+  { the tree: the first (n + 1) OVER 2 elements on the left }
+  PURE PROC tree = ([] REAL a, INT lo, hi, PURE PROC (REAL, REAL) REAL f) REAL:
+    IF lo = hi THEN a[lo] ELSE INT mid = lo + (hi - lo) OVER 2; f (tree (a, lo, mid, f), tree (a, mid + 1, hi, f)) FI;
+  PURE PROC whole_tree = ([] INT a, INT lo, hi, PURE PROC (INT, INT) INT f) INT:
+    IF lo = hi THEN a[lo] ELSE INT mid = lo + (hi - lo) OVER 2; f (whole_tree (a, lo, mid, f), whole_tree (a, mid + 1, hi, f)) FI;
+
+  { the values: 31 binary places at magnitudes from 2 ** -40 to 2 ** 40; zeros of both signs and values that cancel; integers }
+  INT seed := 20261117;
+  PROC next = INT: seed := (seed * 1103515245 + 12345) MOD 2147483648;
+  [0 : 80] REAL power; power[40] := 1.0;
+  FOR e TO 40 DO power[40 + e] := power[39 + e] * 2.0; power[40 - e] := power[41 - e] * 0.5 OD;
+  [] REAL few = (0.0, -0.0, 1.0, -1.0, 4.9e-324, -4.9e-324, 9007199254740992.0, -9007199254740992.0, 0.1, 3.0);
+  INT top = 130;
+  [1 : top] REAL wide, zeros; [1 : top] INT whole_numbers;
+  FOR i TO top DO
+    INT u = next, v = next, w = next, z = next;
+    wide[i] := (u - 1073741824) * power[v MOD 81];
+    zeros[i] := few[w MOD 10 + 1];
+    whole_numbers[i] := z MOD 1000001 - 500000
+  OD;
+
+  { every number of elements from 0 to 130; the sum of integers does not depend on the tree: a loop }
+  BOOL trees := TRUE;
+  FOR n FROM 0 TO top DO
+    [] REAL w = wide[1 : n], z = zeros[1 : n]; [] INT k = whole_numbers[1 : n];
+    REAL sum = sum_real (w), shaped = reduce_real (w, shape, 1.5), cancelled = sum_real (z), least = reduce_real (z, real_min, 2.5);
+    INT total = sum_int (k), stirred = reduce_int (k, mixed, -1);
+    IF n = 0 THEN trees := trees AND same (sum, 0.0) AND same (shaped, 1.5) AND same (cancelled, 0.0) AND same (least, 2.5) AND total = 0 AND stirred = -1
+    ELSE INT plain := 0; FOR i TO n DO plain +:= k[i] OD;
+         trees := trees AND same (sum, tree (w, 1, n, plus)) AND same (shaped, tree (w, 1, n, shape)) AND same (cancelled, tree (z, 1, n, plus))
+                   AND same (least, tree (z, 1, n, real_min)) AND total = plain AND stirred = whole_tree (k, 1, n, mixed)
+    FI;
+    fold (sum); fold (shaped); fold (cancelled); fold (least); fold_whole (total); fold_whole (stirred)
+  OD;
+  print (("rows of 0 to 130 elements: ", (trees | "the tree" | "ANOTHER TREE"), " ", whole (folded, 0), new_line));
+
+  { longer rows: the values of the short ones again and again; a reduction with a routine makes tasks of its halves
+    from the second one on (more than 1024 elements), a sum from the fourth on (more than 16384) }
+  [] INT long = (1000, 1025, 16384, 16385, 40001);
+  FOR q TO UPB long DO
+    INT n = long[q];
+    [1 : n] REAL w; [1 : n] INT k;
+    FOR i TO n DO INT j = (i * 7 + q) MOD top + 1; w[i] := wide[j]; k[i] := whole_numbers[j] OD;
+    REAL sum = sum_real (w), shaped = reduce_real (w, shape, 1.5); INT total = sum_int (k), stirred = reduce_int (k, mixed, -1);
+    INT plain := 0; FOR i TO n DO plain +:= k[i] OD;
+    BOOL ok = same (sum, tree (w, 1, n, plus)) AND same (shaped, tree (w, 1, n, shape)) AND total = plain AND stirred = whole_tree (k, 1, n, mixed);
+    fold (sum); fold (shaped); fold_whole (total); fold_whole (stirred);
+    print ((whole (n, 0), " elements: ", (ok | "the tree" | "ANOTHER TREE"), " ", whole (folded, 0), new_line))
+  OD;
+
+  { other bounds, a column, a field, rows without elements }
+  MODE Pair = STRUCT (INT tag, REAL x);
+  INT n = 37;
+  [- n : -1] REAL below; [1 : n, 1 : 3] REAL matrix; [0 : n - 1] Pair pairs; [5 : n + 4] INT shifted;
+  FOR i TO n DO below[i - n - 1] := wide[i]; matrix[i, 1] := 1.0; matrix[i, 2] := wide[i]; matrix[i, 3] := -1.0; pairs[i - 1] := (whole_numbers[i], wide[i]); shifted[i + 4] := whole_numbers[i] OD;
+  REAL want = tree (wide, 1, n, shape); INT whole_want = whole_tree (whole_numbers, 1, n, mixed);
+  print (("other bounds: ", same (reduce_real (below, shape, 1.5), want), same (reduce_real (matrix[, 2], shape, 1.5), want), same (reduce_real (x OF pairs, shape, 1.5), want),
+          same (sum_real (matrix[, 2]), sum_real (wide[1 : n])), reduce_int (shifted, mixed, -1) = whole_want, reduce_int (tag OF pairs, mixed, -1) = whole_want,
+          sum_int (tag OF pairs) = sum_int (whole_numbers[1 : n]), new_line));
+  print (("no elements: ", same (sum_real (wide[5 : 4]), 0.0), same (sum_real (wide[9 : 2]), 0.0), same (reduce_real (below[-3 : -4], shape, -0.0), -0.0),
+          sum_int (shifted[7 : 6]) = 0, reduce_int (shifted[20 : 6], mixed, 12) = 12, new_line))
+END

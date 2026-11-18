@@ -7,7 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X88**: the runtime's objects are made again when the C compiler or their flags change. A build directory that
+- **X85**: the tree of a reduction of the `PARALLEL` library is elaborated by a loop from seventeen elements on,
+  not by a recursion: the nodes of at most sixteen elements from left to right, each as its two halves written
+  out, the values put together over a small stack as a counter in binary carries; a shorter tree stays the
+  recursion, in a routine of its own; and the halves of a sum are tasks from sixteen thousand elements on, not
+  from a thousand (a reduction with a routine keeps the thousand: what the routine costs is not known). Not a
+  bit of a result changes (the tree is the definition; a routine is called for the same pairs in the same
+  order). `sum_real` over eight million reals takes 2.0 ns an element at one worker where the loop that sums
+  takes 2.6 (7.6 before), and 1.5 ms a round at 16 workers (6.7); over rows of two thousand to a million
+  elements at 1, 4 and 16 workers a sum takes 0.26 to 0.73 of the time before, a reduction with a cheap
+  routine 0.45 to 0.80, with a costly one 1.00 to 1.03; a row of one to sixteen elements
+  0.81 to 0.93. The cost is checked as counts and from the native text: the calls a row makes, the
+  tasks queued (bounded from both sides for a sum and for a reduction with a routine), the frame of the routine
+  that a short row enters, the depth a small stack holds (`tests/tools/treecost-check.py`).
+- **X88** `917eff4`: the runtime's objects are made again when the C compiler or their flags change. A build directory that
   existed had kept the objects of before X87, since make compares a target with its sources only; the
   repository's own validation of X87 found it (the new check read the kept library).
 - **X87** `cff3ca0`: the runtime's objects clear the upper halves of the vector registers. The system's C compiler wrote

@@ -94,29 +94,40 @@ before the repository is public: until then the number and the commit are all th
   that the C path runs in 0.04 s (52 s, 83 s and 232 s at 1, 2 and 4 workers for one generated program).
 - The optimiser's deferred items, each with its measurements: escape analysis, chunking and SIMD
   under the floating-point policy, atomic elision.
-- What a parallel map and sum cost (measured 2026-11-17 behind X82, a round over eight million reals with a
-  body of two operations; the plain loop takes 32 ms, 4.1 ns an element). At one worker a `DPAR FOR` with the
-  body in place takes 4.3 ns an element, one that calls a routine named outside 9 ns (the routine is a
-  value the body holds, so its call is not direct and it is not put in place), `map_real` of the library 9.2 ns,
-  `sum_real` 8.2 ns against 3 for the loop (the tree of the sum is a call for every four elements). At 16
-  workers a loop over a row variable takes 3.3 ms a round, as over a row value (the row is lent to a body
-  that only subscripts it, X82), `map_real` 4.0 ms and `sum_real` 6.2 ms against the loop's 24, each as with a
-  row value (the row is lent to a known pure routine that only reads it in place, X83). What is left of the
-  library's routines is in their own text: the call of the routine for every element (`map_real` at one worker
-  9 ns an element, the loop in place 4.5) and the tree of the sum. A row is still copied at a call where the
-  routine is not known (a routine variable or parameter), is not pure, or where another actual parameter is
-  elaborated (`total (a, 1, UPB a)`: only identifiers and denotations count as quiet). Met by the review of X82,
-  the same before it: `E-EFF-1` for a mode that is declared
-  inside the body of a `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
-- The figures of the item above were taken with a runtime that left the upper halves of the vector registers in
-  use (X87, `doc/native.md`): behind the end of the first task every real operation of the native text waited for
-  its register's old value. With the runtime compiled to clear them a `DPAR FOR` with the body in place takes
-  2.6 ns an element at one worker and 2.2 ms a round at 16, one that calls a routine named outside
-  4.8 ns and 3.5 ms, `map_real` 5.0 ns and 3.5 ms; the tree of the sum and the loops outside
-  tasks are as they were. Left there: a C function of the program's own may leave the upper halves in use in the
-  same way, and the native text behind the call waits until a function of the runtime clears them (not measured).
-  The emitter could clear them behind a foreign call where the processor is known to have the wide registers, or
-  write real arithmetic in the VEX forms, which keep no upper half.
+- What a parallel map and sum cost (a round over eight million reals with a body of two operations, natively
+  with the optimiser, measured 2026-11-18 behind X87 and X85; the plain loop into a row takes 29 ms, 3.7 ns an
+  element, the loop that sums 21 ms, 2.6 ns). At one worker a `DPAR FOR` with the body in place takes 2.6 ns an
+  element, one that calls a routine named outside 4.8 ns (the routine is a value the body holds, so its call is
+  not direct and it is not put in place), `map_real` of the library 5.0 ns, `sum_real` 2.0 ns, a reduction with a
+  routine 5.5 ns. At 16 workers a round of the loop in place takes 2.2 ms, with a routine named outside 3.5 ms,
+  `map_real` 3.5 ms, `sum_real` 1.5 ms (`doc/native.md` and `doc/libraries.md` have the tables). What is left:
+  - the call of the routine for every element of a map and for every pair of a reduction: about half of a map's
+    time and more of a reduction's;
+  - the task size of a reduction with a routine is a fixed number (1024 elements: the library does not know what
+    the routine costs; the runtime measures the first turns of a `DPAR FOR` and cuts the rest by what they cost,
+    a reduction does not);
+  - `prefix_sums` of a million reals takes 195 ns an element at one worker and 65 at 16 (the scan makes a row at
+    every node of its tree; its serial part could work in one row), `sort_real` 200 and 45, and both make tasks
+    from 1024 elements on (measured before X87, not changed);
+  - a `DPAR` costs about a microsecond at one worker and more among many (which is why a sum makes no task of
+    fewer than eight thousand elements), and a `DPAR FOR` over one element 250 to 280 ns whatever its body;
+  - the loop of a reduction clears a frame of 3000 bytes and makes two small rows at every call, sixty
+    nanoseconds, which is why a tree of at most sixteen elements is still the recursion; a routine with a
+    smaller frame would let the loop begin sooner (through C it is the faster from about ten elements on
+    already, and through C with the optimiser rows of 12 and 16 elements take 1.05 to 1.10 of the time before
+    X85); a routine that reduces a row of 17 to 32 elements with itself takes a fifth more stack a level
+    natively than before X85;
+  - a row is still copied at a call where the routine is not known (a routine variable or parameter), is not
+    pure, or where another actual parameter is elaborated (`total (a, 1, UPB a)`: only identifiers and
+    denotations count as quiet);
+  - a C function of the program's own (`NEST C`) may leave the upper halves of the vector registers in use as the
+    runtime did before X87 (`doc/native.md`), and the native text behind the call then waits until a function
+    of the runtime clears them (not measured): the emitter could clear them behind a foreign call where the
+    processor is known to have the wide registers, or write real arithmetic in the VEX forms, which keep no
+    upper half.
+
+  Met by the review of X82, the same before it: `E-EFF-1` for a mode that is declared inside the body of a
+  `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
 - A row beyond the address space. The makers of a row multiply the number of its elements by their size without
   asking whether the product fits: `[1 : m] INT a` with m = 2^61 in a routine is taken with 16 bytes and the
   program runs on (found by the review of X81, 2026-11-17, the same before it; 2^40 and 2^60 are refused as

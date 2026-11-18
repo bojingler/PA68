@@ -125,19 +125,160 @@ Failure classes: `bounds` when the right operand is shorter than the left.
 | `map_real`, `map_int`, `map_real_int` | `([] M, PURE PROC (M) N) [] N` | one child per element (`DPAR FOR`) |
 | `reduce_real`, `reduce_int` | `([] M, PURE PROC (M, M) M f, M unit) M` | `f` over a balanced binary tree: the range split so that the first (n + 1) OVER 2 of its n elements are on the left, recursively; the unit for an empty row |
 | `sum_real`, `sum_int`, and `real_plus`, `real_times`, `real_max`, `real_min`, `int_plus`, `int_max`, `int_min` | | the reductions of the standard operations |
+| `parallel_leaf` | `INT` | the number of elements (1024) from which on the halves of a tree are tasks, for a reduction with a routine, a scan and a sort; a performance parameter, no result depends on it |
 | `scan_real`, `prefix_sums` | `([] REAL, PURE PROC (REAL, REAL) REAL) [] REAL` | inclusive prefixes with the same tree: the prefixes of each half, the right ones combined with the left half's total |
 | `sort_real`, `sort_int` | `([] M) [] M` | merge sort, the halves as `DPAR` children, a serial stable merge |
 
 **Tree parameters** (Foundation §5.12.3 item 7): the shape of every tree is a function of the number of
 the operand's elements alone (a row with negative bounds reduces as the same values do at bounds from one;
 until X19 the midpoint was `(lo + hi) OVER 2`, which rounds towards zero, and a reduction of a row with
-negative bounds never ended). The trees of one to four elements are written out in the library and the
-sums have trees of their own with `+` in place, so a reduction calls no routine for every element:
-`sum_real` of 8 million elements takes 0.39 s with one worker (1.42 s before; the plain loop 0.19 s) and
-0.12 s with 16. `parallel_leaf` (1024) is the size below which the halves are elaborated serially in the
-same shape; it is a performance parameter and changes no result. Floating-point reductions therefore
-yield the tree's association, not the left-to-right one, and are reproduced bit for bit by every engine
-(`tests/lib/parallel.a68` compares `sum_real` with the tree evaluated by hand).
+negative bounds never ended). Floating-point reductions therefore yield the tree's association, not the
+left-to-right one, and are reproduced bit for bit by every engine at every worker count
+(`tests/lib/parallel.a68`, `tests/lib/bounds.a68` and `tests/lib/reductions.a68` compare them with the tree
+evaluated by hand). One thing is not part of that promise: the payload of a value that is no number. Where
+two such values are added the result has the payload of one of them, by the order of the operands in the
+machine's instruction, and through C that order is the C compiler's choice (it has changed with the
+library's text before, and does with X85 for some lengths); a program sees a payload through foreign code
+only.
+
+**How a reduction is elaborated** (X85). The tree defines the result; how its nodes are taken is the
+library's affair, as long as every value is the tree's and the routine is called for the same pairs in the
+same order: the left half, the right half, then their node. So a failure is the one that a recursion over
+the tree finds first. There are three ways, by the number of elements.
+
+A tree of at most sixteen elements is a recursion with the trees of one to four elements written out in
+the library's text (the sums with `+` in place, so that a sum calls nothing but itself), in a routine that
+does nothing else. That is how every tree was elaborated until X85: 0.65 calls an element, each with a
+frame of 800 bytes that is linked for the collector.
+
+A longer tree is a loop. At any one depth the nodes of the tree have one of two numbers of elements that
+differ by one; at the depth where a node has at most sixteen, and eight at the least, the nodes are taken
+from left to right, each as its two halves, trees of four to eight elements that are written out (the loop
+is for rows of more than sixteen elements and has no other trees). Above that depth the tree is a
+full binary one, and the values are put together over a stack that holds one value a level at the most, as
+a counter in binary carries: the node with the number k is the right half of as many nodes above it as k
+ends in ones. Which nodes have one element more follows from k too: those where the binary digits of k,
+read backwards, are a number below the remainder of the division (the left half takes the element that
+cannot be halved, at every depth); the step of that reversed counter is the carrying, so one loop does
+both. The loop's routine has a frame of 3000 bytes natively (the written-out trees), cleared at every call,
+and two small rows to make, sixty nanoseconds before the first element: that is why a short tree does not
+go there, and from seventeen elements on the loop is the faster.
+
+And the halves of a tree are the units of a `DPAR` from a number of elements on, and which number depends
+on what is known of the cost. Of `sum_real` and `sum_int` it is known: their halves are tasks from more
+than 16384 elements on (`reduction_leaf` in the library's text; no public name), so a task has more than
+eight thousand elements, for which a sum takes the twenty microseconds that the runtime gives a chunk of a
+parallel loop at the least; a `DPAR` costs about a microsecond at one worker and more among many, which a
+task of a thousand elements of a sum, two microseconds of work, does not carry. Of a routine nothing is
+known (it may cost a thousand additions a call), so a reduction with a routine makes tasks from more than
+`parallel_leaf` (1024) elements on, as before X85 and as the scan and the sorts do: with the sums' number a
+row of a few thousand elements would be reduced by one worker whatever its routine costs. The three
+numbers are performance parameters and change no result. A failure inside a reduction names a place in the
+library's text and a path through the library's tasks; those two change with the library, the failure's
+class and a place in the program's own routine do not.
+
+What it costs, measured 2026-11-18 over a row of eight million reals natively with the optimiser, each
+beside the loop `FOR i TO n DO t +:= a[i] OD` in the same process (nanoseconds an element; the loop takes
+2.6 to 2.7 in these processes, at any worker count):
+
+| | 1 worker | 4 | 16 | 64 |
+|---|---|---|---|---|
+| `sum_real (a)`, until X85 | 7.6 | 2.1 | 0.84 | 0.47 |
+| `sum_real (a)` | 2.0 | 0.53 | 0.18 | 0.12 |
+| `sum_int (a)`, until X85 | 5.8 | 1.6 | 0.62 | 0.41 |
+| `sum_int (a)` | 1.6 | 0.42 | 0.13 | 0.07 |
+| `reduce_real (a, real_plus, 0.0)`, until X85 | 11.4 | 3.1 | 1.0 | 0.53 |
+| `reduce_real (a, real_plus, 0.0)` | 5.5 | 1.5 | 0.53 | 0.41 |
+
+At one worker, over rows of a hundred thousand to eight million elements, a sum takes 0.76 to 0.91 of
+the loop's time, where it took 2.9 to 3.4 (the nodes of a row have eight to sixteen elements, and a
+node costs about as much as two elements beside its own, so the rows whose nodes have eight or nine are the
+dearest); without the optimiser 0.99 to 1.58 of it (3.3 to 3.5 before), through C
+0.37 to 0.59 (1.1 to 2.5 before). A round at 16 workers takes 1.5 ms
+(6.7). What is left of a reduction with a routine at one worker is the routine's call for every pair.
+
+Rows of medium length, where the size of a task decides (the same day and engine; the library until X85 and
+the one of now in turns, the least time of a round; nanoseconds an element, for the costly routine, 300
+square roots, a call):
+
+| until X85 → now | 1 worker | 4 workers | 16 workers |
+|---|---|---|---|
+| `sum_real (a)`, 2 000 elements | 7.84 → 2.25 | 4.64 → 2.26 | 4.79 → 2.19 |
+| `sum_real (a)`, 8 000 elements | 8.13 → 2.21 | 2.38 → 1.73 | 2.82 → 1.80 |
+| `sum_real (a)`, 60 000 elements | 6.81 → 1.85 | 2.16 → 0.63 | 1.37 → 0.59 |
+| `sum_real (a)`, 1 000 000 elements | 6.60 → 1.85 | 1.89 → 0.50 | 0.65 → 0.19 |
+| `sum_int (a)`, 2 000 elements | 4.41 → 1.37 | 2.71 → 1.42 | 2.86 → 1.38 |
+| `sum_int (a)`, 8 000 elements | 4.60 → 1.35 | 2.15 → 1.43 | 2.18 → 1.35 |
+| `sum_int (a)`, 60 000 elements | 5.01 → 1.49 | 1.75 → 0.54 | 1.12 → 0.50 |
+| `sum_int (a)`, 1 000 000 elements | 4.90 → 1.41 | 1.58 → 0.49 | 0.60 → 0.18 |
+| `reduce_real` with `x + y`, 2 000 elements | 12.1 → 5.70 | 6.73 → 4.14 | 6.98 → 3.96 |
+| `reduce_real` with `x + y`, 8 000 elements | 12.4 → 5.87 | 4.42 → 2.41 | 3.64 → 2.93 |
+| `reduce_real` with `x + y`, 60 000 elements | 11.4 → 5.34 | 3.32 → 1.73 | 1.56 → 1.16 |
+| `reduce_real` with `x + y`, 1 000 000 elements | 11.2 → 4.98 | 2.72 → 1.37 | 0.86 → 0.50 |
+| `reduce_real` with the costly routine, 2 000 elements | 790 → 800 | 406 → 406 | 407 → 408 |
+| `reduce_real` with the costly routine, 8 000 elements | 790 → 790 | 202 → 204 | 103 → 104 |
+| `reduce_real` with the costly routine, 60 000 elements | 702 → 707 | 228 → 229 | 72.8 → 74.8 |
+| `reduce_real` with the costly routine, 1 000 000 elements | 769 → 780 | 201 → 202 | 55.4 → 55.9 |
+
+Over these rows a sum takes 0.26 to 0.73 of the time it took until X85, a reduction with the cheap
+routine 0.45 to 0.80, with the costly one 1.00 to 1.03. The task size of a reduction
+with a routine is a fixed number; the runtime measures the first turns of a `DPAR FOR` and cuts the rest by
+what they cost, a reduction does not (in the roadmap).
+
+Short rows, where a call of the reduction is what counts (the same day; nanoseconds a call at one worker,
+natively with the optimiser, the loop of the measuring program around the call included):
+
+| ns a call, elements: | 1 | 2 | 4 | 8 | 12 | 16 | 32 | 64 |
+|---|---|---|---|---|---|---|---|---|
+| `sum_real (a)`, until X85 | 9.63 | 10.9 | 14.3 | 43.2 | 90.4 | 93.8 | 198 | 395 |
+| `sum_real (a)` | 8.02 | 9.61 | 12.1 | 37.5 | 76.9 | 82.3 | 132 | 192 |
+| `sum_int (a)`, until X85 | 9.88 | 10.4 | 12.2 | 30.8 | 64.2 | 66.4 | 143 | 293 |
+| `sum_int (a)` | 8.18 | 9.10 | 11.3 | 27.7 | 53.7 | 57.6 | 110 | 160 |
+| `reduce_real` with `x + y`, until X85 | 10.9 | 15.6 | 26.9 | 67.1 | 132 | 149 | 309 | 640 |
+| `reduce_real` with `x + y` | 9.01 | 12.6 | 22.4 | 61.3 | 119 | 133 | 220 | 368 |
+
+A row of at most sixteen elements takes 0.81 to 0.93 of the time it took until X85 (the same
+recursion in a routine without the tasks, whose frame is smaller), a longer one less; over all these rows
+0.49 to 0.93 natively with the optimiser, 0.57 to 0.96 without it, 0.22 to 1.00 through C, and
+through C with the optimiser 0.84 to 1.00 up to eight elements and 1.05 to 1.10 for twelve and
+sixteen (the C compiler's text of the same recursion; the times of such rows through C move by a fifth with
+the place of the program's stack, in either library). A routine that reduces a row of two elements with
+itself takes 1376 bytes of stack a level natively with the optimiser (1536 until X85), 1746 without
+it (1890), 1264 through C (1297) and 817 through C with the optimiser (848).
+
+`tests/lib/reductions.a68` has every number of elements from 0 to 130 and rows up to forty thousand
+against the tree as a recursion written in the test, with operations that show the association (reals whose
+magnitudes differ by eighty binary places, a routine that is neither associative nor commutative), the
+bits of the results folded into numbers that were worked out apart. Which tree a *sum* is, such values
+tell badly: another association of a few reals rounds alike at most rows, and a sum of integers is the
+same number in any association. `tests/lib/reduction_trees.a68` tells it with certainty, by overflows: for
+every node of the trees of 2 to 40 elements it has a row that only an association with that node can add
+up (the node's ends are one and a half times a large power of two and its negative, its neighbours the
+power and its negative, so that a part of the node put together with a neighbour is beyond every real and
+every integer); `sum_real` under the real check and `sum_int` under the overflow check then end a program
+whose tree is another one. `tests/lib/reduction_order.a68` has a routine that fails in two places, and the
+failure is the one the recursion finds first. `tests/lib/compiled/reduction_ends.a68` has rows that begin at
+the smallest integer and end at the largest, under the overflow check: the loop works out no place outside
+its row (on the compiled engines; the reference interpreter of the first stage has no such rows).
+
+No output shows the cost, and a time shows it badly on a machine that does other things:
+`tests/tools/treecost-check.py` (in `make check-lib`) counts and reads. On the reference interpreter's trace
+the calls a row makes more than a row of one element are those of the three ways and no other: none up to
+four elements, two for every node of the recursion up to sixteen, two from seventeen on whatever the length
+(a sum makes the same number over 9000 elements as over 17), and with a routine the routine's, one for
+every further element; a sum takes at most 60 instructions there for a further element (51 now; 69 if the
+nodes that are elaborated in place had at most eight elements, which is the same tree and a fifth more time
+for the rows whose nodes then have four or five). Natively with four workers the pool's report says how
+many tasks ten reductions over a million elements queued, and that says what a task holds: a sum queues at
+most a task for every 4096 elements and at least one for every 8192 (one for every 7937: tasks of 8193 to
+16384 elements; one for every 489 until X85), a reduction with a routine at most one for every 256 and at
+least one for every 512 (one for every 489: tasks of 513 to 1024 elements, as until X85). In the native
+text the routine that a short row enters has a frame of at most 816 bytes, what it had until X85, and no
+string store in its prologue (with the tasks in that routine the native emitter clears the frame by one,
+and a row of one element takes twice its time). And `tests/tools/treedeep.a68`, a routine that reduces a
+row of two elements with itself, ends 40000 levels deep natively and 45000 through C under a stack of
+64 MiB, which holds that with the frames of a short row and not with a frame as large as the loop's on the
+way.
 
 ## `KERNELS` (`rt/lib/kernels.a68`): searching, counting and listing over a range of indices
 

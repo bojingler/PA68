@@ -275,10 +275,14 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
+> python3 tests/tools/treecost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --text "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68"
 > for e in pa68run pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 24 --timeout 600 || exit 1; \
 >   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \
 > done
+# rows at the ends of the integers (tests/lib/compiled): the compiled engines and the interactive one; the reference
+# interpreter of the first stage has no row beyond the integers of its host
+> for e in pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/compiled/*.a68 --jobs 4 --timeout 600 || exit 1; done
 # the module tests on the JIT engine too: it compiles the preludes given as an attempt of their own, before the program's
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 24 --timeout 600
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
@@ -330,7 +334,7 @@ check-gc: runtime
 # before a tree of pairs is taken by an idle worker (idle workers take by age, not the children of groups first)
 # the size of a chunk (X17): tests/gc/loops.a68 with the report read: loops were left whole and loops were cut;
 # the library's kernels (KERNELS, TEXTS): their tests with the report read: the long ranges were searched by tasks
-WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68 \
+WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/reductions.a68 tests/lib/reduction_order.a68 tests/lib/reduction_trees.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68 \
                 tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68 tests/run/foreign_pure.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
@@ -497,7 +501,7 @@ print-checks:
 > @echo $(CHECKS_ONE) $(CHECKS_TWO)
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
-STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
+STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68)
 check-style: $(S0)/pa68restyle

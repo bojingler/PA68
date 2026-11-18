@@ -182,7 +182,7 @@ a round over eight million reals at 16 workers (the plain loop takes 32 ms):
 | `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD`, `a` a row value | 8.2 ms | 3.3 ms | 3.3 ms | 3.3 ms |
 | the same, `a` a row variable (copied when the loop took it, lent since X82) | 16.0 ms | 7.8 ms | 5.1 ms | 3.3 ms |
 | `map_real (a, f)` of the library (the row was copied at the call, lent since X83: 4.0 ms) | 17.8 ms | 8.2 ms | 5.8 ms | 5.8 ms |
-| `sum_real (a)` of the library (the loop that sums: 24 ms; since X83: 6.2 ms) | 18.5 ms | 13.0 ms | 8.4 ms | 8.4 ms |
+| `sum_real (a)` of the library (the loop that sums: 24 ms; since X83: 6.2 ms; since X85, with the tree elaborated by a loop and larger tasks: 1.5 ms, `doc/libraries.md`) | 18.5 ms | 13.0 ms | 8.4 ms | 8.4 ms |
 
 (These figures were taken with a runtime that left the upper halves of the vector registers in use; with
 them cleared the first line is 2.2 ms: "The upper halves of the vector registers" below.)

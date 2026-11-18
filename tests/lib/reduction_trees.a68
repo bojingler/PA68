@@ -1,0 +1,35 @@
+COMMENT which tree a sum is.  For every node of the tree of n elements there is a row whose sum that tree can hold
+  and no other association can: the node's first element is one and a half times a large power of two and its
+  last element the negative of that, the element before the node is the power itself, the one behind the node
+  its negative, every other element is zero.  A node of the tree lies inside that node, around it or beside it,
+  so what the tree adds up is one of these values or zero at every step.  An association without the node puts a
+  part of it together with what lies beside it, two and a half times the power, which no real and no integer
+  holds: the real check and the overflow check (the flags of this test turn it on for every engine) end the
+  program there.  Every node but the leaves and the root of the trees of 2 to 40 elements, for sum_real and for
+  sum_int; the nodes are those of the recursion written here, the first (n + 1) OVER 2 elements on the left.
+  (Whether a sum of reals rounds as another association does shows at too few rows to be a test of the trees
+  that the library writes out; an overflow is certain.) COMMENT
+ACCESS PARALLEL
+BEGIN
+  REAL power = 2.0 ** 1023; INT whole_power = 2 ** 62;
+  INT nodes := 0, right := 0;
+  PROC node = (INT n, lo, hi) VOID:
+    IF hi > lo THEN
+      IF hi - lo + 1 < n THEN
+        [1 : n] REAL r; [1 : n] INT k;
+        FOR i TO n DO r[i] := 0.0; k[i] := 0 OD;
+        r[lo] := 1.5 * power; r[hi] := -1.5 * power;
+        k[lo] := 3 * (whole_power OVER 2); k[hi] := -3 * (whole_power OVER 2);
+        IF lo > 1 THEN r[lo - 1] := power; k[lo - 1] := whole_power FI;
+        IF hi < n THEN r[hi + 1] := - power; k[hi + 1] := - whole_power FI;
+        REAL want = (lo > 1 | power | 0.0) - (hi < n | power | 0.0);
+        INT whole_want = (lo > 1 | whole_power | 0) - (hi < n | whole_power | 0);
+        nodes +:= 1;
+        IF sum_real (r) = want AND sum_int (k) = whole_want THEN right +:= 1 FI
+      FI;
+      INT mid = lo + (hi - lo) OVER 2;
+      node (n, lo, mid); node (n, mid + 1, hi)
+    FI;
+  FOR n FROM 2 TO 40 DO node (n, 1, n) OD;
+  print ((whole (nodes, 0), " nodes of the trees of 2 to 40 elements, ", whole (right, 0), " of them in the sum of reals and in the sum of integers", new_line))
+END

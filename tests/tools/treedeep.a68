@@ -1,0 +1,22 @@
+COMMENT treedeep - the second program of tests/tools/treecost-check.py: a routine that reduces a row of two
+  elements with itself, so many levels deep (the number and the kind are read: 1 reduce_int, 2 reduce_real).
+  Every level stands on the frames that the library opens for a short row, so the depth that a stack holds says
+  how large they are; the tool gives the program a stack that holds the depth with the routine of a short row
+  and would not with a frame as large as the loop's.  Every level lowers the right operand by one and the last
+  one yields it: the depth comes back with a minus sign. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC down = (INT left, right) INT:
+    IF left <= 0 THEN left + right
+    ELSE [1 : 2] INT pair; pair[1] := left - 1; pair[2] := right - 1; reduce_int (pair, down, 0)
+    FI;
+  PURE PROC down_real = (REAL left, right) REAL:
+    IF left < 0.5 THEN left + right
+    ELSE [1 : 2] REAL pair; pair[1] := left - 1.0; pair[2] := right - 1.0; reduce_real (pair, down_real, 0.0)
+    FI;
+  INT levels, kind; read ((levels, kind));
+  CASE kind IN
+    BEGIN [1 : 2] INT pair; pair[1] := levels; pair[2] := 0; print ((whole (reduce_int (pair, down, 0), 0), new_line)) END,
+    BEGIN [1 : 2] REAL pair; pair[1] := levels; pair[2] := 0.0; print ((whole (ENTIER reduce_real (pair, down_real, 0.0), 0), new_line)) END
+  ESAC
+END

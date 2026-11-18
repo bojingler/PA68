@@ -1,0 +1,22 @@
+COMMENT treecost - the program of tests/tools/treecost-check.py: a reduction of the PARALLEL library over a row of n
+  elements, so many times; which one and how often are read (1 sum_real, 2 sum_int, 3 reduce_real with a routine,
+  4 reduce_int with a routine).  The tool counts the calls of a run on the reference interpreter and the tasks of
+  a run with several workers. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n, kind, times; read ((n, kind, times));
+  [1 : n] REAL a; [1 : n] INT k; FOR i TO n DO a[i] := i; k[i] := i OD;
+  PURE PROC minus = (REAL x, y) REAL: x - y;
+  PURE PROC mixed = (INT x, y) INT: (x * 31 + y) MOD 1000003;
+  REAL s := 0.0; INT j := 0;
+  TO times DO
+    CASE kind IN
+      s +:= sum_real (a),
+      j +:= sum_int (k) MOD 1000,
+      s +:= reduce_real (a, minus, 0.0),
+      j +:= reduce_int (k, mixed, 0)
+    ESAC
+  OD;
+  { two digits each, whatever the row: what is printed must not make more calls for a longer row }
+  print ((whole (ENTIER s MOD 89 + 10, 0), " ", whole (j MOD 89 + 10, 0), new_line))
+END

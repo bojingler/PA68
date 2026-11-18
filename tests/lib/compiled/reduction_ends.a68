@@ -1,0 +1,29 @@
+COMMENT a row may begin at the smallest integer and end at the largest.  A reduction works out no place that lies
+  outside its row: the loop that elaborates the tree counts the elements it has done, not the place behind them,
+  which is beyond the integers for a row that ends at max_int (the first text of that loop worked it out, and the
+  overflow check, which the flags of this test turn on for every engine, is what says so).  Rows of 1, 2, 3, 16,
+  17, 37 and 20000 elements (the last with tasks) at both ends of the integers reduce as the same values do from
+  one on: the sum, a difference (not associative), the sum of the squares, a routine that is neither associative
+  nor commutative. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC minus = (REAL x, y) REAL: x - y;
+  PURE PROC mixed = (INT x, y) INT: (x * 31 + y) MOD 1000003;
+  [] INT lengths = (1, 2, 3, 16, 17, 37, 20000);
+  FOR q TO UPB lengths DO
+    INT n = lengths[q];
+    [max_int - n + 1 : max_int] REAL high; [max_int - n + 1 : max_int] INT whole_high;
+    [- max_int : n - 1 - max_int] REAL low; [- max_int : n - 1 - max_int] INT whole_low;
+    [1 : n] REAL plain; [1 : n] INT whole_plain;
+    FOR i TO n DO
+      plain[i] := i; whole_plain[i] := i * i;
+      high[max_int - n + i] := plain[i]; whole_high[max_int - n + i] := whole_plain[i];
+      low[i - 1 - max_int] := plain[i]; whole_low[i - 1 - max_int] := whole_plain[i]
+    OD;
+    print ((whole (n, 0), " elements: ", whole (ROUND sum_real (high), 0), " ", whole (ROUND reduce_real (high, minus, 0.0), 0), " ", whole (sum_int (whole_high), 0), " ",
+            whole (reduce_int (whole_high, mixed, 0), 0), " ",
+            sum_real (low) = sum_real (plain) AND reduce_real (low, minus, 0.0) = reduce_real (plain, minus, 0.0),
+            sum_int (whole_low) = sum_int (whole_plain) AND reduce_int (whole_low, mixed, 0) = reduce_int (whole_plain, mixed, 0),
+            reduce_real (high, minus, 0.0) = reduce_real (plain, minus, 0.0) AND reduce_int (whole_high, mixed, 0) = reduce_int (whole_plain, mixed, 0), new_line))
+  OD
+END

@@ -1,0 +1,21 @@
+COMMENT a reduction calls its routine for the nodes of the tree in the order of the recursion: the left half, the right
+  half, then their node.  A failure is therefore the one that the recursion finds first, whatever way the tree is
+  elaborated (doc/libraries.md).  The routine here fails in two places: where its left operand is 1000 it divides
+  by zero in one line, where its right operand is 2000 it takes a remainder by zero in the next.  Forty elements,
+  1000 as the tenth and 2000 as the 26th; the routine yields the greater operand otherwise, so 1000 is the value of
+  the first ten elements, and the node over the first twenty fails with the division before any node over the
+  elements from the 21st on is elaborated.  Taken in another order (the values of all the tens first, then their
+  nodes) the remainder would be met first. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC choosy = (INT x, y) INT:
+    IF x = 1000 THEN
+      x OVER (y - y)
+    ELIF y = 2000 THEN
+      y MOD (x - x)
+    ELSE (x > y | x | y)
+    FI;
+  [1 : 40] INT a; FOR i TO 40 DO a[i] := (i = 10 | 1000 |: i = 26 | 2000 | i) OD;
+  print ((whole (reduce_int (a[1 : 9], choosy, 0), 0), " ", whole (reduce_int (a[11 : 25], choosy, 0), 0), new_line));
+  print ((whole (reduce_int (a, choosy, 0), 0), new_line))
+END
