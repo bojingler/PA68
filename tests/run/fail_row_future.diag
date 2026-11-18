@@ -1,0 +1,2 @@
+fail_row_future.a68:6:47: error F-resource-exhaustion: a row beyond the address space in task main/ASYNC@fail_row_future.a68:6:15
+fail_row_future.a68:7:18: note: propagated through AWAIT

@@ -1,0 +1,120 @@
+COMMENT rows that cannot be had (X86), on every engine.  The bounds of a row are any integers, and a dimension whose
+  upper bound is less than its lower one has no elements, however far apart they lie; a dimension with elements has
+  an integral number of them (the failure implementation otherwise, whatever the other dimensions are).  The
+  storage: the elements of a row take as many bytes as there are elements times the size of one, and no row has 2^47
+  bytes of elements or more (the failure resource exhaustion).  Here every maker that takes bounds or a count from
+  the program is asked for rows beyond that (the size wraps to nothing, to a few bytes, below zero; the number of
+  elements wraps; the length of a dimension is no integer), for the last row that passes a rule and the first that
+  does not, for rows that can be had with bounds as far out, and for rows without elements whose bounds lie
+  further apart than the integers reach.  A number laid out in a width is a text of so many characters, asked for at the call.  The
+  standard input names the case and three numbers: k = 2^e + d, and f.  Nothing large is ever made: a case fails
+  before any storage is taken, or its row is small.  tests/tools/rows-check.py runs the cases of beyond.cases; what
+  each must do is worked out there from the rules, not taken from an engine. COMMENT
+BEGIN
+  INT which, e, d, f; read ((which, e, d, f));
+  INT k := 1; TO e DO k *:= 2 OD; k +:= d;
+  MODE Wide = STRUCT (COMPL c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16,
+                      COMPL d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16);   { 512 bytes }
+  MODE Holder = STRUCT (INT count, [1 : k] INT part);
+  PROC done = (INT v) VOID: print ((whole (v, 0), newline));
+  { one dimension: the number of elements times their size }
+  PROC local_int = (INT m) VOID: BEGIN [1 : m] INT a; a[1] := 3; done (a[1]) END;
+  PROC heap_int = (INT m) VOID: BEGIN REF [] INT a = HEAP [1 : m] INT; a[1] := 3; done (a[1]) END;
+  PROC local_compl = (INT m) VOID: BEGIN [1 : m] COMPL a; a[1] := 3 I 4; done (ENTIER RE a[1]) END;
+  PROC heap_compl = (INT m) VOID: BEGIN REF [] COMPL a = HEAP [1 : m] COMPL; a[1] := 3 I 4; done (ENTIER RE a[1]) END;
+  PROC local_wide = (INT m) VOID: BEGIN [1 : m] Wide a; c1 OF a[1] := 3 I 4; done (ENTIER RE c1 OF a[1]) END;
+  PROC heap_wide = (INT m) VOID: BEGIN REF [] Wide a = HEAP [1 : m] Wide; c1 OF a[1] := 3 I 4; done (ENTIER RE c1 OF a[1]) END;
+  PROC local_char = (INT m) VOID: BEGIN [1 : m] CHAR a; a[1] := "c"; done (ABS a[1] - ABS "a" + 1) END;
+  PROC heap_char = (INT m) VOID: BEGIN REF [] CHAR a = HEAP [1 : m] CHAR; a[1] := "c"; done (ABS a[1] - ABS "a" + 1) END;
+  PROC local_bool = (INT m) VOID: BEGIN [1 : m] BOOL a; a[1] := TRUE; done (ABS a[1] + 2) END;
+  PROC heap_bool = (INT m) VOID: BEGIN REF [] BOOL a = HEAP [1 : m] BOOL; a[1] := TRUE; done (ABS a[1] + 2) END;
+  { several dimensions: each length may be fine and the product not }
+  PROC local_two = (INT m, n) VOID: BEGIN [1 : m, 1 : n] INT a; a[1, 1] := 3; a[m, n] := 4; done (a[1, 1] + a[m, n]) END;
+  PROC heap_two = (INT m, n) VOID: BEGIN REF [, ] INT a = HEAP [1 : m, 1 : n] INT; a[1, 1] := 3; a[m, n] := 4; done (a[1, 1] + a[m, n]) END;
+  PROC local_three = (INT m) VOID: BEGIN [1 : m, 1 : m, 1 : m] INT a; a[1, 1, 1] := 3; a[m, m, m] := 4; done (a[1, 1, 1] + a[m, m, m]) END;
+  PROC local_four = (INT m) VOID: BEGIN [1 : m, 1 : m, 1 : m, 1 : m] INT a; a[1, 1, 1, 1] := 3; a[m, m, m, m] := 4; done (a[1, 1, 1, 1] + a[m, m, m, m]) END;
+  PROC local_five = (INT m) VOID:
+    BEGIN [1 : m, 1 : m, 1 : m, 1 : m, 1 : m] INT a; a[1, 1, 1, 1, 1] := 3; a[m, m, m, m, m] := 4; done (a[1, 1, 1, 1, 1] + a[m, m, m, m, m]) END;
+  { bounds whose difference is no integer, and bounds far out with few elements between them }
+  PROC between = (INT lo, hi) VOID: BEGIN [lo : hi] INT a; a[lo] := 3; a[hi] := 4; done (a[lo] + a[hi]) END;
+  PROC heap_between = (INT lo, hi) VOID: BEGIN REF [] INT a = HEAP [lo : hi] INT; a[lo] := 3; a[hi] := 4; done (a[lo] + a[hi]) END;
+  PROC flat = (INT lo, hi) VOID:
+    BEGIN [1 : 0, lo : hi] INT a;
+          print ((whole (1 LWB a, 0), " ", whole (1 UPB a, 0), " ", whole (2 LWB a, 0), " ", whole (2 UPB a, 0), newline))
+    END;
+  { a row inside a structure, rows of rows, flexible rows }
+  PROC local_holder = VOID: BEGIN Holder h; (part OF h)[1] := 3; done ((part OF h)[1]) END;
+  PROC heap_holder = VOID: BEGIN REF Holder h = HEAP Holder; (part OF h)[1] := 3; done ((part OF h)[1]) END;
+  PROC rows_inner = (INT m) VOID: BEGIN [1 : 3] [1 : m] INT a; a[2][1] := 3; done (a[2][1]) END;
+  PROC rows_outer = (INT m) VOID: BEGIN [1 : m] [1 : 3] INT a; a[1][2] := 3; done (a[1][2]) END;
+  PROC flex_whole = (INT m) VOID: BEGIN FLEX [1 : m] INT a; a[1] := 3; done (a[1]) END;
+  PROC flex_ghost = (INT m) VOID: BEGIN FLEX [1 : 0] [1 : m] INT a; done (UPB a + 3) END;
+  PROC flex_later = (INT m) VOID: BEGIN FLEX [1 : 0] INT a; a := LOC [1 : m] INT; a[1] := 3; done (a[1]) END;
+  { the row a DPAR FOR yields }
+  PROC yield = (INT from, by, to) VOID:
+    BEGIN [] INT r = DPAR FOR i FROM from BY by TO to DO i OD;
+          print (whole (UPB r, 0)); FOR j TO UPB r DO print ((" ", whole (r[j], 0))) OD; print (newline)
+    END;
+  PROC yield_wide = (INT to) VOID:
+    BEGIN [] Wide r = DPAR FOR i TO to DO Wide w; c1 OF w := i I 0; w OD;
+          done (UPB r + ENTIER RE c1 OF r[UPB r])
+    END;
+  { a text n times }
+  PROC number_text = (INT n) VOID: BEGIN STRING s = n * "ab"; done (UPB s) END;
+  PROC text_number = (INT n) VOID: BEGIN STRING s = "ab" * n; done (UPB s) END;
+  PROC number_char = (INT n) VOID: BEGIN STRING s = n * "x"; done (UPB s) END;
+  PROC char_number = (INT n) VOID: BEGIN STRING s = "x" * n; done (UPB s) END;
+  PROC text_becomes = (INT n) VOID: BEGIN STRING s := "ab"; s *:= n; done (UPB s) END;
+  PROC number_nothing = (INT n) VOID: BEGIN STRING s = n * ""; done (UPB s + 3) END;
+  { a number laid out in a width }
+  PROC whole_wide = (INT w) VOID: BEGIN STRING s = whole (5, w); done (UPB s) END;
+  PROC whole_long = (INT w) VOID: BEGIN STRING s = whole (LONG 5, w); done (UPB s) END;
+  PROC whole_real = (INT w) VOID: BEGIN STRING s = whole (2.5, w); done (UPB s) END;
+  PROC fixed_wide = (INT w) VOID: BEGIN STRING s = fixed (2.5, w, 2); done (UPB s) END;
+  PROC float_wide = (INT w) VOID: BEGIN STRING s = float (2.5, w, 3, 2); done (UPB s) END;
+  { and with digits that no width holds: the text has the width all the same }
+  PROC fixed_digits = (INT n) VOID: BEGIN STRING s = fixed (2.5, 10, n); done (UPB s) END;
+  PROC float_digits = (INT n) VOID: BEGIN STRING s = float (2.5, 20, n, 2); done (UPB s) END;
+  PROC float_exponent = (INT n) VOID: BEGIN STRING s = float (2.5, 20, 3, n); done (UPB s) END;
+  PROC whole_literal = VOID: BEGIN STRING s = whole (5, 35184372088832); done (UPB s) END;
+  { rows without elements whose bounds lie as far apart as may be, and further than the integers reach (their difference is no
+    integer), wherever a generator stands: made, and used as rows are }
+  PROC none_int = (INT lo, hi) VOID: BEGIN [lo : hi] INT a; done (ELEMS a + 7) END;
+  PROC none_heap = (INT lo, hi) VOID: BEGIN REF [] INT a = HEAP [lo : hi] INT; done (ELEMS a + 7) END;
+  PROC none_text = (INT lo, hi) VOID:
+    BEGIN [lo : hi] CHAR s; STRING t = s + "abc" + s, u = 3 * s; STRING v := "xy"; v +:= s;
+          done (UPB t + UPB u + UPB v + (s = "" | 2 | 0))
+    END;
+  PROC none_holder = (INT lo, hi) VOID: BEGIN STRUCT (INT count, [lo : hi] INT part) h; done (ELEMS part OF h + 7) END;
+  PROC none_rows = (INT lo, hi) VOID: BEGIN [1 : 2] [lo : hi] INT a; done (ELEMS a[2] + 7) END;
+  PROC none_flex = (INT lo, hi) VOID: BEGIN FLEX [lo : hi] INT a; a := (4, 5, 6); done (ELEMS a + 4) END;
+  PROC none_slices = (INT lo, hi) VOID:
+    BEGIN [lo : hi] INT s; [] INT b = s[@ 1], c = s[:];
+          done (ELEMS b + ELEMS c + ELEMS s[lo :] + ELEMS s[: hi] + 7)
+    END;
+  PROC two_from = (INT m, lo, hi) VOID: BEGIN [1 : m, lo : hi] INT a; done (1 ELEMS a + 2 ELEMS a) END;
+  { two rows of one generator: the first that cannot be had is the failure }
+  PROC storage_then_bounds = VOID: BEGIN STRUCT ([1 : k] INT one, [- f : f] INT two) h; done (ELEMS two OF h + 7) END;
+  PROC bounds_then_storage = VOID: BEGIN STRUCT ([- f : f] INT two, [1 : k] INT one) h; done (ELEMS two OF h + 7) END;
+  print (("begun", newline));
+  CASE which IN
+    local_int (k), heap_int (k), local_compl (k), heap_compl (k), local_wide (k), heap_wide (k), local_char (k), heap_char (k),
+    local_bool (k), heap_bool (k),
+    local_two (k, k), local_two (f, k), local_two (k, f), heap_two (k, k), heap_two (f, k), local_three (k),
+    between (- k, k), between (- k - k, k - 1 + k), between (f, k - 1 + k), between (k, k + f), between (- k - f, - k), heap_between (- k, k),
+    heap_between (k, k + f), flat (1, k), flat (- k, k), flat (f, k - 1 + k), flat (1, f),
+    local_holder, heap_holder, rows_inner (k), rows_outer (k), flex_whole (k), flex_ghost (k), flex_later (k),
+    yield (1, 1, k), yield (- k, 1, k), yield (- k, k, k), yield (k, - k, - k), yield (k, - 1, - k), yield (f, 1, k), yield_wide (k),
+    number_text (k), text_number (k), number_char (k), char_number (k), text_becomes (k), number_nothing (k),
+    whole_wide (k), whole_long (k), whole_real (k), fixed_wide (k), float_wide (k), fixed_digits (k), float_digits (k), float_exponent (k),
+    whole_wide (- k - 1), whole_long (- k - 1), whole_real (- k - 1), fixed_wide (- k - 1), float_wide (- k - 1), whole_wide (- k), whole_literal,
+    none_int (k, - k - 1), none_heap (k, - k - 1), none_text (k, - k - 1), none_holder (k, - k - 1), none_rows (k, - k - 1), none_flex (k, - k - 1),
+    none_slices (k, - k - 1), none_int (f, - k - 1 + f), none_heap (f, - k - 1 + f), none_text (f, - k - 1 + f), none_holder (f, - k - 1 + f),
+    none_slices (f, - k - 1 + f), none_int (f + 1, - k - 1 + f), none_heap (f + 1, - k - 1 + f), between (- k - 1, f - k - 1),
+    two_from (k, 0, f), two_from (k, 1, f), storage_then_bounds, bounds_then_storage, local_four (k), local_five (k),
+    none_int (k, - k), none_heap (k, - k), none_text (k, - k), none_holder (k, - k), none_rows (k, - k), none_flex (k, - k), none_slices (k, - k),
+    none_rows (f, - k - 1 + f), none_flex (f, - k - 1 + f), none_text (f + 1, - k - 1 + f), none_holder (f + 1, - k - 1 + f),
+    none_rows (f + 1, - k - 1 + f), none_flex (f + 1, - k - 1 + f), none_slices (f + 1, - k - 1 + f), two_from (k, f, - f - 1)
+  OUT print (("no such case", newline))
+  ESAC
+END

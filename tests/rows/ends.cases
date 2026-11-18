@@ -1,0 +1,115 @@
+# the cases of ends.a68 (tests/tools/rows-check.py): the alternative of its case clause | the number lo at which the row of three
+# elements begins (=n is n, M-n is max int - n, m+n is the least integer + n) | what must happen | - | the line the program
+# prints | where the first-stage reference engine's host ends: it keeps bounds in 32 bits and fails with `implementation` at the
+# bracket of the slice whose bounds those do not hold.  Worked out from the program's own numbers
+# (plan/scratch/x86/make_ends.py at the time), not from an engine.
+fields       | M-2 | fine | - | /12/13/14/22/23/24/32/33/34 | first host 26:69
+fields       | M-3 | fine | - | /12/13/14/22/23/24/32/33/34 | first host 26:69
+fields       | m+0 | fine | - | /12/13/14/22/23/24/32/33/34 | first host 26:69
+fields       | m+1 | fine | - | /12/13/14/22/23/24/32/33/34 | first host 26:69
+fields       | =1 | fine | - | /12/13/14/22/23/24/32/33/34
+fields       | =-1 | fine | - | /12/13/14/22/23/24/32/33/34
+fields       | =2147483645 | fine | - | /12/13/14/22/23/24/32/33/34
+fields       | =-2147483648 | fine | - | /12/13/14/22/23/24/32/33/34
+fields       | =2147483646 | fine | - | /12/13/14/22/23/24/32/33/34 | first host 26:69
+fields       | =-2147483649 | fine | - | /12/13/14/22/23/24/32/33/34 | first host 26:69
+fields_first | M-2 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34 | first host 27:75
+fields_first | M-3 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34 | first host 27:75
+fields_first | m+0 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34 | first host 27:75
+fields_first | m+1 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34 | first host 27:75
+fields_first | =1 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34
+fields_first | =-1 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34
+fields_first | =2147483645 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34
+fields_first | =-2147483648 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34
+fields_first | =2147483646 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34 | first host 27:75
+fields_first | =-2147483649 | fine | - | /-11/-12/-13/-14/-21/-22/-23/-24/-31/-32/-33/-34 | first host 27:75
+fields_both  | M-2 | fine | - | /23/24/33/34 | first host 28:74
+fields_both  | M-3 | fine | - | /23/24/33/34 | first host 28:74
+fields_both  | m+0 | fine | - | /23/24/33/34 | first host 28:74
+fields_both  | m+1 | fine | - | /23/24/33/34 | first host 28:74
+fields_both  | =1 | fine | - | /23/24/33/34
+fields_both  | =-1 | fine | - | /23/24/33/34
+fields_both  | =2147483645 | fine | - | /23/24/33/34
+fields_both  | =-2147483648 | fine | - | /23/24/33/34
+fields_both  | =2147483646 | fine | - | /23/24/33/34 | first host 28:74
+fields_both  | =-2147483649 | fine | - | /23/24/33/34
+fields_row   | M-2 | fine | - | /-22/-23/-24 | first host 29:74
+fields_row   | M-3 | fine | - | /-22/-23/-24 | first host 29:74
+fields_row   | m+0 | fine | - | /-22/-23/-24 | first host 29:74
+fields_row   | m+1 | fine | - | /-22/-23/-24 | first host 29:74
+fields_row   | =1 | fine | - | /-22/-23/-24
+fields_row   | =-1 | fine | - | /-22/-23/-24
+fields_row   | =2147483645 | fine | - | /-22/-23/-24
+fields_row   | =-2147483648 | fine | - | /-22/-23/-24
+fields_row   | =2147483646 | fine | - | /-22/-23/-24 | first host 29:74
+fields_row   | =-2147483649 | fine | - | /-22/-23/-24 | first host 29:74
+fields_name  | M-2 | fine | - | /12/13/14/22/0/24/32/33/34/0 | first host 31:69
+fields_name  | M-3 | fine | - | /12/13/14/22/0/24/32/33/34/0 | first host 31:69
+fields_name  | m+0 | fine | - | /12/13/14/22/0/24/32/33/34/0 | first host 31:69
+fields_name  | m+1 | fine | - | /12/13/14/22/0/24/32/33/34/0 | first host 31:69
+fields_name  | =1 | fine | - | /12/13/14/22/0/24/32/33/34/0
+fields_name  | =-1 | fine | - | /12/13/14/22/0/24/32/33/34/0
+fields_name  | =2147483645 | fine | - | /12/13/14/22/0/24/32/33/34/0
+fields_name  | =-2147483648 | fine | - | /12/13/14/22/0/24/32/33/34/0
+fields_name  | =2147483646 | fine | - | /12/13/14/22/0/24/32/33/34/0 | first host 31:69
+fields_name  | =-2147483649 | fine | - | /12/13/14/22/0/24/32/33/34/0 | first host 31:69
+copied       | M-2 | fine | - | /2/3/4/2/3/7/3/2 | first host 36:26
+copied       | M-3 | fine | - | /2/3/4/2/3/7/3/2 | first host 36:26
+copied       | m+0 | fine | - | /2/3/4/2/3/7/3/2 | first host 36:26
+copied       | m+1 | fine | - | /2/3/4/2/3/7/3/2 | first host 36:26
+copied       | =1 | fine | - | /2/3/4/2/3/7/3/2
+copied       | =-1 | fine | - | /2/3/4/2/3/7/3/2
+copied       | =2147483645 | fine | - | /2/3/4/2/3/7/3/2
+copied       | =-2147483648 | fine | - | /2/3/4/2/3/7/3/2
+copied       | =2147483646 | fine | - | /2/3/4/2/3/7/3/2 | first host 36:26
+copied       | =-2147483649 | fine | - | /2/3/4/2/3/7/3/2 | first host 36:26
+looped       | M-2 | fine | - | /8/99/3/4/6/8 | first host 41:26
+looped       | M-3 | fine | - | /8/99/3/4/6/8 | first host 41:26
+looped       | m+0 | fine | - | /8/99/3/4/6/8 | first host 41:26
+looped       | m+1 | fine | - | /8/99/3/4/6/8 | first host 41:26
+looped       | =1 | fine | - | /8/99/3/4/6/8
+looped       | =-1 | fine | - | /8/99/3/4/6/8
+looped       | =2147483645 | fine | - | /8/99/3/4/6/8
+looped       | =-2147483648 | fine | - | /8/99/3/4/6/8
+looped       | =2147483646 | fine | - | /8/99/3/4/6/8 | first host 41:26
+looped       | =-2147483649 | fine | - | /8/99/3/4/6/8 | first host 41:26
+displayed    | M-2 | fine | - | /2/4/3/4/3 | first host 50:26
+displayed    | M-3 | fine | - | /2/4/3/4/3 | first host 50:26
+displayed    | m+0 | fine | - | /2/4/3/4/3 | first host 50:26
+displayed    | m+1 | fine | - | /2/4/3/4/3 | first host 50:26
+displayed    | =1 | fine | - | /2/4/3/4/3
+displayed    | =-1 | fine | - | /2/4/3/4/3
+displayed    | =2147483645 | fine | - | /2/4/3/4/3
+displayed    | =-2147483648 | fine | - | /2/4/3/4/3
+displayed    | =2147483646 | fine | - | /2/4/3/4/3 | first host 50:26
+displayed    | =-2147483649 | fine | - | /2/4/3/4/3 | first host 50:26
+handed       | M-2 | fine | - | /9/9/9/9/9 | first host 55:26
+handed       | M-3 | fine | - | /9/9/9/9/9 | first host 55:26
+handed       | m+0 | fine | - | /9/9/9/9/9 | first host 55:26
+handed       | m+1 | fine | - | /9/9/9/9/9 | first host 55:26
+handed       | =1 | fine | - | /9/9/9/9/9
+handed       | =-1 | fine | - | /9/9/9/9/9
+handed       | =2147483645 | fine | - | /9/9/9/9/9
+handed       | =-2147483648 | fine | - | /9/9/9/9/9
+handed       | =2147483646 | fine | - | /9/9/9/9/9 | first host 55:26
+handed       | =-2147483649 | fine | - | /9/9/9/9/9 | first host 55:26
+sliced       | M-2 | fine | - | /3/1:2/3/4/4/2 | first host 62:26
+sliced       | M-3 | fine | - | /3/1:2/3/4/4/2 | first host 62:26
+sliced       | m+0 | fine | - | /3/1:2/3/4/4/2 | first host 62:26
+sliced       | m+1 | fine | - | /3/1:2/3/4/4/2 | first host 62:26
+sliced       | =1 | fine | - | /3/1:2/3/4/4/2
+sliced       | =-1 | fine | - | /3/1:2/3/4/4/2
+sliced       | =2147483645 | fine | - | /3/1:2/3/4/4/2
+sliced       | =-2147483648 | fine | - | /3/1:2/3/4/4/2
+sliced       | =2147483646 | fine | - | /3/1:2/3/4/4/2 | first host 62:26
+sliced       | =-2147483649 | fine | - | /3/1:2/3/4/4/2 | first host 62:26
+packed       | M-2 | fine | - | /bcd/0/3 | first host 67:50
+packed       | M-3 | fine | - | /bcd/0/3 | first host 67:50
+packed       | m+0 | fine | - | /bcd/0/3 | first host 67:50
+packed       | m+1 | fine | - | /bcd/0/3 | first host 67:50
+packed       | =1 | fine | - | /bcd/0/3
+packed       | =-1 | fine | - | /bcd/0/3
+packed       | =2147483645 | fine | - | /bcd/0/3
+packed       | =-2147483648 | fine | - | /bcd/0/3
+packed       | =2147483646 | fine | - | /bcd/0/3 | first host 67:50
+packed       | =-2147483649 | fine | - | /bcd/0/3 | first host 67:50

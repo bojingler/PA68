@@ -1,0 +1,8 @@
+> > > input 3:1:13: error F-implementation: a bound, or the number of elements of a dimension, beyond the integers in task main
+> 1 2 3
+> input 4:1:13: error F-implementation: a bound, or the number of elements of a dimension, beyond the integers in task main
+> input 4:1:19: error F-implementation: a bound, or the number of elements of a dimension, beyond the integers in task main
+> > > 0 2147483647 -2147483647 0
+> input 7:1:15: error F-resource-exhaustion: a row beyond the address space in task main
+> still here
+> 

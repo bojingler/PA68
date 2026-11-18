@@ -758,10 +758,10 @@ DEF
               ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") > 0)"),
               ("(pa68rt_stringcompare(" + as_string (args[1]) + ", " + as_string (args[2]) + ") >= 0)"),
               ("pa68rt_stringplus(" + as_string (args[1]) + ", " + as_string (args[2]) + ")"),
-              ("pa68rt_stringtimes(" + as_string (args[1]) + ", " + a2 + ")"),
-              ("pa68rt_stringtimes(" + as_string (args[2]) + ", " + a1 + ")"),
+              ("pa_string_times(" + as_string (args[1]) + ", " + a2 + ", " + nd + ")"),   # (a text that cannot be had is refused before the runtime core is asked: X86) #
+              ("pa_string_times(" + as_string (args[2]) + ", " + a1 + ", " + nd + ")"),
               ((kd (m2) = mk_char | "pa_string_append_char(" | "pa_string_append(") + a1 + ", " + a2 + ", " + nd + ")"),   # in place while the storage has room (slice S) #
-              (store ("pa_row1", "pa68rt_stringtimes(*(pa_row1 *)" + a1 + ".p, " + a2 + ")")),
+              (store ("pa_row1", "pa_string_times(*(pa_row1 *)" + a1 + ".p, " + a2 + ", " + nd + ")")),
               (
                 "(pa_check_nil(" + a2 + ", " + nd + ", " + q ("assignation to NIL") + "), *(pa_row1 *)" + a2 + ".p = pa68rt_stringplus(" + as_string (args[1]) + ", *(pa_row1 *)" + a2 + ".p), " + a2 + ")"
               ),
@@ -1405,8 +1405,8 @@ DEF
               ELSE reg (i)
               FI
         END;
-      # storage initialisation of a generator: bounds from the extra list (lo, hi per dimension, 0 = default) #
-      PROC emit_init_storage = (STRING ptr, INT m, REF INT pos, INT stop, BOOL on_heap) VOID:
+      # storage initialisation of a generator: bounds from the extra list (lo, hi per dimension, 0 = default); at: the generator's node #
+      PROC emit_init_storage = (STRING ptr, INT m, REF INT pos, INT stop, BOOL on_heap, STRING at) VOID:
         BEGIN INT k = kd (m);
               IF k = mk_row THEN
                 INT nd = dims (m); INT e = kid (m, 1); STRING ct = ctype (m), es = csize (e); STRING dn = temp;
@@ -1416,7 +1416,12 @@ DEF
                   STRING hi = (pos < stop | (extra[pos] = 0 | "0" | reg (extra[pos])) | "0"); IF pos < stop THEN pos +:= 1 FI;
                   line (("    ", dn, "->lw[", w (i - 1), "] = ", lo, "; ", dn, "->up[", w (i - 1), "] = ", hi, ";"))
                 OD;
-                put ("    int64_t n = 1;"); FOR i TO nd DO put ((" n *= pa_elems(", dn, "->lw[", w (i - 1), "], ", dn, "->up[", w (i - 1), "]);")) OD; line ("");
+                # the number of elements (X86): of the ordinary row a dimension a line, on the bounds as they were just written (the C
+                  compiler sees through them, as it did through the product that stood here); of any other row the exact way, which
+                  refuses a row that cannot be had, before any storage is taken #
+                line ("    uint64_t rn = 1; int ro = 1;");
+                FOR i TO nd DO line (("    ro &= pa_row_dim(&rn, ", dn, "->lw[", w (i - 1), "], ", dn, "->up[", w (i - 1), "]);")) OD;
+                line (("    int64_t n = ro && pa_row_ordinary(", es, ") ? (int64_t)rn : pa_row_elems_exact(", w (nd), ", ", dn, "->lw, ", dn, "->up, ", es, ", ", at, ");"));
                 line (("    ", dn, "->st[", w (nd - 1), "] = ", es, ";"));
                 FOR i FROM nd - 1 BY -1 TO 1 DO line (("    ", dn, "->st[", w (i - 1), "] = ", dn, "->st[", w (i), "] * pa_elems(", dn, "->lw[", w (i), "], ", dn, "->up[", w (i), "]);")) OD;
                 # a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c) #
@@ -1424,14 +1429,14 @@ DEF
                 line (("    ", dn, "->off = 0; ", dn, "->data = (char *)", (on_heap | "pa_heap" | "pa_ds_alloc"), "((size_t)", places, " * ", es, " + 1);"));
                 IF needs_init (e) THEN   # (the element's slots follow the row's: every element gets the same bounds) #
                   line (("    for (int64_t k = 0; k < ", places, "; k++) { char *e = ", dn, "->data + k * ", es, ";"));
-                  emit_init_storage ("e", e, pos, stop, on_heap);
+                  emit_init_storage ("e", e, pos, stop, on_heap, at);
                   line ("    }")
                 FI;
                 line ("  }")
               ELIF k = mk_struct THEN
                 FOR i TO nkids (m) DO
                   INT f = kid (m, i);
-                  IF needs_init (f) THEN emit_init_storage ("&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i), f, pos, stop, on_heap) FI
+                  IF needs_init (f) THEN emit_init_storage ("&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i), f, pos, stop, on_heap, at) FI
                 OD
               ELIF k = mk_char THEN line (("  *(pa_char *)(", ptr, ") = 32;"))
               ELSE SKIP
@@ -1485,7 +1490,7 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT rm = referent (m); BOOL on_heap = op = io_heap;
           line (("  ", held (i), "pa_ref ", reg (i), "; ", reg (i), ".env = ", (on_heap | "0" | "PA_CURENV"), "; ", reg (i), ".p = ", (on_heap | "pa_heap" | "pa_ds_alloc"), "(", csize (rm), ");"));
-          INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap);
+          INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap, w (node OF in));
           IF NOT on_heap AND jump_target[r] = 1 THEN line ((" ", own_noted)) FI
         END;
       # a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes
@@ -1612,6 +1617,7 @@ DEF
           # the indexers #
           INT nix = (nds > 0 | nds | 1);   # (heap rows: LOC rows inside this loop would stay on the stack until the end) #
           REF [] INT kindof = HEAP [1 : nix] INT; REF [] STRING sub = HEAP [1 : nix] STRING, lo = HEAP [1 : nix] STRING, hi = HEAP [1 : nix] STRING, at = HEAP [1 : nix] STRING;
+          REF [] INT lower = HEAP [1 : nix] INT;   # the lower bound of a trim: 1 a revised one, 2 the number 1, 3 the row's own (the dimension is left as it is) #
           INT qx := b; INT stop = b + c; INT dd := 0; INT ntrims := 0;
           WHILE qx < stop AND dd < nds DO
             dd +:= 1;
@@ -1620,6 +1626,7 @@ DEF
                  lo[dd] := (extra[qx + 1] = 0 | d + ".lw[" + w (dd - 1) + "]" | reg (extra[qx + 1]));
                  hi[dd] := (extra[qx + 2] = 0 | d + ".up[" + w (dd - 1) + "]" | reg (extra[qx + 2]));
                  at[dd] := (extra[qx + 3] /= 0 | reg (extra[qx + 3]) |: extra[qx] = 3 | d + ".lw[" + w (dd - 1) + "]" | "1");
+                 lower[dd] := (extra[qx + 3] /= 0 | 1 |: extra[qx] /= 3 | 2 |: extra[qx + 1] = 0 AND extra[qx + 2] = 0 | 3 | 1);
                  qx +:= 4
             FI
           OD;
@@ -1639,7 +1646,13 @@ DEF
             INT j2 := 0;
             FOR j TO dd DO
               IF kindof[j] = 2 THEN
-                line (("  ", dn, ".lw[", w (j2), "] = ", at[j], "; ", dn, ".up[", w (j2), "] = ", at[j], " + (", hi[j], ") - (", lo[j], "); ", dn, ".st[", w (j2), "] = ", d, ".st[", w (j - 1), "];"));
+                # the bounds of the trim (X86): with a revised lower bound, from 1, or the row's own where the dimension is left as it is;
+                  the upper bound worked out exactly and refused where it is no integer (pa_trim_up, pa_trim_one in rt/c/pa68rt.h) #
+                CASE lower[j] IN
+                  line (("  ", dn, ".lw[", w (j2), "] = ", at[j], "; ", dn, ".up[", w (j2), "] = pa_trim_up(", at[j], ", ", lo[j], ", ", hi[j], ", ", nd, "); ", dn, ".st[", w (j2), "] = ", d, ".st[", w (j - 1), "];")),
+                  line (("  ", dn, ".lw[", w (j2), "] = 1; ", dn, ".up[", w (j2), "] = pa_trim_one(", lo[j], ", ", hi[j], ", ", nd, "); ", dn, ".st[", w (j2), "] = ", d, ".st[", w (j - 1), "];")),
+                  line (("  ", dn, ".lw[", w (j2), "] = ", at[j], "; ", dn, ".up[", w (j2), "] = ", hi[j], "; ", dn, ".st[", w (j2), "] = ", d, ".st[", w (j - 1), "];"))
+                ESAC;
                 j2 +:= 1
               FI
             OD;
@@ -1736,7 +1749,11 @@ DEF
           STRING name = hole_name_of (a); REF [] INT args = hole_args (in);
           STRING e = inline_hole (hole_code_of (a), name, args, m, node OF in, hole_psize_of (a));
           IF e /= "" THEN def (i, e)
-          ELSE STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, (s, ")"))
+          ELSE # whole, fixed, float: a width whose text cannot be had is refused here, before the runtime core is asked (X86) #
+               IF INT code = hole_code_of (a); (code > 0 | hole_group[code] = 190 | FALSE) THEN
+                 line (("  pa_width_room(", reg (args[2]), ", ", w (node OF in), ");"))
+               FI;
+               STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, (s, ")"))
           FI
         END;
       COMMENT a call of a C function (spec/foreign_interface.md 2.2): declared where it is called, with the C types of the
@@ -1778,7 +1795,8 @@ DEF
               line (("  pa_row1 ", d, "; if (", v, ".p) ", d, " = *(pa_row1 *)", v, ".p; else { memset(&", d, ", 0, sizeof ", d, "); ", d, ".lw[0] = 1; ", d, ".st[0] = sizeof(", et, "); }"));
               params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (d, et);
               IF kd (referent (referent (am))) = mk_bool THEN
-                truths +:= "  for (int64_t k = " + d + ".lw[0]; k <= " + d + ".up[0]; k++) { pa_bool *e = (pa_bool *)(" + d + ".data + " + d + ".off + (k - " + d + ".lw[0]) * " + d + ".st[0]); *e = *e != 0; }"
+                # (the elements are counted: an index that runs up to the upper bound never gets past the largest integer, X86) #
+                truths +:= "  { int64_t n = pa_elems(" + d + ".lw[0], " + d + ".up[0]); for (int64_t k = 0; k < n; k++) { pa_bool *e = (pa_bool *)(" + d + ".data + " + d + ".off + k * " + d + ".st[0]); *e = *e != 0; } }"
               FI
             ELIF k = mk_ref THEN
               STRING et = ctype (referent (am)); params +:= sep + et + " *"; actuals +:= sep + "(" + et + " *)" + v + ".p";
@@ -1917,7 +1935,7 @@ DEF
           line (("  ", held (i), "pa_row1 ", reg (i), ";"));
           line (("  { pa_int from = ", reg (extra[b]), ", by = ", reg (extra[b + 1]), ", to = ", reg (extra[b + 2]), ";"));
           line (("    if (by == 0) pa_fail(", q ("loop step"), ", ", nd, ", ", q ("DPAR FOR with a zero step"), ");"));
-          line ("    pa_int count = by > 0 ? (to >= from ? (to - from) / by + 1 : 0) : (to <= from ? (from - to) / (-by) + 1 : 0);");
+          line (("    pa_int count = pa_loop_count(from, by, to, ", es, ", ", nd, ");"));   # (exact, and refused where the values are no row that can be had: X86) #
           line (("    ", reg (i), " = pa_new_row1(count, ", es, ");"));
           line (("    struct as", w (i), " *args", w (i), " = (struct as", w (i), " *)pa_heap(sizeof(struct as", w (i), "));"));
           FOR j TO ncap DO line (("    args", w (i), "->a", w (j), " = ", reg (extra[b + 2 + j]), ";")) OD;

@@ -35,7 +35,7 @@ DEF
   PUB PURE PROC text_in = ([] BITS8 bytes) STRING:
     BEGIN INT end := UPB bytes; BOOL found := FALSE;
           FOR i FROM LWB bytes TO UPB bytes WHILE NOT found DO IF bytes[i] = zero THEN found := TRUE; end := i - 1 FI OD;
-          text_of_utf8 (bytes[LWB bytes : end])
+          (end < LWB bytes | "" | text_of_utf8 (bytes[LWB bytes : end]))   { (no bytes are not trimmed: their bounds may lie far apart) }
     END;
 
   SKIP

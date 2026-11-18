@@ -1505,8 +1505,10 @@ DEF
               line ("        decq %rcx");
               IF op = io_lwb THEN line ("        movq 16(%rsi, %rcx, 8), %rax")
               ELIF op = io_upb THEN line (("        movq ", w (16 + 8 * nd), "(%rsi, %rcx, 8), %rax"))
-              ELSE line (("        movq ", w (16 + 8 * nd), "(%rsi, %rcx, 8), %rax")); line ("        subq 16(%rsi, %rcx, 8), %rax"); line ("        incq %rax");
-                   STRING pos = const_label; line ("        testq %rax, %rax"); line (("        jns ", pos)); line ("        xorl %eax, %eax"); line ((pos, ":")) FI;
+              ELSE { ELEMS: compared first, by the flags of the subtraction (the difference of the bounds of a row without elements need
+                     not be an integer, and the sign of a wrapped one says nothing: X86) }
+                   line (("        movq ", w (16 + 8 * nd), "(%rsi, %rcx, 8), %rax")); line ("        subq 16(%rsi, %rcx, 8), %rax"); line ("        leaq 1(%rax), %rax");
+                   STRING pos = const_label; line (("        jge ", pos)); line ("        xorl %eax, %eax"); line ((pos, ":")) FI;
               line (("        movq %rax, ", val (i)))
       END;
     PROC op_label = (INT r, INT i) VOID:
@@ -1663,8 +1665,8 @@ DEF
                   line (("        jmp ", none)); line ((have, ":"))
                 FI;
                 line ("        movq 0(%rsi), %rax"); line ("        addq 8(%rsi), %rax"); line (("        movq %rax, ", w (at), "(%rsp)"));
-                line ("        movq 24(%rsi), %rax"); line ("        subq 16(%rsi), %rax"); line ("        incq %rax");
-                line ("        movl $0, %ecx"); line ("        testq %rax, %rax"); line ("        cmovs %rcx, %rax"); line (("        movq %rax, ", w (at + 8), "(%rsp)"));
+                line ("        movq 24(%rsi), %rax"); line ("        subq 16(%rsi), %rax"); line ("        leaq 1(%rax), %rax");   { (the count: compared first, X86) }
+                line ("        movl $0, %ecx"); line ("        cmovl %rcx, %rax"); line (("        movq %rax, ", w (at + 8), "(%rsp)"));
                 line ("        movq 32(%rsi), %rax"); line ("        cqto"); line (("        movq $", w ((es < 1 | 1 | es)), ", %rcx")); line ("        idivq %rcx");
                 line (("        movq %rax, ", w (at + 16), "(%rsp)"));
                 IF k = mk_ref THEN line ((none, ":")) FI;
@@ -1722,6 +1724,7 @@ DEF
                   ELSE line (("        movq ", val (x), ", %rax")); line (("        movq %rax, ", w (8 * (k - 1)), "(%rsp)")) FI
                 OD;
                 line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        movq ", val (i), ", %rsi")); line ("        movq %rsp, %rdx"); line (("        movq $", w (nb), ", %rcx")); line (("        movl $", (on_heap | "1" | "0"), ", %r8d"));
+                line (("        movq ", nd_of (i), ", %r9"));   { (the node: a row that cannot be had is refused there, X86) }
                 line ("        call pa_n_init_storage"); line (("        addq $", w (bytes), ", %rsp"))
               FI;
               IF NOT on_heap THEN note_own_now (r) FI
@@ -1829,20 +1832,52 @@ DEF
                 PROC fld = (INT off) STRING: IF named THEN line (("        movq 0", t2, ", %rdi")); w (off) + "(%rdi)" ELSE addr (i, off) FI;
                 rowd; line ("        movq (%rsi), %rax"); line (("        movq %rax, ", fld (0)));
                 line (("        movq 0", t1, ", %rax")); line (("        movq %rax, ", fld (8)));
-                INT j2 := 0;
+                { the bounds of the trim (X86; pa_trim_up, pa_trim_one in rt/c/pa68rt.h).  A dimension that is left as it is keeps the row's.
+                  Else the lower bound is 1 or the revised one, and the upper bound that plus (hi - lo), worked out exactly: in line
+                  where no step leaves the integers; else by pa_trim_up, behind the slice (the difference of a trim without elements
+                  may be beyond the integers while the bound is not, and a bound that is no integer is refused there).  The sums
+                  wrapped here: a trim from max int to min int had two elements }
+                INT j2 := 0; INT nfar := 0; STRING made = const_label;
+                REF [] STRING far = HEAP [1 : nix] STRING, have = HEAP [1 : nix] STRING;
                 FOR j TO dd DO
                   IF kindof[j] = 2 THEN
                     rowd;
-                    IF at[j] /= 0 THEN line (("        movq ", val (at[j]), ", %rax")) ELIF atlw[j] = 1 THEN line (("        movq ", lw_at (j), ", %rax")) ELSE line ("        movq $1, %rax") FI;
-                    line (("        movq %rax, ", fld (16 + 8 * j2)));
-                    IF hi[j] = 0 THEN line (("        addq ", up_at (j), ", %rax")) ELSE line (("        addq ", val (hi[j]), ", %rax")) FI;
-                    IF lo[j] = 0 THEN line (("        subq ", lw_at (j), ", %rax")) ELSE line (("        subq ", val (lo[j]), ", %rax")) FI;
-                    line (("        movq %rax, ", fld (16 + 8 * nt + 8 * j2)));
+                    IF at[j] = 0 AND atlw[j] = 1 AND lo[j] = 0 AND hi[j] = 0 THEN
+                      far[j] := "";
+                      line (("        movq ", lw_at (j), ", %rax")); line (("        movq %rax, ", fld (16 + 8 * j2)));
+                      line (("        movq ", up_at (j), ", %rax")); line (("        movq %rax, ", fld (16 + 8 * nt + 8 * j2)))
+                    ELSE
+                      far[j] := const_label; have[j] := const_label; nfar +:= 1;
+                      IF at[j] = 0 AND atlw[j] = 0 THEN line (("        movq $1, ", fld (16 + 8 * j2)))
+                      ELSE
+                        IF at[j] /= 0 THEN line (("        movq ", val (at[j]), ", %rax")) ELSE line (("        movq ", lw_at (j), ", %rax")) FI;
+                        line (("        movq %rax, ", fld (16 + 8 * j2)))
+                      FI;
+                      IF hi[j] = 0 THEN line (("        movq ", up_at (j), ", %rcx")) ELSE line (("        movq ", val (hi[j]), ", %rcx")) FI;
+                      IF lo[j] = 0 THEN line (("        subq ", lw_at (j), ", %rcx")) ELSE line (("        subq ", val (lo[j]), ", %rcx")) FI;
+                      line (("        jo ", far[j]));
+                      IF at[j] = 0 AND atlw[j] = 0 THEN line ("        leaq 1(%rcx), %rax") ELSE line ("        addq %rcx, %rax"); line (("        jo ", far[j])) FI;
+                      line ((have[j], ":")); line (("        movq %rax, ", fld (16 + 8 * nt + 8 * j2)))
+                    FI;
                     line (("        movq ", st_at (j), ", %rax")); line (("        movq %rax, ", fld (16 + 16 * nt + 8 * j2)));
                     j2 +:= 1
                   FI
                 OD;
-                IF named THEN line (("        movq 0", t2, ", %rax")); line (("        movq %rax, ", val (i))); line (("        movq ", addr (a, 8), ", %rcx")); line (("        movq %rcx, ", addr (i, 8))) FI
+                IF named THEN line (("        movq 0", t2, ", %rax")); line (("        movq %rax, ", val (i))); line (("        movq ", addr (a, 8), ", %rcx")); line (("        movq %rcx, ", addr (i, 8))) FI;
+                IF nfar > 0 THEN   { the exact way: pa_trim_up (at, lo, hi, node); lo last, into the register that held the descriptor }
+                  line (("        jmp ", made));
+                  FOR j TO dd DO
+                    IF (kindof[j] = 2 | far[j] /= "" | FALSE) THEN
+                      line ((far[j], ":")); rowd;
+                      IF at[j] /= 0 THEN line (("        movq ", val (at[j]), ", %rdi")) ELIF atlw[j] = 1 THEN line (("        movq ", lw_at (j), ", %rdi")) ELSE line ("        movq $1, %rdi") FI;
+                      IF hi[j] = 0 THEN line (("        movq ", up_at (j), ", %rdx")) ELSE line (("        movq ", val (hi[j]), ", %rdx")) FI;
+                      line (("        movq ", nd_of (i), ", %rcx"));
+                      IF lo[j] = 0 THEN line (("        movq ", lw_at (j), ", %rsi")) ELSE line (("        movq ", val (lo[j]), ", %rsi")) FI;
+                      line ("        call pa_x_trim_up"); rowd; line (("        jmp ", have[j]))
+                    FI
+                  OD;
+                  line ((made, ":"))
+                FI
               FI
       END;
     PROC op_spawn = (INT r, INT i) VOID:
@@ -1893,11 +1928,11 @@ DEF
                 line (("        movq ", val (by), ", %rcx")); line (("        movq %rcx, ", dff (32))); STRING ok = const_label; line ("        testq %rcx, %rcx"); line (("        jne ", ok));
                 fail_call ("loop step", i, "DPAR FOR with a zero step"); line ((ok, ":"));
                 line (("        movq ", val (from), ", %rax")); line (("        movq %rax, ", dff (24)));
-                { count: (to - from) OVER by + 1 when the step heads towards to, else 0 }
-                line (("        movq ", val (to), ", %rax")); line (("        subq ", val (from), ", %rax")); STRING pos = const_label; STRING zero = const_label; STRING done = const_label;
-                line ("        cmpq $0, %rcx"); line (("        jg ", pos)); line ("        negq %rax"); line ("        negq %rcx"); line ((pos, ":"));
-                line ("        testq %rax, %rax"); line (("        js ", zero)); line ("        cqto"); line ("        idivq %rcx"); line ("        incq %rax"); line (("        jmp ", done));
-                line ((zero, ":")); line ("        xorl %eax, %eax"); line ((done, ":")); line (("        movq %rax, ", dff (40)));
+                { count: the iterations, exactly (the difference of two integers need not be one), refused where their values are no row
+                  that can be had: pa_loop_count in rt/c/pa68rt.h (X86; the count in line here wrapped, and a count beyond the
+                  address space got a row of a few bytes that the bodies wrote past) }
+                line (("        movq ", dff (24), ", %rdi")); line (("        movq ", dff (32), ", %rsi")); line (("        movq ", val (to), ", %rdx")); line (("        movq $", w (es), ", %rcx")); line (("        movq ", nd_of (i), ", %r8"));
+                line ("        call pa_x_loop_count"); line (("        movq %rax, ", dff (40)));
                 STRING rd = (value_off[i] > 0 | at_val (i) | "+" + dff (72));
                 line (("        leaq 0", rd, ", %rdi")); line (("        movq ", dff (40), ", %rsi")); line (("        leaq ", desc (e), "(%rip), %rdx")); line (("        movq $", w (es), ", %rcx")); line ("        call pa_x_new_row_d");
                 line (("        movq 0", rd, ", %rax")); line (("        movq %rax, ", dff (48)));   { the element storage }
@@ -1960,8 +1995,8 @@ DEF
               FOR j TO b DO
                 INT x = extra[a + j - 1];
                 IF same_mode (mode OF instrs[x], m) THEN
-                  line (("        movq ", addr (x, 24), ", %rax")); line (("        subq ", addr (x, 16), ", %rax")); line ("        incq %rax");
-                  STRING pos = const_label; line ("        testq %rax, %rax"); line (("        jns ", pos)); line ("        xorl %eax, %eax"); line ((pos, ":")); line (("        addq %rax, 0", t1))
+                  line (("        movq ", addr (x, 24), ", %rax")); line (("        subq ", addr (x, 16), ", %rax")); line ("        leaq 1(%rax), %rax");   { (compared first, X86) }
+                  STRING pos = const_label; line (("        jge ", pos)); line ("        xorl %eax, %eax"); line ((pos, ":")); line (("        addq %rax, 0", t1))
                 ELSE line (("        incq 0", t1)) FI
               OD;
               line (("        leaq 0", rd, ", %rdi")); line (("        movq 0", t1, ", %rsi")); line (("        leaq ", desc (u), "(%rip), %rdx")); line (("        movq $", w (es), ", %rcx")); line ("        call pa_x_new_row_d");
@@ -1970,9 +2005,9 @@ DEF
                 INT x = extra[a + j - 1];
                 IF same_mode (mode OF instrs[x], m) THEN
                   line (("        movq ", val (x), ", %rsi")); line (("        addq ", addr (x, 8), ", %rsi")); line (("        movq ", addr (x, 32), ", %r8"));
-                  line (("        movq ", addr (x, 24), ", %rcx")); line (("        subq ", addr (x, 16), ", %rcx")); line ("        incq %rcx");
+                  line (("        movq ", addr (x, 24), ", %rcx")); line (("        subq ", addr (x, 16), ", %rcx")); line ("        leaq 1(%rcx), %rcx");   { (compared first, X86) }
                   STRING loop = const_label; STRING done = const_label;
-                  line ("        testq %rcx, %rcx"); line (("        jle ", done));
+                  line (("        jl ", done));
                   line ((loop, ":")); move (es, "+0(%rsi)", "+0(%rdi)"); line ("        addq %r8, %rsi"); line (("        addq $", w (es), ", %rdi")); line ("        decq %rcx"); line (("        jnz ", loop)); line ((done, ":"))
                 ELSE move (es, at_val (x), "+0(%rdi)"); line (("        addq $", w (es), ", %rdi")) FI
               OD
@@ -2195,7 +2230,7 @@ DEF
                   PROC iup = (INT j) STRING: addr (i, 16 + 8 * nd + 8 * (j - 1));
                   PROC ist = (INT j) STRING: addr (i, 16 + 16 * nd + 8 * (j - 1));
                   PROC elems_into_rcx = (STRING lw, STRING up) VOID:
-                    BEGIN line (("        movq ", up, ", %rcx")); line (("        subq ", lw, ", %rcx")); line ("        incq %rcx"); STRING pos = const_label; line ("        testq %rcx, %rcx"); line (("        jns ", pos)); line ("        xorl %ecx, %ecx"); line ((pos, ":")) END;
+                    BEGIN line (("        movq ", up, ", %rcx")); line (("        subq ", lw, ", %rcx")); line ("        leaq 1(%rcx), %rcx"); STRING pos = const_label; line (("        jge ", pos)); line ("        xorl %ecx, %ecx"); line ((pos, ":")) END;   { (compared first, X86) }
                   { per: the elements of one constituent row }
                   line ("        movq $1, %rax"); FOR j TO sn DO elems_into_rcx (flw (j), fup (j)); line ("        imulq %rcx, %rax") OD; line (("        movq %rax, 0", t1));
                   line (("        imulq $", w (b), ", %rax")); line ("        movq %rax, %rsi"); line (("        leaq ", desc (e), "(%rip), %rdi")); line (("        movq $", w (es), ", %rdx")); line ("        call pa_x_heap_d");
@@ -2664,6 +2699,9 @@ DEF
             { the name a1 refers to: its address into rsi and the referent's size }
             INT ref1 = (kd (m1) = mk_ref | kid_of (cm (m1), 1) | 0); INT rs = (ref1 > 0 | csize (ref1) | 8);
             PROC through_name = VOID: BEGIN check_nil (a1, i, "assignation to NIL"); line (("        movq ", val (a1), ", %rsi")) END;
+            { a text (its descriptor at the operand text) n times: one that cannot be had is refused at the node before the runtime core is asked (X86) }
+            PROC times_room = (STRING text, INT n) VOID:
+              BEGIN line (("        leaq 0", text, ", %rdi")); line (("        movq ", val (n), ", %rsi")); line (("        movq $", w (node), ", %rdx")); line ("        call pa_n_times_room") END;
             PROC yield_name = VOID: IF dst /= "" AND nuses[i] > 0 THEN move (16, at_val (a1), dst) FI;
             PROC int_const = (STRING v) VOID: IF dst /= "" THEN line (("        movabsq $", v, ", %rax")); store_sized ("%rax", size, dst) FI;
             PROC real_const = (STRING literal) VOID:
@@ -2923,8 +2961,8 @@ DEF
               BEGIN
                 as_string (a1, t1); as_string (a2, t2); emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, t2), (string_mode, string_mode), -1, m, dst)
               END,
-              BEGIN as_string (a1, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a2)), (string_mode, int_mode), -1, m, dst) END,
-              BEGIN as_string (a2, t1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a1)), (string_mode, int_mode), -1, m, dst) END,
+              BEGIN as_string (a1, t1); times_room (t1, a2); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a2)), (string_mode, int_mode), -1, m, dst) END,
+              BEGIN as_string (a2, t1); times_room (t1, a1); emit_call_at ("pa68rt_stringtimes", FALSE, "", (t1, at_val (a1)), (string_mode, int_mode), -1, m, dst) END,
               BEGIN runtime ("charinstring") END,
               BEGIN runtime ("stringinstring") END,
               BEGIN
@@ -2932,7 +2970,8 @@ DEF
                 emit_call_at ((kd (m2) = mk_char | "pa_x_string_append_char" | "pa_x_string_append"), FALSE, "", (at_val (a1), at_val (a2)), (m1, m2), node, m, dst)
               END,
               BEGIN
-                through_name; emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode, int_mode), -1, string_mode, t1);
+                through_name; times_room ("(%rsi)", a2); line (("        movq ", val (a1), ", %rsi"));
+                emit_call_at ("pa68rt_stringtimes", FALSE, "", ("+0(%rsi)", at_val (a2)), (string_mode, int_mode), -1, string_mode, t1);
                 line (("        movq ", val (a1), ", %rsi")); move (40, t1, "+0(%rsi)"); yield_name
               END,
               BEGIN { the name is the second operand }
@@ -2940,7 +2979,11 @@ DEF
                 emit_call_at ("pa68rt_stringplus", FALSE, "", (t1, "+0(%rsi)"), (string_mode, string_mode), -1, string_mode, t2);
                 line (("        movq ", val (a2), ", %rsi")); move (40, t2, "+0(%rsi)"); IF dst /= "" THEN move (16, at_val (a2), dst) FI
               END,
-              BEGIN runtime (name) END,   { whole, fixed, float: the runtime core's routine of the same name }
+              BEGIN { whole, fixed, float: the runtime core's routine of the same name; a width whose text cannot be had is refused at
+                      the node first (pa_width_room in rt/c/pa68rt.h, X86) }
+                line (("        movq ", val (a2), ", %rdi")); line (("        movq $", w (node), ", %rsi")); line ("        call pa_x_width_room");
+                runtime (name)
+              END,
               { environment enquiries }
               BEGIN
                 IF size = 16 THEN IF dst /= "" THEN line (("        movq $-1, 0", dst)); line ("        movabsq $9223372036854775807, %rax"); line (("        movq %rax, 8", dst)) FI

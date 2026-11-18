@@ -1,0 +1,32 @@
+COMMENT rows without elements whose bounds lie far apart, lent to C functions (X86; spec/foreign_interface.md 3.1;
+  tests/ffi/ffitest.c).  The function is given the first element, the number of elements and the stride, and the
+  number is none, however far apart the bounds lie: from far down to - far, down to - far - 1, from 1 down to
+  - far - 1.  The native code worked the number out as u - l + 1 and took its sign: from max int down to - max int
+  it lent three elements that are not there.  far comes from the standard input: the largest integer of 32 bits
+  here (the host's of the first-stage reference engine), of the language in flat_far.a68, which is the same text
+  for the compiled engines.  A row behind a name is lent to a function that writes its elements: the row beside it
+  stays as it is, also behind the call that lends a row of no truth values (the text behind such a call makes the
+  truth values 0 or 1 again, as many as the row has: of a trim without elements that lies far outside its row,
+  none, where a number of elements worked out as u - l + 1 would look at bytes that are not there). COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  INT far; read (far);
+  PROC ([] INT8) INT c_length = NEST C "ffitest_length";
+  PROC (REF [] INT8) INT c_length_of_name = NEST C "ffitest_length";
+  PROC ([] INT) INT c_sum = NEST C "ffitest_sum";
+  PROC (STRING, CHAR) INT c_count_char = NEST C "ffitest_count_char";
+  PROC (REF [] INT16, INT16) VOID c_fill = NEST C "ffitest_fill";
+  PROC (REF [] BOOL) VOID c_toggle = NEST C "ffitest_toggle";
+  PROC try = (INT lo, hi) VOID:
+    BEGIN [lo : hi] INT8 bytes; [lo : hi] INT ints; [lo : hi] CHAR text; STRING flexible := text; [1 : 2, lo : hi] INT8 table;
+          [1 : 3] INT16 before := (SHORT SHORT 1, SHORT SHORT 2, SHORT SHORT 3); [lo : hi] INT16 shorts; [1 : 3] INT16 beside := (SHORT SHORT 7, SHORT SHORT 8, SHORT SHORT 9);
+          [lo : hi] BOOL truths; [1 : 2] STRING names := ("left", "right");   { (what lies behind a row of no truth values stays as it is) }
+          [1 : 6] BOOL wide; FOR i TO 6 DO wide[i] := ODD i OD;
+          c_fill (shorts, SHORT SHORT 100); c_toggle (truths);
+          c_toggle (wide[lo : hi @ lo]);   { (a trim without elements between indices far outside the row: none of its truth values is looked at) }
+          print ((whole (c_length (bytes), 0), " ", whole (c_length_of_name (bytes), 0), " ", whole (c_sum (ints), 0), " ", whole (c_count_char (text, "a"), 0), " ",
+                  whole (c_count_char (flexible, "a"), 0), " ", whole (c_length (table[2, ]), 0), " ", whole (c_length (bytes[lo : hi @ lo]), 0), " ",
+                  whole (before[1], 0), whole (before[2], 0), whole (before[3], 0), whole (beside[1], 0), whole (beside[2], 0), whole (beside[3], 0), " ", names[1], names[2], " ", wide, newline))
+    END;
+  try (far, - far); try (far, - far - 1); try (1, - far - 1); try (5, 4)
+END

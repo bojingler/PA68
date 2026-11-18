@@ -1,0 +1,11 @@
+COMMENT a row beyond the address space (X86): 2^61 integers are 2^64 bytes, which no machine has.  The size used to wrap
+  to nothing: the row was taken with 16 bytes, and every subscript passed the bounds check.  It is the failure
+  resource exhaustion where the row is declared, on every engine, before any storage is taken; what the program
+  printed before stands.  The exponent comes from the standard input, so that no engine knows the size beforehand. COMMENT
+BEGIN
+  INT e; read (e);
+  INT k := 1; TO e DO k *:= 2 OD;
+  PROC ends = (INT m) INT: BEGIN [1 : m] INT a; a[1] := 3; a[m] := 4; a[1] + a[m] END;
+  print ((whole (ends (5), 0), newline));
+  print ((whole (ends (k), 0), newline))
+END

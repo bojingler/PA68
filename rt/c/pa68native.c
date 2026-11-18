@@ -13,6 +13,8 @@ static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node)
 void pa_n_char_row(pa_char c, pa_row1 *out) { *out = pa_char_string(c); }
 /* a fresh row [1 : n] of elements of es bytes, into *out (displays, complex parts) */
 void pa_n_row1_into(pa_row1 *out, int64_t n, int64_t es) { *out = pa_new_row1(n, (size_t)es); }
+/* a text n times: refused at node where it cannot be had, before the runtime core is asked (pa_times_room in rt/c/pa68rt.h, X86) */
+void pa_n_times_room(const pa_row1 *s, int64_t n, int64_t node) { pa_times_room(pa_elems(s->lw[0], s->up[0]), n, node); }
 /* the row of booleans of a word of width bits, the most significant first (RR 10.2.3.8.i widening) */
 void pa_n_bits_row(uint64_t word, int64_t width, pa_row1 *out) {
   *out = pa_new_row1(width, sizeof(pa_bool));
@@ -48,11 +50,20 @@ static int64_t pa_n_slots_of(const pa_desc *d) {   /* the bound slots a mode's g
   if (d->kind == PA_K_STRUCT) { int64_t s = 0; for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) s += pa_n_slots_of(d->fields[i]); return s; }
   return 0;
 }
+static __thread int64_t pa_n_node;   /* the node of the generator at work: a row that cannot be had is refused there (X86; kept here,
+                                         not handed down: as a seventh parameter beside the six it cost the routine 2 ns a row) */
 static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb, int64_t *pos, int on_heap) {
   if (d->kind == PA_K_ROW) {
     int nd = d->n; int64_t es = d->elem->size; int64_t *lw = pa_rd_lw(p, nd), *up = pa_rd_up(p, nd), *st = pa_rd_st(p, nd);
-    for (int j = 0; j < nd; j++) { lw[j] = *pos < nb ? b[(*pos)++] : 1; up[j] = *pos < nb ? b[(*pos)++] : 0; }
-    int64_t n = 1; for (int j = 0; j < nd; j++) n *= pa_elems(lw[j], up[j]);
+    /* the bounds from their slots and, on the way, the number of elements of an ordinary row (pa_row_dim in rt/c/pa68rt.h); any
+       other row is asked the exact way and refused where it cannot be had, before any storage is taken (X86) */
+    int64_t at = *pos; uint64_t count = 1; int ordinary = 1;
+    for (int j = 0; j < nd; j++) {
+      int64_t l = at < nb ? b[at++] : 1, u = at < nb ? b[at++] : 0;
+      lw[j] = l; up[j] = u; ordinary &= pa_row_dim(&count, l, u);
+    }
+    *pos = at;
+    int64_t n = ordinary && pa_row_ordinary((size_t)es) ? (int64_t)count : pa_row_elems_exact(nd, lw, up, (size_t)es, pa_n_node);
     st[nd - 1] = es; for (int j = nd - 1; j >= 1; j--) st[j - 1] = st[j] * pa_elems(lw[j], up[j]);
     /* a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c; pa68desc.c) */
     int64_t places = (n == 0 && (d->flags & PA_F_FLEX) && (d->elem->flags & PA_F_BOUNDED)) ? 1 : n;
@@ -69,8 +80,8 @@ static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb
     for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) pa_n_init_at(d->fields[i], p + d->offsets[i], b, nb, pos, on_heap);
   } else if (d->kind == PA_K_CHAR) *(pa_char *)p = 32;
 }
-void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t nb, int on_heap) {
-  int64_t pos = 0; pa_n_init_at(d, (char *)p, bounds, nb, &pos, on_heap);
+void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t nb, int on_heap, int64_t node) {
+  int64_t pos = 0; pa_n_node = node; pa_n_init_at(d, (char *)p, bounds, nb, &pos, on_heap);
 }
 
 /* ---- futures, 128-bit words and the fields of a row of structures ---- */
@@ -90,12 +101,14 @@ void pa_n_select_row(const pa_desc *rd, const void *row, int32_t f, void *out) {
   int64_t n = 1; for (int j = 0; j < nd; j++) { olw[j] = lw[j]; oup[j] = up[j]; n *= pa_elems(lw[j], up[j]); }
   ost[nd - 1] = fs; for (int j = nd - 1; j >= 1; j--) ost[j - 1] = ost[j] * pa_elems(lw[j], up[j]);
   char *data = (char *)pa_heap_d(fd, (size_t)n, (size_t)fs); *pa_rd_data(out) = data; *pa_rd_off(out) = 0;
-  int64_t idx[64]; for (int j = 0; j < nd; j++) idx[j] = lw[j];
+  /* the odometer counts from 0 to the length of each dimension: an index that ran from lw[j] up to up[j] wrapped where
+     the dimension ends at the largest integer, never carried, and took the fields of other elements (X86) */
+  int64_t idx[64], len[64]; for (int j = 0; j < nd; j++) { idx[j] = 0; len[j] = pa_elems(lw[j], up[j]); }
   const char *src = *pa_rd_data((void *)row) + *pa_rd_off((void *)row);
   for (int64_t k = 0; k < n; k++) {
-    int64_t o = 0; for (int j = 0; j < nd; j++) o += (idx[j] - lw[j]) * st[j];
+    int64_t o = 0; for (int j = 0; j < nd; j++) o += idx[j] * st[j];
     memcpy(data + k * fs, src + o + foff, (size_t)fs);
-    for (int j = nd - 1; j >= 0; j--) { if (++idx[j] <= up[j]) break; idx[j] = lw[j]; }
+    for (int j = nd - 1; j >= 0; j--) { if (++idx[j] < len[j]) break; idx[j] = 0; }
   }
 }
 /* a complex number of the x87 format to an integral power, the parts into out[0], out[1] */

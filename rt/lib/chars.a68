@@ -136,7 +136,7 @@ DEF
   PURE PROC widened = ([] CHAR s, [] INT places, BOOL up, [] INT full_from, full_at, full_count, full_codes) STRING:
     BEGIN INT more := 0;
           FOR k TO UPB places DO more +:= full_count[place_in (full_from, ABS s[places[k]])] - 1 OD;
-          [1 : UPB s - LWB s + 1 + more] CHAR made; INT at := 0, next := LWB s;
+          [1 : ELEMS s + more] CHAR made; INT at := 0, next := LWB s;
           FOR k TO UPB places + 1 DO
             INT to = (k > UPB places | UPB s | places[k] - 1);
             IF up THEN FOR i FROM next TO to DO made[at +:= 1] := REPR simple_upper (ABS s[i]) OD

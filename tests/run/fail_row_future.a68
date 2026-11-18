@@ -1,0 +1,8 @@
+COMMENT a row beyond the address space in a future (X86): the failure is the future's and comes to the task that awaits
+  it, with the note of the await.  Two dimensions here: each has 2^32 elements, their product is 2^64. COMMENT
+BEGIN
+  INT e; read (e);
+  INT k := 1; TO e DO k *:= 2 OD;
+  FUT INT f = ASYNC (BEGIN [1 : k, 1 : k] INT a; a[1, 1] := 3; a[1, 1] END);
+  print ((whole (AWAIT f, 0), newline))
+END

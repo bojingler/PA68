@@ -1,0 +1,8 @@
+COMMENT a row beyond the address space in a task (X86): iteration 4 of a parallel loop declares a row of 2^61 integers.
+  The failure names the task, whatever the number of workers; no storage is taken for the row. COMMENT
+BEGIN
+  INT e; read (e);
+  INT k := 1; TO e DO k *:= 2 OD;
+  [] INT r = DPAR FOR i TO 6 DO BEGIN [1 : (i = 4 | k | i)] INT a; a[1] := i; a[1] END OD;
+  print ((whole (r[1], 0), newline))
+END

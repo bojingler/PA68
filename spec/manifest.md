@@ -458,7 +458,9 @@ All values are design targets to be replaced by measured limits before the first
 | worker threads | 1 to number of processors, default number of processors | option, not a failure |
 | open files and channels | operating-system limit | transput event, not a failure |
 | row dimensions | 32 | static error |
-| row elements per dimension and total elements | `max int` | failure, class `bounds` or `resource exhaustion` |
+| the elements of a dimension of a row | `max int`; the bounds are any integers, and a dimension whose upper bound is less than its lower one has none | failure, class `implementation` |
+| a bound that a trim yields | an integer: `d + (u - l)`, worked out exactly | failure, class `implementation` |
+| the elements of one row | less than 2^47 bytes (the user address space of x86-64 Linux) | failure, class `resource exhaustion` |
 | nesting depth of the source (brackets, clauses) | 4096 | static error |
 
 As built (2026-11-12): a program compiled natively or through C, and one run by the interactive engine, ends an
@@ -466,6 +468,24 @@ exhausted stack and memory the system refuses (to the program or to the runtime'
 `resource exhaustion` and status 71; for the stack the position is not reported, and what the program had written
 to its standard output is written first. The reference interpreter built by the bootstrap compiler runs on that
 compiler's runtime and ends such a program with an abort.
+
+As built (2026-11-18). The bounds of a row are any integers, as the Report has them (RR 2.1.3.4.b, c): a dimension
+whose upper bound is less than its lower one has no elements, however far apart the two lie, and the row is made
+and used as any row without elements (`[max int : - max int]`; the difference of such bounds is no integer, and no
+engine, no text of the prelude and none of the library forms a number of elements from it without comparing
+first). A dimension that has elements has an integral number of them: a generator with a dimension from `l` to `u`,
+`u - l` above `max int - 1`, is the failure `implementation` (`a bound, or the number of elements of a dimension,
+beyond the integers`), whatever its other dimensions are. The bounds of a trim are `d` and `d + (u - l)` (RR
+5.3.2.2.a), worked out exactly: the trim is that failure where its upper bound is no integer, and is made wherever
+it is one, also where the difference `u - l` of a trim without elements is none. A program's own arithmetic on
+bounds is integral arithmetic (`UPB a - LWB a + 1` of such a row wraps; `--check=overflow` reports it; `ELEMS a` is
+the number of elements). A row whose elements would take 2^47 bytes or more is the failure `resource exhaustion`
+(`a row beyond the address space`), and so are the row a `DPAR FOR` would yield, a text `n` times and a number
+laid out in a width of so many characters. Each is refused where it is made, before any storage is taken, with its
+position, on every engine; the dimensions are asked first. A row below that limit which the data stack or the
+system's memory does not hold is the exhaustion of the paragraph above. The reference interpreter built by the
+bootstrap compiler keeps bounds and numbers of elements in the 32 bits of its host: for what those do not hold it
+fails with `implementation`.
 
 ---
 

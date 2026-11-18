@@ -8,7 +8,9 @@
    end of a region, in a child process each: the failure resource exhaustion, not before the region is used up,
    with every block intact until then.  And which rows lie where (pa_n_init_storage in rt/c/pa68native.c): the
    elements of a local row at the far end where their mode holds no pointer (every plain kind, and structures and
-   unions of such) and the row is not empty, at the near end, where a collection reads, otherwise. */
+   unions of such) and the row is not empty, at the near end, where a collection reads, otherwise.  And sizes at the
+   end of the integers (X86): rounded up to sixteen they wrapped to a small number, and a block of nothing came
+   back; each is asked for in a child and must be the failure. */
 #define PA_PROGRAM 1
 #include "pa68rt.h"
 #include "pa68desc.h"
@@ -168,7 +170,7 @@ ROW_OF(r_int, d_int, "[] INT"); ROW_OF(r_real, d_real, "[] REAL"); ROW_OF(r_plai
 ROW_OF(r_plain_union, d_plain_union, "[] UNION (INT, REAL)"); ROW_OF(r_ref, d_refint, "[] REF INT"); ROW_OF(r_proc, d_proc, "[] PROC INT");
 ROW_OF(r_fut, d_fut, "[] FUT INT"); ROW_OF(r_named_struct, d_named_struct, "[] STRUCT (INT a, REF INT b)");
 ROW_OF(r_named_union, d_named_union, "[] UNION (INT, REAL, REF INT)"); ROW_OF(r_rows, r_real, "[] [] REAL");
-extern void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t nb, int on_heap);
+extern void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t nb, int on_heap, int64_t node);
 static void where_rows_lie(void) {
   region r; open_region(&r, 1 << 20); use(&r);
   struct { const pa_desc *row; int64_t n; int far; } cases[] = {
@@ -177,7 +179,7 @@ static void where_rows_lie(void) {
   for (int c = 0; c < (int)(sizeof cases / sizeof cases[0]); c++) {
     step = 1000000 + c;
     char *row = (char *)pa_ds_alloc(40); char *top = pa_ds_top; char *far = pa_ds_settle();
-    int64_t bounds[2] = { 1, cases[c].n }; pa_n_init_storage(cases[c].row, row, bounds, 2, 0);
+    int64_t bounds[2] = { 1, cases[c].n }; pa_n_init_storage(cases[c].row, row, bounds, 2, 0, 0);
     char *data = *pa_rd_data(row); size_t bytes = round16((size_t)cases[c].n * (size_t)cases[c].row->elem->size + 1);
     if (cases[c].far) { CHECK(data == far - bytes); CHECK(pa_ds_top == top); CHECK(pa_ds_settle() == far - bytes - 16); }
     else { CHECK(data == top); CHECK(pa_ds_top == top + bytes); CHECK(pa_ds_settle() == far); }
@@ -186,10 +188,31 @@ static void where_rows_lie(void) {
   /* a row of rows: the rows' descriptors at the near end, the elements of each at the far end */
   step = 2000000;
   char *row = (char *)pa_ds_alloc(40); char *top = pa_ds_top; char *far = pa_ds_settle();
-  int64_t bounds[4] = { 1, 6, 1, 9 }; pa_n_init_storage(&r_rows, row, bounds, 4, 0);
+  int64_t bounds[4] = { 1, 6, 1, 9 }; pa_n_init_storage(&r_rows, row, bounds, 4, 0, 0);
   char *outer = *pa_rd_data(row); CHECK(outer == top); CHECK(pa_ds_top == top + round16(6 * 40 + 1));
   for (int k = 0; k < 6; k++) { char *inner = *pa_rd_data(outer + k * 40); CHECK(inner == far - (size_t)(k + 1) * (round16(9 * 8 + 1) + 16) + 16); }
   munmap(r.base, 1 << 20); free(r.blocks);
+}
+/* a size at the end of the integers, from the near end (how = 0) or the far end (1), in a child whose region is in
+   use: the failure, and no block (the child ends with another status when one comes back) */
+static void beyond(int how, size_t n) {
+  int fds[2]; if (pipe(fds) != 0) { CHECK(0); return; }
+  fflush(stdout);
+  pid_t pid = fork();
+  if (pid == 0) {
+    dup2(fds[1], 2); close(fds[0]); close(fds[1]);
+    region r; open_region(&r, 1 << 20); use(&r);
+    take(&r, 100, 0); take(&r, 100, 1);
+    char *owner = (char *)pa_ds_alloc(40); char *top = pa_ds_top;
+    char *p = (char *)(how == 0 ? pa_ds_alloc(n) : pa_ds_alloc_plain(n, owner));
+    _exit(p == top ? 3 : 4);   /* (3: the near end gave a block of nothing) */
+  }
+  close(fds[1]); char text[512]; ssize_t got = 0, k;
+  while ((k = read(fds[0], text + got, sizeof text - 1 - (size_t)got)) > 0) got += k;
+  text[got] = 0; close(fds[0]);
+  int status = 0; waitpid(pid, &status, 0);
+  CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 71);
+  CHECK(strcmp(text, "pa68: error F-resource-exhaustion: the data stack is exhausted\n") == 0);
 }
 int main(void) {
   model(1 << 22, 300000, 60000);      /* 4 MiB a region: mostly small blocks, some large */
@@ -199,6 +222,8 @@ int main(void) {
   exhaust(0); exhaust(1); exhaust(2);
   long steps = step;
   where_rows_lie();
+  static const size_t ends[] = { ~(size_t)0, ~(size_t)0 - 7, ~(size_t)0 - 14, ~(size_t)0 - 15, ~(size_t)0 - 16, (size_t)1 << 63, ((size_t)1 << 63) + 1, (size_t)1 << 47 };
+  for (int k = 0; k < (int)(sizeof ends / sizeof ends[0]); k++) { step = 3000000 + k; beyond(0, ends[k]); beyond(1, ends[k]); }
   printf("ds_test: %s (%ld steps)\n", failures ? "FAILED" : "ok", steps);
   return failures != 0;
 }

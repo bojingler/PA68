@@ -1,0 +1,13 @@
+COMMENT a trim whose upper bound is beyond the integers (X86): the bounds of a trim are 1 and 1 + (u - l), worked out
+  exactly, and a trim without elements may be asked for with any l and u.  From max int to the least integer the
+  sums wrapped: the trim of a row of four elements had two, lying before the row, and every subscript passed the
+  bounds check.  Its upper bound would be 2 - 2^64: the failure implementation at the slice, on every engine;
+  trims whose bounds are integers are made as ever, with and without elements. COMMENT
+BEGIN
+  INT z; read (z);
+  INT most = max_int - z, least = - max_int - 1 + z;
+  [1 : 4] INT a := (1, 2, 3, 4);
+  PROC count = (INT lo, hi) INT: BEGIN REF [] INT b = a[lo : hi]; ELEMS b END;
+  print ((whole (count (2, 3), 0), " ", whole (count (4, 1), 0), newline));
+  print ((whole (count (most, least), 0), newline))
+END

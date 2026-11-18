@@ -7,7 +7,31 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X90**: what a routine was given stays known where the routine is put in place, and a routine is copied for a
+- **X86**: no row is made whose storage is smaller than its bounds say, and a row without elements is one
+  everywhere, however far apart its bounds lie. The makers of a row multiplied the number of its elements by their
+  size without asking whether the product fits: `[1 : m] INT` with m = 2^61 took 16 bytes and every subscript
+  passed the bounds check; two dimensions of 2^32 elements had none; a `DPAR FOR` over 2^61 iterations ran and
+  wrote where no row was; a heap row of 2^63 bytes ended the collector in a panic. And lengths and bounds were
+  added and subtracted without asking: the trim of a row of four elements from `max int` to `min int` was a row
+  `[1 : 2]` lying before it; `ELEMS` of `[max int : - max int]` was 3 natively, a loop to it ran three times, a C
+  function was lent three elements; the text operators and the library failed on such a text or looked beside it
+  (the review of the first half found the first of these; all of it was so before). Now the elements of a row
+  take less than 2^47 bytes (`resource exhaustion` otherwise: generators, the row a `DPAR FOR` yields, whose
+  count is exact, a text `n` times, a number laid out in a width, the least integer included); the bounds of a
+  row are any integers, as the Report has them, a dimension with elements has an integral number of them, and
+  the upper bound of a trim is worked out exactly (`implementation` where it is no integer; where the
+  difference alone is none the trim is made: the last turn of the MC Test Set's stow08); and no engine and no
+  text of the runtime core, the prelude or the library forms a number of elements as `u - l + 1` without comparing
+  first (`ELEMS`; `tests/tools/lengths-check.py` refuses a new `UPB x - LWB x` there, and a whole row trimmed
+  without a comparison). Each refusal is where the row would be made, before any storage is taken, by the same
+  rules on every engine; the reference interpreter had wraps of its own and compares subscripts and trims in the
+  language's integers. `tests/tools/trims-gen.py` generates trims with a model in exact integers. Whoever walks
+  the elements of a row counts them: the C backend's text behind a call that lent a row of truth values by its
+  name ran an index up to the upper bound and never ended for a row that ends at `max int`, and the native
+  runtime's selection of a field of every element of such a row value took the fields of other elements (both
+  found by the second look at the slice, both old). `bytes pack` and `associate` take a text without characters
+  whatever its bounds.
+- **X90** `759746f`: what a routine was given stays known where the routine is put in place, and a routine is copied for a
   routine parameter that it calls itself or gives on to a routine that is copied in turn. A short routine around a
   map (`PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f)`) calls the copy of the map where it brought the
   call of `map_real` as it stands (2.9 ns an element over eight million reals at one worker, 5.2 before), a short

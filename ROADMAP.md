@@ -186,10 +186,37 @@ before the repository is public: until then the number and the commit are all th
   To decide by a table over frame sizes on both sides of the step, with loads behind the clearing: where the
   vector stores should end, and whether a frame beyond the step is better cleared selectively. The copies of the
   library's `long_tree_real` (512 bytes, cleared whole) cross the step with every routine but the sum of two.
-- A row beyond the address space. The makers of a row multiply the number of its elements by their size without
-  asking whether the product fits: `[1 : m] INT a` with m = 2^61 in a routine is taken with 16 bytes and the
-  program runs on (found by the review of X81, 2026-11-17, the same before it; 2^40 and 2^60 are refused as
-  they should be). Every maker is to refuse it, the local and the heap ones, natively and through C.
+- Left by X86 (a row that cannot be had is refused where it is made; a row without elements is one whatever its
+  bounds): a row that passes the rules and is too large for the data stack or the system's memory is still the
+  allocator's refusal, without a position, and it ends the program, also a session and from inside a task. A
+  compiled session does not give the data stack back after an input that failed: a routine with a local row of
+  200 MB that then fails (by a refusal of X86 or by any other failure, `bounds` for one; the same before X86),
+  called by five inputs, leaves the sixth with `the data stack is exhausted`, which ends the session (found by
+  the review of X86). The first-stage reference interpreter makes every row it may make cell by cell (a row of
+  2^28 elements takes the machine's memory) and lays a number out in whatever width its host's integers hold
+  (`whole (5, 2^30)` likewise). A number laid out in the width 0 with so many digits that its text cannot be had
+  (`fixed (x, 0, 2^62)`) is refused at a place of the runtime core on the compiled engines: the width is asked at
+  the call, the number of digits is not. The size of a display of rows is a product the C text does not test (it
+  wraps only for 2^17 units of one row of 2^46 bytes: no program reaches it). The library and the prelude at
+  the ends of the integers, for rows WITH elements (rows without elements, whatever their bounds, are done; so
+  is whoever walks a row in the runtimes and the emitted texts). The library's routines yield `LWB s - 1` for
+  "none" and work out places beside a row's bounds (`UPB s + 1`, `i - LWB t`), which are no integers for a row
+  that begins at the least integer or ends at `max int` (X85 took this out of the reductions; the texts, the
+  kernels and the encodings still have it). The prelude walks one past the upper bound of a text it writes,
+  reads or associates (`pa68_put_string`: `k +:= n` behind the last character; `pa68_take_text`: a loop to
+  `UPB s + 1`), so a text with characters that ends at `max int` cannot be written, read or associated: `print`,
+  `put` and `printf` with a `g` frame write its characters and then fail with `bounds` on the engines that do
+  not check overflow, and fail with `integral overflow` before a character is written on those that do (the
+  interactive engine, the reference interpreter); `put` to a file likewise; `associate` with such a text fails
+  in either way, with a text that ends at `max int - 1` on the checking engines alone, and so does `readf`
+  with three `a` frames into `[max int - 2 : max int] CHAR`. A text that begins at the least integer works.
+  It is loud, and no storage is at stake (found by the second look at X86); one slice, with a generator of its
+  own for rows and texts with elements at both ends of the integers through the prelude and the library.
+  `tests/tools/lengths-check.py` knows two forms, `UPB x - LWB x` and a whole row trimmed: a length or a trim
+  worked out another way is found by the tests of such rows only, and the compiler's own sources (17 such
+  differences, all of rows the compiler makes from one on) are not read by it. Met on the
+  way and left: `read` does not take the text of the least integer; a format with a replicator of 2^61 frames
+  allocates without an end.
 - Found while reworking the queue, not done: the chunks of a loop are not split again when its
   iterations turn out uneven after the measuring; a cancelled task that is running, in place, a
   future created outside the cancelled part ends only when that future does.

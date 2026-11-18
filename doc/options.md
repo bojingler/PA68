@@ -208,7 +208,7 @@ The libraries of a program's link pragmats are linked by the wrappers (`spec/for
 | 2 | the command line: an unknown switch, a switch without its value, a file that cannot be opened, an unknown check, processor, item or target, a missing or a second program |
 | 3 | the text is refused: diagnostics `error E-...` |
 | 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`) |
-| 71 | the program ran out of stack or memory (`F-resource-exhaustion`) |
+| 71 | the program ran out of stack or memory, or asked for a row beyond the address space (`F-resource-exhaustion`) |
 
 A warning (`warning W-...`) never changes a status.
 

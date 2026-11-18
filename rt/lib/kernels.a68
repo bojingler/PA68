@@ -86,12 +86,12 @@ DEF
   PUB PURE PROC places_where = (INT lo, hi, leaf, PURE PROC (INT, INT) [] INT places_in) [] INT:
     BEGIN INT piece = (leaf < 1 | 1 | leaf);
           IF hi < lo THEN [1 : 0] INT none; none
-          ELIF hi - lo < 2 * piece THEN places_in (lo, hi)[@ 1]
+          ELIF hi - lo < 2 * piece THEN [] INT found = places_in (lo, hi); (UPB found < LWB found | [1 : 0] INT none; none | found[@ 1])   { (what the caller's routine yields may have any bounds) }
           ELSE INT pieces = (hi - lo + piece) OVER piece;
                [] [] INT found = DPAR FOR k TO pieces DO
                  INT l = lo + (k - 1) * piece; places_in (l, (hi - l < piece | hi | l + piece - 1))
                OD;
-               INT n := 0; FOR k TO pieces DO n +:= UPB found[k] - LWB found[k] + 1 OD;
+               INT n := 0; FOR k TO pieces DO n +:= ELEMS found[k] OD;
                [1 : n] INT all; INT at := 0;
                FOR k TO pieces DO FOR j FROM LWB found[k] TO UPB found[k] DO all[at +:= 1] := found[k][j] OD OD;
                all

@@ -1,0 +1,76 @@
+COMMENT rows with elements whose bounds end at the largest integer or begin at the least, walked whole (X86), on every
+  engine.  Whoever walks the elements of a row counts them: an index that runs up to an upper bound never gets
+  past the largest integer.  Where the native runtime selected a field of every element of a row value with an
+  index a dimension, the index of a dimension that ends at max int wrapped and never carried into the dimension
+  before it: of a row that is a trim of a wider one the fields came from other elements, without a word.  Every
+  routine here makes a row of three elements from lo on (a trim of a longer or wider row that begins at lo) and does
+  what programs do to rows: the fields of its elements in every dimension, as a value and as a name; assignations,
+  loops up and down and a DPAR FOR over its bounds, displays and rowing, parameters, fields and unions, subscripts
+  and trims of it, bytes packed from such a text.  The standard input names the case and the number lo.  tests/tools/rows-check.py runs the cases
+  of ends.cases; what each must print is worked out there from the program's own numbers, not taken from an engine.
+  (Texts that end at the largest integer are not here: the prelude walks one past the upper bound of a text it
+  writes or reads, which is a failure and is listed in the roadmap.) COMMENT
+BEGIN
+  INT which; read (which);
+  PROC number = INT: BEGIN INT how, off; read ((how, off)); (how = 0 | off |: how = 1 | max_int - off | - max_int - 1 + off) END;
+  INT lo = number;
+  MODE Pair = STRUCT (INT a, b);
+  PROC grid = [, ] Pair: BEGIN [1 : 3, 1 : 4] Pair m; FOR i TO 3 DO FOR j TO 4 DO m[i, j] := (10 * i + j, - (10 * i + j)) OD OD; m END;
+  PROC four = [] INT: BEGIN [1 : 4] INT r; FOR i TO 4 DO r[i] := i OD; r END;
+  PROC show = ([, ] INT r) VOID:
+    FOR i FROM 1 LWB r TO 1 UPB r DO FOR j FROM 2 LWB r TO 2 UPB r DO print (("/", whole (r[i, j], 0))) OD OD;
+  PROC line = ([] INT r) VOID: FOR i FROM LWB r TO UPB r DO print (("/", whole (r[i], 0))) OD;
+  PROC sum = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PROC sum_of_name = (REF [] INT r) INT: BEGIN INT s := 0; FOR i FROM UPB r BY - 1 TO LWB r DO s +:= r[i] OD; s END;
+  { the fields of the elements of a row value: the second dimension from lo, the first, both, one dimension; of a name }
+  PROC fields = VOID: BEGIN [, ] Pair v = grid; [, ] INT as = a OF v[, 2 : 4 @ lo]; show (as) END;
+  PROC fields_first = VOID: BEGIN [, ] Pair v = grid; [, ] INT bs = b OF v[1 : 3 @ lo, ]; show (bs) END;
+  PROC fields_both = VOID: BEGIN [, ] Pair v = grid; [, ] INT as = a OF v[2 : 3 @ lo + 1, 3 : 4 @ lo + 1]; show (as) END;
+  PROC fields_row = VOID: BEGIN [] Pair v = grid[2, ]; [] INT bs = b OF v[2 : 4 @ lo]; line (bs) END;
+  PROC fields_name = VOID:
+    BEGIN [1 : 3, 1 : 4] Pair m := grid; REF [, ] INT names = a OF m[, 2 : 4 @ lo];
+          names[2, lo + 1] := 0; [, ] INT copy = names; show (copy); print (("/", whole (a OF m[2, 3], 0)))
+    END;
+  { assignations: to a flexible name, to a name with the same bounds, of an element }
+  PROC copied = VOID:
+    BEGIN [] INT v = four[2 : 4 @ lo]; FLEX [1 : 0] INT f := v; [lo : lo + 2] INT g; g := v; g[lo + 2] := 7;
+          line (f); line (g); print (("/", whole (ELEMS f, 0), "/", whole (UPB g - LWB f, 0)))
+    END;
+  { loops from the lower to the upper bound and back, and a DPAR FOR over them: three turns each }
+  PROC looped = VOID:
+    BEGIN [] INT v = four[2 : 4 @ lo]; INT n := 0, s := 0;
+          FOR i FROM LWB v TO UPB v DO n +:= 1; s +:= v[i] OD;
+          FOR i FROM UPB v BY - 1 TO LWB v DO n +:= 1; s +:= 10 * v[i] OD;
+          FOR i FROM LWB v BY 2 TO UPB v DO n +:= 1 OD;
+          [] INT r = DPAR FOR i FROM LWB v TO UPB v DO 2 * v[i] OD;
+          print (("/", whole (n, 0), "/", whole (s, 0), "/", whole (ELEMS r, 0))); line (r)
+    END;
+  { displays of such rows, and the row rowed }
+  PROC displayed = VOID:
+    BEGIN [] INT v = four[2 : 4 @ lo]; [, ] INT m = (v, v); [] [] INT rr = (v, v); [] [] INT one = v;
+          print (("/", whole (m[1, lo], 0), "/", whole (m[2, lo + 2], 0), "/", whole (rr[2][lo + 1], 0), "/", whole (one[1][lo + 2], 0), "/", whole (2 ELEMS m, 0)))
+    END;
+  { handed on: as a parameter by value and by name, as a field, in a union, an element of a row of rows }
+  PROC handed = VOID:
+    BEGIN [] INT v = four[2 : 4 @ lo]; [lo : lo + 2] INT g := v; STRUCT (INT n, [lo : lo + 2] INT r) s; r OF s := v; [1 : 2] [lo : lo + 2] INT rr; rr[2] := v;
+          UNION ([] INT, INT) u := v;
+          print (("/", whole (sum (v), 0), "/", whole (sum_of_name (g), 0), "/", whole (sum (r OF s), 0), "/", whole (sum (rr[2]), 0), "/",
+                  whole ((u | ([] INT r): sum (r) | 0), 0)))
+    END;
+  { subscripts and trims of it: an element, a trim from 1, a trim that keeps its place }
+  PROC sliced = VOID:
+    BEGIN [] INT v = four[2 : 4 @ lo]; [] INT t = v[lo + 1 : lo + 2]; [] INT k = v[lo + 2 : lo + 2 @ lo + 2];
+          print (("/", whole (v[lo + 1], 0), "/", whole (LWB t, 0), ":", whole (UPB t, 0))); line (t); line (k); print (("/", whole (UPB k - lo, 0)))
+    END;
+  { bytes packed from a text of three characters that begins at lo: by the number of its characters, from its lower bound on }
+  PROC packed = VOID:
+    BEGIN [] CHAR abcd = "abcd"; [] CHAR t = abcd[2 : 4 @ lo]; BYTES b = bytes_pack (t);
+          print (("/", (STRING (b))[1 : 3], "/", whole (ABS (STRING (b))[4], 0), "/", whole (ELEMS t, 0)))
+    END;
+  print (("begun", newline));
+  CASE which IN
+    fields, fields_first, fields_both, fields_row, fields_name, copied, looped, displayed, handed, sliced, packed
+  OUT print ("no such case")
+  ESAC;
+  print (newline)
+END

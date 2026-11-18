@@ -1,0 +1,11 @@
+[1 : 4] INT four := (1, 2, 3, 4)
+REF [] INT part := four[2 : 3]
+part := four[max_int : - max_int - 1]
+print ((whole (LWB part, 0), " ", whole (UPB part, 0), " ", whole (part[2], 0), new_line))
+part := four[@ max_int - 2]
+[0 : max_int] INT none
+[2147483647 : - 2147483647] INT flat
+REF [] INT other = four[2147483647 : - 2147483647 @ 2147483647]
+print ((whole (ELEMS flat, 0), " ", whole (LWB other, 0), " ", whole (UPB other, 0), " ", whole (ELEMS other, 0), new_line))
+print ((whole (5, - max_int - 1), new_line))
+print (("still here", new_line))

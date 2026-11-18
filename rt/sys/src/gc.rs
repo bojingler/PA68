@@ -58,6 +58,11 @@ fn map_pages(bytes: usize) -> Option<usize> {
     Some(base)
 }
 const REFILL_BYTES: usize = 32 << 10;   // a cache refill takes about this many bytes of one class
+// No block is larger than BLOCK_MAX bytes: the user address space of x86-64 Linux, which is also what a row can have
+// at most (PA_ROW_MAX in rt/c/pa68rt.h: the makers of rows refuse before they ask here).  A larger size is refused
+// before any arithmetic on it (X86): the rounding wrapped (a request of 2^64 - 8 bytes got a block of 16), and from
+// 2^63 on there is no Layout, which ended the layer in a panic (status 134) where the failure belongs.
+const BLOCK_MAX: usize = 1 << 47;
 
 /// The layout word of a block: raw bytes without pointers, conservative words, or a descriptor pointer.
 pub const LAYOUT_RAW: usize = 1;
@@ -434,6 +439,7 @@ impl Gc {
 /// or a descriptor pointer with `count` values).
 #[no_mangle]
 pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mut u8 {
+    if size > BLOCK_MAX { out_of_memory(); }
     let g = gc();
     // PA68_GC=sites: bytes and blocks per layout (descriptors are 8-aligned pointers; raw and word blocks carry their size); single-threaded statistics, a yardstick
     if let Some(m) = g.sites.as_mut() { let bucket = (usize::BITS - size.max(1).leading_zeros()) as usize; let key = if layout <= 2 { (bucket << 2) | layout } else { layout | (bucket << 56) }; let e = m.entry(key).or_insert((0usize, 0usize)); e.0 += size; e.1 += 1; }

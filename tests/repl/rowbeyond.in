@@ -1,0 +1,16 @@
+INT k = 2 ** 61
+[1 : k] INT a
+print (("goes on", new_line))
+REF [] INT h = HEAP [1 : k] INT
+[1 : 2 ** 32, 1 : 2 ** 32] INT two
+[- k - k : k] INT far
+STRING s := "ab"
+s *:= k
+print ((s, new_line))
+STRING t = k * "ab"
+[] INT r = DPAR FOR i TO k DO i OD
+[] INT q = DPAR FOR i FROM - k BY k TO k DO i OD
+print ((whole (UPB q, 0), " ", whole (q[1], 0), " ", whole (q[3], 0), new_line))
+[1 : 3] INT small
+small[2] := 5
+print ((whole (small[2], 0), new_line))

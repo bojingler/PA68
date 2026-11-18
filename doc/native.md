@@ -68,7 +68,14 @@ of a task, the thunk's (X53: until then the thunk used the creating routine's of
 registers, bits, booleans and characters zero extended.
 
 **Operations.** Generators call `pa_n_init_storage` with the bound slots in an array on the machine
-stack; slices check through `pa_x_check_index`/`pa_x_check_trim` and build trim descriptors in the slot
+stack and with their node (a row that cannot be had is refused there before any storage is taken, X86:
+`doc/cabi.md`, "Storage"; the count of a `DPAR FOR` comes from `pa_x_loop_count`, a text `n` times asks
+`pa_n_times_room` first, a number laid out in a width `pa_x_width_room`); the upper bound of a trim is
+worked out in line (`subq`, `addq`, a `jo` behind each) and, where a step leaves the integers, exactly by
+`pa_x_trim_up` behind the slice (the difference of a trim without elements may be beyond the integers
+while the bound is not); the number of elements of a dimension is none where the upper bound is less
+than the lower one, decided by the flags of the subtraction (`leaq 1(%rax), %rax` keeps them), never by
+the sign of `u - l + 1`, which is the sign of nothing where the difference wrapped; slices check through `pa_x_check_index`/`pa_x_check_trim` and build trim descriptors in the slot
 or on the heap; multi-dimensional displays linearise their rows with `pa_x_linearize`; rowing,
 straightening (`pa_straighten_count_d`/`fill_d`), splicing, the fields of a row of structures
 (`pa_n_select_row`), unions (tag chains leave at the first match), PAR as inline tasks around

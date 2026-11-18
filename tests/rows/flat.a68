@@ -1,0 +1,125 @@
+COMMENT rows without elements whose bounds lie far apart (X86), used as rows are, on every engine.  The bounds of a row
+  are any integers, and a dimension whose upper bound is less than its lower one has no elements, however far apart
+  the two lie: from max int down to - max int (the row of the MC Test Set's stow08), down to the least integer, from
+  1 down to the least integer.  The difference of such bounds is no integer, so nothing may form a number of
+  elements as u - l + 1 without comparing first: where an engine did, the row had three elements, or two, or as
+  many as the integers count.  Every routine here does to such a row what programs do to rows (bounds and counts,
+  assignations to equal and to other bounds, flexible names and their ghost elements, the text operators and
+  comparisons, transput, loops over its bounds, parameters, fields, displays, trims, the collector among them, a
+  transput list that such a row is spliced into, bytes packed from such a text, a file associated with it) and
+  prints what a row without elements makes it print.  The standard input names the case and three numbers: the
+  bounds lo and hi and a revised lower bound d.  tests/tools/rows-check.py runs the cases of flat.cases; what each
+  must do is worked out there from the rule, not taken from an engine. COMMENT
+BEGIN
+  INT which; read (which);
+  PROC number = INT: BEGIN INT how, off; read ((how, off)); (how = 0 | off |: how = 1 | max_int - off | - max_int - 1 + off) END;
+  INT lo = number, hi = number, d = number;
+  PROC bounds = ([] INT r) VOID: print ((whole (LWB r, 0), ":", whole (UPB r, 0), " ", whole (ELEMS r, 0)));
+  PROC two_bounds = ([, ] INT r) VOID:
+    print ((whole (1 LWB r, 0), ":", whole (1 UPB r, 0), " ", whole (2 LWB r, 0), ":", whole (2 UPB r, 0), " ", whole (1 ELEMS r, 0), " ", whole (2 ELEMS r, 0)));
+  PROC taken = ([] INT r) INT: ELEMS r;
+  PROC named = (REF [] INT r) INT: BEGIN INT n := 0; FOR i FROM LWB r TO UPB r DO n +:= 1 OD; n END;
+  PROC made = (INT l, u) [] INT: BEGIN [l : u] INT r; r END;
+  { the generators: a variable, on the heap, of characters, beside a dimension with elements, twice }
+  PROC local = VOID: BEGIN [lo : hi] INT a; bounds (a) END;
+  PROC heap = VOID: BEGIN REF [] INT a = HEAP [lo : hi] INT; bounds (a) END;
+  PROC chars = VOID: BEGIN [lo : hi] CHAR a; print ((whole (LWB a, 0), ":", whole (UPB a, 0), " ", whole (ELEMS a, 0), " [", a, "]")) END;
+  PROC second = VOID: BEGIN [1 : 3, lo : hi] INT a; two_bounds (a); print (" "); bounds (a[2, ]) END;
+  PROC first = VOID: BEGIN [lo : hi, 1 : 3] INT a; two_bounds (a); print (" "); bounds (a[, 2]) END;
+  PROC both = VOID: BEGIN [lo : hi, lo : hi] INT a; two_bounds (a) END;
+  { assignations: to equal bounds; to other bounds, which is the failure of the bounds; to a flexible name and its ghost element }
+  PROC assign = VOID: BEGIN [lo : hi] INT a; [lo : hi] INT b; a := b; bounds (a) END;
+  PROC assign_longer = VOID: BEGIN [lo : hi] INT a; [lo : hi + 1] INT b; a := b; bounds (a) END;
+  PROC assign_plain = VOID: BEGIN [lo : hi] INT a; [1 : 0] INT b; b := a; bounds (b) END;
+  PROC flex = VOID:
+    BEGIN [lo : hi] INT a; FLEX [1 : 0] INT f;
+          f := a; bounds (f); f := (1, 2, 3); print (" "); bounds (f); f := a; print (" "); bounds (f)
+    END;
+  PROC ghost = VOID:
+    BEGIN [1 : 2] [lo : hi] INT two; FLEX [1 : 0] [lo : hi] INT g; [3 : 2] [lo : hi] INT none;
+          g := two; print ((whole (UPB g, 0), " ")); bounds (g[2]); g := none; print ((" ", whole (LWB g, 0), ":", whole (UPB g, 0)))
+    END;
+  { the text operators and comparisons: what the text without characters yields }
+  PROC text = VOID:
+    BEGIN [lo : hi] CHAR t; STRING s := t;
+          print (("[", s, "] [", s + "abc", "] [", "abc" + s, "] [", 3 * s, "] [", s * 3, "] ", s = "", s /= "", s < "a", s <= "", s > "", s >= "", "a" > s, t = s,
+                  " ", whole (LWB s, 0), ":", whole (UPB s, 0)));
+          s +:= "x"; print ((" [", s, "] ", whole (LWB s, 0), ":", whole (UPB s, 0)));
+          STRING u := t; "y" +=: u; STRING v := t; v *:= 3; STRING w := t; w +:= t;
+          print ((" [", u, "] [", v, "] [", w, "] ", whole (ELEMS (t + t), 0), " ", char_in_string ("a", NIL, t), string_in_string ("", NIL, t), string_in_string ("ab", NIL, t)))
+    END;
+  { transput: rows of numbers, of texts, of rows, written and read }
+  PROC written = VOID:
+    BEGIN [lo : hi] INT a; [lo : hi] STRING texts; [1 : 2] [lo : hi] CHAR pair; [lo : hi] [1 : 2] INT pairs; [lo : hi] REAL reals; [lo : hi] BOOL flags;
+          print (("[", a, "] [", texts, "] [", pair, "] [", pairs, "] [", reals, "] [", flags, "]"));
+          read (a); put (stand_out, (" ", a, "."))
+    END;
+  { loops from the lower to the upper bound: no turn }
+  PROC loops = VOID:
+    BEGIN [lo : hi] INT a; INT n := 0;
+          FOR i FROM LWB a TO UPB a DO n +:= 1 OD;
+          FOR i FROM UPB a BY - 1 TO LWB a DO n +:= 1 OD;
+          FOR i FROM LWB a BY 3 TO UPB a DO n +:= 1 OD;
+          TO ELEMS a DO n +:= 1 OD;
+          [] INT r = DPAR FOR i FROM LWB a TO UPB a DO i OD;
+          [] INT q = DPAR FOR i FROM LWB a BY 2 TO UPB a DO i OD;
+          print ((whole (n, 0), " ")); bounds (r); print (" "); bounds (q)
+    END;
+  { handed on: as a parameter by value and by name, as a field, as an element of a row, in a union, yielded by a routine }
+  PROC handed = VOID:
+    BEGIN [lo : hi] INT a; STRUCT (INT n, [lo : hi] INT r) s; [1 : 2] STRUCT (INT n, [lo : hi] INT r) ss; [1 : 2] [lo : hi] INT rr;
+          UNION ([] INT, INT) u := a; [] INT v = a; [] INT m = made (lo, hi);
+          print ((whole (taken (a), 0), whole (named (a), 0), whole (ELEMS r OF s, 0), whole (ELEMS r OF ss[2], 0), whole (ELEMS rr[2], 0), " "));
+          bounds (v); print (" "); bounds (m); print (" ");
+          CASE u IN ([] INT r): bounds (r), (INT k): print (whole (k, 0)) ESAC
+    END;
+  { the statements of the test set's program: a trim without elements at its own bounds, assigned the row }
+  PROC stow = VOID:
+    BEGIN HEAP [lo : hi] REAL flat; REF [] REAL u := flat; HEAP [1 : 1] REAL v; v[1] := 3.5;
+          v[LWB u : UPB u @ LWB u] := u; [] REAL copy = u;
+          print ((whole (LWB copy, 0), ":", whole (UPB copy, 0), " ", whole (ELEMS copy, 0), " ", fixed (v[1], 0, 1)))
+    END;
+  { trims of it: the upper bound is d + (hi - lo), or 1 + (hi - lo), where that is an integer }
+  PROC trim_at = VOID: BEGIN [lo : hi] INT a; bounds (a[@ d]) END;
+  PROC trim_one = VOID: BEGIN [lo : hi] INT a; bounds (a[:]) END;
+  PROC trim_same = VOID: BEGIN [lo : hi] INT a; REF [] INT n = a[lo : hi @ lo]; bounds (n); print (" "); bounds (a[LWB a : UPB a @ LWB a]) END;
+  { displays of such rows, and the row rowed }
+  PROC display = VOID:
+    BEGIN [lo : hi] INT a; [, ] INT m = (a, a, a); [] [] INT rr = (a, a); [] [] INT one = a;
+          two_bounds (m); print (" "); bounds (rr[2]); print (" "); bounds (one[1])
+    END;
+  { on the heap among garbage: a collection passes over them }
+  PROC collected = VOID:
+    BEGIN REF [] STRING kept = HEAP [lo : hi] STRING; REF [, ] STRING table = HEAP [1 : 2, lo : hi] STRING; STRING s := "";
+          FOR i TO 200 DO STRING t := (i MOD 7 + 1) * "abcdefgh"; s := t[: 3] OD;
+          print ((whole (ELEMS kept, 0), " ", whole (2 ELEMS table, 0), " ", s))
+    END;
+  { a row of the mode of a transput list, spliced into a list where it stands among the values: none of its elements, and the
+    list is as long as its other values }
+  PROC length = ([] SIMPLOUT list) INT: ELEMS list;
+  PROC spliced = VOID:
+    BEGIN [lo : hi] SIMPLIN names; [lo : hi] SIMPLOUT list; REF [] SIMPLOUT kept = HEAP [lo : hi] SIMPLOUT;
+          print (("[", list, "] [", kept, "] [", list, 7, list, "] ", whole (length ((list, 7, kept, "a", list)), 0), " ", whole (length (list), 0)));
+          read ((names, names)); put (stand_out, (" ", list, "."))
+    END;
+  { bytes packed from a text without characters, in every size: the bytes of the empty text }
+  PROC packed = VOID:
+    BEGIN [lo : hi] CHAR t; STRING s := t;
+          print ((short_short_bytes_pack (t) = short_short_bytes_pack (""), short_bytes_pack (t) = short_bytes_pack (""), bytes_pack (t) = bytes_pack (""),
+                  long_bytes_pack (t) = long_bytes_pack (""), long_long_bytes_pack (t) = long_long_bytes_pack (""), bytes_pack (s) = bytes_pack (""),
+                  " ", whole (ABS (STRING (bytes_pack (t)))[1], 0)))
+    END;
+  { a file associated with a text without characters: the text of 1 : 0 to it, and what is put is handed over to the text }
+  PROC associated = VOID:
+    BEGIN [lo : hi] CHAR t; STRING book := t; FILE f;
+          associate (f, book); put (f, ("ab", 12)); close (f);
+          print (("[", book, "] ", whole (LWB book, 0), ":", whole (UPB book, 0)))
+    END;
+  print (("begun", newline));
+  CASE which IN
+    local, heap, chars, second, first, both, assign, assign_longer, assign_plain, flex, ghost, text, written, loops, handed, stow,
+    trim_at, trim_one, trim_same, display, collected, spliced, packed, associated
+  OUT print ("no such case")
+  ESAC;
+  print (newline)
+END

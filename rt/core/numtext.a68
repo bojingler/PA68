@@ -338,7 +338,7 @@ DEF
     width = 0 the shortest form; right-justified in ABS width, errorchar when it does not fit COMMENT
   PUB PURE PROC pad_left = (STRING s, INT width) STRING:
     IF width = 0 THEN s
-    ELSE INT w = ABS width; IF UPB s - LWB s + 1 > w THEN w * "*" ELSE (w - (UPB s - LWB s + 1)) * " " + s FI
+    ELSE INT w = ABS width, n = ELEMS s; IF n > w THEN w * "*" ELSE (w - n) * " " + s FI
     FI;
   # the host's LONG REAL (the LONG sizes) #
   PUB PURE PROC fixed_real = (LONG REAL x, INT width, INT after) STRING:

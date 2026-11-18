@@ -1,0 +1,11 @@
+COMMENT a revised lower bound that puts the upper bound beyond the integers, in a task (X86): iteration 4 of a parallel
+  loop takes a row of three elements from max int - 1 on.  The upper bound used to wrap to the least integer: the
+  row seemed to have no element, and given to a flexible name its trims had three, over storage for none.  The
+  failure names the task, whatever the number of workers. COMMENT
+BEGIN
+  INT z; read (z);
+  INT most = max_int - z;
+  [1 : 3] INT a := (1, 2, 3);
+  [] INT r = DPAR FOR i TO 6 DO BEGIN [] INT b = a[@ (i = 4 | most - 1 | i)]; UPB b END OD;
+  print ((whole (r[1], 0), newline))
+END

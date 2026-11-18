@@ -17,6 +17,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-workers` | the parallel programs on both compiled engines under 1, 4 and 128 workers, and under the collector's stress mode |
 | `check-par`, `fuzz-par` | generated programs of nested parallel clauses: the reference interpreter against the compiled engines, whose runtime has the same discipline written a second time (below) |
 | `check-modgen`, `fuzz-mod` | generated programs with modules declared in ranges and in packets: every engine, the reference interpreter too, against a model of the facility that says what each program prints (below) |
+| `fuzz-trims` | generated trims and revised lower bounds of rows of one to three dimensions, with and without elements, at the ends of the integers: every engine against a model in exact integers (`tests/tools/trims-gen.py`; the table of `check-limits` is drawn by quota from the same generator) |
 | `check-mcts` | the MC ALGOL 68 Test Set, where the workspace has the file: every program on three engines against a table of outcomes and output hashes (below) |
 | `check-fp`, `check-fp-stage1` | the determinism suite: bitwise results of arithmetic, functions, conversions and reductions across the engines (§10.9), also on the stage-1 interpreter |
 | `check-math` | the elementary functions against MPFR, in every format, fast and slow path, directly and through the prelude (`doc/floating.md`) |
@@ -102,6 +103,40 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   pseudo-terminal and with `PA68_OUT_LINES=1`, counted by `tests/native/countwrites.c` loaded before the C
   library), in what order three descriptors of one pipe written by turns come, and that a line written to a pipe
   of the tool is there before the program waits for the answer (`doc/transput.md`, "When the lines are written").
+- Rows that cannot be had, and rows without elements whose bounds lie far apart (X86: a dimension of more elements
+  than the integers count; a trim whose upper bound is no integer; elements of 2^47 bytes or more; and no number of
+  elements formed as `u - l + 1` without a comparison: sizes, bounds and such differences used to wrap).
+  `tests/native/rows_test.c` (in `check-native`) asks the rules nearly three million questions against a model in
+  integers of 128 bits (the question as the makers ask it and the exact way alone, the bounds of trims, loop counts,
+  texts, widths) and the heap's allocators for blocks at the end of the integers; `tests/native/ds_test.c` the
+  data stack's. `tests/tools/rows-check.py` (in `check-limits`) runs four programs with their tables on six
+  engines: `tests/rows/beyond.a68`, a case for every maker that takes bounds or a count from the program (the
+  failure at its position, the last row that passes the rules, rows that can be had with bounds as far out);
+  `tests/rows/trims.a68`, every form of a trimscript of rows of one to three dimensions, as names and as values;
+  `tests/rows/ends.a68`, rows of three elements that end at `max int` or begin at the least integer (and at the ends
+  of 32 bits) walked whole: the fields of their elements in every dimension, assignations, loops, displays,
+  parameters, trims, bytes packed from such a text; and `tests/rows/flat.a68`, rows without elements from `max int` down to `- max int`, to the least integer, from
+  1 to the least integer (and the same at the ends of the first-stage engine's 32 bits) through what programs do
+  to rows: counts, assignations to equal and to other bounds, flexible names and ghost elements, the text
+  operators, transput (also a list that such a row is spliced into), loops, parameters, fields, displays, trims,
+  bytes packed from such a text, a file associated with it; that table runs a second time on the native engines
+  under the collector's stress mode. The table of the trims comes from `tests/tools/trims-gen.py`, a
+  generator with a model in exact integers: rows and trimscripts around the row's bounds, the ends of the
+  integers and of the first-stage engine's 32 bits, filled by quota for every form and every boundary; `--verify`
+  (in the check) says where a table is not what the model says, and `make fuzz-trims SEED=n COUNT=n` runs cases
+  drawn without quotas. What a line must do is worked out from the rules, never taken from an engine; nothing
+  large is ever made, and every run has a data limit and the watcher's. A reference interpreter of a later stage
+  is given with `--reference`, never as a runner: it would try to make the rows that pass the rules.
+  `tests/tools/lengths-check.py` (in `check-limits`, with a self-test) reads the texts of `rt/core`, `rt/prelude`
+  and `rt/lib` and refuses a difference `UPB x - LWB x`, and a slice that trims a whole row (`x[@ d]`, `x[:]`,
+  `x[LWB x : UPB x]`: of a row without elements whose bounds lie far apart no such trim can be had), that neither
+  stands behind its own comparison on the line nor is named in `tests/tools/lengths-allow.txt` with the reason why
+  the bounds of that row are known (eight lines). A trim between bounds that are expressions cannot be told from
+  its text: that is what the tables are for. The library's routines are given such rows in
+  `tests/lib/flat_rows.a68` (every engine, the bounds at the ends of 32 bits) and
+  `tests/lib/compiled/flat_rows.a68` (the same text at the ends of the integers), under the overflow check, and C
+  functions in `tests/ffi/flat.a68` and `flat_far.a68` (the count they are lent is none) and in
+  `tests/ffi/ends.a68` and `ends_far.a68` (rows of truth values that end at `max int`, lent by their names).
 - `make check-limits` runs a recursion without an end under a small stack and an allocation without an end under a
   small data limit, with one worker, on every engine: each must end by itself, and on the engines with the runtime
   (the compiled ones and the interactive engine) with the failure `resource exhaustion`, status 71, after what the

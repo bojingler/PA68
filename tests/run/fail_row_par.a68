@@ -1,0 +1,9 @@
+COMMENT a text that cannot be had, in a constituent of a parallel clause (X86): 2^61 times two characters are 2^64 bytes.
+  The first constituent has printed; the failure names the second. COMMENT
+BEGIN
+  INT e; read (e);
+  INT k := 1; TO e DO k *:= 2 OD;
+  PAR (print (("one", newline)),
+       BEGIN STRING s = k * "ab"; print ((whole (UPB s, 0), newline)) END);
+  print (("not reached", newline))
+END

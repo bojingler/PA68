@@ -157,7 +157,9 @@ p('         > = (CHAR a, STRING b) BOOL: NEST PA68 "char gt string", >= = (CHAR 
 p("  COMMENT BYTES (RR 10.2.3.9).  L BYTES is the structure of RR 10.2.2.h: one field, a row of L bytes width characters, behind a")
 p("    selector no program can write.  A value widens to that row (RR 6.5.1.d), which is how the text below reads it; the one")
 p("    way to build a value is pa68 L bytes of row, a display of the structure that the lowering writes.  A string longer than")
-p("    L bytes width, which the Report leaves undefined, fails the subscript check in L bytes pack (manifest 7) COMMENT")
+p("    L bytes width, which the Report leaves undefined, fails the subscript check in L bytes pack (manifest 7).  The string is")
+p("    read by the number of its characters from its lower bound on, never as its trim from 1: a string without characters")
+p("    may have bounds so far apart that the upper bound of that trim would be no integer (X86) COMMENT")
 BYTES = [s for s in SIZES if s[0] != "SHORT SHORT SHORT "]   # SHORT SHORT to LONG LONG (manifest 2.2): bytes shorths = bytes lengths = 3
 for n, (L, l) in enumerate(BYTES):
     B, h = f"{L}BYTES", l.replace(" ", "")
@@ -166,8 +168,8 @@ for n, (L, l) in enumerate(BYTES):
     p(f'         <= = ({B} a, b) BOOL: STRING (a) <= STRING (b), > = ({B} a, b) BOOL: STRING (a) > STRING (b), >= = ({B} a, b) BOOL: STRING (a) >= STRING (b),')
     p(f'         ELEM = (INT a, {B} b) CHAR: STRING (b)[a];')
     p(f'  PUB PROC {l}bytes pack = (STRING a) {B}:')
-    p(f'    BEGIN INT n = UPB a[@1]; [1 : {l}bytes width] CHAR c;')
-    p(f'          FOR i TO (n > {l}bytes width | n | {l}bytes width) DO c[i] := (i <= n | a[@1][i] | null character) OD;')
+    p(f'    BEGIN INT n = ELEMS a; [1 : {l}bytes width] CHAR c;')
+    p(f'          FOR i TO (n > {l}bytes width | n | {l}bytes width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null character) OD;')
     p(f'          pa68 {l}bytes of row (c)')
     p(f'    END;')
     if n > 0:

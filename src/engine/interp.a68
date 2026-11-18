@@ -257,10 +257,98 @@ DEF
       printed as another bound).  From the second stage on the host's integers are the language's COMMENT
     BOOL index_lost := FALSE;   # (the instruction that lost one fails: step) #
     BOOL display_fault := FALSE;   # (the rows of a row display of rows differ in their bounds: the instruction fails, op display) #
-    PROC host_index = (Value v) INT:
-      BEGIN LONG INT x = int_of (v);
-            (x > LENG max_int OR x < - LENG max_int | index_lost := TRUE; 0 | SHORTEN x)
+    PROC host_int = (LONG INT x) INT: (x > LENG max_int OR x < - LENG max_int - LENG 1 | index_lost := TRUE; 0 | SHORTEN x);   # (the least integer of the host is one of its integers: it was lost too, also at the later stages, X86) #
+    PROC host_index = (Value v) INT: host_int (int_of (v));
+    COMMENT rows that cannot be had (X86; the compiled engines have the same two rules in rt/c/pa68rt.h: pa_row_elems_exact,
+      pa_trim_up).  The bounds: any two integers, and a dimension whose upper bound is less than its lower one has
+      no elements, however far apart they lie; a dimension with elements has an integral number of them (u - l is
+      max int - 1 at most), whatever the other dimensions are; the upper bound of a trim, at + (hi - lo), is worked
+      out exactly.  A generator with a dimension of more elements and a trim whose upper bound is no integer are
+      the failure implementation of the instruction (bounds_far; step).  The storage: the elements of a row take
+      as many bytes as there are elements (the product of the lengths of its dimensions, none where a dimension is
+      empty) times the size of an element in the C representation (doc/cabi.md); no row has 2^47 bytes of elements
+      or more (the user address space of the target), and one that would is the failure resource exhaustion
+      (row_refused).  The dimensions are asked first.  Who makes a row from bounds or from a count that the program
+      gave asks before a cell is made.  Nothing forms a number of elements as u - l + 1 without comparing first
+      (extent in VALUES).
+      The numbers are the language's integers, kept in LONG INT; nothing here leaves the 64 bits a LONG INT of the
+      first stage has.  Behind the language's rule stands the host's (host_row): the first-stage engine keeps
+      bounds in the 32 bits of its host, where the same must hold, or the bounds are lost (index_lost) COMMENT
+    BOOL row_refused := FALSE, bounds_far := FALSE;   # (the instruction that asked for such a row fails: step) #
+    LONG INT row_bytes_max = BEGIN LONG INT p := LENG 1; TO 47 DO p := p * LENG 2 OD; p END;   # 2^47 #
+    LONG INT lang_max_int = BEGIN LONG INT p := LENG 1; TO 62 DO p := p * LENG 2 OD; p - LENG 1 + p END;   # 2^63 - 1 #
+    PROC most_elements = (INT elem) LONG INT:   # of a row whose elements have the mode elem #
+      (row_bytes_max - LENG 1) OVER LENG c_size_of (t, elem);
+    COMMENT the number of elements of a row with these bounds (the lower and the upper one of each dimension) and elements of
+      the mode elem; -2 where a dimension has more elements than the integers count (asked of every dimension that
+      has any, also where another has none), -1 where the storage cannot be had.  No difference is formed that a
+      LONG INT of 64 bits does not hold, and none of the bounds of a dimension without elements COMMENT
+    PROC row_room = ([] LONG INT bounds, INT dims, INT elem) LONG INT:
+      BEGIN LONG INT most = most_elements (elem); LONG INT n := LENG 1; BOOL flat := FALSE, far := FALSE, apart := FALSE;
+            FOR d TO dims DO
+              LONG INT lw = bounds[2 * d - 1], up = bounds[2 * d];
+              IF up < lw THEN flat := TRUE
+              ELIF (lw < LENG 0 | up >= lw + lang_max_int | lw = LENG 0 AND up = lang_max_int) THEN apart := TRUE   # (up - lw is max int or more) #
+              ELIF NOT far THEN
+                LONG INT length = up - lw + LENG 1;
+                IF length > most OVER n THEN far := TRUE ELSE n := n * length FI
+              FI
+            OD;
+            (apart | - LENG 2 |: flat | LENG 0 |: far | - LENG 1 | n)
       END;
+    COMMENT whether the host's integers hold a dimension with these bounds: both, and the length of a dimension that has
+      elements.  The bounds of one without elements may lie as far apart as the host's integers reach: no difference
+      of such bounds is formed here (extent in VALUES compares first; trim_up) COMMENT
+    PROC host_row = (LONG INT lw, up) BOOL:
+      IF lw > LENG max_int OR lw < - LENG max_int - LENG 1 OR up > LENG max_int OR up < - LENG max_int - LENG 1 THEN FALSE
+      ELSE up < lw OR up - lw < LENG max_int
+      FI;
+    COMMENT the upper bound of a trim with the lower bound at over the elements lo to hi of a dimension: at + (hi - lo) (RR
+      5.3.2.2.a; a trim without elements may be asked for with any lo and hi), worked out exactly.  Where the bound
+      is no integer of the language the trim cannot be had (bounds_far); the difference may be none while the
+      bound is one (max int + (- max int - max int) = - max int).  Where the host's integers do not hold the
+      bounds they are lost.  Small numbers in the long integers, any others through the wide ones COMMENT
+    PROC trim_up = (LONG INT at, lo, hi) INT:
+      BEGIN LONG INT small = LENG 1073741824; LONG INT up := LENG 0;
+            IF at > - small AND at < small AND lo > - small AND lo < small AND hi > - small AND hi < small THEN up := at + hi - lo
+            ELSE BOOL ovf := FALSE; Wide more = wide_sub (wide_of_long (hi), wide_of_long (lo), ovf); Wide sum = wide_add (wide_of_long (at), more, ovf);
+                 Wide most = wide_of_long (lang_max_int), least = wide_of_long (- lang_max_int - LENG 1);
+                 IF wide_compare (sum, least) < 0 OR wide_compare (sum, most) > 0 THEN bounds_far := TRUE ELSE up := long_of_wide (sum) FI
+            FI;
+            IF bounds_far THEN 0 ELIF host_row (at, up) THEN SHORTEN up ELSE index_lost := TRUE; 0 FI
+      END;
+    COMMENT the iterations of a DPAR FOR (by is not 0) whose values are a row of elements of the mode elem; -1 where that row
+      cannot be had.  Exact, through the wide numbers: the difference of two integers need not be one (pa_loop_count
+      in rt/c/pa68rt.h) COMMENT
+    PROC loop_room = (LONG INT from, by, to, INT elem) LONG INT:
+      IF (by > LENG 0 | to < from | to > from) THEN LENG 0
+      ELSE BOOL ovf := FALSE; Wide w_from = wide_of_long (from), w_by = wide_of_long (by), w_to = wide_of_long (to);
+           Wide steps = (by > LENG 0 | wide_over (wide_sub (w_to, w_from, ovf), w_by) | wide_over (wide_sub (w_from, w_to, ovf), wide_neg (w_by, ovf)));
+           (wide_compare (steps, wide_of_long (most_elements (elem))) >= 0 | - LENG 1 | long_of_wide (steps) + LENG 1)
+      FI;
+    COMMENT a text n times (RR 10.2.3.10.l), written once.  A text that cannot be had (the rule of row_room for characters), or
+      one that the host's integers cannot count, is no text: the instruction fails (step) COMMENT
+    PROC text_times = (STRING s, LONG INT n) STRING:
+      BEGIN INT len = UPB s - LWB s + 1;
+            IF len < 1 OR n < LENG 1 THEN ""
+            ELIF n > most_elements (char_mode) OVER LENG len THEN row_refused := TRUE; ""
+            ELIF n > LENG max_int OVER LENG len THEN index_lost := TRUE; ""
+            ELSE INT count = SHORTEN n; [1 : count * len] CHAR r;
+                 FOR j TO count DO FOR i TO len DO r[(j - 1) * len + i] := s[LWB s + i - 1] OD OD;
+                 r
+            FI
+      END;
+    COMMENT the width that whole, fixed or float is given: the text has so many characters (RR 10.3.2.1), so a width whose
+      text cannot be had (the rule of row_room for characters) is refused by the instruction, and one beyond the
+      host's integers is lost (it was narrowed silently, and the first-stage engine ended on a fault of its own) COMMENT
+    PROC text_width = (Value w) INT:
+      BEGIN LONG INT x = int_of (w); LONG INT most = most_elements (char_mode);
+            IF x > most OR x < - most THEN row_refused := TRUE; 0
+            ELIF x < - LENG max_int THEN index_lost := TRUE; 0   # (the text has ABS width characters: the least integer of the host has no absolute value there) #
+            ELSE host_int (x)
+            FI
+      END;
+    PROC text_can_be_had = BOOL: NOT row_refused AND NOT index_lost;   # (asked where a text is assigned: a name keeps what it had) #
 
     # ---- frames, activations and tasks ---- #
     # (a prelude module's frame is primal: its routines and names are older than the heap, D14) #
@@ -1346,7 +1434,9 @@ DEF
             pc OF act := pc + 1;
             IF trace THEN err (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
             exec_op[op] (task, act, pc);
-            IF index_lost THEN index_lost := FALSE; fail (task, "implementation", node OF in, "a bound or a subscript beyond the integers of the host of the reference engine") FI
+            IF bounds_far THEN bounds_far := FALSE; fail (task, "implementation", node OF in, "a bound, or the number of elements of a dimension, beyond the integers") FI;
+            IF row_refused THEN row_refused := FALSE; fail (task, "resource exhaustion", node OF in, "a row beyond the address space") FI;
+            IF index_lost THEN index_lost := FALSE; fail (task, "implementation", node OF in, "a bound, a subscript or a count beyond the integers of the host of the reference engine") FI
       END;
     COMMENT straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
       united into the transput union that is the element mode of m; the traversal follows the static mode COMMENT
@@ -1427,14 +1517,29 @@ DEF
     PROC initial_value = (REF Act act, INT m, INT f, INT n, INT env) Value:
       BEGIN INT k = kind (m);
             IF k = mk_row THEN
-              INT cm = canonical (t, m); INT dims = count OF modes[cm];
-              [1 : 2 * dims] INT bounds; INT used := 0;
+              INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
+              [1 : 2 * dims] LONG INT wanted; [1 : 2 * dims] INT bounds; INT used := 0;
               FOR d TO dims DO
                 INT lo = (2 * d - 1 <= n | extra[f + 2 * d - 2] | 0); INT hi = (2 * d <= n | extra[f + 2 * d - 1] | 0);
-                bounds[2 * d - 1] := (lo = 0 | 1 | host_index (reg (act, lo))); bounds[2 * d] := (hi = 0 | 0 | host_index (reg (act, hi))); used := 2 * d
+                wanted[2 * d - 1] := (lo = 0 | LENG 1 | int_of (reg (act, lo))); wanted[2 * d] := (hi = 0 | LENG 0 | int_of (reg (act, hi))); used := 2 * d
               OD;
-              REF RowVal r = new_row (dims, bounds, child (t, cm, 1), env);
-              INT elem = child (t, cm, 1);
+              # a row that cannot be had is refused before a cell is made (X86), and behind a row of this generator that was refused
+                no other is asked for (the first failure is the generator's, as in the compiled engines); bounds or a number of
+                elements that the host's integers do not hold are lost. The row made in place of one that cannot be had has no
+                element, 1 : 0 in every dimension: no output shows it (the instruction fails), but no row is made from bounds
+                that were never assigned #
+              IF NOT (bounds_far OR row_refused OR index_lost) THEN
+                LONG INT room = row_room (wanted, dims, elem);
+                IF room = - LENG 2 THEN bounds_far := TRUE
+                ELIF room < LENG 0 THEN row_refused := TRUE
+                ELIF room > LENG max_int THEN index_lost := TRUE
+                ELSE FOR d TO dims DO
+                       IF host_row (wanted[2 * d - 1], wanted[2 * d]) THEN bounds[2 * d - 1] := SHORTEN wanted[2 * d - 1]; bounds[2 * d] := SHORTEN wanted[2 * d] ELSE index_lost := TRUE FI
+                     OD
+                FI
+              FI;
+              IF bounds_far OR row_refused OR index_lost THEN FOR d TO dims DO bounds[2 * d - 1] := 1; bounds[2 * d] := 0 OD FI;
+              REF RowVal r = new_row (dims, bounds, elem, env);
               IF kind (elem) = mk_row OR kind (elem) = mk_struct THEN
                 INT ne = row_elements (r);
                 FOR q TO ne DO v OF nth_cell (r, q) := initial_value (act, elem, f + used, n - used, env) OD;
@@ -1548,39 +1653,44 @@ DEF
             REF RowVal r = row_of (pv);
             IF r IS REF RowVal (NIL) THEN fail (task, "nil dereference", node OF in, "slicing NIL")
             ELSE # read the indexers #
+                 # (in the language's integers, X86: what lies outside the row is said by the row's bounds.  An index beyond the host's
+                   integers was taken for 0 here, which lies outside the row only where 0 does) #
                  INT f = b OF in; INT stop = f + c OF in; INT q := f; INT d := 0; BOOL trims := FALSE;
-                 [1 : dims OF r] INT sub; [1 : dims OF r] INT lo, hi, at, kindof;
+                 [1 : dims OF r] INT kindof; [1 : dims OF r] LONG INT sub, lo, hi, at;
                  WHILE q < stop AND d < dims OF r DO
                    d +:= 1;
-                   IF extra[q] = 1 THEN kindof[d] := 1; sub[d] := host_index (reg (act, extra[q + 1])); q +:= 2
+                   IF extra[q] = 1 THEN kindof[d] := 1; sub[d] := int_of (reg (act, extra[q + 1])); q +:= 2
                    ELSE kindof[d] := 2; trims := TRUE;
-                        lo[d] := (extra[q + 1] = 0 | (lwb OF r)[d] | host_index (reg (act, extra[q + 1])));
-                        hi[d] := (extra[q + 2] = 0 | (upb OF r)[d] | host_index (reg (act, extra[q + 2])));
-                        at[d] := (extra[q + 3] /= 0 | host_index (reg (act, extra[q + 3])) |: extra[q] = 3 | (lwb OF r)[d] | 1);
+                        lo[d] := (extra[q + 1] = 0 | LENG (lwb OF r)[d] | int_of (reg (act, extra[q + 1])));
+                        hi[d] := (extra[q + 2] = 0 | LENG (upb OF r)[d] | int_of (reg (act, extra[q + 2])));
+                        at[d] := (extra[q + 3] /= 0 | int_of (reg (act, extra[q + 3])) |: extra[q] = 3 | LENG (lwb OF r)[d] | LENG 1);
                         q +:= 4
                    FI
                  OD;
                  BOOL ok := d = dims OF r;
                  FOR i TO d WHILE ok DO
-                   IF kindof[i] = 1 THEN ok := sub[i] >= (lwb OF r)[i] AND sub[i] <= (upb OF r)[i]
+                   IF kindof[i] = 1 THEN ok := sub[i] >= LENG (lwb OF r)[i] AND sub[i] <= LENG (upb OF r)[i]
                    ELIF lo[i] > hi[i] THEN SKIP   # an empty trim is always allowed #
-                   ELSE ok := lo[i] >= (lwb OF r)[i] AND hi[i] <= (upb OF r)[i]
+                   ELSE ok := lo[i] >= LENG (lwb OF r)[i] AND hi[i] <= LENG (upb OF r)[i]
                    FI
                  OD;
                  IF NOT ok THEN fail (task, "bounds", node OF in, "index outside the bounds of the row")
                  ELIF NOT trims THEN
-                   REF Cell cell = element_cell (r, sub);
+                   [1 : d] INT index; FOR i TO d DO index[i] := SHORTEN sub[i] OD;   # (inside the row: integers of the host) #
+                   REF Cell cell = element_cell (r, index);
                    set_reg (act, pc, (named | Value (cell) |: is_undefined (v OF cell) | skip_value (mode OF in) | v OF cell))
-                 ELSE # a new descriptor over the same cells #
+                 ELSE # a new descriptor over the same cells: its bounds are at and at + (hi - lo), where the integers hold them (trim_up) #
                    INT nd := 0; FOR i TO d DO IF kindof[i] = 2 THEN nd +:= 1 FI OD;
                    REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
                    INT off := offset OF r; INT j := 0;
                    FOR i TO d DO
-                     IF kindof[i] = 1 THEN off +:= (sub[i] - (lwb OF r)[i]) * (stride OF r)[i]
-                     ELSE j +:= 1; lw[j] := at[i]; up[j] := at[i] + hi[i] - lo[i]; st[j] := (stride OF r)[i]; off +:= (lo[i] - (lwb OF r)[i]) * (stride OF r)[i]
+                     IF kindof[i] = 1 THEN off +:= (SHORTEN sub[i] - (lwb OF r)[i]) * (stride OF r)[i]
+                     ELSE j +:= 1; lw[j] := host_int (at[i]); up[j] := trim_up (at[i], lo[i], hi[i]); st[j] := (stride OF r)[i];
+                          # (a trim without elements has no first one, and nothing reads its place; its lower bound may be an integer that the host's do not hold) #
+                          IF lo[i] <= hi[i] THEN off +:= (SHORTEN lo[i] - (lwb OF r)[i]) * (stride OF r)[i] FI
                      FI
                    OD;
-                   REF RowVal sr = HEAP RowVal := (nd, lw, up, st, off, cells OF r, elem OF r);
+                   REF RowVal sr = HEAP RowVal := (nd, lw, up, st, off, cells OF r, elem OF r);   # (where a bound could not be had the instruction fails: step) #
                    set_reg (act, pc, (named | Value (new_cell (sr, scope_of (pv))) | Value (sr)))
                  FI
             FI
@@ -1693,7 +1803,10 @@ DEF
             LONG INT from = int_of (reg (act, extra[f])), by = int_of (reg (act, extra[f + 1])), to = int_of (reg (act, extra[f + 2]));
             INT ncap = n - 3; REF [] Value caps = HEAP [1 : ncap] Value; FOR i TO ncap DO caps[i] := reg (act, extra[f + 2 + i]) OD;
             IF by = LENG 0 THEN fail (task, "loop step", node OF in, "DPAR FOR with a zero step")
-            ELSE INT count = (by > LENG 0 | (to >= from | SHORTEN ((to - from) OVER by) + 1 | 0) | (to <= from | SHORTEN ((from - to) OVER (-by)) + 1 | 0));
+            ELSE # the values are a row: one that cannot be had is refused before a body runs (X86) #
+                 LONG INT wanted = loop_room (from, by, to, child (t, canonical (t, mode OF in), 1));
+                 IF wanted < LENG 0 THEN fail (task, "resource exhaustion", node OF in, "a row beyond the address space") FI;
+                 INT count = (wanted < LENG 0 | 0 | host_int (wanted));   # (no body runs for a row that is refused) #
                  [1 : count] Value results; BOOL failed := FALSE; LONG INT control := from;
                  FOR k TO count WHILE NOT failed AND NOT finished DO
                    # the body is a chunk routine: control, the captures, then the iterations k to k, the step, no result storage #
@@ -2234,13 +2347,15 @@ DEF
                      BEGIN r := compare_strings (a1, a2) > 0 END,
                      BEGIN r := compare_strings (a1, a2) >= 0 END,
                      BEGIN r := mk_string (act, string_of (a1) + string_of (a2)) END,
-                     BEGIN BEGIN STRING s := ""; TO SHORTEN int_of (a2) DO s +:= string_of (a1) OD; r := mk_string (act, s) END END,
-                     BEGIN BEGIN STRING s := ""; TO SHORTEN int_of (a1) DO s +:= string_of (a2) OD; r := mk_string (act, s) END END,
+                     BEGIN r := mk_string (act, text_times (string_of (a1), int_of (a2))) END,
+                     BEGIN r := mk_string (act, text_times (string_of (a2), int_of (a1))) END,
                      BEGIN
                        REF Cell cell = cell_of (a1);
                        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
                        ELSE STRING old = string_of (v OF cell);
-                            IF variant = 3 THEN STRING s := ""; TO SHORTEN int_of (a2) DO s +:= old OD; v OF cell := string_value (s, char_mode, env OF cell)   # string timesab #
+                            IF variant = 3 THEN   # string timesab: nothing is assigned where the text cannot be had #
+                              STRING s = text_times (old, int_of (a2));
+                              IF text_can_be_had THEN v OF cell := string_value (s, char_mode, env OF cell) FI
                             ELSE v OF cell := string_value (old + string_of (a2), char_mode, env OF cell) FI;
                             r := a1
                        FI
@@ -2369,21 +2484,21 @@ DEF
                      # conversions #
                      BEGIN
                        r := mk_string (act, CASE unwrapped (a1) IN
-                                              (LONG INT i): whole_int (i, SHORTEN int_of (a2)),
-                                              (Wide ww): BEGIN INT width = SHORTEN int_of (a2);
+                                              (LONG INT i): whole_int (i, text_width (a2)),
+                                              (Wide ww): BEGIN INT width = text_width (a2);
                                                                pad_left ((wide_is_negative (ww) | "-" |: width > 0 | "+" | "") + wide_digits (ww), width) END,
-                                              (LONG REAL x): (long_number (a1) | fixed_real (x, SHORTEN int_of (a2), 0) | fixed_real_d (treal_of (x), SHORTEN int_of (a2), 0))
+                                              (LONG REAL x): (long_number (a1) | fixed_real (x, text_width (a2), 0) | fixed_real_d (treal_of (x), text_width (a2), 0))
                                             OUT "?" ESAC)
                      END,
                      # the conversions run in the value's own size (RR 10.3.2.1 defines them for each L): binary64 for REAL and
                    below, the host's LONG REAL for the LONG sizes #
                      BEGIN
-                       r := mk_string (act, (long_number (a1) | fixed_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3]))
-                                             | fixed_real_d (treal_of (real_of (unwrapped (a1))), SHORTEN int_of (a2), SHORTEN int_of (args[3]))))
+                       INT width = text_width (a2), after = host_index (args[3]);   # (the width by the rule of rows; a number of digits beyond the host's integers is lost, not narrowed: X86) #
+                       r := mk_string (act, (long_number (a1) | fixed_real (real_of (unwrapped (a1)), width, after) | fixed_real_d (treal_of (real_of (unwrapped (a1))), width, after)))
                      END,
                      BEGIN
-                       r := mk_string (act, (long_number (a1) | float_real (real_of (unwrapped (a1)), SHORTEN int_of (a2), SHORTEN int_of (args[3]), SHORTEN int_of (args[4]))
-                                             | float_real_d (treal_of (real_of (unwrapped (a1))), SHORTEN int_of (a2), SHORTEN int_of (args[3]), SHORTEN int_of (args[4]))))
+                       INT width = text_width (a2), digits = host_index (args[3]), exp = host_index (args[4]);
+                       r := mk_string (act, (long_number (a1) | float_real (real_of (unwrapped (a1)), width, digits, exp) | float_real_d (treal_of (real_of (unwrapped (a1))), width, digits, exp)))
                      END,
                      BEGIN r := int_of_text (string_of (a1)) END,
                      BEGIN r := real_of_text (string_of (a1)) END,

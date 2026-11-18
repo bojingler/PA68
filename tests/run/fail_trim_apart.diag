@@ -1,0 +1,1 @@
+fail_trim_apart.a68:10:56: error F-implementation: a bound, or the number of elements of a dimension, beyond the integers in task main

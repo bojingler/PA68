@@ -16,6 +16,14 @@ void pa_x_ds_exhausted(void) { pa_ds_exhausted(); }
 void * pa_x_ds_alloc(size_t n) { return pa_ds_alloc(n); }
 void * pa_x_ds_alloc_plain(size_t n, const void *owner) { return pa_ds_alloc_plain(n, owner); }
 int64_t pa_x_elems(int64_t lw, int64_t up) { return pa_elems(lw, up); }
+void pa_x_row_refused(int64_t node) { pa_row_refused(node); }
+void pa_x_bounds_refused(int64_t node) { pa_bounds_refused(node); }
+int64_t pa_x_row_count(int64_t n, size_t es, int64_t node) { return pa_row_count(n, es, node); }
+int pa_x_row_dim(uint64_t *n, int64_t lw, int64_t up) { return pa_row_dim(n, lw, up); }
+int pa_x_row_ordinary(size_t es) { return pa_row_ordinary(es); }
+int64_t pa_x_trim_up(int64_t at, int64_t lo, int64_t hi, int64_t node) { return pa_trim_up(at, lo, hi, node); }
+int64_t pa_x_trim_one(int64_t lo, int64_t hi, int64_t node) { return pa_trim_one(lo, hi, node); }
+int64_t pa_x_loop_count(int64_t from, int64_t by, int64_t to, size_t es, int64_t node) { return pa_loop_count(from, by, to, es, node); }
 int64_t pa_x_row_offset(int64_t k, int dims, const int64_t *lw, const int64_t *up, const int64_t *st) { return pa_row_offset(k, dims, lw, up, st); }
 void pa_x_mem_copy(void *dst, const void *src, size_t n) { pa_mem_copy(dst, src, n); }
 int pa_x_contiguous(int dims, const int64_t *lw, const int64_t *up, const int64_t *st, size_t es) { return pa_contiguous(dims, lw, up, st, es); }
@@ -29,6 +37,9 @@ int64_t pa_x_write_string(int32_t fd, pa_row1 s) { return pa_write_string(fd, s)
 void pa_x_write_cstr(int32_t fd, const char *s) { pa_write_cstr(fd, s); }
 pa_row1 pa_x_new_string(int64_t n) { return pa_new_string(n); }
 pa_row1 pa_x_char_string(pa_char c) { return pa_char_string(c); }
+void pa_x_times_room(int64_t len, int64_t n, int64_t node) { pa_times_room(len, n, node); }
+pa_row1 pa_x_string_times(pa_row1 s, pa_int n, int64_t node) { return pa_string_times(s, n, node); }
+void pa_x_width_room(int64_t width, int64_t node) { pa_width_room(width, node); }
 pa_row1 pa_x_string_from_bytes(const uint8_t *b, int64_t n) { return pa_string_from_bytes(b, n); }
 pa_row1 pa_x_string_from_cstr(const char *s) { return pa_string_from_cstr(s); }
 uint8_t * pa_x_bytes_of_string(pa_row1 s, size_t *n) { return pa_bytes_of_string(s, n); }

@@ -1,0 +1,1 @@
+fail_trim_task.a68:9:51: error F-implementation: a bound, or the number of elements of a dimension, beyond the integers in task main/DPAR FOR@fail_trim_task.a68:9:19[4]

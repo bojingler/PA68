@@ -1,0 +1,133 @@
+COMMENT trims and revised lower bounds (X86), on every engine.  The bounds of a trim are d and d + (u - l) (RR 5.3.2.2.a):
+  where the difference or the upper bound is no integer the trim cannot be had, and until X86 both wrapped (a trim
+  from max int to min int of a row of four elements had two, lying before the row).  Here a row of one, two or three
+  dimensions is made with the bounds given, with and without elements, and sliced as a name and as a value in every
+  form a trimscript has: lower and upper bounds, a revised lower bound, each alone and together, beside subscripts,
+  a trim behind a trim.  What is shown is the bounds and the elements of the slice and, for a name, the whole row
+  after the first and the last element were changed through it: so the storage a slice stands for is seen.
+  The standard input names the case and fifteen numbers, each as two: 0 n is n, 1 n is max int - n, 2 n is the least
+  integer + n.  They are the bounds of the row and, for each dimension, a lower bound (or the subscript), an upper
+  bound and a revised lower bound.  tests/tools/rows-check.py runs the cases of trims.cases; what each must do is
+  worked out from the rules by a model in exact integers, not taken from an engine. COMMENT
+BEGIN
+  PROC number = INT: BEGIN INT how, off; read ((how, off)); CASE how + 1 IN off, max_int - off, - max_int - 1 + off ESAC END;
+  INT which; read (which);
+  [1 : 15] INT given; FOR i TO 15 DO given[i] := number OD;
+  INT l1 = given[1], u1 = given[2], l2 = given[3], u2 = given[4], l3 = given[5], u3 = given[6];
+  INT p1 = given[7], q1 = given[8], r1 = given[9], p2 = given[10], q2 = given[11], r2 = given[12], p3 = given[13], q3 = given[14], r3 = given[15];
+  { the rows: every element says where it stands (a row without elements may have a dimension as long as the integers count,
+    or bounds whose difference is no integer: no loop goes over a dimension of such a row, no difference of its bounds is formed) }
+  PROC row1 = REF [] INT:
+    BEGIN HEAP [l1 : u1] INT a;
+          IF u1 >= l1 THEN FOR i FROM 0 TO u1 - l1 DO a[l1 + i] := i + 1 OD FI;
+          a
+    END;
+  PROC row2 = REF [, ] INT:
+    BEGIN HEAP [l1 : u1, l2 : u2] INT a;
+          IF u1 >= l1 AND u2 >= l2 THEN
+            FOR i FROM 0 TO u1 - l1 DO FOR j FROM 0 TO u2 - l2 DO a[l1 + i, l2 + j] := 10 * (i + 1) + j + 1 OD OD
+          FI;
+          a
+    END;
+  PROC row3 = REF [, , ] INT:
+    BEGIN HEAP [l1 : u1, l2 : u2, l3 : u3] INT a;
+          IF u1 >= l1 AND u2 >= l2 AND u3 >= l3 THEN
+            FOR i FROM 0 TO u1 - l1 DO FOR j FROM 0 TO u2 - l2 DO FOR k FROM 0 TO u3 - l3 DO a[l1 + i, l2 + j, l3 + k] := 100 * (i + 1) + 10 * (j + 1) + k + 1 OD OD OD
+          FI;
+          a
+    END;
+  { what a row is: its bounds, the number of its elements in each dimension, the elements }
+  PROC show1 = ([] INT b) VOID:
+    BEGIN print ((whole (LWB b, 0), ":", whole (UPB b, 0), " ", whole (ELEMS b, 0), " ="));
+          FOR i FROM 0 TO ELEMS b - 1 DO print ((" ", whole (b[LWB b + i], 0))) OD
+    END;
+  PROC show2 = ([, ] INT b) VOID:
+    BEGIN print ((whole (1 LWB b, 0), ":", whole (1 UPB b, 0), " ", whole (2 LWB b, 0), ":", whole (2 UPB b, 0), " ", whole (1 ELEMS b, 0), " ", whole (2 ELEMS b, 0), " ="));
+          IF 1 ELEMS b > 0 AND 2 ELEMS b > 0 THEN
+            FOR i FROM 0 TO 1 ELEMS b - 1 DO FOR j FROM 0 TO 2 ELEMS b - 1 DO print ((" ", whole (b[1 LWB b + i, 2 LWB b + j], 0))) OD OD
+          FI
+    END;
+  PROC show3 = ([, , ] INT b) VOID:
+    BEGIN print ((whole (1 LWB b, 0), ":", whole (1 UPB b, 0), " ", whole (2 LWB b, 0), ":", whole (2 UPB b, 0), " ", whole (3 LWB b, 0), ":", whole (3 UPB b, 0), " "));
+          print ((whole (1 ELEMS b, 0), " ", whole (2 ELEMS b, 0), " ", whole (3 ELEMS b, 0), " ="));
+          IF 1 ELEMS b > 0 AND 2 ELEMS b > 0 AND 3 ELEMS b > 0 THEN
+            FOR i FROM 0 TO 1 ELEMS b - 1 DO FOR j FROM 0 TO 2 ELEMS b - 1 DO FOR k FROM 0 TO 3 ELEMS b - 1 DO
+              print ((" ", whole (b[1 LWB b + i, 2 LWB b + j, 3 LWB b + k], 0)))
+            OD OD OD
+          FI
+    END;
+  { through a name: what it refers to, and its first and last element changed }
+  PROC touch1 = (REF [] INT b) VOID:
+    BEGIN show1 (b); IF ELEMS b > 0 THEN b[LWB b] +:= 5000; b[UPB b] +:= 7000 FI; print (" ; ") END;
+  PROC touch2 = (REF [, ] INT b) VOID:
+    BEGIN show2 (b); IF 1 ELEMS b > 0 AND 2 ELEMS b > 0 THEN b[1 LWB b, 2 LWB b] +:= 5000; b[1 UPB b, 2 UPB b] +:= 7000 FI; print (" ; ") END;
+  PROC touch3 = (REF [, , ] INT b) VOID:
+    BEGIN show3 (b);
+          IF 1 ELEMS b > 0 AND 2 ELEMS b > 0 AND 3 ELEMS b > 0 THEN b[1 LWB b, 2 LWB b, 3 LWB b] +:= 5000; b[1 UPB b, 2 UPB b, 3 UPB b] +:= 7000 FI;
+          print (" ; ")
+    END;
+  { one dimension: every form of a trimscript, of a name and of a value }
+  PROC n_lo_hi = VOID: (REF [] INT a = row1; touch1 (a[p1 : q1]); show1 (a));
+  PROC v_lo_hi = VOID: ([] INT v = row1; show1 (v[p1 : q1]));
+  PROC n_lo = VOID: (REF [] INT a = row1; touch1 (a[p1 :]); show1 (a));
+  PROC v_lo = VOID: ([] INT v = row1; show1 (v[p1 :]));
+  PROC n_hi = VOID: (REF [] INT a = row1; touch1 (a[: q1]); show1 (a));
+  PROC v_hi = VOID: ([] INT v = row1; show1 (v[: q1]));
+  PROC n_all = VOID: (REF [] INT a = row1; touch1 (a[:]); show1 (a));
+  PROC v_all = VOID: ([] INT v = row1; show1 (v[:]));
+  PROC n_at = VOID: (REF [] INT a = row1; touch1 (a[@ r1]); show1 (a));
+  PROC v_at = VOID: ([] INT v = row1; show1 (v[@ r1]));
+  PROC n_lo_hi_at = VOID: (REF [] INT a = row1; touch1 (a[p1 : q1 @ r1]); show1 (a));
+  PROC v_lo_hi_at = VOID: ([] INT v = row1; show1 (v[p1 : q1 @ r1]));
+  PROC n_lo_at = VOID: (REF [] INT a = row1; touch1 (a[p1 : @ r1]); show1 (a));
+  PROC v_lo_at = VOID: ([] INT v = row1; show1 (v[p1 : @ r1]));
+  PROC n_hi_at = VOID: (REF [] INT a = row1; touch1 (a[: q1 @ r1]); show1 (a));
+  PROC v_hi_at = VOID: ([] INT v = row1; show1 (v[: q1 @ r1]));
+  PROC n_all_at = VOID: (REF [] INT a = row1; touch1 (a[: @ r1]); show1 (a));
+  PROC v_all_at = VOID: ([] INT v = row1; show1 (v[: @ r1]));
+  { a trim behind a trim, and a subscript }
+  PROC n_trim_at = VOID: (REF [] INT a = row1; touch1 (a[p1 : q1][@ r1]); show1 (a));
+  PROC v_trim_at = VOID: ([] INT v = row1; show1 (v[p1 : q1][@ r1]));
+  PROC n_at_trim = VOID: (REF [] INT a = row1; touch1 (a[@ r1][p2 : q2 @ r2]); show1 (a));
+  PROC v_at_trim = VOID: ([] INT v = row1; show1 (v[@ r1][p2 : q2 @ r2]));
+  PROC n_sub = VOID: (REF [] INT a = row1; a[p1] +:= 5000; show1 (a));
+  PROC v_sub = VOID: ([] INT v = row1; print (whole (v[p1], 0)));
+  { two dimensions: trims beside each other and beside subscripts, a dimension left as it is }
+  PROC n_both = VOID: (REF [, ] INT a = row2; touch2 (a[p1 : q1, p2 : q2]); show2 (a));
+  PROC v_both = VOID: ([, ] INT v = row2; show2 (v[p1 : q1, p2 : q2]));
+  PROC n_sub_trim = VOID: (REF [, ] INT a = row2; touch1 (a[p1, p2 : q2 @ r2]); show2 (a));
+  PROC v_sub_trim = VOID: ([, ] INT v = row2; show1 (v[p1, p2 : q2 @ r2]));
+  PROC n_trim_sub = VOID: (REF [, ] INT a = row2; touch1 (a[p1 : q1 @ r1, p2]); show2 (a));
+  PROC v_trim_sub = VOID: ([, ] INT v = row2; show1 (v[p1 : q1 @ r1, p2]));
+  PROC n_left_trim = VOID: (REF [, ] INT a = row2; touch2 (a[, p2 : q2]); show2 (a));
+  PROC v_left_trim = VOID: ([, ] INT v = row2; show2 (v[, p2 : q2]));
+  PROC n_at_at = VOID: (REF [, ] INT a = row2; touch2 (a[@ r1, @ r2]); show2 (a));
+  PROC v_at_at = VOID: ([, ] INT v = row2; show2 (v[@ r1, @ r2]));
+  PROC n_both_at = VOID: (REF [, ] INT a = row2; touch2 (a[p1 : q1 @ r1, p2 : q2 @ r2]); show2 (a));
+  PROC v_both_at = VOID: ([, ] INT v = row2; show2 (v[p1 : q1 @ r1, p2 : q2 @ r2]));
+  PROC n_sub_left = VOID: (REF [, ] INT a = row2; touch1 (a[p1, ]); show2 (a));
+  PROC v_sub_left = VOID: ([, ] INT v = row2; show1 (v[p1, ]));
+  PROC n_left_sub = VOID: (REF [, ] INT a = row2; touch1 (a[, p2]); show2 (a));
+  PROC v_left_sub = VOID: ([, ] INT v = row2; show1 (v[, p2]));
+  { three dimensions }
+  PROC n_three = VOID: (REF [, , ] INT a = row3; touch3 (a[p1 : q1 @ r1, p2 : q2 @ r2, p3 : q3 @ r3]); show3 (a));
+  PROC v_three = VOID: ([, , ] INT v = row3; show3 (v[p1 : q1 @ r1, p2 : q2 @ r2, p3 : q3 @ r3]));
+  PROC n_sub_left_trim = VOID: (REF [, , ] INT a = row3; touch2 (a[p1, , p3 : q3]); show3 (a));
+  PROC v_sub_left_trim = VOID: ([, , ] INT v = row3; show2 (v[p1, , p3 : q3]));
+  PROC n_at_sub_hi = VOID: (REF [, , ] INT a = row3; touch2 (a[@ r1, p2, : q3 @ r3]); show3 (a));
+  PROC v_at_sub_hi = VOID: ([, , ] INT v = row3; show2 (v[@ r1, p2, : q3 @ r3]));
+  PROC n_lo_sub_sub = VOID: (REF [, , ] INT a = row3; touch1 (a[p1 :, p2, p3]); show3 (a));
+  PROC v_lo_sub_sub = VOID: ([, , ] INT v = row3; show1 (v[p1 :, p2, p3]));
+  PROC n_subs = VOID: (REF [, , ] INT a = row3; a[p1, p2, p3] +:= 5000; show3 (a));
+  PROC v_subs = VOID: ([, , ] INT v = row3; print (whole (v[p1, p2, p3], 0)));
+  print (("begun", newline));
+  CASE which IN
+    n_lo_hi, v_lo_hi, n_lo, v_lo, n_hi, v_hi, n_all, v_all, n_at, v_at, n_lo_hi_at, v_lo_hi_at, n_lo_at, v_lo_at, n_hi_at, v_hi_at, n_all_at, v_all_at,
+    n_trim_at, v_trim_at, n_at_trim, v_at_trim, n_sub, v_sub,
+    n_both, v_both, n_sub_trim, v_sub_trim, n_trim_sub, v_trim_sub, n_left_trim, v_left_trim, n_at_at, v_at_at, n_both_at, v_both_at,
+    n_sub_left, v_sub_left, n_left_sub, v_left_sub,
+    n_three, v_three, n_sub_left_trim, v_sub_left_trim, n_at_sub_hi, v_at_sub_hi, n_lo_sub_sub, v_lo_sub_sub, n_subs, v_subs
+  OUT print ("no such case")
+  ESAC;
+  print (newline)
+END

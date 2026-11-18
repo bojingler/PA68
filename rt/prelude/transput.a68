@@ -155,15 +155,22 @@
   PROC pa68_take_text = (REF Pa68File r, STRING s) VOID:
     BEGIN INT start := LWB s;
           nlines OF r := npages OF r := 0;
-          FOR i FROM LWB s TO UPB s + 1 DO
-            IF (i > UPB s | TRUE | s[i] = REPR 12) THEN
-              [] STRING page = pa68_split_lines (s[start : i - 1]);
-              INT last = (i > UPB s OR UPB page = 1 | UPB page |: UPB page[UPB page] = 0 | UPB page - 1 | UPB page);
-              pa68_add_page (r);
-              FOR k TO last DO pa68_add_line (r, page[k]) OD;
-              start := i + 1
-            FI
-          OD
+          IF UPB s < LWB s THEN
+            # a text without characters, whatever its bounds: the one page with its empty line that the text of 1 : 0 has (X86);
+              the line is made so that the book is that text's: a book makes a line where one is written and reads none where
+              none stands, so no program can tell a book without it #
+            pa68_add_page (r); pa68_add_line (r, "")
+          ELSE
+            FOR i FROM LWB s TO UPB s + 1 DO
+              IF (i > UPB s | TRUE | s[i] = REPR 12) THEN
+                [] STRING page = pa68_split_lines (s[start : i - 1]);
+                INT last = (i > UPB s OR UPB page = 1 | UPB page |: UPB page[UPB page] = 0 | UPB page - 1 | UPB page);
+                pa68_add_page (r);
+                FOR k TO last DO pa68_add_line (r, page[k]) OD;
+                start := i + 1
+              FI
+            OD
+          FI
     END;
   COMMENT The text of a memory book up to its logical end, as a stream writes it: the lines of a completed page each end
     in a newline and the page in a form feed; on the last page the lines before the one the logical end stands in end

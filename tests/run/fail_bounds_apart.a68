@@ -1,0 +1,13 @@
+COMMENT a dimension of more elements than the integers count (X86).  The bounds of a row are any integers: a row whose
+  upper bound is less than its lower one has no elements, however far apart the two lie, and it is made (the
+  difference of such bounds need not be an integer: it used to wrap, and the trims of such a row had elements over
+  storage for none).  A dimension from 0 to max int would have one element more than the integers count: the
+  failure implementation where the row is declared, on every engine, also beside a dimension without elements. COMMENT
+BEGIN
+  INT z; read (z);
+  INT most = max_int - z, far = 2147483647;
+  PROC none = (INT lo, hi) INT: BEGIN [lo : hi] INT a; ELEMS a END;
+  PROC beside = (INT lo, hi) INT: BEGIN [1 : 0, lo : hi] INT a; 1 ELEMS a + 2 LWB a END;
+  print ((whole (none (5, 2), 0), " ", whole (none (far, - far), 0), " ", whole (none (far, - far - 1), 0), " ", whole (beside (7, 9), 0), newline));
+  print ((whole (beside (0, most), 0), newline))
+END

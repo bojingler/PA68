@@ -1,38 +1,38 @@
 routine 1809 program at 7:1: 0 parameters, 5 slots, parent 1
-  30739: enter
-  30740: closure PROC (INT) INT routine 1810 scope primal
-  30741: st [0:1] %30740
-  30742: closure PROC (INT) INT routine 1811 scope primal
-  30743: st [0:2] %30742
-  30744: loc REF PROC (INT) INT
-  30745: st [0:3] %30744
-  30746: ld PROC (INT) INT [0:1]
-  30747: assign REF PROC (INT) INT %30744 %30746
-  30748: const INT 4
-  30749: foreign INT labs (%30748)
-  30750: hole VOID blocking begin ()
-  30751: foreign INT labs (%30749)
-  30752: hole VOID blocking end ()
-  30753: st [0:4] %30751
-  30754: ld REF PROC (INT) INT [0:3]
-  30755: ld PROC (INT) INT [0:2]
-  30756: assign REF PROC (INT) INT %30754 %30755
-  30757: void %30756
-  30758: ld INT [0:4]
-  30759: ld REF PROC (INT) INT [0:3]
-  30760: deref PROC (INT) INT %30759
-  30761: call INT %30760 (%30758)
-  30762: st [0:5] %30761
-  30763: skip VOID
-  30764: leave
-  30765: ret
+  30760: enter
+  30761: closure PROC (INT) INT routine 1810 scope primal
+  30762: st [0:1] %30761
+  30763: closure PROC (INT) INT routine 1811 scope primal
+  30764: st [0:2] %30763
+  30765: loc REF PROC (INT) INT
+  30766: st [0:3] %30765
+  30767: ld PROC (INT) INT [0:1]
+  30768: assign REF PROC (INT) INT %30765 %30767
+  30769: const INT 4
+  30770: foreign INT labs (%30769)
+  30771: hole VOID blocking begin ()
+  30772: foreign INT labs (%30770)
+  30773: hole VOID blocking end ()
+  30774: st [0:4] %30772
+  30775: ld REF PROC (INT) INT [0:3]
+  30776: ld PROC (INT) INT [0:2]
+  30777: assign REF PROC (INT) INT %30775 %30776
+  30778: void %30777
+  30779: ld INT [0:4]
+  30780: ld REF PROC (INT) INT [0:3]
+  30781: deref PROC (INT) INT %30780
+  30782: call INT %30781 (%30779)
+  30783: st [0:5] %30782
+  30784: skip VOID
+  30785: leave
+  30786: ret
 routine 1810 routine at 8:28: 1 parameters, 1 slots, parent 1809, PROC (INT) INT
-  30766: ld INT [0:1]
-  30767: hole VOID blocking begin ()
-  30768: foreign INT labs (%30766)
-  30769: hole VOID blocking end ()
-  30770: ret %30768
+  30787: ld INT [0:1]
+  30788: hole VOID blocking begin ()
+  30789: foreign INT labs (%30787)
+  30790: hole VOID blocking end ()
+  30791: ret %30789
 routine 1811 routine at 8:60: 1 parameters, 1 slots, parent 1809, PROC (INT) INT
-  30771: ld INT [0:1]
-  30772: foreign INT labs (%30771)
-  30773: ret %30772
+  30792: ld INT [0:1]
+  30793: foreign INT labs (%30792)
+  30794: ret %30793

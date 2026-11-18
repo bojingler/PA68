@@ -329,7 +329,10 @@ on the cut.
 
 A text is a row of characters, each a code point: a `STRING`, a row of fixed bounds, a trim of either. An index
 yielded is an index of the text given, in its own bounds; `LWB s - 1` says that there is none (0 for a text
-whose bounds begin at one).
+whose bounds begin at one). A row without elements is one whatever its bounds (a text from `max int` down to
+`- max int` is the empty text: the difference of its bounds is no integer): every routine of the library counts by
+`ELEMS`, adds nothing to the bounds of a row that has no elements and does not trim it (X86;
+`tests/lib/flat_rows.a68` gives every routine such rows, under the overflow check).
 
 | Export | C library | Yields |
 |---|---|---|

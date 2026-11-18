@@ -1,0 +1,73 @@
+COMMENT rows without elements whose bounds lie far apart, given to every routine of the library that takes a row (X86).
+  A dimension whose upper bound is less than its lower one has no elements, however far apart the two lie: from far
+  down to - far, down to - far - 1, from 1 down to - far - 1, where far comes from the standard input and is the
+  largest integer (of the host of the first-stage reference engine in tests/lib, of the language in
+  tests/lib/compiled).  The difference of such bounds is no integer, a sum with them need not be one, and such a
+  row has no trim from 1: a routine that forms a length as UPB - LWB + 1, moves a bound or trims the row before it
+  has seen that there is nothing in it fails here or yields what a longer row would (the overflow check is on:
+  the flags of this test).  Every routine yields what it yields for a text, a row of numbers or of bytes without
+  elements; an index is printed as its distance from a bound of the row, so the lines are the same for every row. COMMENT
+ACCESS TEXTS, CHARS, ENCODINGS, CTEXTS, PARALLEL, ROWS, KERNELS
+BEGIN
+  INT far; read (far);
+  PROC number = (INT x) VOID: print ((" ", whole (x, 0)));
+  PROC quoted = ([] CHAR x) VOID: print ((" [", x, "]"));
+  PURE PROC twice = (REAL x) REAL: 2.0 * x;
+  PURE PROC next = (INT x) INT: x + 1;
+  PURE PROC floor = (REAL x) INT: ENTIER x;
+  PROC try = (INT lo, hi) VOID:
+    BEGIN [lo : hi] CHAR s; [lo : hi] INT v; [lo : hi] REAL r; [lo : hi] BITS8 b; [lo : hi] STRING none;
+          [1 : 3] STRING three := ("a", "", "b"); three[2] := s;
+          { a result with the bounds of the row given (same), or without elements from its lower bound on (from) }
+          PROC kind = (INT lw, up) VOID: print ((lw /= lo | " other" |: up = hi | " same" |: up = lo - 1 | " from" | " other"));
+          INT from := 0;
+          PROC real_from = ([] REAL x) VOID: (LWB x = lo AND UPB x = lo - 1 | from +:= 1);
+          PROC int_from = ([] INT x) VOID: (LWB x = lo AND UPB x = lo - 1 | from +:= 1);
+          print ("texts");
+          number (find_char (s, "a") - lo); number (find_last_char (s, "a") - lo); number (count_char (s, "a"));
+          number (find_in_set (s, "abc") - lo); number (find_in_set ("abc", s)); number (find_not_in_set (s, "abc") - lo); number (find_not_in_set ("abc", s));
+          number (find_text (s, "ab") - lo); number (find_text ("abc", s)); number (find_text (s, s) - lo);
+          number (find_last_text (s, "ab") - lo); number (find_last_text ("abc", s)); number (find_last_text (s, s) - hi);
+          number (count_text (s, "ab")); number (count_text ("abc", s));
+          number (first_difference (s, "ab")); number (first_difference (s, s)); number (first_difference ("ab", s));
+          number (compare (s, "ab")); number (compare ("ab", s)); number (compare (s, s)); number (compare (s, ""));
+          print ((new_line, "parts"));
+          number (ELEMS places_of_char (s, "a")); number (ELEMS places_of_text (s, "ab")); number (ELEMS places_of_text ("abc", s));
+          [] STRING cut = split (s, ","); number (UPB cut); quoted (cut[1]);
+          [] STRING cut_text = split_text (s, ", "); number (UPB cut_text); quoted (cut_text[1]);
+          [] STRING whole_text = split_text ("a, b", s); number (UPB whole_text); quoted (whole_text[1]);
+          number (UPB lines (s)); number (UPB words (s));
+          quoted (join (none, ", ")); quoted (join (three, "-")); quoted (join (three, s));
+          quoted (replace_char (s, "a", "b")); quoted (replace_text (s, "ab", "c")); quoted (replace_text ("abcab", "ab", s)); quoted (replace_text ("abc", s, "x"));
+          quoted (translate (s, "ab", "cd")); quoted (translate ("abc", s, "xyz")); quoted (translate ("abc", "ab", s));
+          print ((new_line, "chars")); quoted (upper (s)); quoted (lower (s));
+          print ((new_line, "encodings"));
+          number (utf8_length (s)); number (ELEMS utf8_of (s)); number (utf8_characters (b)); number (ill_formed_at (b) - lo);
+          print ((" ", is_utf8 (b))); quoted (text_of_utf8 (b)); number (ELEMS c_string (s)); quoted (text_in (b));
+          print ((new_line, "parallel"));
+          [] REAL mapped = map_real (r, twice); kind (LWB mapped, UPB mapped);
+          [] INT stepped = map_int (v, next); kind (LWB stepped, UPB stepped);
+          [] INT floored = map_real_int (r, floor); kind (LWB floored, UPB floored);
+          print ((" ", reduce_real (r, real_plus, 7.5) = 7.5)); number (reduce_int (v, int_plus, 7)); print ((" ", sum_real (r) = 0.0)); number (sum_int (v));
+          [] REAL scanned = scan_real (r, real_plus); kind (LWB scanned, UPB scanned);
+          [] REAL sums = prefix_sums (r); kind (LWB sums, UPB sums);
+          [] REAL sorted = sort_real (r); kind (LWB sorted, UPB sorted);
+          [] INT sorted_ints = sort_int (v); kind (LWB sorted_ints, UPB sorted_ints);
+          print ((new_line, "rows"));
+          real_from (r + r); real_from (r - r); real_from (r * r); real_from (r / r); real_from (- r);
+          real_from (r + 1.0); real_from (1.0 + r); real_from (r - 1.0); real_from (1.0 - r); real_from (r * 2.0); real_from (2.0 * r); real_from (r / 2.0);
+          int_from (v + v); int_from (v - v); int_from (v * v); int_from (- v);
+          int_from (v + 1); int_from (1 + v); int_from (v - 1); int_from (v * 2); int_from (2 * v);
+          real_from (WIDEN v); int_from (ENTIER r); int_from (ROUND r); real_from (ABS r); int_from (ABS v);
+          number (from);
+          print ((new_line, "kernels"));
+          number (first_where (lo, hi, 100, (INT l, h) INT: h + 1) - hi); number (last_where (lo, hi, 100, (INT l, h) INT: l - 1) - lo);
+          number (count_where (lo, hi, 100, (INT l, h) INT: 1));
+          number (ELEMS places_where (lo, hi, 100, (INT l, h) [] INT: BEGIN [1 : 1] INT one; one[1] := l; one END));
+          { and a piece routine of the caller's that yields such a row itself: for a range in one piece, and in five }
+          number (ELEMS places_where (1, 10, 100, (INT l, h) [] INT: BEGIN [lo : hi] INT gone; gone END));
+          number (ELEMS places_where (1, 10, 2, (INT l, h) [] INT: BEGIN [lo : hi] INT gone; gone END));
+          print (new_line)
+    END;
+  try (far, - far); try (far, - far - 1); try (1, - far - 1)
+END

@@ -521,14 +521,16 @@ DEF
   COMMENT BYTES (RR 10.2.3.9).  L BYTES is the structure of RR 10.2.2.h: one field, a row of L bytes width characters, behind a
     selector no program can write.  A value widens to that row (RR 6.5.1.d), which is how the text below reads it; the one
     way to build a value is pa68 L bytes of row, a display of the structure that the lowering writes.  A string longer than
-    L bytes width, which the Report leaves undefined, fails the subscript check in L bytes pack (manifest 7) COMMENT
+    L bytes width, which the Report leaves undefined, fails the subscript check in L bytes pack (manifest 7).  The string is
+    read by the number of its characters from its lower bound on, never as its trim from 1: a string without characters
+    may have bounds so far apart that the upper bound of that trim would be no integer (X86) COMMENT
   PROC pa68_short_short_bytes_of_row = ([] CHAR c) SHORT SHORT BYTES: NEST PA68 "shortshortbytes of";
   PUB OP = = (SHORT SHORT BYTES a, b) BOOL: STRING (a) = STRING (b), /= = (SHORT SHORT BYTES a, b) BOOL: STRING (a) /= STRING (b), < = (SHORT SHORT BYTES a, b) BOOL: STRING (a) < STRING (b),
          <= = (SHORT SHORT BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (SHORT SHORT BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (SHORT SHORT BYTES a, b) BOOL: STRING (a) >= STRING (b),
          ELEM = (INT a, SHORT SHORT BYTES b) CHAR: STRING (b)[a];
   PUB PROC short_short_bytes_pack = (STRING a) SHORT SHORT BYTES:
-    BEGIN INT n = UPB a[@1]; [1 : short_short_bytes_width] CHAR c;
-          FOR i TO (n > short_short_bytes_width | n | short_short_bytes_width) DO c[i] := (i <= n | a[@1][i] | null_character) OD;
+    BEGIN INT n = ELEMS a; [1 : short_short_bytes_width] CHAR c;
+          FOR i TO (n > short_short_bytes_width | n | short_short_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_short_short_bytes_of_row (c)
     END;
   PROC pa68_short_bytes_of_row = ([] CHAR c) SHORT BYTES: NEST PA68 "shortbytes of";
@@ -536,8 +538,8 @@ DEF
          <= = (SHORT BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (SHORT BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (SHORT BYTES a, b) BOOL: STRING (a) >= STRING (b),
          ELEM = (INT a, SHORT BYTES b) CHAR: STRING (b)[a];
   PUB PROC short_bytes_pack = (STRING a) SHORT BYTES:
-    BEGIN INT n = UPB a[@1]; [1 : short_bytes_width] CHAR c;
-          FOR i TO (n > short_bytes_width | n | short_bytes_width) DO c[i] := (i <= n | a[@1][i] | null_character) OD;
+    BEGIN INT n = ELEMS a; [1 : short_bytes_width] CHAR c;
+          FOR i TO (n > short_bytes_width | n | short_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_short_bytes_of_row (c)
     END;
   PUB OP LENG = (SHORT SHORT BYTES a) SHORT BYTES: short_bytes_pack (a), SHORTEN = (SHORT BYTES a) SHORT SHORT BYTES: short_short_bytes_pack (STRING (a)[: short_short_bytes_width]);
@@ -546,8 +548,8 @@ DEF
          <= = (BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (BYTES a, b) BOOL: STRING (a) >= STRING (b),
          ELEM = (INT a, BYTES b) CHAR: STRING (b)[a];
   PUB PROC bytes_pack = (STRING a) BYTES:
-    BEGIN INT n = UPB a[@1]; [1 : bytes_width] CHAR c;
-          FOR i TO (n > bytes_width | n | bytes_width) DO c[i] := (i <= n | a[@1][i] | null_character) OD;
+    BEGIN INT n = ELEMS a; [1 : bytes_width] CHAR c;
+          FOR i TO (n > bytes_width | n | bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_bytes_of_row (c)
     END;
   PUB OP LENG = (SHORT BYTES a) BYTES: bytes_pack (a), SHORTEN = (BYTES a) SHORT BYTES: short_bytes_pack (STRING (a)[: short_bytes_width]);
@@ -556,8 +558,8 @@ DEF
          <= = (LONG BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (LONG BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (LONG BYTES a, b) BOOL: STRING (a) >= STRING (b),
          ELEM = (INT a, LONG BYTES b) CHAR: STRING (b)[a];
   PUB PROC long_bytes_pack = (STRING a) LONG BYTES:
-    BEGIN INT n = UPB a[@1]; [1 : long_bytes_width] CHAR c;
-          FOR i TO (n > long_bytes_width | n | long_bytes_width) DO c[i] := (i <= n | a[@1][i] | null_character) OD;
+    BEGIN INT n = ELEMS a; [1 : long_bytes_width] CHAR c;
+          FOR i TO (n > long_bytes_width | n | long_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_long_bytes_of_row (c)
     END;
   PUB OP LENG = (BYTES a) LONG BYTES: long_bytes_pack (a), SHORTEN = (LONG BYTES a) BYTES: bytes_pack (STRING (a)[: bytes_width]);
@@ -566,8 +568,8 @@ DEF
          <= = (LONG LONG BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (LONG LONG BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (LONG LONG BYTES a, b) BOOL: STRING (a) >= STRING (b),
          ELEM = (INT a, LONG LONG BYTES b) CHAR: STRING (b)[a];
   PUB PROC long_long_bytes_pack = (STRING a) LONG LONG BYTES:
-    BEGIN INT n = UPB a[@1]; [1 : long_long_bytes_width] CHAR c;
-          FOR i TO (n > long_long_bytes_width | n | long_long_bytes_width) DO c[i] := (i <= n | a[@1][i] | null_character) OD;
+    BEGIN INT n = ELEMS a; [1 : long_long_bytes_width] CHAR c;
+          FOR i TO (n > long_long_bytes_width | n | long_long_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_long_long_bytes_of_row (c)
     END;
   PUB OP LENG = (LONG BYTES a) LONG LONG BYTES: long_long_bytes_pack (a), SHORTEN = (LONG LONG BYTES a) LONG BYTES: long_bytes_pack (STRING (a)[: long_bytes_width]);
@@ -738,15 +740,22 @@ DEF
   PROC pa68_take_text = (REF Pa68File r, STRING s) VOID:
     BEGIN INT start := LWB s;
           nlines OF r := npages OF r := 0;
-          FOR i FROM LWB s TO UPB s + 1 DO
-            IF (i > UPB s | TRUE | s[i] = REPR 12) THEN
-              [] STRING page = pa68_split_lines (s[start : i - 1]);
-              INT last = (i > UPB s OR UPB page = 1 | UPB page |: UPB page[UPB page] = 0 | UPB page - 1 | UPB page);
-              pa68_add_page (r);
-              FOR k TO last DO pa68_add_line (r, page[k]) OD;
-              start := i + 1
-            FI
-          OD
+          IF UPB s < LWB s THEN
+            # a text without characters, whatever its bounds: the one page with its empty line that the text of 1 : 0 has (X86);
+              the line is made so that the book is that text's: a book makes a line where one is written and reads none where
+              none stands, so no program can tell a book without it #
+            pa68_add_page (r); pa68_add_line (r, "")
+          ELSE
+            FOR i FROM LWB s TO UPB s + 1 DO
+              IF (i > UPB s | TRUE | s[i] = REPR 12) THEN
+                [] STRING page = pa68_split_lines (s[start : i - 1]);
+                INT last = (i > UPB s OR UPB page = 1 | UPB page |: UPB page[UPB page] = 0 | UPB page - 1 | UPB page);
+                pa68_add_page (r);
+                FOR k TO last DO pa68_add_line (r, page[k]) OD;
+                start := i + 1
+              FI
+            OD
+          FI
     END;
   COMMENT The text of a memory book up to its logical end, as a stream writes it: the lines of a completed page each end
     in a newline and the page in a form feed; on the last page the lines before the one the logical end stands in end

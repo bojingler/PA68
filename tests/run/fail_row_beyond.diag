@@ -1,0 +1,1 @@
+fail_row_beyond.a68:8:46: error F-resource-exhaustion: a row beyond the address space in task main

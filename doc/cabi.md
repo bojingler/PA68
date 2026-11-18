@@ -87,6 +87,130 @@ share storage freely.
   costs: 16 bytes of every region, and 16 bytes for each such row (a routine with a row of
   one character took 64 bytes of data stack a call and takes 80). The C backend's programs
   take everything from the near end (they have no collector).
+* **Rows that cannot be had, and rows without elements** (X86). Whoever makes a row from
+  bounds or from a count that the program gave asks before any storage is taken, and a row
+  that cannot be had is a failure at the maker's node, by the same rules on every engine:
+  in a task with its path, and a session goes on.
+  *The bounds.* The bounds of a row are any two integers, and a dimension whose upper bound
+  is less than its lower one has no elements, however far apart the two lie: `[max int : -
+  max int] T` is a row without elements (RR 2.1.3.4.b, c; the MC Test Set's stow08 makes it
+  in the last of its turns). A dimension with `u >= l` has `u - l + 1` elements, and that
+  number is an integer: `u - l` is `max int - 1` at most. It is asked of every dimension
+  that has elements, whatever the others are (`[1 : 0, 0 : max int] T` is refused): the
+  length of a dimension is formed by itself, in `ELEMS`, in the strides, in a trim of it.
+  A maker that works a bound out yields it exactly: the bounds of a trim are `d` and
+  `d + (u - l)` (RR 5.3.2.2.a; `d` the revised lower bound, 1 where none is given), of a
+  trim without elements too, which may be asked for with any two integers; the difference
+  may be beyond the integers while the bound is not (`max int + (- max int - max int)` is
+  `- max int`: stow08's trim, which is made). A generator with a dimension of more
+  elements, and a trim whose upper bound is no integer, are the failure `implementation`,
+  `a bound, or the number of elements of a dimension, beyond the integers` (`pa_row_dim`,
+  `pa_row_elems_exact`; `pa_trim_one`, `pa_trim_up`, `pa_trim_far` in `rt/c/pa68rt.h`: in
+  line in both emitters' texts where no step leaves the integers, in integers of 128 bits
+  where one does). A dimension that a slice leaves as it is keeps its bounds.
+  *No number of elements without a comparison.* So the difference of the bounds of a row
+  need not be an integer, and nothing forms a number of elements as `u - l + 1` without
+  comparing first: `pa_elems` in the C texts, `ELEMS` in the ALGOL 68 texts of the runtime
+  core, the prelude and the library (`tests/tools/lengths-check.py` refuses a new `UPB x -
+  LWB x` there, and a whole row trimmed without a comparison first), `extent` in the
+  reference interpreter, the flags of the subtraction in the native text. A text that has
+  seen that a row has no elements adds nothing to its bounds and does not trim it (its trim
+  from 1 has an upper bound only where `1 + (u - l)` is an integer: the prelude's `bytes
+  pack` read its string as `a[@1]` and failed on such a text until a second look at this
+  slice; it reads it by `ELEMS a` from `LWB a` on. And `associate` made no page for a text
+  without characters whose upper bound is not its lower one less one: such a text is to it
+  what the text of `1 : 0` is). Until then five places of the native emitter took the sign of `u - l + 1`
+  (`ELEMS` of `[max int : - max int]` was 3, of `[max int : min int]` 2; a loop to it ran
+  that often; a C function was lent so many elements that are not there; a display of
+  such rows), the runtime core's text operators failed on such a text inside the core, the
+  library subtracted in thirty places (`find_text` looked at the index `max int`), and the
+  trims of such a row had elements over storage for none; the trim of a row `[1 : 4]` from
+  `max int` to `min int` was a row `[1 : 2]` lying sixteen bytes before it. A program's
+  own `UPB a - LWB a + 1` on such a row wraps as integral arithmetic does (D27), and
+  `--check=overflow` reports it: `ELEMS a` is the number. Subscripts are checked as ever:
+  no index lies in a dimension without elements.
+  *Whoever walks a row counts.* An index that runs from the lower bound of a dimension up
+  to its upper bound never gets past `max int`, so the elements of a row are walked by
+  their number (`pa_row_offset`; an odometer from 0 to the length of each dimension; a
+  count that is decremented in the native text). Two places ran an index up to the bound
+  until the second look: the text the C backend writes behind a call of a C function that
+  was lent a row of truth values by its name, which never ended for a row that ends at
+  `max int` and made bytes behind the row 0 or 1 until the program faulted; and the native
+  runtime's selection of a field of every element of a row value (`pa_n_select_row`), whose
+  index wrapped and never carried: of a row that is a trim of a wider one the fields of
+  other elements came, without a word. (The prelude still walks one past the upper bound
+  of a text it writes, reads or associates: a text with characters that ends at `max int`
+  is a failure there, `bounds` or `integral overflow`; in the roadmap.)
+  *The storage.* The elements of a row lie side by side: as many as the product of the
+  lengths of its dimensions (none where a dimension is empty), each of the size of its
+  mode. No row has elements of 2^47 bytes or more (`PA_ROW_MAX`: the user address space of
+  x86-64 Linux); such a row is the failure `resource exhaustion`, `a row beyond the address
+  space`. Asked by a generator (behind its dimensions), for the row a `DPAR FOR` yields
+  (`pa_loop_count`; the count is worked out exactly, in unsigned arithmetic, so `FROM -k
+  BY k TO k` with k = 2^62 has its three iterations and a loop from `max int` to `- max
+  int` none), for a text `n` times (`pa_string_times`, `pa_n_times_room`: before the
+  runtime core is asked, whose local row it would be) and for a number laid out in a width
+  (`whole`, `fixed`, `float`; `pa_width_room`: the text has as many characters as the
+  width's absolute value says, RR 10.3.2.1, and the least integer, which has no absolute
+  value among the integers, is such a width: the core, whose `ABS` wraps, gave no text at
+  all for it). Until then the sizes wrapped: `[1 : m] INT` with m = 2^61 took 16 bytes and
+  every subscript passed the bounds check; two dimensions of 2^32 elements each had no
+  element at all; a `DPAR FOR` over 2^61 iterations ran and wrote where no row was.
+  The reference interpreter has the rules in its own integers (`row_room`, `trim_up`,
+  `loop_room`, `text_times`, `text_width` in `src/engine/interp.a68`), and compares
+  subscripts and the bounds of trims with the row's bounds in the language's integers.
+  What the questions cost (one worker, one processor, the least of 15 runs, main and this
+  tree in turn, on a machine that other agents were using; nanoseconds a call of a routine
+  that makes the row or the trim and uses one element): a trim costs what it did, natively
+  and through C (of a row value 10.1 and 10.1 natively, 3.2 and 3.2 with the optimiser, 2.8
+  and 2.8 through C; with a revised lower bound 10.3 and 10.3, 3.4 and 3.4, 2.8 and 2.8; a
+  row of a matrix 11.0 and 10.9, 3.7 and 3.6, 3.4 and 3.4; of a name 28.9 and 28.0, 21.6 and
+  21.6, 22.1 and 21.8): with elements its upper bound is a subtraction and an addition
+  with one test of the overflow flag (two natively), behind the comparison that the bounds
+  check has made, and the exact way stands out of line. A local row costs half a nanosecond
+  to a nanosecond more (one table of three builds within one run, on a processor that
+  nothing else used: main before the slice; the slice with the short cut of its first
+  rounds; as it is): `[1 : 8] INT` 15.4 and 15.8 natively, 12.2 and 12.5 with the optimiser,
+  5.1 and 5.2 through C; two dimensions 18.1 and 19.2, 14.5 and 15.5, 6.4 and 6.8; three 21.5
+  and 22.2, 17.7 and 18.4, 7.5 and 7.9; four 24.5 and 25.5, 20.5 and 21.2, 8.9 and 9.6; five
+  28.0 and 29.1, 23.7 and 24.7, 11.9 and 13.4; seven 41.1 and 40.5, 35.5 and 36.5, 28.1 and
+  28.9; elements of 72 bytes 5.9 and 6.0 through C; a heap row 50.1 and 52.4, 45.1 and 45.1,
+  52.6 and 52.1. The ordinary row (fewer than 2^15 elements in each dimension, fewer than
+  2^23 in all, of fewer than 2^23 bytes each, in any number of dimensions) is asked a
+  dimension at a time on the bounds in hand: `pa_row_dim` takes the length into the product
+  and says whether both are still ordinary numbers, so the product cannot wrap unseen;
+  `pa_row_ordinary` asks the size of an element. Any other row goes the exact way
+  (`pa_row_elems_exact`: 3 to 9 ns, more with more dimensions, on rows whose storage costs
+  microseconds). While the short cut was for four dimensions at most, a local row of five
+  went the exact way and cost 7 to 9 ns more (35.0, 30.9 and 20.5 in the same table; of
+  seven 48.8, 44.7 and 37.6): the second look at the slice measured it. The C text has the
+  question a dimension a line, as it had its product, so that the C compiler sees through
+  bounds it has just written; the native runtime asks it in the loop that reads the bound
+  slots. Counting by comparison costs nothing: the native text has a `leaq` where it had an
+  `incq` and a `testq`.
+  Rows made from rows that exist (copies, variants, the fields of a row of structures,
+  straightening, displays) cannot wrap: those rows are in the address space and their
+  dimensions obey the rule. Below the rules the allocators refuse what would wrap in them
+  (`pa_heap_d`, `pa_ds_alloc`, `pa_ds_alloc_plain`; `pa68_gc_alloc` any block beyond 2^47
+  bytes: a heap row of 2^63 bytes ended the collector in a panic of its language runtime): a
+  net, not the rules. A row that passes the rules and is too large for the data stack or
+  for the memory the system gives is refused by the allocator as before (`the data stack is
+  exhausted`, `out of memory`: no position, and the program ends, also a session). Where
+  the engines differ: the reference interpreter of the first stage keeps bounds and
+  numbers of elements in the 32 bits of its host (a row without elements may have bounds as
+  far apart as those reach, and it counts by `extent`), and fails with `implementation`
+  (`a bound, a subscript or a count beyond the integers of the host of the reference
+  engine`) for what those do not hold; and it makes every row it may make cell by cell.
+  With the bounds check switched off (`--check=no-bounds`) a trim outside its row is the
+  program's affair, as its elements are. `tests/native/rows_test.c` (the rules against a
+  model in integers of 128 bits), `tests/rows/beyond.a68`, `trims.a68`, `flat.a68` and
+  `ends.a68` with `tests/tools/rows-check.py` (their tables on six engines; the trims come
+  from `tests/tools/trims-gen.py`, a generator with a model in exact integers; `flat.a68`
+  is rows without elements whose bounds lie far apart, used as rows are; `ends.a68` rows
+  with elements that end at `max int` or begin at the least integer, walked whole),
+  `tests/lib/flat_rows.a68` (every routine of the library that takes a row),
+  `tests/ffi/flat.a68`, `ends.a68`, `tests/run/fail_row_*.a68`, `fail_bounds_apart.a68`,
+  `fail_trim_*.a68`, `tests/repl/rowbeyond.in`, `rowapart.in`.
 * Storage starts as the **zero pattern** of its mode (D16): zero bytes, except `CHAR` is a blank
   and a row is `[1 : 0]`; `init_K` functions establish the pattern where it is not all zeros.
 * Assignment (`assign_K`, RR 5.2.1.2.b): a non-flexible row name receives the elements of the

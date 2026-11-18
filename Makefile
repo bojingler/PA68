@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-options check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime chartables version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-options check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -192,6 +192,7 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/rows_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/rows_test && $(RT)/rows_test
 # C functions through formal holes (WP F, spec/foreign_interface.md): the reference interpreter's generic caller tried from
 # C (arguments on the stack, every kind of result), and a function that does not exist on every engine; the calls
 # themselves are in the run tests (tests/run/foreign.a68), which every engine passes alike
@@ -203,6 +204,15 @@ $(RT)/libpa68ffitest.so: tests/ffi/ffitest.c | $(RT)
 FFI_FLAGS := --prelude rt/prelude/standard.a68 -L $(RT)
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
+# (X86) rows without elements whose bounds lie far apart, lent to C functions: the count is none; and rows that end at the largest
+# integer, lent by their names: the truth values are made 0 or 1 again by a count (flat.a68, ends.a68: the bounds at the ends
+# of 32 bits, on every engine; flat_far.a68, ends_far.a68: at the ends of the integers, on the compiled engines)
+> for e in pa68run pa68i pa68crun pa68nrun pa68jrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/flat.a68 tests/ffi/ends.a68 --jobs 2 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun pa68jrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/flat_far.a68 tests/ffi/ends_far.a68 --jobs 2 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/flat.a68 tests/ffi/flat_far.a68 tests/ffi/ends.a68 tests/ffi/ends_far.a68 --jobs 2 --timeout 600 || exit 1; done
 > for e in pa68run pa68i; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do \
@@ -600,6 +610,16 @@ check-run: $(S0)/pa68run
 check-writes: runtime
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
 > for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
+# (X86) the engines of the rows check (tests/tools/rows-check.py); and trims drawn without quotas, where the model of the
+# generator says what each must do: make fuzz-trims SEED=n COUNT=n
+ROWS_NATIVE = --compiler e3="$(S0)/pa68nc --prelude rt/prelude/standard.a68" --compiler e3opt="$(S0)/pa68nc --opt --prelude rt/prelude/standard.a68" \
+  --runner e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68"
+ROWS_ENGINES = --interpreter e1="$(S0)/pa68run --prelude rt/prelude/standard.a68" \
+  --compiler e2="$(S0)/pa68cc --prelude rt/prelude/standard.a68" --compiler e2opt="$(S0)/pa68cc --opt --prelude rt/prelude/standard.a68" $(ROWS_NATIVE)
+fuzz-trims: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
+> mkdir -p $(FUZZ_OUT)
+> python3 tests/tools/trims-gen.py tests/rows/trims.a68 --random $(COUNT) --seed $(SEED) > $(FUZZ_OUT)/trims.cases
+> python3 tests/tools/rows-check.py --jobs 24 $(ROWS_ENGINES) tests/rows/trims.a68 $(FUZZ_OUT)/trims.cases
 check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
@@ -610,6 +630,19 @@ check-limits: stage0 runtime
 >   --engine e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68
+# (X86) rows that cannot be had, and rows without elements whose bounds lie far apart: every maker that takes bounds or a count
+# from the program, every form of a trim, such rows through whatever forms a length, and rows with elements that end at the
+# largest integer, walked whole, on every engine (tests/tools/rows-check.py; the table of the rows without elements again
+# under the collector's stress mode); the table of the trims is what the model of its generator says
+# (tests/tools/trims-gen.py); and in the texts of the runtime core, the prelude and the library no number of elements is
+# formed as UPB x - LWB x and no row is trimmed whole or to another lower bound without a comparison first
+# (tests/tools/lengths-check.py)
+> python3 tests/tools/lengths-check.py --self-test
+> python3 tests/tools/lengths-check.py --allow tests/tools/lengths-allow.txt rt/core rt/prelude rt/lib
+> python3 tests/tools/trims-gen.py tests/rows/trims.a68 --verify tests/rows/trims.cases
+> python3 tests/tools/rows-check.py --jobs 24 $(ROWS_ENGINES) tests/rows/beyond.a68 tests/rows/beyond.cases tests/rows/trims.a68 tests/rows/trims.cases tests/rows/flat.a68 tests/rows/flat.cases \
+>   tests/rows/ends.a68 tests/rows/ends.cases
+> PA68_GC=stress python3 tests/tools/rows-check.py --jobs 24 $(ROWS_NATIVE) tests/rows/flat.a68 tests/rows/flat.cases
 # (X91) the tools as a user starts them, under the stack limit of a shell and not of these recipes: the rule of
 # src/sysio/ownstack.c on a program linked with that object, the object in every program of the stage, the compiler
 # alone on native text, and the lines of the README's first program as they stand there

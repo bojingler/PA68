@@ -151,7 +151,8 @@ DEF
     the other }
   PUB PURE PROC text_of_utf8 = ([] BITS8 b) STRING:
     BEGIN INT lo = LWB b, hi = UPB b;
-          IF hi - lo < 2 * leaf THEN decoded (b, lo, hi)
+          IF hi < lo THEN ""   { (no bytes: the difference of their bounds is not formed, it need not be an integer) }
+          ELIF hi - lo < 2 * leaf THEN decoded (b, lo, hi)
           ELSE
             INT pieces = (hi - lo + leaf) OVER leaf;
             [] STRING parts = DPAR FOR k TO pieces DO INT l = lo + (k - 1) * leaf; decoded (b, l, (hi - l < leaf | hi | l + leaf - 1)) OD;

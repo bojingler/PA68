@@ -1,0 +1,26 @@
+COMMENT rows with elements that end at the largest integer or begin at the least, lent to C functions by their names
+  (X86; spec/foreign_interface.md 3.1; tests/ffi/ffitest.c).  The function is given the first element, the number of
+  elements and the stride; behind the call the truth values it left are made 0 or 1 again, element by element.  The
+  text that the C backend wrote for that ran an index up to the upper bound of the row, which never ends where that
+  bound is the largest integer: it wrote on behind the row until the program faulted.  Whoever walks a row counts its
+  elements.  far comes from the standard input: the largest integer of 32 bits here (the host's of the first-stage
+  reference engine), of the language in ends_far.a68, which is the same text for the compiled engines. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  INT far; read (far);
+  PROC (REF [] BOOL) VOID c_toggle = NEST C "ffitest_toggle";
+  PROC (REF [] INT16, INT16) VOID c_fill = NEST C "ffitest_fill";
+  PROC (REF [] INT8) INT c_length_of_name = NEST C "ffitest_length";
+  { a row of truth values that ends at far; one that begins at - far - 1; a trim of a wider row, as a slice and as a name }
+  [far - 2 : far] BOOL flags; flags[far - 2] := FALSE; flags[far - 1] := TRUE; flags[far] := FALSE;
+  [- far - 1 : - far + 1] BOOL low; low[- far - 1] := TRUE; low[- far] := TRUE; low[- far + 1] := FALSE;
+  [1 : 6] BOOL wide; FOR i TO 6 DO wide[i] := ODD i OD;
+  [1 : 3] BOOL before; before[1] := TRUE; before[2] := FALSE; before[3] := TRUE;
+  [far - 1 : far] INT16 shorts; [far - 4 : far] INT8 bytes;
+  c_toggle (flags); c_toggle (low);
+  c_toggle (wide[2 : 4 @ far - 2]);
+  REF [] BOOL part = wide[4 : 6 @ far - 2]; c_toggle (part);
+  c_fill (shorts, SHORT SHORT 100);
+  print ((flags[far - 2], flags[far - 1], flags[far], " ", low[- far - 1], low[- far], low[- far + 1], " ", wide, " ", before, " ",
+          whole (c_length_of_name (bytes), 0), " ", whole (shorts[far - 1], 0), " ", whole (shorts[far], 0), newline))
+END

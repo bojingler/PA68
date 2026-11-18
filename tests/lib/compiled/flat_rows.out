@@ -1,0 +1,21 @@
+texts -1 -1 0 -1 0 -1 1 -1 1 0 -1 4 1 0 0 1 0 1 -1 1 0 0
+parts 0 0 0 1 [] 1 [] 1 [a, b] 0 0 [] [a--b] [ab] [] [] [c] [abc] [] [abc] [abc]
+chars [] []
+encodings 0 0 0 -1 T [] 1 []
+parallel from from from T 7 T 0 same same same same
+rows 26
+kernels 1 -1 0 0 0 0
+texts -1 -1 0 -1 0 -1 1 -1 1 0 -1 4 1 0 0 1 0 1 -1 1 0 0
+parts 0 0 0 1 [] 1 [] 1 [a, b] 0 0 [] [a--b] [ab] [] [] [c] [abc] [] [abc] [abc]
+chars [] []
+encodings 0 0 0 -1 T [] 1 []
+parallel from from from T 7 T 0 same same same same
+rows 26
+kernels 1 -1 0 0 0 0
+texts -1 -1 0 -1 0 -1 1 -1 1 0 -1 4 1 0 0 1 0 1 -1 1 0 0
+parts 0 0 0 1 [] 1 [] 1 [a, b] 0 0 [] [a--b] [ab] [] [] [c] [abc] [] [abc] [abc]
+chars [] []
+encodings 0 0 0 -1 T [] 1 []
+parallel from from from T 7 T 0 same same same same
+rows 26
+kernels 1 -1 0 0 0 0

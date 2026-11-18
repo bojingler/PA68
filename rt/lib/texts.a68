@@ -72,11 +72,11 @@ DEF
     which t may begin is tried: the pieces of the search are ranges of such indices, and a piece reads up to the
     length of t less one beyond its end }
   PUB PURE PROC find_text = ([] CHAR s, [] CHAR t) INT:
-    BEGIN INT m = UPB t - LWB t + 1; INT top = UPB s - m + 1;   { the last index at which t may begin }
-          IF m <= 0 THEN LWB s
-          ELIF top < LWB s THEN LWB s - 1
+    BEGIN INT m = ELEMS t, ns = ELEMS s;
+          IF m = 0 THEN LWB s
+          ELIF ns < m THEN LWB s - 1
           ELIF m = 1 THEN find_char (s, t[LWB t])
-          ELSE CHAR head = t[LWB t];
+          ELSE CHAR head = t[LWB t]; INT top = UPB s - m + 1;   { the last index at which t may begin: s has m characters at least }
                INT at = first_where (LWB s, top, leaf,
                                      (INT lo, hi) INT:
                                        BEGIN INT found := hi + 1;
@@ -88,10 +88,10 @@ DEF
     END;
   { the greatest index of s from which on t stands in it; an empty t stands at UPB s + 1 }
   PUB PURE PROC find_last_text = ([] CHAR s, [] CHAR t) INT:
-    BEGIN INT m = UPB t - LWB t + 1; INT top = UPB s - m + 1;
-          IF m <= 0 THEN UPB s + 1
-          ELIF top < LWB s THEN LWB s - 1
-          ELSE CHAR head = t[LWB t];
+    BEGIN INT m = ELEMS t, ns = ELEMS s;
+          IF m = 0 THEN UPB s + 1
+          ELIF ns < m THEN LWB s - 1
+          ELSE CHAR head = t[LWB t]; INT top = UPB s - m + 1;
                last_where (LWB s, top, leaf,
                            (INT lo, hi) INT:
                              BEGIN INT found := lo - 1;
@@ -102,9 +102,9 @@ DEF
     END;
   { at how many indices of s the text t begins; occurrences that overlap are counted each (an empty t: none) }
   PUB PURE PROC count_text = ([] CHAR s, [] CHAR t) INT:
-    BEGIN INT m = UPB t - LWB t + 1; INT top = UPB s - m + 1;
-          IF m <= 0 OR top < LWB s THEN 0
-          ELSE CHAR head = t[LWB t];
+    BEGIN INT m = ELEMS t, ns = ELEMS s;
+          IF m = 0 OR ns < m THEN 0
+          ELSE CHAR head = t[LWB t]; INT top = UPB s - m + 1;
                count_where (LWB s, top, leaf,
                             (INT lo, hi) INT:
                               BEGIN INT n := 0; FOR i FROM lo TO hi DO IF s[i] = head THEN (stands_at (s, t, i) | n +:= 1) FI OD; n END)
@@ -115,7 +115,7 @@ DEF
   { where a and b first differ, counted from one over their characters in order: 0 when they are the same text; when
     one is the beginning of the other, the number of the first character only the longer one has }
   PUB PURE PROC first_difference = ([] CHAR a, [] CHAR b) INT:
-    BEGIN INT na = UPB a - LWB a + 1, nb = UPB b - LWB b + 1; INT common = (na < nb | na | nb);
+    BEGIN INT na = ELEMS a, nb = ELEMS b; INT common = (na < nb | na | nb);
           INT da = LWB a - 1, db = LWB b - 1;
           INT at = first_where (1, common, leaf,
                                 (INT lo, hi) INT: BEGIN INT found := hi + 1; FOR k FROM lo TO hi WHILE found > hi DO (a[k + da] /= b[k + db] | found := k) OD; found END);
@@ -124,7 +124,7 @@ DEF
   { the order of a and b by their code points, a shorter text before a longer one that begins with it (memcmp, strcmp):
     -1 when a comes first, 0 when they are the same text, 1 when b comes first }
   PUB PURE PROC compare = ([] CHAR a, [] CHAR b) INT:
-    BEGIN INT na = UPB a - LWB a + 1, nb = UPB b - LWB b + 1; INT at = first_difference (a, b);
+    BEGIN INT na = ELEMS a, nb = ELEMS b; INT at = first_difference (a, b);
           IF at = 0 THEN 0
           ELIF at > na THEN -1
           ELIF at > nb THEN 1
@@ -149,9 +149,9 @@ DEF
                     END);
   { every index of s from which on t stands in it, ascending; occurrences that overlap are listed each (an empty t: none) }
   PUB PURE PROC places_of_text = ([] CHAR s, [] CHAR t) [] INT:
-    BEGIN INT m = UPB t - LWB t + 1; INT top = UPB s - m + 1;
-          IF m <= 0 OR top < LWB s THEN [1 : 0] INT none; none
-          ELSE CHAR head = t[LWB t];
+    BEGIN INT m = ELEMS t, ns = ELEMS s;
+          IF m = 0 OR ns < m THEN [1 : 0] INT none; none
+          ELSE CHAR head = t[LWB t]; INT top = UPB s - m + 1;
                places_where (LWB s, top, leaf,
                              (INT lo, hi) [] INT:
                                BEGIN INT n := 0; FOR i FROM lo TO hi DO IF s[i] = head THEN (stands_at (s, t, i) | n +:= 1) FI OD;
@@ -174,10 +174,10 @@ DEF
     part k lies between separator k - 1 and separator k, the first from the beginning of s, one after the last
     separator to the end of s.  A task a part (a DPAR FOR: it takes many short parts together) }
   PURE PROC parts_at = ([] CHAR s, [] INT places, INT width, count) [] STRING:
-    BEGIN INT n = UPB places - LWB places + 1, base = LWB places - 1;
+    BEGIN INT n = ELEMS places, base = LWB places - 1;
           DPAR FOR k TO count DO
             INT from = (k = 1 | LWB s | places[base + k - 1] + width), to = (k > n | UPB s | places[base + k] - 1);
-            STRING part = s[from : to];
+            STRING part = (to < from | "" | s[from : to]);   { (a part without characters is not trimmed: all of a text whose bounds lie far apart) }
             part
           OD
     END;
@@ -187,7 +187,7 @@ DEF
     BEGIN [] INT places = places_of_char (s, sep); parts_at (s, places, 1, UPB places + 1) END;
   { the texts of s between the occurrences of the text sep, taken from left to right; an empty sep cuts nowhere }
   PUB PURE PROC split_text = ([] CHAR s, [] CHAR sep) [] STRING:
-    BEGIN INT m = UPB sep - LWB sep + 1; [] INT places = apart (places_of_text (s, sep), m);
+    BEGIN INT m = ELEMS sep; [] INT places = apart (places_of_text (s, sep), m);
           parts_at (s, places, m, UPB places + 1)
     END;
   { the lines of s: the texts that end with a newline character (code 10), without it, and what stands after the
@@ -252,13 +252,13 @@ DEF
     costs (128 MB a tenth of a second before a character is copied), so it was slower with one worker and no
     faster with many. COMMENT
   PUB PURE PROC join = ([] STRING parts, [] CHAR sep) STRING:
-    BEGIN INT n = UPB parts - LWB parts + 1, m = UPB sep - LWB sep + 1;
+    BEGIN INT n = ELEMS parts, m = ELEMS sep;
           INT total := (n > 1 | (n - 1) * m | 0);
-          FOR k FROM LWB parts TO UPB parts DO total +:= UPB parts[k] - LWB parts[k] + 1 OD;
+          FOR k FROM LWB parts TO UPB parts DO total +:= ELEMS parts[k] OD;
           [1 : total] CHAR all; INT at := 0;
           FOR k FROM LWB parts TO UPB parts DO
             IF k > LWB parts THEN FOR j FROM LWB sep TO UPB sep DO all[at +:= 1] := sep[j] OD FI;
-            INT len = UPB parts[k] - LWB parts[k] + 1;
+            INT len = ELEMS parts[k];
             IF len >= short THEN all[at + 1 : at + len] := parts[k]; at +:= len
             ELSE FOR j FROM LWB parts[k] TO UPB parts[k] DO all[at +:= 1] := parts[k][j] OD
             FI
@@ -271,11 +271,11 @@ DEF
   { s with every occurrence of the text old made the text new, the occurrences taken from left to right (one that
     begins inside the one before it is not one); an empty old changes nothing }
   PUB PURE PROC replace_text = ([] CHAR s, [] CHAR old, new) STRING:
-    BEGIN INT m = UPB old - LWB old + 1, w = UPB new - LWB new + 1; [] INT places = apart (places_of_text (s, old), m);
+    BEGIN INT m = ELEMS old, w = ELEMS new; [] INT places = apart (places_of_text (s, old), m);
           INT count = UPB places;
-          IF count = 0 THEN s[@ 1]
+          IF count = 0 THEN (UPB s < LWB s | "" | s[@ 1])
           ELSE { the occurrences are found by the kernel; the result is made in one pass, as join makes its own }
-               [1 : UPB s - LWB s + 1 + count * (w - m)] CHAR made; INT at := 0, next := LWB s;
+               [1 : ELEMS s + count * (w - m)] CHAR made; INT at := 0, next := LWB s;
                FOR k TO count DO
                  INT before = places[k] - next;
                  IF before >= short THEN made[at + 1 : at + before] := s[next : places[k] - 1]; at +:= before
@@ -292,7 +292,7 @@ DEF
     two fixed tables, toupper and tolower; the tr of the shell for any).  A character of from that to has no place
     for stays as it is; where a character stands in from more than once its first place counts }
   PUB PURE PROC translate = ([] CHAR s, [] CHAR from, to) STRING:
-    BEGIN INT pairs = (UPB from - LWB from < UPB to - LWB to | UPB from - LWB from + 1 | UPB to - LWB to + 1);
+    BEGIN INT pairs = (ELEMS from < ELEMS to | ELEMS from | ELEMS to);
           { the characters below 256 through a table, as the sets are searched; the others in from itself }
           [0 : 255] CHAR low; FOR a FROM 0 TO 255 DO low[a] := REPR a OD;
           BOOL high := FALSE;
