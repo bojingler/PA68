@@ -136,6 +136,14 @@ CARGO       ?= cargo
 CC          ?= gcc
 # floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
 PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
+# the runtime's objects are linked with the text the native emitter writes, which is legacy SSE.  A C compiler whose
+# default is AVX (-march=x86-64-v3 on some systems) copies and clears structures through wide registers and, unless
+# told, leaves their upper halves in use: every SSE instruction behind such a function then waits for the old value
+# of its register (X87: a floating-point loop behind the end of a task took 4.5 times its time).  So the runtime's
+# objects are compiled with -mvzeroupper where the compiler has the option; tests/tools/upper-check.py reads them.  The
+# programs of the C path keep PA68_CFLAGS: their text is the C compiler's own from end to end
+CLEAR_UPPER := $(shell $(CC) -mvzeroupper -E -x c /dev/null > /dev/null 2>&1 && echo -mvzeroupper)
+PA68_RT_CFLAGS ?= $(PA68_CFLAGS) $(CLEAR_UPPER)
 RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
 runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
 $(RT):
@@ -148,24 +156,26 @@ $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/cor
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
 # interpreter links the object alone
 $(RT)/pa68ffi.o: rt/c/pa68ffi.c | $(RT)
-> $(CC) $(PA68_CFLAGS) -c $< -o $@
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
 $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o
-> $(CC) $(PA68_CFLAGS) -c $< -o $(RT)/rtcore.o
-> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
-> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
-> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
-> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
-> $(CC) $(PA68_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
 > ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
-> $(CC) $(PA68_CFLAGS) -I rt/c -c $< -o $@
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
 # the JIT host's program unit: the shared state without main (X6b), linked into pa68i
 $(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
-> $(CC) $(PA68_CFLAGS) -DPA_HOST -I rt/c -c $< -o $@
+> $(CC) $(PA68_RT_CFLAGS) -DPA_HOST -I rt/c -c $< -o $@
 # the native backend (plan/e3_design.md, doc/native.md): the descriptor routines unit-tested from C, the own tests
 # run natively (check-native-run, part of check), the corpora natively (check-native-corpus, on demand: ~10 minutes)
-check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+# the upper halves of the vector registers (X87): no function of the runtime's objects leaves them in use
+check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o
+> python3 tests/tools/upper-check.py --cc "$(CC)" --self-test $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test

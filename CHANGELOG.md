@@ -5,9 +5,19 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-18
+
+- **X87**: the runtime's objects clear the upper halves of the vector registers. The system's C compiler wrote
+  wide registers into them (its default is AVX) and left the upper halves in use, and the native text, which is
+  legacy SSE, then waited at every real operation for its register's old value: behind the end of the first task a
+  floating-point loop took up to four and a half times its time. The Makefile compiles the runtime with
+  `-mvzeroupper` where the compiler has the option, and `tests/tools/upper-check.py` reads the objects. A `DPAR FOR`
+  over eight million reals takes 2.6 ns an element at one worker (4.1) and 2.2 ms a round at 16
+  workers (3.0).
+
 ## 2026-11-17
 
-- **X83**: a row variable given to a known pure routine that only reads it in place is lent to the call, not
+- **X83** `7f5ee76`: a row variable given to a known pure routine that only reads it in place is lent to the call, not
   copied (X82's rule at a call, and what the withdrawn X25 was after: the routine's text is looked at, so that it
   can keep the row nowhere and nothing it reaches can assign to it). `map_real` of the library takes 4.0 ms a
   round over eight million reals at 16 workers (5.5 ms), `sum_real` 6.2 ms (8.5 ms), each as with a row value.
@@ -99,94 +109,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-16
 
-- **M2d-2** `c205857`: a module publicizes modules. `PUB MODULE Counter = DEF ... FED` in the prelude of a module: its accessors may
-  access `Counter`, in an access clause and behind a head (`ACCESS PUB` hands it on), and every access clause of it
-  invokes it anew inside the invocation of the outer module that the clause stands in.
-- **V6** `af6daf3`: generated programs with modules are a check (`tests/tools/mod-gen.py`; `make check-modgen`, `make fuzz-mod`):
-  the generator and the model of the facility that the review of M2d-1 wrote. Every engine is compared with what
-  the model says a program prints, the reference interpreter too.
-- **X70** `f067a9c`: a nonlocal jump gives back the data stack of the routines it leaves. Where the label's clause had no range
-  of its own their storage stayed until an enclosing range ended, and a loop that was left by such a jump at every
-  turn ended in `F-resource-exhaustion` in the compiled engines.
-- **X69** `09697dc`: a formal hole with no language indication and no symbol behind `NEST` is told by the parser, and no tool
-  ends behind that (the lowering looked the missing symbol up and ended with status 134).
-- **M2d-1** `510085d`: a module is declared in any range. `MODULE Counter = DEF ... FED` among the declarations of a program,
-  a routine, a loop or another module's prelude, with joined definitions; the indication is identified by the
-  ranges (a module of a range hides a packet's, an access clause may stand before the declaration, one module
-  of a range may call another in its head). Its text is elaborated in the environ of its declaration at every
-  invocation and uses what the ranges around it declare: a module declared in a routine that calls itself is
-  a module of every activation. A routine text with an access clause of such a module cannot leave the range
-  that declares the module (`F-scope`). A cycle among heads is `E-MOD-8`; a module beside a mode or an
-  operator of its bold word in one range is `E-SYN-39`; an access inside the text of the module it names is no
-  cycle for the finder any more. Not yet: `PUB MODULE`, and a module declared at the prompt of a session
-  (`E-MOD-15`).
-- **X68** `2b49481`: only what a routine has in hand across a jump is kept apart, in programs compiled through C. X67 made
-  every value register of a routine that a jump enters volatile, and a loop in such a routine (a program with an
-  error exit out of a routine it calls) took nearly three times as long. A register is volatile now when it is
-  assigned before a label that a jump comes to and used behind it, and no other; the check tool works the same
-  rule out from the C text and compares both ways.
-- **M2c-2** `4ab91ef`: an access clause invokes wherever it stands. A module was elaborated at most once in a program, and an
-  access clause that would have invoked one in a routine, a loop, behind a label, in a module's text or a second
-  time was refused (`E-MOD-14`). Now it invokes there, with storage of its own for every invocation (Companion M
-  3.4 (4)): `PROC twice = INT: ACCESS COUNTER (bump; bump)` yields 2 at every call, a prelude and a postlude
-  bracket every call, a recursion gives invocations inside one another, and a jump to `fin` revokes them all,
-  the innermost first. Such a module is elaborated by a routine that hands its declarations to the enclosed
-  clause, which is a routine too; a module that is invoked once around the program keeps its storage for the run
-  and its direct calls. What a module on the stack declares has the scope of the invocation: a name or a
-  routine of it that the clause would yield is `F-scope`, with a `W-scope` where the compiler sees it (3.4 (5)).
-  No instruction and no engine changed. Still refused: in the text of a constituent of a parallel clause, of a
-  format text and of a bound. An independent review found seven defects before the landing, all repaired
-  here: the postludes pending are kept by the constituents of a parallel clause that take turns; a module
-  takes what its own access clauses need, and a routine text with such a clause needs the invocation
-  around it; a module invoked inside an invocation is invoked there; lifetimes between two invocations are
-  checked in the run; the ordinary form of a program in an access clause keeps its pure texts.
-- **X67** `d99f91f`: what a routine has in hand when a jump comes back into it, in programs compiled through C. A routine
-  that a jump from a routine it called enters again comes back through `setjmp`, and its value registers were
-  plain C variables: `INT x := BEGIN PROC hop = VOID: GOTO l; hop; l: 4 END` lost the name of `x` and ended
-  in a fault. The registers of such a routine are volatile now; `tests/tools/held-check.py` reads the C text.
-- **MC35** `3cfce13`: the ghost element of a flexible row. A value assigned to a name of a flexible row replaces the old one,
-  and the Report assigns its elements to variants of some element of the old row, "possibly a ghost element"
-  (RR 5.2.1.2.b, Case C; 2.1.3.4.c): where the elements are rows, they keep the bounds of the declarer, also
-  while the row is empty. PA/68 replaced the row as a whole, so `FLEX [1 : 0] [1 : 3] CHAR lines; lines := "abcd"`
-  was taken. Now a flexible row whose elements have bounds of their own (rows that are not flexible, or
-  structures or flexible rows that hold one) has the place of one element also while it has none, the ghost: a
-  generator gives it the declarer's bounds, the assignation to the name builds the new row from variants of it,
-  element by element, and a wrong element is `F-bounds`. In the reference interpreter and in the runtime of the compiled
-  engines (`doc/cabi.md`, "Storage"); strings and rows of strings are assigned as before, and without the bounds
-  check nothing changes. An independent review found two things, corrected here: with `--opt` a flexible row that
-  is only assigned and handed on as a whole became a slot and nothing was compared (the rule is one routine
-  now, `compares_bounds`, which the optimiser asks too); and a refused assignation left the name changed in the
-  reference interpreter, not in the compiled engines (a session showed it: the name stays as it was on both).
-  A row display with `SKIP` as an element is refused for a flexible name as it is for a fixed one. The test
-  set's flex04 fails as it says; the four marks left in its table are limits of single engines (the
-  first-stage reference engine on four programs, the JIT on one).
-- **MC34** `3658ae3`: the environ of parameters, operands and bounds. The Report elaborates the actual parameters of a call
-  and the operands of a formula in an environ established around that of the call, and requires that what the
-  call yields is not newer than the environ around (RR 5.4.3.2.a, 5.4.2.2); the bound of a mode declaration is
-  elaborated in an environ around that of the declaration (4.6.2.a). A name that a local generator makes there
-  was local to the range the call stood in, so `note (keep := LOC INT := 1)` kept a name beyond the call and
-  nothing was noticed. Now a call or a formula whose parameters or operands generate locally has its environ
-  (entered behind the primary and before them, left behind the call: the storage is given back at every call),
-  a bound with a local generator is a routine of its own, and keeping such a name is `F-scope`, with a `W-scope`
-  where the compiler sees it. The test set's scop06 and scop07 fail as they say. An independent review found
-  four things, all corrected here: the primary of a call was elaborated inside the parameters' environ; a local
-  generator in a bound of a heap generator and in the primary of a call inside a parameter was not seen;
-  `associate (f, LOC ...)` kept a name of storage given back and ended in a fault, so `associate` now checks the
-  scope of the name the file keeps (`F-scope`); and, an old defect beside it, a bound elaborated in place that
-  holds a generator with bounds of its own took those bounds from the first application of the mode
-  (`MODE Span = [1 : upper (HEAP [1 : width] INT)] INT` gave the first width again, and an IR fault in another
-  routine). The planted defects found one more: the yield of a call was judged as its coercions leave it, so a
-  name that is yielded and dereferenced at once was let go and read behind the call, from storage given back
-  (`[] STRING t = pass (LOC [1 : 3] STRING := ...)` printed blanks under the collector's stress mode; with a
-  routine that yields a name of its own frame this was an old defect). The yield is judged as it is yielded
-  now (the Report requires it of the yield), and Algol 68 Genie reports the two old cases as we do. Three programs
-  of GNU Algol 68's test suite fail by that rule (`ASSERT ((LOC INT +:= 12) = 12)`: a formula that yields the name
-  its operand generated; the MC Test Set calls the shape a scope error) and stand in the run allow-lists;
-  `spec/manifest.md` section 7 says what PA/68 does. A mode whose bound generates locally, declared outside a
-  deterministic body and applied inside, is refused as the other bounds that are routines (`E-EFF-4`). 240
-  programs of the reviewer's generator on the final text and 37 planted defects, all caught (13 were missed at
-  the first run); the generator of the repository writes the new shapes. Listed: the scope of an event routine
-  given to a file; the assembler's refusal as a tool's failure; the GNU profile of the generated programs.
+- **M2d-2** `c205857`: a module publicizes modules
+- **V6** `af6daf3`: generated programs with modules are a check, against a model
+- **X70** `f067a9c`: a nonlocal jump gives back the data stack of the routines it leaves
+- **X69** `09697dc`: a formal hole the parser found no name for ends no tool
+- **M2d-1** `510085d`: a module is declared in any range
+- **X68** `2b49481`: only what a routine has in hand across a jump is volatile
+- **M2c-2** `4ab91ef`: an access clause invokes wherever it stands
+- **X67** `d99f91f`: the C backend keeps what a routine has in hand across a jump into it
+- **MC35** `3cfce13`: the ghost element of a flexible row
+- **MC34** `3658ae3`: the environ of parameters, operands and bounds; a yield is judged as it is yielded
 
 ## 2026-11-15
 
@@ -218,40 +150,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-13
 
-- **M2b** `dd5213a`: modules are seen through access clauses
-- **M2a** `09a4055`: Companion M, Draft 2: the module facility is Lindsey and Boom's
-- **MC27** `f66c946`: associate as the Report has it, beside the string
-- **MC26** `4342ba3`: the owner's decisions on what the test set had left open
-- **V5** `220d41b`: every harness runs a tool once more when the tool itself has died, and says so
-- **MC25** `460c25a`: brief choice clauses the Report does not produce
-- **MC24** `6d88968`: SKIP where no unit stands, LONG before a mode without sizes, a declared standard mode; the verifier's lines
-- **MC23** `8ba9f09`: bold words inside a format text: comments, and the bold enclosed clauses behind n, f and g
-- **MC22** `4cc4167`: an operator of an outer range is hidden where a range between declares a firmly related one
-- **MC21** `bc67b56`: the operand of LWB, UPB and ELEMS as a balance: rows of different modes; no row display
-- **MC20** `8b2d710`: the C backend read an integral denotation with leading zeros as an octal numeral
-- **MC19** `90575c0`: what the front end let through: empty clauses, mixed definitions, denotations out of range
-- **MC18** `0d97b7e`: soft deproceduring as often as it applies; the outputs of the test set that nobody had judged
-- **MC17** `8fc42bd`: fixed where the Report's text slips: no zero before a number rounded up to 1; an undefined call is seen
-- **MC16** `0afdf27`: files: a book in use, the descriptors of one path, what is left open
-- **MC15** `6274c10`: the Report's generator of random numbers: last random, next random, random through them
-- **MC14** `1162035`: declarations the Report forbids are refused: what a range declares once, the form of operators, related modes, the bounds of declarers, the empty program
-- **MC13** `2751498`: a united value with stowed modes as an item of a transput list is straightened at run time
-- **MC12** `6b1e6bd`: the bounds of united rows; clauses that yield rows in transput lists; the generator's union with VOID
-- **MC7** `934aeb7`: the constituents of a union are a set; a union of one mode is refused at its declarer
-- **MC10** `5505acb`: the enclosed clause of a format's unit may be a choice clause in the brief form
-- **MC9** `5857616`: a cast takes any enclosed clause; a void clause that is united is the void value
-- **MC11** `26cde40`: transput: the terminator of a string goes back once, the blank before a complex number's mark, flat rows
-- **MC10** `6565700`: a unit of a format that is itself a routine text has a routine of its own
-- **MC8** `a07ca18`: the rows of a row display of rows must have the same bounds (RR 3.3.2.b Case C): F-bounds on every engine
-- **MC7** `9099e40`: a union on a cycle of unions alone is not well formed, also when the union between has no name
-- **MC0** `20a89fe`: the MC ALGOL 68 Test Set as a check: a table of what each of its 190 programs must come to
-- **MC6** `49724fa`: unions with VOID on the compiled engines: the place of a conformity test's truth value, the unite of an inlined void call
-- **MC3** `67e0654`: the reference interpreter at bounds as far apart as integers can be; a bound its host cannot hold is said
-- **MC5** `f64de6b`: REPR of an integer that is no character and the call of an undefined routine are F-undefined-value on every engine
-- **MC4** `bdd78d9`: the reference interpreter runs the constituents of every nesting level from one list; semaphores nobody gave a level
-- **MC3** `f152844`: strings whose upper bound lies far below the lower one are empty; a found index may be zero or negative
-- **MC2** `546fd2d`: the environ of a loop: priorities do not make a clause local, the DO part lies in the WHILE part's environ
-- **MC1** `ffc1e87`: a jump where a value is required yields a skip of the unit's mode
+- **The MC Test Set as a check, and what its programs found** (MC0 `20a89fe`, MC1 `ffc1e87`, MC2 `546fd2d`, MC3 `f152844`
+  `67e0654`, MC4 `bdd78d9`, MC5 `f64de6b`, MC6 `49724fa`, MC7 `9099e40` `934aeb7`, MC8 `a07ca18`, MC9 `5857616`, MC10
+  `6565700` `5505acb`, MC11 `26cde40`, MC12 `6b1e6bd`, MC13 `2751498`, MC14 `1162035`, MC15 `6274c10`, MC16 `0afdf27`, MC17
+  `8fc42bd`, MC18 `0d97b7e`, MC19 `90575c0`, MC20 `8b2d710`, MC21 `bc67b56`, MC22 `4cc4167`, MC23 `8ba9f09`, MC24
+  `6d88968`, MC25 `460c25a`, MC26 `4342ba3`, MC27 `f66c946`): a table of what each of its 190 programs must come to, on
+  every engine. Corrected on the way: the environ of a loop, and a jump where a value is required; parallel clauses in
+  the reference interpreter; rows whose bounds lie far apart, flat rows, the bounds of row displays; unions (a set of
+  constituents, `VOID`, well-formedness, united rows in transput); casts, the units of formats and bold words in format
+  texts; `fixed`, the random numbers, files and `associate` as the Report has them; soft deproceduring; operators hidden
+  by related ones, and the operand of `LWB` and `UPB` as a balance; an integral denotation with leading zeros through C;
+  and the declarations, denotations and brief clauses that the Report does not produce are refused. The owner's
+  decisions on what the set had left open.
+- **Modules** (M2a `09a4055`, M2b `dd5213a`): Companion M, Draft 2: the module facility is Lindsey and Boom's; modules are
+  seen through access clauses.
+- **The checks** (V5 `220d41b`): every harness runs a tool once more when the tool itself has died, and says so.
 
 ## 2026-11-12
 

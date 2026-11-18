@@ -108,6 +108,15 @@ before the repository is public: until then the number and the commit are all th
   elaborated (`total (a, 1, UPB a)`: only identifiers and denotations count as quiet). Met by the review of X82,
   the same before it: `E-EFF-1` for a mode that is declared
   inside the body of a `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
+- The figures of the item above were taken with a runtime that left the upper halves of the vector registers in
+  use (X87, `doc/native.md`): behind the end of the first task every real operation of the native text waited for
+  its register's old value. With the runtime compiled to clear them a `DPAR FOR` with the body in place takes
+  2.6 ns an element at one worker and 2.2 ms a round at 16, one that calls a routine named outside
+  4.8 ns and 3.5 ms, `map_real` 5.0 ns and 3.5 ms; the tree of the sum and the loops outside
+  tasks are as they were. Left there: a C function of the program's own may leave the upper halves in use in the
+  same way, and the native text behind the call waits until a function of the runtime clears them (not measured).
+  The emitter could clear them behind a foreign call where the processor is known to have the wide registers, or
+  write real arithmetic in the VEX forms, which keep no upper half.
 - A row beyond the address space. The makers of a row multiply the number of its elements by their size without
   asking whether the product fits: `[1 : m] INT a` with m = 2^61 in a routine is taken with 16 bytes and the
   program runs on (found by the review of X81, 2026-11-17, the same before it; 2^40 and 2^60 are refused as

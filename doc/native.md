@@ -184,6 +184,9 @@ a round over eight million reals at 16 workers (the plain loop takes 32 ms):
 | `map_real (a, f)` of the library (the row was copied at the call, lent since X83: 4.0 ms) | 17.8 ms | 8.2 ms | 5.8 ms | 5.8 ms |
 | `sum_real (a)` of the library (the loop that sums: 24 ms; since X83: 6.2 ms) | 18.5 ms | 13.0 ms | 8.4 ms | 8.4 ms |
 
+(These figures were taken with a runtime that left the upper halves of the vector registers in use; with
+them cleared the first line is 2.2 ms: "The upper halves of the vector registers" below.)
+
 The report of `PA68_GC=verbose` says how many elements the collections walked one by one, and
 `gc-check.py --max-walked` bounds that number for `tests/gc/large.a68` (129 now, 18 million before; no output
 shows the difference, and on a loaded machine no time does). `tests/gc/rows_of.a68` has the rows that must be walked: of names, of rows,
@@ -389,6 +392,46 @@ time, a new string each; a tenth into the symbols of the program, copied whole f
 
 The texts are the same, byte for byte. `tests/tools/needs-check.py --ratio 1.5` bounds what the compiler holds for
 the native text of a program of one line by what it holds for the C text (1.4 times; it was 2.4).
+
+## The upper halves of the vector registers (X87)
+
+The text the emitter writes for reals is legacy SSE (`movsd`, `addsd`, `sqrtsd`). Such an instruction writes the
+lower half of a vector register and keeps the upper one, and where the processor does not know the upper half to
+be clear the instruction waits for the register's old value. A C compiler whose default is AVX (`-march=x86-64-v3`
+on some systems; the one this was found on does not clear the registers by default either) copies and clears
+structures through the wide registers and leaves their upper halves in use when the function returns. The runtime
+was compiled so: the pool's `run_task` saves and restores a task's jump buffer through `%ymm0`, and of the
+functions of `libpa68rt.a` 289 used a wide register and none cleared it. Behind the end of the first task
+every real operation of the program waited, and a floating-point loop ran by the latencies of its instructions:
+a routine with a loop over `sqrt`, called 400 000 times, took 0.32 s at the outer level and 1.45 s
+inside the units of `DPAR`s nested five deep, and at 16 workers the same factor was missing from the gain. The
+upper halves stay in use until something clears them, and the system does when it takes the processor away: the
+same program took 1.56 s alone on a processor and 0.38 s where it shared one with a program that only spins
+(`taskset`, user time). So the quiet machine paid most, and two tables of an evening disagreed.
+
+The Makefile compiles the runtime's objects with `-mvzeroupper` where the C compiler has the option
+(`PA68_RT_CFLAGS`; `CLEAR_UPPER` asks the compiler): a function that has used a wide register clears the upper
+halves before it returns or calls. The programs of the C path keep `PA68_CFLAGS`, since their text is the C
+compiler's own from end to end. `tests/tools/upper-check.py` (in `make check-native`) reads the objects, the system
+layer's too: every function that names a `ymm` or `zmm` register has a `vzeroupper`; it first tries its rule on
+a function compiled both ways and on an archive of the two. No output of a program shows the difference.
+
+| | before | X87 |
+|---|---|---|
+| the routine called 400 000 times inside `DPAR`s nested five deep, one worker | 1.45 s | 0.32 s |
+| the same, 16 workers | 0.14 s | 0.03 s |
+| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD` over 8 million reals, one worker | 4.1 ns an element | 2.6 ns |
+| the same, a round at 16 workers | 3.0 ms | 2.2 ms |
+| the body calls a routine named outside, one worker | 8.1 ns | 4.8 ns |
+| the same, a round at 16 workers | 5.5 ms | 3.5 ms |
+| `map_real (a, f)` of the library, one worker | 8.1 ns | 5.0 ns |
+
+A loop outside every task (the loop that sums, 2.6 ns an element), the tree of the library's sum and a
+program that writes 300 000 reals take what they took, natively and through C. What is left: a C function of the
+program's own (`NEST C`) may leave the upper halves in use in the same way, and the native text behind the call
+then waits until a function of the runtime clears them (not measured). The emitter could clear them behind a
+foreign call where the processor is known to have the wide registers (`Cpu`), or write real arithmetic in the VEX
+forms, which keep no upper half.
 
 ## Position-independent mode (the JIT's objects, X6b)
 
