@@ -144,6 +144,12 @@ PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=o
 # programs of the C path keep PA68_CFLAGS: their text is the C compiler's own from end to end
 CLEAR_UPPER := $(shell $(CC) -mvzeroupper -E -x c /dev/null > /dev/null 2>&1 && echo -mvzeroupper)
 PA68_RT_CFLAGS ?= $(PA68_CFLAGS) $(CLEAR_UPPER)
+# the compiler and the flags the runtime's objects were made with: the objects are made again when either changes
+# (X88: a build directory of before X87 kept its objects, and make called them up to date).  The rule runs at every
+# make and writes the file only where its text differs, so nothing is made again otherwise
+$(RT)/flags: FORCE | $(RT)
+> @echo '$(CC) $(PA68_RT_CFLAGS)' | cmp -s - $@ || echo '$(CC) $(PA68_RT_CFLAGS)' > $@
+FORCE:
 RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
 runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
 $(RT):
@@ -155,9 +161,9 @@ $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/cor
 > $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need more than the system's default, which the recipe shell gives)
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
 # interpreter links the object alone
-$(RT)/pa68ffi.o: rt/c/pa68ffi.c | $(RT)
+$(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -166,10 +172,10 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
 > ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
-$(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
+$(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
 # the JIT host's program unit: the shared state without main (X6b), linked into pa68i
-$(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h | $(RT)
+$(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -DPA_HOST -I rt/c -c $< -o $@
 # the native backend (plan/e3_design.md, doc/native.md): the descriptor routines unit-tested from C, the own tests
 # run natively (check-native-run, part of check), the corpora natively (check-native-corpus, on demand: ~10 minutes)

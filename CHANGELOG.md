@@ -7,7 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X87**: the runtime's objects clear the upper halves of the vector registers. The system's C compiler wrote
+- **X88**: the runtime's objects are made again when the C compiler or their flags change. A build directory that
+  existed had kept the objects of before X87, since make compares a target with its sources only; the
+  repository's own validation of X87 found it (the new check read the kept library).
+- **X87** `cff3ca0`: the runtime's objects clear the upper halves of the vector registers. The system's C compiler wrote
   wide registers into them (its default is AVX) and left the upper halves in use, and the native text, which is
   legacy SSE, then waited at every real operation for its register's old value: behind the end of the first task a
   floating-point loop took up to four and a half times its time. The Makefile compiles the runtime with

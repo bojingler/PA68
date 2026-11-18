@@ -411,8 +411,10 @@ same program took 1.56 s alone on a processor and 0.38 s where it shared one wit
 
 The Makefile compiles the runtime's objects with `-mvzeroupper` where the C compiler has the option
 (`PA68_RT_CFLAGS`; `CLEAR_UPPER` asks the compiler): a function that has used a wide register clears the upper
-halves before it returns or calls. The programs of the C path keep `PA68_CFLAGS`, since their text is the C
-compiler's own from end to end. `tests/tools/upper-check.py` (in `make check-native`) reads the objects, the system
+halves before it returns or calls. The objects are made again when the compiler or these flags change (X88:
+`$(RT)/flags` holds what they were made with and is a prerequisite of theirs; a build directory of before the
+option had kept its objects, and the check below said so). The programs of the C path keep `PA68_CFLAGS`, since
+their text is the C compiler's own from end to end. `tests/tools/upper-check.py` (in `make check-native`) reads the objects, the system
 layer's too: every function that names a `ymm` or `zmm` register has a `vzeroupper`; it first tries its rule on
 a function compiled both ways and on an archive of the two. No output of a program shows the difference.
 
