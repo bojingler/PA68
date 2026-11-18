@@ -1,0 +1,20 @@
+COMMENT Routines of a module that hand a routine parameter on to deterministic bodies, given routines of the program and
+  of the module (X84; the module is tests/mod/rowmill.a68).  With the optimiser the calls are calls of copies made
+  for the routine given; every line is the same with it and without it. COMMENT
+ACCESS ROWMILL
+BEGIN
+  [1 : 5] INT a; FOR i TO 5 DO a[i] := i OD;
+  INT k = 7;
+  PURE PROC times_k = (INT v) INT: v * k;
+  PROC show = (STRING what, [] INT r) VOID:
+    BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD;
+          print ((what, ": ", whole (s, 0), " ", whole (r[LWB r], 0), " ", whole (r[UPB r], 0), newline))
+    END;
+  show ("a routine of the program", milled (a, times_k));
+  show ("a routine of the module", milled (a, mill_step));
+  show ("inside the module", self_milled (a));
+  show ("again", milled (a, times_k));
+  PROC inner = INT: BEGIN [] INT r = milled (a[2 : 4], times_k); r[1] + r[3] END;
+  print (("in a routine: ", whole (inner, 0), newline));
+  print (("units: ", whole (mill_units (2, times_k), 0), " ", whole (mill_units (2, mill_step), 0), newline))
+END

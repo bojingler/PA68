@@ -187,6 +187,31 @@ a round over eight million reals at 16 workers (the plain loop takes 32 ms):
 (These figures were taken with a runtime that left the upper halves of the vector registers in use; with
 them cleared the first line is 2.2 ms: "The upper halves of the vector registers" below.)
 
+What was left of a map was the call of the routine for every element: a body holds a routine named outside
+it as a value, and a call of a routine value was not copied in place (a direct call in its stead gained
+nothing, measured on an edited native text: the cost is the frame of the routine called). Since X84 the
+optimiser knows the routine where the body is made, and copies the library's `map_real` for the routine a
+call gives it (`doc/ir.md`). With the runtime of X87 and the library of X85, one table:
+
+| a round of 8 million elements, ns an element at one worker (ms a round at 16) | before | X84 |
+|---|---|---|
+| `DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD` | 2.4 (2.1 ms) | 2.5 (2.1 ms) |
+| `PURE PROC f = (REAL x) REAL: x * 2.0 + 1.0; ... DPAR FOR i TO n DO f (a[i]) OD` | 4.6 (3.3 ms) | 2.4 (2.1 ms) |
+| `map_real (a, f)` of the library | 4.7 (3.3 ms) | 2.5 (2.0 ms) |
+| `map_real (a, f)` in a program that gives `map_real` forty routines, `f` the first of them | 4.7 (3.3 ms) | 2.5 (2.1 ms) |
+| the same, `f` the last of the forty: the copies of `map_real` have reached their bound | 4.7 (3.4 ms) | 4.6 (3.4 ms) |
+| `PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f); ... doubled (a)`: the short routine is put in place, and the call it brings asks for no copy | 4.7 (3.4 ms) | 4.7 (3.3 ms) |
+| `reduce_real (a, plus, 0.0)` (the routine goes to the routines of the tree, not to a body: no copy) | 4.8 (4.3 ms) | 4.8 (4.2 ms) |
+
+(The runs of the two builds were interleaved and the least of nine counts. The first and the last three lines,
+which X84 does not touch, show what two measurements of one thing differ by.) The copies of one routine may add a
+thousand instructions to a compilation (`inline-growth`); a copy of `map_real` weighs 34, so the first 29
+routines a program gives it, in the order of the text, have their copy and a later one is the call it
+was. A program that asks for more pays for what the bound leaves: twelve routines given a hundred routines
+each get 31 copies each and compile and run natively in 1.4 s where they took 0.9 s without copies (2.7 s with
+a copy for every call) and through C in 7.5 s (3.9 s; 18.4 s); a routine that asks for a copy for every word
+over its eight routine parameters gets ten (it had 19 680, and 11 GB).
+
 The report of `PA68_GC=verbose` says how many elements the collections walked one by one, and
 `gc-check.py --max-walked` bounds that number for `tests/gc/large.a68` (129 now, 18 million before; no output
 shows the difference, and on a loaded machine no time does). `tests/gc/rows_of.a68` has the rows that must be walked: of names, of rows,

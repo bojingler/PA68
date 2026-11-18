@@ -1,0 +1,157 @@
+COMMENT A routine that is named outside a deterministic body and called inside it (X84).  The body holds the routine as
+  a value (capture rule C1).  The optimiser finds out which routine that is where the body is made with a routine
+  that is known there, and it copies a routine that hands a routine parameter on to a body for the routine a call
+  gives it.  None of it may show: every line here is the same with and without the optimiser, on every engine and
+  with any number of workers.  What the optimiser decides is in tests/opt/known.ir. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 12;
+  [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [1 : n] REAL x; FOR i TO n DO x[i] := i / 4 OD;
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PROC show = (STRING what, [] INT r) VOID:
+    print ((what, ": ", whole (total (r), 0), " ", whole (r[LWB r], 0), " ", whole (r[UPB r], 0), " from ", whole (LWB r, 0), newline));
+
+  { named outside and called inside: a routine that needs nothing, one that reads a constant of the program }
+  PURE PROC twice_plus = (INT v) INT: v * 2 + 1;
+  INT k = 7;
+  PURE PROC scaled = (INT v) INT: v * k + 3;
+  show ("named", DPAR FOR i TO n DO twice_plus (a[i]) OD);
+  show ("constant", DPAR FOR i TO n DO scaled (a[i]) - twice_plus (i) OD);
+
+  { a routine of the same name in an inner range is another routine; behind the range the outer one is meant again }
+  BEGIN
+    PURE PROC twice_plus = (INT v) INT: v * 3 - 1;
+    show ("inner", DPAR FOR i TO n DO twice_plus (a[i]) OD)
+  END;
+  show ("outer", DPAR FOR i TO n DO twice_plus (a[i]) OD);
+
+  { a routine variable is whatever it holds when the loop begins }
+  PURE PROC (INT) INT chosen := twice_plus;
+  show ("variable", DPAR FOR i TO n DO chosen (a[i]) OD);
+  chosen := scaled;
+  show ("assigned", DPAR FOR i TO n DO chosen (a[i]) OD);
+
+  { a routine that calls itself; one with a loop and a variable of its own; one that makes a string }
+  PURE PROC fib = (INT v) INT: (v < 2 | v | fib (v - 1) + fib (v - 2));
+  PURE PROC triangle = (INT v) INT: BEGIN INT s := 0; FOR j TO v DO s +:= j OD; s END;
+  PURE PROC tag = (INT v) STRING: whole (v, 0) + "!" + whole (twice_plus (v), 0);
+  show ("recursive", DPAR FOR i TO n DO fib (a[i]) OD);
+  show ("loop", DPAR FOR i TO n DO triangle (a[i]) OD);
+  [] STRING tags = DPAR FOR i TO 4 DO tag (i) OD;
+  print (("string: ", tags[1], " ", tags[2], " ", tags[3], " ", tags[4], newline));
+
+  { the units of a DPAR, a body in a body, a body in a unit }
+  show ("units", DPAR (twice_plus (4) - scaled (1), scaled (5), fib (6)));
+  show ("nested", DPAR FOR i TO 4 DO total (DPAR FOR j TO i DO twice_plus (j) + scaled (i) OD) OD);
+  show ("in a unit", DPAR (total (DPAR FOR i TO 3 DO fib (i + 5) OD), triangle (5)));
+
+  { a body that yields the routine instead of calling it }
+  [] PURE PROC (INT) INT routines = DPAR FOR i TO 3 DO (i = 2 | scaled | twice_plus) OD;
+  print (("yielded: ", whole (routines[1] (10), 0), " ", whole (routines[2] (10), 0), " ", whole (routines[3] (11), 0), newline));
+
+  { a future holds the routine too }
+  FUT INT later = ASYNC (twice_plus (20) + scaled (1));
+  print (("future: ", whole (AWAIT later, 0), newline));
+
+  { the maps of the library: the same routine twice, another one, a routine text in the call, a routine variable }
+  show ("map", map_int (a, twice_plus));
+  show ("map again", map_int (a[3 : 8], twice_plus));
+  show ("map other", map_int (a, scaled));
+  show ("map text", map_int (a, (INT v) INT: v * v));
+  show ("map variable", map_int (a, chosen));
+  [] REAL halves = map_real (x, (REAL v) REAL: v / 2.0 + 1.0);
+  print (("map real: ", fixed (halves[1], 0, 3), " ", fixed (halves[n], 0, 3), newline));
+  show ("map real int", map_real_int (x, (REAL v) INT: ENTIER (v * 3.0)));
+
+  { a map of the program: called where it is declared, in a routine in a routine, in a body, with a variable }
+  PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + 1 OD;
+  show ("mapped", mapped (a, twice_plus));
+  PROC deep = INT: BEGIN PROC deeper = INT: total (mapped (a, twice_plus)) + total (mapped (a, scaled)); deeper END;
+  print (("deep: ", whole (deep, 0), newline));
+  show ("in a body", DPAR FOR i TO 4 DO total (mapped (a[1 : i], twice_plus)) + total (map_int (a[i : 6], scaled)) OD);
+  show ("mapped variable", mapped (a, chosen));
+
+  { two routine parameters; a parameter handed to the units of a DPAR; a choice and a case clause around the call }
+  PURE PROC both = ([] INT r, PURE PROC (INT) INT f, g) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) - g (r[i]) OD;
+  show ("both", both (a, scaled, twice_plus));
+  show ("both turned", both (a, twice_plus, scaled));
+  show ("both, one known", both (a, chosen, twice_plus));
+  PURE PROC pair = (INT v, PURE PROC (INT) INT f) INT: BEGIN [] INT h = DPAR (f (v), f (v + 1)); h[1] * h[2] END;
+  print (("pair: ", whole (pair (3, twice_plus), 0), " ", whole (pair (3, scaled), 0), " ", whole (pair (4, twice_plus), 0), newline));
+  PURE PROC picked = ([] INT r, PURE PROC (INT) INT f) [] INT:
+    (UPB r < LWB r | r | DPAR FOR i FROM LWB r TO UPB r DO CASE r[i] MOD 3 + 1 IN f (r[i]), (ODD r[i] | - f (r[i]) | 0) OUT f (r[i]) + 100 ESAC OD);
+  show ("picked", picked (a, twice_plus));
+  show ("picked other", picked (a[2 : 9], fib));
+  print (("picked none: ", whole (UPB picked (a[5 : 4], twice_plus), 0), newline));
+
+  { a routine that hands the routine on to itself before a body gets it; a map declared in a routine }
+  PURE PROC spread = ([] INT r, INT levels, PURE PROC (INT) INT f) INT:
+    (levels = 0 | total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD) | spread (r, levels - 1, f) + levels);
+  print (("spread: ", whole (spread (a, 3, twice_plus), 0), " ", whole (spread (a, 0, scaled), 0), newline));
+  PROC outer = (INT m) INT:
+    BEGIN INT base = m * 10;
+          PROC local_map = (PURE PROC (INT) INT f) INT: base + total (DPAR FOR i TO m DO f (i) OD);
+          local_map (twice_plus) + local_map (scaled) + local_map (twice_plus)
+    END;
+  print (("local map: ", whole (outer (4), 0), " ", whole (outer (6), 0), newline));
+
+  { routines declared in a routine: one that needs nothing of it, one that holds a value of it }
+  PROC work = (INT m) INT:
+    BEGIN INT local = m * 2;
+          PURE PROC square = (INT v) INT: v * v;
+          PURE PROC add_local = (INT v) INT: v + local;
+          total (DPAR FOR i TO n DO square (a[i]) OD) + total (DPAR FOR i TO n DO add_local (a[i]) OD) + total (map_int (a, add_local))
+          + total (mapped (a, square))
+    END;
+  print (("in a routine: ", whole (work (1), 0), " ", whole (work (5), 0), newline));
+
+  { a map declared in a routine that calls itself: its copy reads the parameter of the call it was made in }
+  PROC repeated = (INT m) INT:
+    BEGIN PROC local_map = (PURE PROC (INT) INT f) INT: m * 1000 + total (DPAR FOR i TO 3 DO f (i) + m OD);
+          (m = 0 | 0 | local_map (twice_plus) + local_map (scaled) + repeated (m - 1))
+    END;
+  print (("repeated: ", whole (repeated (3), 0), newline));
+
+  { a body with a variable, a loop and a string of its own around the call; a body that makes a body }
+  PURE PROC heavy = ([] INT r, PURE PROC (INT) INT f) [] INT:
+    DPAR FOR i FROM LWB r TO UPB r DO
+      INT s := 0; STRING t := "";
+      FOR j TO r[i] DO s +:= f (j); t +:= "x" OD;
+      s + UPB t
+    OD;
+  show ("heavy", heavy (a, twice_plus));
+  show ("heavy other", heavy (a, scaled));
+  PURE PROC twofold = ([] INT r, PURE PROC (INT) INT f) [] INT:
+    DPAR FOR i FROM LWB r TO UPB r DO total (DPAR FOR j TO r[i] DO f (j) OD) OD;
+  show ("twofold", twofold (a, twice_plus));
+
+  { a tree: the routine hands the routine on to itself and to the units of a DPAR }
+  PURE PROC add_k = (INT u, v) INT: u + v + k;
+  PURE PROC tree = ([] INT r, INT lo, hi, PURE PROC (INT, INT) INT f) INT:
+    IF hi = lo THEN r[lo]
+    ELIF hi - lo < 3 THEN f (tree (r, lo, lo + (hi - lo) OVER 2, f), tree (r, lo + (hi - lo) OVER 2 + 1, hi, f))
+    ELSE [] INT h = DPAR (tree (r, lo, lo + (hi - lo) OVER 2, f), tree (r, lo + (hi - lo) OVER 2 + 1, hi, f)); f (h[1], h[2])
+    FI;
+  print (("tree: ", whole (tree (a, 1, n, add_k), 0), " ", whole (tree (a, 1, n, (INT u, v) INT: (u > v | u | v)), 0), newline));
+
+  { an operator that hands its operand on to a body; a routine that gives the routine to maps and to a body of its own }
+  PRIO MAPPED = 5;
+  OP MAPPED = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) * 2 OD;
+  show ("operator", a MAPPED twice_plus);
+  show ("operator other", a MAPPED scaled);
+  PURE PROC thrice = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN [] INT first = mapped (r, f); [] INT second = mapped (first, f); [] INT third = DPAR FOR i FROM LWB r TO UPB r DO f (second[i]) OD;
+          total (first) + total (second) + total (third)
+    END;
+  print (("thrice: ", whole (thrice (a, twice_plus), 0), " ", whole (thrice (a, scaled), 0), newline));
+
+  { a routine that leaves by a jump of its own when there is nothing to do }
+  PROC guarded = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN INT result := -1;
+          IF UPB r < LWB r THEN GOTO done FI;
+          result := total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
+          done: result
+    END;
+  print (("guarded: ", whole (guarded (a, twice_plus), 0), " ", whole (guarded (a[2 : 1], twice_plus), 0), newline))
+END

@@ -31,13 +31,14 @@ BEGIN
           REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs; REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
           REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
           INT user_base = node_base OF (units OF p)[UPB units OF p]; INT shown := 0;   # (the program is the last unit: modules found stand before it) #
+          INT lowered = UPB routines OF u0;   # (X84) the routines behind these are copies the optimiser made for calls: of no unit, always shown #
           PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
           FOR r TO UPB routines DO
             Routine rt = routines[r];
-            IF all OR node OF rt > user_base THEN
+            IF all OR node OF rt > user_base OR r > lowered THEN
               shown +:= 1;
               IF NOT counts_only THEN
-                put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), " at ", pos (node OF rt),
+                put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), (r > lowered | " copied from" | " at"), " ", pos (node OF rt),
                                 ": ", whole (nparams OF rt, 0), " parameters, ", whole (nslots OF rt, 0), " slots, parent ", whole (parent OF rt, 0),
                                 (mode OF rt > 0 | ", " + spell_named (t, symr, mode OF rt) | "")));
                 FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO put_line (out, ("  ", dump_instr (instr_name, extra_name, t, symr, i))) OD

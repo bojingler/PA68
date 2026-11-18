@@ -1,0 +1,42 @@
+COMMENT X84: the copies of a routine made for the routines it is given have a budget.  A copy weighs the instructions of
+  its routine and of the bodies that one makes, and the copies of one routine may add no more than the growth bound
+  of the copies in place (154 here, by the flags; with the 1000 of a processor record the same decisions need a text
+  seven times as long).  The dump shows which calls got a copy: the routines are rebuilt in the order of the text.
+  spread weighs 28: five copies (one to five), and one asked for again between them finds its copy and counts for
+  nothing; six gets none and is the call of spread as it stands; one again finds the copy made first (the table the
+  copies are found through has been laid out anew since, at the fifth copy); six again gets none.
+  walk weighs 63, hands both its routines to a body and calls itself: the program asks for the copy (one, one), walk
+  itself for (-, one) and (-, two), and that is one more than the bound leaves; inside the two copies the calls
+  with one are calls of the copy (one, one) (a copy that calls itself, a copy that calls the other), those with
+  two are calls of walk.
+  inner has a range with a variable and calls spread with one in it.  The variable becomes a slot, and then the
+  environ bracket of the range observes nothing and is elided, around the call of the copy as it is around a call
+  of spread (the closure of the copy stands before the call; it has the primal scope and observes no environ).
+  inner is short and stands in the place of its call in the program; there its call of spread is the call of the
+  routine: a call in a text put in place asks for no copy. COMMENT
+BEGIN
+  PURE PROC one = (INT v) INT: v + 1;
+  PURE PROC two = (INT v) INT: v * 2;
+  PURE PROC three = (INT v) INT: v * v + 3;
+  PURE PROC four = (INT v) INT: 4 - v;
+  PURE PROC five = (INT v) INT: v * 5 + 1;
+  PURE PROC six = (INT v) INT: v MOD 6;
+  PURE PROC spread = (INT n, PURE PROC (INT) INT f) [] INT: DPAR FOR i TO n DO f (i) OD;
+  PURE PROC walk = (INT n, PURE PROC (INT) INT f, g) INT:
+    IF n = 0 THEN [] INT r = DPAR FOR i TO 2 DO f (g (i)) OD; r[1] * 10 + r[2]
+    ELSE walk (n - 1, g, one) + walk (n - 1, g, two)
+    FI;
+  PROC inner = (INT m) INT: BEGIN INT twice := m; twice +:= m; [] INT r = spread (2, one); r[1] + r[2] + twice END;
+  PROC show = ([] INT r) VOID: BEGIN FOR i FROM LWB r TO UPB r DO print ((whole (r[i], 0), " ")) OD; print (newline) END;
+  show (spread (3, one));
+  show (spread (3, two));
+  show (spread (3, one));
+  show (spread (3, three));
+  show (spread (3, four));
+  show (spread (3, five));
+  show (spread (3, six));
+  show (spread (3, one));
+  show (spread (3, six));
+  print ((whole (walk (3, one, one), 0), newline));
+  print ((whole (inner (5), 0), newline))
+END

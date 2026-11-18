@@ -1,0 +1,49 @@
+COMMENT What the optimiser knows of a routine that a deterministic body or a routine is given (X84).  A body holds what
+  it applies from outside as its parameters, a routine named outside among them; the dump beside this text is the
+  decision, which no run shows.
+  In place (no call is left in the body): a routine declared with a pure text, in the body of a DPAR FOR, in the
+  units of a DPAR, in a body made in a body.
+  A call of the value the body holds, as before: a routine variable; a routine too long to be copied in place; a
+  routine whose text holds a value of the routine it stands in (it has a frozen environment); the body of a future.
+  A copy of a routine for the routine a call gives it (the copies stand behind the routines, "copied from" the
+  place of their text): the map of the library and a map of the program, where the routine given is known and
+  short; one copy for two calls with the same routine, another for another routine; none for a routine variable,
+  none for a long routine, and none of a routine that calls what it is given and hands it on to no body.  In the
+  routine itself the parameter stays what its callers give.
+  (A routine that is not pure cannot be named in a body at all: E-CAP-1.) COMMENT
+ACCESS PARALLEL
+BEGIN
+  [1 : 6] INT a; FOR i TO 6 DO a[i] := i OD;
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  INT k = 3;
+  PURE PROC plus_k = (INT v) INT: v + k;
+  PURE PROC (INT) INT variable := plus_k;
+  PURE PROC long = (INT v) INT:
+    v * 2 + v * 3 + v * 4 + v * 5 + v * 6 + v * 7 + v * 8 + v * 9 + v * 10 + v * 11 + v * 12 + v * 13 + v * 14 + v * 15 + v * 16 + v * 17;
+  PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD;
+  PURE PROC beside = ([] INT r, PURE PROC (INT) INT f) INT: f (1) + total (DPAR FOR i FROM LWB r TO UPB r DO r[i] * 2 OD);
+
+  [] INT in_loop = DPAR FOR i TO 6 DO plus_k (a[i]) OD;
+  [] INT in_units = DPAR (plus_k (1), plus_k (2));
+  [] INT in_both = DPAR FOR i TO 3 DO total (DPAR FOR j TO i DO plus_k (j) OD) OD;
+
+  [] INT of_variable = DPAR FOR i TO 6 DO variable (a[i]) OD;
+  [] INT of_long = DPAR FOR i TO 6 DO long (a[i]) OD;
+  FUT INT of_future = ASYNC (plus_k (7));
+
+  [] INT library = map_int (a, plus_k);
+  [] INT own = mapped (a, plus_k);
+  [] INT again = mapped (a, plus_k);
+  [] INT other = mapped (a, (INT v) INT: v * v);
+  [] INT not_known = mapped (a, variable);
+  [] INT too_long = mapped (a, long);
+  INT not_handed = beside (a, plus_k);
+  PROC frozen = (INT m) INT:
+    BEGIN PURE PROC plus_m = (INT v) INT: v + m;
+          total (DPAR FOR i TO 6 DO plus_m (a[i]) OD) + total (mapped (a, plus_m))
+    END;
+
+  INT loops = total (in_loop) + total (in_units) + total (in_both) + total (of_variable) + total (of_long) + AWAIT of_future;
+  INT maps = total (library) + total (own) + total (again) + total (other) + total (not_known) + total (too_long) + frozen (10) + not_handed;
+  print ((whole (loops, 0), " ", whole (maps, 0), new_line))
+END

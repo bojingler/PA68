@@ -1,0 +1,9 @@
+COMMENT A routine named outside a DPAR FOR fails inside it (X84): the failure is the routine's, at its place, in the
+  task of the iteration that called it, whether the optimiser has put the routine in place of its call or not. COMMENT
+BEGIN
+  [1 : 6] INT a; FOR i TO 6 DO a[i] := i OD;
+  PURE PROC inverse = (INT v) INT: 120 OVER (v - 4);
+  print (("before", newline));
+  [] INT r = DPAR FOR i TO 6 DO inverse (a[i]) + i OD;
+  print ((whole (r[1], 0), newline))
+END

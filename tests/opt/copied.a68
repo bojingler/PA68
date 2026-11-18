@@ -1,0 +1,40 @@
+COMMENT Which routines are copied for the routine a call gives them (X84), and which are not: the dump beside this text
+  is the decision, which no run shows.
+  Copied (the copies stand behind the routines, "copied from" the place of their text): a routine whose body takes
+  the routine it is given, one whose body makes a body that takes it, one that hands it to the units of a DPAR.
+  Not copied, though a body takes the routine: a routine with a routine text of its own, with a pure text that
+  holds a value of the routine (a frozen environment), with a future, with a parallel clause, with a jump to a
+  label outside it, and one whose body has a routine text.  Their instructions name a frame by its depth or a
+  routine that is no body of theirs, and a copy lies elsewhere on the static chain than the routine. COMMENT
+BEGIN
+  [1 : 4] INT a; FOR i TO 4 DO a[i] := i OD;
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PURE PROC inc = (INT v) INT: v + 1;
+  INT sum := 0;
+  PURE PROC plain = ([] INT r, PURE PROC (INT) INT f) INT: total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
+  PURE PROC twofold = ([] INT r, PURE PROC (INT) INT f) INT:
+    total (DPAR FOR i FROM LWB r TO UPB r DO total (DPAR FOR j TO r[i] DO f (j) OD) OD);
+  PURE PROC units = (INT v, PURE PROC (INT) INT f) INT: total (DPAR (f (v), f (v + 1)));
+  PROC with_text = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN PROC twice = (INT v) INT: v * 2; twice (total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD)) END;
+  PROC with_frozen = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN INT first = r[LWB r];
+          PURE PROC plus_first = (INT v) INT: v + first;
+          total (DPAR FOR i FROM LWB r TO UPB r DO f (plus_first (r[i])) OD)
+    END;
+  PROC with_future = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN FUT INT later = ASYNC (f (10)); total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD) + AWAIT later END;
+  PROC with_par = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN INT x := 0, y := 0;
+          PAR (x := 1, y := 2);
+          x + y + total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD)
+    END;
+  PROC with_jump = ([] INT r, PURE PROC (INT) INT f) INT:
+    BEGIN IF UPB r < LWB r THEN GOTO nothing FI; total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD) END;
+  PROC with_body_text = ([] INT r, PURE PROC (INT) INT f) INT:
+    total (DPAR FOR i FROM LWB r TO UPB r DO PROC twice = (INT v) INT: 2 * f (v); twice (r[i]) OD);
+  sum +:= plain (a, inc) + twofold (a, inc) + units (3, inc) + with_body_text (a, inc);
+  sum +:= with_text (a, inc) + with_frozen (a, inc) + with_future (a, inc) + with_par (a, inc) + with_jump (a, inc);
+  sum +:= with_jump (a[2 : 1], inc);
+  nothing: print ((whole (sum, 0), new_line))
+END

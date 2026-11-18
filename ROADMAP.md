@@ -97,12 +97,16 @@ before the repository is public: until then the number and the commit are all th
 - What a parallel map and sum cost (a round over eight million reals with a body of two operations, natively
   with the optimiser, measured 2026-11-18 behind X87 and X85; the plain loop into a row takes 29 ms, 3.7 ns an
   element, the loop that sums 21 ms, 2.6 ns). At one worker a `DPAR FOR` with the body in place takes 2.6 ns an
-  element, one that calls a routine named outside 4.8 ns (the routine is a value the body holds, so its call is
-  not direct and it is not put in place), `map_real` of the library 5.0 ns, `sum_real` 2.0 ns, a reduction with a
-  routine 5.5 ns. At 16 workers a round of the loop in place takes 2.2 ms, with a routine named outside 3.5 ms,
-  `map_real` 3.5 ms, `sum_real` 1.5 ms (`doc/native.md` and `doc/libraries.md` have the tables). What is left:
-  - the call of the routine for every element of a map and for every pair of a reduction: about half of a map's
-    time and more of a reduction's;
+  element, and since X84 so do one that calls a routine named outside (2.4 ns in a table where the body in
+  place takes 2.5; 4.6 before: the routine is a value the body holds, and the optimiser knows it now where
+  the body is made and puts it in place) and `map_real` of the library with a routine that is known at the call
+  (2.5 ns; 4.7 before: the call gets a copy of `map_real` for that routine); `sum_real` 2.0 ns, a reduction
+  with a routine 5.5 ns. At 16 workers a round of the loop in place takes 2.2 ms, with a routine named outside
+  2.1 ms (3.3 before), `map_real` 2.0 ms (3.3), `sum_real` 1.5 ms (`doc/native.md` and `doc/libraries.md` have
+  the tables). What is left:
+  - the call of the routine for every pair of a reduction, more than half of its time (`reduce_real` hands the
+    routine to the routines of its tree, not to a body, so no copy is made for it: X84's item below), and
+    for every element of a map whose routine is not known at the call or is not put in place (the same item);
   - the task size of a reduction with a routine is a fixed number (1024 elements: the library does not know what
     the routine costs; the runtime measures the first turns of a `DPAR FOR` and cuts the rest by what they cost,
     a reduction does not);
@@ -128,6 +132,31 @@ before the repository is public: until then the number and the commit are all th
 
   Met by the review of X82, the same before it: `E-EFF-1` for a mode that is declared inside the body of a
   `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
+- A routine known where a deterministic body takes it (X84), what is left a call of the value the body holds:
+  a routine with a frozen environment (a pure text over values of the routine it stands in; the compiler's own
+  five maps call such routines, or routines far too long to copy in place: nothing changes there), a routine
+  variable, the body of a future. A routine is copied for the routine a call gives it only where it hands that
+  parameter on to a body itself: `reduce_real` and `scan_real` of the library hand it to the routines of their
+  trees (since X85 `tree_real`, `long_tree_real`, `serial_tree_real`), which hand it on or call it in a loop of
+  their own; a copy for a parameter that is called in the routine itself or handed to a routine that is copied
+  in turn would reach them (the rule knows bodies only), and a routine put in place of its call loses what it
+  was given (the inliner does not carry a known argument into the copy it makes in place; the argument's
+  instruction is at hand there). A call in a text that is put in place of its own call asks for no copy: a
+  short routine around `map_real` (`PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f)`) is put in place
+  where it is called, and the call it brings is the call of `map_real` as it stands (4.7 ns an element, as
+  before; the call in `doubled` itself has its copy, which nobody calls then): the request for a copy
+  belongs into the copying in place too, with the depths rebased as for a routine put in place inside. Not
+  copied: a routine with a routine text, a frozen pure text, a future, a parallel clause or a jump out of its
+  own (a copy lies elsewhere on the static chain, and their instructions name a frame by its depth or a
+  routine that is no body). The copies of one routine add no more than the
+  growth bound of the copies in place (a thousand instructions: 29 copies of `map_real`); which calls get one
+  beyond that is decided by the order of the text, not by what the calls cost, and a library routine that is
+  given more routines than that in one compilation leaves the later ones calls (`--explain-opt` names them;
+  the bound is one number for copies in place and copies of routines, `inline-growth`). A body still takes
+  the routine as an argument it never reads. The body of a `DPAR FOR` counts as a loop for the copies in
+  place, the units of a `DPAR` do not. Under the optimiser a routine handed to such a routine before its own
+  declaration has been elaborated runs, where every engine says `F-undefined-value` without it (undefined by
+  the Report; the engines differ on early calls already, `doc/validation.md`).
 - A row beyond the address space. The makers of a row multiply the number of its elements by their size without
   asking whether the product fits: `[1 : m] INT a` with m = 2^61 in a routine is taken with 16 bytes and the
   program runs on (found by the review of X81, 2026-11-17, the same before it; 2^40 and 2^60 are refused as

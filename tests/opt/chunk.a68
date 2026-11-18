@@ -1,6 +1,6 @@
 COMMENT the body of a DPAR FOR is a chunk routine (X18): the loop over its iterations is in the routine, with the index
   the chunk is at and the value put into its element; the body's own code lies in that loop.  (The routine halve is a
-  captured value here, so its call stays a call of a routine value.) COMMENT
+  value the body holds; it is known where the body is made, so its instructions stand in the loop: X84.) COMMENT
 BEGIN
   PURE PROC halve = (INT x) INT: x OVER 2;
   [1 : 6] INT a; FOR i TO 6 DO a[i] := 10 * i OD;

@@ -1,0 +1,31 @@
+COMMENT Routines named outside deterministic bodies and put in place there by the optimiser, and routines copied for the
+  routine they are given (X84), under the stress mode of the collector: this test runs with --opt (the file
+  known_opt.flags).  What a routine in place makes (strings, rows) is held by the frame of the body, which has
+  slots it had not before; a copy and its bodies have frames and maps of their own.  Garbage of the same sizes
+  is made beside, so that a block given up too early is taken again at once. COMMENT
+BEGIN
+  INT n = 40;
+  PURE PROC name_of = (INT v) STRING: "item " + whole (v, 0) + (ODD v | " odd" | " even");
+  PURE PROC row_of = (INT v) [] INT: BEGIN [1 : v MOD 7 + 1] INT r; FOR j TO UPB r DO r[j] := v * j OD; r END;
+  PURE PROC weight = (STRING s) INT: BEGIN INT w := 0; FOR j FROM LWB s TO UPB s DO w +:= ABS s[j] OD; w END;
+  PURE PROC named = ([] INT r, PURE PROC (INT) STRING f) [] STRING: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + "." OD;
+  PURE PROC listed = (INT m, PURE PROC (INT) [] INT f) [] [] INT: DPAR FOR i TO m DO f (i) OD;
+  PURE PROC paired = (INT v, PURE PROC (INT) STRING f) STRING: BEGIN [] STRING h = DPAR (f (v), f (v + 1)); h[1] + "/" + h[2] END;
+  [1 : n] INT a; FOR i TO n DO a[i] := i * 3 OD;
+  INT sum := 0;
+  FOR round TO 3 DO
+    [] STRING names = DPAR FOR i TO n DO name_of (a[i]) OD;
+    [] [] INT lists = DPAR FOR i TO n DO row_of (a[i]) OD;
+    [] STRING again = named (a, name_of);
+    [] [] INT more = listed (n, row_of);
+    [] INT weights = DPAR FOR i TO n DO weight (name_of (i)) + weight (paired (i, name_of)) OD;
+    FOR i TO n DO
+      STRING garbage := name_of (i) + "." + name_of (round);
+      [] INT litter = row_of (i + round);
+      sum +:= weight (names[i]) + weight (again[i]) + weights[i] + UPB garbage + UPB litter;
+      FOR j TO UPB lists[i] DO sum +:= lists[i][j] OD;
+      FOR j TO UPB more[i] DO sum +:= more[i][j] OD
+    OD
+  OD;
+  print ((whole (sum, 0), newline))
+END

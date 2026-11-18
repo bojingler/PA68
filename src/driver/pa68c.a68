@@ -60,8 +60,10 @@ BEGIN
                 (un >= 1 AND un <= UPB units | name OF units[un] | "?") + ":" + whole (line OF tt, 0) + ":" + whole (column OF tt, 0)
            FI
       FI;
+    INT made = UPB routines OF u;
     PROC rname = (INT r) STRING:
-      IF r < 1 OR r > UPB rs THEN "?"
+      IF r > UPB rs AND r <= made THEN "a copy (routine " + whole (r, 0) + ")"   # (X84: the routines behind the lowered ones) #
+      ELIF r < 1 OR r > UPB rs THEN "?"
       ELSE INT k = kind OF rs[r];
            (k = rk_program | "the program" |: k = rk_module | "module " + (sym OF rs[r] > 0 | syms[sym OF rs[r]] | whole (r, 0)) |: sym OF rs[r] > 0 | syms[sym OF rs[r]] | "routine " + whole (r, 0))
       FI;
@@ -73,7 +75,9 @@ BEGIN
           rname (routine OF n) + ": " + whole (c, 0) + " loads forwarded or promoted",
           rname (routine OF n) + ": " + whole (c, 0) + " stores and pure values deleted",
           rname (routine OF n) + ": " + whole (c, 0) + " branches split",
-          rname (routine OF n) + ": " + whole (c, 0) + " environ brackets elided"
+          rname (routine OF n) + ": " + whole (c, 0) + " environ brackets elided",
+          "call of " + rname (other OF n) + " in " + rname (routine OF n) + ": a copy of the routine made for the routines it is given (" + whole (c, 0) + " instructions)",
+          "call of " + rname (other OF n) + " in " + rname (routine OF n) + ": no copy of the routine for the routines it is given (" + whole (c, 0) + " instructions more than its copies may add)"
         OUT "?" ESAC;
       write_stderr ("explain-opt: " + pos_text (node OF n) + ": " + what + newline_char)
     OD;

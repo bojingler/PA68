@@ -1,0 +1,11 @@
+COMMENT A routine handed to a routine that hands it on to the body of a DPAR FOR fails there (X84).  With the optimiser
+  the call is a call of a copy of the routine, made for the routine it is given; the failure is the same, at the
+  same place, in the same task.  The call before it gives another routine and comes home. COMMENT
+BEGIN
+  [1 : 6] INT a; FOR i TO 6 DO a[i] := i OD;
+  PURE PROC inverse = (INT v) INT: 120 OVER (v - 5);
+  PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + 1 OD;
+  print ((whole (mapped (a, (INT v) INT: v + 1)[2], 0), newline));
+  [] INT r = mapped (a, inverse);
+  print ((whole (r[1], 0), newline))
+END

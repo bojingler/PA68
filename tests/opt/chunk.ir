@@ -68,7 +68,7 @@ routine 1810 routine halve at 5:21: 1 parameters, 1 slots, parent 1809, PURE PRO
   29867: const INT 2
   29868: hole INT int over (%29866 %29867)
   29869: ret %29868
-routine 1811 dpar-for-body at 7:33: 7 parameters, 7 slots, parent 1809, INT
+routine 1811 dpar-for-body at 7:33: 7 parameters, 8 slots, parent 1809, INT
   29870: label L1637
   29871: ld INT [0:4]
   29872: ld INT [0:5]
@@ -79,8 +79,8 @@ routine 1811 dpar-for-body at 7:33: 7 parameters, 7 slots, parent 1809, INT
   29877: ld [] INT [0:3]
   29878: ld INT [0:1]
   29879: slice INT %29877 [%1 %29878]
-  29880: ld PURE PROC (INT) INT [0:2]
-  29881: call INT %29880 (%29879)
+  29880: const INT 2
+  29881: hole INT int over (%29879 %29880)
   29882: hole INT int plus (%29881 %29878)
   29883: ld INT [0:7]
   29884: ld INT [0:4]

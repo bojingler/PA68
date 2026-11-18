@@ -258,10 +258,77 @@ mode facts as plain rows (canonical index and kind per mode): the runtime runs i
 workers, the neutraliser runs it serially under ga68. Design and measurements:
 `plan/x_design.md`, `doc/native.md`.
 
+**A routine known where a body takes it (X84).** A deterministic body holds what it applies from
+outside as parameters, a routine that is named outside and called inside among them, so that call
+was the call of a routine value and nothing copied the routine in place. The inliner knows two
+things more. (1) A body (of a `DPAR FOR`, a unit of a `DPAR`) is made in one place; where the
+argument there is a routine known there (a `closure`, or a slot stored once with one, which is what
+`PURE PROC f = ...` is), the body's parameter is that routine, and a call of it in the body is
+copied in place like a call of the declaration (bodies in bodies: to a fixpoint). The body is the
+child of the routine that makes it, which waits for it, so the frame the routine was made over is
+found from the body where it is found from its maker; the front end has seen to it that the
+declaration is complete when the body starts (`E-CAP-5`). The body of a future is left alone.
+(2) A routine that hands a routine parameter on to a body it makes (the library's `map_real`) is
+called with a routine that is known at the call, while in the routine itself the parameter is
+whatever its callers give. Such a call calls a **copy** of the routine, made with copies of its
+bodies for the routines given (one copy for a routine and what it is given), in which the
+parameter is that routine. The copy is the child of the routine whose frame lies deepest, seen from
+the call, among the frame the routine was made over and the frames the routines given were made
+over, so that all of them lie on its static chain; what the routine reaches through its static link
+lies that many frames further up in the copy and its bodies, and nothing else differs. Copied are
+routines whose instructions, and those of their bodies, name a frame through a slot only and no
+routine but the bodies they make: not one with a routine text or a frozen pure text of its own
+(`closure`, `capture`), a future, a parallel clause or a jump out of it; and only for a routine
+given that is short enough to be copied in place, for a parameter the routine hands to a body
+itself. The copies stand behind the routines the lowering made and have no name; `pa68ir` shows
+them as `routine N routine copied from LINE:COLUMN` (the place of the routine's text). Where every
+call of a locally declared routine gets a copy, that routine's own `closure` and the load of its
+age are gone from the routine that declares it: a copy is only ever called. Its closure is made at
+the call, with the primal scope, and observes no environ: an environ bracket that is elided around a
+call of the routine is elided around the call of its copy. A call asks for a copy where it stands in
+a routine as that routine is rebuilt; a call in a text that is put in place of its own call asks for
+none (a short routine around `map_real` is put in place where it is called, and the call it brings
+is the call of `map_real` as it stands).
+
+*The copies have a budget.* One copy for a routine and what it is given bounds nothing: a routine
+with eight routine parameters that calls itself with the list shifted asks for a copy for every
+word over the routines it meets (19 680 copies and 11 GB for a program of ten lines), and a routine
+of 300 statements given 40 routines would be written 40 times. A copy weighs the instructions of
+its routine and of the bodies that one makes and of theirs, and the copies of one routine may add no
+more than the growth bound of the copies in place (`inline-growth`, 1000 in a processor record:
+`map_real` weighs 34, so 29 routines can each have their copy of it in one compilation; a routine
+that weighs more than the bound has none). The lowered routines are rebuilt in their order and the
+copies in the order they were asked for, so which calls get a copy when the bound is reached is
+decided by the text and is the same at every compilation; a call that gets none is the call it was,
+of the routine as it stands, and the account says so. What a copy then gains in place inside
+(the routines given) is judged as in any routine. The copy for a routine and what it is given is
+found through a table of chains.
+
+*The sites judged as before.* A call in a body of a routine named outside is a site of that routine
+now, and the copies of a routine in place may add no more than the growth bound in all. The sites
+that were known before a body's parameter could be (outside the bodies, and those of the standard
+environment inside them) are judged by their own number, as they were; the sites known through a
+body by the number of all. So whatever was copied in place without this rule is copied in place
+with it, and the bound holds as before. (The body of a `DPAR FOR` is a loop, where every site is
+copied whatever their number; the bound decides in the units of a `DPAR`.)
+
+`tests/opt/known.a68` and `tests/opt/copied.a68` are the decisions, `tests/opt/budget.a68` and
+`tests/opt/sites.a68` those of the budget and of the sites (under a smaller bound, by their
+flags, to keep the texts short); `tests/tools/inbody-check.py` counts the calls of routine values
+left in the bodies of the native text; `tests/tools/copycost-check.py` bounds the copies and the
+instructions of generated programs that ask for copies without end or of long routines; `make
+check-opt` runs the library's tests with the optimiser as well (the bodies of its modules call
+routines of the modules, and its kernels and maps are copied for the routines the tests give them).
+One thing can be told: a routine handed to such a routine *before its declaration has been
+elaborated* (undefined by the Report; a call of a routine value that is not there yet is
+`F-undefined-value`) runs under the optimiser where a copy is made, as an early call of a declared
+routine does on the native engine (`doc/validation.md`, `check-self`).
+
 ## The optimiser's account: `--explain-opt`
 
 `pa68c --explain-opt` runs the optimiser as `--opt` does and writes its account to standard error, one line per note
 with the source position of the node it names: a call inlined (callee, caller, depth), a local generator replaced by its
-value, and per routine the loads forwarded or promoted, the stores and pure values deleted, the branches split and the
-environ brackets elided. The notes come from the passes in the order they ran (`OPT`'s `optimise_explained`); the last
+value, a routine copied for the routines a call gives it with what the copy weighs, a call that got no copy because
+the copies of its routine had reached their bound (X84), and per routine the loads forwarded or promoted, the
+stores and pure values deleted, the branches split and the environ brackets elided. The notes come from the passes in the order they ran (`OPT`'s `optimise_explained`); the last
 line counts them. The account is the observability item of Milestone E (`plan/x5b_design.md`).

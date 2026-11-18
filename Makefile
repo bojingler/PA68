@@ -244,7 +244,7 @@ MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/m
              tests/mod/stack_loop.a68 tests/mod/stack_modules.a68 tests/mod/stack_values.a68 tests/mod/stack_jump.a68 tests/mod/stack_fin.a68 tests/mod/fail_stack_yield.a68 tests/mod/stack_nest.a68 tests/mod/stack_mixed.a68 tests/mod/stack_bounds.a68 tests/mod/stack_bound_refused.a68 tests/mod/stack_inner.a68 tests/mod/stack_bodies.a68 tests/mod/fail_stack_future.a68 tests/mod/stack_inside.a68 tests/mod/stack_labels.a68 tests/mod/stack_between.a68 tests/mod/fail_stack_between.a68 tests/mod/fail_stack_borrower.a68 \
             tests/mod/stack_imports.a68 tests/mod/stack_static_inside.a68 tests/mod/stack_program.a68 tests/mod/stack_par.a68 tests/mod/stack_par_fin.a68 tests/mod/stack_par_static.a68 tests/mod/stack_in_hand.a68 \
              tests/mod/invoke_refused.a68 tests/mod/invoked_inside.a68 tests/mod/invoke_in_module.a68 tests/mod/stray_pragmat.a68 tests/mod/fin_later.a68 tests/mod/fin_in_pure.a68 tests/mod/standard_named.a68 \
-             tests/mod/bookfin.a68 tests/mod/bookend.a68 \
+             tests/mod/bookfin.a68 tests/mod/bookend.a68 tests/mod/known_module.a68 \
              tests/mod/local_module.a68 tests/mod/local_recursion.a68 tests/mod/local_behind.a68 tests/mod/local_hides.a68 tests/mod/local_par.a68 tests/mod/local_inner.a68 \
              tests/mod/local_scope.a68 tests/mod/local_reveals.a68 tests/mod/local_in_packet.a68 tests/mod/fail_local_yield.a68 tests/mod/fail_local_leaves.a68 tests/mod/local_refused.a68 tests/mod/local_beside.a68 \
              tests/mod/local_enquiry.a68 tests/mod/local_postlude.a68 tests/mod/local_cycle.a68 tests/mod/local_within.a68 tests/mod/local_own_text.a68 tests/mod/local_unused.a68 tests/mod/local_reach.a68 tests/mod/local_clash.a68 tests/mod/local_plan.a68 tests/mod/jump_keeps.a68 \
@@ -391,6 +391,22 @@ check-diff-native: runtime
 check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68 --opt" tests/opt
 > $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
+# (X84) a routine known where a deterministic body takes it: the calls of routine values left in the bodies of the native
+# text (no more: the cost is back; no less: a routine variable, a long routine, a frozen one were resolved), the copy of a
+# routine for the routine a call gives it in the account, and a module's routines copied for routines of the program
+> python3 tests/tools/inbody-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --bodies 13 --calls 4 tests/opt/known.a68
+> $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/known.a68 2>&1 | grep -Eq "call of mapped in the program: a copy of the routine made for the routines it is given \([1-9][0-9]* instructions\)" && echo "explain-opt: the account names the routine copied for a call and what the copy weighs"
+# (X84) the copies of a routine have a budget: generated programs that ask for a copy for every word over their routines
+# or for forty copies of a long routine, bounded by counts of copies and instructions; the account names the call that
+# got no copy (the decisions are the dumps of tests/opt/budget.a68 and sites.a68, under a smaller bound by their flags)
+> python3 tests/tools/copycost-check.py --ir "$(S0)/pa68ir --opt --prelude rt/prelude/standard.a68"
+> $(S0)/pa68c --prelude rt/prelude/standard.a68 --tune=inline-growth=154 --explain-opt -o /dev/null tests/opt/budget.a68 2>&1 | grep -Eq "call of spread in the program: no copy of the routine for the routines it is given \([1-9][0-9]* instructions more" && echo "explain-opt: the account names the call that got no copy"
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/known_module.a68 --jobs 1 --timeout 300 || exit 1; done
+# (X84) the library with the optimiser, which check-lib runs without it: the bodies of its modules call routines of the
+# modules, which are known there, and its kernels and maps are copied for the routines their tests give them
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 --jobs 8 --timeout 600 || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/opt/*.a68 --jobs 32 --timeout 300
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \

@@ -1,0 +1,25 @@
+COMMENT X84: the sites of a routine are judged as they were before a body's parameter could be known.  A call in a
+  deterministic body of a routine named outside is a site of that routine now.  The copies of a routine in place add
+  no more than the growth bound in all (140 here, by the flags), and the count that decides was that of all sites:
+  a call outside every body that had been copied in place became a call when the bodies' calls were counted in.
+  blend: once at the outer level and five times in the body of a DPAR FOR; six sites are beyond the bound.  The
+  call at the outer level is in place, judged by the one site there was before; the body is a loop, where every
+  site is copied.
+  mix: three times at the outer level, three times in the units of a DPAR (no loop).  The outer three are in place
+  (three sites are within the bound); the units hold calls of the value, judged by all six.
+  step: once at the outer level and twice in units: three sites are within the bound, all are in place. COMMENT
+BEGIN
+  INT shift = 5;
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PURE PROC blend = (INT v) INT: (v + shift) * 3 MOD 7 + (v * v + 1) MOD 5 + (v * 2 + shift) MOD 9 + (v + 2) MOD 4 + v MOD 3;
+  PURE PROC mix = (INT v) INT: (v * shift + 2) MOD 6 + (v + shift * 2) MOD 8 + (v * 3 + 1) MOD 10 + (v + 7) MOD 5 + v MOD 2;
+  PURE PROC step = (INT v) INT: (v + shift) MOD 4 + (v * 2 + 1) MOD 3 + v * shift;
+  INT outside = blend (40);
+  [] INT in_loop = DPAR FOR i TO 3 DO blend (i) + blend (i + 1) + blend (i + 2) + blend (i + 3) + blend (i + 4) OD;
+  INT three = mix (1) + mix (2) + mix (3);
+  [] INT in_units = DPAR (mix (4), mix (5), mix (6));
+  INT once = step (9);
+  [] INT two_units = DPAR (step (1), step (2));
+  print ((whole (outside, 0), " ", whole (total (in_loop), 0), " ", whole (three, 0), " ", whole (total (in_units), 0), " ",
+          whole (once, 0), " ", whole (total (two_units), 0), newline))
+END

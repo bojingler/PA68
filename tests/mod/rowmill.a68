@@ -1,0 +1,27 @@
+COMMENT ROWMILL - a module whose routines hand a routine parameter on to deterministic bodies and read what the module
+  declares on their way (tests/mod/known_module.a68; X84).  Under the optimiser a call that gives such a routine a
+  known routine calls a copy of it.  For a routine of the program the copy is a child of the program, one frame
+  further from this module than the routine itself, and so are its bodies; for a routine of this module it is
+  a child of the module, as the routine is. COMMENT
+MODULE ROWMILL =
+DEF
+  PUB INT mill_offset = 100;
+  INT step = 3;
+  PURE PROC shifted = (INT v) INT: v + step;
+  PUB PURE PROC mill_step = (INT v) INT: v + step;
+  { what the module declares is read by the routine itself and by a routine of the module that the body holds; the
+    body reads the platform record of the standard environment, which it does not hold: it finds it up its links }
+  PUB PURE PROC milled = ([] INT r, PURE PROC (INT) INT f) [] INT:
+    BEGIN INT base = mill_offset + step;
+          [] INT inner = DPAR FOR i FROM LWB r TO UPB r DO
+            INT line = cache_line OF pa68_platform;
+            f (r[i]) + shifted (r[i]) + ((line >= 16 AND line <= 4096) AND line MOD 16 = 0 | 1000 | 0)
+          OD;
+          [1 : UPB inner] INT sums; FOR i TO UPB inner DO sums[i] := inner[i] + base OD;
+          sums
+    END;
+  PUB PURE PROC self_milled = ([] INT r) [] INT: milled (r, shifted);
+  PUB PURE PROC mill_units = (INT v, PURE PROC (INT) INT f) INT:
+    BEGIN [] INT h = DPAR (f (v) + step, f (v + 1) + shifted (v)); h[1] + h[2] + mill_offset END;
+  SKIP
+FED

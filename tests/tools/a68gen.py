@@ -451,6 +451,21 @@ class Gen:
     def reader_call(self, v, n):
         rows = self.row_variables()
         return "; " + self.show(INT, "rd%s (%s, %d)" % (v, rows[-1].name, n)) if rows else ""
+    def named_text(self, v, n):
+        """(X84) two pure routines declared where a deterministic clause stands and called in its bodies: a body holds them
+        as values, and the optimiser knows which routines they are.  They read a constant of the program, so that
+        the frame they were made over must be found from wherever they are put in place.  No draw."""
+        return ("PURE PROC nm%s = (INT x) INT: (x MOD 1009) * 3 + %d + outerbound; "
+                "PURE PROC nq%s = (INT x) INT: (x MOD 1013) * 5 - outerbound; " % (v, n, v))
+    def mapper_text(self, v):
+        """(X84) a routine that hands the routine it is given on to the body of a loop; mapper_call gives it the routines of
+        named_text behind the loop: one of them from a routine declared there and from nowhere else (with the
+        optimiser the copy for it is made for a call from a frame further in: a call from the block would
+        make it first, the outer routine being rebuilt first), the other from the block.  No draw."""
+        return "PURE PROC mp%s = (INT m, PURE PROC (INT) INT f) [] INT: DPAR FOR q TO m DO f (q) - q OD; " % v
+    def mapper_call(self, v, n):
+        return ("; PROC cl%s = INT: mp%s (%d, nq%s)[%d] + mp%s (2, nq%s)[1]; " % (v, v, n + 1, v, n + 1, v, v) + self.show(INT, "cl%s" % v)
+                + "; " + self.show(INT, "mp%s (%d, nm%s)[%d]" % (v, n + 1, v, n + 1)))
     def touch_row(self, n, body):
         """behind a parallel loop: the creator assigns to an element of a row variable before the loop's values are shown
         and its futures awaited (X82: what a body made must hold what the row was).  No draw: a row that the body
@@ -550,12 +565,14 @@ class Gen:
                          size, inner, c, t, c, t, inner, first, size, b, self.show(INT, first), self.show(INT, size)))
         elif k == 0:
             i, j, n = self.fresh("i"), self.fresh("j"), self.r.randint(1, 6)
-            body = self.lent_use(self.body_int(0, i), i)
-            self.emit("BEGIN %s[] INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD%s END;"
-                      % (self.reader_text(v), v, i, n, body, self.touch_row(n, body), j, n, self.show(INT, "%s[%s]" % (v, j)), self.reader_call(v, n)))
+            body = "nm%s (nq%s (%s))" % (v, v, self.lent_use(self.body_int(0, i), i))   # (X84) the routines named outside, called in the body: side by side among what the body holds
+            self.emit("BEGIN %s%s%s[] INT %s = DPAR FOR %s TO %d DO %s OD; %sFOR %s TO %d DO %s OD%s%s END;"
+                      % (self.named_text(v, n), self.mapper_text(v), self.reader_text(v), v, i, n, body, self.touch_row(n, body), j, n, self.show(INT, "%s[%s]" % (v, j)),
+                         self.reader_call(v, n), self.mapper_call(v, n)))
         elif k == 1:
             es = [self.body_int(0, None) for _ in range(3)]
-            self.emit("BEGIN [] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((v,) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
+            es[0] = "nm%s (nq%s (%s))" % (v, v, es[0])   # (X84) the first unit calls routines named outside
+            self.emit("BEGIN %s[] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((self.named_text(v, 2), v) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
         elif k == 2:
             self.emit("BEGIN FUT INT %s = ASYNC (%s); %s END;" % (v, self.body_int(0, None), self.show(INT, "AWAIT %s" % v)))
         elif k == 3:   # a future leaves the block that creates it: it holds values only (Foundation 2.13.8; X34)

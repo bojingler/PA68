@@ -1,0 +1,42 @@
+COMMENT X84: the copies of a routine made for the routines it is given have a budget, and a call that gets no copy is the
+  call of the routine as it stands: every engine prints the same, with and without the optimiser.  With it:
+  words hands three routines to a body and calls itself with the list shifted and each of three routines put in.  It
+  asks for a copy for every word over the routines it meets, which is more than the bound leaves: the first ones
+  asked for are copies, the other calls are calls of words, which calls its copies again.  The routines read a
+  constant of the program, the copies through one static link more.
+  pair is declared in a routine and given the 49 pairs of seven routines of the program: the copies the bound leaves
+  are children of that routine, the later pairs are calls of pair; the first pair is asked for again at the end.
+  The output is worked out apart (plan/scratch/x84/t/run/known_budget.py). COMMENT
+BEGIN
+  INT base = 3;
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PURE PROC g1 = (INT v) INT: v + base;
+  PURE PROC g2 = (INT v) INT: v * 2;
+  PURE PROC g3 = (INT v) INT: v * v;
+  PURE PROC words = (INT n, PURE PROC (INT) INT f1, f2, f3) INT:
+    IF n = 0 THEN total (DPAR FOR i TO 3 DO f1 (i) + 10 * f2 (i) + 100 * f3 (i) OD)
+    ELSE words (n - 1, f2, f3, g1) + 2 * words (n - 1, f2, f3, g2) + 3 * words (n - 1, f2, f3, g3)
+    FI;
+  PURE PROC h1 = (INT v) INT: v + 1;
+  PURE PROC h2 = (INT v) INT: v * 3;
+  PURE PROC h3 = (INT v) INT: v * v + base;
+  PURE PROC h4 = (INT v) INT: 7 - v;
+  PURE PROC h5 = (INT v) INT: v MOD 3 + 1;
+  PURE PROC h6 = (INT v) INT: v + v + base;
+  PURE PROC h7 = (INT v) INT: (v + 1) * (v + 2);
+  PROC table = (INT n) VOID:
+    BEGIN PURE PROC pair = (INT m, PURE PROC (INT) INT f, g) INT: total (DPAR FOR i TO m DO f (g (i)) OD);
+          print ((whole (pair (n, h1, h1), 0), " ", whole (pair (n, h1, h2), 0), " ", whole (pair (n, h1, h3), 0), " ", whole (pair (n, h1, h4), 0), " ", whole (pair (n, h1, h5), 0), " ", whole (pair (n, h1, h6), 0), " ", whole (pair (n, h1, h7), 0), newline));
+          print ((whole (pair (n, h2, h1), 0), " ", whole (pair (n, h2, h2), 0), " ", whole (pair (n, h2, h3), 0), " ", whole (pair (n, h2, h4), 0), " ", whole (pair (n, h2, h5), 0), " ", whole (pair (n, h2, h6), 0), " ", whole (pair (n, h2, h7), 0), newline));
+          print ((whole (pair (n, h3, h1), 0), " ", whole (pair (n, h3, h2), 0), " ", whole (pair (n, h3, h3), 0), " ", whole (pair (n, h3, h4), 0), " ", whole (pair (n, h3, h5), 0), " ", whole (pair (n, h3, h6), 0), " ", whole (pair (n, h3, h7), 0), newline));
+          print ((whole (pair (n, h4, h1), 0), " ", whole (pair (n, h4, h2), 0), " ", whole (pair (n, h4, h3), 0), " ", whole (pair (n, h4, h4), 0), " ", whole (pair (n, h4, h5), 0), " ", whole (pair (n, h4, h6), 0), " ", whole (pair (n, h4, h7), 0), newline));
+          print ((whole (pair (n, h5, h1), 0), " ", whole (pair (n, h5, h2), 0), " ", whole (pair (n, h5, h3), 0), " ", whole (pair (n, h5, h4), 0), " ", whole (pair (n, h5, h5), 0), " ", whole (pair (n, h5, h6), 0), " ", whole (pair (n, h5, h7), 0), newline));
+          print ((whole (pair (n, h6, h1), 0), " ", whole (pair (n, h6, h2), 0), " ", whole (pair (n, h6, h3), 0), " ", whole (pair (n, h6, h4), 0), " ", whole (pair (n, h6, h5), 0), " ", whole (pair (n, h6, h6), 0), " ", whole (pair (n, h6, h7), 0), newline));
+          print ((whole (pair (n, h7, h1), 0), " ", whole (pair (n, h7, h2), 0), " ", whole (pair (n, h7, h3), 0), " ", whole (pair (n, h7, h4), 0), " ", whole (pair (n, h7, h5), 0), " ", whole (pair (n, h7, h6), 0), " ", whole (pair (n, h7, h7), 0), newline));
+          print ((whole (pair (n + 1, h1, h1), 0), newline))
+    END;
+  print ((whole (words (4, g1, g1, g1), 0), newline));
+  print ((whole (words (2, g3, g2, g1), 0), newline));
+  table (4);
+  table (2)
+END

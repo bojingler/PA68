@@ -7,7 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X85**: the tree of a reduction of the `PARALLEL` library is elaborated by a loop from seventeen elements on,
+- **X84**: a routine that is named outside a deterministic body and called inside it is known there to the
+  optimiser (the body holds it as a value, so its call was the call of a routine value and nothing copied it
+  in place), and a routine that hands a routine parameter on to a body, like the library's `map_real`, is
+  copied for the routine a call gives it. A `DPAR FOR` that calls a routine of two operations takes 2.4 ns an
+  element at one worker (4.6 ns) and 2.1 ms a round over eight million reals at 16 (3.3 ms),
+  `map_real (a, f)` of the library 2.5 ns (4.7 ns) and 2.0 ms (3.3 ms): what the operations written in
+  place take. The copies of one routine add no more than the growth bound of the copies in place (a thousand
+  instructions, 29 copies of `map_real`; the order of the text decides, and a call beyond is the call it was),
+  and a call that was copied in place before stays so. Left alone: a routine variable, a routine with a frozen
+  environment, the body of a future, the library's reductions. `pa68ir --opt` shows the copies, `pa68c
+  --explain-opt` names them and the calls that got none.
+- **X85** `4c9b07f`: the tree of a reduction of the `PARALLEL` library is elaborated by a loop from seventeen elements on,
   not by a recursion: the nodes of at most sixteen elements from left to right, each as its two halves written
   out, the values put together over a small stack as a counter in binary carries; a shorter tree stays the
   recursion, in a routine of its own; and the halves of a sum are tasks from sixteen thousand elements on, not
