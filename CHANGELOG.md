@@ -7,7 +7,22 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X94**: the wrappers read their own switches as the tools do since X93 (found trying X93 by hand). `pa68nc`
+- **X90**: what a routine was given stays known where the routine is put in place, and a routine is copied for a
+  routine parameter that it calls itself or gives on to a routine that is copied in turn. A short routine around a
+  map (`PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f)`) calls the copy of the map where it brought the
+  call of `map_real` as it stands (2.9 ns an element over eight million reals at one worker, 5.2 before), a short
+  routine that calls the routine it is given has it in place (2.6 ns a call, 7.8), and a reduction of the library
+  with a simple routine known at the call is a chain of copies: 2.7 ns an element at one worker (5.3), 0.30 at 16
+  (0.45), 10 ns for two elements (14), 116 for seventeen (171), one element as it was. Such a copy is made for a
+  routine without a range or a name of its own, and outside a loop only a light routine stands in place in it (no
+  slot, values of plain modes): what stands in place is cleared at every call, reached or not, and the tree of a
+  short row must not pay for that. A routine that weighs no more than the bound of the copies may have four copies
+  whatever they add (the loop of the reductions weighs 481 instructions); in a copy the parameters of a simple
+  routine put in place are the values of the arguments; in the native text the call of a copy no longer makes
+  its routine take an environ of its own. A module's continuation and a C routine given to a short routine stand
+  in place by the same rule; `check-opt` runs every module test with the optimiser. `pa68ir` shows the copies
+  that the routines it shows reach.
+- **X94** `dbbc05d`: the wrappers read their own switches as the tools do since X93 (found trying X93 by hand). `pa68nc`
   and `pa68cc` given `-o` or `-L` as the last argument ended with status 1 and not a word: it is "the switch
   -o needs a value" and status 2. `pa68nrun` and `pa68crun` passed an `-o` over, or compiled their own
   temporary file where it stood alone: they refuse it (the program is run and removed). A lone `--` ends the

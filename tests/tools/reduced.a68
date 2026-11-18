@@ -1,0 +1,21 @@
+COMMENT reduced: the library's reductions with routines that are known at the call (X90).  Under the optimiser a reduction
+  with a simple routine (no range and no name of its own) is a chain of copies of the library's routines: the tree
+  written out, its tasks and their two units, the loop.  plus and scaled are light (no slot of their own, values of
+  plain modes only): they stand in place at every call.  larger has a slot (the value of its choice): it stands in
+  place in the loop and in the routine of the tasks, and is called at the seven calls of the tree written out,
+  whose frame a slot a call would make larger to clear for every short row.  paired has a row of its own: no copy
+  is made for it.  Three routines for reals get a copy of the loop, where the bound of the copies alone left it two.
+  tests/tools/given-check.py counts the copies in the optimised dump and the calls of a routine value left in them. COMMENT
+ACCESS PARALLEL
+BEGIN
+  [1 : 40] REAL a; FOR i TO 40 DO a[i] := (i * 7) MOD 23 OD;
+  [1 : 40] INT c; FOR i TO 40 DO c[i] := (i * i) MOD 7 OD;
+  REAL k = 0.5;
+  PURE PROC plus = (REAL x, y) REAL: x + y;
+  PURE PROC scaled = (REAL x, y) REAL: x * k + y;
+  PURE PROC larger = (REAL x, y) REAL: (x > y | x | y);
+  PURE PROC paired = (REAL x, y) REAL: BEGIN [1 : 2] REAL t; t[1] := x; t[2] := y; t[1] + t[2] * k END;
+  PURE PROC iplus = (INT x, y) INT: x + y;
+  print ((fixed (reduce_real (a, plus, 0.0), 0, 1), " ", fixed (reduce_real (a, scaled, 0.0), 0, 3), " ", fixed (reduce_real (a, larger, 0.0), 0, 1), " ",
+          fixed (reduce_real (a, paired, 0.0), 0, 3), " ", whole (reduce_int (c, iplus, 0), 0), newline))
+END

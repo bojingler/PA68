@@ -281,14 +281,62 @@ routine but the bodies they make: not one with a routine text or a frozen pure t
 (`closure`, `capture`), a future, a parallel clause or a jump out of it; and only for a routine
 given that is short enough to be copied in place, for a parameter the routine hands to a body
 itself. The copies stand behind the routines the lowering made and have no name; `pa68ir` shows
-them as `routine N routine copied from LINE:COLUMN` (the place of the routine's text). Where every
+them as `routine N routine copied from LINE:COLUMN` (the place of the routine's text), those that
+the routines it shows call or make (X90: the copies made for the calls of modules among each other
+are no part of a program's dump). Where every
 call of a locally declared routine gets a copy, that routine's own `closure` and the load of its
 age are gone from the routine that declares it: a copy is only ever called. Its closure is made at
 the call, with the primal scope, and observes no environ: an environ bracket that is elided around a
-call of the routine is elided around the call of its copy. A call asks for a copy where it stands in
-a routine as that routine is rebuilt; a call in a text that is put in place of its own call asks for
-none (a short routine around `map_real` is put in place where it is called, and the call it brings
-is the call of `map_real` as it stands).
+call of the routine is elided around the call of its copy.
+
+*What a routine was given stays known where it is put in place (X90).* The inliner tells the text it
+writes in the place of a call which routine each argument is, where that is known at the call, and
+how far above the frame of the routine being rebuilt it was made. In the text a parameter that is
+such a routine is that routine: a call of it is copied in place in turn (a short routine that calls
+the routine it is given leaves no call), and a call that stays a call asks for the copy of its
+routine as a call in a routine does. So `PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f)`,
+put in place where it is called, calls the copy of `map_real` for `f`, and so does a short routine
+that takes the routine as a parameter and gives it on.
+
+*A copy for a parameter that is called or given on (X90).* A routine is copied for a known routine
+at a parameter that it hands to a body (X84), and for a simple routine (no range and no name of its
+own) at a parameter that it calls itself or that it gives to a known routine at a parameter that is
+wanted there in turn (the least set that holds the three). The library's `reduce_real` gives its
+routine to `tree_real`, which calls it and gives it to itself and to `long_tree_real`, which hands
+it to the units of a `DPAR` and gives it to `serial_tree_real`, which calls it in a loop: a
+reduction with a simple routine that is known at the call is a chain of four copies.
+
+*What stands in place in such a copy.* At a call in a loop the routine the copy was made for stands
+in place as any routine within the inline budget does where a loop names it, light or not; what it
+needs cleared is then cleared at every call of the copy, also when the loop runs no turn or the call
+stands in a branch that is not taken (a routine of six `whole` calls given to a routine whose loop
+runs no turn: 9.0 ns a call for 3.7; the same from one turn on). At a call outside a loop only where it is light: simple, no slot of
+its own, one yield at its end, and every value of a plain mode (an integer, a real, a truth value, a
+character, bits; so it calls no routine, for a routine is no plain value). The text of a light routine adds to a frame only words that are written
+before they are read; a slot, or a value that may hold a pointer, is cleared at every call of the
+routine that holds it, at every place the text stands in, reached or not. The library's tree of at
+most sixteen elements has seven calls of its routine and elaborates none of them for a row of one
+element: with the larger of two reals in place there (a slot a place) the prologue of the copy
+became a string store and a reduction of one element took 17 ns for 9, with a routine that has a row
+of its own 30. So `x + y` and `x * k + y` stand in place in the tree and in the loop, the larger of
+two stands in place in the loop and is called in the tree, and for a routine with a row or a
+variable of its own no such copy is made. A copy made for a parameter that the routine hands to a
+body itself has every routine it was made for in place by the rules of every call, also one at a
+second parameter that is only called (X84 made that copy for the first routine alone). In a copy the
+parameters of a simple routine put in place are the values of the arguments, not slots: the frame of
+a copy with light routines in place is that of its routine and eight bytes for every value of theirs
+(sixteen for a `LONG` value). Whether those bytes are cleared is the emitter's affair: it clears a
+frame selectively or whole (`doc/native.md`). Where the routine's frame is cleared selectively, as
+that of the library's tree is, the prologue of the copy is the routine's; a frame that is cleared
+whole clears the light values too, and may pass the emitter's step from vector stores to a string
+store with them. A routine with a local generator keeps its slots: the environ that is written
+around its text where it stands in place names them from the first on.
+
+Two things follow that are no copies. A module on the stack calls its continuation through a routine
+parameter (`spec/modules.md` section 10): where the module's routine is put in place, the
+continuation is known and stands in place too. And a C routine (`NEST C`, also `PURE` and
+`BLOCKING`) given to a short routine is called where the short routine stood. `check-opt` runs every
+module test with the optimiser on the three engines.
 
 *The copies have a budget.* One copy for a routine and what it is given bounds nothing: a routine
 with eight routine parameters that calls itself with the list shifted asks for a copy for every
@@ -297,7 +345,10 @@ of 300 statements given 40 routines would be written 40 times. A copy weighs the
 its routine and of the bodies that one makes and of theirs, and the copies of one routine may add no
 more than the growth bound of the copies in place (`inline-growth`, 1000 in a processor record:
 `map_real` weighs 34, so 29 routines can each have their copy of it in one compilation; a routine
-that weighs more than the bound has none). The lowered routines are rebuilt in their order and the
+that weighs more than the bound has none), and a routine that weighs no more than the bound may
+have four copies whatever they add (X90: the loop of the library's reductions weighs 481, which the
+bound alone gave two routines a compilation; what the copies of one routine add is then at most
+four times the bound). The lowered routines are rebuilt in their order and the
 copies in the order they were asked for, so which calls get a copy when the bound is reached is
 decided by the text and is the same at every compilation; a call that gets none is the call it was,
 of the routine as it stands, and the account says so. What a copy then gains in place inside
@@ -314,7 +365,10 @@ copied whatever their number; the bound decides in the units of a `DPAR`.)
 
 `tests/opt/known.a68` and `tests/opt/copied.a68` are the decisions, `tests/opt/budget.a68` and
 `tests/opt/sites.a68` those of the budget and of the sites (under a smaller bound, by their
-flags, to keep the texts short); `tests/tools/inbody-check.py` counts the calls of routine values
+flags, to keep the texts short), `tests/opt/placed.a68` those of X90; `tests/tools/given-check.py`
+counts the copies of the library's reductions and the calls of a routine value left in them (their
+dump is no golden: the library's text moves), and `tests/tools/treecost-check.py` reads the
+prologues of the copies of the library's tree in the native text; `tests/tools/inbody-check.py` counts the calls of routine values
 left in the bodies of the native text; `tests/tools/copycost-check.py` bounds the copies and the
 instructions of generated programs that ask for copies without end or of long routines; `make
 check-opt` runs the library's tests with the optimiser as well (the bodies of its modules call

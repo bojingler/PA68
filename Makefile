@@ -251,7 +251,7 @@ MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/m
              tests/mod/stack_loop.a68 tests/mod/stack_modules.a68 tests/mod/stack_values.a68 tests/mod/stack_jump.a68 tests/mod/stack_fin.a68 tests/mod/fail_stack_yield.a68 tests/mod/stack_nest.a68 tests/mod/stack_mixed.a68 tests/mod/stack_bounds.a68 tests/mod/stack_bound_refused.a68 tests/mod/stack_inner.a68 tests/mod/stack_bodies.a68 tests/mod/fail_stack_future.a68 tests/mod/stack_inside.a68 tests/mod/stack_labels.a68 tests/mod/stack_between.a68 tests/mod/fail_stack_between.a68 tests/mod/fail_stack_borrower.a68 \
             tests/mod/stack_imports.a68 tests/mod/stack_static_inside.a68 tests/mod/stack_program.a68 tests/mod/stack_par.a68 tests/mod/stack_par_fin.a68 tests/mod/stack_par_static.a68 tests/mod/stack_in_hand.a68 \
              tests/mod/invoke_refused.a68 tests/mod/invoked_inside.a68 tests/mod/invoke_in_module.a68 tests/mod/stray_pragmat.a68 tests/mod/fin_later.a68 tests/mod/fin_in_pure.a68 tests/mod/standard_named.a68 \
-             tests/mod/bookfin.a68 tests/mod/bookend.a68 tests/mod/known_module.a68 \
+             tests/mod/bookfin.a68 tests/mod/bookend.a68 tests/mod/known_module.a68 tests/mod/given_module.a68 \
              tests/mod/local_module.a68 tests/mod/local_recursion.a68 tests/mod/local_behind.a68 tests/mod/local_hides.a68 tests/mod/local_par.a68 tests/mod/local_inner.a68 \
              tests/mod/local_scope.a68 tests/mod/local_reveals.a68 tests/mod/local_in_packet.a68 tests/mod/fail_local_yield.a68 tests/mod/fail_local_leaves.a68 tests/mod/local_refused.a68 tests/mod/local_beside.a68 \
              tests/mod/local_enquiry.a68 tests/mod/local_postlude.a68 tests/mod/local_cycle.a68 tests/mod/local_within.a68 tests/mod/local_own_text.a68 tests/mod/local_unused.a68 tests/mod/local_reach.a68 tests/mod/local_clash.a68 tests/mod/local_plan.a68 tests/mod/jump_keeps.a68 \
@@ -411,9 +411,15 @@ check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 # or for forty copies of a long routine, bounded by counts of copies and instructions; the account names the call that
 # got no copy (the decisions are the dumps of tests/opt/budget.a68 and sites.a68, under a smaller bound by their flags)
 > python3 tests/tools/copycost-check.py --ir "$(S0)/pa68ir --opt --prelude rt/prelude/standard.a68"
+# (X90) the library's reductions with routines known at the call: a chain of copies with the routine in place, counted in
+# the dump (three simple routines for reals and one for integers: twenty copies, none for the routine with a row of
+# its own; seven calls of a routine value in them, those of the larger of two in the copy of the tree).  The loop
+# above runs every module test with the optimiser since X90: a module on the stack calls its continuation through a
+# routine parameter, and where its routine is put in place the continuation is known and stands in place too
+> python3 tests/tools/given-check.py --ir "$(S0)/pa68ir --opt --prelude rt/prelude/standard.a68" --copies 20 --value-calls 7 tests/tools/reduced.a68
 > $(S0)/pa68c --prelude rt/prelude/standard.a68 --tune=inline-growth=154 --explain-opt -o /dev/null tests/opt/budget.a68 2>&1 | grep -Eq "call of spread in the program: no copy of the routine for the routines it is given \([1-9][0-9]* instructions more" && echo "explain-opt: the account names the call that got no copy"
 > for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/known_module.a68 --jobs 1 --timeout 300 || exit 1; done
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 16 --timeout 300 || exit 1; done
 # (X84) the library with the optimiser, which check-lib runs without it: the bodies of its modules call routines of the
 # modules, which are known there, and its kernels and maps are copied for the routines their tests give them
 > for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \

@@ -1,0 +1,12 @@
+COMMENT X90: the routine fails in the body of a copy that a routine put in place calls: the same diagnostic with the same
+  task path as without the optimiser, where the short routine is called, calls the routine, and that one's body calls
+  the routine it was given. COMMENT
+BEGIN
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PURE PROC inverse = (INT x, y) INT: x + 100 OVER (y - 5);
+  PURE PROC spread = ([] INT r, PURE PROC (INT, INT) INT g) [] INT: DPAR FOR i FROM LWB r TO UPB r DO g (i, r[i]) OD;
+  PURE PROC short = ([] INT r) INT: total (spread (r, inverse));
+  [1 : 8] INT a; FOR i TO 8 DO a[i] := i OD;
+  print (("before", newline));
+  print ((whole (short (a), 0), newline))
+END

@@ -151,7 +151,7 @@ for that program. An unknown name ends the tool with status 2.
 |---|---|---|
 | `inline-budget=N` | the longest routine, in instructions, that is copied in place of its call; 0 copies nothing | 40 |
 | `inline-depth=N` | how many levels of calls inside a copied routine are copied too | 3 |
-| `inline-growth=N` | the instructions the copies of one routine may add in all, in place or as copies for routines given | 1000 |
+| `inline-growth=N` | the instructions the copies of one routine may add in all, in place or as copies for routines given; a routine that weighs no more than that may have four copies for routines given whatever they add | 1000 |
 | `loop-align=N` | the alignment of loop heads in bytes; 0 for none | 16 |
 | `prefetch` | prefetch hints for rows walked in order (`prefetcht0`) | none |
 | `prefetch=HINT` | the same with the instruction named (`prefetcht0`, `prefetcht1`, `prefetcht2`, `prefetchnta`) | |

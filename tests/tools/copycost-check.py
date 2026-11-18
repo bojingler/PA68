@@ -12,8 +12,12 @@ the review of X84 found:
   long S N    a routine of S statements with one small body, called with N routines: with 300 and 40 the routine was
               written 40 times (224 000 lines of dump for 6 000).
   many M N    M small routines, each called with each of N routines: every routine has a bound of its own.
+  medium S N  a routine of S statements with a small body, called with N routines (X90): a routine that weighs no
+              more than the bound has four copies whatever they add (the loop of the library's reductions weighs
+              481 instructions), and no fifth beyond the bound.
 The copies of one routine may add no more instructions than the growth bound of the copies in place (inline-growth,
-1000 in a processor record), a copy counted as its routine and the bodies that one makes; a call beyond gets none.
+1000 in a processor record), a copy counted as its routine and the bodies that one makes, or four copies where the
+routine weighs no more than that bound (X90); a call beyond gets none.
 Counted in the optimised dump of each program (the program's routines and the copies behind them): the copies (their
 lines say "copied from") and the instructions.  A case fails beyond its bounds, below the least number of copies
 (the bound must not refuse what it leaves room for), when the dump does not end in time or holds more memory than
@@ -44,6 +48,14 @@ def long(s, n):
             + "          acc\n    END;\n"
             + "  print ((whole (" + " + ".join("wide (3, part%d)" % g for g in range(1, n + 1)) + ", 0), newline))\nEND\n")
 
+def medium(s, n):
+    return ("BEGIN\n" + TOTAL
+            + "".join("  PURE PROC part%d = (INT v) INT: v * %d + %d;\n" % (g, g, g % 5) for g in range(1, n + 1))
+            + "  PURE PROC middling = (INT n, PURE PROC (INT) INT f) INT:\n    BEGIN INT acc := total (DPAR FOR i TO n DO f (i) OD);\n"
+            + "".join("          acc := (acc * %d + %d) MOD 1009;\n" % (3 + q % 7, q) for q in range(1, s + 1))
+            + "          acc\n    END;\n"
+            + "  print ((whole (" + " + ".join("middling (3, part%d)" % g for g in range(1, n + 1)) + ", 0), newline))\nEND\n")
+
 def many(m, n):
     return ("BEGIN\n" + TOTAL
             + "".join("  PURE PROC part%d = (INT v) INT: v + %d;\n" % (g, g) for g in range(1, n + 1))
@@ -56,7 +68,8 @@ def many(m, n):
 CASES = [("words 8 3", words(8, 3), 2, 60, 5000),
          ("words 8 4", words(8, 4), 2, 60, 5000),
          ("long 300 40", long(300, 40), 0, 0, 12000),
-         ("many 12 100", many(12, 100), 240, 1200, 40000)]
+         ("many 12 100", many(12, 100), 240, 1200, 40000),
+         ("medium 80 40", medium(80, 40), 8, 8, 6000)]
 
 def main():
     ap = argparse.ArgumentParser()

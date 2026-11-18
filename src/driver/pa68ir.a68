@@ -31,11 +31,32 @@ BEGIN
           REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs; REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
           REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
           INT user_base = node_base OF (units OF p)[UPB units OF p]; INT shown := 0;   # (the program is the last unit: modules found stand before it) #
-          INT lowered = UPB routines OF u0;   # (X84) the routines behind these are copies the optimiser made for calls: of no unit, always shown #
+          INT lowered = UPB routines OF u0;   # (X84) the routines behind these are copies the optimiser made for calls: of no unit #
           PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
+          COMMENT (X90) a copy is shown where a routine that is shown calls it or makes it (a closure, the body of a loop or a
+            unit), and so on from the copies: the copies made for the calls of modules among each other (the
+            library's scan for its own sum) are no part of a program's dump COMMENT
+          REF [] BOOL show = HEAP [1 : UPB routines] BOOL;
+          FOR r TO UPB routines DO show[r] := (r > lowered | all | all OR node OF routines[r] > user_base) OD;
+          BEGIN BOOL more := TRUE;
+                WHILE more DO
+                  more := FALSE;
+                  FOR r TO UPB routines DO
+                    IF show[r] THEN
+                      Routine rt = routines[r];
+                      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                        INT op = op OF instr_name[i];
+                        IF (op = io_closure OR op = io_dpar_for OR op = io_spawn | a OF instr_name[i] > lowered | FALSE) THEN
+                          IF NOT show[a OF instr_name[i]] THEN show[a OF instr_name[i]] := more := TRUE FI
+                        FI
+                      OD
+                    FI
+                  OD
+                OD
+          END;
           FOR r TO UPB routines DO
             Routine rt = routines[r];
-            IF all OR node OF rt > user_base OR r > lowered THEN
+            IF show[r] THEN
               shown +:= 1;
               IF NOT counts_only THEN
                 put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), (r > lowered | " copied from" | " at"), " ", pos (node OF rt),

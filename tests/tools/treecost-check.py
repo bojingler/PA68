@@ -32,6 +32,15 @@ that does other things shows it badly.  So two programs are run and one text is 
   must be cleared passed the size from which the native emitter writes a string store, and a row of one element
   took 16 ns where it had taken 9.5; with every row sent to the loop, whose routine had a frame of 3200 bytes
   then, 65 ns.)
+  Where the routine of a reduction is known at the call and simple, the optimiser copies the tree's routine for
+  it (X90) and a short row enters the copy: the text of this program has no body of tree_real and tree_int then.
+  Their copies are read (the routines without a name whose first instruction stands in their text in
+  rt/lib/parallel.a68), and the routines themselves in the text of the second program, whose routine has a row
+  of its own and gets no copy.  A copy clears what its routine clears and no more (the same vector stores and
+  words, no string store), takes an environ of its own only where the routine takes one, and its frame is the
+  routine's and eight bytes for every value of a light routine in place at each of the seven calls (at most
+  256 bytes more: a light routine has no slot of its own, and its values are not cleared in a frame that is
+  cleared selectively, as the tree's is; a frame cleared whole would clear them too).
 - tests/tools/treedeep.a68, a routine that reduces a row of two elements with itself, under a stack of 64 MiB:
   natively (compiled with the optimiser) 40000 levels deep, through C (--c, without it) 45000.  The stack holds
   that with the frames of a short row (48742 and 53747 levels at the most; 43677 and 52404 before X85) and
@@ -54,6 +63,8 @@ SHORT_TREE = 16                # (a tree of at most so many elements is the recu
 INSTRUCTIONS = 60              # (the most a sum may take for a further element on the reference interpreter)
 FRAME = 816                    # (the most bytes of the frame of a tree's routine: what it had before X85)
 TREES = ("treereal", "treeint", "sumtreereal", "sumtreeint")   # (the routines of the trees, as the native text spells them)
+LIBRARY = "rt/lib/parallel.a68"   # (the module of the trees, as the native text names its positions)
+COPY_MORE = 256                # (the most bytes a copy's frame has more than its routine's: 224 for mixed, four values at seven calls)
 STACK_MIB, DEEP_NATIVE, DEEP_C = 64, 40000, 45000
 QUEUED = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued")
 
@@ -136,13 +147,31 @@ def main():
             if r.returncode != 0 or not os.path.exists(out): fail("the native text: the compiler failed (status %s) %s" % (r.returncode, r.stderr[-300:]))
             else:
                 frames = prologues(out)
+                # (X90) the routine of a tree that has no body in this text is read in the text of the second program, its copies here
+                out2 = os.path.join(tmp, "treedeep.s")
+                r2 = run(a.text.split() + ["-o", out2, deep], 600, cwd=a.tree, env=env, preexec_fn=roomy_stack)
+                frames2 = prologues(out2) if r2.returncode == 0 and os.path.exists(out2) else {}
+                copies = copied(out, os.path.join(a.tree, LIBRARY))
                 for routine in TREES:
                     if routine not in frames: fail("the native text has no routine %s: nothing is read" % routine); continue
-                    size, string_store = frames[routine]
+                    own = frames[routine]
+                    if own[0] is None:
+                        own = frames2.get(routine, own)
+                        if not copies.get(routine): fail("%s: neither a body nor a copy of it in the text: what a short row enters is not read" % routine)
+                    size, string_store = own[0], own[1]
                     if a.show: print("  %s: a frame of %s bytes%s" % (routine, size, ", cleared by a string store" if string_store else ""))
                     if size is None: fail("%s: no frame is opened in its prologue: nothing is read" % routine); continue
                     if size > FRAME: fail("%s: a frame of %d bytes, at most %d expected (the routine that a short row enters)" % (routine, size, FRAME))
                     if string_store: fail("%s: its frame is cleared by a string store (rep stosq): a short row pays for it at every call" % routine)
+                    for label, csize, cstore, cvec, cwords, cenv in copies.get(routine, []):
+                        if a.show: print("  %s, the copy %s: a frame of %d bytes, %d vector stores and %d words cleared%s%s" % (routine, label, csize, cvec, cwords,
+                                         ", a string store" if cstore else "", ", an environ of its own" if cenv else ""))
+                        if cstore: fail("%s, the copy %s: its frame is cleared by a string store (rep stosq): a short row pays for it at every call" % (routine, label))
+                        if cvec > own[2] or cwords > own[3]:
+                            fail("%s, the copy %s: its prologue clears %d vector stores and %d words, the routine's %d and %d (what stands in place in a copy adds nothing to clear)"
+                                 % (routine, label, cvec, cwords, own[2], own[3]))
+                        if csize > size + COPY_MORE: fail("%s, the copy %s: a frame of %d bytes, at most %d more than the routine's %d expected" % (routine, label, csize, COPY_MORE, size))
+                        if cenv and not own[4]: fail("%s, the copy %s: its prologue takes an environ of its own (pa_env_counter), the routine's takes none" % (routine, label))
         # ---- a routine that reduces a short row with itself, under a small stack ----
         for cmd, depth, how in ((a.native, DEEP_NATIVE, "natively"), (a.c, DEEP_C, "through C")):
             if not cmd: continue
@@ -171,13 +200,46 @@ def prologues(path):
     frames = {}; name = None
     for line in open(path, errors="replace"):
         m = re.match(r"pa_r\d+_(\w+):", line)
-        if m: name = m.group(1); frames[name] = [None, False]; continue
+        if m: name = m.group(1); frames[name] = [None, False, 0, 0, False]; continue
         if name is None: continue
         if line.startswith("# %"): name = None; continue
-        m = re.match(r"\s+subq \$(\d+), %rsp", line)
-        if m and frames[name][0] is None: frames[name][0] = int(m.group(1))
-        if "rep stosq" in line: frames[name][1] = True
+        read_prologue(line, frames[name])
     return frames
+
+def read_prologue(line, rec):
+    """a line of a prologue into the record of its routine: the bytes of the frame, a string store, the vector stores, the
+    words cleared one by one, an environ of its own (X90: the last three)"""
+    m = re.match(r"\s+subq \$(\d+), %rsp", line)
+    if m and rec[0] is None: rec[0] = int(m.group(1))
+    if "rep stosq" in line: rec[1] = True
+    if "movups %xmm15" in line: rec[2] += 1
+    if re.match(r"\s+movq \$0, ", line): rec[3] += 1
+    if "pa_env_counter" in line: rec[4] = True
+
+def copied(path, library):
+    """(X90) the copies in the native text of the routines of the library: for the name of a routine (as the text spells
+    it) the routines without a name whose first instruction stands in its text, each with its label and what its
+    prologue says (read_prologue)"""
+    starts = []
+    for n, line in enumerate(open(library, errors="replace"), 1):
+        m = re.match(r"\s*(?:PUB )?(?:PURE )?PROC (\w+) = ", line)
+        if m: starts.append((n, m.group(1).replace("_", "")))
+    def owner(at):
+        name = None
+        for n, routine in starts:
+            if n <= at: name = routine
+        return name
+    found = {}; label = None; rec = None
+    for line in open(path, errors="replace"):
+        m = re.match(r"(pa_r\d+)(_\w+)?:", line)
+        if m: label = None if m.group(2) else m.group(1); rec = [None, False, 0, 0, False]; continue
+        if label is None: continue
+        if line.startswith("# %"):
+            m = re.search(r" at (\S+):(\d+):\d+$", line.rstrip())
+            if m and m.group(1).endswith(os.path.basename(library)) and rec[0] is not None: found.setdefault(owner(int(m.group(2))), []).append([label] + rec)
+            label = None; continue
+        read_prologue(line, rec)
+    return found
 
 if __name__ == "__main__":
     main()

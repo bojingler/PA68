@@ -237,6 +237,24 @@ natively with the optimiser, the loop of the measuring program around the call i
 | `reduce_real` with `x + y`, until X85 | 10.9 | 15.6 | 26.9 | 67.1 | 132 | 149 | 309 | 640 |
 | `reduce_real` with `x + y` | 9.01 | 12.6 | 22.4 | 61.3 | 119 | 133 | 220 | 368 |
 
+Since X90 the optimiser copies the reductions' routines for a routine that is known at the call and puts the routine
+in place in the copies (`doc/ir.md`): the lines of `reduce_real` in the three tables above are those of a routine
+that is called for every pair, which they still are for a routine variable, for a routine with a row or a
+variable of its own, and at the calls of a short row for a routine with a slot (the larger of two). The copies of
+the loop of a long row have the routine in place whatever it is and clear more than the loop does (72 words for 22
+with a routine that has a choice); they are entered once for a row of more than sixteen elements and once a
+task. With a light routine known at the call (`x + y`), natively with the optimiser:
+
+| a reduction with a routine known at the call | 1 | 2 | 4 | 8 | 16 | 17 | 32 elements, ns a call | 1024 | 8000 | 16 384 | 10^6 | 8 x 10^6 elements, ns an element |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| one worker, until X90 | 9.4 | 13.9 | 22.5 | 63.4 | 133 | 171 | 227 | 4.75 | 5.30 | 5.25 | 5.30 | 5.34 |
+| one worker | 9.1 | 10.3 | 13.4 | 39.4 | 90.6 | 116 | 134 | 2.05 | 2.40 | 2.52 | 2.70 | 2.69 |
+| the operation written into the library in the routine's place | 10.0 | 11.2 | 14.4 | 43.0 | 95.5 | 117 | 137 | 2.02 | 2.49 | 2.63 | 2.77 | 2.87 |
+| 4 workers, until X90 | 8.9 | 13.8 | 22.6 | 62.0 | 134 | 158 | 219 | 4.91 | 2.57 | 1.81 | 1.46 | 1.47 |
+| 4 workers | 9.0 | 10.3 | 13.4 | 39.1 | 87.2 | 112 | 139 | 2.01 | 1.48 | 1.72 | 0.86 | 0.83 |
+| 16 workers, until X90 | 9.0 | 13.8 | 22.4 | 62.0 | 139 | 162 | 225 | 4.89 | 2.79 | 2.60 | 0.55 | 0.45 |
+| 16 workers | 9.4 | 10.6 | 13.8 | 40.7 | 86.7 | 112 | 136 | 2.07 | 2.25 | 1.84 | 0.40 | 0.30 |
+
 A row of at most sixteen elements takes 0.81 to 0.93 of the time it took until X85 (the same
 recursion in a routine without the tasks, whose frame is smaller), a longer one less; over all these rows
 0.49 to 0.93 natively with the optimiser, 0.57 to 0.96 without it, 0.22 to 1.00 through C, and

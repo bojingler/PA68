@@ -852,8 +852,15 @@ DEF
       INT op = op OF instrs[i];
       IF op = io_enter THEN has_enter := TRUE FI;
       IF op = io_call OR op = io_deproc THEN makes_calls := TRUE FI;
-      IF op = io_loc OR op = io_heap OR op = io_closure OR op = io_enter OR op = io_leave OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
-         OR op = io_par OR op = io_check_scope OR op = io_check_yield OR op = io_jump OR op = io_snapshot OR op = io_env THEN uses_environ := TRUE FI
+      { (X90) a closure of primal scope whose static link is a frame further up reads nothing of this routine's environ: not its
+        age (the scope written is the primal one) and not its frame (what is made runs over a frame above).  The call
+        of a copy that the optimiser made is such a closure, and a routine that only calls copies took an age and
+        the mark of the data stack for them at every call (the copy of the library's tree for a routine: a
+        nanosecond of the nine a reduction of one element takes).  A closure over this frame counts as before:
+        what it makes can ask for this frame's age }
+      BOOL aloof = (op = io_closure | b OF instrs[i] = 0 AND c OF instrs[i] MOD 4 = 2 AND c OF instrs[i] OVER 4 >= 1 | FALSE);
+      IF (op = io_loc OR op = io_heap OR op = io_closure OR op = io_enter OR op = io_leave OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
+          OR op = io_par OR op = io_check_scope OR op = io_check_yield OR op = io_jump OR op = io_snapshot OR op = io_env) AND NOT aloof THEN uses_environ := TRUE FI
     OD;
     { slot homes (step 2): a private integral declaration slot of eight bytes that nested routines never touch lives in a
       callee-saved register for the whole routine; the slots that are read and written most inside loops come first }

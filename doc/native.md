@@ -212,6 +212,74 @@ each get 31 copies each and compile and run natively in 1.4 s where they took 0.
 a copy for every call) and through C in 7.5 s (3.9 s; 18.4 s); a routine that asks for a copy for every word
 over its eight routine parameters gets ten (it had 19 680, and 11 GB).
 
+Since X90 what a routine was given stays known where the routine is put in place, and a routine is copied for a
+routine parameter that it calls itself or gives on, where the routine given is simple (`doc/ir.md`). A map through
+a short routine (`PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f)`) takes 2.9 ns an element at one worker
+over eight million reals (5.2 until then, where the call that `doubled` brought was the call of `map_real` as it
+stands) and 0.22 at 16 workers (0.38); a short routine that calls the routine it is given, called in a loop
+(`both (t, a[i], plus)`), 2.6 ns a call (7.8). A reduction of the library with a routine that is known at the call
+is a chain of copies with the routine in place, and takes what it takes with the operation written into the
+library in the routine's place:
+
+| a reduction with a routine known at the call | 1 | 2 | 4 | 8 | 16 | 17 | 32 elements, ns a call | 1024 | 8000 | 16 384 | 10^6 | 8 x 10^6 elements, ns an element |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| one worker, until X90 | 9.4 | 13.9 | 22.5 | 63.4 | 133 | 171 | 227 | 4.75 | 5.30 | 5.25 | 5.30 | 5.34 |
+| one worker | 9.1 | 10.3 | 13.4 | 39.4 | 90.6 | 116 | 134 | 2.05 | 2.40 | 2.52 | 2.70 | 2.69 |
+| the operation written into the library in the routine's place | 10.0 | 11.2 | 14.4 | 43.0 | 95.5 | 117 | 137 | 2.02 | 2.49 | 2.63 | 2.77 | 2.87 |
+| 4 workers, until X90 | 8.9 | 13.8 | 22.6 | 62.0 | 134 | 158 | 219 | 4.91 | 2.57 | 1.81 | 1.46 | 1.47 |
+| 4 workers | 9.0 | 10.3 | 13.4 | 39.1 | 87.2 | 112 | 139 | 2.01 | 1.48 | 1.72 | 0.86 | 0.83 |
+| 16 workers, until X90 | 9.0 | 13.8 | 22.4 | 62.0 | 139 | 162 | 225 | 4.89 | 2.79 | 2.60 | 0.55 | 0.45 |
+| 16 workers | 9.4 | 10.6 | 13.8 | 40.7 | 86.7 | 112 | 136 | 2.07 | 2.25 | 1.84 | 0.40 | 0.30 |
+
+(Each line the least of seven turns in one process, the builds side by side.) What the routine given is decides
+where it stands in place (`doc/ir.md`: a light routine everywhere, a simple one in the loop, any other nowhere),
+so that no row is slower than it was:
+
+| the routine given (one worker; until X90 / now) | 1 | 2 | 4 | 8 | 16 | 17 | 32 elements, ns a call | 64 | 1024 elements, ns an element |
+|---|---|---|---|---|---|---|---|---|---|
+| `x + y` (light) | 8.8 / 8.9 | 13.8 / 11.9 | 23.0 / 14.8 | 56.5 / 34.8 | 119 / 77.5 | 162 / 115 | 220 / 136 | 5.79 / 3.07 | 4.89 / 2.03 |
+| `x * 0.5 + y * 0.25` (light) | 8.9 / 8.9 | 15.3 / 12.2 | 28.6 / 18.2 | 70.1 / 45.0 | 155 / 101 | 187 / 142 | 269 / 178 | 7.38 / 4.37 | 6.49 / 3.35 |
+| a formula over five outer values (light) | 9.0 / 8.8 | 18.3 / 16.2 | 41.5 / 25.3 | 107 / 76.0 | 235 / 169 | 236 / 197 | 374 / 297 | 11.1 / 8.05 | 9.87 / 6.87 |
+| the larger of two (a slot) | 9.0 / 8.9 | 12.5 / 12.5 | 24.1 / 22.0 | 59.8 / 59.9 | 130 / 129 | 152 / 129 | 212 / 152 | 5.78 / 3.39 | 4.75 / 2.21 |
+| a choice of two formulas (a slot) | 8.8 / 8.9 | 15.3 / 14.2 | 25.9 / 25.8 | 61.8 / 59.0 | 137 / 128 | 174 / 154 | 241 / 187 | 6.44 / 4.48 | 5.58 / 3.32 |
+| two identities and a choice (three slots) | 9.1 / 8.9 | 22.5 / 22.7 | 60.8 / 60.3 | 134 / 128 | 297 / 279 | 335 / 298 | 532 / 458 | 16.1 / 13.5 | 15.2 / 11.9 |
+| a row of its own (no copy) | 9.2 / 9.3 | 35.7 / 35.2 | 80.3 / 75.2 | 157 / 160 | 333 / 322 | 419 / 429 | 705 / 737 | 22.6 / 24.5 | 22.1 / 20.6 |
+
+The copy of the tree written out is what a short row enters, and its prologue is the routine's: the same vector
+stores and words cleared, no string store (`tests/tools/treecost-check.py` reads them; the frame of the copy for
+`x + y` has the routine's 656 bytes, that for a routine of five values 880, none of them cleared: the tree's frame
+is cleared selectively). Two things
+had to be so for that. A routine with a slot or a value that may hold a pointer is not put in place there: every
+place it stands in is cleared at every call (the copy for the larger of two reals had a string store in its
+prologue: 17 ns for a row of one element where the routine takes 9). And the call of a copy observes no environ:
+the call is a closure made at the call, and the emitter gave every routine that holds a closure an environ of
+its own, a new age and the mark of the data stack where it is entered and the mark again where it is left (nine
+instructions, four of them on thread-local words: a nanosecond of the nine that a reduction of one element
+takes, at every node of a tree of at most sixteen). A closure of primal scope whose static link is a frame
+further up reads nothing of the environ of the routine that makes it, neither its age nor its frame, and no
+longer counts; a closure over the frame of its maker counts as before.
+
+What the prologue of a copy clears is not always what its routine's clears (the review of X90 measured both
+cases). In a loop of a copy the routine given stands in place whatever it is, as a routine named in a loop does
+anywhere, and its slots and values that may point are cleared at every call of the copy, reached or not: a
+routine with a loop that runs no turn, given a routine of six `whole` calls, takes 9.0 ns a call where it took
+3.7 (frame 1536 bytes and 55 words cleared for 736 and none); from one turn on the two are the same (725 ns
+for 716), because a call clears the frame of the routine called. And a frame that is cleared whole (its values
+that may point are at least half its value area) clears the values of a light routine too and grows by them
+across the step at 512 bytes, below which the prologue writes vector stores and above which a string store: a
+routine of 448 bytes with a light routine in place three times has a copy of 528 bytes and takes 15.5 ns a call
+for 12.4; one of 528 bytes, which had the string store, has a copy of 592 that is cleared selectively and takes
+8.1 for 19.8. Both are the emitter's, and the step is the next item of the roadmap. Beside the calls of copies such closures
+are those of a module's routine where an access clause invokes it, of a C routine taken as a value, and of the
+units of a format text that need nothing of the routine they stand in: a routine that holds only these takes no
+environ either (the routine of a particular program that does nothing but invoke its modules, for one).
+The copies of one routine may add a thousand instructions, or four copies where the routine weighs no more than
+that: the loop of the reductions weighs 481, so a compilation can give `reduce_real` four routines for reals and
+four for integers before a fifth is a call in the loop (the tree of at most sixteen elements, which weighs 95, has
+ten). The compiler's own text changes with X90 (short routines that take routines stand in place with them, and
+fewer routines take an environ: 0.3 per cent more text through C, 0.2 natively); its time to compile itself with
+the optimiser does not.
+
 The report of `PA68_GC=verbose` says how many elements the collections walked one by one, and
 `gc-check.py --max-walked` bounds that number for `tests/gc/large.a68` (129 now, 18 million before; no output
 shows the difference, and on a loaded machine no time does). `tests/gc/rows_of.a68` has the rows that must be walked: of names, of rows,

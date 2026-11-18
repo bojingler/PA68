@@ -1,0 +1,77 @@
+COMMENT X90: a routine put in place keeps what it was given, and a routine is copied for a routine parameter that it calls
+  itself or gives on.  The dump beside this text is the decision, which no run shows.
+  doubled is short and stands in the place of its call; the call of mapped that it brings is a call of the copy of
+  mapped for plus_k (it was the call of mapped as it stands).  over is two routines deep (over, doubled, mapped) and
+  calls the same copy.
+  applied takes the routine as a parameter and gives it to mapped: in place where times_k is given, the call it
+  brings is a call of the copy of mapped for times_k; where a routine variable is given, the call of mapped.
+  both calls the routine it is given: in place where plus is given, plus stands in place too and no call is left.
+  folded is too long to stand in place and calls the routine it is given in a loop: a copy for plus with plus in
+  place at every call.  first is short and gives its routine on to folded: in place, with a call of that copy.
+  chain is long, calls its routine, gives it to folded and to itself: a copy that calls itself and folded's copy.
+  halves hands its routine to the units of a DPAR and calls it: a copy with copies of the units.
+  through is short and gives its routine to applied, which gives it to mapped: two routines in place, one in the
+  other, and the call that is left is a call of the copy of mapped for times_k.
+  relay is long and only gives its routine on, to folded: a copy that calls the copy of folded.  idle is long and
+  gives its routine to unused, which does nothing with it: no copy, a call of idle.
+  A copy for a parameter that is called or given on is made for a simple routine only, and outside a loop the
+  routine stands in place only where it is light.  larger has a slot (the value of its choice): folded's copy has
+  it in place in the loop, chain's copy calls it at its three calls outside a loop.  paired has a row of its own:
+  folded (a, paired) is a call of folded.  halves hands its routine to a body itself: its copy for larger is as
+  X84 made such copies, with larger in place at the call; and mapped, which hands its routine to the body of its
+  loop, is copied for rowed, a routine with a row of its own, with rowed in place in the body: a copy of that
+  kind is made for every routine that can stand in place, as before.
+  via has no slot but calls a routine that has one, picked has none but takes an element of a row (a value that
+  may hold a pointer): neither is light, and chain's copies call them at the calls outside a loop.
+  blend is long, calls its routine, gives it to both and to over_both (short: both in place, and both in over_both)
+  and calls larger by its name.  In its copy for plus everything stands in place.  In its copy for larger the
+  routine it was copied for is called, also in the texts of both and over_both put in place there; larger where
+  blend calls it by name stands in place, as it does in blend itself. COMMENT
+BEGIN
+  [1 : 6] INT a; FOR i TO 6 DO a[i] := i OD;
+  INT k = 3;
+  PURE PROC total = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PURE PROC plus_k = (INT v) INT: v + k;
+  PURE PROC times_k = (INT v) INT: v * k;
+  PURE PROC plus = (INT x, y) INT: x + y;
+  PURE PROC (INT) INT variable := plus_k;
+  PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD;
+  PURE PROC doubled = ([] INT r) [] INT: mapped (r, plus_k);
+  PURE PROC over = ([] INT r) INT: total (doubled (r));
+  PURE PROC applied = ([] INT r, PURE PROC (INT) INT g) [] INT: mapped (r, g);
+  PURE PROC both = (INT x, y, PURE PROC (INT, INT) INT g) INT: g (x, y);
+  PURE PROC folded = ([] INT r, PURE PROC (INT, INT) INT g) INT:
+    BEGIN INT s := 0;
+          FOR i FROM LWB r TO UPB r DO s := (g (s, r[i]) * 2 + g (r[i], i) MOD 7 + g (i, s) MOD 5 + g (s, s) MOD 3 + g (i, i)) MOD 1009 OD;
+          s
+    END;
+  PURE PROC first = ([] INT r, PURE PROC (INT, INT) INT g) INT: folded (r, g) + 1;
+  PURE PROC chain = (INT n, [] INT r, PURE PROC (INT, INT) INT g) INT:
+    IF n = 0 THEN folded (r, g)
+    ELSE (chain (n - 1, r, g) + g (n, n) * 3 + g (n, 1) MOD 7 + g (2, n) MOD 5 + (n + 1) * (n + 2) MOD 11 + n * n * n MOD 13 + (n + 3) * 5 MOD 17) MOD 1009
+    FI;
+  PURE PROC halves = (INT v, PURE PROC (INT, INT) INT g) INT: BEGIN [] INT h = DPAR (g (v, 1), g (v, 2)); g (h[1], h[2]) END;
+  PURE PROC through = ([] INT r, PURE PROC (INT) INT g) [] INT: applied (r, g);
+  PURE PROC relay = ([] INT r, PURE PROC (INT, INT) INT g) INT:
+    (folded (r, g) * 3 + folded (r[2 : 4], g) * 5 + folded (r[1 : 3], g) * 7 + folded (r[3 : 6], g) * 11 + folded (r[2 : 5], g) * 13 + UPB r * 17 + LWB r) MOD 1009;
+  PURE PROC unused = (INT v, PURE PROC (INT, INT) INT g) INT: v + 7;
+  PURE PROC idle = ([] INT r, PURE PROC (INT, INT) INT g) INT:
+    (unused (r[1], g) * 3 + unused (r[2], g) * 5 + unused (r[3], g) * 7 + unused (r[4], g) * 11 + unused (r[5], g) * 13 + unused (r[6], g) * 17 + UPB r) MOD 1009;
+  print ((whole (total (doubled (a)), 0), " ", whole (over (a), 0), " ", whole (total (applied (a, times_k)), 0), " ",
+          whole (total (applied (a, variable)), 0), " ", whole (both (4, 5, plus), 0), newline));
+  print ((whole (folded (a, plus), 0), " ", whole (first (a, plus), 0), " ", whole (chain (3, a, plus), 0), " ", whole (halves (7, plus), 0), newline));
+  print ((whole (total (through (a, times_k)), 0), " ", whole (relay (a, plus), 0), " ", whole (idle (a, plus), 0), newline));
+  PURE PROC larger = (INT x, y) INT: (x > y | x | y);
+  PURE PROC paired = (INT x, y) INT: BEGIN [1 : 2] INT t; t[1] := x; t[2] := y; t[1] * 2 + t[2] END;
+  print ((whole (folded (a, larger), 0), " ", whole (chain (3, a, larger), 0), " ", whole (folded (a, paired), 0), " ", whole (halves (7, larger), 0), newline));
+  [] INT weights = (3, 1, 4, 1, 5, 9);
+  PURE PROC via = (INT x, y) INT: larger (x, y) + 1;
+  PURE PROC picked = (INT x, y) INT: weights[x MOD 6 + 1] + y;
+  PURE PROC over_both = (INT x, y, PURE PROC (INT, INT) INT g) INT: both (x, y, g) + 1;
+  PURE PROC blend = (INT n, PURE PROC (INT, INT) INT g) INT:
+    (g (n, 1) * 3 + larger (n, 2) * 5 + both (n, 3, g) * 7 + over_both (n, 4, g) * 11 + g (2, n) MOD 7 + (n + 1) * (n + 2) MOD 11 + n * n * n MOD 13
+     + (n + 3) * 5 MOD 17 + (n + 5) * (n + 7) MOD 19 + n * 23 MOD 29) MOD 1009;
+  PURE PROC rowed = (INT v) INT: BEGIN [1 : 2] INT t; t[1] := v; t[2] := k; t[1] * t[2] + 1 END;
+  print ((whole (chain (2, a, via), 0), " ", whole (chain (2, a, picked), 0), " ", whole (blend (6, plus), 0), " ", whole (blend (6, larger), 0), " ",
+          whole (total (mapped (a, rowed)), 0), newline))
+END

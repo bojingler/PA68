@@ -827,7 +827,7 @@ routine 1841 routine copied from 17:21: 2 parameters, 8 slots, parent 1809, PURE
   30595: label L2397
   30596: ld INT [0:8]
   30597: ret %30596
-routine 1842 dpar-for-body copied from 14:101: 7 parameters, 8 slots, parent 1839, INT
+routine 1842 dpar-for-body copied from 14:101: 7 parameters, 7 slots, parent 1839, INT
   30598: label L2398
   30599: ld INT [0:4]
   30600: ld INT [0:5]
@@ -901,19 +901,19 @@ routine 1843 dpar-for-body copied from 16:46: 8 parameters, 14 slots, parent 184
   30667: br L2400
   30668: label L2401
   30669: ret
-routine 1844 dpar-unit copied from 17:72: 2 parameters, 3 slots, parent 1841, INT
+routine 1844 dpar-unit copied from 17:72: 2 parameters, 2 slots, parent 1841, INT
   30670: ld INT [0:2]
   30671: const INT 1
   30672: hole INT int plus (%30670 %30671)
   30673: ret %30672
-routine 1845 dpar-unit copied from 17:79: 2 parameters, 3 slots, parent 1841, INT
+routine 1845 dpar-unit copied from 17:79: 2 parameters, 2 slots, parent 1841, INT
   30674: ld INT [0:2]
   30675: const INT 1
   30676: hole INT int plus (%30674 %30675)
   30677: const INT 1
   30678: hole INT int plus (%30676 %30677)
   30679: ret %30678
-routine 1846 dpar-for-body copied from 16:75: 6 parameters, 7 slots, parent 1843, INT
+routine 1846 dpar-for-body copied from 16:75: 6 parameters, 6 slots, parent 1843, INT
   30680: label L2404
   30681: ld INT [0:3]
   30682: ld INT [0:4]

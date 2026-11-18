@@ -207,6 +207,54 @@ DEF
             BEGIN INT n = count OF routines[callee];
                   n <= small OR in_loop[site] OR (sites[callee] + (known_before[site] | 0 | in_bodies[callee])) * n <= growth
             END;
+          COMMENT (X90) a simple routine: no range of its own, no name of its own, no store into a parameter (the lowering writes
+            none): its parameters can be the values of the arguments where it is put in place.  A routine with a local
+            generator gets an environ around its text there (has_loc), which names its slots from the first on: it
+            keeps them all (tests/run/known_given.a68, lone: a generator in no range of the routine).  Against a range
+            of its own nothing is known; the rule names what was measured, the operations given to the library COMMENT
+          REF [] BOOL simple = HEAP [1 : nr + 1] BOOL;
+          FOR r TO nr DO
+            Routine rt = routines[r]; BOOL s := TRUE;
+            FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE s DO
+              INT op = op OF old[i];
+              s := NOT (op = io_enter OR op = io_loc OR (op = io_st | a OF old[i] = 0 AND b OF old[i] <= nparams OF rt | FALSE))
+            OD;
+            simple[r] := s
+          OD;
+          simple[nr + 1] := FALSE;
+          COMMENT (X90) a light routine: simple, no slot of its own, one yield at its end, every value of a plain mode (it calls
+            no routine then: the routine a call names is a value, and no plain one; a routine with more than
+            one yield gets a slot for its result where it is put in place).
+            Its text adds to a frame only words that are written before they are read: nothing the frame map names,
+            and nothing the prologue clears where it clears a frame selectively (a frame that is cleared whole
+            grows by them, and may cross the step at 512 bytes where the vector stores end: the review's second
+            finding, ROADMAP.md).  A slot is cleared at every call of the routine that holds it and a
+            value that may hold a pointer likewise, at every place the text stands in, reached or not: the
+            library's tree of at most sixteen elements has seven calls of its routine and elaborates none for a
+            row of one element (in its copy for the larger of two reals, a slot a place, the prologue became a
+            string store: 17 ns a call for 9; for a routine with a row of its own 30) COMMENT
+          INT nm_t = nm OF t;   # (the table is asked once a mode: a call with the table copies it under the bootstrap compiler) #
+          REF [] INT plain_memo = HEAP [0 : nm_t] INT; FOR m FROM 0 TO nm_t DO plain_memo[m] := 0 OD;
+          PROC plain_value = (INT m) BOOL:
+            IF m < 1 OR m > nm_t THEN m = 0
+            ELSE IF plain_memo[m] = 0 THEN
+                   INT k = kind_of_mode (t, canonical (t, m)); plain_memo[m] := (k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits | 1 | 2)
+                 FI;
+                 plain_memo[m] = 1
+            FI;
+          REF [] BOOL light = HEAP [1 : nr + 1] BOOL;
+          FOR r TO nr DO
+            Routine rt = routines[r]; INT nret := 0;
+            BOOL l := (count OF rt > 0 | simple[r] AND nslots OF rt = nparams OF rt AND op OF old[first OF rt + count OF rt - 1] = io_ret | FALSE);
+            FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE l DO
+              INT op = op OF old[i];
+              IF op = io_ret THEN nret +:= 1; l := nret = 1
+              ELIF defines_value (op) THEN l := plain_value (mode OF old[i])
+              FI
+            OD;
+            light[r] := l
+          OD;
+          light[nr + 1] := FALSE;
           PROC has_loc = (INT r) BOOL:
             BEGIN BOOL f := FALSE; Routine rt = routines[r];
                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE NOT f DO f := op OF old[i] = io_loc OD;
@@ -269,6 +317,41 @@ DEF
               FI
             OD
           OD;
+          COMMENT (X90) a copy is also wanted for a parameter that the routine calls itself (in the copy the call is copied in
+            place), and for one that it gives to a known routine at a parameter that is wanted there (the library's
+            reduce_real gives its routine to tree_real, which calls it and gives it to itself and to long_tree_real,
+            which hands it to the units of a DPAR and gives it to serial_tree_real, which calls it in a loop): the
+            least set that holds the three.  to_body: the parameters handed to a body by the routine itself (X84's
+            set): for these a copy is made for every routine that can stand in place, for the others for a simple
+            one only (copy_for) COMMENT
+          REF [] BOOL to_body = HEAP [1 : total + 1] BOOL; FOR q TO total + 1 DO to_body[q] := handed[q] OD;
+          PROC own_parameter = (INT r, INT v) INT:   # the parameter of routine r that the value v is, 0 when it is none #
+            BEGIN Instr iv = old[v]; (op OF iv = io_ld | (a OF iv = 0 AND b OF iv >= 1 AND b OF iv <= nparams OF routines[r] | b OF iv | 0) | 0) END;
+          FOR r TO nr DO
+            Routine rt = routines[r];
+            FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+              IF op OF old[i] = io_call THEN INT p = own_parameter (r, a OF old[i]); IF p > 0 THEN handed[slot_base[r] + p] := TRUE FI FI
+            OD
+          OD;
+          BEGIN BOOL more := TRUE;
+                WHILE more DO
+                  more := FALSE;
+                  FOR r TO nr DO
+                    Routine rt = routines[r];
+                    FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                      IF op OF old[i] = io_call THEN
+                        INT d := 0; INT l = callee_of (r, a OF old[i], d);
+                        IF l > 0 THEN
+                          FOR q TO (c OF old[i] < nparams OF routines[l] | c OF old[i] | nparams OF routines[l]) DO
+                            INT p = own_parameter (r, ext[b OF old[i] + q - 1]);
+                            IF (p > 0 | handed[slot_base[l] + q] AND NOT handed[slot_base[r] + p] | FALSE) THEN handed[slot_base[r] + p] := TRUE; more := TRUE FI
+                          OD
+                        FI
+                      FI
+                    OD
+                  OD
+                OD
+          END;
           FOR r TO nr DO
             Routine rt = routines[r];
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
@@ -286,13 +369,29 @@ DEF
             (the distance from the rebuilt routine's frame to the callee's defining frame), its labels get fresh ids at the
             site's environ depth, and a call inside the copy whose callee is known is copied recursively; yields the value
             of the ret, 0 for a void routine COMMENT
-          PROC emit_body = (INT callee, INT link_depth, INT env_at_site, INT level, [] INT args, INT call_mode, INT site_node) INT:
+          COMMENT (X90) given, given_at: for every argument the routine it is where that is known at the call (0: not known) and
+            how far above the frame of the routine being rebuilt that routine was made.  In the text put in place a
+            parameter that is such a routine is that routine (here): its call is copied in place in turn, and a
+            call that stays a call asks for the copy of its routine as a call in a routine does (copy_for).
+            own: the routine given is one the copy being rebuilt was made for; narrow: that copy was made for a
+            parameter that is called or given on, and the text stands at a place outside a loop: there a routine
+            the copy was made for is put in place only where it is light (below) COMMENT
+          PROC emit_body = (INT callee, INT link_depth, INT env_at_site, INT level, [] INT args, [] INT given, [] INT given_at, [] BOOL own, BOOL narrow,
+                            INT call_mode, INT site_node) INT:
             BEGIN note (notes, cur_r, site_node, on_inlined, level, callee);
             BEGIN Routine ct = routines[callee]; INT clo = first OF ct; INT chi = clo + count OF ct - 1;
-                  INT base = cur_nslots; cur_nslots +:= nslots OF ct;
+                  COMMENT (X90) in a copy the parameters of a simple routine put in place are the values of its arguments, not slots of
+                    their own (direct; held: the parameters that get no slot).  A slot for a parameter is stored once and
+                    loaded, which the pass behind forwards, but it stays in the frame: the copy of the library's
+                    tree_real for a routine of two parameters had 112 bytes more to clear at every call than tree_real,
+                    the copy of its loop 900.  Outside the copies nothing changes COMMENT
+                  BOOL direct := cur_r > nr AND simple[callee] AND UPB args = nparams OF ct;
+                  FOR k TO UPB args WHILE direct DO direct := args[k] /= 0 OD;
+                  INT held = (direct | nparams OF ct | 0);
+                  INT base = cur_nslots - held; cur_nslots +:= nslots OF ct - held;
                   BOOL bracket = has_loc (callee); INT env_depth := env_at_site;
                   IF bracket THEN VOID (emit ((io_enter, 0, base + 1, nslots OF ct, 0, site_node))); env_depth +:= 1 FI;
-                  FOR k TO UPB args DO IF args[k] /= 0 THEN VOID (emit ((io_st, 0, 0, base + k, args[k], site_node))) FI OD;
+                  IF NOT direct THEN FOR k TO UPB args DO IF args[k] /= 0 THEN VOID (emit ((io_st, 0, 0, base + k, args[k], site_node))) FI OD FI;
                   INT nret := 0; FOR k FROM clo TO chi DO IF op OF old[k] = io_ret THEN nret +:= 1 FI OD;
                   BOOL single = nret = 1 AND op OF old[chi] = io_ret;
                   INT result_slot = (single OR is_void_mode (call_mode) | 0 | (cur_nslots +:= 1));
@@ -305,16 +404,35 @@ DEF
                   PROC lab = (INT l) INT: BEGIN INT r := l; FOR q TO nl WHILE r = l DO IF lab_old[q] = l THEN r := lab_new[q] FI OD; r END;
                   PROC cf = (INT v) INT: (v >= clo AND v <= chi | cmap[v] | v);
                   INT yielded := 0; INT depth_here := 0;
+                  COMMENT the routine that the value v of the callee's text is, and how far above the frame of the routine being rebuilt
+                    it was made: a parameter that the call gave a known routine, else what callee_of finds from the
+                    callee (it lies above the callee: a routine copied in place has no closure), seen from here COMMENT
+                  PROC here = (INT v, REF INT depth) INT:
+                    BEGIN INT p = own_parameter (callee, v);
+                          IF (p > 0 AND p <= UPB given | given[p] > 0 | FALSE) THEN depth := given_at[p]; given[p]
+                          ELSE INT d := 0; INT k = callee_of (callee, v, d); IF k > 0 THEN depth := d - 1 + link_depth FI; k
+                          FI
+                    END;
+                  PROC lent = (INT v) BOOL:   # the value v is a parameter that the call gave a routine the copy being rebuilt was made for #
+                    BEGIN INT p = own_parameter (callee, v); (p > 0 AND p <= UPB own | given[p] > 0 AND own[p] | FALSE) END;
                   isp +:= 1; istack[isp] := callee;
                   FOR k FROM clo TO chi DO
                     Instr ok = old[k]; INT cop = op OF ok;
-                    INT d2 := 0; INT callee2 = (cop = io_call | callee_of (callee, a OF ok, d2) | 0);
+                    INT d2 := 0; INT callee2 = (cop = io_call | here (a OF ok, d2) | 0);
+                    BOOL lent2 = (cop = io_call | lent (a OF ok) | FALSE);
                     IF cop = io_enter THEN depth_here +:= 1 ELIF cop = io_leave THEN depth_here -:= 1 FI;
-                    IF (callee2 > 0 | inlinable[callee2] AND level < max_level AND isp < UPB istack AND NOT on_stack (callee2) AND worth (callee2, k) | FALSE) THEN
-                      [1 : c OF ok] INT iargs; FOR q TO c OF ok DO iargs[q] := cf (ext[b OF ok + q - 1]) OD;
-                      cmap[k] := emit_body (callee2, d2 - 1 + link_depth, env_depth + depth_here, level + 1, iargs, mode OF ok, node OF ok)
+                    IF (direct AND cop = io_ld | a OF ok = 0 AND b OF ok <= held | FALSE) THEN cmap[k] := args[b OF ok]   # (the parameter is the argument's value) #
+                    ELIF (callee2 > 0 | inlinable[callee2] AND level < max_level AND isp < UPB istack AND NOT on_stack (callee2) AND worth (callee2, k)
+                                        AND (narrow AND lent2 | in_loop[k] OR light[callee2] | TRUE) | FALSE) THEN
+                      [1 : c OF ok] INT iargs, igiven, iat; [1 : c OF ok] BOOL iown;
+                      FOR q TO c OF ok DO INT v = ext[b OF ok + q - 1]; INT d := 0; iargs[q] := cf (v); igiven[q] := here (v, d); iat[q] := d; iown[q] := lent (v) OD;
+                      cmap[k] := emit_body (callee2, d2, env_depth + depth_here, level + 1, iargs, igiven, iat, iown, narrow AND NOT in_loop[k], mode OF ok, node OF ok)
                     ELSE
                       Instr ck := copy_instr (ok, cf, lab);
+                      IF callee2 > 0 THEN   # (X90) a call that stays a call in the text put in place: of the copy of its routine, where it gets one #
+                        INT up := 0; INT copy = copy_for (cur_r, k, callee2, d2, here, up);
+                        IF copy > 0 THEN a OF ck := emit ((io_closure, mode OF old[a OF ok], copy, 0, 4 * up + 2, node OF ok)) FI
+                      FI;
                       IF cop = io_unite AND a OF ck = 0 THEN a OF ck := emit ((io_const, void_of_unit, 0, 0, 0, node OF ck)) FI;   # (as below) #
                       IF cop = io_ld OR cop = io_st THEN
                         IF a OF ck = 0 THEN b OF ck := base + b OF ck ELSE a OF ck := a OF ck - 1 + link_depth FI
@@ -368,6 +486,7 @@ DEF
                      cl_kn := HEAP [1 : cl_cap] INT, cl_first := HEAP [1 : cl_cap] INT, cl_count := HEAP [1 : cl_cap] INT, cl_nslots := HEAP [1 : cl_cap] INT;
           REF [] INT kn_routine := HEAP [1 : kn_cap] INT, kn_depth := HEAP [1 : kn_cap] INT;
           REF [] INT cl_key := HEAP [1 : cl_cap] INT, cl_next := HEAP [1 : cl_cap] INT;
+          REF [] INT cl_tight := HEAP [1 : cl_cap] INT;   # (X90) 1: the copy was made for parameters that the routine only calls or gives on #
           INT nplaces := 4; REF [] INT place := HEAP [0 : nplaces - 1] INT; FOR q FROM 0 TO nplaces - 1 DO place[q] := 0 OD;
           PROC link = (INT e) VOID: BEGIN INT q = cl_key[e] MOD nplaces; cl_next[e] := place[q]; place[q] := e END;
           PROC new_copy = (INT src, INT under, INT level, INT shift) INT:   # the copy's number among the routines of the result #
@@ -375,11 +494,11 @@ DEF
                   IF ncl = cl_cap THEN
                     cl_src := twice (cl_src, cl_cap); cl_parent := twice (cl_parent, cl_cap); cl_level := twice (cl_level, cl_cap); cl_shift := twice (cl_shift, cl_cap);
                     cl_kn := twice (cl_kn, cl_cap); cl_first := twice (cl_first, cl_cap); cl_count := twice (cl_count, cl_cap); cl_nslots := twice (cl_nslots, cl_cap);
-                    cl_key := twice (cl_key, cl_cap); cl_next := twice (cl_next, cl_cap);
+                    cl_key := twice (cl_key, cl_cap); cl_next := twice (cl_next, cl_cap); cl_tight := twice (cl_tight, cl_cap);
                     cl_cap := 2 * cl_cap
                   FI;
                   WHILE nkn + np > kn_cap DO kn_routine := twice (kn_routine, kn_cap); kn_depth := twice (kn_depth, kn_cap); kn_cap := 2 * kn_cap OD;
-                  ncl +:= 1; cl_src[ncl] := src; cl_parent[ncl] := under; cl_level[ncl] := level; cl_shift[ncl] := shift; cl_kn[ncl] := nkn;
+                  ncl +:= 1; cl_src[ncl] := src; cl_parent[ncl] := under; cl_level[ncl] := level; cl_shift[ncl] := shift; cl_kn[ncl] := nkn; cl_tight[ncl] := 0;
                   FOR p TO np DO kn_routine[nkn + p] := kn_depth[nkn + p] := 0 OD;
                   nkn +:= np;
                   nr + ncl
@@ -419,6 +538,10 @@ DEF
                   OD;
                   w
             END;
+          COMMENT (X90) a routine that weighs no more than the bound may have few_copies copies whatever they add: the loop of the
+            library's reductions weighs 481 instructions, which the bound alone gave two routines a compilation.
+            What the copies of one routine add is then at most few_copies times the bound COMMENT
+          INT few_copies = 4;
           REF [] INT weight = HEAP [1 : nr + 1] INT, copied = HEAP [1 : nr + 1] INT;
           FOR r TO nr DO weight[r] := (copyable[r] | weigh (r) | 0); copied[r] := 0 OD;
           COMMENT the routine that the value v is, in the code of routine x where it is rebuilt as its copy c (0: as itself), and
@@ -444,17 +567,24 @@ DEF
                   OD;
                   nb
             END;
-          COMMENT the copy of routine k for the call at instruction i of x (rebuilt as routine n, its copy c or itself), 0 where
+          COMMENT (X90: `what` says which routine a value is at the place that asks, and how far above n it was made: known_callee
+            for a call of the routine being rebuilt, `here` for a call of a text put in place there.  A copy is made
+            for a routine at a parameter that k hands to a body itself (to_body), as X84 made it, and for a simple
+            routine at a parameter that k calls or gives on; cl_tight says that no parameter of the first kind
+            was among them.)
+            the copy of routine k for the call at instruction i of x (rebuilt as routine n, its copy c or itself), 0 where
             the call gets none; the frame k was made over lies depth links above n.  The call gets one where k may be
             copied and an argument is a routine known here that can be copied in place, for a parameter that k hands
             on to a body.  up: how far above n the frame of the copy's parent lies COMMENT
-          PROC copy_for = (INT n, INT x, INT c, INT i, INT k, INT depth, REF INT up) INT:
+          PROC copy_for = (INT n, INT i, INT k, INT depth, PROC (INT, REF INT) INT what, REF INT up) INT:
             IF NOT copyable[k] THEN 0
             ELSE Instr in = old[i]; INT np = nparams OF routines[k];
-                 [1 : np] INT given, at; INT ngiven := 0; INT least := depth;
+                 [1 : np] INT given, at; INT ngiven := 0; INT least := depth; BOOL by_body := FALSE;
                  FOR j TO np DO
-                   INT d := 0; INT f = (handed[slot_base[k] + j] | known_callee (x, c, ext[b OF in + j - 1], d) | 0);
-                   IF (f > 0 | inlinable[f] | FALSE) THEN given[j] := f; at[j] := d; ngiven +:= 1; IF d < least THEN least := d FI
+                   INT d := 0; INT f = (handed[slot_base[k] + j] | what (ext[b OF in + j - 1], d) | 0);
+                   IF (f > 0 | inlinable[f] AND (to_body[slot_base[k] + j] OR simple[f]) | FALSE) THEN
+                     given[j] := f; at[j] := d; ngiven +:= 1; IF d < least THEN least := d FI;
+                     IF to_body[slot_base[k] + j] THEN by_body := TRUE FI
                    ELSE given[j] := at[j] := 0
                    FI
                  OD;
@@ -469,9 +599,11 @@ DEF
                         IF NOT hit THEN e := cl_next[e] FI
                       OD;
                       IF e > 0 THEN up := least; nr + e
-                      ELIF copied[k] + weight[k] > growth THEN note (notes, n, node OF in, on_not_copied, weight[k], k); 0
+                      ELIF (weight[k] > growth | TRUE | copied[k] >= few_copies * weight[k] AND copied[k] + weight[k] > growth) THEN
+                        note (notes, n, node OF in, on_not_copied, weight[k], k); 0
                       ELSE copied[k] +:= weight[k];
                            INT made = new_copy (k, above (n, least), 0, depth - least) - nr; INT base = cl_kn[made];
+                           cl_tight[made] := (by_body | 0 | 1);
                            FOR j TO np DO IF given[j] > 0 THEN kn_routine[base + j] := given[j]; kn_depth[base + j] := 1 + at[j] - least FI OD;
                            IF ncl > nplaces THEN   # (as many copies as places, the bodies' copies counted with the others: every chain is laid out anew) #
                              REF [] INT chains = place; INT nchains = nplaces;
@@ -484,6 +616,12 @@ DEF
                       FI
                  FI
             FI;
+          COMMENT (X90) the value v is a parameter of x that is a routine known in its copy c: a routine the copy was made for COMMENT
+          PROC held_here = (INT x, INT c, INT v) BOOL:
+            IF c = 0 THEN FALSE
+            ELSE Instr cv = old[v];
+                 (op OF cv = io_ld | (a OF cv = 0 AND b OF cv >= 1 AND b OF cv <= nparams OF routines[x] | kn_routine[cl_kn[c] + b OF cv] > 0 | FALSE) | FALSE)
+            FI;
           COMMENT the code of routine x rebuilt as routine n of the result: as itself (c = 0, n = x) or as its copy c.  A call of a
             known routine that pays is replaced by the routine's instructions; a call that gets a copy of its routine
             calls the copy.  In a copy the labels are fresh, what lies above the routine a call was copied for lies
@@ -491,6 +629,7 @@ DEF
           PROC rebuild = (INT n, INT x, INT c) VOID:
             BEGIN Routine rt = routines[x]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
                   INT level = (c = 0 | 0 | cl_level[c]); INT shift = (c = 0 | 0 | cl_shift[c]);
+                  BOOL tight = (c = 0 | FALSE | cl_tight[c] = 1);   # (X90) a copy for a parameter that is only called or given on #
                   cur_r := n; cur_nslots := nslots OF rt; INT env_depth := 0; INT first_new = no + 1;
                   INT nlab := 0; IF c > 0 THEN FOR k FROM lo TO hi DO IF op OF old[k] = io_label THEN nlab +:= 1 FI OD FI;
                   REF [] INT lab_old = HEAP [1 : nlab + 1] INT, lab_new = HEAP [1 : nlab + 1] INT; INT nl := 0;
@@ -500,9 +639,13 @@ DEF
                     Instr in := old[i]; INT op = op OF in;
                     INT depth := 0; INT callee = (op = io_call | known_callee (x, c, a OF in, depth) | 0);
                     IF op = io_enter THEN env_depth +:= 1 ELIF op = io_leave THEN env_depth -:= 1 FI;
-                    IF (callee > 0 | inlinable[callee] AND callee /= x AND worth (callee, i) | FALSE) THEN
-                      [1 : c OF in] INT args; FOR k TO c OF in DO args[k] := map[ext[b OF in + k - 1]] OD;
-                      map[i] := emit_body (callee, depth, env_depth, 1, args, mode OF in, node OF in)
+                    IF (callee > 0 | inlinable[callee] AND callee /= x AND worth (callee, i)
+                                     AND (tight AND held_here (x, c, a OF in) | in_loop[i] OR light[callee] | TRUE) | FALSE) THEN
+                      [1 : c OF in] INT args, given, at; [1 : c OF in] BOOL own;
+                      FOR k TO c OF in DO
+                        INT v = ext[b OF in + k - 1]; INT d := 0; args[k] := map[v]; given[k] := known_callee (x, c, v, d); at[k] := d; own[k] := held_here (x, c, v)
+                      OD;
+                      map[i] := emit_body (callee, depth, env_depth, 1, args, given, at, own, tight AND NOT in_loop[i], mode OF in, node OF in)
                     ELSE
                       PROC f = (INT v) INT: (v >= lo AND v <= hi | map[v] | v);
                       Instr nin := copy_instr (in, f, lab);
@@ -514,7 +657,7 @@ DEF
                         FI
                       FI;
                       IF callee > 0 THEN   # a call that stays a call: of the copy of its routine, where it gets one #
-                        INT up := 0; INT copy = copy_for (n, x, c, i, callee, depth, up);
+                        INT up := 0; INT copy = copy_for (n, i, callee, depth, (INT v, REF INT d) INT: known_callee (x, c, v, d), up);
                         IF copy > 0 THEN a OF nin := emit ((io_closure, mode OF old[a OF in], copy, 0, 4 * up + 2, node OF in)) FI
                       FI;
                       # a void call that became nothing has no value to name; where one is united (UNION (INT, VOID) u := nothing (3)) the

@@ -8,8 +8,8 @@ COMMENT What the optimiser knows of a routine that a deterministic body or a rou
   A copy of a routine for the routine a call gives it (the copies stand behind the routines, "copied from" the
   place of their text): the map of the library and a map of the program, where the routine given is known and
   short; one copy for two calls with the same routine, another for another routine; none for a routine variable,
-  none for a long routine, and none of a routine that calls what it is given and hands it on to no body.  In the
-  routine itself the parameter stays what its callers give.
+  none for a long routine.  A routine that calls what it is given and hands it on to no body has a copy too, with
+  the routine in place where it was called (X90).  In the routine itself the parameter stays what its callers give.
   (A routine that is not pure cannot be named in a body at all: E-CAP-1.) COMMENT
 ACCESS PARALLEL
 BEGIN

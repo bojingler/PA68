@@ -462,10 +462,22 @@ class Gen:
         named_text behind the loop: one of them from a routine declared there and from nowhere else (with the
         optimiser the copy for it is made for a call from a frame further in: a call from the block would
         make it first, the outer routine being rebuilt first), the other from the block.  No draw."""
-        return "PURE PROC mp%s = (INT m, PURE PROC (INT) INT f) [] INT: DPAR FOR q TO m DO f (q) - q OD; " % v
+        # (X90) ap calls the routine it is given in a loop and outside it and is too long to stand in place: a copy for a simple
+        # routine, with the routine in place in the loop and, where it is light, outside it; gv is short and gives it
+        # on to both (put in place it keeps what it was given, and the calls it brings are calls of the copies); ns
+        # has a slot (not light), nr a row of its own (not simple: no copy where it is only called)
+        return ("PURE PROC mp%s = (INT m, PURE PROC (INT) INT f) [] INT: DPAR FOR q TO m DO f (q) - q OD; "
+                "PURE PROC ap%s = (INT m, PURE PROC (INT) INT f) INT: BEGIN INT s := 0; FOR q TO m DO s +:= f (q) + f (q + 1) OD; "
+                "s := (s * 3 + f (m)) MOD 10007; s := (s * 5 + f (m + 1) * 7 + m) MOD 10009; s := (s + f (2) * f (3) + f (s MOD 5)) MOD 10037; "
+                "(s * 11 + m * 13 + f (1)) MOD 10039 END; "
+                "PURE PROC gv%s = (INT m, PURE PROC (INT) INT f) INT: ap%s (m, f) + mp%s (m, f)[1]; "
+                "PURE PROC ns%s = (INT x) INT: (x MOD 3 = 1 | x MOD 1019 + 7 | x MOD 1021 * 2); "
+                "PURE PROC nr%s = (INT x) INT: BEGIN [1 : 2] INT t; t[1] := x MOD 1031; t[2] := 3; t[1] * t[2] + 1 END; " % (v, v, v, v, v, v, v))
     def mapper_call(self, v, n):
         return ("; PROC cl%s = INT: mp%s (%d, nq%s)[%d] + mp%s (2, nq%s)[1]; " % (v, v, n + 1, v, n + 1, v, v) + self.show(INT, "cl%s" % v)
-                + "; " + self.show(INT, "mp%s (%d, nm%s)[%d]" % (v, n + 1, v, n + 1)))
+                + "; " + self.show(INT, "mp%s (%d, nm%s)[%d]" % (v, n + 1, v, n + 1))
+                + "; " + self.show(INT, "ap%s (%d, nm%s) + gv%s (%d, nq%s)" % (v, n + 2, v, v, n + 1, v))
+                + "; " + self.show(INT, "ap%s (%d, ns%s) + gv%s (%d, nr%s) + ap%s (%d, nr%s)" % (v, n + 1, v, v, n + 2, v, v, n + 1, v)))
     def touch_row(self, n, body):
         """behind a parallel loop: the creator assigns to an element of a row variable before the loop's values are shown
         and its futures awaited (X82: what a body made must hold what the row was).  No draw: a row that the body

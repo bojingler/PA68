@@ -5,15 +5,15 @@ COMMENT X84: the copies of a routine made for the routines it is given have a bu
   spread weighs 28: five copies (one to five), and one asked for again between them finds its copy and counts for
   nothing; six gets none and is the call of spread as it stands; one again finds the copy made first (the table the
   copies are found through has been laid out anew since, at the fifth copy); six again gets none.
-  walk weighs 63, hands both its routines to a body and calls itself: the program asks for the copy (one, one), walk
-  itself for (-, one) and (-, two), and that is one more than the bound leaves; inside the two copies the calls
-  with one are calls of the copy (one, one) (a copy that calls itself, a copy that calls the other), those with
-  two are calls of walk.
+  walk weighs 63, hands both its routines to a body and calls itself.  A routine that weighs no more than the bound
+  may have four copies whatever they add (X90): the program asks for the copy (one, one), walk itself for (-, one)
+  and (-, two), the copy (one, one) for (one, two); the calls beyond those four are calls of walk, and the calls
+  with routines that have a copy are calls of the copies (a copy that calls itself, copies that call each other).
   inner has a range with a variable and calls spread with one in it.  The variable becomes a slot, and then the
   environ bracket of the range observes nothing and is elided, around the call of the copy as it is around a call
   of spread (the closure of the copy stands before the call; it has the primal scope and observes no environ).
-  inner is short and stands in the place of its call in the program; there its call of spread is the call of the
-  routine: a call in a text put in place asks for no copy. COMMENT
+  inner is short and stands in the place of its call in the program; the call of spread that it brings is the call
+  of the copy there too (X90: a call in a text put in place asks for the copy as a call in a routine does). COMMENT
 BEGIN
   PURE PROC one = (INT v) INT: v + 1;
   PURE PROC two = (INT v) INT: v * 2;

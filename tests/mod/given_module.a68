@@ -1,0 +1,19 @@
+COMMENT X90: short routines of the program around a module's routine that hands a routine on to a body (ROWMILL, rowmill.a68
+  beside this text).  Put in place, they bring a call of the copy of the module's routine: for a routine of the
+  program a child of the program, for a routine of the module a child of the module; called from a routine in a
+  routine, the place of the call lies two frames from the program.  With and without the optimiser the same lines
+  (worked out apart: plan/scratch/x90/t/mod/given_module.py). COMMENT
+ACCESS ROWMILL
+BEGIN
+  [1 : 6] INT a; FOR i TO 6 DO a[i] := i OD;
+  INT k = 2;
+  PURE PROC times_k = (INT v) INT: v * k;
+  PURE PROC wrapped = ([] INT r) [] INT: milled (r, times_k);
+  PURE PROC given = ([] INT r, PURE PROC (INT) INT g) [] INT: milled (r, g);
+  PROC sum = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PROC deep = INT:
+    BEGIN PROC inner = INT: BEGIN [] INT r = given (a[2 : 4], mill_step); [] INT q = wrapped (a[1 : 2]); [] INT p = given (a[5 : 6], times_k); r[1] + r[3] + q[2] + p[1] END;
+          inner
+    END;
+  print ((whole (sum (wrapped (a)), 0), " ", whole (sum (given (a, mill_step)), 0), " ", whole (sum (given (a, times_k)), 0), " ", whole (deep, 0), newline))
+END
