@@ -120,29 +120,57 @@ DEF
 
   # ---- options: a table of names and actions, the arguments parsed against it ---- #
   COMMENT a flag takes no value (--count), a value option the next argument (--prelude F), a prefix option the rest of its own
-    argument (--tune=ITEM); the action receives the value ("" for a flag) COMMENT
+    argument (--tune=ITEM); the action receives the value ("" for a flag).  An entry names its value (FILE, LIST; ""
+    for a flag) and says in a line what it does: --help is made of the entries COMMENT
   PUB INT opt_flag = 1, opt_value = 2, opt_prefix = 3;
-  PUB MODE Option = STRUCT (STRING name, INT kind, PROC (STRING) VOID act);
-  COMMENT the arguments from the second on: an argument no option takes is an operand; when the operand routine yields TRUE
-    the options end there and every further argument is an operand too (a program's own arguments) COMMENT
-  PUB PROC parse_options = ([] STRING args, [] Option table, PROC (STRING) BOOL operand) VOID:
-    BEGIN INT k := 2; BOOL ended := FALSE;
+  PUB MODE Option = STRUCT (STRING name, INT kind, STRING value, STRING help, PROC (STRING) VOID act);
+  # the text of --help: the usage line, what the tool does, a line a switch (the table's, then every tool's) #
+  PROC help_text = (STRING usage_text, STRING about, [] Option table) STRING:
+    BEGIN STRING text := "Usage: " + usage_text + newline_char + newline_char + about + newline_char + newline_char + "Switches:" + newline_char;
+          PROC entry = (STRING switch, STRING help) VOID:
+            BEGIN STRING left := "  " + switch; WHILE UPB left < 22 DO left +:= " " OD;
+                  text +:= left + " " + help + newline_char
+            END;
+          FOR q FROM LWB table TO UPB table DO
+            Option o = table[q];
+            entry (name OF o + (kind OF o = opt_value | " " + value OF o |: kind OF o = opt_prefix | value OF o | ""), help OF o)
+          OD;
+          entry ("-I DIR, -L DIR", "a directory in which modules are looked for (also -IDIR, -LDIR)");
+          entry ("--version", "the version of the tool");
+          entry ("--help", "this text");
+          entry ("--", "what follows is no switch");
+          text + newline_char + "doc/options.md describes the switches of every tool." + newline_char
+    END;
+  COMMENT the arguments from the second on.  An argument that a switch of the table or of every tool takes is that switch;
+    one that is written as a switch (a dash and more) and is none is refused with the status 2 (X93: it was taken
+    for a file, so a misspelt switch was not reported); any other is an operand.  A lone -- ends the switches,
+    and so does the operand routine by yielding TRUE: every further argument is an operand then (a program's
+    own arguments).  usage_text is the usage line of the tool, whose first word is its name; about says in a
+    sentence what the tool does COMMENT
+  PUB PROC parse_options = ([] STRING args, STRING usage_text, STRING about, [] Option table, PROC (STRING) BOOL operand) VOID:
+    BEGIN INT k := 2; BOOL ended := FALSE; STRING tool = tool_of (usage_text);
           WHILE k <= UPB args DO
             STRING a = args[k]; BOOL taken := FALSE;
             IF NOT ended THEN
-              # the library path is every tool's (modules 6.2): -I DIR, -IDIR, -L DIR, -LDIR #
-              IF a = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0)   # every tool's: the line, and it ends #
-              ELIF (a = "-I" OR a = "-L") AND k < UPB args THEN taken := TRUE; k +:= 1; add_lib_dir (args[k])
+              # every tool's: --version and --help answer and end the tool; -- ends the switches; the library path (modules 6.2): -I DIR, -IDIR, -L DIR, -LDIR #
+              IF a = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0)
+              ELIF a = "--help" THEN write_stdout (help_text (usage_text, about, table)); terminate (0)
+              ELIF a = "--" THEN taken := TRUE; ended := TRUE
+              ELIF a = "-I" OR a = "-L" THEN
+                IF k < UPB args THEN taken := TRUE; k +:= 1; add_lib_dir (args[k]) ELSE refuse_valueless (tool, a) FI
               ELIF (UPB a > 2 | a[1 : 2] = "-I" OR a[1 : 2] = "-L" | FALSE) THEN taken := TRUE; add_lib_dir (a[3 : UPB a])
               FI;
               FOR q FROM LWB table TO UPB table WHILE NOT taken DO
                 Option o = table[q]; STRING nm = name OF o;
                 CASE kind OF o IN
                   IF a = nm THEN taken := TRUE; (act OF o) ("") FI,
-                  IF a = nm AND k < UPB args THEN taken := TRUE; k +:= 1; (act OF o) (args[k]) FI,
+                  IF a = nm THEN
+                    IF k < UPB args THEN taken := TRUE; k +:= 1; (act OF o) (args[k]) ELSE refuse_valueless (tool, a) FI
+                  FI,
                   IF (UPB a >= UPB nm | a[1 : UPB nm] = nm | FALSE) THEN taken := TRUE; (act OF o) (a[UPB nm + 1 : UPB a]) FI
                 ESAC
-              OD
+              OD;
+              IF NOT taken THEN IF switch_like (a) THEN refuse_switch (tool, a) FI FI
             FI;
             IF NOT taken THEN IF operand (a) THEN ended := TRUE FI FI;
             k +:= 1
@@ -166,6 +194,7 @@ DEF
           cpu
     END;
   # the usage line and the end of the tool #
-  PUB PROC usage = (STRING text, INT status) VOID: BEGIN write_stderr ("usage: " + text + newline_char); terminate (status) END;
+  PUB PROC usage = (STRING text, INT status) VOID:
+    BEGIN write_stderr ("usage: " + text + " (" + tool_of (text) + " --help lists the switches)" + newline_char); terminate (status) END;
   SKIP
 FED

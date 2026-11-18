@@ -2,8 +2,16 @@
 # pa68nc - compiles a PA/68 program to assembly for the target with pa68c --native, assembles it and links it with
 # the runtime. Usage: pa68nc [pa68c options] file -o executable   (make instantiates @S0@, @RT@, @CC@, @CFLAGS@, @TARGET@)
 # The target (doc/native.md, D36) selects the assembler and linker commands; a port adds a case.
-# --version: the line of the compiler behind this wrapper, under the wrapper's name
-[ "$1" = --version ] && { "@S0@/pa68c" --version | sed "s/^pa68c /pa68nc /"; exit 0; }
+# --version: the line of the compiler behind this wrapper, under the wrapper's name; --help: this wrapper's usage and the
+# switches of the compiler behind it
+for a in "$@"; do   # (wherever they stand before a lone --; X93)
+  case "$a" in
+    --) break;;
+    --version) "@S0@/pa68c" --version | sed "s/^pa68c /pa68nc /"; exit 0;;
+    --help) echo "Usage: pa68nc [switch]... FILE -o PROGRAM"; echo; echo "Compiles a PA/68 program natively, assembles it and links it with the runtime. -o names the program (a.out unless given); the other switches are the compiler's."; echo
+            "@S0@/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
+  esac
+done
 set -e
 # the stage-0 compiler's stack grows with its input, so the default of 8 MiB is too little; no limit at all let a
 # recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
@@ -23,7 +31,7 @@ done
 # PA68_TOOL_WRAP names a program that runs the compiler (a backtrace or memory checker wrapper for the harness runs)
 # the settings pa68tune measured in for this machine, if any (cpu.tune beside the tools; explicit options come later and win)
 tune=$(cat "@S0@/cpu.tune" 2>/dev/null || true)
-${PA68_TOOL_WRAP:-} "@S0@/pa68c" --native "--target=$target" $tune "${args[@]}" -o "$out.s"
+${PA68_TOOL_WRAP:-} "@S0@/pa68c" --native "--target=$target" $tune -o "$out.s" "${args[@]}"
 case "$target" in
   x86_64-linux-gnu)
     @CC@ -c "$out.s" -o "$out.o"

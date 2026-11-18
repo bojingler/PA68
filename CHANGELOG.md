@@ -7,14 +7,22 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X92**: an overview of the switches of the compiler and its tools, `doc/options.md` (asked for by the owner):
+- **X93**: every tool refuses a switch it does not know and answers `--help` (asked for by the owner). An
+  argument written as a switch that a tool does not take was taken for a file, so a misspelt switch was not
+  reported (`pa68c --optimise` compiled without the optimiser and said nothing): it is one line on the standard
+  error and status 2 now, as is a value switch without its value; a lone `--` ends the switches. `--help` prints
+  the usage line and a line for every switch, made from the same table the tool reads its arguments by; the
+  wrappers answer with their own usage and the compiler's switches. Beside it: `pa68c` refuses a second program
+  (it took the last one silently), a dumping tool given no file prints its usage line, `pa68nrun` and `pa68crun`
+  hand a usage error on as status 2. `make check-options` asks every tool and wrapper.
+- **X92** `1f1eb7a`: an overview of the switches of the compiler and its tools, `doc/options.md` (asked for by the owner):
   which tool takes which switch, what is compiled and how the text is read, the checks of `--check` with their
   defaults on each engine, the optimiser, the processors and the tuning items, the engines and the wrappers,
   the statuses, the pragmats, the environment. Every statement was tried on a build first.
   `make check-options` compares its tables with the drivers' own, both ways, and runs its command lines as
   they stand. Writing it down found that a misspelt switch is taken for a file and not reported, and that
   five names of `--check` switch nothing (in the roadmap).
-- **X91**: a tool of the bootstrap stage gives itself the stack it needs. `pa68i --native`, the second line of the
+- **X91** `6c3b735`: a tool of the bootstrap stage gives itself the stack it needs. `pa68i --native`, the second line of the
   README's first program, ended with `F-resource-exhaustion: the stack is exhausted` before its first input when
   it was started from a shell (reported by the owner): the compiled session needs 64 MiB of stack for the
   standard prelude and `pa68c --native` alone 16, a shell gives 8, and every check runs under the 8 GiB of the
@@ -23,7 +31,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `make check-limits` runs the tools as a user starts them and the README's lines as they stand
   (`tests/tools/byhand-check.py`); the README names the build where `make` puts it (`../build`) and writes the
   program its first line compiles.
-- **V10**: the generator of module programs takes a model that recurses deeper than the interpreter goes for a
+- **V10** `a8c2d3c`: the generator of module programs takes a model that recurses deeper than the interpreter goes for a
   candidate beyond its budget, as the second generator has since V8. The repository's validation of X84 lost
   its lane of generated modules to the tool itself (Python's `RecursionError` on a candidate for program 32 of
   seed 2561; no engine had run); the lane was run again with the corrected tool on the validated engines.

@@ -40,7 +40,9 @@ BEGIN
         END
     ESAC;
 
-  [1 : 1] Option table; table[1] := ("--count", opt_flag, (STRING v) VOID: counts_only := TRUE);   # (a row display needs two elements) #
-  parse_options (args, table, (STRING name) BOOL: BEGIN process (name); FALSE END);
+  [1 : 1] Option table; table[1] := ("--count", opt_flag, "", "one line of counts in the place of the dump", (STRING v) VOID: counts_only := TRUE);   # (a row display needs two elements) #
+  STRING usage_text = "pa68skel [switch]... FILE..."; BOOL any_file := FALSE;
+  parse_options (args, usage_text, "Dumps the skeleton of a text: bracket matches, ranges and the indicants collected.", table, (STRING name) BOOL: BEGIN any_file := TRUE; process (name); FALSE END);
+  IF NOT any_file THEN usage (usage_text, 2) FI;
   terminate (status)
 END

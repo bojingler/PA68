@@ -204,10 +204,10 @@ before the repository is public: until then the number and the commit are all th
   of the bootstrap stage ask for their stack themselves since X91, and `make check-limits` runs the README's
   first program under a shell's limit; whether a compiled program should ask too is open, and so is a run of
   the other documents' command lines as they stand: `doc/options.md` has its own run by `make check-options`).
-  The command line itself, found when the switches were written down (X92): a misspelt switch is taken for a
-  file and not reported; `pa68c` takes its last operand as the program and says nothing of the others; there
-  is no `--help`; five names of `--check` (`nil`, `scope`, `undefined`, `isolation`, `assert`) are taken and
-  switch nothing; the checks cannot be set by a pragmat. And the GNU profile of the generated
+  The command line itself, found when the switches were written down (X92; since X93 every tool refuses a
+  switch it does not know and answers `--help`): five names of `--check` (`nil`, `scope`, `undefined`,
+  `isolation`, `assert`) are taken and switch nothing; the checks cannot be set by a pragmat; the wrappers
+  that run a program (`pa68nrun`, `pa68crun`) take no arguments for it. And the GNU profile of the generated
   programs: GNU Algol 68's own executables fault on about one program in ten (8 of 80 for one seed, equally with
   the generator before MC34), so that profile is no oracle until the shape is found and kept out of it.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language

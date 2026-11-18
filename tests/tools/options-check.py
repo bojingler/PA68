@@ -5,14 +5,20 @@ The overview of the switches (doc/options.md, X92) against the drivers, both way
 
   1. which tool takes which switch: the two tables of the document whose first column is headed "Switch" against the
      option tables of src/driver (an entry `("--name", opt_flag | opt_value | opt_prefix, ...)` of a tool that reads
-     its arguments through parse_options, which also gives it -I, -L and --version; a comparison `= "--name"` or
-     `= "-o"` in a tool of the bootstrap base, which answers --version through answer_version);
+     its arguments through parse_options, which also gives it -I, -L, --version and --help; a comparison
+     `= "--name"` or `= "-o"` in a tool of the bootstrap base, which answers --version and --help through
+     answer_version and answer_help; a lone -- ends the switches everywhere and is none);
   2. the names of the checks (parse_checks in src/syntax/compilation.a68) against the table headed "Check";
   3. the tuning items (tune_cpu in src/backend/targets.a68) against the table headed "Item", and the processors and
      targets the compiler knows (known_cpu_names, known_target_names) against the document's text;
   4. the command lines of the document's last block, run as they stand in a directory of their own, in their order
      (the build and the prelude put in the place of `../build/` and `rt/`): each must end with status 0, and a line
-     that runs a program must write something.
+     that runs a program must write something;
+  5. what every tool answers and refuses (X93), on the programs of the build and the wrappers: --help (status 0, the
+     standard output begins "Usage: TOOL " and names every switch the tool takes), an argument written as a switch
+     that is none (status 2, one line on the standard error that names it), a value switch without its value,
+     the same argument behind a lone -- (a file), two programs for the compiler, no file for a tool that dumps,
+     such arguments behind an engine's program (the program's own), --version behind another switch.
 
 A switch a driver takes and the document lacks, or the other way round, is a failure that names both."""
 import argparse, os, re, shutil, sys, tempfile
@@ -45,9 +51,10 @@ def main():
         if not f.startswith("pa68") or not f.endswith(".a68"): continue
         s = read("src/driver/" + f); tool = f[:-4]
         if "parse_options (" in s:
-            takes[tool] = set(re.findall(r'\("(-{1,2}[a-z-]+=?)", opt_(?:flag|value|prefix)', s)) | {"-I", "-L", "--version"}
+            takes[tool] = set(re.findall(r'\("(-{1,2}[a-z-]+=?)", opt_(?:flag|value|prefix)', s)) | {"-I", "-L", "--version", "--help"}
         else:
-            takes[tool] = set(re.findall(r'= "(-{1,2}[a-z-]+)"', s)) | ({"--version"} if "answer_version (" in s else set())
+            takes[tool] = (set(re.findall(r'= "(-{1,2}[a-z-]+)"', s)) - {"--"}) | ({"--version"} if "answer_version (" in s else set()) \
+                          | ({"--help"} if "answer_help (" in s else set())
     said = {}
     for t in tables(text):
         if t[0][0] != "Switch": continue
@@ -95,15 +102,57 @@ def main():
             p = run_limited(cmd, 600, **kw)
             if tool_crashed(p.stderr, p.returncode if isinstance(p.returncode, int) else None): flake(line[:60], p.stderr); p = run_limited(cmd, 600, **kw)
             ran += 1
-            runs = re.search(r"pa68[a-z]*run |(?:^|\s)\./|--version|--count", line)   # (a line that runs a program or asks a tool for a line)
+            runs = re.search(r"pa68[a-z]*run |(?:^|\s)\./|--version|--count|--help", line)   # (a line that runs a program or asks a tool for a line)
             if p.returncode != 0 or (runs and not (p.stdout + p.stderr).strip()):
                 bad.append("the line `%s`: status %s, output %r %s" % (line, p.returncode, p.stdout[:80], p.stderr.strip()[:200]))
+
+        # ---- 5. what every tool answers and refuses ----
+        s0 = os.path.join(os.path.abspath(a.build), "stage0"); prelude = os.path.join(repo, "rt/prelude/standard.a68"); asked = 0
+        open(os.path.join(scratch, "probe.a68"), "w").write("BEGIN print ((whole (6 * 7, 0), newline)) END\n")
+        def ask(tool, *args):
+            nonlocal asked
+            asked += 1
+            return run_limited([os.path.join(s0, tool)] + list(args), 300, cwd=scratch, env=dict(os.environ, TMPDIR=scratch))
+        def refused(p, word): return p.returncode == 2 and p.stdout == "" and len(p.stderr.strip().splitlines()) == 1 and word in p.stderr
+        behind = {"pa68nc": "pa68c", "pa68cc": "pa68c", "pa68nrun": "pa68c", "pa68crun": "pa68c", "pa68jrun": "pa68i"}
+        valued = {"pa68c": "-o", "pa68run": "--prelude", "pa68i": "--prelude", "pa68ir": "--prelude", "pa68effects": "--prelude", "pa68scope": "--prelude",
+                  "pa68coerce": "--prelude", "pa68ident": "--prelude", "pa68modes": "--prelude", "pa68parse": "-I", "pa68skel": "-L",
+                  "pa68restyle": "--modes", "pa68neutralize": "-o"}
+        for tool in sorted(takes) + sorted(behind):
+            p = ask(tool, "--help")
+            listed = p.stdout.split("Switches:", 1)[-1] if "Switches:" in p.stdout else ""   # (the list: the usage line above it names no switch)
+            lacks = [n for n in sorted(takes[behind.get(tool, tool)]) if n not in listed]
+            if p.returncode != 0 or p.stderr != "" or not p.stdout.startswith("Usage: %s " % tool) or lacks:
+                bad.append("%s --help: status %s, %r ...%s%s" % (tool, p.returncode, p.stdout[:50], "; it does not name " + ", ".join(lacks) if lacks else "", "; on the standard error: " + p.stderr[:80] if p.stderr else ""))
+            for word in ("--frobnicate", "-x"):
+                p = ask(tool, word)
+                if not refused(p, "unknown switch " + word): bad.append("%s %s: status %s, %r %r (status 2 and one line that names it are expected)" % (tool, word, p.returncode, p.stdout[:40], p.stderr[:120]))
+            p = ask(tool, "--", "--frobnicate") if tool != "pa68c" else ask(tool, "-o", "probe.c", "--", "--frobnicate")
+            if "cannot open --frobnicate" not in p.stderr or p.returncode == 0: bad.append("%s -- --frobnicate: status %s, %r (a file that cannot be opened is expected)" % (tool, p.returncode, p.stderr[:120]))
+            p = ask(tool, "-")
+            if "unknown switch" in p.stderr or p.returncode == 0: bad.append("%s -: status %s, %r (a lone dash is a name, no switch)" % (tool, p.returncode, p.stderr[:120]))
+        for tool, switch in sorted(valued.items()):
+            p = ask(tool, switch)
+            if not refused(p, "the switch %s needs a value" % switch): bad.append("%s %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:120]))
+        for tool in ("pa68nc", "pa68crun"):
+            p = ask(tool, "--opt", "--help")
+            if p.returncode != 0 or not p.stdout.startswith("Usage: %s " % tool): bad.append("%s --opt --help: status %s, %r" % (tool, p.returncode, p.stdout[:50]))
+        p = ask("pa68c", "--prelude", prelude, "probe.a68", "probe.a68", "-o", "probe.c")
+        if not refused(p, "one program a compilation"): bad.append("pa68c with two programs: status %s, %r" % (p.returncode, p.stderr[:120]))
+        for tool in ("pa68ir", "pa68effects", "pa68scope", "pa68coerce", "pa68ident", "pa68modes", "pa68parse", "pa68skel", "pa68lex", "pa68restyle", "pa68neutralize"):
+            p = ask(tool)
+            if p.returncode != 2 or not p.stderr.startswith("usage: %s" % tool): bad.append("%s without a file: status %s, %r (its usage line and status 2 are expected)" % (tool, p.returncode, p.stderr[:80]))
+        for tool in ("pa68run", "pa68i", "pa68jrun"):
+            p = ask(tool, "--prelude", prelude, "probe.a68", "--frobnicate", "-x", "--help")
+            if p.returncode != 0 or p.stdout != "42\n": bad.append("%s with arguments of the program: status %s, %r %r (they are the program's own)" % (tool, p.returncode, p.stdout[:40], p.stderr[:120]))
+        p = ask("pa68lex", "--count", "--version")
+        if p.returncode != 0 or not p.stdout.startswith("pa68lex (PA/68) "): bad.append("pa68lex --count --version: status %s, %r" % (p.returncode, p.stdout[:60]))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     report_flakes()
     for b in bad: print("OPTIONS FAIL " + b)
-    print("options: %d tools with %d switches, %d checks, %d tuning items, %d command lines of %s: %d failures"
-          % (len(takes), sum(len(v) for v in takes.values()), len(checks), len(items), ran, os.path.basename(a.doc), len(bad)))
+    print("options: %d tools with %d switches, %d checks, %d tuning items, %d command lines of %s, %d questions to the tools: %d failures"
+          % (len(takes), sum(len(v) for v in takes.values()), len(checks), len(items), ran, os.path.basename(a.doc), asked, len(bad)))
     return 1 if bad else 0
 
 sys.exit(main())

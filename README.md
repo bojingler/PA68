@@ -95,7 +95,7 @@ ordinary shell; `make check-limits` runs them as they stand here.
 
 Every switch of the compiler and its tools is in `doc/options.md`: which tool takes which, the checks of
 `--check`, the optimiser and the tuning items, the wrappers, the statuses, the pragmats, and what the
-environment sets.
+environment sets. Every tool answers `--help` and refuses a switch it does not know.
 
 A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a

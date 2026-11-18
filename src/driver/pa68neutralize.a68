@@ -5,14 +5,25 @@ ACCESS SYSIO, LEXER, NEUTRALIZE
 BEGIN
   [] STRING args = arguments;
   answer_version (args);
+  answer_help (args,
+    "Usage: pa68neutralize INPUT [-o OUTPUT]" + newline_char + newline_char + "Lowers a PA/68 text to the Report profile for the bootstrap compiler; the standard output unless -o is given." + newline_char + newline_char + "Switches:" + newline_char
+    + "  -o FILE              the file to write" + newline_char
+    + "  --version            the version of the tool" + newline_char
+    + "  --help               this text" + newline_char
+    + "  --                   what follows is no switch" + newline_char
+    + newline_char + "doc/options.md describes the switches of every tool." + newline_char);
   STRING input := "", output := "";
-  INT k := 2;
+  INT k := 2; BOOL ended := FALSE;   # (a lone -- ends the switches) #
   WHILE k <= UPB args DO
-    IF args[k] = "-o" AND k < UPB args THEN output := args[k + 1]; k +:= 2
-    ELSE input := args[k]; k +:= 1
+    STRING a = args[k];
+    IF ended THEN input := a; k +:= 1
+    ELIF a = "--" THEN ended := TRUE; k +:= 1
+    ELIF a = "-o" THEN IF k < UPB args THEN output := args[k + 1]; k +:= 2 ELSE refuse_valueless ("pa68neutralize", a) FI
+    ELIF switch_like (a) THEN refuse_switch ("pa68neutralize", a)
+    ELSE input := a; k +:= 1
     FI
   OD;
-  IF input = "" THEN write_stderr ("usage: pa68neutralize input.a68 [-o output.a68]" + newline_char); terminate (2) FI;
+  IF input = "" THEN write_stderr ("usage: pa68neutralize INPUT [-o OUTPUT] (pa68neutralize --help lists the switches)" + newline_char); terminate (2) FI;
   CASE read_text_file (input) IN
     (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1) END,
     (STRING source):

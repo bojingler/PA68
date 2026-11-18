@@ -15,11 +15,16 @@ last section are run there as they stand: when a driver gains a switch, this fil
   there the first operand is the program, and everything behind it is the program's own.
 - The standard environment is a unit that is given like any other: every command line names it,
   `--prelude rt/prelude/standard.a68`. Without it `print` is not declared.
-- An argument that no switch takes is an operand. A misspelt switch is therefore not reported: it is taken for
-  a file. `pa68c` takes its last operand as the program and says nothing of the others, the dumping tools take
-  every operand as a file to dump, the engines try to open the first one. There is no `--help` either (the
-  compiler started without a file and `-o` prints its usage line and ends with status 2). To be corrected:
-  `ROADMAP.md`.
+- Every tool answers `--help` with its usage line and a line for each of its switches, and `--version` with its
+  version: on the standard output, with status 0. The wrappers answer with their own usage and the switches of
+  the tool behind them.
+- An argument written as a switch (a dash and more) that the tool does not take is refused: one line on the
+  standard error that names it, status 2 (`pa68c: unknown switch --optimise (pa68c --help lists the
+  switches)`). So is a switch that needs a value and stands last. A lone `--` ends the switches: what follows
+  is a file, also where its name begins with a dash.
+- Any other argument is an operand: the program for `pa68c` (one a compilation: a second one is refused), a
+  file to dump for each of the dumping tools, the program and then its arguments for the engines. A tool that
+  needs a file and is given none prints its usage line and ends with status 2.
 
 ## Which tool takes which switch
 
@@ -47,6 +52,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--count` | | | | x | x | x | x | x | | x | x |
 | `--all` | | | | x | | | | | | | |
 | `--version` | x | x | x | x | x | x | x | x | x | x | x |
+| `--help` | x | x | x | x | x | x | x | x | x | x | x |
 
 The three tools of the bootstrap base read their arguments themselves:
 
@@ -64,6 +70,7 @@ The three tools of the bootstrap base read their arguments themselves:
 | `--modes FILE` | | x | |
 | `-o FILE` | | | x |
 | `--version` | x | x | x |
+| `--help` | x | x | x |
 
 ## What is compiled
 
@@ -173,13 +180,14 @@ for that program. An unknown name ends the tool with status 2.
 
 ## The wrappers
 
-`pa68c` writes a text; the wrappers make a program of it. They take the compiler's switches and hand them on.
+`pa68c` writes a text; the wrappers make a program of it. They take the compiler's switches and hand them on;
+their `--help` lists them.
 
 | Wrapper | What it does | Its own part |
 |---|---|---|
 | `pa68nc [switches] FILE -o PROGRAM` | compiles natively, assembles, links with the runtime | reads `-o`, `--target=`, `-L`; leaves `PROGRAM.s` and `PROGRAM.o` beside the program |
 | `pa68cc [switches] FILE -o PROGRAM` | compiles to C, compiles and links that with the system's C compiler | reads `-o`, `-L`; leaves `PROGRAM.c` |
-| `pa68nrun`, `pa68crun` `[switches] FILE` | the same and run the program | the program's status is theirs; 3 where the compilation failed |
+| `pa68nrun`, `pa68crun` `[switches] FILE` | the same and run the program | the program's status is theirs; 3 where the program is refused, 2 where the command line is |
 | `pa68jrun [switches] FILE` | `pa68i --native` on the file | |
 | `pa68tune` | measures the tuning items in (`--cpu NAME`, `--repeat N`, `--workloads DIR`, `--program FILE`, `--dry`) | writes `cpu.tune` |
 
@@ -191,7 +199,7 @@ The libraries of a program's link pragmats are linked by the wrappers (`spec/for
 |---|---|
 | 0 | done; a program that ran has ended |
 | 1 | the program failed (a line `error F-...` on the standard error says where and why) |
-| 2 | the command line: a file that cannot be opened, an unknown check, processor, item or target, a missing operand |
+| 2 | the command line: an unknown switch, a switch without its value, a file that cannot be opened, an unknown check, processor, item or target, a missing or a second program |
 | 3 | the text is refused: diagnostics `error E-...` |
 | 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`) |
 | 71 | the program ran out of stack or memory (`F-resource-exhaustion`) |
@@ -242,6 +250,8 @@ build beside it:
 ```
 echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
 ../build/stage0/pa68c --version
+../build/stage0/pa68c --help
+../build/stage0/pa68nc --help
 ../build/stage0/pa68c --prelude rt/prelude/standard.a68 hello.a68 -o hello.c
 ../build/stage0/pa68c --prelude rt/prelude/standard.a68 --opt --cpu=zen5 --tune=inline-budget=60,loop-align=32 hello.a68 -o hello.s
 ../build/stage0/pa68nc --prelude rt/prelude/standard.a68 --opt --check=all hello.a68 -o hello && ./hello

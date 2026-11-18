@@ -67,11 +67,39 @@ DEF
           STRING name := ""; FOR q FROM from TO UPB program DO name +:= program[q] OD;
           name + " (PA/68) " + pa68_version + ", Foundation Specification " + pa68_specification
     END;
-  # --version as the first argument of a tool that takes no options of the common kind: the line, and the tool ends #
+  COMMENT ---- what every tool answers and what it refuses (X93): --version and --help on the standard output, and an
+    argument written as a switch that the tool does not take with one line on the standard error and the status
+    2 (a usage error).  Such an argument used to be taken for a file: a misspelt switch was not reported ---- COMMENT
+  # whether an argument is written as a switch: a dash and something behind it (a lone dash is a name) #
+  PUB PROC switch_like = (STRING a) BOOL: (UPB a >= 2 | a[1] = "-" | FALSE);
+  # the name of a tool as its messages give it: the first word of its usage line #
+  PUB PROC tool_of = (STRING usage_text) STRING:
+    BEGIN STRING name := ""; BOOL more := TRUE;
+          FOR q FROM LWB usage_text TO UPB usage_text WHILE more DO IF usage_text[q] = " " THEN more := FALSE ELSE name +:= usage_text[q] FI OD;
+          name
+    END;
+  PUB PROC refuse_switch = (STRING tool, STRING a) VOID:
+    BEGIN write_stderr (tool + ": unknown switch " + a + " (" + tool + " --help lists the switches)" + newline_char); terminate (2) END;
+  PUB PROC refuse_valueless = (STRING tool, STRING a) VOID:
+    BEGIN write_stderr (tool + ": the switch " + a + " needs a value (" + tool + " --help lists the switches)" + newline_char); terminate (2) END;
+  # --version among the arguments of a tool that reads them itself, before a lone --: the line, and the tool ends #
   PUB PROC answer_version = ([] STRING args) VOID:
-    IF UPB args >= 2 THEN
-      IF args[2] = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0) FI
-    FI;
+    BEGIN BOOL ended := FALSE;
+          FOR k FROM 2 TO UPB args WHILE NOT ended DO
+            IF args[k] = "--" THEN ended := TRUE
+            ELIF args[k] = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0)
+            FI
+          OD
+    END;
+  # --help likewise: the text, and the tool ends #
+  PUB PROC answer_help = ([] STRING args, STRING text) VOID:
+    BEGIN BOOL ended := FALSE;
+          FOR k FROM 2 TO UPB args WHILE NOT ended DO
+            IF args[k] = "--" THEN ended := TRUE
+            ELIF args[k] = "--help" THEN write_stdout (text); terminate (0)
+            FI
+          OD
+    END;
 
   SKIP
 FED

@@ -12,6 +12,16 @@ ACCESS SYSIO, LEXER
 BEGIN
   [] STRING args = arguments;
   answer_version (args);
+  STRING usage_text = "pa68restyle [switch]... FILE...";
+  answer_help (args,
+    "Usage: pa68restyle [switch]... FILE..." + newline_char + newline_char + "Applies the house style to PA/68 texts; a file is rewritten where anything changes." + newline_char + newline_char + "Switches:" + newline_char
+    + "  --modes MAP          the spellings of declared types: a line CAPITALS Spelling for each" + newline_char
+    + "  --check              rewrite nothing: name the files that are not in the style, status 1 if any" + newline_char
+    + "  --stdout             print the result, rewrite nothing" + newline_char
+    + "  --version            the version of the tool" + newline_char
+    + "  --help               this text" + newline_char
+    + "  --                   what follows is no switch" + newline_char
+    + newline_char + "doc/options.md describes the switches of every tool." + newline_char);
   BOOL check_only := FALSE, to_stdout := FALSE; INT status := 0;
   FLEX [1 : 0] STRING map_from, map_to; INT nmap := 0;
 
@@ -110,15 +120,19 @@ BEGIN
         END
     ESAC;
 
-  INT k := 2;
+  INT k := 2; BOOL ended := FALSE, any_file := FALSE;   # (a lone -- ends the switches; a tool given no file says how it is used) #
   WHILE k <= UPB args DO
     STRING a = args[k];
-    IF a = "--check" THEN check_only := TRUE
+    IF ended THEN any_file := TRUE; process (a)
+    ELIF a = "--" THEN ended := TRUE
+    ELIF a = "--check" THEN check_only := TRUE
     ELIF a = "--stdout" THEN to_stdout := TRUE
-    ELIF a = "--modes" AND k < UPB args THEN read_map (args[k + 1]); k +:= 1
-    ELSE process (a)
+    ELIF a = "--modes" THEN IF k < UPB args THEN read_map (args[k + 1]); k +:= 1 ELSE refuse_valueless ("pa68restyle", a) FI
+    ELIF switch_like (a) THEN refuse_switch ("pa68restyle", a)
+    ELSE any_file := TRUE; process (a)
     FI;
     k +:= 1
   OD;
+  IF NOT any_file THEN write_stderr ("usage: " + usage_text + " (pa68restyle --help lists the switches)" + newline_char); terminate (2) FI;
   terminate (status)
 END

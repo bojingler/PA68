@@ -6,6 +6,20 @@ ACCESS SYSIO, LEXER
 BEGIN
   [] STRING args = arguments;
   answer_version (args);
+  STRING usage_text = "pa68lex [switch]... FILE...";
+  answer_help (args,
+    "Usage: pa68lex [switch]... FILE..." + newline_char + newline_char + "Dumps the tokens of ALGOL 68 texts: a line a token." + newline_char + newline_char + "Switches:" + newline_char
+    + "  --count              one line of counts in the place of the dump" + newline_char
+    + "  --roundtrip          check that the tokens give the text again" + newline_char
+    + "  --gnu                also take what texts written for GNU Algol 68 use beyond the Report" + newline_char
+    + "  --supper             reserved words in small letters (supper stropping)" + newline_char
+    + "  --point              point stropping" + newline_char
+    + "  --extended           reserve the words of the extensions" + newline_char
+    + "  --no-modules         do not reserve the words of modules" + newline_char
+    + "  --version            the version of the tool" + newline_char
+    + "  --help               this text" + newline_char
+    + "  --                   what follows is no switch" + newline_char
+    + newline_char + "doc/options.md describes the switches of every tool." + newline_char);
   BOOL counts_only := FALSE, roundtrip := FALSE;
   LEXOPTIONS options := default_lex_options;
   INT status := 0;
@@ -98,17 +112,22 @@ BEGIN
         END
     ESAC;
 
+  BOOL ended := FALSE, any_file := FALSE;   # (a lone -- ends the switches; a tool given no file says how it is used) #
   FOR k FROM 2 TO UPB args DO
     STRING a = args[k];
-    IF a = "--count" THEN counts_only := TRUE
+    IF ended THEN any_file := TRUE; process (a)
+    ELIF a = "--" THEN ended := TRUE
+    ELIF a = "--count" THEN counts_only := TRUE
     ELIF a = "--roundtrip" THEN roundtrip := TRUE
     ELIF a = "--gnu" THEN gnu OF options := TRUE
     ELIF a = "--extended" THEN extended OF options := TRUE
     ELIF a = "--no-modules" THEN modules OF options := FALSE
     ELIF a = "--point" THEN regime OF options := regime_point
     ELIF a = "--supper" THEN regime OF options := regime_supper
-    ELSE process (a)
+    ELIF switch_like (a) THEN refuse_switch ("pa68lex", a)
+    ELSE any_file := TRUE; process (a)
     FI
   OD;
+  IF NOT any_file THEN write_stderr ("usage: " + usage_text + " (pa68lex --help lists the switches)" + newline_char); terminate (2) FI;
   terminate (status)
 END
