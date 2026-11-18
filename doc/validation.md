@@ -228,6 +228,13 @@ module declarations in enquiry clauses, modes and operators that a module public
 accesses a packet module of its own name, cycles and everything else that must be refused, sessions, deterministic
 bodies, semaphores. The tests of `tests/mod` have those.
 
+A candidate that the model cannot finish is left out and the next one drawn: one beyond the model's count of
+steps, and one whose interpretation goes deeper than the interpreter the model runs in (a routine that calls
+itself through access clauses takes four or five frames a step). The second came before the first for program
+32 of seed 2561 and ended the tool in a validation, in both generators once each (V8, V10): `--model-only` makes
+the programs of a seed and runs their model without an engine, three seconds for 120, and `make check-modgen`
+does so for that seed.
+
 The second kind (`--kind publicized`; the generator, renderer and model are `tests/tools/modpub.py`) is for what a
 module publicizes. A module declares modules in its prelude, to four levels, most of them publicized (`PUB
 MODULE`), many under an indication that a module of a range around or another publicized module has too. Modules

@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X84**: a routine that is named outside a deterministic body and called inside it is known there to the
+- **V10**: the generator of module programs takes a model that recurses deeper than the interpreter goes for a
+  candidate beyond its budget, as the second generator has since V8. The repository's validation of X84 lost
+  its lane of generated modules to the tool itself (Python's `RecursionError` on a candidate for program 32 of
+  seed 2561; no engine had run); the lane was run again with the corrected tool on the validated engines.
+  `mod-gen.py --model-only` makes a seed's programs and runs their model without an engine, and
+  `make check-modgen` does so for that seed.
+- **X84** `238c1ac`: a routine that is named outside a deterministic body and called inside it is known there to the
   optimiser (the body holds it as a value, so its call was the call of a routine value and nothing copied it
   in place), and a routine that hands a routine parameter on to a body, like the library's `map_real`, is
   copied for the routine a call gives it. A `DPAR FOR` that calls a routine of two operations takes 2.4 ns an

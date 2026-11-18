@@ -18,7 +18,9 @@ M (spec/modules.md), never by an engine:
 So the reference interpreter is judged like the compiled engines.  The programs have no input and no unbounded loop.
 
 Usage: mod-gen.py --build STAGE0 [--kind ranges|publicized] [--seed N] [--count N] [--engines e2,e3,e3opt,e4] [--jobs N]
-                  [--out DIR] [--opts a,b]
+                  [--out DIR] [--opts a,b] [--model-only]
+--model-only makes the programs and runs their model and asks no engine: the generator and the model checked on a
+seed's programs in seconds (a candidate whose model recursed deeper than the interpreter goes once ended the tool).
 Program k of a seed is made with the options of its place in a round of three: none; `parjump` (parallel clauses stand
 in the program's own flow only, and their constituents may jump out of the clause, to `fin` or `stop`, and call every
 routine); `genpk,parjump` (one to three packet modules of the program's own, with modules in their preludes).  --opts
@@ -773,7 +775,7 @@ def make2(seed, opts=()):
         if g.nmods == 0: continue
         m = Model(g.decl, p[1])
         try: out = m.run(p)
-        except Budget: continue
+        except (Budget, RecursionError): continue   # (a recursion deeper than this interpreter goes is beyond the budget too: it came before the steps ran out; V10)
         except KeyError as e:
             UNINIT[0] += 1; continue   # (a program that reads what is not yet declared: left out; counted)
         if len(m.lines) < 3: continue
@@ -793,7 +795,7 @@ def main():
     ap.add_argument("--build", required=True); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--count", type=int, default=60)
     ap.add_argument("--engines", default="e2,e3,e3opt,e4"); ap.add_argument("--jobs", type=int, default=16); ap.add_argument("--out", default=None)
     ap.add_argument("--prelude", default="rt/prelude/standard.a68"); ap.add_argument("--timeout", type=int, default=300); ap.add_argument("--opts", default=None)
-    ap.add_argument("--kind", default="ranges", choices=["ranges", "publicized"])
+    ap.add_argument("--kind", default="ranges", choices=["ranges", "publicized"]); ap.add_argument("--model-only", action="store_true")
     a = ap.parse_args()
     out = a.out or tempfile.mkdtemp(prefix="pa68mod."); os.makedirs(out, exist_ok=True)
     build = os.path.abspath(a.build); prelude = os.path.abspath(a.prelude); engines = [e for e in a.engines.split(",") if e]
@@ -820,6 +822,10 @@ def main():
         for key, v in noted.items(): shapes[key] = shapes.get(key, 0) + v
         for key, v in st.items(): stats[key] = stats.get(key, 0) + v
         made.append((k, d, expect, flags, refused))
+    if a.model_only:   # (the generator and its model on the programs of a seed, no engine: a candidate that ends the tool shows here in seconds)
+        if not a.out: shutil.rmtree(out, ignore_errors=True)
+        print(f"mod-gen: {a.count} programs from seed {a.seed} made and their model run ({a.kind}), no engine asked")
+        sys.exit(0)
 
     def run(k, d, tool, more, text):
         cmd = [os.path.join(build, tool), "--prelude", prelude] + more + [text]
