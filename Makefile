@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime chartables version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-options check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -518,7 +518,7 @@ check-version: stage0 runtime
 # directory, the tools give every program a directory of its own, and what both halves need (stage 0, the runtime)
 # is built before either starts.  check-fuzz stands in the first half: the generated programs of a validation
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves take about the same time.
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-options check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -609,6 +609,10 @@ check-limits: stage0 runtime
 # alone on native text, and the lines of the README's first program as they stand there
 > $(CC) $(PA68_CFLAGS) tests/native/ownstack_test.c $(S0)/ownstack.o -o $(RT)/ownstack_test
 > python3 tests/tools/byhand-check.py --build $(O) --programs "$(PROGRAMS)" --unit $(RT)/ownstack_test --readme README.md
+# (X92) the overview of the switches (doc/options.md) against the drivers: which tool takes which switch, the names of
+# the checks, the tuning items, the processors and targets, both ways; and the document's command lines run as they stand
+check-options: stage0 runtime
+> python3 tests/tools/options-check.py --build $(O) --doc doc/options.md
 check-repl: $(S0)/pa68i runtime
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl

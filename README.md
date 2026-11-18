@@ -93,6 +93,10 @@ the end of its input ends it (`doc/repl.md`). A tool of the bootstrap stage asks
 starts (8 GiB of address space unless `PA68_STACK_KB` names a number of kilobytes), so these lines run from an
 ordinary shell; `make check-limits` runs them as they stand here.
 
+Every switch of the compiler and its tools is in `doc/options.md`: which tool takes which, the checks of
+`--check`, the optimiser and the tuning items, the wrappers, the statuses, the pragmats, and what the
+environment sets.
+
 A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
 directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`). The

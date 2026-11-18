@@ -1,0 +1,255 @@
+# The command line: the switches of the compiler and its tools
+
+What every program of the toolchain takes on its command line, in one place. The tables that say which tool
+takes which switch, the names of the checks, the tuning items, the processors and the targets are compared with
+the drivers' own tables by `make check-options` (`tests/tools/options-check.py`), and the command lines of the
+last section are run there as they stand: when a driver gains a switch, this file gains its line.
+
+## How a command line is read
+
+    TOOL [switch]... FILE [the program's own arguments]
+
+- A switch is a flag (`--opt`), takes the next argument as its value (`--prelude FILE`, `-o FILE`), or carries
+  its value behind an equals sign in the same argument (`--check=LIST`). Switches may stand in any order, before
+  or behind the file. The engines that interpret are the exception (`pa68run`, `pa68i` with a file, `pa68jrun`):
+  there the first operand is the program, and everything behind it is the program's own.
+- The standard environment is a unit that is given like any other: every command line names it,
+  `--prelude rt/prelude/standard.a68`. Without it `print` is not declared.
+- An argument that no switch takes is an operand. A misspelt switch is therefore not reported: it is taken for
+  a file. `pa68c` takes its last operand as the program and says nothing of the others, the dumping tools take
+  every operand as a file to dump, the engines try to open the first one. There is no `--help` either (the
+  compiler started without a file and `-o` prints its usage line and ends with status 2). To be corrected:
+  `ROADMAP.md`.
+
+## Which tool takes which switch
+
+The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa68i` the interactive engine,
+`pa68ir` to `pa68skel` dump what one pass of the front end made of a program (`doc/validation.md`).
+
+| Switch | pa68c | pa68run | pa68i | pa68ir | pa68effects | pa68scope | pa68coerce | pa68ident | pa68modes | pa68parse | pa68skel |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `--prelude FILE` | x | x | x | x | x | x | x | x | x | | |
+| `-I DIR`, `-L DIR` | x | x | x | x | x | x | x | x | x | x | x |
+| `--gnu` | x | x | x | x | x | x | x | x | x | x | |
+| `--supper` | x | x | x | x | x | x | x | x | x | x | |
+| `-o FILE` | x | | | | | | | | | | |
+| `--native` | x | | x | | | | | | | | |
+| `--target=TRIPLE` | x | | | | | | | | | | |
+| `--runtime` | x | | | | | | | | | | |
+| `--check=LIST` | x | x | x | | | | | | | | |
+| `--opt` | x | x | | x | | | | | | | |
+| `--explain-opt` | x | | | | | | | | | | |
+| `--cpu=NAME` | x | x | | x | | | | | | | |
+| `--tune=ITEM,...` | x | x | | x | | | | | | | |
+| `--trace` | | x | | | | | | | | | |
+| `--prompt=TEXT` | | | x | | | | | | | | |
+| `--more=TEXT` | | | x | | | | | | | | |
+| `--count` | | | | x | x | x | x | x | | x | x |
+| `--all` | | | | x | | | | | | | |
+| `--version` | x | x | x | x | x | x | x | x | x | x | x |
+
+The three tools of the bootstrap base read their arguments themselves:
+
+| Switch | pa68lex | pa68restyle | pa68neutralize |
+|---|---|---|---|
+| `--count` | x | | |
+| `--roundtrip` | x | | |
+| `--gnu` | x | | |
+| `--supper` | x | | |
+| `--point` | x | | |
+| `--extended` | x | | |
+| `--no-modules` | x | | |
+| `--check` | | x | |
+| `--stdout` | | x | |
+| `--modes FILE` | | x | |
+| `-o FILE` | | | x |
+| `--version` | x | x | x |
+
+## What is compiled
+
+- `--prelude FILE` gives a unit that stands before the program: the standard environment
+  (`rt/prelude/standard.a68`), the additions for programs written for GNU Algol 68 (`rt/prelude/ga68compat.a68`),
+  a module of the program's own. It may be given any number of times; the units stand in the order given.
+- `-I DIR` and `-L DIR` (also written `-IDIR`, `-LDIR`) add a directory in which a module is looked for that a
+  unit accesses and no unit given defines. The module `ROWS` is the file `rows.a68` or `rows.a68.md`, the first one
+  in: the working directory, the program's directory, the directories of `-I` and `-L` in their order, those of
+  the environment variable `PA68_LIB` (separated by colons), and `lib` beside the directory of each prelude
+  (`rt/lib`; `spec/modules.md` section 6, `doc/libraries.md`). `-L` is also given to the linker by the wrappers,
+  for the libraries that a program names in a link pragmat.
+- The file is a program, or a module to be checked or dumped for itself. A file named `.a68.md`, or one whose
+  first line says so, is a Markdown document whose code blocks are the program.
+- `--runtime` (the compiler only) says that the file is a module of the runtime core, whose routines of the
+  outermost range are exported under their names. The Makefile uses it for `rt/core`; a program never needs it.
+
+## How the text is read
+
+- The default is upper stropping: reserved words and mode indications in capitals, PA/68's extensions and
+  modules reserved.
+- `--gnu` takes what texts written for GNU Algol 68 use beyond the Report as well, among them `NOTE ... ETON`
+  comments and tags that end in an underscore; such programs are given `--prelude rt/prelude/ga68compat.a68` too,
+  for what that compiler's standard environment has and the Report's has not.
+- `--supper` reads reserved words in small letters (`begin print (x) end`), as GNU Algol 68's supper stropping;
+  it takes those conveniences too.
+- `pa68lex` alone also has `--point` (point stropping), `--extended` and `--no-modules`, which set what the
+  lexer reserves; the other tools always reserve the extensions and the module words.
+
+## What is written
+
+- `-o FILE` names what the compiler writes. `pa68c` writes one text: C for the C backend, or assembly for the
+  native one where `--native` is given or the file's name ends in `.s`.
+- `--native` selects the native backend in `pa68c` (`doc/native.md`) and the compiled session in `pa68i`
+  (`doc/repl.md`: every input is compiled, loaded into the process and entered; without the switch `pa68i`
+  interprets).
+- `--target=TRIPLE` names the target of native text. Known: `x86_64-linux-gnu`, which is the default.
+- The dumping tools write their dump to the standard output; `--count` writes one line of counts instead, and
+  `--all` (`pa68ir`) dumps the routines of the preludes too, which are otherwise only counted.
+
+## The checks
+
+`--check=LIST` sets the checks of a compilation: names separated by commas, each switching its check on, or off
+with `no-` before it; `all` and `none` set every one. The list is read from left to right
+(`--check=none,overflow`: that check alone).
+
+| Check | A program that fails it ends with | Switched by |
+|---|---|---|
+| `bounds` | `F-bounds`: a subscript or a trim outside its row, rows of other bounds in an assignation | the compiled engines; the reference interpreter always checks |
+| `overflow` | `F-integral-overflow`: without the check integral arithmetic wraps, which is its meaning in PA/68 | every engine |
+| `real` | `F-division-by-zero` and the other real exceptions; without it they propagate as IEEE 754 has them (`doc/floating.md`) | every engine |
+| `nil` | | accepted; always checked |
+| `scope` | | accepted; always checked |
+| `undefined` | | accepted; always checked |
+| `isolation` | | accepted; always checked |
+| `assert` | | accepted; always checked |
+| `all`, `none` | every check of this table on, or off | |
+
+The defaults: the compiler (`pa68c` and its wrappers) checks everything but `overflow`; the reference
+interpreter and the interactive engine (`pa68run`, `pa68i`, `pa68jrun`) check everything. So a program that
+overflows runs on through `pa68nrun` and fails under `pa68run` unless both are given the same list. A check
+switched off does not make an undefined program defined: with `--check=no-bounds` a compiled program writes
+where its subscript points. The pragmat `PR real exceptions ieee PR` in a program has the effect of `no-real`
+for that program. An unknown name ends the tool with status 2.
+
+## The optimiser and the processor
+
+- `--opt` runs the optimiser over the intermediate representation before any engine sees it (`doc/ir.md`,
+  `doc/native.md`): in the compiler, in the reference interpreter (which then interprets the optimised form)
+  and in the dump of `pa68ir`. Without it nothing is optimised; there are no levels.
+- `--explain-opt` (the compiler) is `--opt` with the optimiser's account on the standard error: a line for
+  every routine and thing done, with its place in the source (calls copied in place, routines copied for the
+  routines they are given, values forwarded, stores deleted, brackets elided).
+- `--cpu=NAME` names the processor whose facts tune the code. Known: `generic` (the default) and `zen5`.
+- `--tune=ITEM,...` changes single facts of that processor; it may be given several times, and later items win.
+
+| Item | What it sets | Default |
+|---|---|---|
+| `inline-budget=N` | the longest routine, in instructions, that is copied in place of its call; 0 copies nothing | 40 |
+| `inline-depth=N` | how many levels of calls inside a copied routine are copied too | 3 |
+| `inline-growth=N` | the instructions the copies of one routine may add in all, in place or as copies for routines given | 1000 |
+| `loop-align=N` | the alignment of loop heads in bytes; 0 for none | 16 |
+| `prefetch` | prefetch hints for rows walked in order (`prefetcht0`) | none |
+| `prefetch=HINT` | the same with the instruction named (`prefetcht0`, `prefetcht1`, `prefetcht2`, `prefetchnta`) | |
+| `no-prefetch` | no hints | |
+| `distance=N` | how many bytes ahead a hint points | 128 |
+| `latency=N` | the cycles a hint has to hide | 300 |
+
+  An unknown processor or item, or an item whose number is none, ends the tool with status 2. `pa68tune`
+  measures the items in on the machine it runs on and writes them to `cpu.tune` beside the tools; the wrappers
+  `pa68nc` and `pa68cc` put that file's switches before their own, so a switch on the command line wins
+  (`doc/native.md`; remove the file to return to the defaults).
+
+## Running a program
+
+- `pa68run [switches] FILE [argument]...` interprets the program; the arguments behind the file are the
+  program's. `--trace` writes a line for every instruction it elaborates to the standard error (its number and
+  operation: thousands of lines before a program's first statement, since the standard prelude is elaborated
+  first).
+- `pa68i [switches]` is a session: inputs from the standard input, each elaborated when its brackets are
+  closed, the value of a unit shown. `--prompt=TEXT` and `--more=TEXT` set the two prompts (`> ` for an input,
+  `. ` for its continuation). `pa68i [switches] FILE [argument]...` runs the file as one program and ends with
+  its status.
+- The engines that compile first take the compiler's switches and then the file: `pa68nrun` (natively) and
+  `pa68crun` (through C) compile into a temporary file, run it and remove it; `pa68jrun` is `pa68i --native`
+  on a file.
+
+## The wrappers
+
+`pa68c` writes a text; the wrappers make a program of it. They take the compiler's switches and hand them on.
+
+| Wrapper | What it does | Its own part |
+|---|---|---|
+| `pa68nc [switches] FILE -o PROGRAM` | compiles natively, assembles, links with the runtime | reads `-o`, `--target=`, `-L`; leaves `PROGRAM.s` and `PROGRAM.o` beside the program |
+| `pa68cc [switches] FILE -o PROGRAM` | compiles to C, compiles and links that with the system's C compiler | reads `-o`, `-L`; leaves `PROGRAM.c` |
+| `pa68nrun`, `pa68crun` `[switches] FILE` | the same and run the program | the program's status is theirs; 3 where the compilation failed |
+| `pa68jrun [switches] FILE` | `pa68i --native` on the file | |
+| `pa68tune` | measures the tuning items in (`--cpu NAME`, `--repeat N`, `--workloads DIR`, `--program FILE`, `--dry`) | writes `cpu.tune` |
+
+The libraries of a program's link pragmats are linked by the wrappers (`spec/foreign_interface.md`).
+
+## The status a tool ends with
+
+| Status | Meaning |
+|---|---|
+| 0 | done; a program that ran has ended |
+| 1 | the program failed (a line `error F-...` on the standard error says where and why) |
+| 2 | the command line: a file that cannot be opened, an unknown check, processor, item or target, a missing operand |
+| 3 | the text is refused: diagnostics `error E-...` |
+| 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`) |
+| 71 | the program ran out of stack or memory (`F-resource-exhaustion`) |
+
+A warning (`warning W-...`) never changes a status.
+
+## Switches in the program's text
+
+Three pragmats are read; any other pragmat is passed over.
+
+| Pragmat | Effect |
+|---|---|
+| `PR link "name" PR` | the program needs the foreign library `name` (the name the linker knows it under); the wrappers link it, the interpreters load it (`spec/foreign_interface.md` section 7) |
+| `PR real exceptions ieee PR`, `PR real exceptions trap PR` | real exceptions propagate, or fail (the default), in this program (`doc/floating.md`; the spelling is provisional) |
+| `PR stop: revoke PR` | `stop` elaborates the postludes of the modules that are invoked, as `fin` does (`doc/libraries.md`) |
+
+The checks cannot be set by a pragmat yet.
+
+## What the environment switches
+
+For the tools:
+
+| Variable | Effect |
+|---|---|
+| `PA68_LIB` | directories, separated by colons, in which modules are looked for behind those of `-I` and `-L` |
+| `PA68_STACK_KB` | the stack a tool of the bootstrap stage asks for when it starts, and the wrappers before they start the compiler: 8 GiB of address space unless set (`doc/validation.md`) |
+| `PA68_TOOL_WRAP` | a program through which the wrappers start the compiler (a memory checker, a backtrace handler) |
+
+For a compiled program when it runs (the interactive engine's compiled mode reads them too):
+
+| Variable | Effect |
+|---|---|
+| `PA68_WORKERS=N` | the workers of the parallel runtime; 1 unless set (`doc/native.md`) |
+| `PA68_GC=WORD,...` | the collector, words separated by commas: `verbose` reports at the end, `stress` collects at every opportunity, `off` never collects, `growth=N` sets how many live heaps may be allocated between collections (2), `sites` reports what was allocated by layout |
+| `PA68_OUT_LINES=1` | every finished line of output is written at once, not held until a block is full or the program waits (`doc/transput.md`) |
+
+The runtime reads further variables that report or force single mechanisms for its tests
+(`PA68_POOL_VERBOSE`, `PA68_MEASURE_NS`, `PA68_CHUNK_NS`, the `PA68_MEM_...` family): `doc/native.md` and
+`doc/validation.md` name them where they describe the mechanism. The Makefile's own variables are described
+where they are used: `O` and `PREREQ` in `README.md`, `PA68_OPT` and `PA68_TARGET` in `doc/native.md`, the limits
+of the checks in `doc/validation.md`.
+
+## Examples
+
+The lines of this block are run by `make check-options` as they stand, from the repository's directory with the
+build beside it:
+
+```
+echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
+../build/stage0/pa68c --version
+../build/stage0/pa68c --prelude rt/prelude/standard.a68 hello.a68 -o hello.c
+../build/stage0/pa68c --prelude rt/prelude/standard.a68 --opt --cpu=zen5 --tune=inline-budget=60,loop-align=32 hello.a68 -o hello.s
+../build/stage0/pa68nc --prelude rt/prelude/standard.a68 --opt --check=all hello.a68 -o hello && ./hello
+../build/stage0/pa68nc --prelude rt/prelude/standard.a68 --explain-opt hello.a68 -o hello 2> account.txt
+../build/stage0/pa68cc --prelude rt/prelude/standard.a68 --check=no-bounds,overflow hello.a68 -o hello_c && ./hello_c
+../build/stage0/pa68run --prelude rt/prelude/standard.a68 --check=no-overflow hello.a68 first second
+../build/stage0/pa68nrun --prelude rt/prelude/standard.a68 --opt hello.a68
+../build/stage0/pa68jrun --prelude rt/prelude/standard.a68 hello.a68
+../build/stage0/pa68ir --prelude rt/prelude/standard.a68 --opt --count hello.a68
+PA68_WORKERS=4 PA68_GC=verbose ./hello
+```

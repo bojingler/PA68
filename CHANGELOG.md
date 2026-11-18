@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
+- **X92**: an overview of the switches of the compiler and its tools, `doc/options.md` (asked for by the owner):
+  which tool takes which switch, what is compiled and how the text is read, the checks of `--check` with their
+  defaults on each engine, the optimiser, the processors and the tuning items, the engines and the wrappers,
+  the statuses, the pragmats, the environment. Every statement was tried on a build first.
+  `make check-options` compares its tables with the drivers' own, both ways, and runs its command lines as
+  they stand. Writing it down found that a misspelt switch is taken for a file and not reported, and that
+  five names of `--check` switch nothing (in the roadmap).
 - **X91**: a tool of the bootstrap stage gives itself the stack it needs. `pa68i --native`, the second line of the
   README's first program, ended with `F-resource-exhaustion: the stack is exhausted` before its first input when
   it was started from a shell (reported by the owner): the compiled session needs 64 MiB of stack for the
