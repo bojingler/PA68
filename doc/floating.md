@@ -27,7 +27,10 @@ the real power correctly rounded in binary64 and binary32, by Ziv's strategy: a 
 (two binary64 words, Dekker's exact products, no fused multiply-add; relative error below 2^-96 after the argument
 reduction), the rounding test against the target format's rounding boundaries, and, when the test cannot decide, a
 slow path in 400-bit fixed-point arithmetic over the naturals of `BIGNUM` (exact reduction with a 1400-bit pi, Taylor
-and artanh series) that is correct for every argument. The module is compiled into the runtime core for the C and the
+and artanh series) that is correct for every argument. The three numbers the slow path stands on (pi to 1400 bits,
+artanh 1/3 and artanh 1/9 to 408) are written out in the module, as rows of limbs, by `rt/core/gen_realconsts.py`:
+limb for limb what the module's own series gave until X96, when it summed them whenever it was elaborated (a
+millisecond of every program's start). The module is compiled into the runtime core for the C and the
 native backend (`pa68rt_real...`, reached through `pa_rm_...` of `rt/c/pa68rt.h`) and interpreted by the reference
 engine, so the three engines run one text; the module never makes an infinity or a NaN itself but reports what IEEE 754
 would have signalled, and each engine's result check applies the program's real exception policy (D37). The FP8 and
@@ -114,4 +117,12 @@ elementary functions, powers, widening, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, de
 conversions to pseudo-random and adversarial operands and fold the bits of every result (obtained
 through binary transput into `BITS`) into a hash per group; the goldens come from the C backend and
 the native backend and the reference engine must reproduce them, the stage-0 reference engine without
-the extended format.
+the extended format. `tests/fp/slowconsts.a68` prints the four fixed-point constants of the slow path
+limb by limb, on every engine, and `slowpath.a68` results that are taken through the slow path whatever
+their arguments (the logarithm to the base ten, whose constant nothing else uses; trigonometric functions
+of arguments that need pi to all its bits), on the compiled engines (the stage-1 reference engine
+reproduces it too, in four minutes: tried once); their goldens are what the build before X96 printed,
+when the constants were still summed.
+`tests/tools/realconsts-check.py` (in `make check-start`) asks with other formulas whether the constants
+are the numbers meant. `make check-math` had not run since 2026-11-13 (its program did not access the
+module it applies) and runs again.

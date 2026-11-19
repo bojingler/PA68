@@ -180,6 +180,7 @@ pa_int pa_x_h_jit_args(pa_row1 text) { return pa_h_jit_args(text); }
 pa_int pa_x_h_jit_load(pa_row1 text, pa_int serial, pa_row1 entry) { return pa_h_jit_load(text, serial, entry); }
 void pa_x_h_blocking_begin(void) { pa_h_blocking_begin(); }
 void pa_x_h_blocking_end(void) { pa_h_blocking_end(); }
+pa_int pa_x_h_platform_item(pa_int k) { return pa_h_platform_item(k); }
 pa_ref pa_x_sema_level(pa_int n) { return pa_sema_level(n); }
 void pa_x_sema_up(pa_ref f, int64_t node) { pa_sema_up(f, node); }
 void pa_x_sema_down(pa_ref f, int64_t node) { pa_sema_down(f, node); }

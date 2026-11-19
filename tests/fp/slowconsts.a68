@@ -1,0 +1,14 @@
+COMMENT the constants the slow path of the elementary functions stands on (REALMATH, rt/core/realmath.a68): pi / 2,
+  pi, ln 2 and ln 10 as fixed-point numbers of 400 bits, as the module holds them when it has been elaborated, limb
+  by limb (limbs of fifteen bits, the least significant first).  They are made of three numbers that are written
+  out in the module's text (rt/core/gen_realconsts.py); until X96 the module summed their series whenever it was
+  elaborated.  The expected output is what the build before X96 printed, on every engine: the constants are those
+  of the series.  The results that are made of them are in slowpath.a68 COMMENT
+ACCESS REALMATH, BIGNUM
+BEGIN
+  PROC show = (STRING name, Fx f) VOID:
+    BEGIN print ((name, (neg OF f | " negative" | " positive"), ", exponent ", whole (exp OF f, 0), ", ", whole (n OF mant OF f, 0), " limbs:", new_line));
+          FOR i TO n OF mant OF f DO print ((" ", whole ((limb OF mant OF f)[i], 0))); (i MOD 16 = 0 OR i = n OF mant OF f | print (new_line)) OD
+    END;
+  show ("pi / 2", pio2_fx); show ("pi", pi_fx); show ("ln 2", ln2_fx); show ("ln 10", ln10_fx)
+END

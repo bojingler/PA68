@@ -7,7 +7,22 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-19
 
-- **X89**: the serial part of the scan and the sorts of the `PARALLEL` library works in rows of its own. Both
+- **X96**: a program starts in 0.87 ms where it took 2.50 (a C program that does nothing: 0.21), with 861 page
+  faults where it took 1756. Measured part by part, the start was not where the roadmap had looked for it (the
+  prelude's routine values, the relocations): 2.1 ms were the runtime core's own start. Its module of the
+  elementary functions summed series in numbers of 1400 bits at every start, for three constants: they are
+  written out now (`rt/core/gen_realconsts.py`, `make realconsts`), limb for limb what the series gave on both
+  hosts. The core elaborated a copy of the standard prelude of its own, of which its routines use nothing: the
+  compiler now writes into the text of a runtime core, and has elaborated, what the routines the core exports
+  need (a unit is needed when a needed routine is declared in it or loads from its frame; the text says which
+  units, the build compares that with what the Makefile expects, and a helper of the runtime that calls a
+  routine the core does not hold stops the build). The platform record is read by the runtime, once a process,
+  behind a hole that every engine answers with the same routine (the prelude read seventeen files through read
+  buffers of 64 KiB each); it is the value it was. `make check-start` bounds the page faults and the time of a
+  start, natively and through C, and holds the other checks of the slice; `tests/fp` has goldens of the slow
+  path and its constants, written by the build before; `make check-math` (MPFR), stale since 2026-11-13, runs
+  again. Left: the collector's fresh memory, cleared by hand (most of what a start still costs).
+- **X89** `0a13962`: the serial part of the scan and the sorts of the `PARALLEL` library works in rows of its own. Both
   were recursions that made rows: a scan one at every node of its tree and one for every element, a sort one
   at every merge and a descriptor for every element, 116 to 236 bytes of the heap an element, with a call for
   every node. A tree of at most 1024 elements is a block now: a scan makes its prefixes in one row (the nodes

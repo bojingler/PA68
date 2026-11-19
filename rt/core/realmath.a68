@@ -355,27 +355,27 @@ DEF
          FI
     FI;
 
-  # ---- the constants of the slow path, computed once from series over the naturals ---- #
-  PROC artanh_recip_big = (INT q, INT bits) Big:   # artanh (1 / q) 2^bits: sum of 2^bits / ((2k + 1) q^(2k + 1)), q < 182 #
-    BEGIN INT rem; Big t := big_div_small (big_shift_left (big_of_long (LENG 1), bits + 8), q, rem); Big sum := t; INT k := 1;
-          WHILE t := big_div_small (big_div_small (t, q, rem), q, rem); NOT big_is_zero (t) DO sum := big_add (sum, big_div_small (t, 2 * k + 1, rem)); k +:= 1 OD;
-          big_shift_right (sum, 8)
-    END;
-  PROC atan_recip_big = (INT q, INT bits) Big:   # arctan (1 / q) 2^bits for q > 1: the alternating series, positive and negative parts apart #
-    BEGIN INT rem; Big t := big_div_small (big_shift_left (big_of_long (LENG 1), bits + 8), q, rem); Big pos := t, negs := big_zero; INT k := 1;
-          WHILE t := big_div_small (big_div_small (t, q, rem), q, rem); NOT big_is_zero (t) DO
-            Big term = big_div_small (t, 2 * k + 1, rem);
-            IF ODD k THEN negs := big_add (negs, term) ELSE pos := big_add (pos, term) FI;
-            k +:= 1
-          OD;
-          big_shift_right (big_sub (pos, negs), 8)
-    END;
+  # ---- the constants of the slow path: sums of series over the naturals, written out by rt/core/gen_realconsts.py ---- #
+  # (each number is what the series of this module gave until X96, to the last bit: do not edit, run make realconsts) #
   INT pi_bits = 1400;
-  Big pi_big = BEGIN Big a = atan_recip_big (5, pi_bits), b = atan_recip_big (239, pi_bits);   # Machin: pi = 16 arctan (1 / 5) - 4 arctan (1 / 239) #
-                     big_sub (big_shift_left (a, 4), big_shift_left (b, 2)) END;
+  PROC big_of_limbs = ([] INT l) Big: (ELEMS l, HEAP [1 : ELEMS l] INT := l);   # the limbs least significant first #
+  Big pi_big = big_of_limbs ((   # (16 arctan (1 / 5) - 4 arctan (1 / 239)) 2^pi_bits, Machin's formula: 94 limbs #
+     24700, 18000, 18112,  7726,  9729,  9566, 13646, 19992, 22965,  1204,  4215, 23205, 12007, 17065, 22048, 17894,
+     22641,  7532, 15818, 11172, 24793, 26543, 32036, 32593,  9304,  7379, 17757,  1731, 13970,   716, 25535, 28994,
+       498, 28176, 17843, 15772,  6548,  9364,  8166, 30870,  4165, 29945, 31322, 20787, 32470,  7221, 28142,  3439,
+     23504, 31461, 12479, 32173, 27021,  8564, 29772, 32141,  2425, 11187, 18523, 18620, 21616, 14006, 24885, 28319,
+     31824, 28562, 12454, 26117,  4294, 26269,  6579, 24362,  4983, 29088,  1944, 10561, 18580,  2509,  9787,  6013,
+     20488, 15971,  2214, 18881, 19008,  3688,   220, 17687,  4889,  4518,  5772, 21572, 17398,   100));
+  Big artanh3_big = big_of_limbs ((   # artanh (1 / 3) 2^(fx_bits + 8): 28 limbs #
+      5974,  4333, 29750, 27947, 10903,  1369, 30099,  7034, 15120, 26552, 29783, 11947, 15068,  8401, 17841,  9773,
+      4921, 29507, 24193, 19418, 16415, 15161, 31036, 24170, 26855,  6135, 25316,     2));
+  Big artanh9_big = big_of_limbs ((   # artanh (1 / 9) 2^(fx_bits + 8): 27 limbs #
+     32322, 28137,  7112, 15170,  6576,  8976, 10101, 24375, 21630,  8594,  3725,  4863,  8107,  3859, 13870, 27504,
+     14856, 26090, 11150, 19730, 12283,   990,  2422,  4310,  6810, 28559, 29247));
+  # ---- the end of the constants that rt/core/gen_realconsts.py writes ---- #
   PUB Fx pio2_fx = fx_norm ((FALSE, pi_big, -pi_bits - 1)), pi_fx = fx_norm ((FALSE, pi_big, -pi_bits));
-  PUB Fx ln2_fx = fx_norm ((FALSE, big_shift_left (artanh_recip_big (3, fx_bits + 8), 1), -(fx_bits + 8)));   # ln 2 = 2 artanh (1 / 3) #
-  PUB Fx ln10_fx = fx_add (fx_mul_small (ln2_fx, 3), fx_norm ((FALSE, big_shift_left (artanh_recip_big (9, fx_bits + 8), 1), -(fx_bits + 8))));   # ln 10 = 3 ln 2 + 2 artanh (1 / 9) #
+  PUB Fx ln2_fx = fx_norm ((FALSE, big_shift_left (artanh3_big, 1), -(fx_bits + 8)));   # ln 2 = 2 artanh (1 / 3) #
+  PUB Fx ln10_fx = fx_add (fx_mul_small (ln2_fx, 3), fx_norm ((FALSE, big_shift_left (artanh9_big, 1), -(fx_bits + 8))));   # ln 10 = 3 ln 2 + 2 artanh (1 / 9) #
 
   # ---- the slow-path functions ---- #
   PUB PROC exp_fx = (Fx x) Fx:

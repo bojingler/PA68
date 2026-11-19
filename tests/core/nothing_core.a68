@@ -1,0 +1,7 @@
+COMMENT the module of a small runtime core (tests/core/nothing.case) that exports no routine: nothing is needed COMMENT
+MODULE CORETEST =
+ACCESS COREA
+DEF
+  INT lonely := base;
+  lonely +:= 1
+FED

@@ -1,0 +1,8 @@
+COMMENT the module of a small runtime core (tests/core/prelude.case) whose routine applies a value of the standard
+  prelude: then the copy of the prelude is elaborated in the core as well (a real core must not: every start pays
+  for it; the rule is about what is right, the check of a start about what it costs) COMMENT
+MODULE CORETEST =
+DEF
+  PUB PROC core_machine = (INT x) INT: (processors OF pa68_platform >= 1 | x | -x);
+  SKIP
+FED

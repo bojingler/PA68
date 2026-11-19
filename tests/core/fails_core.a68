@@ -1,0 +1,8 @@
+COMMENT the module of a small runtime core (tests/core/fails.case) whose routine fails: the place the failure names
+  is in this text, so the text of the core knows the positions of what it holds COMMENT
+MODULE CORETEST =
+ACCESS COREA
+DEF
+  PUB PROC core_quotient = (INT x) INT: base OVER x;
+  SKIP
+FED

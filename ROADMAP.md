@@ -273,17 +273,35 @@ before the repository is public: until then the number and the commit are all th
 - A diagnostic of the compiler for an application that is elaborated before its declaration (now a
   checker beside the compiler, X23; the engines differ on such a program: the reference engine and
   the C backend fail, the native backend runs it), and the reference engine's failure class for it.
-- What a program's start costs. Measured 2026-11-11 on a program that prints one line: 2.2 ms
-  (a trivial process 0.2 ms), 1.2 ms of it in the program and 1.0 ms in the system for 1230 page
-  faults. Since X78 the text of a program has bodies only for the routines it needs (55 of the standard
-  prelude's 1800 for that program), which made its compilation two to three times as fast and left its
-  start where it was: the prelude is elaborated whole, the native text still stores a routine value for
-  every declaration (the C text leaves those stores out), and the descriptors of every mode are in the
-  data (0.8 MB). A start that touches less is the lever left; the test suites start tens of thousands of
-  programs. Of the time of compiling such a program natively most is now the front end's work on the
-  prelude (1.0 GB in the compiler built by the bootstrap compiler, whose runtime gives nothing back; X79 took
-  the two largest askers out of the native emitter, what is left there is the text itself, copied six times on
-  its way to the file).
+- What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
+  costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
+  takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it
+  named the prelude elaborated whole, the routine values the native text stores and the descriptors in the data:
+  0.06 ms for the first two, nothing for the third; the relocations of the whole executable are 7 µs). The core's
+  own part is gone and a start takes 0.87 ms and 861 page faults. What is left, by size: the collector clears
+  every span of 256 KiB by hand when it takes one, 64 page faults for the first block of a size, which is most
+  of the 546 page faults and of the 0.43 ms of the unit that takes storage first (X97: where the collector's
+  fresh memory comes from, with a review of its own); what stands before `main` and behind it, the loader and
+  the C library for an executable of 10 MB linked with the whole runtime (0.4 ms where the C program takes 0.2,
+  146 page faults; without position independence 60 µs less); the program's own copy of the prelude (0.17 ms
+  natively: a routine value stored for each of its 1773 routines and the three standard files; 20 µs through C).
+  Of the time of compiling such a program natively most is the front end's work on the prelude (1.0 GB in the
+  compiler built by the bootstrap compiler, whose runtime gives nothing back; X79 took the two largest askers out
+  of the native emitter, what is left there is the text itself, copied six times on its way to the file).
+- A tool of the bootstrap stage reads its texts a byte a system call. Our tools ask for a whole file in one call
+  (`fsize` and one `fgets`); the bootstrap compiler's library answers it with a `read` of one byte for every
+  byte: 278 379 of them for the standard prelude in every compilation, 300 000 reads in all. Alone the reads
+  are little: 0.03 s of the 0.25 s of system time of a compilation (which takes 0.24 s of user time). Side by
+  side they are not: each of eight processes that do nothing but read the prelude so takes 0.03 to 0.17 s, a
+  compilation among 32 takes 0.75 to 1.2 s of system time, and how much depends on how the file came to lie in
+  the system's cache, for which the processes contend: 32 compilations took 23 to 24 s of system time with one
+  copy of the prelude and 34 to 40 s with another of the same bytes, whichever compiler read it (why a copy
+  costs more was not looked into: the dearer one was written by `make prelude` at a derive, the other by git).
+  So a copy of the prelude can cost a check a tenth of its time: found with X96, whose tree had the dearer copy
+  and whose whole check took 583 to 598 s against 521 to 535, with 10 079 s of system time against 6594
+  (`build/validation/x96/orch`). A whole check is some twenty thousand compilations side by side and has more
+  system than user time; how much of that the reads are is not measured yet. The remedy is open: the reading
+  is the bootstrap compiler's library's and no text of ours.
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the

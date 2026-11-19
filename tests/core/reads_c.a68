@@ -1,0 +1,8 @@
+COMMENT a unit of a small runtime core (tests/core/reads.case) that nothing reaches: it is not elaborated, although
+  its elaboration assigns to its own variable COMMENT
+MODULE COREC =
+DEF
+  PUB INT unused := 5;
+  PUB PROC thrice = (INT x) INT: 3 * x + unused;
+  unused := 6
+FED

@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-options check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS))
 
@@ -122,8 +122,9 @@ $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/
 $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # the reference interpreter calls C functions through the generic caller (rt/c/pa68ffi.c, WP F): it finds them among the
-# symbols of the process, its own included
-$(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o
+# symbols of the process, its own included; and it asks the runtime's reader of the platform record
+# (rt/c/pa68platform.c, X96) as the compiled engines do
+$(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o $(RT)/pa68platform.o
 > $(GA68) $(GA68FLAGS) $^ -ldl -rdynamic -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
 $(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
@@ -164,20 +165,41 @@ $(RT):
 $(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
 > cd rt/sys && $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
 > cp $(RT)/sys/release/libpa68sys.a $@
+# The core holds and elaborates what the routines it exports need (X96, the liveness of src/backend/cgen.a68): the
+# compiler decides which of the units given here are elaborated when a program starts, and says so in a line of the
+# text.  RT_CORE_UNITS is what is expected: the modules of the core, and not the copy of the standard prelude and of
+# the GNU layer (a program elaborates its own; a core that did so too cost every start 0.7 ms).  When the rule finds
+# otherwise the build stops here and the text names, unit by unit, the place that needs it: either a routine of the
+# core has come to apply something of the prelude (then every start pays for the prelude twice: write it otherwise),
+# or a unit was added or is no longer reached (then say so in RT_CORE_UNITS).  A unit that nothing reaches is not
+# elaborated whatever its elaboration would do: a module of the core is there for what it declares
+RT_CORE_UNITS := elaborated: PLATFORM BIGNUM REALMATH REALMATHL NUMTEXT; not elaborated: STANDARD GA68
 $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(RT)
-> $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@ rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need more than the system's default, which the recipe shell gives)
+> $(S0)/pa68c $(RT_PRELUDES) --runtime -o $@.new rt/core/rtcore.a68   # (the stage-0 compiler's stack grows with its input: REALMATH's tables need more than the system's default, which the recipe shell gives)
+> grep -qxF '/* pa68 core: $(RT_CORE_UNITS) */' $@.new || { echo "the runtime core does not elaborate the units the Makefile expects (RT_CORE_UNITS: $(RT_CORE_UNITS)); its text says:"; grep -F -A 12 '/* pa68 core:' $@.new | grep '^/\*'; exit 1; }
+> mv $@.new $@
+# the reader of the platform record (X96): no dependency on the runtime either, the stage-0 interpreter links the object alone
+$(RT)/pa68platform.o: rt/c/pa68platform.c $(RT)/flags | $(RT)
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
 # interpreter links the object alone
 $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o
+# what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
+# as a function, so a helper that calls a routine the core does not hold stops the build here and not the link of
+# the first program; and the text of the core names no routine or frame that it left out
+> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
+> nm --defined-only $(RT)/rtcore.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.exported
+> lacking=$$(comm -23 $(RT)/core.asked $(RT)/core.exported | tr '\n' ' '); [ -z "$$lacking" ] || { echo "the runtime's C text calls what the runtime core does not export: $$lacking"; exit 1; }
+> left=$$(nm -u $(RT)/rtcore.o | grep -E ' (r|g|th|str)[0-9]+$$' | tr '\n' ' '); [ -z "$$left" ] || { echo "the text of the runtime core names what it does not hold: $$left"; exit 1; }
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
@@ -250,7 +272,7 @@ check-dwarf: runtime
 check-fp: runtime $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
-> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/conversions.a68 --jobs 8 --timeout 600
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 8 --timeout 600
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
@@ -271,6 +293,11 @@ MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/m
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the
 # database and, for the version of this Python's unicodedata, with Python (tests/tools/chars-check.py)
 UCD_VERSION ?= 18.0.0
+# the constants of REALMATH's slow path (pi to 1400 bits, two logarithms to 408) are written into rt/core/realmath.a68
+# by rt/core/gen_realconsts.py, which sums the series the module summed at every start until X96; check-generated
+# compares, tests/tools/realconsts-check.py (check-start) asks with other formulas whether they are the numbers meant
+realconsts:
+> python3 rt/core/gen_realconsts.py rt/core/realmath.a68
 chartables: $(S0)/pa68restyle
 > python3 rt/lib/gen_chartables.py --ucd $(PREREQ)/ucd/$(UCD_VERSION) --out rt/lib/chartables.a68
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt rt/lib/chartables.a68
@@ -306,7 +333,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
 # (F6b-2) the calls of constituents that may wait: at stage 1 the interpreter is a PA/68 program that starts C threads for them
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
@@ -535,7 +562,7 @@ check-version: stage0 runtime
 # directory, the tools give every program a directory of its own, and what both halves need (stage 0, the runtime)
 # is built before either starts.  check-fuzz stands in the first half: the generated programs of a validation
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves take about the same time.
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-options check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -545,7 +572,7 @@ print-checks:
 > @echo $(CHECKS_ONE) $(CHECKS_TWO)
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
-STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
+STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68)
 check-style: $(S0)/pa68restyle
@@ -566,6 +593,7 @@ check-generated:
 > python3 rt/c/gen_entry.py $(S0)/pa68entry.check.c > /dev/null
 > cmp -s $(S0)/pa68entry.check.c rt/c/pa68entry.c || { echo "check-generated: rt/c/pa68entry.c is not generated from rt/c/pa68rt.h, run rt/c/gen_entry.py"; exit 1; }
 > echo "check-generated: the texts generated from rt/c/pa68rt.h are current"
+> python3 rt/core/gen_realconsts.py --check rt/core/realmath.a68
 # the standard prelude is generated, then written in house style
 prelude: $(S0)/pa68restyle
 > python3 rt/prelude/gen_standard.py > rt/prelude/standard.a68
@@ -621,6 +649,17 @@ fuzz-trims: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 > mkdir -p $(FUZZ_OUT)
 > python3 tests/tools/trims-gen.py tests/rows/trims.a68 --random $(COUNT) --seed $(SEED) > $(FUZZ_OUT)/trims.cases
 > python3 tests/tools/rows-check.py --jobs 24 $(ROWS_ENGINES) tests/rows/trims.a68 $(FUZZ_OUT)/trims.cases
+# what the start of a program costs (X96, doc/native.md): the constants of the mathematical routines are the numbers
+# meant; the compiler's rule for what a runtime core holds and elaborates, on small cores (tests/core) and on the
+# core itself; the runtime's reader of the platform record against a model on generated systems; and the page
+# faults and the time of a program that does nothing, prints a line, accesses a library module, natively and through C
+check-start: runtime $(S0)/pa68run
+> python3 tests/tools/realconsts-check.py --self-test
+> python3 tests/tools/realconsts-check.py rt/core/realmath.a68
+> python3 tests/tools/core-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68" --cc "$(CC) $(PA68_RT_CFLAGS)" --rt $(RT) --include rt/c --core $(RT)/rtcore.c --units "$(RT_CORE_UNITS)" tests/core
+> $(CC) $(PA68_CFLAGS) tests/native/platform_test.c -o $(RT)/platform_test
+> python3 tests/tools/platform-check.py --reader $(RT)/platform_test --count 400 --system --program tests/run/platform_values.a68 --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --prelude rt/prelude/standard.a68"
+> python3 tests/tools/startcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68" --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68" --trivial-cc "$(CC)"
 check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test

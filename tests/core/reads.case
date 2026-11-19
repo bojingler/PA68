@@ -1,0 +1,7 @@
+# a unit is needed when a needed routine loads from its frame: the core's export loads a routine of COREB, that
+# routine a value of COREA; COREC is reached by nothing, and neither is the copy of the standard prelude
+units: reads_a.a68 reads_b.a68 reads_c.a68
+core: reads_core.a68
+line: elaborated: COREA COREB; not elaborated: STANDARD COREC
+calls: coreanswer(1) coreanswer(20)
+prints: 42 80

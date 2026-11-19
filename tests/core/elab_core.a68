@@ -1,0 +1,7 @@
+COMMENT the module of a small runtime core (tests/core/elab.case) COMMENT
+MODULE CORETEST =
+ACCESS COREB
+DEF
+  PUB PROC core_value = (INT x) INT: get + x;
+  SKIP
+FED

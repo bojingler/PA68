@@ -1,0 +1,7 @@
+# the unit a needed routine is declared in is needed: the module of the core is elaborated (it sets the variable)
+# although no routine loads from its frame
+units: own_a.a68
+core: own_core.a68
+line: elaborated: COREA; not elaborated: STANDARD
+calls: corecell(1) corecell(35)
+prints: 8 42

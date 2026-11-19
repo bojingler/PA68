@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""What the start of a program costs: bounds on its page faults and on its time (X96).
+
+A program that does nothing still starts: the runtime is set up, the runtime core and the program's own copy of
+the standard prelude are elaborated, the output is written out.  No result shows what that costs, and it is paid
+by every run of every program (a check of this repository starts tens of thousands).  Until X96 it was more than
+two milliseconds and 1700 page faults above a C program that does nothing: the runtime core summed series in numbers
+of 1400 bits for constants it could have had written out, elaborated a copy of the standard prelude of its own,
+and the platform record was read from seventeen files through read buffers of 64 KiB (doc/native.md, "What a
+start costs").
+
+Three programs (one that does nothing, one that prints a line, one that asks a library module for something) are
+compiled natively and through C and started many times, in turns with a C program that does nothing, by a helper
+of this file that waits for each and asks the system what it took.  Bounded are, for every program:
+- the page faults of a start above those of the C program: the least of all starts (which says what the start
+  needs) and the largest (a start that needs more now and then);
+- the least time of a start, as a multiple of the C program's least time: a wide margin, since time depends on
+  what else the machine does, and the faults are the tight bound.
+Page faults are counted exactly by the system and scatter by seven to ten between a thousand starts of one
+executable (where the stack and the mappings lie decides how many pages their first use touches).
+
+Usage: startcost-check.py --nc "COMMAND ..." --cc "COMMAND ..." [--trivial-cc CC] [--runs N] [--show]
+(the commands that compile a program natively and through C: pa68nc and pa68cc with the prelude)"""
+import argparse, os, statistics, sys, tempfile, time
+import limited
+from limited import run_limited
+
+FAULTS_LEAST = 850     # page faults of a start above the C program's, the least of the starts (as measured: 792 to 812; before X96: 1632 to 1701)
+FAULTS_SPREAD = 30     # the largest above the least (as measured over a thousand starts: 7 to 10)
+TIMES = 7.0            # the least time of a start in least times of the C program (as measured: 3.8 to 4.0; before X96: 11 to 12)
+
+PROGRAMS = (("nothing", "BEGIN SKIP END\n", ""),
+            ("a line", 'BEGIN print (("a line of a program", new_line)) END\n', "a line of a program\n"),
+            ("a module", 'ACCESS TEXTS BEGIN print ((whole (find_char ("a line of a program", "p"), 0), new_line)) END\n', "13\n"))
+TRIVIAL = "int main(void) { return 0; }\n"
+
+def measure(out, runs, exes):
+    """the helper: starts every executable `runs` times, in turns; a line each: the times in ns, the faults, the statuses"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
+    null = os.open(os.devnull, os.O_WRONLY); rows = [([], [], []) for _ in exes]
+    actions = [(os.POSIX_SPAWN_DUP2, null, 1)]
+    for _ in range(runs):
+        for i, exe in enumerate(exes):
+            t0 = time.perf_counter_ns(); pid = os.posix_spawn(exe, [exe], env, file_actions=actions); _, status, usage = os.wait4(pid, 0); t1 = time.perf_counter_ns()
+            rows[i][0].append(t1 - t0); rows[i][1].append(usage.ru_minflt + usage.ru_majflt); rows[i][2].append(os.waitstatus_to_exitcode(status))
+    with open(out, "w") as f:
+        for t, faults, statuses in rows: f.write("%s;%s;%s\n" % (" ".join(map(str, t)), " ".join(map(str, faults)), " ".join(map(str, statuses))))
+    sys.exit(0)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--nc", required=True); ap.add_argument("--cc", required=True); ap.add_argument("--trivial-cc", default="cc"); ap.add_argument("--runs", type=int, default=300)
+    ap.add_argument("--show", action="store_true")
+    a = ap.parse_args(); bad = 0
+    with tempfile.TemporaryDirectory(prefix="startcost-") as tmp:
+        env = dict(os.environ, TMPDIR=tmp); exes = []; names = []
+        src = os.path.join(tmp, "trivial.c"); open(src, "w").write(TRIVIAL); trivial = os.path.join(tmp, "trivial")
+        r = run_limited(a.trivial_cc.split() + ["-O1", src, "-o", trivial], 120, env=env)
+        if r.returncode != 0: print("STARTCOST FAIL: the C program is not compiled %s" % r.stderr[:300]); sys.exit(1)
+        for k, (name, text, want) in enumerate(PROGRAMS):
+            src = os.path.join(tmp, "p%d.a68" % k); open(src, "w").write(text)
+            for how, cmd in (("natively", a.nc), ("through C", a.cc)):
+                exe = os.path.join(tmp, "p%d.%s" % (k, how[0])); what = "%s, %s" % (name, how)
+                r = run_limited(cmd.split() + [src, "-o", exe], 600, env=env)
+                if r.returncode != 0: bad += 1; print("STARTCOST FAIL %s: not compiled (status %s) %s" % (what, r.returncode, r.stderr[:300])); continue
+                r = run_limited([exe], 60, env=env, cwd=tmp)
+                if r.returncode != 0 or r.stdout != want: bad += 1; print("STARTCOST FAIL %s: status %s, written %r" % (what, r.returncode, r.stdout[:60])); continue
+                exes.append(exe); names.append(what)
+        out = os.path.join(tmp, "measured")
+        r = run_limited([sys.executable, os.path.abspath(__file__), "--measure", out, str(a.runs), trivial] + exes, 600, env=env, cwd=tmp)
+        if r.returncode != 0 or not os.path.exists(out): print("STARTCOST FAIL: the starts are not measured (status %s) %s" % (r.returncode, r.stderr[:300])); sys.exit(1)
+        rows = [[list(map(int, part.split())) for part in line.split(";")] for line in open(out).read().splitlines()]
+    base_t, base_f = min(rows[0][0]), min(rows[0][1])
+    if a.show: print("  the C program that does nothing: %d us at the least, %d page faults" % (base_t // 1000, base_f))
+    for what, (t, faults, statuses) in zip(names, rows[1:]):
+        least, most, tl = min(faults) - base_f, max(faults), min(t)
+        if a.show: print("  %-22s %5d us at the least (%.1f times), median %5d us; page faults above the C program's %d, of all starts %d to %d" % (what + ":", tl // 1000, tl / base_t, statistics.median(t) // 1000, least, min(faults), most))
+        if any(statuses): bad += 1; print("STARTCOST FAIL %s: %d of %d starts did not end with status 0" % (what, sum(1 for s in statuses if s), len(statuses)))
+        if least > FAULTS_LEAST: bad += 1; print("STARTCOST FAIL %s: a start takes %d page faults above the C program's %d, the bound is %d" % (what, least, base_f, FAULTS_LEAST))
+        if most - min(faults) > FAULTS_SPREAD: bad += 1; print("STARTCOST FAIL %s: the page faults of %d starts go from %d to %d, the bound on the spread is %d" % (what, len(faults), min(faults), most, FAULTS_SPREAD))
+        if tl > TIMES * base_t: bad += 1; print("STARTCOST FAIL %s: the least time of a start is %d us, %.1f times the C program's %d us; the bound is %.1f times" % (what, tl // 1000, tl / base_t, base_t // 1000, TIMES))
+    print("startcost: %d programs started %d times each beside a C program that does nothing, %d beyond the bounds or wrong" % (len(names), a.runs, bad))
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--measure"]: measure(sys.argv[2], int(sys.argv[3]), sys.argv[4:])
+    main()

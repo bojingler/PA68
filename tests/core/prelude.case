@@ -1,0 +1,6 @@
+# the copy of the standard prelude is elaborated when a routine of the core applies something of it
+units: reads_a.a68
+core: prelude_core.a68
+line: elaborated: STANDARD; not elaborated: COREA
+calls: coremachine(42) coremachine(7)
+prints: 42 7

@@ -447,8 +447,9 @@ instructions that report the failure `implementation` at the routine's place: a 
 declared routine where its declaration is elaborated, so the name must exist, and a compiler that left a
 routine out wrongly says so at the first call. The C emitter has left out what nothing refers to since long; it
 now counts a slot as read where a needed routine loads it, which is the same rule. In a session
-(position-independent mode) and in the runtime core every routine is needed: what is declared there is used from
-outside the text.
+(position-independent mode) every routine is needed: what is declared there is used by later inputs. The runtime
+core is used from outside its text too, but by a known door: the routines it exports are where its needs begin
+(X96, "What a start costs" below).
 
 For a program of one line (`print`):
 
@@ -462,10 +463,118 @@ For a program of one line (`print`):
 | the C text | 1.9 MB | 0.9 MB |
 | compiled and run through C (`pa68crun`) | 4.2 s | 1.5 s |
 
-The start of the program is where it was: the prelude is elaborated whole, and the native text still
-stores a routine value for every declaration. `tests/run/needs.a68` uses routines in every way a program can and
+The start of the program stayed where it was, and not for the reasons given here at the time (the prelude
+elaborated whole, a routine value stored for every declaration: 0.06 ms together): see "What a start costs"
+below. `tests/run/needs.a68` uses routines in every way a program can and
 declares others that nothing needs; `tests/tools/needs-check.py` (in `make check-gc`) reads from the native text
 which of them have a body, and bounds the number of bodies in the two texts of a program of one line.
+
+## What a start costs (X96)
+
+A program that prints one line took 2.50 ms from its start to its end, with 1756 page faults; a C program that
+does nothing takes 0.21 ms with 58 (the least of 2000 starts each, the programs of before and of now started in
+turns; the runtime's workers not started: a program without tasks starts none). Stamps behind every step of the
+start (`plan/scratch/x96/bench`: a `pa68main.c` with a stamp behind every step and a core with one behind every
+unit; the median of 300 starts) said where it went:
+
+| step | before: µs | page faults | now: µs | page faults |
+|---|---|---|---|---|
+| the runtime is set up (data stack, collector, pool) | 45 | 14 | 41 | 13 |
+| the runtime core: its copy of the standard prelude is elaborated | 778 | 940 | | |
+| the runtime core: REALMATH is elaborated | 1102 | 334 | 430 | 546 |
+| the runtime core: NUMTEXT is elaborated | 202 | 0 | 2 | 0 |
+| the runtime core: its other units | 5 | 1 | 9 | 2 |
+| the program's own units are elaborated and run | 293 | 322 | 172 | 153 |
+| the output is written, the collector reports | 5 | 1 | 11 | 3 |
+| `main`, in all | 2433 | 1612 | 673 | 718 |
+
+(Before `main` the loader and the C library take 149 page faults, 146 now, and with the end of the process 0.4 ms,
+of which the C program's 0.2 ms are the system's. REALMATH's page faults went up because it is now the first to
+take storage: see what is left, below.) So 2.1 ms of a start was the runtime core's, before the first
+instruction of the program, and what the X78 section had named was small: the 1773 routine values and 1887 stores
+of the program's own prelude take 0.06 ms, the relocations of the whole executable 7 µs (35 000 cycles of the
+loader), and lazy binding or stripping change nothing. Four things were behind the table, and each is gone:
+
+- **Constants summed at every start.** REALMATH decides its hard cases in fixed-point numbers of 400 bits and
+  reduces arguments with pi to 1400 bits; the three numbers it needs (pi, artanh 1/3, artanh 1/9) were summed
+  from their series in `BIGNUM`'s arithmetic whenever the module was elaborated, a number allocated at every
+  step. They are written out in the module now, as rows of limbs between two marks, by
+  `rt/core/gen_realconsts.py` (`make realconsts`; `make check-generated` compares), which is the module's series
+  in Python's integers: the rows are limb for limb what the series gave, on the bootstrap compiler's host and
+  on PA/68's (a scratch program printed them from the build before and from this one, on four hosts:
+  `plan/scratch/x96/limbs`), so no result of the slow path moves. `tests/tools/realconsts-check.py` asks with
+  other formulas whether they are the numbers meant, and holds the hashes of their limbs; `tests/fp/slowconsts.a68`
+  and `slowpath.a68` are goldens that the build before wrote. The 149 denotations cost a compilation of the
+  module nothing that can be measured (0.67 s before and after under the bootstrap compiler).
+- **A copy of the standard prelude nobody used.** The core is compiled with the prelude as its first unit, and
+  its start elaborated every unit: the platform record read from the system (0.40 ms, 512 page faults), three
+  standard files opened (0.10 ms, 137), a routine value for each of the prelude's routines (0.20 ms, 291), for
+  a copy of which the core's own routines apply nothing (every program elaborates its own). See the rule below.
+- **An infinity found by doubling.** NUMTEXT made the largest real twice by 16384 products; by squaring it is
+  fourteen.
+- **The platform record read through the prelude's files.** Seventeen small files of `/sys`, each through a read
+  buffer of 64 KiB from the heap, cleared by hand (17 page faults a file): 0.40 ms in the core's copy and 0.24
+  in the program's. The runtime reads the files now (`rt/c/pa68platform.c`: no storage, a file's first line byte
+  by byte), once a process, at the first asking, and answers the hole `platform item`; the prelude declares the
+  record as the value it was (`doc/libraries.md`). Every engine asks the same routine, the reference interpreter
+  through `FOREIGNCALLS`. About 30 µs of a start.
+
+**What a runtime core holds and elaborates.** `pa68c --runtime` writes the C text of a core from the units given
+and the module of the core, whose routines declared under an identifier are exported (`pa68rt_<identifier>`).
+Those routines are where the needs begin (the liveness of `src/backend/cgen.a68`): a routine is needed as in a
+program; a *unit* is needed when a needed routine is declared in it (its frame is that routine's static link)
+or loads a slot of its frame. A needed unit is elaborated whole, in its place among the units, and its frame
+is a root of the collector; its routine is a needed routine itself, so what the elaboration of one unit reads
+of another makes that one needed as well. Of another unit nothing is written and nothing is elaborated: its
+frame is the head alone, for the static chain to pass through. What the elaboration of a unit does to anything
+but its own frame is not asked for: a unit of the core is there for what it declares (today no unit of the
+core does more: none writes to a file, the failures of the core go through the C runtime).
+
+A wrong "not needed" cannot stay quiet. The text names the units it elaborates and why (`/* pa68 core:
+elaborated: PLATFORM BIGNUM REALMATH REALMATHL NUMTEXT; not elaborated: STANDARD GA68 */`, then for each the
+place that needs it), and the recipe of `rtcore.c` compares that line with `RT_CORE_UNITS` of the Makefile: a
+core that comes to need the prelude (a routine that applies something of it: then every start pays for the
+prelude twice) or loses a unit stops the build, with the place. A routine of the core that read a slot of a unit
+left out, or named a routine left out, would not compile (the frame's layout and the routine are not in the
+text). And the recipe of the runtime library compares what its C objects call of the core with what the core
+exports: a helper of the ABI text that calls a routine the core does not hold stops the build, not the link of
+the first program. The rule is tried on small cores of their own (`tests/core`, `tests/tools/core-check.py`:
+units that are read, a unit that only the elaboration of another reads, a unit left out between two that are
+needed, a module whose elaboration sets what its routine reads, a core that needs the prelude, one that exports
+nothing, one that fails and names its place), which are compiled, read, linked beside the real core and
+called, with the optimiser too. The stage-1 compilers write the bytes of stage 0's core. The native emitter
+writes no core and keeps every routine under `--runtime`.
+
+What a start takes now (the least of 2000 starts, before and now in turns):
+
+| | before | now |
+|---|---|---|
+| a C program that does nothing | 0.21 ms, 58 page faults | |
+| the runtime alone (an empty program in C) | 2.18 ms, 1375 | 0.68 ms, 651 |
+| one line printed, natively | 2.50 ms, 1756 | 0.87 ms, 861 |
+| one line printed, through C | 2.42 ms, 1692 | 0.87 ms, 870 |
+| the same with the optimiser, natively and through C | 2.46 and 2.42 ms | 0.82 and 0.80 ms, 778 and 796 |
+| a library module asked, natively | 2.51 ms, 1758 | 0.87 ms, 864 |
+| the text of the core, `rtcore.c` | 92 390 lines | 43 020 |
+| the C compiler on it | 9.3 s | 4.5 s |
+| the runtime library; the executable of one line | 10.7 MB; 13.2 MB | 5.9 MB; 10.1 MB |
+| the bootstrap stage from nothing (`make -j8 all`) | 48 s, 96 s of processor time | 44 s, 92 s |
+| one line compiled natively; through C | 0.63 s; 1.57 s | 0.59 s; 1.41 s |
+
+What is left of the core's start is nearly all one thing: the first unit that takes storage (REALMATH's tables)
+pays for the collector's way of taking memory, which clears a span of 256 KiB by hand for the first block of
+every size (64 page faults each). That, the loader's part and the program's own prelude are in the roadmap.
+
+`make check-start` holds the slice's checks: the constants; the rule on the small cores and on the core
+itself; the reader of the platform record against a model on generated systems (`tests/tools/platform-check.py`:
+what machines report and what they might; the record read once a process; the record of the prelude on every
+engine against the model's reading of this machine); and `tests/tools/startcost-check.py`, which starts a program
+that does nothing, one that prints a line and one that asks a library module, natively and through C, 300
+times each beside a C program that does nothing, and bounds the page faults of a start above the C program's
+(850; they are 792 to 812, and over a thousand starts of one executable they scatter by 7 to 10) and its
+least time as a multiple of the C program's (7; it is 3.8 to 4.0, and was 11 to 12). The build before X96 fails
+all twelve bounds. The time bound is wide on purpose (time depends on what else the machine does): a loss of
+0.2 ms without a page fault passes it, a loss of milliseconds does not.
 
 ## Names in the emitted texts, and what writing them cost (X79)
 

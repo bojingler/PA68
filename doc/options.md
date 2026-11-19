@@ -86,7 +86,9 @@ The three tools of the bootstrap base read their arguments themselves:
 - The file is a program, or a module to be checked or dumped for itself. A file named `.a68.md`, or one whose
   first line says so, is a Markdown document whose code blocks are the program.
 - `--runtime` (the compiler only) says that the file is a module of the runtime core, whose routines of the
-  outermost range are exported under their names. The Makefile uses it for `rt/core`; a program never needs it.
+  outermost range are exported under their names; the text holds, and elaborates when a program starts, what
+  those routines need of the units given (`doc/native.md`, "What a start costs"). The Makefile uses it for
+  `rt/core`; a program never needs it.
 
 ## How the text is read
 

@@ -1,0 +1,1 @@
+--check=no-real --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68

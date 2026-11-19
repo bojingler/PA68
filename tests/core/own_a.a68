@@ -1,0 +1,7 @@
+COMMENT a unit of a small runtime core (tests/core/own.case): a variable that the module of the core sets when it
+  is elaborated and that a routine it exports reads COMMENT
+MODULE COREA =
+DEF
+  PUB REF INT cell = HEAP INT := 0;
+  SKIP
+FED

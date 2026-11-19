@@ -1,0 +1,8 @@
+COMMENT the module of a small runtime core (tests/core/reads.case): what it exports reaches the unit COREB by a
+  routine and through it the unit COREA by a value COMMENT
+MODULE CORETEST =
+ACCESS COREB
+DEF
+  PUB PROC core_answer = (INT x) INT: twice (x);
+  SKIP
+FED

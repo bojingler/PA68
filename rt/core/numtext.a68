@@ -13,7 +13,7 @@ DEF
   # ---- the host's LONG REAL: significand bits and smallest normal exponent, found at initialisation ---- #
   PUB INT host_real_bits = BEGIN INT p := 0; LONG REAL t := LONG 1.0; WHILE t + LONG 1.0 /= t DO t := t * LONG 2.0; p +:= 1 OD; p END;
   PUB INT host_real_emin = (host_real_bits = 64 | -16382 | -1022);
-  PUB LONG REAL real_infinity = BEGIN LONG REAL huge := LONG 1.0; TO 20000 WHILE huge * LONG 2.0 > huge DO huge := huge * LONG 2.0 OD; huge * LONG 2.0 END;
+  PUB LONG REAL real_infinity = BEGIN LONG REAL huge := LONG 2.0; TO 20 WHILE huge * huge > huge DO huge := huge * huge OD; huge END;   # (by squaring: 2^(2^k) is beyond every format at k = 14; by doubling it was 16384 products at every start, X96) #
   PUB PURE PROC finite_long = (LONG REAL x) BOOL: x - x = LONG 0.0;   # infinities and NaNs fail #
   COMMENT scaling by powers of two, in big steps (a LONG REAL has sixteen thousand binary places): every step is
     exact where its result is a value of the host, which holds for every step when it holds for the last COMMENT

@@ -2048,6 +2048,7 @@ DEF
     hole_grp1 ("fback", 177);
     hole_grp1 ("text to real", 178);
     hole_grp (("blocking begin", "blocking end"), 179);
+    hole_grp1 ("platform item", 180);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -2637,7 +2638,9 @@ DEF
                        r := (finite_long (v) | v | - LONG 1.0)
                      END,
                      # around a call that may wait (NEST BLOCKING C): `blocking begin` says so to the call that follows (op_foreign), `blocking end` takes it back #
-                     BEGIN wait_wanted := variant = 1; r := EMPTY END
+                     BEGIN wait_wanted := variant = 1; r := EMPTY END,
+                     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
+                     r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))))
                    OUT fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
                    ESAC
                  FI;

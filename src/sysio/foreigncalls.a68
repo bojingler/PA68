@@ -33,6 +33,12 @@ DEF
   PROC (TINT, TINT, TINT, TINT, TINT, TINT) TINT c_start = NEST C "pa_x_ffi_start";
   PROC (TINT) TINT c_done = NEST C "pa_x_ffi_done", c_wait = NEST C "pa_x_ffi_wait", c_take = NEST C "pa_x_ffi_take", c_drop = NEST C "pa_x_ffi_drop";
 
+  { the platform record (X96): its eight numbers, which the runtime reads from the system once a process
+    (rt/c/pa68platform.c).  The standard prelude asks for them through the hole `platform item`; the compiled engines
+    answer with this C routine, and so does the reference engine, here }
+  PROC (TINT) TINT c_platform_item = NEST C "pa68_platform_item";
+  PUB PROC foreign_platform_item = (TINT k) TINT: c_platform_item (k);
+
   { the kinds of an integral result, by the C type the register is read as (pa_x_ffi_call_int) }
   PUB INT foreign_none = 0, foreign_int8 = 1, foreign_int16 = 2, foreign_int32 = 3, foreign_int64 = 4,
           foreign_bits8 = 5, foreign_bits16 = 6, foreign_bits32 = 7, foreign_bits64 = 8, foreign_bool = 9;

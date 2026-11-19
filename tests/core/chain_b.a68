@@ -1,0 +1,7 @@
+COMMENT a unit of a small runtime core (tests/core/chain.case) between two that are needed: nothing reaches it, and
+  the static chain of the unit behind it goes through the head of its frame COMMENT
+MODULE COREB =
+DEF
+  PUB INT between := 1;
+  between := 2
+FED

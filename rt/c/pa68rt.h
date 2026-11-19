@@ -721,6 +721,9 @@ extern void pa_x_block_begin(void);                        /* before a call of a
 extern void pa_x_block_end(void);                          /* behind it: a collection that runs is waited out */
 static void pa_h_blocking_begin(void) { pa_x_block_begin(); }
 static void pa_h_blocking_end(void) { pa_x_block_end(); }
+/* an item of the platform record (X96): read from the system once a process, rt/c/pa68platform.c */
+extern int64_t pa68_platform_item(int64_t k);
+static pa_int pa_h_platform_item(pa_int k) { return pa68_platform_item(k); }
 extern void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, int64_t node);   /* the clause: n constituents run as fibers, in index order at blocking points */
 extern void pa_x_jump(void *jb, void *frame, int label);   /* a jump to a label of the routine owning frame: terminates the constituents it leaves (RR 5.4.4), then longjmp */
 extern int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top);   /* the kth suspended fiber's frame chain and data stack for the collector; 0 beyond */

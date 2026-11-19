@@ -1,0 +1,31 @@
+COMMENT the slow path of the elementary functions (REALMATH, rt/core/realmath.a68).  The module decides its hard
+  cases in fixed-point numbers of 400 bits, with pi and two logarithms that are written out in its text
+  (rt/core/gen_realconsts.py; until X96 it summed their series whenever it was elaborated: slowconsts.a68 prints
+  them).  Here every result is taken through the slow path, whatever its argument: the logarithm to the base ten
+  (its constant is used nowhere else), the trigonometric functions of arguments so large that pi is needed to all
+  its 1400 bits, and some of every other function.  The expected output is what the build before X96 printed:
+  no result moved.  A result is printed with seventeen digits, which name one binary64 number; the status behind
+  it is the module's (0 finite, 1 overflow, 2 invalid, 3 division by zero, 4 rounds to zero).  Not for the
+  reference interpreter: the first stage keeps what it allocates (24 GiB before the powers), the second takes four
+  minutes COMMENT
+ACCESS REALMATH
+BEGIN
+  realmath_force_slow (TRUE);
+  INT st;
+  PROC one = (STRING name, REAL x, PROC (REAL, REF INT) REAL f) VOID:
+    BEGIN REAL v = f (x, st); print ((name, " ", float (x, 24, 16, 4), " ", float (v, 24, 16, 4), " ", whole (st, 0), new_line)) END;
+  PROC two = (STRING name, REAL x, y, PROC (REAL, REAL, REF INT) REAL f) VOID:
+    BEGIN REAL v = f (x, y, st); print ((name, " ", float (x, 24, 16, 4), " ", float (y, 24, 16, 4), " ", float (v, 24, 16, 4), " ", whole (st, 0), new_line)) END;
+  [] REAL logs = (2.0, 10.0, 0.3, 1.0e300, 1.0e-300, 7.0e22, 0.9999999999999999, 1024.0, small_real, max_real);
+  FOR i TO UPB logs DO one ("log", logs[i], log_64) OD;
+  FOR i TO UPB logs DO one ("ln", logs[i], ln_64) OD;
+  [] REAL angles = (1.0, 1000000.5, 1.0e22, 1.0e300, max_real, - 2.0 ** 1000, 6.0e15, 3.141592653589793, 1.5707963267948966, 4503599627370496.0);
+  FOR i TO UPB angles DO one ("sin", angles[i], sin_64); one ("cos", angles[i], cos_64); one ("tan", angles[i], tan_64) OD;
+  [] REAL powers = (1.0, - 700.5, 0.5, 709.0, - 745.0, 1.0e-10);
+  FOR i TO UPB powers DO one ("exp", powers[i], exp_64) OD;
+  [] REAL arcs = (0.5, - 0.99, 1.0, 1.0e-9, 0.7071067811865476);
+  FOR i TO UPB arcs DO one ("arcsin", arcs[i], arcsin_64); one ("arccos", arcs[i], arccos_64); one ("arctan", arcs[i], arctan_64) OD;
+  one ("arctan", 1.0e5, arctan_64); one ("arctan", - 1.0e300, arctan_64);
+  two ("arctan2", 1.0, - 1.0, arctan2_64); two ("arctan2", - 0.0, - 1.0, arctan2_64); two ("arctan2", 3.0, 4.0e200, arctan2_64);
+  two ("pow", 2.0, 0.5, pow_64); two ("pow", 10.0, - 3.3, pow_64); two ("pow", 1.0000001, 1.0e9, pow_64); two ("pow", 10.0, 308.0, pow_64); two ("pow", 0.1, 400.0, pow_64)
+END

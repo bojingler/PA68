@@ -1,0 +1,8 @@
+COMMENT a unit of a small runtime core (tests/core/reads.case): its routine is called by a routine the core exports
+  and reads a value of the unit before COMMENT
+MODULE COREB =
+ACCESS COREA
+DEF
+  PUB PROC twice = (INT x) INT: 2 * x + base;
+  SKIP
+FED

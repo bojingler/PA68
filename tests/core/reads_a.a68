@@ -1,0 +1,6 @@
+COMMENT a unit of a small runtime core (tests/core/reads.case): a value that a routine of the next unit reads COMMENT
+MODULE COREA =
+DEF
+  PUB INT base = 40;
+  SKIP
+FED

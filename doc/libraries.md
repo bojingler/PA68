@@ -95,12 +95,16 @@ MODE Pa68Platform = STRUCT (INT cache_line,              # bytes #
                             INT processors);             # the processors on line #
 ```
 
-read from the system when the prelude is elaborated (Linux: `/sys/devices/system/cpu`; about sixty microseconds of
-a program's start), with the values of the generic processor where a system reports nothing (a line of 64 bytes,
+read from the system by the runtime, once a process, when the prelude asks for it at its elaboration (Linux:
+`/sys/devices/system/cpu`; about thirty microseconds of a program's start; `rt/c/pa68platform.c`, X96: until
+then the prelude's own text read the files, at eight times the cost), with the values of the generic processor
+where a system reports nothing (a line of 64 bytes,
 32 KiB and 512 KiB for one processor, no third level, one processor). This is all the tune-in a program does: the
 tune file of `pa68tune` is the compiler's, and what cannot be read is measured by the kernel that needs it (the long
-copy measures in how many workers it gains from). The text that reads the record is PA/68 (`rt/prelude/platform.a68`),
-one for every engine, so the engines agree on it. It is a value: a `PURE` routine and a deterministic body may read
+copy measures in how many workers it gains from). The routine that reads the record is the runtime's, one for
+every engine (the compiled engines and the reference interpreter ask it through the hole `platform item`), so
+the engines agree on it and a run sees one record, whatever the system reports later. It is a value of the
+prelude (`rt/prelude/platform.a68`): a `PURE` routine and a deterministic body may read
 it (`cache_line OF pa68_platform`). The names are the implementation's and no part of the Report's environment; no
 result of a program may depend on these values, only its time.
 
@@ -868,4 +872,6 @@ runs the comparison of `CHARS` with the Unicode Character Database (above), when
 program, in a directory of `-I` and of `PA68_LIB`, a Markdown module, a missing module, a cycle).
 `tests/run/platform.a68` checks what the platform record must say on every machine and reads it in a pure routine
 and a parallel loop; `tests/run/platform_values.a68` prints its values, on which the differentials compare the
-engines.
+engines. `tests/tools/platform-check.py` (in `make check-start`) has the runtime's reader read generated systems
+(`tests/native/platform_test.c`) and compares with a model of the text the reader replaced, and what every
+engine prints of the record with the model's reading of this machine.

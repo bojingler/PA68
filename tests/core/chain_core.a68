@@ -1,0 +1,7 @@
+COMMENT the module of a small runtime core (tests/core/chain.case) COMMENT
+MODULE CORETEST =
+ACCESS COREC
+DEF
+  PUB PROC core_far = (INT x) INT: far (x);
+  SKIP
+FED

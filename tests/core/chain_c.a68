@@ -1,0 +1,7 @@
+COMMENT a unit of a small runtime core (tests/core/chain.case): its routine reads a value two units before COMMENT
+MODULE COREC =
+ACCESS COREA
+DEF
+  PUB PROC far = (INT x) INT: x + base;
+  SKIP
+FED

@@ -1,0 +1,9 @@
+COMMENT the module of a small runtime core (tests/core/own.case): the routine it exports reads nothing of the
+  frame of this module, and the elaboration of this module is needed all the same (the routine is declared in it):
+  the variable of the unit before holds 7 when the routine is called COMMENT
+MODULE CORETEST =
+ACCESS COREA
+DEF
+  PUB PROC core_cell = (INT x) INT: x + cell;
+  cell := 7
+FED

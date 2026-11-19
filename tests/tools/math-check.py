@@ -55,12 +55,13 @@ def program_prelude(cases, fmt):
             if f == "pow": lines.append("  print ((\"pow \", hex (16r%016x), \" \", hex (16r%016x), \" \", hex (bits_of (real_of (16r%016x) ** real_of (16r%016x))), \" 0\", newline));" % (a[0], a[1], a[0], a[1]))
             elif f == "arctan2": lines.append("  print ((\"arctan2 \", hex (16r%016x), \" \", hex (16r%016x), \" \", hex (bits_of (ARG (real_of (16r%016x) I real_of (16r%016x)))), \" 0\", newline));" % (a[0], a[1], a[1], a[0]))
             else: lines.append("  print ((\"%s \", hex (16r%016x), \" \", hex (bits_of (%s (real_of (16r%016x)))), \" 0\", newline));" % (f, a, PRELUDE_NAME[f], a))
+    lines[-1] = lines[-1].rstrip(";")   # (no semicolon before END: W-separator)
     lines.append("END")
     return "\n".join(lines) + "\n"
 
 def program(cases, fmt, slow):
     """the PA/68 program: for every case the function's bit pattern through REALMATH"""
-    lines = ["BEGIN", "  FILE scratch; INT dummy = create (scratch, stand_back_channel);",
+    lines = ["ACCESS REALMATH", "BEGIN", "  FILE scratch; INT dummy = create (scratch, stand_back_channel);",
              "  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;",
              "  PROC ldexp = (REAL x, INT k) REAL: BEGIN REAL r := x; INT n := k; REAL two64 = 65536.0 * 65536.0 * 65536.0 * 65536.0;",
              "    WHILE n >= 64 DO r := r * two64; n -:= 64 OD; WHILE n <= -64 DO r := r / two64; n +:= 64 OD;",
@@ -78,6 +79,7 @@ def program(cases, fmt, slow):
                 lines.append("  BEGIN REAL v = %s_%d (real_of (16r%016x), real_of (16r%016x), st); print ((\"%s \", hex (16r%016x), \" \", hex (16r%016x), \" \", hex (bits_of (v)), \" \", whole (st, 0), newline)) END;" % (f, fmt, a[0], a[1], f, a[0], a[1]))
             else:
                 lines.append("  BEGIN REAL v = %s_%d (real_of (16r%016x), st); print ((\"%s \", hex (16r%016x), \" \", hex (bits_of (v)), \" \", whole (st, 0), newline)) END;" % (f, fmt, a, f, a))
+    lines[-1] = lines[-1].rstrip(";")   # (no semicolon before END: W-separator)
     lines.append("END")
     return "\n".join(lines) + "\n"
 
@@ -112,9 +114,12 @@ def program80(cases, slow):
     for f, args in cases:
         for a in args:
             if f in TWO_ARG:
-                lines.append("  print ((\"%s \", hex (16r%016x), \" \", hex (16r%016x), \" \", bits80 (long %s (LENG real_of (16r%016x), LENG real_of (16r%016x))), \" 0\", newline));" % (f, a[0], a[1], f, a[0], a[1]))
+                # (the prelude has no routine of two arguments: the operators that the module answers, as program_prelude has them)
+                call = "LENG real_of (16r%016x) ** LENG real_of (16r%016x)" % (a[0], a[1]) if f == "pow" else "ARG (LENG real_of (16r%016x) I LENG real_of (16r%016x))" % (a[1], a[0])
+                lines.append("  print ((\"%s \", hex (16r%016x), \" \", hex (16r%016x), \" \", bits80 (%s), \" 0\", newline));" % (f, a[0], a[1], call))
             else:
                 lines.append("  print ((\"%s \", hex (16r%016x), \" \", bits80 (long %s (LENG real_of (16r%016x))), \" 0\", newline));" % (f, a, f, a))
+    lines[-1] = lines[-1].rstrip(";")   # (no semicolon before END: W-separator)
     lines.append("END")
     return "\n".join(lines) + "\n"
 

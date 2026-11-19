@@ -641,7 +641,9 @@ tables, `PA_STATE`) is declared `extern` in the ABI text and defined by the unit
 `PA_PROGRAM` (the program); the state of one worker thread (`PA_TLS`: `pa_env_counter`, the data stack,
 the task path, the collector's frame chain) is thread-local, which a native program addresses as
 `%fs:name@tpoff` (local-exec: every unit is linked into the program). `main` calls `pa68rt_init()`,
-which elaborates the runtime core's modules, before the program's modules.
+which elaborates the runtime core's modules, before the program's modules: those of its units that the
+routines it exports need (X96, `doc/native.md`, "What a start costs"), which the copy of the standard prelude
+it is compiled with is not.
 
 ## Known limits of stage 0
 

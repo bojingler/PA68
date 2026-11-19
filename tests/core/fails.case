@@ -1,0 +1,7 @@
+# a failure inside a core names its place in the text of the core: the positions of what the core holds are in it
+units: reads_a.a68
+core: fails_core.a68
+line: elaborated: COREA; not elaborated: STANDARD
+calls: corequotient(8) corequotient(0)
+prints: 5
+fails: fails_core.a68:6:

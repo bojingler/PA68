@@ -1,0 +1,6 @@
+# a unit that is not elaborated keeps its place in the static chain: COREC reads COREA through the head of COREB
+units: reads_a.a68 chain_b.a68 chain_c.a68
+core: chain_core.a68
+line: elaborated: COREA COREC; not elaborated: STANDARD COREB
+calls: corefar(2) corefar(-40)
+prints: 42 0

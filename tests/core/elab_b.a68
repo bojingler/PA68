@@ -1,0 +1,9 @@
+COMMENT a unit of a small runtime core (tests/core/elab.case): its own elaboration reads a value of the unit before,
+  no routine does COMMENT
+MODULE COREB =
+ACCESS COREA
+DEF
+  INT doubled = 2 * base;
+  PUB PROC get = INT: doubled + 1;
+  SKIP
+FED

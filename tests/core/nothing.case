@@ -1,0 +1,6 @@
+# a core that exports nothing needs nothing, its own module neither
+units: reads_a.a68
+core: nothing_core.a68
+line: elaborated:; not elaborated: STANDARD COREA; the module of the core exports nothing and is not elaborated either
+calls:
+prints:

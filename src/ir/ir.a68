@@ -180,7 +180,9 @@ DEF
     capture) otherwise than by storing it into a slot, or it stores that value into a slot that a needed routine
     loads.  The declaration of a routine stores it into a slot of its range, and what no needed routine loads from
     there is never called.  An emitter may leave the others without a body.  With `every` all are needed (a
-    session, whose later inputs use what an earlier one declares; the runtime core, called from outside) ---- COMMENT
+    session, whose later inputs use what an earlier one declares).  The runtime core is called from outside: the C
+    emitter, which alone writes one, takes every load as a load here and decides from the exports of the core
+    which of its routines and units are needed (X96, the liveness of cgen.a68) ---- COMMENT
   PUB PROC needed_routines = ([] Instr instrs, [] Routine routines, [] INT extra, BOOL every) [] BOOL:
     BEGIN INT nr = UPB routines, ni = UPB instrs;
           [1 : nr] INT slot_base; INT total := 0;
@@ -270,7 +272,7 @@ DEF
                             "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus", "int compl minus", "int compl times", "int compl div",
                             "compl real eq", "compl real ne", "real compl eq", "real compl ne", "compl int eq", "compl int ne", "int compl eq", "int compl ne",
                             "compl real plusab", "compl real minusab", "compl real timesab", "compl real divab", "compl int plusab", "compl int minusab", "compl int timesab", "compl int divab",
-                            "jit init", "jit load", "jit args", "blocking begin", "blocking end");
+                            "jit init", "jit load", "jit args", "blocking begin", "blocking end", "platform item");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:

@@ -466,6 +466,7 @@ DEF
     hole_grp1 ("text to real", 195);
     hole_grp1 ("blocking begin", 196);
     hole_grp1 ("blocking end", 197);
+    hole_grp1 ("platform item", 198);
     # a label some later branch targets heads a loop: a cancellation poll stands there (R0.4; C programs never collect) #
     INT maxlab_n := 0; FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > maxlab_n THEN maxlab_n := a OF instrs[i] FI FI OD;
     REF [] INT lab_pos_n = HEAP [0 : maxlab_n + 1] INT; FOR l FROM 0 TO maxlab_n + 1 DO lab_pos_n[l] := 0 OD;
@@ -514,7 +515,8 @@ DEF
     FOR r TO nr DO FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO routine_of_instr_n[i] := r OD OD;
     REF [] BOOL slot_read_n = HEAP [1 : total_slots + 1] BOOL; FOR i TO total_slots + 1 DO slot_read_n[i] := FALSE OD;
     # (X78) a slot counts as read where a routine the program needs loads it (needed_routines in IR): what only a routine
-      that is never called loads is not read, and the routine stored there is left out with it #
+      that is never called loads is not read, and the routine stored there is left out with it.  In the runtime core
+      every load counts: which of its routines and units are needed is decided below, from its exports (X96) #
     [] BOOL live_n = needed_routines (instrs, routines, extra, runtime_unit);
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
@@ -585,19 +587,49 @@ DEF
     REF [] BOOL needed_n = HEAP [1 : nr + 1] BOOL; FOR r TO nr + 1 DO needed_n[r] := FALSE OD;
     REF [] INT work = HEAP [1 : nr + 1] INT; INT nwork := 0;
     PROC need = (INT r) VOID: IF r >= 1 AND r <= nr THEN IF NOT needed_n[r] THEN needed_n[r] := TRUE; work[nwork +:= 1] := r FI FI;
-    FOR r TO nr DO IF global_frame (r) THEN need (r) FI OD;
-    IF runtime_unit THEN FOR r TO nr DO IF kind OF routines[r] = rk_routine AND parent OF routines[r] = main OF u AND sym OF routines[r] > 0 THEN need (r) FI OD FI;
+    COMMENT (X96) The runtime core holds and elaborates what the routines it exports need.  The units of a program are
+      all elaborated: their routines are needed from the start.  In the core the start is what the C text of the
+      runtime and the emitted texts call: the routines declared under an identifier at the outer level of the
+      module of the core itself (pa68rt_<identifier>).  A unit of the core is needed when a needed routine is
+      declared in it (the frame of the unit is that routine's static link) or loads a slot of its frame.  A needed
+      unit is elaborated whole, in its place among the units, and its frame is a root of the collector; its routine
+      is a needed routine like any other, so what the elaboration of one unit reads of another makes that one
+      needed as well.  Of another unit nothing is written and nothing is elaborated: its frame is the head alone,
+      the place the static chain passes through, and a text that named a slot or a routine of it would not compile.
+      The copy of the standard prelude is such a unit as long as no routine of the core applies anything of it
+      (every program elaborates its own, and a core that elaborated one as well did it at every start of every
+      program: the platform record, the standard files, 1773 routine values).  What the elaboration of a unit does
+      to anything but its own frame is not asked for: a unit of the core is there for what it declares.  The text
+      says which units are elaborated and for what, and the build compares that with what it expects (RT_CORE_UNITS
+      in the Makefile).  unit_why: for a needed unit the instruction that loads from its frame, or minus the
+      routine declared in it COMMENT
+    REF [] INT unit_why_n = HEAP [1 : nr + 1] INT; FOR r TO nr + 1 DO unit_why_n[r] := 0 OD;
+    PROC need_unit = (INT x, INT why) VOID:
+      IF (x >= 1 AND x <= nr | (global_frame (x) | NOT needed_n[x] | FALSE) | FALSE) THEN unit_why_n[x] := why; need (x) FI;
+    IF runtime_unit THEN FOR r TO nr DO IF kind OF routines[r] = rk_routine AND parent OF routines[r] = main OF u AND sym OF routines[r] > 0 THEN need (r) FI OD
+    ELSE FOR r TO nr DO IF global_frame (r) THEN need (r) FI OD
+    FI;
     INT next_work := 0;
     WHILE next_work < nwork DO
       next_work +:= 1; INT r = work[next_work];
+      # (the parent of a unit is the unit before it, through whose frame the static chain goes: that needs nothing of it) #
+      IF (runtime_unit | NOT global_frame (r) | FALSE) THEN need_unit (parent OF routines[r], -r) FI;
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i]; INT op = op OF in;
         IF op = io_closure OR op = io_capture THEN IF reg_uses_n[i] > 0 THEN need (a OF in) FI
         ELIF op = io_spawn OR op = io_async OR op = io_dpar_for THEN need (a OF in)
         ELIF op = io_par THEN FOR k TO b OF in DO need (extra[a OF in + k - 1]) OD
+        ELIF (runtime_unit | op = io_ld | FALSE) THEN need_unit (up_routine (r, a OF in), i)
         FI
       OD
     OD;
+    # (the positions the text of the core knows are those of what it holds) #
+    IF runtime_unit THEN
+      FOR n TO nn DO node_used[n] := FALSE OD;
+      FOR i TO ni DO
+        IF (routine_of_instr_n[i] > 0 | needed_n[routine_of_instr_n[i]] | FALSE) THEN IF node OF instrs[i] >= 1 AND node OF instrs[i] <= nn THEN node_used[node OF instrs[i]] := TRUE FI FI
+      OD
+    FI;
     { ---- the prepass facts as values (X9 step 4): the helpers below and the pure body of the routine map read these ---- }
     [] INT slot_base = slot_base_n, slot_mode = slot_mode_n, max_depth = max_depth_n, jump_target = jump_target_n, jt_routine = jt_routine_n, jt_label = jt_label_n,
            spawn_index = spawn_index_n, spawn_group = spawn_group_n, routine_of_instr = routine_of_instr_n, reg_uses = reg_uses_n;
@@ -906,7 +938,9 @@ DEF
               ("pa_h_text_to_real(" + a1 + ", " + a2 + ", " + a3 + ")"),
               # around a call that may wait (NEST BLOCKING C, F6b) #
               ("pa_h_blocking_begin()"),
-              ("pa_h_blocking_end()")
+              ("pa_h_blocking_end()"),
+              # an item of the platform record, which the runtime reads once a process (rt/c/pa68platform.c, X96) #
+              ("pa_h_platform_item(" + a1 + ")")
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;
@@ -1191,12 +1225,13 @@ DEF
      FI
     OD;
     FOR r TO nr DO IF needed[r] THEN line (("static ", ret_type (r), " ", rname (r), "(pa_frame *link", param_list (r), ");")) FI OD;
-    FOR r TO nr DO IF global_frame (r) THEN line (("static struct f", w (r), " g", w (r), ";")) FI OD;
+    # (X96) a unit of the runtime core that is not elaborated keeps the head of its frame alone #
+    FOR r TO nr DO IF global_frame (r) THEN IF needed[r] THEN line (("static struct f", w (r), " g", w (r), ";")) ELSE line (("static pa_frame g", w (r), ";")) FI FI OD;
     line ("");
     line ("/* ---- denotations ---- */");
     FOR i TO ni DO
       Instr in = instrs[i];
-      IF op OF in = io_const AND kd (mode OF in) = mk_row THEN
+      IF (op OF in = io_const AND kd (mode OF in) = mk_row | (runtime_unit AND routine_of_instr[i] > 0 | needed[routine_of_instr[i]] | TRUE) | FALSE) THEN
         STRING s = symbols[a OF in]; INT n = UPB s - LWB s + 1;
         put (("static const pa_char str", w (i), "[] = { "));
         FOR k FROM LWB s TO UPB s DO put ((w (ABS s[k]), ", ")) OD;
@@ -2128,12 +2163,32 @@ DEF
     INT main_r = main OF u;
     IF runtime_unit THEN
       line ("/* ---- the runtime core: initialisation and exports ---- */");
+      # (X96) the units before the module of the core, in their order: which are elaborated and which are not (the line
+        the build compares), then for every unit that is elaborated what needs it #
+      PROC unit_title = (INT r) STRING: (sym OF routines[r] > 0 | in_comment (symbols[sym OF routines[r]]) | "the module of the core");
+      put ("/* pa68 core: elaborated:");
+      FOR r TO nr DO IF kind OF routines[r] = rk_module AND needed[r] THEN put ((" ", unit_title (r))) FI OD;
+      put ("; not elaborated:");
+      FOR r TO nr DO IF kind OF routines[r] = rk_module AND NOT needed[r] THEN put ((" ", unit_title (r))) FI OD;
+      line (((needed[main_r] | "" | "; the module of the core exports nothing and is not elaborated either"), " */"));
+      FOR r TO nr DO
+        IF (kind OF routines[r] = rk_module OR r = main_r) AND needed[r] THEN
+          INT y = unit_why_n[r];
+          line (("/*   ", unit_title (r), ": ", (y > 0 | "its frame is read at " + pa_pos (node OF instrs[y]) |: y < 0 | "a needed routine is declared in it at " + pa_pos (node OF routines[-y]) | "?"), " */"))
+        FI
+      OD;
       line ("void pa68rt_init(void) {");
-      { the module frames of the runtime core hold heap pointers: roots of the collector (D34), scanned as words }
-      FOR r TO nr DO IF kind OF routines[r] = rk_module OR r = main_r THEN line (("  pa68_gc_root_range(&g", w (r), ", sizeof g", w (r), ");")) FI OD;
+      { the frames of the units that are elaborated hold heap pointers: roots of the collector (D34), scanned as words }
+      FOR r TO nr DO IF (kind OF routines[r] = rk_module OR r = main_r) AND needed[r] THEN line (("  pa68_gc_root_range(&g", w (r), ", sizeof g", w (r), ");")) FI OD;
       STRING link := "NULL";
-      FOR r TO nr DO IF kind OF routines[r] = rk_module THEN line (("  ", rname (r), "(", link, ");")); link := "(pa_frame *)&g" + w (r) FI OD;
-      line (("  ", rname (main_r), "(", link, ");")); line ("}");
+      FOR r TO nr DO
+        IF kind OF routines[r] = rk_module THEN
+          IF needed[r] THEN line (("  ", rname (r), "(", link, ");")) ELSE line (("  g", w (r), ".link = ", link, ";")) FI;
+          link := "(pa_frame *)&g" + w (r)
+        FI
+      OD;
+      IF needed[main_r] THEN line (("  ", rname (main_r), "(", link, ");")) ELSE line (("  g", w (main_r), ".link = ", link, ";")) FI;
+      line ("}");
       FOR r TO nr DO
         Routine rt = routines[r];
         IF kind OF rt = rk_routine AND parent OF rt = main_r AND sym OF rt > 0 THEN

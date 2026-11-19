@@ -1,0 +1,6 @@
+# the routine of a needed unit is a needed routine: COREA is read by nothing but the elaboration of COREB
+units: reads_a.a68 elab_b.a68
+core: elab_core.a68
+line: elaborated: COREA COREB; not elaborated: STANDARD
+calls: corevalue(0) corevalue(9)
+prints: 81 90
