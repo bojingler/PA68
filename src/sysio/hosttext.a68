@@ -1,0 +1,31 @@
+COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 68 bootstrap variant; X98).
+  The bootstrap compiler's library reads a file a byte a system call: some 276 000 calls of read for the standard
+  prelude in every compilation, which is little for one compilation and much for twenty thousand side by side
+  (the processes contend in the system for what holds the file's pages).  Here the bytes of the file are taken
+  in one block by a routine in C (wholefile.c, linked into every program of the bootstrap stage), which leaves
+  the position of the descriptor where it is, and where every byte is a character of ASCII the text is made of
+  them: for such bytes the library yields the bytes themselves.  Whatever else there is (a byte beyond ASCII, a
+  descriptor that cannot be read at a place, no storage) is left to the library, as before: it decodes and it
+  decides what a malformed text is.  So no tool reads another text than it did.
+  The PA/68 variant is hosttext_pa68.a68, same interface: the runtime of PA/68 reads in blocks itself. COMMENT
+
+MODULE HOSTTEXT =
+DEF
+  # the bytes of the file in one block: how many there are, or -1 where the library has to read; one byte; done #
+  PROC (LONG INT, LONG INT) LONG INT c_take = NEST C "pa68_whole_take";
+  PROC (LONG INT) LONG INT c_byte = NEST C "pa68_whole_byte", c_drop = NEST C "pa68_whole_drop";
+
+  # The text of the open file fd, which has at most size bytes and is read from its beginning: what
+    fgets (fd, size) yields there. #
+  PUB PROC text_of_descriptor = (INT fd, INT size) STRING:
+    BEGIN INT n = SHORTEN c_take (LENG fd, LENG size);
+          IF n < 0 THEN fgets (fd, size)
+          ELSE REF [] CHAR text = HEAP [1 : n] CHAR;   # (not a local row: a long text would stand on the machine stack) #
+               FOR i TO n DO text[i] := REPR SHORTEN c_byte (LENG (i - 1)) OD;
+               VOID (c_drop (LONG 0));
+               text
+          FI
+    END;
+
+  SKIP
+FED

@@ -19,7 +19,7 @@ Concretely (`make`, artefacts in `../build`): `stage0/` holds the ga68-built too
 program to C and links it (`doc/cabi.md`), `stage0/pa68crun` compiles, runs and removes (the
 C backend as an engine for `tests/tools/run-check.py`; `make check-c`). A stage-1 tool is
 `pa68cc` applied to a driver with every module as a prelude, in dependency order:
-`standard ga68compat sysio lexer neutralize skeleton parser compilation modes ident coerce
+`standard ga68compat hosttext sysio lexer neutralize skeleton parser compilation modes ident coerce
 scope effects ir lower platform numtext widenum values interp cheader cgen` (`tests/tools/self-check.py` keeps
 the list).
 
@@ -36,7 +36,7 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   formal holes (`NEST C "symbol"`) and the PA/68 extensions. No other dialect features:
   no underscores in bold words, no `'` selection, no digits in bold words, no comments inside
   tags, no string denotation spanning lines. Underscores in tags and `{ }`, `CO`, `COMMENT`
-  comments are fine (ga68 reads them). The bootstrap base (`SYSIO`, `LEXER`, `NEUTRALIZE`,
+  comments are fine (ga68 reads them). The bootstrap base (`HOSTTEXT`, `SYSIO`, `LEXER`, `NEUTRALIZE`,
   `pa68lex`, `pa68neutralize`) reaches ga68 without neutralization and therefore writes its
   indicants in capitals; every other source may use the capitalised type names and Markdown
   form of D24/D25, which the neutralizer folds.
@@ -49,6 +49,20 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   is `INT`). A module whose C holes have only these modes in their signatures is one text for both
   hosts, whose mappings of C types differ (`src/sysio/foreigncalls.a68`). The Report's conversions of
   `REAL` values run on `TREAL`, so both engines print a `REAL` alike.
+* The text of a file is taken through the `HOSTTEXT` module, which has one text per host as well:
+  `src/sysio/hosttext.a68` for ga68 and `src/sysio/hosttext_pa68.a68` for PA/68. The library of ga68 reads a
+  file a byte a system call, {{PRELUDE_BYTES}} calls of `read` for the standard prelude in every compilation,
+  which costs one compilation 0.03 s and compilations side by side up to a third of their time, by how the
+  file of the prelude happened to be written (`doc/validation.md`). The ga68 variant takes the bytes of the
+  file in one block from a routine in C (`src/sysio/wholefile.c`: one `pread`, which leaves the position of
+  the descriptor where it is) and makes the text of them where every byte is a character of ASCII, for which
+  the library yields the bytes themselves; a text with any other byte, and a file that cannot be read so (a
+  directory), is read by the library as before, which keeps its decoding and its judgement of a text that is
+  not well formed. The object is linked into every program of the bootstrap stage by the line of the Makefile
+  that gives them `ownstack.o`. The PA/68 variant is `fgets`: the runtime of PA/68 reads in blocks (five reads
+  for the prelude). The standard input is read a byte a call on the bootstrap stage still, a session's lines
+  and a program's own input under the reference interpreter, and has to be: what is not taken stays for
+  whoever reads the descriptor next.
 * No `PAR` or `SEMA` inside the compiler itself.
 * Every future created is awaited; nothing relies on cancellation.
 * `DPAR FOR` appears only directly under an explicit declarer (identity or variable
@@ -75,7 +89,7 @@ The neutralizer is `pa68neutralize input.a68 [-o output.a68]` (module `NEUTRALIZ
 `src/boot/neutralize.a68`). It is column preserving: deleted tokens become blanks of the same
 length, pragmats become comments of the same length, and a `DPAR FOR` expansion keeps every
 newline of the original header and body, so ga68 diagnostics point into the PA/68 source.
-The Makefile compiles the bootstrap base (`SYSIO`, `LEXER`, `NEUTRALIZE`, the drivers
+The Makefile compiles the bootstrap base (`HOSTTEXT`, `SYSIO`, `LEXER`, `NEUTRALIZE`, the drivers
 `pa68lex`, `pa68neutralize` and `pa68restyle`) directly and lowers every other source into
 `$(O)/stage0/gen/` first. `make check-boot`
 verifies that the base sources pass through the neutralizer unchanged and that the programs

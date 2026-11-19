@@ -288,20 +288,23 @@ before the repository is public: until then the number and the commit are all th
   Of the time of compiling such a program natively most is the front end's work on the prelude (1.0 GB in the
   compiler built by the bootstrap compiler, whose runtime gives nothing back; X79 took the two largest askers out
   of the native emitter, what is left there is the text itself, copied six times on its way to the file).
-- A tool of the bootstrap stage reads its texts a byte a system call. Our tools ask for a whole file in one call
-  (`fsize` and one `fgets`); the bootstrap compiler's library answers it with a `read` of one byte for every
-  byte: 278 379 of them for the standard prelude in every compilation, 300 000 reads in all. Alone the reads
-  are little: 0.03 s of the 0.25 s of system time of a compilation (which takes 0.24 s of user time). Side by
-  side they are not: each of eight processes that do nothing but read the prelude so takes 0.03 to 0.17 s, a
-  compilation among 32 takes 0.75 to 1.2 s of system time, and how much depends on how the file came to lie in
-  the system's cache, for which the processes contend: 32 compilations took 23 to 24 s of system time with one
-  copy of the prelude and 34 to 40 s with another of the same bytes, whichever compiler read it (why a copy
-  costs more was not looked into: the dearer one was written by `make prelude` at a derive, the other by git).
-  So a copy of the prelude can cost a check a tenth of its time: found with X96, whose tree had the dearer copy
-  and whose whole check took 583 to 598 s against 521 to 535, with 10 079 s of system time against 6594
-  (`build/validation/x96/orch`). A whole check is some twenty thousand compilations side by side and has more
-  system than user time; how much of that the reads are is not measured yet. The remedy is open: the reading
-  is the bootstrap compiler's library's and no text of ours.
+- What X98 leaves (the tools of the bootstrap stage take the text of a file in one block; `doc/bootstrap.md`,
+  `doc/validation.md`). A text with a byte beyond ASCII is read a byte a system call as before: the bootstrap
+  compiler's library decodes it and decides what a text is that is not well formed (`61 80 62` are two
+  characters for it, `61 ff 62` one), and a decoder of our own would have to be shown equal to it; of the
+  131 354 files the slice compared, 705 are such, none of them an ALGOL 68 text of the repository. The
+  compiled session (`pa68i --native`) loses its inputs behind a program that reads the standard input, where
+  the inputs come from a file or a pipe: the session reads its lines a byte a call through the bootstrap
+  compiler's library, the program it compiles reads through the runtime, which takes a block, and what the
+  block held beyond the program's line is gone for the session (`INT k; read (k)`, a number, then `print (k)`:
+  the interpreting session prints it, the compiled one ends without a word; old, met by the count of X98). The
+  session would have to read its lines through the runtime it hosts. And what compilations side by side still
+  pay is the storage of the compiler built by the bootstrap compiler: 253 000 page faults a compilation of a
+  program of one line (a gigabyte that is never given back), 0.19 s of system time alone, 0.70 s each at 32 at
+  a time and 1.53 at 64 (the item on a program's start above has what is known of the compiler's storage). And
+  a tool takes for an empty text, without a word and with status 0, whatever the system gives no size for: a
+  named pipe, the standard input given by its name, a pipe of the shell, a file of `/proc`, and a directory
+  (old; the same before and behind X98, seen trying its tools by hand on such inputs).
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the

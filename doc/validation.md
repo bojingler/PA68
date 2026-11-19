@@ -65,6 +65,51 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   later, the stack meets the mappings below it after 128 MiB and a distance drawn at random: a limit raised in
   place holds by chance), and where there was none it is set in place.
   A program that PA/68 compiles has its local rows on the data stack of the runtime and needs none of it.
+- How the tools of the bootstrap stage read their texts (X98). Until X98 such a tool read every text a byte a
+  system call (the bootstrap compiler's library answers one request for a whole file so): 276 383 calls of
+  `read` for the standard prelude in every compilation, in every tool. One compilation alone paid 0.03 s for
+  it, of 0.47. Side by side the price depended on how the file of the prelude had been written, because the
+  processes contend in the system for what holds the pages of the one file they all read. The same text in
+  files that were written differently, native compilations of a program of one line, so many at a time, the
+  wall time and the system time of all together, with the tools before X98 and with those of X98 (measured in
+  turns in one go; the last column is the system time of so many programs that do nothing but read the file a
+  byte a call; a copy written line by line and a copy in a tmpfs cost as the tree's file does, at most 1.13 of
+  its time):
+
+  | at a time | the file of the prelude | wall s before | with X98 | system s before | with X98 | readers alone, system s |
+  |---|---|---|---|---|---|---|
+  | 1 | as git wrote it (the tree's) | 0.43 | 0.41 | 0.20 | 0.17 | 0.03 |
+  | 1 | copied by `cp` | 0.47 | 0.44 | 0.21 | 0.18 | 0.03 |
+  | 1 | written in one piece | 0.48 | 0.44 | 0.21 | 0.19 | 0.03 |
+  | 8 | as git wrote it (the tree's) | 0.60 | 0.55 | 2.38 | 2.07 | 0.54 |
+  | 8 | copied by `cp` | 0.64 | 0.48 | 2.96 | 1.86 | 1.12 |
+  | 8 | written in one piece | 0.67 | 0.47 | 3.46 | 1.87 | 1.18 |
+  | 32 | as git wrote it (the tree's) | 1.04 | 0.96 | 22.18 | 21.88 | 4.05 |
+  | 32 | copied by `cp` | 1.29 | 0.96 | 28.71 | 21.91 | 13.53 |
+  | 32 | written in one piece | 1.41 | 0.97 | 35.45 | 22.03 | 15.46 |
+  | 64 | as git wrote it (the tree's) | 1.87 | 1.80 | 95.09 | 95.47 | 12.86 |
+  | 64 | copied by `cp` | 2.26 | 1.81 | 110.28 | 95.94 | 44.53 |
+  | 64 | written in one piece | 2.75 | 1.85 | 153.35 | 98.93 | 60.56 |
+
+  So a tree whose prelude had been made anew (`make prelude` writes the file in one piece) paid about a third
+  more for its compilations side by side than a tree that git had written, for the same text, and two whole
+  checks of two trees measured the two files of their preludes as much as the trees: X96's check took a minute
+  and 3500 s of system time more than the check of its base, twice, and nothing in X96 was the cause. With the
+  text taken in one block (`doc/bootstrap.md`, the module `HOSTTEXT`) every file costs the same. A timing of
+  compilations side by side on a build before X98 has to name the copy of the prelude it read.
+
+  `tests/tools/reads-check.py` (in `make check-limits`) keeps it so. It compares the module with the bootstrap
+  compiler's library on files made for it (every code of ASCII, null characters, random texts from two bytes
+  to a megabyte, UTF-8 that is well formed and that is not, a byte beyond ASCII as the first, a middle and the
+  last one of a long text, an empty file, a directory, a file that ends before the size asked for), through a
+  program that the bootstrap compiler builds with the module's objects (`tests/native/hosttext_probe.a68`);
+  for a file of ASCII the expected text is worked out from the bytes without either. And it counts, before the
+  C library (`tests/native/countreads.c`), the calls of every program of the stage on a usual text: no read of
+  one byte but from the standard input, at most 128 calls of `read` and `pread`; the tools before X98 fail
+  that with 276 383 reads each. A new program of the stage gets a line in the check's table (the check says
+  so). What the system time of compilations side by side is made of now is the storage of the compiler:
+  253 000 page faults a compilation, and 0.70 s of system time each at 32 at a time where one alone takes 0.19
+  (in the roadmap).
 - The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
   the second. The compiled session, the second line the README shows a reader, ended with `the stack is
   exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner

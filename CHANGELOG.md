@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-19
 
-- **X96**: a program starts in 0.87 ms where it took 2.50 (a C program that does nothing: 0.21), with 861 page
+- **X98**: the tools of the bootstrap stage take the text of a file in one block. They read every text a byte
+  a system call (the bootstrap compiler's library does), 276 383 calls for the standard prelude in every
+  compilation: 0.03 s of one compilation, and of compilations side by side up to a third of their time, by how
+  the file of the prelude happened to be written (32 at a time: 1.04 s with the file as git writes it, 1.41 s
+  with the same text written in one piece, as `make prelude` writes it; 0.97 s with either now). So the whole
+  check of a tree with a new prelude took a minute longer than its base's for no reason of the tree. `SYSIO`
+  reads through a module with a text for each host (`HOSTTEXT`): one `pread` and the text made of the bytes
+  where all are ASCII, the library's own reading for every other text, so no tool reads another text than it
+  did (131 354 files compared with the tools before). `make check-limits` compares the module with the library
+  and counts the reads of every tool (`tests/tools/reads-check.py`).
+- **X96** `9d6bb99`: a program starts in 0.87 ms where it took 2.50 (a C program that does nothing: 0.21), with 861 page
   faults where it took 1756. Measured part by part, the start was not where the roadmap had looked for it (the
   prelude's routine values, the relocations): 2.1 ms were the runtime core's own start. Its module of the
   elementary functions summed series in numbers of 1400 bits at every start, for three constants: they are

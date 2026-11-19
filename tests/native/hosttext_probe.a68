@@ -1,0 +1,38 @@
+COMMENT hosttext_probe - the text of a file as the tools of the bootstrap stage take it and as the bootstrap
+  compiler's library reads it (X98; tests/tools/reads-check.py builds this program with the bootstrap compiler
+  and the objects of the module HOSTTEXT, and compares the two).  The first argument says which way: `block`
+  through text_of_descriptor of HOSTTEXT, `library` by fgets; `block+` and `library+` ask for a hundred
+  characters more than the system says the file has (a file may end before its size).  For every file named
+  after it: its name, the size asked for, the number of characters and the lower bound of the text, two sums
+  over the codes of all characters with their places, and, for a text of at most 4096 characters, the code of
+  every one, a line each; a file that cannot be opened is said so.  Several files in one run go through one program, so a block that was not given back, or was
+  given back and used again, shows in the file behind it. COMMENT
+ACCESS HOSTTEXT
+BEGIN
+  PROC digits = (LONG INT n) STRING:
+    IF n < LONG 0 THEN "-" + digits (- n)
+    ELIF n < LONG 10 THEN REPR (ABS "0" + SHORTEN n)
+    ELSE digits (n OVER LONG 10) + REPR (ABS "0" + SHORTEN (n MOD LONG 10))
+    FI;
+  CHAR line_end = REPR 10;
+  STRING way = argv (2);
+  BOOL block = way = "block" OR way = "block+", more = way = "block+" OR way = "library+";
+  FOR k FROM 3 TO argc DO
+    STRING path = argv (k);
+    INT fd = fopen (path, file_o_rdonly);
+    IF fd < 0 THEN puts ("file " + path + line_end + "cannot be opened" + line_end)
+    ELSE INT size = SHORTEN SHORTEN fsize (fd) + (more | 100 | 0);
+         STRING text = (size <= 0 | "" |: block | text_of_descriptor (fd, size) | fgets (fd, size));
+         INT closed = fclose (fd);
+         INT n = UPB text - LWB text + 1;
+         LONG INT first := LONG 7, second := LONG 1;
+         FOR i FROM LWB text TO UPB text DO
+           LONG INT c = LENG ABS text[i];
+           first := (first * LONG 1000003 + c + LONG 1) MOD LONG 2147483629;
+           second := (second * LONG 16777619 + c * LENG (i MOD 251 + 1)) MOD LONG 2147483587
+         OD;
+         puts ("file " + path + line_end + "size " + digits (LENG size) + line_end + "characters " + digits (LENG n) + " from " + digits (LENG LWB text) + line_end + "sums " + digits (first) + " " + digits (second) + line_end);
+         IF n <= 4096 THEN FOR i FROM LWB text TO UPB text DO puts (digits (LENG ABS text[i]) + line_end) OD FI
+    FI
+  OD
+END

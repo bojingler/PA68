@@ -27,7 +27,7 @@ RT        := $(O)/rt
 # Bootstrap base: modules and programs compiled by ga68 directly. They use no extension
 # constructs and write their indicants in capitals (doc/bootstrap.md). Everything else is
 # lowered by pa68neutralize first (extensions, capitalised type names, Markdown units).
-BASE_UNITS   := sysio platform foreigncalls jit lexer neutralize pa68lex pa68neutralize pa68restyle
+BASE_UNITS   := hosttext sysio platform foreigncalls jit lexer neutralize pa68lex pa68neutralize pa68restyle
 PROGRAMS     := pa68lex pa68neutralize pa68skel pa68parse pa68modes pa68ident pa68coerce pa68scope pa68effects pa68ir pa68run pa68i pa68c pa68restyle
 SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 
@@ -55,6 +55,7 @@ $(S0)/gen:
 # the drivers' shared module (ST4): after the front end it reports for and the targets it selects
 $(S0)/driver.o: $(S0)/targets.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 DRIVER_DEPS  := $(S0)/driver.o $(S0)/targets.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
+$(S0)/sysio.o: $(S0)/hosttext.o
 $(S0)/lexer.o: $(S0)/sysio.o
 $(S0)/neutralize.o: $(S0)/lexer.o
 $(S0)/pa68lex.o: $(S0)/lexer.o $(S0)/sysio.o
@@ -137,7 +138,13 @@ $(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cab
 # One line gives the object to every program: their link recipes take all prerequisites
 $(S0)/ownstack.o: src/sysio/ownstack.c $(RT)/flags | $(S0)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
-$(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o
+# and takes the text of a file in one block (X98): the bootstrap compiler's library reads a byte a system call, some
+# 276 000 calls for the standard prelude in every compilation, which side by side cost up to a third of the compilations' time
+# by how the prelude's file happened to be written.  SYSIO reads through the module HOSTTEXT (src/sysio/hosttext.a68),
+# whose block comes from src/sysio/wholefile.c; the same line gives both objects to every program
+$(S0)/wholefile.o: src/sysio/wholefile.c $(RT)/flags | $(S0)
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
+$(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o $(S0)/hosttext.o $(S0)/wholefile.o
 
 # ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
 CARGO       ?= cargo
@@ -209,8 +216,8 @@ $(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 # the native backend (plan/e3_design.md, doc/native.md): the descriptor routines unit-tested from C, the own tests
 # run natively (check-native-run, part of check), the corpora natively (check-native-corpus, on demand: ~10 minutes)
 # the upper halves of the vector registers (X87): no function of the runtime's objects leaves them in use
-check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o
-> python3 tests/tools/upper-check.py --cc "$(CC)" --self-test $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o
+check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/wholefile.o
+> python3 tests/tools/upper-check.py --cc "$(CC)" --self-test $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/wholefile.o
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test
@@ -491,7 +498,7 @@ check-diff-engines: runtime $(S0)/pa68run
 # ---- stage 1: the compiler compiled by itself, natively (the default toolchain since L1, plan/l_design.md); the fixpoint
 #      check compiles the compiler once more with stage 1 and compares the texts (the First Outcome's criterion) ----
 S1          := $(O)/stage1
-ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
+ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hosttext_pa68.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/backend/cabi.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
@@ -688,6 +695,13 @@ check-limits: stage0 runtime
 # alone on native text, and the lines of the README's first program as they stand there
 > $(CC) $(PA68_CFLAGS) tests/native/ownstack_test.c $(S0)/ownstack.o -o $(RT)/ownstack_test
 > python3 tests/tools/byhand-check.py --build $(O) --programs "$(PROGRAMS)" --unit $(RT)/ownstack_test --readme README.md
+# (X98) how the tools of the stage read their texts: the module HOSTTEXT against the bootstrap compiler's library on
+# files made for it (tests/native/hosttext_probe.a68, compiled by the bootstrap compiler with the module's objects),
+# and the calls of read of every program of the stage, counted before the C library (tests/native/countreads.c): no
+# text a byte a system call
+> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countreads.c -o $(RT)/libcountreads.so
+> $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_probe
+> python3 tests/tools/reads-check.py --build $(O) --programs "$(PROGRAMS)" --probe $(RT)/hosttext_probe --shim $(RT)/libcountreads.so
 # (X92) the overview of the switches (doc/options.md) against the drivers: which tool takes which switch, the names of
 # the checks, the tuning items, the processors and targets, both ways; and the document's command lines run as they stand
 check-options: stage0 runtime

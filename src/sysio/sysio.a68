@@ -4,6 +4,7 @@ COMMENT SYSIO - minimal system interface for the PA/68 toolchain (ga68 bootstrap
   Rules: no Report transput here; everything returns values, errors are union constituents. COMMENT
 
 MODULE SYSIO =
+ACCESS HOSTTEXT
 DEF
 
   PUB MODE IOERROR = STRUCT (INT code, STRING message);
@@ -12,12 +13,13 @@ DEF
   PUB CHAR newline_char = REPR 10, tab_char = REPR 9, null_char = REPR 0;
 
   COMMENT Read a whole text file.  Yields the text (decoded to CHAR code points by the
-    prelude) or an IOERROR. COMMENT
+    prelude) or an IOERROR.  The text is taken through HOSTTEXT, which knows how the host reads a file with a
+    few system calls (X98: the bootstrap compiler's library takes one for every byte). COMMENT
   PUB PROC read_text_file = (STRING path) TEXTRESULT:
     BEGIN INT fd = fopen (path, file_o_rdonly);
           IF fd < 0 THEN IOERROR (errno, "cannot open " + path + ": " + strerror (errno))
           ELSE INT size = SHORTEN SHORTEN fsize (fd);   # bytes; the text has at most that many characters #
-               STRING text = (size > 0 | fgets (fd, size) | "");
+               STRING text = (size > 0 | text_of_descriptor (fd, size) | "");
                fclose (fd);
                text
           FI
