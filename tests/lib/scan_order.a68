@@ -1,0 +1,24 @@
+COMMENT a scan calls its routine in the order of the recursion over its tree: for the left half, for the right half,
+  then for the prefixes of the right half from left to right (doc/libraries.md).  A failure is therefore the one
+  that the recursion finds first, whatever way the tree is elaborated.  The routine here fails in two places:
+  where its left operand is 1000 it divides by zero in one line, where its right operand is 2000 it takes a
+  remainder by zero in another.  Forty elements, 1000 as the tenth and 2000 as the 27th; the routine yields the
+  greater operand otherwise, so 1000 is the last prefix of the first ten elements, and the tree over the first
+  twenty fails with the division, where it combines the eleventh, before anything of the elements from the 21st
+  on is elaborated.  Taken in another order (the trees of two elements first, then those above them) the
+  remainder would be met first: the 27th element is the right one of its pair. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC careful = (REAL x, y) REAL:
+    IF x = 1000.0 THEN
+      ENTIER x OVER ENTIER (y - y)
+    ELIF y = 2000.0 THEN
+      ENTIER y MOD ENTIER (x - x)
+    ELSE (x > y | x | y)
+    FI;
+  [1 : 40] REAL a; FOR i TO 40 DO a[i] := (i = 10 | 1000 |: i = 27 | 2000 | i) OD;
+  [] REAL first = scan_real (a[1 : 9], careful), second = scan_real (a[11 : 25], careful);
+  print ((whole (ENTIER first[9], 0), " ", whole (ENTIER second[15], 0), new_line));
+  [] REAL all = scan_real (a, careful);
+  print ((whole (ENTIER all[40], 0), new_line))
+END

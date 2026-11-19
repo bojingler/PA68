@@ -1,0 +1,53 @@
+COMMENT a row may begin at the smallest integer and end at the largest, and the scan and the sorts of the PARALLEL
+  library work out no place that lies outside it: their serial parts count the elements from one in rows of
+  their own (the overflow check, which the flags of this test turn on for every engine, would say so).  Rows of
+  1, 2, 3, 4, 5, 37, 1030, 2049, 5000 and 20000 elements (the last four with tasks) at both ends of the integers
+  come out as the same values do from one on, with the bounds of the row given: the running sums, the running
+  differences (not associative), a sorted row of reals and one of integers.  The bits of the results from one
+  on enter numbers that were worked out apart: these are also the long rows
+  that the tests beside this directory leave out, because the reference interpreter of the first stage, which
+  has no row beyond the integers of its host, does not run this one.  And rows without elements whose bounds lie
+  as far apart as the integers allow come back with their bounds. COMMENT
+ACCESS PARALLEL
+BEGIN
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;
+  PROC folded = ([] REAL r) INT:
+    BEGIN INT hash := 7; FOR i FROM LWB r TO UPB r DO hash := (hash * 131 + ABS bits_of (r[i]) MOD 1000003) MOD 1000000007 OD; hash END;
+  PROC folded_whole = ([] INT r) INT:
+    BEGIN INT hash := 7; FOR i FROM LWB r TO UPB r DO hash := (hash * 131 + r[i] MOD 1000003) MOD 1000000007 OD; hash END;
+  { x has the lower bound given and the elements of y, which is counted from one }
+  PROC same = ([] REAL x, y, INT lwb) BOOL:
+    IF LWB x /= lwb OR UPB x - LWB x /= UPB y - 1 THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO UPB y DO (x[lwb + (i - 1)] /= y[i] | all := FALSE) OD; all
+    FI;
+  PROC same_whole = ([] INT x, y, INT lwb) BOOL:
+    IF LWB x /= lwb OR UPB x - LWB x /= UPB y - 1 THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO UPB y DO (x[lwb + (i - 1)] /= y[i] | all := FALSE) OD; all
+    FI;
+  PURE PROC minus = (REAL x, y) REAL: x - y;
+  [] INT lengths = (1, 2, 3, 4, 5, 37, 1030, 2049, 5000, 20000);
+  FOR q TO UPB lengths DO
+    INT n = lengths[q]; INT high = max_int - n + 1, low = - max_int;
+    [high : max_int] REAL plain_high, mixed_high; [high : max_int] INT whole_high;
+    [low : n - 1 - max_int] REAL plain_low, mixed_low; [low : n - 1 - max_int] INT whole_low;
+    [1 : n] REAL plain, mixed; [1 : n] INT whole_plain;
+    FOR i TO n DO
+      plain[i] := i; mixed[i] := (i * 7919) MOD 1009 - 500; whole_plain[i] := (i * 104729) MOD 2003 - 1000;
+      plain_high[high + (i - 1)] := plain_low[low + (i - 1)] := plain[i];
+      mixed_high[high + (i - 1)] := mixed_low[low + (i - 1)] := mixed[i];
+      whole_high[high + (i - 1)] := whole_low[low + (i - 1)] := whole_plain[i]
+    OD;
+    [] REAL sums = prefix_sums (plain), differences = scan_real (plain, minus), sorted = sort_real (mixed); [] INT whole_sorted = sort_int (whole_plain);
+    print ((whole (n, 0), " elements: ", whole (folded (sums), 0), " ", whole (folded (differences), 0), " ", whole (folded (sorted), 0), " ", whole (folded_whole (whole_sorted), 0), " ",
+            same (prefix_sums (plain_high), sums, high), same (scan_real (plain_high, minus), differences, high), same (sort_real (mixed_high), sorted, high),
+            same_whole (sort_int (whole_high), whole_sorted, high), " ",
+            same (prefix_sums (plain_low), sums, low), same (scan_real (plain_low, minus), differences, low), same (sort_real (mixed_low), sorted, low),
+            same_whole (sort_int (whole_low), whole_sorted, low), new_line))
+  OD;
+  { rows without elements whose bounds lie as far apart as the integers allow: the result has the bounds of the row given }
+  [max_int : - max_int] REAL far; [max_int : - max_int] INT whole_far; [5 : - max_int] REAL low_end; [max_int : 3] INT high_end;
+  [] REAL p = prefix_sums (far), s = scan_real (far, minus), t = sort_real (far), u = prefix_sums (low_end); [] INT k = sort_int (whole_far), h = sort_int (high_end);
+  print (("no elements: ", LWB p = max_int, UPB p = - max_int, LWB s = max_int, UPB s = - max_int, LWB t = max_int, UPB t = - max_int, LWB u = 5, UPB u = - max_int,
+          LWB k = max_int, UPB k = - max_int, LWB h = max_int, UPB h = 3, new_line))
+END

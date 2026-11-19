@@ -1,0 +1,121 @@
+COMMENT the scan of the PARALLEL library (doc/libraries.md) yields the prefixes of one tree for every number of
+  elements: the first (n + 1) OVER 2 elements are the left half; the prefixes of a node are those of its left half
+  and, for every element of the right half, f (the last prefix of the left half, that element's prefix in the
+  right half).  So a prefix is f (t1, f (t2, ... f (tk, a[p]))) with the totals of the left halves that stand
+  before p on its way down the tree, and a routine that is not associative shows every bracket.  Every number of
+  elements from 1 to 100 against that sentence as the recursion `tree_scan` writes it here, with the sum of reals
+  whose magnitudes differ by eighty binary places, with a routine that is neither associative nor commutative,
+  with one whose values are whole numbers that no rounding touches, and (to 24 elements) with zeros of both
+  signs and values that cancel; then 96 rows of four elements and three longer rows, below, at and beyond the number from which the halves
+  are tasks (more than 1024 elements; longer ones are in tests/lib/compiled, which the reference interpreter of
+  the first stage does not run).  The value of every prefix enters numbers that are printed and that were
+  worked out apart: the tree is not only what the library and this text agree
+  on.  A row with other bounds, a column of a matrix, a field of a row of structures and flat rows scan as the
+  same values do from one on, and the result has the bounds of its row. COMMENT
+ACCESS PARALLEL
+BEGIN
+  COMMENT the value of a real enters the numbers that are printed without a loss: three whole numbers that hold it
+    exactly (it is taken apart by divisions by powers of two, which do not round), and for a zero its bits, read
+    through a file, because only they tell its sign (the reference interpreter of the first stage takes a megabyte
+    for that, so the rows with many zeros are short ones) COMMENT
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;
+  INT hash := 7;
+  PROC fold_whole = (INT k) VOID: hash := (hash * 131 + k MOD 1000003) MOD 1000000007;
+  PROC fold = (REAL x) VOID:
+    IF x = 0.0 THEN fold_whole (ABS bits_of (x))
+    ELSE REAL y = x / 65536.0; INT high = ENTIER y; REAL part = (y - high) * 4611686018427387904.0; INT middle = ENTIER part;
+         fold_whole (high); fold_whole (middle); fold_whole (ENTIER ((part - middle) * 4611686018427387904.0))
+    FI;
+  PROC same_real = (REAL x, y) BOOL: (x = 0.0 AND y = 0.0 | bits_of (x) = bits_of (y) | x = y);
+  PROC same = ([] REAL x, y) BOOL:
+    IF UPB x - LWB x /= UPB y - LWB y THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO UPB x - LWB x + 1 DO (NOT same_real (x[LWB x + (i - 1)], y[LWB y + (i - 1)]) | all := FALSE) OD; all
+    FI;
+  PROC fold_row = ([] REAL r) VOID: FOR i FROM LWB r TO UPB r DO fold (r[i]) OD;
+  PROC folded = INT: BEGIN INT h = hash; hash := 7; h END;
+
+  PURE PROC plus = (REAL x, y) REAL: x + y;
+  PURE PROC shape = (REAL x, y) REAL: x * 0.75 - y * 1.25 + 0.125;   { neither associative nor commutative }
+  PURE PROC stir = (REAL x, y) REAL: BEGIN REAL v = x * 31.0 + y * 17.0 + 1.0; v - 1000003.0 * ENTIER (v / 1000003.0) END;   { whole numbers }
+  { the tree: the prefixes of the left half, then f (its last prefix, a prefix of the right half) }
+  PROC tree_scan = ([] REAL a, INT lo, hi, PROC (REAL, REAL) REAL f) [] REAL:
+    IF lo = hi THEN [1 : 1] REAL one; one[1] := a[lo]; one
+    ELSE INT mid = lo + (hi - lo) OVER 2; INT m = mid - lo + 1;
+         [] REAL left = tree_scan (a, lo, mid, f), right = tree_scan (a, mid + 1, hi, f);
+         [1 : hi - lo + 1] REAL out; out[1 : m] := left;
+         FOR i TO hi - mid DO out[m + i] := f (left[m], right[i]) OD;
+         out
+    FI;
+
+  { the values: 31 binary places at magnitudes from 2 ** -40 to 2 ** 40; zeros of both signs and values that cancel; whole numbers below a thousand }
+  INT seed := 20261118;
+  { numbers of a generator: `raw` 31 binary places, `next` its upper fifteen (the lower places of such a generator come
+    round in short periods: a choice among ten values by them took five of the ten, always the same ones) }
+  PROC raw = INT: seed := (seed * 1103515245 + 12345) MOD 2147483648;
+  PROC next = INT: raw OVER 65536;
+  [0 : 80] REAL power; power[40] := 1.0;
+  FOR e TO 40 DO power[40 + e] := power[39 + e] * 2.0; power[40 - e] := power[41 - e] * 0.5 OD;
+  [] REAL few = (0.0, -0.0, 1.0, -1.0, 4.9e-324, -4.9e-324, 9007199254740992.0, -9007199254740992.0, 0.1, 3.0);
+  INT top = 1025;
+  [1 : top] REAL wide, zeros, counts;
+  FOR i TO top DO
+    INT u = raw, v = next, w = next, z = next;
+    wide[i] := (u - 1073741824) * power[v MOD 81];
+    zeros[i] := few[w MOD 10 + 1];
+    counts[i] := z MOD 1000
+  OD;
+
+  { every number of elements from 1 to 100 }
+  BOOL trees := TRUE;
+  FOR n TO 100 DO
+    [] REAL w = wide[1 : n], z = zeros[1 : n], c = counts[1 : n];
+    [] REAL sums = prefix_sums (w), shaped = scan_real (w, shape), stirred = scan_real (c, stir);
+    trees := trees AND same (sums, tree_scan (w, 1, n, plus)) AND same (shaped, tree_scan (w, 1, n, shape)) AND same (stirred, tree_scan (c, 1, n, stir));
+    fold_whole (n); fold_row (sums); fold_row (shaped); fold_row (stirred);
+    IF n <= 24 THEN
+      [] REAL cancelled = prefix_sums (z), signed = scan_real (z, plus);
+      trees := trees AND same (cancelled, tree_scan (z, 1, n, plus)) AND same (signed, cancelled);
+      fold_row (cancelled)
+    FI
+  OD;
+  print (("rows of 1 to 100 elements: ", (trees | "the tree" | "ANOTHER TREE"), " ", whole (folded, 0), new_line));
+
+  { rows of four elements, which a routine of their own scans: 96 of them, because few rows tell the sum of the tree
+    from the sum from left to right (four of these do) }
+  BOOL fours := TRUE;
+  FOR i TO 96 DO
+    [] REAL w = wide[i : i + 3];
+    [] REAL sums = prefix_sums (w), shaped = scan_real (w, shape);
+    fours := fours AND same (sums, tree_scan (w, 1, 4, plus)) AND same (shaped, tree_scan (w, 1, 4, shape));
+    fold_row (sums); fold_row (shaped)
+  OD;
+  print (("96 rows of four elements: ", (fours | "the tree" | "ANOTHER TREE"), " ", whole (folded, 0), new_line));
+
+  { longer rows: below, at and beyond the number of elements from which the halves of a tree are tasks }
+  [] INT long = (1000, 1024, 1025);
+  FOR q TO UPB long DO
+    INT n = long[q];
+    [] REAL w = wide[1 : n], c = counts[1 : n];
+    [] REAL sums = prefix_sums (w), shaped = scan_real (w, shape), stirred = scan_real (c, stir);
+    print ((whole (n, 0), " elements: ", (same (sums, tree_scan (w, 1, n, plus)) AND same (shaped, tree_scan (w, 1, n, shape)) | "the tree" | "ANOTHER TREE")));
+    fold_row (sums); print ((" ", whole (folded, 0)));
+    fold_row (shaped); print ((" ", whole (folded, 0)));
+    fold_row (stirred); print ((" ", whole (folded, 0), new_line))
+  OD;
+
+  { other bounds, a column of a matrix, a field of a row of structures: the same prefixes, the bounds of the row }
+  MODE Rec = STRUCT (INT tag, REAL x, CHAR c);
+  INT n = 37;
+  [- n : -1] REAL below; [1 : n, 1 : 3] REAL matrix; [0 : n - 1] Rec recs;
+  FOR i TO n DO below[i - n - 1] := wide[i]; matrix[i, 1] := 1.0; matrix[i, 2] := wide[i]; matrix[i, 3] := -1.0; recs[i - 1] := (i, wide[i], "x") OD;
+  [] REAL want = tree_scan (wide, 1, n, shape), sums = tree_scan (wide, 1, n, plus);
+  [] REAL from_below = scan_real (below, shape), from_column = scan_real (matrix[, 2], shape), from_field = scan_real (x OF recs, shape),
+          sums_below = prefix_sums (below), sums_field = prefix_sums (x OF recs);
+  print (("other bounds: ", same (from_below, want), same (from_column, want), same (from_field, want), same (sums_below, sums), same (sums_field, sums),
+          " ", whole (LWB from_below, 0), " ", whole (UPB from_below, 0), " ", whole (LWB from_column, 0), " ", whole (UPB from_column, 0),
+          " ", whole (LWB from_field, 0), " ", whole (UPB from_field, 0), new_line));
+  [] REAL none = prefix_sums (wide[5 : 4]), nothing = scan_real (wide[9 : 2][@ 20], shape), one = prefix_sums (wide[7 : 7][@ -3]);
+  print (("flat rows and one element: ", whole (LWB none, 0), " ", whole (UPB none, 0), " ", whole (LWB nothing, 0), " ", whole (UPB nothing, 0),
+          " ", whole (LWB one, 0), " ", whole (UPB one, 0), " ", same_real (one[-3], wide[7]), new_line))
+END

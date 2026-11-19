@@ -1,0 +1,40 @@
+COMMENT routines that are known at the call of scan_real (the PARALLEL library, doc/libraries.md).  Under the
+  optimiser the routines of the scan are copied for a simple routine, which then stands in place in the copies
+  (doc/ir.md): four routines of one compilation get a copy of the scan's block, a fifth is called in it; a
+  routine with a row of its own gets no copy of the block; a routine variable and a routine text over a value of
+  the outside are calls.  Here are all of them, over rows of 1 to 9 elements, of a block (700), at the number
+  from which the halves are tasks (1024, 1025) and beyond (3000, 5000).  Every prefix of every scan enters the
+  number that is printed (three whole numbers that hold a real exactly), so one bracket set otherwise in one
+  copy shows; the numbers were worked out apart from the sentence of a scan: the prefixes of a tree are those
+  of its left half and, for every element of the right half, f of the last prefix of the left half and that
+  element's prefix in the right half.  The same text is expected with and without the optimiser. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT top = 5000;
+  [1 : top] REAL a;
+  INT seed := 20261118;
+  FOR i TO top DO seed := (seed * 1103515245 + 12345) MOD 2147483648; a[i] := (seed OVER 65536) MOD 2001 - 1000 OD;
+  PURE PROC f1 = (REAL x, y) REAL: x + y;
+  PURE PROC f2 = (REAL x, y) REAL: x - y;
+  PURE PROC f3 = (REAL x, y) REAL: x * 0.5 + y;
+  PURE PROC f4 = (REAL x, y) REAL: (x > y | x | y);
+  PURE PROC f5 = (REAL x, y) REAL: x * 0.75 - y * 1.25 + 0.125;
+  PURE PROC f6 = (REAL x, y) REAL: BEGIN [1 : 2] REAL t; t[1] := x; t[2] := y; t[1] * 0.25 + t[2] END;
+  REAL outside = 0.375;
+  PURE PROC (REAL, REAL) REAL variable := (REAL x, y) REAL: x * 0.125 - y;
+  [] INT lengths = (1, 2, 3, 4, 5, 6, 7, 8, 9, 700, 1024, 1025, 3000, 5000);
+  INT hash := 7;
+  PROC fold = ([] REAL r) VOID:
+    FOR i FROM LWB r TO UPB r DO
+      REAL y = r[i] / 65536.0; INT high = ENTIER y; REAL part = (y - high) * 4611686018427387904.0; INT middle = ENTIER part;
+      hash := (hash * 131 + high MOD 1000003) MOD 1000000007; hash := (hash * 131 + middle MOD 1000003) MOD 1000000007;
+      hash := (hash * 131 + ENTIER ((part - middle) * 4611686018427387904.0) MOD 1000003) MOD 1000000007
+    OD;
+  FOR q TO UPB lengths DO
+    INT n = lengths[q];
+    fold (scan_real (a[1 : n], f1)); fold (scan_real (a[1 : n], f2)); fold (scan_real (a[1 : n], f3)); fold (scan_real (a[1 : n], f4));
+    fold (scan_real (a[1 : n], f5)); fold (scan_real (a[1 : n], f6)); fold (scan_real (a[1 : n], variable));
+    fold (scan_real (a[1 : n], (REAL x, y) REAL: x * outside + y));
+    print ((whole (n, 0), " elements: ", whole (hash, 0), new_line))
+  OD
+END

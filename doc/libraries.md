@@ -126,8 +126,9 @@ Failure classes: `bounds` when the right operand is shorter than the left.
 | `reduce_real`, `reduce_int` | `([] M, PURE PROC (M, M) M f, M unit) M` | `f` over a balanced binary tree: the range split so that the first (n + 1) OVER 2 of its n elements are on the left, recursively; the unit for an empty row |
 | `sum_real`, `sum_int`, and `real_plus`, `real_times`, `real_max`, `real_min`, `int_plus`, `int_max`, `int_min` | | the reductions of the standard operations |
 | `parallel_leaf` | `INT` | the number of elements (1024) from which on the halves of a tree are tasks, for a reduction with a routine, a scan and a sort; a performance parameter, no result depends on it |
-| `scan_real`, `prefix_sums` | `([] REAL, PURE PROC (REAL, REAL) REAL) [] REAL` | inclusive prefixes with the same tree: the prefixes of each half, the right ones combined with the left half's total |
-| `sort_real`, `sort_int` | `([] M) [] M` | merge sort, the halves as `DPAR` children, a serial stable merge |
+| `scan_real` | `([] REAL, PURE PROC (REAL, REAL) REAL) [] REAL` | inclusive prefixes over the same tree: the prefixes of each half, those of the right half combined with the last prefix of the left one; a row with the bounds of the row given |
+| `prefix_sums` | `([] REAL) [] REAL` | the same with `+` |
+| `sort_real`, `sort_int` | `([] M) [] M` | a stable merge sort over the same tree: a merge takes the right element where it is less than the left one; a row with the bounds of the row given |
 
 **Tree parameters** (Foundation §5.12.3 item 7): the shape of every tree is a function of the number of
 the operand's elements alone (a row with negative bounds reduces as the same values do at bounds from one;
@@ -278,6 +279,253 @@ whose tree is another one. `tests/lib/reduction_order.a68` has a routine that fa
 failure is the one the recursion finds first. `tests/lib/compiled/reduction_ends.a68` has rows that begin at
 the smallest integer and end at the largest, under the overflow check: the loop works out no place outside
 its row (on the compiled engines; the reference interpreter of the first stage has no such rows).
+
+**The scan and the sorts** (X89). A scan yields the prefixes of the reduction's tree: the prefixes of a tree
+are those of its left half and, for every element of the right half, `f` of the last prefix of the left half
+and that element's prefix in the right half. The prefix of an element is therefore
+`f (t1, f (t2, ... f (tk, a[p])))` with the last prefixes of the left halves that stand before it on its way
+down the tree, and each of them is a call of its own: a scan calls its routine once for every element of every
+right half, (n / 2) log n times in all, ten times an element for a million, whatever way the tree is
+elaborated. A scan is not a pass. A routine that is not associative shows every bracket; for one that is, the
+prefixes are the reductions of the first 1, 2, ... n elements.
+
+The calls come in the order of a recursion over the tree: for the left half, for the right half, then for the
+right half's prefixes from left to right. A failure of the routine is the one this order meets first. Above
+`parallel_leaf` (1024) elements the halves of a tree are the units of a `DPAR`, so of two halves that fail the
+left one's failure is reported, whichever is met sooner by the clock, and the failure names the tasks of the
+tree: `main/DPAR[1]/DPAR[2]` is the second quarter of a row of 2049 to 4096 elements. The tasks, their kinds
+and their numbers are what they were before X89; the places in the library's text that a path or an overflow
+of `prefix_sums` names move with the library. `prefix_sums` is the same tree with `+` in the library's text,
+where it called a routine for every pair.
+
+A sort is the merges of the same tree: a merge takes the element of the right half where it is less than the
+one of the left half. For numbers that is the row in ascending order, equal elements as they stood (two zeros
+of different signs are equal and keep their order), and nothing more can be told: whatever is merged with
+what, there is one such row. For a row with values that are no numbers, which only a program without the real
+check has, the tree and the merge are the definition: such a value is less than nothing and nothing is less
+than it, so where it comes to stand depends on every comparison that is made, and X89 makes the same
+comparisons. Nothing that a sort calls can fail, so the tasks of a sort show in the time alone.
+
+Until X89 both were recursions that made rows: a scan a row at every node of its tree and one for every
+element, a sort a row at every merge and a descriptor for every element, 116 to 236 bytes of the heap an
+element, with a call and a frame of a kilobyte for every node. Now a tree of at most `parallel_leaf` elements
+is a *block* that works in rows of its own, 8 bytes an element: the result. A scan's block makes the prefixes
+in one row. At the depth where a node has two to four elements the nodes are taken from left to right and
+written out (each read from the row given); a node that is a right half is combined, where it stands, with the
+last prefix of the left half before it, and so on upwards, by the reversed counter of the reduction's loop
+(which nodes have an element more, and how far up a node is a right half, follow from its number). A sort's
+block sorts the nodes of two to four elements where it reads them, by the comparisons of their merges written
+out, and merges the depths above in passes between two rows that take turns as the source and the target; a
+merge holds the two elements it compares and copies the rest of a half when the other is used up. The halves
+of a longer tree are tasks as they were, and their node makes one row of the two. A scan of two to four
+elements is written out in a routine that does nothing else, and a row of no element or of one is its own scan
+and its own sorted row, made anew with its bounds; the public routines are small on purpose (what they
+declared for a tree, a short row paid for). And because no routine of the four yields or trims the row it is
+given any more, a row variable is read where it stands (X83) and not copied for the call.
+
+A routine that scans a row with itself, as a recursion that uses the library on short rows of its own does,
+stands on the library's frames at every level. For rows of two to four elements that is the routine of the
+short rows: 1986 bytes of stack a level for a row of two natively without the optimiser (2418 until X89), 928
+and 1441 through C with and without the optimiser (1264 and 1954), and natively with the optimiser 1794, which
+is the one place where the library until X89 takes a little less since X90 (1763; 2033 before X90): the
+optimiser copies its tree for the routine and puts the routine in place, one frame a level, where the routine
+of the short rows is not copied for a routine with a row of its own and the public routine, put in place in
+its caller, makes that frame 256 bytes larger than the old one did. For a row of four it is 1906 (3489, the
+call in the last pair). A longer row stands on the block's frame, the same for every length and for every call
+of the tree: 4070 bytes a level natively with the optimiser, 4917 without it, 2529 and 3172 through C. Until
+X89 it was a frame for every depth of the tree above the call: 2144 bytes for a call at the top of the tree,
+whatever the length (2544 without the optimiser, 1344 and 1986 through C), and for the call in the last pair
+3489 with five elements, 6181 with sixteen and 8876 with a hundred. So where the machine stack is the limit, a
+recursion through a call two depths or more below the top of its tree goes deeper than it did, one through a
+call next to the top a little less deep (3489 bytes a level then, 4070 now), and one through a call at the top
+of a tree of five or more elements half as deep.
+
+The machine stack is one limit and the data stack the other, and there X89 has a price. A level holds the row
+that the routine scans and, for a row of more than four elements, the row of the block's prefixes while the
+block calls the routine; until X89 the prefixes were rows of the heap, and a level held the one row. The data
+stack of a thread is 1 GiB whatever the machine stack is. So with a machine stack of gigabytes (the checks run
+under 8 GiB; a shell gives a program 8 MiB) a routine that scans a row of a hundred elements or more with
+itself goes about half as deep as it did (0.63 of the depth with a hundred elements under 8 GiB, a half with
+1024 from 2 GiB on), and a program that ended there before X89 fails with `F-resource-exhaustion` now. The
+greatest depth natively with the optimiser under three machine stacks, with the first call of the scan going
+down, the lowest of the tree (a star where the data stack was the limit):
+
+| elements | 64 MiB: until X89 | now | 1 GiB: until X89 | now | 8 GiB: until X89 | now |
+|---|---|---|---|---|---|---|
+| 2 | 31 970 | 36 120 | 511 764 | 578 170 | 4 093 774 | 4 625 020 |
+| 16 | 10 943 | 16 680 | 175 096 | 267 136 | 1 400 430 | 1 675 819 * |
+| 100 | 6 595 | 16 680 | 105 517 | 267 136 | 843 793 | 532 271 * |
+| 1024 | 4 725 | 16 680 | 75 609 | 63 647 * | 128 222 * | 63 647 * |
+
+The row of the prefixes cannot stand elsewhere for nothing: made on the heap it would be copied when the block
+yields it (the value of a name is a snapshot of its row: 16 bytes of the heap an element a call where there
+are 8, measured), and every scan would pay that. It stays (in the roadmap).
+
+What it costs, measured 2026-11-18 natively with the optimiser, the library until X89 and the one of now in
+turns in one table, the least time of a round (nanoseconds an element; the scan's routine is the program's
+`x + y`, which the optimiser puts in place in copies of the scan's routines of either library since X90; the
+rows are numbers of a generator; the plain loop of running sums into a row takes 4.1 to 4.3 from a hundred
+elements on):
+
+| ns an element, 1 worker; until X89 → now | `prefix_sums (a)` | `scan_real` with `x + y` | `sort_real (a)` | `sort_int (k)` |
+|---|---|---|---|---|
+| 1 element | 80.8 → 19.8 | 86.8 → 20.8 | 44.3 → 17.7 | 43.0 → 17.2 |
+| 2 elements | 112 → 26.3 | 121 → 27.2 | 75.5 → 55.9 | 72.4 → 54.8 |
+| 4 elements | 132 → 15.6 | 133 → 15.5 | 93.2 → 39.6 | 91.2 → 40.2 |
+| 8 elements | 145 → 23.3 | 143 → 23.2 | 104 → 32.1 | 105 → 32.1 |
+| 16 elements | 152 → 18.2 | 152 → 18.3 | 117 → 28.0 | 115 → 27.6 |
+| 100 elements | 172 → 13.4 | 169 → 13.4 | 144 → 26.1 | 133 → 24.8 |
+| 1000 elements | 174 → 16.2 | 176 → 17.0 | 185 → 48.8 | 177 → 43.9 |
+| 1024 elements | 200 → 20.5 | 186 → 18.8 | 200 → 58.2 | 180 → 51.7 |
+| 1025 elements | 191 → 23.8 | 180 → 23.1 | 189 → 56.1 | 197 → 52.5 |
+| 10 000 elements | 154 → 24.5 | 158 → 23.5 | 228 → 111 | 215 → 96.9 |
+| 100 000 elements | 163 → 30.0 | 161 → 29.9 | 264 → 144 | 249 → 121 |
+| 1 000 000 elements | 165 → 34.4 | 165 → 35.7 | 291 → 169 | 268 → 143 |
+
+With tasks, at 4 and 16 workers:
+
+| ns an element, 4 workers; until X89 → now | `prefix_sums (a)` | `scan_real` with `x + y` | `sort_real (a)` | `sort_int (k)` |
+|---|---|---|---|---|
+| 1025 elements | 138 → 18.4 | 139 → 17.0 | 124 → 34.4 | 116 → 31.9 |
+| 10 000 elements | 107 → 19.5 | 96.0 → 17.7 | 101 → 41.8 | 127 → 45.9 |
+| 100 000 elements | 99.3 → 20.1 | 79.3 → 14.1 | 91.0 → 53.4 | 101 → 50.4 |
+| 1 000 000 elements | 84.4 → 20.4 | 66.8 → 15.8 | 103 → 56.5 | 92.2 → 47.6 |
+
+| ns an element, 16 workers; until X89 → now | `prefix_sums (a)` | `scan_real` with `x + y` | `sort_real (a)` | `sort_int (k)` |
+|---|---|---|---|---|
+| 1025 elements | 135 → 15.6 | 145 → 16.2 | 123 → 32.3 | 123 → 30.2 |
+| 10 000 elements | 132 → 20.8 | 94.2 → 18.4 | 77.1 → 29.6 | 93.4 → 34.1 |
+| 100 000 elements | 100 → 20.8 | 71.9 → 14.3 | 78.2 → 32.6 | 74.5 → 27.5 |
+| 1 000 000 elements | 73.5 → 18.1 | 60.2 → 12.9 | 56.2 → 31.0 | 57.0 → 27.9 |
+
+And a call over a short row (nanoseconds a call at one worker, the loop of the measuring program around the
+call included):
+
+| ns a call, elements: | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 12 | 16 | 32 | 64 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `prefix_sums (a)`, until X89 | 86.2 | 187 | 314 | 460 | 559 | 688 | 811 | 909 | 1446 | 1925 | 3939 | 8274 |
+| `prefix_sums (a)` | 19.5 | 48.8 | 51.8 | 55.5 | 123 | 129 | 138 | 162 | 180 | 247 | 458 | 895 |
+| `scan_real` with `x + y`, until X89 | 65.8 | 183 | 314 | 460 | 557 | 691 | 804 | 923 | 1443 | 1907 | 4021 | 8191 |
+| `scan_real` with `x + y` | 15.8 | 48.8 | 49.8 | 67.2 | 135 | 136 | 135 | 165 | 189 | 250 | 455 | 891 |
+| `sort_real (a)`, until X89 | 37.7 | 132 | 221 | 313 | 420 | 530 | 620 | 716 | 1175 | 1602 | 3482 | 7248 |
+| `sort_real (a)` | 14.7 | 97.7 | 101 | 139 | 146 | 151 | 162 | 225 | 260 | 391 | 823 | 1566 |
+| `sort_int (k)`, until X89 | 38.3 | 129 | 240 | 315 | 409 | 530 | 613 | 701 | 1145 | 1561 | 3343 | 6975 |
+| `sort_int (k)` | 14.9 | 98.0 | 105 | 139 | 147 | 150 | 170 | 217 | 255 | 389 | 774 | 1585 |
+
+Over all these rows `prefix_sums` takes 0.08 to 0.25 of the time it took, a scan with a routine 0.08 to 0.34,
+`sort_real` 0.18 to 0.74 and `sort_int` 0.18 to 0.76; natively without the optimiser 0.11 to 0.41, 0.15 to
+0.45, 0.40 to 0.95 and 0.39 to 0.93, through C 0.09 to 0.43, 0.12 to 0.47, 0.21 to 0.86 and 0.19 to 0.87,
+through C with the optimiser 0.06 to 0.27, 0.06 to 0.27, 0.14 to 0.71 and 0.14 to 0.70. A row of one element
+takes 19.5 ns where it took 86.2 (a scan) and 14.7 where it took 37.7 (a sort): no tree, and no copy of the
+row for the call.
+
+All these rows are row variables, which the library until X89 had copied for every call, and for the shortest
+rows that copy is what was gained. A row that is a value was never copied, and its short ends are other
+(measured by the review of X89, nanoseconds a call, the library before and the new one in turns): a sort of
+one element takes 15.2 for 8.5 through C with the optimiser and 27.1 for 23.3 without it, a sort of two 71.6
+for 67.1 and 105.3 for 95.1 (`sort_int` alike); natively with the optimiser 0.68 and 0.96 of the time before,
+without it 1.04 and 1.02; from three elements on every way of compiling takes three quarters or less. One
+element: the row is made anew, 32 bytes, where the routine until X89 yielded the row it was given, and a
+routine that may yield the row it is given cannot be lent a variable. Two elements: a sort of two to four goes
+through the block, whose frame and three rows are made for two elements as for a thousand, where a scan of so
+few has a routine of its own; with the two written out in a routine a sort of two takes 36 ns through C with
+the optimiser (tried on a copy; in the roadmap).
+
+A routine that is known at the call of `scan_real` stands in place since X90 where it is a simple one (no
+range, no name of its own; `doc/ir.md`): the optimiser copies `scan_few`, `scan_tree` and `scan_block` for it,
+as it copies the reductions' routines, and the lines of `scan_real` above are such copies. Under the compiler
+before X90, which calls the routine for every element of every right half, the same library takes, in a table
+of the two, 56.4 ns an element for a million elements at one worker where it takes 30.1 with the routine in
+place, 22.4 and 13.5 for a thousand (0.53 to 1.01 of the time over rows of 1 to a million elements at 1, 4 and
+16 workers; the machine was shared while the tables were measured, and two tables of one thing differ by a
+tenth). The block weighs 300 instructions, so four routines of one compilation get a copy of it and a fifth is
+called in it (`--explain-opt` names the call); a routine with a row or a variable of its own, a routine
+variable and a routine with a frozen environment are calls as before. A copy has the frame of its routine and
+the places of the routine given, once for every place the routine stands in (five in `scan_few`, one in
+`scan_tree`, six in the block): with `x + y` the copies of `scan_few`, `scan_tree` and `scan_block` have
+frames of 752, 960 and 1840 bytes natively, those of the routines themselves; with a polynomial of sixteen
+operations 1792, 1168 and 3088, which is 208 bytes a place (measured by the review of X89), and a scan with it
+still takes 0.19 to 0.32 of the time before.
+
+What the time of a block is made of, so that nobody looks for it again (measured on the forms that were
+tried): an addition, the library's own or that of a routine in place, for every element of every right half,
+2.4 ns each in the library's loop (the checks of a subscript and the real check; five of them an element for a
+thousand elements; a routine that is called takes its call besides), and ten to twelve nanoseconds for a node
+of two to four elements (the counter, the loop that combines upwards), which is why a row of 1024 elements,
+whose nodes have two, takes more an element than one of a thousand, whose nodes have three and four. A step of
+a merge takes five to eight nanoseconds (a comparison that is not predicted, two subscripts), ten depths of
+them for a thousand elements. Above the blocks every depth of tasks makes a row and copies one, and the top
+merges of a sort are serial at any number of workers.
+
+The number from which the halves are tasks was measured on both of its sides, at 1, 4 and 16 workers, for
+`prefix_sums`, for a scan with the program's `x + y` and for the sorts, beside copies of the library that
+differ in that number alone (natively with the optimiser; a copy's time as a part of the library's), and stays
+`parallel_leaf` for all. With tasks from 2048 elements on `prefix_sums` takes 0.97 to 1.28 for rows of 1025 to
+2048 elements at 4 and 16 workers (the two tasks it does not make there), 0.90 to 1.02 at one worker for the
+rows of more than 1024, and 0.79 to 1.03 at 16 workers for rows of more than eight thousand; from 4096 on 0.95
+to 1.36 (1025 to 4096 elements), 0.72 to 0.97 and 0.69 to 0.84. A scan with the routine in place the same way:
+0.95 to 1.32, 0.90 to 1.04 and 0.76 to 0.92 with tasks from 2048 elements on, 0.99 to 1.36, 0.83 to 0.98 and
+0.71 to 0.87 from 4096 on. A sort with tasks from 512 elements on takes 0.58 to 0.80 for rows of 513 to 1024
+elements at 4 and 16 workers, 0.97 to 1.06 at one worker for rows of more than 512, and 0.98 to 1.15 at 4 and
+16 workers for rows of a hundred thousand and a million; from 256 on 0.56 to 1.27 (257 to 1024 elements), 0.96
+to 1.20 and 1.05 to 1.19; from 4096 on 1.59 to 2.67 for rows of 1025 to 4096 elements at 4 and 16 workers,
+0.98 to 1.06 at one and 0.93 to 1.06 for the long rows. No number is the better one for every row and every
+number of workers: a smaller one gives the rows just above it to several workers and takes from every longer
+row at one, a larger one the other way round, and times of rows with a few tasks move by a tenth from one
+table to the next. What the routine of a scan costs the library does not know (a routine that is called, or a
+heavier one, pays for a task sooner than an addition in place). The one number that all three have keeps the
+tasks of a failure what they were. It is no smaller than 15: the halves of a tree of more elements go to the
+serial parts, and the loop of a reduction with a routine is written for eight elements or more (below that it
+yields wrong numbers without a word, in the library before X89 as now), a block of a scan or a sort for two or
+more (a half of one element is `F-bounds` there). Nothing checks the number; the comment beside it says so.
+
+`tests/lib/scans.a68` has every number of elements from 1 to 100 and rows of 1000, 1024 and 1025 against the
+tree as a recursion written in the test, with routines that show every bracket (reals whose magnitudes differ
+by eighty binary places, a routine that is neither associative nor commutative, one whose values are whole
+numbers), and 96 rows of four elements, every prefix folded into numbers that were worked out apart;
+`tests/lib/sorts.a68` the same lengths in order, against a sort by insertion and the same model, with zeros of
+both signs for the stability of the passes' merges; `tests/lib/wild_rows.a68` rows with the value that is no
+number, infinities, the largest real and both zeros where the real check is off, and every row of two to four
+elements of five values (the trees that are written out, where the stability of their comparisons shows in the
+zeros), against the merges of the tree written in another language; `tests/lib/scan_order.a68` a routine that
+fails in two places, of which the recursion meets one first; `tests/lib/scan_given.a68` eight routines known
+at the call over rows of 1 to 5000 elements, those the optimiser puts in place in copies and those it leaves
+calls, the same numbers with and without it; `tests/lib/told_by_bits.a68` what only the bits of a result tell.
+The sums of another tree are the same numbers but for their rounding, and rows of random numbers tell a single
+wrong node one time in three (a block of five to eight elements summed from left to right passed every other
+test here: the review of X89). Its rows are made by rule: 2 ** 53, behind which a 1 is lost, at every third to
+sixth place among ones, twos and threes, rows that are nothing but at their right end, and a row of 53 random
+places, ten kinds at every number of elements from 1 to 48 and four at 1000, 1023, 1024, 1025 and 2049, each
+summed as a variable and as a value and scanned with a routine that adds, against the recursion in the test
+and numbers worked out apart. A count made apart from the test, with the rows made again, says that they tell
+each of 36 wrong trees at every length at which it is another tree (786 of 786: the sums from left to right,
+the smaller half on the left, parts of up to 4, 8, 16 and 32 elements summed serially, a half an element
+shorter or longer in the nodes of every size from 4 to 16 and at the top, the first and the last node of four
+summed serially) and every single node of the trees of 3 to 48 elements in three wrong forms (1511 of 1511).
+The same test has the stability of a sort where only the zeros show it, under the real check, the sign read by
+`ARG`: every row of two to four elements of -1, -0, +0 and 1 and every four of them before three greater
+numbers (the tree of seven has the node of four), every row of five to eight zeros, and 1025 and 2049 zeros,
+which come out as they stood; `tests/lib/compiled/scan_sort_ends.a68` rows at both ends of the integers under
+the overflow check and rows of up to 20000 elements. `tests/tools/scancost-check.py` (in `make check-lib`) has
+what no output shows. On the reference interpreter's trace the calls a row makes more than a row of one
+element are one for a scan of two to four elements and two for a longer row whatever its length (the tree's
+routine and the block's), the routine's own for a scan (4932 for a thousand elements), and a pass of merges a
+depth for a sort (8 for a thousand). By the collector's report 200 calls over a thousand elements allocate at
+most 12 bytes an element a call (8; 212 and 116 until X89; a copy of the row for the call would make it 16)
+and 40 calls over five thousand, with their tasks, at most 60 (39; 236 and 140). By the pool's report the
+tasks are one for every 256 to 512 elements, as before. The effects pass says of the four calls that the row
+is lent. A routine that scans a row of two elements with itself ends 32000 levels deep natively and 40000
+through C under a stack of 64 MiB, which holds that with the routine of the short rows and not with the
+block's frame on the way; one that scans a row of 16 elements ends 14000 levels deep natively and 18000
+through C there (the block's one frame; the recursion until X89 held 10943 and 11699), and one that scans a
+row of 1024 elements 56000 levels deep natively under a stack of 1 GiB, where the data stack is the limit and
+a level holds two rows: a third would end it at 42000. And two programs fail on purpose, because a failure is
+the one thing through which a program sees the order of a scan's calls and the tasks they are made in: one
+marks two calls of the tree, each way round, for 390 pairs of calls over rows of 2 to 100 elements (every two
+calls that follow each other among them), and the failure reported must be the one of the earlier call in the
+order that the tool writes down for itself; the other fails in a row of 5000 elements in a part that one task
+scans, where the halves of 1250 elements are put together, and by an overflow of `prefix_sums`, and the task
+named is the tree's on the reference interpreter, natively at one and four workers and through C at 128.
 
 No output shows the cost, and a time shows it badly on a machine that does other things:
 `tests/tools/treecost-check.py` (in `make check-lib`) counts and reads. On the reference interpreter's trace

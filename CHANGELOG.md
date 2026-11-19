@@ -5,9 +5,31 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-19
+
+- **X89**: the serial part of the scan and the sorts of the `PARALLEL` library works in rows of its own. Both
+  were recursions that made rows: a scan one at every node of its tree and one for every element, a sort one
+  at every merge and a descriptor for every element, 116 to 236 bytes of the heap an element, with a call for
+  every node. A tree of at most 1024 elements is a block now: a scan makes its prefixes in one row (the nodes
+  of two to four elements written out, a right half combined where it stands, by the reversed counter of X85),
+  a sort merges between two rows and holds the two elements a merge compares. `prefix_sums` of a million reals
+  takes 34.4 ns an element at one worker (165) and 18.1 at 16 (73.5), of a thousand 16.2 (174); a scan with a
+  routine that the optimiser puts in place (X90) 35.7 (165) and 12.9 (60.2); `sort_real` 169 (291) and 31.0
+  (56.2), of a thousand 48.8 (185); a row of one element 19.5 ns a call (86.2) and 14.7 (37.7), a scan of two
+  to four elements a routine of its own. No bit of a result changes: the tree of a scan, the order of its
+  calls and so the failure a routine raises, the tasks it is raised in, the comparisons of a sort (so also a
+  row with values that are no numbers) are what they were, worked out apart by a model and compared with the
+  library before on every engine. A row variable given to a scan or a sort is read where it stands.
+  `make check-lib` counts the calls, the storage and the tasks and has two programs that fail on purpose, the
+  one way a program sees the order of a scan's calls (`tests/tools/scancost-check.py`). The number from which
+  tasks are made was measured on both of its sides and stays. The price: a routine that scans a row of a
+  hundred elements or more with itself goes half as deep where the data stack is the limit (the block's
+  prefixes stand there), and a sort of one or two elements given as a value takes 7 and 5 ns more through C
+  (`doc/libraries.md`).
+
 ## 2026-11-18
 
-- **X86**: no row is made whose storage is smaller than its bounds say, and a row without elements is one
+- **X86** `e67afbf`: no row is made whose storage is smaller than its bounds say, and a row without elements is one
   everywhere, however far apart its bounds lie. The makers of a row multiplied the number of its elements by their
   size without asking whether the product fits: `[1 : m] INT` with m = 2^61 took 16 bytes and every subscript
   passed the bounds check; two dimensions of 2^32 elements had none; a `DPAR FOR` over 2^61 iterations ran and
@@ -118,95 +140,26 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-17
 
-- **X83** `7f5ee76`: a row variable given to a known pure routine that only reads it in place is lent to the call, not
-  copied (X82's rule at a call, and what the withdrawn X25 was after: the routine's text is looked at, so that it
-  can keep the row nowhere and nothing it reaches can assign to it). `map_real` of the library takes 4.0 ms a
-  round over eight million reals at 16 workers (5.5 ms), `sum_real` 6.2 ms (8.5 ms), each as with a row value.
-  Repaired with it, a defect that X82 had brought: the front end died on a mode that is not well formed
-  (`MODE A = STRUCT (A x)`) where such a rule asked about a row of it, instead of saying `E-MODE-2`.
-- **X82** `d9f63dc`: a row variable that the body of a `DPAR FOR` only subscripts is lent to the loop, not copied: the
-  creator waits for the loop, and a body that only subscripts can hand the row to nobody who outlives it (the
-  effects pass decides it from the text; a body that hands the row on, trims it, asks its bounds or holds it in
-  an `ASYNC` clause or a routine text takes a copy as before, and so does every loop while a C function that
-  may wait runs beside the program). A loop over a row variable of eight million reals takes 3.3 ms a
-  round at 16 workers (5.1 ms), as over a row value.
-- **X81** `44f21b0`: the elements of a local row that hold no pointer lie at the far end of the data stack, which no
-  collection reads (a collection read every data stack word by word: 10 ms for a local row of eight million
-  reals, every time). The far end has no marks: a block there is given up when the near end is found released
-  below its owner, the row's descriptor. A `DPAR FOR` over a row variable of eight million reals at 16 workers takes 5.1 ms a
-  round (7.8 ms), `map_real` 5.8 ms (8.2 ms), `sum_real` 8.4 ms (13.0 ms).
-- **X80** `59e2121`: the collector passes over a marked block whose elements hold no pointer (it walked every element of
-  every row: 12 ms for a row of eight million reals at every collection, with the world stopped). A collection
-  with three live rows of 64 MB takes 1.8 ms (36 ms); a `DPAR FOR` over eight million reals at 16 workers 3.3 ms
-  a round (8.2 ms; the plain loop 32 ms), `map_real` of the library 8.2 ms (17.8 ms).
-- **V9** `7c804da`: the checks run more side by side: the session transcripts six at a time (they were a quarter of the
-  whole check), the generators 24 programs at a time, and the check itself is two halves (`make check-one`,
-  `make check-two`) that a validation runs as lanes of their own. `make check` takes 8 min 50 s
-  (13 min 20 s before), its halves side by side 5 min 15 s, a validation 7 min 20 s (14 min 30 s).
-- **X79** `0abb00b`: a program in a file whose name has a quote, a backslash or a newline in it is compiled (the emitters
-  wrote such names into their texts unescaped: it was neither an assembler text nor a C text). Found where the
-  compiler built by the bootstrap compiler gets its storage: a third went into the names of the modes, put
-  together a character at a time. That compiler writes the native text of a small program in 0.50 s and 1.0 GB
-  (0.81 s, 1.8 GB), of the compiler itself in 18 GiB (34).
-- **X78** `e6ae2a8`: the text of a program has bodies only for the routines the program needs: those a needed routine
-  spawns, uses as a value, or loads from the slot their declaration stored them into. A program of one line has
-  55 of the standard prelude's 1800 (natively 1809 before, through C 205); it is compiled and run in 0.9 s
-  natively (1.5 s) and in 1.5 s through C (4.2 s).
-- **X77** `759ad44`: formatless input reads in runs, as output writes: the characters of a value stand in one row of the
-  routine, the digits of a number and the characters of a string are taken from the line as far as they stand
-  there, and a stream that is read holds one line instead of every line it has read. A line of 42 characters
-  read as a string took 15 µs and takes 2.7, an integer 3.3 µs and 1.7 to 2.1; a text is read in the storage of
-  its longest line (200 000 lines: 313 MB at the most before, 22 MB now).
-- **X76** `e2979db`: the finished lines of an output that is no terminal wait in the system layer until 64 KiB have come
-  together (a write was a system call a line: two million lines by `puts` took 0.56 s and take 0.14 s). They are
-  written out wherever a program could tell: where an unfinished line was written out, before the standard error
-  and another descriptor of the same file are written, and before the program may wait (a read, a call of a C
-  function). On a terminal, and with `PA68_OUT_LINES=1`, every line comes as it ends.
-- **F6b-3** `7f7e809`: a compiled program that reads the standard input waits as inside a call that may wait: a collection
-  that another worker needs does not wait for the input, and the other constituents of a parallel clause go on.
-  What is read lies in C memory while the thread waits (the old text held a block of the heap in C alone).
-- **F6b-2** `fd24605`: a constituent of a parallel clause inside a call of a C function that may wait (`NEST BLOCKING C`) does
-  not hold the other constituents. The call is made on a helper thread; the others go on, one may write what the
-  first one's `read` waits for; a program waits for a function where no constituent can run and a call is out,
-  and that is no deadlock. On every engine, the reference interpreter too (it starts the call on a thread and
-  finishes the instruction when the function has returned). A jump out of the clause is done when the functions
-  of the constituents it leaves have returned (what they were lent may lie in what the jump leaves); a failure
-  ends the program at once.
-- **V8** `8e22d55`: the generator of publicized modules (`tests/tools/modpub.py`) takes a candidate program whose routine
-  recurses deeper than its model can follow for one beyond the budget, and tries the next. One such candidate
-  ended a whole run of 120 programs with Python's `RecursionError` (seed 2495).
-- **X75** `5e98bea`: the reference interpreter brings back to C only the objects the program has changed. It wrote every
-  C object it had read back before every call of a C function, and an object in storage that cannot be written
-  (a constant of a library) ended it there with a segmentation fault; the compiled engines never had it. Found
-  by the review of F6b-1.
-- **X74** `c1c6a63`: a module of the standard environment is given to the tool, never found by its name. A file `jit.a68` on
-  the search path that called its module `JIT` was taken for the standard environment where a program accessed
-  `JIT`: no check of purity or of captures, the intrinsics allowed. No file is looked for under `STANDARD`, `GA68`
-  and `JIT` now (`E-MOD-2`). Found by the review of F6b-1.
-- **F6b-1** `2e0a90c`: the hole mark `BLOCKING`. `PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read"` says that the
-  function may wait: for the call the thread is no active worker of the pool, a collection that another worker
-  starts does not wait for the function to return, and what is lent stays alive. Only the user task can make
-  such a call. A constituent of a parallel clause inside one still holds the other constituents (next). A hole
-  has one mark (`E-SYN-51` for one given twice; `PURE` with `BLOCKING` is refused in either order).
-- **F6a** `06b0d36`: the hole mark `PURE`. `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"` is a pure routine by the
-  programmer's word: it is called in the iterations of a `DPAR FOR`, in a `DPAR`, an `ASYNC` clause and pure
-  routine texts, on as many threads as there are workers, and the hole may stand inside such a body. The mark
-  elsewhere is `E-FFI-5`; `BLOCKING` waits for its slice. The generators call marked functions inside bodies.
-- **X73** `a1de450`: a field of a field of an element of a row value is read where the element lies. Natively and in the
-  interactive engine `letter OF in OF mid OF row[2]`, for a row that is a value, and the same of a structure behind
-  a name taken as a value, read the routine's frame at the field's offset and gave that for the field: a wrong
-  value without a word (the reference interpreter and the C path were right). Old; the generated calls of C
-  functions met it when they began to show results as fields of row elements.
-- **V7** `621f172`: the generator with a model that the independent review of M2d-2 wrote is the second kind of
-  `tests/tools/mod-gen.py` (`--kind publicized`, `tests/tools/modpub.py`): modules that publicize modules to four
-  levels, hiding among them, modes that come through revelations, chains of revelations, loops and choices as
-  enclosed clauses; and of a program a text that must be refused. `make check-modgen` and `make fuzz-mod` run both
-  kinds.
-- **X72** `1b754ab`: a loop is a range from its first symbol for the bold words. An access clause whose enclosed clause is a loop
-  that begins with `FOR`, `FROM`, `BY` or `TO` revealed its modes, operators and priorities into the range around
-  it: a mode of that range was taken inside the loop where the module's was meant, and the module's stayed behind.
-- **X71** `c5d2005`: a text that begins with `MODULE` and has no module indication behind it is told by the parser, and no tool
-  ends behind that (the units' kinds were asked of a module without a name).
+- **X83** `7f5ee76`: a row given to a known pure routine that reads it in place is lent
+- **X82** `d9f63dc`: a row that a parallel loop only subscripts is lent to it
+- **X81** `44f21b0`: local rows of plain elements lie where no collection reads
+- **X80** `59e2121`: the collector passes over a block whose elements hold no pointer
+- **V9** `7c804da`: the checks run side by side: transcripts, generators, two halves
+- **X79** `0abb00b`: names in the emitted texts are quoted rightly, and written once
+- **X78** `e6ae2a8`: the text of a program has bodies only for the routines it needs
+- **X77** `759ad44`: formatless input reads in runs, and a stream holds one line
+- **X76** `e2979db`: the finished lines of an output that is no terminal wait for a block
+- **F6b-3** `7f7e809`: a compiled program's read of the standard input is a wait like a call that may wait
+- **F6b-2** `fd24605`: a constituent inside a call that may wait does not hold the other constituents
+- **V8** `8e22d55`: a recursion too deep for the model is a program beyond the budget
+- **X75** `5e98bea`: the reference interpreter brings back to C only the objects the program has changed
+- **X74** `c1c6a63`: a module of the standard environment is given to the tool, never found by its name
+- **F6b-1** `2e0a90c`: the hole mark BLOCKING: a collection does not wait for the call
+- **F6a** `06b0d36`: the hole mark PURE
+- **X73** `a1de450`: a field of a field of an element of a row value is read where it lies
+- **V7** `621f172`: the review's generator of publicized modules joins mod-gen.py
+- **X72** `1b754ab`: for the bold words a loop is a range from its first symbol
+- **X71** `c5d2005`: a module definition without an indication ends no tool
 
 ## 2026-11-16
 

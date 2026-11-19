@@ -1,0 +1,17 @@
+COMMENT scannest - a program of tests/tools/scancost-check.py: a routine that scans a row of n elements with itself,
+  so many levels deep (n and the levels are read).  The call that goes down is the first of the scan, the pair
+  at the bottom of the tree; every other call comes back at once.  A level stands on the library's frames on the
+  machine stack and holds two rows on the data stack, the row it scans and the row of the scan's prefixes: the
+  depth that ends under a stack says how much a level takes of each. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC read_int = INT: BEGIN INT v; read (v); v END;
+  INT n = read_int;
+  INT levels = read_int;
+  PURE PROC down = (REAL left, right) REAL:
+    IF left < 1.0 THEN left + right
+    ELSE [1 : n] REAL row; row[1] := left - 1.0; FOR i FROM 2 TO n DO row[i] := 0.0 OD; scan_real (row, down)[n]
+    FI;
+  [1 : n] REAL row; row[1] := levels; FOR i FROM 2 TO n DO row[i] := 0.0 OD;
+  print ((whole (ENTIER scan_real (row, down)[n], 0), new_line))
+END

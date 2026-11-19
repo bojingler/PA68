@@ -1,0 +1,194 @@
+COMMENT what only the bits of a result tell, of the PARALLEL library (doc/libraries.md).
+  prefix_sums yields the prefixes of one tree: the prefixes of a tree are those of its left half, the first
+  (n + 1) OVER 2 elements, and, for every element of the right half, the last prefix of the left half + that
+  element's prefix in the right half.  A sum of reals in another tree is the same number but for its rounding,
+  so only rows whose sums round tell the tree from the wrong trees beside it: the sums from left to right, a
+  half that is an element shorter or longer, a part of the row summed serially, a node that the library writes
+  out in another shape.  The rows here are made by rule for that: 2 ** 53, the least whole number behind which
+  a 1 is lost, at every third, fourth, fifth or sixth place among ones, twos and threes; rows that are nothing
+  but at their right end; and a row of 53 random places.  Ten kinds for every number of elements from 1 to 48,
+  four for 1000, 1023, 1024, 1025 (the halves of a tree are tasks from more than 1024 elements on) and 2049.
+  At every length they tell each of 36 wrong trees that is another tree there, and every single node of the
+  trees of 3 to 48 elements in three wrong forms: counted apart from this text, with the rows made again.
+  Every row is summed as a variable, which the library reads where it stands, and as a value, and scanned with a
+  routine that adds (the scan's own block, and the optimiser's copies of it with the routine in place); every
+  prefix enters numbers that were worked out apart, from the sentence above written in another language.
+  And a sort is stable: of two equal reals the one that stood first stands first, which only the two zeros
+  show.  Every row of two to four elements of -1, -0, +0 and 1, and every four of them before three greater
+  numbers (a row of four is two pairs and their merge; the tree of seven has the node of four that the library
+  writes out, and three of its comparisons are made only behind an element that is less than a zero), every
+  row of five to eight elements of the two zeros (the merges above the nodes), and rows of 1025 and 2049 zeros,
+  which the tasks merge: a row of equal elements comes out as it stood.  The sign of a zero is read by ARG, which the
+  real check allows.  The rows of random places and whole numbers of them are sorted too, as variables and as
+  values, at every length. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT hash := 7;
+  PROC fold_whole = (INT k) VOID: hash := (hash * 131 + k MOD 1000003) MOD 1000000007;
+  { a whole real that is not negative, below 2 ** 78, enters as two whole numbers that hold it exactly }
+  PROC fold = (REAL x) VOID: BEGIN REAL y = x / 65536.0; INT high = ENTIER y; fold_whole (high); fold_whole (ENTIER ((y - high) * 65536.0)) END;
+  PROC fold_row = ([] REAL r) VOID: FOR i FROM LWB r TO UPB r DO fold (r[i]) OD;
+  PROC folded = INT: BEGIN INT h = hash; hash := 7; h END;
+  PROC same = ([] REAL x, y) BOOL:
+    IF ELEMS x /= ELEMS y THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO ELEMS x DO (x[LWB x + (i - 1)] /= y[LWB y + (i - 1)] | all := FALSE) OD; all
+    FI;
+  PROC same_whole = ([] INT x, y) BOOL:
+    IF ELEMS x /= ELEMS y THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO ELEMS x DO (x[LWB x + (i - 1)] /= y[LWB y + (i - 1)] | all := FALSE) OD; all
+    FI;
+  PURE PROC plus = (REAL x, y) REAL: x + y;
+  { the tree: the prefixes of the left half, then its last prefix + a prefix of the right half }
+  PROC tree_sums = ([] REAL a, INT lo, hi) [] REAL:
+    IF lo = hi THEN [1 : 1] REAL one; one[1] := a[lo]; one
+    ELSE INT mid = lo + (hi - lo) OVER 2; INT m = mid - lo + 1;
+         [] REAL left = tree_sums (a, lo, mid), right = tree_sums (a, mid + 1, hi);
+         [1 : hi - lo + 1] REAL out; out[1 : m] := left;
+         FOR i TO hi - mid DO out[m + i] := left[m] + right[i] OD;
+         out
+    FI;
+
+  { the rows.  `chance` holds whole numbers of 53 random places: the upper 18 of a generator's 31 places, three
+    times (the lower places of such a generator come round in short periods) }
+  REAL big = 9007199254740992.0;   { 2 ** 53 }
+  INT seed := 20261119;
+  PROC upper = INT: BEGIN seed := (seed * 1103515245 + 12345) MOD 2147483648; seed OVER 8192 END;
+  INT longest = 2049;
+  [1 : longest] REAL chance;
+  FOR i TO longest DO INT u = upper; INT v = upper; INT w = upper; chance[i] := (u * 262144 + v) * 131072 + w OVER 2 OD;
+  { nothing but the last `width` elements: the right end of a row as a short row of its own }
+  PROC at_the_end = (INT width, n, i) REAL: (i < n - width | 0.0 |: (i - (n - width)) MOD 4 = 0 | big | 1.0);
+  { the element i, counted from 0, of the row of a kind and of n elements }
+  PROC element = (INT kind, n, i) REAL:
+    CASE kind IN
+      (i MOD 4 = 0 | big | 1.0),
+      (i MOD 3 = 2 | big + 2.0 | (ODD i | 3.0 | 1.0)),
+      (i MOD 4 = 1 | big | 1.0),
+      (i MOD 5 = 0 | big | 1.0),
+      (i MOD 6 = 0 | big | 1 + i MOD 3),
+      (i MOD 4 = 3 | big | 1.0),
+      chance[i + 1],
+      at_the_end (15, n, i),
+      at_the_end (3, n, i),
+      (i MOD 3 = 1 | big + 2.0 | (ODD i | 3.0 | 1.0)),
+      at_the_end (8, n, i)
+    ESAC;
+  PROC row_of = (INT kind, n) [] REAL: BEGIN [1 : n] REAL r; FOR i TO n DO r[i] := element (kind, n, i - 1) OD; r END;
+  [] INT short_kinds = (1, 2, 3, 4, 5, 6, 7, 9, 10, 11), long_kinds = (1, 2, 7, 8);
+
+  { the sums of every row of 1 to 48 elements: as a variable and as a value, against the recursion; a scan with a
+    routine that adds is the same tree }
+  BOOL trees := TRUE, alike := TRUE, added := TRUE;
+  FOR n TO 48 DO
+    FOR q TO UPB short_kinds DO
+      [] REAL value = row_of (short_kinds[q], n);
+      [1 : n] REAL variable := value;
+      [] REAL lent = prefix_sums (variable), given = prefix_sums (value);
+      trees := trees AND same (lent, tree_sums (value, 1, n));
+      alike := alike AND same (lent, given);
+      added := added AND same (scan_real (variable, plus), lent);
+      fold_row (lent)
+    OD
+  OD;
+  print (("sums of 1 to 48 elements: ", (trees | "the tree" | "ANOTHER TREE"), (alike | ", lent as given" | ", LENT OTHERWISE"),
+          (added | ", a scan with + alike " | ", A SCAN WITH + OTHERWISE "), whole (folded, 0), new_line));
+
+  { longer rows: below, at and beyond the number of elements from which the halves of a tree are tasks }
+  [] INT long = (1000, 1023, 1024, 1025, 2049);
+  FOR l TO UPB long DO
+    INT n = long[l];
+    BOOL tree := TRUE, as_given := TRUE, with_plus := TRUE;
+    FOR q TO UPB long_kinds DO
+      [] REAL value = row_of (long_kinds[q], n);
+      [1 : n] REAL variable := value;
+      [] REAL lent = prefix_sums (variable), given = prefix_sums (value);
+      tree := tree AND same (lent, tree_sums (value, 1, n));
+      as_given := as_given AND same (lent, given);
+      with_plus := with_plus AND same (scan_real (variable, plus), lent);
+      fold_row (lent)
+    OD;
+    print ((whole (n, 0), " elements: ", (tree | "the tree" | "ANOTHER TREE"), (as_given | ", lent as given" | ", LENT OTHERWISE"),
+            (with_plus | ", a scan with + alike " | ", A SCAN WITH + OTHERWISE "), whole (folded, 0), new_line))
+  OD;
+
+  { the rows of random places sorted, and whole numbers of them (0 to 96, so that some are equal): as variables
+    and as values }
+  PROC ascending = ([] REAL r) BOOL: BEGIN BOOL all := TRUE; FOR i FROM LWB r + 1 TO UPB r DO (r[i] < r[i - 1] | all := FALSE) OD; all END;
+  PROC ascending_whole = ([] INT r) BOOL: BEGIN BOOL all := TRUE; FOR i FROM LWB r + 1 TO UPB r DO (r[i] < r[i - 1] | all := FALSE) OD; all END;
+  BOOL sorted := TRUE, as_lent := TRUE;
+  PROC sorts_of = (INT n) VOID:
+    BEGIN [] REAL value = chance[1 : n];
+          [1 : n] REAL variable := value;
+          [1 : n] INT whole_variable;
+          FOR i TO n DO whole_variable[i] := ENTIER (chance[i] / 70368744177664.0) MOD 97 OD;
+          [] INT whole_value = whole_variable;
+          [] REAL lent = sort_real (variable), given = sort_real (value);
+          [] INT whole_lent = sort_int (whole_variable), whole_given = sort_int (whole_value);
+          sorted := sorted AND ascending (lent) AND ascending_whole (whole_lent) AND ELEMS lent = n AND ELEMS whole_lent = n;
+          as_lent := as_lent AND same (lent, given) AND same_whole (whole_lent, whole_given);
+          fold_row (lent);
+          FOR i TO n DO fold_whole (whole_lent[i]) OD
+    END;
+  FOR n TO 48 DO sorts_of (n) OD;
+  sorts_of (1025);
+  sorts_of (2049);
+  print (("sorts of 1 to 48, 1025 and 2049 elements: ", (sorted | "sorted" | "NOT SORTED"), (as_lent | ", lent as given " | ", LENT OTHERWISE "), whole (folded, 0), new_line));
+
+  { the two zeros.  0 a number below zero, 1 a zero with the minus sign, 2 one without, 3 a number above zero }
+  PROC minus_zero = (REAL x) BOOL: ARG (-1.0 I x) < 0.0;
+  PROC code = (REAL x) INT: (x < 0.0 | 0 |: x > 0.0 | 3 |: minus_zero (x) | 1 | 2);
+  PROC same_codes = ([] REAL x, y) BOOL:
+    IF ELEMS x /= ELEMS y THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO ELEMS x DO (code (x[LWB x + (i - 1)]) /= code (y[LWB y + (i - 1)]) | all := FALSE) OD; all
+    FI;
+  { a stable sort by insertion: an element goes before those that are greater and no further }
+  PROC inserted = ([] REAL a) [] REAL:
+    BEGIN INT n = ELEMS a;
+          [1 : n] REAL out;
+          FOR i TO n DO
+            REAL x = a[LWB a + (i - 1)];
+            INT j := i - 1;
+            WHILE (j >= 1 | x < out[j] | FALSE) DO out[j + 1] := out[j]; j -:= 1 OD;
+            out[j + 1] := x
+          OD;
+          out
+    END;
+  [] REAL four = (-1.0, -0.0, 0.0, 1.0);
+  BOOL stable := TRUE;
+  FOR n FROM 2 TO 4 DO
+    FOR r FROM 0 TO 4 ** n - 1 DO
+      [1 : n] REAL z;
+      INT digits := r;
+      FOR i TO n DO z[i] := four[digits MOD 4 + 1]; digits := digits OVER 4 OD;
+      [] REAL s = sort_real (z);
+      stable := stable AND same_codes (s, inserted (z));
+      FOR i TO n DO fold_whole (code (s[i])) OD
+    OD
+  OD;
+  FOR r FROM 0 TO 4 ** 4 - 1 DO
+    [1 : 7] REAL z;
+    INT digits := r;
+    FOR i TO 4 DO z[i] := four[digits MOD 4 + 1]; digits := digits OVER 4 OD;
+    FOR i FROM 5 TO 7 DO z[i] := i - 3 OD;
+    [] REAL s = sort_real (z);
+    stable := stable AND same_codes (s, inserted (z));
+    FOR i TO 4 DO fold_whole (code (s[i])) OD
+  OD;
+  print (("rows of 2 to 4 elements of -1, -0, +0 and 1, and every four before 2, 3, 4: ", (stable | "stable" | "NOT STABLE"), " ", whole (folded, 0), new_line));
+  BOOL as_they_stood := TRUE;
+  FOR n FROM 5 TO 8 DO
+    FOR r FROM 0 TO 2 ** n - 1 DO
+      [1 : n] REAL z;
+      INT digits := r;
+      FOR i TO n DO z[i] := (ODD digits | -0.0 | 0.0); digits := digits OVER 2 OD;
+      as_they_stood := as_they_stood AND same_codes (sort_real (z), z)
+    OD
+  OD;
+  [] INT many = (1025, 2049);
+  FOR l TO UPB many DO
+    [1 : many[l]] REAL z;
+    FOR i TO many[l] DO z[i] := (ODD ENTIER (chance[i] / 67108864.0) | -0.0 | 0.0) OD;
+    as_they_stood := as_they_stood AND same_codes (sort_real (z), z)
+  OD;
+  print (("rows of 5 to 8 zeros, of 1025 and of 2049: ", (as_they_stood | "as they stood" | "NOT AS THEY STOOD"), new_line))
+END

@@ -1,0 +1,14 @@
+COMMENT scandeep - a program of tests/tools/scancost-check.py: a routine that scans a row of two elements with
+  itself, so many levels deep (the number is read).  Every level stands on the frames that the library opens
+  for a short row, so the depth that a stack holds says how large they are.  Every level lowers both operands
+  by one and the last one yields their sum: the depth comes back with a minus sign. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC down = (REAL left, right) REAL:
+    IF left < 0.5 THEN left + right
+    ELSE [1 : 2] REAL pair; pair[1] := left - 1.0; pair[2] := right - 1.0; scan_real (pair, down)[2]
+    FI;
+  INT levels; read (levels);
+  [1 : 2] REAL pair; pair[1] := levels; pair[2] := 0.0;
+  print ((whole (ENTIER scan_real (pair, down)[2], 0), new_line))
+END

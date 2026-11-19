@@ -1,0 +1,6 @@
+rows of 1 to 100 elements: sorted 186528943
+1000 elements: sorted 861999116 385395243
+1024 elements: sorted 208745077 875231116
+1025 elements: sorted 737308373 87101395
+other bounds: TTTT -37 -1 0 36 5 41 0 36
+flat rows and one element: 1 0 20 13 -3 -3 T 11 10 1 1 T

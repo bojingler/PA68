@@ -1,0 +1,7 @@
+rows of 1 to 100 elements: the tree 397766315
+96 rows of four elements: the tree 16279772
+1000 elements: the tree 733371570 924179439 410287811
+1024 elements: the tree 154229069 827600254 220160031
+1025 elements: the tree 279363364 647831734 127916517
+other bounds: TTTTT -37 -1 1 37 0 36
+flat rows and one element: 1 0 20 13 -3 -3 T

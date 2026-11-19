@@ -1,0 +1,85 @@
+COMMENT the scan and the sorts of the PARALLEL library where the real check is off (the flags of this test), over
+  rows with the value that is no number, both infinities, the largest real with both signs and both zeros among
+  small whole numbers (seven in sixteen).  A sort is the merges of its tree (doc/libraries.md): the first
+  (n + 1) OVER 2 elements are the left half, and a merge takes the element of the right half where it is less
+  than the one of the left half.  For numbers that is the row in ascending order, equal ones as they stood
+  (the zeros of both signs show it: here a division tells the sign of a zero).  A value that is no number is
+  less than nothing and nothing is less than it, so where it comes to stand depends on every comparison that
+  is made: the tree and the merge define the row.  The running sums of such a row are what the tree of a scan
+  says, whichever of them is an infinity or no number.  Rows of 1 to 100 elements, three longer ones, and every
+  row of two to four elements of five values (the trees that the library writes out); what
+  every element of every result is enters numbers that were worked out apart, with the merges and the tree
+  written in another language.  Without the values that are no numbers such a
+  row comes out in order, the infinities at its ends. COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC no_number = (REAL x) BOOL: x /= x;
+  REAL big := max_real; REAL infinity = big * 2.0; REAL none = infinity - infinity;
+  INT hash := 7;
+  PROC fold_whole = (INT k) VOID: hash := (hash * 131 + k MOD 1000003) MOD 1000000007;
+  { what a real is, without a loss: a code for what is no finite number of ordinary size or a zero, else three whole numbers that hold it exactly }
+  PROC fold = (REAL x) VOID:
+    IF no_number (x) THEN fold_whole (77)
+    ELIF x = infinity THEN fold_whole (78)
+    ELIF x = - infinity THEN fold_whole (79)
+    ELIF x = 0.0 THEN fold_whole ((1.0 / x < 0.0 | 81 | 80))
+    ELIF ABS x > 1.0e300 THEN fold_whole ((x < 0.0 | 83 | 82))
+    ELSE REAL y = x / 65536.0; INT high = ENTIER y; REAL part = (y - high) * 4611686018427387904.0; INT middle = ENTIER part;
+         fold_whole (high); fold_whole (middle); fold_whole (ENTIER ((part - middle) * 4611686018427387904.0))
+    FI;
+  PROC fold_row = ([] REAL r) VOID: FOR i FROM LWB r TO UPB r DO fold (r[i]) OD;
+  PROC folded = INT: BEGIN INT h = hash; hash := 7; h END;
+
+  [] REAL special = (none, infinity, - infinity, max_real, - max_real, 0.0, -0.0);
+  INT seed := 20261118;
+  { numbers of a generator: `raw` 31 binary places, `next` its upper fifteen (the lower places of such a generator come
+    round in short periods: a choice among ten values by them took five of the ten, always the same ones) }
+  PROC raw = INT: seed := (seed * 1103515245 + 12345) MOD 2147483648;
+  PROC next = INT: raw OVER 65536;
+  INT top = 1025;
+  [1 : top] REAL values;
+  FOR i TO top DO INT u = next, v = next; values[i] := (v MOD 16 < 7 | special[v MOD 16 + 1] | u MOD 200 - 100) OD;
+
+  INT before_last := 0;
+  FOR n TO 100 DO
+    [] REAL s = sort_real (values[1 : n]), p = prefix_sums (values[1 : n]);
+    fold_whole (n); fold_row (s); fold_row (p);
+    FOR i TO n - 1 DO (no_number (s[i]) | before_last +:= 1) OD
+  OD;
+  print (("rows of 1 to 100 elements: ", whole (folded, 0), ", ", whole (before_last, 0), " values that are no numbers before the last place", new_line));
+  [] INT long = (1000, 1024, 1025);
+  FOR q TO UPB long DO
+    INT n = long[q];
+    [] REAL s = sort_real (values[1 : n]), p = prefix_sums (values[1 : n]);
+    fold_row (s); print ((whole (n, 0), " elements: ", whole (folded, 0)));
+    fold_row (p); print ((" ", whole (folded, 0), new_line))
+  OD;
+
+  { every row of two, three and four elements of five values: the trees that are written out, with equal values of
+    both signs and with a value that is no number at every place and in every company }
+  [] REAL five = (-1.0, -0.0, 0.0, 1.0, none);
+  FOR n FROM 2 TO 4 DO
+    [1 : n] REAL row; INT rows := 1; TO n DO rows *:= 5 OD;
+    FOR code FROM 0 TO rows - 1 DO
+      INT c := code; FOR i TO n DO row[i] := five[c MOD 5 + 1]; c := c OVER 5 OD;
+      fold_row (sort_real (row)); fold_row (prefix_sums (row))
+    OD
+  OD;
+  print (("every row of two to four elements of five values: ", whole (folded, 0), new_line));
+  { a tree of four elements inside a longer row: seven elements are a tree of four and one of three }
+  [1 : 7] REAL seven; seven[5] := 5.0; seven[6] := 6.0; seven[7] := 7.0;
+  FOR code FROM 0 TO 624 DO
+    INT c := code; FOR i TO 4 DO seven[i] := five[c MOD 5 + 1]; c := c OVER 5 OD;
+    fold_row (sort_real (seven))
+  OD;
+  print (("every four of them before 5, 6 and 7: ", whole (folded, 0), new_line));
+
+  { the numbers among the first 200 values alone: in order, and the zeros as they stood }
+  INT count := 0; FOR i TO 200 DO (NOT no_number (values[i]) | count +:= 1) OD;
+  [1 : count] REAL clean; INT k := 0;
+  FOR i TO 200 DO IF NOT no_number (values[i]) THEN k +:= 1; clean[k] := values[i] FI OD;
+  [] REAL s = sort_real (clean);
+  BOOL in_order := TRUE; FOR i TO count - 1 DO (s[i + 1] < s[i] | in_order := FALSE) OD;
+  fold_row (s);
+  print (("without them: ", (in_order | "in order" | "NOT IN ORDER"), " ", whole (folded, 0), new_line))
+END

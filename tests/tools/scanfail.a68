@@ -1,0 +1,31 @@
+COMMENT scanfail - a scan over 5000 elements that fails, for tests/tools/scancost-check.py: which failure is
+  reported and in which task (the halves of a tree of more than 1024 elements are the units of a DPAR: the
+  first is the tree of 2500 elements, then 1250, then 625, which no task divides further).  The routine yields
+  the greater operand and fails in three ways.  Read: the kind.
+  1  Two marks: -2 as the 900th element (an integral division by zero, in the second tree of 625 elements) and
+     -1 as the 4100th (a real division by zero, in the other half of the whole).  The first is reported: it
+     stands on the left, though with several workers the other may be met sooner.
+  2  1000 as the 300th and 2000 as the 1000th element: the routine takes a remainder by zero where its left
+     operand is 1000 and its right one 2000, which is where the tree of the first 1250 elements combines its
+     halves, in the task of that tree and of no smaller one; and again -1 as the 4100th.
+  3  prefix_sums over zeros and three times half the largest real, as the 3000th to 3002nd elements: the
+     overflow of the library's own addition, in the tree of 625 elements that begins with the 2501st. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT kind; read (kind);
+  INT n = 5000;
+  PURE PROC careful = (REAL x, y) REAL:
+    IF y = -1.0 THEN 1.0 / (y + 1.0)
+    ELIF y = -2.0 THEN ENTIER y OVER ENTIER (y + 2.0)
+    ELIF (x = 1000.0 | y = 2000.0 | FALSE) THEN ENTIER y MOD ENTIER (x - 1000.0)
+    ELSE (x > y | x | y)
+    FI;
+  [1 : n] REAL a; FOR i TO n DO a[i] := i MOD 7 OD;
+  CASE kind IN
+    BEGIN a[4100] := -1.0; a[900] := -2.0 END,
+    BEGIN a[300] := 1000.0; a[1000] := 2000.0; a[4100] := -1.0 END,
+    BEGIN FOR i TO n DO a[i] := 0.0 OD; a[3000] := a[3001] := a[3002] := max_real / 2.0 END
+  ESAC;
+  [] REAL r = (kind = 3 | prefix_sums (a) | scan_real (a, careful));
+  print ((fixed (r[n], 0, 1), new_line))
+END

@@ -3,7 +3,8 @@ COMMENT PARALLEL - deterministic parallel algorithms (Foundation 9.4, 5.12.3 ite
   reduction or a scan splits the index range at its middle, recursively, down to single elements; the halves are
   tasks from a number of elements on (reduction_leaf for sum_real and sum_int, whose operation the library has in
   place; parallel_leaf for a reduction with a routine, a scan and a sort) and are elaborated serially in the same
-  shape below it, so the result does not depend on those numbers, on the worker count or on timing.  A routine
+  shape below it (a reduction by a loop, a scan and a sort in rows of their own), so the result does not depend
+  on those numbers, on the worker count or on timing.  A routine
   parameter must be a PURE PROC.  Failures: the operations' own classes (overflow under the check, real
   exceptions); an empty row reduces to the unit given. COMMENT
 
@@ -12,8 +13,11 @@ DEF
 
   PURE PROC at_real = ([] REAL r, INT lwb) [] REAL: r[@ lwb];   { the bounds of the operand for a DPAR FOR result }
   PURE PROC at_int = ([] INT r, INT lwb) [] INT: r[@ lwb];
+  { a row of no element or of one, made anew with its bounds: it is its own scan and its own sorted row }
+  PURE PROC same_reals = ([] REAL a, INT lwb, upb) [] REAL: IF upb < lwb THEN [lwb : upb] REAL none; none ELSE [] REAL one = a[lwb]; one[@ lwb] FI;
+  PURE PROC same_ints = ([] INT a, INT lwb, upb) [] INT: IF upb < lwb THEN [lwb : upb] INT none; none ELSE [] INT one = a[lwb]; one[@ lwb] FI;
 
-  PUB INT parallel_leaf = 1024;   { a tree with a routine continues serially below this many elements; a performance parameter only }
+  PUB INT parallel_leaf = 1024;   { a tree with a routine continues serially below this many elements; a performance parameter only, and 15 at the least: the loop of a reduction is for eight elements or more, which the halves of sixteen are the first to have (a block of a scan or a sort needs two, the halves of four) }
   INT reduction_leaf = 16384;   { the halves of sum_real and sum_int are tasks from more than this many elements on; likewise }
   INT short_tree = 16;   { a tree of at most this many elements is a recursion with its small trees written out, a longer one a loop; likewise, and 7 at the least }
 
@@ -249,59 +253,329 @@ DEF
   PUB PURE PROC sum_real = ([] REAL a) REAL: (UPB a < LWB a | 0.0 | sum_tree_real (a, LWB a, UPB a));
   PUB PURE PROC sum_int = ([] INT a) INT: (UPB a < LWB a | 0 | sum_tree_int (a, LWB a, UPB a));
 
-  { ---- scan: the inclusive prefixes of f, the same tree: the prefixes of each half, the right ones combined with the left total ---- }
+  COMMENT ---- scan: the inclusive prefixes of f, over the tree of a reduction ----
+    The tree of n elements has the first (n + 1) OVER 2 of them on the left.  The prefixes of a tree are those of
+    its left half and, for every element of the right half, f (the last prefix of the left half, that element's
+    prefix in the right half).  So the prefix of an element is f (t1, f (t2, ... f (tk, a[p]))) with the last
+    prefixes of the left halves that stand before it on its way down the tree: a call for each of them,
+    (n / 2) log n calls in all, whatever way the tree is elaborated.
+
+    A tree of at most parallel_leaf elements is a block (scan_block, and sum_block for prefix_sums with + in
+    place): its prefixes are made in one row, where they stand.  The depth is taken at which a node has two to
+    four elements; the nodes of that depth are taken from left to right and written out, each read from the row
+    given.  `count` is the number of a node read backwards, as in the loop of a reduction above: a node has an
+    element more where `count` is below m - small * width.  A node whose number ends in a one is a right half:
+    its prefixes are combined, where they stand, with the last prefix of the left half before it, whose end
+    `ends` holds, and so on upwards for as many ones as the number ends in, which are the digits that the step
+    to the next number carries over.  The calls come in the order of the recursion (the left half, the right
+    half, the right half's prefixes from left to right): a failure is the one the recursion finds first.  Until
+    X89 a scan was that recursion, and made a row at every node and for every element: three blocks of the
+    heap an element.
+
+    The halves of a longer tree are the units of a DPAR, as they were, and their node puts the two rows
+    together.  A tree of two to four elements is written out in a routine that does nothing else (scan_few,
+    sum_few): a row of a few elements does not pay for the frame of a block and its three rows.  A row without
+    elements and a row of one element are their own scan (same_reals).  No routine here yields or trims the row
+    it is given: a row variable is read where it stands.  The public routines are small on purpose: what they
+    declared for a tree, a short row paid for.
+
+    A routine that scans a row with itself stands at every level on one frame of these (scan_few's for two to
+    four elements, a block's for more) where it stood on a frame for every depth of the tree until X89, and a
+    block holds the row of its prefixes on the data stack while it calls the routine, beside the row that is
+    scanned (the prefixes were rows of the heap).  So such a routine goes deeper than it did where the machine
+    stack is the limit and the call that goes down stands two depths or more below the top of its tree (through
+    the top call of a tree of five or more elements half as deep: a block's frame is twice a node's), and about
+    half as deep where the data stack is the limit: with rows from about a hundred elements on under a machine
+    stack of gigabytes (doc/libraries.md has the depths). COMMENT
+  PURE PROC scan_few = ([] REAL a, INT lo, hi, PURE PROC (REAL, REAL) REAL f) [] REAL:
+    BEGIN [1 : hi - lo + 1] REAL out; REAL x = a[lo]; REAL y = f (x, a[lo + 1]);
+          out[1] := x; out[2] := y;
+          CASE hi - lo IN
+            SKIP,
+            out[3] := f (y, a[lo + 2]),
+            (REAL z = a[lo + 2]; REAL w = f (z, a[lo + 3]); out[3] := f (y, z); out[4] := f (y, w))
+          ESAC;
+          out
+    END;
+  PURE PROC scan_block = ([] REAL a, INT lo, m, PURE PROC (REAL, REAL) REAL f) [] REAL:
+    BEGIN INT width := 1, depth := 0; WHILE 4 * width <= m DO width +:= width; depth +:= 1 OD;
+          INT rest = m - width - width; INT small = (rest < width | 2 | 3); INT longer = (rest < width | rest | rest - width);
+          [1 : m] REAL out; [0 : depth] INT bit; [1 : depth + 1] INT ends;
+          INT power := width; FOR k FROM 0 TO depth - 1 DO power := power OVER 2; bit[k] := power OD; bit[depth] := width;
+          INT first = bit[0];
+          INT count := 0, top := 0, done := 0, level, digit;
+          TO width DO
+            REAL x = a[lo + done]; REAL y = f (x, a[lo + (done + 1)]);
+            out[done + 1] := x; out[done + 2] := y;
+            CASE (count < longer | small | small - 1) IN
+              done +:= 2,
+              (out[done + 3] := f (y, a[lo + (done + 2)]); done +:= 3),
+              (REAL z = a[lo + (done + 2)]; REAL w = f (z, a[lo + (done + 3)]); out[done + 3] := f (y, z); out[done + 4] := f (y, w); done +:= 4)
+            ESAC;
+            level := 0; digit := first;
+            WHILE count >= digit DO
+              INT before = ends[top]; REAL total = out[before];
+              FOR i FROM before + 1 TO done DO REF REAL e = out[i]; e := f (total, e) OD;
+              top -:= 1; count -:= digit; level +:= 1; digit := bit[level]
+            OD;
+            count +:= digit; top +:= 1; ends[top] := done
+          OD;
+          out
+    END;
   PURE PROC scan_tree = ([] REAL a, INT lo, hi, PURE PROC (REAL, REAL) REAL f) [] REAL:
-    IF lo = hi THEN [1 : 1] REAL one; one[1] := a[lo]; one
-    ELSE INT mid = lo + (hi - lo) OVER 2; INT n = hi - lo + 1, m = mid - lo + 1;
-         STRUCT ([] REAL left, right) halves =
-           (n <= parallel_leaf | (scan_tree (a, lo, mid, f), scan_tree (a, mid + 1, hi, f)) | DPAR (scan_tree (a, lo, mid, f), scan_tree (a, mid + 1, hi, f)));
+    IF INT n = hi - lo + 1; n <= parallel_leaf THEN scan_block (a, lo, n, f)
+    ELSE INT mid = lo + (hi - lo) OVER 2; INT m = mid - lo + 1;
+         STRUCT ([] REAL left, right) halves = DPAR (scan_tree (a, lo, mid, f), scan_tree (a, mid + 1, hi, f));
          REAL total = (left OF halves)[m];
          [1 : n] REAL out; out[1 : m] := left OF halves;
          [] REAL right = right OF halves;
          FOR i TO n - m DO out[m + i] := f (total, right[i]) OD;
          out
     FI;
-  PUB PURE PROC scan_real = ([] REAL a, PURE PROC (REAL, REAL) REAL f) [] REAL:
-    IF UPB a < LWB a THEN a ELSE at_real (scan_tree (a, LWB a, UPB a, f), LWB a) FI;
-  PUB PURE PROC prefix_sums = ([] REAL a) [] REAL: scan_real (a, real_plus);
-
-  { ---- sort: merge sort, the halves in parallel, a serial merge; stable ---- }
-  PURE PROC merge_real = ([] REAL a, b) [] REAL:
-    BEGIN INT n = UPB a - LWB a + 1 + UPB b - LWB b + 1; [1 : n] REAL out; INT i := LWB a, j := LWB b;
-          FOR k TO n DO
-            IF j > UPB b THEN out[k] := a[i]; i +:= 1
-            ELIF i > UPB a THEN out[k] := b[j]; j +:= 1
-            ELIF b[j] < a[i] THEN out[k] := b[j]; j +:= 1
-            ELSE out[k] := a[i]; i +:= 1 FI
+  PURE PROC sum_few = ([] REAL a, INT lo, hi) [] REAL:
+    BEGIN [1 : hi - lo + 1] REAL out; REAL x = a[lo]; REAL y = x + a[lo + 1];
+          out[1] := x; out[2] := y;
+          CASE hi - lo IN
+            SKIP,
+            out[3] := y + a[lo + 2],
+            (REAL z = a[lo + 2]; REAL w = z + a[lo + 3]; out[3] := y + z; out[4] := y + w)
+          ESAC;
+          out
+    END;
+  PURE PROC sum_block = ([] REAL a, INT lo, m) [] REAL:
+    BEGIN INT width := 1, depth := 0; WHILE 4 * width <= m DO width +:= width; depth +:= 1 OD;
+          INT rest = m - width - width; INT small = (rest < width | 2 | 3); INT longer = (rest < width | rest | rest - width);
+          [1 : m] REAL out; [0 : depth] INT bit; [1 : depth + 1] INT ends;
+          INT power := width; FOR k FROM 0 TO depth - 1 DO power := power OVER 2; bit[k] := power OD; bit[depth] := width;
+          INT first = bit[0];
+          INT count := 0, top := 0, done := 0, level, digit;
+          TO width DO
+            REAL x = a[lo + done]; REAL y = x + a[lo + (done + 1)];
+            out[done + 1] := x; out[done + 2] := y;
+            CASE (count < longer | small | small - 1) IN
+              done +:= 2,
+              (out[done + 3] := y + a[lo + (done + 2)]; done +:= 3),
+              (REAL z = a[lo + (done + 2)]; REAL w = z + a[lo + (done + 3)]; out[done + 3] := y + z; out[done + 4] := y + w; done +:= 4)
+            ESAC;
+            level := 0; digit := first;
+            WHILE count >= digit DO
+              INT before = ends[top]; REAL total = out[before];
+              FOR i FROM before + 1 TO done DO REF REAL e = out[i]; e := total + e OD;
+              top -:= 1; count -:= digit; level +:= 1; digit := bit[level]
+            OD;
+            count +:= digit; top +:= 1; ends[top] := done
           OD;
           out
+    END;
+  PURE PROC sum_scan_tree = ([] REAL a, INT lo, hi) [] REAL:
+    IF INT n = hi - lo + 1; n <= parallel_leaf THEN sum_block (a, lo, n)
+    ELSE INT mid = lo + (hi - lo) OVER 2; INT m = mid - lo + 1;
+         STRUCT ([] REAL left, right) halves = DPAR (sum_scan_tree (a, lo, mid), sum_scan_tree (a, mid + 1, hi));
+         REAL total = (left OF halves)[m];
+         [1 : n] REAL out; out[1 : m] := left OF halves;
+         [] REAL right = right OF halves;
+         FOR i TO n - m DO out[m + i] := total + right[i] OD;
+         out
+    FI;
+  PUB PURE PROC scan_real = ([] REAL a, PURE PROC (REAL, REAL) REAL f) [] REAL:
+    BEGIN INT lwb = LWB a, upb = UPB a;
+          IF upb <= lwb THEN same_reals (a, lwb, upb)
+          ELSE at_real ((upb - lwb < 4 | scan_few (a, lwb, upb, f) | scan_tree (a, lwb, upb, f)), lwb)
+          FI
+    END;
+  PUB PURE PROC prefix_sums = ([] REAL a) [] REAL:
+    BEGIN INT lwb = LWB a, upb = UPB a;
+          IF upb <= lwb THEN same_reals (a, lwb, upb)
+          ELSE at_real ((upb - lwb < 4 | sum_few (a, lwb, upb) | sum_scan_tree (a, lwb, upb)), lwb)
+          FI
+    END;
+
+  COMMENT ---- sort: a merge sort over the same tree, stable ----
+    A merge takes the element of the right half where it is less than the one of the left half, so of two that
+    are equal the left one stands first, and the comparisons are the same whatever way the tree is elaborated:
+    also a row with values that are no numbers (where the real check is off) is sorted as it was.
+
+    A tree of at most parallel_leaf elements is a block (sort_block_real, sort_block_int).  The nodes of two to
+    four elements are sorted where they are read, by the comparisons of their merges written out: two elements
+    in their order are u1 and u2 (and v1, v2 the two behind them), and a third or the pair behind is merged
+    with them.  The depths above are passes of merges (merge_pass_real, merge_pass_int) between two rows that
+    take turns as the source and the target; the nodes of a pass are counted as in the scan.  A merge holds
+    the two elements it compares, and when a half is used up the rest of the other is copied.  Until X89 a
+    sort was a recursion that made a row at every merge and a descriptor for every element.
+
+    The halves of a longer tree are the units of a DPAR, as they were; their node merges the two rows. COMMENT
+  PURE PROC merge_real = ([] REAL a, b) [] REAL:
+    BEGIN INT na = UPB a, nb = UPB b; [1 : na + nb] REAL out; INT i := 1, j := 1, k := 1;
+          REAL left := a[1], right := b[1]; BOOL both := TRUE;
+          WHILE both DO
+            IF right < left
+            THEN out[k] := right; k +:= 1; j +:= 1; (j <= nb | right := b[j] | both := FALSE)
+            ELSE out[k] := left; k +:= 1; i +:= 1; (i <= na | left := a[i] | both := FALSE)
+            FI
+          OD;
+          WHILE i <= na DO out[k] := a[i]; i +:= 1; k +:= 1 OD;
+          WHILE j <= nb DO out[k] := b[j]; j +:= 1; k +:= 1 OD;
+          out
+    END;
+  PURE PROC merge_pass_real = (REF [] REAL from, to, REF [] INT bit, INT m, w, start) VOID:
+    BEGIN INT small = m OVER w; INT longer = m - small * w;
+          INT left_small = (small + 1) OVER 2, left_large = (small + 2) OVER 2;
+          INT count := 0, at := 0, level, digit;
+          TO w DO
+            BOOL large = count < longer;
+            INT mid = at + (large | left_large | left_small), end = at + (large | small + 1 | small);
+            INT i := at + 1, j := mid + 1, k := at + 1;
+            REAL left := from[i], right := from[j]; BOOL both := TRUE;
+            WHILE both DO
+              IF right < left
+              THEN to[k] := right; k +:= 1; j +:= 1; (j <= end | right := from[j] | both := FALSE)
+              ELSE to[k] := left; k +:= 1; i +:= 1; (i <= mid | left := from[i] | both := FALSE)
+              FI
+            OD;
+            WHILE i <= mid DO to[k] := from[i]; i +:= 1; k +:= 1 OD;
+            WHILE j <= end DO to[k] := from[j]; j +:= 1; k +:= 1 OD;
+            at := end;
+            level := start; digit := bit[level];
+            WHILE count >= digit DO count -:= digit; level +:= 1; digit := bit[level] OD;
+            count +:= digit
+          OD
+    END;
+  PURE PROC sort_block_real = ([] REAL a, INT lo, m) [] REAL:
+    BEGIN INT width := 1, depth := 0; WHILE 4 * width <= m DO width +:= width; depth +:= 1 OD;
+          INT rest = m - width - width; INT small = (rest < width | 2 | 3); INT longer = (rest < width | rest | rest - width);
+          [1 : m] REAL x, y; [0 : depth] INT bit;
+          INT power := width; FOR k FROM 0 TO depth - 1 DO power := power OVER 2; bit[k] := power OD; bit[depth] := width;
+          INT first = bit[0];
+          INT count := 0, at := 0, level, digit;
+          TO width DO
+            REAL p = a[lo + at], q = a[lo + (at + 1)]; BOOL swapped = q < p; REAL u1 = (swapped | q | p), u2 = (swapped | p | q);
+            CASE (count < longer | small | small - 1) IN
+              (x[at + 1] := u1; x[at + 2] := u2; at +:= 2),
+              (REAL r = a[lo + (at + 2)];
+               IF r < u1 THEN x[at + 1] := r; x[at + 2] := u1; x[at + 3] := u2
+               ELIF r < u2 THEN x[at + 1] := u1; x[at + 2] := r; x[at + 3] := u2
+               ELSE x[at + 1] := u1; x[at + 2] := u2; x[at + 3] := r FI;
+               at +:= 3),
+              (REAL r = a[lo + (at + 2)], s = a[lo + (at + 3)]; BOOL right_swapped = s < r; REAL v1 = (right_swapped | s | r), v2 = (right_swapped | r | s);
+               IF v1 < u1 THEN
+                 x[at + 1] := v1;
+                 IF v2 < u1 THEN x[at + 2] := v2; x[at + 3] := u1; x[at + 4] := u2
+                 ELIF v2 < u2 THEN x[at + 2] := u1; x[at + 3] := v2; x[at + 4] := u2
+                 ELSE x[at + 2] := u1; x[at + 3] := u2; x[at + 4] := v2 FI
+               ELIF v1 < u2 THEN
+                 x[at + 1] := u1; x[at + 2] := v1;
+                 IF v2 < u2 THEN x[at + 3] := v2; x[at + 4] := u2 ELSE x[at + 3] := u2; x[at + 4] := v2 FI
+               ELSE x[at + 1] := u1; x[at + 2] := u2; x[at + 3] := v1; x[at + 4] := v2 FI;
+               at +:= 4)
+            ESAC;
+            level := 0; digit := first;
+            WHILE count >= digit DO count -:= digit; level +:= 1; digit := bit[level] OD;
+            count +:= digit
+          OD;
+          INT w := width; BOOL in_x := TRUE;
+          FOR start TO depth DO
+            w := w OVER 2;
+            IF in_x THEN merge_pass_real (x, y, bit, m, w, start) ELSE merge_pass_real (y, x, bit, m, w, start) FI;
+            in_x := NOT in_x
+          OD;
+          IF in_x THEN x ELSE y FI
     END;
   PURE PROC sort_tree_real = ([] REAL a, INT lo, hi) [] REAL:
-    IF lo >= hi THEN a[lo : hi]
+    IF INT n = hi - lo + 1; n <= parallel_leaf THEN sort_block_real (a, lo, n)
     ELSE INT mid = lo + (hi - lo) OVER 2;
-         STRUCT ([] REAL left, right) halves =
-           (hi - lo + 1 <= parallel_leaf | (sort_tree_real (a, lo, mid), sort_tree_real (a, mid + 1, hi)) | DPAR (sort_tree_real (a, lo, mid), sort_tree_real (a, mid + 1, hi)));
+         STRUCT ([] REAL left, right) halves = DPAR (sort_tree_real (a, lo, mid), sort_tree_real (a, mid + 1, hi));
          merge_real (left OF halves, right OF halves)
     FI;
-  PUB PURE PROC sort_real = ([] REAL a) [] REAL: (UPB a < LWB a | a | at_real (sort_tree_real (a, LWB a, UPB a), LWB a));
+  PUB PURE PROC sort_real = ([] REAL a) [] REAL:
+    BEGIN INT lwb = LWB a, upb = UPB a;
+          IF upb <= lwb THEN same_reals (a, lwb, upb) ELSE at_real (sort_tree_real (a, lwb, upb), lwb) FI
+    END;
   PURE PROC merge_int = ([] INT a, b) [] INT:
-    BEGIN INT n = UPB a - LWB a + 1 + UPB b - LWB b + 1; [1 : n] INT out; INT i := LWB a, j := LWB b;
-          FOR k TO n DO
-            IF j > UPB b THEN out[k] := a[i]; i +:= 1
-            ELIF i > UPB a THEN out[k] := b[j]; j +:= 1
-            ELIF b[j] < a[i] THEN out[k] := b[j]; j +:= 1
-            ELSE out[k] := a[i]; i +:= 1 FI
+    BEGIN INT na = UPB a, nb = UPB b; [1 : na + nb] INT out; INT i := 1, j := 1, k := 1;
+          INT left := a[1], right := b[1]; BOOL both := TRUE;
+          WHILE both DO
+            IF right < left
+            THEN out[k] := right; k +:= 1; j +:= 1; (j <= nb | right := b[j] | both := FALSE)
+            ELSE out[k] := left; k +:= 1; i +:= 1; (i <= na | left := a[i] | both := FALSE)
+            FI
           OD;
+          WHILE i <= na DO out[k] := a[i]; i +:= 1; k +:= 1 OD;
+          WHILE j <= nb DO out[k] := b[j]; j +:= 1; k +:= 1 OD;
           out
     END;
+  PURE PROC merge_pass_int = (REF [] INT from, to, REF [] INT bit, INT m, w, start) VOID:
+    BEGIN INT small = m OVER w; INT longer = m - small * w;
+          INT left_small = (small + 1) OVER 2, left_large = (small + 2) OVER 2;
+          INT count := 0, at := 0, level, digit;
+          TO w DO
+            BOOL large = count < longer;
+            INT mid = at + (large | left_large | left_small), end = at + (large | small + 1 | small);
+            INT i := at + 1, j := mid + 1, k := at + 1;
+            INT left := from[i], right := from[j]; BOOL both := TRUE;
+            WHILE both DO
+              IF right < left
+              THEN to[k] := right; k +:= 1; j +:= 1; (j <= end | right := from[j] | both := FALSE)
+              ELSE to[k] := left; k +:= 1; i +:= 1; (i <= mid | left := from[i] | both := FALSE)
+              FI
+            OD;
+            WHILE i <= mid DO to[k] := from[i]; i +:= 1; k +:= 1 OD;
+            WHILE j <= end DO to[k] := from[j]; j +:= 1; k +:= 1 OD;
+            at := end;
+            level := start; digit := bit[level];
+            WHILE count >= digit DO count -:= digit; level +:= 1; digit := bit[level] OD;
+            count +:= digit
+          OD
+    END;
+  PURE PROC sort_block_int = ([] INT a, INT lo, m) [] INT:
+    BEGIN INT width := 1, depth := 0; WHILE 4 * width <= m DO width +:= width; depth +:= 1 OD;
+          INT rest = m - width - width; INT small = (rest < width | 2 | 3); INT longer = (rest < width | rest | rest - width);
+          [1 : m] INT x, y; [0 : depth] INT bit;
+          INT power := width; FOR k FROM 0 TO depth - 1 DO power := power OVER 2; bit[k] := power OD; bit[depth] := width;
+          INT first = bit[0];
+          INT count := 0, at := 0, level, digit;
+          TO width DO
+            INT p = a[lo + at], q = a[lo + (at + 1)]; BOOL swapped = q < p; INT u1 = (swapped | q | p), u2 = (swapped | p | q);
+            CASE (count < longer | small | small - 1) IN
+              (x[at + 1] := u1; x[at + 2] := u2; at +:= 2),
+              (INT r = a[lo + (at + 2)];
+               IF r < u1 THEN x[at + 1] := r; x[at + 2] := u1; x[at + 3] := u2
+               ELIF r < u2 THEN x[at + 1] := u1; x[at + 2] := r; x[at + 3] := u2
+               ELSE x[at + 1] := u1; x[at + 2] := u2; x[at + 3] := r FI;
+               at +:= 3),
+              (INT r = a[lo + (at + 2)], s = a[lo + (at + 3)]; BOOL right_swapped = s < r; INT v1 = (right_swapped | s | r), v2 = (right_swapped | r | s);
+               IF v1 < u1 THEN
+                 x[at + 1] := v1;
+                 IF v2 < u1 THEN x[at + 2] := v2; x[at + 3] := u1; x[at + 4] := u2
+                 ELIF v2 < u2 THEN x[at + 2] := u1; x[at + 3] := v2; x[at + 4] := u2
+                 ELSE x[at + 2] := u1; x[at + 3] := u2; x[at + 4] := v2 FI
+               ELIF v1 < u2 THEN
+                 x[at + 1] := u1; x[at + 2] := v1;
+                 IF v2 < u2 THEN x[at + 3] := v2; x[at + 4] := u2 ELSE x[at + 3] := u2; x[at + 4] := v2 FI
+               ELSE x[at + 1] := u1; x[at + 2] := u2; x[at + 3] := v1; x[at + 4] := v2 FI;
+               at +:= 4)
+            ESAC;
+            level := 0; digit := first;
+            WHILE count >= digit DO count -:= digit; level +:= 1; digit := bit[level] OD;
+            count +:= digit
+          OD;
+          INT w := width; BOOL in_x := TRUE;
+          FOR start TO depth DO
+            w := w OVER 2;
+            IF in_x THEN merge_pass_int (x, y, bit, m, w, start) ELSE merge_pass_int (y, x, bit, m, w, start) FI;
+            in_x := NOT in_x
+          OD;
+          IF in_x THEN x ELSE y FI
+    END;
   PURE PROC sort_tree_int = ([] INT a, INT lo, hi) [] INT:
-    IF lo >= hi THEN a[lo : hi]
+    IF INT n = hi - lo + 1; n <= parallel_leaf THEN sort_block_int (a, lo, n)
     ELSE INT mid = lo + (hi - lo) OVER 2;
-         STRUCT ([] INT left, right) halves =
-           (hi - lo + 1 <= parallel_leaf | (sort_tree_int (a, lo, mid), sort_tree_int (a, mid + 1, hi)) | DPAR (sort_tree_int (a, lo, mid), sort_tree_int (a, mid + 1, hi)));
+         STRUCT ([] INT left, right) halves = DPAR (sort_tree_int (a, lo, mid), sort_tree_int (a, mid + 1, hi));
          merge_int (left OF halves, right OF halves)
     FI;
-  PUB PURE PROC sort_int = ([] INT a) [] INT: (UPB a < LWB a | a | at_int (sort_tree_int (a, LWB a, UPB a), LWB a));
+  PUB PURE PROC sort_int = ([] INT a) [] INT:
+    BEGIN INT lwb = LWB a, upb = UPB a;
+          IF upb <= lwb THEN same_ints (a, lwb, upb) ELSE at_int (sort_tree_int (a, lwb, upb), lwb) FI
+    END;
 
   SKIP
 FED

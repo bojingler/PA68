@@ -1,0 +1,18 @@
+COMMENT scanorder - the order of a scan's calls, for tests/tools/scancost-check.py.  The scan of 1, 2, ... n with a
+  routine that yields twice its left operand and its right one (whole numbers all through), and that fails in two
+  ways: with an integral division by zero where its operands are the first pair read, with a remainder by zero
+  where they are the second pair.  Read: n and the two pairs.  The check names the operands of two calls of the
+  tree; which failure is reported says which of the two calls is made first. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n; [1 : 4] INT mark; read ((n, mark[1], mark[2], mark[3], mark[4]));
+  REAL x1 = mark[1], y1 = mark[2], x2 = mark[3], y2 = mark[4];
+  PURE PROC marked = (REAL x, y) REAL:
+    IF (x = x1 | y = y1 | FALSE) THEN ENTIER x OVER ENTIER (y - y)
+    ELIF (x = x2 | y = y2 | FALSE) THEN ENTIER x MOD ENTIER (y - y)
+    ELSE x * 2.0 + y
+    FI;
+  [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = scan_real (a, marked);
+  print ((whole (ENTIER r[n], 0), new_line))
+END

@@ -1,0 +1,120 @@
+COMMENT the sorts of the PARALLEL library (doc/libraries.md) are stable merge sorts: the elements in ascending order,
+  and of two that are equal the one that stood first stands first.  For numbers that is one row whatever way it
+  is made, so every number of elements from 1 to 100 and three longer rows, below, at and beyond the number
+  from which the halves are tasks (more than 1024 elements), are sorted and looked at: reals of every
+  magnitude, integers of which a seventh are 0 to 4, and (to 24 elements) zeros of both signs among other
+  values that occur many times: a zero that is not where it was shows in its bits, and that is what tells a
+  stable sort from another.  These rows tell a pass of merges that is not stable; no two zeros of different
+  signs stand here in one of the trees of two to four elements that the library writes out.  Those are tried
+  with every row of two to four elements of five values in tests/lib/wild_rows.a68, which has longer rows
+  with zeros too (the real check is off there, and a division tells the sign).
+  The short rows are compared with a sort by insertion written here; the value of every element of every
+  sorted row enters numbers that are printed and that were worked out apart.
+  A row with other bounds, a field of a row of structures, flat rows and a row of one element; the result has
+  the bounds of its row. COMMENT
+ACCESS PARALLEL
+BEGIN
+  COMMENT the value of a real enters the numbers that are printed without a loss: three whole numbers that hold it
+    exactly (it is taken apart by divisions by powers of two, which do not round), and for a zero its bits, read
+    through a file, because only they tell its sign (the reference interpreter of the first stage takes a megabyte
+    for that, so the rows with many zeros are short ones) COMMENT
+  FILE scratch; INT dummy = create (scratch, stand_back_channel);
+  PROC bits_of = (REAL x) BITS: BEGIN reset (scratch); put_bin (scratch, x); reset (scratch); BITS b; get_bin (scratch, b); b END;
+  INT hash := 7;
+  PROC fold_whole = (INT k) VOID: hash := (hash * 131 + k MOD 1000003) MOD 1000000007;
+  PROC fold = (REAL x) VOID:
+    IF x = 0.0 THEN fold_whole (ABS bits_of (x))
+    ELSE REAL y = x / 65536.0; INT high = ENTIER y; REAL part = (y - high) * 4611686018427387904.0; INT middle = ENTIER part;
+         fold_whole (high); fold_whole (middle); fold_whole (ENTIER ((part - middle) * 4611686018427387904.0))
+    FI;
+  PROC same_real = (REAL x, y) BOOL: (x = 0.0 AND y = 0.0 | bits_of (x) = bits_of (y) | x = y);
+  PROC same = ([] REAL x, y) BOOL:
+    IF UPB x - LWB x /= UPB y - LWB y THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO UPB x - LWB x + 1 DO (NOT same_real (x[LWB x + (i - 1)], y[LWB y + (i - 1)]) | all := FALSE) OD; all
+    FI;
+  PROC same_whole = ([] INT x, y) BOOL:
+    IF UPB x - LWB x /= UPB y - LWB y THEN FALSE
+    ELSE BOOL all := TRUE; FOR i TO UPB x - LWB x + 1 DO IF x[LWB x + (i - 1)] /= y[LWB y + (i - 1)] THEN all := FALSE FI OD; all
+    FI;
+  PROC ascending = ([] REAL r) BOOL: BEGIN BOOL all := TRUE; FOR i FROM LWB r + 1 TO UPB r DO IF r[i] < r[i - 1] THEN all := FALSE FI OD; all END;
+  PROC ascending_whole = ([] INT r) BOOL: BEGIN BOOL all := TRUE; FOR i FROM LWB r + 1 TO UPB r DO IF r[i] < r[i - 1] THEN all := FALSE FI OD; all END;
+  PROC fold_row = ([] REAL r) VOID: FOR i FROM LWB r TO UPB r DO fold (r[i]) OD;
+  PROC fold_whole_row = ([] INT r) VOID: FOR i FROM LWB r TO UPB r DO fold_whole (r[i]) OD;
+  PROC folded = INT: BEGIN INT h = hash; hash := 7; h END;
+  { a sort by insertion: an element goes behind every element that is not greater }
+  PROC inserted = ([] REAL a) [] REAL:
+    BEGIN [1 : UPB a - LWB a + 1] REAL out; INT n := 0;
+          FOR i FROM LWB a TO UPB a DO
+            INT k := n; WHILE (k > 0 | a[i] < out[k] | FALSE) DO out[k + 1] := out[k]; k -:= 1 OD;
+            out[k + 1] := a[i]; n +:= 1
+          OD;
+          out
+    END;
+  PROC inserted_whole = ([] INT a) [] INT:
+    BEGIN [1 : UPB a - LWB a + 1] INT out; INT n := 0;
+          FOR i FROM LWB a TO UPB a DO
+            INT k := n; WHILE (k > 0 | a[i] < out[k] | FALSE) DO out[k + 1] := out[k]; k -:= 1 OD;
+            out[k + 1] := a[i]; n +:= 1
+          OD;
+          out
+    END;
+
+  { the values: 31 binary places at magnitudes from 2 ** -40 to 2 ** 40; zeros of both signs and a few other values; integers, a seventh of them 0 to 4 }
+  INT seed := 20261118;
+  { numbers of a generator: `raw` 31 binary places, `next` its upper fifteen (the lower places of such a generator come
+    round in short periods: a choice among ten values by them took five of the ten, always the same ones) }
+  PROC raw = INT: seed := (seed * 1103515245 + 12345) MOD 2147483648;
+  PROC next = INT: raw OVER 65536;
+  [0 : 80] REAL power; power[40] := 1.0;
+  FOR e TO 40 DO power[40 + e] := power[39 + e] * 2.0; power[40 - e] := power[41 - e] * 0.5 OD;
+  [] REAL few = (0.0, -0.0, 1.0, -1.0, 4.9e-324, -4.9e-324, 9007199254740992.0, -9007199254740992.0, 0.1, 3.0);
+  INT top = 1025;
+  [1 : top] REAL wide, zeros; [1 : top] INT whole_numbers;
+  FOR i TO top DO
+    INT u = raw, v = next, w = next, z = raw;
+    wide[i] := (u - 1073741824) * power[v MOD 81];
+    zeros[i] := few[w MOD 10 + 1];
+    whole_numbers[i] := (z OVER 65536 MOD 7 = 0 | z OVER 65536 MOD 5 | z MOD 1000001 - 500000)
+  OD;
+
+  { every number of elements from 1 to 100; up to 40 against the sort by insertion }
+  BOOL sorted := TRUE;
+  FOR n TO 100 DO
+    [] REAL w = sort_real (wide[1 : n]); [] INT k = sort_int (whole_numbers[1 : n]);
+    sorted := sorted AND ascending (w) AND ascending_whole (k) AND UPB w = n AND UPB k = n;
+    IF n <= 40 THEN sorted := sorted AND same (w, inserted (wide[1 : n])) AND same_whole (k, inserted_whole (whole_numbers[1 : n])) FI;
+    fold_whole (n); fold_row (w); fold_whole_row (k);
+    IF n <= 24 THEN
+      [] REAL z = sort_real (zeros[1 : n]);
+      sorted := sorted AND ascending (z) AND UPB z = n AND same (z, inserted (zeros[1 : n]));
+      fold_row (z)
+    FI
+  OD;
+  print (("rows of 1 to 100 elements: ", (sorted | "sorted" | "NOT SORTED"), " ", whole (folded, 0), new_line));
+
+  { longer rows: below, at and beyond the number of elements from which the halves of a tree are tasks }
+  [] INT long = (1000, 1024, 1025);
+  FOR q TO UPB long DO
+    INT n = long[q];
+    [] REAL w = sort_real (wide[1 : n]); [] INT k = sort_int (whole_numbers[1 : n]);
+    print ((whole (n, 0), " elements: ", (ascending (w) AND ascending_whole (k) AND UPB w = n AND UPB k = n | "sorted" | "NOT SORTED")));
+    fold_row (w); print ((" ", whole (folded, 0)));
+    fold_whole_row (k); print ((" ", whole (folded, 0), new_line))
+  OD;
+
+  { other bounds, a field of a row of structures: the same row, the bounds of the row that was given }
+  MODE Rec = STRUCT (INT tag, REAL x, CHAR c);
+  INT n = 37;
+  [- n : -1] REAL below; [0 : n - 1] Rec recs; [5 : n + 4] INT shifted;
+  FOR i TO n DO below[i - n - 1] := wide[i]; recs[i - 1] := (whole_numbers[i], wide[i], "x"); shifted[i + 4] := whole_numbers[i] OD;
+  [] REAL want = inserted (wide[1 : n]); [] INT whole_want = inserted_whole (whole_numbers[1 : n]);
+  [] REAL from_below = sort_real (below), from_field = sort_real (x OF recs); [] INT from_shifted = sort_int (shifted), from_tags = sort_int (tag OF recs);
+  print (("other bounds: ", same (from_below, want), same (from_field, want), same_whole (from_shifted, whole_want), same_whole (from_tags, whole_want),
+          " ", whole (LWB from_below, 0), " ", whole (UPB from_below, 0), " ", whole (LWB from_field, 0), " ", whole (UPB from_field, 0),
+          " ", whole (LWB from_shifted, 0), " ", whole (UPB from_shifted, 0), " ", whole (LWB from_tags, 0), " ", whole (UPB from_tags, 0), new_line));
+  [] REAL none = sort_real (wide[5 : 4]), nothing = sort_real (wide[9 : 2][@ 20]), one = sort_real (wide[7 : 7][@ -3]);
+  [] INT none_whole = sort_int (whole_numbers[3 : 2][@ 11]), one_whole = sort_int (whole_numbers[9 : 9]);
+  print (("flat rows and one element: ", whole (LWB none, 0), " ", whole (UPB none, 0), " ", whole (LWB nothing, 0), " ", whole (UPB nothing, 0),
+          " ", whole (LWB one, 0), " ", whole (UPB one, 0), " ", same_real (one[-3], wide[7]),
+          " ", whole (LWB none_whole, 0), " ", whole (UPB none_whole, 0), " ", whole (LWB one_whole, 0), " ", whole (UPB one_whole, 0), " ", one_whole[1] = whole_numbers[9], new_line))
+END

@@ -112,9 +112,33 @@ before the repository is public: until then the number and the commit are all th
   - the task size of a reduction with a routine is a fixed number (1024 elements: the library does not know what
     the routine costs; the runtime measures the first turns of a `DPAR FOR` and cuts the rest by what they cost,
     a reduction does not);
-  - `prefix_sums` of a million reals takes 195 ns an element at one worker and 65 at 16 (the scan makes a row at
-    every node of its tree; its serial part could work in one row), `sort_real` 200 and 45, and both make tasks
-    from 1024 elements on (measured before X87, not changed);
+  - `prefix_sums` of a million reals takes 34.4 ns an element at one worker and 18.1 at 16 since X89 (165 and
+    73.5 before: its serial part works in one row), a scan with a routine 35.7 and 12.9, `sort_real` 169 and
+    31.0 (291 and 56.2). What is left there: a scan needs a call or an addition for every element of every
+    right half of its tree, ten an element for a million, 2.4 ns each in the library's loop, and ten to twelve
+    nanoseconds for every node of two to four elements (larger nodes written out, as the reductions have them,
+    would make the block's frame larger still); a step of a merge takes five to eight nanoseconds; every level
+    of tasks above 1024 elements makes a row and copies one, and the top merges of a sort are serial (a merge
+    by tasks would make other comparisons: the same row for numbers, another for a row with values that are no
+    numbers, which the tree defines now); the number from which tasks are made is one for all three and right
+    for none everywhere (`doc/libraries.md` has what was measured on both of its sides: the item above, for a
+    scan and a sort); a routine that a scan is given stands in place where the call knows it and it is a
+    simple one (X90: in a table of the two 30.1 ns an element for a million where a call of it takes 56.4),
+    four such routines in one compilation, and is a call for every element of every right half otherwise (the
+    item on X84 and X90 below); a routine that scans a row of five or more elements with itself takes 4070
+    bytes of stack a level natively, the block's frame, where a call at the top of the tree took 2144 (a call
+    at the bottom of a hundred elements 8876): a block with a smaller frame would mend it (and a routine that
+    scans a row of two elements with itself goes 1794 bytes a level natively with the optimiser where the
+    library before X89 goes 1763 since X90: the public routines put in place bring their values into the
+    caller's frame); such a routine also holds two rows of the data stack a level where it held one, the row
+    it scans and the row of the block's prefixes, which were rows of the heap, and goes half as deep where the
+    data stack of 1 GiB is the limit (rows of a hundred elements or more under a machine stack of gigabytes; a
+    program that ended there fails now): a routine that could yield a row it made on the heap without a copy
+    of it (16 bytes an element a call today for 8) would let the prefixes stand there for nothing; and for a
+    row that is a value, which was never copied for the call, a sort of one element takes 15 ns for 8.5
+    through C with the optimiser (the row is made anew: a routine that yields the row it is given cannot be
+    lent a variable) and a sort of two 72 for 67 (a sort of two to four elements goes through the block; with
+    the two written out in a routine of their own, as a scan of so few has it, 36);
   - a `DPAR` costs about a microsecond at one worker and more among many (which is why a sum makes no task of
     fewer than eight thousand elements), and a `DPAR FOR` over one element 250 to 280 ns whatever its body;
   - the loop of a reduction clears a frame of 3000 bytes and makes two small rows at every call, sixty
@@ -168,6 +192,20 @@ before the repository is public: until then the number and the commit are all th
   the optimiser a routine handed to such a routine before its own declaration has been elaborated runs, where
   every engine says `F-undefined-value` without it (undefined by the Report; the engines differ on early
   calls already, `doc/validation.md`).
+- Where a program's frame lies in its page (met by the review of X89; a cost of no code). The static frame of
+  a program stands behind the frames of the modules it accesses, and the local rows of plain elements have
+  them at the far end of the data stack, which ends on a page. Where the slots that a loop keeps writing come
+  to have the low twelve bits of the elements it reads and writes, a short loop takes 4 to 9 % more: a plain
+  loop of running sums over four elements 23.9 ns a round, 26.3 with the program's frame 224 bytes further on
+  (the bytes by which the frame of `PARALLEL` grew with X89, which is how it was met), 24.0 with it 32 bytes
+  further still and 25.9 again a page on; moving the loop's code by 16 to 48 bytes changes nothing. The
+  reading, an inference without a counter: the processor takes a load from the one for dependent on a store to
+  the other. Any change in the size of a module before the program moves the frame, so a table of short loops
+  differs by that much between two builds for no reason of their code. To try: the far end of a data stack a
+  part of a page away from its end, or the frames of the units apart from what a loop writes. A second case is
+  open: a plain loop put in place in a routine whose frame grew from 5952 to 8224 bytes takes 4 to 9 % more
+  for rows of 1 to 17 elements natively with the optimiser, the same instructions, wherever the routine, the
+  stack and the static frame lie; which property of the frame's layout does it was not found.
 - Where the vector stores of a prologue end. The native emitter clears a frame whole when its values that may point
   are at least half its value area, by vector stores up to 512 bytes and by a string store beyond, and selectively
   otherwise. A routine just below the step that grows a little pays for the string store; one above it that grows
