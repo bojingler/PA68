@@ -312,26 +312,25 @@ reduction with a simple routine that is known at the call is a chain of four cop
 in place as any routine within the inline budget does where a loop names it, light or not; what it
 needs cleared is then cleared at every call of the copy, also when the loop runs no turn or the call
 stands in a branch that is not taken (a routine of six `whole` calls given to a routine whose loop
-runs no turn: 9.0 ns a call for 3.7; the same from one turn on). At a call outside a loop only where it is light: simple, no slot of
+runs no turn: 7.3 ns a call for 3.7, 9.0 until X95 cleared the same words by fewer stores; the same from one turn on). At a call outside a loop only where it is light: simple, no slot of
 its own, one yield at its end, and every value of a plain mode (an integer, a real, a truth value, a
 character, bits; so it calls no routine, for a routine is no plain value). The text of a light routine adds to a frame only words that are written
 before they are read; a slot, or a value that may hold a pointer, is cleared at every call of the
 routine that holds it, at every place the text stands in, reached or not. The library's tree of at
 most sixteen elements has seven calls of its routine and elaborates none of them for a row of one
 element: with the larger of two reals in place there (a slot a place) the prologue of the copy
-became a string store and a reduction of one element took 17 ns for 9, with a routine that has a row
-of its own 30. So `x + y` and `x * k + y` stand in place in the tree and in the loop, the larger of
+became a string store under the emitter of that day and a reduction of one element took 17 ns for 9,
+with a routine that has a row of its own 30 (since X95 a slot costs half a store where it stands and
+no string store: the roadmap asks for the rule to be measured again). So `x + y` and `x * k + y` stand in place in the tree and in the loop, the larger of
 two stands in place in the loop and is called in the tree, and for a routine with a row or a
 variable of its own no such copy is made. A copy made for a parameter that the routine hands to a
 body itself has every routine it was made for in place by the rules of every call, also one at a
 second parameter that is only called (X84 made that copy for the first routine alone). In a copy the
 parameters of a simple routine put in place are the values of the arguments, not slots: the frame of
 a copy with light routines in place is that of its routine and eight bytes for every value of theirs
-(sixteen for a `LONG` value). Whether those bytes are cleared is the emitter's affair: it clears a
-frame selectively or whole (`doc/native.md`). Where the routine's frame is cleared selectively, as
-that of the library's tree is, the prologue of the copy is the routine's; a frame that is cleared
-whole clears the light values too, and may pass the emitter's step from vector stores to a string
-store with them. A routine with a local generator keeps its slots: the environ that is written
+(sixteen for a `LONG` value). None of those bytes is cleared (X95, `doc/native.md`: a prologue clears
+the cells in which a value lies that may hold a pointer, and a light routine has none), so the
+prologue of such a copy clears what its routine's clears. A routine with a local generator keeps its slots: the environ that is written
 around its text where it stands in place names them from the first on.
 
 Two things follow that are no copies. A module on the stack calls its continuation through a routine

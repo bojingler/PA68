@@ -1,0 +1,30 @@
+COMMENT early_slots (X95): what a routine reads from a slot of its own before the declaration that fills it has been
+  elaborated.  The Report leaves that undefined; on PA/68's engines the slot is zero (FALSE for a truth value; a
+  character is a blank), because a routine's slots are cleared where the routine is entered.  The routines here have no call, no loop
+  and no generator: natively the frame of each is a bare one (X21), which nothing but its prologue clears.  Each is
+  called through a routine variable, so that the optimiser leaves it a routine with a frame of its own; with the
+  optimiser the native text reads the slot as the prologue left it.  `churn` leaves words that are no zeros on the
+  stack before the calls. COMMENT
+BEGIN
+  PROC churn = (INT n) INT:
+    BEGIN INT p = n * 11 - 2000003, q = p * 5 - 29, r = q - p * 7, s = r * 3 - q, t = s - 77773 * n, u = t + t - s, v = u - r, w = v * 2 - p;
+          INT x = (p + q + r + s + t + u + v + w) MOD 2000003;
+          (x = 0 | 1 | x)
+    END;
+  PROC ahead_sum = (INT n) INT: BEGIN INT first = second * 10 + n; INT second = 7; first + second END;
+  PROC ahead_flag = (INT n) INT: BEGIN INT picked = (ready | 1000 | n + 1); BOOL ready = TRUE; picked + (ready | 5 | 0) END;
+  PROC ahead_half = (INT n) REAL: BEGIN REAL sum = half * 4 + n; REAL half = 0.25; sum + half END;
+  PROC ahead_letter = (INT n) INT: BEGIN INT code = ABS letter * 2 + n; CHAR letter = "q"; code + ABS letter END;
+  PROC ahead_many = (INT n) INT:
+    BEGIN INT all = a + b + c + d + e + f + g + h + n; INT a = 1, b = 3, c = 5, d = 7, e = 9, f = 11, g = 13, h = 15;
+          all + a + h
+    END;
+  PROC ahead_wide = (INT n) INT: BEGIN LONG INT big = far + LENG n; LONG INT far = LONG 40; SHORTEN (big + far) END;
+  PROC (INT) INT by_sum := ahead_sum, by_flag := ahead_flag, by_letter := ahead_letter, by_many := ahead_many, by_wide := ahead_wide;
+  PROC (INT) REAL by_half := ahead_half;
+  FOR n TO 3 DO
+    INT k = churn (n);
+    print ((whole (by_sum (n), 0), " ", whole (by_flag (n), 0), " ", fixed (by_half (n), 0, 2), " ", whole (by_letter (n), 0), " ",
+            whole (by_many (n), 0), " ", whole (by_wide (n), 0), " ", whole (k - k, 0), newline))
+  OD
+END

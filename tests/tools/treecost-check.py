@@ -27,20 +27,24 @@ that does other things shows it badly.  So two programs are run and one text is 
   every 489: tasks of 513 to 1024 elements, as before X85; the sums' size here made a row of 8 000 elements with
   a routine of a microsecond a call seven times as slow at 16 workers as it had been).
 - the native text of that program (--text): the routine that a short row enters (the tree's own: tree_real,
-  tree_int, sum_tree_real, sum_tree_int) has a frame of at most 816 bytes, what it had before X85, and clears it
-  piece by piece: no string store in its prologue.  (With the tasks in that routine the part of the frame that
-  must be cleared passed the size from which the native emitter writes a string store, and a row of one element
-  took 16 ns where it had taken 9.5; with every row sent to the loop, whose routine had a frame of 3200 bytes
-  then, 65 ns.)
+  tree_int, sum_tree_real, sum_tree_int) has a frame of at most 816 bytes, what it had before X85, and no string
+  store in its prologue.  (With the tasks in that routine the part of the frame that must be cleared passed the
+  size from which the native emitter wrote a string store then, and a row of one element took 16 ns where it had
+  taken 9.5; with every row sent to the loop, whose routine had a frame of 3200 bytes then, 65 ns.  Since X95 no
+  prologue has a string store: a frame is cleared in cells of sixteen bytes where the collector can read it, by
+  vector stores written out, by loops of such stores, and a run of one or two cells by the words of its values;
+  tests/tools/clears-check.py reads that rule itself.)
   Where the routine of a reduction is known at the call and simple, the optimiser copies the tree's routine for
   it (X90) and a short row enters the copy: the text of this program has no body of tree_real and tree_int then.
   Their copies are read (the routines without a name whose first instruction stands in their text in
-  rt/lib/parallel.a68), and the routines themselves in the text of the second program, whose routine has a row
-  of its own and gets no copy.  A copy clears what its routine clears and no more (the same vector stores and
-  words, no string store), takes an environ of its own only where the routine takes one, and its frame is the
+  rt/lib/parallel.a68; since X95 also those in the text of tests/tools/reduced.a68, which reduces with the
+  larger of two), and the routines themselves in the text of the second program, whose routine has a row
+  of its own and gets no copy.  A copy clears in no more cells than its routine does (X95: a cell is cleared, by
+  a vector store or by words, where a value lies that may point, and a light routine has none: what stands in
+  place in the tree's copy adds nothing to clear; how a cell is cleared may differ, the values of a copy lie
+  otherwise), takes an environ of its own only where the routine takes one, and its frame is the
   routine's and eight bytes for every value of a light routine in place at each of the seven calls (at most
-  256 bytes more: a light routine has no slot of its own, and its values are not cleared in a frame that is
-  cleared selectively, as the tree's is; a frame cleared whole would clear them too).
+  256 bytes more).
 - tests/tools/treedeep.a68, a routine that reduces a row of two elements with itself, under a stack of 64 MiB:
   natively (compiled with the optimiser) 40000 levels deep, through C (--c, without it) 45000.  The stack holds
   that with the frames of a short row (48742 and 53747 levels at the most; 43677 and 52404 before X85) and
@@ -64,6 +68,7 @@ INSTRUCTIONS = 60              # (the most a sum may take for a further element 
 FRAME = 816                    # (the most bytes of the frame of a tree's routine: what it had before X85)
 TREES = ("treereal", "treeint", "sumtreereal", "sumtreeint")   # (the routines of the trees, as the native text spells them)
 LIBRARY = "rt/lib/parallel.a68"   # (the module of the trees, as the native text names its positions)
+REDUCED = "tests/tools/reduced.a68"   # (X95: a third text whose copies of the trees are read; given-check.py counts its copies)
 COPY_MORE = 256                # (the most bytes a copy's frame has more than its routine's: 224 for mixed, four values at seven calls)
 STACK_MIB, DEEP_NATIVE, DEEP_C = 64, 40000, 45000
 QUEUED = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued")
@@ -152,6 +157,15 @@ def main():
                 r2 = run(a.text.split() + ["-o", out2, deep], 600, cwd=a.tree, env=env, preexec_fn=roomy_stack)
                 frames2 = prologues(out2) if r2.returncode == 0 and os.path.exists(out2) else {}
                 copies = copied(out, os.path.join(a.tree, LIBRARY))
+                # (X95) and the copies in the text of a third program, whose reductions have a routine with a slot (the larger of
+                # two: called at the calls of the short tree, in place in its loop) and one with a row of its own
+                out3 = os.path.join(tmp, "reduced.s")
+                r3 = run(a.text.split() + ["-o", out3, os.path.join(a.tree, REDUCED)], 600, cwd=a.tree, env=env, preexec_fn=roomy_stack)
+                if r3.returncode != 0 or not os.path.exists(out3): fail("the native text of %s: the compiler failed (status %s) %s" % (REDUCED, r3.returncode, r3.stderr[-300:]))
+                else:
+                    more = copied(out3, os.path.join(a.tree, LIBRARY))
+                    if not any(more.get(routine) for routine in TREES): fail("the native text of %s has no copy of a tree's routine: nothing is read there" % REDUCED)
+                    for routine, found in more.items(): copies.setdefault(routine, []).extend(found)
                 for routine in TREES:
                     if routine not in frames: fail("the native text has no routine %s: nothing is read" % routine); continue
                     own = frames[routine]
@@ -159,17 +173,18 @@ def main():
                         own = frames2.get(routine, own)
                         if not copies.get(routine): fail("%s: neither a body nor a copy of it in the text: what a short row enters is not read" % routine)
                     size, string_store = own[0], own[1]
-                    if a.show: print("  %s: a frame of %s bytes%s" % (routine, size, ", cleared by a string store" if string_store else ""))
+                    if a.show: print("  %s: a frame of %s bytes, cleared in %d cells (%d words by themselves)%s" % (routine, size, len(own[2]), own[3], ", by a string store" if string_store else ""))
                     if size is None: fail("%s: no frame is opened in its prologue: nothing is read" % routine); continue
                     if size > FRAME: fail("%s: a frame of %d bytes, at most %d expected (the routine that a short row enters)" % (routine, size, FRAME))
                     if string_store: fail("%s: its frame is cleared by a string store (rep stosq): a short row pays for it at every call" % routine)
-                    for label, csize, cstore, cvec, cwords, cenv in copies.get(routine, []):
-                        if a.show: print("  %s, the copy %s: a frame of %d bytes, %d vector stores and %d words cleared%s%s" % (routine, label, csize, cvec, cwords,
+                    if not own[2]: fail("%s: no cell of its frame is cleared in its prologue as this tool reads prologues: nothing is compared" % routine)
+                    for label, csize, cstore, ccells, cwords, cenv in copies.get(routine, []):
+                        if a.show: print("  %s, the copy %s: a frame of %d bytes, cleared in %d cells (%d words by themselves)%s%s" % (routine, label, csize, len(ccells), cwords,
                                          ", a string store" if cstore else "", ", an environ of its own" if cenv else ""))
                         if cstore: fail("%s, the copy %s: its frame is cleared by a string store (rep stosq): a short row pays for it at every call" % (routine, label))
-                        if cvec > own[2] or cwords > own[3]:
-                            fail("%s, the copy %s: its prologue clears %d vector stores and %d words, the routine's %d and %d (what stands in place in a copy adds nothing to clear)"
-                                 % (routine, label, cvec, cwords, own[2], own[3]))
+                        if len(ccells) > len(own[2]):
+                            fail("%s, the copy %s: its prologue clears in %d cells of sixteen bytes, the routine's in %d (what stands in place in a copy adds nothing to clear)"
+                                 % (routine, label, len(ccells), len(own[2])))
                         if csize > size + COPY_MORE: fail("%s, the copy %s: a frame of %d bytes, at most %d more than the routine's %d expected" % (routine, label, csize, COPY_MORE, size))
                         if cenv and not own[4]: fail("%s, the copy %s: its prologue takes an environ of its own (pa_env_counter), the routine's takes none" % (routine, label))
         # ---- a routine that reduces a short row with itself, under a small stack ----
@@ -200,20 +215,27 @@ def prologues(path):
     frames = {}; name = None
     for line in open(path, errors="replace"):
         m = re.match(r"pa_r\d+_(\w+):", line)
-        if m: name = m.group(1); frames[name] = [None, False, 0, 0, False]; continue
+        if m: name = m.group(1); frames[name] = [None, False, set(), 0, False]; continue
         if name is None: continue
         if line.startswith("# %"): name = None; continue
         read_prologue(line, frames[name])
     return frames
 
 def read_prologue(line, rec):
-    """a line of a prologue into the record of its routine: the bytes of the frame, a string store, the vector stores, the
-    words cleared one by one, an environ of its own (X90: the last three)"""
+    """a line of a prologue into the record of its routine: the bytes of the frame, a string store, the cells of sixteen
+    bytes in which it clears (X95: a store of %xmm15 at the frame's base written out, the cells between the two
+    addresses of a loop of such stores, and the cell of a word cleared by itself), the number of such words, an
+    environ of its own"""
     m = re.match(r"\s+subq \$(\d+), %rsp", line)
     if m and rec[0] is None: rec[0] = int(m.group(1))
-    if "rep stosq" in line: rec[1] = True
-    if "movups %xmm15" in line: rec[2] += 1
-    if re.match(r"\s+movq \$0, ", line): rec[3] += 1
+    if "rep stos" in line: rec[1] = True
+    m = re.match(r"\s+movups %xmm15, (\d+)\(%r12\)", line)
+    if m: rec[2].add(int(m.group(1)) // 16)
+    m = re.match(r"\s+leaq (\d+)\(%r12\), %(rax|r11)$", line)
+    if m and m.group(2) == "rax": rec.append(int(m.group(1)))            # (the first address of a loop, until its last is read)
+    if m and m.group(2) == "r11" and len(rec) > 5: rec[2].update(range(rec.pop() // 16, int(m.group(1)) // 16))
+    m = re.match(r"\s+movq \$0, (\d+)\(%r12\)", line)
+    if m: rec[3] += 1; rec[2].add(int(m.group(1)) // 16)
     if "pa_env_counter" in line: rec[4] = True
 
 def copied(path, library):
@@ -232,7 +254,7 @@ def copied(path, library):
     found = {}; label = None; rec = None
     for line in open(path, errors="replace"):
         m = re.match(r"(pa_r\d+)(_\w+)?:", line)
-        if m: label = None if m.group(2) else m.group(1); rec = [None, False, 0, 0, False]; continue
+        if m: label = None if m.group(2) else m.group(1); rec = [None, False, set(), 0, False]; continue
         if label is None: continue
         if line.startswith("# %"):
             m = re.search(r" at (\S+):(\d+):\d+$", line.rstrip())

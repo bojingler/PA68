@@ -246,8 +246,8 @@ Since X90 the optimiser copies the reductions' routines for a routine that is kn
 in place in the copies (`doc/ir.md`): the lines of `reduce_real` in the three tables above are those of a routine
 that is called for every pair, which they still are for a routine variable, for a routine with a row or a
 variable of its own, and at the calls of a short row for a routine with a slot (the larger of two). The copies of
-the loop of a long row have the routine in place whatever it is and clear more than the loop does (72 words for 22
-with a routine that has a choice); they are entered once for a row of more than sixteen elements and once a
+the loop of a long row have the routine in place whatever it is and clear more than the loop does (111 cells of
+sixteen bytes for 54 with a routine that has a choice); they are entered once for a row of more than sixteen elements and once a
 task. With a light routine known at the call (`x + y`), natively with the optimiser:
 
 | a reduction with a routine known at the call | 1 | 2 | 4 | 8 | 16 | 17 | 32 elements, ns a call | 1024 | 8000 | 16 384 | 10^6 | 8 x 10^6 elements, ns an element |
@@ -544,8 +544,9 @@ most a task for every 4096 elements and at least one for every 8192 (one for eve
 16384 elements; one for every 489 until X85), a reduction with a routine at most one for every 256 and at
 least one for every 512 (one for every 489: tasks of 513 to 1024 elements, as until X85). In the native
 text the routine that a short row enters has a frame of at most 816 bytes, what it had until X85, and no
-string store in its prologue (with the tasks in that routine the native emitter clears the frame by one,
-and a row of one element takes twice its time). And `tests/tools/treedeep.a68`, a routine that reduces a
+string store in its prologue (with the tasks in that routine the native emitter of that day cleared the frame by
+one, and a row of one element took twice its time; since X95 a prologue has one only for a run of four
+kilobytes, and a copy of that routine must clear no more cells than the routine does). And `tests/tools/treedeep.a68`, a routine that reduces a
 row of two elements with itself, ends 40000 levels deep natively and 45000 through C under a stack of
 64 MiB, which holds that with the frames of a short row and not with a frame as large as the loop's on the
 way.

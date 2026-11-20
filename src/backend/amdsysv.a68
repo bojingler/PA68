@@ -1009,6 +1009,9 @@ DEF
             ELSE wide_sign (wide_of_text (symbols[a OF cx]))
             FI
       END;
+    INT written_out = 16;   { (X95) the adjacent vector stores a prologue writes out; a longer run is a loop }
+    INT words_run = 2;   { (X95) a run of so many cells of the value area at most is cleared word by word }
+    INT string_from = 256;   { (X95) a run of so many cells and more (four kilobytes) is cleared by one string store }
     PROC emit_prologue = (INT r) VOID:
       BEGIN BOOL activation = is_activation (r);
             line ("        .text"); line (("        .globl ", rname (r))); line (("        .type ", rname (r), ", @function"));
@@ -1020,30 +1023,71 @@ DEF
             FOR k TO nslots_r DO IF slot_home[k] > 0 THEN line (("        xorq ", home_name[slot_home[k]], ", ", home_name[slot_home[k]])) FI OD;
             IF activation THEN
               line (("        subq $", w (frame_size[r]), ", %rsp")); line ("        movq %rsp, %r12");
-              { zero the frame: the header and the declaration slots whole, the value area only where the frame map looks (X3; a value is
-                written before it is read, the collector sees the slots the map names); the argument registers rdi and rcx survive in r10 and r11 }
-              INT ptr_qwords := 14;
-              FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
-                IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = value_mode (i); IF may_point (m) THEN ptr_qwords +:= round_up (csize (m), 8) OVER 8 FI FI
-              OD;
-              BOOL whole = NOT bare AND 2 * ptr_qwords >= (frame_size[r] - values_start[r]) OVER 8;
-              { the zeroing: sixteen-byte vector stores for a frame of up to 512 bytes, a string store beyond that (a string
-                store followed by loads of the same lines stalls, and its start-up alone costs tens of cycles: fib ran 2.4 times
-                slower with rep stosq over its whole 288-byte frame, step 3) }
-              INT zero_bytes = round_up ((whole | frame_size[r] |: bare | temp_off[r] | values_start[r]), 16);   { (a bare routine: the scratch areas are for the collector's eyes only) }
-              IF zero_bytes <= 512 THEN
-                line ("        pxor %xmm15, %xmm15");   { xmm0 to xmm7 carry the real arguments: not those }
-                FOR z FROM 0 BY 16 TO zero_bytes - 16 DO line (("        movups %xmm15, ", w (z), "(%r12)")) OD
-              ELSE
-                line ("        movq %rdi, %r10"); line ("        movq %rcx, %r11");
-                line ("        movq %rsp, %rdi"); line ("        xorl %eax, %eax"); line (("        movq $", w (zero_bytes OVER 8), ", %rcx")); line ("        rep stosq");
-                line ("        movq %r10, %rdi"); line ("        movq %r11, %rcx")
-              FI;
-              IF NOT whole AND NOT bare THEN
+              { zero the frame (X3, X95), taken as cells of sixteen bytes: every cell of the header, the declaration slots and
+                the scratch areas (a bare routine: the scratch areas are for the collector's eyes only), and in the value area
+                the cells in which a value lies that may point (a value is written before it is read; the collector reads
+                what the frame map names: emit_map goes over the same values).  A run of adjacent cells is written out as
+                vector stores up to sixteen of them, a longer run is a counted loop of four stores a turn, and a run of
+                256 cells and more (four kilobytes) is one string store with the two argument registers that it
+                takes kept around it; but a run of one or two cells of the value area is cleared word by word, the
+                words of its values that may point.
+                Measured on Zen 5 (doc/native.md has the tables): a string store (rep stosq) costs 10 ns whatever it clears
+                up to a kilobyte (vector stores: 2.2 ns for 128 bytes, 4.8 for 512, 8.8 for 1024), is level with the stores
+                at two kilobytes, and loads of the lines behind it wait from three kilobytes on (37 ns for 22); from
+                four kilobytes on it is level with the loop and from eight on ahead of it, as a leaf and thirty
+                levels deep (a run of 8 KB: 102 ns for 117, of 16 KB: 177 for 230, of 128 KB: 1263 for 1628), which
+                is why the rule has it from 256 cells.  The loop
+                is as fast as the stores written out in a leaf and in a recursion like fib at every length, and shorter in
+                bytes from eight stores on; but in a recursion 800 deep a loop over the nine to sixteen cells of a small
+                routine's head and slots cost a nanosecond of eleven a call, so such runs are written out (up to 32 the
+                compiler's own text was 1.7 % longer again and the deep recursion no faster).  The stores that cover the
+                values which may point are never more than those of the whole value area: no frame is cleared whole.
+                The words: where the frames of a recursion lie in the second-level cache (30 to 300 levels of two to four
+                kilobytes) a vector store costs more than two stores of a word, where they lie in the first it costs
+                half; names standing apart (one to three words in one or two cells) cleared by vector stores made such
+                a recursion a fifth to a third slower than their words do (24 ns a level for 18) and a leaf a fifth
+                faster; a string (five words, three cells) is faster by vector stores at both ends (the review of X95) }
+              INT block = round_up ((bare | temp_off[r] | values_start[r]), 16) OVER 16, ncells = frame_size[r] OVER 16;
+              [0 : 2 * ncells + 1] BOOL word;   { the halves of the cells in which a value lies that may point }
+              [0 : ncells] BOOL cell, by_word;   { cell[ncells] ends the last run }
+              FOR h FROM 0 TO 2 * ncells + 1 DO word[h] := FALSE OD;
+              FOR z FROM 0 TO ncells DO cell[z] := z < block; by_word[z] := FALSE OD;
+              IF NOT bare THEN
                 FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
-                  IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN INT m = value_mode (i); IF may_point (m) THEN zero (csize (m), "+" + w (value_off[i]) + "(%r12)") FI FI
+                  IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN
+                    INT m = value_mode (i);
+                    IF may_point (m) THEN FOR h FROM value_off[i] OVER 8 TO (value_off[i] + csize (m) - 1) OVER 8 DO word[h] := TRUE; cell[h OVER 2] := TRUE OD FI
+                  FI
                 OD
               FI;
+              INT v := block;   { the runs of the value area of one or two cells }
+              WHILE v < ncells DO
+                IF NOT cell[v] THEN v +:= 1
+                ELSE INT from = v; WHILE cell[v] DO v +:= 1 OD;
+                     IF v - from <= words_run THEN FOR z FROM from TO v - 1 DO by_word[z] := TRUE OD FI
+                FI
+              OD;
+              line ("        pxor %xmm15, %xmm15");   { xmm0 to xmm7 carry the real arguments: not those; rax and r11 are free here }
+              INT cur := 0;
+              WHILE cur < ncells DO
+                IF NOT cell[cur] THEN cur +:= 1
+                ELIF by_word[cur] THEN
+                  FOR h FROM 2 * cur TO 2 * cur + 1 DO IF word[h] THEN line (("        movq $0, ", w (8 * h), "(%r12)")) FI OD;
+                  cur +:= 1
+                ELSE INT from = cur; WHILE (cell[cur] | NOT by_word[cur] | FALSE) DO cur +:= 1 OD;
+                     INT n = cur - from; BOOL as_string = n >= string_from; INT turns = (as_string | 0 |: n > written_out | n OVER 4 | 0);
+                     IF as_string THEN   { the argument registers that the string store takes are kept as the build before kept them }
+                       line ("        movq %rdi, %r10"); line ("        movq %rcx, %r11"); line (("        leaq ", w (16 * from), "(%r12), %rdi")); line ("        xorl %eax, %eax");
+                       line (("        movq $", w (2 * n), ", %rcx")); line ("        rep stosq"); line ("        movq %r10, %rdi"); line ("        movq %r11, %rcx")
+                     ELIF turns > 0 THEN
+                       STRING again = const_label;
+                       line (("        leaq ", w (16 * from), "(%r12), %rax")); line (("        leaq ", w (16 * from + 64 * turns), "(%r12), %r11")); line ((again, ":"));
+                       FOR k FROM 0 TO 3 DO line (("        movups %xmm15, ", w (16 * k), "(%rax)")) OD;
+                       line ("        addq $64, %rax"); line ("        cmpq %r11, %rax"); line (("        jb ", again))
+                     FI;
+                     IF NOT as_string THEN FOR k FROM from + 4 * turns TO from + n - 1 DO line (("        movups %xmm15, ", w (16 * k), "(%r12)")) OD FI
+                FI
+              OD;
               IF NOT bare THEN
                 { the collector's dynamic chain (D35): the caller's frame at 24, this routine's frame map at 32, the frame on top }
                 STRING top = tls_addr ("pa_gc_frame_top", "%r11");   { r11 is free here: the argument registers are live, r10 and r11 scratch }

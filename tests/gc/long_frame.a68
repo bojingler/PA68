@@ -1,0 +1,30 @@
+COMMENT A routine whose frame holds one value of twenty kilobytes of which every word may point (a structure of
+  strings taken whole out of its variable).  A native prologue clears a run of that length by one string store,
+  which takes the registers of two parameters and of nothing else that lives.  So the six integral and the two
+  real parameters are read behind the clearing, in another order at every level, the seventh integer comes on
+  the stack, and the strings are made while the value in the frame is still as the prologue left it: under the
+  stress mode a collection reads every word of it then.  A second routine has a value of two and a half kilobytes,
+  below that length: its run is cleared by the loop (tests/tools/clears-check.py reads both forms from this text). COMMENT
+BEGIN
+  MODE Leaf = STRUCT (STRING a, b, c, d, e, f, g, h);
+  MODE Mid = STRUCT (Leaf a, b, c, d, e, f, g, h);
+  MODE Big = STRUCT (Mid a, b, c, d, e, f, g, h);
+  PROC length = (Big x) INT: UPB a OF a OF a OF x + UPB h OF h OF h OF x;
+  PROC deep = (INT a, b, c, d, e, f, REAL x, y, INT levels) INT:
+    BEGIN Big w;
+          a OF a OF a OF w := "ab" + whole (levels, 0);
+          h OF h OF h OF w := "cde";
+          INT here = a + 10 * b + 100 * c + 1000 * d + 10000 * e + 100000 * f + ENTIER (x + 2 * y) + length (w);
+          (levels > 0 | deep (f, a, b, c, d, e, y, x, levels - 1) + here | here)
+    END;
+  MODE Less = Mid;
+  PROC length_of_less = (Less x) INT: UPB a OF a OF x + UPB h OF h OF x;
+  PROC below = (INT a, b, c, d, REAL x) INT:
+    BEGIN Less w;
+          a OF a OF w := "abcd"; h OF h OF w := "e";
+          a + 10 * b + 100 * c + 1000 * d + ENTIER (2 * x) + length_of_less (w)
+    END;
+  print ((whole (deep (1, 2, 3, 4, 5, 6, 0.5, 1.25, 0), 0), new_line));
+  print ((whole (deep (1, 2, 3, 4, 5, 6, 0.5, 1.25, 12), 0), new_line));
+  print ((whole (below (1, 2, 3, 4, 1.25), 0), new_line))
+END

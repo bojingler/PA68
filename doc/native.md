@@ -252,13 +252,13 @@ so that no row is slower than it was:
 | two identities and a choice (three slots) | 9.1 / 8.9 | 22.5 / 22.7 | 60.8 / 60.3 | 134 / 128 | 297 / 279 | 335 / 298 | 532 / 458 | 16.1 / 13.5 | 15.2 / 11.9 |
 | a row of its own (no copy) | 9.2 / 9.3 | 35.7 / 35.2 | 80.3 / 75.2 | 157 / 160 | 333 / 322 | 419 / 429 | 705 / 737 | 22.6 / 24.5 | 22.1 / 20.6 |
 
-The copy of the tree written out is what a short row enters, and its prologue is the routine's: the same vector
-stores and words cleared, no string store (`tests/tools/treecost-check.py` reads them; the frame of the copy for
-`x + y` has the routine's 656 bytes, that for a routine of five values 880, none of them cleared: the tree's frame
-is cleared selectively). Two things
+The copy of the tree written out is what a short row enters, and its prologue clears what the routine's clears:
+it clears in the same 23 cells of sixteen bytes (`tests/tools/treecost-check.py` reads them; the frame of the copy for
+`x + y` has the routine's 656 bytes, that for a routine of five values 880, and none of the values of a light
+routine is cleared: none may hold a pointer). Two things
 had to be so for that. A routine with a slot or a value that may hold a pointer is not put in place there: every
-place it stands in is cleared at every call (the copy for the larger of two reals had a string store in its
-prologue: 17 ns for a row of one element where the routine takes 9). And the call of a copy observes no environ:
+place it stands in is cleared at every call (with the emitter of that day, which wrote a string store beyond 512
+bytes, the copy for the larger of two reals took 17 ns for a row of one element where the routine takes 9). And the call of a copy observes no environ:
 the call is a closure made at the call, and the emitter gave every routine that holds a closure an environ of
 its own, a new age and the mark of the data stack where it is entered and the mark again where it is left (nine
 instructions, four of them on thread-local words: a nanosecond of the nine that a reduction of one element
@@ -266,17 +266,16 @@ takes, at every node of a tree of at most sixteen). A closure of primal scope wh
 further up reads nothing of the environ of the routine that makes it, neither its age nor its frame, and no
 longer counts; a closure over the frame of its maker counts as before.
 
-What the prologue of a copy clears is not always what its routine's clears (the review of X90 measured both
-cases). In a loop of a copy the routine given stands in place whatever it is, as a routine named in a loop does
-anywhere, and its slots and values that may point are cleared at every call of the copy, reached or not: a
-routine with a loop that runs no turn, given a routine of six `whole` calls, takes 9.0 ns a call where it took
-3.7 (frame 1536 bytes and 55 words cleared for 736 and none); from one turn on the two are the same (725 ns
-for 716), because a call clears the frame of the routine called. And a frame that is cleared whole (its values
-that may point are at least half its value area) clears the values of a light routine too and grows by them
-across the step at 512 bytes, below which the prologue writes vector stores and above which a string store: a
-routine of 448 bytes with a light routine in place three times has a copy of 528 bytes and takes 15.5 ns a call
-for 12.4; one of 528 bytes, which had the string store, has a copy of 592 that is cleared selectively and takes
-8.1 for 19.8. Both are the emitter's, and the step is the next item of the roadmap. Beside the calls of copies such closures
+What the prologue of a copy clears is not always what its routine's clears. In a loop of a copy the routine
+given stands in place whatever it is, as a routine named in a loop does anywhere, and the cells of its slots and
+of its values that may point are cleared at every call of the copy, reached or not: a routine with a loop that
+runs no turn, given a routine of six `whole` calls, takes 7.3 ns a call where it took 3.7 before X90 (the review
+of X90 measured 9.0 with the emitter of that day, which cleared the 55 words one by one; they are 33 stores
+since X95); from one turn on the two are the same, because a call clears the frame of the routine called. The
+second case of that review went with X95: a frame that was cleared whole grew by the values of a light routine
+across the step at 512 bytes from vector stores to a string store (15.5 ns a call for 12.4). No frame is cleared
+whole now, the values of a light routine are in no cell that is cleared, and a prologue has a string store
+only for a run of four kilobytes and more ("What a prologue clears" below). Beside the calls of copies such closures
 are those of a module's routine where an access clause invokes it, of a C routine taken as a value, and of the
 units of a format text that need nothing of the routine they stand in: a routine that holds only these takes no
 environ either (the routine of a particular program that does nothing but invoke its modules, for one).
@@ -389,7 +388,7 @@ NIL check; the subscript check is inline (`pa_check_index`'s comparisons, absent
 `--check=no-bounds`); the collector's poll stands only before instructions that may allocate
 (`may_allocate_instr`: by the modes `deref`, `assign`, `select`, `slice`, `widen` work on, and the
 hole's family); the prologue zeroes the header and declaration slots whole and of the value area
-only the slots the frame map names.
+only the cells in which a value lies that the frame map names ("What a prologue clears" below).
 
 | Yardstick | E2 (gcc -O1) | E3 before | E3 after X1 | after X4 (first part) |
 |---|---|---|---|---|
@@ -1087,6 +1086,219 @@ program's own (`NEST C`) may leave the upper halves in use in the same way, and 
 then waits until a function of the runtime clears them (not measured). The emitter could clear them behind a
 foreign call where the processor is known to have the wide registers (`Cpu`), or write real arithmetic in the VEX
 forms, which keep no upper half.
+
+## What a prologue clears (X95)
+
+A frame is taken as cells of sixteen bytes from its base. The prologue of a routine with a frame of its own
+clears every cell of the header, the declaration slots and the scratch areas, and in the value area the cells in
+which a value lies that the frame map names: a value that may hold a pointer, which the collector reads at any
+poll. No other cell is cleared; every other value is written before it is read. A run of adjacent cells is
+written out as vector stores (`movups %xmm15, n(%r12)`; `%xmm0` to `%xmm7` carry the real arguments) up to
+sixteen of them, a longer run is a counted loop of four stores a turn (`%rax` up to `%r11`, both free in a
+prologue) with what is left of a turn written out behind it, and a run of 256 cells and more (four
+kilobytes) is one string store (`rep stosq`, with the two argument registers that it takes kept in `%r10` and
+`%r11`). But a run of one or two cells of the value area is cleared word by word: a `movq $0` for every word of
+it in which a value lies that may point, as before X95 ("Words or vector stores" below). The text stays legacy
+SSE (X87). Three forms and one exception, each for a measured reason: the rule was chosen by one table of
+compilers that had each candidate (words for short runs or none; gaps of 8, 16 and 32 cells between runs
+closed or not; the string store for long runs or not), beside main's.
+
+What went with it: the rule that cleared a frame whole where the values that may point were at least half its
+value area (the fourteen scratch words counted with them, so a routine with a value area of up to 224 bytes
+was always cleared whole), the `movq $0` for every word of a value of three cells and more, and the string
+store (`rep stosq`) for every block of more than 512 bytes (it stays for a run of four kilobytes and more).
+
+A bare routine (X21) clears the cells below its scratch areas and nothing else, as it did: no collection can
+come while it runs, so the collector never reads its frame and neither its scratch areas nor its values need
+zeros; its header and slots are cleared for the program. A thunk clears nothing: it copies its arguments into
+its frame and has no frame map (the task record roots what it holds). The frame of a program and of a module
+that is elaborated once is static storage, and a frozen environment is a block of the heap: both are zeros
+when they are made, and no prologue makes them.
+
+The measurements behind the forms (Zen 5; routines written as the emitter writes them, a body that loads eight
+of the cleared words and writes and reads eight more; nanoseconds a call of a leaf, the least of five rounds):
+
+| bytes cleared | 64 | 128 | 256 | 512 | 640 | 1024 | 2048 | 3072 | 4096 |
+|---|---|---|---|---|---|---|---|---|---|
+| vector stores written out | 1.8 | 2.2 | 3.4 | 4.8 | 5.6 | 8.8 | 15.7 | 21.6 | 29.6 |
+| a loop of four stores a turn | 1.8 | 2.4 | 3.5 | 4.8 | 5.6 | 8.8 | 15.7 | 21.6 | 27.9 |
+| `rep stosq` | 4.5 | 10.9 | 11.7 | 12.2 | 12.7 | 13.9 | 16.0 | 37.0 | 39.9 |
+| `rep stosq`, a body without the loads | 3.7 | 10.6 | 10.9 | 11.0 | 11.2 | 13.1 | 14.8 | 20.1 | 25.0 |
+
+A string store costs ten nanoseconds whatever it clears up to a kilobyte and is level with the stores at two;
+loads of the lines behind it wait from three kilobytes on (the comment of step 3 had the stall right and its
+size wrong: below three kilobytes the price is the start alone). `rep stosb` is the same within a nanosecond,
+aligned stores (`movaps`) are the same as unaligned ones, and non-temporal stores take 150 to 380 ns. The
+loop is as fast as the stores written out as a leaf and in a recursion like fib; in a recursion 800 deep a loop
+over the nine to sixteen cells of a small routine's header and slots cost a nanosecond of eleven a call, which
+is why runs of up to sixteen are written out (written out up to 32 the deep recursion is no faster and the
+compiler's text 1.7 % longer; up to eight, 0.7 % shorter).
+
+A long run, by a compiler that has each form (one value of so many kilobytes of which every word may point, in
+the frame of a routine that calls itself; nanoseconds a level, main / a string store from 1024 cells only / the
+rule):
+
+| one run of | as a leaf | 30 levels deep | 300 |
+|---|---|---|---|
+| 8 KB | 112 / 117 / 102 | 58 / 62 / 54 | 77 / 70 / 75 |
+| 16 KB | 187 / 230 / 178 | 97 / 118 / 93 | 129 / 134 / 127 |
+| 32 KB | 341 / 332 / 332 | 185 / 177 / 178 | 230 / 227 / 228 |
+| 64 KB | 653 / 641 / 641 | 437 / 434 / 429 | 438 / 433 / 433 |
+| 128 KB | 1272 / 1262 / 1262 | 853 / 852 / 852 | 912 / 916 / 917 |
+
+At four kilobytes the string store is level with the loop; at eight and at sixteen it is ahead as a leaf and
+thirty levels deep (with a string store from 1024 cells only such runs are 6 to 23 per cent behind main, with
+one from 512 cells the run of eight thousand bytes still is), and three hundred levels deep the two are level:
+so the rule has it from 256 cells.
+
+Whole or cell by cell, on 900 routines (frames of 256 to 4096 bytes; the words that may point first, last,
+spread evenly or in rows of five; an eighth to all of the words): the stores that cover the words that may
+point are never more than the stores of the whole frame, and a word cleared by itself is a store as well and
+longer in bytes, so covering stores are never slower than either of the two ways before:
+
+| frame, the words that may point | whole as before | whole by vector stores | word by word | covering stores |
+|---|---|---|---|---|
+| 512 bytes, rows of five words, an eighth | 5.8 | 5.3 | 3.6 | 3.4 |
+| 512, rows, half | 5.3 | 5.4 | 5.2 | 4.4 |
+| 512, spread, three quarters | 5.3 | 5.3 | 6.4 | 5.5 |
+| 640, rows, an eighth | 13.4 | 6.2 | 3.6 | 3.4 |
+| 640, rows, half | 13.4 | 6.6 | 5.7 | 5.0 |
+| 640, every word | 13.5 | 6.2 | 9.0 | 6.7 |
+
+Words or vector stores (the review of X95). As first built every cell was a vector store. The review found a
+routine whose frame of 3936 bytes holds names standing apart (85 cells; 13 cells and 99 words before) a fifth
+to a third slower in a recursion 30 to 100 levels deep, and faster as a leaf. Followed up with the routine's
+clearing replaced by hand in its native text and every other byte of the program in its place: it is neither
+the bytes cleared nor where the code lies. Where the frames of a recursion lie in the second-level cache and not
+in the first (30 to 300 levels of two to four kilobytes), a vector store costs more than two stores of a word:
+the same cells cleared by two `movq $0` each (157 stores for 85) took 20.3 ns a level for 24.3, and 36 for 21.7
+as a leaf. Why, nobody here can see (no counters): at one frame size the same vector stores were as fast as the
+words when written as `movdqu`, at another nothing of that helped and only words did. So the form is chosen by
+what was measured at both ends: a string or a row (five words in three cells) is faster by vector stores as a
+leaf and in a recursion alike; names (one to three words in one or two cells) are faster by their words in the
+recursion and slower as a leaf. Closing the gaps between such cells instead (clearing the cells between two
+cleared ones, up to 8, 16 or 32 of them: one long run and no words) clears twice the bytes of such a frame and
+was the slowest of the candidates on them, and with gaps of 32 cells also on the review's routine whose loop
+runs no turn (12.0 ns for 9.5); words and closed gaps together are no better than words alone. The frames of a
+routine that calls itself to the depth given, by compilers that have each rule, nanoseconds a level, main / the
+rule (a million levels a figure, the least of seven turns of two fresh copies of each executable):
+
+| the frame | 1 level deep | 30 | 100 | 300 | 1000 |
+|---|---|---|---|---|---|
+| names apart, 1200 bytes | 15.8 / 12.9 | 9.2 / 7.5 | 10.9 / 8.9 | 11.4 / 9.4 | 12.2 / 10.1 |
+| names apart, 2112 bytes | 17.7 / 17.7 | 11.6 / 11.6 | 12.5 / 12.6 | 11.3 / 11.1 | 17.7 / 18.3 |
+| names apart, 3936 bytes | 27.2 / 27.2 | 19.6 / 19.4 | 18.2 / 18.0 | 24.2 / 24.3 | 30.5 / 30.6 |
+| names apart, 7584 bytes | 46.3 / 46.2 | 36.1 / 34.1 | 30.4 / 29.2 | 55.5 / 55.2 | 57.4 / 57.5 |
+| strings apart, 2080 bytes | 18.5 / 11.9 | 11.1 / 7.3 | 11.4 / 8.6 | 11.4 / 9.0 | 13.6 / 10.2 |
+| strings apart, 3872 bytes | 23.0 / 16.7 | 13.4 / 11.8 | 13.6 / 13.9 | 13.9 / 14.2 | 18.9 / 16.2 |
+| strings apart, 7456 bytes | 38.9 / 26.2 | 22.2 / 19.6 | 21.9 / 19.0 | 43.2 / 27.2 | 47.3 / 35.9 |
+| strings, then plain values, 1344 bytes | 14.8 / 11.2 | 8.8 / 6.2 | 9.2 / 6.6 | 9.4 / 6.8 | 9.7 / 7.2 |
+| strings, then plain values, 2448 bytes | 18.1 / 15.4 | 10.3 / 9.1 | 10.6 / 8.8 | 10.6 / 9.1 | 15.9 / 9.9 |
+| strings, then plain values, 4656 bytes | 30.0 / 20.9 | 17.2 / 13.3 | 17.2 / 14.6 | 19.6 / 14.7 | 27.3 / 17.2 |
+| strings, then plain values, 9072 bytes | 53.8 / 35.1 | 29.7 / 20.1 | 29.3 / 19.5 | 38.1 / 30.5 | 45.0 / 35.6 |
+| strings, 1104 bytes | 26.5 / 13.7 | 13.8 / 8.1 | 14.8 / 8.6 | 15.2 / 8.8 | 15.6 / 9.8 |
+| strings, 1968 bytes | 28.8 / 20.9 | 15.5 / 13.0 | 15.3 / 14.2 | 15.2 / 14.1 | 17.9 / 16.3 |
+| strings, 3696 bytes | 57.9 / 35.1 | 30.9 / 20.0 | 32.5 / 19.8 | 34.2 / 23.8 | 40.4 / 30.2 |
+| strings, 7152 bytes | 90.8 / 63.7 | 47.2 / 34.6 | 47.4 / 33.8 | 60.5 / 51.8 | 59.7 / 52.4 |
+
+its row furthest behind main is names apart, 2112 bytes, at 1000 levels: 18.3 ns for 17.7 (3 %). 59 of the 75 figures are more than a twentieth ahead of main.
+The price is the leaf's gain on frames with names apart (the first column of the first four rows): such a
+routine is as fast as before as a leaf, where vector stores had made it a seventh to a fifth faster.
+
+The stage-1 interpreter (the review's third finding), and a caution for every small figure here. Fresh copies
+of one executable differ: four copies of one interpreter took 3.65, 3.67, 3.88 and 3.88 s, each within 0.03 s
+over four runs in turns (a copy is other pages of memory behind the same bytes; the length of the name does
+nothing), and one, three and five bytes of filling before every routine move main's text between 3.52 and 3.63
+s (the emitter aligns loop heads and no routine's entry). So two executables are compared by the least of
+several copies, and a difference of less than about a twentieth between two single files says nothing about the
+code. By that measure the interpreter of main's sources, built natively with the optimiser, runs an interpreted
+recursion 200 levels deep in 2.60 and 2.44 s and calls without depth in 2.57 and 2.45 (main's emitter / the rule's;
+the least of three copies): it is faster with the rule. When the review measured it, it was some per cent
+slower (3.56 and 3.64 s, 3.42 and 3.47), and what it paid was one routine: `hole` of `src/engine/interp.a68`
+held the temporaries of every hole of the prelude in one frame of 142 kilobytes and was entered for every
+operator of the interpreted program; main cleared that frame by one string store of 138 kilobytes, the rule
+cleared 109 of them in 492 runs, none of which was long enough for a string store but one. With main's
+clearing put back by hand in that routine alone the interpreter ran faster than main's (3.43 s for 3.50). The
+rule got no form for that routine's sake: a frame of 142 kilobytes for an integral addition was the defect, and
+X101 has taken the routine apart (the section "What a frame costs"); the figures above are of the interpreter
+behind it.
+
+On programs, by main's emitter and by the rule's (nanoseconds a call unless said otherwise; the one table, taken
+under the lock for heavy runs on one processor, two fresh copies of each executable):
+
+| | main / the rule |
+|---|---|
+| a routine of 448 bytes with a light routine in place three times (X90's review: its copy of 528 bytes had a string store) | 15.0 / 7.4 |
+| the same with three more values, with the optimiser and without | 7.5 / 7.4, 12.3 / 12.0 |
+| a routine whose loop runs no turn, given a routine of six `whole` calls (X90's review: 55 words cleared) | 9.5 / 7.3 |
+| `reduce_int` over 2, 17 and 200 elements with `x + y` | 9.4 / 9.5, 115.9 / 99.4, 531 / 514 |
+| fib (38), seconds, with the optimiser and without | 0.48 / 0.48, 0.53 / 0.54 |
+| a recursion over rows, seconds | 0.20 / 0.20 |
+| a recursion over strings, seconds | 0.30 / 0.26 |
+| a recursion 800 deep, seconds (a hundredth of a second is the clock's step) | 0.17 / 0.18 |
+
+The compiler as a program, built natively with the optimiser by either emitter and compiling itself, takes
+10.99 s by main's emitter and 10.67 by the rule's (the least of three copies each); its text section is 11075090 bytes for 10606226 (4.4 % more: the stores written out are the
+price), and it asks the system for a third of a per cent more storage in a native compilation (the text it
+writes is longer; `tests/tools/toolcost-check.py` stays within its bounds). The library's known customers, in the texts of the three programs of `tests/tools/treecost-check.py`:
+the routine of the short tree (`tree_real`, 656 bytes) had 17 vector stores and 9 words and is cleared in 23
+cells, three words of them by themselves, and so are its copies; `long_tree_real` (512 bytes) was cleared
+whole by 32 stores and its copies of 528 bytes by a string store: 27 cells now, the copies 17 to 28;
+`serial_tree_real` (3024 bytes) and its copies (to 4320 bytes) had a string store and 22 or 72 words and are
+cleared in 54 to 111 cells.
+
+The known price. No frame with a run of less than four kilobytes has a string store, and a string store
+writes whole lines without reading them first, and where the stack of a
+recursion has left the caches that is worth more than its start costs. The review's harness, run again on
+the rule as it is built, says where (a recursion repeated over the same stack, frames that were cleared whole
+before and have no run of four kilobytes; X95's time over main's, on two processors): with frames of eight
+kilobytes 0.92 to 1.01 up to 2000 levels, 1.33 to 1.35 at 3000 (24 MB of stack), 2.1 at 4000, 2.65 from 5000
+to 7000; with frames of four kilobytes 0.85 to 0.91 at 4000 levels, 1.06 to 1.11 at 6000 (24 MB), 1.42 to 1.52
+at 8000, 1.6 to 1.8 beyond. So it begins where the stack passes about 24 MB (the last-level cache of a chiplet
+is 32) with frames of four kilobytes and more, and reaches a factor of two and a half (with the rule's first
+form, which had no stores of words, the review read up to two). With frames of one and two kilobytes there
+is no price at any depth (0.62 to 0.88 at 8000 to 80 000 levels;
+here in turns, 20 000 levels: 16.2 ns a level for main's 20.5 at 1104 bytes, 46.2 for 73.5 at 1968).
+The rule clears fewer cells there than the string store did (84 of 123 in the frame of 1968 bytes), and out
+of the caches a line that is not touched is the gain; a routine written by hand whose whole frame is cleared
+either way reads 81 ns a level for the string store and 100 for the loop at two kilobytes and 20 000 levels,
+which is what a frame with a value that may point in every cell would pay.
+With all 128 workers recursing at once a worker's share of the caches is small and a tenth of the depth
+suffices (eight kilobytes, 300 to 1000 levels: 1.07 to 1.24). Frames that large are not rare (235 of the compiler's 1144 routines clear two kilobytes
+and more at every call, 46 of them eight); what is rare is a recursion thousands of levels deep through them,
+again and again: the compiler's own recursions end at some hundreds of levels, where the stores are ahead. No
+middle rule is built: where the stack is in the caches the string store loses for every frame measured (four
+kilobytes: 29.5 ns for 20.9 at 30 to 100 levels), and the emitter does not know where the stack is. The
+roadmap has the candidates.
+
+What a program can tell of all this: nothing inside the language. Its output and status do not depend on what
+a frame held before its routine was entered, and the collector reads no cell that was not cleared or written.
+(What a C function is given has zeros where no value is whatever a frame held: X100.) A routine with a
+small value area was cleared whole before, so its plain values were zeros until it wrote them, and are what
+the stack held now: a read before a write that the zeros hid would show. Two judges stand for the two halves.
+`tests/tools/clears-check.py` (in `check-gc`) reads the stores of every prologue from the native text and
+compares the cells with the frame map of the same text: it fails where a cell the map names is not cleared,
+where a word is cleared that the rule does not name, where a store lies beyond the frame, where the stores are
+not those the rule writes in their order, where a routine takes its frame in a way the tool cannot read, where
+the text has a string store that is not a prologue's run of four kilobytes and more in its one form, or names
+a register of more than 128 bits. The routines, bare routines, loops and
+string stores it reads are counted, and the counts in the Makefile are exact: a change of the prelude, of the optimiser or
+of the four programs moves them, the tool says which, and the new counts are written in after reading why.
+And for the slice the whole check, the fixpoints (the compiler built by the poisoning emitter must write the
+same text) and the stage-1 interpreter's check ran on scratch builds whose prologues write a pattern into
+their whole frame before they clear anything, and whose thunks before they copy their arguments
+(all ones, a one in every word of four bytes, and 0x02 in every byte; the reviewer's own with a fourth
+pattern), with a collector that ends the program when it reads such a word as a pointer of a value or as a
+static link, and under the pattern that no value has also in a scratch area (a scratch area holds what an
+instruction puts there, a minus one among it). The collector itself passes over a word that points into no block of the
+heap, so a cell it read uncleared would keep a block alive at most and never show in a test: that is why the
+poisoned collector says so. `tests/run/early_slots.a68` (in `check-opt`) is the one program that tells a
+cleared cell from an uncleared one without a poison: a bare routine reads a slot before the declaration that
+fills it. `tests/gc/long_frame.a68` is the routine with a string store in its prologue: six integral and two
+real parameters read behind it, under the stress mode of the collector. `tests/run/frame_values.a68` has the values that are written
+narrower than a word or in part and read back (truth values, characters, the short integers, bits and
+reals, the truth value of a conformity test, unions with narrow constituents, structures with padding, long
+reals of which ten bytes of sixteen are written, the alternatives of a choice).
 
 ## Position-independent mode (the JIT's objects, X6b)
 

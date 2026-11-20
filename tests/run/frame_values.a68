@@ -1,0 +1,142 @@
+COMMENT frame_values (X95): values of small routines that are written narrower than a word, or in part, and read back:
+  truth values and characters, the short sizes of integers and bits, the short reals, the truth value of a conformity
+  test, unions whose constituents are narrower than the union, structures with padding that are yielded, copied and
+  stored, small structures of three to fifteen bytes, long reals (ten bytes of sixteen), and what one alternative of
+  a choice leaves to another.  A native prologue clears what the collector reads and nothing else: every other value
+  is what the routine itself wrote, and nothing here may depend on what a frame held when its routine was entered.
+  The routine stir leaves words that are no zeros on the stack before every call. COMMENT
+BEGIN
+  PROC stir = (INT n) INT:
+    BEGIN INT a = n * 7 - 1000003, b = a * 3 - 17, c = b - a * 5, d = c * 2 - b, e = d - 99991 * n, f = e + e - d;
+          INT g = (a + b + c + d + e + f) MOD 1000003;
+          (g = 0 | 1 | g)
+    END;
+
+  { truth values and characters }
+  PROC both = (INT a, b) BOOL: a > 0 AND b > 0;
+  PROC neither = (INT a, b) BOOL: NOT (a > 0 OR b > 0);
+  PROC weigh_truths = (BOOL p, q, r) INT: (p | 1 | 0) + (q | 2 | 0) + (r | 4 | 0);
+  PROC upper = (CHAR c) CHAR: (c >= "a" AND c <= "z" | REPR (ABS c - 32) | c);
+  PROC is_vowel = (CHAR c) BOOL: c = "a" OR c = "e" OR c = "i" OR c = "o" OR c = "u";
+  INT truths := 0;
+  FOR n TO 40 DO
+    INT s = stir (n); BOOL p = both (n MOD 3 - 1, s), q = neither (n MOD 2 - 1, 1 - n MOD 4);
+    CHAR c = REPR (ABS "a" + n MOD 26); BOOL v = is_vowel (c);
+    truths +:= weigh_truths (p, q, v) + ABS upper (c) + (p = q | 8 | 0) + (NOT v AND p | 16 | 0)
+  OD;
+  print (("truths ", whole (truths, 0), newline));
+
+  { the short sizes of integers }
+  PROC tiny = (INT n) SHORT SHORT SHORT INT: SHORTEN SHORTEN SHORTEN (n MOD 90 - 45);
+  PROC small = (INT n) SHORT SHORT INT: SHORTEN SHORTEN (n MOD 20000 - 10000);
+  PROC half = (INT n) SHORT INT: SHORTEN (n MOD 2000000 - 1000000);
+  PROC tiny_sum = (SHORT SHORT SHORT INT a, b) SHORT SHORT SHORT INT: a + b;
+  PROC small_diff = (SHORT SHORT INT a, b) SHORT SHORT INT: a - b;
+  PROC half_less = (SHORT INT a, b) BOOL: a < b;
+  PROC widen = (SHORT SHORT SHORT INT a, SHORT SHORT INT b, SHORT INT c) INT: LENG LENG LENG a * 1000 + LENG LENG b * 3 + LENG c;
+  INT shorts := 0;
+  FOR n TO 40 DO
+    INT s = stir (n);
+    SHORT SHORT SHORT INT t = tiny_sum (tiny (n), tiny (n * 7)); SHORT SHORT INT m = small_diff (small (n * 911), small (s));
+    SHORT INT h = half (s * 3);
+    shorts +:= widen (t, m, h) MOD 100003 + (half_less (h, half (n * 77777)) | 1 | 0)
+  OD;
+  print (("shorts ", whole (shorts, 0), newline));
+
+  { the short sizes of bits }
+  PROC bits_8 = (INT n) SHORT SHORT SHORT BITS: SHORTEN SHORTEN SHORTEN BIN (n MOD 200);
+  PROC bits_16 = (INT n) SHORT SHORT BITS: SHORTEN SHORTEN BIN (n MOD 60000);
+  PROC bits_32 = (INT n) SHORT BITS: SHORTEN BIN (n MOD 2000000000);
+  PROC mixed_8 = (SHORT SHORT SHORT BITS a, b) SHORT SHORT SHORT BITS: (a AND NOT b) OR (b SHR 1);
+  PROC ones_16 = (SHORT SHORT BITS b) INT: BEGIN INT c := 0; FOR k TO 16 DO (k ELEM b | c +:= 1) OD; c END;
+  PROC same_32 = (SHORT BITS a, b) BOOL: (a OR b) = b;
+  PROC widen_bits = (SHORT SHORT SHORT BITS a, SHORT SHORT BITS b, SHORT BITS c) INT: ABS LENG LENG LENG a * 7 + ABS LENG LENG b + ABS LENG c MOD 1000;
+  INT bits := 0;
+  FOR n TO 40 DO
+    INT s = stir (n);
+    SHORT SHORT SHORT BITS a = mixed_8 (bits_8 (n * 37), bits_8 (s)); SHORT SHORT BITS b = bits_16 (s * 3); SHORT BITS c = bits_32 (s * 2003);
+    bits +:= widen_bits (a, b, c) + ones_16 (b) * 1000 + (same_32 (bits_32 (n), c) | 500000 | 0)
+  OD;
+  print (("bits ", whole (bits, 0), newline));
+
+  { the short reals }
+  PROC single = (INT n) SHORT REAL: SHORTEN (n / 8);
+  PROC single_of = (SHORT REAL x, y) SHORT REAL: x * y - x;
+  PROC eighth = (INT n) SHORT SHORT REAL: SHORTEN SHORTEN ((n MOD 8 + 1) / 4);
+  PROC quarter = (INT n) SHORT SHORT SHORT REAL: SHORTEN SHORTEN SHORTEN ((n MOD 3 + 1) / 2);
+  PROC back = (SHORT REAL x, SHORT SHORT REAL y, SHORT SHORT SHORT REAL z) REAL: LENG x + LENG LENG y * 100 + LENG LENG LENG z * 10000;
+  REAL reals := 0;
+  FOR n TO 40 DO
+    INT s = stir (n);
+    reals +:= back (single_of (single (n), single (s MOD 64)), eighth (s), quarter (n))
+  OD;
+  print (("reals ", fixed (reals, 0, 3), newline));
+
+  { the truth value of a conformity test, and unions whose constituents are narrower than the union }
+  MODE Num = UNION (INT, REAL, BOOL, CHAR);
+  MODE Any = UNION (BOOL, CHAR, SHORT SHORT SHORT INT, LONG INT, LONG REAL, STRING);
+  PROC is_int = (Num u) BOOL: (u | (INT): TRUE | FALSE);
+  PROC kind = (Num u) INT: CASE u IN (INT i): 1 + i MOD 2, (REAL): 3, (BOOL b): (b | 4 | 5), (CHAR c): ABS c OUT 0 ESAC;
+  PROC marked = (Num u, BOOL f) BOOL: is_int (u) AND f;
+  PROC num_of = (INT n) Num: CASE n MOD 4 + 1 IN Num (n), Num (n / 2), Num (n MOD 8 = 3), Num (REPR (ABS "A" + n MOD 26)) ESAC;
+  PROC any_of = (INT n) Any:
+    CASE n MOD 6 + 1 IN Any (n MOD 4 = 0), Any (REPR (ABS "k" + n MOD 9)), Any (tiny (n)), Any (LENG n * LENG 1000003), Any (LENG (n / 16)), Any ("x" * (n MOD 5)) ESAC;
+  PROC pass = (Any a) Any: a;
+  PROC weigh_any = (Any a) INT:
+    CASE a IN (BOOL b): (b | 7 | 11), (CHAR c): ABS c, (SHORT SHORT SHORT INT t): LENG LENG LENG t + 300, (LONG INT l): SHORTEN (l MOD LONG 9973),
+              (LONG REAL x): SHORTEN ENTIER (x * LONG 16.0), (STRING s): 1000 + UPB s ESAC;
+  INT unions := 0; [1 : 6] Any kept;
+  FOR n TO 48 DO
+    INT s = stir (n); Num u = num_of (n);
+    kept[n MOD 6 + 1] := pass (any_of (n));
+    unions +:= kind (u) + (marked (u, s MOD 2 = 0) | 50 | 0) + (is_int (u) | 1000 | 0) + weigh_any (kept[n MOD 6 + 1]) + weigh_any (pass (kept[(n + 3) MOD 6 + 1]))
+  OD;
+  print (("unions ", whole (unions, 0), newline));
+
+  { structures with padding, yielded, copied and stored; small structures of three, seven and eleven bytes }
+  MODE Mixed = STRUCT (BOOL flag, INT count, CHAR mark, LONG REAL weight, SHORT SHORT SHORT INT last);
+  MODE Three = STRUCT (BOOL a, b, c);
+  MODE Seven = STRUCT (SHORT SHORT SHORT INT a, b, c, d, e, f, g);
+  MODE Eleven = STRUCT (BOOL a, SHORT SHORT SHORT INT b, c, d, e, f, g, h, i, j, BOOL k);
+  PROC mixed_of = (INT n) Mixed: (n MOD 2 = 0, n * 3, REPR (ABS "A" + n MOD 26), LENG (n / 4), tiny (n));
+  PROC doubled = (Mixed m) Mixed: (NOT flag OF m, count OF m * 2, mark OF m, weight OF m + weight OF m, last OF m);
+  PROC weigh_mixed = (Mixed m) INT: (flag OF m | 1 | 0) + count OF m + ABS mark OF m + SHORTEN ENTIER (weight OF m * LONG 4.0) + LENG LENG LENG last OF m;
+  PROC three_of = (INT n) Three: (n MOD 2 = 1, n MOD 3 = 1, n MOD 5 = 1);
+  PROC seven_of = (INT n) Seven: (tiny (n), tiny (n + 1), tiny (n + 2), tiny (n + 3), tiny (n + 4), tiny (n + 5), tiny (n + 6));
+  PROC eleven_of = (INT n) Eleven: (n MOD 2 = 0, tiny (n), tiny (2 * n), tiny (3 * n), tiny (4 * n), tiny (5 * n), tiny (6 * n), tiny (7 * n), tiny (8 * n), tiny (9 * n), n MOD 3 = 0);
+  PROC weigh_three = (Three t) INT: (a OF t | 1 | 0) + (b OF t | 2 | 0) + (c OF t | 4 | 0);
+  PROC weigh_seven = (Seven s) INT: LENG LENG LENG (a OF s) + LENG LENG LENG (d OF s) * 3 + LENG LENG LENG (g OF s) * 5;
+  PROC weigh_eleven = (Eleven e) INT: (a OF e | 1 | 0) + LENG LENG LENG (b OF e) + LENG LENG LENG (j OF e) * 7 + (k OF e | 500 | 0);
+  INT structures := 0; [1 : 5] Mixed row;
+  FOR n TO 40 DO
+    INT s = stir (n);
+    row[n MOD 5 + 1] := doubled (mixed_of (s MOD 1000));
+    Mixed m := row[(n + 2) MOD 5 + 1]; Three t = three_of (s); Seven v = seven_of (n * 13); Eleven e = eleven_of (n);
+    structures +:= weigh_mixed (row[n MOD 5 + 1]) + (n > 5 | weigh_mixed (m) | 0) + weigh_three (t) + weigh_seven (v) + weigh_eleven (e)
+  OD;
+  print (("structures ", whole (structures, 0), newline));
+
+  { long reals: ten bytes of sixteen }
+  PROC part = (INT n) LONG REAL: LENG (n / 8);
+  PROC blend = (LONG REAL x, y) LONG REAL: x * y - x + y / LONG 2.0;
+  PROC longer = (LONG REAL x, y) BOOL: x > y;
+  LONG REAL longs := LONG 0.0; [1 : 4] LONG REAL held;
+  FOR n TO 40 DO
+    INT s = stir (n);
+    held[n MOD 4 + 1] := blend (part (n), part (s MOD 32));
+    longs +:= held[n MOD 4 + 1] + (longer (held[n MOD 4 + 1], part (n * 3)) | LONG 1.0 | LONG 0.0)
+  OD;
+  print (("longs ", fixed (SHORTEN longs, 0, 4), newline));
+
+  { what one alternative of a choice writes and another does not }
+  PROC arm = (INT n) INT: (n MOD 3 = 0 | n * 2 |: n MOD 3 = 1 | SKIP | n - 1);
+  PROC one_of = (INT n) REAL: CASE n MOD 4 + 1 IN 0.5, SKIP, 2.5 OUT -1.0 ESAC;
+  PROC flag_of = (INT n) BOOL: (n MOD 2 = 0 | n MOD 3 = 0 | SKIP);
+  PROC char_of = (INT n) CHAR: (n MOD 5 > 1 | REPR (ABS "a" + n MOD 5) | "z");
+  INT choices := 0;
+  FOR n TO 40 DO
+    INT s = stir (n);
+    choices +:= arm (s MOD 1000) + ENTIER (one_of (n) * 2) + (flag_of (n) | 100 | 0) + ABS char_of (s)
+  OD;
+  print (("choices ", whole (choices, 0), newline))
+END

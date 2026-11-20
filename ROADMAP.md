@@ -179,7 +179,7 @@ before the repository is public: until then the number and the commit are all th
   reduction with it takes what it took (21 ns an element). In a loop of such a copy, and in a copy of the
   other kind at any call, the routine stands in place whatever it is, as a routine named there would: what it
   needs cleared is cleared at every call of the copy, also where the loop runs no turn (a routine of six
-  `whole` calls: 9.0 ns a call for 3.7; the same from one turn on). An emitter that gave the texts put in place at
+  `whole` calls: 7.3 ns a call for 3.7; the same from one turn on). An emitter that gave the texts put in place at
   different calls the same places would lift both limits. A routine put in place outside a copy still gets
   slots for its parameters, which stay in the frame when their stores are forwarded (in copies they are the
   arguments' values since X90): the frames of routines with many short routines in place are larger than they
@@ -240,24 +240,43 @@ before the repository is public: until then the number and the commit are all th
   say that the hole is not implemented), `gets` and `getchar` are a failure of the implementation on every engine
   (the standard input is not implemented there, each engine says with its own name), and `perror`, which every
   engine writes alike, has no test.
-- Where the vector stores of a prologue end. The native emitter clears a frame whole when its values that may point
-  are at least half its value area, by vector stores up to 512 bytes and by a string store beyond, and selectively
-  otherwise. A routine just below the step that grows a little pays for the string store; one above it that grows
-  further gains by passing to the selective clearing. Seen in the review of X90 on routines of several frame
-  sizes whose copy has a light routine in place three times (the copy also saves three calls, about four
-  nanoseconds, as the last line shows):
-
-  | the routine's frame and prologue | its copy's | ns a call before | with the copy |
-  |---|---|---|---|
-  | 448 bytes, 28 vector stores | 528, a string store | 12.43 | 15.47 |
-  | 480, 30 vector stores | 544, a string store | 12.68 | 15.34 |
-  | 496, 31 vector stores | 576, 16 vector stores and 5 words | 12.67 | 8.21 |
-  | 528, a string store | 592, 16 vector stores and 5 words | 19.78 | 8.05 |
-  | 576, 16 vector stores and 5 words | 640, 16 vector stores and 5 words | 12.01 | 8.16 |
-
-  To decide by a table over frame sizes on both sides of the step, with loads behind the clearing: where the
-  vector stores should end, and whether a frame beyond the step is better cleared selectively. The copies of the
-  library's `long_tree_real` (512 bytes, cleared whole) cross the step with every routine but the sum of two.
+- What a prologue clears (X95), what is left. (1) The stores written out make the compiler's text 4.4 % longer.
+  Worked out from its own native text (with runs written out up to eight): clearing a gap of up to four cells
+  between two runs as well would bring its clearing code from 459 KB to 110 KB for 11 % more stores executed;
+  measured since with gaps of 8 and 16 cells, that is the slowest of the candidates on frames with a value that
+  may point every few words (they are cleared nearly whole) and no gain elsewhere. A store through a base that moves along the frame
+  is five bytes for nine. (2) The known price (`doc/native.md`): a recursion repeated over a stack beyond about
+  24 MB through frames of four kilobytes and more is up to 2.7 times as slow as with the string store (3000
+  levels of eight kilobytes 1.3 times, 5000 levels 2.65 times; 8000 levels of four kilobytes 1.5 times; with all
+  128 workers recursing a tenth of the depth). Candidates, none built: in the prologue of a routine with a frame of four
+  kilobytes and more a branch on how deep the stack is (the string store beyond some depth, the stores above
+  it: the string store loses 29.5 ns to 20.9 at 30 to 100 levels of four kilobytes, so the depth must be
+  known, not guessed); a store that fetches no line. (3) Words or vector stores: where the frames of a
+  recursion lie in the second-level cache a vector store costs more than two stores of a word, where they lie
+  in the first it costs half, and why is not known here (no counters; at one frame size `movdqu` for `movups`
+  made the stores as fast as the words, at another nothing did). The rule clears runs of one and two cells by
+  words; a routine with names standing apart is therefore as fast as before as a leaf and not a fifth faster.
+  (4) A routine's entry is not aligned (the emitter aligns loop heads): a prologue's length moves all code
+  behind it, and one of the review's rows was that and nothing else (1.06 to 1.09); `.p2align` there is to be
+  measured. (5) A routine with one frame of many kilobytes in hundreds of short runs is what the rule serves
+  worst (the stage-1 interpreter's `hole` before X101 took it apart: 142 kilobytes, 109 of them cleared in 492
+  runs where main had one string store, and an interpreted call some per cent slower by that routine alone; with
+  X101's interpreter the rule is the faster one); the native emitter's `emit_hole` and the C emitter's
+  `raw_hole` are such routines still (the item on the frames of the interpreter that PA/68 builds). (6) A value that may point and is left uncleared only keeps a block alive, so the run tests show
+  such a cell only under the poisoning builds of the slice with their collector, which are no part of the check; in the check stand `clears-check.py` (the rule read from the text) and
+  `tests/run/early_slots.a68` with the optimiser (a bare routine's slots). Planted, the header left uncleared
+  passes every run test, with the poison's fill and without: every word of a header is written before it is
+  read as the tests go, which nobody has shown word by word (two and a half stores a call would go with the
+  proof). (7) With cells a slot of a routine put in place costs half a
+  store where it stands and no string store: whether a routine with a slot should stand in place again at the
+  calls of the library's short tree (X90's rule `light`) is to be measured.
+- Old defects that the review of X95 met, each with its program in `build/validation/x95/review/work/p`: with
+  the optimiser an identifier applied before its declaration reads the value of the previous elaboration
+  where its routine is put in place in a loop or the declaration stands in a loop body, natively and through
+  C, where the reference engine yields the first value (`forward1.a68`, `forward3.a68`: `6 101 3.00 132 8 44`
+  for `4 3 2.50 99 5 23`); `SKIP` of a structure with a `CHAR` field is a blank in that field on the reference
+  engine and 0 natively (`skip1.a68`); a structure result of eleven bytes is loaded by two loads of eight
+  bytes, the second one byte beyond the frame (harmless: `tests/run/frame_values.a68` with `--opt`).
 - Left by X86 (a row that cannot be had is refused where it is made; a row without elements is one whatever its
   bounds): a row that passes the rules and is too large for the data stack or the system's memory is still the
   allocator's refusal, without a position, and it ends the program, also a session and from inside a task. A

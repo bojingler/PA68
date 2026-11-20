@@ -383,6 +383,12 @@ check-gc: runtime
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" \
 >   --bare pure_mix,pure_third --absent pop,swap,push,second_value,third,weigh,mix,is_last,framed,pop_noting tests/gc/bare.a68
+# (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
+# counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
+> python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
+>   --routines 366 --bare 99 --loops 235 --left 191 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+> python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
+>   --routines 232 --bare 34 --loops 229 --left 175 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
@@ -496,6 +502,10 @@ check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 > $(S0)/pa68c --prelude rt/prelude/standard.a68 --tune=inline-growth=154 --explain-opt -o /dev/null tests/opt/budget.a68 2>&1 | grep -Eq "call of spread in the program: no copy of the routine for the routines it is given \([1-9][0-9]* instructions more" && echo "explain-opt: the account names the call that got no copy"
 > for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 16 --timeout 300 || exit 1; done
+# (X95) what a bare routine reads from a slot before its declaration: with the optimiser the native text reads the slot
+# as the prologue left it (the run tests take the program without the optimiser, where it tells nothing)
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/early_slots.a68 --jobs 1 --timeout 300 || exit 1; done
 # (X84) the library with the optimiser, which check-lib runs without it: the bodies of its modules call routines of the
 # modules, which are known there, and its kernels and maps are copied for the routines their tests give them
 > for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \

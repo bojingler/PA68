@@ -7,7 +7,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-20
 
-- **X100**: a C function sees zeros in the bytes of what it is given that are no value: the padding between and
+- **X95**: a native prologue clears a frame in cells of sixteen bytes: the header, the slots and the scratch areas,
+  and the cells in which a value lies that may hold a pointer; a run of up to sixteen cells is written out as
+  vector stores, a longer one is a loop of four stores a turn, a run of four kilobytes and more one string
+  store, and a run of one or two cells of the value area is cleared word by word as before. Below four
+  kilobytes the string store is gone (it cost ten nanoseconds whatever it cleared, measured), and so is the
+  rule that cleared a frame whole. The rule was decided by one table of the candidates beside main. A
+  routine around the old step: 15.0 / 7.4 ns a call (main / the rule); `reduce_int` over 17 elements 115.9 / 99.4; fib (38)
+  0.48 / 0.48 s; the compiler compiling itself 10.99 s by main's emitter and 10.67 by the rule's (the least of three copies each); its text is 4.4 % longer; the interpreter that PA/68
+  builds 2.44 s for 2.60 on an interpreted recursion (it was some per cent slower with the rule while its routine `hole` had
+  one frame of 142 kilobytes, which X101 took apart). One price is known and in
+  `doc/native.md`: a recursion thousands of levels deep through frames of four to eight kilobytes is up to
+  2.7 times as slow where its stack has left the caches (24 MB of it and more). Plain values of a small
+  routine were zeros before
+  and are what the stack held: the whole check and the fixpoints also ran on builds that fill every frame with
+  a pattern before it is cleared, and `clears-check.py` (in `check-gc`) writes the rule a second time and
+  compares its stores with those of every prologue of four native texts.
+- **X100** `4a16811`: a C function sees zeros in the bytes of what it is given that are no value: the padding between and
   behind the fields of a structure and the six bytes of a long real behind its ten, by value, behind a name and
   in the elements of a row (the owner's decision D72; until now they held what the storage had, differently
   on every engine, and a function that compared or summed bytes had no meaning). One rule in `CABI` says which
