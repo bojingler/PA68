@@ -252,7 +252,7 @@ For a compiled program when it runs (the interactive engine's compiled mode read
 | Variable | Effect |
 |---|---|
 | `PA68_WORKERS=N` | the workers of the parallel runtime; 1 unless set (`doc/native.md`) |
-| `PA68_GC=WORD,...` | the collector, words separated by commas: `verbose` reports at the end, `stress` collects at every opportunity, `off` never collects, `growth=N` sets how many live heaps may be allocated between collections (2), `sites` reports what was allocated by layout |
+| `PA68_GC=WORD,...` | the collector, words separated by commas: `verbose` reports at the end, `stress` collects at every opportunity, `off` never collects, `poison` fills what a collection frees and what it gives back to the system and checks its account of the free memory (a mode for tests), `growth=N` sets how many live heaps may be allocated between collections (2), `sites` reports what was allocated by layout |
 | `PA68_OUT_LINES=1` | every finished line of output is written at once, not held until a block is full or the program waits (`doc/transput.md`) |
 
 The runtime reads further variables that report or force single mechanisms for its tests

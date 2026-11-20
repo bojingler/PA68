@@ -7,7 +7,9 @@ by every run of every program (a check of this repository starts tens of thousan
 two milliseconds and 1700 page faults above a C program that does nothing: the runtime core summed series in numbers
 of 1400 bits for constants it could have had written out, elaborated a copy of the standard prelude of its own,
 and the platform record was read from seventeen files through read buffers of 64 KiB (doc/native.md, "What a
-start costs").
+start costs").  Until X97 the collector wrote every span of 256 KiB from end to end when it took one for the first
+block of a size: 650 to 700 of the 800 page faults that were left (doc/native.md, "Where the heap's memory comes
+from").
 
 Three programs (one that does nothing, one that prints a line, one that asks a library module for something) are
 compiled natively and through C and started many times, in turns with a C program that does nothing, by a helper
@@ -25,9 +27,9 @@ import argparse, os, statistics, sys, tempfile, time
 import limited
 from limited import run_limited
 
-FAULTS_LEAST = 850     # page faults of a start above the C program's, the least of the starts (as measured: 792 to 812; before X96: 1632 to 1701)
+FAULTS_LEAST = 220     # page faults of a start above the C program's, the least of the starts (as measured: 98 to 160; before X97: 792 to 813; before X96: 1632 to 1701)
 FAULTS_SPREAD = 30     # the largest above the least (as measured over a thousand starts: 7 to 10)
-TIMES = 7.0            # the least time of a start in least times of the C program (as measured: 3.8 to 4.0; before X96: 11 to 12)
+TIMES = 3.5            # the least time of a start in least times of the C program (as measured: 2.1 to 2.8; before X97: 3.9 to 4.4; before X96: 11 to 12)
 
 PROGRAMS = (("nothing", "BEGIN SKIP END\n", ""),
             ("a line", 'BEGIN print (("a line of a program", new_line)) END\n', "a line of a program\n"),
@@ -70,16 +72,17 @@ def main():
         r = run_limited([sys.executable, os.path.abspath(__file__), "--measure", out, str(a.runs), trivial] + exes, 600, env=env, cwd=tmp)
         if r.returncode != 0 or not os.path.exists(out): print("STARTCOST FAIL: the starts are not measured (status %s) %s" % (r.returncode, r.stderr[:300])); sys.exit(1)
         rows = [[list(map(int, part.split())) for part in line.split(";")] for line in open(out).read().splitlines()]
-    base_t, base_f = min(rows[0][0]), min(rows[0][1])
+    base_t, base_f = min(rows[0][0]), min(rows[0][1]); worst_f = worst_t = 0
     if a.show: print("  the C program that does nothing: %d us at the least, %d page faults" % (base_t // 1000, base_f))
     for what, (t, faults, statuses) in zip(names, rows[1:]):
         least, most, tl = min(faults) - base_f, max(faults), min(t)
+        worst_f = max(worst_f, least); worst_t = max(worst_t, tl / base_t)
         if a.show: print("  %-22s %5d us at the least (%.1f times), median %5d us; page faults above the C program's %d, of all starts %d to %d" % (what + ":", tl // 1000, tl / base_t, statistics.median(t) // 1000, least, min(faults), most))
         if any(statuses): bad += 1; print("STARTCOST FAIL %s: %d of %d starts did not end with status 0" % (what, sum(1 for s in statuses if s), len(statuses)))
         if least > FAULTS_LEAST: bad += 1; print("STARTCOST FAIL %s: a start takes %d page faults above the C program's %d, the bound is %d" % (what, least, base_f, FAULTS_LEAST))
         if most - min(faults) > FAULTS_SPREAD: bad += 1; print("STARTCOST FAIL %s: the page faults of %d starts go from %d to %d, the bound on the spread is %d" % (what, len(faults), min(faults), most, FAULTS_SPREAD))
         if tl > TIMES * base_t: bad += 1; print("STARTCOST FAIL %s: the least time of a start is %d us, %.1f times the C program's %d us; the bound is %.1f times" % (what, tl // 1000, tl / base_t, base_t // 1000, TIMES))
-    print("startcost: %d programs started %d times each beside a C program that does nothing, %d beyond the bounds or wrong" % (len(names), a.runs, bad))
+    print("startcost: %d programs started %d times each beside a C program that does nothing (at the most %d page faults above its, %.1f times its least time), %d beyond the bounds or wrong" % (len(names), a.runs, worst_f, worst_t, bad))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

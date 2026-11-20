@@ -562,9 +562,11 @@ What a start takes now (the least of 2000 starts, before and now in turns):
 | the bootstrap stage from nothing (`make -j8 all`) | 48 s, 96 s of processor time | 44 s, 92 s |
 | one line compiled natively; through C | 0.63 s; 1.57 s | 0.59 s; 1.41 s |
 
-What is left of the core's start is nearly all one thing: the first unit that takes storage (REALMATH's tables)
-pays for the collector's way of taking memory, which clears a span of 256 KiB by hand for the first block of
-every size (64 page faults each). That, the loader's part and the program's own prelude are in the roadmap.
+What was left of the core's start was nearly all one thing: the first unit that takes storage (REALMATH's
+tables) paid for the collector's way of taking memory, which cleared a span of 256 KiB by hand for the first block
+of every size (64 page faults each). X97 took that out ("Where the heap's memory comes from", below): a start
+takes 0.39 to 0.44 ms and 94 to 155 page faults above the C program's now. The loader's part and the program's
+own prelude are in the roadmap.
 
 `make check-start` holds the slice's checks: the constants; the rule on the small cores and on the core
 itself; the reader of the platform record against a model on generated systems (`tests/tools/platform-check.py`:
@@ -572,10 +574,12 @@ what machines report and what they might; the record read once a process; the re
 engine against the model's reading of this machine); and `tests/tools/startcost-check.py`, which starts a program
 that does nothing, one that prints a line and one that asks a library module, natively and through C, 300
 times each beside a C program that does nothing, and bounds the page faults of a start above the C program's
-(850; they are 792 to 812, and over a thousand starts of one executable they scatter by 7 to 10) and its
-least time as a multiple of the C program's (7; it is 3.8 to 4.0, and was 11 to 12). The build before X96 fails
-all twelve bounds. The time bound is wide on purpose (time depends on what else the machine does): a loss of
-0.2 ms without a page fault passes it, a loss of milliseconds does not.
+(220 since X97; they are 94 to 155, were 787 to 809 before X97, and over a thousand starts of one
+executable they scatter by 7 to 10) and its least time as a multiple of the C program's (3.5 since X97; it is
+2.0 to 2.3, 2.2 to 2.4 inside a whole check, was 3.7 to 3.9 before X97 and 11 to 12 before X96). The
+build before X96 fails all twelve bounds, and so does the build before X97. The time bound has room on purpose
+(time depends on what else the machine does): a loss of 0.1 ms without a page fault passes it, a loss of half
+a millisecond does not.
 
 ## What a frame costs: the interpreter's `hole` (X101)
 
@@ -657,6 +661,364 @@ layer of GNU names: `string_to_int` and `string_to_real`, which the reference in
 alternative of `gets` and `getchar`, which no engine has, and `perror`, which every engine has alike and no test
 asks yet (the roadmap); `tests/run/holes_reached.a68` and `holes_assert.a68` ask the sixteen alternatives that no
 test had entered and the twenty-six that the prelude's own elaboration enters and no test had read.
+
+## Where the heap's memory comes from (X97)
+
+Until X97 the collector took every span of 256 KiB, and every large block below 4 MiB, from the C library by an
+aligned `alloc_zeroed`, which writes every byte: 64 page faults for the first block of a size class, 259 for a row
+of 1 MiB of which two elements are used, under the allocator's lock once there were workers. A span or a large block
+that a collection found empty went back to the C library and was taken and written again for the next block, and
+every block was cleared once more when it was handed out. A start paid for it first (650 to 700 of the 800 page
+faults that X96 had left), a program of tasks most: 9.8 million page faults for 46 GB of rows at sixteen workers,
+6.3 of its 7.0 seconds in the system.
+
+Now the memory is the system's zero pages, and a page is left alone until a block on it is handed out
+(`rt/sys/src/gc.rs`, whose head comment is the short form of this section):
+
+- **Arenas.** Spans and large blocks below 4 MiB lie in arenas mapped from the system: 32 MiB the first, each later
+  one twice the one before up to 1 GiB (addresses cost nothing; where the system refuses one, a smaller one is asked
+  for). An arena asks the system for no huge pages, and is cut into granules of 256 KiB: a span is a granule, a
+  large block a run of them. Nothing clears fresh memory by hand, and a span is carved as its blocks are asked for,
+  not threaded onto a free list when it is made. (A block of 4 MiB or more is a mapping of its own, as since X14.)
+- **Cleared where used.** A block is free and zero, in use, or free and used, and a span knows which of its granules
+  had been used before it got them. A block is cleared when it is handed out only where it or its granule has been
+  used, and only as far as it is asked for.
+- **Touched where it will be read.** A page of zero from the system that is read before it is written costs two page
+  faults (the system's zero page, then its own), where it costs one when it is written first, and in a program of
+  several threads the second one interrupts the others. So a block that nobody has had is written to when it is
+  handed out, a zero a page, as far as it was asked for, in two cases: it is of a size class (up to 32 KiB: a small
+  block is used as it was asked for), or its layout holds pointers and a collection has run (the collector reads
+  every word of such a block when it marks it, whatever the program does; a program that never collects, as one
+  compiled through C, has no such reader). A large block of plain values is left as the system gave it: of a row of
+  a megabyte of which two elements are used two pages exist.
+- **Kept.** What a collection finds empty goes to the collector's own free runs (granules joined with their
+  neighbours) and counts as used. A run is taken again by the best fit, by any class or by a large block, and a run
+  with used granules before a run of zero pages: what is resident is taken first.
+- **Given back.** Used granules that are kept free go back to the system (`madvise`: the pages go, the addresses
+  stay), granule by granule, on two occasions. At the end of a collection: all that is more than twice of what the
+  program is to take until the next collection (the allowance, or what it took before this collection where that was
+  more: many workers allocate on while a collection is being called for), and half of what is idle, which is what
+  nobody took in the time of the last eight collections; never less than 4 MiB at a time. And when the program takes
+  zero pages (fresh memory, or a run given back before) while used granules lie free: these are then pieces that
+  hold nothing of what is asked for, and as many bytes of them go back, 4 MiB at a time, so that what is resident
+  does not grow by fresh memory beside memory that is kept to be taken.
+- **Zero pages only where the system took them.** A granule that is given back counts as zero pages only where the
+  system says that it has taken it. Where it does not (a page that foreign code has locked: the system takes what
+  lies before it in the call and fails; a sandbox that refuses the call), every granule of the call is asked for by
+  itself, and one that is not taken stays a used granule: it is cleared when it is handed out, and is not asked for
+  again while it lies free.
+- **Threads.** A thread's cache gets blocks that have been used as the first part of the class's free list, cut off
+  as it is linked, and blocks that nobody has had as a range of addresses, the whole rest of a span. Nothing is
+  written into those under the lock, a thread touches the pages of spans of its own, and it pays for its range 32
+  KiB at a time without the lock (the heap's account is added to atomically once there are threads). What a
+  collection finds unused of a range is the span's again, as if it had never been handed over. A large block is
+  taken, cleared and touched under the lock.
+
+### What it costs now
+
+The least of three runs, the build before and this one in turns, under the lock that keeps other heavy runs away
+(`plan/scratch/x97/bench/tables.py` and `plan/scratch/x97/r2/final3.sh`, `final4.sh`; the tables are
+`build/validation/x97/tables/`, and its `README.txt` says which build each was made with; a machine of 64 cores and
+128 threads; both builds of main's e1b6e75). Resident sets are the largest of a run.
+
+| | before | now |
+|---|---|---|
+| a start: page faults above those of a C program that does nothing (58) | 787 to 809 | 94 to 155 |
+| a start: least time (the C program: 0.18 ms) | 0.69 to 0.72 ms | 0.39 to 0.44 ms |
+| the first block of 100 bytes after the collector's start; again after a collection | 76 page faults; 66 | 12; 3 |
+| a row of 1 MiB taken: fresh; again after a collection | 139 µs, 269 page faults; 140 µs, 259 | 25 µs, 10; 14 µs, 0 |
+| 4096 rows of 1 MiB, two elements used | 0.585 s, 1 062 000 page faults, 23 MiB resident | 0.044 s, 4818, 20 MiB |
+| 256 rows of 1 MiB, every element written | 0.104 s, 67 000 | 0.071 s, 5071 |
+| a list of a million cells built and dropped twelve times | 0.492 s, 147 000, 215 MiB | 0.408 s, 53 000, 204 MiB |
+| a hundred thousand texts put together, ten times | 1.09 s, 313 000 | 0.926 s, 4914 |
+| 256 tasks that make 2000 rows of 8 KiB and 200 of 800 KiB each: 1 worker | 1.71 s (1.02 s in the system, summed over the workers), 2 115 000 page faults, 34 MiB | 0.54 s (0.01 s), 6710, 27 MiB |
+| 16 workers | 7.10 s (6.37 s), 9 696 000, 65 MiB | 1.23 s (0.65 s), 90 000, 52 MiB |
+| 128 workers | 10.42 s (21.07 s), 9 058 000, 125 MiB | 3.60 s (10.65 s), 132 000, 105 MiB |
+| 512 bodies that hold forty small rows each, 128 workers | 0.065 s, 18 000, 42 MiB | 0.029 s, 13 000, 11 MiB |
+| 32 copies of the task program at once, four workers each | 29.4 s; 49 s user and 896 s system in all | 12.4 s; 422 s user and 12 s system in all |
+| 32 copies of the texts program at once | 1.28 s; 28 s user and 10.5 s system in all | 0.95 s; 29 s and 0.2 s |
+| the stage-1 compiler on its own text, one worker: natively; through C | 10.90 s, 2.44 GiB; 9.19 s, 1.32 GiB | 10.79 s, 2.26 GiB; 8.27 s, 1.21 GiB |
+| the same at sixteen workers | 7.76 s, 2.70 GiB; 6.79 s, 1.41 GiB | 7.37 s, 2.47 GiB; 6.14 s, 1.22 GiB |
+
+Rows of 4 MiB and more are as they were (mappings of their own): 0.28 and 1.21 s for 1 and 4 GiB of them written
+before, 0.28 and 1.21 now. Small blocks that come and go: 11.7 ns a block for 14.5 at 32 bytes of which an eighth is
+kept, 90 ns for 100 at 1000 bytes, 102 ns for 104 for blocks of mixed sizes. Copies of the task program side by side
+at one worker each are the fifth place below. The benchmarks of X80 and X81 (rows of 64 MB, mapped by themselves)
+were measured on the collector as first built and not again (nothing that changed since reaches a block mapped by
+itself): the same within what nine runs in turns differ by, 2.1 to 2.4 ms a round at sixteen workers and 14 to 24 ms
+at one, on both builds (`tables.r1/pairs.txt`).
+
+### What was decided, and by which table
+
+The collector as it was not built is `plan/scratch/x97/bench/variants.py` (exact edits each), measured beside the
+one that was. Two collectors that run the same code on a program differed by up to a fifth in these tables: smaller
+differences decide nothing.
+
+The first five were decided before the review, on the collector as first built; what they decided has not changed
+since, and their tables were not made again (`tables.r1/variants.txt`).
+
+- **No huge pages in the arenas.** With them memory that grows comes faster: blocks of mixed sizes 93 ns a block for
+  129, blocks of 16 KB of which an eighth is kept 588 ns for 760, sixteen threads that take 2.5 GB of fresh blocks
+  0.044 s for 0.108. But a huge page is resident whole at its first touch: 128 workers that allocate a little each
+  (the 512 bodies above) held 153 MB with them, 13 MB without, 47 MB before X97, and the task program at 128 workers
+  196 MB for 126 (145 before). The contract is that a program holds no more than it did, so the arenas have the
+  system's small pages, and say so to the system (`MADV_NOHUGEPAGE`: it holds also where a system gives huge pages
+  to every mapping, and a granule that is given back is then given back: a part of a huge page would stay on the
+  system's account, and the system may make a huge page of it again). Blocks mapped by themselves ask for huge pages
+  as before.
+- **Cleared at the handing out, not at the sweep.** The sweep runs while every worker waits, and it would clear
+  whole blocks, also those that are never taken again: the collections of the task program took 471 ms for 25 at one
+  worker and 1173 ms for 216 at sixteen, those of the texts 49 ms for 5, and at 128 workers the program held 365 MB
+  for 126.
+- **Kept, and what goes back at a collection.** Giving back at once all that the allowance does not cover is 1.26 s
+  for 0.51 on the task program at one worker (1.9 million page faults for 6600) and 1.59 s for 1.23 at sixteen.
+  Giving nothing back is as fast as the rule (0.48, 1.27 and 3.49 s at 1, 16 and 128 workers for 0.51, 1.23 and
+  3.47) and keeps what a program has freed for good (`tests/native/fresh_test.c`: 266 MB resident where the rule
+  leaves 36). The first rule tried, half of what nobody took since the last collection and all beyond twice the
+  allowance, gave back and took again 1.9 GB at sixteen workers and 6.2 GB at 128 (0.5 and 1.3 GB by the rule
+  above), and blocks of 16 KB of which none is kept cost 1729 ns for 824: many workers take far more than the
+  allowance before a collection comes, and their need goes up and down between two collections. Hence "what it took
+  before" and "eight collections".
+- **A thread's range is the rest of a span, paid for without the lock.** Measured while it was built, not under the
+  lock: with ranges of 32 KiB, 128 threads that take fresh blocks of 8 KB spent 106 s in the system; with whole
+  rests paid for under the lock 58 s; as built 23 to 34 s.
+- **A small routine hands a block out.** The first version was 1.5 to 2 ns a block slower than the build before on
+  small blocks of which an eighth is kept (12.4 ns for 11.0 at 32 bytes, on one processor, eleven runs in turns).
+  The routine that hands a block out is small and stands in its caller, a large block's case is a routine apart, and
+  up to 64 bytes are cleared by words in place.
+
+The others were decided after the first review of the slice (`build/validation/x97/review/report1.md`), which had
+found a fresh page that is read first to cost more than was said, and free storage in pieces to stay resident; each
+beside the collector as first built and beside the collectors that take the next step or leave one out
+(`tables/decide_touch.txt`, `decide_touch_threads.txt`, `decide_pointers.txt`, `decide_pieces.txt`,
+`tasks_memory.txt`; the collectors of the first, the third and the fourth table are all of the work commit before
+the last, which made a large block ready outside the lock: what one thread runs is the final text in them, in
+another layout of the build, and each table compares like with like).
+
+- **What is touched when it is handed out: the blocks of the classes.** Blocks that are all kept, each read whole
+  and then written whole, by the time of the build before: left as the system gave them, 1.08 to 1.29 in the seven
+  classes that do not divide a page (a block's end lies on the page of the next block's header), 1.14 to 1.24 from 6
+  to 32 KiB, and with two threads at work 1.20 to 1.31 (0.85 to 0.94 with four). Touched up to a page: 0.85 to 1.03
+  below a page, and the larger classes as they were. Touched in every class: 0.86 to 1.00 up to 32 KiB (0.64 with
+  two threads, 0.31 to 0.37 with four), and written first the same as untouched (0.74 to 0.92). The price is a block
+  of which little is used: of 12 to 32 KiB with its first and its last byte written, 0.79 to 0.88 of before where it
+  was 0.22 to 0.58 (three to eight page faults for two, and its pages resident as before X97); up to 8 KiB nothing
+  is lost (a block of two pages has both touched by its two bytes). One step further, large blocks of plain values
+  of one granule touched too: read first 0.85 to 0.87 from 40 to 128 KiB, for 1.16 to 1.30 untouched; with a byte or
+  two written 0.79 to 0.83 for 0.04 to 0.15. There the slice's gain for rows that are hardly used would be gone (a
+  buffer of 64 KiB, a row made large beforehand), so the line is at the classes: a block of a size class is used as
+  it was asked for, a large block of plain values is left as the system gave it.
+- **And the blocks that hold pointers, once a collection has run.** The collector reads every word of such a block
+  when it marks it, so a large row of names that is made and filled later is read first by the collector. A program
+  of 256 rows of 131 072 names, and of 1024 rows of 32 768, made first and filled afterwards (`names_later.a68` of
+  the review): not touched 1.09 and 1.19 of before, touched 0.90 and 1.02; rows of words at the layer, with the
+  collections the collector calls for: the collections take 23 ms in all where they took 28 to 29 (21 to 22 before;
+  in the final build, whose marking routine is the same instructions at another place, 27 to 28: the first of the
+  places below). Touched from the first block on, also before any collection: 0.97 and 1.08 in the program, and a
+  program that never collects pays for nothing: through C, where nothing is collected and a row of integers is words
+  to the collector, 256 rows of 1 MiB of which two elements are used take 47 ms and 258 MiB for 1.2 ms and 14 MiB.
+  So a block that holds pointers is touched only once a collection has run; what that leaves is the rows a program
+  makes before its first collection (the first 16 MiB it allocates), which are in the next part.
+- **Free storage in pieces: used runs first, and zero pages answered.** The shapes are the review's: blocks of one
+  size made and written, all but every second (or third, or fourth) dropped, and blocks of another size, which do
+  not go where the dropped ones lay, made until the program holds as much as before, six times; the largest resident
+  set by that of the build before. As first built: 1.18, 1.34, 1.39 and 1.43 in four of nine shapes (its rule keeps
+  what the program is to take again, and the program takes fresh memory instead). Given back by granules and not by
+  whole units of 2 MiB, and nothing else: the same four figures (the rule gives back what has lain for eight
+  collections, and the largest resident set is reached before that), with two other shapes lower (0.75 for 0.86,
+  0.90 for 0.98). With as many bytes of the used granules given back as the program takes of zero pages meanwhile:
+  0.76, 0.81, 0.99 and 0.98, but in 0.90 to 1.05 of the time of before where the collector as first built took 0.57
+  to 0.71 (a block that goes where zero pages fit exactly pays for its page faults, and a used run beside it is
+  given back). With a run that has used granules taken before a run of zero pages as well: 0.84, 0.82, 1.01 and 1.00
+  of the resident set in 0.49 to 0.67 of the time, and over all nine shapes at most 1.01 of the resident set and
+  0.87 of the time of before (4 MiB are owed before any is given back). That is what was built.
+- **A large block is made ready under the allocator's lock, as before.** It was tried outside it (the span taken
+  under the lock, the clearing and touching done by the thread that asked, as for the blocks of a class). The
+  program of tasks that make rows of 800 KB was then 1.8 times as fast at sixteen workers (0.77 to 0.80 s for 1.40
+  to 1.43) and 2.2 times at 64 and at 128 (1.62 to 1.66 s for 3.57 to 3.72), and at 128 workers it held 345 to 358
+  MiB where it holds 84 to 98 with the lock around it and held 112 to 121 before X97 (at 64 workers 134 to 166 MiB
+  for 32 to 39, and 63 to 75 before): outside the lock the workers have their rows at once (85 to 98 MiB alive at a
+  collection where the lock lets 17 to 24 be), and the allowance until the next collection goes by what is alive.
+  The contract is that a program holds no more than it did, so the lock stays around a large block's clearing; the
+  measurement is in the roadmap.
+
+### Where it is not better, as measured
+
+Each with its figures, its range, and what a program has to do to meet it. Nothing was designed around them beyond
+what the decisions above say; where another way was measured, its table is given.
+
+The figures are of the review's own harnesses, run again by the author on the final tree beside the build before
+(`tables/review_*.txt`; `build/validation/x97/review/work` has the harnesses), and of `tables/notbetter.txt`,
+`side.txt`, `tasks_memory.txt`. A figure like 1.24 is the new collector's time by that of the build before.
+
+1. **A large row of plain values that is read before it is written.** A page of zero from the system that is read
+   first costs two page faults, the system's zero page and then its own; before, the collector's clearing had
+   written the page. Blocks of the size classes and blocks that hold pointers are touched when they are handed out,
+   so this is left for large blocks of plain values (33 KB to 4 MiB) on memory nobody has had.
+   - One thread, a block read whole and then written whole: 1.09 at 33 KB, 1.15 at 40 KB, 1.27 at 64 KiB, 1.31 to
+     1.35 at 100 to 128 KiB, 1.42 to 1.52 from 256 KiB to 4 MiB less a page (513 page faults for 259 at 1 MiB); read
+     byte by byte, a slower reader, 1.09 to 1.24. A program of 256 rows of 1 MiB that are all kept, each summed and
+     then filled: 0.206 s for 0.188 (131 800 page faults for 67 400). Not met: blocks up to 32 KiB (0.86 to 0.97),
+     blocks of 4 MiB and more (0.95), a block written first (0.76 to 1.00) or only read (0.48 to 1.02), a counter
+     raised in every 64th byte by one instruction (0.80 to 1.05), a row taken again after a collection (0.12 to
+     0.76).
+   - Several threads, each reading its fresh blocks and then writing them (the review's `par.c`;
+     `tables/review_threads.txt`): blocks of 40 KB to 1 MiB take 1.2 to 1.8 of the time of before with two threads,
+     0.9 to 1.0 with four, 0.6 to 0.8 with eight, 0.5 to 0.7 with sixteen and 0.2 to 0.6 with 128 (the second page
+     fault of a page takes its translation out of the other threads' processors: the system time summed over the
+     threads is 2.5 to 3.9 times that of before with two and four threads, 5 to 13 times with eight and sixteen, 15
+     to 30 times with 128). The table of an hour before, of the work commit before this one, had 1.7 to 2.3 with two
+     threads, 1.4 to 1.6 with four and 0.7 to 1.2 with eight (`tables/of_cf2f25e/review_threads.txt`): that is the
+     range. Blocks of 700 bytes and of 8 KB, which are touched, take 0.53 to 0.54 with two threads and 0.37 to 0.42
+     with four (left as the system gave them: 1.20 to 1.31 and 0.85 to 0.94, `tables/decide_touch_threads.txt`).
+     Written first, every size takes 0.45 to 0.54 with two threads and 0.10 to 0.36 with four and more. In a
+     program, the bodies of a parallel loop that sum rows before they fill them (the review's `workers_read.a68`;
+     `tables/review_programs_workers.txt`): rows of 1 MiB 1.10, 1.26, 1.08, 0.73 and 0.54 of before at two, four,
+     eight, sixteen and 32 workers (1.44 at four in the table of an hour before), rows of 40 KB 1.04, 1.10, 0.94,
+     0.73 and 0.55, rows of 3 KB, which are touched, 0.98, 0.80, 0.63, 0.44 and 0.34. With sixteen workers and rows
+     of 1 MiB that program, reading or writing first, also holds 959 to 961 MiB for 899 to 903 (1.06; 0.82 to 0.99
+     at every other number of workers and size of row in the table).
+   - Rows that hold pointers. They are touched once a collection has run, so what is left is the rows made before
+     the program's first collection (the first 16 MiB it allocates; before a collection has run, nothing says that a
+     collector will read them). The review's harness that makes 256 MiB of rows of words before any collection and
+     then collects once (`scan.c`) takes 1.16 and 1.06 of the time of before with rows of 1 MiB and of 256 KiB, the
+     collection 37 to 38 ms for 28 (131 400 page faults for 66 300); with rows of 32 KiB and of 3000 bytes, which
+     are touched, 0.88. Its program of rows of names that are made and filled later (`names_later.a68`) takes 0.94
+     and 0.83 with 512 MiB of them, and 0.99 with 48 rows of 1 MiB, all made before the first collection (28 900
+     page faults for 25 600).
+   - The collections in one harness, not explained. 256 MiB of rows of words made first and filled later at the
+     layer, with the three collections the collector calls for while they are made (`bench/gcbench.c names`): 0.95
+     to 1.09 of the time of before in all, the collections 27 to 29 ms for 21 to 24 with rows of 32 KiB to 1 MiB (39
+     to 40 for 35 to 36 with rows of 3000 bytes). The collector of the work commit before this one takes 22 to 23 ms
+     there. It differs in one hunk that one thread never runs; the routine that marks and sweeps is the same
+     instruction for instruction and stands 240 bytes further on in the executable; both mark the same blocks at the
+     same three moments and take the same page faults. The review's harness and program above do not show the
+     difference (37.0 and 38.5 ms, 28.8 and 29.4 ms for the two). Where it comes from was not found; the same
+     variation shows between the collectors of the decisions' tables, by 4 to 5 ms (`tables/names_builds.txt`,
+     `decide_pointers.txt`).
+   What a program has to do to meet it: make rows of plain values of more than 32 KiB while its heap grows (no
+   collection has freed storage that fits), and read their elements before it writes them: a table that is summed or
+   searched before it is filled, or counted up element by element (`a[i] +:= x` is a load and a store). It loses
+   most where two to eight workers do so at once. The makers of rows write first where an element has a value of its
+   own (a blank, the bounds of a row) and leave the zeros, so the usual program writes first.
+2. **Many threads that touch fresh memory at once wait for each other in the system**, where the allocator's lock
+   used to make them take turns. Threads that take 20 000 fresh blocks of 8 KB each at once and write a byte a page,
+   nothing collected; with two, four, eight, sixteen, 32, 64 and 128 threads the time is 0.60, 0.50, 0.37, 0.25,
+   0.18, 0.12 and 0.11 of what it was, and the system time summed over the threads 1.2, 2.0, 2.9, 4.0, 5.3, 6.7 and
+   11 times as much (38 s for 3.4 at 128 threads, in 0.43 s for 3.79). What a program has to do to meet it: let many
+   workers make rows at the same time while the heap grows, the first parallel loop of a program that allocates in
+   its bodies, or a heap that keeps growing. Once the heap has its size the workers take blocks that have been used,
+   and no page fault is left: the task program spends 0.01 s of its 0.54 in the system at one worker (1.02 of 1.71
+   before), 0.65 s summed over the workers at sixteen (6.4 before) and 10.7 s at 128 (21.1 before). The system
+   alone, threads that write a byte a page of fresh memory (`tables.r1/touch.txt`, and `bench/touch2.c` for one
+   mapping): 128 threads take 12 s of system time in mappings of their own and 13 to 27 s in one mapping, whatever
+   the size of the pieces they take turns with.
+3. **A granule counts as used as a whole.** A block that lies where a span or a large block was given up is cleared
+   as far as it is asked for, whatever little of the granule had been touched. This is no loss against before (every
+   span was written whole when it was taken), it is where the new collector does not gain. Rows of 1 MB of which a
+   byte is written take 1.2 page faults each on memory nobody has had (247 before), and 244 where rows of 1 MB with
+   a byte written had been given up (247 before), with 59 MiB resident for 11; such a row taken again and again is
+   cleared in 14 µs each time (140 µs before, with its 259 page faults). What a program has to do to meet it: free
+   rows of which it had used little, and then make rows of another size on their storage of which it again uses
+   little.
+4. **A block of 12 to 32 KiB of which little is used** has all its pages as before X97, not the one or two it uses:
+   the price of touching the blocks of the classes. With its first and its last byte written such a block takes 0.79
+   to 0.88 of before (three to eight page faults; two page faults and 0.22 to 0.58 if it were left as the system
+   gave it), 2000 blocks of 24 KB with a byte written leave 48 MiB resident for 53 (10 MiB if they were left). What
+   a program has to do to meet it: take blocks of 12 to 32 KiB and use a small part of each.
+5. **Rows that are taken again are cleared by hand, and as many programs as the machine has threads meet its memory
+   there.** Copies of the task program side by side, one worker each: one copy takes 0.49 s for 1.72, 32 copies 12.3
+   s for 14.8, 64 copies 31.4 s for 31.2, and 128 copies 74.7 s for 65.7 (1.14 of before), their user time 8070 s in
+   all for 1940 and their system time 12 s for 5440 (`tables/side.txt`). The rows that a copy takes between two
+   collections (17 MB) do not stay in the caches that the copies share, so every clearing reads the row's old
+   contents from the machine's memory and writes zeros back; before, such rows were mapped anew and the system
+   cleared their pages. What a program has to do to meet it: run as many copies as the machine has threads, each
+   taking and dropping rows of which it uses little, more of them between two collections than its share of the
+   caches holds. Two other ways were measured on the collector as first built, each one exact edit (`variants.py`;
+   `tables.r1/side3.txt`): giving everything back, so that the system clears what is touched again, took 50 s at 128
+   copies for 75, and 1.42 s alone for 0.74; clearing a large block by stores that go past the caches took 45 s at
+   128 copies for 75, 0.81 s alone for 0.74, and 41 µs for 8 for a row of 800 KB that is taken again at once. Each
+   pays where the machine is full and costs where it is not; which blocks are cold is what a design would have to
+   know, and that is in the roadmap.
+6. **Free storage in pieces: the price of giving it back.** Where a program frees blocks between blocks that stay
+   and then asks for blocks that do not go where they lay, the used pieces go back to the system as the program
+   takes fresh memory, and are zero pages when something is put there later. In the nine shapes of the review the
+   largest resident set is 0.69 to 1.01 of before (1.01: 553 MiB for 549, the 4 MiB that are owed before any is
+   given back) and the time 0.47 to 0.89; in three of them the collector as first built, which kept the pieces, was
+   faster (0.49, 0.65 and 0.69 of before for 0.74, 0.74 and 0.73). The review's program of such rows under the
+   collector's own schedule: the largest resident set is 1.02 and 1.05 of before in two shapes of five (1508 MiB for
+   1476, 1428 for 1365) and 0.82 to 1.00 in the three others, in 0.85 to 0.95 of the time; with collections twice as
+   often (`PA68_GC=growth=1`) 1.00 in both shapes tried; with a collection at every allocation (the stress mode):
+   the resident set is 0.75 to 0.94 of before, and the time 0.90 to 1.14 (1.14, 1.03 and 1.02 in three shapes of
+   four: the giving back, and the page faults of what is taken again). What a program has to do to meet it: keep
+   every second block of many and replace the others by blocks a little larger, again and again.
+7. **Under a limit on addresses or on data** (`ulimit -v`, `ulimit -d`) a program of blocks of mixed sizes is
+   refused earlier than before: it holds 141 blocks for 268 at a limit of 128 MiB, 812 for 903 at 512 MiB, 1861 for
+   1995 at 1 GiB and 4024 for 4096 at 2 GiB, by either limit; of one size it holds as many or more (blocks of 48
+   bytes twice as many, rows of 1 MiB 95 to 97 for 98 to 101 at 128 MiB and the same from 512 MiB on). An arena
+   reserves its addresses ahead (32 MiB, then twice as much each time; a smaller one where the system refuses), and
+   a block of 4 MiB or more is a mapping of its own, which cannot lie in what an arena has reserved. Every refusal
+   is the failure `F-resource-exhaustion`, status 71, as before (`tables/review_limits.txt`; the review ran 990 such
+   runs). The repairs of the review did not move it. What a program has to do to meet it: run under such a limit,
+   near it, with large and small blocks.
+
+### The contract, and what checks it
+
+Every byte of a new block, as far as it was asked for, is zero when the block is handed out, whichever way its
+memory came; the runtime leans on it wherever it makes a value (`pa_init_d` and `pa_n_init_at` write only what is
+not zero: blanks, the bounds of rows; a task's record, a frame on the heap, a row's elements are taken as they
+come). The bytes between what was asked for and a block's capacity are not promised and never were.
+
+- `tests/native/fresh_test.c` (`make check-native`: as it is, `fresh_test rule`, `fresh_test pieces`, and the first
+  and the third with `PA68_GC=poison`) asks the system layer alone. The page faults of memory that nobody touches
+  (400 large blocks of 40 000 bytes with a byte written: 423; the first block of 22 classes: 54; eight rows of 1 MiB
+  with two bytes written: 17; eight rows of 1 MiB of words before any collection: 16; a collection over 22 spans
+  with a block in use each: none) and of memory that is touched at the handing out (4000 blocks of 3000 bytes read
+  and then written: 3023, their pages, where the collector as first built took 5001; 300 blocks of 32 KiB: 2404 for
+  4504; eight rows of 1 MiB of words made, marked by a collection and then written: 2066 for 4114); the mappings'
+  own word for what they ask of the system (no huge pages for an arena, huge ones for a block mapped by itself). A
+  model in one thread and in eight: blocks of every class, at the classes' edges, large ones and ones mapped by
+  themselves, taken, checked for zero, filled to their capacity with a pattern of no zero byte, dropped at random
+  and collected while the heap goes from 200 MiB to nearly nothing and back, so that spans are given up, taken by
+  other classes and by large blocks, given back to the system and taken again; after every collection the blocks in
+  use are compared with their patterns, what was dropped is free, words that point where a block was freed long ago
+  are among the roots, and the heap's account is exactly what the model holds (before a collection: what it held,
+  what it took, and no more than the caches may have paid in advance). What the system does not take: the test has
+  the `madvise` that the collector calls and refuses every call (as a sandbox does), then lets the system refuse by
+  itself (a page locked in each of six rows; played by that `madvise` where a system allows no lock): nothing counts
+  as given back that was refused, a refused granule is not asked for again while it lies free, around a locked page
+  everything but its granule goes, and every row handed out where the rows lay is zero. The rule of giving back, 24
+  steps against the rule written a second time in the test, and free storage in pieces, 18 steps against the same
+  second rule (a used run before a run of zero pages that fits better; fresh memory and zero pages beside used
+  granules answered 4 MiB at a time; runs of single granules given back, rounded up to a granule).
+- `PA68_GC=poison` makes a collection fill what it frees and what it gives back (before it asks the system), and
+  compare its account of the free memory with the span map (a build with `PA68_GC_POISON` in its environment does so
+  always; the unit test asks that the mode fills, both ways). The stress runs of the check have it on
+  (`PA68_GC=stress,poison` in `check-gc`, `check-workers` and the rows of `check-limits`): a block handed out again
+  without being cleared, and storage taken for given back that the system did not take, is a wrong result or a fault
+  in a run. `tests/gc/reused.a68` is the program for the storage that changes hands (rows of six sizes, small and
+  large, each lying where a row of another size lay, read before they are written), and `tests/gc/locked.a68` the
+  one for what the system does not take (a C function locks a page in six rows of forty-eight; the rows made where
+  they lay are read whole).
+- `tests/tools/heapcost-check.py` (`make check-gc`) bounds the page faults and the largest resident set of five
+  programs: rows of 1 MiB of which two elements are used, natively (4800 page faults; 531 000 before) and through C,
+  where nothing is collected (10 MB resident; 271 MB before); tasks that make rows at four workers (8000 to 19 000;
+  2.4 million before); 512 bodies at 128 workers (11 to 17 MB; 40 to 53 MB before, 153 MB with huge pages in the
+  arenas); rows of names made first and filled later (29 100 page faults; 37 800 left as the system gave them, 25
+  800 before); and the largest resident set of six shapes of free storage in pieces (`tests/native/pieces.c`, linked
+  with the system layer: the collector as first built is beyond all six bounds, the build before X97 beyond four).
+  `tests/tools/startcost-check.py` bounds a start at 220 page faults above a C program's and at 3.5 times its least
+  time; the build before fails all twelve bounds.
+- `plan/scratch/x97/defects_x97.py` plants 79 defects in copies of the system layer, each run against these checks:
+  76 are caught (75 by the unit test, 33 by a run), every "not cleared when taken again" and every "taken for zero
+  pages where the system did not take it" among them by a run under the stress mode (`tests/gc/reused.a68`,
+  `tests/gc/locked.a68`) as well as by the unit test; the three that are not are named with their reasons (an
+  addition to the heap's account lost between two threads now and then; a stale word that marks a block that is
+  free; a fresh block of a class cleared where it is only to be touched, which writes the same pages).
+
+The report of `PA68_GC=verbose` says at its end how many KiB of arenas are mapped, how many are kept free, and how
+many were given back to the system in all. Of the programs of the bootstrap stage only `pa68i` holds this collector
+(for the programs it runs); the others take their storage from the bootstrap compiler's library.
 
 ## Names in the emitted texts, and what writing them cost (X79)
 

@@ -7,7 +7,27 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-20
 
-- **X101**: an operator of a program under the reference interpreter that PA/68 builds pays for what the operator
+- **X97**: the collector takes its memory from the system as zero pages and leaves a page alone until a block on it
+  is handed out. Until now every span of 256 KiB and every large block was written from end to end when it was taken
+  (by one thread at a time once there were workers), given up at every collection that found it empty, and written
+  again. A block is cleared when it is handed out only where it has been used before; a block that nobody has had is
+  written to then, a zero a page, where it is of a size class or holds pointers (a page of zero that is read first
+  costs two page faults), and a large block of plain values is left as the system gave it. What a collection frees
+  is kept for the blocks that follow; what stays idle, and what lies in pieces that hold nothing of what the program
+  asks for, goes back to the system, and counts as zero pages only where the system says that it took it. A start
+  takes 0.39 to 0.44 ms where it took 0.69 to 0.72 (a C program that does nothing: 0.18), with 94 to 155 page faults
+  above that program's where it took 800; a program of tasks that make rows 0.54 s for 1.71 at one worker, 1.23 s
+  for 7.10 at sixteen, 3.60 s for 10.42 at 128; rows of 1 MiB of which two elements are used cost their two pages.
+  Every byte of a new block is zero as before, whichever way its memory came: a unit test against a model drives
+  every way, and the check's stress runs fill what a collection frees and gives back (`PA68_GC=poison`). The
+  decisions were taken from tables (`doc/native.md`, "Where the heap's memory comes from"), and the first review of
+  the slice found three things that were repaired: what the system answers when memory is given back was not read (a
+  page that foreign code had locked came back uncleared), a fresh page that is read first cost more than was said,
+  and free storage in pieces stayed resident. Not better, each with its figures there: a large row of plain values
+  that is read before it is written, most with two to eight threads; the system time of many threads that touch
+  fresh memory at once; a block of 12 to 32 KiB of which little is used (as before, not the gain it could be); and
+  128 copies of a program at once whose rows do not stay in the caches.
+- **X101** `1c8bc2e`: an operator of a program under the reference interpreter that PA/68 builds pays for what the operator
   needs. The interpreter's routine `hole`, entered for every operator and every intrinsic of the interpreted
   program, was one clause over 180 groups of holes, and the native emitter gives every declaration and value of a
   routine a place of its own: a frame of 142 KB, cleared at every entry, 59 to 78 % of all that the interpreter's

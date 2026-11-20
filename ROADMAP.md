@@ -312,15 +312,47 @@ before the repository is public: until then the number and the commit are all th
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it
   named the prelude elaborated whole, the routine values the native text stores and the descriptors in the data:
   0.06 ms for the first two, nothing for the third; the relocations of the whole executable are 7 µs). The core's
-  own part is gone and a start takes 0.87 ms and 861 page faults. What is left, by size: the collector clears
-  every span of 256 KiB by hand when it takes one, 64 page faults for the first block of a size, which is most
-  of the 546 page faults and of the 0.43 ms of the unit that takes storage first (X97: where the collector's
-  fresh memory comes from, with a review of its own); what stands before `main` and behind it, the loader and
+  own part is gone, and with X97 the collector's (it cleared every span of 256 KiB by hand when it took one, 64
+  page faults for the first block of a size): a start takes 0.39 to 0.44 ms and 152 to 221 page faults, where a
+  C program that does nothing takes 0.18 ms and 58. What is left, by size: what stands before `main` and behind it,
+  the loader and
   the C library for an executable of 10 MB linked with the whole runtime (0.4 ms where the C program takes 0.2,
   146 page faults; without position independence 60 µs less); the program's own copy of the prelude (0.17 ms
   natively: a routine value stored for each of its 1773 routines and the three standard files; 20 µs through C).
   The compiler built by the bootstrap compiler asks the system for 450 MB to compile such a program
   natively where it asked for a gigabyte (X99; "What X99 leaves" below has what is left of it).
+- The collector's memory, what X97 left (`doc/native.md`, "Where the heap's memory comes from", with the figures and
+  the range of each). Huge pages for the arenas: memory that grows would come 1.3 to 2.5 times faster, and they are
+  not asked for because a huge page is resident whole at its first touch (128 workers that allocate a little each
+  held 153 MB so, 13 MB without); a unit of 2 MiB that one owner fills (a thread's own unit, a large block) could
+  ask, if a table says it pays. A fresh page that is read before it is written costs two page faults: taken away for
+  the blocks of the size classes and for blocks that hold pointers (they are touched when they are handed out), left
+  for large blocks of plain values, which a program that reads a row before it fills it meets (1.09 to 1.52 of the
+  time of before with one thread, 1.2 to 2.3 with two, 0.9 to 1.6 with four), and for rows that hold pointers made
+  before a program's first collection. In one harness (rows of words made first, collected three times while they
+  are made) the collections take 27 to 29 ms where they took 21 to 24, and 22 to 23 with a collector of the same
+  instructions for one thread: not found why (`build/validation/x97/tables/names_builds.txt`). Many threads that
+  touch fresh memory at once wait for each other in the system, not at the allocator's lock any more: at 128 threads
+  the time is a ninth and the system time summed over the threads eleven times as much. A granule counts as used as
+  a whole, so a block on a granule of which little was used is cleared as far as it is asked for. Rows that are
+  taken again are cleared by hand at every taking, which reads their old contents in where they are not in a cache:
+  128 copies of a program of tasks at once take 74.7 s for 65.7 before, where clearing large blocks by stores that
+  go past the caches took 45 s (and 0.81 s alone for 0.74, 41 µs for 8 for a row taken again at once) and giving
+  everything back 50 s (1.42 s alone), both measured on the collector as first built: a rule for which blocks are
+  cold would have both ends. A large block made ready (cleared, touched) outside the allocator's lock: a program of
+  tasks was 1.8 times as fast at sixteen workers (0.77 to 0.80 s for 1.40 to 1.43) and 2.2 times at 64 and at 128
+  (1.62 to 1.66 s for 3.57 to 3.72), and at 128 workers it held 345 to 358 MiB where it holds 84 to 98 with the lock
+  around it and held 112 to 121 before X97 (at 64 workers 134 to 166 MiB for 32 to 39, and 63 to 75 before), because
+  its workers then have their rows at once and the allowance until the next collection goes by what is alive; with a
+  rule for the allowance where many workers hold large blocks it could come back. Under a limit on addresses or on
+  data a program of blocks of mixed sizes is refused earlier than before (141 blocks for 268 at 128 MiB, 1861 for
+  1995 at 1 GiB): an arena reserves its addresses ahead and a block of 4 MiB or more cannot lie in them; a block of
+  its own that is refused could take a free run, and the last arenas could be smaller. One call of the system that
+  makes the pages of a large block (`MADV_POPULATE_WRITE`) in place of a write a page: 72 ms for 79 on 256 MiB of
+  rows of words in a first look. A refill of a thread's cache takes the lock for four blocks in the classes from 8
+  KiB on, as before. A thread's cache is the collector's by a pointer that outlives the thread, and the sweep reads
+  it (old: R0.2; seen in the review's harness on both builds); nothing in the runtime ends a thread that has
+  allocated, and nothing says so.
 - What X98 leaves (the tools of the bootstrap stage take the text of a file in one block; `doc/bootstrap.md`,
   `doc/validation.md`). A text with a byte beyond ASCII is read a byte a system call as before: the bootstrap
   compiler's library decodes it and decides what a text is that is not well formed (`61 80 62` are two

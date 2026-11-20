@@ -1,0 +1,24 @@
+COMMENT the collector: what a collection gives up is taken again by rows of other sizes, and a new row holds zeros
+  whatever lay there before (X97: a block is cleared when it is handed out only where it, or the storage under it,
+  has been used; rt/sys/src/gc.rs). Rows of six sizes, three of the size classes and three large ones, are made in
+  turn; of each new row elements that nobody has written are read, then every element is written and the row is
+  dropped. With a collection at every allocation (make check-gc) the storage of a row goes back at once and the
+  next row, of another size, lies on it.
+  COMMENT
+BEGIN
+  [] INT sizes = (3, 40, 700, 5000, 40000, 300000);
+  INT rounds = 30;
+  INT made := 0, not_zero := 0, checksum := 0;
+  FOR round TO rounds DO
+    FOR k TO UPB sizes DO
+      INT n = sizes[(k + round) MOD UPB sizes + 1];
+      REF [] INT row = HEAP [1 : n] INT;
+      made +:= 1;
+      FOR i BY n OVER 7 + 1 TO n DO (row[i] /= 0 | not_zero +:= 1) OD;   { nobody has written them }
+      (row[n] /= 0 | not_zero +:= 1);
+      FOR i TO n DO row[i] := i + round OD;   { now somebody has }
+      checksum := (checksum + row[1] + row[n]) MOD 1000003
+    OD
+  OD;
+  print (("reused", made, not_zero, checksum, newline))
+END

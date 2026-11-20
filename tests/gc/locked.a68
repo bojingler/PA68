@@ -1,0 +1,42 @@
+COMMENT the collector: memory that the system does not take back (X97, its first review). The collector gives the
+  pages of rows it has freed back to the system and takes them for zero pages afterwards; that holds only where the
+  system says that it has taken them (rt/sys/src/gc.rs, `give`). A page that foreign code has locked (mlock: programs
+  do it with keys) the system does not take, nor what lies behind it in the same call. Here a C function is lent a
+  part of a row by its name and locks it, in six rows of forty-eight; all are filled and dropped; the rows made
+  afterwards lie where they lay, and every element of a new row is zero. Prints what the locking answered (0: every
+  page is locked; where a system allows no lock the test shows nothing, and says so by this number) and how many
+  of the new rows had an element that was not zero. With a collection at every allocation that fills what it frees
+  and what it gives back (make check-gc, make check-workers) a granule that the collector takes for given back
+  when it is not shows as a row of the fill.
+  COMMENT
+BEGIN
+  PROC (REF [] INT8) INT32 lock_pages = NEST C "mlock";   { int mlock (const void *addr, size_t len): the elements behind the name, and their number }
+  INT rows = 48, elements = 1040000, page = 4096;
+  INT8 nothing = SHORT SHORT SHORT 0, filled = SHORT SHORT SHORT 90;
+  { rows that are filled, six of them with a locked page in their middle; nothing names them once this routine has ended }
+  PROC filled_and_locked = INT:
+    BEGIN [1 : rows] REF [] INT8 row;
+          INT answers := 0;
+          FOR k TO rows DO
+            row[k] := HEAP [1 : elements] INT8;
+            FOR i TO elements DO row[k][i] := filled OD
+          OD;
+          FOR k FROM 4 BY 8 TO rows DO answers +:= ABS LENG lock_pages (row[k][elements OVER 2 : elements OVER 2 + page - 1]) OD;
+          answers
+    END;
+  INT not_zero := 0;
+  PROC looked_at = (REF [] INT8 row) VOID:
+    BEGIN BOOL zero := TRUE;
+          FOR i TO elements WHILE zero DO zero := row[i] = nothing OD;
+          (NOT zero | not_zero +:= 1)
+    END;
+  INT answers = filled_and_locked;
+  { rows that come and go while the collector gives back what the first rows left, then rows that stay: twice as many as lay there }
+  TO 200 DO looked_at (HEAP [1 : elements] INT8) OD;
+  [1 : 2 * rows] REF [] INT8 staying;
+  FOR k TO 2 * rows DO
+    staying[k] := HEAP [1 : elements] INT8;
+    looked_at (staying[k])
+  OD;
+  print (("locked", answers, not_zero, newline))
+END

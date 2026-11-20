@@ -221,6 +221,7 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test
+> $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/rows_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/rows_test && $(RT)/rows_test
 # C functions through formal holes (WP F, spec/foreign_interface.md): the reference interpreter's generic caller tried from
 # C (arguments on the stack, every kind of result), and a function that does not exist on every engine; the calls
@@ -273,7 +274,13 @@ check-native-corpus: runtime
 check-dwarf: runtime
 > python3 tests/tools/dwarf-check.py --nc $(S0)/pa68nc --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --file tests/gc/closures.a68 --line 14 --symbol work
 # the collector (plan/g_design.md): the memory tests of spec 10.6 natively with a collection after every allocation
-# (PA68_GC=stress), then the churn program's peak heap against its bound (tests/tools/gc-check.py)
+# (PA68_GC=stress), then the churn program's peak heap against its bound (tests/tools/gc-check.py).  In the stress runs
+# a collection fills what it frees and what it gives back to the system (PA68_GC=stress,poison, X97): a block handed
+# out again without being cleared, and storage taken for given back that the system did not take, is a wrong result
+# or a fault there (tests/gc/reused.a68: rows where rows of other sizes lay; tests/gc/locked.a68: rows where rows
+# with pages lay that a C function had locked); tests/tools/heapcost-check.py bounds the page faults and the resident
+# set of programs whose rows are hardly touched, whose tasks allocate, whose many workers allocate a little each, and
+# the resident set where free storage lies in pieces (tests/native/pieces.c, linked with the system layer)
 # the floating-point determinism suite (Foundation 10.9, plan/d_design.md D4): bitwise agreement of the engines on
 # arithmetic, functions, conversions; the stage-0 reference engine computes LONG reals in binary64 and skips extended.a68
 check-fp: runtime $(S0)/pa68run
@@ -354,9 +361,11 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 # read from the native text of the interpreter that PA/68 has just built (a hole's alternative is a routine of its own)
 > python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
 check-gc: runtime
-> PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+> PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
+> python3 tests/tools/heapcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68" --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68" \
+>   --pieces "$(CC) $(PA68_CFLAGS) tests/native/pieces.c $(RT)/libpa68sys.a -lm -lpthread -ldl"
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68" \
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" \
@@ -446,7 +455,7 @@ check-workers: runtime
 # a call that may wait and a collection beside it (tests/native/block_test.c, F6b): the time limit is the failure
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/block_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/block_test
 > for w in 2 4 128; do for g in verbose stress; do PA68_WORKERS=$$w PA68_GC=$$g timeout 120 $(RT)/block_test 20 > $(RT)/block_test.out 2>&1 && grep -q "^block_test ok" $(RT)/block_test.out || { echo "BLOCK TEST FAIL: $$w workers, PA68_GC=$$g"; tail -n 3 $(RT)/block_test.out; exit 1; }; done; done
-> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/gc/workers/*.a68 tests/run/longcopy.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 --jobs 8 --timeout 900 || exit 1; done
+> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/gc/workers/*.a68 tests/run/longcopy.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 --jobs 8 --timeout 900 || exit 1; done
 check-diff-native: runtime
 > python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \
@@ -698,7 +707,7 @@ check-limits: stage0 runtime
 > python3 tests/tools/trims-gen.py tests/rows/trims.a68 --verify tests/rows/trims.cases
 > python3 tests/tools/rows-check.py --jobs 24 $(ROWS_ENGINES) tests/rows/beyond.a68 tests/rows/beyond.cases tests/rows/trims.a68 tests/rows/trims.cases tests/rows/flat.a68 tests/rows/flat.cases \
 >   tests/rows/ends.a68 tests/rows/ends.cases
-> PA68_GC=stress python3 tests/tools/rows-check.py --jobs 24 $(ROWS_NATIVE) tests/rows/flat.a68 tests/rows/flat.cases
+> PA68_GC=stress,poison python3 tests/tools/rows-check.py --jobs 24 $(ROWS_NATIVE) tests/rows/flat.a68 tests/rows/flat.cases
 # (X91) the tools as a user starts them, under the stack limit of a shell and not of these recipes: the rule of
 # src/sysio/ownstack.c on a program linked with that object, the object in every program of the stage, the compiler
 # alone on native text, and the lines of the README's first program as they stand there

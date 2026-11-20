@@ -250,7 +250,18 @@ mark-sweep over spans of 256 KiB holding blocks of one size class (16 bytes to 3
 spans of their own. A block of 4 MiB or more is mapped from the system directly: its pages come zeroed and
 exist once they are touched, by whoever writes them first (the participants of a long copy, the workers of a
 `DPAR FOR`), where the allocator's own zeroing had one thread write every byte before the program did; it
-asks for huge pages and its pages go back to the system when the block is released (`tests/gc/large.a68`). Every block starts with a 16-byte header naming its layout: `RAW` (no pointers:
+asks for huge pages and its pages go back to the system when the block is released (`tests/gc/large.a68`).
+Spans and the large blocks below 4 MiB lie in arenas that are mapped from the system (X97; `doc/native.md`, "Where
+the heap's memory comes from"): zero pages, of which one exists once it is written. A block is cleared when it
+is handed out only where it, or the granule of 256 KiB under it, has been used before; a block that nobody has
+had is written to then, a zero a page, where it is of a size class (up to 32 KiB) or holds pointers (the
+collector will read it), and a large block of plain values is left as the system gave it. What a collection
+frees is kept for the blocks that follow; what stays idle, and what lies in pieces that hold nothing of what
+the program asks for, is given back to the system, and counts as zero pages only where the system says that it
+took it (a page that foreign code has locked stays the collector's to clear). Whichever way a block's memory
+came, every byte of it that was asked for is zero when it is handed out (`tests/native/fresh_test.c`); the
+bytes between what was asked for and the block's capacity are not promised.
+Every block starts with a 16-byte header naming its layout: `RAW` (no pointers:
 characters, bytes), `WORDS` (every aligned word may be a pointer), or a mode descriptor
 (`rt/c/pa68desc.h`) with a count of values. `pa_heap (n)` allocates `WORDS` (the C backend's code and
 the untyped sites of the runtime), `pa_heap_raw (n)` `RAW`, `pa_heap_d (desc, count, size)` typed
@@ -269,7 +280,11 @@ when the routine runs over a frozen environment), the module and program frames 
 `pa_native_globals`, the near end of every data stack as words, and registered ranges (`pa68_gc_root_range`: the runtime's
 file buffers and the module frames of the runtime core). The runtime core never holds the only
 reference to a heap block across a call into compiled code; `PA68_GC=stress` collects after every
-allocation to find violations, `PA68_GC=verbose` reports every collection and the peak heap at exit,
+allocation to find violations, `PA68_GC=verbose` reports every collection and the peak heap at exit
+(and how much of the system's memory is mapped in arenas, kept free and was given back), `PA68_GC=poison` fills
+what a collection frees and what it gives back to the system, and checks the collector's account of its free
+memory at every collection, so that a block handed out again without being cleared, or taken for zero pages
+where the system did not take it, is a wrong result or a fault (the check's stress runs have it on),
 `PA68_GC=off` never collects, `PA68_GC=sites` reports at exit the bytes and blocks allocated per layout (a
 descriptor's mode spelling, or raw and word blocks) by block size, the yardstick of the allocation work of X5b
 (`plan/x5b_design.md`: the compiler's own run on itself went from 17 GB to 6 GB), `PA68_GC=growth=N` sets the allowance between collections to N live heaps
