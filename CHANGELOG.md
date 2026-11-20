@@ -5,9 +5,18 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-21
+
+- **X104**: the reference interpreter keeps the value of a denotation from the first execution of its instruction and
+  answers a mode's canonical mode from a row made once a run. It converted the text of every denotation at every
+  execution (a real by the exact reader, a long integer in 128 bits) and walked the mode table's aliases in every
+  handler. The interpreter PA/68 builds: a loop of reals 3.46 → 1.49 s, of long values 3.70 → 1.66, of integers
+  2.81 → 2.25, a recursion 2.00 → 1.49, every benchmark of X101 faster; the bootstrap stage's (which the checks run)
+  up to 2.7 times. `tests/tools/constcost-check.py` bounds a denotation's cost against an identity's.
+
 ## 2026-11-20
 
-- **X103**: `pa68restyle` writes a source whole or not at all. It wrote the styled text over the file it had read,
+- **X103** `20da0fc`: `pa68restyle` writes a source whole or not at all. It wrote the styled text over the file it had read,
   and where the system took a part of it or nothing (a full device, `ulimit -f`) the source was left cut or
   empty, whatever the tool said. The text now goes first into a file beside the source (`FILE.pa68new`), the
   source is written only when that is whole, in place (it keeps its permissions and links), and the file beside
@@ -112,50 +121,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-19
 
-- **X98** `41e62c3`: the tools of the bootstrap stage take the text of a file in one block. They read every text a byte
-  a system call (the bootstrap compiler's library does), 276 383 calls for the standard prelude in every
-  compilation: 0.03 s of one compilation, and of compilations side by side up to a third of their time, by how
-  the file of the prelude happened to be written (32 at a time: 1.04 s with the file as git writes it, 1.41 s
-  with the same text written in one piece, as `make prelude` writes it; 0.97 s with either now). So the whole
-  check of a tree with a new prelude took a minute longer than its base's for no reason of the tree. `SYSIO`
-  reads through a module with a text for each host (`HOSTTEXT`): one `pread` and the text made of the bytes
-  where all are ASCII, the library's own reading for every other text, so no tool reads another text than it
-  did (131 354 files compared with the tools before). `make check-limits` compares the module with the library
-  and counts the reads of every tool (`tests/tools/reads-check.py`).
-- **X96** `9d6bb99`: a program starts in 0.87 ms where it took 2.50 (a C program that does nothing: 0.21), with 861 page
-  faults where it took 1756. Measured part by part, the start was not where the roadmap had looked for it (the
-  prelude's routine values, the relocations): 2.1 ms were the runtime core's own start. Its module of the
-  elementary functions summed series in numbers of 1400 bits at every start, for three constants: they are
-  written out now (`rt/core/gen_realconsts.py`, `make realconsts`), limb for limb what the series gave on both
-  hosts. The core elaborated a copy of the standard prelude of its own, of which its routines use nothing: the
-  compiler now writes into the text of a runtime core, and has elaborated, what the routines the core exports
-  need (a unit is needed when a needed routine is declared in it or loads from its frame; the text says which
-  units, the build compares that with what the Makefile expects, and a helper of the runtime that calls a
-  routine the core does not hold stops the build). The platform record is read by the runtime, once a process,
-  behind a hole that every engine answers with the same routine (the prelude read seventeen files through read
-  buffers of 64 KiB each); it is the value it was. `make check-start` bounds the page faults and the time of a
-  start, natively and through C, and holds the other checks of the slice; `tests/fp` has goldens of the slow
-  path and its constants, written by the build before; `make check-math` (MPFR), stale since 2026-11-13, runs
-  again. Left: the collector's fresh memory, cleared by hand (most of what a start still costs).
-- **X89** `0a13962`: the serial part of the scan and the sorts of the `PARALLEL` library works in rows of its own. Both
-  were recursions that made rows: a scan one at every node of its tree and one for every element, a sort one
-  at every merge and a descriptor for every element, 116 to 236 bytes of the heap an element, with a call for
-  every node. A tree of at most 1024 elements is a block now: a scan makes its prefixes in one row (the nodes
-  of two to four elements written out, a right half combined where it stands, by the reversed counter of X85),
-  a sort merges between two rows and holds the two elements a merge compares. `prefix_sums` of a million reals
-  takes 34.4 ns an element at one worker (165) and 18.1 at 16 (73.5), of a thousand 16.2 (174); a scan with a
-  routine that the optimiser puts in place (X90) 35.7 (165) and 12.9 (60.2); `sort_real` 169 (291) and 31.0
-  (56.2), of a thousand 48.8 (185); a row of one element 19.5 ns a call (86.2) and 14.7 (37.7), a scan of two
-  to four elements a routine of its own. No bit of a result changes: the tree of a scan, the order of its
-  calls and so the failure a routine raises, the tasks it is raised in, the comparisons of a sort (so also a
-  row with values that are no numbers) are what they were, worked out apart by a model and compared with the
-  library before on every engine. A row variable given to a scan or a sort is read where it stands.
-  `make check-lib` counts the calls, the storage and the tasks and has two programs that fail on purpose, the
-  one way a program sees the order of a scan's calls (`tests/tools/scancost-check.py`). The number from which
-  tasks are made was measured on both of its sides and stays. The price: a routine that scans a row of a
-  hundred elements or more with itself goes half as deep where the data stack is the limit (the block's
-  prefixes stand there), and a sort of one or two elements given as a value takes 7 and 5 ns more through C
-  (`doc/libraries.md`).
+- **X98** `41e62c3`: the tools of the bootstrap stage read a text in one block
+- **X96** `9d6bb99`: a program's start costs a third; the core holds what it exports
+- **X89** `0a13962`: a scan and a sort work in rows of their own below their tasks
 
 ## 2026-11-18
 

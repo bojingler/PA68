@@ -1,0 +1,19 @@
+COMMENT What the reference interpreter keeps of an instruction from one execution to the next (X104): the value of a
+  denotation (not of a string, which is made anew at every execution), and the canonical modes of the modes the
+  program has when it begins.  A denotation executed again yields its value again, whatever was done with the value
+  of the turn before: a string changed in place, a long integer and a real added to, a truth value taken apart. COMMENT
+BEGIN
+  FOR turn TO 3 DO
+    STRING s := "abc";
+    s[1] := REPR (ABS "w" + turn);
+    LONG INT l := LONG 123456789012345678901234567;
+    l +:= LENG turn;
+    REAL r := 0.5;
+    r +:= turn;
+    BOOL b := TRUE;
+    b := b AND ODD turn;
+    BITS m := 16r0f;
+    m := m OR BIN turn;
+    print ((s, " ", whole (l, 0), " ", fixed (r, 0, 1), " ", (b | "odd" | "even"), " ", whole (12 + turn, 0), " ", whole (ABS m, 0), new_line))
+  OD
+END

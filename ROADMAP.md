@@ -226,8 +226,12 @@ before the repository is public: until then the number and the commit are all th
   most; two texts that differ so also differ by up to a tenth by where their code lies). They are no clauses over
   alternatives, so their remedy is the item before this one, or routines for their rare branches (the failures of
   `assign_to`). The interpreter that PA/68 builds is still the slower one by far: the loop of integer operators
-  takes 2.53 s under it and 0.61 s under the interpreter of the bootstrap stage, the program of calls 3.49 s and
-  1.26 s. In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
+  takes 2.25 s under it and 0.59 s under the interpreter of the bootstrap stage, the program of calls 3.15 s and
+  1.26 s (X104). A profile of the loop of integer operators at stage 1 (694 samples by gdb, behind X104's
+  `op_const`): `hole` 19 %, `step` 11 %, `op_ld` 7 %, `fit_as` 7 %, `pa_scope_d` 5 %, `resolve` 4 %; a fifth of
+  the samples of the compiled code lie in prologues, the rest in the bodies (the samples' addresses mapped to
+  source lines by `addr2line`). What `step` and the handlers do at every instruction (an instruction copied out of the
+  row, `fit_as` behind every result, the scope of a value asked) is the next to be read so. In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
   million for the compiler on its own sources) is 26 to 36 % of what a compilation's prologues clear, and by the
   interpreter's figure for a byte cleared one to three hundredths of its time; `emit_hole` of the native emitter
   (101 KB; 289 entries for a program of one line, 15 000 for the compiler's own sources) and `raw_hole` of the C
@@ -497,7 +501,11 @@ before the repository is public: until then the number and the commit are all th
   primal scope cannot be told by any program (X102 tried a parallel loop's bodies at 4 and 128 workers on both
   compiled engines, with and without the optimiser). A change that puts such a copy on a data stack, as X80 did
   for the elements of local rows, brings that test with it: bodies of a parallel loop at more than one worker that
-  stain a row of their own and hand its value to a C function that reads every byte. A module's interface description is not a file yet, so the libraries a module
+  stain a row of their own and hand its value to a C function that reads every byte. (8) Old, met by X104: a C
+  function that writes into a row value it is given ends a native program with a fault where the value is a
+  denotation (`PROC ([] CHAR) VOID upper = NEST C "ffitest_upper"; upper ("abc")`): the characters lie in storage
+  that cannot be written. The reference interpreter takes nothing of such a write back. Whether a value is lent
+  where it lies or copied for a function that may write into it is for the specification to say (3.1). A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of

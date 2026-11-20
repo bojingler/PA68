@@ -66,14 +66,22 @@ DEF
     REF FLEX [] ModeEntry modes = modes OF t;
     INT int_mode = int_mode OF t, real_mode = real_mode OF t, bool_mode = bool_mode OF t, char_mode = char_mode OF t;
     INT bits_mode = bits_mode OF t, void_mode = void_mode OF t, string_mode = string_mode OF t, compl_mode = compl_mode OF t;
-    PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
-    PROC referent = (INT m) INT: BEGIN INT cm = canonical (t, m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
-    PROC is_flex = (INT m) BOOL: BEGIN INT cm = canonical (t, m); kind OF modes[cm] = mk_row AND flags OF modes[cm] = 1 END;
-    PROC dims_of_mode = (INT m) INT: BEGIN INT cm = canonical (t, m); (kind OF modes[cm] = mk_row | count OF modes[cm] | 0) END;
+    # (X104) the canonical mode of a mode: every handler asks it, and the table walks the aliases at every asking.  The
+      modes the table has when the run begins are answered from a row made once; the table only grows while a program
+      runs (intern_ref) and an entry keeps its canonical mode, so a mode made later is asked of the table (no program
+      of the tests makes one: the transput finds the names it walks among the modes the front end and the lowering
+      made; the table's answer stays for a mode a later change may make while a program runs) #
+    [] INT canonical_row = BEGIN INT n = nm OF t; [1 : n] INT r; FOR i TO n DO r[i] := canonical (t, i) OD; r END;
+    INT canonical_known = UPB canonical_row;
+    PROC canonical_of = (INT m) INT: (m >= 1 AND m <= canonical_known | canonical_row[m] | canonical (t, m));
+    PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical_of (m)));
+    PROC referent = (INT m) INT: BEGIN INT cm = canonical_of (m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
+    PROC is_flex = (INT m) BOOL: BEGIN INT cm = canonical_of (m); kind OF modes[cm] = mk_row AND flags OF modes[cm] = 1 END;
+    PROC dims_of_mode = (INT m) INT: BEGIN INT cm = canonical_of (m); (kind OF modes[cm] = mk_row | count OF modes[cm] | 0) END;
     # the bound slots a generator carries for a mode: two per dimension of a row then its element's, a structure's fields in order #
     PROC slots_of_mode = (INT m) INT: slots_of_mode_at (m, 0);
     PROC slots_of_mode_at = (INT m, INT depth) INT:
-      BEGIN INT cm = canonical (t, m); INT k = kind OF modes[cm];
+      BEGIN INT cm = canonical_of (m); INT k = kind OF modes[cm];
             IF depth > 64 THEN 0
             ELIF k = mk_row THEN 2 * count OF modes[cm] + slots_of_mode_at (child (t, cm, 1), depth + 1)
             ELIF k = mk_struct THEN INT s := 0; FOR i TO count OF modes[cm] DO s +:= slots_of_mode_at (child (t, cm, i), depth + 1) OD; s
@@ -561,18 +569,35 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             SKIP
       END;
+    # (X104) the value of a constant instruction, kept from its first execution: its text was converted at every
+      execution.  A value is never changed where it lies, so the value of one execution is the next one's.  A string
+      is made at every execution as before: it costs no conversion, and it is a row of cells, of which it is not
+      shown here that every instruction given a row leaves them alone #
+    # (the place of an instruction's value among the values kept, 0 where none is; the values kept, a row that doubles) #
+    REF [] INT const_at = BEGIN REF [] INT r = HEAP [1 : UPB instrs] INT; FOR i TO UPB instrs DO r[i] := 0 OD; r END;
+    REF [] Value consts := HEAP [1 : 64] Value; INT consts_cap := 64, consts_n := 0;
     PROC op_const = (REF Task task, REF Act act, INT pc) VOID:
-      BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+      IF const_at[pc] > 0 THEN set_reg (act, pc, consts[const_at[pc]]); narrowed := real_overflowed := FALSE
+      ELSE Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT k = kind (m);
-              BOOL wide_const = (m > 0 | (k = mk_int OR k = mk_bits) AND size OF modes[canonical (t, m)] > 0 | FALSE);
-              set_reg (act, pc, fit (m,
+              BOOL wide_const = (m > 0 | (k = mk_int OR k = mk_bits) AND size OF modes[canonical_of (m)] > 0 | FALSE);
+              Value v = fit (m,
                 (k = mk_int | (a > 0 | (wide_const | Value (wide_of_text (symbols[a])) | Value (int_of_text (symbols[a]))) | Value (LENG c)) |: k = mk_real | Value (real_denotation (symbols[a], m))
                  |: k = mk_bool | Value (a = 1) |: k = mk_char | Value (char_of_text (symbols[a]))
                  |: k = mk_bits | (wide_const | Value (wide_of_text (symbols[a])) | Value (bits_of_text (symbols[a])))
                  |: k = mk_row | Value (string_value (symbols[a], char_mode, 0))
-                 |: k = mk_void | Value (EMPTY) | Value (undefined))));
-              narrowed := real_overflowed := FALSE   # (a denotation is taken as written, wrapped to its size) #
-      END;
+                 |: k = mk_void | Value (EMPTY) | Value (undefined)));
+              set_reg (act, pc, v);
+              narrowed := real_overflowed := FALSE;   # (a denotation is taken as written, wrapped to its size) #
+              IF k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits THEN
+                IF consts_n = consts_cap THEN
+                  REF [] Value more = HEAP [1 : 2 * consts_cap] Value;
+                  FOR i TO consts_n DO more[i] := consts[i] OD;
+                  consts := more; consts_cap := 2 * consts_cap
+                FI;
+                consts[consts_n +:= 1] := v; const_at[pc] := consts_n
+              FI
+      FI;
     PROC op_nil = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             set_reg (act, pc, nil_cell)
@@ -697,7 +722,7 @@ DEF
     # a CHAR is a Unicode scalar value (D5): no value of the surrogates and none beyond U+10FFFF, whatever a C function yields #
     PROC no_character = (LONG INT code) BOOL: code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343);
     BOOL bad_character := FALSE;   # a C function left a value that is no character where the engine looked: set by from_c, read and cleared by who asked #
-    PROC size_of = (INT sm) INT: (sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)]));
+    PROC size_of = (INT sm) INT: (sm < 1 | 0 | eff_size (size OF modes[canonical_of (sm)]));
     PROC step_of = (INT sm) INT:   # the C type of an integral value among the four widths up to a word #
       BEGIN INT width = width_of_size (size_of (sm)); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
     PROC bytes_of = (INT sm) INT:   # of a value's C type #
@@ -746,7 +771,7 @@ DEF
       type, a scalar or a structure, into storage as C has it; a new value out of it; and what lies there
       back into the cells there are, so that a name of a field stays the name of that field COMMENT
     PROC is_struct = (INT sm) BOOL: kind (sm) = mk_struct;
-    PROC field_mode = (INT sm, INT f) INT: child (t, canonical (t, sm), f);
+    PROC field_mode = (INT sm, INT f) INT: child (t, canonical_of (sm), f);
     PROC value_bytes = (INT sm) INT: (is_struct (sm) | c_size_of (t, sm) | bytes_of (sm));
     PROC value_to_c = (TINT at, INT sm, Value v) VOID:
       IF is_struct (sm) THEN
@@ -758,7 +783,7 @@ DEF
       FI;
     PROC value_from_c = (TINT at, INT sm) Value:
       IF is_struct (sm) THEN
-        INT cm = canonical (t, sm); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, 0);
+        INT cm = canonical_of (sm); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, 0);
         FOR f TO nf DO v OF fs[f] := value_from_c (foreign_offset (at, field_offset (t, sm, f)), child (t, cm, f)) OD;
         Value (HEAP StructVal := (fs, cm))
       ELSE from_c (at, sm)
@@ -1130,7 +1155,7 @@ DEF
                    END;
                  # (the largest first; of two as large, a structure before what it may hold: a structure of one field and that field are as large) #
                  PROC depth_of = (INT sm) INT:
-                   IF is_struct (sm) THEN INT deepest := 0; FOR f TO arity (t, canonical (t, sm)) DO INT d = depth_of (field_mode (sm, f)); IF d > deepest THEN deepest := d FI OD; deepest + 1
+                   IF is_struct (sm) THEN INT deepest := 0; FOR f TO arity (t, canonical_of (sm)) DO INT d = depth_of (field_mode (sm, f)); IF d > deepest THEN deepest := d FI OD; deepest + 1
                    ELSE 0
                    FI;
                  PROC goes_before = (INT j, INT other) BOOL:
@@ -1443,7 +1468,7 @@ DEF
     COMMENT straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
       united into the transput union that is the element mode of m; the traversal follows the static mode COMMENT
     PROC straightened = (REF Act act, Value v, INT am, INT m, BOOL names) Value:
-      BEGIN INT u = child (t, canonical (t, m), 1); INT env = current_env (act);
+      BEGIN INT u = child (t, canonical_of (m), 1); INT env = current_env (act);
             REF [] Value items := HEAP [1 : 16] Value; INT n := 0;
             PROC add = (Value x, INT xm) VOID:
               BEGIN IF n = UPB items THEN REF [] Value bigger = HEAP [1 : 2 * n] Value; FOR i TO n DO bigger[i] := items[i] OD; items := bigger FI;
@@ -1451,7 +1476,7 @@ DEF
               END;
             PROC walk = (Value x, INT xm) VOID:
               IF union_has (u, xm) THEN add (x, xm)
-              ELSE INT k = kind (xm); INT cxm = canonical (t, xm);
+              ELSE INT k = kind (xm); INT cxm = canonical_of (xm);
                    IF k = mk_row THEN
                      REF RowVal r = row_of (x); INT e = child (t, cxm, 1);
                      IF r ISNT REF RowVal (NIL) THEN FOR q TO row_elements (r) DO walk (v OF nth_cell (r, q), e) OD FI
@@ -1459,7 +1484,7 @@ DEF
                      REF StructVal st = struct_of (x);
                      IF st ISNT REF StructVal (NIL) THEN FOR i TO UPB fields OF st DO walk (v OF (fields OF st)[i], child (t, cxm, i)) OD FI
                    ELIF k = mk_ref THEN
-                     REF Cell c = cell_of (x); INT rm = referent (xm); INT rk = kind (rm); INT crm = canonical (t, rm);
+                     REF Cell c = cell_of (x); INT rm = referent (xm); INT rk = kind (rm); INT crm = canonical_of (rm);
                      IF c IS nil_cell THEN SKIP
                      ELIF rk = mk_row THEN
                        REF RowVal r = row_of (v OF c); INT re = intern_ref (t, child (t, crm, 1));
@@ -1477,7 +1502,7 @@ DEF
       END;
     # a transput list with straightened elements: rows of the list's own mode are spliced in #
     PROC spliced = (REF Act act, INT m, INT f, INT n) Value:
-      BEGIN INT u = child (t, canonical (t, m), 1); INT env = current_env (act); INT total := 0;
+      BEGIN INT u = child (t, canonical_of (m), 1); INT env = current_env (act); INT total := 0;
             FOR i TO n DO
               INT x = extra[f + i - 1];
               IF equivalent (t, mode OF instrs[x], m) THEN REF RowVal r = row_of (reg (act, x)); total +:= (r IS REF RowVal (NIL) | 0 | row_elements (r)) ELSE total +:= 1 FI
@@ -1494,7 +1519,7 @@ DEF
             out
       END;
     PROC union_has = (INT um, INT cm) BOOL:
-      BEGIN INT cu = canonical (t, um); BOOL found := FALSE;
+      BEGIN INT cu = canonical_of (um); BOOL found := FALSE;
             FOR i TO arity (t, cu) WHILE NOT found DO found := equivalent (t, deflex (t, child (t, cu, i)), deflex (t, cm)) OD; found
       END;
     PROC branch = (REF Act act, INT label) VOID:
@@ -1505,10 +1530,10 @@ DEF
     PROC skip_value = (INT m) Value:
       BEGIN INT k = kind (m);
             IF k = mk_struct THEN
-              INT cm = canonical (t, m); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, 0);
+              INT cm = canonical_of (m); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, 0);
               FOR i TO nf DO v OF fs[i] := skip_value (child (t, cm, i)) OD; HEAP StructVal := (fs, cm)
             ELIF k = mk_row THEN
-              INT cm = canonical (t, m); INT dims = count OF modes[cm]; [1 : 2 * dims] INT b;
+              INT cm = canonical_of (m); INT dims = count OF modes[cm]; [1 : 2 * dims] INT b;
               FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 0 OD; new_row (dims, b, child (t, cm, 1), 0)
             ELSE (k = mk_int | Value (LENG 0) |: k = mk_real | Value (LONG 0.0) |: k = mk_bool | Value (FALSE) |: k = mk_char | Value (" ")
                   |: k = mk_bits | Value (LENG 2r0) |: k = mk_ref | Value (nil_cell) |: k = mk_void | Value (EMPTY)
@@ -1519,7 +1544,7 @@ DEF
     PROC initial_value = (REF Act act, INT m, INT f, INT n, INT env) Value:
       BEGIN INT k = kind (m);
             IF k = mk_row THEN
-              INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
+              INT cm = canonical_of (m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
               [1 : 2 * dims] LONG INT wanted; [1 : 2 * dims] INT bounds; INT used := 0;
               FOR d TO dims DO
                 INT lo = (2 * d - 1 <= n | extra[f + 2 * d - 2] | 0); INT hi = (2 * d <= n | extra[f + 2 * d - 1] | 0);
@@ -1550,7 +1575,7 @@ DEF
               FI;
               r
             ELIF k = mk_struct THEN
-              INT cm = canonical (t, m); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, env);
+              INT cm = canonical_of (m); INT nf = arity (t, cm); REF [] REF Cell fs = new_cells (nf, env);
               INT pos := f; INT left := n;
               FOR i TO nf DO
                 INT fm = child (t, cm, i); v OF fs[i] := initial_value (act, fm, pos, left, env);
@@ -1565,10 +1590,10 @@ DEF
             IF k = mk_real THEN Value (real_of (v))
             ELIF k = mk_struct THEN   # REAL to COMPL #
               REF [] REF Cell fs = new_cells (2, current_env (act)); v OF fs[1] := real_of (v); v OF fs[2] := LONG 0.0;
-              HEAP StructVal := (fs, canonical (t, m))
+              HEAP StructVal := (fs, canonical_of (m))
             ELIF k = mk_row THEN   # BITS to [] BOOL (BYTES to [] CHAR is a selection: the lowering) #
               CASE v IN
-                (LONG BITS bb): BEGIN INT wd = width_of_size ((sm < 1 | 0 | eff_size (size OF modes[canonical (t, sm)])));   # the row has L bits width elements #
+                (LONG BITS bb): BEGIN INT wd = width_of_size ((sm < 1 | 0 | eff_size (size OF modes[canonical_of (sm)])));   # the row has L bits width elements #
                                       [1 : 2] INT b; b[1] := 1; b[2] := wd; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
                                       FOR i TO wd DO v OF (cells OF r)[i] := ((i + host_bits - wd) ELEM bb) OD; r END,
                 (Wide ww): BEGIN [1 : 2] INT b; b[1] := 1; b[2] := wide_bits; REF RowVal r = new_row (1, b, bool_mode, current_env (act));
@@ -1590,7 +1615,7 @@ DEF
     PROC rowed = (REF Act act, Value v, INT m) Value:
       BEGIN INT k = kind (m); INT env = current_env (act);
             IF k = mk_ref THEN
-              INT rm = referent (m); INT dims = dims_of_mode (rm); INT elem = child (t, canonical (t, rm), 1);
+              INT rm = referent (m); INT dims = dims_of_mode (rm); INT elem = child (t, canonical_of (rm), 1);
               CASE v IN
                 (REF Cell cell):
                   IF cell IS nil_cell THEN Value (nil_cell)
@@ -1602,7 +1627,7 @@ DEF
                   FI
               OUT Value (nil_cell)
               ESAC
-            ELSE INT dims = dims_of_mode (m); INT elem = child (t, canonical (t, m), 1);
+            ELSE INT dims = dims_of_mode (m); INT elem = child (t, canonical_of (m), 1);
                  CASE v IN
                    (REF RowVal inner): IF dims > 1 THEN Value (add_dimension (inner, elem))
                                        ELSE [1 : 2] INT b; b[1] := b[2] := 1; REF RowVal r = new_row (1, b, elem, env); v OF (cells OF r)[1] := v; Value (r) FI
@@ -1612,7 +1637,7 @@ DEF
             FI
       END;
     PROC display = (REF Act act, INT m, INT f, INT n) Value:
-      BEGIN INT k = kind (m); INT env = current_env (act); INT cm = canonical (t, m);
+      BEGIN INT k = kind (m); INT env = current_env (act); INT cm = canonical_of (m);
             IF k = mk_struct THEN
               REF [] REF Cell fs = new_cells (n, env); FOR i TO n DO v OF fs[i] := reg (act, extra[f + i - 1]) OD; HEAP StructVal := (fs, cm)
             ELSE INT dims = count OF modes[cm];
@@ -1722,14 +1747,14 @@ DEF
               ELSE BOOL same := dims OF dst = dims OF src;
                    FOR d TO dims OF dst WHILE same DO same := (lwb OF dst)[d] = (lwb OF src)[d] AND (upb OF dst)[d] = (upb OF src)[d] OD;
                    IF NOT same THEN fail (task, "bounds", node, "the bounds of the assigned row differ from those of the name")
-                   ELSE INT n = row_elements (dst); INT em = child (t, canonical (t, m), 1);
+                   ELSE INT n = row_elements (dst); INT em = child (t, canonical_of (m), 1);
                         # copy through a temporary when source and destination overlap #
                         [1 : n] Value tmp; FOR q TO n DO tmp[q] := v OF nth_cell (src, q) OD;
                         FOR q TO n DO assign_to (task, nth_cell (dst, q), tmp[q], em, node) OD
                    FI
               FI
-            ELIF (k = mk_row | bounded (child (t, canonical (t, m), 1)) | FALSE) THEN   # a flexible name whose elements have bounds #
-              INT em = child (t, canonical (t, m), 1);
+            ELIF (k = mk_row | bounded (child (t, canonical_of (m), 1)) | FALSE) THEN   # a flexible name whose elements have bounds #
+              INT em = child (t, canonical_of (m), 1);
               REF RowVal old = row_of (v OF cell); REF RowVal src = row_of (v);
               REF Cell some = (old IS REF RowVal (NIL) | NIL | ghost_cell (old));
               IF (src IS REF RowVal (NIL)) OR (some IS REF Cell (NIL)) THEN v OF cell := copy_value (v, env OF cell)
@@ -1749,7 +1774,7 @@ DEF
             ELIF k = mk_struct THEN
               REF StructVal dst = struct_of (v OF cell); REF StructVal src = struct_of (v);
               IF (src IS REF StructVal (NIL)) OR (dst IS REF StructVal (NIL)) THEN v OF cell := copy_value (v, env OF cell)
-              ELSE INT cm = canonical (t, m);
+              ELSE INT cm = canonical_of (m);
                    FOR i TO UPB fields OF dst DO assign_to (task, (fields OF dst)[i], v OF (fields OF src)[i], child (t, cm, i), node) OD
               FI
             ELSE v OF cell := copy_value (v, env OF cell)
@@ -1794,7 +1819,7 @@ DEF
             IF NOT failed AND state OF task = ts_running THEN set_reg (act, pc, gathered (act, m, results)) FI
       END;
     PROC gathered = (REF Act act, INT m, [] Value results) Value:
-      BEGIN INT n = UPB results; INT env = current_env (act); INT cm = canonical (t, m);
+      BEGIN INT n = UPB results; INT env = current_env (act); INT cm = canonical_of (m);
             IF kind (m) = mk_struct THEN REF [] REF Cell fs = new_cells (n, env); FOR i TO n DO v OF fs[i] := results[i] OD; HEAP StructVal := (fs, cm)
             ELSE [1 : 2] INT b; b[1] := 1; b[2] := n; REF RowVal r = new_row (1, b, child (t, cm, 1), env);
                  FOR i TO n DO v OF (cells OF r)[i] := results[i] OD; r
@@ -1806,7 +1831,7 @@ DEF
             INT ncap = n - 3; REF [] Value caps = HEAP [1 : ncap] Value; FOR i TO ncap DO caps[i] := reg (act, extra[f + 2 + i]) OD;
             IF by = LENG 0 THEN fail (task, "loop step", node OF in, "DPAR FOR with a zero step")
             ELSE # the values are a row: one that cannot be had is refused before a body runs (X86) #
-                 LONG INT wanted = loop_room (from, by, to, child (t, canonical (t, mode OF in), 1));
+                 LONG INT wanted = loop_room (from, by, to, child (t, canonical_of (mode OF in), 1));
                  IF wanted < LENG 0 THEN fail (task, "resource exhaustion", node OF in, "a row beyond the address space") FI;
                  INT count = (wanted < LENG 0 | 0 | host_int (wanted));   # (no body runs for a row that is refused) #
                  [1 : count] Value results; BOOL failed := FALSE; LONG INT control := from;
@@ -2055,7 +2080,7 @@ DEF
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
     PROC mk_compl = (REF Act act, LONG REAL re, LONG REAL im) Value:
-      BEGIN REF [] REF Cell fs = new_cells (2, current_env (act)); v OF fs[1] := re; v OF fs[2] := im; HEAP StructVal := (fs, canonical (t, compl_mode)) END;
+      BEGIN REF [] REF Cell fs = new_cells (2, current_env (act)); v OF fs[1] := re; v OF fs[2] := im; HEAP StructVal := (fs, canonical_of (compl_mode)) END;
     PROC compare_strings = (Value a, Value b) INT:   # -1, 0, 1 #
       BEGIN STRING sa = string_of (a), sb = string_of (b); (sa < sb | -1 |: sa = sb | 0 | 1) END;
     # formatless output of one straightened item (RR 10.3.3.1) #
@@ -2072,7 +2097,7 @@ DEF
         (BOOL b): out ((b | "T" | "F")),
         (CHAR c): out (STRING (c)),
         (LONG BITS b): BEGIN STRING s := ""; FOR i TO 64 DO s +:= ((i ELEM b) | "T" | "F") OD; out (s) END,
-        (REF RowVal r): IF (kind (m) = mk_row | kind (child (t, canonical (t, m), 1)) = mk_char | FALSE) THEN out (string_of (r)) ELSE FOR q TO row_elements (r) DO put_item (task, v OF nth_cell (r, q), node) OD FI,
+        (REF RowVal r): IF (kind (m) = mk_row | kind (child (t, canonical_of (m), 1)) = mk_char | FALSE) THEN out (string_of (r)) ELSE FOR q TO row_elements (r) DO put_item (task, v OF nth_cell (r, q), node) OD FI,
         (REF StructVal s): BEGIN LONG REAL re := LONG 0.0, im := LONG 0.0; compl_parts (v, re, im);
                                  out ((column > 0 | " " | "") + float_real (re, real_width + exp_width + 4, real_width - 1, exp_width + 1) + " I" + float_real (im, real_width + exp_width + 4, real_width - 1, exp_width + 1)) END,
         (REF Closure cl): BEGIN # a layout routine: newline, space ... #
@@ -2122,7 +2147,7 @@ DEF
     PROC mask_bits = (LONG BITS b, INT bits) LONG BITS: (bits >= host_bits | b | b AND BIN (two_to (bits) - LENG 1));
     # a real denotation is the correctly rounded value of its mode's format (manifest 9) #
     PROC real_denotation = (STRING s, INT m) LONG REAL:
-      BEGIN INT raw = (m < 1 | 0 | size OF modes[canonical (t, m)]); INT size = (raw = 100 | 0 | raw);
+      BEGIN INT raw = (m < 1 | 0 | size OF modes[canonical_of (m)]); INT size = (raw = 100 | 0 | raw);
             (size = -1 | real_of_text_fmt (s, 24, -126) |: size = -2 | real_of_text_fmt (s, 4, -6) |: size = -3 | real_of_text_fmt (s, 2, 0)
              |: size = 0 | real_of_text_fmt (s, 53, -1022) | real_of_text (s))
       END;
@@ -2160,7 +2185,7 @@ DEF
       FI;
     PROC fit = (INT m, Value r) Value:   # a value in the representation of its mode's size #
       IF m < 1 THEN r
-      ELSE INT cm = canonical (t, m); INT raw = size OF modes[cm];
+      ELSE INT cm = canonical_of (m); INT raw = size OF modes[cm];
            fit_as (kind_of_mode (t, cm), (raw = 100 | 0 | raw), r)   # (ga68's WORD is the 64-bit machine word) #
       FI;
     # the operations the 128-bit sizes perform on the software word (every other hole with a LONG prefix, the
@@ -2254,7 +2279,7 @@ DEF
         IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
         ELSE LONG INT x = int_of (v OF cell), y = int_of (a2);
              IF variant >= 4 AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE   # overab, modab #
-             ELSE v OF cell := fit (child (t, canonical (t, m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC); r := a1
+             ELSE v OF cell := fit (child (t, canonical_of (m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC); r := a1
              FI
         FI
       END;
@@ -2304,7 +2329,7 @@ DEF
         REF Cell cell = cell_of (a1);
         IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
         ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); INT k = (variant + 1) OVER 2;   # plusab, minusab, timesab, divab, each with its real int form #
-             INT rm = child (t, canonical (t, m), 1);   # the referent's size rounds the stored value #
+             INT rm = child (t, canonical_of (m), 1);   # the referent's size rounds the stored value #
              IF k = 4 AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
              ELSE BOOL lm = long_hole (rm); LONG REAL res = CASE k IN r_add (lm, x, y), r_sub (lm, x, y), r_mul (lm, x, y), r_div (lm, x, y) ESAC;
                   IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
@@ -2484,7 +2509,7 @@ DEF
         IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
         ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
              INT k = (variant + 2) OVER 3;   # plusab, minusab, timesab, divab, each in three forms #
-             BOOL lc = long_hole (child (t, canonical (t, m), 1));
+             BOOL lc = long_hole (child (t, canonical_of (m), 1));
              IF k = 1 THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
              ELIF k = 2 THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
              ELIF k = 3 THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
@@ -3034,10 +3059,10 @@ DEF
     PROC nan_real = (Value v) BOOL: CASE v IN (LONG REAL x): x /= x OUT FALSE ESAC;
     # is a NUMBER's constituent one of the LONG sizes #
     PROC long_number = (Value v) BOOL:
-      CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical (t, mode OF un)]) > 0) OUT FALSE ESAC;
+      CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical_of (mode OF un)]) > 0) OUT FALSE ESAC;
     COMMENT the arithmetic of the non-LONG real sizes is binary64 (TREAL) exactly and the LONG sizes the host's LONG REAL, so that no
       result is rounded twice (manifest 9); the functions are the platform's, the compiled engines' implementations COMMENT
-    PROC long_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical (t, m)]) > 0 | FALSE);
+    PROC long_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical_of (m)]) > 0 | FALSE);
     PROC r_add = (BOOL long, LONG REAL x, y) LONG REAL: (long | x + y | long_of_treal (treal_of (x) + treal_of (y)));
     PROC r_sub = (BOOL long, LONG REAL x, y) LONG REAL: (long | x - y | long_of_treal (treal_of (x) - treal_of (y)));
     PROC r_mul = (BOOL long, LONG REAL x, y) LONG REAL: (long | x * y | long_of_treal (treal_of (x) * treal_of (y)));

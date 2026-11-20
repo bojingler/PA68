@@ -661,6 +661,36 @@ alternative of `gets` and `getchar`, which no engine has, and `perror`, which ev
 asks yet (the roadmap); `tests/run/holes_reached.a68` and `holes_assert.a68` ask the sixteen alternatives that no
 test had entered and the twenty-six that the prelude's own elaboration enters and no test had read.
 
+## What an instruction asks of the reference interpreter: denotations and modes (X104)
+
+The reference interpreter converted the text of a denotation every time its instruction was executed (a real by
+the exact reader of NUMTEXT, an integer digit by digit, a long one in 128 bits), and every handler asked the mode
+table for the canonical mode of a mode, which walks the aliases at every asking. Now `op_const` keeps the value of
+its first execution (a value is never changed where it lies, so it is the next execution's too), except for a
+string, which costs no conversion; and `canonical_of` answers from a row made once a run for the modes the table
+has when the run begins (the table only grows while a program runs, and an entry keeps its canonical mode; a mode
+made later would be asked of the table, and no program of the tests makes one). The benchmarks of X101, the least
+of five runs taken in turns, before and behind:
+
+| interpreted program | stage 0 before | behind | stage 1 before | behind |
+|---|---|---|---|---|
+| integer operators in a loop | 0.68 s | 0.59 s | 2.81 s | 2.25 s |
+| real operators and functions | 0.69 s | 0.40 s | 3.46 s | 1.49 s |
+| `LONG INT` and `LONG REAL` operators | 1.32 s | 0.48 s | 3.70 s | 1.66 s |
+| strings and rows | 0.72 s | 0.64 s | 2.73 s | 2.40 s |
+| `put`, `whole`, `fixed`, a format | 0.98 s | 0.92 s | 2.98 s | 2.71 s |
+| a recursion (`fib (26)`) | 0.70 s | 0.64 s | 2.00 s | 1.49 s |
+| a `DPAR FOR` over a row | 1.43 s | 1.37 s | 3.42 s | 3.05 s |
+| calls of the program's own routines (the control) | 1.34 s | 1.26 s | 3.42 s | 3.15 s |
+
+(The integer loop at stage 0 read 0.55 s for the build before in that table once; ten more runs in turns gave 0.68
+to 0.71 against 0.59 to 0.62.) What it costs: a row of an integer for every instruction of the program and its
+prelude, made at every run, and the values kept; a program of one line holds what it held. `make check-fp-stage1`
+holds it (`tests/tools/constcost-check.py`): a loop that adds denotations takes at most 1.25 times one that adds
+the same values through identities, on the interpreter of the bootstrap stage and the one PA/68 has built (the
+build before takes 1.6 times). `tests/run/denotations_kept.a68` executes denotations of every kind again and again
+and changes what they gave.
+
 ## Where the heap's memory comes from (X97)
 
 Until X97 the collector took every span of 256 KiB, and every large block below 4 MiB, from the C library by an

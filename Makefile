@@ -373,6 +373,9 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 # (X101) the frames of what the interpreter enters for every instruction and for every hole of the interpreted program,
 # read from the native text of the interpreter that PA/68 has just built (a hole's alternative is a routine of its own)
 > python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
+# (X104) a denotation costs the reference interpreter what an identity costs, once its instruction has run: the
+# interpreter of the bootstrap stage and the one PA/68 has just built (a time compared with a time of one moment)
+> python3 tests/tools/constcost-check.py "$(S0)/pa68run --prelude $(CURDIR)/rt/prelude/standard.a68" "$(S1)/pa68run --prelude $(CURDIR)/rt/prelude/standard.a68"
 check-gc: runtime
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
