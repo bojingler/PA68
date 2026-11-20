@@ -77,9 +77,9 @@ $(S0)/primitives.o:
 $(S0)/effects.o: $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68effects.o: $(DRIVER_DEPS) $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/ir.o: $(SEMA_DEPS)
-$(S0)/lower.o: $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/lower.o: $(S0)/cabi.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/opt.o: $(S0)/ir.o $(SEMA_DEPS)
-$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
 $(S0)/foreigncalls.o: $(S0)/platform.o
 $(S0)/bignum.o:
@@ -87,7 +87,7 @@ $(S0)/numtext.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/widenum.o:
 $(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
 $(S0)/cheader.o:
-$(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
+$(S0)/cgen.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
 $(S0)/amdsysv.o: $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
@@ -120,7 +120,7 @@ $(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # the reference interpreter calls C functions through the generic caller (rt/c/pa68ffi.c, WP F): it finds them among the
 # symbols of the process, its own included; and it asks the runtime's reader of the platform record
@@ -221,6 +221,8 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
 > $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/rows_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/rows_test && $(RT)/rows_test
 # C functions through formal holes (WP F, spec/foreign_interface.md): the reference interpreter's generic caller tried from
@@ -244,11 +246,22 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > for e in pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/flat.a68 tests/ffi/flat_far.a68 tests/ffi/ends.a68 tests/ffi/ends_far.a68 --jobs 2 --timeout 600 || exit 1; done
 > for e in pa68run pa68i; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 --jobs 3 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 --jobs 4 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 --jobs 4 --timeout 600 || exit 1; done
+# (X100) the bytes of a C function's arguments that are no value are zeros for it: what the emitted texts write for that, and
+# that they write nothing for a call without such bytes (tests/tools/cpad-check.py reads the native and the C text)
+> python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" tests/ffi/padtext.a68
+# the row behind the name of one of its elements (C's array through its first element): the pass over the whole row before the
+# call in the texts; counted and bounded, with its way out (a name through an identity is one element), on the two compilers; no
+# place of an element in the frame of such a call (read from the native text, and a recursion under a shell's stack limit);
+# and whose the storage is asked without a lock: a name of the heap beside a variable's at 1, 4, 16 and 64 workers
+> python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" --rows tests/ffi/padtext_rows.a68
+> LD_LIBRARY_PATH=$(RT) python3 tests/tools/rowpass-check.py --compile "$(S0)/pa68nc --prelude rt/prelude/standard.a68 --gnu -L $(RT)" \
+>   --compile "$(S0)/pa68nc --opt --prelude rt/prelude/standard.a68 --gnu -L $(RT)" --compile "$(S0)/pa68cc --prelude rt/prelude/standard.a68 --gnu -L $(RT)" \
+>   --text "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu"
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" tests/ffi/missing.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar.a68
@@ -348,7 +361,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 4 --timeout 900
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 --jobs 4 --timeout 900
 # (F6b-2) the calls of constituents that may wait: at stage 1 the interpreter is a PA/68 program that starts C threads for them
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
 # (X99) a file that the system does not take: the interpreter that PA/68 built says at the close what every engine says
@@ -518,7 +531,7 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hosttext_pa68.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/ir/lower.a68 src/ir/opt.a68 src/backend/cabi.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
 ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))

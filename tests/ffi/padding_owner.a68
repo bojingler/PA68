@@ -1,0 +1,167 @@
+COMMENT whose storage the passes before a call of a C function may write (spec/foreign_interface.md 2.1, 3.1, 12).  An object
+  of a C library is as the library has it and stays so, by whatever way its name comes to a call: as it is,
+  through a routine variable, rowed, as a trim of that row, with one element of the row named, as the row of a
+  field; and where its value is handed over (the element, the row, in a pure routine, in the bodies of a parallel
+  loop) the copy is clean and the object is not touched.  (A row of structures has no C type: C takes it through
+  the name of an element.)  Half of the objects are constants of the library: they
+  lie where nothing can be written.  A line has a 0 for every way: the function saw the bytes as they lie in the
+  library (for a value: with zeros where no value is), and a last 0: the object is afterwards what it was.
+  Then the program's own storage of the primal scope: the heap's (a field inside a structure, an element far inside
+  a long row) and the variables of a module that is elaborated once (tests/ffi/padshelf.a68, found by its name),
+  each stained by a C function before another one reads it.  Last, three cases that planted defects showed
+  missing: a long real by value where the stack holds other bytes, and one byte in the middle of a run. COMMENT
+PR link "pa68ffitest" PR
+ACCESS Padshelf
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Held = STRUCT (INT8 t, REAL80 x), Two = STRUCT (INT k, ByteWord inner);
+  REF ByteWord object = NEST C "&ffitest_p_object", constant = NEST C "&ffitest_p_constant";
+  REF REAL80 wide = NEST C "&ffitest_w_long", wide_constant = NEST C "&ffitest_w_long_constant";
+  REF Held held = NEST C "&ffitest_w_held", held_constant = NEST C "&ffitest_w_held_constant";
+  PROC (INT32, INT32, INT32) INT c_lies = NEST C "ffitest_w_lies";
+  PROC (INT32, INT32, INT32, INT32) INT c_clean = NEST C "ffitest_w_clean";
+  PROC (REF ByteWord, INT32) INT c_bytes = NEST C "ffitest_p_bytes";
+  PROC (REF REAL80, INT32) INT c_wide_bytes = NEST C "ffitest_p_bytes";
+  PROC (REF [] REAL80) INT c_wide_rows = NEST C "ffitest_p_row";
+  PROC ([] REAL80) INT c_wide_rows_value = NEST C "ffitest_p_row";
+  PROC (ByteWord) INT c_value = NEST C "ffitest_w_byte_word";
+  PROC (INT, INT, INT, INT, INT, INT, REAL80) INT c_wide_value = NEST C "ffitest_p_stack2";
+  PURE PROC (ByteWord) INT c_pure_value = NEST PURE C "ffitest_w_byte_word";
+  PURE PROC ([] REAL80) INT c_pure_wide_rows = NEST PURE C "ffitest_p_row";
+  PURE PROC (INT, INT, INT, INT, INT, INT, REAL80) INT c_pure_wide_value = NEST PURE C "ffitest_p_stack2";
+  PROC (REF ByteWord, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain = NEST C "ffitest_p_stain";
+  PROC (REF REAL80, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_wide = NEST C "ffitest_p_stain";
+  PROC (REF ShelfPair, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_shelf = NEST C "ffitest_p_stain";
+  PROC (REF ShelfPair, INT32) INT c_shelf_bytes = NEST C "ffitest_p_bytes";
+  PROC (ShelfPair) INT c_shelf_value = NEST C "ffitest_w_byte_word";
+  PROC (REF ShelfPair, INT32, INT32) INT32 c_shelf_stained = NEST C "ffitest_q_stained";
+  PROC (INT, INT, INT, INT, INT, INT, INT128) INT c_stack_wide = NEST C "ffitest_p_stack2";
+  PROC (REAL80) INT c_long_model = NEST C "ffitest_w_long_model";
+  PROC (Held) INT c_held_value = NEST C "ffitest_w_held_whole";
+  PROC (INT32) INT c_held_clean = NEST C "ffitest_w_held_clean";
+  PROC half = (INT n) INT32: SHORTEN n;
+  PROC lies = (INT which, from, n) INT: c_lies (half (which), half (from), half (n));
+  PROC clean = (INT which, from, gap, len) INT: c_clean (half (which), half (from), half (gap), half (len));
+  PROC show = (STRING what, [] INT numbers) VOID:
+    BEGIN print (what); FOR k FROM LWB numbers TO UPB numbers DO print ((" ", whole (numbers[k], 0))) OD; print (new_line) END;
+  # pure routines that read their row where it lies, and one that hands it on whole #
+  PURE PROC first_of = ([] ByteWord r) INT: c_pure_value (r[LWB r]);
+  PURE PROC first_wide_of = ([] REAL80 r) INT: c_pure_wide_value (1, 2, 3, 4, 5, 6, r[LWB r]);
+  PURE PROC all_wide_of = ([] REAL80 r) INT: c_pure_wide_rows (r);
+
+  PROC structure = (STRING what, REF ByteWord name, INT which) VOID:
+    BEGIN INT as_it_lies = lies (which, 0, 16), cleaned = clean (which, 0, 1, 7);
+          REF [] ByteWord rowed = name;
+          PROC (REF ByteWord, INT32) INT variable := c_bytes;
+          INT by_name = c_bytes (name, half (16)) - as_it_lies;
+          INT by_variable = variable (name, half (16)) - as_it_lies;
+          INT element_named = c_bytes (rowed[1], half (16)) - as_it_lies;
+          INT element_of_a_trim = c_bytes (rowed[1 : 1][1], half (16)) - as_it_lies;
+          show (what + " by its name:", (by_name, by_variable, element_named, element_of_a_trim, lies (which, 0, 16) - as_it_lies));
+          INT value = c_value (name) - cleaned;
+          INT element = c_value (rowed[1]) - cleaned;
+          INT read_in_place = first_of (rowed) - cleaned;
+          [] INT lent = DPAR FOR i TO 3 DO c_pure_value (rowed[1]) - cleaned OD;
+          show (what + " by its value:", (value, element, read_in_place, lent[1] + lent[2] + lent[3], lies (which, 0, 16) - as_it_lies))
+    END;
+  PROC long_real = (STRING what, REF REAL80 name, INT which) VOID:
+    BEGIN INT as_it_lies = lies (which, 0, 16), cleaned = clean (which, 0, 10, 6);
+          REF [] REAL80 rowed = name;
+          INT by_name = c_wide_bytes (name, half (16)) - as_it_lies;
+          INT element_named = c_wide_bytes (rowed[1], half (16)) - as_it_lies;
+          INT whole_row = c_wide_rows (rowed) - as_it_lies;
+          INT trimmed = c_wide_rows (rowed[1 : 1]) - as_it_lies;
+          INT rowed_at_the_call = c_wide_rows (name) - as_it_lies;
+          show (what + " by its name:", (by_name, element_named, whole_row, trimmed, rowed_at_the_call, lies (which, 0, 16) - as_it_lies));
+          INT value = c_wide_value (1, 2, 3, 4, 5, 6, name) - cleaned;
+          INT row_value = c_wide_rows_value (rowed) - cleaned;
+          INT read_in_place = first_wide_of (rowed) - cleaned;
+          INT handed_on = all_wide_of (rowed) - cleaned;
+          [] INT lent = DPAR FOR i TO 3 DO c_pure_wide_value (1, 2, 3, 4, 5, 6, rowed[1]) - cleaned OD;
+          [] INT copied = DPAR FOR i TO 3 DO c_pure_wide_rows (rowed) - cleaned OD;
+          show (what + " by its value:", (value, row_value, read_in_place, handed_on, lent[1] + lent[2] + lent[3], copied[1] + copied[2] + copied[3],
+                                          lies (which, 0, 16) - as_it_lies))
+    END;
+  PROC holder = (STRING what, REF Held name, INT which) VOID:
+    BEGIN INT all = lies (which, 0, 32), field = lies (which, 16, 16), cleaned = clean (which, 16, 10, 6);
+          REF [] Held rowed = name;
+          INT field_name = c_wide_bytes (x OF name, half (16)) - field;
+          INT field_row = c_wide_rows (x OF rowed) - field;
+          INT field_element = c_wide_bytes ((x OF rowed)[1], half (16)) - field;
+          INT field_value = c_wide_value (1, 2, 3, 4, 5, 6, x OF name) - cleaned;
+          INT field_row_value = c_wide_rows_value (x OF rowed) - cleaned;
+          INT whole_value = c_held_value (name) - c_held_clean (half (which));
+          show (what + ":", (field_name, field_row, field_element, field_value, field_row_value, whole_value, lies (which, 0, 32) - all))
+    END;
+
+  structure ("a structure of a library", object, 0);
+  structure ("a constant structure", constant, 1);
+  long_real ("a long real of a library", wide, 2);
+  long_real ("a constant long real", wide_constant, 3);
+  holder ("a long real in a structure of a library", held, 4);
+  holder ("a long real in a constant structure", held_constant, 5);
+  print ((whole (b OF object, 0), " ", whole (b OF constant, 0), " ", fixed (SHORTEN wide, 0, 1), " ", fixed (SHORTEN wide_constant, 0, 1), " ",
+          fixed (SHORTEN x OF held, 0, 1), " ", fixed (SHORTEN x OF held_constant, 0, 1), new_line));
+
+  # the heap is the program's: what a C function left there is gone for the next one #
+  REF Two two = HEAP Two := (5, (SHORTEN SHORTEN SHORTEN 3, 4));
+  c_stain (inner OF two, half (1), half (7), half (0), half (0), half (0), half (0));
+  INT in_a_structure = c_bytes (inner OF two, half (16)) - c_value (inner OF two);
+  REF [] ByteWord long_row = HEAP [1 : 300000] ByteWord;
+  long_row[299997] := (SHORTEN SHORTEN SHORTEN 6, 7);
+  REF ByteWord far = long_row[299997];
+  c_stain (far, half (1), half (7), half (0), half (0), half (0), half (0));
+  INT in_a_long_row = c_bytes (far, half (16)) - c_value (far);
+  show ("the heap, stained before:", (in_a_structure, in_a_long_row, b OF inner OF two, b OF far));
+
+  # the variables of a module: of the primal scope, on the data stack of the main thread #
+  c_stain_shelf (on_the_shelf, half (1), half (7), half (0), half (0), half (0), half (0));
+  INT on_a_shelf = c_shelf_bytes (on_the_shelf, half (16)) - c_shelf_value (on_the_shelf);
+  REF ShelfPair second = shelf_row[2];
+  c_stain_shelf (second, half (1), half (7), half (0), half (0), half (0), half (0));
+  INT in_a_shelf_row = c_shelf_bytes (second, half (16)) - c_shelf_value (second);
+  c_stain_shelf (second, half (1), half (7), half (0), half (0), half (0), half (0));
+  INT in_the_whole_shelf_row = LENG c_shelf_stained (shelf_row[1], half (0), half (2));
+  c_stain_wide (long_on_the_shelf, half (10), half (6), half (0), half (0), half (0), half (0));
+  INT long_on_a_shelf = c_wide_bytes (long_on_the_shelf, half (16)) - c_wide_value (1, 2, 3, 4, 5, 6, long_on_the_shelf);
+  show ("a module, stained before:", (on_a_shelf, in_a_shelf_row, in_the_whole_shelf_row, long_on_a_shelf, b OF on_the_shelf, b OF second));
+
+  # a long real by value where the stack holds other bytes: the call before left sixteen bytes of ones where it goes #
+  PROC over_other_bytes = (INT n) INT:
+    BEGIN REAL80 x = LENG (n + 0.375);
+          INT ones = c_stack_wide (1, 2, 3, 4, 5, 6, - LENG 1);
+          c_wide_value (1, 2, 3, 4, 5, 6, x) - c_long_model (x) + ones - ones
+    END;
+  show ("a long real over other bytes:", (over_other_bytes (1), over_other_bytes (77)));
+
+  # one byte in the middle of a run that is no value, in one element of a row: the pass over the row finds it #
+  [1 : 3] ByteWord stained_row, clean_row;
+  FOR k TO 3 DO stained_row[k] := clean_row[k] := (SHORTEN SHORTEN SHORTEN k, 30 + k) OD;
+  [1 : 3] REAL80 stained_wide, clean_wide;
+  FOR k TO 3 DO stained_wide[k] := clean_wide[k] := LENG (k + 0.625) OD;
+  INT in_the_middle := 0;
+  FOR at FROM 1 TO 7 DO
+    REF ByteWord element = stained_row[2];
+    c_stain (element, half (at), half (1), half (0), half (0), half (0), half (0));
+    in_the_middle +:= ABS (c_bytes (stained_row[1], half (48)) - c_bytes (clean_row[1], half (48)))
+  OD;
+  FOR at FROM 10 TO 15 DO
+    REF REAL80 element = stained_wide[3];
+    c_stain_wide (element, half (at), half (1), half (0), half (0), half (0), half (0));
+    in_the_middle +:= ABS (c_wide_bytes (stained_wide[1], half (48)) - c_wide_bytes (clean_wide[1], half (48)))
+  OD;
+  show ("one byte of a run:", (in_the_middle, 0));
+
+  # a row value in a constituent of a parallel clause is a copy on the constituent's own data stack: the program's all the
+    same (a value has no scope to ask for).  The stain is copied with it and must be gone for the function #
+  INT in_a_constituent := -1;
+  PAR (BEGIN [1 : 3] REAL80 own;
+             FOR k TO 3 DO own[k] := LENG (k + 0.125) OD;
+             REF REAL80 second_own = own[2];
+             c_stain_wide (second_own, half (10), half (6), half (0), half (0), half (0), half (0));
+             INT by_value = c_wide_rows_value (own);
+             INT by_name = c_wide_rows (own);
+             in_a_constituent := by_value - by_name
+       END,
+       SKIP);
+  show ("a row value in a constituent:", (in_a_constituent, 0))
+END

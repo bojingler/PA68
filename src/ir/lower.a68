@@ -5,7 +5,7 @@ COMMENT LOWER - from the analysed tree to the typed IR (doc/ir.md).  Every routi
   end or change gets a frozen environment (Foundation 6.2.2): a capture routine, slots only.  Values are instruction indices; the
   coercions the mode analysis recorded at a node are applied after its a priori value. COMMENT
 MODULE LOWER =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, CABI
 DEF
   PUB PROC lower = (Program p, ModeTable t, IdentResult id, CoerceResult c, ScopeResult sc, EffectsResult e) IrUnit:
   BEGIN
@@ -1227,6 +1227,20 @@ DEF
         ELSE error (hole, "E-FFI-11", "a hole marked BLOCKING needs the routine " + routine + " of the standard prelude, and the prelude given has none")
         FI
       FI;
+    COMMENT (X100) C takes an array as a pointer to its first element with the number beside it, and reads past the element
+      it was given (spec/foreign_interface.md 3.1, 9).  A name that the call itself takes out of a row (the actual
+      parameter is written row[i]) therefore hands the function the whole row, and the bytes of every element that
+      are no value (padding, the six bytes behind a long real) are to be zeros for it: the instruction lend-row,
+      before the call, with the row's name.  The same test as the reference engine makes when it lends (op_foreign
+      in the interpreter): change the two together.  Nothing is written where the element's mode has no such byte:
+      such a call is the text it was COMMENT
+    PROC lend_row_around = (INT v, INT n) VOID:
+      IF (v > 0 | op OF instrs[v] = io_slice | FALSE) THEN
+        INT row = a OF instrs[v]; INT vm = mode OF instrs[v];
+        IF (c_borrowed (t, vm) = 1 | kind (mode OF instrs[row]) = mk_ref | FALSE) THEN
+          IF c_padded (t, referent (vm)) THEN VOID (emit (io_lend_row, referent (vm), row, 0, 0, n)) FI
+        FI
+      FI;
     # a call of a hole: the enclosing routine's parameters, or explicit arguments #
     PROC hole_call = (INT n, INT name, INT f, INT cnt) INT:
       IF cnt > 0 OR f > 0 THEN emit_hole (mode_of_unit[n], name, f, cnt, n)
@@ -1279,6 +1293,7 @@ DEF
                 v := emit_hole (m, hole, f, nv, n)
               ELIF foreign /= 0 THEN
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
+                FOR q TO nv DO lend_row_around (vals[q], n) OD;
                 waiting_call (foreign, n, TRUE);
                 v := emit (io_foreign, m, hole_name (foreign), f, nv, n);
                 waiting_call (foreign, n, FALSE)

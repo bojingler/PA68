@@ -1,0 +1,29 @@
+COMMENT the calls of C functions whose text tests/tools/cpad-check.py reads (spec/foreign_interface.md 3.1): where a parameter has
+  bytes that are no value (the padding of a structure, the six bytes behind a long real) the emitted text makes them
+  zeros for the function, and where no parameter has such bytes it writes nothing for it.  A routine a call, so that
+  the tool finds each text by its name COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Words = STRUCT (INT a, b), Big = STRUCT (INT8 a, INT b, INT8 c, INT d, INT8 e);
+  PROC (Words) INT c_words = NEST C "ffitest_p_first";
+  PROC (REF Words, INT32) INT c_words_name = NEST C "ffitest_p_bytes";
+  PROC ([] REAL, INT32) INT c_reals = NEST C "ffitest_p_bytes";
+  PROC (ByteWord) INT c_value = NEST C "ffitest_p_first";
+  PROC (REF ByteWord, INT32) INT c_name = NEST C "ffitest_p_bytes";
+  PROC (REF ByteWord, INT32) INT c_wait_name = NEST BLOCKING C "ffitest_p_bytes";
+  PROC (INT, INT, INT, INT, INT, INT, REAL80) INT c_long = NEST C "ffitest_p_stack2";
+  PROC ([] REAL80) INT c_row = NEST C "ffitest_p_row";
+  PROC (Big) INT c_big = NEST C "ffitest_p_big";
+  PROC plain_value = (Words w) INT: c_words (w);
+  PROC plain_name = (REF Words w) INT: c_words_name (w, SHORTEN 16);
+  PROC padded_value = (ByteWord s) INT: c_value (s);
+  PROC padded_name = (REF ByteWord s) INT: c_name (s, SHORTEN 16);
+  PROC waiting_name = (REF ByteWord s) INT: c_wait_name (s, SHORTEN 16);
+  PROC long_value = (REAL80 x) INT: c_long (1, 2, 3, 4, 5, 6, x);
+  PROC long_row = ([] REAL80 r) INT: c_row (r);
+  PROC wide_value = (Big g) INT: c_big (g);
+  PROC inner = (ByteWord s) INT: b OF s;
+  PROC own_call = (ByteWord s) INT: c_value (s) + inner (s);
+  Words w := (1, 2); ByteWord s := (SHORTEN SHORTEN SHORTEN 1, 2); [1 : 2] REAL80 r := (LONG 1.5, LONG 2.5);
+  print ((whole (plain_value (w) + plain_name (w) + padded_value (s) + padded_name (s) + waiting_name (s) + long_value (LONG 1.5) + long_row (r) + own_call (s) + wide_value ((SHORTEN SHORTEN SHORTEN 1, 2, SHORTEN SHORTEN SHORTEN 3, 4, SHORTEN SHORTEN SHORTEN 5)), 0), newline))
+END

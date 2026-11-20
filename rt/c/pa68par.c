@@ -159,6 +159,7 @@ static int64_t env_int(const char *name, int64_t dflt) {
   return *end == 0 && end != (char *)buf ? v : dflt;
 }
 void pa_x_pool_init(void) {
+  { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(pa_ds_base, pa_ds_limit); }   /* (X100) the main thread's data stack: the modules elaborated once */
   int64_t n = env_int("PA68_WORKERS", 1);
   if (n == 0) n = sysconf(_SC_NPROCESSORS_ONLN);
   if (n < 1) n = 1;
@@ -1506,4 +1507,88 @@ void pa_x_fiber_mark(void) { for (pa_fiber *f = all_fibers; f; f = f->next) if (
 int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top) {
   for (pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber) { if (k-- == 0) { *frame_top = f->frame_top; *ds_base = f->ds_base; *ds_top = f->ds_top; return 1; } }
   return 0;
+}
+
+/* ---- (X100, decision D72) what a C function is lent: the bytes of a C representation that are no value (the padding
+   between and behind the fields of a structure, the six bytes of a long double beyond its ten) are zeros when the
+   function sees them.  ranges: their runs for one value, so many pairs (offset, length) behind their number, by the
+   one rule of src/backend/cabi.a68 (c_value_bytes).  A value is handed over as a copy whose runs the emitted text
+   clears.  What a name refers to and the elements of a row are the program's own storage and are written here,
+   before the call (and before the bracket of a call that may wait: pa_x_block_begin); such a byte is part of no
+   value, so nothing in the language reads it.  It is looked at first and written only where it is not zero: storage
+   that is clean is read and nothing else, whoever reads it beside this call (the bodies of a parallel loop that
+   were lent the row, a C function on a helper thread).  What is not the program's is not written: an object of a
+   C library (spec 12; perhaps a constant in storage that cannot be written) and whatever else a C function handed
+   out the name of.  The scope of the name tells them apart, and for the primal scope the place does: a name of a
+   newer scope refers to a variable of the program; a name of the primal scope refers to the program's storage
+   where a heap generator made it (it lies in a block of the collector) and where a module that is elaborated once
+   at the start, or an input of a session, declared it (it lies on the main thread's data stack, or on the
+   session's: pa_x_c_primal_stack), and to nothing of the program's otherwise.  Neither question takes a lock (a
+   block is there while its name is, and no collection runs beside compiled text that is not at a poll; the
+   loader, which was asked at first, has one lock for all threads: sixty nanoseconds a call from four workers on) ---- */
+static char *c_primal[2][2];                                            /* the data stacks with storage of the primal scope: base and limit */
+void pa_x_c_primal_stack(char *base, char *limit) { int k = c_primal[0][0] != NULL; c_primal[k][0] = base; c_primal[k][1] = limit; }
+static inline int c_ours(const void *p, int64_t scope) {
+  const char *q = p;
+  return scope != 0 || pa68_gc_in_use(p) || (q >= c_primal[0][0] && q < c_primal[0][1]) || (q >= c_primal[1][0] && q < c_primal[1][1]);
+}
+static inline int c_any(const char *p, int32_t n) {                     /* whether one of n bytes is not zero: words, the last one overlapping */
+  if (n >= 8) { uint64_t w, any = 0; int32_t k = 0; for (; k + 8 <= n; k += 8) { memcpy(&w, p + k, 8); any |= w; } memcpy(&w, p + n - 8, 8); return (any | w) != 0; }
+  if (n >= 4) { uint32_t first, last; memcpy(&first, p, 4); memcpy(&last, p + n - 4, 4); return (first | last) != 0; }
+  if (n >= 2) { uint16_t first, last; memcpy(&first, p, 2); memcpy(&last, p + n - 2, 2); return (first | last) != 0; }
+  return n == 1 && p[0] != 0;
+}
+static inline void c_clean(char *e, const int32_t *ranges) {            /* the runs of one value: looked at, written where not zero */
+  for (int32_t k = 0; k < ranges[0]; k++) {
+    char *run = e + ranges[1 + 2 * k]; int32_t n = ranges[2 + 2 * k];
+    if (c_any(run, n)) memset(run, 0, (size_t)n);
+  }
+}
+/* a value that is handed over: its copy, made here with zeros in its runs.  Here, and not in the text of the program: a C
+   compiler hands over byte for byte what a function it cannot see into has written, and not always what it has
+   seen cleared (cgen.a68, op_foreign) */
+void pa_x_c_value(void *copy, const void *value, int64_t size, const int32_t *ranges) {
+  memcpy(copy, value, (size_t)size);
+  for (int32_t k = 0; k < ranges[0]; k++) memset((char *)copy + ranges[1 + 2 * k], 0, (size_t)ranges[2 + 2 * k]);
+}
+void pa_x_c_pad(void *p, int64_t scope, const int32_t *ranges) {         /* what a name refers to (p with its scope) */
+  if (!p) return;                                                       /* the nil name: a null pointer for the function */
+  if (!c_ours(p, scope)) return;                                        /* an object of C's: its bytes are C's */
+  c_clean(p, ranges);
+}
+/* n values, st bytes from one to the next.  One run of at most eight bytes (a long real's six, the gap of most
+   structures) is two loads and a test an element: the run's first bytes and its last, which overlap in between */
+#define C_CLEAN_RUN(L, T) case L: for (int64_t k = 0; k < n; k++, e += st) { T first, last; memcpy(&first, e + off, sizeof first); memcpy(&last, e + off + L - sizeof last, sizeof last); if (first | last) memset(e + off, 0, L); } return;
+static void c_clean_elems(char *e, int64_t n, int64_t st, const int32_t *ranges) {
+  if (ranges[0] == 1) {
+    int64_t off = ranges[1];
+    switch (ranges[2]) {
+      C_CLEAN_RUN(1, uint8_t) C_CLEAN_RUN(2, uint16_t) C_CLEAN_RUN(3, uint16_t) C_CLEAN_RUN(4, uint32_t)
+      C_CLEAN_RUN(5, uint32_t) C_CLEAN_RUN(6, uint32_t) C_CLEAN_RUN(7, uint32_t) C_CLEAN_RUN(8, uint64_t)
+      default: break;
+    }
+  }
+  for (int64_t k = 0; k < n; k++, e += st) c_clean(e, ranges);
+}
+/* the elements of a row that is lent (d: its descriptor, NULL behind a nil name; scope: that of the row's name, and 1 for
+   a row value, whose elements are the program's own).  The name of an object of C's may have been rowed: the row is
+   the object then, and is asked for like the name */
+void pa_x_c_pad_row(const pa_row1 *d, int64_t scope, const int32_t *ranges) {
+  if (!d || !c_ours(d->data + d->off, scope)) return;
+  c_clean_elems(d->data + d->off, pa_elems(d->lw[0], d->up[0]), d->st[0], ranges);
+}
+
+/* (X100, second step) the row behind the name of one of its elements: C takes an array as a pointer to the first
+   element with the number beside it and reads past the element it was given (spec 3.1, 9), so every element of the
+   row is clean for it.  desc: the row's descriptor, of dims dimensions (the bounds and strides of all dimensions
+   follow each other in it); a dimension without elements is no element at all */
+static void c_pad_dim(char *e, const int64_t *lw, int64_t dims, int64_t d, const int32_t *ranges) {
+  int64_t n = pa_elems(lw[d], lw[dims + d]), st = lw[2 * dims + d];
+  if (d + 1 == dims) c_clean_elems(e, n, st, ranges);
+  else for (int64_t k = 0; k < n; k++) c_pad_dim(e + k * st, lw, dims, d + 1, ranges);
+}
+void pa_x_c_pad_around(const void *desc, int64_t dims, int64_t scope, const int32_t *ranges) {   /* (a name of the row, with its scope: the nil name was refused at the slice before this) */
+  const pa_row1 *h = desc;
+  if (!c_ours(h->data + h->off, scope)) return;                         /* the rowed name of an object of C's */
+  c_pad_dim(h->data + h->off, h->lw, dims, 0, ranges);
 }

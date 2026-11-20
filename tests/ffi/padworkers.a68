@@ -1,0 +1,29 @@
+COMMENT What a structure with bytes that are no value costs behind a name of the heap when many workers call at once (X100;
+  tests/tools/rowpass-check.py runs this at 1, 4, 16 and 64 workers).  Whose the storage is, is asked for a name of
+  the primal scope, which a name of the heap is; a name of a local variable has a newer scope and is not asked
+  for.  The question takes no lock: the bodies of a parallel loop call a pure C function two hundred times each
+  with the one name and with the other, and the first loop takes a small multiple of the second at every number
+  of workers.  (Asked of the loader, which has one lock, it took sixty times as long from four workers on.)
+  A line a turn: the nanoseconds of the two loops. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (SHORT INT, REF [] INT) SHORT INT clock_gettime = NEST C "clock_gettime";
+  PROC now = INT: BEGIN [1 : 2] INT t; VOID (clock_gettime (SHORT 1, t)); t[1] * 1000000000 + t[2] END;
+  MODE ByteWord = STRUCT (INT8 a, INT b);
+  PURE PROC (REF ByteWord, INT32) INT c_pure_bytes = NEST PURE C "ffitest_p_bytes";
+  INT bodies = 20000; INT32 none = SHORTEN 0; INT check := 0;
+  FOR turn TO 5 DO
+    INT begin = now;
+    [] INT of_the_heap = DPAR FOR i TO bodies DO
+      REF ByteWord h = HEAP ByteWord := (SHORTEN SHORTEN SHORTEN 1, i); INT s := 0; FOR k TO 200 DO s +:= c_pure_bytes (h, none) + 1 OD; s
+    OD;
+    INT middle = now;
+    [] INT of_a_variable = DPAR FOR i TO bodies DO
+      ByteWord v := (SHORTEN SHORTEN SHORTEN 1, i); INT s := 0; FOR k TO 200 DO s +:= c_pure_bytes (v, none) + 1 OD; s
+    OD;
+    INT end = now;
+    check +:= of_the_heap[bodies] + of_a_variable[1];
+    print ((whole (middle - begin, 0), " ", whole (end - middle, 0), new_line))
+  OD;
+  print ((whole (check, 0), new_line))
+END

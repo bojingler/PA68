@@ -374,6 +374,57 @@ directly; until the review of the foreign interface it packed stack arguments wo
 the language never noticed and a C function did. The truth values a function may have written (through a name of
 a `BOOL`, into a row of them behind a name) are made one or zero after the call by both compiled engines.
 
+**The bytes that are no value (X100, decision D72).** A C function sees zeros in the padding of a structure and in
+the six bytes of a `long double` behind its ten, in everything it is given at a call (`spec/foreign_interface.md`
+§3.1). One rule says which bytes those are, `c_value_bytes` in `src/backend/cabi.a68` (a structure is walked field by
+field, a long double has ten bytes of value, every other scalar all of its own); both emitters make a table of the
+runs for the modes their text gives to C functions, before the routines are written. Where the zeros are written,
+and what each way costs a call (the least of five runs, natively / through C, on a machine with other work beside):
+
+| what the function is given | where the zeros are written | before | after |
+|---|---|---|---|
+| a structure of 16 bytes with padding, by value | natively a mask for each eightbyte that has such bytes, as it is loaded into its register (`movabsq`, `andq`; a float with padding behind it by `movss`); in C a copy whose runs are cleared | 3.5 / 1.5 ns | 3.3 / 9.2 ns |
+| the same behind a name | the runtime, in place: `pa_x_c_pad` | 3.2 / 1.5 ns | 4.6 / 3.4 ns |
+| a long real by value | the six bytes of the copy on the stack; in C the copy is a structure of the long double | 5.2 / 3.7 ns | 5.4 / 19.3 ns |
+| a long real behind a name | `pa_x_c_pad` | 3.1 / 3.7 ns | 4.9 / 4.3 ns |
+| a row of 1000 long reals behind a name | `pa_x_c_pad_row`, every element | 6 / 5 ns | 0.24 / 0.42 µs |
+| a row of 10^6 long reals behind a name | the same | 6 / 5 µs | 0.21 / 0.40 ms |
+| 16 bytes without padding (the control) | nothing: the text is the one it was | 3.3 / 1.5 ns | 3.3 / 1.5 ns |
+
+A structure in memory and whatever goes beyond the registers has the runs cleared in the copy on the stack. The
+runtime's passes (`rt/c/pa68par.c`) look first and write only where a byte is not zero, so that storage which is
+clean is never written: the bodies of a parallel loop may be reading the row, and a C function on a helper thread
+the same storage. One run of at most eight bytes an element (a long real, a structure with one gap) is two loads
+that overlap and a test: 0.22 to 0.45 ns an element, clean or stained; several runs or a longer one 1 to 2 ns
+clean and 4 to 8 stained. Through C a value with such bytes by value pays a call of the runtime for its copy
+(the table's two rows by value: eight nanoseconds for a structure of sixteen bytes, sixteen for a long real). Whose the storage is,
+is asked before anything is written: a name of a newer scope than the primal one refers to a variable of the
+program; a name of the primal scope is the program's where it lies in a block of the collector's heap or on
+the data stack that holds the variables of the modules elaborated once (the main thread's; a session's for
+its inputs), and is not written otherwise: an object of a C library, which may be a constant, and storage
+that a C function handed out, also behind a row that was made of such a name. The collector is asked without a
+lock (`pa68_gc_in_use`; the loader, asked at first, has one lock for every thread and took 60 ns a call from
+four workers on): a structure behind a name of the heap costs 7.1 ns natively and 5.5 through C a call where it cost 3.0 and 1.5, one element
+of a heap row through an identity 7.3 ns natively and 5.7 through C for 3.2 and 1.8, and the bodies of a parallel loop pay 1.5 to 1.8 times a
+variable's name for a name of the heap at 1, 4, 16 and 64 workers (`tests/tools/rowpass-check.py` bounds it). Before a call that may wait the pass stands before `blocking begin`: between the two holes the text has the
+one call and nothing of the runtime (`tests/tools/waits-check.py`, `cpad-check.py`). The C text has the copy
+of a value made and cleared by the runtime (`pa_x_c_value`) and hands that over: a structure of more than
+sixteen bytes as an array of bytes of its size and alignment, a long double as a structure of itself. Cleared
+in the C text itself the copy was not safe: no C standard says that a compiler hands a variable over as it
+lies, and with the optimiser the system's took a structure in memory from the variable the copy was made
+from, and copied a long double field with its sixteen bytes behind the clearing, in two generated programs of
+480 (`tests/tools/cpad-check.py` reads the forms; `tests/ffi/padding.a68` fails where a byte comes through).
+Nothing is in `rt/c/pa68rt.h` for all this, which every C text carries: a program without such a parameter is the
+same text, native and C, byte for byte (`cpad-check.py` reads that no line for it stands in such a call).
+
+The row behind the name of one of its elements (C's array through its first element, `c (row[1], n)`): the
+lowering writes `lend-row` before the call (`doc/ir.md`), and both emitters make of it a call of
+`pa_x_c_pad_around`, which walks every element of a row of any number of dimensions. The price is a pass over the
+row at every such call: 0.24 µs for a row of 1000 padded structures, 0.21 ms for 10^6 (5 ns and 5 µs before), and a
+loop that gives each element of a long row to a function so is quadratic (10^5 elements: 2.2 s on top, measured). The way
+out is the reference engine's own distinction: a name through an identity (`REF S e = row[i]; c (e)`) is one
+element, 5.2 ns natively, 3.3 through C a call (`tests/tools/rowpass-check.py` counts both and bounds them).
+
 A name and a row lend storage to the function for the call (`spec/foreign_interface.md` §4.1). A name is its pointer
 word: `(M *)v.p` in C, the first word of the name natively. A row is three arguments: `(M *)(d.data + d.off)`, the
 number of elements `d.up[0] - d.lw[0] + 1` (none when that is negative) and the stride in elements `d.st[0] /

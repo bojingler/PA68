@@ -51,7 +51,7 @@ INT c stdin fileno = NEST C "stdin_fileno";                      # the value of 
 
 A hole in an identity declaration is elaborated **once**, when the declaration is; `c stdin fileno` above is the value of the C object at that moment. A hole in a routine text is elaborated at every call of the routine.
 
-An object is one the linker knows by its symbol. An object that every thread has for itself is none (`errno` is not even a symbol in the C library; the intrinsic of §6 yields it), and neither is a C array: its name would need bounds, which C does not say (a pointer to its first element with a number beside it is §3.1's way). The name of an object has the scope of the program. The value read through a name is the bytes as they are: where the C side keeps a truth value as another byte than 0 or 1, the value of the object taken by a hole without `&` is `TRUE` and one thing, as the result of a function is, and what a name yields is not defined.
+An object is one the linker knows by its symbol. An object that every thread has for itself is none (`errno` is not even a symbol in the C library; the intrinsic of §6 yields it), and neither is a C array: its name would need bounds, which C does not say (a pointer to its first element with a number beside it is §3.1's way). The name of an object has the scope of the program. The value read through a name is the bytes as they are: where the C side keeps a truth value as another byte than 0 or 1, the value of the object taken by a hole without `&` is `TRUE` and one thing, as the result of a function is, and what a name yields is not defined. An assignation to an object, or through a name of it, stores the value: the bytes of the object that are no value (the padding of a structure, the six bytes of a `long double` behind its ten) hold afterwards what the value's storage had. On the reference engine they are zeros, because it writes an object back encoded (§12); nothing is promised of them. A C function that compares or sums the bytes of its own object clears them itself, or is given the value at a call (§3.1).
 
 ### 2.2 Routine holes
 
@@ -82,7 +82,7 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 | `REAL` (`REAL64`) | `double` | binary64 |
 | `LONG REAL` (`REAL80`) | `long double` | the x87 extended format, the platform's `long double` (D29) |
 | `FOREIGN` (§4.3) | `void *` | opaque handle |
-| `STRUCT (f1, …, fn)` of mappable fields | `struct` with the platform's layout and padding | passed and returned by value as the ABI prescribes |
+| `STRUCT (f1, …, fn)` of mappable fields | `struct` with the platform's layout and padding | passed and returned by value as the ABI prescribes; the padding is zeros for the function (below) |
 | `REF M`, `M` mappable scalar or structure | `M *` | borrowed for the call (§4.1) |
 | `[] M`, `M` mappable scalar, as a **parameter** | three parameters `M *elements, size_t length, ptrdiff_t stride` | stride in elements; the row is borrowed (§4.1); `STRING`/`[] CHAR` therefore pass as `uint32_t *, size_t, ptrdiff_t` |
 | `REF [] M`, `M` mappable scalar, as a parameter | the same triple | the foreign code may write the elements |
@@ -90,7 +90,9 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 
 An integral argument narrower than a register is extended to the whole register as its C type says (sign or zero): more than a C compiler promises, so that a callee which reads more than its parameter's type sees the same from every engine. Of a result only the bits of its C type are read.
 
-A structure maps when every field maps, a structure among them; its C type is the `struct` of the fields' C types in their order. `COMPL` is the structure of its two parts (RR 10.2.2.f) and so the C structure of two doubles, which the platform's convention treats as it treats C's `double complex`, both ways; `SHORT COMPL` and `float complex` likewise. A `LONG COMPL` is `long double complex` as an argument only: C returns that type on the x87 stack and a structure of two long doubles in memory. A row of structures is no parameter. C takes an array of structures as a pointer to the first with their number beside it: that is a name of the row's first element and an integer (§12 says what the reference engine does with it).
+**The bytes that are no value.** A C representation has bytes in which no value lies: the padding between and behind the fields of a structure, a structure that is a field included, and the six bytes of a `long double` behind the ten of the x87 format. A C function sees **zeros** there in everything it is given at a call: in a structure given by value (in its registers and in its words on the stack), in a `long double` given by value, in what a name refers to, in the elements of a row that is lent. That is more than a C compiler promises of a caller, and the same from every engine, so that a function which compares, sums or writes out the bytes of what it is given (`memcmp`, a checksum, `write`) has a meaning. Only such a call pays for it. A value is cleared in the copy that is handed over. What is lent is the program's own storage and is written where it lies, before the call: the bytes are part of no value, so nothing in the language reads them, and storage that is clean already is read and not written. A call whose parameters have no such bytes is the call it was. Outside the promise: the bytes of a register behind the end of a structure whose size is no multiple of eight (they are no part of its representation), what a function returns or leaves in lent storage (taken as it comes), and an object of C's, which is not written at a call (§2.1).
+
+A structure maps when every field maps, a structure among them; its C type is the `struct` of the fields' C types in their order. `COMPL` is the structure of its two parts (RR 10.2.2.f) and so the C structure of two doubles, which the platform's convention treats as it treats C's `double complex`, both ways; `SHORT COMPL` and `float complex` likewise. A `LONG COMPL` is `long double complex` as an argument only: C returns that type on the x87 stack and a structure of two long doubles in memory. A row of structures is no parameter. C takes an array of structures as a pointer to the first with their number beside it: that is a name of the row's first element and an integer (§12 says what the reference engine does with it). Written as a subscripted row (`c (row[1], n)`), such a name hands the function the row: the bytes that are no value are zeros in every element of it, the elements before the one named included. That is a pass over the row at every such call: 0.22 to 0.45 ns an element where an element has one run of at most eight such bytes (a long real, a structure with one gap), 1 to 3 ns with a longer run or several, and 5 ns where every element has to be written; a row that is clean is only read. It concerns rows of long reals and of structures with padding, no other row. A loop that gives each element of a long row to a function so pays a pass over the row for every element: for a row of 10^5 padded structures 2.2 s on top (measured: 22 µs a call where 22 ns were). A name that reaches the call another way is one element: `REF S e = row[i]; c (e)` is the way to give one element of a long row, and the function then reads no other. The compiler decides this on the program as it is written; the reference engine lends by the same distinction on the program as it has it, which under `--opt` is the program behind the optimiser (§12).
 
 The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4) have no C type, the `LONG LONG` modes are the `LONG` ones (D29), and every other mode is **not mappable**. In particular these never map and are rejected with `E-FFI-2`: `REF FLEX …` (its descriptor may be replaced), unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`, `PURE PROC` and `PROC` *values* (as opposed to callback parameters), multi-dimensional rows, rows as results, routines with non-mappable signatures, `REF REF …`.
 
@@ -112,7 +114,7 @@ Programs that must compile for more than one mapping (today: the ga68 bootstrap 
 
 The storage behind a borrowed parameter is valid from the moment the call begins to the moment it returns. The foreign code shall not retain its address (`E-FFI-3` cannot be checked; the manifest classifies retention as undefined). PA/68's collector is **nonmoving** for all storage that can be borrowed (Foundation §8.3 permits either; this document requires nonmoving for mappable rows and locations). Should a moving collector ever be adopted, borrowed storage shall be pinned for the duration of the call and the pinning recorded in the runtime ABI.
 
-A borrowed name obtained from a transient name (Foundation §2.2) is permitted: the restriction that transient names cannot be retained is exactly what makes borrowing safe.
+A borrowed name is not obtained from a transient name (Foundation §2.2): the name of an element or of a part of a flexible row is used where it stands and not handed on (RR 2.1.3.6.c), so `c (flexible[1], n)` is refused (`E-MODE-145`). An element of a flexible row is given to a C function as a value, or from a fixed row that took the elements.
 
 ### 4.2 Memory the foreign side owns
 
@@ -339,6 +341,36 @@ the C function (§2.2), on every engine:
   where a truth value was lent is `TRUE` (the compiled engines make the byte one after the call), and a code
   that is no Unicode scalar value where a character was lent, or as a `CHAR` result, has no meaning: the
   compiled engines hold the bits, the reference engine fails the call (class `implementation`);
+* the bytes that are no value (§3.1) are cleared by the compiled engines at the call, by one rule that says which they
+  are (`c_value_bytes` in `src/backend/cabi.a68`): a structure in registers is masked as its eightbytes are loaded (a
+  float with padding behind it is loaded as a float), a structure or a long double on the stack has the bytes
+  cleared in the copy, and what a name refers to and the elements of a row that is lent are written by the runtime
+  before the call, and before the bracket of a call that may wait (§5.3), looked at first and written only where
+  a byte is not zero. What is not the program's is not written: a name of a newer scope than the primal one
+  refers to a variable of the program; of the primal scope the program's own is what lies in a block of the
+  collector's heap and on the data stack of the modules that are elaborated once (of a session: of its inputs),
+  and nothing else is: not an object of a C library (§2.1; it may be a constant), not storage that a C function
+  handed out the name of, also where such a name was rowed, trimmed or a field of it taken. Neither question
+  takes a lock. Through C the copy of a value is made and cleared by the runtime (`pa_x_c_value`), not in the C
+  text: for C the bytes between the fields are no part of a structure's value, nor the six bytes behind a long
+  double of its, and a compiler that sees a copy and its clearing may hand the argument over by its fields, or
+  from the variable the copy was made from, or copy a long double field with its sixteen bytes behind the
+  clearing (the system's did, with the optimiser, in two generated programs of 480). What a function it cannot
+  see into has written, it hands over byte for byte. A structure of more than sixteen bytes goes as an array of
+  bytes of its size and alignment, a long double as a structure of itself (`tests/tools/cpad-check.py` reads the
+  forms; `tests/ffi/padding.a68` and the generated calls are the judges). The reference engine has the zeros by its
+  construction: every value is laid out scalar by scalar in storage of the generic caller that is zeroed when it
+  is taken, a long double as ten bytes into sixteen cleared ones;
+* the row behind the name of one of its elements (§3.1): the lowering writes the instruction `lend-row` with the
+  row's name before a call of a C hole whose actual parameter is a name that the call itself takes out of a row,
+  where the element's mode has such bytes, and the compiled engines pass over every element of that row there;
+  the reference engine lends the whole row at such a call as before, and one element when the name reaches the
+  call another way. The lowering decides before the optimiser (`lend_row_around`), the reference engine on the
+  program as it has it (`op_foreign`), which under `--opt` is the program behind the optimiser: an identity that
+  the optimiser has put in place is a subscripted row again there, so `pa68run --opt` lends the whole row where
+  the specification's way out names one element (slower, and a function that reads past its element sees clean
+  elements where a compiled program hands it the row as it lies), and a routine put in place moves the test the
+  other way. The instruction itself leaves no value and has no place in a frame;
 * a real result is taken as it comes, of every format: an infinity or a NaN is not a failure of the call (the
   next operation on it is checked as any other), and it goes back to a C function with its bits;
 * the effects of §5.1 hold through the mode: the routine of an unmarked hole is an unqualified `PROC`, so a call
@@ -457,7 +489,9 @@ of its own with an assembler label, the native backend through the global offset
 reference engine keeps a cell for an object, one for an address, so that two names of one object are one name;
 C code runs only inside the call of a C function, so before a call every scalar that the program has changed in
 an object it has taken is written to it, and after the call every one is read back. (What the program has not
-changed is not written: an object may be a constant of its library, in storage that cannot be written. Until
+changed is not written: an object may be a constant of its library, in storage that cannot be written. What it
+writes it writes encoded, so with zeros in the bytes that are no value; the compiled engines store the bytes of
+the value as they are, §2.1. Until
 2026-11-17 every scalar was written, and the first call behind a constant ended the interpreter.) A name of an object, or of a field of one,
 given to a C function is the object's own address on every engine. One object taken with two modes is two ways
 of reading one storage in a compiled program and a failure of class `implementation` in the reference engine.

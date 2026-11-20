@@ -53,6 +53,33 @@ DEF
           round_up (union_payload (t, cm) + biggest, c_align_of (t, cm))
     END;
 
+  { ---- which bytes of a C representation are values (spec/foreign_interface.md 3.1; decision D72).  The others, the
+    padding between and behind the fields of a structure (a structure that is a field included) and the six bytes of
+    a long double beyond the ten of the x87 format, are zero when a C function is given the value or a name of it.
+    The one rule for whoever writes those zeros: the native emitter and the C emitter at a call ---- }
+  PUB PROC c_value_bytes = (ModeTable t, INT m, REF [] BOOL value) VOID:
+    { value[LWB value + b] becomes TRUE for every byte b of the C representation of m in which a value lies; the caller
+      has made the row with c_size_of (t, m) elements, all of them FALSE }
+    BEGIN PROC walk = (INT fm, INT base) VOID:
+            BEGIN INT c = canonical (t, fm); INT k = kind_of_mode (t, c); INT size = c_size_of (t, fm);
+                  IF k = mk_struct THEN FOR f TO arity (t, c) DO walk (child (t, c, f), base + field_offset (t, fm, f)) OD
+                  ELSE INT bytes = (k = mk_real AND size = 16 | 10 | size);
+                       FOR b FROM base TO base + bytes - 1 DO value[LWB value + b] := TRUE OD
+                  FI
+            END;
+          walk (m, 0)
+    END;
+
+  PUB PROC c_padded = (ModeTable t, INT m) BOOL:   { whether the C representation of m has a byte that is no value }
+    BEGIN INT n = c_size_of (t, m);
+          IF n <= 0 THEN FALSE
+          ELSE [0 : n - 1] BOOL value; FOR b FROM 0 TO n - 1 DO value[b] := FALSE OD;
+               c_value_bytes (t, m, value);
+               BOOL padded := FALSE; FOR b FROM 0 TO n - 1 DO IF NOT value[b] THEN padded := TRUE FI OD;
+               padded
+          FI
+    END;
+
   { ---- the System V classification of a value (doc/native.md): how it travels through a call ---- }
   PUB INT class_none = 0, class_integer = 1, class_sse = 2, class_x87 = 3, class_memory = 4;
   PUB MODE ArgClass = STRUCT (INT c1, c2);   { the classes of the first and second eightbyte; c2 = none when one suffices }

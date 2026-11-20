@@ -1,0 +1,41 @@
+COMMENT what the pass over the row behind an element's name costs, and its way out (spec/foreign_interface.md 3.1; read by
+  tests/tools/rowpass-check.py, on the compiled engines: the C functions here read around the element they are
+  given, which has a meaning only where a name is an address).  A call that names an element as a subscripted row
+  is given the row: every element is clean for it, a pass over the row at every call.  A name through an identity
+  is one element: the others keep their stains, and a loop over a long row that gives each element so costs a
+  call an element, not a pass over the row an element COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b);
+  PROC (REF ByteWord, INT32) INT c_bytes = NEST C "ffitest_p_bytes";
+  PROC (REF ByteWord, INT32) VOID c_stain = NEST C "ffitest_q_stain";
+  PROC (REF ByteWord, INT32, INT32) INT32 c_stained = NEST C "ffitest_q_stained";
+  PROC (REF REAL80, INT32) VOID c_stain_long = NEST C "ffitest_q_stain_long";
+  PROC (REF REAL80, INT32, INT32) INT32 c_stained_long = NEST C "ffitest_q_stained_long";
+  PROC byte_word = (INT k) ByteWord: (SHORTEN SHORTEN SHORTEN (k MOD 100), k);
+
+  # how many elements a call cleans: all of the row, or the one #
+  [1 : 1000] ByteWord row; FOR k TO 1000 DO row[k] := byte_word (k) OD;
+  [1 : 1000] REAL80 longs; FOR k TO 1000 DO longs[k] := LENG (k + 0.5) OD;
+  c_stain (row[1], SHORTEN 1000);
+  INT stained_in_row = LENG c_stained (row[1], SHORTEN 0, SHORTEN 999);
+  c_stain (row[1], SHORTEN 1000);
+  REF ByteWord one = row[500];
+  INT stained_around_one = LENG c_stained (one, - SHORTEN 499, SHORTEN 500);
+  c_stain_long (longs[1], SHORTEN 1000);
+  INT stained_longs = LENG c_stained_long (longs[1], SHORTEN 0, SHORTEN 999);
+  c_stain_long (longs[1], SHORTEN 1000);
+  REF REAL80 one_long = longs[500];
+  INT stained_around_one_long = LENG c_stained_long (one_long, - SHORTEN 499, SHORTEN 500);
+  print ((whole (stained_in_row, 0), " ", whole (stained_around_one, 0), " ", whole (stained_longs, 0), " ", whole (stained_around_one_long, 0), newline));
+
+  # the way out in a loop over a long row: an element a call #
+  [1 : 200000] ByteWord many; FOR k TO 200000 DO many[k] := byte_word (k) OD;
+  INT calls := 0;
+  FOR k TO 200000 DO REF ByteWord e = many[k]; IF c_bytes (e, SHORTEN 16) > 0 THEN calls +:= 1 FI OD;
+  # the pass at a call: over a million elements, two hundred times #
+  [1 : 1000000] ByteWord wide; FOR k TO 1000000 DO wide[k] := byte_word (k) OD;
+  INT passes := 0;
+  TO 200 DO IF c_bytes (wide[1], SHORTEN 16) > 0 THEN passes +:= 1 FI OD;
+  print ((whole (calls, 0), " ", whole (passes, 0), newline))
+END

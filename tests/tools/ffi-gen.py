@@ -21,6 +21,14 @@ to a function that reaches the same object by itself; calls of the hole's identi
 variable, at the outer level and inside a routine, some levels down a recursion.  What is not: two rows that overlap without one containing the other (the reference engine
 lends them apart, as the specification says), reals that a float does not hold.
 
+Every second function also reads the BYTES of what it is given (X100, spec 3.1): of a structure with padding and of a
+long double by value, behind a name, in the elements of a row.  A C function sees zeros in the bytes that are no
+value, so the C driver, which is the expectation, clears those bytes in everything it hands such a function, by
+the layout this tool works out itself: a value in a variable of its own (a long double in a structure of itself),
+what it lends where it lies; always behind the last store of a value there.  The library itself never
+writes such a byte: it stores a structure field by field.  One thing is left out, at its place below: the bytes of
+an object of the library.
+
 Usage: ffi-gen.py --build STAGE0 --seed N [--count K] [--out DIR] [--jobs J] [--keep]
        ffi-gen.py --seed N --emit DIR        (the three texts of one seed, nothing run)"""
 import argparse, os, random, shutil, subprocess, sys, tempfile, threading, zlib
@@ -79,6 +87,26 @@ def classes(t):
         for eb in range(off // 8, (off + layout(leaf)[0] - 1) // 8 + 1):
             cl[eb] = "r" if leaf.kind == "real" and cl[eb] in (None, "r") else "i"
     return cl
+
+def padded(t):
+    """whether the C representation has a byte that is no value: padding, or the six bytes behind a long double's ten"""
+    if not is_struct(t): return t.bits == 80
+    return layout(t)[0] > sum(10 if leaf.bits == 80 else layout(leaf)[0] for _, _, _, leaf in leaves(t))
+
+def runs(t):
+    """the runs of bytes that are no value, as the C statements that clear them in the thing p points to"""
+    size = layout(t)[0]; value = [False] * size
+    for off, _, _, leaf in (leaves(t) if is_struct(t) else [(0, '', '', t)]):
+        for b in range(off, off + (10 if leaf.bits == 80 else layout(leaf)[0])): value[b] = True
+    out = []; b = 0
+    while b < size:
+        if value[b]: b += 1; continue
+        e = b
+        while e < size and not value[e]: e += 1
+        out.append(f"memset((char *)p + {b}, 0, {e - b});"); b = e
+    return " ".join(out)
+
+READ_ARRAYS = True    # the elements of an array of structures (a name of the first and their number) are read by their bytes too
 
 # the structures the convention treats in ways of their own, and what else a generated one is made of
 SPECIAL = [["REAL80"], ["REAL80"], ["REAL80"], ["INT128"], ["REAL32", "REAL32"], ["REAL32", "REAL32"], ["REAL32", "REAL32", "INT32"],
@@ -194,6 +222,10 @@ def updated(t, e):
     if t.kind == "char": return f"(uint32_t)(({e}) % 1000 + 65)"
     return f"({t.c})(1 - ({e}))"
 
+def store(t, dst, e):
+    """the C statement that leaves the updated value in dst: a structure field by field, so that no byte between is written"""
+    return f"put_{t.mode.lower()}(&({dst}), {updated(t, e)});" if is_struct(t) else f"{dst} = {updated(t, e)};"
+
 def result(t, s):
     """the function's result from the checksum s: a value of the result's type that shows its sign and its width"""
     if is_struct(t): return f"(({t.c}){{{', '.join(result(ft, f'({s} * {2 * i + 3}ULL + {i + 1})') for i, (_, ft) in enumerate(t.fields))}}})"
@@ -244,10 +276,13 @@ class Program:
         self.types = []; self.modes = []   # the C structs (both C texts), the mode declarations and the routines that make a structure
         self.lib = []; self.decl = []; self.main = []; self.drv_decl = []; self.drv = []; self.count = 0
         self.rows = []   # (variable, type of the elements, lower bound, length)
+        self.reads = {}  # the functions that read the bytes of what they are given; shapes: how often a call hands them what
+        self.shapes = {}
         self.structs = []; self.objects = []; self.lib_objects = []   # the objects of the C library: (symbol, type)
         for k in range(self.r.randint(3, 5)): self.structure(k)
         for k in range(self.r.choice([0, 1, 2, 2, 3])): self.object(k)
         for k in range(self.r.randint(3, 5)): self.function(k)
+        self.long_rows()
 
     def fresh(self, stem):
         self.count += 1; return f"{stem}{self.count}"
@@ -262,6 +297,7 @@ class Program:
         t = Struct(f"Shape{'abcdefgh'[k]}", [(f"f{'abcdefgh'[i]}", ft) for i, ft in enumerate(fields)])
         self.structs.append(t)
         self.types.append(f"{t.c} {{ " + " ".join(f"{ft.c} {name};" for name, ft in t.fields) + " };\n")
+        self.types.append(f"static void put_{t.mode.lower()}({t.c} *p, {t.c} v) {{ " + " ".join(f"p->{cpath} = v.{cpath};" for _, _, cpath, _ in leaves(t)) + " }\n")
         self.modes.append(f"  MODE {t.mode} = STRUCT ({', '.join(f'{ft.mode} {name}' for name, ft in t.fields)});")
         formals = ", ".join(f"{ft.mode} p{i}" for i, (_, ft) in enumerate(t.fields))
         self.modes.append(f"  PROC make_{t.mode.lower()} = ({formals}) {t.mode}: BEGIN {t.mode} s; "
@@ -308,32 +344,42 @@ class Program:
             ret = r.choice(SCALARS + [None, None] + self.structs * 3)
             if words_on_stack(params, ret) <= 30: break
         sym = f"{self.name}_f{k}"
+        # (X100) every second function reads the bytes of what it is given as well, where there are bytes that are no value: it
+        # sees zeros there.  Not behind a name of an object of the library (own): the program's assignation to an object
+        # leaves in those bytes what the value's storage had, and nothing is promised of them (spec 2.1)
+        reads = k % 2 == 0; self.reads[sym] = reads
+        def raw(p, e): return f" s = s * 31 + bytes_of(&({e}), sizeof ({e}));" if reads and padded(p.t) else ""
         # the C function: a checksum over everything it is given; what it is lent to write, it writes
-        cps = []; body = ["  uint64_t s = 17;"]
+        cps = []; dps = []; body = ["  uint64_t s = 17;"]
         for i, p in enumerate(params):
             if p.how == "value":
-                cps.append(f"{p.t.c} a{i}"); body.append(f"  s = s * 31 + {mix(p.t, f'a{i}')};")
+                cps.append(f"{p.t.c} a{i}"); body.append(f"  s = s * 31 + {mix(p.t, f'a{i}')};{raw(p, f'a{i}')}")
+                dps.append(f"struct ld16 a{i}" if reads and not is_struct(p.t) and p.t.bits == 80 else cps[-1])
             elif p.how == "name":
-                cps.append(f"{p.t.c} *a{i}")
-                body.append(f"  if (a{i}) {{ s = s * 31 + {mix(p.t, f'*a{i}')}; *a{i} = {updated(p.t, f'*a{i}')}; }} else s = s * 31 + 5;")
+                cps.append(f"{p.t.c} *a{i}"); dps.append(cps[-1])
+                seen = f" if (!own(a{i})) {{{raw(p, f'*a{i}')} }}" if raw(p, "x") else ""
+                body.append(f"  if (a{i}) {{ s = s * 31 + {mix(p.t, f'*a{i}')};{seen} {store(p.t, f'*a{i}', f'*a{i}')} }} else s = s * 31 + 5;")
             elif p.how == "array":
-                cps.append(f"{p.t.c} *a{i}, int64_t n{i}")
-                body.append(f"  for (int64_t k = 0; k < n{i}; k++) {{ s = s * 31 + {mix(p.t, f'a{i}[k]')}; a{i}[k] = {updated(p.t, f'a{i}[k]')}; }}")
+                cps.append(f"{p.t.c} *a{i}, int64_t n{i}"); dps.append(cps[-1])
+                seen = raw(p, f"a{i}[k]") if READ_ARRAYS else ""
+                body.append(f"  for (int64_t k = 0; k < n{i}; k++) {{ s = s * 31 + {mix(p.t, f'a{i}[k]')};{seen} {store(p.t, f'a{i}[k]', f'a{i}[k]')} }}")
                 body.append(f"  s = s * 31 + (uint64_t)n{i};")
             else:
-                cps.append(f"{'const ' if p.how == 'row' else ''}{p.t.c} *a{i}, size_t n{i}, ptrdiff_t d{i}")
+                cps.append(f"{'const ' if p.how == 'row' else ''}{p.t.c} *a{i}, size_t n{i}, ptrdiff_t d{i}"); dps.append(cps[-1])
                 e = f"a{i}[(ptrdiff_t)k * d{i}]"
                 write = f" {e} = {updated(p.t, e)};" if p.how == "rows" else ""
-                body.append(f"  for (size_t k = 0; k < n{i}; k++) {{ s = s * 31 + {mix(p.t, e)};{write} }}")
+                body.append(f"  for (size_t k = 0; k < n{i}; k++) {{ s = s * 31 + {mix(p.t, e)};{raw(p, e)}{write} }}")
                 body.append(f"  s = s * 31 + n{i};")
         # the function reads objects of its library into the checksum and changes them, before it looks at its arguments or after
         touched = r.sample(self.objects, r.choice([0, 1, 1, 2])) if len(self.objects) >= 2 else [o for o in self.objects if r.random() < 0.6]
         for sym_o, t_o in touched:
-            body.insert(r.choice([1, len(body)]), f"  s = s * 31 + {mix(t_o, sym_o)}; {sym_o} = {updated(t_o, sym_o)};")
+            body.insert(r.choice([1, len(body)]), f"  s = s * 31 + {mix(t_o, sym_o)}; {store(t_o, sym_o, sym_o)}")
         body.append("  (void)s;" if ret is None else f"  return {result(ret, 's')};")
         proto = f"{ret.c if ret else 'void'} {sym}({', '.join(cps) if cps else 'void'})"
         self.lib.append(proto + " {\n" + "\n".join(body) + "\n}\n")
-        self.drv_decl.insert(0, f"extern {proto};")
+        # (the driver hands a long double to a function that reads its bytes as a structure of itself: the same place by the
+        #  convention, and a copy of sixteen bytes that the C compiler does not take apart)
+        self.drv_decl.insert(0, f"extern {ret.c if ret else 'void'} {sym}({', '.join(dps) if dps else 'void'});")
         modes = []
         for p in params:
             modes.append({"value": p.t.mode, "name": f"REF {p.t.mode}", "row": f"[] {p.t.mode}", "rows": f"REF [] {p.t.mode}", "array": f"REF {p.t.mode}, INT"}[p.how])
@@ -346,7 +392,7 @@ class Program:
 
     def call(self, sym, mode, params, ret, touched=(), body=False):
         """body: the call stands in the iterations of a DPAR FOR (a pure routine that yields a value)"""
-        r = self.r; args = []; cargs = []; after = []; cafter = []; pre = []; names = []
+        r = self.r; args = []; cargs = []; after = []; cafter = []; pre = []; names = []; starts = []
         direct = any(p.how == "array" for p in params)   # the call names the hole itself, not a routine variable (below)
         before = []; cbefore = []   # what the program does with the objects before the call, and the driver likewise
         for o, t in self.objects:
@@ -383,7 +429,7 @@ class Program:
                     v, _, lo, n = self.row(p.t); plan[i] = (kind, v, lo, n)
                     for q in range(n): parts.append((p.t, f"{v}[{lo + q}]", f"{v}[{q}]", True, (v, lo, n)))
         for i, p in enumerate(params):
-            t = p.t
+            t = p.t; starts.append(len(cargs))
             if p.how == "value":
                 x = value(r, t); args.append(a68(t, x)); cargs.append(c(t, x))
             elif p.how == "array":
@@ -474,6 +520,23 @@ class Program:
         if through:
             callee = self.fresh("g"); self.decl.append(f"  {mode} {callee} := {sym};")
         call = callee + (f" ({', '.join(args)})" if args else "")
+        # (X100) a function that reads bytes sees zeros where no value is: the driver clears those bytes in what it hands over,
+        # a value in a copy, what is lent where it lies (the copy of a row by value is made in pre, before this)
+        if self.reads.get(sym):
+            starts.append(len(cargs))
+            for i, p in enumerate(params):
+                if not padded(p.t): continue
+                at = starts[i]; low = p.t.mode.lower()
+                if p.how == "array" and not READ_ARRAYS: continue
+                self.shapes[p.how] = self.shapes.get(p.how, 0) + 1
+                if p.how == "value":   # (a variable of the driver's own, cleared and then filled: handed over as it lies)
+                    z = f"z{len(self.drv)}_{i}"
+                    pre.append(f"  {p.t.c} {z} = {cargs[at]}; cl_{low}(&{z});" if is_struct(p.t)
+                               else f"  struct ld16 {z}; {z}.v = {cargs[at]}; cl_long(&{z}.v);")
+                    cargs[at] = z
+                elif p.how == "name": pre.append(f"  cl_{low if is_struct(p.t) else 'long'}({cargs[at]});")
+                elif p.how == "array": pre.append(f"  for (int64_t k = 0; k < {cargs[at + 1]}; k++) cl_{low}(&({cargs[at]})[k]);")
+                else: pre.append(f"  cl_longs((long double *)({cargs[at].split(', ')[0]}), {', '.join(cargs[at].split(', ')[1:])});")
         ccall = f"{sym}({', '.join(cargs)})"
         label = f'"{sym} "'; lines = list(before)
         for o, t in touched: after.append(shown(t, f"{o}_name")); cafter.append(c_shown(t, o))
@@ -506,6 +569,32 @@ class Program:
         else:
             self.main += ["  " + l for l in lines[:-1]] + ["  " + lines[-1] + ";"]
 
+    def long_rows(self):
+        """(X100) in every program, without a draw: a row of long doubles handed to a function that reads its bytes, as a value
+        (a trim of it) and behind a name, so that the pass over a row that is lent is in every program (a long double
+        is one scalar of fifteen: the rows that are drawn have it in one program of ten)"""
+        t = SCALAR["REAL80"]; seed = self.seed; n = 2 + seed % 4; lo = (1, 0, -2)[seed % 3]; v = "lr"; sym = f"{self.name}_fx"
+        xs = [(seed * 37 + k * 101) % 16001 - 8000 for k in range(n)]
+        at0, at1 = "a0[(ptrdiff_t)k * d0]", "a1[(ptrdiff_t)k * d1]"
+        proto = f"int64_t {sym}(const long double *a0, size_t n0, ptrdiff_t d0, long double *a1, size_t n1, ptrdiff_t d1)"
+        self.lib.append(proto + " {\n  uint64_t s = 17;\n"
+                        f"  for (size_t k = 0; k < n0; k++) {{ s = s * 31 + {mix(t, at0)}; s = s * 31 + bytes_of(&{at0}, 16); }}\n"
+                        f"  for (size_t k = 0; k < n1; k++) {{ s = s * 31 + {mix(t, at1)}; s = s * 31 + bytes_of(&{at1}, 16); {at1} = {updated(t, at1)}; }}\n"
+                        "  return (int64_t)(s >> 1);\n}\n")
+        self.drv_decl.insert(0, f"extern {proto};")
+        self.decl.append(f'  PROC ([] REAL80, REF [] REAL80) INT {sym} = NEST C "{sym}";')
+        self.decl.append(f"  [{lo} : {lo + n - 1}] REAL80 {v};")
+        self.drv_decl.append(f"  long double {v}[{n}]; long double {v}c[{n}];")
+        for k in range(n):
+            self.decl.append(f"  {v}[{lo + k}] := {a68(t, xs[k])};"); self.drv_decl.append(f"  {v}[{k}] = {c(t, xs[k])};")
+        shows = ', " ", '.join(shown(t, f"{v}[{lo + k}]") for k in range(n))
+        self.main.append(f'  INT {v}y = {sym} ({v}[{lo + 1} : {lo + n - 1}], {v}); print (("{sym} ", whole ({v}y, 0), " ", {shows}, newline));')
+        self.drv.append(f"  for (int k = 0; k < {n - 1}; k++) {v}c[k] = {v}[k + 1]; cl_longs({v}c, {n - 1}, 1); cl_longs({v}, {n}, 1);")
+        self.drv.append(f'  int64_t {v}y = {sym}({v}c, {n - 1}, 1, {v}, {n}, 1); fputs("{sym} ", stdout); show_wide((__int128){v}y);')
+        for k in range(n): self.drv.append(f"  putchar(' '); {c_shown(t, f'{v}[{k}]')}")
+        self.drv.append("  putchar('\\n');")
+        self.shapes["long row"] = self.shapes.get("long row", 0) + 1; self.shapes["long rows"] = self.shapes.get("long rows", 0) + 1
+
     def texts(self):
         # (F6b) two futures that allocate, created before the program's calls and awaited behind them: with more than one worker
         # the pool's threads exist and their collections come while the first thread is inside the functions.  A wrong sum
@@ -519,9 +608,20 @@ class Program:
         calls = self.main if self.seed % 2 == 0 else ["  PAR (BEGIN"] + ["    " + l for l in self.main] + ["         SKIP", "       END,", "       SKIP);"]
         prog = f'PR link "{self.name}" PR\nBEGIN\n' + "\n".join(self.modes + self.decl + beside + calls + behind) + "\n  SKIP\nEND\n"
         types = "".join(self.types)
-        driver = HEAD + types + SHOWERS + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
+        # (X100) the driver's ways to clear the bytes that are no value: in a copy it hands over, and where a thing it lends lies
+        clear = "#include <string.h>\nstruct ld16 { long double v; };\n" \
+                "static void cl_long(long double *p) { if (p) memset((char *)p + 10, 0, 6); }\n" \
+                "static void cl_longs(long double *p, size_t n, ptrdiff_t d) { for (size_t k = 0; k < n; k++) cl_long(&p[(ptrdiff_t)k * d]); }\n"
+        for t in self.structs:
+            low = t.mode.lower()
+            clear += f"static void cl_{low}({t.c} *p) {{ if (p) {{ {runs(t)} }} }}\n"
+        driver = HEAD + types + SHOWERS + clear + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
                  "\n".join(d for d in self.drv_decl if not d.startswith("extern")) + "\n" + "\n".join(self.drv) + "\n  return 0;\n}\n"
-        return prog, HEAD + types + "".join(self.lib_objects) + "".join(self.lib), driver
+        # (X100) what the functions that read bytes need: the sum of bytes, and whether a pointer leads into an object of this library
+        own = "static uint64_t bytes_of(const void *p, size_t n) { const unsigned char *b = p; uint64_t s = 7; for (size_t k = 0; k < n; k++) s = s * 131 + b[k]; return s; }\n" + \
+              "static int own(const void *p) { const char *c = p; (void)c; return " + \
+              (" || ".join(f"(c >= (const char *)&{o} && c < (const char *)(&{o} + 1))" for o, _ in self.objects) or "0") + "; }\n"
+        return prog, HEAD + types + "".join(self.lib_objects) + own + "".join(self.lib), driver
 
 def emit(seed, d):
     p = Program(seed); prog, lib, driver = p.texts()

@@ -1,8 +1,9 @@
 /* ffitest.c - C functions for the tests of the foreign interface (the programs of tests/ffi; spec/foreign_interface.md 3.1):
    what the C library has no function for.  Truth values, the short integers, 128-bit integers, long double,
    arguments beyond the registers of every class, results whose register holds more than the result's type, and a
-   function with a visible effect and no result.  Built by `make check-ffi` into a shared library that the programs
-   name in a link pragmat. */
+   function with a visible effect and no result; and (at the end) functions that read every byte they are given, the
+   padding of structures and the six bytes behind a long double included.  Built by `make check-ffi` into a shared
+   library that the programs name in a link pragmat. */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -505,4 +506,146 @@ __attribute__((noinline)) int64_t ffitest_w_deep(int64_t n) {
   volatile char pad[65536];
   pad[0] = (char)n; pad[65535] = (char)(n >> 8);
   return n == 0 ? 0 : ffitest_w_deep(n - 1) + pad[0] + pad[65535];
+}
+
+#include <string.h>
+/* ---- (X100; spec 3.1, decision D72) the bytes of a C representation that are no value: the padding between and behind the
+   fields of a structure, the six bytes of a long double beyond its ten.  A C function sees zeros there.  The functions
+   below read all that they are given: the argument registers whole, the words of an argument on the stack, every
+   byte of a structure parameter and behind a pointer.  Some are declared here with other parameters than the
+   program gives them, on purpose: two registers where the program gives a structure of sixteen bytes, words on the
+   stack behind six integers where it gives a structure in memory or a long double.  So the caller's bytes are read
+   as the convention hands them over, and no copy that a C compiler makes of a parameter stands between ---- */
+int64_t ffitest_p_bytes(const void *p, int32_t n) {          /* a sum that tells which byte holds what */
+  const unsigned char *b = p; uint64_t s = 0;
+  for (int32_t k = 0; k < n; k++) s = (s * 131 + b[k]) % 1000000007;
+  return (int64_t)s;
+}
+static int64_t p_bits(double d) { int64_t w; memcpy(&w, &d, 8); return w; }
+/* the eightbytes of a structure of at most sixteen bytes, in the registers of their classes */
+int64_t ffitest_p_first(int64_t first, int64_t second) { (void)second; return first; }
+int64_t ffitest_p_second(int64_t first, int64_t second) { (void)first; return second; }
+int64_t ffitest_p_real_first(double first, double second) { (void)second; return p_bits(first); }
+int64_t ffitest_p_real_second(double first, double second) { (void)first; return p_bits(second); }
+int64_t ffitest_p_any_word(int64_t word, double real) { (void)real; return word; }
+int64_t ffitest_p_any_real(int64_t word, double real) { (void)word; return p_bits(real); }
+/* an argument in memory: its words on the stack, behind six integers that take the registers */
+#define P_SIX int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f
+#define P_SIX_SUM (a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f - 91)
+int64_t ffitest_p_stack2(P_SIX, uint64_t w0, uint64_t w1) { uint64_t w[2] = { w0, w1 }; return ffitest_p_bytes(w, 16) + P_SIX_SUM; }
+int64_t ffitest_p_stack4(P_SIX, uint64_t w0, uint64_t w1, uint64_t w2, uint64_t w3) { uint64_t w[4] = { w0, w1, w2, w3 }; return ffitest_p_bytes(w, 32) + P_SIX_SUM; }
+int64_t ffitest_p_stack5(P_SIX, uint64_t w0, uint64_t w1, uint64_t w2, uint64_t w3, uint64_t w4) {
+  uint64_t w[5] = { w0, w1, w2, w3, w4 }; return ffitest_p_bytes(w, 40) + P_SIX_SUM;
+}
+int64_t ffitest_p_stack6(P_SIX, uint64_t w0, uint64_t w1, uint64_t w2, uint64_t w3, uint64_t w4, uint64_t w5) {
+  uint64_t w[6] = { w0, w1, w2, w3, w4, w5 }; return ffitest_p_bytes(w, 48) + P_SIX_SUM;
+}
+/* structures by their own types, of every size up to fifteen bytes that is no multiple of eight (the last eightbyte
+   is not whole) and one in memory: the bytes of the parameter as the function has it */
+struct p_inner { int8_t a; int32_t b; };
+struct p_outer { struct p_inner i; int8_t t; };                               /* twelve bytes: padding inside the inner one and behind */
+struct p_big { int8_t a; int64_t b; int8_t c; int64_t d; int8_t e; };         /* forty bytes: memory */
+struct p_three { uint8_t a, b, c; };
+struct p_five { struct p_three t; uint8_t d, e; };
+struct p_six { int16_t a; int8_t b; int16_t c; };                             /* a byte between */
+struct p_seven { struct p_three t, u; uint8_t g; };
+struct p_nine { struct p_five f; struct p_three t; uint8_t i; };
+struct p_ten { struct p_six s; int16_t d, e; };
+struct p_eleven { struct p_five f, g; uint8_t k; };
+struct p_twelve { int32_t a; int8_t b; int32_t c; };                          /* three bytes between */
+struct p_thirteen { struct p_five f, g; struct p_three t; };
+struct p_fourteen { struct p_six s, t; int16_t e; };
+struct p_fifteen { struct p_five f, g, h; };
+#define P_WHOLE(name) int64_t ffitest_p_##name(struct p_##name s) { return ffitest_p_bytes(&s, (int32_t)sizeof s); }
+P_WHOLE(outer) P_WHOLE(big) P_WHOLE(three) P_WHOLE(five) P_WHOLE(six) P_WHOLE(seven) P_WHOLE(nine) P_WHOLE(ten) P_WHOLE(eleven)
+P_WHOLE(twelve) P_WHOLE(thirteen) P_WHOLE(fourteen) P_WHOLE(fifteen)
+/* stains: up to three runs of bytes behind a pointer get a pattern.  What a C function leaves in lent storage is taken
+   as it comes, so the next function that is given the same storage, or a copy of its value, must see zeros again */
+void ffitest_p_stain(void *p, int32_t at1, int32_t len1, int32_t at2, int32_t len2, int32_t at3, int32_t len3) {
+  memset((char *)p + at1, 0xA5, (size_t)len1); memset((char *)p + at2, 0xA5, (size_t)len2); memset((char *)p + at3, 0xA5, (size_t)len3);
+}
+/* two objects of this library, one of them a constant, with a pattern in the bytes of a structure that are no value: such
+   bytes are the library's own, and nothing writes them when a function is given the object's name */
+union p_object { struct { int8_t a; int64_t b; } s; unsigned char bytes[16]; };
+union p_object ffitest_p_object = { .bytes = { 5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 9, 0, 0, 0, 0, 0, 0, 0 } };
+const union p_object ffitest_p_constant = { .bytes = { 6, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 10, 0, 0, 0, 0, 0, 0, 0 } };
+void ffitest_p_stain_row(long double *e, size_t n, ptrdiff_t stride) {   /* the six bytes behind each long double of a row */
+  for (size_t k = 0; k < n; k++) memset((char *)&e[(ptrdiff_t)k * stride] + 10, 0xA5, 6);
+}
+/* the elements of a row of long doubles, sixteen bytes each */
+int64_t ffitest_p_row(const long double *e, size_t n, ptrdiff_t stride) {
+  uint64_t s = 0;
+  for (size_t k = 0; k < n; k++) s = (s * 131 + (uint64_t)ffitest_p_bytes(e + (ptrdiff_t)k * stride, 16)) % 1000000007;
+  return (int64_t)s;
+}
+
+/* ---- (X100, the row behind the name of one of its elements) C takes an array as a pointer to the first element with the
+   number beside it and reads past the element it was given (spec 3.1, 9): the bytes that are no value are zeros in
+   every element of the row then.  These functions stain such bytes (what a C function leaves in lent storage is
+   taken as it comes), count the stained elements, and read from before the element they are given ---- */
+struct q_byte_word { int8_t a; int64_t b; };
+void ffitest_q_stain(struct q_byte_word *p, int32_t n) { for (int32_t k = 0; k < n; k++) memset((char *)&p[k] + 1, 0xA5, 7); }
+void ffitest_q_stain_long(long double *p, int32_t n) { for (int32_t k = 0; k < n; k++) memset((char *)&p[k] + 10, 0xA5, 6); }
+/* the same for any structure: two runs of bytes in each of n elements of so many bytes */
+void ffitest_q_stain_runs(void *p, int32_t n, int32_t size, int32_t at1, int32_t len1, int32_t at2, int32_t len2) {
+  for (int32_t k = 0; k < n; k++) { memset((char *)p + k * size + at1, 0xA5, (size_t)len1); memset((char *)p + k * size + at2, 0xA5, (size_t)len2); }
+}
+/* how many of the elements p[first .. last] have a byte that is no value and is not zero */
+int32_t ffitest_q_stained(const struct q_byte_word *p, int32_t first, int32_t last) {
+  int32_t n = 0;
+  for (int32_t k = first; k <= last; k++) { const char *b = (const char *)&p[k]; int any = 0; for (int j = 1; j < 8; j++) any |= b[j]; n += any != 0; }
+  return n;
+}
+int32_t ffitest_q_stained_long(const long double *p, int32_t first, int32_t last) {
+  int32_t n = 0;
+  for (int32_t k = first; k <= last; k++) { const char *b = (const char *)&p[k]; int any = 0; for (int j = 10; j < 16; j++) any |= b[j]; n += any != 0; }
+  return n;
+}
+/* n bytes from so many bytes before the pointer: the elements before the one that was named */
+int64_t ffitest_q_bytes_from(const void *p, int32_t before, int32_t n) { return ffitest_p_bytes((const char *)p - before, n); }
+/* waits for a byte from a descriptor, then sums n bytes behind the pointer */
+int64_t ffitest_q_wait_bytes(int32_t fd, const void *p, int32_t n) {
+  uint8_t b = 0;
+  if (read(fd, &b, 1) != 1) return -1;
+  return ffitest_p_bytes(p, n) + b;
+}
+/* ---- (X100, after its first review) whose storage a pass before a call may write.  Objects of this library with a
+   pattern in the bytes that are no value, one of each kind a constant (it lies where nothing can be written): a
+   function that is handed one, by its name or behind a row that was made of its name, sees it as it lies here,
+   and nothing has changed it afterwards ---- */
+union w_long { long double wide; unsigned char bytes[16]; };
+union w_long ffitest_w_long = { .bytes = { 0, 0, 0, 0, 0, 0, 0, 0xA0, 0x00, 0x40, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5 } };                   /* 2.5 */
+const union w_long ffitest_w_long_constant = { .bytes = { 0, 0, 0, 0, 0, 0, 0, 0xE0, 0x00, 0x40, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5 } };    /* 3.5 */
+/* a byte and a long double: fifteen bytes between them and six behind */
+union w_held { struct { int8_t t; long double x; } s; unsigned char bytes[32]; };
+#define W_GAP 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5
+union w_held ffitest_w_held = { .bytes = { 4, W_GAP, 0, 0, 0, 0, 0, 0, 0, 0xA0, 0x00, 0x40, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5 } };
+const union w_held ffitest_w_held_constant = { .bytes = { 5, W_GAP, 0, 0, 0, 0, 0, 0, 0, 0xE0, 0x00, 0x40, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5 } };
+static const unsigned char *w_bytes(int32_t which) {            /* 0, 1: a byte and a word; 2, 3: a long double; 4, 5: a byte and a long double; the odd ones constants */
+  switch (which) {
+    case 0: return ffitest_p_object.bytes; case 1: return ffitest_p_constant.bytes;
+    case 2: return ffitest_w_long.bytes; case 3: return ffitest_w_long_constant.bytes;
+    case 4: return ffitest_w_held.bytes; default: return ffitest_w_held_constant.bytes;
+  }
+}
+/* n bytes of an object from the given one, as they lie now: read here, where nobody hands them over */
+int64_t ffitest_w_lies(int32_t which, int32_t from, int32_t n) { return ffitest_p_bytes(w_bytes(which) + from, n); }
+/* sixteen bytes of an object from the given one with zeros in the run of bytes that are no value: what a function sees that
+   is handed the VALUE (a copy) */
+int64_t ffitest_w_clean(int32_t which, int32_t from, int32_t gap, int32_t len) {
+  unsigned char c[16]; memcpy(c, w_bytes(which) + from, 16); memset(c + gap, 0, (size_t)len);
+  return ffitest_p_bytes(c, 16);
+}
+/* a byte and a word by value: every byte of the parameter */
+int64_t ffitest_w_byte_word(struct q_byte_word s) { return ffitest_p_bytes(&s, 16); }
+/* the sum that a function yields which is handed this long double by value with zeros behind its ten bytes: worked out here
+   from the ten bytes alone */
+int64_t ffitest_w_long_model(long double x) { unsigned char c[16]; memset(c, 0, 16); memcpy(c, &x, 10); return ffitest_p_bytes(c, 16); }
+/* a byte and a long double by value, every byte of the parameter (thirty-two: handed over in memory), and what that sum is
+   for an object of this library with zeros where no value is */
+struct w_held_s { int8_t t; long double x; };
+int64_t ffitest_w_held_whole(struct w_held_s s) { return ffitest_p_bytes(&s, 32); }
+int64_t ffitest_w_held_clean(int32_t which) {
+  unsigned char c[32]; memcpy(c, w_bytes(which), 32); memset(c + 1, 0, 15); memset(c + 26, 0, 6);
+  return ffitest_p_bytes(c, 32);
 }

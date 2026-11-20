@@ -1,0 +1,23 @@
+COMMENT the calls of C functions with a name taken out of a row, whose text tests/tools/cpad-check.py reads (spec/foreign_interface.md
+  3.1, 12): where the actual parameter is written as a subscripted row and the element has bytes that are no value, the
+  pass over the whole row stands before the call, and before the program says that it waits; a name that reaches
+  the call another way, a row of elements without such bytes and a call through a routine variable have no such
+  pass.  A routine a call, so that the tool finds each text by its name COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Words = STRUCT (INT a, b);
+  PROC (REF Words, INT32) INT c_words_name = NEST C "ffitest_p_bytes";
+  PROC (REF ByteWord, INT32) INT c_name = NEST C "ffitest_p_bytes";
+  PROC (REF ByteWord, INT32) INT c_wait_name = NEST BLOCKING C "ffitest_p_bytes";
+  PROC (REF REAL80, INT32) INT c_long_name = NEST C "ffitest_p_bytes";
+  PROC row_around = (REF [] ByteWord r) INT: c_name (r[1], SHORTEN 32);
+  PROC long_around = (REF [] REAL80 r) INT: c_long_name (r[1], SHORTEN 32);
+  PROC grid_around = (REF [, ] ByteWord g) INT: c_name (g[1, 1], SHORTEN 64);
+  PROC waiting_around = (REF [] ByteWord r) INT: c_wait_name (r[1], SHORTEN 32);
+  PROC one_element = (REF [] ByteWord r) INT: BEGIN REF ByteWord e = r[1]; c_name (e, SHORTEN 16) END;
+  PROC plain_around = (REF [] Words r) INT: c_words_name (r[1], SHORTEN 32);
+  PROC through_variable = (REF [] ByteWord r) INT: BEGIN PROC (REF ByteWord, INT32) INT g := c_name; g (r[1], SHORTEN 16) END;
+  [1 : 2] ByteWord r; r[1] := r[2] := (SHORTEN SHORTEN SHORTEN 1, 2); [1 : 2] Words w; w[1] := w[2] := (1, 2);
+  [1 : 2] REAL80 x := (LONG 1.5, LONG 2.5); [1 : 2, 1 : 2] ByteWord g; FOR i TO 2 DO FOR j TO 2 DO g[i, j] := r[1] OD OD;
+  print ((whole (row_around (r) + long_around (x) + grid_around (g) + waiting_around (r) + one_element (r) + plain_around (w) + through_variable (r), 0), newline))
+END

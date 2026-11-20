@@ -7,7 +7,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-20
 
-- **X97**: the collector takes its memory from the system as zero pages and leaves a page alone until a block on it
+- **X100**: a C function sees zeros in the bytes of what it is given that are no value: the padding between and
+  behind the fields of a structure and the six bytes of a long real behind its ten, by value, behind a name and
+  in the elements of a row (the owner's decision D72; until now they held what the storage had, differently
+  on every engine, and a function that compared or summed bytes had no meaning). One rule in `CABI` says which
+  bytes; the native emitter masks a structure's registers and clears the copies on the stack, the C emitter
+  clears a copy, and the runtime writes what is lent, in place and only where a byte is not zero, before the
+  call. Only such a call pays: a call without such bytes is the same native and C text, byte for byte.
+  C's array through its first element (`c (row[1], n)`) is handed the whole row clean (an instruction
+  `lend-row`, a pass of 0.22 to 0.45 ns an element a call; a name through an identity is one element).
+  Only the program's own storage is written: an object of a C library, which may be a constant, is as the
+  library has it, by its name and behind a row made of it; whose a place of the primal scope is, is asked of
+  the collector and of two data stacks, without a lock.
+  Not reached: an assignation to an object of C's (the specification says so; the roadmap has the case).
+  `tests/ffi/padding.a68` with a model of C's layouts apart, a byte-reading kind of function in the generator
+  of foreign calls, and what the emitted texts write read from them (`tests/tools/cpad-check.py`).
+
+- **X97** `fc36949`: the collector takes its memory from the system as zero pages and leaves a page alone until a block on it
   is handed out. Until now every span of 256 KiB and every large block was written from end to end when it was taken
   (by one thread at a time once there were workers), given up at every collection that found it empty, and written
   again. A block is cleared when it is handed out only where it has been used before; a block that nobody has had is

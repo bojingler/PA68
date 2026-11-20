@@ -9,7 +9,7 @@ COMMENT CGEN - the C backend (engine E2): emits one C11 translation unit for a l
   functions named after their identifiers; a program unit gets a main function. COMMENT
 
 MODULE CGEN =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, CHEADER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, CHEADER, CABI
 DEF
 
   PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) HELDTEXT:
@@ -137,6 +137,48 @@ DEF
     PURE PROC is_flex = (INT m) BOOL: (kd (m) = mk_row | flags OF modes[cm (m)] = 1 | FALSE);
     PURE PROC referent = (INT m) INT: (nkids (m) > 0 | kid (m, 1) | 0);
     PURE PROC is_void = (INT m) BOOL: kd (m) = mk_void;
+    { (X100, D72) the bytes of a C representation that are no value (CABI: c_value_bytes), for the modes that this text gives
+      to C functions: by value, behind a name, as the elements of a row.  pads[m] = 0: mode m has none, or no C function
+      is given it; else pads[pads[m]] is the number of their runs, and the offset and the length of each run follow }
+    [] INT pads =
+      BEGIN REF [] INT buf := HEAP [0 : nm + 64] INT; INT cap := nm + 64, used := nm;
+            FOR q FROM 0 TO nm DO buf[q] := 0 OD;
+            PROC note = (INT m0) VOID:
+              IF INT m = cm (m0); (m >= 1 AND m <= nm | buf[m] = 0 | FALSE) THEN
+                IF (kd (m) = mk_struct | TRUE |: kd (m) = mk_real | sz (m) > 0 | FALSE) THEN
+                  INT n = c_size_of (t, m); [0 : (n > 0 | n - 1 | 0)] BOOL v; FOR b FROM 0 TO UPB v DO v[b] := n = 0 OD;
+                  IF n > 0 THEN c_value_bytes (t, m, v) FI;
+                  INT runs := 0; FOR b FROM 0 TO UPB v DO IF NOT v[b] THEN IF (b = 0 | TRUE | v[b - 1]) THEN runs +:= 1 FI FI OD;
+                  IF runs > 0 THEN
+                    IF used + 2 + 2 * runs > cap THEN
+                      INT more = 2 * cap + 2 * runs; REF [] INT wider = HEAP [0 : more] INT; FOR q FROM 0 TO used DO wider[q] := buf[q] OD;
+                      buf := wider; cap := more
+                    FI;
+                    buf[m] := used + 1; used +:= 1; buf[used] := runs;
+                    FOR b FROM 0 TO UPB v DO
+                      IF NOT v[b] THEN
+                        IF (b = 0 | TRUE | v[b - 1]) THEN used +:= 2; buf[used - 1] := b; buf[used] := 1 ELSE buf[used] := buf[used] + 1 FI
+                      FI
+                    OD;
+                    used +:= 1; buf[used] := n   { the bytes of the value, behind its runs }
+                  FI
+                FI
+              FI;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_foreign THEN
+                FOR q TO c OF instrs[i] DO
+                  INT am = mode OF instrs[extra[b OF instrs[i] + q - 1]]; INT k = kd (am);
+                  INT held = (k = mk_ref | referent (am) | am);                    { what a name refers to, or the value }
+                  note ((kd (held) = mk_row | referent (held) | held))             { of a row its elements }
+                OD
+              FI
+            OD;
+            [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
+      END;
+    PURE PROC pad_runs = (INT m) INT: BEGIN INT at = (cm (m) < 1 | 0 | pads[cm (m)]); (at = 0 | 0 | pads[at]) END;
+    PURE PROC pad_off = (INT m, INT q) INT: pads[pads[cm (m)] + 2 * q - 1];   { run q of a mode that has runs }
+    PURE PROC pad_len = (INT m, INT q) INT: pads[pads[cm (m)] + 2 * q];
+    PURE PROC pad_size = (INT m) INT: pads[pads[cm (m)] + 2 * pads[pads[cm (m)]] + 1];   { the bytes of a value of a mode that has runs }
     PURE PROC deflexed_mode = (INT m) INT: (m < 1 OR m > nm | m | deflex_of[m]);
     PURE PROC same_mode = (INT a, INT b) BOOL: cm (a) = cm (b);
     PURE PROC ref_mode_of = (INT e) INT:   # the name mode of e, interned by the closure above #
@@ -1811,9 +1853,45 @@ DEF
           line (("  if (!", reg (a), ".fn) pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("calling an undefined routine"), ");"));
           REF [] INT args = hole_args (in); def (i, call_expr (a, mode OF instrs[a], args))
         END;
+      # (X100, D72) the bytes of a C representation that are no value: the table that the runtime takes (the number of the
+        runs, then the offset and the length of each), nothing where a mode has none #
+      PROC pad_table = (INT m) STRING:
+        IF pad_runs (m) = 0 THEN ""
+        ELSE STRING s := "(const int32_t[]){" + w (pad_runs (m)); FOR q TO pad_runs (m) DO s +:= ", " + w (pad_off (m, q)) + ", " + w (pad_len (m, q)) OD; s + "}"
+        FI;
+      # what is lent to a C function is the program's own storage: the bytes of it that are no value are written as zeros
+        there, before the call (before `blocking begin` where the call is made behind one); an object of C's is not written #
+      PROC pad_lent = (INT i) VOID:
+        BEGIN REF [] INT args = hole_args (instrs[i]);
+              FOR j TO UPB args DO
+                INT am = mode OF instrs[args[j]]; INT k = kd (am); STRING v = reg (args[j]);
+                INT held = (k = mk_ref | referent (am) | am);
+                IF kd (held) = mk_row THEN
+                  IF pad_runs (referent (held)) > 0 THEN
+                    line (("  extern void pa_x_c_pad_row(const pa_row1 *, int64_t, const int32_t *); pa_x_c_pad_row(", (k = mk_ref | "(const pa_row1 *)" + v + ".p, " + v + ".env" | "&" + v + ", 1"), ", ",
+                           pad_table (referent (held)), ");"))   # (a row value is the program's own: 1) #
+                  FI
+                ELIF k = mk_ref AND pad_runs (held) > 0 THEN
+                  line (("  extern void pa_x_c_pad(void *, int64_t, const int32_t *); pa_x_c_pad(", v, ".p, ", v, ".env, ", pad_table (held), ");"))
+                FI
+              OD
+        END;
+      # (X100) the row behind the name of one of its elements, before a C function takes that name: every element is clean.  (The
+        runs of the elements' mode are in the table already: the call that follows has the element's name among its
+        arguments.  And the row's name is counted as used by the slice that took the element out of it) #
+      PROC op_lend_row = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT a = a OF in; INT m = mode OF in;
+          IF pad_runs (m) > 0 THEN
+            line (("  extern void pa_x_c_pad_around(const void *, int64_t, int64_t, const int32_t *); pa_x_c_pad_around(", reg (a), ".p, ", w (dims (referent (mode OF instrs[a]))), ", ", reg (a), ".env, ",
+                   pad_table (m), ");"))
+          FI
+      END;
       PROC op_hole = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           STRING name = hole_name_of (a); REF [] INT args = hole_args (in);
+          IF INT code = hole_code_of (a); (code > 0 | hole_group[code] = 196 | FALSE) THEN   # `blocking begin` #
+            IF (i < ni | op OF instrs[i + 1] = io_foreign | FALSE) THEN pad_lent (i + 1) FI
+          FI;
           STRING e = inline_hole (hole_code_of (a), name, args, m, node OF in, hole_psize_of (a));
           IF e /= "" THEN def (i, e)
           ELSE # whole, fixed, float: a width whose text cannot be had is refused here, before the runtime core is asked (X86) #
@@ -1833,7 +1911,8 @@ DEF
           # (X76) finished lines of output that are held back go out before the function is called (it may write to a descriptor
             itself, or wait for an answer); behind `blocking begin` the runtime has done it #
           IF NOT (i > 1 | (op OF instrs[i - 1] = io_hole | symbols[a OF instrs[i - 1]] = "blocking begin" | FALSE) | FALSE) THEN
-            line ("  if (pa68_out_held) pa68_sys_flush_done();")
+            line ("  if (pa68_out_held) pa68_sys_flush_done();");
+            pad_lent (i)   # (X100; behind `blocking begin` it stands before that) #
           FI;
           REF [] INT args = hole_args (in); STRING params := "", actuals := "", truths := "";   # truths: what to do after the call for truth values that were lent #
           # an integral parameter narrower than a register is declared by the register: the C compiler would extend it to 32 bits
@@ -1869,6 +1948,22 @@ DEF
               STRING et = ctype (referent (am)); params +:= sep + et + " *"; actuals +:= sep + "(" + et + " *)" + v + ".p";
               STRING ts = truths_of (referent (am), "(*(" + et + " *)" + v + ".p)");
               IF ts /= "" THEN truths +:= "  if (" + v + ".p) {" + ts + " }" FI
+            ELIF pad_runs (am) > 0 THEN
+              # (X100, D72) a value with bytes that are no value: a copy with zeros in its runs.  The copy is made and cleared by
+                the runtime (pa_x_c_value), not in this text: for C the bytes between the fields are no part of a
+                structure's value, nor the six bytes behind a long double of its, and a C compiler that sees the copy
+                and its clearing may hand the argument over by its fields, or from the variable the copy was made
+                from, or copy a long double field with its sixteen bytes behind the clearing (the system's did, with
+                the optimiser, in two generated programs of 480).  What a function it cannot see into has written, it
+                hands over byte for byte.  A structure of more than sixteen bytes (in memory) goes as an array of
+                bytes of its size and alignment, which travels as the structure does; a long double as a structure
+                of itself (in memory, at an alignment of sixteen, as the scalar travels) #
+              STRING copy = temp; BOOL long_real = k = mk_real; BOOL wide = (long_real | FALSE | pad_size (am) > 16);
+              STRING ct = (long_real | "struct s_" + copy |: wide | "struct o_" + copy | ctype (am));
+              STRING shape = (long_real | " { long double v; }" |: wide | " { unsigned char b[sizeof(" + ctype (am) + ")]; } __attribute__((aligned(_Alignof(" + ctype (am) + "))))" | "");
+              line (("  ", ct, shape, " ", copy, "; { ", ctype (am), " whole = ", v, "; extern void pa_x_c_value(void *, const void *, int64_t, const int32_t *); pa_x_c_value(&", copy,
+                     ", &whole, sizeof whole, ", pad_table (am), "); }"));
+              params +:= sep + ct; actuals +:= sep + copy
             ELSE params +:= sep + ptype (am); actuals +:= sep + v
             FI
           OD;
@@ -2179,6 +2274,7 @@ DEF
           op_env (i)   # io_env #,
           op_capture (i)   # io_capture #,
           op_foreign_object (i)   # io_foreign_object #,
+          op_lend_row (i)   # io_lend_row #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

@@ -1,0 +1,19 @@
+MODE ByteWord = STRUCT (INT8 a, INT b)
+PROC (REF ByteWord, INT32, INT) FOREIGN c_memset = NEST C "memset"
+PROC (REF ByteWord, REF ByteWord, INT) INT32 c_memcmp = NEST C "memcmp"
+[1 : 3] ByteWord left, right
+PROC fill = (REF [] ByteWord r) VOID: FOR k TO 3 DO a OF r[k] := SHORTEN SHORTEN SHORTEN k; b OF r[k] := 10 * k OD
+fill (left)
+fill (right)
+FOREIGN stained = c_memset (left[1], SHORT 165, 48)
+fill (left)
+c_memcmp (left[1], right[1], 48)
+REF ByteWord one = left[2]
+c_memcmp (one, right[2], 16)
+b OF left[3] + b OF right[1]
+ByteWord alone, other
+a OF alone := a OF other := SHORTEN SHORTEN SHORTEN 4
+b OF alone := b OF other := 44
+FOREIGN again = c_memset (alone, SHORT 165, 8)
+a OF alone := SHORTEN SHORTEN SHORTEN 4
+c_memcmp (alone, other, 16)

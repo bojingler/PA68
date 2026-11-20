@@ -1,0 +1,107 @@
+COMMENT the row behind the name of one of its elements (spec/foreign_interface.md 3.1, 12; tests/ffi/ffitest.c): C takes an
+  array as a pointer to the first element with the number of the elements beside it and reads past the element it
+  was given.  Where the actual parameter is written as a subscripted row, the function is handed the row, and the
+  bytes that are no value (the padding of a structure, the six bytes behind a long real) are zeros in every element
+  of it: in the elements behind the one named and in those before it, in a row of two dimensions, in the row of a
+  trim, in a row that is a field, on the heap, for a function that may wait while another constituent reads the
+  row, in a routine that the bodies of a parallel loop call.  A C function stains those bytes first where the
+  program can let it; the sums are worked out apart, with zeros there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Six = STRUCT (INT16 a, INT8 b, INT16 c), LongAnd = STRUCT (REAL80 x, INT32 n);
+  MODE Box = STRUCT (INT count, [1 : 3] ByteWord inside);
+  PROC (REF ByteWord, INT32) INT c_bytes = NEST C "ffitest_p_bytes";
+  PROC (REF ByteWord, INT32, INT32) INT c_bytes_from = NEST C "ffitest_q_bytes_from";
+  PROC (REF Six, INT32) INT c_bytes_six = NEST C "ffitest_p_bytes";
+  PROC (REF LongAnd, INT32) INT c_bytes_long_and = NEST C "ffitest_p_bytes";
+  PROC (REF REAL80, INT32) INT c_bytes_long = NEST C "ffitest_p_bytes";
+  PROC (REF ByteWord, INT32) VOID c_stain = NEST C "ffitest_q_stain";
+  PROC (REF REAL80, INT32) VOID c_stain_long = NEST C "ffitest_q_stain_long";
+  PROC (REF LongAnd, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long_and = NEST C "ffitest_q_stain_runs";
+  PROC (INT32, REF ByteWord, INT32) INT c_wait_bytes = NEST BLOCKING C "ffitest_q_wait_bytes";
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, BITS8) INT c_put = NEST C "ffitest_w_put";
+  PURE PROC (REF ByteWord, INT32) INT c_pure_bytes = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF REAL80, INT32) INT c_pure_bytes_long = NEST PURE C "ffitest_p_bytes";
+
+  PURE PROC tiny = (INT n) INT8: SHORTEN SHORTEN SHORTEN n;
+  PURE PROC short = (INT n) INT16: SHORTEN SHORTEN n;
+  PURE PROC byte_word = (INT n) ByteWord:
+    BEGIN REAL q = n / 3 + n / 4 + n / 5 + n / 6 + n / 7 + n / 8 + n / 9 + n / 10 + n / 11 + n / 12 + n / 13 + n / 14 + n / 15 + n / 16 + n / 17 + n / 18 + n / 19;
+          (tiny (- n), 1000 * n + 7 + ENTIER (q - q))
+    END;
+  PURE PROC six = (INT n) Six: (short (- n), tiny (n), short (300 * n));
+  PURE PROC extended = (INT n) REAL80:
+    BEGIN REAL q = n / 3 + n / 4 + n / 5 + n / 6 + n / 7 + n / 8 + n / 9 + n / 10 + n / 11 + n / 12 + n / 13 + n / 14 + n / 15 + n / 16 + n / 17 + n / 18 + n / 19;
+          LENG (n + 0.375 + (q - q))
+    END;
+  PURE PROC long_and = (INT n) LongAnd: (extended (n), SHORTEN (n + 5));
+  PURE PROC fill = (INT n, INT depth) INT:
+    BEGIN INT a = n * 7 + 1000003, b = a * 3 + 17, c = b + a * 5, d = c * 2 + b, e = d + 99991 * n, f = e + e + d;
+          INT g = f + a, h = g + b, i = h + c, j = i + d, k = j + e, l = k + f;
+          INT below = (depth > 0 | fill (n + 1, depth - 1) | 0);
+          (a + b + c + d + e + f + g + h + i + j + k + l + below) MOD 1000003
+    END;
+  PROC show = ([] INT r) VOID:
+    FOR k FROM LWB r TO UPB r DO
+      print (whole (r[k], 0));
+      IF k MOD 8 = 0 OR k = UPB r THEN print (newline) ELSE print (" ") FI
+    OD;
+
+  INT filled = fill (1, 8);
+  # a row of structures: the name of the first element, of one in the middle (the elements before it too), of the last #
+  [1 : 5] ByteWord row; FOR k TO 5 DO row[k] := byte_word (k) OD;
+  c_stain (row[1], SHORTEN 5);
+  INT whole_row = c_bytes (row[1], SHORTEN 80);
+  c_stain (row[1], SHORTEN 5);
+  INT from_third = c_bytes (row[3], SHORTEN 48);
+  c_stain (row[1], SHORTEN 5);
+  INT before_fourth = c_bytes_from (row[4], SHORTEN 48, SHORTEN 80);
+  c_stain (row[1], SHORTEN 5);
+  INT last_one = c_bytes (row[5], SHORTEN 16);
+  # the row of a trim, and the element of a row that is an element #
+  c_stain (row[1], SHORTEN 5);
+  INT of_trim = c_bytes (row[2 : 4][1], SHORTEN 48);
+  [1 : 3, 1 : 2] ByteWord grid; FOR i TO 3 DO FOR j TO 2 DO grid[i, j] := byte_word (10 * i + j) OD OD;
+  c_stain (grid[1, 1], SHORTEN 6);
+  INT whole_grid = c_bytes (grid[1, 1], SHORTEN 96);
+  c_stain (grid[1, 1], SHORTEN 6);
+  INT of_line = c_bytes (grid[2, ][1], SHORTEN 32);
+  # a row that is a field, and one on the heap #
+  Box box; count OF box := 3; FOR k TO 3 DO (inside OF box)[k] := byte_word (20 + k) OD;
+  c_stain ((inside OF box)[1], SHORTEN 3);
+  INT in_box = c_bytes ((inside OF box)[1], SHORTEN 48);
+  REF [] ByteWord far = HEAP [1 : 4] ByteWord; FOR k TO 4 DO far[k] := byte_word (30 + k) OD;
+  c_stain (far[1], SHORTEN 4);
+  INT on_heap = c_bytes (far[2], SHORTEN 48);
+  # long reals, structures of six bytes with a byte between, structures with a long real #
+  [1 : 4] REAL80 xs; FOR k TO 4 DO xs[k] := extended (k) OD;
+  c_stain_long (xs[1], SHORTEN 4);
+  INT longs = c_bytes_long (xs[1], SHORTEN 64);
+  c_stain_long (xs[1], SHORTEN 4);
+  INT longs_from_second = c_bytes_long (xs[2], SHORTEN 48);
+  [1 : 4] Six sixes; FOR k TO 4 DO sixes[k] := six (k) OD;
+  INT of_sixes = c_bytes_six (sixes[1], SHORTEN 24);
+  [1 : 3] LongAnd las; FOR k TO 3 DO las[k] := long_and (k) OD;
+  c_stain_long_and (las[1], SHORTEN 3, SHORTEN 32, SHORTEN 10, SHORTEN 6, SHORTEN 20, SHORTEN 12);   # (the six bytes behind the long real, the twelve behind the integer) #
+  INT of_long_ands = c_bytes_long_and (las[1], SHORTEN 96);
+  show ((whole_row, from_third, before_fourth, last_one, of_trim, whole_grid, of_line, in_box, on_heap, longs, longs_from_second,
+         of_sixes, of_long_ands, filled));
+
+  # for a function that may wait: it reads when the other constituent, which reads the same row meanwhile, lets it go #
+  [1 : 2] INT32 ends; INT32 made = c_pipe (ends);
+  INT waited := 0, beside := 0;
+  c_stain (row[1], SHORTEN 5);
+  PAR (waited := c_wait_bytes (ends[1], row[1], SHORTEN 80),
+       BEGIN beside := c_bytes (row[2], SHORTEN 64); VOID (c_put (ends[2], SHORTEN SHORTEN SHORTEN BIN 9)) END);
+  show ((LENG made, waited, beside));
+
+  # in a routine that the bodies of a parallel loop call: rows of its own #
+  PURE PROC in_body = (INT n) [] INT:
+    BEGIN INT f = fill (n, 8); [1 : 3] ByteWord mine; FOR k TO 3 DO mine[k] := byte_word (n + k) OD;
+          [1 : 3] REAL80 reals; FOR k TO 3 DO reals[k] := extended (n + k) OD;
+          (c_pure_bytes (mine[1], SHORTEN 48), c_pure_bytes (mine[2], SHORTEN 32), c_pure_bytes_long (reals[1], SHORTEN 48), f)
+    END;
+  [] [] INT in_bodies = DPAR FOR i TO 3 DO in_body (i) OD;
+  FOR i TO 3 DO show (in_bodies[i]) OD
+END

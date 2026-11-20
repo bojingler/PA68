@@ -46,6 +46,7 @@ int64_t pa_x_jit_init(int64_t checks) {
     if (!mkdtemp(jit_dir)) return -1;
     size_t ds = (size_t)1 << 30;   /* lazily mapped zero pages, as the thread's own (pa_init) */
     sess_base = (char *)pa68_sys_alloc_zeroed(ds); sess_top = sess_base; sess_limit = sess_base + ds;
+    { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(sess_base, sess_limit); }   /* (X100) the inputs' storage has the primal scope */
     pa_x_session_begin(); jit_ready = 1; atexit(jit_cleanup);
   }
   pa_native_checks = checks;

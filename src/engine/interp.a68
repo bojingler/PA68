@@ -1400,6 +1400,7 @@ DEF
     exec_op[io_call] := op_call;
     exec_op[io_hole] := op_hole;
     exec_op[io_foreign] := op_foreign; exec_op[io_foreign_object] := op_foreign_object;
+    exec_op[io_lend_row] := op_nop_label;   # (X100) nothing to do: a call that takes a name out of a row lends the whole row here, laid out with zeros (op_foreign) #
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;
     exec_op[io_brfalse] := op_brfalse;

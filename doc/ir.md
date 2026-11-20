@@ -198,6 +198,7 @@ known from the text.
 | `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, an intrinsic of the catalogue), `b`, `c` arguments |
 | `foreign` | the yield | `a` symbol of a C function's name (`NEST C "…"`), `b`, `c` arguments: a call by the platform's C convention, every operand by the C type of its mode (`spec/foreign_interface.md` §3.1; the verifier refuses a mode without one). The routine a C hole yields consists of this call on its parameters; a call of an identifier declared as a hole is this instruction in place |
 | `foreign-object` | `REF M` or `M` | `a` symbol of a C object's name (`&` before it or not); `b` = 0: the name of the object, of the primal scope; `b` = 1: its value now. `M` has a C type (the verifier refuses another). No engine may assume the value stays: C code changes it |
+| `lend-row` | — | `a` a name of a row; the mode is the elements'. Before a `foreign` whose actual parameter is a name that the call itself takes out of that row, where the element's mode has bytes that are no value (padding, the six bytes behind a long real): they become zeros in every element (`spec/foreign_interface.md` §3.1, §12). The reference engine passes over it |
 | `ret` | — | `a` value (0 for void) |
 | `label`, `br`, `brfalse`, `brcase` | — | label ids; `brcase a b c`: branch to the `a`-th label of the list, fall through otherwise |
 | `jump` | — | `a` number of routine frames to unwind, `b` label id in that routine |

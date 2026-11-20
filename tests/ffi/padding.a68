@@ -1,0 +1,242 @@
+COMMENT the bytes of a C representation that are no value (spec/foreign_interface.md 3.1; tests/ffi/ffitest.c): the padding
+  between and behind the fields of a structure, a structure that is a field included, and the six bytes of a long
+  double beyond its ten.  A C function sees zeros there, whatever stood in the storage before: in the registers of a
+  structure given by value, in its words on the stack, behind a name, in the elements of a row.  The functions
+  read all that they are given and yield sums that tell which byte holds what.  The values are made where stale
+  words lie: by routines with small and with large frames, in place as displays, behind a routine that has just
+  filled the stack; in the bodies of a parallel loop, in the constituents of a parallel clause, and for functions
+  that may wait.  The expected sums are worked out apart, from C's layouts with zeros in those bytes COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), WordByte = STRUCT (INT a, INT8 b), FloatByte = STRUCT (REAL32 f, INT8 b);
+  MODE Letter = STRUCT (CHAR c, BOOL t), RealFloat = STRUCT (REAL x, REAL32 f), FloatReal = STRUCT (REAL32 f, REAL x);
+  MODE WordFloat = STRUCT (INT n, REAL32 f), RealByte = STRUCT (REAL x, INT8 b);
+  MODE Inner = STRUCT (INT8 a, INT32 b), Outer = STRUCT (Inner i, INT8 t);
+  MODE Big = STRUCT (INT8 a, INT b, INT8 c, INT d, INT8 e), LongAnd = STRUCT (REAL80 x, INT32 n), LongIn = STRUCT (INT8 a, LongAnd l);
+  MODE WideByte = STRUCT (INT128 w, INT8 t);
+  # of every size up to fifteen bytes that is no multiple of eight: four of them have a byte or three between their fields #
+  MODE Three = STRUCT (BITS8 a, b, c), Five = STRUCT (Three t, BITS8 d, e), Six = STRUCT (INT16 a, INT8 b, INT16 c);
+  MODE Seven = STRUCT (Three t, Three u, BITS8 g), Nine = STRUCT (Five f, Three t, BITS8 i), Ten = STRUCT (Six s, INT16 d, e);
+  MODE Eleven = STRUCT (Five f, Five g, BITS8 k), Twelve = STRUCT (INT32 a, INT8 b, INT32 c), Thirteen = STRUCT (Five f, Five g, Three t);
+  MODE Fourteen = STRUCT (Six s, Six t, INT16 e), Fifteen = STRUCT (Five f, Five g, Five h);
+
+  # the registers of a structure of at most sixteen bytes, read whole (the C functions take them as words and reals) #
+  PURE PROC (ByteWord) INT c_first_byte_word = NEST PURE C "ffitest_p_first";
+  PURE PROC (WordByte) INT c_second_word_byte = NEST PURE C "ffitest_p_second";
+  PURE PROC (FloatByte) INT c_first_float_byte = NEST PURE C "ffitest_p_first";
+  PURE PROC (Letter) INT c_first_letter = NEST PURE C "ffitest_p_first";
+  PURE PROC (RealFloat) INT c_real_second = NEST PURE C "ffitest_p_real_second";
+  PURE PROC (FloatReal) INT c_real_first = NEST PURE C "ffitest_p_real_first";
+  PURE PROC (WordFloat) INT c_any_real = NEST PURE C "ffitest_p_any_real";
+  PURE PROC (RealByte) INT c_any_word = NEST PURE C "ffitest_p_any_word";
+  # a structure in memory and a long real: their words on the stack, behind six integers that take the registers #
+  PURE PROC (INT, INT, INT, INT, INT, INT, Big) INT c_stack_big = NEST PURE C "ffitest_p_stack5";
+  PURE PROC (INT, INT, INT, INT, INT, INT, LongAnd) INT c_stack_long_and = NEST PURE C "ffitest_p_stack4";
+  PURE PROC (INT, INT, INT, INT, INT, INT, LongIn) INT c_stack_long_in = NEST PURE C "ffitest_p_stack6";
+  PURE PROC (INT, INT, INT, INT, INT, INT, WideByte) INT c_stack_wide_byte = NEST PURE C "ffitest_p_stack4";
+  PURE PROC (INT, INT, INT, INT, INT, INT, REAL80) INT c_stack_long = NEST PURE C "ffitest_p_stack2";
+  # structures as C has them: every byte of the parameter #
+  PURE PROC (Outer) INT c_outer = NEST PURE C "ffitest_p_outer";
+  PURE PROC (Big) INT c_big = NEST PURE C "ffitest_p_big";
+  PURE PROC (Three) INT c_three = NEST PURE C "ffitest_p_three";
+  PURE PROC (Five) INT c_five = NEST PURE C "ffitest_p_five";
+  PURE PROC (Six) INT c_six = NEST PURE C "ffitest_p_six";
+  PURE PROC (Seven) INT c_seven = NEST PURE C "ffitest_p_seven";
+  PURE PROC (Nine) INT c_nine = NEST PURE C "ffitest_p_nine";
+  PURE PROC (Ten) INT c_ten = NEST PURE C "ffitest_p_ten";
+  PURE PROC (Eleven) INT c_eleven = NEST PURE C "ffitest_p_eleven";
+  PURE PROC (Twelve) INT c_twelve = NEST PURE C "ffitest_p_twelve";
+  PURE PROC (Thirteen) INT c_thirteen = NEST PURE C "ffitest_p_thirteen";
+  PURE PROC (Fourteen) INT c_fourteen = NEST PURE C "ffitest_p_fourteen";
+  PURE PROC (Fifteen) INT c_fifteen = NEST PURE C "ffitest_p_fifteen";
+  # behind a name: so many bytes from the pointer #
+  PURE PROC (REF ByteWord, INT32) INT c_name_byte_word = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF Outer, INT32) INT c_name_outer = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF Big, INT32) INT c_name_big = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF LongAnd, INT32) INT c_name_long_and = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF LongIn, INT32) INT c_name_long_in = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF REAL80, INT32) INT c_name_long = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF Six, INT32) INT c_name_six = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF Fourteen, INT32) INT c_name_fourteen = NEST PURE C "ffitest_p_bytes";
+  PURE PROC (REF WideByte, INT32) INT c_name_wide_byte = NEST PURE C "ffitest_p_bytes";
+  # the elements of a row of long reals, as a value and behind a name #
+  PURE PROC ([] REAL80) INT c_row = NEST PURE C "ffitest_p_row";
+  PURE PROC (REF [] REAL80) INT c_row_name = NEST PURE C "ffitest_p_row";
+
+  INT128 two_to_64 = LONG 18446744073709551616;
+  PURE PROC tiny = (INT n) INT8: SHORTEN SHORTEN SHORTEN n;
+  PURE PROC short = (INT n) INT16: SHORTEN SHORTEN n;
+  PURE PROC half = (INT n) INT32: SHORTEN n;
+  PURE PROC bit = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  PURE PROC single = (INT n) REAL32: SHORTEN (n + 0.5);
+  PURE PROC extended = (INT n) REAL80: LENG (n + 0.375);
+
+  # the makers: a display in a small frame #
+  PURE PROC byte_word = (INT n) ByteWord: (tiny (- n), 1000 * n + 7);
+  PURE PROC word_byte = (INT n) WordByte: (1000 * n + 8, tiny (n + 1));
+  PURE PROC float_byte = (INT n) FloatByte: (single (n), tiny (- n - 1));
+  PURE PROC letter = (INT n) Letter: (REPR (96 + n), ODD n);
+  PURE PROC real_float = (INT n) RealFloat: (n + 0.25, single (n + 1));
+  PURE PROC float_real = (INT n) FloatReal: (single (n + 2), n + 0.75);
+  PURE PROC word_float = (INT n) WordFloat: (n + 100, single (n + 3));
+  PURE PROC real_byte = (INT n) RealByte: (n + 0.125, tiny (n + 2));
+  PURE PROC outer = (INT n) Outer: ((tiny (n), half (100000 * n + 1)), tiny (- n));
+  PURE PROC big = (INT n) Big: (tiny (n), 11 * n, tiny (n + 1), 13 * n, tiny (n + 2));
+  PURE PROC long_and = (INT n) LongAnd: (extended (n), half (n + 5));
+  PURE PROC long_in = (INT n) LongIn: (tiny (n + 3), long_and (n + 1));
+  PURE PROC wide_byte = (INT n) WideByte: (LENG (n + 9) * two_to_64 + LENG n, tiny (n));
+  PURE PROC three = (INT n) Three: (bit (n), bit (n + 1), bit (n + 2));
+  PURE PROC five = (INT n) Five: (three (n), bit (n + 3), bit (n + 4));
+  PURE PROC six = (INT n) Six: (short (- n), tiny (n), short (300 * n));
+  PURE PROC seven = (INT n) Seven: (three (n), three (n + 3), bit (n + 6));
+  PURE PROC nine = (INT n) Nine: (five (n), three (n + 5), bit (n + 8));
+  PURE PROC ten = (INT n) Ten: (six (n), short (n + 1), short (- n - 1));
+  PURE PROC eleven = (INT n) Eleven: (five (n), five (n + 5), bit (n + 10));
+  PURE PROC twelve = (INT n) Twelve: (half (- n), tiny (n), half (70000 * n));
+  PURE PROC thirteen = (INT n) Thirteen: (five (n), five (n + 5), three (n + 10));
+  PURE PROC fourteen = (INT n) Fourteen: (six (n), six (n + 1), short (n + 2));
+  PURE PROC fifteen = (INT n) Fifteen: (five (n), five (n + 5), five (n + 10));
+  # the same values behind a formula with many intermediate results: a frame with a large value area #
+  PURE PROC byte_word_wide = (INT n) ByteWord:
+    BEGIN REAL q = n / 3 + n / 4 + n / 5 + n / 6 + n / 7 + n / 8 + n / 9 + n / 10 + n / 11 + n / 12 + n / 13 + n / 14 + n / 15 + n / 16 + n / 17 + n / 18 + n / 19;
+          (tiny (- n), 1000 * n + 7 + ENTIER (q - q))
+    END;
+  PURE PROC big_wide = (INT n) Big:
+    BEGIN REAL q = n / 3 + n / 4 + n / 5 + n / 6 + n / 7 + n / 8 + n / 9 + n / 10 + n / 11 + n / 12 + n / 13 + n / 14 + n / 15 + n / 16 + n / 17 + n / 18 + n / 19;
+          (tiny (n), 11 * n + ENTIER (q - q), tiny (n + 1), 13 * n, tiny (n + 2))
+    END;
+  PURE PROC extended_wide = (INT n) REAL80:
+    BEGIN REAL q = n / 3 + n / 4 + n / 5 + n / 6 + n / 7 + n / 8 + n / 9 + n / 10 + n / 11 + n / 12 + n / 13 + n / 14 + n / 15 + n / 16 + n / 17 + n / 18 + n / 19;
+          LENG (n + 0.375 + (q - q))
+    END;
+
+  # words that are not zero, some levels down the stack: what the routines called next find in their frames #
+  PURE PROC fill = (INT n, INT depth) INT:
+    BEGIN INT a = n * 7 + 1000003, b = a * 3 + 17, c = b + a * 5, d = c * 2 + b, e = d + 99991 * n, f = e + e + d;
+          INT g = f + a, h = g + b, i = h + c, j = i + d, k = j + e, l = k + f;
+          INT below = (depth > 0 | fill (n + 1, depth - 1) | 0);
+          (a + b + c + d + e + f + g + h + i + j + k + l + below) MOD 1000003
+    END;
+
+  # what the C functions see of the values of n: every way a structure or a long real reaches one #
+  PURE PROC sums = (INT n, INT filled) [] INT:
+    BEGIN ByteWord bw := byte_word (n); Outer o := outer (n); Big b := big_wide (n); LongAnd la := long_and (n); LongIn li := long_in (n);
+          REAL80 x := extended_wide (n); Six s := six (n); Fourteen f := fourteen (n); WideByte wb := wide_byte (n);
+          REF ByteWord on_heap = HEAP ByteWord := byte_word_wide (n);
+          [1 : 5] REAL80 xs; FOR k TO 5 DO xs[k] := extended (n + k) OD;
+          [1 : 3, 1 : 3] REAL80 grid; FOR i TO 3 DO FOR j TO 3 DO grid[i, j] := extended (10 * i + j + n) OD OD;
+          (c_first_byte_word (byte_word (n)), c_first_byte_word (byte_word_wide (n)), c_first_byte_word ((tiny (- n), 1000 * n + 7)),
+           c_second_word_byte (word_byte (n)), c_first_float_byte (float_byte (n)), c_first_letter (letter (n)),
+           c_real_second (real_float (n)), c_real_first (float_real (n)), c_any_real (word_float (n)), c_any_word (real_byte (n)),
+           c_outer (outer (n)),
+           c_big (big (n)), c_stack_big (1, 2, 3, 4, 5, 6, big (n)), c_stack_big (1, 2, 3, 4, 5, 6, big_wide (n)),
+           c_stack_long_and (1, 2, 3, 4, 5, 6, long_and (n)), c_stack_long_in (1, 2, 3, 4, 5, 6, long_in (n)),
+           c_stack_wide_byte (1, 2, 3, 4, 5, 6, wide_byte (n)),
+           c_stack_long (1, 2, 3, 4, 5, 6, extended (n)), c_stack_long (1, 2, 3, 4, 5, 6, extended_wide (n)),
+           c_three (three (n)), c_five (five (n)), c_six (six (n)), c_seven (seven (n)), c_nine (nine (n)), c_ten (ten (n)),
+           c_eleven (eleven (n)), c_twelve (twelve (n)), c_thirteen (thirteen (n)), c_fourteen (fourteen (n)), c_fifteen (fifteen (n)),
+           c_name_byte_word (bw, SHORTEN 16), c_name_byte_word (on_heap, SHORTEN 16), c_name_outer (o, SHORTEN 12),
+           c_name_big (b, SHORTEN 40), c_name_long_and (la, SHORTEN 32), c_name_long_in (li, SHORTEN 48),
+           c_name_long_and (l OF li, SHORTEN 32), c_name_long (x, SHORTEN 16), c_name_long (x OF la, SHORTEN 16),
+           c_name_six (s, SHORTEN 6), c_name_fourteen (f, SHORTEN 14), c_name_wide_byte (wb, SHORTEN 32),
+           c_row (xs), c_row_name (xs), c_row (grid[2, ]), c_row_name (grid[, 2]),
+           filled)
+    END;
+  PURE PROC behind_fill = (INT n) [] INT: BEGIN INT filled = fill (n, 8); sums (n, filled) END;
+
+  # functions that may wait: what they are lent is written before the program says that it waits #
+  PROC (ByteWord) INT c_wait_first = NEST BLOCKING C "ffitest_p_first";
+  PROC (Big) INT c_wait_big = NEST BLOCKING C "ffitest_p_big";
+  PROC (REF Big, INT32) INT c_wait_name = NEST BLOCKING C "ffitest_p_bytes";
+  PROC ([] REAL80) INT c_wait_row = NEST BLOCKING C "ffitest_p_row";
+  PROC (REF [] REAL80) INT c_wait_row_name = NEST BLOCKING C "ffitest_p_row";
+  PROC (INT, INT, INT, INT, INT, INT, REAL80) INT c_wait_long = NEST BLOCKING C "ffitest_p_stack2";
+  PROC waiting = (INT n) [] INT:
+    BEGIN INT filled = fill (n, 8); Big b := big_wide (n); [1 : 3] REAL80 xs; FOR k TO 3 DO xs[k] := extended_wide (n + k) OD;
+          (c_wait_first (byte_word_wide (n)), c_wait_big (big (n)), c_wait_name (b, SHORTEN 40), c_wait_row (xs), c_wait_row_name (xs),
+           c_wait_long (1, 2, 3, 4, 5, 6, extended (n)), filled)
+    END;
+
+  # the same where a C function has stained those bytes of a variable before: its value by value, then the variable by its name #
+  PROC (REF ByteWord, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_byte_word = NEST C "ffitest_p_stain";
+  PROC (REF Outer, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_outer = NEST C "ffitest_p_stain";
+  PROC (REF Big, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_big = NEST C "ffitest_p_stain";
+  PROC (REF LongAnd, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long_and = NEST C "ffitest_p_stain";
+  PROC (REF LongIn, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long_in = NEST C "ffitest_p_stain";
+  PROC (REF REAL80, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long = NEST C "ffitest_p_stain";
+  PROC (REF Six, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_six = NEST C "ffitest_p_stain";
+  PROC (REF WideByte, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_wide_byte = NEST C "ffitest_p_stain";
+  PROC (REF WordByte, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_word_byte = NEST C "ffitest_p_stain";
+  PROC (REF FloatByte, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_float_byte = NEST C "ffitest_p_stain";
+  PROC (REF Letter, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_letter = NEST C "ffitest_p_stain";
+  PROC (REF RealFloat, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_real_float = NEST C "ffitest_p_stain";
+  PROC (REF FloatReal, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_float_real = NEST C "ffitest_p_stain";
+  PROC (REF WordFloat, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_word_float = NEST C "ffitest_p_stain";
+  PROC (REF RealByte, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_real_byte = NEST C "ffitest_p_stain";
+  PROC (REF [] REAL80) VOID c_stain_row = NEST C "ffitest_p_stain_row";
+  PROC stained = (INT n) [] INT:
+    BEGIN INT32 none = SHORT 0;
+          [1 : 4] REAL80 xs; FOR k TO 4 DO xs[k] := extended (n + k) OD;
+          [1 : 3, 1 : 3] REAL80 grid; FOR i TO 3 DO FOR j TO 3 DO grid[i, j] := extended (10 * i + j + n) OD OD;
+          c_stain_row (xs); c_stain_row (grid[, 2]);
+          INT row_value = c_row (xs), column_value = c_row (grid[, 2]);
+          ByteWord bw := byte_word (n); Outer o := outer (n); Big b := big (n); LongAnd la := long_and (n); LongIn li := long_in (n);
+          REAL80 x := extended (n); Six s := six (n); WideByte wb := wide_byte (n);
+          WordByte wby := word_byte (n); FloatByte fb := float_byte (n); Letter le := letter (n); RealFloat rf := real_float (n);
+          FloatReal fr := float_real (n); WordFloat wf := word_float (n); RealByte rb := real_byte (n);
+          c_stain_word_byte (wby, SHORT 9, SHORT 7, none, none, none, none);
+          c_stain_float_byte (fb, SHORT 5, SHORT 3, none, none, none, none);
+          c_stain_letter (le, SHORT 5, SHORT 3, none, none, none, none);
+          c_stain_real_float (rf, SHORT 12, SHORT 4, none, none, none, none);
+          c_stain_float_real (fr, SHORT 4, SHORT 4, none, none, none, none);
+          c_stain_word_float (wf, SHORT 12, SHORT 4, none, none, none, none);
+          c_stain_real_byte (rb, SHORT 9, SHORT 7, none, none, none, none);
+          INT in_registers = c_second_word_byte (wby) MOD 1000003 + c_first_float_byte (fb) MOD 1000003 + c_first_letter (le) MOD 1000003
+                             + c_real_second (rf) MOD 1000003 + c_real_first (fr) MOD 1000003 + c_any_real (wf) MOD 1000003 + c_any_word (rb) MOD 1000003;
+          c_stain_byte_word (bw, SHORT 1, SHORT 7, none, none, none, none);
+          c_stain_outer (o, SHORT 1, SHORT 3, SHORT 9, SHORT 3, none, none);
+          c_stain_big (b, SHORT 1, SHORT 7, SHORT 17, SHORT 7, SHORT 33, SHORT 7);
+          c_stain_long_and (la, SHORT 10, SHORT 6, SHORT 20, SHORT 12, none, none);
+          c_stain_long_in (li, SHORT 1, SHORT 15, SHORT 26, SHORT 6, SHORT 36, SHORT 12);
+          c_stain_long (x, SHORT 10, SHORT 6, none, none, none, none);
+          c_stain_six (s, SHORT 3, SHORT 1, none, none, none, none);
+          c_stain_wide_byte (wb, SHORT 17, SHORT 15, none, none, none, none);
+          INT bw_value = c_first_byte_word (bw), o_value = c_outer (o), b_value = c_stack_big (1, 2, 3, 4, 5, 6, b), b_whole = c_big (b);
+          INT la_value = c_stack_long_and (1, 2, 3, 4, 5, 6, la), li_value = c_stack_long_in (1, 2, 3, 4, 5, 6, li);
+          INT x_value = c_stack_long (1, 2, 3, 4, 5, 6, x), s_value = c_six (s), wb_value = c_stack_wide_byte (1, 2, 3, 4, 5, 6, wb);
+          INT li_field = c_name_long_and (l OF li, SHORTEN 32);
+          (row_value, column_value, c_row_name (xs), c_row_name (grid[, 2]),
+           in_registers, bw_value, o_value, b_value, b_whole, la_value, li_value, x_value, s_value, wb_value, li_field,
+           c_name_byte_word (bw, SHORTEN 16), c_name_outer (o, SHORTEN 12), c_name_big (b, SHORTEN 40), c_name_long_and (la, SHORTEN 32),
+           c_name_long_in (li, SHORTEN 48), c_name_long (x, SHORTEN 16), c_name_six (s, SHORTEN 6), c_name_wide_byte (wb, SHORTEN 32))
+    END;
+
+  PROC show = ([] INT r) VOID:
+    FOR k FROM LWB r TO UPB r DO
+      print (whole (r[k], 0));
+      IF k MOD 8 = 0 OR k = UPB r THEN print (newline) ELSE print (" ") FI
+    OD;
+
+  show (behind_fill (1));
+  # in the bodies of a parallel loop #
+  [] [] INT in_bodies = DPAR FOR i TO 3 DO behind_fill (i + 1) OD;
+  FOR i TO 3 DO show (in_bodies[i]) OD;
+  # in the constituents of a parallel clause #
+  [1 : 2] FLEX [1 : 0] INT in_constituents;
+  PAR (in_constituents[1] := behind_fill (5), in_constituents[2] := behind_fill (6));
+  FOR i TO 2 DO show (in_constituents[i]) OD;
+  # for functions that may wait: by the program, and by the constituents of a parallel clause #
+  show (waiting (7));
+  [1 : 2] FLEX [1 : 0] INT in_waiting;
+  PAR (in_waiting[1] := waiting (8), in_waiting[2] := waiting (9));
+  FOR i TO 2 DO show (in_waiting[i]) OD;
+  # objects of the C library, one a constant: their bytes are the library's, and the function sees them as the library has them #
+  PROC (REF ByteWord, INT32) INT c_bytes_of_object = NEST C "ffitest_p_bytes";
+  REF ByteWord an_object = NEST C "&ffitest_p_object", a_constant = NEST C "&ffitest_p_constant";
+  show ((c_bytes_of_object (an_object, SHORTEN 16), c_bytes_of_object (a_constant, SHORTEN 16), b OF an_object + b OF a_constant));
+  # behind a C function that stained the bytes: by the program, and by the constituents of a parallel clause #
+  show (stained (10));
+  [1 : 2] FLEX [1 : 0] INT in_stained;
+  PAR (in_stained[1] := stained (11), in_stained[2] := stained (12));
+  FOR i TO 2 DO show (in_stained[i]) OD
+END

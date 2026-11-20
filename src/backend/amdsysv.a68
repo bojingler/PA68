@@ -411,10 +411,12 @@ DEF
     PURE PROC is_void = (INT m) BOOL: m < 1 OR kd (m) = mk_void;
     { the mode of the value an instruction leaves in its slot: its own, except that a spawn keeps its unit's result and that a
       conformity test, whose mode is the alternative's, leaves a truth value (sized by the alternative, a test for VOID had no
-      slot at all and wrote its truth value over the head of the frame) }
+      slot at all and wrote its truth value over the head of the frame); and a lend-row (X100), whose mode is the elements',
+      leaves none (it had a place of an element's size in the frame at every call it stood before: four kilobytes a call
+      for such elements, and a recursion ran out of stack) }
     INT bool_mode = bool_mode OF t;
     PURE PROC value_mode = (INT i) INT:
-      (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] |: op OF instrs[i] = io_conforms | bool_mode | mode OF instrs[i]);
+      (op OF instrs[i] = io_spawn | mode OF routines[a OF instrs[i]] |: op OF instrs[i] = io_conforms | bool_mode |: op OF instrs[i] = io_lend_row | 0 | mode OF instrs[i]);
     PURE PROC csize = (INT m) INT: (m < 1 OR m > nm | 0 | bytes_of[m]);
     PURE PROC calign = (INT m) INT: (m < 1 OR m > nm | 1 | alignment_of[m]);
     PURE PROC flat = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flat_of[m]);
@@ -431,6 +433,47 @@ DEF
     PURE PROC same_mode = (INT a, INT b) BOOL: cm (a) = cm (b);
     PURE PROC deflexed_mode = (INT m) INT: (m < 1 OR m > nm | m | deflex_of[m]);
     PURE PROC class_of_mode = (INT m) ArgClass: (m < 1 OR m > nm | class_of[0] | class_of[m]);
+    { (X100, D72) the bytes of a C representation that are no value (CABI: c_value_bytes), for the modes that this text gives
+      to C functions: by value, behind a name, as the elements of a row.  pads[m] = 0: mode m has none, or no C function
+      is given it; else pads[pads[m]] is the number of their runs, and the offset and the length of each run follow }
+    [] INT pads =
+      BEGIN REF [] INT buf := HEAP [0 : nm + 64] INT; INT cap := nm + 64, used := nm;
+            FOR q FROM 0 TO nm DO buf[q] := 0 OD;
+            PROC note = (INT m0) VOID:
+              IF INT m = cm (m0); (m >= 1 AND m <= nm | buf[m] = 0 | FALSE) THEN
+                IF (kd (m) = mk_struct | TRUE |: kd (m) = mk_real | csize (m) = 16 | FALSE) THEN
+                  INT n = csize (m); [0 : (n > 0 | n - 1 | 0)] BOOL v; FOR b FROM 0 TO UPB v DO v[b] := n = 0 OD;
+                  IF n > 0 THEN c_value_bytes (t, m, v) FI;
+                  INT runs := 0; FOR b FROM 0 TO UPB v DO IF NOT v[b] THEN IF (b = 0 | TRUE | v[b - 1]) THEN runs +:= 1 FI FI OD;
+                  IF runs > 0 THEN
+                    IF used + 1 + 2 * runs > cap THEN
+                      INT more = 2 * cap + 2 * runs; REF [] INT wider = HEAP [0 : more] INT; FOR q FROM 0 TO used DO wider[q] := buf[q] OD;
+                      buf := wider; cap := more
+                    FI;
+                    buf[m] := used + 1; used +:= 1; buf[used] := runs;
+                    FOR b FROM 0 TO UPB v DO
+                      IF NOT v[b] THEN
+                        IF (b = 0 | TRUE | v[b - 1]) THEN used +:= 2; buf[used - 1] := b; buf[used] := 1 ELSE buf[used] := buf[used] + 1 FI
+                      FI
+                    OD
+                  FI
+                FI
+              FI;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_foreign THEN
+                FOR q TO c OF instrs[i] DO
+                  INT am = mode OF instrs[extra[b OF instrs[i] + q - 1]]; INT k = kd (am);
+                  INT held = (k = mk_ref | kid_of (cm (am), 1) | am);                        { what a name refers to, or the value }
+                  note ((kd (held) = mk_row | kid_of (cm (held), 1) | held))                 { of a row its elements }
+                OD
+              FI
+            OD;
+            [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
+      END;
+    PURE PROC pad_runs = (INT m) INT: BEGIN INT at = (cm (m) < 1 | 0 | pads[cm (m)]); (at = 0 | 0 | pads[at]) END;
+    PURE PROC pad_off = (INT m, INT q) INT: pads[pads[cm (m)] + 2 * q - 1];   { run q of a mode that has runs }
+    PURE PROC pad_len = (INT m, INT q) INT: pads[pads[cm (m)] + 2 * q];
+    INT blocking_begin = BEGIN INT code := 0; FOR q TO UPB hole_names DO IF hole_names[q] = "blocking begin" THEN code := q FI OD; code END;   { the hole's catalogue code }
     PROC pa_kind = (INT m) INT:
       BEGIN INT k = kd_t (m);
             CASE k IN 1, 2, 3, 4, 5, 1, 0, 1, 1, 1, 6, 9, 10, 11, 7, 8 OUT 1 ESAC   { INT REAL BOOL CHAR BITS BYTES VOID FORMAT FILE CHANNEL REF row STRUCT UNION PROC FUT }
@@ -824,6 +867,7 @@ DEF
     PURE PROC emit_chunk = (INT r) RoutineText:
     BEGIN
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
+    BOOL to_c := FALSE;   { (X100) the call being written is a C function's: the bytes of its arguments that are no value are zeros }
     { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
       row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
     PROC line = ([] STRING s) VOID:
@@ -1053,6 +1097,27 @@ DEF
       IF cls = class_sse THEN line (("        movsd ", mem (w (off), src), ", %xmm", w (ns_))); ns_ +:= 1
       ELIF cls = class_integer THEN line (("        movq ", mem (w (off), src), ", ", int_regs[ni_ + 1])); ni_ +:= 1
       FI;
+    { (X100, D72) eightbyte e of a structure of mode m for a C function, the mode having bytes that are no value: those of them
+      that lie in this eightbyte are zeros in the register.  The mask keeps the values, and the bytes behind the
+      structure's last as they come (they are no part of it); an eightbyte of the real class has its padding in the
+      upper half, behind a float, and is loaded as that float }
+    PROC pad_mask = (INT m, INT e) STRING:   { "" where the eightbyte is values alone }
+      BEGIN [0 : 7] BOOL keep; FOR b FROM 0 TO 7 DO keep[b] := TRUE OD;
+            FOR q TO pad_runs (m) DO FOR b FROM pad_off (m, q) TO pad_off (m, q) + pad_len (m, q) - 1 DO IF b OVER 8 = e THEN keep[b MOD 8] := FALSE FI OD OD;
+            BOOL all := TRUE; STRING s := "0x"; FOR b FROM 7 BY -1 TO 0 DO s +:= (keep[b] | "ff" | "00"); IF NOT keep[b] THEN all := FALSE FI OD;
+            (all | "" | s)
+      END;
+    PROC load_eightbyte_c = (INT cls, INT m, INT e, STRING src, REF INT ni_, REF INT ns_) VOID:
+      BEGIN STRING mask = pad_mask (m, e);
+            IF cls = class_sse THEN
+              IF mask /= "" AND mask /= "0x00000000ffffffff" THEN line (("        .error ", REPR 34, "pa68: padding below the values of a real eightbyte", REPR 34)) FI;
+              line (("        ", (mask = "" | "movsd " | "movss "), mem (w (8 * e), src), ", %xmm", w (ns_))); ns_ +:= 1
+            ELIF cls = class_integer THEN
+              line (("        movq ", mem (w (8 * e), src), ", ", int_regs[ni_ + 1]));
+              IF mask /= "" THEN line (("        movabsq $", mask, ", %rax")); line (("        andq %rax, ", int_regs[ni_ + 1])) FI;   { (rax is free until the count of the real registers is put there) }
+              ni_ +:= 1
+            FI
+      END;
     { the names of the classic integer registers by width; the numbered registers take a suffix }
     [] STRING reg64_names = ("%rax", "%rcx", "%rdx", "%rsi", "%rdi"), reg32_names = ("%eax", "%ecx", "%edx", "%esi", "%edi"),
               reg16_names = ("%ax", "%cx", "%dx", "%si", "%di"), reg8_names = ("%al", "%cl", "%dl", "%sil", "%dil");
@@ -1123,7 +1188,9 @@ DEF
                 IF c1 OF class_of_mode (ms[k]) = class_x87 THEN
                   line (("        fldt 0", src (k))); line (("        fstpt ", w (stack_at[k]), "(%rsp)"))
                 ELSE move (csize (ms[k]), src (k), "+" + w (stack_at[k]) + "(%rsp)")
-                FI
+                FI;
+                { (X100) for a C function the bytes of the copy that are no value are zeros: a structure's padding, a long double's last six }
+                IF to_c THEN FOR q TO pad_runs (ms[k]) DO zero (pad_len (ms[k], q), "+" + w (stack_at[k] + pad_off (ms[k], q)) + "(%rsp)") OD FI
               FI
             OD;
             { the register arguments }
@@ -1133,7 +1200,10 @@ DEF
             FOR k TO na DO
               IF NOT on_stack[k] THEN
                 ArgClass ac = class_of_mode (ms[k]); INT size = csize (ms[k]);
-                IF c1 OF ac = class_sse AND size = 4 THEN line (("        movss 0", src (k), ", %xmm", w (ns_))); ns_ +:= 1
+                IF (to_c | pad_runs (ms[k]) > 0 | FALSE) THEN   { (X100) a structure with padding for a C function: masked in its registers }
+                  load_eightbyte_c (c1 OF ac, ms[k], 0, src (k), ni_, ns_);
+                  IF c2 OF ac /= class_none THEN load_eightbyte_c (c2 OF ac, ms[k], 1, src (k), ni_, ns_) FI
+                ELIF c1 OF ac = class_sse AND size = 4 THEN line (("        movss 0", src (k), ", %xmm", w (ns_))); ns_ +:= 1
                 ELIF c1 OF ac = class_integer AND size < 8 THEN
                   IF kd (ms[k]) = mk_int THEN line (("        ", (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq "), mem ("0", src (k)), ", ", int_regs[ni_ + 1]))
                   ELIF size = 1 OR size = 2 THEN line (("        ", (size = 1 | "movzbq " | "movzwq "), mem ("0", src (k)), ", ", int_regs[ni_ + 1]))
@@ -1657,6 +1727,35 @@ DEF
               FI;
             walk (sm, 0); offs
       END;
+    { (X100, D72) what is lent to a C function is the program's own storage: the bytes of it that are no value (a structure's
+      padding, a long double's last six, behind a name or in the elements of a row) are written as zeros there, before
+      the call.  The runtime does it: it knows an object of C's, which is not written, and the bounds of a row.
+      Where the call is made between `blocking begin` and `blocking end` this stands before the first of them: nothing
+      of the runtime is called between the two but the function }
+    PROC pad_table = (INT m) STRING:   { the runs of mode m as the runtime reads them: their number, then the offset and the length of each }
+      BEGIN STRING table = const_label; ro ("        .balign 4"); ro ((table, ":")); ro (("        .long ", w (pad_runs (m))));
+            FOR q TO pad_runs (m) DO ro (("        .long ", w (pad_off (m, q)), ", ", w (pad_len (m, q)))) OD;
+            table
+      END;
+    PROC pad_lent = (INT i) VOID:
+      BEGIN REF [] INT args = args_of (instrs[i]);
+            FOR j TO UPB args DO
+              INT am = mode OF instrs[args[j]]; INT k = kd (am);
+              INT held = (k = mk_ref | kid_of (cm (am), 1) | am);
+              IF kd (held) = mk_row THEN
+                IF INT em = kid_of (cm (held), 1); pad_runs (em) > 0 THEN
+                  STRING table = pad_table (em);
+                  row_desc_of (args[j], "%rdi");
+                  IF k = mk_ref THEN line (("        movq ", addr (args[j], 8), ", %rsi")) ELSE line ("        movq $1, %rsi") FI;   { a row value is the program's own }
+                  line (("        leaq ", table, "(%rip), %rdx")); line ("        call pa_x_c_pad_row")
+                FI
+              ELIF k = mk_ref AND pad_runs (held) > 0 THEN
+                STRING table = pad_table (held);
+                line (("        movq ", val (args[j]), ", %rdi")); line (("        movq ", addr (args[j], 8), ", %rsi"));
+                line (("        leaq ", table, "(%rip), %rdx")); line ("        call pa_x_c_pad")
+              FI
+            OD
+      END;
     { a C object (spec 2.1): its address comes through the global offset table (the object lies in another object file or a
       library, in a session too).  The name is that address with the primal scope; the value is copied from there now,
       the truth values in it made one or zero as those a function yields }
@@ -1687,7 +1786,8 @@ DEF
             IF NOT (i > 1 | (op OF instrs[i - 1] = io_hole | symbols[a OF instrs[i - 1]] = "blocking begin" | FALSE) | FALSE) THEN
               STRING none_held = const_label;
               IF pic THEN lea_runtime ("pa68_out_held", "%rax"); line ("        cmpl $0, (%rax)") ELSE line ("        cmpl $0, pa68_out_held(%rip)") FI;
-              line (("        je ", none_held)); line ("        call pa68_sys_flush_done"); line ((none_held, ":"))
+              line (("        je ", none_held)); line ("        call pa68_sys_flush_done"); line ((none_held, ":"));
+              pad_lent (i)   { (X100; behind `blocking begin` it stands before that) }
             FI;
             { the C arguments: a value by its mode; a name lends what it refers to, its pointer word; a row lends its elements,
               three integral arguments (the first element, their number, the stride in elements) worked out on the machine
@@ -1723,11 +1823,12 @@ DEF
               ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref | int_mode | am)
               FI
             OD;
+            to_c := TRUE;   { (X100) the arguments' bytes that are no value are zeros for the function }
             IF kd (m) = mk_bool THEN   { a C truth value is any nonzero byte: TRUE is 1 here (3.1) }
-              emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, "");
+              emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, ""); to_c := FALSE;
               line ("        testb %al, %al"); line ("        setne %al");
               IF dst /= "" THEN line (("        movb %al, ", mem ("0", dst))) FI
-            ELSE emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, dst);
+            ELSE emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, dst); to_c := FALSE;
                  IF dst /= "" THEN   { (a structure: its truth values likewise) }
                    REF [] INT offs = truth_offsets (m);
                    FOR q TO UPB offs DO line (("        cmpb $0, ", mem (w (offs[q]), dst))); line (("        setne ", mem (w (offs[q]), dst))) OD
@@ -2066,8 +2167,22 @@ DEF
             { (X70) the routine of a module keeps what it has taken of the data stack: it is this routine's own from here on }
             IF (op OF instrs[a] = io_closure | NOT is_activation (a OF instrs[a]) | FALSE) THEN note_own_now (r) FI
       END;
+    { (X100) the row behind the name of one of its elements, before a C function takes that name: every element is clean (the runs of
+      the elements' mode are in the table already: the call that follows has the element's name among its arguments) }
+    PROC op_lend_row = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT m = mode OF in; INT a = a OF in;
+            IF pad_runs (m) > 0 THEN
+              STRING table = pad_table (m);
+              line (("        movq ", val (a), ", %rdi")); line (("        movq $", w (dims_of (mode OF instrs[a])), ", %rsi"));
+              line (("        movq ", addr (a, 8), ", %rdx")); line (("        leaq ", table, "(%rip), %rcx")); line ("        call pa_x_c_pad_around")
+            FI
+      END;
     PROC op_hole = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            { (X100) what the C function behind `blocking begin` is lent is written before the bracket opens }
+            IF (a >= 1 AND a <= UPB hole_code | hole_code[a] = blocking_begin | FALSE) THEN
+              IF (i < first OF routines[r] + count OF routines[r] - 1 | op OF instrs[i + 1] = io_foreign | FALSE) THEN pad_lent (i + 1) FI
+            FI;
             emit_hole (r, i)
       END;
     PROC op_loop_test = (INT r, INT i) VOID:
@@ -2366,6 +2481,7 @@ DEF
         op_env (r, i)   { io_env },
         op_capture (r, i)   { io_capture },
         op_foreign_object (r, i)   { io_foreign_object },
+        op_lend_row (r, i)   { io_lend_row },
         op_unexpected (r, i)
       OUT op_unexpected (r, i)
       ESAC;

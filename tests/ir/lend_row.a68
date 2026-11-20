@@ -1,0 +1,20 @@
+COMMENT where the lowering writes the instruction lend-row (spec/foreign_interface.md 3.1, 12), which no output of a program
+  shows: before a call of a C hole whose actual parameter is a name taken out of a row by the call itself, the
+  element's mode having bytes that are no value (the padding of a structure, the six bytes behind a long real), once
+  for every such parameter, with the row's name, behind the last parameter and before `blocking begin`.  Not for
+  elements without such bytes, not for a name that reaches the call through an identity or a selection, not for a
+  call of a routine variable, and not for a value COMMENT
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Words = STRUCT (INT a, b), Pair = STRUCT (ByteWord first, second);
+  PROC (REF ByteWord, INT) INT c_structs = NEST C "structs";
+  PROC (REF ByteWord, REF REAL80, INT) INT c_both = NEST C "both";
+  PROC (REF ByteWord, INT) INT c_waits = NEST BLOCKING C "waits";
+  PROC (REF Words, INT) INT c_words = NEST C "words";
+  PROC (ByteWord) INT c_value = NEST C "value";
+  [1 : 3] ByteWord row; [1 : 2, 1 : 2] ByteWord grid; [1 : 3] REAL80 longs; [1 : 3] Words plain; [1 : 2] Pair pairs;
+  PROC (REF ByteWord, INT) INT kept := c_structs;
+  REF ByteWord held = row[2];
+  print ((whole (c_structs (row[1], 3) + c_structs (grid[1, 2], 2) + c_structs (row[2 : 3][1], 2) + c_both (row[1], longs[2], 3)
+                 + c_waits (row[3], 1) + c_words (plain[1], 3) + c_value (row[1]) + c_structs (held, 1) + c_structs (first OF pairs[1], 1)
+                 + kept (row[1], 3), 0), newline))
+END

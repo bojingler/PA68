@@ -1,0 +1,16 @@
+a structure of a library by its name: 0 0 0 0 0
+a structure of a library by its value: 0 0 0 0 0
+a constant structure by its name: 0 0 0 0 0
+a constant structure by its value: 0 0 0 0 0
+a long real of a library by its name: 0 0 0 0 0 0
+a long real of a library by its value: 0 0 0 0 0 0 0
+a constant long real by its name: 0 0 0 0 0 0
+a constant long real by its value: 0 0 0 0 0 0 0
+a long real in a structure of a library: 0 0 0 0 0 0 0
+a long real in a constant structure: 0 0 0 0 0 0 0
+9 10 2.5 3.5 2.5 3.5
+the heap, stained before: 0 0 4 7
+a module, stained before: 0 0 0 0 11 22
+a long real over other bytes: 0 0
+one byte of a run: 0 0
+a row value in a constituent: 0 0

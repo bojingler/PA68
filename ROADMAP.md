@@ -447,7 +447,39 @@ before the repository is public: until then the number and the commit are all th
   out of a parallel clause waits for the functions of the constituents it leaves also where nothing of what it
   leaves was lent to them (the compiler can know that for arguments that are the constituent's own or of the
   heap), and lets no other constituent run meanwhile; callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
-  the Foundation Specification. A module's interface description is not a file yet, so the libraries a module
+  the Foundation Specification. Open behind the zeros of X100 (the bytes of a C function's arguments that are no
+  value): (1) an assignation to an object of C's stores the value, and the object's bytes that are no value hold
+  what the value's storage had (zeros on the reference engine); a C function that sums the bytes of its own
+  object after `object := value` sees them (a structure natively, a long real through C). No call hands the
+  function anything there. A candidate: the lowering clears what was assigned where the destination is WRITTEN
+  as the object's identifier or a selection from it (about two hours with its tests); its hole is a name of
+  the object that travels (a parameter, a variable of names). The exact way, a test at every assignation
+  through a name of such a mode, makes every store of a long real or a padded structure pay, against the
+  decision's "only". (2) An old defect met on the way: the name of a constant of a C library that holds a
+  truth value, given to a C function, ends a compiled program (both compiled engines make the truth values
+  behind a name zero or one after the call by writing them, also where nothing changed, into storage that
+  cannot be written); the reference engine runs it. (3) Through C the copy of a value with such bytes is made by the runtime, a call for every such
+  argument, because the C compiler was seen to undo a clearing that it could see; that it hands over byte for
+  byte what a function it cannot see into wrote is relied on (a long double as a structure of itself, a
+  structure in registers as it lies in memory), and `tests/ffi/padding.a68` with the generated calls is the
+  judge. The remedy, should a compiler do otherwise: the words of the eightbytes of a structure of at most
+  sixteen bytes as scalars.
+  (4) The pass over a value with several runs of such bytes, or a run of more than eight, takes 1 to 3 ns an
+  element where one short run takes 0.22 to 0.45 (5 ns where every element is written), and through C a value
+  with such bytes by value pays a call of the runtime for its copy (8 ns for a structure of sixteen bytes, 16
+  for a long real; point 3 says why the copy is not made in the C text). (5) Which call lends the whole row is decided twice: by the lowering on the program as it
+  is written (`lend-row`), and by the reference engine on the program as it has it, which under `--opt` is the
+  optimised one. So `pa68run --opt` lends the whole row at `REF S e = row[i]; c (e)` once the identity is put in
+  place (0.36, 0.71 and 2.05 s for 500, 1000 and 2000 elements where the plain engine takes 0.22), and a function
+  that reads past the element it was given sees three different things on the engines when its call stands in a
+  routine that is put in place (the review's `wayout1.a68`, `inl1.a68` in `build/validation/x100/review/work/p`).
+  The remedy: one mark of the lowering that the reference engine reads too, for every element mode. (6) A `CHAR`
+  variable that was never assigned is a blank in a compiled program and a null character on the reference
+  engines, so a C function that is handed it reads different bytes (old; the review's `undef1.a68`). (7) A gap of
+  the tests: no test hands a row value (a row of long reals by value) to a C function from a worker's data
+  stack, so two planted defects that give such a value the primal scope, natively and through C, are told by
+  nothing (on the main thread the copy lies on a stack the runtime knows); a line in `tests/ffi/padworkers.a68`,
+  a local row in the body of a `DPAR FOR` over storage that held other bytes, would tell them. A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of

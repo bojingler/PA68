@@ -1,0 +1,16 @@
+COMMENT what the body of a parallel loop hands a C function of a row of the outside (Foundation 5.3.1 C2; X82, X100): an
+  element by value leaves the row lent (the loop reads the variable's own elements, and the function is given a
+  copy of one), a row handed whole is dereferenced (the body has a copy of it).  So what is written for a C
+  function before a call, the zeros in the bytes of a row's elements that are no value, is written into a copy and
+  never into the row that the bodies share.  A name of an element is no value and is refused in a body (E-EFF-1):
+  the pass over the row behind a name cannot meet a row that is lent COMMENT
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b);
+  PURE PROC (ByteWord) INT c_value = NEST PURE C "by_value";
+  PURE PROC ([] REAL80) INT c_row = NEST PURE C "a_row";
+  [1 : 4] ByteWord row; FOR k TO 4 DO row[k] := (SHORTEN SHORTEN SHORTEN k, k) OD;
+  [1 : 4] REAL80 longs; FOR k TO 4 DO longs[k] := LENG (k + 0.5) OD;
+  [] INT of_elements = DPAR FOR i TO 4 DO c_value (row[i]) OD;
+  [] INT of_rows = DPAR FOR i TO 4 DO c_row (longs) + i OD;
+  print ((whole (of_elements[1] + of_rows[1], 0), newline))
+END
