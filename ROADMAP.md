@@ -206,6 +206,40 @@ before the repository is public: until then the number and the commit are all th
   open: a plain loop put in place in a routine whose frame grew from 5952 to 8224 bytes takes 4 to 9 % more
   for rows of 1 to 17 elements natively with the optimiser, the same instructions, wherever the routine, the
   stack and the static frame lie; which property of the frame's layout does it was not found.
+- A place for what is never needed at once (the figure of X101). The native emitter gives every declaration and
+  every value of a routine a place of its own in the routine's frame, also where two of them stand in alternatives
+  that never live at once, and a prologue clears the frame at every entry. Estimated from the native texts of the
+  two large tools that PA/68 builds (a place counts as needed from the first to the last line of its routine's text
+  that names it, a loop taken whole; places whose stretches do not meet share storage; an estimate from the text,
+  not a design): with the places of values shared, the frames of the interpreter's 1017 routines would be 28 % of
+  the 2.3 MB they are, with the places of declarations shared too 20 % (its 122 routines above 4 KB: 18 % and 12 %);
+  the compiler's 1113 routines 24 % and 17 % of 2.6 MB (the 125 above 4 KB: 13 % and 9 %). It is the emitter's
+  affair (the frame maps, what the collector reads of a frame, bare frames, register homes) and would shrink every
+  frame of every program; routines written as one clause over many alternatives gain most (the interpreter's `hole`
+  was 142 KB for what would have been 14 KB by this estimate; X101 took its alternatives apart by hand instead).
+- The frames of the interpreter that PA/68 builds, behind `hole` (X101; `doc/native.md`, "What a frame costs"). What
+  a run's prologues clear names the next: `hole` itself still has 7920 bytes (the checks behind an alternative with
+  their messages, the path of the 128-bit sizes) and is 7 to 16 % of what a run clears, about a fiftieth of its
+  time; `step` (1424 bytes, entered for every instruction), `op_ld` (1664), `op_const` (6272), `resolve` (752),
+  `fit_as` (4448), `copy_value` (4032), `assign_to` (13 520), `op_ret`, `call_value`, `push_act` and `op_call` (1392
+  to 1856) are the rest: their clearing made twice costs an interpreted program 1 to 22 % (the program of calls
+  most; two texts that differ so also differ by up to a tenth by where their code lies). They are no clauses over
+  alternatives, so their remedy is the item before this one, or routines for their rare branches (the failures of
+  `assign_to`). The interpreter that PA/68 builds is still the slower one by far: the loop of integer operators
+  takes 2.53 s under it and 0.61 s under the interpreter of the bootstrap stage, the program of calls 3.49 s and
+  1.26 s. In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
+  million for the compiler on its own sources) is 26 to 36 % of what a compilation's prologues clear, and by the
+  interpreter's figure for a byte cleared one to three hundredths of its time; `emit_hole` of the native emitter
+  (101 KB; 289 entries for a program of one line, 15 000 for the compiler's own sources) and `raw_hole` of the C
+  emitter (58 KB; 3400 entries a compilation through C) are clauses over the groups of holes as `hole` was, at most
+  two hundredths of what a compilation clears; `generate_c` (87 KB) and the native emitter's outer routine (78 KB)
+  are entered once. Met beside it: eleven alternatives of the interpreter's `hole` are names of the catalogue that
+  no unit of the standard environment has as a routine's body (`print`, `put`, `newline`, `newpage`, `space`,
+  `backspace`, `read`, `stop`, `stand in`, `random`, `compl parts`), so no program reaches them; and of the layer of
+  GNU names `string_to_int` and `string_to_real` are holes of the reference interpreter alone (the compiled engines
+  say that the hole is not implemented), `gets` and `getchar` are a failure of the implementation on every engine
+  (the standard input is not implemented there, each engine says with its own name), and `perror`, which every
+  engine writes alike, has no test.
 - Where the vector stores of a prologue end. The native emitter clears a frame whole when its values that may point
   are at least half its value area, by vector stores up to 512 bytes and by a string store beyond, and selectively
   otherwise. A routine just below the step that grows a little pays for the string store; one above it that grows

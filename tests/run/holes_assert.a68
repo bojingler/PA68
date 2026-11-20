@@ -1,0 +1,9 @@
+COMMENT The routine `assert` of the standard prelude with a condition that does not hold (X101: no test had called
+  it on the reference interpreter). COMMENT
+BEGIN
+  INT i = 7, j = 2;
+  assert (i > j);
+  print (("the first assertion holds", newline));
+  assert (j > i);
+  print (("the program has not ended", newline))
+END

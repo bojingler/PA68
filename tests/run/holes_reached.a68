@@ -1,0 +1,58 @@
+COMMENT Operators and enquiries of the standard prelude and of the layer of GNU names that no test had asked of the
+  reference interpreter (X101: every alternative of its hole routine that a program can reach is asked by a test).
+  The operands are chosen so that every result is exact; the last statement ends the program. COMMENT
+BEGIN
+  PROC show = (COMPL c) VOID: print ((fixed (RE c, 0, 1), " ", fixed (IM c, 0, 1), newline));
+  REAL x = 2.5;
+  INT i = 7, j = 2;
+  print ((fixed (+ x, 0, 1), " ", whole (ROUND 2.6, 0), " ", whole (- i, 0), " ", whole (ABS (- i), 0), " ", fixed (i / j, 0, 2), newline));
+  CHAR c = "b", d = "a";
+  print ((c > d, d > c, c GT d, newline));
+  BITS a = 2r0101, b = 2r0111;
+  print ((a <= b, b <= a, a >= b, b >= a, a LE b, b GE a, " ", whole (ABS (a AND b), 0), " ", whole (ABS bits_pack ((TRUE, FALSE, TRUE)), 0), newline));
+  COMPL z = 4 I 2, w = 1 I 1;
+  show (z / w);
+  show (z / 2.0);
+  show (2.0 / w);
+  show (z / 2);
+  show (2 / w);
+  show (- z);
+  show (+ z);
+  show (CONJ z);
+  show (w ** 2);
+  COMPL v := z;
+  v +:= w;
+  show (v);
+  v -:= w;
+  show (v);
+  v *:= w;
+  show (v);
+  v /:= w;
+  show (v);
+  v +:= 1.0;
+  v *:= 2.0;
+  show (v);
+  v /:= 2.0;
+  v -:= 1.0;
+  show (v);
+  v +:= 1;
+  v *:= 2;
+  show (v);
+  v /:= 2;
+  v -:= 1;
+  show (v);
+  print ((pi > 3.14159 AND pi < 3.1416, max_real > 1.0e300, small_real > 0.0 AND small_real < 1.0e-10, newline));
+  print ((whole (real_width, 0), " ", whole (exp_width, 0), " ", whole (bits_width, 0), " ", whole (bytes_width, 0), " ", whole (max_abs_char, 0), newline));
+  print ((whole (int_lengths, 0), " ", whole (int_shorths, 0), " ", whole (real_lengths, 0), " ", whole (real_shorths, 0), " ", whole (bits_lengths, 0), " ",
+          whole (bits_shorths, 0), " ", whole (bytes_lengths, 0), " ", whole (bytes_shorths, 0), newline));
+  print ((whole (ABS null_character, 0), " ", whole (ABS blank, 0), " ", whole (ABS errorchar, 0), newline));
+  # the layer of GNU names #
+  print ((TRUE XOR FALSE, TRUE XOR TRUE, " ", whole (ABS (a SET (bits_width - 1)), 0), " ", whole (ABS (b CLEAR bits_width), 0), " ",
+          a TEST bits_width, a TEST (bits_width - 1), newline));
+  print ((min_int < 0 AND min_int + max_int = - 1, min_real = - max_real, infinity >= max_real, minus_infinity <= - max_real, max_bits = NOT 2r0, newline));
+  print ((whole (ABS replacement_char, 0), " ", whole (ABS eof_char, 0), " ", whole (stdin, 0), " ", whole (stdout, 0), " ", whole (stderr, 0), newline));
+  CHAR put = putchar ("x");
+  print ((put, newline));
+  posix_exit (0);
+  print (("the program has not ended", newline))
+END

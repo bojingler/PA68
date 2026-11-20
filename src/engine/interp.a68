@@ -2195,6 +2195,769 @@ DEF
             FI;
             r
       END;
+    COMMENT (X101) The alternatives of the hole routine, each a routine of its own: an operator of the interpreted program
+      pays for the frame of its own alternative, not for one frame with the places of all 180 (142 KB in the
+      interpreter that PA/68 builds, cleared at every entry).  A handler is given what `hole` has made ready: the task and
+      the activation, the instruction, the arguments (all of them, and the first two), the mode, the node, the hole's
+      code, size and variant, whether a real result is LONG, and the names of the result and of the mark that there is
+      one.  It has the name of the first hole of its group (the table of the groups above); `hole_op` is indexed by
+      the group and filled behind the handlers, as `exec_op` is for the instructions. COMMENT
+    PROC hole_int_plus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := add_checked (int_of (a1), int_of (a2)) END;
+    PROC hole_int_minus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := sub_checked (int_of (a1), int_of (a2)) END;
+    PROC hole_int_times = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mul_checked (int_of (a1), int_of (a2)) END;
+    PROC hole_int_over = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE ELSE r := over_wrapped (int_of (a1), int_of (a2)) FI END;
+    PROC hole_int_mod = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := mod_wrapped (int_of (a1), int_of (a2)) FI END;
+    PROC hole_int_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI END;
+    PROC hole_int_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
+        ELSE LONG INT p := LENG 1; TO SHORTEN int_of (a2) DO p := mul_checked (p, int_of (a1)) OD; r := p FI
+      END;
+    PROC hole_int_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) = int_of (a2) END;
+    PROC hole_int_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) /= int_of (a2) END;
+    PROC hole_int_lt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) < int_of (a2) END;
+    PROC hole_int_le = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) <= int_of (a2) END;
+    PROC hole_int_gt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) > int_of (a2) END;
+    PROC hole_int_ge = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) >= int_of (a2) END;
+    PROC hole_int_neg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG INT a = int_of (a1);
+        IF a = -max_long - LENG 1 THEN overflowed := TRUE FI;   # the most negative integer wraps to itself (D27) #
+        r := (variant = 1 OR a < LENG 0 | -a | a)   # int neg, abs #
+      END;
+    PROC hole_int_id = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) END;
+    PROC hole_int_sign = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG SIGN int_of (a1) END;
+    PROC hole_int_odd = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := ODD int_of (a1) END;
+    PROC hole_int_bin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := BIN int_of (a1) END;
+    PROC hole_int_leng = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of (a1) END;
+    PROC hole_int_plusab = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF Cell cell = cell_of (a1);
+        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+        ELSE LONG INT x = int_of (v OF cell), y = int_of (a2);
+             IF variant >= 4 AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE   # overab, modab #
+             ELSE v OF cell := fit (child (t, canonical (t, m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC); r := a1
+             FI
+        FI
+      END;
+    # real #
+    PROC hole_real_plus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := r_add (lr, real_of (a1), real_of (a2)) END;
+    PROC hole_real_minus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := r_sub (lr, real_of (a1), real_of (a2)) END;
+    PROC hole_real_times = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := r_mul (lr, real_of (a1), real_of (a2)) END;
+    PROC hole_real_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        IF check_real AND real_of (a2) = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
+      END;
+    PROC hole_real_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q := r_mul (lr, q, real_of (a1)) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q := r_mul (lr, q, real_of (a1)) OD; r := r_div (lr, LONG 1.0, q) FI END;
+    PROC hole_real_pow_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := r_pow (lr, real_of (a1), real_of (a2)) END;
+    PROC hole_real_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) = real_of (a2) END;
+    PROC hole_real_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) /= real_of (a2) END;
+    PROC hole_real_lt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) < real_of (a2) END;
+    PROC hole_real_le = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) <= real_of (a2) END;
+    PROC hole_real_gt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) > real_of (a2) END;
+    PROC hole_real_ge = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) >= real_of (a2) END;
+    PROC hole_real_neg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := -real_of (a1) END;
+    PROC hole_real_id = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) END;
+    PROC hole_real_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := ABS real_of (a1) END;
+    PROC hole_real_sign = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG SIGN real_of (a1) END;
+    PROC hole_real_entier = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := ENTIER real_of (a1) END;
+    PROC hole_real_round = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := round_away (real_of (a1)) END;
+    PROC hole_real_leng = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of (a1) END;
+    PROC hole_real_plusab = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF Cell cell = cell_of (a1);
+        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+        ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); INT k = (variant + 1) OVER 2;   # plusab, minusab, timesab, divab, each with its real int form #
+             INT rm = child (t, canonical (t, m), 1);   # the referent's size rounds the stored value #
+             IF k = 4 AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
+             ELSE BOOL lm = long_hole (rm); LONG REAL res = CASE k IN r_add (lm, x, y), r_sub (lm, x, y), r_mul (lm, x, y), r_div (lm, x, y) ESAC;
+                  IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
+                  ELSE v OF cell := fit (rm, res) FI
+             FI;
+             r := a1
+        FI
+      END;
+    # boolean, character #
+    PROC hole_bool_or = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bool_of (a1) OR bool_of (a2) END;
+    PROC hole_bool_and = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bool_of (a1) AND bool_of (a2) END;
+    PROC hole_bool_xor = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bool_of (a1) /= bool_of (a2) END;
+    PROC hole_bool_not = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := NOT bool_of (a1) END;
+    PROC hole_bool_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bool_of (a1) = bool_of (a2) END;
+    PROC hole_bool_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bool_of (a1) /= bool_of (a2) END;
+    PROC hole_bool_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG (bool_of (a1) | 1 | 0) END;
+    PROC hole_char_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG ABS char_of (a1) END;
+    PROC hole_char_repr = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN # (a character is a Unicode scalar value, manifest 3.1: no other integer has one, RR 10.2.1.o) #
+        LONG INT code = int_of (a1);
+        IF code < LENG 0 OR code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343) THEN
+          fail (task, "undefined value", node, "REPR of an integer that is no character"); set := FALSE
+        ELSE r := REPR SHORTEN code
+        FI
+      END;
+    PROC hole_char_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := char_of (a1) = char_of (a2) END;
+    PROC hole_char_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := char_of (a1) /= char_of (a2) END;
+    PROC hole_char_lt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := char_of (a1) < char_of (a2) END;
+    PROC hole_char_le = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := char_of (a1) <= char_of (a2) END;
+    PROC hole_char_gt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := char_of (a1) > char_of (a2) END;
+    PROC hole_char_ge = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := char_of (a1) >= char_of (a2) END;
+    # strings #
+    PROC hole_string_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := compare_strings (a1, a2) = 0 END;
+    PROC hole_string_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := compare_strings (a1, a2) /= 0 END;
+    PROC hole_string_lt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := compare_strings (a1, a2) < 0 END;
+    PROC hole_string_le = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := compare_strings (a1, a2) <= 0 END;
+    PROC hole_string_gt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := compare_strings (a1, a2) > 0 END;
+    PROC hole_string_ge = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := compare_strings (a1, a2) >= 0 END;
+    PROC hole_string_plus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mk_string (act, string_of (a1) + string_of (a2)) END;
+    PROC hole_string_times = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mk_string (act, text_times (string_of (a1), int_of (a2))) END;
+    PROC hole_int_times_string = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mk_string (act, text_times (string_of (a2), int_of (a1))) END;
+    PROC hole_string_plusab = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF Cell cell = cell_of (a1);
+        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+        ELSE STRING old = string_of (v OF cell);
+             IF variant = 3 THEN   # string timesab: nothing is assigned where the text cannot be had #
+               STRING s = text_times (old, int_of (a2));
+               IF text_can_be_had THEN v OF cell := string_value (s, char_mode, env OF cell) FI
+             ELSE v OF cell := string_value (old + string_of (a2), char_mode, env OF cell) FI;
+             r := a1
+        FI
+      END;
+    PROC hole_string_plusto = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF Cell cell = cell_of (a2);
+        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+        ELSE v OF cell := string_value (string_of (a1) + string_of (v OF cell), char_mode, env OF cell); r := a2 FI
+      END;
+    # bits #
+    PROC hole_bits_and = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) AND bits_of (a2) END;
+    PROC hole_bits_or = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) OR bits_of (a2) END;
+    PROC hole_bits_xor = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := (bits_of (a1) OR bits_of (a2)) AND NOT (bits_of (a1) AND bits_of (a2)) END;
+    PROC hole_bits_not = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := NOT bits_of (a1) END;
+    PROC hole_bits_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) = bits_of (a2) END;
+    PROC hole_bits_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) /= bits_of (a2) END;
+    PROC hole_bits_le = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) <= bits_of (a2) END;
+    PROC hole_bits_ge = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) >= bits_of (a2) END;
+    PROC hole_bits_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of_bits (bits_of (a1)) END;
+    PROC hole_bits_shl = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) SHL SHORTEN int_of (a2) END;
+    PROC hole_bits_shr = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) SHR SHORTEN int_of (a2) END;
+    PROC hole_bits_elem = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := (SHORTEN int_of (a1) + host_bits - width_of_size (psize)) ELEM bits_of (a2)   # bit 1 is the first of the width # END;
+    PROC hole_bits_leng = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := bits_of (a1) END;
+    PROC hole_bits_set = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT i = SHORTEN int_of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
+        r := CASE variant IN Value (bits_of (a1) OR one), Value (bits_of (a1) AND NOT one), Value ((bits_of (a1) AND one) /= LENG 2r0) ESAC   # bits set, clear, test #
+      END;
+    PROC hole_bits_pack = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF RowVal row = row_of (a1); LONG BITS b := LENG 2r0;
+        IF row ISNT REF RowVal (NIL) THEN INT n = row_elements (row); FOR q TO n DO b := (b SHL 1) OR (bool_of (v OF nth_cell (row, q)) | LENG 2r1 | LENG 2r0) OD FI;
+        r := b
+      END;
+    # complex #
+    PROC hole_compl_plus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_add (lr, ar, br), r_add (lr, ai, bi))
+      END;
+    PROC hole_compl_minus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, ar, br), r_sub (lr, ai, bi))
+      END;
+    PROC hole_compl_times = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), r_add (lr, r_mul (lr, ar, bi), r_mul (lr, ai, br)))
+      END;
+    PROC hole_compl_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = r_add (lr, r_mul (lr, br, br), r_mul (lr, bi, bi));
+        IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := mk_compl (act, r_div (lr, r_add (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), d), r_div (lr, r_sub (lr, r_mul (lr, ai, br), r_mul (lr, ar, bi)), d)) FI
+      END;
+    PROC hole_compl_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar = br AND ai = bi
+      END;
+    PROC hole_compl_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar /= br OR ai /= bi
+      END;
+    PROC hole_compl_neg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, -ar, -ai) END;
+    PROC hole_compl_id = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := a1 END;
+    PROC hole_compl_conj = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai) END;
+    PROC hole_compl_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, rf_sqrt, r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai))) END;
+    PROC hole_compl_arg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, ai, ar) END;   # the zeros keep their signs (IEEE 754 atan2) #
+    PROC hole_compl_re = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar END;
+    PROC hole_compl_im = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ai END;
+    PROC hole_compl_i = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mk_compl (act, real_of (a1), real_of (a2)) END;
+    PROC hole_compl_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
+        TO SHORTEN ABS int_of (a2) DO LONG REAL nr = r_sub (lr, r_mul (lr, xr, ar), r_mul (lr, xi, ai)); xi := r_add (lr, r_mul (lr, xr, ai), r_mul (lr, xi, ar)); xr := nr OD;
+        IF int_of (a2) < LENG 0 THEN LONG REAL d = r_add (lr, r_mul (lr, xr, xr), r_mul (lr, xi, xi)); r := mk_compl (act, r_div (lr, xr, d), r_div (lr, -xi, d)) ELSE r := mk_compl (act, xr, xi) FI
+      END;
+    PROC hole_compl_parts = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); [1 : 2] INT b; b[1] := 1; b[2] := 2;
+        REF RowVal row = new_row (1, b, real_mode, current_env (act)); v OF (cells OF row)[1] := ar; v OF (cells OF row)[2] := ai; r := row
+      END;
+    PROC hole_compl_plusab = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF Cell cell = cell_of (a1);
+        IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
+        ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
+             INT k = (variant + 2) OVER 3;   # plusab, minusab, timesab, divab, each in three forms #
+             BOOL lc = long_hole (child (t, canonical (t, m), 1));
+             IF k = 1 THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
+             ELIF k = 2 THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
+             ELIF k = 3 THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
+             ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk_compl (act, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
+             FI;
+             r := a1
+        FI
+      END;
+    # mathematical #
+    PROC hole_sqrt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, rf_sqrt, real_of (a1)) FI END;
+    PROC hole_exp = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := r_fun (lr, rf_exp, real_of (a1)) END;
+    PROC hole_ln = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END;
+    PROC hole_cos = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := r_fun (lr, CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END;
+    PROC hole_pi = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := (psize > 0 | long_pi |: psize = 0 | LONG 3.141592653589793115997963468544185161590576171875 | long_of_treal (treal_of (long_pi)))   # binary64 pi exactly; the host's for the LONG sizes # END;
+    PROC hole_random = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := next_random END;
+    # environment enquiries #
+    PROC hole_max_int = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        r := (psize < 0 | Value (two_to (width_of_size (psize) - 1) - LENG 1) |: psize > 0 | Value (wide_shr (wide_not (wide_zero), 1)) | Value (max_long))
+      END;
+    PROC hole_min_int = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        r := (psize < 0 | Value (-two_to (width_of_size (psize) - 1)) |: psize > 0 | Value (wide_shl (wide_of_long (LENG 1), wide_bits - 1)) | Value (-max_long - LENG 1))
+      END;
+    PROC hole_max_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
+        r := (variant = 1 | mx | -mx)   # max real, min real #
+      END;
+    PROC hole_small_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 |: psize = 0 | LONG 2.220446049250313080847263336181640625e-16 | long_small_real)
+      END;
+    PROC hole_int_width = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | int_width) END;
+    PROC hole_real_width = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG (psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | real_width) END;
+    PROC hole_exp_width = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG (psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | exp_width) END;
+    PROC hole_bits_width = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG width_of_size (psize) END;
+    PROC hole_bytes_width = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG bytes_width_of_size (psize) END;
+    PROC hole_int_lengths = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 2 END;
+    PROC hole_bytes_lengths = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 3 END;
+    PROC hole_int_shorths = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 4 END;
+    PROC hole_max_abs_char = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 1114111 END;
+    PROC hole_null_character = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := REPR 0 END;
+    PROC hole_flip = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := "T" END;
+    PROC hole_flop = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := "F" END;
+    PROC hole_errorchar = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := "*" END;
+    PROC hole_blank = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := " " END;
+    PROC hole_replacement_char = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := REPR 65533 END;
+    PROC hole_max_bits = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := NOT LENG 2r0 END;
+    PROC hole_infinity = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN # the largest value of the size (the short formats have no infinities) #
+        LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
+        r := (variant = 1 | mx | -mx)   # infinity, minus infinity #
+      END;
+    PROC hole_stand_in = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := nil_cell END;
+    # conversions #
+    PROC hole_whole = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        r := mk_string (act, CASE unwrapped (a1) IN
+                               (LONG INT i): whole_int (i, text_width (a2)),
+                               (Wide ww): BEGIN INT width = text_width (a2);
+                                                pad_left ((wide_is_negative (ww) | "-" |: width > 0 | "+" | "") + wide_digits (ww), width) END,
+                               (LONG REAL x): (long_number (a1) | fixed_real (x, text_width (a2), 0) | fixed_real_d (treal_of (x), text_width (a2), 0))
+                             OUT "?" ESAC)
+      END;
+    # the conversions run in the value's own size (RR 10.3.2.1 defines them for each L): binary64 for REAL and
+  below, the host's LONG REAL for the LONG sizes #
+    PROC hole_fixed = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT width = text_width (a2), after = host_index (args[3]);   # (the width by the rule of rows; a number of digits beyond the host's integers is lost, not narrowed: X86) #
+        r := mk_string (act, (long_number (a1) | fixed_real (real_of (unwrapped (a1)), width, after) | fixed_real_d (treal_of (real_of (unwrapped (a1))), width, after)))
+      END;
+    PROC hole_float = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT width = text_width (a2), digits = host_index (args[3]), exp = host_index (args[4]);
+        r := mk_string (act, (long_number (a1) | float_real (real_of (unwrapped (a1)), width, digits, exp) | float_real_d (treal_of (real_of (unwrapped (a1))), width, digits, exp)))
+      END;
+    PROC hole_string_to_int = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := int_of_text (string_of (a1)) END;
+    PROC hole_string_to_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := real_of_text (string_of (a1)) END;
+    PROC hole_char_in_string = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        # (RR 10.3.2.1.l: the index is the row's own, which may be zero or negative; the host's text counts from one) #
+        STRING s = string_of (args[3]); CHAR ch = char_of (a1); INT found := 0;
+        REF RowVal sr = row_of (args[3]); INT base = (sr IS REF RowVal (NIL) | 0 | (lwb OF sr)[1] - 1);
+        FOR q FROM LWB s TO UPB s WHILE found = 0 DO IF s[q] = ch THEN found := q FI OD;
+        IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG (found + base) FI FI;
+        r := found > 0
+      END;
+    PROC hole_string_in_string = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        STRING s = string_of (args[3]); STRING sub = string_of (a1); INT found := 0; INT n = UPB sub - LWB sub + 1;
+        REF RowVal sr = row_of (args[3]); INT base = (sr IS REF RowVal (NIL) | 0 | (lwb OF sr)[1] - 1);
+        FOR q FROM LWB s TO UPB s - n + 1 WHILE found = 0 DO IF s[q : q + n - 1] = sub THEN found := q FI OD;
+        IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG (found + base) FI FI;
+        r := found > 0
+      END;
+    # transput #
+    PROC hole_print = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN put_item (task, a1, node); r := EMPTY END;
+    PROC hole_put = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN put_item (task, a2, node); r := EMPTY END;
+    PROC hole_newline = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN out (STRING (newline_char)); r := EMPTY END;
+    PROC hole_newpage = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN out (STRING (REPR 12)); r := EMPTY END;
+    PROC hole_space = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN out (" "); r := EMPTY END;
+    PROC hole_backspace = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := EMPTY END;
+    PROC hole_puts = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN out (string_of (a1)); r := EMPTY END;
+    PROC hole_putchar = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN out (STRING (char_of (a1))); r := a1 END;
+    PROC hole_read = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN fail (task, "implementation", node, "input is not implemented by the reference engine yet"); set := FALSE END;
+    PROC hole_assert = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN IF NOT bool_of (a1) THEN fail (task, "assertion", node, "assertion failed"); set := FALSE ELSE r := EMPTY FI END;
+    PROC hole_stop = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN state OF task := ts_done; depth OF task := 0; finished := TRUE; set := FALSE END;
+    PROC hole_posix_exit = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN status := SHORTEN int_of (a1); state OF task := ts_done; depth OF task := 0; finished := TRUE; set := FALSE END;
+    PROC hole_stdin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 0 END;
+    PROC hole_stdout = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 1 END;
+    PROC hole_stderr = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG 2 END;
+    PROC hole_eof_char = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := eof_char END;
+    PROC hole_fopen = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG open_for_reading (string_of (a1)) END;
+    PROC hole_fcreate = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG create_for_writing (string_of (a1)) END;
+    PROC hole_fclose = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_close (k) FI END;
+    PROC hole_fsize = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_size (k) FI END;
+    PROC hole_lseek = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN INT na = UPB args;
+            BEGIN
+              INT k = file_of (a1); INT off = SHORTEN int_of (a2); INT whence = (na >= 3 | SHORTEN int_of (args[3]) | 0);
+              IF k = 0 THEN posix_errno := 9; r := LENG (-1)
+              ELSE freeze (k);
+                   INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | file_size (k) + off);
+                   IF target < 0 THEN posix_errno := 22; r := LENG (-1) ELSE pos OF files[k] := target; r := LENG target FI
+              FI
+            END
+      END;
+    PROC hole_fputs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        STRING s = string_of (a2); INT k = file_of (a1); INT n = UPB s - LWB s + 1;
+        IF int_of (a1) = LENG 2 THEN err (s); r := LENG n
+        ELIF int_of (a1) = LENG 1 THEN out (s); r := LENG n
+        ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := LENG 0
+        ELSE file_write (k, s); r := LENG n
+        FI
+      END;
+    PROC hole_fputc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        CHAR c = char_of (a2); INT k = file_of (a1);
+        IF int_of (a1) = LENG 2 THEN err (STRING (c)); r := a2
+        ELIF int_of (a1) = LENG 1 THEN out (STRING (c)); r := a2
+        ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := eof_char
+        ELSE file_write (k, STRING (c)); r := a2
+        FI
+      END;
+    PROC hole_fgets = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT k = file_of (a1);
+        IF int_of (a1) = LENG 0 THEN flush_line FI;   # a prompt #
+        STRING text = (int_of (a1) = LENG 0 | fgets (0, SHORTEN int_of (a2)) |: k = 0 | "" | file_gets (k, SHORTEN int_of (a2)));
+        r := new_cell (string_value (text, char_mode, 0), 0)
+      END;
+    PROC hole_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        IF variant = 1 THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) |: is_undefined (v OF cell) | Value (LENG 0) | v OF cell)   # file handle #
+        ELSE r := a1 FI
+      END;
+    PROC hole_set_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF Cell cell = cell_of (a1); IF cell IS nil_cell THEN fail (task, "nil dereference", node, "a file that is NIL"); set := FALSE ELSE v OF cell := a2; r := EMPTY FI
+      END;
+    PROC hole_file_of_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := new_cell (a1, 0) END;
+    PROC hole_primal_name = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN REF Cell cell = cell_of (a1); IF cell ISNT nil_cell THEN env OF cell := 0 FI; r := a1 END;
+    PROC hole_primal_routine = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        CASE a1 IN (REF Closure cl): r := HEAP Closure := (routine OF cl, env OF cl, 0) OUT r := a1 ESAC
+      END;
+    PROC hole_format_text = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        # the hidden fields of FORMAT (RR 10.3.5.a) #
+        REF StructVal sv = struct_of (a1);
+        IF sv IS REF StructVal (NIL) THEN fail (task, "transput", node, "a format that is undefined"); set := FALSE
+        ELSE r := v OF (fields OF sv)[variant]   # format text, ints, formats #
+        FI
+      END;
+    PROC hole_transput_error = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN fail (task, "transput", node, string_of (a1)); set := FALSE END;
+    PROC hole_fgetc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT k = file_of (a1);
+        IF int_of (a1) = LENG 0 THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE
+        ELSE r := (k = 0 | eof_char | file_getc (k))
+        FI
+      END;
+    PROC hole_gets = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE END;
+    PROC hole_perror = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN err (string_of (a1) + ": " + error_text (posix_errno) + newline_char); r := EMPTY END;
+    PROC hole_strerror = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mk_string (act, error_text (SHORTEN int_of (a1))) END;
+    PROC hole_argc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG UPB program_args END;
+    PROC hole_argv = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN INT i = SHORTEN int_of (a1); r := mk_string (act, (i >= 1 AND i <= UPB program_args | program_args[i] | "")) END;
+    PROC hole_getenv = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := mk_string (act, environment (string_of (a1))) END;
+    PROC hole_errno = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := LENG posix_errno END;
+    # semaphores (RR 10.2.4) #
+    PROC hole_sema_level = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF [] REF Cell fs = new_cells (1, 0); v OF fs[1] := new_cell (int_of (a1), 0); r := HEAP StructVal := (fs, 0)
+      END;
+    # (a semaphore nobody has given a level has no name of one: the failure of the compiled engines) #
+    PROC hole_sema_value = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
+        IF f IS nil_cell THEN fail (task, "nil dereference", node, "LEVEL of NIL"); set := FALSE ELSE r := v OF f FI
+      END;
+    PROC hole_sema_up = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
+        IF f IS nil_cell THEN fail (task, "nil dereference", node, "UP of NIL"); set := FALSE ELSE v OF f := int_of (v OF f) + LENG 1; r := EMPTY FI
+      END;
+    PROC hole_sema_down = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
+        IF f IS nil_cell THEN fail (task, "nil dereference", node, "DOWN of NIL"); set := FALSE
+        ELIF int_of (v OF f) > LENG 0 THEN v OF f := int_of (v OF f) - LENG 1; r := EMPTY
+        ELIF NOT constituent OF task THEN   # outside every parallel clause nobody can raise it (Foundation 4.3) #
+          fail (task, "deadlock", node, "the user task is halted at DOWN"); set := FALSE
+        ELSE # halt: this instruction is taken again when the constituent runs again #
+             pc OF act := pc; blocked_on OF task := f; state OF task := ts_blocked; set := FALSE
+        FI
+      END;
+    # the write position of a descriptor steps back in its current line: the steps taken #
+    PROC hole_fback = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT k = file_of (a1); INT n = SHORTEN int_of (a2);
+        r := LENG (int_of (a1) = LENG 1 | out_back (n) |: (k = 0 | TRUE | NOT writing OF files[k]) | 0 | file_back (k, n))
+      END;
+    # digits, a point and an exponent to the correctly rounded value of a format; -1 beyond it.
+      A format wider than this engine's own LONG REAL is read in that (the first stage, manifest 12) #
+    PROC hole_text_to_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN
+        INT bits = SHORTEN int_of (a2); BOOL wider = bits > host_real_bits;
+        LONG REAL v = real_of_text_fmt (string_of (a1), (wider | host_real_bits | bits), (wider | host_real_emin | SHORTEN int_of (args[3])));
+        r := (finite_long (v) | v | - LONG 1.0)
+      END;
+    # around a call that may wait (NEST BLOCKING C): `blocking begin` says so to the call that follows (op_foreign), `blocking end` takes it back #
+    PROC hole_blocking_begin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN wait_wanted := variant = 1; r := EMPTY END;
+    # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
+    PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
+    [1 : 180] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    hole_op[1] := hole_int_plus;
+    hole_op[2] := hole_int_minus;
+    hole_op[3] := hole_int_times;
+    hole_op[4] := hole_int_over;
+    hole_op[5] := hole_int_mod;
+    hole_op[6] := hole_int_div;
+    hole_op[7] := hole_int_pow;
+    hole_op[8] := hole_int_eq;
+    hole_op[9] := hole_int_ne;
+    hole_op[10] := hole_int_lt;
+    hole_op[11] := hole_int_le;
+    hole_op[12] := hole_int_gt;
+    hole_op[13] := hole_int_ge;
+    hole_op[14] := hole_int_neg;
+    hole_op[15] := hole_int_id;
+    hole_op[16] := hole_int_sign;
+    hole_op[17] := hole_int_odd;
+    hole_op[18] := hole_int_bin;
+    hole_op[19] := hole_int_leng;
+    hole_op[20] := hole_int_plusab;
+    hole_op[21] := hole_real_plus;
+    hole_op[22] := hole_real_minus;
+    hole_op[23] := hole_real_times;
+    hole_op[24] := hole_real_div;
+    hole_op[25] := hole_real_pow;
+    hole_op[26] := hole_real_pow_real;
+    hole_op[27] := hole_real_eq;
+    hole_op[28] := hole_real_ne;
+    hole_op[29] := hole_real_lt;
+    hole_op[30] := hole_real_le;
+    hole_op[31] := hole_real_gt;
+    hole_op[32] := hole_real_ge;
+    hole_op[33] := hole_real_neg;
+    hole_op[34] := hole_real_id;
+    hole_op[35] := hole_real_abs;
+    hole_op[36] := hole_real_sign;
+    hole_op[37] := hole_real_entier;
+    hole_op[38] := hole_real_round;
+    hole_op[39] := hole_real_leng;
+    hole_op[40] := hole_real_plusab;
+    hole_op[41] := hole_bool_or;
+    hole_op[42] := hole_bool_and;
+    hole_op[43] := hole_bool_xor;
+    hole_op[44] := hole_bool_not;
+    hole_op[45] := hole_bool_eq;
+    hole_op[46] := hole_bool_ne;
+    hole_op[47] := hole_bool_abs;
+    hole_op[48] := hole_char_abs;
+    hole_op[49] := hole_char_repr;
+    hole_op[50] := hole_char_eq;
+    hole_op[51] := hole_char_ne;
+    hole_op[52] := hole_char_lt;
+    hole_op[53] := hole_char_le;
+    hole_op[54] := hole_char_gt;
+    hole_op[55] := hole_char_ge;
+    hole_op[56] := hole_string_eq;
+    hole_op[57] := hole_string_ne;
+    hole_op[58] := hole_string_lt;
+    hole_op[59] := hole_string_le;
+    hole_op[60] := hole_string_gt;
+    hole_op[61] := hole_string_ge;
+    hole_op[62] := hole_string_plus;
+    hole_op[63] := hole_string_times;
+    hole_op[64] := hole_int_times_string;
+    hole_op[65] := hole_string_plusab;
+    hole_op[66] := hole_string_plusto;
+    hole_op[67] := hole_bits_and;
+    hole_op[68] := hole_bits_or;
+    hole_op[69] := hole_bits_xor;
+    hole_op[70] := hole_bits_not;
+    hole_op[71] := hole_bits_eq;
+    hole_op[72] := hole_bits_ne;
+    hole_op[73] := hole_bits_le;
+    hole_op[74] := hole_bits_ge;
+    hole_op[75] := hole_bits_abs;
+    hole_op[76] := hole_bits_shl;
+    hole_op[77] := hole_bits_shr;
+    hole_op[78] := hole_bits_elem;
+    hole_op[79] := hole_bits_leng;
+    hole_op[80] := hole_bits_set;
+    hole_op[81] := hole_bits_pack;
+    hole_op[82] := hole_compl_plus;
+    hole_op[83] := hole_compl_minus;
+    hole_op[84] := hole_compl_times;
+    hole_op[85] := hole_compl_div;
+    hole_op[86] := hole_compl_eq;
+    hole_op[87] := hole_compl_ne;
+    hole_op[88] := hole_compl_neg;
+    hole_op[89] := hole_compl_id;
+    hole_op[90] := hole_compl_conj;
+    hole_op[91] := hole_compl_abs;
+    hole_op[92] := hole_compl_arg;
+    hole_op[93] := hole_compl_re;
+    hole_op[94] := hole_compl_im;
+    hole_op[95] := hole_compl_i;
+    hole_op[96] := hole_compl_pow;
+    hole_op[97] := hole_compl_parts;
+    hole_op[98] := hole_compl_plusab;
+    hole_op[99] := hole_sqrt;
+    hole_op[100] := hole_exp;
+    hole_op[101] := hole_ln;
+    hole_op[102] := hole_cos;
+    hole_op[103] := hole_pi;
+    hole_op[104] := hole_random;
+    hole_op[105] := hole_max_int;
+    hole_op[106] := hole_min_int;
+    hole_op[107] := hole_max_real;
+    hole_op[108] := hole_small_real;
+    hole_op[109] := hole_int_width;
+    hole_op[110] := hole_real_width;
+    hole_op[111] := hole_exp_width;
+    hole_op[112] := hole_bits_width;
+    hole_op[113] := hole_bytes_width;
+    hole_op[114] := hole_int_lengths;
+    hole_op[115] := hole_bytes_lengths;
+    hole_op[116] := hole_int_shorths;
+    hole_op[117] := hole_max_abs_char;
+    hole_op[118] := hole_null_character;
+    hole_op[119] := hole_flip;
+    hole_op[120] := hole_flop;
+    hole_op[121] := hole_errorchar;
+    hole_op[122] := hole_blank;
+    hole_op[123] := hole_replacement_char;
+    hole_op[124] := hole_max_bits;
+    hole_op[125] := hole_infinity;
+    hole_op[126] := hole_stand_in;
+    hole_op[127] := hole_whole;
+    hole_op[128] := hole_fixed;
+    hole_op[129] := hole_float;
+    hole_op[130] := hole_string_to_int;
+    hole_op[131] := hole_string_to_real;
+    hole_op[132] := hole_char_in_string;
+    hole_op[133] := hole_string_in_string;
+    hole_op[134] := hole_print;
+    hole_op[135] := hole_put;
+    hole_op[136] := hole_newline;
+    hole_op[137] := hole_newpage;
+    hole_op[138] := hole_space;
+    hole_op[139] := hole_backspace;
+    hole_op[140] := hole_puts;
+    hole_op[141] := hole_putchar;
+    hole_op[142] := hole_read;
+    hole_op[143] := hole_assert;
+    hole_op[144] := hole_stop;
+    hole_op[145] := hole_posix_exit;
+    hole_op[146] := hole_stdin;
+    hole_op[147] := hole_stdout;
+    hole_op[148] := hole_stderr;
+    hole_op[149] := hole_eof_char;
+    hole_op[150] := hole_fopen;
+    hole_op[151] := hole_fcreate;
+    hole_op[152] := hole_fclose;
+    hole_op[153] := hole_fsize;
+    hole_op[154] := hole_lseek;
+    hole_op[155] := hole_fputs;
+    hole_op[156] := hole_fputc;
+    hole_op[157] := hole_fgets;
+    hole_op[158] := hole_file_handle;
+    hole_op[159] := hole_set_file_handle;
+    hole_op[160] := hole_file_of_handle;
+    hole_op[161] := hole_primal_name;
+    hole_op[162] := hole_primal_routine;
+    hole_op[163] := hole_format_text;
+    hole_op[164] := hole_transput_error;
+    hole_op[165] := hole_fgetc;
+    hole_op[166] := hole_gets;
+    hole_op[167] := hole_perror;
+    hole_op[168] := hole_strerror;
+    hole_op[169] := hole_argc;
+    hole_op[170] := hole_argv;
+    hole_op[171] := hole_getenv;
+    hole_op[172] := hole_errno;
+    hole_op[173] := hole_sema_level;
+    hole_op[174] := hole_sema_value;
+    hole_op[175] := hole_sema_up;
+    hole_op[176] := hole_sema_down;
+    hole_op[177] := hole_fback;
+    hole_op[178] := hole_text_to_real;
+    hole_op[179] := hole_blocking_begin;
+    hole_op[180] := hole_platform_item;
     PROC hole = (REF Task task, REF Act act, INT pc, INT sym, REF [] Value args, INT m, INT node) VOID:
       BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | ""); INT psize = size_of_hole (sym);
             INT variant = (code > 0 | hole_variant[code] | 0);   # the position of the name in its group: the handlers select on it, never on the text #
@@ -2248,402 +3011,10 @@ DEF
                  # integral #
                  IF (psize > 0 | wide_index[code] > 0 | FALSE) THEN r := wide_result
                  ELSE
-                   CASE (code > 0 | hole_group[code] | 0) IN
-                     BEGIN r := add_checked (int_of (a1), int_of (a2)) END,
-                     BEGIN r := sub_checked (int_of (a1), int_of (a2)) END,
-                     BEGIN r := mul_checked (int_of (a1), int_of (a2)) END,
-                     BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "integral division by zero"); set := FALSE ELSE r := over_wrapped (int_of (a1), int_of (a2)) FI END,
-                     BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := mod_wrapped (int_of (a1), int_of (a2)) FI END,
-                     BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI END,
-                     BEGIN
-                       IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
-                       ELSE LONG INT p := LENG 1; TO SHORTEN int_of (a2) DO p := mul_checked (p, int_of (a1)) OD; r := p FI
-                     END,
-                     BEGIN r := int_of (a1) = int_of (a2) END,
-                     BEGIN r := int_of (a1) /= int_of (a2) END,
-                     BEGIN r := int_of (a1) < int_of (a2) END,
-                     BEGIN r := int_of (a1) <= int_of (a2) END,
-                     BEGIN r := int_of (a1) > int_of (a2) END,
-                     BEGIN r := int_of (a1) >= int_of (a2) END,
-                     BEGIN
-                       LONG INT a = int_of (a1);
-                       IF a = -max_long - LENG 1 THEN overflowed := TRUE FI;   # the most negative integer wraps to itself (D27) #
-                       r := (variant = 1 OR a < LENG 0 | -a | a)   # int neg, abs #
-                     END,
-                     BEGIN r := int_of (a1) END,
-                     BEGIN r := LENG SIGN int_of (a1) END,
-                     BEGIN r := ODD int_of (a1) END,
-                     BEGIN r := BIN int_of (a1) END,
-                     BEGIN r := int_of (a1) END,
-                     BEGIN
-                       REF Cell cell = cell_of (a1);
-                       IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                       ELSE LONG INT x = int_of (v OF cell), y = int_of (a2);
-                            IF variant >= 4 AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE   # overab, modab #
-                            ELSE v OF cell := fit (child (t, canonical (t, m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC); r := a1
-                            FI
-                       FI
-                     END,
-                     # real #
-                     BEGIN r := r_add (lr, real_of (a1), real_of (a2)) END,
-                     BEGIN r := r_sub (lr, real_of (a1), real_of (a2)) END,
-                     BEGIN r := r_mul (lr, real_of (a1), real_of (a2)) END,
-                     BEGIN
-                       IF check_real AND real_of (a2) = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
-                     END,
-                     BEGIN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q := r_mul (lr, q, real_of (a1)) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q := r_mul (lr, q, real_of (a1)) OD; r := r_div (lr, LONG 1.0, q) FI END,
-                     BEGIN r := r_pow (lr, real_of (a1), real_of (a2)) END,
-                     BEGIN r := real_of (a1) = real_of (a2) END,
-                     BEGIN r := real_of (a1) /= real_of (a2) END,
-                     BEGIN r := real_of (a1) < real_of (a2) END,
-                     BEGIN r := real_of (a1) <= real_of (a2) END,
-                     BEGIN r := real_of (a1) > real_of (a2) END,
-                     BEGIN r := real_of (a1) >= real_of (a2) END,
-                     BEGIN r := -real_of (a1) END,
-                     BEGIN r := real_of (a1) END,
-                     BEGIN r := ABS real_of (a1) END,
-                     BEGIN r := LENG SIGN real_of (a1) END,
-                     BEGIN r := ENTIER real_of (a1) END,
-                     BEGIN r := round_away (real_of (a1)) END,
-                     BEGIN r := real_of (a1) END,
-                     BEGIN
-                       REF Cell cell = cell_of (a1);
-                       IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                       ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); INT k = (variant + 1) OVER 2;   # plusab, minusab, timesab, divab, each with its real int form #
-                            INT rm = child (t, canonical (t, m), 1);   # the referent's size rounds the stored value #
-                            IF k = 4 AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
-                            ELSE BOOL lm = long_hole (rm); LONG REAL res = CASE k IN r_add (lm, x, y), r_sub (lm, x, y), r_mul (lm, x, y), r_div (lm, x, y) ESAC;
-                                 IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
-                                 ELSE v OF cell := fit (rm, res) FI
-                            FI;
-                            r := a1
-                       FI
-                     END,
-                     # boolean, character #
-                     BEGIN r := bool_of (a1) OR bool_of (a2) END,
-                     BEGIN r := bool_of (a1) AND bool_of (a2) END,
-                     BEGIN r := bool_of (a1) /= bool_of (a2) END,
-                     BEGIN r := NOT bool_of (a1) END,
-                     BEGIN r := bool_of (a1) = bool_of (a2) END,
-                     BEGIN r := bool_of (a1) /= bool_of (a2) END,
-                     BEGIN r := LENG (bool_of (a1) | 1 | 0) END,
-                     BEGIN r := LENG ABS char_of (a1) END,
-                     BEGIN # (a character is a Unicode scalar value, manifest 3.1: no other integer has one, RR 10.2.1.o) #
-                       LONG INT code = int_of (a1);
-                       IF code < LENG 0 OR code > LENG 1114111 OR (code >= LENG 55296 AND code <= LENG 57343) THEN
-                         fail (task, "undefined value", node, "REPR of an integer that is no character"); set := FALSE
-                       ELSE r := REPR SHORTEN code
-                       FI
-                     END,
-                     BEGIN r := char_of (a1) = char_of (a2) END,
-                     BEGIN r := char_of (a1) /= char_of (a2) END,
-                     BEGIN r := char_of (a1) < char_of (a2) END,
-                     BEGIN r := char_of (a1) <= char_of (a2) END,
-                     BEGIN r := char_of (a1) > char_of (a2) END,
-                     BEGIN r := char_of (a1) >= char_of (a2) END,
-                     # strings #
-                     BEGIN r := compare_strings (a1, a2) = 0 END,
-                     BEGIN r := compare_strings (a1, a2) /= 0 END,
-                     BEGIN r := compare_strings (a1, a2) < 0 END,
-                     BEGIN r := compare_strings (a1, a2) <= 0 END,
-                     BEGIN r := compare_strings (a1, a2) > 0 END,
-                     BEGIN r := compare_strings (a1, a2) >= 0 END,
-                     BEGIN r := mk_string (act, string_of (a1) + string_of (a2)) END,
-                     BEGIN r := mk_string (act, text_times (string_of (a1), int_of (a2))) END,
-                     BEGIN r := mk_string (act, text_times (string_of (a2), int_of (a1))) END,
-                     BEGIN
-                       REF Cell cell = cell_of (a1);
-                       IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                       ELSE STRING old = string_of (v OF cell);
-                            IF variant = 3 THEN   # string timesab: nothing is assigned where the text cannot be had #
-                              STRING s = text_times (old, int_of (a2));
-                              IF text_can_be_had THEN v OF cell := string_value (s, char_mode, env OF cell) FI
-                            ELSE v OF cell := string_value (old + string_of (a2), char_mode, env OF cell) FI;
-                            r := a1
-                       FI
-                     END,
-                     BEGIN
-                       REF Cell cell = cell_of (a2);
-                       IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                       ELSE v OF cell := string_value (string_of (a1) + string_of (v OF cell), char_mode, env OF cell); r := a2 FI
-                     END,
-                     # bits #
-                     BEGIN r := bits_of (a1) AND bits_of (a2) END,
-                     BEGIN r := bits_of (a1) OR bits_of (a2) END,
-                     BEGIN r := (bits_of (a1) OR bits_of (a2)) AND NOT (bits_of (a1) AND bits_of (a2)) END,
-                     BEGIN r := NOT bits_of (a1) END,
-                     BEGIN r := bits_of (a1) = bits_of (a2) END,
-                     BEGIN r := bits_of (a1) /= bits_of (a2) END,
-                     BEGIN r := bits_of (a1) <= bits_of (a2) END,
-                     BEGIN r := bits_of (a1) >= bits_of (a2) END,
-                     BEGIN r := int_of_bits (bits_of (a1)) END,
-                     BEGIN r := bits_of (a1) SHL SHORTEN int_of (a2) END,
-                     BEGIN r := bits_of (a1) SHR SHORTEN int_of (a2) END,
-                     BEGIN r := (SHORTEN int_of (a1) + host_bits - width_of_size (psize)) ELEM bits_of (a2)   # bit 1 is the first of the width # END,
-                     BEGIN r := bits_of (a1) END,
-                     BEGIN
-                       INT i = SHORTEN int_of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
-                       r := CASE variant IN Value (bits_of (a1) OR one), Value (bits_of (a1) AND NOT one), Value ((bits_of (a1) AND one) /= LENG 2r0) ESAC   # bits set, clear, test #
-                     END,
-                     BEGIN
-                       REF RowVal row = row_of (a1); LONG BITS b := LENG 2r0;
-                       IF row ISNT REF RowVal (NIL) THEN INT n = row_elements (row); FOR q TO n DO b := (b SHL 1) OR (bool_of (v OF nth_cell (row, q)) | LENG 2r1 | LENG 2r0) OD FI;
-                       r := b
-                     END,
-                     # complex #
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_add (lr, ar, br), r_add (lr, ai, bi))
-                     END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, ar, br), r_sub (lr, ai, bi))
-                     END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), r_add (lr, r_mul (lr, ar, bi), r_mul (lr, ai, br)))
-                     END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = r_add (lr, r_mul (lr, br, br), r_mul (lr, bi, bi));
-                       IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := mk_compl (act, r_div (lr, r_add (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), d), r_div (lr, r_sub (lr, r_mul (lr, ai, br), r_mul (lr, ar, bi)), d)) FI
-                     END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar = br AND ai = bi
-                     END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar /= br OR ai /= bi
-                     END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, -ar, -ai) END,
-                     BEGIN r := a1 END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai) END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, rf_sqrt, r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai))) END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, ai, ar) END,   # the zeros keep their signs (IEEE 754 atan2) #
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar END,
-                     BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ai END,
-                     BEGIN r := mk_compl (act, real_of (a1), real_of (a2)) END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
-                       TO SHORTEN ABS int_of (a2) DO LONG REAL nr = r_sub (lr, r_mul (lr, xr, ar), r_mul (lr, xi, ai)); xi := r_add (lr, r_mul (lr, xr, ai), r_mul (lr, xi, ar)); xr := nr OD;
-                       IF int_of (a2) < LENG 0 THEN LONG REAL d = r_add (lr, r_mul (lr, xr, xr), r_mul (lr, xi, xi)); r := mk_compl (act, r_div (lr, xr, d), r_div (lr, -xi, d)) ELSE r := mk_compl (act, xr, xi) FI
-                     END,
-                     BEGIN
-                       LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); [1 : 2] INT b; b[1] := 1; b[2] := 2;
-                       REF RowVal row = new_row (1, b, real_mode, current_env (act)); v OF (cells OF row)[1] := ar; v OF (cells OF row)[2] := ai; r := row
-                     END,
-                     BEGIN
-                       REF Cell cell = cell_of (a1);
-                       IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
-                       ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
-                            INT k = (variant + 2) OVER 3;   # plusab, minusab, timesab, divab, each in three forms #
-                            BOOL lc = long_hole (child (t, canonical (t, m), 1));
-                            IF k = 1 THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
-                            ELIF k = 2 THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
-                            ELIF k = 3 THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
-                            ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk_compl (act, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
-                            FI;
-                            r := a1
-                       FI
-                     END,
-                     # mathematical #
-                     BEGIN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, rf_sqrt, real_of (a1)) FI END,
-                     BEGIN r := r_fun (lr, rf_exp, real_of (a1)) END,
-                     BEGIN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END,
-                     BEGIN r := r_fun (lr, CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END,
-                     BEGIN r := (psize > 0 | long_pi |: psize = 0 | LONG 3.141592653589793115997963468544185161590576171875 | long_of_treal (treal_of (long_pi)))   # binary64 pi exactly; the host's for the LONG sizes # END,
-                     BEGIN r := next_random END,
-                     # environment enquiries #
-                     BEGIN
-                       r := (psize < 0 | Value (two_to (width_of_size (psize) - 1) - LENG 1) |: psize > 0 | Value (wide_shr (wide_not (wide_zero), 1)) | Value (max_long))
-                     END,
-                     BEGIN
-                       r := (psize < 0 | Value (-two_to (width_of_size (psize) - 1)) |: psize > 0 | Value (wide_shl (wide_of_long (LENG 1), wide_bits - 1)) | Value (-max_long - LENG 1))
-                     END,
-                     BEGIN
-                       LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
-                       r := (variant = 1 | mx | -mx)   # max real, min real #
-                     END,
-                     BEGIN
-                       r := (psize = -1 | LONG 1.1920928955078125e-7 |: psize = -2 | LONG 0.125 |: psize = -3 | LONG 0.5 |: psize = 0 | LONG 2.220446049250313080847263336181640625e-16 | long_small_real)
-                     END,
-                     BEGIN r := LENG (psize = -1 | 10 |: psize = -2 | 5 |: psize = -3 | 3 |: psize > 0 | 39 | int_width) END,
-                     BEGIN r := LENG (psize = -1 | 7 |: psize < -1 | 1 |: psize > 0 | 19 | real_width) END,
-                     BEGIN r := LENG (psize = -1 | 2 |: psize < -1 | 1 |: psize > 0 | 4 | exp_width) END,
-                     BEGIN r := LENG width_of_size (psize) END,
-                     BEGIN r := LENG bytes_width_of_size (psize) END,
-                     BEGIN r := LENG 2 END,
-                     BEGIN r := LENG 3 END,
-                     BEGIN r := LENG 4 END,
-                     BEGIN r := LENG 1114111 END,
-                     BEGIN r := REPR 0 END,
-                     BEGIN r := "T" END,
-                     BEGIN r := "F" END,
-                     BEGIN r := "*" END,
-                     BEGIN r := " " END,
-                     BEGIN r := REPR 65533 END,
-                     BEGIN r := NOT LENG 2r0 END,
-                     BEGIN # the largest value of the size (the short formats have no infinities) #
-                       LONG REAL mx = (psize = -1 | LONG 3.4028234663852886e38 |: psize = -2 | LONG 448.0 |: psize = -3 | LONG 6.0 |: psize = 0 | LONG 1.7976931348623157e308 | long_max_real);   # the format's, not the host's #
-                       r := (variant = 1 | mx | -mx)   # infinity, minus infinity #
-                     END,
-                     BEGIN r := nil_cell END,
-                     # conversions #
-                     BEGIN
-                       r := mk_string (act, CASE unwrapped (a1) IN
-                                              (LONG INT i): whole_int (i, text_width (a2)),
-                                              (Wide ww): BEGIN INT width = text_width (a2);
-                                                               pad_left ((wide_is_negative (ww) | "-" |: width > 0 | "+" | "") + wide_digits (ww), width) END,
-                                              (LONG REAL x): (long_number (a1) | fixed_real (x, text_width (a2), 0) | fixed_real_d (treal_of (x), text_width (a2), 0))
-                                            OUT "?" ESAC)
-                     END,
-                     # the conversions run in the value's own size (RR 10.3.2.1 defines them for each L): binary64 for REAL and
-                   below, the host's LONG REAL for the LONG sizes #
-                     BEGIN
-                       INT width = text_width (a2), after = host_index (args[3]);   # (the width by the rule of rows; a number of digits beyond the host's integers is lost, not narrowed: X86) #
-                       r := mk_string (act, (long_number (a1) | fixed_real (real_of (unwrapped (a1)), width, after) | fixed_real_d (treal_of (real_of (unwrapped (a1))), width, after)))
-                     END,
-                     BEGIN
-                       INT width = text_width (a2), digits = host_index (args[3]), exp = host_index (args[4]);
-                       r := mk_string (act, (long_number (a1) | float_real (real_of (unwrapped (a1)), width, digits, exp) | float_real_d (treal_of (real_of (unwrapped (a1))), width, digits, exp)))
-                     END,
-                     BEGIN r := int_of_text (string_of (a1)) END,
-                     BEGIN r := real_of_text (string_of (a1)) END,
-                     BEGIN
-                       # (RR 10.3.2.1.l: the index is the row's own, which may be zero or negative; the host's text counts from one) #
-                       STRING s = string_of (args[3]); CHAR ch = char_of (a1); INT found := 0;
-                       REF RowVal sr = row_of (args[3]); INT base = (sr IS REF RowVal (NIL) | 0 | (lwb OF sr)[1] - 1);
-                       FOR q FROM LWB s TO UPB s WHILE found = 0 DO IF s[q] = ch THEN found := q FI OD;
-                       IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG (found + base) FI FI;
-                       r := found > 0
-                     END,
-                     BEGIN
-                       STRING s = string_of (args[3]); STRING sub = string_of (a1); INT found := 0; INT n = UPB sub - LWB sub + 1;
-                       REF RowVal sr = row_of (args[3]); INT base = (sr IS REF RowVal (NIL) | 0 | (lwb OF sr)[1] - 1);
-                       FOR q FROM LWB s TO UPB s - n + 1 WHILE found = 0 DO IF s[q : q + n - 1] = sub THEN found := q FI OD;
-                       IF found > 0 THEN REF Cell cell = cell_of (a2); IF cell ISNT nil_cell THEN v OF cell := LENG (found + base) FI FI;
-                       r := found > 0
-                     END,
-                     # transput #
-                     BEGIN put_item (task, a1, node); r := EMPTY END,
-                     BEGIN put_item (task, a2, node); r := EMPTY END,
-                     BEGIN out (STRING (newline_char)); r := EMPTY END,
-                     BEGIN out (STRING (REPR 12)); r := EMPTY END,
-                     BEGIN out (" "); r := EMPTY END,
-                     BEGIN r := EMPTY END,
-                     BEGIN out (string_of (a1)); r := EMPTY END,
-                     BEGIN out (STRING (char_of (a1))); r := a1 END,
-                     BEGIN fail (task, "implementation", node, "input is not implemented by the reference engine yet"); set := FALSE END,
-                     BEGIN IF NOT bool_of (a1) THEN fail (task, "assertion", node, "assertion failed"); set := FALSE ELSE r := EMPTY FI END,
-                     BEGIN state OF task := ts_done; depth OF task := 0; finished := TRUE; set := FALSE END,
-                     BEGIN status := SHORTEN int_of (a1); state OF task := ts_done; depth OF task := 0; finished := TRUE; set := FALSE END,
-                     BEGIN r := LENG 0 END,
-                     BEGIN r := LENG 1 END,
-                     BEGIN r := LENG 2 END,
-                     BEGIN r := eof_char END,
-                     BEGIN r := LENG open_for_reading (string_of (a1)) END,
-                     BEGIN r := LENG create_for_writing (string_of (a1)) END,
-                     BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_close (k) FI END,
-                     BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_size (k) FI END,
-                     BEGIN
-                       INT k = file_of (a1); INT off = SHORTEN int_of (a2); INT whence = (na >= 3 | SHORTEN int_of (args[3]) | 0);
-                       IF k = 0 THEN posix_errno := 9; r := LENG (-1)
-                       ELSE freeze (k);
-                            INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | file_size (k) + off);
-                            IF target < 0 THEN posix_errno := 22; r := LENG (-1) ELSE pos OF files[k] := target; r := LENG target FI
-                       FI
-                     END,
-                     BEGIN
-                       STRING s = string_of (a2); INT k = file_of (a1); INT n = UPB s - LWB s + 1;
-                       IF int_of (a1) = LENG 2 THEN err (s); r := LENG n
-                       ELIF int_of (a1) = LENG 1 THEN out (s); r := LENG n
-                       ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := LENG 0
-                       ELSE file_write (k, s); r := LENG n
-                       FI
-                     END,
-                     BEGIN
-                       CHAR c = char_of (a2); INT k = file_of (a1);
-                       IF int_of (a1) = LENG 2 THEN err (STRING (c)); r := a2
-                       ELIF int_of (a1) = LENG 1 THEN out (STRING (c)); r := a2
-                       ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := eof_char
-                       ELSE file_write (k, STRING (c)); r := a2
-                       FI
-                     END,
-                     BEGIN
-                       INT k = file_of (a1);
-                       IF int_of (a1) = LENG 0 THEN flush_line FI;   # a prompt #
-                       STRING text = (int_of (a1) = LENG 0 | fgets (0, SHORTEN int_of (a2)) |: k = 0 | "" | file_gets (k, SHORTEN int_of (a2)));
-                       r := new_cell (string_value (text, char_mode, 0), 0)
-                     END,
-                     BEGIN
-                       IF variant = 1 THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) |: is_undefined (v OF cell) | Value (LENG 0) | v OF cell)   # file handle #
-                       ELSE r := a1 FI
-                     END,
-                     BEGIN
-                       REF Cell cell = cell_of (a1); IF cell IS nil_cell THEN fail (task, "nil dereference", node, "a file that is NIL"); set := FALSE ELSE v OF cell := a2; r := EMPTY FI
-                     END,
-                     BEGIN r := new_cell (a1, 0) END,
-                     BEGIN REF Cell cell = cell_of (a1); IF cell ISNT nil_cell THEN env OF cell := 0 FI; r := a1 END,
-                     BEGIN
-                       CASE a1 IN (REF Closure cl): r := HEAP Closure := (routine OF cl, env OF cl, 0) OUT r := a1 ESAC
-                     END,
-                     BEGIN
-                       # the hidden fields of FORMAT (RR 10.3.5.a) #
-                       REF StructVal sv = struct_of (a1);
-                       IF sv IS REF StructVal (NIL) THEN fail (task, "transput", node, "a format that is undefined"); set := FALSE
-                       ELSE r := v OF (fields OF sv)[variant]   # format text, ints, formats #
-                       FI
-                     END,
-                     BEGIN fail (task, "transput", node, string_of (a1)); set := FALSE END,
-                     BEGIN
-                       INT k = file_of (a1);
-                       IF int_of (a1) = LENG 0 THEN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE
-                       ELSE r := (k = 0 | eof_char | file_getc (k))
-                       FI
-                     END,
-                     BEGIN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE END,
-                     BEGIN err (string_of (a1) + ": " + error_text (posix_errno) + newline_char); r := EMPTY END,
-                     BEGIN r := mk_string (act, error_text (SHORTEN int_of (a1))) END,
-                     BEGIN r := LENG UPB program_args END,
-                     BEGIN INT i = SHORTEN int_of (a1); r := mk_string (act, (i >= 1 AND i <= UPB program_args | program_args[i] | "")) END,
-                     BEGIN r := mk_string (act, environment (string_of (a1))) END,
-                     BEGIN r := LENG posix_errno END,
-                     # semaphores (RR 10.2.4) #
-                     BEGIN
-                       REF [] REF Cell fs = new_cells (1, 0); v OF fs[1] := new_cell (int_of (a1), 0); r := HEAP StructVal := (fs, 0)
-                     END,
-                     # (a semaphore nobody has given a level has no name of one: the failure of the compiled engines) #
-                     BEGIN
-                       REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
-                       IF f IS nil_cell THEN fail (task, "nil dereference", node, "LEVEL of NIL"); set := FALSE ELSE r := v OF f FI
-                     END,
-                     BEGIN
-                       REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
-                       IF f IS nil_cell THEN fail (task, "nil dereference", node, "UP of NIL"); set := FALSE ELSE v OF f := int_of (v OF f) + LENG 1; r := EMPTY FI
-                     END,
-                     BEGIN
-                       REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
-                       IF f IS nil_cell THEN fail (task, "nil dereference", node, "DOWN of NIL"); set := FALSE
-                       ELIF int_of (v OF f) > LENG 0 THEN v OF f := int_of (v OF f) - LENG 1; r := EMPTY
-                       ELIF NOT constituent OF task THEN   # outside every parallel clause nobody can raise it (Foundation 4.3) #
-                         fail (task, "deadlock", node, "the user task is halted at DOWN"); set := FALSE
-                       ELSE # halt: this instruction is taken again when the constituent runs again #
-                            pc OF act := pc; blocked_on OF task := f; state OF task := ts_blocked; set := FALSE
-                       FI
-                     END,
-                     # the write position of a descriptor steps back in its current line: the steps taken #
-                     BEGIN
-                       INT k = file_of (a1); INT n = SHORTEN int_of (a2);
-                       r := LENG (int_of (a1) = LENG 1 | out_back (n) |: (k = 0 | TRUE | NOT writing OF files[k]) | 0 | file_back (k, n))
-                     END,
-                     # digits, a point and an exponent to the correctly rounded value of a format; -1 beyond it.
-                       A format wider than this engine's own LONG REAL is read in that (the first stage, manifest 12) #
-                     BEGIN
-                       INT bits = SHORTEN int_of (a2); BOOL wider = bits > host_real_bits;
-                       LONG REAL v = real_of_text_fmt (string_of (a1), (wider | host_real_bits | bits), (wider | host_real_emin | SHORTEN int_of (args[3])));
-                       r := (finite_long (v) | v | - LONG 1.0)
-                     END,
-                     # around a call that may wait (NEST BLOCKING C): `blocking begin` says so to the call that follows (op_foreign), `blocking end` takes it back #
-                     BEGIN wait_wanted := variant = 1; r := EMPTY END,
-                     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
-                     r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))))
-                   OUT fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
-                   ESAC
+                   INT group = hole_group[code];
+                   IF group < 1 OR group > UPB hole_op THEN fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
+                   ELSE hole_op[group] (task, act, pc, args, m, node, code, psize, variant, lr, a1, a2, r, set)
+                   FI
                  FI;
                  IF overflowed THEN overflowed := FALSE; IF check_overflow THEN fail (task, "integral overflow", node, "integral overflow in " + overflow_symbol (name)); set := FALSE FI FI;
                  IF set AND state OF task = ts_running THEN

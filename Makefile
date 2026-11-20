@@ -350,6 +350,9 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/device_full.a68
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites1.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
+# (X101) the frames of what the interpreter enters for every instruction and for every hole of the interpreted program,
+# read from the native text of the interpreter that PA/68 has just built (a hole's alternative is a routine of its own)
+> python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600

@@ -577,6 +577,87 @@ least time as a multiple of the C program's (7; it is 3.8 to 4.0, and was 11 to 
 all twelve bounds. The time bound is wide on purpose (time depends on what else the machine does): a loss of
 0.2 ms without a page fault passes it, a loss of milliseconds does not.
 
+## What a frame costs: the interpreter's `hole` (X101)
+
+The reference interpreter is a PA/68 program, and the one that PA/68 builds (stage 1: what a self-hosted system
+runs, and what `make check-fp-stage1` runs) pays for its frames as every program of PA/68 does: the native emitter
+gives every declaration and every value of a routine a place of its own in the routine's frame, also where two of
+them stand in alternatives of a choice that never live at once, and the prologue clears the frame at every entry.
+The interpreter's routine `hole` (`src/engine/interp.a68`) is entered for every hole of the interpreted program,
+which is every operator and every routine of the prelude that is an intrinsic. It was one case clause over the 180
+groups of holes: a frame of 142 016 bytes, cleared by one string store at every entry, with 21 calls of the runtime
+for the slots that hold rows. Counted in the native text (a counter behind the entry of every routine) on eight
+interpreted programs of some seconds each, that one frame was 59 to 78 % of everything the prologues of a run
+cleared wherever a program has operators, and timed (a copy of the native text in which that store is made twice)
+the clearing was 0.3 to 1.0 s of the 2.6 to 4.4 s of a run, a twelfth to a quarter (two texts that differ by one
+instruction also differ by up to a tenth on a program that enters `hole` 208 times, by where their code lies: the
+table below is the measure).
+
+So every alternative of `hole` is a routine of its own (`hole_int_plus`, `hole_string_plus`, ...: the name of the
+first hole of its group), beside a table indexed by the group (`hole_op`, filled by assignment as `exec_op` is for
+the instructions); `hole` keeps what is common: the hole's code, the arguments, the 128-bit sizes, the checks behind
+the alternative. Its frame is 7920 bytes, a handler's a kilobyte at the median (the largest, that of the complex
+assigning operators, 12 896); `run_program`, entered once a run, has the 180 routine values (48 656 bytes where it
+had 35 648). The least user and system time of three fresh copies of each executable in two rounds (a copy of an
+executable differs from another by some per cent by where its pages lie; at the bootstrap stage, where a run
+scatters by a tenth, the median of nine rounds), one program at a time:
+
+| interpreted program | natively: before | behind | through C: before | behind | bootstrap stage: before | behind |
+|---|---|---|---|---|---|---|
+| integer operators in a loop | 3.64 s | 2.53 s | 2.29 s | 1.89 s | 0.66 s | 0.61 s |
+| real operators and functions | 3.74 s | 3.23 s | 3.48 s | 3.38 s | 0.78 s | 0.77 s |
+| `LONG INT` and `LONG REAL` operators | 3.80 s | 3.46 s | 3.02 s | 2.94 s | 1.23 s | 1.24 s |
+| strings and rows | 3.88 s | 2.84 s | 2.53 s | 2.52 s | 0.79 s | 0.76 s |
+| `put`, `whole`, `fixed`, a format | 4.37 s | 3.49 s | 3.17 s | 3.04 s | 1.07 s | 1.04 s |
+| a recursion (`fib (26)`) | 2.72 s | 1.99 s | 2.20 s | 1.84 s | 0.63 s | 0.64 s |
+| a `DPAR FOR` over a row | 4.36 s | 3.90 s | 4.32 s | 4.12 s | 1.35 s | 1.33 s |
+| calls of the program's own routines (the control) | 3.51 s | 3.49 s | 3.17 s | 3.14 s | 1.31 s | 1.26 s |
+
+Through C the gain is smaller, because the frame was: there a frame holds a routine's declarations alone (the C
+function clears that structure at its entry), and the values are locals of the C function, which the C compiler
+places as it likes and does not clear. What the prologues of a run clear, natively:
+
+| interpreted program | entries of `hole` | cleared by all prologues, before | of that by `hole`'s | cleared behind | of that by `hole`'s |
+|---|---|---|---|---|---|
+| integer operators in a loop | 1 800 208 | 326.7 GB | 78.3 % | 87.2 GB | 16.3 % |
+| real operators and functions | 810 208 | 196.0 GB | 58.7 % | 88.2 GB | 7.3 % |
+| `LONG INT` and `LONG REAL` operators | 480 208 | 103.2 GB | 66.1 % | 38.9 GB | 9.8 % |
+| strings and rows | 1 518 951 | 302.5 GB | 71.3 % | 100.8 GB | 11.9 % |
+| `put`, `whole`, `fixed`, a format | 1 166 736 | 252.8 GB | 65.5 % | 97.5 GB | 9.5 % |
+| a recursion (`fib (26)`) | 982 294 | 180.3 GB | 77.4 % | 49.5 GB | 15.7 % |
+| a `DPAR FOR` over a row | 840 220 | 188.6 GB | 63.3 % | 76.8 GB | 8.7 % |
+| calls of the program's own routines (the control) | 208 | 118.9 GB | 0.0 % | 118.9 GB | 0.0 % |
+
+The interpreter of the bootstrap stage (the one the checks run on) calls a handler through the row where it took an
+alternative of the clause: its times are the last two columns, its start takes the page faults it took
+(`tests/tools/toolcost-check.py`), and the run check of 892 programs on both builds in turns took: behind 12.4 s
+(265 s of the processors), before 12.5 s (267 s of the processors), before 12.4 s (264 s of the processors), behind
+12.5 s (265 s of the processors). The figures were measured with the emitter as it stood when X99 had landed, which
+clears a frame whole (above 512 bytes by a string store); what the seconds owe to that would change with the
+emitter's rule, the sizes of the frames and the entries would not.
+
+`tests/tools/interpframes-check.py` (in `make check-fp-stage1`, which builds the interpreter) reads from the native
+text that it stays so: `step` and `op_hole` at most 2048 bytes (they have 1424 and 1040), `hole` at most 10 240, a
+handler at most 16 384, and every handler of the source there with a body; the interpreter before fails it. `make
+check-dispatch` holds the table against the groups (a handler for every group, named after the group's first hole).
+A new hole of the interpreter is a routine `hole_<name>` and a line of `hole_op` (or a variant of an existing
+handler), never an alternative of a clause in `hole`.
+
+That the interpreter is the same was judged by the bytes: the interpreters before and behind on every program of the
+test directories, the session transcripts, the MC Test Set and generated programs (895 programs at the bootstrap
+stage, 562 once more with the optimiser, 881 on the interpreter that PA/68 builds natively and 881 on the one
+through C): what they print, what they say, their status and what they leave are the same (at stage 1, 5 programs
+natively and 3 through C ended on one side only within the comparison's time or under its cap on memory, and are the
+same when run again alone; 9 natively and ten through C end on neither side and say nothing: tests written for the
+compiled engines, and the programs of the test set that its table has the reference engine skip). And by a defect
+for each of the 180 alternatives (the handler left out: nothing done, an undefined value yielded) on the same
+programs: 165 are told, 15 belong to holes that no test enters. Of those, eleven are names of the catalogue that no
+unit of the standard environment has as the body of a routine, so that no program can reach them; four are of the
+layer of GNU names: `string_to_int` and `string_to_real`, which the reference interpreter alone has, the one
+alternative of `gets` and `getchar`, which no engine has, and `perror`, which every engine has alike and no test
+asks yet (the roadmap); `tests/run/holes_reached.a68` and `holes_assert.a68` ask the sixteen alternatives that no
+test had entered and the twenty-six that the prelude's own elaboration enters and no test had read.
+
 ## Names in the emitted texts, and what writing them cost (X79)
 
 The emitters write names into a program's text: of its files (for the positions of failures and for the

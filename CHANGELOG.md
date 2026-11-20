@@ -7,7 +7,27 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-20
 
-- **X99**: what a tool of the bootstrap stage asks of the system for a compilation, halved. Such a tool copies a
+- **X101**: an operator of a program under the reference interpreter that PA/68 builds pays for what the operator
+  needs. The interpreter's routine `hole`, entered for every operator and every intrinsic of the interpreted
+  program, was one clause over 180 groups of holes, and the native emitter gives every declaration and value of a
+  routine a place of its own: a frame of 142 KB, cleared at every entry, 59 to 78 % of all that the interpreter's
+  prologues cleared in a run. Every alternative is a routine of its own now, beside a table indexed by the group
+  (`hole_op`, as `exec_op` is for the instructions; the texts were moved by a script, none retyped), and `hole`
+  keeps what is common in 7920 bytes. An interpreted loop of integer operators takes 2.53 s where it took 3.64, a
+  recursion 1.99 s (2.72), strings and rows 2.84 s (3.88); the programs measured take 9 to 30 % less natively where
+  they have operators, and up to 17 % less through C (there a frame holds a routine's declarations alone, its values
+  are locals of the C function); a program of calls alone, which enters `hole` 208 times, 3.49 s (3.51). The
+  interpreter of the bootstrap stage, which the checks run on, is as fast as it was and asks for no more. The
+  interpreters before and behind print, say and leave the same bytes for 895 programs at the bootstrap stage and 881
+  at the next (tests, sessions, the MC Test Set, generated programs), and a defect in each of the 180 alternatives
+  is told by a test but for 15 that no test enters (eleven that no program can reach, and of the layer of GNU names
+  two that the reference interpreter alone has, the one of `gets` and `getchar`, which no engine has, and `perror`;
+  two new tests ask the forty-two alternatives that no test had read). `make check-fp-stage1` reads the frames from
+  the native text of the interpreter it builds; `make check-dispatch` holds the table against the groups. The
+  roadmap has the figure for the emitter (places shared between what is never needed at once: frames of a fifth to a
+  quarter) and the next routines.
+
+- **X99** `e1b6e75`: what a tool of the bootstrap stage asks of the system for a compilation, halved. Such a tool copies a
   row wherever it hands one on as a value and gives nothing back: a compilation of a program of one line asked
   for 0.9 GB and took 252 593 page faults, and the system time of compilations is these faults (0.6 µs each
   alone, 2.8 with 32 side by side). Counted by source line, the askers were four: the text of a compilation,
