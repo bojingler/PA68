@@ -49,6 +49,22 @@ DEF
           (fd < 0 | errno | closed_behind (fd, put_descriptor_text (fd, text, HEAP [1 : 0] CHAR, 0)))
     END;
 
+  COMMENT (X103) A file written over with a text, whole or not at all.  The text goes first into a file beside it,
+    the name with ".pa68new" behind; only where that is whole is the file itself written, in place, so that it keeps
+    what it is (its permissions, its links); then the file beside it is removed.  Yields 0 where the file holds the
+    text; the error number where it is as it was (the file beside it is removed again); the error number negated
+    where the file itself could not be written after the text was whole beside it: the text is then in the file
+    beside, which is kept.  A file of the name beside it is not written over: who calls asks first. COMMENT
+  PUB PROC beside_name = (STRING path) STRING: path + ".pa68new";
+  PUB PROC rewrite_text_file = (STRING path, STRING text) INT:
+    BEGIN STRING beside = beside_name (path);
+          INT first = put_text_file (beside, text);
+          IF first /= 0 THEN VOID (remove_file (beside)); first
+          ELSE INT second = put_text_file (path, text);
+               IF second /= 0 THEN - second ELSE VOID (remove_file (beside)); 0 FI
+          FI
+    END;
+
   COMMENT A text where it stands (X99): the first n characters of a row that its maker holds by its name.  A tool
     built by the bootstrap compiler copies a row wherever it is yielded, given or ascribed as a value, and gives
     nothing back to the system: the text of a compilation went through a dozen copies on its way to the file.

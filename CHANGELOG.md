@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-20
 
-- **X95**: a native prologue clears a frame in cells of sixteen bytes: the header, the slots and the scratch areas,
+- **X103**: `pa68restyle` writes a source whole or not at all. It wrote the styled text over the file it had read,
+  and where the system took a part of it or nothing (a full device, `ulimit -f`) the source was left cut or
+  empty, whatever the tool said. The text now goes first into a file beside the source (`FILE.pa68new`), the
+  source is written only when that is whole, in place (it keeps its permissions and links), and the file beside
+  it is removed; where the source itself then cannot be written, the text is kept beside it and named, and a file
+  of that name that is there already is not written over. HOSTTEXT removes a file (`remove_file`, both
+  variants), SYSIO has `rewrite_text_file`; `tests/tools/cannotwrite-check.py` asks all of it, the build before
+  fails six of its questions.
+- **X95** `1aa39c2`: a native prologue clears a frame in cells of sixteen bytes: the header, the slots and the scratch areas,
   and the cells in which a value lies that may hold a pointer; a run of up to sixteen cells is written out as
   vector stores, a longer one is a loop of four stores a turn, a run of four kilobytes and more one string
   store, and a run of one or two cells of the value area is cleared word by word as before. Below four

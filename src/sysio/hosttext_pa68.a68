@@ -18,5 +18,23 @@ DEF
           (put = 0 AND ELEMS head + n > 0 | errno | 0)
     END;
 
+  # (X103) the file of that name removed: whether it is.  The C library takes the name as its bytes in UTF-8 with
+    a null byte behind them (and keeps its error number for itself: the runtime's errno is not the C library's). #
+  PROC (REF [] INT8) INT32 c_unlink = NEST C "unlink";
+  PUB PROC remove_file = (STRING path) BOOL:
+    BEGIN REF [] INT8 bytes = HEAP [1 : 4 * ELEMS path + 1] INT8; INT n := 0;
+          PROC byte = (INT b) VOID: bytes[n +:= 1] := SHORTEN SHORTEN SHORTEN (b > 127 | b - 256 | b);
+          FOR i FROM LWB path TO UPB path DO
+            INT c = ABS path[i];
+            IF c < 128 THEN byte (c)
+            ELIF c < 2048 THEN byte (192 + c OVER 64); byte (128 + c MOD 64)
+            ELIF c < 65536 THEN byte (224 + c OVER 4096); byte (128 + c OVER 64 MOD 64); byte (128 + c MOD 64)
+            ELSE byte (240 + c OVER 262144); byte (128 + c OVER 4096 MOD 64); byte (128 + c OVER 64 MOD 64); byte (128 + c MOD 64)
+            FI
+          OD;
+          byte (0);
+          c_unlink (bytes) = SHORTEN 0
+    END;
+
   SKIP
 FED

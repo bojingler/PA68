@@ -74,6 +74,11 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   for an answer where it does not take it (the signal of a file that may not grow is not taken meanwhile: the
   tool is to say which file it could not write). The PA/68 variant writes the string and asks the runtime,
   which says at the write or at the close of the file what the system did not take; `SYSIO` asks both.
+  And it removes a file (X103, `remove_file`): the ga68 variant gives the name to the block and the routine in
+  C removes the file of it (the library of ga68 has no such routine), the PA/68 variant hands the name's bytes
+  in UTF-8 to the C library's `unlink`. `rewrite_text_file` of `SYSIO`, by which the restyle tool writes a
+  source, is built of the two: the text beside the file first, then over it, then what is beside it removed
+  (`doc/options.md`).
 * A program of ga68 copies a row wherever it is yielded, given as a value or ascribed (a structure with all its
   rows; a trim, the whole row behind it), writes every element of a row that a generator makes, and gives
   nothing back. What a tool asks of the system is therefore what it costs (`doc/validation.md`, "What a

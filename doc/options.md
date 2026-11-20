@@ -225,6 +225,14 @@ take the limit's signal while they write, and say `cannot write FILE` there too;
 by that signal, as every program of PA/68 does today. What a tool writes to the standard output is not told so
 yet: a dump into a full device ends with 0.
 
+`pa68restyle` writes a source whole or not at all (X103). The styled text goes first into a file beside the
+source, its name with `.pa68new` behind; only where that is whole is the source written, in place, so that it
+keeps its permissions and its links (a symbolic link stays one); then the file beside it is removed. Where the
+text cannot be written beside it, the source is as it was and nothing is left (`cannot write FILE`, 2). Where
+it was whole beside it and the source itself cannot be written, the text is kept there and named (`cannot write
+FILE: its text is in FILE.pa68new`, 2). A file of that name that is there already is not written over (`cannot
+write FILE: FILE.pa68new is in the way`, 2). The directory of the source must take a new file.
+
 ## Switches in the program's text
 
 Three pragmats are read; any other pragmat is passed over.

@@ -16,7 +16,10 @@ Tried here, for every tool that writes a text file:
                    `cannot write FILE` on the standard error
   pa68neutralize   -o FILE: status 1 (the status it has for everything it refuses) and `cannot write FILE`
   pa68restyle      a file that is not in the house style, which it writes in place (under the limits only):
-                   status 2 and `cannot write FILE`
+                   status 2 and `cannot write FILE`, and (X103) the file as it was with nothing left beside it: the
+                   text goes first into FILE.pa68new and the file is written only when that is whole; where the
+                   text can be written, nothing is left beside it either, and a file FILE.pa68new that is there
+                   already is not written over (status 2, `cannot write FILE: FILE.pa68new is in the way`)
 
 in these ways of making a write fail: a device that takes nothing (/dev/full, where the tool is given the name
 of its output); and the system's limit on the size of a file, of nothing and of sixteen bytes (the first write
@@ -32,7 +35,9 @@ bytes of the text written undisturbed); a device that is full from the first byt
 five thousand (`cannot write`, status 2, the part in the file); a write that fails once, the third of a
 thousand bytes each (`cannot write`, status 2, the two thousand bytes before it in the file); a block that
 cannot grow, at its first request for storage and at a later one (`cannot write`, status 2: the text has no
-place, so nothing is written, and the shim says that it refused one request).  And the wrappers of the checks
+place, so nothing is written, and the shim says that it refused one request).  And the restyle tool where its
+text is whole beside the source and the source itself cannot be written (a device full from the first byte for
+that file alone): status 2, `cannot write FILE: its text is in FILE.pa68new`, and the text there.  And the wrappers of the checks
 where the compiler behind them cannot write its text: pa68nc and pa68cc end with the compiler's 2 and its line,
 and no assembler or C compiler is asked; pa68nrun and pa68crun end with 2, which is their status for what is
 wrong with the command, and not with the 3 of a program that is refused, and run nothing.
@@ -136,7 +141,7 @@ def main():
                     bad.append("%s, %s: status %s and %r on the standard error (status %d and `cannot write %s` are expected)" % (what, way, p.returncode, p.stderr.strip()[-120:], status, os.path.basename(target)))
                 elif part is not None and size(target) != part:
                     bad.append("%s, %s: the file has %s bytes (the %d that the limit lets through are expected)" % (what, way, size(target), part))
-        # the restyle tool writes the file it was given
+        # the restyle tool writes the file it was given: whole or not at all (X103)
         for j, (way, n, ignored) in enumerate([("where the text can be written", None, False)] + limits):
             victim = os.path.join(tmp, "capitals_%d.a68" % j)
             with open(victim, "w") as f: f.write(CAPITALS)
@@ -144,8 +149,38 @@ def main():
             text = open(victim).read()
             if n is not None and (p.returncode != 2 or "cannot write " + victim not in p.stderr):
                 bad.append("pa68restyle, %s: status %s and %r on the standard error (status 2 and `cannot write` are expected)" % (way, p.returncode, p.stderr.strip()[-120:]))
+            if n is not None and text != CAPITALS:
+                bad.append("pa68restyle, %s: the file is %r (it is to be as it was)" % (way, text[:60]))
             if n is None and (p.returncode != 0 or "MODE Node" not in text):
                 bad.append("pa68restyle, %s: status %s, the file is %r" % (way, p.returncode, text[:60]))
+            if os.path.exists(victim + ".pa68new"):
+                bad.append("pa68restyle, %s: %s.pa68new is left beside the file" % (way, os.path.basename(victim)))
+        victim = os.path.join(tmp, "capitals_in_the_way.a68")
+        with open(victim, "w") as f: f.write(CAPITALS)
+        with open(victim + ".pa68new", "w") as f: f.write("a file of its own\n")
+        p = run([os.path.join(s0, "pa68restyle")] + modes + [victim]); tried += 1
+        mine, other = (open(n).read() if os.path.exists(n) else None for n in (victim, victim + ".pa68new"))
+        if p.returncode != 2 or "cannot write " + victim + ": " + victim + ".pa68new is in the way" not in p.stderr \
+           or mine != CAPITALS or other != "a file of its own\n":
+            bad.append("pa68restyle, a file in the way: status %s, %r on the standard error, the file %r, the file in the way %r"
+                       % (p.returncode, p.stderr.strip()[-120:], (mine or "gone")[:40], (other or "gone")[:40]))
+
+        # HOSTTEXT's PA/68 variant (the tools that PA/68 builds; no tool there removes a file yet): remove_file removes, a
+        # name with characters of two, three and four bytes in UTF-8 too, and says that a file that is not there is not removed; natively and on the
+        # reference engine (X103)
+        gone = ["gone.txt", "gone_\u00e9_\u20ac_\U0001f600.txt"]
+        remover = os.path.join(tmp, "remover.a68")
+        with open(remover, "w") as f:
+            f.write('ACCESS HOSTTEXT\nBEGIN\n  BOOL a = remove_file ("gone.txt"), b = remove_file ("gone_" + REPR 233 + "_" + REPR 8364 + "_" + REPR 128512 + ".txt"),\n'
+                    '      c = remove_file ("never_there.txt");\n  print (((a | "yes" | "no"), " ", (b | "yes" | "no"), " ", (c | "yes" | "no"), new_line))\nEND\n')
+        variant = prelude + ["--prelude", os.path.join(tree, "rt/prelude/ga68compat.a68"), "--prelude", os.path.join(tree, "src/sysio/hosttext_pa68.a68")]
+        for engine in ("pa68nrun", "pa68run"):
+            for g in gone:
+                with open(os.path.join(tmp, g), "w") as f: f.write("x\n")
+            p = run([os.path.join(s0, engine)] + variant + [remover]); tried += 1
+            left = [g for g in gone if os.path.exists(os.path.join(tmp, g))]
+            if p.returncode != 0 or p.stdout.strip() != "yes yes no" or left:
+                bad.append("HOSTTEXT's PA/68 variant on %s: status %s, %r (yes yes no is expected), left: %s %s" % (engine, p.returncode, p.stdout.strip(), left, p.stderr.strip()[-160:]))
 
         if a.shim:   # ---- the answers that no file gives on demand ----
             shim = os.path.abspath(a.shim); count = os.path.join(tmp, "shaped.count")
@@ -154,6 +189,13 @@ def main():
                 p = run(cmd, more=dict({"LD_PRELOAD": shim, "PA68_SHAPE_FILE": ends, "PA68_SHAPE_COUNT": count}, **{"PA68_SHAPE_" + k: str(v) for k, v in shape.items()}))
                 told = [l.split() for l in open(count).read().splitlines()] if os.path.exists(count) else []
                 return p, [t for t in told if t[0] == os.path.basename(cmd[0])]
+            # the restyle tool: the text is whole beside the source, the source itself cannot be written (X103)
+            victim = os.path.join(tmp, "capitals_shaped.a68")
+            with open(victim, "w") as f: f.write(CAPITALS)
+            p = run([os.path.join(s0, "pa68restyle")] + modes + [victim], more={"LD_PRELOAD": shim, "PA68_SHAPE_FILE": os.path.basename(victim), "PA68_SHAPE_FULL": "0"}); tried += 1
+            kept = open(victim + ".pa68new").read() if os.path.exists(victim + ".pa68new") else None
+            if p.returncode != 2 or "cannot write " + victim + ": its text is in " + victim + ".pa68new" not in p.stderr or kept is None or "MODE Node" not in kept:
+                bad.append("pa68restyle, the source alone cannot be written: status %s, %r on the standard error, beside it %r" % (p.returncode, p.stderr.strip()[-120:], (kept or "nothing")[:40]))
             for what, args, ext in (("pa68c natively", ["--native"], ".s"), ("pa68c through C", [], ".c")):
                 cmd = [os.path.join(s0, "pa68c")] + args + prelude + [plain, "-o"]
                 whole = os.path.join(tmp, "whole" + ext); out = os.path.join(tmp, "shaped" + ext)

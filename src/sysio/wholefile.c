@@ -23,6 +23,10 @@
    block back.  The signal of a file that may not grow (SIGXFSZ) is not taken while the block is written: the
    write itself says that the file is too large, and the tool can say which file it could not write.
 
+   And (X103) a file removed: its name is given as the characters of a text are, and pa68_whole_remove removes
+   the file of that name and gives the block back (with 0 it only gives the block back); it answers 0 where the
+   file is gone, else the system's error number.
+
    This object is linked into every program of the bootstrap stage (the Makefile's PROGRAMS), beside ownstack.o.
    A program that PA/68 compiles needs none: its runtime reads in blocks.  The integers are the C long, which is
    what the bootstrap compiler's LONG INT is. */
@@ -92,6 +96,15 @@ long pa68_whole_give (long code)
     given[given_n++] = (unsigned char) (0x80 | (code & 0x3f));
   }
   return 0;
+}
+
+long pa68_whole_remove (long remove)
+{
+  long result = 0;
+  if (remove && pa68_whole_give (0) != 0) result = ENOMEM;   /* the name ends with a null character */
+  else if (remove && unlink ((const char *) given) != 0) result = errno;
+  free (given); given = NULL; given_n = given_cap = 0;
+  return result;
 }
 
 long pa68_whole_write (long fd)

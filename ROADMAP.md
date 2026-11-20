@@ -406,11 +406,6 @@ before the repository is public: until then the number and the commit are all th
   standard prelude, compiled again in every compilation (a program of one line costs what the prelude costs); a
   prelude kept in a compiled form is a design of its own, and the owner's. A collector or an arena for the tools
   of the bootstrap stage would be the bootstrap compiler's library's affair, not ours.
-- `pa68restyle` writes a file in place (met by X99's review, old). It makes the styled text and writes it over
-  the file it read: where the system takes a part of it, or nothing, the source is left cut or empty (`ulimit -f
-  0; pa68restyle --modes tools/restyle-modes.txt FILE` for a file that is not in the house style). It says
-  `cannot write FILE` since X99, and said `restyled` before; the text is gone either way. A text written beside
-  the file and moved over it when it is whole: a slice of its own.
 - Met by X99 and its review, all old, the same before and behind it, each with its program. (a) What a tool
   writes to the standard output (the dumps of the pass tools, the neutralizer and the restyle tool without a
   file) goes through the bootstrap compiler's library, which tells nothing of a write that fails: `pa68ir

@@ -27,6 +27,9 @@ DEF
     that block written to a descriptor and given back (0, or the system's error number of the write that failed; a
     descriptor below 0: given back only) #
   PROC (LONG INT) LONG INT c_give = NEST C "pa68_whole_give", c_write = NEST C "pa68_whole_write";
+  # the file whose name is in that block removed, and the block given back (0, or the system's error number; with 0:
+    given back only) #
+  PROC (LONG INT) LONG INT c_remove = NEST C "pa68_whole_remove";
 
   # The text of the open file fd, which has at most size bytes and is read from its beginning: what
     fgets (fd, size) yields there. #
@@ -49,6 +52,14 @@ DEF
           FOR i TO n WHILE refused = 0 DO refused := SHORTEN c_give (LENG ABS text[i]) OD;
           INT failed = SHORTEN c_write (LENG (refused = 0 | fd | -1));   # (the block is given back either way) #
           (refused /= 0 | refused | failed)
+    END;
+
+  # (X103) the file of that name removed: whether it is (not where a character has no place in the block) #
+  PUB PROC remove_file = (STRING path) BOOL:
+    BEGIN INT refused := 0;
+          FOR i FROM LWB path TO UPB path WHILE refused = 0 DO refused := SHORTEN c_give (LENG ABS path[i]) OD;
+          INT failed = SHORTEN c_remove (LENG (refused = 0 | 1 | 0));   # (the block is given back either way) #
+          refused = 0 AND failed = 0
     END;
 
   SKIP

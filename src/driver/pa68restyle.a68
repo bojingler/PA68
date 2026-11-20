@@ -103,6 +103,19 @@ BEGIN
           result
     END;
 
+  # (X103) the source written whole or not at all: first beside it, then over it, and what is beside it removed #
+  PROC rewrite = (STRING name, STRING styled) VOID:
+    BEGIN STRING beside = beside_name (name);
+          IF file_readable (beside) THEN
+            write_stderr ("cannot write " + name + ": " + beside + " is in the way" + newline_char); status := 2
+          ELSE INT written = rewrite_text_file (name, styled);
+               IF written = 0 THEN write_stdout ("restyled " + name + newline_char)
+               ELIF written > 0 THEN write_stderr ("cannot write " + name + newline_char); status := 2
+               ELSE write_stderr ("cannot write " + name + ": its text is in " + beside + newline_char); status := 2
+               FI
+          FI
+    END;
+
   PROC process = (STRING name) VOID:
     CASE read_text_file (name) IN
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,
@@ -112,10 +125,7 @@ BEGIN
               IF to_stdout THEN write_stdout (styled)
               ELIF check_only THEN
                 IF changed THEN write_stderr (name + ": not in house style" + newline_char); status := 1 FI
-              ELIF changed THEN
-                IF NOT write_text_file (name, styled) THEN write_stderr ("cannot write " + name + newline_char); status := 2
-                ELSE write_stdout ("restyled " + name + newline_char)
-                FI
+              ELIF changed THEN rewrite (name, styled)
               FI
         END
     ESAC;
