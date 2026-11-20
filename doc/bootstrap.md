@@ -51,7 +51,7 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   `REAL` values run on `TREAL`, so both engines print a `REAL` alike.
 * The text of a file is taken through the `HOSTTEXT` module, which has one text per host as well:
   `src/sysio/hosttext.a68` for ga68 and `src/sysio/hosttext_pa68.a68` for PA/68. The library of ga68 reads a
-  file a byte a system call, {{PRELUDE_BYTES}} calls of `read` for the standard prelude in every compilation,
+  file a byte a system call, 276 383 calls of `read` for the standard prelude in every compilation,
   which costs one compilation 0.03 s and compilations side by side up to a third of their time, by how the
   file of the prelude happened to be written (`doc/validation.md`). The ga68 variant takes the bytes of the
   file in one block from a routine in C (`src/sysio/wholefile.c`: one `pread`, which leaves the position of
