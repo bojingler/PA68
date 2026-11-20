@@ -494,11 +494,15 @@ before the repository is public: until then the number and the commit are all th
   routine that is put in place (the review's `wayout1.a68`, `inl1.a68` in `build/validation/x100/review/work/p`).
   The remedy: one mark of the lowering that the reference engine reads too, for every element mode. (6) A `CHAR`
   variable that was never assigned is a blank in a compiled program and a null character on the reference
-  engines, so a C function that is handed it reads different bytes (old; the review's `undef1.a68`). (7) A gap of
-  the tests: no test hands a row value (a row of long reals by value) to a C function from a worker's data
-  stack, so two planted defects that give such a value the primal scope, natively and through C, are told by
-  nothing (on the main thread the copy lies on a stack the runtime knows); a line in `tests/ffi/padworkers.a68`,
-  a local row in the body of a `DPAR FOR` over storage that held other bytes, would tell them. A module's interface description is not a file yet, so the libraries a module
+  engines, so a C function that is handed it reads different bytes (old; the review's `undef1.a68`). (7) What a change
+  of where row values lie must keep: a row value handed to a C function is today always a block of the
+  collector (the copy of a dereferenced name, `pa_copy_d` natively and `copy_K` through C; a display; a row lent
+  by the effects pass is never handed on whole, only read in place), so the scope the emitters give it ("the
+  program's own") and the collector's answer agree, and the two planted defects of X100 that give it the
+  primal scope cannot be told by any program (X102 tried a parallel loop's bodies at 4 and 128 workers on both
+  compiled engines, with and without the optimiser). A change that puts such a copy on a data stack, as X80 did
+  for the elements of local rows, brings that test with it: bodies of a parallel loop at more than one worker that
+  stain a row of their own and hand its value to a C function that reads every byte. A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of
