@@ -285,9 +285,8 @@ before the repository is public: until then the number and the commit are all th
   the C library for an executable of 10 MB linked with the whole runtime (0.4 ms where the C program takes 0.2,
   146 page faults; without position independence 60 µs less); the program's own copy of the prelude (0.17 ms
   natively: a routine value stored for each of its 1773 routines and the three standard files; 20 µs through C).
-  Of the time of compiling such a program natively most is the front end's work on the prelude (1.0 GB in the
-  compiler built by the bootstrap compiler, whose runtime gives nothing back; X79 took the two largest askers out
-  of the native emitter, what is left there is the text itself, copied six times on its way to the file).
+  The compiler built by the bootstrap compiler asks the system for 450 MB to compile such a program
+  natively where it asked for a gigabyte (X99; "What X99 leaves" below has what is left of it).
 - What X98 leaves (the tools of the bootstrap stage take the text of a file in one block; `doc/bootstrap.md`,
   `doc/validation.md`). A text with a byte beyond ASCII is read a byte a system call as before: the bootstrap
   compiler's library decodes it and decides what a text is that is not well formed (`61 80 62` are two
@@ -298,13 +297,56 @@ before the repository is public: until then the number and the commit are all th
   compiler's library, the program it compiles reads through the runtime, which takes a block, and what the
   block held beyond the program's line is gone for the session (`INT k; read (k)`, a number, then `print (k)`:
   the interpreting session prints it, the compiled one ends without a word; old, met by the count of X98). The
-  session would have to read its lines through the runtime it hosts. And what compilations side by side still
-  pay is the storage of the compiler built by the bootstrap compiler: 253 000 page faults a compilation of a
-  program of one line (a gigabyte that is never given back), 0.19 s of system time alone, 0.70 s each at 32 at
-  a time and 1.53 at 64 (the item on a program's start above has what is known of the compiler's storage). And
+  session would have to read its lines through the runtime it hosts. And
   a tool takes for an empty text, without a word and with status 0, whatever the system gives no size for: a
   named pipe, the standard input given by its name, a pipe of the shell, a file of `/proc`, and a directory
   (old; the same before and behind X98, seen trying its tools by hand on such inputs).
+- What X99 leaves (what a tool of the bootstrap stage asks of the system for a compilation; `doc/validation.md`,
+  "What a compilation asks of the system"). Half is gone; of the 450 MB that a native compilation of a program of
+  one line still holds (322 through C, 247 for the reference interpreter), by size: the linked program and the
+  results of the passes are given as values to the nine passes and to the emitter, a copy a call (63 MB in every
+  tool that runs them all), and each pass takes the rows it reads out of the program at its head, a copy again
+  (some 40 MB). A pass that took the program by its name would save the first under the bootstrap compiler, and
+  would cost the compiler that PA/68 builds a copy of the rows at every pass, which it does not make today (there
+  a value handed on is not copied, and a value taken from a name is a snapshot). A program whose rows are names
+  of rows that are made once would cost neither: it changes the central mode of the front end and the head of
+  every pass, and is a slice of its own with a review of its own. In the native emitter: the chunks of the
+  routines are values, as the bodies of a parallel map must yield them, and are copied five times on their way
+  into the text (38 MB); the buffers double on their way (28 MB); the comment of every instruction is put
+  together from strings with the path of its unit in each (20 MB where the prelude is named by a path of 52
+  characters, and the length of that name is paid for: 21 MB lie between a name of 23 characters and one of 52,
+  and 34 MB more between 52 and 120, which is why the cost check names its texts as the harness does; before X99
+  the two steps were 72 and 73 MB); the names of the modes are put together by `+:=` (15 MB). The rest is the
+  front end's own rows and its tables that double. What only another design gives: every figure here is the
+  standard prelude, compiled again in every compilation (a program of one line costs what the prelude costs); a
+  prelude kept in a compiled form is a design of its own, and the owner's. A collector or an arena for the tools
+  of the bootstrap stage would be the bootstrap compiler's library's affair, not ours.
+- `pa68restyle` writes a file in place (met by X99's review, old). It makes the styled text and writes it over
+  the file it read: where the system takes a part of it, or nothing, the source is left cut or empty (`ulimit -f
+  0; pa68restyle --modes tools/restyle-modes.txt FILE` for a file that is not in the house style). It says
+  `cannot write FILE` since X99, and said `restyled` before; the text is gone either way. A text written beside
+  the file and moved over it when it is whole: a slice of its own.
+- Met by X99 and its review, all old, the same before and behind it, each with its program. (a) What a tool
+  writes to the standard output (the dumps of the pass tools, the neutralizer and the restyle tool without a
+  file) goes through the bootstrap compiler's library, which tells nothing of a write that fails: `pa68ir
+  --prelude rt/prelude/standard.a68 FILE > /dev/full` ends with 0. (b) The runtime of PA/68 takes the signal of a
+  file that may not grow: under a plain `ulimit -f` a program of PA/68 ends by it at the write, a compiler that
+  PA/68 built among them (`ulimit -f 100; stage1/pa68c --native ... -o out.s`: status 153, no word; the tools of
+  the bootstrap stage hold the signal back while they write and say `cannot write out.s`). (c) A book that a
+  program leaves under the Report's transput and that cannot be written is lost without a word (`close` yields
+  nothing; `tests/run/device_full.a68` pins what happens). (d) The dump tool of the identification dies on any
+  program with `AWAIT` (`BEGIN FUT INT z = ASYNC (1); print ((AWAIT z, new_line)) END` through `pa68ident`:
+  `pa68ident.a68:33: runtime error: bound 0 out of range`, an operator's node without a symbol; 68 of the 498
+  programs of the test directories), the dump tool of the modes on `BEGIN MODE ( = INT; SKIP END` and on
+  `tests/run/fail_mode_reserved.a68` (line 21 of its driver), and `pa68scope` faults on
+  `tests/effects/lend_illformed.a68`. (e) A user's unit in a file whose name begins with `input ` and whose
+  module begins with `SESSION`, given with `--prelude`, is taken for an input of a session by every tool: it is
+  elaborated though nothing accesses it, and what it does not publicize is seen; and a program in a file named
+  `pa68i session` has its modules elaborated at the start and no postlude. (f) A module given to a session with
+  `--prelude` is elaborated before the first prompt by the compiled session and with the first input by the
+  interpreting one, which does not elaborate it at all where no input comes (what the module writes while it is
+  elaborated tells the two apart; `tests/repl/prelude_module.in` has a module that writes nothing). (g) A
+  carriage return in the name of a program's file goes into the `.file` line of the native text as it is.
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the

@@ -71,8 +71,8 @@ BEGIN
             put_line (out, (name, ": ", whole (UPB routines, 0), " routines, ", whole (UPB instrs, 0), " instructions, ", whole (UPB faults, 0), " faults, ", whole (errors, 0), " diagnostics"))
           FI;
           flush (out);
-          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
-          report (p, diagnostics OF e); report (p, diagnostics OF u); report_faults (name, faults);
+          report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
+          report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF u); report_faults (name, faults);
           IF errors > 0 THEN status := 1 FI
     END;
 

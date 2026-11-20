@@ -321,6 +321,14 @@ block says so, or the `close`; a write to a descriptor that is not open for writ
 The reference interpreter built by the bootstrap compiler writes every line as it ends; built by PA/68 it is a
 compiled program, and what it writes for the program it runs is held like any other program's.
 
+A file that the system does not take (X99): the close of a file made through the layer of GNU names yields -1, and
+`errno` is the system's error number of the write that failed (28 on a device without space), on every engine. The
+compiled engines hold the lines of the file and say so at the write that fails or at the close; the reference
+interpreter writes the book of a descriptor when it is closed, and said nothing of a failure there until X99. The
+descriptor is closed either way. Through the Report's transput `close` yields nothing: the book of a file on the
+stand back channel that cannot be written is lost without a word, as it was (`tests/run/device_full.a68` has both;
+the roadmap).
+
 `tests/run/foreign_order.a68` (what the program wrote stands before what a C function writes), `files_held.a68`
 (finished lines alone, looked at through another descriptor; a file made again); `tests/tools/writes-check.py`
 looks from outside:

@@ -31,12 +31,35 @@ DEF
           IF fd < 0 THEN FALSE ELSE fclose (fd); TRUE FI
     END;
 
-  # Write (create or truncate) a whole text file; yields success. #
+  # The file fd closed behind a text that was put there: the error number of the write where that failed, else
+    of the close where that did (the runtime of PA/68 may hold a text until its file is closed), else 0. #
+  PROC closed_behind = (INT fd, INT failed) INT:
+    BEGIN INT gone = fclose (fd); (failed /= 0 | failed |: gone < 0 | errno | 0) END;
+
+  # Write (create or truncate) a whole text file; yields whether it is written (through HOSTTEXT since X99, which
+    tells a write that fails: the bootstrap compiler's library says of every text that it is written). #
   PUB PROC write_text_file = (STRING path, STRING text) BOOL:
     BEGIN INT fd = fcreate (path, 8r644);
-          IF fd < 0 THEN FALSE
-          ELSE INT written = fputs (fd, text); fclose (fd); written >= 0
-          FI
+          (fd < 0 | FALSE | closed_behind (fd, put_descriptor_text (fd, text, HEAP [1 : 0] CHAR, 0)) = 0)
+    END;
+  # The same, for who has to say why: 0 where the file is written, else the system's error number (of the file
+    that cannot be made, of the write or of the close). #
+  PUB PROC put_text_file = (STRING path, STRING text) INT:
+    BEGIN INT fd = fcreate (path, 8r644);
+          (fd < 0 | errno | closed_behind (fd, put_descriptor_text (fd, text, HEAP [1 : 0] CHAR, 0)))
+    END;
+
+  COMMENT A text where it stands (X99): the first n characters of a row that its maker holds by its name.  A tool
+    built by the bootstrap compiler copies a row wherever it is yielded, given or ascribed as a value, and gives
+    nothing back to the system: the text of a compilation went through a dozen copies on its way to the file.
+    The emitters yield this, and the file is written from the row itself; nobody writes into the row behind it. COMMENT
+  PUB MODE HELDTEXT = STRUCT (REF [] CHAR chars, INT n);
+  # the characters of a held text as a string of their own #
+  PUB PROC text_of_held = (HELDTEXT held) STRING: (chars OF held)[1 : n OF held];
+  # Write (create or truncate) a whole text file: the string head, then the held text; yields success. #
+  PUB PROC write_held_text_file = (STRING path, STRING head, HELDTEXT held) BOOL:
+    BEGIN INT fd = fcreate (path, 8r644);
+          (fd < 0 | FALSE | closed_behind (fd, put_descriptor_text (fd, head, chars OF held, n OF held)) = 0)
     END;
 
   # Create (or truncate) a file and leave it empty; yields 0 or the error number. #

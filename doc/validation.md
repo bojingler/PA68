@@ -107,9 +107,151 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   C library (`tests/native/countreads.c`), the calls of every program of the stage on a usual text: no read of
   one byte but from the standard input, at most 128 calls of `read` and `pread`; the tools before X98 fail
   that with 276 383 reads each. A new program of the stage gets a line in the check's table (the check says
-  so). What the system time of compilations side by side is made of now is the storage of the compiler:
-  253 000 page faults a compilation, and 0.70 s of system time each at 32 at a time where one alone takes 0.19
-  (in the roadmap).
+  so). What the system time of compilations side by side is made of now is the storage of the compiler: 253 000
+  page faults a compilation, and 0.70 s of system time each at 32 at a time where one alone takes 0.19 (the next
+  item).
+- What a compilation asks of the system (X99). A tool of the bootstrap stage is a program of the bootstrap
+  compiler: it copies a row wherever the row is yielded, given as a value or ascribed, a structure with all its
+  rows, and it gives nothing back, so that what it asks of the system stays, and every page of it is a page
+  fault. A compilation of a program of one line, which is the compilation of the standard prelude, asked for 896
+  MB so and took 252 593 page faults. That is what the system time of a compilation is: a page fault costs 0.6 µs
+  when a compilation runs alone, 0.9 with 8 at a time, 2.8 with 32 and 5.7 with 64 (a program that only asks for
+  a gigabyte and writes into it pays 0.6, 1.0, 3.4 and 7.1: the processes contend in the system for pages). So a
+  megabyte less is 0.15 ms of a compilation alone and 0.7 ms of one among 32, and a whole check is twenty
+  thousand compilations side by side.
+
+  Who asked was counted by source line (the tools ask `malloc` for everything: a table of its callers, loaded
+  before the C library, and the lines from the symbols). It was not the front end's work on the prelude, as the
+  roadmap had it, but four things, each an old rule of the bootstrap stage broken:
+
+  - The text of a compilation, 13 MB as characters for the one line, was a string that the emitter yielded
+    through the dispatcher and the driver to the routine that writes the file: copied at every step, a dozen
+    times in all, and its parts before that. With the smaller things named below, 280 MB of the native
+    compilation. The emitters yield the text by its name now (`HELDTEXT` of `SYSIO`: a row and how much of it is
+    the text), put it together from their buffers and from the row of the chunks where these stand, and the file
+    is written from the row (`put_descriptor_text` of `HOSTTEXT`: the characters one by one into a block in C,
+    which holds them as UTF-8 and is written in one piece; the bootstrap compiler's library is not asked to write
+    a text file any more).
+  - The C emitter began the buffer of every routine's chunk at 16 384 characters: 118 MB for the 1807 routines of
+    the one line, most of them the prelude's that the program does not need. A row that a generator makes is
+    written when it is made, so what is asked for is paid, used or not. A chunk begins at 256 characters.
+  - The facts about the modules (which node is a module, which module a call names, what the access clauses
+    invoke, which modules are on the stack) were eight routines over the units, the nodes and the symbols that
+    asked each other with the same rows, and every pass asked several: 115 MB of copied rows a compilation, in
+    every tool behind the parser. One routine now (`module_facts` in the compilation module), whose parts read
+    the rows where they stand and find each fact once; a pass calls it once and takes the fields.
+  - The linked program was yielded up through five routines and given whole to every report of diagnostics, also
+    to one that has nothing to report, and to the pragmat routines: 88 MB, in every tool. It is made once, on the
+    heap, and handed up by its name to the tool, which takes its value; a report takes the units alone, the
+    pragmat routines the nodes and the symbols.
+
+  And smaller ones of the same kinds: the table of positions written a line a node without a string made for a
+  number (36 000 lines for the one line), the unit of a token found without the units copied, the linker's merge
+  reading the units where they stand, the emitters' line routines writing their pieces themselves, a buffer of
+  its length for the stub of a routine that is left out.
+
+  The tools on a program of one line with the standard prelude (what the system counts for the run):
+
+  | a program of one line given to | page faults before | with X99 | largest resident set before, MB | with X99 |
+  |---|---|---|---|---|
+  | the modes | 44 919 | 30 821 | 173 | 118 |
+  | the identification | 52 605 | 35 637 | 203 | 135 |
+  | the coercions | 59 354 | 40 972 | 230 | 158 |
+  | the scopes | 84 499 | 53 065 | 327 | 205 |
+  | the effects | 70 708 | 46 353 | 272 | 179 |
+  | the lowering | 110 687 | 61 490 | 429 | 239 |
+  | the lowering and the optimiser | 130 250 | 81 057 | 505 | 315 |
+  | the reference interpreter | 117 141 | 63 691 | 456 | 247 |
+  | the compiler through C | 187 154 | 82 337 | 731 | 322 |
+  | the compiler through C, the optimiser | 203 565 | 102 832 | 795 | 402 |
+  | the compiler natively | 252 593 | 115 390 | 985 | 450 |
+  | the compiler natively, the optimiser | 247 509 | 122 097 | 966 | 477 |
+
+  Side by side, so many at a time, the tools before X99 and those of X99 in turns (the standard prelude and the
+  GNU names, as the harness gives both; the wall time of all together, the times and the page faults of one):
+
+  | a program of one line | at a time | wall s before | with X99 | system s each before | with X99 | user s each before | with X99 | page faults each before | with X99 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | compiled natively | 1 | 0.44 | 0.28 | 0.21 | 0.08 | 0.23 | 0.19 | 265 416 | 120 091 |
+  | compiled natively | 8 | 0.56 | 0.31 | 0.30 | 0.11 | 0.24 | 0.20 | 264 686 | 119 364 |
+  | compiled natively | 32 | 1.22 | 0.54 | 0.85 | 0.29 | 0.28 | 0.21 | 264 608 | 119 286 |
+  | compiled natively | 64 | 2.35 | 1.00 | 1.86 | 0.63 | 0.34 | 0.27 | 264 595 | 119 273 |
+  | compiled through C | 1 | 0.32 | 0.21 | 0.14 | 0.06 | 0.17 | 0.15 | 192 898 | 85 330 |
+  | compiled through C | 8 | 0.39 | 0.24 | 0.19 | 0.08 | 0.18 | 0.15 | 192 169 | 84 601 |
+  | compiled through C | 32 | 0.82 | 0.40 | 0.56 | 0.21 | 0.20 | 0.16 | 192 092 | 84 523 |
+  | compiled through C | 64 | 1.59 | 0.71 | 1.22 | 0.42 | 0.25 | 0.21 | 192 078 | 84 510 |
+  | run by the reference interpreter | 1 | 0.22 | 0.18 | 0.08 | 0.04 | 0.13 | 0.13 | 119 776 | 66 281 |
+  | run by the reference interpreter | 8 | 0.27 | 0.21 | 0.12 | 0.06 | 0.14 | 0.13 | 119 049 | 65 555 |
+  | run by the reference interpreter | 32 | 0.53 | 0.34 | 0.33 | 0.17 | 0.16 | 0.14 | 118 970 | 65 477 |
+  | run by the reference interpreter | 64 | 0.98 | 0.54 | 0.70 | 0.29 | 0.20 | 0.18 | 118 958 | 65 465 |
+
+  The compiler on its own sources, which the fixpoints and the first-stage compilers compile: natively it held
+  17.6 GiB and holds 6.9 (4.6 and 1.8 million page faults), through C 7.6 and 3.8. Every text is the bytes it
+  was: what the tools before and the new ones write was compared for the 500 programs of the test directories
+  (the compiler's text natively and through C, each with and without the optimiser, and the dumps of the six
+  passes, with their statuses and messages) and for the compiler itself (77.8 MB of native text, 22.6 MB of C).
+
+  `tests/tools/toolcost-check.py` (in `make check-limits`) keeps it so. It holds two figures of a run against
+  bounds, its page faults and its largest resident set, as the system counts both (asked with `wait4`), each so
+  much a kibibyte of the texts given, so that a bound grows with the prelude as the storage does. The runs: every
+  tool of the table on the program of one line, with the standard prelude and again with the GNU names beside it;
+  the compiler on a program of three hundred lines, natively, through C and as far as the lowering (a cost that
+  grows with the program's text is seen there); a program with three modules found by their names; the session,
+  interpreting and compiled, with no input and with three; the compilation of the runtime core; and the tools
+  that X99 does not move (the lexer, the skeleton, the parser, the neutralizer, the restyle tool), bounded as
+  they are. From run to run the page faults are the same within a part in two thousand and the largest resident
+  set within a fortieth, so the bounds lie a fiftieth above the most page faults of twelve runs and a twentieth
+  (and four megabytes) above the largest resident set; `--table 12` writes the table anew, which a slice that
+  lowers a cost does, and one that must raise a bound says why. What would move the figures without a change of
+  the tools is kept from them: the C library's settings of the allocator in the environment and the system's huge
+  pages (with huge pages advised a tool takes two fifths of the page faults for the same storage: the tools
+  before X99 passed the first form of this check so, which bounded the page faults alone), and every text is
+  given by the name the harness gives it by, from a directory of the check's own. The storage depends on that
+  name too: a tool keeps the name of a unit in what it makes for every instruction of the unit, and a prelude
+  named by a path of 120 characters costs a native compilation 34 MB more than one named by 52 (the roadmap). The
+  tools before X99 are beyond both bounds in every run of a tool that the slice moves, 33 of the 39, with huge
+  pages advised too. `tests/tools/heldtext-check.py` compares a text written from its row with the same text
+  written by the bootstrap compiler's library, on texts made for it (every character there is, in one text of
+  1 112 064; every code of ASCII; sizes around the powers of two up to a megabyte; characters beyond ASCII in the
+  text, in the head, in both; all of them in one run in a mixed order; the bytes worked out by the tool), through
+  a program that the bootstrap compiler builds with the module's objects (`tests/native/hosttext_put_probe.a68`).
+  `tests/tools/positions-check.py` reads the tables of positions of three texts that end in a declaration: a node
+  stands at the last token of such a text, and has the program's unit.
+
+  One thing a user can see has changed with it, and is wanted: a tool that cannot write its text says so. The
+  library's `fputs` asks the system once for a text and tells nothing of the answer, so `pa68c -o FILE` on a full
+  device ended with the status 0 and not a word, and so did the neutralizer and the restyle tool, which had the
+  line for the case and never came to it; and a write that the system took in pieces or interrupted left a part
+  of the text, status 0. Every text file of a tool goes through the module now, which goes on until the text is
+  whole and says, with the system's error number, when the system does not take it: the compiler and
+  `pa68restyle` end with the status 2 and `cannot write FILE`, `pa68neutralize` with its 1 (`doc/options.md`,
+  "The status a tool ends with"), on a full device and under the system's limit on the size of a file alike (the
+  signal that the system sends with that limit is not taken while the text is written, so a tool under a plain
+  `ulimit -f` names the file too). So do the compilers that PA/68 builds, whose runtime says at the write or at
+  the close of the file what the system did not take: stage 0 and stage 1 of one source agree there (not under a
+  plain `ulimit -f`, where a program of PA/68 ends by the signal: the roadmap). The wrappers follow: `pa68nc` and
+  `pa68cc` end with the compiler's 2 and its line, where they ended with 1 and what an assembler or a linker says
+  to a part of a text, `pa68nrun` and `pa68crun` with 2 where they said 3, the status of a program that is
+  refused. And a program under the reference interpreter learns what it learns under the compiled engines: the
+  close of a file made through the layer of GNU names yields -1 and `errno` is the system's number where the file
+  could not be written (`doc/transput.md`, "When the lines are written"; `tests/run/device_full.a68` on every
+  engine). `tests/tools/cannotwrite-check.py` (in `make check-limits`) tries every such tool on a device that
+  takes nothing and under the limit, of nothing and of sixteen bytes, with its signal in force and ignored, a
+  text with characters beyond ASCII among them, and every command once more where the text can be written; with a
+  shim before the C library (`tests/native/shapewrites.c`) a write that takes a thousand bytes a call, an
+  interrupted one, a device that fills, a write that fails once, a block that cannot grow, and the four wrappers;
+  and in `make check-fp-stage1` the compiler that PA/68 built, the write that fails once among its cases (the
+  runtime says so at that write and has nothing left to say at the close). The tools before X99 fail 49 of its 61
+  runs. `tests/native/wholefile_test.c` asks the C block directly what no tool can show (a value that is no
+  character, what has become of the signal behind a write). What a tool writes to the standard output is the
+  library's still (the roadmap).
+
+  Beside it, a native compilation of one line needed more than 8 MiB of stack (the text stood in local rows on
+  its way to the file), which the tool gives itself since X91 where it may; under a hard limit of 8 MiB it
+  faulted, and compiles now (it needs between 4 and 6).
+
+  What a compilation still asks is in the roadmap ("What X99 leaves"): the largest part is the linked program and
+  the results of the passes, given as values to every pass.
 - The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
   the second. The compiled session, the second line the README shows a reader, ended with `the stack is
   exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner
@@ -129,9 +271,9 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   for a run that wants it). A tool that imports `limited` has a thread that looks five times a second at every
   program the tool has started (a child of the tool with everything below it, and what such a program left behind
   in its session), adds up the resident memory of its processes and ends the program, with everything below it,
-  - when it holds more than the limit for one program: `PA68_CHECK_MEM_GIB`, 64 unless set (the largest program of
-    the checks is the stage-0 compiler on the compiler, about 18 GiB since X79 (it was 34); a session of the
-    interactive engine reaches 23), 0 for no limit;
+  - when it holds more than the limit for one program: `PA68_CHECK_MEM_GIB`, 64 unless set (the largest programs
+    of the checks: a session of the interactive engine, which reached 23 GiB before X99, and the stage-0 compiler
+    on the compiler, about 6.9 GiB since X99, 18 before it, 34 before X79), 0 for no limit;
   - when it is the largest program running and the memory left has fallen below the reserve: `PA68_CHECK_RESERVE_GIB`,
     a sixteenth of the memory unless set, 0 for none. The next largest follows until the reserve is whole again; a
     program below 256 MiB is never ended for the reserve. "The memory" is the machine's (`MemAvailable`), or that
@@ -203,10 +345,10 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
 - The corpus sweeps of the front-end tools and the engine runs take `--jobs` (`CHECK_JOBS`, 32): one process a file,
   failures reported in the order of the file names. The generators of a check run 24 programs at a time, and
   the session transcripts six (`repl-check.py --jobs`: a session compiles everything again for every input, so a
-  transcript of twenty inputs takes ten seconds and, at the first stage, up to 18 GiB; one after the other the 44
-  transcripts were a quarter of the whole check). A fixpoint compiles `FIXPOINT_JOBS` sources at once (5; each is six
-  compiles, the largest about 18 GiB), and each of its six compiles must succeed: two dumps that fail alike are not
-  equal dumps.
+  transcript of twenty inputs takes ten seconds and, at the first stage, up to 11 GiB, 17 before X99; one after the
+  other the 44 transcripts were a quarter of the whole check). A fixpoint compiles `FIXPOINT_JOBS` sources at once
+  (5; each is six compiles, the largest about 6.9 GiB, 18 before X99), and each of its six compiles must
+  succeed: two dumps that fail alike are not equal dumps.
 - The list of the compiler's modules is the Makefile's `ALL_MODULES` (`make print-modules`); no tool keeps a copy.
 
 ## Generated programs (`tests/tools/a68gen.py`, `tests/tools/fuzz-check.py`)
@@ -417,7 +559,7 @@ listed in the ROADMAP.
 |---|---|---|
 | stage 0: ga68 compiles the compiler (`make stage0`) | 37 s with 8 jobs, 71 s serial; 0.9 GB | as long as its chain of module interfaces: more jobs gain nothing |
 | stage 1, C path: stage 0 compiles `pa68c` and `pa68ir` to C, gcc builds them | about 80 s, the two at once | gcc dominates |
-| stage 1, native path: the same through E3 | 14 s | 18 GiB a compile under stage 0 |
+| stage 1, native path: the same through E3 | 14 s | 6.9 GiB a compile under stage 0 (18 before X99) |
 | a fixpoint (either path): the 15 drivers by stage 0 and by stage 1, the C texts, the native texts and the IR dumps compared | 116 s with five sources at once (`FIXPOINT_JOBS`), 9.6 min one after the other | per source: stage 0 takes 3 s for the C text, 8 s (27 GiB) for the native text, 4 s (9 GiB) for the IR dump; stage 1 6 to 10 s each |
 | `make check` | 8 min 50 s one target after the other, 5 min 15 s with the two halves side by side (2026-11-17) | 13 min 20 s before that, with the session transcripts one after the other; 22 min 40 s that morning, when the text of a small program still had a body for every routine of the prelude (X78). On 2026-11-19, with the checks added since and other work beside, 8 min 40 s to 10 min side by side. A check is some twenty thousand compilations side by side and has more system than user time: a compilation takes 0.25 s of system time alone and 0.75 to 1.2 s beside 31 others, which contend in the system, among other things for the file of the prelude that each reads a byte a system call (found with X96; in the ROADMAP) |
 | a slice's whole validation (check, both fixpoints side by side, the stage-1 determinism suite, 160 generated programs, 60 generated foreign calls, 240 generated module programs), in three lanes | 7 min 20 s (2026-11-17) | 14 min 30 s before that, in two lanes; 27 min that morning; 98 min until 2026-11-11 |

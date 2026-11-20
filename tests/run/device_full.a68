@@ -1,0 +1,31 @@
+COMMENT A file that the system does not take (X99).  The device /dev/full can be made and written to and takes
+nothing.  Through the layer of GNU names the file is made, a short text is put, which every engine holds until
+the close, and the close says that the file was not written, with the system's error number for a device
+without space and its text: the same on every engine (the reference interpreter said nothing of it until X99,
+and its error number is the system's since then, not one of its own).  The descriptor is closed all the same: a
+second close finds none, and the files that are made and closed behind it close well, a file of nothing among
+them (an engine that took "nothing was written" for "the write failed" would not say so of that one; the
+harness compares what is left behind).  Through the Report's transput the book of a file on the stand back
+channel is written when the file is closed, and close yields nothing: the program goes on. COMMENT
+BEGIN
+  INT fd = fcreate ("/dev/full", 8r644);
+  print (("made: ", (fd >= 0 | "yes" | "no"), new_line));
+  INT taken = fputs (fd, "a line of text" + REPR 10);
+  print (("put: ", whole (taken, 0), new_line));
+  INT closed = fclose (fd);
+  print (("closed: ", whole (closed, 0), ", error ", whole (errno, 0), ": ", strerror (errno), new_line));
+  INT again = fclose (fd);
+  print (("closed again: ", whole (again, 0), ", error ", whole (errno, 0), new_line));
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  INT nothing = fcreate (dir + "/pa68-nothing.txt", 8r644);
+  print (("a file of nothing closed: ", whole (fclose (nothing), 0), new_line));
+  INT line = fcreate (dir + "/pa68-line.txt", 8r644);
+  INT one = fputs (line, "a line of text" + REPR 10);
+  print (("a file of a line closed: ", whole (fclose (line), 0), new_line));
+  FILE book;
+  INT established = establish (book, "/dev/full", stand_back_channel, 1, 1, 80);
+  print (("established: ", whole (established, 0), new_line));
+  put (book, ("a line of text", new_line));
+  close (book);
+  print (("closed", new_line))
+END

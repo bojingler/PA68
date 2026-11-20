@@ -9,10 +9,10 @@ COMMENT CGEN - the C backend (engine E2): emits one C11 translation unit for a l
   functions named after their identifiers; a program unit gets a main function. COMMENT
 
 MODULE CGEN =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, CHEADER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT, WIDENUM, CHEADER
 DEF
 
-  PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) STRING:
+  PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -27,18 +27,45 @@ DEF
     MODE Helper = STRUCT (STRING name, text);   # a straightening helper: its name and its C text #
     MODE Chunk = STRUCT (STRING text, FLEX [1 : 0] Helper helpers);   # the text of one routine and the helpers it generated #
     PURE PROC new_text = (INT cap0) REF Text: HEAP Text := (HEAP [1 : cap0] CHAR, cap0, 0);
-    PURE PROC append = (REF Text tx, STRING s) VOID:
-      BEGIN INT n = UPB s - LWB s + 1;
-            IF n OF tx + n > cap OF tx THEN
-              cap OF tx := 2 * (n OF tx + n); REF [] CHAR bigger = HEAP [1 : cap OF tx] CHAR;
-              FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
-            FI;
-            FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD
-      END;
-    PURE PROC text_of = (REF Text tx) STRING: BEGIN [1 : n OF tx] CHAR r; FOR q TO n OF tx DO r[q] := (buf OF tx)[q] OD; r END;
+    PURE PROC room = (REF Text tx, INT n) VOID:   # n characters more have their place #
+      IF n OF tx + n > cap OF tx THEN
+        cap OF tx := 2 * (n OF tx + n); REF [] CHAR bigger = HEAP [1 : cap OF tx] CHAR;
+        FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
+      FI;
     REF Text cur := new_text (1048576);   # the text being emitted #
-    PROC put = ([] STRING s) VOID: FOR p FROM LWB s TO UPB s DO append (cur, s[p]) OD;   { the pieces, appended in place (X11) }
-    PROC line = ([] STRING s) VOID: BEGIN put (s); append (cur, nl) END;
+    { the pieces, appended in place (X11).  They are written from here: a piece handed on to append, or the row handed on from
+      line to put, is copied once more by a compiler of the bootstrap stage (X99) }
+    PROC put = ([] STRING s) VOID:
+      FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
+    PROC line = ([] STRING s) VOID:
+      BEGIN FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
+            room (cur, 1); (buf OF cur)[n OF cur +:= 1] := nl
+      END;
+    COMMENT (X99) a line of the table of positions, "  { a, b, c, d },": the digits are written where they stand, as whole (i, 0)
+      has them.  Through line it took four strings for the numbers and a row of nine pieces, for every node that is used:
+      what a compiler built by the bootstrap compiler asks of the system it never gives back COMMENT
+    PROC position_line = (INT a, b, c, d) VOID:
+      BEGIN room (cur, 120);   # (more than the line can take: four numbers of a sign and twenty digits at the most, and fourteen characters) #
+            PROC one = (CHAR ch) VOID: (buf OF cur)[n OF cur +:= 1] := ch;
+            PROC digits = (INT i) VOID:
+              BEGIN [1 : 24] CHAR ds; INT k := 24; INT v := (i < 0 | i | - i);   # not above zero: the least integer has no twin above it #
+                    WHILE ds[k] := REPR (ABS "0" - (v - v OVER 10 * 10)); k -:= 1; v := v OVER 10; v /= 0 DO SKIP OD;
+                    IF i < 0 THEN one ("-") FI;
+                    FOR q FROM k + 1 TO 24 DO one (ds[q]) OD
+              END;
+            one (" "); one (" "); one ("{"); one (" ");
+            digits (a); one (","); one (" "); digits (b); one (","); one (" "); digits (c); one (","); one (" "); digits (d);
+            one (" "); one ("}"); one (","); one (nl)
+      END;
+    COMMENT the unit of a token, as unit_of_token (COMPILATION) finds it, from the units where they stand (X99: a row given to a
+      routine is copied by a program of the bootstrap compiler, the names of the units with it) COMMENT
+    PURE PROC unit_at = (INT tok) INT:
+      BEGIN INT found := 0;
+            FOR k FROM LWB units TO UPB units WHILE found = 0 DO
+              IF tok > token_base OF units[k] AND tok <= token_base OF units[k] + token_count OF units[k] THEN found := k FI
+            OD;
+            found
+      END;
     PURE PROC w = (INT i) STRING: whole (i, 0);
     # s as a string of the C text: between quotes, a backslash before a quote and a backslash, a newline by its escape (X79:
       a unit's name is a file's name) #
@@ -221,7 +248,7 @@ DEF
       IF node <= 0 OR node > nn THEN "?"
       ELSE INT tk = tok OF nodes[node];
            IF tk <= 0 OR tk > UPB toks THEN "?"
-           ELSE TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk);
+           ELSE TOKEN tt = toks[tk]; INT un = unit_at (tk);
                 (un > 0 | in_comment (name OF units[un]) | "?") + ":" + w (line OF tt) + ":" + w (column OF tt)
            FI
       FI;
@@ -1170,8 +1197,7 @@ DEF
       IF node_used[n] THEN
         INT tk = tok OF nodes[n];
         IF tk > 0 AND tk <= UPB toks THEN
-          TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk);
-          line (("  { ", w (n), ", ", w (un), ", ", w (line OF tt), ", ", w (column OF tt), " },")); npos +:= 1
+          position_line (n, unit_at (tk), line OF toks[tk], column OF toks[tk]); npos +:= 1
         FI
       FI
     OD;
@@ -1305,9 +1331,15 @@ DEF
            Its helpers are named, so that the join keeps one copy of a helper several routines generate ---- }
     PURE PROC emit_chunk = (INT r) Chunk:
     BEGIN
-    REF Text cur := new_text (16384);
-    PROC put = ([] STRING s) VOID: FOR p FROM LWB s TO UPB s DO append (cur, s[p]) OD;   { the pieces, appended in place (X11) }
-    PROC line = ([] STRING s) VOID: BEGIN put (s); append (cur, nl) END;
+    REF Text cur := new_text (256);   # (small: there is a chunk for every routine, and most routines of a program are the prelude's that it does not need) #
+    { the pieces, appended in place (X11).  They are written from here: a piece handed on to append, or the row handed on from
+      line to put, is copied once more by a compiler of the bootstrap stage (X99) }
+    PROC put = ([] STRING s) VOID:
+      FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
+    PROC line = ([] STRING s) VOID:
+      BEGIN FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
+            room (cur, 1); (buf OF cur)[n OF cur +:= 1] := nl
+      END;
     INT hcap := 8, nh := 0; REF [] Helper helpers := HEAP [1 : hcap] Helper;
     PROC add_helper = (STRING name, STRING text) VOID:
       BEGIN IF nh = hcap THEN hcap := 2 * hcap; REF [] Helper bigger = HEAP [1 : hcap] Helper; FOR k TO nh DO bigger[k] := helpers[k] OD; helpers := bigger FI;
@@ -2154,7 +2186,8 @@ DEF
       IF ret_type (r) = "void" THEN line (("  ", release, "return;")) ELSE line (("  { ", ret_type (r), " res; memset(&res, 0, sizeof res); ", release, "return res; }")) FI;
       line ("}"); line ("")
      FI;
-     (text_of (cur), helpers[1 : nh])
+     [1 : n OF cur] CHAR out; FOR q TO n OF cur DO out[q] := (buf OF cur)[q] OD;   # the text as a value of its own (a body yields values), written once #
+     (out, helpers[1 : nh])
     END;
     [] Chunk chunks = DPAR FOR r TO nr DO emit_chunk (r) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
     cur := new_text (16384);
@@ -2222,19 +2255,28 @@ DEF
     FI;
     # the order of the text: the head, every helper (the chunks in routine order, then the tail's), the routines, the tail #
     INT total := n OF head + n OF cur;
-    FOR r TO nr DO total +:= UPB text OF chunks[r]; [] Helper hs = helpers OF chunks[r]; FOR h TO UPB hs DO total +:= UPB text OF hs[h] OD OD;
+    FOR r TO nr DO total +:= UPB text OF chunks[r]; FOR h TO UPB helpers OF chunks[r] DO total +:= UPB text OF (helpers OF chunks[r])[h] OD OD;
     REF Text all = new_text (total);
-    append (all, text_of (head));
+    # every part is read where it stands (X99): a string given to a routine, a row of helpers ascribed, is copied by a program of the bootstrap compiler #
+    PROC add = (REF Text part) VOID: FOR q TO n OF part DO (buf OF all)[n OF all +:= 1] := (buf OF part)[q] OD;
+    add (head);
     BEGIN INT scap := 16, nseen := 0; REF [] STRING seen := HEAP [1 : scap] STRING;
           PROC unseen = (STRING name) BOOL:
             BEGIN BOOL new := TRUE; FOR k TO nseen DO IF seen[k] = name THEN new := FALSE FI OD;
                   IF new THEN IF nseen = scap THEN scap := 2 * scap; REF [] STRING bigger = HEAP [1 : scap] STRING; FOR k TO nseen DO bigger[k] := seen[k] OD; seen := bigger FI; seen[nseen +:= 1] := name FI;
                   new
             END;
-          FOR r TO nr DO [] Helper hs = helpers OF chunks[r]; FOR h TO UPB hs DO IF unseen (name OF hs[h]) THEN append (all, text OF hs[h]) FI OD OD
+          FOR r TO nr DO
+            FOR h TO UPB helpers OF chunks[r] DO
+              IF unseen (name OF (helpers OF chunks[r])[h]) THEN
+                FOR q FROM LWB text OF (helpers OF chunks[r])[h] TO UPB text OF (helpers OF chunks[r])[h] DO (buf OF all)[n OF all +:= 1] := (text OF (helpers OF chunks[r])[h])[q] OD
+              FI
+            OD
+          OD
     END;
-    FOR r TO nr DO append (all, text OF chunks[r]) OD; append (all, text_of (cur));
-    text_of (all)
+    FOR r TO nr DO FOR q FROM LWB text OF chunks[r] TO UPB text OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (text OF chunks[r])[q] OD OD;
+    add (cur);
+    (buf OF all, n OF all)   # the text by its name, where it stands (HELDTEXT): the tool writes the file from it #
   END;
 
   SKIP

@@ -28,6 +28,7 @@ DEF
   PROC standard_module = (STRING name) BOOL: name = "STANDARD" OR name = "GA68" OR name = "JIT";
   PROC begins = (STRING s, STRING with) BOOL: (UPB s < UPB with | FALSE | s[1 : UPB with] = with);
   PROC session_module = (STRING module, STRING unit) BOOL: begins (module, "SESSION") AND begins (unit, "input ");
+  # (`module_facts` below has the same for a pass that asks more than this: change them together) #
   PUB PROC environment_units = ([] Unit units, [] Node nodes, [] STRING symbols) [] BOOL:
     BEGIN [LWB units : UPB units] BOOL env;
           FOR u FROM LWB units TO UPB units DO
@@ -82,287 +83,302 @@ DEF
     its program has a name of its own): there every module is elaborated when it first appears, as the units
     stand. COMMENT
   PUB STRING session_program = "pa68i session";   # the name of the unit that stands for the program in a session of the interactive engine #
-  # whether the modules of these units are elaborated by the access clauses that invoke them (else: every one when it first appears, as the units stand) #
-  PUB PROC invoked_by_access = ([] Unit units, [] Node nodes, [] STRING symbols) BOOL:
-    BEGIN INT nu = UPB units; BOOL yes := nu > 0;
-          IF yes THEN
-            INT c := first OF nodes[root OF units[nu]];
-            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN yes := FALSE FI; c := next OF nodes[c] OD;
-            IF name OF units[nu] = session_program THEN yes := FALSE FI;
-            [] BOOL session = session_units (units, nodes, symbols);
-            FOR u TO nu DO IF session[u] THEN yes := FALSE FI OD
-          FI;
-          yes
-    END;
-  COMMENT (M2d) The modules of the units.  A module is a module definition (`nk_module_def`): that of a packet, or one
-    declared in a range (Companion M 3.1).  One index for every pass: a packet's module has the index of its unit
-    (the entry of a unit without a module is 0), a module declared in a range has an index behind the units, in
-    the order of the nodes (so one declared inside another comes behind it).  The row yielded: the node of every
-    module. COMMENT
-  PUB PROC module_nodes = ([] Unit units, [] Node nodes) [] INT:
-    BEGIN INT nu = UPB units, nn = UPB nodes; INT inner := 0;
-          [1 : nn] BOOL of_packet; FOR q TO nn DO of_packet[q] := FALSE OD;
-          [1 : nu] INT packet;
-          FOR u TO nu DO
-            packet[u] := 0; INT c := first OF nodes[root OF units[u]];
-            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN packet[u] := c; of_packet[c] := TRUE FI; c := next OF nodes[c] OD
-          OD;
-          FOR q TO nn DO IF kind OF nodes[q] = nk_module_def AND NOT of_packet[q] THEN inner +:= 1 FI OD;
-          [1 : nu + inner] INT all; INT k := nu;
-          FOR u TO nu DO all[u] := packet[u] OD;
-          FOR q TO nn DO IF kind OF nodes[q] = nk_module_def AND NOT of_packet[q] THEN all[k +:= 1] := q FI OD;
-          all
-    END;
-  COMMENT (M2d) Which module a module call names: for every `nk_module_name` the index of the module, 0 when none is
-    known.  A module indication is identified like any indicator: the module declared in the nearest range around
-    the call (a declaration is seen in the whole of its range, also before its text), else the module of a
-    packet.  One rule for the invocations, the scope pass and the lowering. COMMENT
-  PUB PROC named_modules = ([] Unit units, [] Node nodes) [] INT:
-    BEGIN INT nu = UPB units, nn = UPB nodes;
-          [] INT module_def = module_nodes (units, nodes); INT nm = UPB module_def;
-          [1 : nn] INT parent, named; FOR q TO nn DO parent[q] := named[q] := 0 OD;
-          PROC adopt = (INT q) VOID:
-            BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
-          FOR u TO nu DO adopt (root OF units[u]) OD;
-          COMMENT the serial clause in whose range the child `child` of the node `up` lies, 0 where `up` gives it none.  A
-            serial clause is the range of its elements; the parts of a choice clause lie in the range of its enquiry
-            clause (RR 3.4.1), the DO part of a loop in that of its WHILE part (RR 3.5.1), the postlude of a module
-            text in that of its prelude (Companion M 3.3): as the identification has them COMMENT
-          PROC range_around = (INT up, INT child) INT:
-            BEGIN INT k = kind OF nodes[up]; INT one = first OF nodes[up]; INT range := 0;
-                  IF k = nk_serial THEN range := up
-                  ELIF k = nk_choice THEN range := one
-                  ELIF k = nk_loop THEN INT wh = next OF nodes[next OF nodes[next OF nodes[one]]]; (child = next OF nodes[wh] | range := wh)
-                  ELIF k = nk_module_def THEN (child /= one | range := next OF nodes[one])   # (the head lies outside) #
-                  FI;
-                  range   # (a loop without a WHILE part has an omitted node there: no declaration stands in it) #
-            END;
-          COMMENT (M2d-2) the range of a revelation.  What stands in the enclosed clause of an access clause, and in the prelude
-            and the postlude behind the head of a module text, sees the modules that the modules called there
-            publicize: the `PUB MODULE` definitions directly in the prelude of such a module, and what the modules of
-            the `PUB` calls of its head publicize.  A call of the revelation itself is resolved outside it, so a call
-            is resolved when it is asked for (`state`: 1 while that is being done, 2 done) COMMENT
-          [1 : nn] INT state; FOR q TO nn DO state[q] := 0 OD;
-          [1 : nm + 1] BOOL asked; FOR m TO nm + 1 DO asked[m] := FALSE OD;
-          PROC publicized = (INT m, INT sy) INT:   # the module of that indication that module m publicizes, 0: none #
-            IF (m = 0 | TRUE |: module_def[m] = 0 | TRUE | asked[m]) THEN 0
-            ELSE asked[m] := TRUE; INT found := 0;
-                 INT head = first OF nodes[module_def[m]]; INT prelude = next OF nodes[head];
-                 FOR k FROM nu + 1 TO nm WHILE found = 0 DO
-                   INT group = parent[module_def[k]];
-                   IF sym OF nodes[module_def[k]] = sy AND parent[group] = prelude AND aux OF nodes[group] = 1 THEN found := k FI
-                 OD;
-                 IF found = 0 AND kind OF nodes[head] = nk_access THEN
-                   INT c := first OF nodes[head];
-                   WHILE c /= 0 AND found = 0 DO
-                     IF kind OF nodes[c] = nk_module_name AND aux OF nodes[c] = 1 THEN found := publicized (resolve (c), sy) FI;
-                     c := next OF nodes[c]
-                   OD
-                 FI;
-                 asked[m] := FALSE; found
-            FI;
-          PROC revealed = (INT rev, INT sy) INT:   # by the modules that the revelation rev calls, in their order #
-            BEGIN INT found := 0; INT c := first OF nodes[rev];
-                  WHILE c /= 0 AND found = 0 DO
-                    IF kind OF nodes[c] = nk_module_name THEN found := publicized (resolve (c), sy) FI;
-                    c := next OF nodes[c]
-                  OD;
-                  found
-            END;
-          PROC resolve = (INT c) INT:
-            IF state[c] = 2 THEN named[c]
-            ELIF state[c] = 1 THEN 0
-            ELSE state[c] := 1;
-                 INT sy = sym OF nodes[c]; INT found := 0; INT child := c, up := parent[c];
-                 WHILE up /= 0 AND found = 0 DO
-                   INT range = range_around (up, child);
-                   IF range /= 0 THEN   # (a module definition stands in a declaration of the range's series) #
-                     FOR m FROM nu + 1 TO nm WHILE found = 0 DO
-                       IF sym OF nodes[module_def[m]] = sy THEN IF parent[parent[module_def[m]]] = range THEN found := m FI FI
-                     OD
-                   FI;
-                   IF found = 0 THEN
-                     INT k = kind OF nodes[up];
-                     IF k = nk_access THEN   # (the calls of the revelation themselves lie outside its range) #
-                       IF kind OF nodes[child] /= nk_module_name THEN found := revealed (up, sy) FI
-                     ELIF k = nk_module_def THEN
-                       INT head = first OF nodes[up];
-                       IF child /= head AND kind OF nodes[head] = nk_access THEN found := revealed (head, sy) FI
-                     FI
-                   FI;
-                   child := up; up := parent[up]
-                 OD;
-                 FOR u TO nu WHILE found = 0 DO IF (module_def[u] /= 0 | sym OF nodes[module_def[u]] = sy | FALSE) THEN found := u FI OD;
-                 named[c] := found; state[c] := 2; found
-            FI;
-          FOR c TO nn DO IF kind OF nodes[c] = nk_module_name THEN VOID (resolve (c)) FI OD;
-          named
-    END;
-  COMMENT (M2d) The module in whose text a module is declared: for every module (the index of `module_nodes`) the innermost
-    module around its declaration, 0 for the module of a packet and for one declared in a range that lies in no
-    module's text.  The text of a module declared inside another reaches what that one declares by the ranges
-    (the scope pass asks). COMMENT
-  PUB PROC outer_modules = ([] Unit units, [] Node nodes) [] INT:
-    BEGIN [] INT module_def = module_nodes (units, nodes); INT nm = UPB module_def, nn = UPB nodes;
-          [1 : nn] INT index; FOR q TO nn DO index[q] := 0 OD;
-          FOR m TO nm DO IF module_def[m] /= 0 THEN index[module_def[m]] := m FI OD;
-          [1 : nm] INT outer; FOR m TO nm DO outer[m] := 0 OD;
-          PROC inside = (INT q, INT m) VOID:
-            BEGIN INT now := m;
-                  IF index[q] /= 0 THEN outer[index[q]] := m; now := index[q] FI;
-                  INT ch := first OF nodes[q]; WHILE ch /= 0 DO inside (ch, now); ch := next OF nodes[ch] OD
-            END;
-          FOR u TO UPB units DO inside (root OF units[u], 0) OD;
-          outer
-    END;
   PUB INT inv_fine = 0, inv_routine = 1, inv_loop = 2, inv_label = 3, inv_parallel = 4, inv_format = 5, inv_bound = 6, inv_module = 7, inv_again = 8;
   # the reasons for which the implementation refuses the clause (`E-MOD-14`); for the others the module is invoked on the stack #
   PUB PROC inv_refused = (INT reason) BOOL: reason = inv_parallel OR reason = inv_format OR reason = inv_bound;
-  PUB PROC invocations = ([] Unit units, [] Node nodes, [] STRING symbols) [] INT:
-    BEGIN INT nn = UPB nodes, nu = UPB units;
-          INT cap := nn + 64, top := nn; REF [] INT row := HEAP [1 : cap] INT; FOR q TO cap DO row[q] := 0 OD;
-          PROC put = (INT v) VOID:
-            BEGIN IF top = cap THEN REF [] INT bigger = HEAP [1 : 2 * cap] INT; FOR q TO top DO bigger[q] := row[q] OD; row := bigger; cap *:= 2 FI;
-                  row[top +:= 1] := v
+  COMMENT (X99) The facts about the modules of a compilation, found together.  Every pass behind the parser asks some of
+    them (which node is a module, which module a call names, what the access clauses invoke, which modules are on
+    the stack), and each of them was a routine over the units, the nodes and the symbols that asked the others the
+    same way: under the bootstrap compiler every such call copies the rows it is given, and the lowering alone
+    had the nodes copied twenty times for them.  One routine now, whose parts read the rows where they stand and
+    find each fact once; a pass calls it once and takes the fields.  The parts keep their names and their texts:
+    `module_nodes` (the field module_def), `named_modules` (named), `outer_modules` (outer), `invocations`
+    (invokes), `stack_modules` (stack); standard and session are what `environment_units` and `session_units`
+    above yield, by_access whether the modules are elaborated by the access clauses that invoke them. COMMENT
+  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, FLEX [1 : 0] BOOL stack, BOOL by_access);
+  PUB PROC module_facts = ([] Unit units, [] Node nodes, [] STRING symbols) ModuleFacts:
+    BEGIN INT nu = UPB units, nn = UPB nodes;
+          COMMENT (M2d) The modules of the units.  A module is a module definition (`nk_module_def`): that of a packet, or one
+            declared in a range (Companion M 3.1).  One index for every pass: a packet's module has the index of its unit
+            (the entry of a unit without a module is 0), a module declared in a range has an index behind the units, in
+            the order of the nodes (so one declared inside another comes behind it).  The row yielded: the node of every
+            module. COMMENT
+          PROC module_nodes = [] INT:
+            BEGIN INT inner := 0;
+                  [1 : nn] BOOL of_packet; FOR q TO nn DO of_packet[q] := FALSE OD;
+                  [1 : nu] INT packet;
+                  FOR u TO nu DO
+                    packet[u] := 0; INT c := first OF nodes[root OF units[u]];
+                    WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN packet[u] := c; of_packet[c] := TRUE FI; c := next OF nodes[c] OD
+                  OD;
+                  FOR q TO nn DO IF kind OF nodes[q] = nk_module_def AND NOT of_packet[q] THEN inner +:= 1 FI OD;
+                  [1 : nu + inner] INT all; INT k := nu;
+                  FOR u TO nu DO all[u] := packet[u] OD;
+                  FOR q TO nn DO IF kind OF nodes[q] = nk_module_def AND NOT of_packet[q] THEN all[k +:= 1] := q FI OD;
+                  all
             END;
-          [] BOOL standard = environment_units (units, nodes, symbols);
-          [] INT module_def = module_nodes (units, nodes); INT nm = UPB module_def;   # (M2d) every module: a packet's by its unit, then those declared in ranges #
-          [] INT named = named_modules (units, nodes);                               # the module each module call names #
-          IF invoked_by_access (units, nodes, symbols) THEN
-            # the node around each node, from the roots: the parser leaves nodes behind that still name children they have
-              handed on (the serial clause of a format's unit), and such a node around an access clause hid the format #
-            [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;
-            PROC adopt = (INT q) VOID:
-              BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
-            FOR u TO nu DO adopt (root OF units[u]) OD;
-            PROC revelation_of = (INT u) INT:   # the revelation in the head of the text of module u: its node, or 0 #
-              (module_def[u] = 0 | 0 |: first OF nodes[module_def[u]] = 0 | 0 |: kind OF nodes[first OF nodes[module_def[u]]] = nk_access | first OF nodes[module_def[u]] | 0);
-            [1 : nm] BOOL invoked, busy; [1 : nm] INT invoked_by; FOR u TO nm DO invoked_by[u] := 0 OD;
-            PROC found_invoked = (INT u) VOID:   # u and what its revelation calls are invoked in the nest #
-              IF (u = 0 | FALSE | NOT invoked[u]) THEN
-                invoked[u] := TRUE; INT r = revelation_of (u);
-                IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (named[c]) FI; c := next OF nodes[c] OD FI
-              FI;
-            INT count := 0;
-            PROC invoke = (INT u) VOID:   # the first uninvoked module of a call of u: those of its own revelation before it #
-              IF (u = 0 | FALSE | NOT invoked[u] AND NOT busy[u]) THEN
-                busy[u] := TRUE; INT r = revelation_of (u);
-                IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c]) FI; c := next OF nodes[c] OD FI;
-                invoked[u] := TRUE; put (u); count +:= 1
-              FI;
-            FOR n TO nn DO
-              IF (kind OF nodes[n] = nk_access | (parent[n] = 0 | FALSE | kind OF nodes[parent[n]] /= nk_module_def) | FALSE) THEN
-                FOR u TO nm DO invoked[u] := (u <= nu | standard[u] | FALSE); busy[u] := FALSE OD;
-                # the nest, and the reason why nothing can be invoked here: the innermost construct that refuses the clause
-                  (`inv_refused`) wherever it stands around it, else the innermost one that asks for an invocation of its own #
-                INT reason := inv_fine; INT child := n, up := parent[n];
-                WHILE up /= 0 DO
-                  INT k = kind OF nodes[up];
-                  IF k = nk_access AND (parent[up] = 0 | TRUE | kind OF nodes[parent[up]] /= nk_module_def) THEN
-                    INT c := first OF nodes[up]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (named[c]) FI; c := next OF nodes[c] OD
-                  ELIF k = nk_module_def THEN
-                    FOR u TO nm DO IF module_def[u] = up THEN found_invoked (u) FI OD;
-                    (reason = inv_fine | reason := inv_module)
-                  ELIF inv_refused (reason) THEN SKIP
-                  ELIF k = nk_async OR (k = nk_collateral | aux OF nodes[up] /= coll_plain | FALSE) THEN reason := inv_parallel
-                  ELIF k = nk_format OR k = nk_fmt_unit THEN reason := inv_format
-                  ELIF k = nk_d_bound THEN reason := inv_bound
-                  ELIF reason /= inv_fine THEN SKIP
-                  ELIF k = nk_routine_text THEN reason := inv_routine
-                  ELIF k = nk_loop THEN reason := inv_loop
-                  ELIF k = nk_serial THEN
-                    INT e := first OF nodes[up];
-                    WHILE e /= 0 AND e /= child DO IF kind OF nodes[e] = nk_label THEN reason := inv_label FI; e := next OF nodes[e] OD
+          [] INT module_def = module_nodes; INT nm = UPB module_def;
+          COMMENT the units of the standard environment and the inputs of a session, as `environment_units` and `session_units`
+            find them (change them together): by the module definition of the unit's packet, which is the last one
+            there, the entry of `module_nodes` COMMENT
+          [1 : nu] BOOL standard, session;
+          FOR u TO nu DO
+            INT d = module_def[u];
+            standard[u] := (d = 0 | FALSE | standard_module ((sym OF nodes[d] > 0 | symbols[sym OF nodes[d]] | "")));
+            session[u] := (d = 0 | FALSE |: sym OF nodes[d] > 0 | session_module (symbols[sym OF nodes[d]], name OF units[u]) | FALSE)
+          OD;
+          # whether the modules of these units are elaborated by the access clauses that invoke them (else: every one when it first appears, as the units stand) #
+          BOOL by_access =
+            BEGIN BOOL yes := nu > 0;
+                  IF yes THEN
+                    IF module_def[nu] /= 0 THEN yes := FALSE FI;
+                    IF name OF units[nu] = session_program THEN yes := FALSE FI;
+                    FOR u TO nu DO IF session[u] THEN yes := FALSE FI OD
                   FI;
-                  child := up; up := parent[up]
-                OD;
-                INT at = top + 1; put (0); count := 0;
-                INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c]) FI; c := next OF nodes[c] OD;
-                IF count = 0 THEN top := at - 1
-                ELSE row[at] := count;
-                     FOR q FROM at + 1 TO at + count DO
-                       IF invoked_by[row[q]] /= 0 THEN (reason = inv_fine | reason := inv_again) ELSE invoked_by[row[q]] := n FI
-                     OD;
-                     put (reason); row[n] := at
-                FI
-              FI
-            OD
-          FI;
-          [1 : top] INT result; FOR q TO top DO result[q] := row[q] OD;
-          result
-    END;
-  COMMENT (M2c-2) The form of every module (Companion M 3.4 (4): every invocation has storage of its own).  A module is
-    either *static*, as M2c-1 has it (a frame for the run, elaborated at most once, by an access clause of the
-    particular program that is elaborated once), or *on the stack*: an activation of its routine for every
-    invocation, which hands a record of what the module publicizes to the clause it is invoked for.  A module has
-    one form in a compilation, decided here for the effects pass, the scope pass and the lowering:
-    - on the stack, when some access clause invokes it where it cannot be elaborated once (the reasons of
-      `invocations`: in a routine text, a loop, behind a label, in a parallel constituent, in the text of a
-      module, a second time);
-    - on the stack, when an access clause invokes it together with a module on the stack (the list of a clause
-      is of one form: the lowering has two cases and no mixture);
-    - on the stack, when the access clause that invokes it stands inside one that invokes on the stack (its
-      enclosed clause is a routine of those invocations, and a static module is invoked by the program's own
-      routine only).
-    So a module that accesses a module on the stack is on the stack itself, and takes that module's declarations
-    as parameters: the clause that invokes it invokes the other one too, or stands inside the clause or the
-    module text that has it invoked.  A static module applies static modules only, through the static chain; a
-    routine of its own may invoke.  (A rule of its own for "its text names a module on the stack" was there
-    until the last rule came; for a module that a clause invokes no program could tell it from its absence.  It
-    is back, by the head alone, for the module that no clause invokes: the last step of the loop below.)
-    The row yielded has an entry for every unit: TRUE for a module on the stack.  `invokes_on_stack`: whether the
-    access clause n (its place q in the row of `invocations`) invokes its modules so. COMMENT
-  PUB PROC stack_modules = ([] Unit units, [] Node nodes, [] STRING symbols) [] BOOL:
-    BEGIN INT nn = UPB nodes, nu = UPB units;
-          [] INT module_def = module_nodes (units, nodes), named = named_modules (units, nodes);
-          INT nm = UPB module_def; BOOL by_access = invoked_by_access (units, nodes, symbols);
-          COMMENT (M2d) a module declared in a range is elaborated in the environ of its declaration, anew wherever it is
-            invoked: always on the stack (where modules are invoked by access clauses at all) COMMENT
-          [1 : nm] BOOL stack; FOR u TO nm DO stack[u] := u > nu AND by_access OD;
-          [] INT inv = invocations (units, nodes, symbols);
-          FOR n TO nn DO
-            INT q = inv[n];
-            IF q /= 0 THEN
-              INT count = inv[q];
-              IF inv[q + count + 1] /= inv_fine THEN FOR i TO count DO stack[inv[q + i]] := TRUE OD FI
-            FI
-          OD;
-          [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;   # the node around each node, from the roots (as in `invocations`) #
-          PROC adopt = (INT q) VOID:
-            BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
-          FOR u TO nu DO adopt (root OF units[u]) OD;
-          BOOL changed := TRUE;
-          WHILE changed DO
-            changed := FALSE;
-            FOR n TO nn DO
-              INT q = inv[n];
-              IF q /= 0 THEN
-                INT count = inv[q]; BOOL some := FALSE, all := TRUE;
-                FOR i TO count DO IF stack[inv[q + i]] THEN some := TRUE ELSE all := FALSE FI OD;
-                INT up := parent[n];
-                WHILE up /= 0 AND NOT some DO IF (inv[up] = 0 | FALSE | stack[inv[inv[up] + 1]]) THEN some := TRUE FI; up := parent[up] OD;
-                IF some AND NOT all THEN FOR i TO count DO stack[inv[q + i]] := TRUE OD; changed := TRUE FI
-              FI
-            OD;
-            COMMENT (M2d) a module whose head calls a module on the stack is on the stack.  Of a module that an access clause
-              invokes the rules above have said so (the clause invokes the other one too, or stands where it is
-              invoked).  This one is for the module that no clause invokes (one found for a module that nothing
-              accesses, one that a module of a range hides): its text is lowered all the same, and takes what it
-              applies of the other module as parameters, as it would if it were invoked COMMENT
-            FOR u TO nm DO
-              IF (stack[u] | FALSE | module_def[u] /= 0) THEN
-                INT head = first OF nodes[module_def[u]];
-                IF (head = 0 | FALSE | kind OF nodes[head] = nk_access) THEN
-                  INT c := first OF nodes[head];
-                  WHILE c /= 0 DO
-                    IF (kind OF nodes[c] /= nk_module_name OR named[c] = 0 | FALSE | stack[named[c]] AND NOT stack[u]) THEN stack[u] := TRUE; changed := TRUE FI;
-                    c := next OF nodes[c]
-                  OD
-                FI
-              FI
-            OD
-          OD;
-          stack
+                  yes
+            END;
+          COMMENT (M2d) Which module a module call names: for every `nk_module_name` the index of the module, 0 when none is
+            known.  A module indication is identified like any indicator: the module declared in the nearest range around
+            the call (a declaration is seen in the whole of its range, also before its text), else the module of a
+            packet.  One rule for the invocations, the scope pass and the lowering. COMMENT
+          PROC named_modules = [] INT:
+            BEGIN [1 : nn] INT parent, named; FOR q TO nn DO parent[q] := named[q] := 0 OD;
+                  PROC adopt = (INT q) VOID:
+                    BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
+                  FOR u TO nu DO adopt (root OF units[u]) OD;
+                  COMMENT the serial clause in whose range the child `child` of the node `up` lies, 0 where `up` gives it none.  A
+                    serial clause is the range of its elements; the parts of a choice clause lie in the range of its enquiry
+                    clause (RR 3.4.1), the DO part of a loop in that of its WHILE part (RR 3.5.1), the postlude of a module
+                    text in that of its prelude (Companion M 3.3): as the identification has them COMMENT
+                  PROC range_around = (INT up, INT child) INT:
+                    BEGIN INT k = kind OF nodes[up]; INT one = first OF nodes[up]; INT range := 0;
+                          IF k = nk_serial THEN range := up
+                          ELIF k = nk_choice THEN range := one
+                          ELIF k = nk_loop THEN INT wh = next OF nodes[next OF nodes[next OF nodes[one]]]; (child = next OF nodes[wh] | range := wh)
+                          ELIF k = nk_module_def THEN (child /= one | range := next OF nodes[one])   # (the head lies outside) #
+                          FI;
+                          range   # (a loop without a WHILE part has an omitted node there: no declaration stands in it) #
+                    END;
+                  COMMENT (M2d-2) the range of a revelation.  What stands in the enclosed clause of an access clause, and in the prelude
+                    and the postlude behind the head of a module text, sees the modules that the modules called there
+                    publicize: the `PUB MODULE` definitions directly in the prelude of such a module, and what the modules of
+                    the `PUB` calls of its head publicize.  A call of the revelation itself is resolved outside it, so a call
+                    is resolved when it is asked for (`state`: 1 while that is being done, 2 done) COMMENT
+                  [1 : nn] INT state; FOR q TO nn DO state[q] := 0 OD;
+                  [1 : nm + 1] BOOL asked; FOR m TO nm + 1 DO asked[m] := FALSE OD;
+                  PROC publicized = (INT m, INT sy) INT:   # the module of that indication that module m publicizes, 0: none #
+                    IF (m = 0 | TRUE |: module_def[m] = 0 | TRUE | asked[m]) THEN 0
+                    ELSE asked[m] := TRUE; INT found := 0;
+                         INT head = first OF nodes[module_def[m]]; INT prelude = next OF nodes[head];
+                         FOR k FROM nu + 1 TO nm WHILE found = 0 DO
+                           INT group = parent[module_def[k]];
+                           IF sym OF nodes[module_def[k]] = sy AND parent[group] = prelude AND aux OF nodes[group] = 1 THEN found := k FI
+                         OD;
+                         IF found = 0 AND kind OF nodes[head] = nk_access THEN
+                           INT c := first OF nodes[head];
+                           WHILE c /= 0 AND found = 0 DO
+                             IF kind OF nodes[c] = nk_module_name AND aux OF nodes[c] = 1 THEN found := publicized (resolve (c), sy) FI;
+                             c := next OF nodes[c]
+                           OD
+                         FI;
+                         asked[m] := FALSE; found
+                    FI;
+                  PROC revealed = (INT rev, INT sy) INT:   # by the modules that the revelation rev calls, in their order #
+                    BEGIN INT found := 0; INT c := first OF nodes[rev];
+                          WHILE c /= 0 AND found = 0 DO
+                            IF kind OF nodes[c] = nk_module_name THEN found := publicized (resolve (c), sy) FI;
+                            c := next OF nodes[c]
+                          OD;
+                          found
+                    END;
+                  PROC resolve = (INT c) INT:
+                    IF state[c] = 2 THEN named[c]
+                    ELIF state[c] = 1 THEN 0
+                    ELSE state[c] := 1;
+                         INT sy = sym OF nodes[c]; INT found := 0; INT child := c, up := parent[c];
+                         WHILE up /= 0 AND found = 0 DO
+                           INT range = range_around (up, child);
+                           IF range /= 0 THEN   # (a module definition stands in a declaration of the range's series) #
+                             FOR m FROM nu + 1 TO nm WHILE found = 0 DO
+                               IF sym OF nodes[module_def[m]] = sy THEN IF parent[parent[module_def[m]]] = range THEN found := m FI FI
+                             OD
+                           FI;
+                           IF found = 0 THEN
+                             INT k = kind OF nodes[up];
+                             IF k = nk_access THEN   # (the calls of the revelation themselves lie outside its range) #
+                               IF kind OF nodes[child] /= nk_module_name THEN found := revealed (up, sy) FI
+                             ELIF k = nk_module_def THEN
+                               INT head = first OF nodes[up];
+                               IF child /= head AND kind OF nodes[head] = nk_access THEN found := revealed (head, sy) FI
+                             FI
+                           FI;
+                           child := up; up := parent[up]
+                         OD;
+                         FOR u TO nu WHILE found = 0 DO IF (module_def[u] /= 0 | sym OF nodes[module_def[u]] = sy | FALSE) THEN found := u FI OD;
+                         named[c] := found; state[c] := 2; found
+                    FI;
+                  FOR c TO nn DO IF kind OF nodes[c] = nk_module_name THEN VOID (resolve (c)) FI OD;
+                  named
+            END;
+          [] INT named = named_modules;
+          COMMENT (M2d) The module in whose text a module is declared: for every module (the index of `module_nodes`) the innermost
+            module around its declaration, 0 for the module of a packet and for one declared in a range that lies in no
+            module's text.  The text of a module declared inside another reaches what that one declares by the ranges
+            (the scope pass asks). COMMENT
+          PROC outer_modules = [] INT:
+            BEGIN [1 : nn] INT index; FOR q TO nn DO index[q] := 0 OD;
+                  FOR m TO nm DO IF module_def[m] /= 0 THEN index[module_def[m]] := m FI OD;
+                  [1 : nm] INT outer; FOR m TO nm DO outer[m] := 0 OD;
+                  PROC inside = (INT q, INT m) VOID:
+                    BEGIN INT now := m;
+                          IF index[q] /= 0 THEN outer[index[q]] := m; now := index[q] FI;
+                          INT ch := first OF nodes[q]; WHILE ch /= 0 DO inside (ch, now); ch := next OF nodes[ch] OD
+                    END;
+                  FOR u TO UPB units DO inside (root OF units[u], 0) OD;
+                  outer
+            END;
+          [] INT outer = outer_modules;
+          PROC invocations = [] INT:
+            BEGIN INT cap := nn + 64, top := nn; REF [] INT row := HEAP [1 : cap] INT; FOR q TO cap DO row[q] := 0 OD;
+                  PROC put = (INT v) VOID:
+                    BEGIN IF top = cap THEN REF [] INT bigger = HEAP [1 : 2 * cap] INT; FOR q TO top DO bigger[q] := row[q] OD; row := bigger; cap *:= 2 FI;
+                          row[top +:= 1] := v
+                    END;
+                  IF by_access THEN
+                    # the node around each node, from the roots: the parser leaves nodes behind that still name children they have
+                      handed on (the serial clause of a format's unit), and such a node around an access clause hid the format #
+                    [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;
+                    PROC adopt = (INT q) VOID:
+                      BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
+                    FOR u TO nu DO adopt (root OF units[u]) OD;
+                    PROC revelation_of = (INT u) INT:   # the revelation in the head of the text of module u: its node, or 0 #
+                      (module_def[u] = 0 | 0 |: first OF nodes[module_def[u]] = 0 | 0 |: kind OF nodes[first OF nodes[module_def[u]]] = nk_access | first OF nodes[module_def[u]] | 0);
+                    [1 : nm] BOOL invoked, busy; [1 : nm] INT invoked_by; FOR u TO nm DO invoked_by[u] := 0 OD;
+                    PROC found_invoked = (INT u) VOID:   # u and what its revelation calls are invoked in the nest #
+                      IF (u = 0 | FALSE | NOT invoked[u]) THEN
+                        invoked[u] := TRUE; INT r = revelation_of (u);
+                        IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (named[c]) FI; c := next OF nodes[c] OD FI
+                      FI;
+                    INT count := 0;
+                    PROC invoke = (INT u) VOID:   # the first uninvoked module of a call of u: those of its own revelation before it #
+                      IF (u = 0 | FALSE | NOT invoked[u] AND NOT busy[u]) THEN
+                        busy[u] := TRUE; INT r = revelation_of (u);
+                        IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c]) FI; c := next OF nodes[c] OD FI;
+                        invoked[u] := TRUE; put (u); count +:= 1
+                      FI;
+                    FOR n TO nn DO
+                      IF (kind OF nodes[n] = nk_access | (parent[n] = 0 | FALSE | kind OF nodes[parent[n]] /= nk_module_def) | FALSE) THEN
+                        FOR u TO nm DO invoked[u] := (u <= nu | standard[u] | FALSE); busy[u] := FALSE OD;
+                        # the nest, and the reason why nothing can be invoked here: the innermost construct that refuses the clause
+                          (`inv_refused`) wherever it stands around it, else the innermost one that asks for an invocation of its own #
+                        INT reason := inv_fine; INT child := n, up := parent[n];
+                        WHILE up /= 0 DO
+                          INT k = kind OF nodes[up];
+                          IF k = nk_access AND (parent[up] = 0 | TRUE | kind OF nodes[parent[up]] /= nk_module_def) THEN
+                            INT c := first OF nodes[up]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (named[c]) FI; c := next OF nodes[c] OD
+                          ELIF k = nk_module_def THEN
+                            FOR u TO nm DO IF module_def[u] = up THEN found_invoked (u) FI OD;
+                            (reason = inv_fine | reason := inv_module)
+                          ELIF inv_refused (reason) THEN SKIP
+                          ELIF k = nk_async OR (k = nk_collateral | aux OF nodes[up] /= coll_plain | FALSE) THEN reason := inv_parallel
+                          ELIF k = nk_format OR k = nk_fmt_unit THEN reason := inv_format
+                          ELIF k = nk_d_bound THEN reason := inv_bound
+                          ELIF reason /= inv_fine THEN SKIP
+                          ELIF k = nk_routine_text THEN reason := inv_routine
+                          ELIF k = nk_loop THEN reason := inv_loop
+                          ELIF k = nk_serial THEN
+                            INT e := first OF nodes[up];
+                            WHILE e /= 0 AND e /= child DO IF kind OF nodes[e] = nk_label THEN reason := inv_label FI; e := next OF nodes[e] OD
+                          FI;
+                          child := up; up := parent[up]
+                        OD;
+                        INT at = top + 1; put (0); count := 0;
+                        INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c]) FI; c := next OF nodes[c] OD;
+                        IF count = 0 THEN top := at - 1
+                        ELSE row[at] := count;
+                             FOR q FROM at + 1 TO at + count DO
+                               IF invoked_by[row[q]] /= 0 THEN (reason = inv_fine | reason := inv_again) ELSE invoked_by[row[q]] := n FI
+                             OD;
+                             put (reason); row[n] := at
+                        FI
+                      FI
+                    OD
+                  FI;
+                  [1 : top] INT result; FOR q TO top DO result[q] := row[q] OD;
+                  result
+            END;
+          [] INT invokes = invocations;
+          COMMENT (M2c-2) The form of every module (Companion M 3.4 (4): every invocation has storage of its own).  A module is
+            either *static*, as M2c-1 has it (a frame for the run, elaborated at most once, by an access clause of the
+            particular program that is elaborated once), or *on the stack*: an activation of its routine for every
+            invocation, which hands a record of what the module publicizes to the clause it is invoked for.  A module has
+            one form in a compilation, decided here for the effects pass, the scope pass and the lowering:
+            - on the stack, when some access clause invokes it where it cannot be elaborated once (the reasons of
+              `invocations`: in a routine text, a loop, behind a label, in a parallel constituent, in the text of a
+              module, a second time);
+            - on the stack, when an access clause invokes it together with a module on the stack (the list of a clause
+              is of one form: the lowering has two cases and no mixture);
+            - on the stack, when the access clause that invokes it stands inside one that invokes on the stack (its
+              enclosed clause is a routine of those invocations, and a static module is invoked by the program's own
+              routine only).
+            So a module that accesses a module on the stack is on the stack itself, and takes that module's declarations
+            as parameters: the clause that invokes it invokes the other one too, or stands inside the clause or the
+            module text that has it invoked.  A static module applies static modules only, through the static chain; a
+            routine of its own may invoke.  (A rule of its own for "its text names a module on the stack" was there
+            until the last rule came; for a module that a clause invokes no program could tell it from its absence.  It
+            is back, by the head alone, for the module that no clause invokes: the last step of the loop below.)
+            The row yielded has an entry for every unit: TRUE for a module on the stack.  `invokes_on_stack`: whether the
+            access clause n (its place q in the row of `invocations`) invokes its modules so. COMMENT
+          PROC stack_modules = [] BOOL:
+            BEGIN COMMENT (M2d) a module declared in a range is elaborated in the environ of its declaration, anew wherever it is
+                    invoked: always on the stack (where modules are invoked by access clauses at all) COMMENT
+                  [1 : nm] BOOL stack; FOR u TO nm DO stack[u] := u > nu AND by_access OD;
+                  FOR n TO nn DO
+                    INT q = invokes[n];
+                    IF q /= 0 THEN
+                      INT count = invokes[q];
+                      IF invokes[q + count + 1] /= inv_fine THEN FOR i TO count DO stack[invokes[q + i]] := TRUE OD FI
+                    FI
+                  OD;
+                  [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;   # the node around each node, from the roots (as in `invocations`) #
+                  PROC adopt = (INT q) VOID:
+                    BEGIN INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; adopt (ch); ch := next OF nodes[ch] OD END;
+                  FOR u TO nu DO adopt (root OF units[u]) OD;
+                  BOOL changed := TRUE;
+                  WHILE changed DO
+                    changed := FALSE;
+                    FOR n TO nn DO
+                      INT q = invokes[n];
+                      IF q /= 0 THEN
+                        INT count = invokes[q]; BOOL some := FALSE, all := TRUE;
+                        FOR i TO count DO IF stack[invokes[q + i]] THEN some := TRUE ELSE all := FALSE FI OD;
+                        INT up := parent[n];
+                        WHILE up /= 0 AND NOT some DO IF (invokes[up] = 0 | FALSE | stack[invokes[invokes[up] + 1]]) THEN some := TRUE FI; up := parent[up] OD;
+                        IF some AND NOT all THEN FOR i TO count DO stack[invokes[q + i]] := TRUE OD; changed := TRUE FI
+                      FI
+                    OD;
+                    COMMENT (M2d) a module whose head calls a module on the stack is on the stack.  Of a module that an access clause
+                      invokes the rules above have said so (the clause invokes the other one too, or stands where it is
+                      invoked).  This one is for the module that no clause invokes (one found for a module that nothing
+                      accesses, one that a module of a range hides): its text is lowered all the same, and takes what it
+                      applies of the other module as parameters, as it would if it were invoked COMMENT
+                    FOR u TO nm DO
+                      IF (stack[u] | FALSE | module_def[u] /= 0) THEN
+                        INT head = first OF nodes[module_def[u]];
+                        IF (head = 0 | FALSE | kind OF nodes[head] = nk_access) THEN
+                          INT c := first OF nodes[head];
+                          WHILE c /= 0 DO
+                            IF (kind OF nodes[c] /= nk_module_name OR named[c] = 0 | FALSE | stack[named[c]] AND NOT stack[u]) THEN stack[u] := TRUE; changed := TRUE FI;
+                            c := next OF nodes[c]
+                          OD
+                        FI
+                      FI
+                    OD
+                  OD;
+                  stack
+            END;
+          [] BOOL stack = stack_modules;
+          (standard, session, module_def, named, outer, invokes, stack, by_access)
     END;
   PUB PROC invokes_on_stack = ([] INT inv, [] BOOL stack, INT n) BOOL:
     (inv[n] = 0 | FALSE | stack[inv[inv[n] + 1]]);
@@ -437,9 +453,8 @@ DEF
           ok
     END;
   # PR real exceptions ieee PR selects IEEE propagation for the program, PR real exceptions trap PR the failure (manifest 9, D37) #
-  PUB PROC apply_pragmats = (Program p, REF CheckSet set) VOID:
-    BEGIN [] Node nodes = nodes OF p; [] STRING symbols = symbols OF p;
-          PROC words_of = (STRING s) STRING:   # the text with runs of layout reduced to one blank, trimmed #
+  PUB PROC apply_pragmats = ([] Node nodes, [] STRING symbols, REF CheckSet set) VOID:   # (the rows it reads, not the program: X99) #
+    BEGIN PROC words_of = (STRING s) STRING:   # the text with runs of layout reduced to one blank, trimmed #
             BEGIN STRING o := ""; BOOL blank := TRUE;
                   FOR i TO UPB s DO
                     CHAR c = s[i];
@@ -482,9 +497,8 @@ DEF
           FI
     END;
   # the libraries the units of a program name in link pragmats, each once, in the order of their first pragmat #
-  PUB PROC link_libraries = (Program p) [] STRING:
-    BEGIN [] Node nodes = nodes OF p; [] STRING symbols = symbols OF p;
-          FLEX [1 : 0] STRING names;
+  PUB PROC link_libraries = ([] Node nodes, [] STRING symbols) [] STRING:
+    BEGIN FLEX [1 : 0] STRING names;
           FOR n TO UPB nodes DO
             IF kind OF nodes[n] = nk_pragmat THEN
               STRING name = link_pragmat (symbols[sym OF nodes[n]]);
@@ -525,7 +539,7 @@ DEF
     it; the units given keep their order and the program stays last.  A module that no unit defines and no file found
     defines is E-MOD-2 at its access; an access that closes a cycle among the modules found is E-MOD-8. COMMENT
   PROC link_units = ([] STRING given_names, [] STRING given_texts, LEXOPTIONS options, BOOL finding,
-                     PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) Program:
+                     PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) REF Program:
   BEGIN
     FLEX [1 : 0] STRING symbol_table;
     [] Lexed given = lex_units (given_names, given_texts, options, symbol_table);
@@ -1077,9 +1091,9 @@ DEF
     INT enclosing := 0;   # the DEF range of the latest prelude of the standard environment or of a session that has one #
 
     FOR u TO n DO
-      Lexed r = lexed[u]; ParsedUnit s = parsed[u]; ParsedUnit p = parsed[u];   # (the names r, s, p of the merge below) #
+      # (the unit is read where it stands, lexed[u] and parsed[u]: taken out of its row it is copied with its rows, X99) #
       INT tb = ntok, nb = nnode, rb = nrange;
-      INT tc = UPB tokens OF r, nc = UPB nodes OF p, rc = UPB ranges OF s;
+      INT tc = UPB tokens OF lexed[u], nc = UPB nodes OF parsed[u], rc = UPB ranges OF parsed[u];
       # tokens, match, range of #
       IF ntok + tc > UPB tokens THEN
         INT cap = 2 * (ntok + tc);
@@ -1088,9 +1102,9 @@ DEF
         tokens := t2; match := m2; range_of := ro2
       FI;
       FOR k TO tc DO
-        tokens[tb + k] := (tokens OF r)[k];
-        INT m = (match OF s)[k]; match[tb + k] := (m = 0 | 0 | m + tb);
-        range_of[tb + k] := (range_of OF s)[k] + rb
+        tokens[tb + k] := (tokens OF lexed[u])[k];
+        INT m = (match OF parsed[u])[k]; match[tb + k] := (m = 0 | 0 | m + tb);
+        range_of[tb + k] := (range_of OF parsed[u])[k] + rb
       OD;
       ntok +:= tc;
       # ranges: a unit's top range (local 1) is enclosed by the DEF range of the standard prelude (and of the inputs of a session) before it #
@@ -1098,7 +1112,7 @@ DEF
         REF [] Range r2 = HEAP [1 : 2 * (nrange + rc)] Range; FOR k TO nrange DO r2[k] := ranges[k] OD; ranges := r2
       FI;
       FOR k TO rc DO
-        Range g = (ranges OF s)[k];
+        Range g = (ranges OF parsed[u])[k];
         INT parent = (parent OF g = 0 | (k = 1 | enclosing | 0) | parent OF g + rb);
         ranges[rb + k] := ((opener OF g = 0 | 0 | opener OF g + tb), parent)
       OD;
@@ -1109,16 +1123,16 @@ DEF
           around anything: what it reveals comes by revelations (the indicants below) COMMENT
         BOOL found := FALSE;
         FOR k TO tc - 1 WHILE NOT found DO
-          IF kind OF (tokens OF r)[k] = tk_def THEN found := TRUE; enclosing := (range_of OF s)[k + 1] + rb FI
+          IF kind OF (tokens OF lexed[u])[k] = tk_def THEN found := TRUE; enclosing := (range_of OF parsed[u])[k + 1] + rb FI
         OD
       FI;
       # indicants #
-      INT ic = UPB indicants OF s;
+      INT ic = UPB indicants OF parsed[u];
       IF nind + ic > UPB inds THEN
         REF [] Indicant i2 = HEAP [1 : 2 * (nind + ic)] Indicant; FOR k TO nind DO i2[k] := inds[k] OD; inds := i2
       FI;
       FOR k TO ic DO
-        Indicant d = (indicants OF s)[k];
+        Indicant d = (indicants OF parsed[u])[k];
         inds[nind + k] := (sym OF d, role OF d, prio OF d, (range OF d = 0 | 0 | range OF d + rb), (tok OF d = 0 | 0 | tok OF d + tb), pub OF d)
       OD;
       nind +:= ic;
@@ -1135,12 +1149,12 @@ DEF
         REF [] Node n2 = HEAP [1 : 2 * (nnode + nc)] Node; FOR k TO nnode DO n2[k] := nodes[k] OD; nodes := n2
       FI;
       FOR k TO nc DO
-        Node d = (nodes OF p)[k];
+        Node d = (nodes OF parsed[u])[k];
         nodes[nb + k] := (kind OF d, (tok OF d = 0 | 0 | tok OF d + tb), sym OF d,
                           (first OF d = 0 | 0 | first OF d + nb), (next OF d = 0 | 0 | next OF d + nb), aux OF d)
       OD;
       nnode +:= nc;
-      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF p + nb);
+      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb);
       # diagnostics, with global token indices #
       PROC take = ([] DIAGNOSTIC ds) VOID:
         FOR k FROM LWB ds TO UPB ds DO
@@ -1150,7 +1164,7 @@ DEF
           DIAGNOSTIC d = ds[k];
           diags[nd +:= 1] := (severity OF d, line OF d, column OF d, code OF d, message OF d, (tok OF d = 0 | tb + 1 | tok OF d + tb))
         OD;
-      take (diagnostics OF r); take (skeleton_diagnostics OF s); take (parse_diagnostics OF p)
+      take (diagnostics OF lexed[u]); take (skeleton_diagnostics OF parsed[u]); take (parse_diagnostics OF parsed[u])
     OD;
     # the faults of the revelations (above) #
     FOR k TO nrf DO
@@ -1179,18 +1193,21 @@ DEF
       FI;
       IF told THEN diags[nd +:= 1] := (severity_error, line OF tokens[tok], column OF tokens[tok], (cycle | "E-MOD-8" | "E-MOD-2"), text, tok) FI
     OD;
-    (units, symbols, tokens[1 : ntok], match[1 : ntok], range_of[1 : ntok], ranges[1 : nrange], inds[1 : nind], nodes[1 : nnode], diags[1 : nd])
+    COMMENT (X99) the program is made once, on the heap, and handed up by its name to the tool that asked, which takes its
+      value: a program built by the bootstrap compiler copies a structure with its rows wherever it is yielded, and
+      on its way through the routines below a program was yielded five times COMMENT
+    HEAP Program := (units, symbols, tokens[1 : ntok], match[1 : ntok], range_of[1 : ntok], ranges[1 : nrange], inds[1 : nind], nodes[1 : nnode], diags[1 : nd])
   END;
 
   # write diagnostics in the observability form, naming the unit's file #
   COMMENT the lines of a unit's tokens moved by delta: a unit whose text begins with a header line the user did not write
     (the interactive engine's module wrapper) reports its positions as the user sees them, in every engine COMMENT
   # the units linked as they are given: the modules they access are not looked for (a tool that reads one text) #
-  PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) Program:
+  PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) REF Program:
     link_units (names, texts, options, FALSE, (STRING module, INT nth) STRING: "", (STRING file) STRING: "", STRING: "");
   # the units linked and the modules they access looked for through the finder (see link units) #
   PUB PROC link_finding = ([] STRING names, [] STRING texts, LEXOPTIONS options,
-                           PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) Program:
+                           PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) REF Program:
     link_units (names, texts, options, TRUE, file_of_module, text_of_file, places);
   PUB PROC shift_unit_lines = (REF Program p, INT unit, INT delta) VOID:
     IF unit >= 1 AND unit <= UPB units OF p THEN
@@ -1207,10 +1224,10 @@ DEF
     FI;
   COMMENT link finding, then the lines of every unit given moved by its delta (0: not moved); a unit stands wherever the
     modules found before it put it, so it is found by its name (built here: ga68 crashes on a variable of mode Program
-    in another module) COMMENT
+    in another module).  The lines are moved in the program that link_units made, which nobody else holds yet COMMENT
   PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, LEXOPTIONS options, PROC (STRING, INT) STRING file_of_module,
-                                   PROC (STRING) STRING text_of_file, PROC STRING places, [] INT deltas) Program:
-    BEGIN Program p := link_finding (names, texts, options, file_of_module, text_of_file, places);
+                                   PROC (STRING) STRING text_of_file, PROC STRING places, [] INT deltas) REF Program:
+    BEGIN REF Program p = link_finding (names, texts, options, file_of_module, text_of_file, places);
           FOR unit FROM LWB names TO UPB names DO
             INT delta = deltas[LWB deltas + unit - LWB names];
             IF delta /= 0 THEN
@@ -1220,9 +1237,10 @@ DEF
           OD;
           p
     END;
-  PUB PROC format_diagnostic = (Program p, DIAGNOSTIC d) STRING:
-    BEGIN INT u = unit_of_token (units OF p, tok OF d);
-          (u > 0 | name OF (units OF p)[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
+  # (the units alone: a program given as a value is copied with all its rows by a program of the bootstrap compiler, X99) #
+  PUB PROC format_diagnostic = ([] Unit units, DIAGNOSTIC d) STRING:
+    BEGIN INT u = unit_of_token (units, tok OF d);
+          (u > 0 | name OF units[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
           + (severity OF d = severity_error | "error " | "warning ") + code OF d + ": " + message OF d
     END;
 

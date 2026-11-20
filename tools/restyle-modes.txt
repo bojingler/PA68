@@ -6,6 +6,7 @@ CHECKSET CheckSet
 LIST List
 RANGE Range
 INDICANT Indicant
+MODULEFACTS ModuleFacts
 SKELETONRESULT SkeletonResult
 NODE Node
 PARSERESULT ParseResult

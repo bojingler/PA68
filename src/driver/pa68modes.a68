@@ -24,7 +24,7 @@ BEGIN
             FI
           OD;
           flush (out);
-          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]);
+          report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]);
           IF errors_in (diagnostics OF p) + nd OF t > 0 THEN status := 1 FI
     END;
 

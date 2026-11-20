@@ -63,6 +63,25 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   for the prelude). The standard input is read a byte a call on the bootstrap stage still, a session's lines
   and a program's own input under the reference interpreter, and has to be: what is not taken stays for
   whoever reads the descriptor next.
+  The module writes as well (X99): `put_descriptor_text` writes a head and the first characters of a row that
+  its caller holds by its name, and every text file of a tool is written through it (`write_text_file`,
+  `write_held_text_file` of `SYSIO`). The text of a compilation is megabytes, and the library is given a
+  string, which a program of ga68 copies when it is given, makes the bytes in a second row, and tells nothing
+  of a write that fails. The ga68 variant gives the characters one by one to a block in C (`wholefile.c`
+  again), which holds them as UTF-8, the bytes the library writes for a character (compared for every
+  character there is by `tests/tools/heldtext-check.py`), and is written to the file: in one piece where the
+  system takes it so, going on where it takes a part or is interrupted, and with the system's error number
+  for an answer where it does not take it (the signal of a file that may not grow is not taken meanwhile: the
+  tool is to say which file it could not write). The PA/68 variant writes the string and asks the runtime,
+  which says at the write or at the close of the file what the system did not take; `SYSIO` asks both.
+* A program of ga68 copies a row wherever it is yielded, given as a value or ascribed (a structure with all its
+  rows; a trim, the whole row behind it), writes every element of a row that a generator makes, and gives
+  nothing back. What a tool asks of the system is therefore what it costs (`doc/validation.md`, "What a
+  compilation asks of the system"): a long text or a large structure is made once and handed on by its name
+  (`HELDTEXT` of `SYSIO` for the text of a compilation, `REF Program` from the linker to the tool), a routine
+  takes the rows it reads and not the structure that holds them, a routine that only hands its parameters on
+  is no routine of its own, facts that several passes need are found by one routine whose parts read its
+  parameters where they stand (routines inside a routine: `module_facts`), and a buffer begins small.
 * No `PAR` or `SEMA` inside the compiler itself.
 * Every future created is awaited; nothing relies on cancellation.
 * `DPAR FOR` appears only directly under an explicit declarer (identity or variable

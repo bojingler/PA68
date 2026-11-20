@@ -1,0 +1,34 @@
+COMMENT hosttext_put_probe - a text written from where it stands, as the compiler of the bootstrap stage writes the text
+  of a compilation, and the same text written by the bootstrap compiler's library (X99; tests/tools/heldtext-check.py
+  builds this program with the bootstrap compiler and the objects of the module HOSTTEXT, and compares the files).
+  The first argument says which way: `block` through put_descriptor_text of HOSTTEXT, `library` by fputs of the head
+  and the text as one string.  The second is a directory; behind it come pairs of files, a head and a text: the
+  k-th pair is written to the file k of the directory, all in one run (a block that was not given back, or was
+  not begun anew, shows in the file behind it).  The text stands in a row that is longer than it is, with other
+  characters behind it: nothing beyond its length may be written.  A line for every pair: its number and whether
+  the writing said it had succeeded, and where it did not, from the row, the error number that the module gave
+  (the system's of the write that failed, or that of storage not to be had).  A pair whose head is named `-` has
+  no head; a directory named `/dev/full` writes every pair to that device, which takes nothing. COMMENT
+ACCESS HOSTTEXT
+BEGIN
+  CHAR line_end = REPR 10;
+  PROC text_of = (STRING path) STRING:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          IF fd < 0 THEN ""
+          ELSE INT size = SHORTEN SHORTEN fsize (fd); STRING text = (size <= 0 | "" | fgets (fd, size)); INT closed = fclose (fd); text
+          FI
+    END;
+  STRING way = argv (2), directory = argv (3);
+  INT pair := 0;
+  FOR k FROM 4 BY 2 TO argc - 1 DO
+    pair +:= 1;
+    STRING head = (argv (k) = "-" | "" | text_of (argv (k))), text = text_of (argv (k + 1));
+    INT n = UPB text - LWB text + 1;
+    REF [] CHAR row = HEAP [1 : n + 100] CHAR;
+    FOR i TO n DO row[i] := text[LWB text + i - 1] OD; FOR i FROM n + 1 TO n + 100 DO row[i] := "#" OD;
+    INT fd = (directory = "/dev/full" | fopen (directory, file_o_wronly) | fcreate (directory + "/" + whole (pair, 0), 8r644));
+    INT failed = (fd < 0 | -1 |: way = "block" | put_descriptor_text (fd, head, row, n) |: fputs (fd, (head = "" | text | head + text)) >= 0 | 0 | -1);
+    IF fd >= 0 THEN INT closed = fclose (fd); SKIP FI;
+    puts (whole (pair, 0) + (failed = 0 | " written" | " not written" + (failed > 0 | " " + whole (failed, 0) | "")) + line_end)
+  OD
+END

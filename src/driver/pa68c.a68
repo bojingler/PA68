@@ -89,16 +89,16 @@ BEGIN
   FI;
   [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
   INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
-  report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
-  report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
+  report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
+  report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF sc); report (units OF p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
   IF errors > 0 THEN terminate (3) FI;
-  apply_pragmats (p, checks);
-  STRING generated = (native | generate_native (tg, p, t, u, runtime_unit, checks) | generate_c (p, t, u, runtime_unit, checks));
+  apply_pragmats (nodes OF p, symbols OF p, checks);
+  [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
+  HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, FALSE, whole_prefix, 1, no_unit_prefixes) | generate_c (p, t, u, runtime_unit, checks));
   # the libraries of the program's link pragmats (spec/foreign_interface.md 7): a line each at the head of the text, a
     comment to the assembler and the C compiler, which the wrappers pa68nc and pa68cc read for the linker #
-  [] STRING libraries = link_libraries (p);
+  [] STRING libraries = link_libraries (nodes OF p, symbols OF p);
   STRING head := ""; FOR i TO UPB libraries DO head +:= (native | "# pa68 link: " + libraries[i] | "/* pa68 link: " + libraries[i] + " */") + newline_char OD;
-  STRING text = (head = "" | generated | head + generated);
-  IF NOT write_text_file (output, text) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
+  IF NOT write_held_text_file (output, head, generated) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
   terminate (0)
 END

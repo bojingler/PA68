@@ -164,7 +164,8 @@ invocation) and is handed to the accessors like everything that module publicize
 clause outside the outer module's text calls the value it was handed (`tests/ir/pubmod.a68`). The passes name a
 module by one index (`module_nodes` in the compilation module: a packet's module by its unit,
 then those declared in ranges) and resolve a module call by one rule (`named_modules`: the
-nearest range around the call that declares the indication, else a packet's). No
+nearest range around the call that declares the indication, else a packet's); both are parts of
+`module_facts` there, which a pass calls once for all it needs to know of the modules. No
 instruction and no engine knows of this; `tests/ir/stackmod.a68` shows the routines. The postlude is noted as pending while the
 continuation runs (for `fin`), in the prelude's list (`rt/prelude/modules.a68`), with a number
 that grows and with the *strand* that noted it: the program is strand 0 and every constituent

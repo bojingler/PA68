@@ -28,8 +28,9 @@ DEF
     FI;
   COMMENT the units given as texts linked, with the modules they access looked for.  The first np names are the files of
     the preludes, the last one is the program (a file, or the name of an input).  The lines of every unit given are
-    moved by its delta (0: not moved).  A file found that cannot be read ends the tool with that status. COMMENT
-  PUB PROC link_texts = ([] STRING names, [] STRING texts, INT np, LEXOPTIONS options, [] INT deltas, INT status) Program:
+    moved by its delta (0: not moved).  A file found that cannot be read ends the tool with that status.  The program
+    comes by its name, as COMPILATION made it: the tool takes its value (Program p = link_files (...)). COMMENT
+  PUB PROC link_texts = ([] STRING names, [] STRING texts, INT np, LEXOPTIONS options, [] INT deltas, INT status) REF Program:
     BEGIN # the directories, each once, in the order of the search #
           INT cap := 8, ndirs := 0; REF [] STRING dirs := HEAP [1 : cap] STRING;
           PROC add = (STRING dir) VOID:
@@ -62,7 +63,7 @@ DEF
           link_finding_shifted (names, texts, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
     END;
   # the preludes and the program read and linked: the program is the last unit #
-  PUB PROC link_files = ([] STRING preludes, STRING program, LEXOPTIONS options, INT status) Program:
+  PUB PROC link_files = ([] STRING preludes, STRING program, LEXOPTIONS options, INT status) REF Program:
     BEGIN INT np = UPB preludes - LWB preludes + 1;
           [1 : np + 1] STRING names, texts;
           FOR q TO np DO names[q] := preludes[LWB preludes + q - 1]; texts[q] := read_or_die (names[q], status) OD;
@@ -95,12 +96,12 @@ DEF
     BEGIN REF [] CHAR t = HEAP [1 : n OF d] CHAR; FOR q TO n OF d DO t[q] := (buf OF d)[q] OD; n OF d := 0; write_stdout (t) END;
 
   # ---- diagnostics on standard error, one line each ---- #
-  # of a pass over a linked program: through the program's positions #
+  # of a pass over a linked program: through the units of the program (report (units OF p, ...): the row that is read, X99) #
   # the errors among the diagnostics of a pass: a warning never stops a tool #
   PUB PROC errors_in = ([] DIAGNOSTIC ds) INT:
     BEGIN INT n := 0; FOR q FROM LWB ds TO UPB ds DO IF severity OF ds[q] = severity_error THEN n +:= 1 FI OD; n END;
-  PUB PROC report = (Program p, [] DIAGNOSTIC ds) VOID:
-    FOR q FROM LWB ds TO UPB ds DO write_stderr (format_diagnostic (p, ds[q]) + newline_char) OD;
+  PUB PROC report = ([] Unit units, [] DIAGNOSTIC ds) VOID:
+    FOR q FROM LWB ds TO UPB ds DO write_stderr (format_diagnostic (units, ds[q]) + newline_char) OD;
   # of the lexer or the skeleton, before a program exists: file name, position, code and message #
   PUB PROC report_early = (STRING name, [] DIAGNOSTIC ds) VOID:
     FOR q FROM LWB ds TO UPB ds DO

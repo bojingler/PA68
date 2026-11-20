@@ -8,7 +8,7 @@ COMMENT AMDSYSV - the emitter of the native backend (engine E3, plan/e3_design.m
   that E2 and E3 frames and values agree; mode descriptors (pa68desc.h) go to .rodata. COMMENT
 
 MODULE AMDSYSV =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS, CABI
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS, CABI
 DEF
 
   { ---- the text ---- }
@@ -16,27 +16,40 @@ DEF
   { a small start: three buffers per routine's chunk at 65536 characters each made 9000 blocks of 256 KB (2.3 GB of the
     compiler's 15 GB on itself, X5b yardstick); they double as needed, the final text is sized in advance }
   PURE PROC new_text = Text: (HEAP [1 : 1024] CHAR, 1024, 0);
-  PURE PROC new_text_sized = (INT cap) Text: BEGIN INT c = (cap < 1024 | 1024 | cap); (HEAP [1 : c] CHAR, c, 0) END;
+  PURE PROC new_text_sized = (INT cap) Text: BEGIN INT c = (cap < 64 | 64 | cap); (HEAP [1 : c] CHAR, c, 0) END;
+  PURE PROC grow = (REF Text tx, INT cap) VOID:   { a buffer of that capacity takes the place of the buffer, with what is written so far }
+    BEGIN cap OF tx := cap; REF [] CHAR bigger = HEAP [1 : cap] CHAR; FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger END;
+  { so many characters more have their place, and no more than they need: for a part whose length is known before it is written
+    (X99: a buffer that doubles on its way to a length is made three times over, and a row that a generator makes is written
+    when it is made: what is asked of the system is paid, used or not) }
+  PURE PROC reserve = (REF Text tx, INT more) VOID: IF n OF tx + more > cap OF tx THEN grow (tx, n OF tx + more) FI;
   PURE PROC emit = (REF Text tx, [] STRING s) VOID:   { the pieces of one line, appended in place: no concatenation (X11) }
     BEGIN INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
-          IF need > cap OF tx THEN
-            cap OF tx := 2 * need; REF [] CHAR bigger = HEAP [1 : cap OF tx] CHAR; FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
-          FI;
+          IF need > cap OF tx THEN grow (tx, 2 * need) FI;
           FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
           (buf OF tx)[n OF tx +:= 1] := REPR 10
     END;
-  PURE PROC append = (REF Text tx, STRING s) VOID:   { s as it is, no line end: the chunks of a text }
-    BEGIN INT need = n OF tx + UPB s;
-          IF need > cap OF tx THEN
-            cap OF tx := 2 * need; REF [] CHAR bigger = HEAP [1 : cap OF tx] CHAR; FOR q TO n OF tx DO bigger[q] := (buf OF tx)[q] OD; buf OF tx := bigger
-          FI;
-          FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD
+  { (X99) the line of four numbers of the position table, "        .long a, b, c, d": the digits are written where they stand, as
+    whole (i, 0) has them.  Through emit a line took four strings for its numbers and a row of seven pieces, and a program of
+    one line has 36 000 such lines: what a compiler built by the bootstrap compiler asks for it never gives back }
+  PURE PROC emit_long4 = (REF Text tx, INT a, b, c, d) VOID:
+    BEGIN INT need = n OF tx + 120;   { more than the line can take: fourteen characters, four numbers of a sign and twenty digits at the most, six between them, the line end }
+          IF need > cap OF tx THEN grow (tx, 2 * need) FI;
+          PROC put = (CHAR c) VOID: (buf OF tx)[n OF tx +:= 1] := c;
+          PROC digits = (INT i) VOID:
+            BEGIN [1 : 24] CHAR ds; INT k := 24; INT v := (i < 0 | i | - i);   { not above zero: the least integer has no twin above it }
+                  WHILE ds[k] := REPR (ABS "0" - (v - v OVER 10 * 10)); k -:= 1; v := v OVER 10; v /= 0 DO SKIP OD;
+                  IF i < 0 THEN put ("-") FI;
+                  FOR q FROM k + 1 TO 24 DO put (ds[q]) OD
+            END;
+          FOR q TO 8 DO put (" ") OD; put ("."); put ("l"); put ("o"); put ("n"); put ("g"); put (" ");
+          digits (a); put (","); put (" "); digits (b); put (","); put (" "); digits (c); put (","); put (" "); digits (d);
+          put (REPR 10)
     END;
-  PURE PROC text_of = (Text tx) STRING: BEGIN [1 : n OF tx] CHAR r; FOR q TO n OF tx DO r[q] := (buf OF tx)[q] OD; r END;
   PURE PROC w = (INT i) STRING: whole (i, 0);
 
   { ---- the generator ---- }
-  PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) STRING:
+  PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -44,7 +57,16 @@ DEF
     { the object's symbols (X6b, plan/x6_design.md): a whole program carries the prefix pa_ and defines every routine; an attempt of
       a session (pic) emits the routines of the units from first_unit on under its own prefix, position independent, and reaches the
       routines and frames of an earlier attempt by that attempt's prefix, through the global offset table }
-    PURE PROC unit_of_routine = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_of_token (units, tok OF nodes[nd]) | 0) END;
+    { the unit of a token, as unit_of_token (COMPILATION) finds it, from the units where they stand (X99: a row given to a routine
+      is copied by a program of the bootstrap compiler, the names of the units with it, and this is asked for every node) }
+    PURE PROC unit_at = (INT tok) INT:
+      BEGIN INT found := 0;
+            FOR k FROM LWB units TO UPB units WHILE found = 0 DO
+              IF tok > token_base OF units[k] AND tok <= token_base OF units[k] + token_count OF units[k] THEN found := k FI
+            OD;
+            found
+      END;
+    PURE PROC unit_of_routine = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
     PURE PROC own_routine = (INT r) BOOL: NOT pic OR unit_of_routine (r) >= first_unit;
     PURE PROC sym_prefix = (INT r) STRING:
       BEGIN INT un = unit_of_routine (r); (own_routine (r) | prefix |: un >= 1 AND un <= UPB unit_prefix | unit_prefix[un] | prefix) END;
@@ -62,8 +84,20 @@ DEF
       number, so the chunks are independent of their order of production and the loop over the routines is a map }
     MODE RoutineText = STRUCT (STRING text, thunks, rodata);
     PROC start_chunk = VOID: BEGIN text := new_text; rodata := new_text; thunks := new_text; in_thunk := FALSE END;
-    PROC line = ([] STRING s) VOID: emit ((in_thunk | thunks | text), s);   { the pieces of a line: a display at the call (X11) }
-    PROC ro = ([] STRING s) VOID: emit (rodata, s);
+    { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
+      row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
+    PROC line = ([] STRING s) VOID:
+      BEGIN REF Text tx = (in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+            IF need > cap OF tx THEN grow (tx, 2 * need) FI;
+            FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
+            (buf OF tx)[n OF tx +:= 1] := REPR 10
+      END;
+    PROC ro = ([] STRING s) VOID:
+      BEGIN INT need := n OF rodata + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+            IF need > cap OF rodata THEN grow (rodata, 2 * need) FI;
+            FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF rodata)[n OF rodata +:= 1] := s[p][q] OD OD;
+            (buf OF rodata)[n OF rodata +:= 1] := REPR 10
+      END;
 
     { ---- routines: activations keep their frames on the machine stack, modules and the program in .bss; the frozen
            environment of pure routine texts (a capture routine, X35) has its frames on the heap and no code: it counts
@@ -779,18 +813,31 @@ DEF
     [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit);
     BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
     PURE PROC stub_chunk = (INT r) RoutineText:
-      BEGIN Text tx := new_text;
-            emit (tx, ("        .text")); emit (tx, ("        .globl ", rname (r))); emit (tx, ("        .type ", rname (r), ", @function"));
-            emit (tx, (rname (r), ":")); emit (tx, ("        movq $", w (node OF routines[r]), ", %rsi")); emit (tx, ("        jmp .Lleft_out"));
-            (text_of (tx), "", "")
+      BEGIN STRING name = rname (r); Text tx := new_text_sized (3 * UPB name + 128);   { (a buffer of its size: there are thousands of them) }
+            emit (tx, ("        .text")); emit (tx, ("        .globl ", name)); emit (tx, ("        .type ", name, ", @function"));
+            emit (tx, (name, ":")); emit (tx, ("        movq $", w (node OF routines[r]), ", %rsi")); emit (tx, ("        jmp .Lleft_out"));
+            [1 : n OF tx] CHAR out; FOR q TO n OF tx DO out[q] := (buf OF tx)[q] OD;
+            (out, "", "")
       END;
     { ---- one routine's chunk (text, thunks, rodata): a pure routine over the facts above, the body of the deterministic map
            below (X9 step 4).  Everything the emission of a routine writes lives in this activation ---- }
     PURE PROC emit_chunk = (INT r) RoutineText:
     BEGIN
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
-    PROC line = ([] STRING s) VOID: emit ((in_thunk | thunks | text), s);   { the pieces of a line: a display at the call (X11) }
-    PROC ro = ([] STRING s) VOID: emit (rodata, s);
+    { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
+      row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
+    PROC line = ([] STRING s) VOID:
+      BEGIN REF Text tx = (in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+            IF need > cap OF tx THEN grow (tx, 2 * need) FI;
+            FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
+            (buf OF tx)[n OF tx +:= 1] := REPR 10
+      END;
+    PROC ro = ([] STRING s) VOID:
+      BEGIN INT need := n OF rodata + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+            IF need > cap OF rodata THEN grow (rodata, 2 * need) FI;
+            FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF rodata)[n OF rodata +:= 1] := s[p][q] OD OD;
+            (buf OF rodata)[n OF rodata +:= 1] := REPR 10
+      END;
     { addresses across objects (X6b): a routine or frame of an earlier attempt and the runtime's variables through the GOT in pic mode }
     PROC lea_routine = (INT x, STRING reg) VOID: line (lea_pieces (rname (x), own_routine (x), reg));
     PROC lea_frame = (INT x, STRING reg) VOID: line (lea_pieces (gname (x), own_routine (x), reg));
@@ -1157,7 +1204,7 @@ DEF
       IF node >= 1 AND node <= nn THEN
         INT tk = tok OF nodes[node];
         IF tk >= 1 AND tk <= UPB toks THEN
-          TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk);
+          TOKEN tt = toks[tk]; INT un = unit_at (tk);
           IF un >= 1 AND un <= UPB units THEN line (("        .loc ", w (un), " ", w (line OF tt), " ", w (column OF tt))) FI
         FI
       FI;
@@ -1170,7 +1217,7 @@ DEF
       IF node < 1 OR node > nn THEN "?"
       ELSE INT tk = tok OF nodes[node];
            IF tk < 1 OR tk > UPB toks THEN "?"
-           ELSE TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk); (un >= 1 AND un <= UPB units | one_line (name OF units[un]) | "?") + ":" + w (line OF tt) + ":" + w (column OF tt) FI
+           ELSE TOKEN tt = toks[tk]; INT un = unit_at (tk); (un >= 1 AND un <= UPB units | one_line (name OF units[un]) | "?") + ":" + w (line OF tt) + ":" + w (column OF tt) FI
       FI;
     PROC emit_routine = (INT r) VOID:
       BEGIN Routine rt = routines[r]; INT k = kind OF rt; BOOL activation = is_activation (r);
@@ -3164,11 +3211,15 @@ DEF
           OD
     END;
       emit_routine (r); emit_map (r);
-      (text_of (text), text_of (thunks), text_of (rodata))
+      { the three texts as values of their own (a body yields values): each written once, into a row of its length }
+      [1 : n OF text] CHAR out_text; FOR q TO n OF text DO out_text[q] := (buf OF text)[q] OD;
+      [1 : n OF thunks] CHAR out_thunks; FOR q TO n OF thunks DO out_thunks[q] := (buf OF thunks)[q] OD;
+      [1 : n OF rodata] CHAR out_rodata; FOR q TO n OF rodata DO out_rodata[q] := (buf OF rodata)[q] OD;
+      (out_text, out_thunks, out_rodata)
     END;
     { the DWARF line table (S5): the units as files, every instruction with a node gets a .loc }
     FOR k TO UPB units DO line (("        .file ", w (k), " ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
-    STRING head = text_of (text), head_ro = text_of (rodata), head_th = text_of (thunks);   { the descriptors and the file names so far }
+    Text head = text, head_ro = rodata, head_th = thunks;   { the descriptors and the file names so far, in their buffers: the tail gets new ones (start_chunk) }
     RoutineText no_chunk = ("", "", "");
     [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) AND NOT is_capture (r) | (live[r] | emit_chunk (r) | stub_chunk (r)) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
     start_chunk;
@@ -3197,12 +3248,25 @@ DEF
     ro (".LU0:"); ro (("        .string ", REPR 34, "?", REPR 34));
     FOR k TO UPB units DO ro ((".LU", w (k), ":")); ro (("        .string ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
     ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", npos_sym)) FI; ro ((npos_sym, ":"));
+    { (X99) the table has its place before it is written, to the character (a line: fourteen characters, the four numbers, six
+      between them, the line end), with a little for what follows it }
+    BEGIN PROC width = (INT i) INT: BEGIN INT k := (i < 0 | 2 | 1); INT v := (i < 0 | i | - i); WHILE (v := v OVER 10) /= 0 DO k +:= 1 OD; k END;
+          INT place := 0;
+          FOR n TO nn DO
+            INT tk = tok OF nodes[n];
+            IF tk > 0 AND tk <= UPB toks THEN
+              INT un = unit_at (tk);
+              IF NOT pic OR un >= first_unit THEN place +:= 21 + width (n) + width (un) + width (line OF toks[tk]) + width (column OF toks[tk]) FI
+            FI
+          OD;
+          reserve (rodata, place + 1024)
+    END;
     INT npos := 0;
     FOR n TO nn DO
       INT tk = tok OF nodes[n];
       IF tk > 0 AND tk <= UPB toks THEN
-        TOKEN tt = toks[tk]; INT un = unit_of_token (units, tk);
-        IF NOT pic OR un >= first_unit THEN ro (("        .long ", w (n), ", ", w (un), ", ", w (line OF tt), ", ", w (column OF tt))); npos +:= 1 FI
+        INT un = unit_at (tk);
+        IF NOT pic OR un >= first_unit THEN emit_long4 (rodata, n, un, line OF toks[tk], column OF toks[tk]); npos +:= 1 FI
       FI
     OD;
     ro ("        .long 0, 0, 0, 0");
@@ -3235,13 +3299,19 @@ DEF
     line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
     IF stack_note OF tg /= "" THEN ro (("        .section ", stack_note OF tg, ",", REPR 34, REPR 34, ",@progbits")) FI;
     { the chunks in routine order, the tail after them: text, then the thunks, then the read-only data }
-    BEGIN INT total := UPB head + UPB head_th + UPB head_ro + n OF text + n OF thunks + n OF rodata;
+    BEGIN INT total := n OF head + n OF head_th + n OF head_ro + n OF text + n OF thunks + n OF rodata;
           FOR r TO nr DO total +:= UPB text OF chunks[r] + UPB thunks OF chunks[r] + UPB rodata OF chunks[r] OD;
-          Text all := new_text_sized (total + 16); append (all, head);   { one buffer of the final size: a STRING +:= per chunk is quadratic, doublings cost a gigabyte }
-          FOR r TO nr DO append (all, text OF chunks[r]) OD; append (all, text_of (text));
-          append (all, head_th); FOR r TO nr DO append (all, thunks OF chunks[r]) OD; append (all, text_of (thunks));
-          append (all, head_ro); FOR r TO nr DO append (all, rodata OF chunks[r]) OD; append (all, text_of (rodata));
-          text_of (all)
+          Text all := new_text_sized (total);   { one buffer of the final size: a STRING +:= per chunk is quadratic, doublings cost a gigabyte }
+          { every part is read where it stands (X99): a string given to a routine is copied by a program of the bootstrap compiler }
+          PROC add = (Text part) VOID: FOR q TO n OF part DO (buf OF all)[n OF all +:= 1] := (buf OF part)[q] OD;
+          add (head);
+          FOR r TO nr DO FOR q FROM LWB text OF chunks[r] TO UPB text OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (text OF chunks[r])[q] OD OD;
+          add (text); add (head_th);
+          FOR r TO nr DO FOR q FROM LWB thunks OF chunks[r] TO UPB thunks OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (thunks OF chunks[r])[q] OD OD;
+          add (thunks); add (head_ro);
+          FOR r TO nr DO FOR q FROM LWB rodata OF chunks[r] TO UPB rodata OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (rodata OF chunks[r])[q] OD OD;
+          add (rodata);
+          (buf OF all, n OF all)   { the text by its name, where it stands (HELDTEXT): the tool writes the file from it }
     END
   END;
 

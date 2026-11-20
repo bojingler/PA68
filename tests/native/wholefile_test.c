@@ -1,0 +1,84 @@
+/* wholefile_test - the block that a tool of the bootstrap stage writes a text from, asked directly (X99;
+   src/sysio/wholefile.c: pa68_whole_give, pa68_whole_write).  What no tool can show, because no tool holds such a
+   value or looks at such a state:
+
+   - a value that is no character has no place in the block: the surrogates, a number below nothing, a number
+     beyond the last character; the answer is the error number EILSEQ, and the characters at the ends of the
+     four lengths of UTF-8 beside them are taken (26 bytes for the ten of them);
+   - a block that was given into and not written (the module gives it back through a descriptor below 0) leaves
+     nothing for the text behind it;
+   - a file that may not grow: the write answers the system's error number (EFBIG), the signal that the system
+     sends with it is not taken and is not left pending, and the signals are held back afterwards as they were
+     before; where the caller held that signal back itself, it still does afterwards, and the signal that came is
+     its own to take;
+   - a device that takes nothing answers ENOSPC, a descriptor that is not open EBADF.
+
+   Linked with the object alone; a line for every finding, the count at the end, status 1 where there is one. */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+extern long pa68_whole_give(long code);
+extern long pa68_whole_write(long fd);
+static int findings, asked;
+static void expect(int holds, const char *what, long got) {
+  asked++;
+  if (!holds) { findings++; printf("WHOLEFILE FAIL %s (%ld)\n", what, got); }
+}
+static long size_of(const char *name) { struct stat st; return stat(name, &st) == 0 ? (long) st.st_size : -1; }
+static int held_back(void) { sigset_t now; sigprocmask(SIG_BLOCK, NULL, &now); return sigismember(&now, SIGXFSZ); }
+static int pending(void) { sigset_t p; sigpending(&p); return sigismember(&p, SIGXFSZ); }
+int main(int argc, char **argv) {
+  const char *dir = argc > 1 ? argv[1] : ".";
+  char name[4096]; long r; int fd;
+  /* values that are no character, and the characters beside them */
+  static const long none[] = { -1, -3, -2147483648L, 0xd800, 0xd801, 0xdbff, 0xdc00, 0xdfff, 0x110000, 0x110001, 0x7fffffffL, 0x100000000L };
+  static const long ends[] = { 0, 0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff };
+  for (size_t i = 0; i < sizeof none / sizeof none[0]; i++) { r = pa68_whole_give(none[i]); expect(r == EILSEQ, "a value that is no character is not refused with EILSEQ", none[i]); }
+  r = pa68_whole_write(-1); expect(r == 0, "a block given back without a descriptor answers another number than 0", r);
+  snprintf(name, sizeof name, "%s/ends", dir);
+  fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  for (size_t i = 0; i < sizeof ends / sizeof ends[0]; i++) { r = pa68_whole_give(ends[i]); expect(r == 0, "a character at the end of a length of UTF-8 is refused", ends[i]); }
+  r = pa68_whole_write(fd); close(fd);
+  expect(r == 0, "the ten characters are not written", r); expect(size_of(name) == 26, "the ten characters at the ends of the lengths are other than 26 bytes", size_of(name));
+  /* given into, given back, and a text behind it */
+  for (int i = 0; i < 1000; i++) pa68_whole_give('x');
+  pa68_whole_write(-1);
+  snprintf(name, sizeof name, "%s/behind", dir);
+  fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  pa68_whole_give('y'); r = pa68_whole_write(fd); close(fd);
+  expect(r == 0 && size_of(name) == 1, "a text behind a block that was given back is other than its one byte", size_of(name));
+  /* a device that takes nothing, a descriptor that is not open */
+  fd = open("/dev/full", O_WRONLY);
+  if (fd >= 0) { pa68_whole_give('z'); r = pa68_whole_write(fd); close(fd); expect(r == ENOSPC, "a device that takes nothing answers another number than ENOSPC", r); }
+  pa68_whole_give('z'); r = pa68_whole_write(fd); expect(r == EBADF, "a descriptor that is not open answers another number than EBADF", r);
+  /* a file that may not grow beyond sixteen bytes, and one that may not grow at all */
+  static const long limits[] = { 16, 0 };
+  struct rlimit as_it_was; getrlimit(RLIMIT_FSIZE, &as_it_was);
+  for (int k = 0; k < 2; k++) {
+    struct rlimit lim = { (rlim_t) limits[k], as_it_was.rlim_max }; setrlimit(RLIMIT_FSIZE, &lim);   /* (the soft limit: what this program says at its end may be written to a file) */
+    for (int held = 0; held < 2; held++) {   /* the caller does not hold the signal back; the caller does */
+      sigset_t one, before; sigemptyset(&one); sigaddset(&one, SIGXFSZ);
+      if (held) sigprocmask(SIG_BLOCK, &one, &before);
+      snprintf(name, sizeof name, "%s/limited%d%d", dir, k, held);
+      fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+      for (int i = 0; i < 100; i++) pa68_whole_give('a' + i % 26);
+      r = pa68_whole_write(fd); close(fd);   /* (without the care for the signal this program ends here, by the signal) */
+      expect(r == EFBIG, "a file that may not grow answers another number than EFBIG", r);
+      expect(size_of(name) == limits[k], "the file has other bytes than the limit lets through", size_of(name));
+      expect(held_back() == held, held ? "the caller's hold on the signal is gone behind the write" : "the signal is held back behind the write, and was not before", held_back());
+      expect(pending() == held, held ? "the signal that came while the caller held it back is not left to the caller" : "the signal is left pending behind the write", pending());
+      if (held) { struct timespec at_once = { 0, 0 }; sigtimedwait(&one, NULL, &at_once); sigprocmask(SIG_SETMASK, &before, NULL); }
+    }
+  }
+  setrlimit(RLIMIT_FSIZE, &as_it_was);
+  printf("wholefile: %d questions to the block that a text is written from, %d findings\n", asked, findings);
+  return findings ? 1 : 0;
+}

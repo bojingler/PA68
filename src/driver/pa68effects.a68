@@ -43,7 +43,7 @@ BEGIN
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e);
           IF counts_only THEN put_line (out, (name, ": ", whole (bodies, 0), " bodies, ", whole (captures, 0), " captures, ", whole (errors, 0), " diagnostics")) FI;
           flush (out);
-          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c); report (p, diagnostics OF e);
+          report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c); report (units OF p, diagnostics OF e);
           IF errors > 0 THEN status := 1 FI
     END;
 

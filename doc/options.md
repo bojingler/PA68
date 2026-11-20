@@ -207,12 +207,23 @@ The libraries of a program's link pragmats are linked by the wrappers (`spec/for
 |---|---|
 | 0 | done; a program that ran has ended |
 | 1 | the program failed (a line `error F-...` on the standard error says where and why) |
-| 2 | the command line: an unknown switch, a switch without its value, a file that cannot be opened, an unknown check, processor, item or target, a missing or a second program |
+| 2 | the command line: an unknown switch, a switch without its value, a file that cannot be opened, an unknown check, processor, item or target, a missing or a second program; and a text that cannot be written (`cannot write FILE`) |
 | 3 | the text is refused: diagnostics `error E-...` |
 | 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`) |
 | 71 | the program ran out of stack or memory, or asked for a row beyond the address space (`F-resource-exhaustion`) |
 
 A warning (`warning W-...`) never changes a status.
+
+A tool that cannot write the file of its text (the device is full, the file may not grow) says `cannot write FILE`
+on the standard error: `pa68c` and `pa68restyle` end with 2, `pa68neutralize` with 1, the status it has for
+everything it refuses. The compiler that PA/68 builds (stage 1) says and ends as the compiler of the bootstrap
+stage does. The wrappers end with the compiler's status and its line: `pa68nc` and `pa68cc` with 2, and `pa68nrun`
+and `pa68crun` with 2 as well, not with the 3 of a program that is refused; nothing is assembled, compiled or run.
+Until X99 such a tool ended with 0 and said nothing, and a wrapper with what an assembler or a C compiler made of a
+part of a text. Under the system's limit on the size of a file (`ulimit -f`) the tools of the bootstrap stage do not
+take the limit's signal while they write, and say `cannot write FILE` there too; a compiler that PA/68 built ends
+by that signal, as every program of PA/68 does today. What a tool writes to the standard output is not told so
+yet: a dump into a full device ends with 0.
 
 ## Switches in the program's text
 

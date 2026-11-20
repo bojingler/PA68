@@ -12,12 +12,25 @@
    A file that ends before `size` bytes (the system's files of sizes say 4096 for a line) is taken as far as it
    goes, as the library takes it: the block ends where a read yields nothing.
 
+   The other way (X99): a text that is written.  The module gives its characters one a call
+   (pa68_whole_give), which puts each as UTF-8 into a block that doubles: the bytes the library writes for a
+   character (tests/tools/heldtext-check.py compares the two for every character there is).  A value that is no
+   character (a surrogate, a number below 0 or beyond 0x10ffff) is refused, as is a character for which there
+   is no storage: the answer is the error number (EILSEQ, ENOMEM), and the module then writes nothing and says
+   so.  pa68_whole_write writes the block to a descriptor, in one piece where the system takes it so and going
+   on where it takes a part or is interrupted, gives the block back, and answers 0 where every byte was taken
+   and else the system's error number of the write that failed; with a descriptor below 0 it only gives the
+   block back.  The signal of a file that may not grow (SIGXFSZ) is not taken while the block is written: the
+   write itself says that the file is too large, and the tool can say which file it could not write.
+
    This object is linked into every program of the bootstrap stage (the Makefile's PROGRAMS), beside ownstack.o.
    A program that PA/68 compiles needs none: its runtime reads in blocks.  The integers are the C long, which is
    what the bootstrap compiler's LONG INT is. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <signal.h>
 #include <stdlib.h>
+#include <time.h>
 #include <unistd.h>
 
 static __thread unsigned char *whole;   /* the block that is held between take and drop */
@@ -50,4 +63,55 @@ long pa68_whole_drop (long unused)
   (void) unused;
   free (whole); whole = NULL;
   return 0;
+}
+
+static __thread unsigned char *given;   /* the block that a text is given into, and how far, and its size */
+static __thread size_t given_n, given_cap;
+
+long pa68_whole_give (long code)
+{
+  if (code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return EILSEQ;
+  if (given_n + 4 > given_cap) {
+    size_t cap = given_cap == 0 ? 65536 : 2 * given_cap;
+    unsigned char *more = realloc (given, cap);
+    if (more == NULL) return ENOMEM;
+    given = more; given_cap = cap;
+  }
+  if (code < 0x80) given[given_n++] = (unsigned char) code;
+  else if (code < 0x800) {
+    given[given_n++] = (unsigned char) (0xc0 | code >> 6);
+    given[given_n++] = (unsigned char) (0x80 | (code & 0x3f));
+  } else if (code < 0x10000) {
+    given[given_n++] = (unsigned char) (0xe0 | code >> 12);
+    given[given_n++] = (unsigned char) (0x80 | (code >> 6 & 0x3f));
+    given[given_n++] = (unsigned char) (0x80 | (code & 0x3f));
+  } else {
+    given[given_n++] = (unsigned char) (0xf0 | code >> 18);
+    given[given_n++] = (unsigned char) (0x80 | (code >> 12 & 0x3f));
+    given[given_n++] = (unsigned char) (0x80 | (code >> 6 & 0x3f));
+    given[given_n++] = (unsigned char) (0x80 | (code & 0x3f));
+  }
+  return 0;
+}
+
+long pa68_whole_write (long fd)
+{
+  size_t done = 0;
+  long result = 0;
+  sigset_t grown, before;
+  struct timespec at_once = { 0, 0 };
+  sigemptyset (&grown); sigaddset (&grown, SIGXFSZ);
+  sigprocmask (SIG_BLOCK, &grown, &before);
+  while (fd >= 0 && done < given_n) {
+    ssize_t put = write ((int) fd, given + done, given_n - done);
+    if (put < 0 && errno == EINTR) continue;
+    if (put < 0) { result = errno; break; }
+    done += (size_t) put;
+  }
+  /* the signal that came with the error of a file too large has been answered by that error; a caller that held
+     the signal back itself keeps what is pending */
+  if (!sigismember (&before, SIGXFSZ)) while (sigtimedwait (&grown, NULL, &at_once) > 0) continue;
+  sigprocmask (SIG_SETMASK, &before, NULL);
+  free (given); given = NULL; given_n = given_cap = 0;
+  return result;
 }

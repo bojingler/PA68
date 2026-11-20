@@ -36,12 +36,12 @@ BEGIN
   IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
   [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
   INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
-  report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF id); report (p, diagnostics OF c);
-  report (p, diagnostics OF e); report (p, diagnostics OF sc); report (p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
+  report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
+  report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF sc); report (units OF p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
   IF errors > 0 THEN terminate (3) FI;
   [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
-  apply_pragmats (p, checks);
-  STRING missing = load_foreign_libraries (link_libraries (p), lib_dirs);
+  apply_pragmats (nodes OF p, symbols OF p, checks);
+  STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
   IF missing /= "" THEN write_stderr ("pa68run: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); terminate (3) FI;
   REF SessionFrames session = new_session;
   terminate (run_program (p, t, u, trace, overflow OF checks, real OF checks, command_line, session))

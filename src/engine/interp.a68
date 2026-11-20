@@ -157,7 +157,8 @@ DEF
       END;
     PROC error_text = (INT e) STRING:
       (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
-       |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" | "Unknown error " + whole (e, 0));
+       |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" |: e = 27 | "File too large" |: e = 28 | "No space left on device"
+       | "Unknown error " + whole (e, 0));
     PROC open_for_reading = (STRING path) INT:
       BEGIN REF Book held = book_of (path);
             IF held ISNT REF Book (NIL) THEN open_file (held, FALSE)
@@ -212,11 +213,11 @@ DEF
               FI
             OD
       END;
-    PROC write_book = (REF Book b) BOOL:
-      BEGIN REF [] CHAR text = HEAP [1 : size OF b] CHAR; FOR q TO size OF b DO text[q] := (data OF b)[q] OD; write_text_file (path OF b, text) END;
+    PROC write_book = (REF Book b) INT:   # 0, or the system's error number where the file is not written #
+      BEGIN REF [] CHAR text = HEAP [1 : size OF b] CHAR; FOR q TO size OF b DO text[q] := (data OF b)[q] OD; put_text_file (path OF b, text) END;
     PROC file_close = (INT k) INT:
       BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; open OF f := FALSE; users OF b -:= 1;
-            IF writing OF f THEN (write_book (b) | 0 | BEGIN posix_errno := 13; -1 END) ELSE 0 FI
+            IF writing OF f THEN INT failed = write_book (b); (failed = 0 | 0 | BEGIN posix_errno := failed; -1 END) ELSE 0 FI
       END;
     PROC write_open_books = VOID:   # what was written is in its file when a run ends, also where the writer is still open #
       FOR k TO nfiles DO IF (open OF files[k] | writing OF files[k] | FALSE) THEN VOID (write_book (book OF files[k])) FI OD;

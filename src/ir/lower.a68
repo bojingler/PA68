@@ -81,9 +81,10 @@ DEF
       program's routine to what is invoked around the label; a jump to fin, and one to stop under PR stop: revoke PR,
       calls the prelude's routine that elaborates what is pending before the program stops. ---- COMMENT
     [] Unit all_units = units OF p;
-    BOOL by_access = invoked_by_access (all_units, nodes, symbols);
-    [] BOOL of_environment = environment_units (all_units, nodes, symbols);
-    [] INT invokes = invocations (all_units, nodes, symbols);
+    ModuleFacts facts = module_facts (all_units, nodes, symbols);   # (found together, once: X99) #
+    BOOL by_access = by_access OF facts;
+    [] BOOL of_environment = standard OF facts;
+    [] INT invokes = invokes OF facts;
     BOOL stop_revoking = stop_revokes (all_units, nodes, symbols);
     COMMENT ---- (M2c-2) modules on the stack (Companion M 3.4 (4); `stack_modules` in the parser's module).  The engines run
       a module's routine on a frame kept for the run, so a module that is invoked more than once, or where its
@@ -97,7 +98,7 @@ DEF
       stores what it yields into a slot of the routine the clause stands in.  So a declaration of a stack
       module is read from a parameter slot on the static chain (`slot_load`), and no engine knows of any of
       this. ---- COMMENT
-    [] BOOL stack_unit = stack_modules (all_units, nodes, symbols);
+    [] BOOL stack_unit = stack OF facts;
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
     COMMENT where a pass before has refused the program (the effects pass an access clause that invokes inside a body or a
       module declared where nothing invokes, the identification a cycle of modules), what is not at hand here or
@@ -107,8 +108,8 @@ DEF
     FOR q TO UPB diagnostics OF id DO IF severity OF (diagnostics OF id)[q] = severity_error THEN refused_before := TRUE FI OD;
     COMMENT (M2d) the rows by module have the index of `module_nodes`: a packet's module by its unit, a module declared in
       a range behind the units.  `unit_of_node`: the module whose text a node stands in, the innermost one COMMENT
-    [] INT module_def = module_nodes (all_units, nodes); INT nm = UPB module_def;
-    [] INT outer_module = outer_modules (all_units, nodes);   # (M2d-2) the module in whose text a module is declared #
+    [] INT module_def = module_def OF facts; INT nm = UPB module_def;
+    [] INT outer_module = outer OF facts;   # (M2d-2) the module in whose text a module is declared #
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
     [1 : nm + 1] INT unit_body, exp_count, imp_count, cont_mode_of, stack_mode_of;
     FOR u TO nm + 1 DO unit_body[u] := exp_count[u] := imp_count[u] := cont_mode_of[u] := stack_mode_of[u] := 0 OD;

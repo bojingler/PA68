@@ -37,7 +37,7 @@ BEGIN
             put_line (out, (name, ": ", whole (bound, 0), " bindings, ", whole (errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF r), 0), " diagnostics"))
           FI;
           flush (out);
-          report (p, diagnostics OF p); report (p, (diags OF t)[1 : nd OF t]); report (p, diagnostics OF r);
+          report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF r);
           IF errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF r) > 0 THEN status := 1 FI
     END;
 

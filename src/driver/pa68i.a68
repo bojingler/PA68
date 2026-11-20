@@ -52,7 +52,7 @@ BEGIN
   { the units from first_unit on of a compiled session emitted under a fresh prefix, built, loaded and run: the input's status }
   PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
     BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
-          STRING text = generate_native_pic (tg, p, t, u, FALSE, checks, TRUE, pfx, first_unit, unit_prefix);
+          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, TRUE, pfx, first_unit, unit_prefix));
           { (F6b-2) a program run on the engine is the process's last entry, and the host is told so with its number: a failure or
             a stop then ends the process where it stands, and waits for no function that has not returned (rt/c/pa68par.c) }
           INT status = jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry");
@@ -62,9 +62,9 @@ BEGIN
           status
     END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
-    BEGIN apply_pragmats (p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
+    BEGIN apply_pragmats (nodes OF p, symbols OF p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
           { the libraries of link pragmats, loaded before the input runs or its object is loaded (spec/foreign_interface.md 7) }
-          STRING missing = load_foreign_libraries (link_libraries (p), lib_dirs);
+          STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
           IF missing /= "" THEN
             write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); 3
           ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
@@ -119,7 +119,7 @@ BEGIN
     FOR q FROM LWB ds TO UPB ds DO
       DIAGNOSTIC d = ds[q];
       INT un = (tok OF d > 0 | unit_of_token (units OF p, tok OF d) | 0);
-      IF severity OF d = severity_error OR un = 0 OR un > kept_units THEN write_stderr (format_diagnostic (p, d) + newline_char) FI
+      IF severity OF d = severity_error OR un = 0 OR un > kept_units THEN write_stderr (format_diagnostic (units OF p, d) + newline_char) FI
     OD;
   { ---- one compilation of the session with a candidate input: diagnostics shown unless quiet ---- }
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);

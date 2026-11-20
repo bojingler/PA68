@@ -36,7 +36,9 @@ DEF
     [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
-    [] Unit units = units OF p; [] BOOL env_unit = environment_units (units, nodes, symbols);   # the units of the standard environment #
+    [] Unit units = units OF p;
+    ModuleFacts facts = module_facts (units, nodes, symbols);   # (found together, once: X99) #
+    [] BOOL env_unit = standard OF facts;   # the units of the standard environment #
 
     # ---- results ---- #
     [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
@@ -340,14 +342,14 @@ DEF
       it (Companion M 7: E-EFF-9).  The implementation refuses it in a constituent of a parallel clause, in a format
       text and in a bound, at whatever depth inside (E-MOD-14, Companion M 10); everywhere else the module is
       invoked where the clause stands, on the stack where it cannot be elaborated once (M2c-2: `stack_modules`). COMMENT
-    [] INT invokes = invocations (units, nodes, symbols);
-    [] INT module_def = module_nodes (units, nodes);   # (M2d) the node of every module #
+    [] INT invokes = invokes OF facts;
+    [] INT module_def = module_def OF facts;   # (M2d) the node of every module #
     PROC module_name = (INT u) STRING:
       (module_def[u] = 0 | "?" |: sym OF nodes[module_def[u]] > 0 | symbols[sym OF nodes[module_def[u]]] | "?");
     COMMENT (M2d) a module declared in a range is invoked by the access clauses of that range.  Where modules are not
       invoked by access clauses (a session of the interactive engine, a module compiled for itself: every module
       is elaborated when it first appears) it has no place yet COMMENT
-    BOOL modules_invoked = invoked_by_access (units, nodes, symbols);
+    BOOL modules_invoked = by_access OF facts;
     PROC effects_module_def = (INT n) VOID:
       BEGIN INT at := 0; FOR u FROM UPB units + 1 TO UPB module_def WHILE at = 0 DO IF module_def[u] = n THEN at := u FI OD;
             IF at /= 0 AND NOT modules_invoked THEN

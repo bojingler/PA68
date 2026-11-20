@@ -5,9 +5,34 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-20
+
+- **X99**: what a tool of the bootstrap stage asks of the system for a compilation, halved. Such a tool copies a
+  row wherever it hands one on as a value and gives nothing back: a compilation of a program of one line asked
+  for 0.9 GB and took 252 593 page faults, and the system time of compilations is these faults (0.6 µs each
+  alone, 2.8 with 32 side by side). Counted by source line, the askers were four: the text of a compilation,
+  copied a dozen times on its way to the file (it is handed on by its name now and written from its row); the C
+  emitter's buffers of 16 384 characters a routine; the facts about the modules, which every pass asked of
+  routines that asked each other with the same rows (one routine finds them once a pass now); and the linked
+  program, yielded up through five routines and given whole to every report. A native compilation takes 115 390
+  page faults, one through C 82 337 (it took 187 154), the reference interpreter's start 63 691 (117 141); 32
+  native compilations side by side take 0.54 s where they took 1.22, and the compiler on its own sources holds
+  6.9 GiB where it held 17.6. Every text the tools write is the bytes it was (compared for the 500 test programs
+  and for the compiler's own text). `make check-limits` bounds the page faults and the storage of every tool, a
+  fiftieth and a twentieth above what they take (`tests/tools/toolcost-check.py`). And a tool that cannot write
+  its text says so: `pa68c -o FILE` on a full device ended with the status 0 and not a word (the bootstrap
+  compiler's library asks the system once and tells nothing of the answer), and so did the neutralizer and the
+  restyle tool; they end with `cannot write FILE` and the status 2 (the neutralizer its 1) now, on a full device
+  and under a limit on the size of a file, whatever characters the text has, and so does the compiler that PA/68
+  builds (`tests/tools/cannotwrite-check.py`). With it: a write that the system takes in pieces or interrupts is
+  gone on with until the text is whole (it was left cut, status 0); `pa68nc` and `pa68cc` end with the compiler's
+  2 where it cannot write, `pa68nrun` and `pa68crun` with 2 and not with the 3 of a refused program; and a
+  program under the reference interpreter learns at the close of a file of the GNU layer that it was not written
+  (-1 and the system's error number, as under the compiled engines; it was 0).
+
 ## 2026-11-19
 
-- **X98**: the tools of the bootstrap stage take the text of a file in one block. They read every text a byte
+- **X98** `41e62c3`: the tools of the bootstrap stage take the text of a file in one block. They read every text a byte
   a system call (the bootstrap compiler's library does), 276 383 calls for the standard prelude in every
   compilation: 0.03 s of one compilation, and of compilations side by side up to a third of their time, by how
   the file of the prelude happened to be written (32 at a time: 1.04 s with the file as git writes it, 1.41 s
@@ -54,114 +79,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-18
 
-- **X86** `e67afbf`: no row is made whose storage is smaller than its bounds say, and a row without elements is one
-  everywhere, however far apart its bounds lie. The makers of a row multiplied the number of its elements by their
-  size without asking whether the product fits: `[1 : m] INT` with m = 2^61 took 16 bytes and every subscript
-  passed the bounds check; two dimensions of 2^32 elements had none; a `DPAR FOR` over 2^61 iterations ran and
-  wrote where no row was; a heap row of 2^63 bytes ended the collector in a panic. And lengths and bounds were
-  added and subtracted without asking: the trim of a row of four elements from `max int` to `min int` was a row
-  `[1 : 2]` lying before it; `ELEMS` of `[max int : - max int]` was 3 natively, a loop to it ran three times, a C
-  function was lent three elements; the text operators and the library failed on such a text or looked beside it
-  (the review of the first half found the first of these; all of it was so before). Now the elements of a row
-  take less than 2^47 bytes (`resource exhaustion` otherwise: generators, the row a `DPAR FOR` yields, whose
-  count is exact, a text `n` times, a number laid out in a width, the least integer included); the bounds of a
-  row are any integers, as the Report has them, a dimension with elements has an integral number of them, and
-  the upper bound of a trim is worked out exactly (`implementation` where it is no integer; where the
-  difference alone is none the trim is made: the last turn of the MC Test Set's stow08); and no engine and no
-  text of the runtime core, the prelude or the library forms a number of elements as `u - l + 1` without comparing
-  first (`ELEMS`; `tests/tools/lengths-check.py` refuses a new `UPB x - LWB x` there, and a whole row trimmed
-  without a comparison). Each refusal is where the row would be made, before any storage is taken, by the same
-  rules on every engine; the reference interpreter had wraps of its own and compares subscripts and trims in the
-  language's integers. `tests/tools/trims-gen.py` generates trims with a model in exact integers. Whoever walks
-  the elements of a row counts them: the C backend's text behind a call that lent a row of truth values by its
-  name ran an index up to the upper bound and never ended for a row that ends at `max int`, and the native
-  runtime's selection of a field of every element of such a row value took the fields of other elements (both
-  found by the second look at the slice, both old). `bytes pack` and `associate` take a text without characters
-  whatever its bounds.
-- **X90** `759746f`: what a routine was given stays known where the routine is put in place, and a routine is copied for a
-  routine parameter that it calls itself or gives on to a routine that is copied in turn. A short routine around a
-  map (`PURE PROC doubled = ([] REAL r) [] REAL: map_real (r, f)`) calls the copy of the map where it brought the
-  call of `map_real` as it stands (2.9 ns an element over eight million reals at one worker, 5.2 before), a short
-  routine that calls the routine it is given has it in place (2.6 ns a call, 7.8), and a reduction of the library
-  with a simple routine known at the call is a chain of copies: 2.7 ns an element at one worker (5.3), 0.30 at 16
-  (0.45), 10 ns for two elements (14), 116 for seventeen (171), one element as it was. Such a copy is made for a
-  routine without a range or a name of its own, and outside a loop only a light routine stands in place in it (no
-  slot, values of plain modes): what stands in place is cleared at every call, reached or not, and the tree of a
-  short row must not pay for that. A routine that weighs no more than the bound of the copies may have four copies
-  whatever they add (the loop of the reductions weighs 481 instructions); in a copy the parameters of a simple
-  routine put in place are the values of the arguments; in the native text the call of a copy no longer makes
-  its routine take an environ of its own. A module's continuation and a C routine given to a short routine stand
-  in place by the same rule; `check-opt` runs every module test with the optimiser. `pa68ir` shows the copies
-  that the routines it shows reach.
-- **X94** `dbbc05d`: the wrappers read their own switches as the tools do since X93 (found trying X93 by hand). `pa68nc`
-  and `pa68cc` given `-o` or `-L` as the last argument ended with status 1 and not a word: it is "the switch
-  -o needs a value" and status 2. `pa68nrun` and `pa68crun` passed an `-o` over, or compiled their own
-  temporary file where it stood alone: they refuse it (the program is run and removed). A lone `--` ends the
-  wrappers' own switches too, and a wrapper given nothing prints its own usage line, not the compiler's.
-- **X93** `e3d6c74`: every tool refuses a switch it does not know and answers `--help` (asked for by the owner). An
-  argument written as a switch that a tool does not take was taken for a file, so a misspelt switch was not
-  reported (`pa68c --optimise` compiled without the optimiser and said nothing): it is one line on the standard
-  error and status 2 now, as is a value switch without its value; a lone `--` ends the switches. `--help` prints
-  the usage line and a line for every switch, made from the same table the tool reads its arguments by; the
-  wrappers answer with their own usage and the compiler's switches. Beside it: `pa68c` refuses a second program
-  (it took the last one silently), a dumping tool given no file prints its usage line, `pa68nrun` and `pa68crun`
-  hand a usage error on as status 2. `make check-options` asks every tool and wrapper.
-- **X92** `1f1eb7a`: an overview of the switches of the compiler and its tools, `doc/options.md` (asked for by the owner):
-  which tool takes which switch, what is compiled and how the text is read, the checks of `--check` with their
-  defaults on each engine, the optimiser, the processors and the tuning items, the engines and the wrappers,
-  the statuses, the pragmats, the environment. Every statement was tried on a build first.
-  `make check-options` compares its tables with the drivers' own, both ways, and runs its command lines as
-  they stand. Writing it down found that a misspelt switch is taken for a file and not reported, and that
-  five names of `--check` switch nothing (in the roadmap).
-- **X91** `6c3b735`: a tool of the bootstrap stage gives itself the stack it needs. `pa68i --native`, the second line of the
-  README's first program, ended with `F-resource-exhaustion: the stack is exhausted` before its first input when
-  it was started from a shell (reported by the owner): the compiled session needs 64 MiB of stack for the
-  standard prelude and `pa68c --native` alone 16, a shell gives 8, and every check runs under the 8 GiB of the
-  recipes. Every program of the stage now sets its soft limit to `PA68_STACK_KB` (8 GiB unless set) or to the
-  hard limit where that is lower, and executes itself once more where the limit grew (`src/sysio/ownstack.c`).
-  `make check-limits` runs the tools as a user starts them and the README's lines as they stand
-  (`tests/tools/byhand-check.py`); the README names the build where `make` puts it (`../build`) and writes the
-  program its first line compiles.
-- **V10** `a8c2d3c`: the generator of module programs takes a model that recurses deeper than the interpreter goes for a
-  candidate beyond its budget, as the second generator has since V8. The repository's validation of X84 lost
-  its lane of generated modules to the tool itself (Python's `RecursionError` on a candidate for program 32 of
-  seed 2561; no engine had run); the lane was run again with the corrected tool on the validated engines.
-  `mod-gen.py --model-only` makes a seed's programs and runs their model without an engine, and
-  `make check-modgen` does so for that seed.
-- **X84** `238c1ac`: a routine that is named outside a deterministic body and called inside it is known there to the
-  optimiser (the body holds it as a value, so its call was the call of a routine value and nothing copied it
-  in place), and a routine that hands a routine parameter on to a body, like the library's `map_real`, is
-  copied for the routine a call gives it. A `DPAR FOR` that calls a routine of two operations takes 2.4 ns an
-  element at one worker (4.6 ns) and 2.1 ms a round over eight million reals at 16 (3.3 ms),
-  `map_real (a, f)` of the library 2.5 ns (4.7 ns) and 2.0 ms (3.3 ms): what the operations written in
-  place take. The copies of one routine add no more than the growth bound of the copies in place (a thousand
-  instructions, 29 copies of `map_real`; the order of the text decides, and a call beyond is the call it was),
-  and a call that was copied in place before stays so. Left alone: a routine variable, a routine with a frozen
-  environment, the body of a future, the library's reductions. `pa68ir --opt` shows the copies, `pa68c
-  --explain-opt` names them and the calls that got none.
-- **X85** `4c9b07f`: the tree of a reduction of the `PARALLEL` library is elaborated by a loop from seventeen elements on,
-  not by a recursion: the nodes of at most sixteen elements from left to right, each as its two halves written
-  out, the values put together over a small stack as a counter in binary carries; a shorter tree stays the
-  recursion, in a routine of its own; and the halves of a sum are tasks from sixteen thousand elements on, not
-  from a thousand (a reduction with a routine keeps the thousand: what the routine costs is not known). Not a
-  bit of a result changes (the tree is the definition; a routine is called for the same pairs in the same
-  order). `sum_real` over eight million reals takes 2.0 ns an element at one worker where the loop that sums
-  takes 2.6 (7.6 before), and 1.5 ms a round at 16 workers (6.7); over rows of two thousand to a million
-  elements at 1, 4 and 16 workers a sum takes 0.26 to 0.73 of the time before, a reduction with a cheap
-  routine 0.45 to 0.80, with a costly one 1.00 to 1.03; a row of one to sixteen elements
-  0.81 to 0.93. The cost is checked as counts and from the native text: the calls a row makes, the
-  tasks queued (bounded from both sides for a sum and for a reduction with a routine), the frame of the routine
-  that a short row enters, the depth a small stack holds (`tests/tools/treecost-check.py`).
-- **X88** `917eff4`: the runtime's objects are made again when the C compiler or their flags change. A build directory that
-  existed had kept the objects of before X87, since make compares a target with its sources only; the
-  repository's own validation of X87 found it (the new check read the kept library).
-- **X87** `cff3ca0`: the runtime's objects clear the upper halves of the vector registers. The system's C compiler wrote
-  wide registers into them (its default is AVX) and left the upper halves in use, and the native text, which is
-  legacy SSE, then waited at every real operation for its register's old value: behind the end of the first task a
-  floating-point loop took up to four and a half times its time. The Makefile compiles the runtime with
-  `-mvzeroupper` where the compiler has the option, and `tests/tools/upper-check.py` reads the objects. A `DPAR FOR`
-  over eight million reals takes 2.6 ns an element at one worker (4.1) and 2.2 ms a round at 16
-  workers (3.0).
+- **X86** `e67afbf`: rows that cannot be had are refused; empty rows have any bounds
+- **X90** `759746f`: a routine put in place keeps what it was given; copies for calls
+- **X94** `dbbc05d`: the wrappers read their own switches as the tools do
+- **X93** `e3d6c74`: every tool refuses an unknown switch and answers --help
+- **X92** `1f1eb7a`: an overview of the switches of the compiler and its tools
+- **X91** `6c3b735`: a tool of the bootstrap stage gives itself the stack it needs
+- **V10** `a8c2d3c`: the module generator leaves out a model deeper than Python goes
+- **X84** `238c1ac`: a routine known where a deterministic body or a routine takes it
+- **X85** `4c9b07f`: a reduction's tree is elaborated by a loop, a sum's tasks larger
+- **X88** `917eff4`: the runtime's objects are made again when their flags change
+- **X87** `cff3ca0`: the runtime clears the upper halves of the vector registers
 
 ## 2026-11-17
 

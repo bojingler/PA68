@@ -87,11 +87,11 @@ $(S0)/numtext.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/widenum.o:
 $(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
 $(S0)/cheader.o:
-$(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o
+$(S0)/cgen.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
-$(S0)/amdsysv.o: $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o
-$(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS)
+$(S0)/amdsysv.o: $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
+$(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/interp.o: $(S0)/cabi.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/realmath.o: $(S0)/platform.o $(S0)/bignum.o
@@ -344,6 +344,12 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 --jobs 4 --timeout 900
 # (F6b-2) the calls of constituents that may wait: at stage 1 the interpreter is a PA/68 program that starts C threads for them
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
+# (X99) a file that the system does not take: the interpreter that PA/68 built says at the close what every engine says
+# there, and the compiler that PA/68 built says that it cannot write its text, as the compiler of the bootstrap stage does
+# (the shim once more, under a name of this target's own: the limits check makes its own beside the other checks)
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/device_full.a68
+> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites1.so
+> python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
 check-gc: runtime
 > PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
@@ -702,6 +708,24 @@ check-limits: stage0 runtime
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countreads.c -o $(RT)/libcountreads.so
 > $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_probe
 > python3 tests/tools/reads-check.py --build $(O) --programs "$(PROGRAMS)" --probe $(RT)/hosttext_probe --shim $(RT)/libcountreads.so
+# (X99) what a tool of the stage asks of the system for a compilation: the page faults and the largest resident set of
+# every tool against bounds a kibibyte of the texts given, on a program of one line, on one of three hundred, with
+# modules found, in a session and on the runtime core (tests/tools/toolcost-check.py: a program of the bootstrap
+# compiler copies what it hands on and gives nothing back, and the system time of a check is these faults); a text
+# written from where it stands, against the bootstrap compiler's library on texts made for it, every character
+# there is among them (tests/native/hosttext_put_probe.a68, tests/tools/heldtext-check.py); every tool that writes a
+# text file where the text cannot be written, and where the system takes it in pieces: it says so, or goes on until
+# the text is whole (tests/tools/cannotwrite-check.py, with the answers of the system made to order by
+# tests/native/shapewrites.c; the block itself asked directly by tests/native/wholefile_test.c); and the unit of a
+# position where a text ends (tests/tools/positions-check.py)
+> python3 tests/tools/toolcost-check.py --build $(O) --core "$(RT_PRELUDES) --runtime rt/core/rtcore.a68"
+> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites.so
+> $(CC) -std=gnu11 -O1 tests/native/wholefile_test.c $(S0)/wholefile.o -o $(RT)/wholefile_test
+> mkdir -p $(RT)/wholefile_test.d && $(RT)/wholefile_test $(RT)/wholefile_test.d
+> $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_put_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_put_probe
+> python3 tests/tools/heldtext-check.py --probe $(RT)/hosttext_put_probe --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68" --shim $(RT)/libshapewrites.so
+> python3 tests/tools/cannotwrite-check.py --build $(O) --shim $(RT)/libshapewrites.so
+> python3 tests/tools/positions-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68
 # (X92) the overview of the switches (doc/options.md) against the drivers: which tool takes which switch, the names of
 # the checks, the tuning items, the processors and targets, both ways; and the document's command lines run as they stand
 check-options: stage0 runtime

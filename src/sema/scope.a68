@@ -147,16 +147,17 @@ DEF
       that environ: newer than the environ of the access clause and older than every environ inside it.
       `seen_from`: an environ that lies in a stack module's unit, as a node of another unit has it. COMMENT
     [] Unit scope_units = units OF p;
-    [] INT invokes = invocations (scope_units, nodes, symbols);
-    [] BOOL stack_unit = stack_modules (scope_units, nodes, symbols);
+    ModuleFacts facts = module_facts (scope_units, nodes, symbols);   # (found together, once: X99) #
+    [] INT invokes = invokes OF facts;
+    [] BOOL stack_unit = stack OF facts;
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
     COMMENT (M2d) `unit_of_node`: the module whose text a node stands in, by the index of `module_nodes`: the innermost
       module declared in a range around the node, else the unit.  `named`: the module a module call names COMMENT
-    [] INT module_def = module_nodes (scope_units, nodes); [] INT named = named_modules (scope_units, nodes);
+    [] INT module_def = module_def OF facts; [] INT named = named OF facts;
     COMMENT (M2d) `holds (a, b)`: the text of module a holds the declaration of module b.  Then the text of b reaches what a
       declares by the ranges, like any text inside a's: nothing is handed on, and an environ of a is, where b's
       text sees it, that environ COMMENT
-    [] INT outer_module = outer_modules (scope_units, nodes);
+    [] INT outer_module = outer OF facts;
     PROC holds = (INT a, INT b) BOOL:   # (a and b: modules, never 0) #
       BEGIN INT m := outer_module[b]; WHILE m /= 0 AND m /= a DO m := outer_module[m] OD; m = a END;
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
@@ -430,7 +431,7 @@ DEF
       body): a routine text inside the body that applies such a declaration needs the body's environ, where the
       value lies, in a module as in a program.  Taken for primal, the routine left the body of a module's future
       and was an F-scope in a program (the owner's decision, 2026-11-14: F-scope in both). COMMENT
-    [] Unit all_units = units OF p; [] BOOL env_unit = environment_units (all_units, nodes, symbols);
+    [] Unit all_units = units OF p; [] BOOL env_unit = standard OF facts;
     PROC held_by_bodies = (INT d) BOOL:   # d: a declaration of the primal environ; whether a body holds it #
       (node OF decls[d] <= 0 | FALSE | NOT in_environment (all_units, env_unit, node OF decls[d]));
     PROC body_open = BOOL:

@@ -311,7 +311,8 @@ triple, the emitter that serves it and the constants the emitter needs (pointer 
 `jmp_buf` size laid into frames, the section of relocated pointer tables, the `setjmp` symbol, the
 stack note). Emitter modules are named by instruction set and calling convention: `AMDSYSV`
 (`src/backend/amdsysv.a68`, `generate_amd64_sysv`) is x86-64 System V for the GNU assembler on ELF;
-bold words carry no digits under ga68, so AMD64 is spelled `AMD`. Module `NATIVE` (`generate_native`)
+bold words carry no digits under ga68, so AMD64 is spelled `AMD`. Module `NATIVE` (`generate_native_pic`,
+for a whole program and for an attempt of a session; the text comes by its name, `HELDTEXT`)
 dispatches on the target's emitter. `pa68c --target=T` and `pa68nc --target=T` select a target by its
 triple (the default is the host, `PA68_TARGET` in the Makefile); `pa68nc` holds the assembler and
 linker commands per target. The Rust system layer `rt/sys` is the per-OS part of the runtime, and the

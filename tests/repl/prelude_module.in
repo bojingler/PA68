@@ -1,0 +1,5 @@
+ACCESS GIVEN (kept)
+ACCESS GIVEN (kept := kept + 1)
+INT twice = ACCESS GIVEN (2 * kept)
+twice
+ACCESS GIVEN (print ((whole (kept, 0), new_line)))

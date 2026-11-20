@@ -1,0 +1,12 @@
+COMMENT helpers_shared - a row and a structure are written by two routines and by the program itself: the C backend
+  makes the helper that straightens a mode for every routine that needs it and keeps one of each in its text (the
+  text is put together from the routines' chunks, each helper once). COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT left, REAL right);
+  [1 : 3] INT row := (1, 2, 3);
+  Pair pair := (7, 0.5);
+  PROC first = VOID: print ((row, " ", pair, new_line));
+  PROC second = ([] INT other) VOID: print ((other, " ", pair, " ", row, new_line));
+  first; second ((4, 5));
+  print ((row, " ", pair, new_line))
+END
