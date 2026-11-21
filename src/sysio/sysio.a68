@@ -84,7 +84,15 @@ DEF
           IF fd < 0 THEN errno ELSE fclose (fd); 0 FI
     END;
 
-  PUB PROC write_stdout = (STRING s) VOID: puts (s);
+  # (X111) A tool's standard output through HOSTTEXT, as its text files: the bootstrap compiler's library told
+    nothing of a write that fails.  Where the system takes nothing, the tool says so and ends with 2. #
+  PUB PROC write_stdout = (STRING s) VOID:
+    IF put_descriptor_text (1, s, HEAP [1 : 0] CHAR, 0) /= 0 THEN
+      VOID (fputs (stderr, "cannot write the standard output" + REPR 10)); terminate (2)
+    FI;
+  # The output of a program that the reference interpreter runs: the program's transput, which no engine checks
+    on a full device (X111: the tools' own output is checked, this is not) #
+  PUB PROC write_program_stdout = (STRING s) VOID: puts (s);
   PUB PROC write_stderr = (STRING s) VOID: VOID (fputs (stderr, s));
 
   # Command line: element 1 is the program name. #

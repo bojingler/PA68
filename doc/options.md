@@ -222,8 +222,11 @@ and `pa68crun` with 2 as well, not with the 3 of a program that is refused; noth
 Until X99 such a tool ended with 0 and said nothing, and a wrapper with what an assembler or a C compiler made of a
 part of a text. Under the system's limit on the size of a file (`ulimit -f`) the tools of the bootstrap stage do not
 take the limit's signal while they write, and say `cannot write FILE` there too; a compiler that PA/68 built ends
-by that signal, as every program of PA/68 does today. What a tool writes to the standard output is not told so
-yet: a dump into a full device ends with 0.
+by that signal, as every program of PA/68 does today. A tool of the bootstrap stage whose standard output takes
+nothing (a dump, the neutralizer without `-o`, `pa68restyle --stdout`, `--help`, `--version`, the prompts of a
+session) says `cannot write the standard output` and ends with 2 (X111; it ended with 0 before); a tool that
+PA/68 built still ends with 0 there, because its runtime holds the lines of a descriptor that is no terminal and
+writes them at the end. What a program writes is its own transput: no engine checks it on a full device.
 
 `pa68restyle` writes a source whole or not at all (X103). The styled text goes first into a file beside the
 source, its name with `.pa68new` behind; only where that is whole is the source written, in place, so that it

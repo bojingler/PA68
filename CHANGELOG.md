@@ -7,25 +7,31 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X109**: `SKIP` of a structure with a character field is a blank there on every engine. The native emitter zeroed
+- **X111**: a tool of the bootstrap stage that cannot write its standard output says so. The dumps of the pass tools,
+  the neutralizer without `-o`, `pa68restyle --stdout`, `--help`, `--version` and the prompts of a session went to the
+  bootstrap compiler's library, which tells nothing of a write that fails (`pa68ir FILE > /dev/full` ended with 0);
+  `write_stdout` writes through HOSTTEXT now, one write a call as before, and ends the tool with 2 and `cannot write
+  the standard output`. The output of an interpreted program is unchecked as on every engine.
+  `tests/tools/cannotwrite-check.py` asks eight tools (met by X99's review).
+- **X109** `5765e8d`: `SKIP` of a structure with a character field is a blank there on every engine. The native emitter zeroed
   the value and asked the runtime for its mode's zero pattern (`pa_init_d`) only where the structure holds a row, so a
   plain structure kept a null character where the reference engine and the C path have a blank (met by X95's review,
   `skip1.a68`); it asks what its generators ask now (`needs_init`). `tests/run/skip_fields.a68`: a routine's `SKIP`, a
   choice without its last part, a case clause out of range.
-- **X108**: three dump tools that died on programs of the tests. `pa68ident` wrote an operator's node by its symbol,
+- **X108** `68efd56`: three dump tools that died on programs of the tests. `pa68ident` wrote an operator's node by its symbol,
   and the node of `AWAIT` has none (68 of the 498 programs of the test directories); `pa68modes` wrote a mode
   declaration by its indication's, which a declaration the parser found without one lacks; `pa68scope` asked whether a
   mode carries a scope by a recursion that ended only at a mode that holds itself directly, and two modes that hold
   each other took the stack. The first two write the word and `?`, the third asks every mode once a question.
   `tests/ident/await.a68`, `tests/modes/unnamed.a68` and `tests/scope/illformed.a68` are the three programs, each a
   golden of its tool.
-- **X107**: the C path computes the short reals in binary64. The C emitter gave the operands of a real operation to C
+- **X107** `abaa860`: the C path computes the short reals in binary64. The C emitter gave the operands of a real operation to C
   as they were, and a `SHORT REAL` is a `float` there: C multiplied two floats in binary32, an overflow became an
   infinity in the operation itself, and the program went on where the other engines fail with `real overflow in a
   short real` (manifest 9). Every value stays as it was (an operation in binary64 rounded to binary32 is the correctly
   rounded binary32 result); `tests/run/fail_short_overflow.a68` and `fail_short_overflowab.a68` ask a formula and an
   assigning operator.
-- **X106**: what the reference interpreter does rarely at an instruction and at an operator is in routines of its own:
+- **X106** `7e2638b`: what the reference interpreter does rarely at an instruction and at an operator is in routines of its own:
   the refusals behind an instruction, the path of the 128-bit sizes and the messages of the failures had their places
   in the frames of `step` and `hole`, which every instruction and every operator enter, and the trace line goes to the
   loop that calls `step`. The optimiser then puts `step` in place in the routines that run a task. The interpreter

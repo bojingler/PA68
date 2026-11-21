@@ -52,9 +52,16 @@ the file is closed, and says what the system did not take at the write or at the
 limit's signal back: under a plain `ulimit -f` a program of PA/68 ends by the signal, a compiler that PA/68
 built among them.)
 
-Not told still, and not tried here: what a tool writes to the standard output (the dumps of the pass tools, the
-neutralizer and the restyle tool without a file) goes through the library, and a full standard output ends such
-a tool with 0."""
+And (X111) the standard output of the tools of the bootstrap stage, which went through the bootstrap compiler's
+library and ended a tool with 0 on a full device: a dump tool (pa68lex, pa68ident, pa68ir), the neutralizer
+without -o, the restyle tool with --stdout, --version, --help, a session (pa68i), each with its standard
+output a device that takes nothing: status 2 and `cannot write the standard output` as the last line of the
+standard error; and each once more where its standard output can be written: status 0 and a text.  The output
+of a program that the reference interpreter runs is no tool's (no engine checks it on a full device).
+
+Not told still, and not tried here: a tool that PA/68 built (stage 1) ends with 0 on a full standard output; its
+HOSTTEXT writes through the runtime, which holds the lines of a descriptor that is no terminal and writes them at
+the end, where nobody asks how it went."""
 import argparse, os, resource, signal, sys, tempfile
 import limited
 from limited import run_limited
@@ -237,6 +244,25 @@ def main():
                 elif len(p.stderr.strip().splitlines()) != 1:
                     bad.append("%s, the compiler behind it cannot write its text: %d lines on the standard error, the last %r (the compiler's line alone is expected: nothing else is asked for the text)"
                                % (tool, len(p.stderr.strip().splitlines()), p.stderr.strip().splitlines()[-1][:120]))
+        # ---- (X111) the standard output of the tools of the bootstrap stage ----
+        if full:
+            for what, cmd, given in (("pa68lex", [os.path.join(s0, "pa68lex"), plain], None),
+                                     ("pa68ident", [os.path.join(s0, "pa68ident")] + prelude + [plain], None),
+                                     ("pa68ir", [os.path.join(s0, "pa68ir")] + prelude + [plain], None),
+                                     ("pa68neutralize without -o", [os.path.join(s0, "pa68neutralize"), plain], None),
+                                     ("pa68restyle --stdout", [os.path.join(s0, "pa68restyle")] + modes + ["--stdout", plain], None),
+                                     ("pa68c --version", [os.path.join(s0, "pa68c"), "--version"], None),
+                                     ("pa68run --help", [os.path.join(s0, "pa68run"), "--help"], None),
+                                     ("pa68i, a session", [os.path.join(s0, "pa68i")] + prelude, "1 + 1\n")):
+                kw = dict(input=given) if given is not None else {}
+                p = run_limited(["sh", "-c", 'exec "$0" "$@" > /dev/full'] + cmd, 300, cwd=tmp, env=env, **kw); tried += 1
+                if p.returncode != 2 or p.stderr.strip().splitlines()[-1:] != ["cannot write the standard output"]:
+                    bad.append("%s, its standard output a device that takes nothing: status %s, the standard error ends %r (status 2 and `cannot write the standard output` are expected)"
+                               % (what, p.returncode, p.stderr.strip()[-160:]))
+                q = run_limited(cmd, 300, cwd=tmp, env=env, **kw); tried += 1
+                if q.returncode != 0 or "cannot write" in q.stderr or q.stdout == "":
+                    bad.append("%s, where its standard output can be written: status %s, %d characters written, the standard error ends %r"
+                               % (what, q.returncode, len(q.stdout), q.stderr.strip()[-120:]))
     for b in bad: print("CANNOTWRITE FAIL " + b)
     limited.report_flakes()
     if not full: print("cannotwrite: not tried: a device that takes nothing (this system has no /dev/full)")

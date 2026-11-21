@@ -413,9 +413,10 @@ before the repository is public: until then the number and the commit are all th
   prelude kept in a compiled form is a design of its own, and the owner's. A collector or an arena for the tools
   of the bootstrap stage would be the bootstrap compiler's library's affair, not ours.
 - Met by X99 and its review, all old, the same before and behind it, each with its program. (a) What a tool
-  writes to the standard output (the dumps of the pass tools, the neutralizer and the restyle tool without a
-  file) goes through the bootstrap compiler's library, which tells nothing of a write that fails: `pa68ir
-  --prelude rt/prelude/standard.a68 FILE > /dev/full` ends with 0. (b) The runtime of PA/68 takes the signal of a
+  that PA/68 built (stage 1) writes to the standard output goes through its runtime, which holds the lines of a
+  descriptor that is no terminal and writes them at the end, where nobody asks how it went: `stage1/pa68lex FILE >
+  /dev/full` ends with 0 (the tools of the bootstrap stage say `cannot write the standard output` since X111).
+  (b) The runtime of PA/68 takes the signal of a
   file that may not grow: under a plain `ulimit -f` a program of PA/68 ends by it at the write, a compiler that
   PA/68 built among them (`ulimit -f 100; stage1/pa68c --native ... -o out.s`: status 153, no word; the tools of
   the bootstrap stage hold the signal back while they write and say `cannot write out.s`). (c) A book that a
@@ -427,7 +428,13 @@ before the repository is public: until then the number and the commit are all th
   `pa68i session` has its modules elaborated at the start and no postlude. (e) A module given to a session with
   `--prelude` is elaborated before the first prompt by the compiled session and with the first input by the
   interpreting one, which does not elaborate it at all where no input comes (what the module writes while it is
-  elaborated tells the two apart; `tests/repl/prelude_module.in` has a module that writes nothing). (f) A
+  elaborated tells the two apart; `tests/repl/prelude_module.in` has a module that writes nothing). A first
+  attempt of the interpreting session for the preludes alone, as the compiled session has, was built and not
+  landed (X110, 2026-11-21): it is one more compilation of the preludes at every start, a third more page faults
+  for a session of three inputs and a compilation where no input comes (`toolcost-check.py` refused it); to ask
+  first whether a unit beyond the standard environment is given by lexing the preludes is no cheap form either
+  (the standard prelude alone: 23 000 page faults and 92 MB at the bootstrap stage, ten times what a session with
+  no input asks for). (f) A
   carriage return in the name of a program's file goes into the `.file` line of the native text as it is.
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars

@@ -109,7 +109,7 @@ DEF
     PROC flush_line = VOID:
       IF line_len > 0 THEN
         [1 : line_len] CHAR text; FOR q TO line_len DO text[q] := line[q] OD;
-        line_len := line_pos := 0; write_stdout (text)
+        line_len := line_pos := 0; write_program_stdout (text)
       FI;
     PROC out = (STRING s) VOID:
       FOR q FROM LWB s TO UPB s DO
