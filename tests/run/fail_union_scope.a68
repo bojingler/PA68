@@ -1,0 +1,10 @@
+COMMENT a name of an inner range, united, kept in a variable of the outer range: F-scope (RR 5.2.1.2.b) where the
+  native engine reads the scope of the united value in place (X112) COMMENT
+BEGIN
+  MODE Box = STRUCT (INT v, BOOL set);
+  MODE Maybe = UNION (INT, REF Box, REAL);
+  Maybe keep := 0;
+  print (("before", new_line));
+  BEGIN Box local := (5, TRUE); Maybe m := local; keep := m END;
+  print (("after", new_line))
+END

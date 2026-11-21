@@ -1,0 +1,30 @@
+COMMENT the scope of a united value that may hold a name, where it is assigned (X112: the native engine reads it in place
+  where every constituent that carries a scope is a name): integers and reals (no scope), names of the heap, of the
+  same range and of an outer one, a union nothing has assigned, and a union with a routine among its constituents
+  (asked of the runtime as before), assigned where they stand and through a routine's parameter, whose scope is
+  asked when the routine runs; every assignation here is legal COMMENT
+BEGIN
+  MODE Box = STRUCT (INT v, BOOL set), Pair = STRUCT (REAL x, REAL y);
+  MODE Maybe = UNION (INT, REF Box, REAL, REF Pair);
+  MODE Either = UNION (INT, PROC (INT) INT, REF Box);
+  Box outer := (7, TRUE); Pair outer_pair := (2.5, 0.5);
+  Maybe keep := 0; Either kept := 1;
+  [1 : 4] Maybe row;
+  REF Box on_heap = HEAP Box := (11, TRUE);
+  row[1] := 3; row[2] := on_heap; row[3] := outer; row[4] := outer_pair;
+  PROC keep_maybe = (Maybe m) VOID: keep := m;   # (a parameter's scope is known when the routine runs: the check is made there) #
+  FOR i TO 4 DO keep := row[i] OD; FOR i TO 4 DO keep_maybe (row[i]) OD; keep_maybe (on_heap); keep_maybe (outer_pair);
+  PROC shown = (Maybe m) STRING:
+    CASE m IN (INT i): "int " + whole (i, 0), (REF Box b): "box " + whole (v OF b, 0), (REAL x): "real " + fixed (x, 0, 1), (REF Pair p): "pair " + fixed (x OF p, 0, 1) ESAC;
+  print ((shown (keep), " ", shown (row[2]), " ", shown (row[3]), new_line));
+  BEGIN
+    Box local := (5, TRUE); Maybe here := local; Maybe also := here;   # a name of this range kept in this range #
+    print ((shown (also), new_line));
+    Maybe fresh; Maybe copied := fresh;   # (nothing assigned the first: no scope either) #
+    keep := 4.5; print ((shown (keep), new_line))
+  END;
+  PROC twice = (INT n) INT: 2 * n;
+  PROC keep_either = (Either e) VOID: kept := e;
+  kept := twice; kept := on_heap; kept := 2; keep_either (twice); keep_either (on_heap); keep_either (twice);
+  print ((CASE kept IN (INT i): whole (i, 0), (PROC (INT) INT p): whole (p (3), 0), (REF Box b): whole (v OF b, 0) ESAC, new_line))
+END

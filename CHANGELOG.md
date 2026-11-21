@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
+- **X112**: the native emitter reads the scope of a united value in place where every constituent that carries one is
+  a name: the tag against a mask of the names, the environ 8 bytes into the payload. It asked the runtime
+  (`pa_scope_d`) at every such check, and the interpreter PA/68 builds makes one at every instruction (`set_reg`):
+  1.03 to 1.06 times as fast. `tests/run/union_scope.a68`, `fail_union_scope.a68`.
 - **X111**: a tool of the bootstrap stage that cannot write its standard output says so. The dumps of the pass tools,
   the neutralizer without `-o`, `pa68restyle --stdout`, `--help`, `--version` and the prompts of a session went to the
   bootstrap compiler's library, which tells nothing of a write that fails (`pa68ir FILE > /dev/full` ended with 0);

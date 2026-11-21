@@ -2570,6 +2570,20 @@ DEF
             emit_op (r, i)
       END;
     { the environ age a value belongs to, into reg }
+    { (X112) a union whose constituents that carry a scope are names alone, and so few that their mask is an INT on
+      every host: bit j of the mask stands for the constituent of tag j }
+    PROC names_alone = (INT m) BOOL:
+      IF kd (m) /= mk_union OR NOT has_scope (m) THEN FALSE
+      ELIF arity_of (cm (m)) > 30 THEN FALSE
+      ELSE BOOL alone := TRUE;
+           FOR j TO arity_of (cm (m)) DO INT kj = kid_of (cm (m), j); IF has_scope (kj) AND kd (kj) /= mk_ref THEN alone := FALSE FI OD;
+           alone
+      FI;
+    PROC names_mask = (INT m) INT:
+      BEGIN INT mask := 0, bit := 1;
+            FOR j TO arity_of (cm (m)) DO bit := bit * 2; IF kd (kid_of (cm (m), j)) = mk_ref THEN mask +:= bit FI OD;
+            mask
+      END;
     PROC scope_into = (INT i, STRING reg) VOID:
       BEGIN INT m = mode OF instrs[i]; INT k = kd (m);
             IF k = mk_ref THEN line (("        movq ", addr (i, 8), ", ", reg))
@@ -2577,6 +2591,12 @@ DEF
             ELIF k = mk_fut THEN   { (a future nobody assigned has no scope) }
               STRING none = const_label;
               line (("        movq ", val (i), ", ", reg)); line (("        testq ", reg, ", ", reg)); line (("        je ", none)); line (("        movq 8(", reg, "), ", reg)); line ((none, ":"))
+            ELIF names_alone (m) THEN   { (X112) the tag against the mask of the names; a name's environ 8 bytes into the payload }
+              STRING none = const_label, done = const_label; INT payload = payload_of_union (m);
+              line (("        movl ", val (i), ", %eax")); line (("        movl $", w (names_mask (m)), ", %r11d"));
+              line ("        btl %eax, %r11d"); line (("        jnc ", none));
+              line (("        movq ", addr (i, payload + 8), ", ", reg)); line (("        jmp ", done));
+              line ((none, ":")); line (("        movq $0, ", reg)); line ((done, ":"))
             ELIF has_scope (m) THEN line (("        leaq ", desc (m), "(%rip), %rdi")); lea_val (i, "%rsi"); line ("        call pa_scope_d"); line (("        movq %rax, ", reg))
             ELSE line (("        movq $0, ", reg))
             FI

@@ -758,6 +758,21 @@ has neither), `tests/run/fail_invalid_real.a68` asks a message of `hole` that no
 planted defect lost it unseen). What is done and in which order is the same: the A/B of the interpreters over
 everything, and the traces of five programs at both stages byte for byte.
 
+## The scope of a united value (X112)
+
+Where a united value that may hold a name is assigned (or given to a future), its scope is asked. The native
+emitter asked the runtime (`pa_scope_d`: a call, the union's case, the constituent's), also for the interpreter's
+`Value`, which `set_reg` assigns at every instruction: a fourteenth of the samples of the interpreter PA/68 builds.
+Where every constituent of the union that carries a scope is a name and the union has at most 30 constituents,
+the scope is read in place now (`names_alone`, `names_mask` in `amdsysv.a68`): the tag tested against a mask of the
+constituents that are names, the environ 8 bytes into the payload, 0 for every other constituent and for the tag
+0 of a union nothing has assigned, which is what `pa_scope_d` answers. 293 of the 755 scope checks of the
+interpreter's native text are read so; a union with a routine, a future or a structure that holds a name among its
+constituents still calls. The interpreter PA/68 builds is 1.03 to 1.06 times as fast on the benchmarks of X101 (the
+integer loop 1.41 s for 1.50; the bootstrap stage's interpreter is the bootstrap compiler's and does not change).
+`tests/run/union_scope.a68` assigns united values of every kind of scope legally, `fail_union_scope.a68` keeps a
+local name in an outer union.
+
 ## Where the heap's memory comes from (X97)
 
 Until X97 the collector took every span of 256 KiB, and every large block below 4 MiB, from the C library by an

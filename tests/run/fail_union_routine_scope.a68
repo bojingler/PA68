@@ -1,0 +1,12 @@
+COMMENT a routine of an inner range (it applies a variable of that range), united with names and kept in a variable of
+  the outer range: F-scope (RR 5.2.1.2.b).  The scope of such a union is asked of the runtime, since one of its
+  constituents is a routine (X112: only unions whose constituents that carry a scope are names are read in place) COMMENT
+BEGIN
+  MODE Box = STRUCT (INT v, BOOL set);
+  MODE Either = UNION (INT, PROC (INT) INT, REF Box);
+  Either kept := 0;
+  PROC keep_either = (Either e) VOID: kept := e;
+  print (("before", new_line));
+  BEGIN INT local := 3; PROC add_local = (INT n) INT: n + local; keep_either (add_local) END;
+  print (("after", new_line))
+END

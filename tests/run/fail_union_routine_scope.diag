@@ -1,0 +1,1 @@
+fail_union_routine_scope.a68:8:44: error F-scope: a value is assigned to a name of an older scope in task main
