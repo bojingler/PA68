@@ -8,9 +8,9 @@ refused (`pa68_unwritten`), copied into the routines that write a character, mad
 the decision; the native text does.  A program that writes and reads is compiled with CMD (the optimiser on), and:
 
   pa68_unwritten and pa68_undefined have bodies of their own, and pa68_unwritten holds the hole `transput error`;
-  pa68_put_char, pa68_put_run and new_line call pa68_unwritten and hold neither the hole `strerror` nor the hole
+  pa68_put_char_of, pa68_put_run and new_line call pa68_unwritten and hold neither the hole `strerror` nor the hole
   `transput error` (the message and the failure are not in place there);
-  pa68_get_good_line calls pa68_undefined and holds no hole `transput error`.
+  newline calls pa68_undefined and holds no hole `transput error`.
 
 Not shown here, and kept with its reason: a routine with a branch that fails on one path only (pa68_rec, which fails
 where a handle is not open) stays a candidate for a copy; no caller copies it today."""
@@ -50,15 +50,12 @@ def main():
     for name in ("pa68unwritten", "pa68undefined"):
         if name not in rs or not body(rs[name]): bad.append("%s has no body of its own in the text (copied into its callers, or left out)" % name)
     if not holds_hole("pa68unwritten", "transput error"): bad.append("pa68unwritten does not hold the hole transput error")
-    for name in ("pa68putchar", "pa68putrun", "newline"):
+    for name in ("pa68putcharof", "pa68putrun", "newline"):
         if name not in rs: bad.append("%s is not in the text" % name); continue
         if not calls(name, "pa68unwritten"): bad.append("%s does not call pa68unwritten" % name)
         for hole in ("strerror", "transput error"):
             if holds_hole(name, hole): bad.append("%s holds the hole %s: the routine that fails was copied into it" % (name, hole))
-    if "pa68getgoodline" not in rs: bad.append("pa68getgoodline is not in the text")
-    else:
-        if not calls("pa68getgoodline", "pa68undefined"): bad.append("pa68getgoodline does not call pa68undefined")
-        if holds_hole("pa68getgoodline", "transput error"): bad.append("pa68getgoodline holds the hole transput error: pa68undefined was copied into it")
+    if "newline" in rs and not calls("newline", "pa68undefined"): bad.append("newline does not call pa68undefined")
     for b in bad: print("COLD FAIL " + b)
     print("cold: a routine that fails on its only path is %s" % ("copied somewhere: FAILED" if bad else "called where the optimiser copies the routines around it, never copied"))
     sys.exit(1 if bad else 0)

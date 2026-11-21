@@ -69,10 +69,9 @@ before the repository is public: until then the number and the commit are all th
   format may stand among them: the compiler makes a row display on the heap also where the routine called does
   not keep it); measured on a million `print ((i, new_line))` (2026-11-21), that row is no cost one can see: the
   same values written by two calls or through `put` of a `whole` take the same time, and the collections take 2 ms
-  of the 640. Of an integer printed (560 ns since X120), a fifth is the ten calls of `pa68_rec` that the routines
-  of the transput make for one value (the record of a file looked up again by each, 98 of 502 samples by gdb); its
-  frame made smaller (608 bytes to 448) changed nothing, so it is not the clearing, and what else of the ten calls
-  costs was not taken apart (a record handed on from the routine that looked it up would end the calls). A value
+  of the 640. The formatless output looks the record of a file up twice for `print ((i, new_line))` since X122
+  (it did ten times, a fifth of the time); the input still looks it up for every routine on its way (eight times
+  for a read of an integer) and so does the formatted transput: the same handing on would end that. A value
   under a picture takes 4 to 7 µs, of which two fifths go into reading the text of the
   picture again for every value: a picture without a routine could be staticized once for a format. A value
   read under a picture is put together from strings still (`pa68_indit_string`; formatless input is in runs

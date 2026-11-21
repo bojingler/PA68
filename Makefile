@@ -394,9 +394,9 @@ check-gc: runtime
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 386 --bare 99 --loops 245 --left 201 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 401 --bare 104 --loops 245 --left 191 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 247 --bare 34 --loops 244 --left 195 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 247 --bare 34 --loops 254 --left 200 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
@@ -499,6 +499,9 @@ check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 # (X121) a routine that fails on its only path is not copied into its callers: the routines that write a character call
 # the prelude's message for a refused write, the routines that look for a good line call pa68_undefined (native text)
 > python3 tests/tools/cold-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68"
+# (X122) the record of a file is looked up where a routine of the formatless output is entered and behind a call of the
+# program's routines, and handed on elsewhere: the lookups of every routine of the path, read from the native text
+> python3 tests/tools/lookups-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68"
 > $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/known.a68 2>&1 | grep -Eq "call of mapped in the program: a copy of the routine made for the routines it is given \([1-9][0-9]* instructions\)" && echo "explain-opt: the account names the routine copied for a call and what the copy weighs"
 # (X84) the copies of a routine have a budget: generated programs that ask for a copy for every word over their routines
 # or for forty copies of a long routine, bounded by counts of copies and instructions; the account names the call that

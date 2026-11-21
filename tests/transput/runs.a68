@@ -83,7 +83,9 @@ BEGIN
   close (g);
   print (("[", text, "]", new_line));
 
-  # a file in read mood that is written (a routine of the list has read): only where its text has a character #
+  # a routine of the list that reads leaves the file in read mood: the items behind it are written in write mood, as the
+    Report's put sets the moods before every item (RR 10.3.3.1.a; until X122 they were written in read mood, over the
+    characters the text had) #
   FILE h; create (h, stand_back_channel);
   put (h, ("abcdef", new_line, "ghijkl", new_line, "mno"));
   reset (h);

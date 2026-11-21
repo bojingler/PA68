@@ -1,0 +1,14 @@
+(a) one: first
+(a) two: second                   +7
+(b) small: ab.... (calls: 1)
+(b) large:               +12345.... (calls: 0)
+(c) p1: ab.. (calls: 1)
+(c) p2: .... cd.. .... (calls: 0)
+(d) q1: abc (calls: 1)
+(d) q2: de. ... (calls: 0)
+(e) s1: abcd .... (calls: 1)
+(e) s2: ef.. .... (calls: 0)
+(f) behind a routine of the list: abz, in a put of its own: abz
+(g) the last item closes the file
+(h) before the close: [abc
+]

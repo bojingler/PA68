@@ -1,0 +1,72 @@
+COMMENT transput_refile - a routine of the program gives the file another book in the middle of a put (X122).  The
+  Report's routines reach the file through f at every step (RR 10.3.3.1.a, 10.3.1.6), so what is written behind such a
+  routine goes to the book f holds since, and what decides where it goes (the character number, whether the line or
+  the page or the text has ended) is read there: (a) a routine of the list; (b) the end of a line while an integer
+  waits for room (no blank at the head of the new book's line); (c) the end of a page in newline; (d) the physical
+  end of the text; (e) the end of a line in the middle of a string.  Each event routine is called once.  And (f): put
+  sets the write mood on the new book, as the Report does for every item, so what is written behind a routine that
+  associated a string holding text is what a put of its own writes (it was lost: the book was never in write mood
+  and did not hand its text over at the close).  (g) The record is looked up again before the next item, not behind
+  every routine: a list whose last item closes the file ends well.  (h) A routine of the list that reads leaves the file
+  in read mood; the next item, new_line, is in write mood (RR 10.3.3.1.a sets the moods before every item), so the
+  line is handed over to the string at once. COMMENT
+BEGIN
+  INT calls := 0;
+  PROC dots = (REF [] [] [] CHAR b) VOID:
+    FOR p FROM LWB b TO UPB b DO FOR l FROM LWB b[p] TO UPB b[p] DO FOR c FROM LWB b[p][l] TO UPB b[p][l] DO b[p][l][c] := "." OD OD OD;
+  PROC show = (STRING name, REF [] [] [] CHAR b) VOID:
+    BEGIN print ((name, ":"));
+          FOR p FROM LWB b TO UPB b DO FOR l FROM LWB b[p] TO UPB b[p] DO print ((" ", b[p][l])) OD OD;
+          print ((" (calls: ", whole (calls, 0), ")", new_line)); calls := 0
+    END;
+  STRING one := "", two := "";
+  FILE fa;
+  associate (fa, one);
+  put (fa, ("first", (REF FILE g) VOID: BEGIN close (g); associate (g, two) END, "second", 7, new_line));
+  close (fa);
+  print (("(a) one: ", one, new_line, "(a) two: ", two));
+  [1 : 1] [1 : 1] [1 : 6] CHAR small; [1 : 1] [1 : 1] [1 : 24] CHAR large; dots (small); dots (large);
+  FILE fb;
+  associate (fb, small);
+  on_line_end (fb, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, large); TRUE END);
+  put (fb, ("ab", 12345));
+  show ("(b) small", small); show ("(b) large", large);
+  [1 : 1] [1 : 1] [1 : 4] CHAR p1; [1 : 1] [1 : 3] [1 : 4] CHAR p2; dots (p1); dots (p2);
+  FILE fc;
+  associate (fc, p1);
+  on_page_end (fc, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, p2); TRUE END);
+  put (fc, ("ab", new_line, new_line, "cd"));
+  show ("(c) p1", p1); show ("(c) p2", p2);
+  [1 : 1] [1 : 1] [1 : 3] CHAR q1; [1 : 2] [1 : 1] [1 : 3] CHAR q2; dots (q1); dots (q2);
+  FILE fd;
+  associate (fd, q1);
+  on_physical_file_end (fd, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, q2); TRUE END);
+  put (fd, ("abc", new_page, "de"));
+  show ("(d) q1", q1); show ("(d) q2", q2);
+  [1 : 1] [1 : 2] [1 : 4] CHAR s1, s2; dots (s1); dots (s2);
+  FILE fe;
+  associate (fe, s1);
+  on_line_end (fe, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, s2); TRUE END);
+  put (fe, "abcdef");
+  show ("(e) s1", s1); show ("(e) s2", s2);
+  STRING s3 := "xyz", s4 := "xyz", first := "";
+  FILE ff, fg;
+  associate (ff, first);
+  put (ff, ("first", (REF FILE g) VOID: associate (g, s3), "ab"));
+  close (ff);
+  associate (fg, s4);
+  put (fg, "ab");
+  close (fg);
+  print (("(f) behind a routine of the list: ", s3, ", in a put of its own: ", s4, new_line));
+  STRING last := "";
+  FILE fh;
+  associate (fh, last);
+  put (fh, ("the last item closes the file", close));
+  print (("(g) ", last, new_line));
+  STRING sh := "";
+  FILE fi;
+  associate (fi, sh);
+  put (fi, ("abc", (REF FILE g) VOID: BEGIN CHAR c; set (g, 1, 1, 1); get (g, c) END, new_line));
+  print (("(h) before the close: [", sh, "]", new_line));
+  close (fi)
+END

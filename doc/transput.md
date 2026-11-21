@@ -196,6 +196,35 @@ What a call leaves behind now is the row of its values (64 bytes a value; `print
 two) and, for a number, its text and its digits. Of the time of a line, 0.4 µs is the system call that writes it:
 a line of an output stream is written out when it ends (below).
 
+Every routine of the transput reaches the file through its record in the prelude's table (`pa68_rec`: the file's
+handle, whether the file is open, the element of the table). Until X122 every routine on the way looked it up
+again, and a `print ((i, new_line))` did so ten times, a fifth of its time. The routines of the formatless output
+look it up where they are entered and hand it on (`pa68_put_item_of`, `pa68_next_pos_of`, `pa68_put_char_of`, the
+routines of the good positions); behind a call of a routine of the program (an event routine, a routine of the
+list), which may close, open or associate the file anew, it is looked up again where it is next needed, as the
+Report's routines reach the file through `f` at every step: by `put` before the next item of its list, whatever it
+is, with the moods set on it again as the Report's `put` sets them before every item (RR 10.3.3.1.a).
+`print ((i, new_line))` looks it up twice (`put`, `newline`). Natively, the least of five runs, a
+value:
+
+| written | without the optimiser | with it |
+|---|---|---|
+| `print ((i, new_line))` | 639 to 555 ns | 539 to 472 ns |
+| `print ("x")` | 181 to 148 ns | 161 to 141 ns |
+| `print (("a line of some characters", new_line))` | 489 to 438 ns | 422 to 372 ns |
+| `print ((i, " ", i + 1, new_line))` | 1159 to 1008 ns | 1033 to 908 ns |
+| `print ((x, new_line))`, a real | 1315 to 1315 ns | 1266 to 1215 ns |
+
+Where the old routines kept the record across such a call (the loops that wait for a good position, `newline`
+behind them), they went on with the book they had been given, not with the one `f` holds behind the routine: an
+event routine that associated another book was called a hundred times, until the loops' guard gave up, the text
+went to the wrong place, and at the physical end of a text the program failed. And `put` set the moods once, where
+it was entered: behind a routine of the list that read, the items were written in read mood, over the characters
+the text had (`tests/transput/runs.a68` had pinned that), and what was written behind a routine that associated a
+string holding text was lost, the book never coming into write mood (`tests/run/transput_refile.a68` has eight
+cases). `tests/tools/lookups-check.py` reads the lookups of every routine of the path from the native
+text. The input and the formatted transput look the record up as before (a read of an integer: eight times).
+
 A value under a picture cost more than its digits and its characters: every value made the picture it took anew
 (and two more to look ahead with), with a string for every literal; every format that was associated made the
 state it is read in anew, with four rows for its collections; and the text of the value was put together from

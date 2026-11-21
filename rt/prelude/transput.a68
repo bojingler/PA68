@@ -416,22 +416,24 @@
     ESAC;
   # RR 10.3.1.5.h: only a book of fixed size has a last page; the others take what is written #
   PROC pa68_physical_file_ended = (REF Pa68File r) BOOL: (kind OF r = pa68_fixed | p OF cpos OF r > npages OF r | FALSE);
+  COMMENT (X122) The record of a file is looked up where a routine of the transput is entered and handed on to the
+    routines it calls.  Behind every call of a routine of the program (an event routine, a routine of a list), which
+    may close, open or associate the file anew, it is looked up again where it is next needed: the Report's routines
+    reach the file through f at every step.  A routine that may make such a call takes the caller's name of the record
+    and leaves in it the record as it stands behind the call COMMENT
   # the moods #
-  PROC pa68_set_write_mood = (REF FILE f) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          IF NOT put_possible OF r THEN pa68_undefined ("the file cannot be written")
-          ELSE read_mood OF r := FALSE; write_mood OF r := written OF r := TRUE FI
-    END;
-  PROC pa68_set_read_mood = (REF FILE f) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          IF NOT get_possible OF r THEN pa68_undefined ("the file cannot be read")
-          ELSE read_mood OF r := TRUE; write_mood OF r := FALSE FI
-    END;
+  PROC pa68_write_mood_of = (REF Pa68File r) VOID:
+    IF NOT put_possible OF r THEN pa68_undefined ("the file cannot be written")
+    ELSE read_mood OF r := FALSE; write_mood OF r := written OF r := TRUE FI;
+  PROC pa68_read_mood_of = (REF Pa68File r) VOID:
+    IF NOT get_possible OF r THEN pa68_undefined ("the file cannot be read")
+    ELSE read_mood OF r := TRUE; write_mood OF r := FALSE FI;
+  PROC pa68_mood_of = (REF Pa68File r, BOOL reading) VOID: (reading | pa68_read_mood_of (r) | pa68_write_mood_of (r));
+  PROC pa68_set_write_mood = (REF FILE f) VOID: pa68_write_mood_of (pa68_rec (f));
+  PROC pa68_set_read_mood = (REF FILE f) VOID: pa68_read_mood_of (pa68_rec (f));
   PROC pa68_set_mood = (REF FILE f, BOOL reading) VOID: (reading | pa68_set_read_mood (f) | pa68_set_write_mood (f));
-  PROC pa68_reading = (REF FILE f) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          read_mood OF r OR (NOT write_mood OF r AND get_possible OF r AND NOT put_possible OF r)
-    END;
+  PROC pa68_reading_of = (REF Pa68File r) BOOL: read_mood OF r OR (NOT write_mood OF r AND get_possible OF r AND NOT put_possible OF r);
+  PROC pa68_reading = (REF FILE f) BOOL: pa68_reading_of (pa68_rec (f));
   # writing through: a stream gets its characters at once, a memory book stores them in its lines #
   # (X121, D73) a write that the system refused is the program's failure, with the system's text (a device without
     space: No space left on device) #
@@ -478,33 +480,36 @@
           pa68_add_page (r)
     END;
   # the current position must be good before a character is transput (RR 10.3.1.6.dd) #
-  PROC pa68_get_good_line = (REF FILE f, BOOL reading) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL good := TRUE; INT guard := 0;
-          WHILE good := pa68_get_good_page (f, reading); (good | pa68_line_ended (r) AND guard < 100 | FALSE) DO
-            guard +:= 1;
-            IF NOT (on_line OF r) (f) THEN pa68_set_mood (f, reading); newline (f) FI
-          OD;
-          good
-    END;
-  PROC pa68_get_good_page = (REF FILE f, BOOL reading) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL good := TRUE; INT guard := 0;
-          WHILE good := pa68_get_good_file (f, reading); (good | pa68_page_ended (r) AND guard < 100 | FALSE) DO
-            guard +:= 1;
-            IF NOT (on_page OF r) (f) THEN pa68_set_mood (f, reading); newpage (f) FI
-          OD;
-          good
-    END;
-  PROC pa68_get_good_file = (REF FILE f, BOOL reading) BOOL:   # RR 10.3.1.6.g: reading ends at the logical end, writing at the physical one #
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL good := TRUE; INT guard := 0;
-          WHILE pa68_set_mood (f, reading);
+  # (the record in r as it stands behind the event routines these may call: X122) #
+  PROC pa68_good_file = (REF FILE f, REF REF Pa68File r, BOOL reading) BOOL:   # RR 10.3.1.6.g: reading ends at the logical end, writing at the physical one #
+    BEGIN BOOL good := TRUE; INT guard := 0;
+          WHILE pa68_mood_of (r, reading);
                 (good | (reading | pa68_logical_file_ended (r) | pa68_physical_file_ended (r)) AND guard < 100 | FALSE) DO
-            guard +:= 1; good := (reading | (on_lfe OF r) (f) | (on_pfe OF r) (f))
+            guard +:= 1; good := (reading | (on_lfe OF r) (f) | (on_pfe OF r) (f)); r := pa68_rec (f)
+          OD;
+          good
+    END;
+  PROC pa68_good_page = (REF FILE f, REF REF Pa68File r, BOOL reading) BOOL:
+    BEGIN BOOL good := TRUE; INT guard := 0;
+          WHILE good := pa68_good_file (f, r, reading); (good | pa68_page_ended (r) AND guard < 100 | FALSE) DO
+            guard +:= 1;
+            IF NOT (on_page OF r) (f) THEN pa68_set_mood (f, reading); newpage (f) FI;
+            r := pa68_rec (f)
+          OD;
+          good
+    END;
+  PROC pa68_good_line = (REF FILE f, REF REF Pa68File r, BOOL reading) BOOL:
+    BEGIN BOOL good := TRUE; INT guard := 0;
+          WHILE good := pa68_good_page (f, r, reading); (good | pa68_line_ended (r) AND guard < 100 | FALSE) DO
+            guard +:= 1;
+            IF NOT (on_line OF r) (f) THEN pa68_set_mood (f, reading); newline (f) FI;
+            r := pa68_rec (f)
           OD;
           good
     END;
   PUB PROC space = (REF FILE f) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
-          IF NOT pa68_get_good_line (f, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
+    BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
+          IF NOT pa68_good_line (f, r, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
           IF NOT reading THEN
             CASE kind OF r IN pa68_emit_char (r, " "), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")), SKIP ESAC
           FI;
@@ -520,8 +525,8 @@
           FI
     END;
   PUB PROC newline = (REF FILE f) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
-          IF NOT pa68_get_good_page (f, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
+    BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
+          IF NOT pa68_good_page (f, r, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
           Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
             (kind OF r = pa68_stream_out | pa68_emit_char (r, REPR 10));
@@ -531,8 +536,8 @@
           (NOT reading | pa68_hand_over (r))
     END;
   PUB PROC newpage = (REF FILE f) VOID:   # RR 10.3.1.6.d #
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
-          IF NOT pa68_get_good_file (f, reading) THEN pa68_undefined ("newpage beyond the end of the file") FI;
+    BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
+          IF NOT pa68_good_file (f, r, reading) THEN pa68_undefined ("newpage beyond the end of the file") FI;
           Pa68Pos next = (p OF cpos OF r + 1, 1, 1);
           IF p OF cpos OF r < p OF lpos OF r THEN cpos OF r := next   # a page inside the text: the next one stands behind it #
           ELIF reading THEN cpos OF r := lpos OF r   # the last page ends at the logical end #
@@ -577,12 +582,12 @@
     FI;
   # no character stands at the position: the line or the text has ended (where the line has one, nothing else is asked) #
   PROC pa68_no_char = (REF Pa68File r) BOOL: (pa68_ahead (r) > 0 | FALSE | pa68_line_ended (r) OR pa68_logical_file_ended (r));
-  PROC pa68_put_char = (REF FILE f, CHAR k) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          CASE kind OF r IN pa68_emit_char (r, k), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
+  PROC pa68_put_char_of = (REF Pa68File r, CHAR k) VOID:
+    BEGIN CASE kind OF r IN pa68_emit_char (r, k), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
           c OF cpos OF r +:= 1;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
+  PROC pa68_put_char = (REF FILE f, CHAR k) VOID: pa68_put_char_of (pa68_rec (f), k);
   # n characters of s from the place `from` on, at the current position and behind it, whatever the line holds #
   PROC pa68_put_run = (REF Pa68File r, [] CHAR s, INT from, INT n) VOID:
     BEGIN CASE kind OF r IN
@@ -606,12 +611,13 @@
           ESAC;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
-  PROC pa68_next_pos = (REF FILE f) VOID:
-    IF REF Pa68File r = pa68_rec (f); pa68_room (r) < 1 AND pa68_ahead (r) < 1 THEN   # (a place that takes a character, or has one for a reader, is good) #
-      IF NOT pa68_get_good_line (f, pa68_reading (f)) THEN
-        pa68_undefined ((pa68_physical_file_ended (pa68_rec (f)) | "the book has no page left (the physical file end)" | "no good position for transput"))
+  PROC pa68_next_pos_of = (REF FILE f, REF REF Pa68File r) VOID:
+    IF pa68_room (r) < 1 AND pa68_ahead (r) < 1 THEN   # (a place that takes a character, or has one for a reader, is good) #
+      IF NOT pa68_good_line (f, r, pa68_reading_of (r)) THEN
+        pa68_undefined ((pa68_physical_file_ended (r) | "the book has no page left (the physical file end)" | "no good position for transput"))
       FI
     FI;
+  PROC pa68_next_pos = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_next_pos_of (f, r));
   # the position is good, or an event routine has mended it; unlike next pos, no default newline (RR 10.3.3.2) #
   PROC pa68_check_pos = (REF FILE f) BOOL:
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
@@ -623,26 +629,28 @@
           FI
     END;
   # the characters of s, each at the next good position (RR 10.3.3.1.a): a run of those the line takes #
-  PROC pa68_put_string = (REF FILE f, [] CHAR s) VOID:
+  PROC pa68_put_string_of = (REF FILE f, REF REF Pa68File r, [] CHAR s) VOID:
     BEGIN INT k := LWB s;
           WHILE k <= UPB s DO
-            pa68_next_pos (f);
-            REF Pa68File r = pa68_rec (f); INT room = pa68_room (r), rest = UPB s - k + 1;
+            pa68_next_pos_of (f, r);
+            INT room = pa68_room (r), rest = UPB s - k + 1;
             INT n = (room < 1 | 1 |: room < rest | room | rest);   # (one where next pos has left a place that is not good: it is written there) #
             pa68_put_run (r, s, k, n); k +:= n
           OD
     END;
+  # (an empty text looks nothing up, as before) #
+  PROC pa68_put_string = (REF FILE f, [] CHAR s) VOID: (LWB s <= UPB s | REF Pa68File r := pa68_rec (f); pa68_put_string_of (f, r, s));
   # a numeric item: a space separates it from what precedes it on the line, and it stays whole on a line #
-  PROC pa68_put_item = (REF FILE f, STRING s) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f); INT n = UPB s; INT guard := 0;
-          WHILE pa68_next_pos (f);
+  PROC pa68_put_item_of = (REF FILE f, REF REF Pa68File r, STRING s) VOID:
+    BEGIN INT n = UPB s; INT guard := 0;
+          WHILE pa68_next_pos_of (f, r);
                 c OF cpos OF r + (c OF cpos OF r = 1 | n | n + 1) - 1 > pa68_line_room (r, cpos OF r) AND guard < 100 DO
             guard +:= 1;
             IF NOT (on_line OF r) (f) THEN newline (f) FI;
-            pa68_set_write_mood (f)
+            r := pa68_rec (f); pa68_write_mood_of (r)
           OD;
-          IF c OF cpos OF r /= 1 THEN pa68_put_char (f, " ") FI;
-          pa68_put_run (pa68_rec (f), s, 1, n)
+          IF c OF cpos OF r /= 1 THEN pa68_put_char_of (r, " ") FI;
+          pa68_put_run (r, s, 1, n)
     END;
   # a real of any size in the Report's form for print (RR 10.3.3.1.a): the widths of its own size #
   PROC pa68_real_text = (NUMBER x, INT rw, INT ew) STRING: float (x, rw + ew + 4, rw - 1, ew + 1);
@@ -653,36 +661,40 @@
   PROC pa68_bits_text = ([] BOOL b) STRING:
     BEGIN INT n = (UPB b < LWB b | 0 | UPB b - LWB b + 1); [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
   PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
-    BEGIN pa68_set_write_mood (f); char_mood OF pa68_rec (f) := TRUE;
+    BEGIN REF Pa68File r := pa68_rec (f); pa68_write_mood_of (r); char_mood OF r := TRUE;
+          BOOL stale := FALSE;   # (X122) behind a routine of the list the record is looked up again before the next item #
           FOR i FROM LWB x TO UPB x DO
+            IF stale THEN   # (and the moods set again on it, as the Report's put sets them before every item: RR 10.3.3.1.a) #
+              r := pa68_rec (f); pa68_write_mood_of (r); char_mood OF r := TRUE; stale := FALSE
+            FI;
             CASE x[i] IN
-              (PROC (REF FILE) VOID pf): pf (f),
-              (SHORT SHORT SHORT INT k): pa68_put_item (f, whole (k, short_short_short_int_width + 1)),
-              (SHORT SHORT INT k): pa68_put_item (f, whole (k, short_short_int_width + 1)),
-              (SHORT INT k): pa68_put_item (f, whole (k, short_int_width + 1)),
-              (INT k): pa68_put_item (f, whole (k, int_width + 1)),
-              (LONG INT k): pa68_put_item (f, whole (k, long_int_width + 1)),
-              (LONG LONG INT k): pa68_put_item (f, whole (k, long_long_int_width + 1)),
-              (SHORT SHORT SHORT REAL z): pa68_put_item (f, pa68_real_text (z, short_short_short_real_width, short_short_short_exp_width)),
-              (SHORT SHORT REAL z): pa68_put_item (f, pa68_real_text (z, short_short_real_width, short_short_exp_width)),
-              (SHORT REAL z): pa68_put_item (f, pa68_real_text (z, short_real_width, short_exp_width)),
-              (REAL z): pa68_put_item (f, pa68_real_text (z, real_width, exp_width)),
-              (LONG REAL z): pa68_put_item (f, pa68_real_text (z, long_real_width, long_exp_width)),
-              (LONG LONG REAL z): pa68_put_item (f, pa68_real_text (z, long_long_real_width, long_long_exp_width)),
-              (SHORT SHORT SHORT COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, short_short_short_real_width, short_short_short_exp_width)),
-              (SHORT SHORT COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, short_short_real_width, short_short_exp_width)),
-              (SHORT COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, short_real_width, short_exp_width)),
-              (COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, real_width, exp_width)),
-              (LONG COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, long_real_width, long_exp_width)),
-              (LONG LONG COMPL z): pa68_put_item (f, pa68_compl_text (re OF z, im OF z, long_long_real_width, long_long_exp_width)),
-              (BOOL b): BEGIN pa68_next_pos (f); pa68_put_char (f, (b | flip | flop)) END,
-              (SHORT SHORT SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)), (SHORT SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)),
-              (SHORT BITS b): pa68_put_string (f, pa68_bits_text (b)),
-              (BITS b): pa68_put_string (f, pa68_bits_text (b)),
-              (LONG BITS b): pa68_put_string (f, pa68_bits_text (b)),
-              (LONG LONG BITS b): pa68_put_string (f, pa68_bits_text (b)),
-              (CHAR k): BEGIN pa68_next_pos (f); pa68_put_char (f, k) END,
-              ([] CHAR s): pa68_put_string (f, s)
+              (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END,
+              (SHORT SHORT SHORT INT k): pa68_put_item_of (f, r, whole (k, short_short_short_int_width + 1)),
+              (SHORT SHORT INT k): pa68_put_item_of (f, r, whole (k, short_short_int_width + 1)),
+              (SHORT INT k): pa68_put_item_of (f, r, whole (k, short_int_width + 1)),
+              (INT k): pa68_put_item_of (f, r, whole (k, int_width + 1)),
+              (LONG INT k): pa68_put_item_of (f, r, whole (k, long_int_width + 1)),
+              (LONG LONG INT k): pa68_put_item_of (f, r, whole (k, long_long_int_width + 1)),
+              (SHORT SHORT SHORT REAL z): pa68_put_item_of (f, r, pa68_real_text (z, short_short_short_real_width, short_short_short_exp_width)),
+              (SHORT SHORT REAL z): pa68_put_item_of (f, r, pa68_real_text (z, short_short_real_width, short_short_exp_width)),
+              (SHORT REAL z): pa68_put_item_of (f, r, pa68_real_text (z, short_real_width, short_exp_width)),
+              (REAL z): pa68_put_item_of (f, r, pa68_real_text (z, real_width, exp_width)),
+              (LONG REAL z): pa68_put_item_of (f, r, pa68_real_text (z, long_real_width, long_exp_width)),
+              (LONG LONG REAL z): pa68_put_item_of (f, r, pa68_real_text (z, long_long_real_width, long_long_exp_width)),
+              (SHORT SHORT SHORT COMPL z): pa68_put_item_of (f, r, pa68_compl_text (re OF z, im OF z, short_short_short_real_width, short_short_short_exp_width)),
+              (SHORT SHORT COMPL z): pa68_put_item_of (f, r, pa68_compl_text (re OF z, im OF z, short_short_real_width, short_short_exp_width)),
+              (SHORT COMPL z): pa68_put_item_of (f, r, pa68_compl_text (re OF z, im OF z, short_real_width, short_exp_width)),
+              (COMPL z): pa68_put_item_of (f, r, pa68_compl_text (re OF z, im OF z, real_width, exp_width)),
+              (LONG COMPL z): pa68_put_item_of (f, r, pa68_compl_text (re OF z, im OF z, long_real_width, long_exp_width)),
+              (LONG LONG COMPL z): pa68_put_item_of (f, r, pa68_compl_text (re OF z, im OF z, long_long_real_width, long_long_exp_width)),
+              (BOOL b): BEGIN pa68_next_pos_of (f, r); pa68_put_char_of (r, (b | flip | flop)) END,
+              (SHORT SHORT SHORT BITS b): pa68_put_string_of (f, r, pa68_bits_text (b)), (SHORT SHORT BITS b): pa68_put_string_of (f, r, pa68_bits_text (b)),
+              (SHORT BITS b): pa68_put_string_of (f, r, pa68_bits_text (b)),
+              (BITS b): pa68_put_string_of (f, r, pa68_bits_text (b)),
+              (LONG BITS b): pa68_put_string_of (f, r, pa68_bits_text (b)),
+              (LONG LONG BITS b): pa68_put_string_of (f, r, pa68_bits_text (b)),
+              (CHAR k): BEGIN pa68_next_pos_of (f, r); pa68_put_char_of (r, k) END,
+              ([] CHAR s): pa68_put_string_of (f, r, s)
             ESAC
           OD
     END;

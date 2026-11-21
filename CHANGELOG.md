@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X121**: a program whose output cannot be written receives the system's error (decision D73, the user's). A write
+- **X122**: the record of a file is looked up once and handed on. Every routine of the formatless output looked up the
+  file's record again (`pa68_rec`): ten times for a `print ((i, new_line))`, a fifth of its time. They look it up
+  where they are entered and hand it on, and again behind a call of the program's routines (an event routine, a
+  routine of the list), which may give `f` another book, as the Report's routines reach the file through `f` at every
+  step: twice for that print, which is 12 % faster (single characters 13 to 18 %). Where the old loops kept the record
+  across an event routine, one that associated another book was called a hundred times and the text went to the wrong
+  place (`tests/run/transput_refile.a68`). Behind a routine of its list `put` sets the moods again before the next
+  item, as the Report's `put` does before every item: a routine that read had left the items in read mood
+  (`tests/transput/runs.a68` follows the Report now). `tests/tools/lookups-check.py` reads the lookups from the native
+  text.
+- **X121** `fdcc4f2`: a program whose output cannot be written receives the system's error (decision D73, the user's). A write
   that the system refuses is the failure `F-transput` with the system's text ("No space left on device"), status 1, on
   every engine: at the write where the engine writes at once, at the close of a file and where a book is written, at
   the next write where held text was refused on another occasion (a read, a C call, the standard error), and at the
