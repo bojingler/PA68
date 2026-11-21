@@ -1545,7 +1545,9 @@ DEF
               IF NOT is_void (m) THEN
                 zero (csize (m), at_val (i));
                 IF kd (m) = mk_char THEN line (("        movl $32, ", val (i)))
-                ELIF kd (m) = mk_row OR ((kd (m) = mk_struct) AND NOT flat (m)) THEN line (("        leaq ", desc (m), "(%rip), %rdi")); lea_val (i, "%rsi"); line ("        call pa_init_d") FI
+                ELIF kd (m) = mk_row OR ((kd (m) = mk_struct) AND (needs_init (m) OR NOT flat (m))) THEN   { (X109: a character field is a blank, as a generator makes it) }
+                  line (("        leaq ", desc (m), "(%rip), %rdi")); lea_val (i, "%rsi"); line ("        call pa_init_d")
+                FI
               FI
       END;
     PROC op_ld = (INT r, INT i) VOID:

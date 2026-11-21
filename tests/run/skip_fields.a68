@@ -1,0 +1,17 @@
+COMMENT SKIP of a structure whose fields are plain and among them characters (X109): a character is a blank there, as
+  in a lone character's SKIP and in what a generator makes, on every engine (the native engine left null characters
+  in a flat structure); the yield of a routine, a choice without its last part and a case clause out of range COMMENT
+BEGIN
+  MODE Pair = STRUCT (CHAR c, INT i, BOOL b, REAL x);
+  MODE Nested = STRUCT (Pair p, CHAR d, STRUCT (CHAR e, BITS f) g);
+  PROC skipped_pair = (INT n) Pair: SKIP;
+  PROC half_pair = (INT n) Pair: (n > 100 | ("x", n, TRUE, 2.5));
+  PROC case_nest = (INT n) Nested: CASE n IN SKIP ESAC;
+  PROC shown = (Pair p) STRING: whole (ABS c OF p, 0) + " " + whole (i OF p, 0) + " " + (b OF p | "T" | "F") + " " + fixed (x OF p, 0, 1);
+  Pair made; LOC Nested made_nest;
+  FOR n TO 3 DO
+    Pair p = skipped_pair (n), q = half_pair (n); Nested r = case_nest (n + 5);
+    print ((shown (p), " / ", shown (q), " / ", shown (p OF r), " ", whole (ABS d OF r, 0), " ", whole (ABS e OF g OF r, 0), " ", whole (ABS f OF g OF r, 0), new_line))
+  OD;
+  print ((whole (ABS c OF made, 0), " ", whole (ABS d OF made_nest, 0), " ", whole (ABS e OF g OF made_nest, 0), new_line))
+END

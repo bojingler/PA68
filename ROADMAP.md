@@ -281,8 +281,7 @@ before the repository is public: until then the number and the commit are all th
   the optimiser an identifier applied before its declaration reads the value of the previous elaboration
   where its routine is put in place in a loop or the declaration stands in a loop body, natively and through
   C, where the reference engine yields the first value (`forward1.a68`, `forward3.a68`: `6 101 3.00 132 8 44`
-  for `4 3 2.50 99 5 23`); `SKIP` of a structure with a `CHAR` field is a blank in that field on the reference
-  engine and 0 natively (`skip1.a68`); a structure result of eleven bytes is loaded by two loads of eight
+  for `4 3 2.50 99 5 23`); a structure result of eleven bytes is loaded by two loads of eight
   bytes, the second one byte beyond the frame (harmless: `tests/run/frame_values.a68` with `--opt`).
 - Left by X86 (a row that cannot be had is refused where it is made; a row without elements is one whatever its
   bounds): a row that passes the rules and is too large for the data stack or the system's memory is still the

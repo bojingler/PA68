@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
+- **X109**: `SKIP` of a structure with a character field is a blank there on every engine. The native emitter zeroed
+  the value and asked the runtime for its mode's zero pattern (`pa_init_d`) only where the structure holds a row, so a
+  plain structure kept a null character where the reference engine and the C path have a blank (met by X95's review,
+  `skip1.a68`); it asks what its generators ask now (`needs_init`). `tests/run/skip_fields.a68`: a routine's `SKIP`, a
+  choice without its last part, a case clause out of range.
 - **X108**: three dump tools that died on programs of the tests. `pa68ident` wrote an operator's node by its symbol,
   and the node of `AWAIT` has none (68 of the 498 programs of the test directories); `pa68modes` wrote a mode
   declaration by its indication's, which a declaration the parser found without one lacks; `pa68scope` asked whether a
