@@ -12,23 +12,31 @@ DEF
 
   PUB CHAR newline_char = REPR 10, tab_char = REPR 9, null_char = REPR 0;
 
+  # (X114) the system's error number of a directory taken for a file (Linux, every architecture) #
+  PUB INT error_is_directory = 21;
+
   COMMENT Read a whole text file.  Yields the text (decoded to CHAR code points by the
     prelude) or an IOERROR.  The text is taken through HOSTTEXT, which knows how the host reads a file with a
-    few system calls (X98: the bootstrap compiler's library takes one for every byte). COMMENT
+    few system calls (X98: the bootstrap compiler's library takes one for every byte).  A file that tells no size,
+    or 0, is read to its end (X114: a pipe, a named pipe, the standard input by its name, a file of /proc were
+    taken for empty texts); a directory is refused, with the error number error_is_directory. COMMENT
   PUB PROC read_text_file = (STRING path) TEXTRESULT:
     BEGIN INT fd = fopen (path, file_o_rdonly);
           IF fd < 0 THEN IOERROR (errno, "cannot open " + path + ": " + strerror (errno))
+          ELIF descriptor_is_directory (fd) THEN
+               fclose (fd);
+               IOERROR (error_is_directory, "cannot read " + path + ": " + strerror (error_is_directory))
           ELSE INT size = SHORTEN SHORTEN fsize (fd);   # bytes; the text has at most that many characters #
-               STRING text = (size > 0 | text_of_descriptor (fd, size) | "");
+               STRING text = text_of_descriptor (fd, (size > 0 | size | 0));
                fclose (fd);
                text
           FI
     END;
 
-  # Whether a file of that name can be opened for reading. #
+  # Whether a file of that name can be opened for reading and holds a text (X114: a directory holds none). #
   PUB PROC file_readable = (STRING path) BOOL:
     BEGIN INT fd = fopen (path, file_o_rdonly);
-          IF fd < 0 THEN FALSE ELSE fclose (fd); TRUE FI
+          IF fd < 0 THEN FALSE ELSE BOOL directory = descriptor_is_directory (fd); fclose (fd); NOT directory FI
     END;
 
   # The file fd closed behind a text that was put there: the error number of the write where that failed, else

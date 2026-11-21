@@ -63,6 +63,20 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   for the prelude). The standard input is read a byte a call on the bootstrap stage still, a session's lines
   and a program's own input under the reference interpreter, and has to be: what is not taken stays for
   whoever reads the descriptor next.
+  A file that tells no size, or the size 0, is read to its end (X114): a pipe of the shell given by its name
+  (`cat prog.a68 | pa68run /dev/stdin`, a process substitution), a named pipe, a file of `/proc`. The ga68
+  variant reads the block as far as there are bytes where the file can be read at a place (a file of `/proc`,
+  an empty file: the block doubles from 64 KiB), and where it cannot (a pipe) the library reads from where
+  the descriptor stands, in pieces until a piece is empty, a byte a system call as it reads; the PA/68 variant
+  reads in pieces until a piece is empty. A directory has no text: `read_text_file` of `SYSIO` refuses it
+  (`cannot read DIR: Is a directory`, the status the tool has for a file it cannot open), and `file_readable`
+  says no to it, so that the finder of modules passes over a directory of a module's file name as it did
+  before (its text was empty and defined nothing). Whether a descriptor is a directory is the one question
+  of the host: `fstat` in `wholefile.c`, `fdopendir` on a copy of the descriptor in the PA/68 variant. The
+  reference interpreter's `fopen` reads through the same routine (it holds a file whole as a book from the
+  open on), so a program run there reads a file of `/proc` as the compiled engines do, and a directory is
+  opened and yields nothing to a read, as `open` and `read` do there. `tests/tools/unsized-check.py` (in
+  `check-limits`, and in `check-fp-stage1` for the tools that PA/68 built) runs every tool on such files.
   The module writes as well (X99): `put_descriptor_text` writes a head and the first characters of a row that
   its caller holds by its name, and every text file of a tool is written through it (`write_text_file`,
   `write_held_text_file` of `SYSIO`). The text of a compilation is megabytes, and the library is given a

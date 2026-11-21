@@ -264,7 +264,9 @@ The stand back channel is the one on which everything is possible: a file establ
 with a book that may be read and written, `reset` and `set` at will. The book is in memory; its identification
 names the file in which the book lies while no file is linked with it. `establish` makes that file, empty (and
 says so where it cannot be made); `open` reads it, with the position at the start of the book and the logical end
-behind its text, and does not succeed where there is no such file; `close` and `lock` write the book to it if
+behind its text, and does not succeed where there is no such file (a file that tells no size, a file of `/proc`
+or a pipe given by its name, is read to its end, X114; a directory is an empty book, as a read of it yields
+nothing); `close` and `lock` write the book to it if
 anything was put (the Report's book goes to the chain of backfiles then, and "may be output on some external
 device"); `scratch` writes nothing, so the file stays as it was made or as it was opened. While a file is linked
 with a book, the book is neither established anew nor opened on any channel (the busy status, 16).

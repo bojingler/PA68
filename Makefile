@@ -370,6 +370,8 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/device_full.a68
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites1.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
+# (X114) the tools that PA/68 built on files that tell no size and on a directory, as at the bootstrap stage
+> python3 tests/tools/unsized-check.py --build $(O) --stage1 $(S1)
 # (X101) the frames of what the interpreter enters for every instruction and for every hole of the interpreted program,
 # read from the native text of the interpreter that PA/68 has just built (a hole's alternative is a routine of its own)
 > python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
@@ -746,6 +748,10 @@ check-limits: stage0 runtime
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countreads.c -o $(RT)/libcountreads.so
 > $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_probe
 > python3 tests/tools/reads-check.py --build $(O) --programs "$(PROGRAMS)" --probe $(RT)/hosttext_probe --shim $(RT)/libcountreads.so
+# (X114) a file that tells no size is read to its end and a directory is refused: every tool of the stage on the
+# standard input given by its name (a pipe), a named pipe, a long text through a pipe, a file of /proc, an empty file
+# and a directory, and the module finder beside a directory of a module's file name (tests/tools/unsized-check.py)
+> python3 tests/tools/unsized-check.py --build $(O)
 # (X99) what a tool of the stage asks of the system for a compilation: the page faults and the largest resident set of
 # every tool against bounds a kibibyte of the texts given, on a program of one line, on one of three hundred, with
 # modules found, in a session and on the runtime core (tests/tools/toolcost-check.py: a program of the bootstrap

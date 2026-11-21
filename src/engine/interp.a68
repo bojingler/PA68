@@ -170,11 +170,15 @@ DEF
     PROC open_for_reading = (STRING path) INT:
       BEGIN REF Book held = book_of (path);
             IF held ISNT REF Book (NIL) THEN open_file (held, FALSE)
-            ELSE CASE read_text_file (path) IN
-                   (IOERROR e): BEGIN posix_errno := code OF e; -1 END,
-                   (STRING text): BEGIN INT n = UPB text - LWB text + 1; REF [] CHAR d = HEAP [1 : n] CHAR;
-                                        FOR q TO n DO d[q] := text[LWB text + q - 1] OD; open_file (new_book (path, d, n, n), FALSE)
-                                  END
+            ELSE PROC opened = (STRING text) INT:
+                   BEGIN INT n = UPB text - LWB text + 1; REF [] CHAR d = HEAP [1 : n] CHAR;
+                         FOR q TO n DO d[q] := text[LWB text + q - 1] OD; open_file (new_book (path, d, n, n), FALSE)
+                   END;
+                 CASE read_text_file (path) IN
+                   (IOERROR e): IF code OF e = error_is_directory THEN opened ("")   { (X114) as open and read on the compiled engines }
+                                ELSE posix_errno := code OF e; -1
+                                FI,
+                   (STRING text): opened (text)
                  ESAC
             FI
       END;

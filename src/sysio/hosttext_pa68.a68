@@ -6,8 +6,43 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (PA/68 vari
 
 MODULE HOSTTEXT =
 DEF
-  # The text of the open file fd, which has at most size bytes and is read from its beginning. #
-  PUB PROC text_of_descriptor = (INT fd, INT size) STRING: fgets (fd, size);
+  # (X114) The text of the open file fd from where it stands to its end, in pieces until a piece is empty: a file
+    that tells no size (a pipe, a named pipe, the standard input by its name, a file of /proc). #
+  PROC text_to_end = (INT fd) STRING:
+    BEGIN INT cap := 65536, n := 0; REF [] CHAR text := HEAP [1 : cap] CHAR; BOOL more := TRUE;
+          WHILE more DO
+            STRING piece = fgets (fd, 65536);
+            INT k = UPB piece - LWB piece + 1;
+            IF k <= 0 THEN more := FALSE
+            ELSE IF n + k > cap THEN
+                   WHILE n + k > cap DO cap *:= 2 OD;
+                   REF [] CHAR wider = HEAP [1 : cap] CHAR; FOR i TO n DO wider[i] := text[i] OD; text := wider
+                 FI;
+                 FOR i TO k DO text[n + i] := piece[LWB piece + i - 1] OD;
+                 n +:= k
+            FI
+          OD;
+          text[1 : n]
+    END;
+
+  # The text of the open file fd, which has at most size bytes and is read from its beginning; a size of 0 (X114):
+    a file that tells no size, read to its end. #
+  PUB PROC text_of_descriptor = (INT fd, INT size) STRING: (size > 0 | fgets (fd, size) | text_to_end (fd));
+
+  # (X114) whether the open file fd is a directory (which has no text): the C library opens a copy of the descriptor
+    as a directory, which it can only where the descriptor is one (a DIR * is held as an integer of 64 bits).  The
+    copy is closed either way: copies left open would fill the table of descriptors, and then the question would go
+    unanswered for the files read after (tests/tools/unsized-check.py asks it under a limit of 8). #
+  PROC (INT32) INT32 c_dup = NEST C "dup", c_close = NEST C "close";
+  PROC (INT32) INT c_fdopendir = NEST C "fdopendir";
+  PROC (INT) INT32 c_closedir = NEST C "closedir";
+  PUB PROC descriptor_is_directory = (INT fd) BOOL:
+    BEGIN INT32 copy = c_dup (SHORTEN fd);
+          IF copy < SHORTEN 0 THEN FALSE
+          ELSE INT dir = c_fdopendir (copy);
+               IF dir = 0 THEN VOID (c_close (copy)); FALSE ELSE VOID (c_closedir (dir)); TRUE FI
+          FI
+    END;
 
   # The string head and then the first n characters of text written to the open file fd; yields 0, or the
     system's error number where the runtime says that the write failed (X99: the bootstrap variant writes a long

@@ -388,10 +388,10 @@ before the repository is public: until then the number and the commit are all th
   compiler's library, the program it compiles reads through the runtime, which takes a block, and what the
   block held beyond the program's line is gone for the session (`INT k; read (k)`, a number, then `print (k)`:
   the interpreting session prints it, the compiled one ends without a word; old, met by the count of X98). The
-  session would have to read its lines through the runtime it hosts. And
-  a tool takes for an empty text, without a word and with status 0, whatever the system gives no size for: a
-  named pipe, the standard input given by its name, a pipe of the shell, a file of `/proc`, and a directory
-  (old; the same before and behind X98, seen trying its tools by hand on such inputs).
+  session would have to read its lines through the runtime it hosts. Since X114 the tools, the reference
+  interpreter's `fopen` and the prelude's books read a file that tells no size to its end; the reference
+  interpreter holds a pipe or a named pipe that `fopen` opens whole from the open on, where the compiled
+  engines read it as the program asks.
 - What X99 leaves (what a tool of the bootstrap stage asks of the system for a compilation; `doc/validation.md`,
   "What a compilation asks of the system"). Half is gone; of the 450 MB that a native compilation of a program of
   one line still holds (322 through C, 247 for the reference interpreter), by size: the linked program and the

@@ -11,7 +11,12 @@
      sends with it is not taken and is not left pending, and the signals are held back afterwards as they were
      before; where the caller held that signal back itself, it still does afterwards, and the signal that came is
      its own to take;
-   - a device that takes nothing answers ENOSPC, a descriptor that is not open EBADF.
+   - a device that takes nothing answers ENOSPC, a descriptor that is not open EBADF;
+   - (X114) the block of a file read with a size of 0, as far as there are bytes: files of 0 bytes, of one, and
+     on both sides of the block's first doubling (64 KiB) and beyond it, the bytes as they are in the file and the
+     descriptor's position where it was; a byte beyond ASCII answers -1; a pipe answers -1 with nothing read from
+     it; a size given still bounds the block;
+   - (X114) whether a descriptor is a directory: a directory, a file, a pipe, a descriptor that is not open.
 
    Linked with the object alone; a line for every finding, the count at the end, status 1 where there is one. */
 #define _GNU_SOURCE
@@ -27,6 +32,10 @@
 #include <sys/stat.h>
 extern long pa68_whole_give(long code);
 extern long pa68_whole_write(long fd);
+extern long pa68_whole_take(long fd, long size);
+extern long pa68_whole_byte(long i);
+extern long pa68_whole_drop(long unused);
+extern long pa68_whole_directory(long fd);
 static int findings, asked;
 static void expect(int holds, const char *what, long got) {
   asked++;
@@ -79,6 +88,51 @@ int main(int argc, char **argv) {
     }
   }
   setrlimit(RLIMIT_FSIZE, &as_it_was);
+  /* (X114) a size of 0: as many bytes as there are */
+  static const long lengths[] = { 0, 1, 65535, 65536, 65537, 200000 };
+  for (size_t k = 0; k < sizeof lengths / sizeof lengths[0]; k++) {
+    long len = lengths[k], wrong = -1;
+    snprintf(name, sizeof name, "%s/sized%ld", dir, len);
+    fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    for (long i = 0; i < len; i++) { char c = (char) ('a' + (i * 7 + i / 26) % 26); if (write(fd, &c, 1) != 1) break; }
+    close(fd); fd = open(name, O_RDONLY);
+    r = pa68_whole_take(fd, 0);
+    expect(r == len, "a file read with the size 0 gives another number of bytes than it has", r);
+    if (r == len) {
+      for (long i = 0; i < len && wrong < 0; i++) if (pa68_whole_byte(i) != 'a' + (i * 7 + i / 26) % 26) wrong = i;
+      expect(wrong < 0, "a byte of a file read with the size 0 is another than in the file", wrong);
+      pa68_whole_drop(0);
+    }
+    expect(lseek(fd, 0, SEEK_CUR) == 0, "the position of a descriptor read with the size 0 has moved", (long) lseek(fd, 0, SEEK_CUR));
+    r = pa68_whole_take(fd, 10);
+    expect(r == (len < 10 ? len : 10), "a size given does not bound the block any more", r);
+    if (r >= 0) pa68_whole_drop(0);
+    close(fd);
+  }
+  snprintf(name, sizeof name, "%s/beyond", dir);
+  fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (write(fd, "a\xc3\xa9" "b", 4) != 4) expect(0, "the file of a byte beyond ASCII is not written", 0);
+  close(fd); fd = open(name, O_RDONLY);
+  r = pa68_whole_take(fd, 0); close(fd);
+  expect(r == -1, "a file with a byte beyond ASCII read with the size 0 answers another number than -1", r);
+  int p[2]; char back[8];
+  if (pipe(p) == 0) {
+    if (write(p[1], "abc", 3) != 3) expect(0, "the pipe takes nothing", 0);
+    r = pa68_whole_take(p[0], 0);
+    expect(r == -1, "a pipe read with the size 0 answers another number than -1", r);
+    ssize_t got = read(p[0], back, sizeof back);
+    expect(got == 3 && memcmp(back, "abc", 3) == 0, "a pipe read with the size 0 has lost its bytes", (long) got);
+    expect(pa68_whole_directory(p[0]) == 0, "a pipe is taken for a directory", 1);
+    close(p[0]); close(p[1]);
+  }
+  /* (X114) whether a descriptor is a directory */
+  fd = open(dir, O_RDONLY);
+  expect(pa68_whole_directory(fd) == 1, "a directory is not taken for one", pa68_whole_directory(fd));
+  close(fd);
+  snprintf(name, sizeof name, "%s/sized1", dir); fd = open(name, O_RDONLY);
+  expect(pa68_whole_directory(fd) == 0, "a file is taken for a directory", 1);
+  close(fd);
+  expect(pa68_whole_directory(fd) == 0, "a descriptor that is not open is taken for a directory", 1);
   printf("wholefile: %d questions to the block that a text is written from, %d findings\n", asked, findings);
   return findings ? 1 : 0;
 }

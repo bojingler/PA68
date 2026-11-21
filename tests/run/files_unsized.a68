@@ -1,0 +1,27 @@
+COMMENT files_unsized - the POSIX layer of the GNU prelude on a file that tells no size and on a directory (X114):
+  a file of /proc tells the size 0 and has bytes, and every engine reads them (the reference engine, which reads a
+  file whole where it is opened, took it for an empty text); a directory is opened and a read yields nothing from
+  it, as the system's open and read do on the compiled engines; and a book on the stand back channel of the file of
+  /proc has its text on every engine (the prelude read a book by the file's size), and a book of a directory is
+  empty. COMMENT
+BEGIN
+  PROC end_of_book = (REF FILE f) BOOL:   # whether the first read of the book meets its logical end #
+    BEGIN BOOL ended := FALSE; on_logical_file_end (f, (REF FILE h) BOOL: (ended := TRUE; GOTO out));
+          STRING t; get (f, t);
+    out: ended
+    END;
+  INT k = fopen ("/proc/sys/kernel/ostype", file_o_rdonly);
+  print ((k >= 3, " [", fgets (k, 5), "]", new_line));
+  print ((whole (fclose (k), 0), new_line));
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  INT d = fopen (dir, file_o_rdonly);
+  print ((d >= 3, " ", whole (UPB fgets (d, 100), 0), new_line));
+  print ((whole (fclose (d), 0), new_line));
+  FILE f;
+  IF open (f, "/proc/sys/kernel/ostype", stand_back_channel) = 0 THEN
+    STRING s; get (f, s); print (("[", s, "]", new_line)); close (f)
+  FI;
+  FILE g;
+  print ((whole (open (g, dir, stand_back_channel), 0), " ", end_of_book (g), new_line));
+  close (g)
+END

@@ -10,7 +10,11 @@
    128 on, a descriptor that cannot be read at a place (a directory), an error of the system, no storage.
 
    A file that ends before `size` bytes (the system's files of sizes say 4096 for a line) is taken as far as it
-   goes, as the library takes it: the block ends where a read yields nothing.
+   goes, as the library takes it: the block ends where a read yields nothing.  With a size of 0 (X114: a file that
+   tells no size, as the files of /proc, or tells 0) the block is read as far as there are bytes, doubling from 64
+   KiB; a descriptor that cannot be read at a place (a pipe, a named pipe) answers -1 there too, with nothing read
+   from it, and the module reads it from where it stands.  pa68_whole_directory says whether a descriptor is a
+   directory, which has no text (the module refuses it).
 
    The other way (X99): a text that is written.  The module gives its characters one a call
    (pa68_whole_give), which puts each as UTF-8 into a block that doubles: the bytes the library writes for a
@@ -36,25 +40,41 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 static __thread unsigned char *whole;   /* the block that is held between take and drop */
 
 long pa68_whole_take (long fd, long size)
 {
-  unsigned char *block = malloc ((size_t) size);
-  long n = 0, i;
+  size_t cap = size > 0 ? (size_t) size : 65536, n = 0, i;   /* (X114) size 0: as many bytes as there are */
+  unsigned char *block = malloc (cap);
   if (block == NULL) return -1;
-  while (n < size) {
-    ssize_t got = pread ((int) fd, block + n, (size_t) (size - n), (off_t) n);
+  for (;;) {
+    ssize_t got;
+    if (n == cap) {
+      unsigned char *wider;
+      if (size > 0) break;   /* at most size bytes */
+      wider = realloc (block, 2 * cap);
+      if (wider == NULL) { free (block); return -1; }
+      block = wider; cap *= 2;
+    }
+    got = pread ((int) fd, block + n, cap - n, (off_t) n);
     if (got < 0 && errno == EINTR) continue;
     if (got < 0) { free (block); return -1; }
     if (got == 0) break;
-    n += got;
+    n += (size_t) got;
   }
   for (i = 0; i < n; i++)
     if (block[i] >= 128) { free (block); return -1; }
   whole = block;
-  return n;
+  return (long) n;
+}
+
+/* (X114) whether the open descriptor is a directory: 1, else 0 (also where the system cannot say) */
+long pa68_whole_directory (long fd)
+{
+  struct stat st;
+  return fstat ((int) fd, &st) == 0 && S_ISDIR (st.st_mode) ? 1 : 0;
 }
 
 long pa68_whole_byte (long i)

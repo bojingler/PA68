@@ -841,12 +841,28 @@ DEF
     ELSE INT fd = pa68_fcreate (idf, 8r644);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE)); 0 END)
     FI;
+  # (X114) the text of a file that tells no size (a file of /proc, a pipe given by its name) from where it stands
+    to its end: pieces until a piece is empty #
+  PROC pa68_text_to_end = (INT fd) STRING:
+    BEGIN INT cap := 4096, n := 0; REF [] CHAR text := HEAP [1 : cap] CHAR; BOOL more := TRUE;
+          WHILE more DO
+            STRING piece = pa68_fgets (fd, 65536);
+            FOR i FROM LWB piece TO UPB piece DO
+              IF n = cap THEN
+                REF [] CHAR wider = HEAP [1 : 2 * cap] CHAR; FOR j TO n DO wider[j] := text[j] OD; text := wider; cap *:= 2
+              FI;
+              n +:= 1; text[n] := piece[i]
+            OD;
+            more := UPB piece >= LWB piece
+          OD;
+          text[1 : n]
+    END;
   PROC pa68_open_book = (REF FILE f, STRING idf) INT:   # the book as its file holds it: the position at its start, the logical end behind its text #
     IF idf = "" THEN pa68_set_file_handle (f, pa68_stand_back_handle); 0
     ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
     ELSE INT fd = pa68_fopen (idf, 2r10);
          IF fd < 0 THEN pa68_errno
-         ELSE INT size = pa68_fsize (fd); STRING text = (size > 0 | pa68_fgets (fd, size) | "");
+         ELSE INT size = pa68_fsize (fd); STRING text = (size > 0 | pa68_fgets (fd, size) | pa68_text_to_end (fd));
               VOID (pa68_fclose (fd));
               INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
               pa68_take_text (pa68_files[h], text); pa68_link (f, h); 0

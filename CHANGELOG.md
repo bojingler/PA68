@@ -7,11 +7,22 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X112**: the native emitter reads the scope of a united value in place where every constituent that carries one is
+- **X114**: a file that tells no size is read to its end, and a directory is refused. Every tool read a file by its
+  size, so the standard input given by its name (`cat prog.a68 | pa68run /dev/stdin`, a process substitution), a named
+  pipe, a file of `/proc` and a directory were an empty text: the lexer's and the skeleton's dumps, the neutralizer
+  and the restyle tool answered for an empty text with the status 0, the other tools said that the text is empty
+  (`E-SYN-38`). `read_text_file` of `SYSIO` reads such a file to its end now (at the bootstrap stage the block as far
+  as there are bytes, a pipe in the library's pieces) and says `cannot read DIR: Is a directory` with the status of a
+  file that cannot be opened; the finder of modules still passes over a directory of a module's file name. The
+  reference interpreter's `fopen` reads through it, so a program there reads a file of `/proc` as the compiled engines
+  do. `tests/tools/unsized-check.py` tries every tool at both stages, `tests/run/files_unsized.a68` the four engines.
+  The prelude's `open` on the stand back channel reads a book of such a file to its end as well: it took the size, and
+  the compiled engines had an empty book where the reference interpreter now had the text.
+- **X112** `9f7b5dd`: the native emitter reads the scope of a united value in place where every constituent that carries one is
   a name: the tag against a mask of the names, the environ 8 bytes into the payload. It asked the runtime
   (`pa_scope_d`) at every such check, and the interpreter PA/68 builds makes one at every instruction (`set_reg`):
   1.03 to 1.06 times as fast. `tests/run/union_scope.a68`, `fail_union_scope.a68`.
-- **X111**: a tool of the bootstrap stage that cannot write its standard output says so. The dumps of the pass tools,
+- **X111** `3645a74`: a tool of the bootstrap stage that cannot write its standard output says so. The dumps of the pass tools,
   the neutralizer without `-o`, `pa68restyle --stdout`, `--help`, `--version` and the prompts of a session went to the
   bootstrap compiler's library, which tells nothing of a write that fails (`pa68ir FILE > /dev/full` ended with 0);
   `write_stdout` writes through HOSTTEXT now, one write a call as before, and ends the tool with 2 and `cannot write

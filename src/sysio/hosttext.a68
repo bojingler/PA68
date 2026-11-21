@@ -16,6 +16,10 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 
   more: a value that is no character (a surrogate, a number beyond the last character) has no place in the
   block and such a text is not written, but no tool holds one (the bootstrap compiler's REPR makes characters
   only, and so does its reader).
+  And (X114) a file that tells no size (a pipe, a named pipe, the standard input by its name, a file of /proc) is read
+  to its end: the block as far as there are bytes where the file can be read at a place, the library's pieces from
+  where the descriptor stands where it cannot (a pipe: a byte a system call, as the library reads).  Whether a
+  descriptor is a directory is asked in C as well.
   The PA/68 variant is hosttext_pa68.a68, same interface: the runtime of PA/68 reads in blocks itself. COMMENT
 
 MODULE HOSTTEXT =
@@ -23,6 +27,8 @@ DEF
   # the bytes of the file in one block: how many there are, or -1 where the library has to read; one byte; done #
   PROC (LONG INT, LONG INT) LONG INT c_take = NEST C "pa68_whole_take";
   PROC (LONG INT) LONG INT c_byte = NEST C "pa68_whole_byte", c_drop = NEST C "pa68_whole_drop";
+  # (X114) whether a descriptor is a directory: 1, else 0 #
+  PROC (LONG INT) LONG INT c_directory = NEST C "pa68_whole_directory";
   # a character given into the block of a text that is written (0, or the error number: no character, no storage);
     that block written to a descriptor and given back (0, or the system's error number of the write that failed; a
     descriptor below 0: given back only) #
@@ -31,17 +37,41 @@ DEF
     given back only) #
   PROC (LONG INT) LONG INT c_remove = NEST C "pa68_whole_remove";
 
+  # (X114) The text of the open file fd from where it stands to its end, by the library's pieces until a piece is
+    empty: a pipe, a named pipe. #
+  PROC text_to_end = (INT fd) STRING:
+    BEGIN INT cap := 65536, n := 0; REF [] CHAR text := HEAP [1 : cap] CHAR; BOOL more := TRUE;
+          WHILE more DO
+            STRING piece = fgets (fd, 65536);
+            INT k = UPB piece - LWB piece + 1;
+            IF k <= 0 THEN more := FALSE
+            ELSE IF n + k > cap THEN
+                   WHILE n + k > cap DO cap *:= 2 OD;
+                   REF [] CHAR wider = HEAP [1 : cap] CHAR; FOR i TO n DO wider[i] := text[i] OD; text := wider
+                 FI;
+                 FOR i TO k DO text[n + i] := piece[LWB piece + i - 1] OD;
+                 n +:= k
+            FI
+          OD;
+          text[1 : n]
+    END;
+
   # The text of the open file fd, which has at most size bytes and is read from its beginning: what
-    fgets (fd, size) yields there. #
+    fgets (fd, size) yields there.  A size of 0 (X114): a file that tells no size, read to its end. #
   PUB PROC text_of_descriptor = (INT fd, INT size) STRING:
     BEGIN INT n = SHORTEN c_take (LENG fd, LENG size);
-          IF n < 0 THEN fgets (fd, size)
-          ELSE REF [] CHAR text = HEAP [1 : n] CHAR;   # (not a local row: a long text would stand on the machine stack) #
+          IF n >= 0 THEN
+               REF [] CHAR text = HEAP [1 : n] CHAR;   # (not a local row: a long text would stand on the machine stack) #
                FOR i TO n DO text[i] := REPR SHORTEN c_byte (LENG (i - 1)) OD;
                VOID (c_drop (LONG 0));
                text
+          ELIF size > 0 THEN fgets (fd, size)
+          ELSE text_to_end (fd)
           FI
     END;
+
+  # (X114) whether the open file fd is a directory (which has no text) #
+  PUB PROC descriptor_is_directory = (INT fd) BOOL: SHORTEN c_directory (LENG fd) /= 0;
 
   # The string head and then the first n characters of text written to the open file fd: what
     fputs (fd, head + text[1 : n]) writes there; yields 0 where it is written, else the error number (the system's
