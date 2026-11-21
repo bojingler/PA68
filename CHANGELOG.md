@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X116**: `PUB` where nothing is publicized is `E-MOD-7`, as the specification's table has it. It was told in the
+- **X117**: a control character in the name of a program's file is written by its octal escape in the C text. Since
+  X79 the emitters escaped a quote, a backslash and a newline in the strings that hold the names; a carriage return
+  went in as it was, the C compiler took it for the end of a line, and a program in a file whose name holds one could
+  not be compiled through C (the assembler took it; the roadmap had called it cosmetic). Every control character but
+  the newline is three octal digits in the C text now (the assembler takes them); `tests/tools/names-check.py` has a
+  carriage return, a tab and the characters 1 and 127 in its file's name.
+- **X116** `51901fb`: `PUB` where nothing is publicized is `E-MOD-7`, as the specification's table has it. It was told in the
   revelation of an access clause and before the module of a packet; before any other declaration outside the prelude
   of a module (in the particular program, in a routine text, in a clause inside a prelude, in a postlude) it was taken
   and meant nothing. The identification tells it where it collects the declarations of a serial clause that is no

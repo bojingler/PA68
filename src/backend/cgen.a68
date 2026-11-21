@@ -71,13 +71,19 @@ DEF
       a unit's name is a file's name) #
     PURE PROC q = (STRING s) STRING:
       BEGIN CHAR quote_mark = REPR 34, backslash = REPR 92, newline_char = REPR 10; INT more := 2;
-            FOR k FROM LWB s TO UPB s DO IF s[k] = quote_mark OR s[k] = backslash OR s[k] = newline_char THEN more +:= 1 FI OD;
+            FOR k FROM LWB s TO UPB s DO
+              IF s[k] = quote_mark OR s[k] = backslash OR s[k] = newline_char THEN more +:= 1
+              ELIF ABS s[k] < 32 OR ABS s[k] = 127 THEN more +:= 3   { (X117) another control character: three octal digits }
+              FI
+            OD;
             [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1) + more] CHAR r; INT n := 0;
             r[n +:= 1] := quote_mark;
             FOR k FROM LWB s TO UPB s DO
               CHAR c = s[k];
               IF c = quote_mark OR c = backslash THEN r[n +:= 1] := backslash; r[n +:= 1] := c
               ELIF c = newline_char THEN r[n +:= 1] := backslash; r[n +:= 1] := "n"
+              ELIF ABS c < 32 OR ABS c = 127 THEN
+                r[n +:= 1] := backslash; r[n +:= 1] := REPR (48 + ABS c OVER 64); r[n +:= 1] := REPR (48 + ABS c OVER 8 MOD 8); r[n +:= 1] := REPR (48 + ABS c MOD 8)
               ELSE r[n +:= 1] := c
               FI
             OD;

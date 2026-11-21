@@ -1135,12 +1135,15 @@ many were given back to the system in all. Of the programs of the bootstrap stag
 
 The emitters write names into a program's text: of its files (for the positions of failures and for the
 debugger), of its modes (in their descriptors). Between the quotes of a string a quote and a backslash are
-escaped and a newline is written by its escape, in the assembler text (`quoted`) as in the C text (`q`); in a
+escaped and a newline is written by its escape, in the assembler text (`quoted`) as in the C text (`q`), and in the
+C text every other control character (below 32, and 127) by three octal digits (X117: a carriage return ended the
+line for the C compiler; the assembler takes them as they are); in a
 comment a newline becomes a blank, and in a comment of the C text the mark that ends a comment is broken up. Until
 X79 `quoted` did not quote (its backslash was a string of two characters, which no character equals) and the C
 emitter put names between quotes as they were: a program in a file with a quote in its name was neither an
 assembler text nor a C text. `tests/tools/names-check.py` (in `make check-native-run`) runs a program whose file has
-a quote, a backslash, a blank and a newline in its name, in a directory called `starred*`, on every engine.
+a quote, a backslash, a blank, a newline, a carriage return, a tab and the characters 1 and 127 in its name, in a
+directory called `starred*`, on every engine.
 
 It was found by asking where the compiler built by the bootstrap compiler gets its storage (that compiler's
 runtime gives nothing back; the calls of `malloc` were counted by their callers): a third of what `pa68c --native` asked

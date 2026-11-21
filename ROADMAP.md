@@ -430,8 +430,7 @@ before the repository is public: until then the number and the commit are all th
   for a session of three inputs and a compilation where no input comes (`toolcost-check.py` refused it); to ask
   first whether a unit beyond the standard environment is given by lexing the preludes is no cheap form either
   (the standard prelude alone: 23 000 page faults and 92 MB at the bootstrap stage, ten times what a session with
-  no input asks for). (f) A
-  carriage return in the name of a program's file goes into the `.file` line of the native text as it is.
+  no input asks for).
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the
