@@ -1,0 +1,13 @@
+COMMENT whole_bound - whole of integers at the bound where the runtime core finds the digits by INT divisions and
+  beyond it by LONG INT divisions (X120: 2^31 - 1, the range of the INT of both hosts), and at the ends of INT and LONG
+  INT, in the width 0, in a width above the digits with and without the sign frame, and in one that is too narrow. COMMENT
+BEGIN
+  PROC show = (LONG INT v) VOID:
+    print ((whole (v, 0), " [", whole (v, 13), "] [", whole (v, -13), "] [", whole (v, 3), "]", new_line));
+  [] INT near = (0, 1, -1, 9, -9, 10, -10, 2147483646, -2147483646, 2147483647, -2147483647, 2147483648, -2147483648,
+                 2147483649, -2147483649, 4294967296, -4294967296);
+  FOR k TO UPB near DO show (LENG near[k]) OD;
+  show (LENG max_int); show (- LENG max_int); show (- LENG max_int - LENG 1);
+  print ((whole (long_max_int, 0), new_line, whole (- long_max_int - LONG 1, 0), new_line));
+  print ((whole (max_int, 0), " ", whole (- max_int - 1, 0), " ", whole (2147483647, -12), " ", whole (-2147483648, 12), new_line))
+END

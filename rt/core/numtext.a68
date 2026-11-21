@@ -277,14 +277,24 @@ DEF
     END;
   PUB PURE PROC whole_int = (LONG INT x, INT width) STRING:   # one allocation: the padding, the sign and the digits into one row #
     BEGIN LONG INT v := (x < LENG 0 | x | -x);   # negative, so that the most negative integer has digits too (D27) #
-          INT n := 0; LONG INT t := v; WHILE t < LENG 0 DO n +:= 1; t := t OVER LENG 10 OD; IF n = 0 THEN n := 1 FI;
+          # (X120) within the range that the INT of both hosts holds (2^31 - 1: the bootstrap compiler's max int; the
+            standard prelude's value is not at hand in the runtime core) the divisions are INT's: a division of a LONG
+            INT is a routine of the C library through C, and two of them a digit were a tenth of what printing costs #
+          BOOL within = v >= - LENG 2147483647;
+          INT n := 0;
+          IF within THEN INT t := SHORTEN v; WHILE t < 0 DO n +:= 1; t := t OVER 10 OD
+          ELSE LONG INT t := v; WHILE t < LENG 0 DO n +:= 1; t := t OVER LENG 10 OD
+          FI;
+          IF n = 0 THEN n := 1 FI;
           BOOL sign = x < LENG 0 OR width > 0; INT len = n + (sign | 1 | 0); INT w = (width = 0 | len | ABS width);
           IF len > w THEN w * "*"
           ELSE [1 : w] CHAR r; FOR q TO w - len DO r[q] := " " OD;
                IF sign THEN r[w - len + 1] := (x < LENG 0 | "-" | "+") FI;
                INT e := w;
                IF v = LENG 0 THEN r[e] := "0"
-               ELSE WHILE v < LENG 0 DO LONG INT q = v OVER LENG 10; r[e] := REPR (ABS "0" + SHORTEN (q * LENG 10 - v)); e -:= 1; v := q OD FI;
+               ELIF within THEN INT u := SHORTEN v; WHILE u < 0 DO INT q = u OVER 10; r[e] := REPR (ABS "0" + (q * 10 - u)); e -:= 1; u := q OD
+               ELSE WHILE v < LENG 0 DO LONG INT q = v OVER LENG 10; r[e] := REPR (ABS "0" + SHORTEN (q * LENG 10 - v)); e -:= 1; v := q OD
+               FI;
                r
           FI
     END;

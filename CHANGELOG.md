@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X119**: a variable in a bound of a mode that is elaborated inside a body is told for the right body. `E-EFF-1`
+- **X120**: the digits of an integer by divisions of `INT` where it lies within the range of both hosts' `INT`.
+  `whole_int` of the runtime core, which every engine's `whole` and the reference interpreter's `print` of an integer
+  go through, divided a `LONG INT` twice a digit, and through C that is a routine of the C library: 7.8 calls for a
+  printed integer. Within 2^31 - 1 the same loops run on `INT` (the standard prelude's `max int` is not at hand in the
+  runtime core); five million `print ((i, new_line))` take 2.80 s where they took 3.08. `tests/run/whole_bound.a68`
+  holds the bound and the ends of `INT` and `LONG INT`.
+- **X119** `95b9d09`: a variable in a bound of a mode that is elaborated inside a body is told for the right body. `E-EFF-1`
   named the outermost body the variable is declared outside of, so a mode declared inside a `DPAR FOR` and applied in
   an `ASYNC` clause there was "declared outside DPAR FOR"; it names the body that the mode's declaration lies outside
   of now, as `E-EFF-4` beside it does. And the lowering's `E-IR-4` behind such a refusal, a consequence of it, is kept

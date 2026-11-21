@@ -148,6 +148,13 @@ near one (its digits and its text); 1.5 MB, 8 KB and 0.3 KB near 1e-300; 316 MB 
 next to nothing now; 25 KB and half a KB for a `REAL` that is read. `print ((x, new_line))` of 200 000 reals took
 3.9 s and 4.7 GB through C; it takes 0.6 s and 0.26 GB, a fifth more than as many integers.
 
+The digits of an integer (`whole_int` of `rt/core/numtext.a68`, every engine's `whole` and the reference
+interpreter's `print`) are found by divisions of the host's `INT` where the value lies within the range that the
+`INT` of both hosts holds (to 2^31 - 1, X120), and by divisions of `LONG INT` beyond: through C a division of a `LONG
+INT` is a routine of the C library, and an integer printed made 7.8 of them, two a digit. Five million
+`print ((i, new_line))` natively with the optimiser, the least of ten runs on one processor: 3.08 s before, 2.80 s
+since (620 and 560 ns a value). `tests/run/whole_bound.a68` holds the bound and the ends.
+
 What a call costs now is its digits where a number has many of them *before* the point, since
 all of those are made (309 for the largest `REAL`, 4933 for the largest `LONG REAL`), or thousands of zeros
 before the first digit that `float` wants. A limb of a number takes three nanoseconds at a step, in the runtime
