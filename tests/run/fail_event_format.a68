@@ -1,0 +1,11 @@
+COMMENT fail_event_format - a routine for the end of a format set in a block that has ended (X123, D74): values left
+  behind the end of the format call it, and that is F-scope there. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 8] CHAR book; FOR c TO 8 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  BEGIN INT ends := 0; on_format_end (f, (REF FILE g) BOOL: (ends +:= 1; FALSE)) END;
+  print (("the format has one picture for two values", new_line));
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

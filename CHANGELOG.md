@@ -5,9 +5,20 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-22
+
+- **X123**: an event routine whose environ has ended fails where the file calls it (decision D74, the owner's: check
+  at the call; the Report's letter would refuse `on logical file end (stand in, ...)` with a routine of the program).
+  Where it is set, the engine takes a witness of the environ that holds the routine's storage (the ages of its frame
+  and bracket) and asks it where the file calls it: F-scope `an event routine is called whose environ has ended`. The
+  compiled engines keep a registry of the frames on a stack that event routines were set over (a frame leaves it where
+  its routine returns, where a jump arrives above it, with its fiber) and read the ages of brackets in a head that is
+  now the same in every frame (at 40; a first form chained the C frames and took twice the time of a recursion through
+  C); the reference interpreter asks its activations. `tests/run/event_alive.a68`, `fail_event_*.a68`.
+
 ## 2026-11-21
 
-- **X122**: the record of a file is looked up once and handed on. Every routine of the formatless output looked up the
+- **X122** `1622dcb`: the record of a file is looked up once and handed on. Every routine of the formatless output looked up the
   file's record again (`pa68_rec`): ten times for a `print ((i, new_line))`, a fifth of its time. They look it up
   where they are entered and hand it on, and again behind a call of the program's routines (an event routine, a
   routine of the list), which may give `f` another book, as the Report's routines reach the file through `f` at every
@@ -124,108 +135,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-20
 
-- **X103** `20da0fc`: `pa68restyle` writes a source whole or not at all. It wrote the styled text over the file it had read,
-  and where the system took a part of it or nothing (a full device, `ulimit -f`) the source was left cut or
-  empty, whatever the tool said. The text now goes first into a file beside the source (`FILE.pa68new`), the
-  source is written only when that is whole, in place (it keeps its permissions and links), and the file beside
-  it is removed; where the source itself then cannot be written, the text is kept beside it and named, and a file
-  of that name that is there already is not written over. HOSTTEXT removes a file (`remove_file`, both
-  variants), SYSIO has `rewrite_text_file`; `tests/tools/cannotwrite-check.py` asks all of it, the build before
-  fails six of its questions.
-- **X95** `1aa39c2`: a native prologue clears a frame in cells of sixteen bytes: the header, the slots and the scratch areas,
-  and the cells in which a value lies that may hold a pointer; a run of up to sixteen cells is written out as
-  vector stores, a longer one is a loop of four stores a turn, a run of four kilobytes and more one string
-  store, and a run of one or two cells of the value area is cleared word by word as before. Below four
-  kilobytes the string store is gone (it cost ten nanoseconds whatever it cleared, measured), and so is the
-  rule that cleared a frame whole. The rule was decided by one table of the candidates beside main. A
-  routine around the old step: 15.0 / 7.4 ns a call (main / the rule); `reduce_int` over 17 elements 115.9 / 99.4; fib (38)
-  0.48 / 0.48 s; the compiler compiling itself 10.99 s by main's emitter and 10.67 by the rule's (the least of three copies each); its text is 4.4 % longer; the interpreter that PA/68
-  builds 2.44 s for 2.60 on an interpreted recursion (it was some per cent slower with the rule while its routine `hole` had
-  one frame of 142 kilobytes, which X101 took apart). One price is known and in
-  `doc/native.md`: a recursion thousands of levels deep through frames of four to eight kilobytes is up to
-  2.7 times as slow where its stack has left the caches (24 MB of it and more). Plain values of a small
-  routine were zeros before
-  and are what the stack held: the whole check and the fixpoints also ran on builds that fill every frame with
-  a pattern before it is cleared, and `clears-check.py` (in `check-gc`) writes the rule a second time and
-  compares its stores with those of every prologue of four native texts.
-- **X100** `4a16811`: a C function sees zeros in the bytes of what it is given that are no value: the padding between and
-  behind the fields of a structure and the six bytes of a long real behind its ten, by value, behind a name and
-  in the elements of a row (the owner's decision D72; until now they held what the storage had, differently
-  on every engine, and a function that compared or summed bytes had no meaning). One rule in `CABI` says which
-  bytes; the native emitter masks a structure's registers and clears the copies on the stack, the C emitter
-  clears a copy, and the runtime writes what is lent, in place and only where a byte is not zero, before the
-  call. Only such a call pays: a call without such bytes is the same native and C text, byte for byte.
-  C's array through its first element (`c (row[1], n)`) is handed the whole row clean (an instruction
-  `lend-row`, a pass of 0.22 to 0.45 ns an element a call; a name through an identity is one element).
-  Only the program's own storage is written: an object of a C library, which may be a constant, is as the
-  library has it, by its name and behind a row made of it; whose a place of the primal scope is, is asked of
-  the collector and of two data stacks, without a lock.
-  Not reached: an assignation to an object of C's (the specification says so; the roadmap has the case).
-  `tests/ffi/padding.a68` with a model of C's layouts apart, a byte-reading kind of function in the generator
-  of foreign calls, and what the emitted texts write read from them (`tests/tools/cpad-check.py`).
-
-- **X97** `fc36949`: the collector takes its memory from the system as zero pages and leaves a page alone until a block on it
-  is handed out. Until now every span of 256 KiB and every large block was written from end to end when it was taken
-  (by one thread at a time once there were workers), given up at every collection that found it empty, and written
-  again. A block is cleared when it is handed out only where it has been used before; a block that nobody has had is
-  written to then, a zero a page, where it is of a size class or holds pointers (a page of zero that is read first
-  costs two page faults), and a large block of plain values is left as the system gave it. What a collection frees
-  is kept for the blocks that follow; what stays idle, and what lies in pieces that hold nothing of what the program
-  asks for, goes back to the system, and counts as zero pages only where the system says that it took it. A start
-  takes 0.39 to 0.44 ms where it took 0.69 to 0.72 (a C program that does nothing: 0.18), with 94 to 155 page faults
-  above that program's where it took 800; a program of tasks that make rows 0.54 s for 1.71 at one worker, 1.23 s
-  for 7.10 at sixteen, 3.60 s for 10.42 at 128; rows of 1 MiB of which two elements are used cost their two pages.
-  Every byte of a new block is zero as before, whichever way its memory came: a unit test against a model drives
-  every way, and the check's stress runs fill what a collection frees and gives back (`PA68_GC=poison`). The
-  decisions were taken from tables (`doc/native.md`, "Where the heap's memory comes from"), and the first review of
-  the slice found three things that were repaired: what the system answers when memory is given back was not read (a
-  page that foreign code had locked came back uncleared), a fresh page that is read first cost more than was said,
-  and free storage in pieces stayed resident. Not better, each with its figures there: a large row of plain values
-  that is read before it is written, most with two to eight threads; the system time of many threads that touch
-  fresh memory at once; a block of 12 to 32 KiB of which little is used (as before, not the gain it could be); and
-  128 copies of a program at once whose rows do not stay in the caches.
-- **X101** `1c8bc2e`: an operator of a program under the reference interpreter that PA/68 builds pays for what the operator
-  needs. The interpreter's routine `hole`, entered for every operator and every intrinsic of the interpreted
-  program, was one clause over 180 groups of holes, and the native emitter gives every declaration and value of a
-  routine a place of its own: a frame of 142 KB, cleared at every entry, 59 to 78 % of all that the interpreter's
-  prologues cleared in a run. Every alternative is a routine of its own now, beside a table indexed by the group
-  (`hole_op`, as `exec_op` is for the instructions; the texts were moved by a script, none retyped), and `hole`
-  keeps what is common in 7920 bytes. An interpreted loop of integer operators takes 2.53 s where it took 3.64, a
-  recursion 1.99 s (2.72), strings and rows 2.84 s (3.88); the programs measured take 9 to 30 % less natively where
-  they have operators, and up to 17 % less through C (there a frame holds a routine's declarations alone, its values
-  are locals of the C function); a program of calls alone, which enters `hole` 208 times, 3.49 s (3.51). The
-  interpreter of the bootstrap stage, which the checks run on, is as fast as it was and asks for no more. The
-  interpreters before and behind print, say and leave the same bytes for 895 programs at the bootstrap stage and 881
-  at the next (tests, sessions, the MC Test Set, generated programs), and a defect in each of the 180 alternatives
-  is told by a test but for 15 that no test enters (eleven that no program can reach, and of the layer of GNU names
-  two that the reference interpreter alone has, the one of `gets` and `getchar`, which no engine has, and `perror`;
-  two new tests ask the forty-two alternatives that no test had read). `make check-fp-stage1` reads the frames from
-  the native text of the interpreter it builds; `make check-dispatch` holds the table against the groups. The
-  roadmap has the figure for the emitter (places shared between what is never needed at once: frames of a fifth to a
-  quarter) and the next routines.
-
-- **X99** `e1b6e75`: what a tool of the bootstrap stage asks of the system for a compilation, halved. Such a tool copies a
-  row wherever it hands one on as a value and gives nothing back: a compilation of a program of one line asked
-  for 0.9 GB and took 252 593 page faults, and the system time of compilations is these faults (0.6 µs each
-  alone, 2.8 with 32 side by side). Counted by source line, the askers were four: the text of a compilation,
-  copied a dozen times on its way to the file (it is handed on by its name now and written from its row); the C
-  emitter's buffers of 16 384 characters a routine; the facts about the modules, which every pass asked of
-  routines that asked each other with the same rows (one routine finds them once a pass now); and the linked
-  program, yielded up through five routines and given whole to every report. A native compilation takes 115 390
-  page faults, one through C 82 337 (it took 187 154), the reference interpreter's start 63 691 (117 141); 32
-  native compilations side by side take 0.54 s where they took 1.22, and the compiler on its own sources holds
-  6.9 GiB where it held 17.6. Every text the tools write is the bytes it was (compared for the 500 test programs
-  and for the compiler's own text). `make check-limits` bounds the page faults and the storage of every tool, a
-  fiftieth and a twentieth above what they take (`tests/tools/toolcost-check.py`). And a tool that cannot write
-  its text says so: `pa68c -o FILE` on a full device ended with the status 0 and not a word (the bootstrap
-  compiler's library asks the system once and tells nothing of the answer), and so did the neutralizer and the
-  restyle tool; they end with `cannot write FILE` and the status 2 (the neutralizer its 1) now, on a full device
-  and under a limit on the size of a file, whatever characters the text has, and so does the compiler that PA/68
-  builds (`tests/tools/cannotwrite-check.py`). With it: a write that the system takes in pieces or interrupts is
-  gone on with until the text is whole (it was left cut, status 0); `pa68nc` and `pa68cc` end with the compiler's
-  2 where it cannot write, `pa68nrun` and `pa68crun` with 2 and not with the 3 of a refused program; and a
-  program under the reference interpreter learns at the close of a file of the GNU layer that it was not written
-  (-1 and the system's error number, as under the compiled engines; it was 0).
+- **X103** `20da0fc`: pa68restyle writes a source whole or not at all
+- **X95** `1aa39c2`: a native prologue clears cells of sixteen bytes: stores, a loop, words for cells that stand alone, a string store from four kilobytes
+- **X100** `4a16811`: a C function sees zeros in the bytes of its arguments that are no value
+- **X97** `fc36949`: the collector's memory is the system's zero pages, left alone
+- **X101** `1c8bc2e`: an alternative of the interpreter's hole is a routine of its own
+- **X99** `e1b6e75`: a compilation asks the system for half of what it asked
 
 ## 2026-11-19
 

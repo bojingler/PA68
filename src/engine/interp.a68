@@ -2072,7 +2072,7 @@ DEF
     hole_grp1 ("primal name", 161);
     hole_grp1 ("primal routine", 162);
     hole_grp (("format text", "format ints", "format formats"), 163);
-    hole_grp1 ("transput error", 164);
+    hole_grp (("transput error", "scope error"), 164);
     hole_grp1 ("fgetc", 165);
     hole_grp (("gets", "getchar"), 166);
     hole_grp1 ("perror", 167);
@@ -2089,6 +2089,7 @@ DEF
     hole_grp1 ("text to real", 178);
     hole_grp (("blocking begin", "blocking end"), 179);
     hole_grp1 ("platform item", 180);
+    hole_grp (("event base", "event storage", "event alive"), 181);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -2748,7 +2749,7 @@ DEF
         FI
       END;
     PROC hole_transput_error = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN fail (task, "transput", node, string_of (a1)); set := FALSE END;
+      BEGIN fail (task, (variant = 2 | "scope" | "transput"), node, string_of (a1)); set := FALSE END;   # (X123: scope error) #
     PROC hole_fgetc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT k = file_of (a1);
@@ -2805,6 +2806,41 @@ DEF
       END;
     # digits, a point and an exponent to the correctly rounded value of a format; -1 beyond it.
       A format wider than this engine's own LONG REAL is read in that (the first stage, manifest 12) #
+    # (X123, D74) the witness of an event routine's environ, and whether it lives: an activation of the running task, of
+      a task above it or of a live constituent of a parallel clause has the routine's frame (every activation has a
+      frame of its own here), and the bracket that holds the routine's storage is among the activation's live ones #
+    PROC event_act = (REF Task task, REF Frame fr) REF Act:
+      BEGIN REF Act found := NIL;
+            PROC look = (REF Task t) VOID:
+              FOR d FROM depth OF t BY -1 TO 1 WHILE found IS REF Act (NIL) DO
+                IF frame OF (stack OF t)[d] IS fr THEN found := (stack OF t)[d] FI
+              OD;
+            REF Task t := task;
+            WHILE (found IS REF Act (NIL) | t ISNT REF Task (NIL) | FALSE) DO look (t); t := parent OF t OD;
+            FOR k TO nfibers WHILE found IS REF Act (NIL) DO look (fibers[k]) OD;
+            found
+      END;
+    PROC hole_event_base = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      CASE a1 IN
+        (REF Closure cl):
+          IF variant = 3 THEN   # event alive, for the routine the file keeps (its scope is primal there): the witness decides #
+            LONG INT base = int_of (a2), storage = int_of (args[3]);
+            IF base = LENG 0 AND storage = LENG 0 THEN r := TRUE
+            ELIF env OF cl IS REF Frame (NIL) THEN r := FALSE
+            ELIF REF Act a = event_act (task, env OF cl); a IS REF Act (NIL) THEN r := FALSE   # no activation has the frame: ended #
+            ELSE BOOL alive := storage = base;   # (an activation found by its frame has the frame's age: a frame is never another's) #
+                 FOR k TO nenvs OF a WHILE NOT alive DO alive := LENG (envs OF a)[k] = storage OD;
+                 r := alive
+            FI
+          ELIF scope OF cl = 0 OR (env OF cl IS REF Frame (NIL)) THEN r := LENG 0
+          ELIF REF Act a = event_act (task, env OF cl); a IS REF Act (NIL) THEN r := LENG 0   # a module's frame, a frozen environment #
+          ELIF INT base = env OF frame OF a; base > scope OF cl THEN r := LENG 0
+          ELSE INT storage := base;   # (a frame of age 0 is a module's: its brackets end, its own environ does not) #
+               FOR k TO nenvs OF a WHILE (envs OF a)[k] <= scope OF cl DO storage := (envs OF a)[k] OD;
+               r := (base = 0 AND storage = 0 | LENG 0 |: variant = 1 | LENG base | LENG storage)
+          FI
+      OUT r := (variant = 3 | Value (TRUE) | Value (LENG 0))
+      ESAC;
     PROC hole_text_to_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT bits = SHORTEN int_of (a2); BOOL wider = bits > host_real_bits;
@@ -2817,7 +2853,7 @@ DEF
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 180] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 181] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     hole_op[1] := hole_int_plus;
     hole_op[2] := hole_int_minus;
     hole_op[3] := hole_int_times;
@@ -2998,6 +3034,7 @@ DEF
     hole_op[178] := hole_text_to_real;
     hole_op[179] := hole_blocking_begin;
     hole_op[180] := hole_platform_item;
+    hole_op[181] := hole_event_base;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN

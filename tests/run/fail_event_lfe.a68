@@ -1,0 +1,13 @@
+COMMENT fail_event_lfe - a routine for the logical end of the file set in a block that has ended (X123, D74): the reader
+  calls it where the text ends, and that is F-scope there. COMMENT
+BEGIN
+  STRING text := "1";
+  FILE f;
+  associate (f, text);
+  BEGIN INT ends := 0; on_logical_file_end (f, (REF FILE g) BOOL: (ends +:= 1; TRUE)) END;
+  INT a, b;
+  get (f, a);
+  print (("read ", whole (a, 0), new_line));
+  get (f, b);
+  print (("not reached", new_line))
+END

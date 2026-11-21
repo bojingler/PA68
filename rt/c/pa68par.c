@@ -1218,6 +1218,98 @@ static int in_constituent_guard(uintptr_t at) {   /* (read in a signal handler: 
   return 0;
 }
 static pa_fiber *reap_list = NULL;             /* fibers that ended: their stacks are unmapped once nothing runs on them */
+/* (X123, D74) whether a frame lies in the live part of a stack of the main thread: of a live fiber from its saved stack
+   pointer on (the running one's from the caller's frame on), or of the thread's own stack above its live stack pointer
+   (nothing else that is mapped lies above the thread's stack).  A frame of a fiber that has ended is not read: its stack
+   is no live fiber's and lies below the thread's own.  Event routines are called on the main thread only (transput inside
+   a task is E-EFF-2). */
+static int frame_lives_at(uintptr_t at, uintptr_t here) {
+  for (const pa_fiber *f = all_fibers; f; f = f->next) {
+    if (f->stack == NULL) continue;
+    if (at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + f->stack_size) return at >= (f == cur_fiber ? here : (uintptr_t)f->sp);
+  }
+  return at >= (cur_fiber == &root_fiber ? here : (uintptr_t)root_fiber.sp);
+}
+/* (X123) the frames on a stack that event routines were set over, while they run: an entry is made by the witness and goes
+   where the frame ends: where a routine that is the home of a routine text returns (pa_x_frame_ends, which compiled code
+   calls while anything is watched), where a jump arrives at a frame above it on its stack (pa_x_frames_left), where an
+   input of a session ends (pa_x_watch_reset).  A stale frame is not told by its bytes: the calls behind it may occupy its
+   place on the stack without writing the word of its age */
+typedef struct { uintptr_t frame; int64_t age; } pa_watched_frame;
+static pa_watched_frame *watched = NULL; static int nwatched = 0, watched_cap = 0;
+volatile int32_t pa_watching = 0;
+static void watch_frame(uintptr_t at, int64_t age) {
+  for (int i = 0; i < nwatched; i++) if (watched[i].frame == at && watched[i].age == age) return;
+  if (nwatched == watched_cap) {
+    int cap = watched_cap ? 2 * watched_cap : 16; pa_watched_frame *w = (pa_watched_frame *)malloc((size_t)cap * sizeof *w);
+    if (!w) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
+    for (int i = 0; i < nwatched; i++) w[i] = watched[i];
+    free(watched); watched = w; watched_cap = cap;
+  }
+  watched[nwatched++] = (pa_watched_frame){ at, age }; pa_watching = nwatched;
+}
+static int frame_watched(uintptr_t at, int64_t age) {
+  for (int i = 0; i < nwatched; i++) if (watched[i].frame == at && watched[i].age == age) return 1;
+  return 0;
+}
+static const pa_fiber *stack_of(uintptr_t at) {   /* the fiber whose stack holds a place, the root for the thread's own */
+  for (const pa_fiber *f = all_fibers; f; f = f->next)
+    if (f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + f->stack_size) return f;
+  return &root_fiber;
+}
+void pa_x_frame_ends(void *fp) {
+  int k = 0;
+  for (int i = 0; i < nwatched; i++) if (watched[i].frame != (uintptr_t)fp) watched[k++] = watched[i];
+  nwatched = k; pa_watching = nwatched;
+}
+int32_t pa_x_frames_left(void *sp, int32_t label) {   /* a jump has arrived where sp is: the frames below it on its stack were left
+                                                           (sp, not the frame: the program's and the modules' frames are static) */
+  const pa_fiber *s = stack_of((uintptr_t)sp); int k = 0;
+  for (int i = 0; i < nwatched; i++)
+    if (!(watched[i].frame < (uintptr_t)sp && stack_of(watched[i].frame) == s)) watched[k++] = watched[i];
+  nwatched = k; pa_watching = nwatched;
+  return label;
+}
+void pa_x_watch_reset(void) { nwatched = 0; pa_watching = 0; }
+/* the head every frame has (X123, step a): the age of the frame 8, the bracket depth 16, the ages of the brackets from 40 */
+#define FRAME_AGE(at) (*(const int64_t *)((at) + 8))
+#define FRAME_DEPTH(at) (*(const int32_t *)((at) + 16))
+#define FRAME_BRACKET(at, k) (*(const int64_t *)((at) + 40 + 8 * (uintptr_t)(k)))
+/* the witness of the environ that holds the storage of an event routine where it is set (its environ lives then: a
+   routine value cannot outlive its environ but in a file): the age of its frame (storage 0), negative for a frame on
+   a stack, and the age of the innermost bracket of the frame not newer than the routine's scope (storage 1).  0 and 0
+   for a routine of primal scope, for one over a frozen environment on the heap (its values were copied: it lives), and
+   for one over the own environ of a frame in static storage (the program's, a module's: it lives as long as the run);
+   the brackets of such a frame end, and are asked for */
+__attribute__((noinline)) pa_int pa_x_event_witness(pa_proc p, int32_t storage) {
+  uintptr_t at = (uintptr_t)p.env;
+  if (p.scope == 0 || at == 0) return 0;
+  int stack = frame_lives_at(at, (uintptr_t)__builtin_frame_address(0));
+  if (!stack && pa68_gc_in_use((const void *)at)) return 0;
+  int64_t age = FRAME_AGE(at);
+  if (age > p.scope) return 0;
+  int64_t s = age; int32_t d = FRAME_DEPTH(at);
+  for (int32_t k = 1; k <= d && k <= 1024; k++) { int64_t e = FRAME_BRACKET(at, k); if (e > p.scope) break; s = e; }
+  if (s == age && !stack) return 0;
+  if (stack) watch_frame(at, age);
+  return storage ? s : (stack ? -age : age);
+}
+/* whether that environ lives where the routine is called: a frame on a stack still lies in the live part of a stack,
+   the frame's head holds the age taken where the routine was set (a later activation at the same place has a newer
+   age: ages are unique on the thread), and the bracket is among the frame's live ones */
+__attribute__((noinline)) pa_bool pa_x_event_lives(pa_proc p, pa_int base, pa_int storage) {
+  if (base == 0 && storage == 0) return 1;
+  uintptr_t at = (uintptr_t)p.env;
+  if (at == 0) return 0;
+  int64_t age = base < 0 ? -base : base;
+  if (base < 0 && (!frame_lives_at(at, (uintptr_t)__builtin_frame_address(0)) || !frame_watched(at, age))) return 0;   /* (the registry has the age:
+     a frame on a stack that is watched is the activation that was; a static frame keeps its age) */
+  if (storage == age) return 1;
+  int32_t d = FRAME_DEPTH(at);
+  if (d < 0 || d > 1024) return 0;
+  for (int32_t k = 1; k <= d; k++) if (FRAME_BRACKET(at, k) == storage) return 1;
+  return 0;
+}
 static int nfibers = 1;
 
 extern void pa_fiber_switch(void **save_sp, void *load_sp);

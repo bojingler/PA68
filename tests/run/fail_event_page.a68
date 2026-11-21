@@ -1,0 +1,12 @@
+COMMENT fail_event_page - a routine for the end of a page set in a block that has ended (X123, D74): the file calls it
+  where the page has ended, and that is F-scope there. COMMENT
+BEGIN
+  [1 : 2] [1 : 1] [1 : 3] CHAR book; FOR p TO 2 DO FOR c TO 3 DO book[p][1][c] := "." OD OD;
+  FILE f;
+  associate (f, book);
+  BEGIN INT pages := 0; on_page_end (f, (REF FILE g) BOOL: (pages +:= 1; TRUE)) END;
+  put (f, ("abc", new_line));
+  print (("the page has ended", new_line));
+  put (f, "d");
+  print (("not reached", new_line))
+END

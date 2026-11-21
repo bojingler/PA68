@@ -1,0 +1,16 @@
+COMMENT fail_event_reused - an event routine set in an activation of a routine that has returned, called from a later
+  activation of the same routine, whose frame lies where the first one's lay (X123, D74): F-scope (the later activation
+  is another environ, of a newer age).  The routine needs the parameter alone: its environ is the frame's own, and only
+  the age of the frame tells the two activations apart. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  PROC level = (INT k, REF FILE h) VOID:
+    IF k = 1 THEN on_line_end (h, (REF FILE g) BOOL: k = 1)
+    ELSE print (("the second activation writes", new_line)); put (h, "abcdef")
+    FI;
+  level (1, f);
+  level (2, f);
+  print (("not reached", new_line))
+END

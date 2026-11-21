@@ -1,0 +1,15 @@
+COMMENT fail_event_sibling - an event routine set in a block that has ended, called in a later block at the same depth
+  (X123, D74): the frame lives, and a bracket lives at the depth the first one had, but it is another (a newer age):
+  F-scope. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  BEGIN INT first := 0; on_line_end (f, (REF FILE g) BOOL: (first +:= 1; TRUE)) END;
+  BEGIN
+    INT second := 0;
+    print (("a later block at the same depth", new_line));
+    put (f, "abcdef");
+    print (("not reached", new_line))
+  END
+END

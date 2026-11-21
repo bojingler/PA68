@@ -703,6 +703,14 @@ static pa_row1 pa_h_argv(pa_int i) { if (i < 1) return pa_new_string(0); int64_t
 static pa_row1 pa_h_getenv(pa_row1 name) { size_t k; uint8_t *nb = pa_bytes_of_string(name, &k); int64_t n = pa68_sys_getenv(nb, k, NULL, 0); if (n < 0) return pa_new_string(0); uint8_t *b = (uint8_t *)pa_heap((size_t)n + 1); pa68_sys_getenv(nb, k, b, (size_t)n + 1); return pa_string_from_bytes(b, n); }
 static void pa_h_puts(pa_row1 s) { pa_h_fputs(1, s); }
 static pa_char pa_h_putchar(pa_char c) { return pa_h_fputc(1, c); }
+/* (X123, D74) the witness of an event routine's environ, and whether it lives (rt/c/pa68par.c) */
+extern pa_int pa_x_event_witness(pa_proc p, int32_t storage);
+extern pa_bool pa_x_event_lives(pa_proc p, pa_int base, pa_int storage);
+extern volatile int32_t pa_watching;                          /* (X123) frames are watched: their ends are told */
+extern void pa_x_frame_ends(void *fp); extern int32_t pa_x_frames_left(void *sp, int32_t label); extern void pa_x_watch_reset(void);
+static pa_int pa_h_event_base(pa_proc p) { return pa_x_event_witness(p, 0); }
+static pa_int pa_h_event_storage(pa_proc p) { return pa_x_event_witness(p, 1); }
+static pa_bool pa_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_x_event_lives(p, base, storage); }
 static void pa_h_posix_exit(pa_int code) { pa68_sys_exit((int32_t)pa_x_end_output((int)code)); }
 extern void pa_x_before_stop(void);   /* (F6b-2, rt/c/pa68par.c) no function that may wait is left writing into frames that go */
 static void pa_stop(void) { pa_x_before_stop(); longjmp(pa_stop_jb, 1); }

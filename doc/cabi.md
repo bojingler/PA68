@@ -288,7 +288,11 @@ where the system did not take it, is a wrong result or a fault (the check's stre
 `PA68_GC=off` never collects, `PA68_GC=sites` reports at exit the bytes and blocks allocated per layout (a
 descriptor's mode spelling, or raw and word blocks) by block size, the yardstick of the allocation work of X5b
 (`plan/x5b_design.md`: the compiler's own run on itself went from 17 GB to 6 GB), `PA68_GC=growth=N` sets the allowance between collections to N live heaps
-(two by default: measured on the compiler, half the collections of one for a fifth more peak memory). Programs of the C backend never poll, so their heap is never reclaimed.
+(two by default: measured on the compiler, half the collections of one for a fifth more peak memory). Programs of the C backend never poll, so their heap is never reclaimed. Every frame has the same head on both compiled
+engines (X123): the static link at 0, the frame's age at 8, its bracket depth at 16, the dynamic link at 24 and
+the frame map at 32 (two words the C frames leave unread), the ages of its brackets from 40 on and the marks of
+the data stack behind them: the check of an event routine (D74, `doc/transput.md`) reads the ages of a frame
+without knowing its routine.
 
 ## Frames and routines
 

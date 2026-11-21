@@ -1,0 +1,13 @@
+COMMENT fail_event_jumped - an event routine set in a routine that a jump has left (X123, D74): the routine never
+  returned, its frame was left where the jump arrived; the file calls the routine where the line ends, and that is
+  F-scope there. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  PROC arm = (REF FILE h) VOID: BEGIN INT count := 0; on_line_end (h, (REF FILE g) BOOL: (count +:= 1; TRUE)); GOTO armed END;
+  arm (f);
+  armed: print (("left by a jump", new_line));
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

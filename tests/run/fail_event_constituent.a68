@@ -1,0 +1,11 @@
+COMMENT fail_event_constituent - an event routine set in a constituent of a parallel clause that has ended, called from its
+  sibling (X123, D74): F-scope.  The first constituent sets it and runs to its end behind the UP; the second waits at the
+  DOWN until then. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  SEMA set = LEVEL 0;
+  PAR (BEGIN INT n := 0; on_line_end (f, (REF FILE g) BOOL: (n +:= 1; TRUE)); UP set END,
+       BEGIN DOWN set; print (("the first constituent has ended", new_line)); put (f, "abcdef"); print (("not reached", new_line)) END)
+END

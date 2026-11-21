@@ -221,6 +221,8 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test
+# (X123, D74) the registry of the frames event routines were set over, driven directly (the programs cannot show it)
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/watch_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/watch_test && $(RT)/watch_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
 > $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
@@ -394,9 +396,9 @@ check-gc: runtime
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 401 --bare 104 --loops 245 --left 191 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 411 --bare 104 --loops 255 --left 206 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 247 --bare 34 --loops 254 --left 200 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 252 --bare 34 --loops 259 --left 200 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
@@ -502,6 +504,9 @@ check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 # (X122) the record of a file is looked up where a routine of the formatless output is entered and behind a call of the
 # program's routines, and handed on elsewhere: the lookups of every routine of the path, read from the native text
 > python3 tests/tools/lookups-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68"
+# (X123) a frame leaves the registry of event routines where its routine returns (the home of a routine text) and where a
+# jump arrives above it: the hooks read from the native text and the C text
+> python3 tests/tools/hooks-check.py --native "$(S0)/pa68c --native --prelude rt/prelude/standard.a68" --c "$(S0)/pa68c --prelude rt/prelude/standard.a68"
 > $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/known.a68 2>&1 | grep -Eq "call of mapped in the program: a copy of the routine made for the routines it is given \([1-9][0-9]* instructions\)" && echo "explain-opt: the account names the routine copied for a call and what the copy weighs"
 # (X84) the copies of a routine have a budget: generated programs that ask for a copy for every word over their routines
 # or for forty copies of a long routine, bounded by counts of copies and instructions; the account names the call that

@@ -1,0 +1,12 @@
+COMMENT fail_event_char - a routine for character errors set in a block that has ended (X123, D74): the reader calls it
+  where a digit is expected and another character stands, and that is F-scope there. COMMENT
+BEGIN
+  STRING text := "x5";
+  FILE f;
+  associate (f, text);
+  BEGIN INT fixes := 0; on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (fixes +:= 1; c := "1"; TRUE)) END;
+  INT n;
+  print (("set in a block that has ended", new_line));
+  get (f, n);
+  print (("not reached ", whole (n, 0), new_line))
+END

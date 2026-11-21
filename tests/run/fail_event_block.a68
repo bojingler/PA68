@@ -1,0 +1,15 @@
+COMMENT fail_event_block - an event routine set in a block that has ended (X123, D74): its environ held the variable it
+  counts with, whose storage the end of the block gave back; the file calls it where the line ends, and that is F-scope
+  there (setting it was allowed). COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  BEGIN
+    INT seen := 0;
+    on_line_end (f, (REF FILE g) BOOL: (seen +:= 1; TRUE))
+  END;
+  print (("set in a block that has ended", new_line));
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

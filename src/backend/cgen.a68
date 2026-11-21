@@ -542,6 +542,20 @@ DEF
     hole_grp1 ("blocking begin", 196);
     hole_grp1 ("blocking end", 197);
     hole_grp1 ("platform item", 198);
+    hole_grp1 ("event base", 199);
+    hole_grp1 ("event storage", 200);
+    hole_grp1 ("event alive", 201);
+    hole_grp1 ("scope error", 202);
+    # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
+    [] BOOL home_of_closure =
+      BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_closure AND c OF instrs[i] MOD 4 /= 2 THEN
+                INT a = a OF instrs[i]; IF a >= 1 AND a <= nr THEN INT p = parent OF routines[a]; IF p >= 1 AND p <= nr THEN h[p] := TRUE FI FI
+              FI
+            OD;
+            h
+      END;
     # a label some later branch targets heads a loop: a cancellation poll stands there (R0.4; C programs never collect) #
     INT maxlab_n := 0; FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > maxlab_n THEN maxlab_n := a OF instrs[i] FI FI OD;
     REF [] INT lab_pos_n = HEAP [0 : maxlab_n + 1] INT; FOR l FROM 0 TO maxlab_n + 1 DO lab_pos_n[l] := 0 OD;
@@ -1016,7 +1030,12 @@ DEF
               ("pa_h_blocking_begin()"),
               ("pa_h_blocking_end()"),
               # an item of the platform record, which the runtime reads once a process (rt/c/pa68platform.c, X96) #
-              ("pa_h_platform_item(" + a1 + ")")
+              ("pa_h_platform_item(" + a1 + ")"),
+              # (X123, D74) the check of an event routine #
+              ("pa_h_event_base(" + a1 + ")"),
+              ("pa_h_event_storage(" + a1 + ")"),
+              ("pa_h_event_alive(" + a1 + ", " + a2 + ", " + a3 + ")"),
+              ("pa_fail_string(" + q ("scope") + ", " + nd + ", " + a1 + ")")
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;
@@ -1293,7 +1312,9 @@ DEF
     line ("/* ---- frames ---- */");
     FOR r TO nr DO
      IF needed[r] OR is_capture (r) THEN
-      put (("struct f", w (r), " { pa_frame hdr; int32_t d; char *marks[", w (max_depth[r] + 1), "]; int64_t envs[", w (max_depth[r] + 1), "];"));
+      # (X123) the head of a native frame: two words that nothing reads here (the native dynamic link and frame map),
+        the ages of the brackets at 40, the marks behind them (the check of an event routine reads them: pa68par.c) #
+      put (("struct f", w (r), " { pa_frame hdr; int32_t d; void *dyn; void *map; int64_t envs[", w (max_depth[r] + 1), "]; char *marks[", w (max_depth[r] + 1), "];"));
       IF jump_target[r] = 1 THEN put (" jmp_buf jb; char *own;") FI;   # (X70) own: the top of the routine's own data stack #
       FOR k TO nslots OF routines[r] DO INT m = slot_type (r, k); put ((" ", (m = 0 | "pa_int" | ctype (m)), " s", w (k), ";")) OD;
       line (" };")
@@ -1510,7 +1531,9 @@ DEF
         FI;
       PROC empty_or_block = ([] STRING s) BOOL:   # nothing to say, or a block (a statement already) #
         BEGIN INT q := LWB s; WHILE (q <= UPB s | UPB s[q] < 1 | FALSE) DO q +:= 1 OD; (q > UPB s | TRUE | s[q][1] = "{") END;
-      PROC release = STRING: (activation | "pa_ds_top = fp->marks[0]; " | "");
+      # (X123) the home of a routine text tells the runtime that its frame ends, while frames are watched #
+      BOOL home = activation AND NOT runtime_unit AND home_of_closure[r];
+      PROC release = STRING: (activation | "pa_ds_top = fp->marks[0]; " + (home | "if (pa_watching) pa_x_frame_ends(fp); " | "") | "");
       INT ntemp := 0;
       PROC temp = STRING: "t" + w (ntemp +:= 1);
       [1 : 0] INT no_args;
@@ -2014,7 +2037,7 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           line (("L", w (a), ": ;"));
           BOOL entered := FALSE; FOR j TO njt DO IF jt_routine[j] = r AND jt_label[j] = a THEN entered := TRUE FI OD;
-          IF entered THEN line ("  pa_ds_top = fp->own;") FI;
+          IF entered THEN line (("  pa_ds_top = fp->own;", (runtime_unit | "" | " if (pa_watching) (void)pa_x_frames_left(__builtin_frame_address(0), 0);"))) FI;   # (X123) #
           line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), ";", own_noted, " }"));
           IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI
         END;

@@ -281,10 +281,10 @@ DEF
     hole_grp1 ("primal name", 103);
     hole_grp1 ("primal routine", 104);
     hole_grp (("format text", "format ints", "format formats"), 105);
-    hole_grp1 ("transput error", 106);
+    hole_grp (("transput error", "scope error"), 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive"), 109);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;
@@ -399,6 +399,16 @@ DEF
     [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := (kd_t (m) = mk_row | deflex (t, m) | cm_t (m)) OD; d END;
     [] INT payload_of = BEGIN [0 : nm] INT u; u[0] := 0; FOR m TO nm DO u[m] := (kd_t (m) = mk_union | union_payload (t, m) | 0) OD; u END;
     [] ArgClass class_of = BEGIN [0 : nm] ArgClass c; c[0] := classify (t, 0); FOR m TO nm DO c[m] := classify (t, m) OD; c END;
+    { (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) }
+    [] BOOL home_of_closure =
+      BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_closure AND c OF instrs[i] MOD 4 /= 2 THEN
+                INT a = a OF instrs[i]; IF a >= 1 AND a <= nr THEN INT p = parent OF routines[a]; IF p >= 1 AND p <= nr THEN h[p] := TRUE FI FI
+              FI
+            OD;
+            h
+      END;
     [] INT field_off =
       BEGIN [0 : UPB kids] INT o; FOR q FROM 0 TO UPB kids DO o[q] := 0 OD;
             FOR m TO nm DO
@@ -747,8 +757,10 @@ DEF
     FOR r TO nr DO
       Routine rt = routines[r]; BOOL heap_frame = kind OF rt = rk_capture;   { a frozen environment (X35): link 0, age 8, then its slots }
       INT off := (heap_frame | 16 | 40);   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
-      marks_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
+      { (X123) the ages of the brackets at 40 in every frame, the marks behind them: the check of an event routine (D74)
+        reads them in any frame on the chain without knowing its routine (rt/c/pa68par.c, pa_x_event_alive) }
       envs_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
+      marks_off_n[r] := off; IF NOT heap_frame THEN off +:= 8 * (max_depth[r] + 1) FI;
       { (X70) behind the jump buffer a word: the top of the routine's own data stack (`own_top`) }
       IF jump_target_n[r] THEN off := round_up (off, 16); jb_off_n[r] := off; off +:= jmp_buf_size + 8 ELSE jb_off_n[r] := 0 FI;
       FOR k TO nslots OF rt DO
@@ -1395,6 +1407,11 @@ DEF
               { a jump arrived: the abandoned activations leave the collector's chain }
               STRING top = tls_addr ("pa_gc_frame_top", "%r11");   { eax holds the label }
               IF activation THEN line (("        movq %r12, ", top)) ELSE line ("        movq 24(%r12), %rcx"); line (("        movq %rcx, ", top)) FI;
+              { (X123) the frames below it on its stack were left: the watched ones go (the label stays in eax) }
+              BEGIN STRING left = const_label;
+                    IF pic THEN lea_runtime ("pa_watching", "%rcx"); line ("        cmpl $0, (%rcx)") ELSE line ("        cmpl $0, pa_watching(%rip)") FI;
+                    line (("        je ", left)); line ("        movl %eax, %esi"); line ("        movq %rsp, %rdi"); line ("        call pa_x_frames_left"); line ((left, ":"))
+              END;
               FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
                 IF op OF instrs[i] = io_label THEN line (("        cmpl $", w (a OF instrs[i]), ", %eax")); line (("        je ", label (r, a OF instrs[i]))) FI
               OD;
@@ -1414,6 +1431,13 @@ DEF
       END;
     PROC emit_return = (INT r, INT v) VOID:   { the result of instruction v (0: none) in the convention, the data stack released, the epilogue }
       BEGIN INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm);
+            { (X123) the home of a routine text tells the runtime that its frame ends, while frames are watched (before the
+              result is loaded: the values the routine holds in registers are in callee-saved ones) }
+            IF home_of_closure[r] AND is_activation (r) THEN
+              STRING done = const_label;
+              IF pic THEN lea_runtime ("pa_watching", "%rax"); line ("        cmpl $0, (%rax)") ELSE line ("        cmpl $0, pa_watching(%rip)") FI;
+              line (("        je ", done)); line ("        movq %r12, %rdi"); line ("        call pa_x_frame_ends"); line ((done, ":"))
+            FI;
             IF NOT is_void (rm) AND v > 0 THEN
               INT size = csize (rm);
               IF c1 OF rc = class_memory THEN move (size, at_val (v), "+0(%rbx)"); line ("        movq %rbx, %rax")
@@ -3266,7 +3290,7 @@ DEF
               BEGIN IF dst /= "" THEN move (16, at_val (a1), dst); line (("        movq $0, 16", dst)) FI END,
               BEGIN IF dst /= "" THEN move (40, at_addr (a1, CASE v IN 0, 40, 80 ESAC), dst) FI END,   { format text, ints, formats: the hidden fields }
               BEGIN { pa_fail_string (class, node, message): the message row goes on the stack }
-                STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, "transput", REPR 34));
+                STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, (v = 2 | "scope" | "transput"), REPR 34));   { (X123) scope error #2 }
                 line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line (("        leaq ", l, "(%rip), %rdi")); line (("        movq $", w (node), ", %rsi")); line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
               END,
               BEGIN line (("        cmpb $0, ", val (a1))); STRING ok = const_label; line (("        jne ", ok)); fail_call ("assertion", i, "assertion failed"); line ((ok, ":")) END,

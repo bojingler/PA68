@@ -1,0 +1,15 @@
+COMMENT fail_event_nested_jumped - an event routine set in an inner constituent that a jump to a label of the outer
+  constituent has left (X123, D74): the inner constituent's stack is gone; the outer constituent writes, the file calls
+  the routine where the line ends, and that is F-scope there (the check does not read the stack that is gone). COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  PAR (BEGIN
+         PAR (BEGIN INT n := 0; on_line_end (f, (REF FILE g) BOOL: (n +:= 1; TRUE)); GOTO inner_out END, SKIP);
+         inner_out: print (("an inner constituent was left by a jump", new_line));
+         put (f, "abcdef");
+         print (("not reached", new_line))
+       END,
+       SKIP)
+END

@@ -1,0 +1,8 @@
+COMMENT fail_event_value - a routine for value errors on the standard output set in a block that has ended (X123, D74):
+  a value that does not fit its picture calls it, and that is F-scope there. COMMENT
+BEGIN
+  BEGIN INT misfits := 0; on_value_error (stand_out, (REF FILE g) BOOL: (misfits +:= 1; TRUE)) END;
+  printf (($ "fits: " 2d l $, 12));
+  printf (($ "too wide: " 2d l $, 12345));
+  print (("not reached", new_line))
+END

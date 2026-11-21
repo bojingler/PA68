@@ -1,58 +1,58 @@
-routine 1831 program at 8:1: 0 parameters, 1 slots, parent 1824
-  30788: closure PROC VOID routine 1818 link 4 scope primal
-  30789: deproc VOID %30788
-  30790: closure PROC VOID routine 1819 link 3 scope primal
-  30791: ld PROC (PROC VOID) VOID [4:1432]
-  30792: call VOID %30791 (%30790)
-  30793: closure PROC VOID routine 1820 link 3 scope primal
-  30794: deproc VOID %30793
-  30795: closure PROC VOID routine 1821 link 2 scope primal
-  30796: ld PROC (PROC VOID) VOID [4:1432]
-  30797: call VOID %30796 (%30795)
-  30798: closure PROC VOID routine 1824 link 2 scope primal
-  30799: deproc VOID %30798
-  30800: enter
-  30801: loc REF INT
-  30802: st [0:1] %30801
-  30803: ld INT [2:1]
-  30804: ld INT [1:1]
-  30805: hole INT int plus (%30803 %30804)
-  30806: assign REF INT %30801 %30805
-  30807: label L1615
-  30808: const INT 2
-  30809: ld PROC (INT) VOID [4:1435]
-  30810: call VOID %30809 (%30808)
-  30811: ld REF INT [0:1]
-  30812: const INT 1
-  30813: hole REF INT int plusab (%30811 %30812)
-  30814: void %30813
-  30815: ld REF INT [0:1]
-  30816: deref INT %30815
-  30817: const INT 14
-  30818: hole BOOL int lt (%30816 %30817)
-  30819: brfalse %30818 L1617
-  30820: br L1615
-  30821: br L1616
-  30822: label L1617
-  30823: label L1616
-  30824: ld REF INT [0:1]
-  30825: deref INT %30824
-  30826: const INT 100
-  30827: hole BOOL int gt (%30825 %30826)
-  30828: brfalse %30827 L1619
-  30829: ld PROC VOID [4:1437]
-  30830: deproc VOID %30829
-  30831: stop
-  30832: br L1618
-  30833: label L1619
-  30834: label L1618
-  30835: leave
-  30836: ld PROC VOID [4:1433]
-  30837: deproc VOID %30836
-  30838: closure PROC VOID routine 1821 link 2 scope primal
-  30839: deproc VOID %30838
-  30840: ld PROC VOID [4:1433]
-  30841: deproc VOID %30840
-  30842: closure PROC VOID routine 1819 link 3 scope primal
-  30843: deproc VOID %30842
-  30844: ret
+routine 1843 program at 8:1: 0 parameters, 1 slots, parent 1836
+  31062: closure PROC VOID routine 1830 link 4 scope primal
+  31063: deproc VOID %31062
+  31064: closure PROC VOID routine 1831 link 3 scope primal
+  31065: ld PROC (PROC VOID) VOID [4:1444]
+  31066: call VOID %31065 (%31064)
+  31067: closure PROC VOID routine 1832 link 3 scope primal
+  31068: deproc VOID %31067
+  31069: closure PROC VOID routine 1833 link 2 scope primal
+  31070: ld PROC (PROC VOID) VOID [4:1444]
+  31071: call VOID %31070 (%31069)
+  31072: closure PROC VOID routine 1836 link 2 scope primal
+  31073: deproc VOID %31072
+  31074: enter
+  31075: loc REF INT
+  31076: st [0:1] %31075
+  31077: ld INT [2:1]
+  31078: ld INT [1:1]
+  31079: hole INT int plus (%31077 %31078)
+  31080: assign REF INT %31075 %31079
+  31081: label L1619
+  31082: const INT 2
+  31083: ld PROC (INT) VOID [4:1447]
+  31084: call VOID %31083 (%31082)
+  31085: ld REF INT [0:1]
+  31086: const INT 1
+  31087: hole REF INT int plusab (%31085 %31086)
+  31088: void %31087
+  31089: ld REF INT [0:1]
+  31090: deref INT %31089
+  31091: const INT 14
+  31092: hole BOOL int lt (%31090 %31091)
+  31093: brfalse %31092 L1621
+  31094: br L1619
+  31095: br L1620
+  31096: label L1621
+  31097: label L1620
+  31098: ld REF INT [0:1]
+  31099: deref INT %31098
+  31100: const INT 100
+  31101: hole BOOL int gt (%31099 %31100)
+  31102: brfalse %31101 L1623
+  31103: ld PROC VOID [4:1449]
+  31104: deproc VOID %31103
+  31105: stop
+  31106: br L1622
+  31107: label L1623
+  31108: label L1622
+  31109: leave
+  31110: ld PROC VOID [4:1445]
+  31111: deproc VOID %31110
+  31112: closure PROC VOID routine 1833 link 2 scope primal
+  31113: deproc VOID %31112
+  31114: ld PROC VOID [4:1445]
+  31115: deproc VOID %31114
+  31116: closure PROC VOID routine 1831 link 3 scope primal
+  31117: deproc VOID %31116
+  31118: ret

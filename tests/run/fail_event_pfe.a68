@@ -1,0 +1,12 @@
+COMMENT fail_event_pfe - a routine for the physical end of the file set in a block that has ended (X123, D74): the file
+  calls it where the book has no page left, and that is F-scope there. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 3] CHAR book; FOR c TO 3 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  BEGIN INT ends := 0; on_physical_file_end (f, (REF FILE g) BOOL: (ends +:= 1; TRUE)) END;
+  put (f, ("abc", new_page));
+  print (("the book has no page left", new_line));
+  put (f, "d");
+  print (("not reached", new_line))
+END

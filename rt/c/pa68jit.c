@@ -70,6 +70,7 @@ static int64_t run_entry(void (*entry)(void), int last) {
   if (pa_ds_top > sess_top) sess_top = pa_ds_top;   /* the modules' storage stays; a failed input's activations leak into it */
   pa_ds_base = host_base; pa_ds_top = host_top; pa_ds_limit = host_limit; session_active = 0;
   if (!last) { pa68_sys_flush(1); pa68_sys_flush(2); }
+  pa_x_watch_reset();   /* (X123) the frames of the input are gone */
   int64_t status = last ? pa_x_end_output(pa_status) : pa_status;   /* (X121) the end of a program pa68jrun runs: a refused write is its failure */ pa_status = saved_status; memcpy(&pa_stop_jb, &saved, sizeof(jmp_buf));
   return status;
 }

@@ -88,11 +88,10 @@ before the repository is public: until then the number and the commit are all th
   a deterministic body or a pure routine text and applied inside it, is refused (`E-EFF-4`): the body elaborates
   the bounds of such a mode over what it has captured, and the bound is a routine over the environ of the
   declaration. It would need a copy of that routine inside the body.
-- The scope of an event routine. A routine given to `on logical file end` and its like is kept by the file as a
-  primal one (the hole `primal routine`): where it needs an environ that ends before the file does, it is called
-  over storage given back, and nothing notices. The Report's routines assign it to a field of the file
-  (RR 10.3.1.3.l to r), which requires the scope (5.2.1.2.b), as `associate` checks it for the name it keeps since
-  MC34 (found by the review of MC34, 2026-11-15).
+- A `FILE` value copies its event routines (decision D75, the owner's, 2026-11-21: a slice of its own). A `FILE`
+  holds a handle into the prelude's table of records, so after `FILE f := stand out`, `on line end (f, p)` changes
+  the event routine of `stand out` too; in the Report `FILE` is a structure whose event routines are fields
+  (RR 10.3.1.3.a), so `f` is a copy. The moods and the position are names in the Report's structure and stay shared.
 - A unit of a `DPAR` that is itself a routine text is refused (`E-IR-5`: the unit's routine and the text's would be
   one; write the unit as a clause that declares the routine).
 - Also from that review: the collector's stress mode on the native engine takes minutes for a program of tasks

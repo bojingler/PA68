@@ -102,9 +102,29 @@ reading stops at the content, writing may fill the room (`maxc`). `check pos` pe
 event routines and nothing else (no default newline: the Report's `next pos` is what
 formatless transput uses to move on). Event routines and associated names are stored in the
 file table through the holes `primal routine`/`primal name`, which count them as primal. The
-scope of an associated name is checked where the file is associated (above); that of an event
-routine is not (ROADMAP), and a program must keep what the routine needs alive while the file
-is open.
+scope of an associated name is checked where the file is associated (above). An event routine may
+be set over any environ and is checked where the file calls it (X123, decision D74: the Report
+requires the scope at the setter, RR 10.3.1.3 with 5.2.1.2.b, which would refuse the common
+`on logical file end (stand in, (REF FILE f) BOOL: GOTO done)`): where the environ that holds
+the routine's storage has ended (its frame has returned, its bracket has been left), the program
+fails there with F-scope, `an event routine is called whose environ has ended`. Where the routine
+is set, the engine takes a witness of that environ: the age of the routine's frame and of the
+innermost bracket of the frame around its necessary environ; where the file calls the routine,
+it asks whether the witness lives. The reference interpreter looks for an activation with the
+routine's frame (the running task's, a task's above it, a live constituent's). The compiled
+engines keep a registry of the frames on a stack that event routines were set over: the witness
+enters the frame, and it leaves where its routine returns (a routine that is the home of a routine
+text tells the runtime, while anything is registered), where a jump arrives above it on its stack,
+or with the stack of a fiber that ends; a frame's bytes do not tell (the calls behind a routine
+that has returned may occupy its place without writing the word of its age: through C with the
+optimiser a dead routine was called so). For the program's and the modules' frames, which are
+static storage, only the bracket is asked for. An environ
+without storage of its own (a loop's control, an alternative of a conformity clause) is judged by
+the bracket around it: a routine over a loop that has finished, inside a block that lives, is
+called. Routines of primal scope (the defaults, texts that need nothing), over the own environ of
+the program or a module, or over a frozen environment are always called. Event routines are
+called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
+the cases that live, `tests/run/fail_event_*.a68` those that have ended.
 
 ### The value of a real that is read (RR 10.3.3.2.a, 10.3.2.2.c)
 
