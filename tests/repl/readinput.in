@@ -1,0 +1,15 @@
+INT k
+read (k)
+5
+print ((k * 2, new_line))
+STRING s
+read ((new_line, s))
+a line for the program, with é and ü in it
+print (("[", s, "] ", whole (UPB s, 0), new_line))
+print (("the session goes on: ñ", new_line))
+STRING long = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+print ((whole (UPB long, 0), new_line))
+read (k)
+7 8
+print ((k, new_line))
+print (("the end", new_line))

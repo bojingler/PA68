@@ -1,0 +1,5 @@
+INT k
+read (k)
+3
+print ((k, new_line))
+print ((k + 1,

@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X114**: a file that tells no size is read to its end, and a directory is refused. Every tool read a file by its
+- **X115**: the compiled session reads its lines through the runtime it hosts. It read them a byte a call with the
+  bootstrap compiler's library, and the programs it loads read the standard input through the runtime, whose reader
+  takes a block ahead from a file or a pipe: a program's `read` took the session's next lines with its own, and the
+  session ended without a word (`INT k`, `read (k)`, a number, then `print (k)`; the interpreting session prints it).
+  `jit_line` of the module `JIT` (`pa_x_jit_line` in `rt/c/pa68jit.c`) reads a line through that reader and decodes it
+  as a program's string is (`pa_utf8_decode`, the loop taken out of `pa_string_from_bytes`). `tests/repl/readinput.in`
+  and `readinput_end.in` run on both sessions against one golden.
+- **X114** `a84c439`: a file that tells no size is read to its end, and a directory is refused. Every tool read a file by its
   size, so the standard input given by its name (`cat prog.a68 | pa68run /dev/stdin`, a process substitution), a named
   pipe, a file of `/proc` and a directory were an empty text: the lexer's and the skeleton's dumps, the neutralizer
   and the restyle tool answered for an empty text with the status 0, the other tools said that the text is empty

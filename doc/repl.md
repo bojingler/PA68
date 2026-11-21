@@ -38,6 +38,10 @@ later objects resolve against it) and entered. The runtime state is the process'
 and the frames of the earlier modules persist across inputs; the modules' LOC storage lives on a data stack of the
 session's own, so a host that is itself a PA/68 program keeps its marks apart from it. An input that fails ends at the failure: its object stays
 loaded (a routine stored into an earlier declaration before the failure keeps working), the session continues. The
+session reads its own lines through the runtime as well (X115: `jit_line` of the module `JIT`, `pa_x_jit_line` in
+`rt/c/pa68jit.c`): the runtime reads the standard input for the programs and takes a block ahead from a file or a
+pipe, so a program's `read` and the session's next line come from the one reader, and a line is decoded as a
+program's string is. The
 objects live in a directory under `$TMPDIR` (`/tmp`) that goes at exit; `PA68I_KEEP=1` keeps it, for `gdb`, which
 reads the loaded objects' line tables.
 

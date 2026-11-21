@@ -15,6 +15,19 @@ DEF
   # the assembly text of attempt serial built, loaded and entered at entry: the input's status, -1 when the build fails, -2 when the object cannot be loaded #
   PUB PROC jit_load = (STRING text, INT serial, STRING entry) INT: SHORTEN c_jit_load (text, LENG serial, entry);
 
+  # (X115) a line of the standard input read through the runtime, as the loaded programs read it: its reader takes a
+    block ahead from a file or a pipe, and what a program's read took ahead is the session's next line; the line with
+    its newline, "" at the end of the input #
+  PROC (LONG INT) LONG INT c_jit_line = NEST C "pa_x_jit_line", c_jit_line_char = NEST C "pa_x_jit_line_char";
+  PUB PROC jit_line = STRING:
+    BEGIN INT n = SHORTEN c_jit_line (LONG 0);
+          IF n <= 0 THEN ""
+          ELSE REF [] CHAR text = HEAP [1 : n] CHAR;
+               FOR i TO n DO text[i] := REPR SHORTEN c_jit_line_char (LENG (i - 1)) OD;
+               text
+          FI
+    END;
+
   PROC (STRING) LONG INT c_jit_args = NEST C "pa_x_jit_args_chars";
   # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
   PUB PROC jit_args = (STRING joined) INT: SHORTEN c_jit_args (joined);

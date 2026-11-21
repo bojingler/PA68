@@ -40,6 +40,7 @@ pa_row1 pa_x_char_string(pa_char c) { return pa_char_string(c); }
 void pa_x_times_room(int64_t len, int64_t n, int64_t node) { pa_times_room(len, n, node); }
 pa_row1 pa_x_string_times(pa_row1 s, pa_int n, int64_t node) { return pa_string_times(s, n, node); }
 void pa_x_width_room(int64_t width, int64_t node) { pa_width_room(width, node); }
+void pa_x_utf8_decode(const uint8_t *b, int64_t n, pa_char *d) { pa_utf8_decode(b, n, d); }
 pa_row1 pa_x_string_from_bytes(const uint8_t *b, int64_t n) { return pa_string_from_bytes(b, n); }
 pa_row1 pa_x_string_from_cstr(const char *s) { return pa_string_from_cstr(s); }
 uint8_t * pa_x_bytes_of_string(pa_row1 s, size_t *n) { return pa_bytes_of_string(s, n); }

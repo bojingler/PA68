@@ -92,7 +92,11 @@ BEGIN
   PROC blank = (STRING s) BOOL: BEGIN BOOL b := TRUE; FOR q FROM LWB s TO UPB s DO IF s[q] /= " " AND s[q] /= newline_char AND s[q] /= REPR 9 AND s[q] /= REPR 13 THEN b := FALSE FI OD; b END;
   BOOL eof := FALSE;
   PROC read_line = STRING:   { one line, newline included; "" at the end of the input (fgets reads counts, not lines) }
-    BEGIN STRING line := ""; BOOL done := FALSE;
+    IF native THEN   { (X115) through the runtime: the programs read the standard input there, which takes a block ahead }
+      STRING line = jit_line;
+      IF (UPB line < LWB line | TRUE | line[UPB line] /= newline_char) THEN eof := TRUE FI;
+      line
+    ELSE STRING line := ""; BOOL done := FALSE;
           WHILE NOT done DO
             CHAR c = fgetc (0);
             IF ABS c < 0 OR ABS c = 65535 THEN eof := done := TRUE
@@ -100,7 +104,7 @@ BEGIN
             FI
           OD;
           line
-    END;
+    FI;
   PROC read_input = STRING:   { lines until the brackets balance; "" at the end of the input }
     BEGIN STRING text := ""; BOOL done := FALSE; BOOL first := TRUE;
           WHILE NOT done DO

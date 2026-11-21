@@ -343,7 +343,9 @@ before the repository is public: until then the number and the commit are all th
   the loader and
   the C library for an executable of 10 MB linked with the whole runtime (0.4 ms where the C program takes 0.2,
   146 page faults; without position independence 60 µs less); the program's own copy of the prelude (0.17 ms
-  natively: a routine value stored for each of its 1773 routines and the three standard files; 20 µs through C).
+  natively by the measurement of X96, 20 µs through C; its routine values are not that: with the 1771 stores of
+  them cut out of a program's native text by hand, a start is as fast within the noise and has 4 page faults
+  fewer of 229, 2026-11-21).
   The compiler built by the bootstrap compiler asks the system for 450 MB to compile such a program
   natively where it asked for a gigabyte (X99; "What X99 leaves" below has what is left of it).
 - The collector's memory, what X97 left (`doc/native.md`, "Where the heap's memory comes from", with the figures and
@@ -382,16 +384,10 @@ before the repository is public: until then the number and the commit are all th
   `doc/validation.md`). A text with a byte beyond ASCII is read a byte a system call as before: the bootstrap
   compiler's library decodes it and decides what a text is that is not well formed (`61 80 62` are two
   characters for it, `61 ff 62` one), and a decoder of our own would have to be shown equal to it; of the
-  131 354 files the slice compared, 705 are such, none of them an ALGOL 68 text of the repository. The
-  compiled session (`pa68i --native`) loses its inputs behind a program that reads the standard input, where
-  the inputs come from a file or a pipe: the session reads its lines a byte a call through the bootstrap
-  compiler's library, the program it compiles reads through the runtime, which takes a block, and what the
-  block held beyond the program's line is gone for the session (`INT k; read (k)`, a number, then `print (k)`:
-  the interpreting session prints it, the compiled one ends without a word; old, met by the count of X98). The
-  session would have to read its lines through the runtime it hosts. Since X114 the tools, the reference
-  interpreter's `fopen` and the prelude's books read a file that tells no size to its end; the reference
-  interpreter holds a pipe or a named pipe that `fopen` opens whole from the open on, where the compiled
-  engines read it as the program asks.
+  131 354 files the slice compared, 705 are such, none of them an ALGOL 68 text of the repository. Since
+  X114 the tools, the reference interpreter's `fopen` and the prelude's books read a file that tells no size to
+  its end; the reference interpreter holds a pipe or a named pipe that `fopen` opens whole from the open on,
+  where the compiled engines read it as the program asks.
 - What X99 leaves (what a tool of the bootstrap stage asks of the system for a compilation; `doc/validation.md`,
   "What a compilation asks of the system"). Half is gone; of the 450 MB that a native compilation of a program of
   one line still holds (322 through C, 247 for the reference interpreter), by size: the linked program and the

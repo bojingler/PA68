@@ -98,6 +98,36 @@ int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_
   return run_entry(fn);
 }
 
+/* (X115) The session's own lines (pa68i --native, jit_line of the module JIT), read as the programs it hosts read the
+   standard input: through the system layer, whose reader of descriptor 0 takes a block ahead from a file or a pipe, so
+   that what a program's read has taken ahead is the session's next line; decoded as a program's string is
+   (pa_utf8_decode).  pa_x_jit_line reads a line, its newline included, and answers the number of its characters, or
+   -1 at the end of the input with nothing read (also where there is no storage for the line); pa_x_jit_line_char gives
+   them one by one.  Nothing is made on the heap: a future of an earlier input may be running. */
+static pa_char *jit_chars = NULL; static int64_t jit_chars_n = 0;
+int64_t pa_x_jit_line(int64_t unused) {
+  uint8_t first[256], *buf = first, c; int64_t cap = 256, len = 0, count = 0;
+  (void)unused;
+  while (pa68_sys_read(0, &c, 1) == 1) {
+    if (len == cap) {
+      uint8_t *more = (uint8_t *)malloc((size_t)cap * 2);
+      if (more == NULL) break;
+      memcpy(more, buf, (size_t)len); if (buf != first) free(buf); buf = more; cap *= 2;
+    }
+    buf[len++] = c;
+    if (c == 10) break;
+  }
+  free(jit_chars); jit_chars = NULL; jit_chars_n = 0;
+  if (len > 0) {
+    for (int64_t i = 0; i < len; i++) if ((buf[i] & 0xC0) != 0x80) count++;
+    jit_chars = (pa_char *)calloc((size_t)(count > 0 ? count : 1), sizeof(pa_char));
+    if (jit_chars != NULL) { pa_utf8_decode(buf, len, jit_chars); jit_chars_n = count; }
+  }
+  if (buf != first) free(buf);
+  return jit_chars != NULL ? jit_chars_n : -1;
+}
+int64_t pa_x_jit_line_char(int64_t i) { return i >= 0 && i < jit_chars_n ? (int64_t)jit_chars[i] : 0; }
+
 /* the arguments the loaded program sees through argc and argv (rt/sys/src/lib.rs): the strings of one text separated by
    the null character, the first the program's name; an empty text restores the process's own */
 extern void pa68_sys_set_args(int64_t n, const uint8_t *const *ptrs, const size_t *lens);
