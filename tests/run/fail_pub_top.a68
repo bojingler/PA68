@@ -1,0 +1,4 @@
+COMMENT fail_pub_top - PUB before a declaration of a particular program written without BEGIN and END: the
+  declaration stands at the top of the packet and is no module, and nothing is publicized there (E-MOD-7). COMMENT
+PUB INT top = 1;
+print ((whole (top, 0), new_line))

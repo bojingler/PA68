@@ -119,6 +119,16 @@ DEF
     ModuleFacts facts = module_facts (all_units, nodes, symbols);   # (found together, once: X99) #
     [] INT module_def = module_def OF facts, named = named OF facts;
     [1 : nn] INT mod_of_node, predeclared; FOR q TO nn DO mod_of_node[q] := predeclared[q] := 0 OD;
+    # (X116) the serial clauses that are the prelude of a module: the only ranges where PUB publicizes #
+    [1 : nn] BOOL a_prelude, a_packet; FOR q TO nn DO a_prelude[q] := a_packet[q] := FALSE OD;
+    FOR q TO nn DO   # (the parser gives every module definition its head and its prelude, also behind an error) #
+      IF kind OF nodes[q] = nk_module_def THEN a_prelude[next OF nodes[first OF nodes[q]]] := TRUE FI
+    OD;
+    # (and the serial clauses at the top of a packet: PUB before the module of a packet is told by COMPILATION, M2d-2) #
+    FOR u FROM LWB all_units TO UPB all_units DO
+      INT c := first OF nodes[root OF all_units[u]];   # (every part of it: a pragmat may come first) #
+      WHILE c > 0 DO a_packet[c] := TRUE; c := next OF nodes[c] OD
+    OD;
     INT mod_cap := 32, nmod := 0;
     REF [] INT mod_sym := HEAP [1 : mod_cap] INT, mod_first := HEAP [1 : mod_cap] INT, mod_count := HEAP [1 : mod_cap] INT,
                mod_node := HEAP [1 : mod_cap] INT, mod_state := HEAP [1 : mod_cap] INT, own_first := HEAP [1 : mod_cap] INT, own_count := HEAP [1 : mod_cap] INT;
@@ -232,6 +242,10 @@ DEF
               Node en = nodes[e]; INT k = kind OF en;
               IF k = nk_label THEN VOID (declare (dk_label, sym OF en, e, 0))
               ELIF k = nk_declaration_group THEN
+                BOOL of_a_packet = (a_packet[serial] | (first OF en > 0 | kind OF nodes[first OF en] = nk_module_def | FALSE) | FALSE);
+                IF aux OF en = 1 AND NOT a_prelude[serial] AND NOT of_a_packet THEN
+                  error (e, "E-MOD-7", "PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)")
+                FI;
                 INT d := first OF en; INT flag = (aux OF en = 1 | flag_pub |: in_standard | flag_hidden |: in_session | flag_session | 0);   # (a group is one declaration: one PUB) #
                 WHILE d /= 0 DO
                   Node dn = nodes[d]; INT dk = kind OF dn;

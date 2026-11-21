@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X115**: the compiled session reads its lines through the runtime it hosts. It read them a byte a call with the
+- **X116**: `PUB` where nothing is publicized is `E-MOD-7`, as the specification's table has it. It was told in the
+  revelation of an access clause and before the module of a packet; before any other declaration outside the prelude
+  of a module (in the particular program, in a routine text, in a clause inside a prelude, in a postlude) it was taken
+  and meant nothing. The identification tells it where it collects the declarations of a serial clause that is no
+  prelude. Two error tests of GNU Algol 68 that were accepted are refused now (`error-pub-out-of-def-1.a68`,
+  `-2.a68`); `tests/run/fail_pub_outside.a68` has the four places and one that publicizes.
+- **X115** `b9fe443`: the compiled session reads its lines through the runtime it hosts. It read them a byte a call with the
   bootstrap compiler's library, and the programs it loads read the standard input through the runtime, whose reader
   takes a block ahead from a file or a pipe: a program's `read` took the session's next lines with its own, and the
   session ended without a word (`INT k`, `read (k)`, a number, then `print (k)`; the interpreting session prints it).

@@ -1,0 +1,17 @@
+COMMENT fail_pub_outside - PUB where nothing is publicized (spec/modules.md, E-MOD-7): on a declaration in the
+  particular program, in a routine text, in a closed clause inside the prelude of a module, and in its postlude.
+  The declaration that PUB marks in the prelude's own range is publicized, and is no error. COMMENT
+BEGIN
+  MODULE Holder =
+  DEF
+    PUB INT seen = 1;
+    BEGIN PUB INT inside = 2; SKIP END;
+    SKIP
+  POSTLUDE
+    PUB INT after = 3;
+    SKIP
+  FED;
+  PUB INT here = 4;
+  PROC p = INT: BEGIN PUB INT local = 5; local END;
+  ACCESS Holder (print ((seen + here + p, new_line)))
+END

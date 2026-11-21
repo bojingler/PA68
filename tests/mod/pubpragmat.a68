@@ -1,0 +1,3 @@
+COMMENT pubpragmat - as pubfirst.a68, its packet beginning with a pragmat: PUB before the module is told once. COMMENT
+PR link "m" PR
+PUB MODULE Pubpragmat = DEF PUB INT zq = 2 FED

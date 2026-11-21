@@ -1,0 +1,1 @@
+fail_pub_top.a68:3:1: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)

@@ -1,0 +1,5 @@
+COMMENT pub_module_pragmat - PUB before the module of a packet that begins with a pragmat (pubpragmat.a68) is told
+  once (E-MOD-7), as without the pragmat (pub_module_packet.a68). COMMENT
+BEGIN
+  print ((whole (ACCESS Pubpragmat (zq), 0), new_line))
+END
