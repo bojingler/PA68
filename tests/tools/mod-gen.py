@@ -34,7 +34,9 @@ revelations (its heading says what a program holds and what its model follows; i
 nohead).  The packets of such a program are found by their names; every second program is given them with --prelude.
 Where a program has a publicized module of a unique indication that is called through a revelation, the program
 with that PUB taken out is given to the reference interpreter as well, which must refuse it (E-MOD-2 for a module
-of that declaration)."""
+of that declaration); and (X118) where a program declares a module in a block of its own text, outside every module,
+the program with PUB before that declaration, which the reference interpreter must refuse with E-MOD-7 (nothing is
+publicized there)."""
 import argparse, os, random, shutil, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from limited import run_limited
@@ -818,6 +820,8 @@ def main():
             flags = [x for m in g.packets for x in ("--prelude", m.name.lower() + ".a68")] if k % 2 == 1 else []   # (given, where the others are found by their names)
             mu = modpub.mutant(g, p); refused = None
             if mu is not None: open(os.path.join(d, "refused.a68"), "w").write(mu[0]); refused = mu[1]
+            mp = modpub.misplaced(g, p)   # (X118: drawn behind the first mutant, so that one is as it was)
+            if mp is not None: open(os.path.join(d, "misplaced.a68"), "w").write(mp); refused = (refused or []) + ["(misplaced)"]
         open(os.path.join(d, "prog.a68"), "w").write(text); open(os.path.join(d, "prog.expect"), "w").write(expect)
         for key, v in noted.items(): shapes[key] = shapes.get(key, 0) + v
         for key, v in st.items(): stats[key] = stats.get(key, 0) + v
@@ -840,13 +844,17 @@ def main():
         res = [run(k, d, tool, more + flags, "prog.a68") for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]]
         good = all(r == (0, expect, "") for r in res)
         accepted = None   # (the text that must be refused: what the reference interpreter said of it, where it did not refuse it so)
-        if refused is not None:
+        names = [w for w in (refused or []) if w != "(misplaced)"]
+        if names:
             status, _, err = run(k, d, "pa68run", flags, "refused.a68")
-            if status != 3 or "IR fault" in err or "E-IR-" in err or not any(f"E-MOD-2: module {w.upper()} " in err for w in refused): accepted = (status, err)
+            if status != 3 or "IR fault" in err or "E-IR-" in err or not any(f"E-MOD-2: module {w.upper()} " in err for w in names): accepted = (status, err, "refused.a68")
+        if accepted is None and refused is not None and "(misplaced)" in refused:   # (X118)
+            status, _, err = run(k, d, "pa68run", flags, "misplaced.a68")
+            if status != 3 or "IR fault" in err or "E-IR-" in err or "E-MOD-7: PUB outside the prelude of a module" not in err: accepted = (status, err, "misplaced.a68")
         if good and accepted is None: shutil.rmtree(d, ignore_errors=True)
         return k, good, res, expect, refused, accepted
 
-    bad = texts = unrefused = 0
+    bad = texts = misplaced = unrefused = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         for k, good, res, expect, refused, accepted in ex.map(one, made):
             if not good:
@@ -854,11 +862,16 @@ def main():
                 print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/prog.a68; the model: {len(expect.splitlines())} lines in prog.expect):\n" +
                       "\n".join(f"   {name}: " + ("as the model says" if r == (0, expect, "") else f"status {r[0]}: {(r[2] or first_difference(expect, r[1]))[:200]!r}")
                                  for name, r in zip(["e1"] + engines, res)), flush=True)
-            if refused is not None: texts += 1
+            if refused is not None:
+                texts += len([w for w in refused if w != "(misplaced)"][:1]); misplaced += "(misplaced)" in refused
             if accepted is not None:
                 unrefused += 1
-                print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/refused.a68): PUB is taken from the declaration of {', '.join(refused)}, and the reference "
-                      f"interpreter does not refuse the text with E-MOD-2 for one of them: status {accepted[0]}: {accepted[1][:200]!r}", flush=True)
+                if accepted[2] == "refused.a68":
+                    print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/refused.a68): PUB is taken from the declaration of {', '.join(w for w in refused if w != '(misplaced)')}, and the reference "
+                          f"interpreter does not refuse the text with E-MOD-2 for one of them: status {accepted[0]}: {accepted[1][:200]!r}", flush=True)
+                else:
+                    print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/misplaced.a68): PUB stands before a module that a block declares outside every module, and the "
+                          f"reference interpreter does not refuse the text with E-MOD-7: status {accepted[0]}: {accepted[1][:200]!r}", flush=True)
     if not bad and not unrefused and not a.out: shutil.rmtree(out, ignore_errors=True)
     limited.report_flakes()
     def count(table, prefix): return sum(v for key, v in table.items() if key.startswith(prefix))
@@ -872,7 +885,7 @@ def main():
         print(f"mod-gen: {a.count} programs with publicized modules from seed {a.seed} on {', '.join(['e1'] + engines)}: {bad} with a disagreement "
               f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {shapes.get('call.publicized', 0)} calls of them through revelations, "
               f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
-              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses); {texts} texts that must be refused, {unrefused} not refused")
+              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses); {texts + misplaced} texts that must be refused ({misplaced} with PUB where nothing is publicized), {unrefused} not refused")
     sys.exit(1 if bad or unrefused else 0)
 
 def first_difference(expect, got):

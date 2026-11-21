@@ -350,7 +350,7 @@ class Gen:
         return (around, s.block(c, 3, False, top=True))
 
 class Render:
-    def __init__(s, depub=None): s.depub = depub
+    def __init__(s, depub=None, pubify=None): s.depub = depub; s.pubify = pubify   # (pubify: the module whose group gets a PUB it may not have: X118)
     def expr(s, e):
         k = e[0]
         if k == "const": return str(e[1])
@@ -383,7 +383,7 @@ class Render:
     def item(s, i, inmod):
         k = i[0]
         if k == "mods":
-            pub = i[1] and not any(m.uid == s.depub for m in i[2])
+            pub = (i[1] and not any(m.uid == s.depub for m in i[2])) or any(m.uid == s.pubify for m in i[2])
             return ("PUB " if pub else "") + "MODULE " + ",\n   ".join(s.mdef(m) for m in i[2])
         if k == "stmt": return s.stmt(i[1])
         p = "PUB " if (inmod and i[1]) else ""
@@ -556,3 +556,12 @@ def mutant(g, p):
     m = g.r.choice(cand); text = Render(depub=m.uid).program(p)
     assert text != Render().program(p), "the mutant does not differ"
     return text, [x.name for (pb, ms) in m.parent.groups if any(y is m for y in ms) for x in ms]
+
+def misplaced(g, p):
+    """(X118) the program p of g with PUB before the declaration of a module that a block of the program's own text
+    declares, outside every module: nothing is publicized there (E-MOD-7); None where the program has no such module"""
+    cand = [m for m in g.all if m.parent is None and not m.path()[0].packet]
+    if not cand: return None
+    m = g.r.choice(cand); text = Render(pubify=m.uid).program(p)
+    assert text != Render().program(p), "the text with PUB does not differ"
+    return text

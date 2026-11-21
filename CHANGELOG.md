@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X117**: a control character in the name of a program's file is written by its octal escape in the C text. Since
+- **X118**: the generator of programs with publicized modules writes `PUB` where nothing is publicized. Beside the
+  text without a `PUB` that a call needs (`E-MOD-2`), a program that declares a module in a block of its own text,
+  outside every module, is written once more with `PUB` before that declaration, and the reference interpreter must
+  refuse it with `E-MOD-7` (X116's refusal; the build before it takes all 60 such texts of `make check-modgen`). The
+  texts are drawn behind the program and its first mutant, so the programs of a seed are what they were.
+- **X117** `fcc73eb`: a control character in the name of a program's file is written by its octal escape in the C text. Since
   X79 the emitters escaped a quote, a backslash and a newline in the strings that hold the names; a carriage return
   went in as it was, the C compiler took it for the end of a line, and a program in a file whose name holds one could
   not be compiled through C (the assembler took it; the roadmap had called it cosmetic). Every control character but

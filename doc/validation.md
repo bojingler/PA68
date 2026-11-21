@@ -501,7 +501,11 @@ wrong module shows in a value. Heads call siblings, the module around and public
 clause, a loop or a choice, also textually before the declaration. A program has one or two packets of its own,
 found by their names; every second program is given them. Where a program has a publicized module of an
 indication of its own that is called through a revelation, the program is written once more without that `PUB`,
-and the reference interpreter must refuse that text (`E-MOD-2` for a module of that declaration). This generator
+and the reference interpreter must refuse that text (`E-MOD-2` for a module of that declaration); and where a
+program declares a module in a block of its own text, outside every module (every program of the check does), it
+is written once more with `PUB` before that declaration, which the reference interpreter must refuse with
+`E-MOD-7`: nothing is publicized there (X118; the build before X116 takes all 60 such texts of the check). This
+generator
 and its model were written by the independent review of M2d-2 for that slice's defects; with the loops standing
 bare it also meets the old defect that X72 corrected, in three programs of 240.
 
