@@ -1,0 +1,2 @@
+fail_bound_inner.a68:11:24: error E-EFF-1: the variable n is applied in a bound of a mode that is declared outside ASYNC and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value
+fail_bound_inner.a68:12:24: error E-EFF-1: the variable m is applied in a bound of a mode that is declared outside ASYNC and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value

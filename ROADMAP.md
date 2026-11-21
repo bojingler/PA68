@@ -155,9 +155,6 @@ before the repository is public: until then the number and the commit are all th
     of the runtime clears them (not measured): the emitter could clear them behind a foreign call where the
     processor is known to have the wide registers, or write real arithmetic in the VEX forms, which keep no
     upper half.
-
-  Met by the review of X82, the same before it: `E-EFF-1` for a mode that is declared inside the body of a
-  `DPAR FOR` and applied in an `ASYNC` clause there says "declared outside DPAR FOR".
 - A routine known where a deterministic body or a routine takes it (X84, X90), what is left a call of the value:
   a routine with a frozen environment (a pure text over values of the routine it stands in; the compiler's own
   five maps call such routines), a routine variable, the body of a future, a routine longer than the inliner

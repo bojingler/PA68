@@ -198,7 +198,7 @@ DEF
                 FI
               ELIF k = mk_ref THEN
                 IF foreign_at /= 0 THEN
-                  error (foreign_at, "E-EFF-1", "the variable " + decl_name (d) + " is applied in a bound of a mode that is declared outside " + body_name (b0)
+                  error (foreign_at, "E-EFF-1", "the variable " + decl_name (d) + " is applied in a bound of a mode that is declared outside " + body_name (body_top)
                          + " and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value")
                 ELIF shareable_mode (referent (dm)) THEN rule := cap_deref
                 ELSE error (n, "E-CAP-2", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " refers to a value that is not shareable")

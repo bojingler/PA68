@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X118**: the generator of programs with publicized modules writes `PUB` where nothing is publicized. Beside the
+- **X119**: a variable in a bound of a mode that is elaborated inside a body is told for the right body. `E-EFF-1`
+  named the outermost body the variable is declared outside of, so a mode declared inside a `DPAR FOR` and applied in
+  an `ASYNC` clause there was "declared outside DPAR FOR"; it names the body that the mode's declaration lies outside
+  of now, as `E-EFF-4` beside it does. And the lowering's `E-IR-4` behind such a refusal, a consequence of it, is kept
+  back as its `E-IR-7` and `E-IR-2` are. `tests/run/fail_bound_inner.a68`.
+- **X118** `b846f3f`: the generator of programs with publicized modules writes `PUB` where nothing is publicized. Beside the
   text without a `PUB` that a call needs (`E-MOD-2`), a program that declares a module in a block of its own text,
   outside every module, is written once more with `PUB` before that declaration, and the reference interpreter must
   refuse it with `E-MOD-7` (X116's refusal; the build before it takes all 60 such texts of `make check-modgen`). The

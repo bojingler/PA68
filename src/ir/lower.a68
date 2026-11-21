@@ -286,7 +286,9 @@ DEF
     PROC depth_to = (INT r) INT:
       BEGIN INT d = depth_of_routine[cur] - depth_of_routine[r]; INT x := cur;
             TO d DO x := (x > 0 | parent OF routines[x] | 0) OD;
-            IF x /= r OR d < 0 THEN error (node OF routines[cur], "E-IR-4", "a routine reaches a declaration outside its necessary environ") FI;
+            IF (x /= r OR d < 0) AND NOT refused_before THEN   { (X119) behind a refusal of the effects pass or the identification a consequence }
+              error (node OF routines[cur], "E-IR-4", "a routine reaches a declaration outside its necessary environ")
+            FI;
             (d < 0 | 0 | d)
       END;
     PROC define_routine_in = (INT parent, INT kind, INT sym, INT node, INT mode) INT:

@@ -1,0 +1,16 @@
+COMMENT fail_bound_inner - a variable applied in a bound of a mode that is declared outside an ASYNC clause and
+  elaborated inside it, where the variable would be a value (E-EFF-1): the modes are declared inside the body of a
+  DPAR FOR, one over a variable of that body, one over a variable of the program; each is told for the ASYNC clause
+  that the mode's declaration lies outside of, and nothing else is told behind them. COMMENT
+BEGIN
+  INT m := 3;
+  [] INT r = DPAR FOR i TO 2 DO
+    INT n := i;
+    MODE Inner = [1 : n] INT;
+    MODE Outer = [1 : m] INT;
+    FUT INT f = ASYNC (Inner x; UPB x);
+    FUT INT g = ASYNC (Outer y; UPB y);
+    AWAIT f + AWAIT g
+  OD;
+  print ((r, new_line))
+END
