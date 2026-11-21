@@ -20,7 +20,10 @@ every value was 144 bytes; the word is held by its name now, and a value is a LO
 and the mark.  A constituent that makes it larger again fails here.
 
 A routine named here that has no body in the text, or a handler of the source that the text lacks, fails the
-check too: then the names have moved and the check reads nothing.  Run where a stage 1 is built (check-fp-stage1).
+check too: then the names have moved and the check reads nothing.  One exception: step is small enough since X106 for
+the optimiser to put it in place in run, its one caller, and run in the routines that run a task (run_program,
+schedule, dpar, dpar_for, await, each entered once for a task): where step's label has no body, no frame is entered
+for an instruction, and there is nothing to bound for step.  Run where a stage 1 is built (check-fp-stage1).
 
 Usage: interpframes-check.py --text STAGE1/pa68run.s [--source src/engine/interp.a68] [--table]"""
 import argparse, re, sys
@@ -46,6 +49,20 @@ def value_words(path, source):
             if s.startswith("# %") or s == ".cfi_endproc": return words   # (the prologue ends at the first instruction)
             if re.match(r"movq \d+\+16\(%rbp\), %rax$", s): words += 1
     return None
+
+def left_out(path, name):
+    """whether the native text has a label for a routine `name` without a body (a routine the program does not need:
+    its label and a jump to the failure; what is put in place everywhere is such a routine)"""
+    label = re.compile(r"^pa_r\d+_(\w*):$"); cur = False
+    with open(path, errors="replace") as f:
+        for line in f:
+            m = label.match(line)
+            if m: cur = m.group(1) == name; continue
+            if cur:
+                t = line.strip()
+                if t == ".cfi_startproc": return False
+                if t.startswith("jmp .Lleft_out"): return True
+    return False
 
 def frames(path, source):
     """{name: frame} of the routines of `source` that have a body in the native text"""
@@ -78,7 +95,10 @@ def main():
         nonlocal bad
         print("INTERPFRAMES FAIL " + text); bad += 1
     if not handlers: fail(f"{a.source} gives no routine to hole_op: the hole handlers were looked for as lines `hole_op[N] := hole_NAME;`")
-    for name, bound, what in (("step", EVERY, "entered for every instruction"), ("ophole", EVERY, "entered for every hole"), ("hole", COMMON, "entered for every hole")):
+    every = [("step", EVERY, "entered for every instruction"), ("ophole", EVERY, "entered for every hole"), ("hole", COMMON, "entered for every hole")]
+    in_place = "step" not in got and left_out(a.text, "step")   # (put in place in the routines that run a task, X106)
+    if in_place: every = every[1:]
+    for name, bound, what in every:
         if name not in got: fail(f"the routine {name} of {a.source} ({what}) has no body in {a.text}")
         elif got[name] > bound: fail(f"the routine {name} ({what}) has a frame of {got[name]} bytes; at most {bound} are expected")
     words = value_words(a.text, a.source)
@@ -93,7 +113,7 @@ def main():
     if a.table:
         for h in sorted((h for h in handlers if h in got), key=lambda h: -got[h]): print(f"{got[h]:8d}  {h}")
     print("interpframes: step %s, op_hole %s, hole %s bytes; %d hole handlers, the largest %s, the median %s bytes; a value %s words: %s"
-          % (got.get("step", "?"), got.get("ophole", "?"), got.get("hole", "?"), len(sizes), sizes[0] if sizes else "?", sizes[len(sizes) // 2] if sizes else "?",
+          % ("in place" if in_place else got.get("step", "?"), got.get("ophole", "?"), got.get("hole", "?"), len(sizes), sizes[0] if sizes else "?", sizes[len(sizes) // 2] if sizes else "?",
              words if words is not None else "?", "ok" if not bad else f"{bad} failures"))
     sys.exit(1 if bad else 0)
 

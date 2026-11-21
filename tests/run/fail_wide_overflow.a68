@@ -1,0 +1,9 @@
+COMMENT a 128-bit integer beyond its size under the overflow check is a failure of class integral overflow, as for the
+  other sizes (D27, observability O-4.1; X106: the reference engine's path of the 128-bit sizes is a routine of its
+  own, which passes the overflow on to the operator) COMMENT
+BEGIN
+  LONG INT x := long_max_int;
+  print (("before", new_line));
+  x := x + LONG 1;
+  print (("after", new_line))
+END

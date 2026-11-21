@@ -449,9 +449,11 @@ DEF
 
     # ---- scheduling ---- #
     # run a task until it is not running: done, failed, blocked or jumped out #
+    PROC traced = (REF Task task) VOID:   # the line of the trace for the instruction step executes next #
+      BEGIN INT pc = pc OF (stack OF task)[depth OF task]; err (whole (pc, 0) + " " + op_name[op OF instrs[pc]] + newline_char) END;
     PROC run = (REF Task task) VOID:
       BEGIN state OF task := ts_running;
-            WHILE state OF task = ts_running DO step (task) OD
+            WHILE state OF task = ts_running DO IF trace THEN traced (task) FI; step (task) OD
       END;
     COMMENT the constituents of parallel clauses (RR 3.3, 10.2.4; Foundation 4.2, 4.3): one list of all that live, in the
       order of their creation and for every nesting level, as the fibers of the compiled engines (plan/r1_design.md).
@@ -1455,15 +1457,20 @@ DEF
     exec_op[io_elem_put] := op_elem_put;
     exec_op[io_conforms] := op_conforms;
     exec_op[io_unwrap] := op_unwrap;
+    # (X106) what step does rarely, in a routine of its own (the places of its texts were in the frame of step,
+      which every instruction enters), and the trace line in the loop that calls step (a small routine is put in
+      place by the optimiser: in step its places would be there again) #
+    PROC refused_behind = (REF Task task, INT node) VOID:   # an instruction asked for what the integers or the addresses cannot hold #
+      BEGIN IF bounds_far THEN bounds_far := FALSE; fail (task, "implementation", node, "a bound, or the number of elements of a dimension, beyond the integers") FI;
+            IF row_refused THEN row_refused := FALSE; fail (task, "resource exhaustion", node, "a row beyond the address space") FI;
+            IF index_lost THEN index_lost := FALSE; fail (task, "implementation", node, "a bound, a subscript or a count beyond the integers of the host of the reference engine") FI
+      END;
     PROC step = (REF Task task) VOID:
       BEGIN REF Act act = (stack OF task)[depth OF task];
-            INT pc = pc OF act; Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
+            INT pc = pc OF act; INT op = op OF instrs[pc];
             pc OF act := pc + 1;
-            IF trace THEN err (whole (pc, 0) + " " + op_name[op] + newline_char) FI;
             exec_op[op] (task, act, pc);
-            IF bounds_far THEN bounds_far := FALSE; fail (task, "implementation", node OF in, "a bound, or the number of elements of a dimension, beyond the integers") FI;
-            IF row_refused THEN row_refused := FALSE; fail (task, "resource exhaustion", node OF in, "a row beyond the address space") FI;
-            IF index_lost THEN index_lost := FALSE; fail (task, "implementation", node OF in, "a bound, a subscript or a count beyond the integers of the host of the reference engine") FI
+            IF bounds_far OR row_refused OR index_lost THEN refused_behind (task, node OF instrs[pc]) FI
       END;
     COMMENT straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
       united into the transput union that is the element mode of m; the traversal follows the static mode COMMENT
@@ -2985,6 +2992,57 @@ DEF
     hole_op[178] := hole_text_to_real;
     hole_op[179] := hole_blocking_begin;
     hole_op[180] := hole_platform_item;
+    # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
+    PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
+      CASE why IN
+        fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"),
+        fail (task, "undefined value", node, "an undefined value is used by " + name),
+        fail (task, "integral overflow", node, "integral overflow in " + overflow_symbol (name)),
+        fail (task, "real exception", node, "real overflow in a short real"),
+        fail (task, "real exception", node, "invalid real operation"),
+        fail (task, "real exception", node, "real overflow"),
+        fail (task, "integral overflow", node, "the result of " + name + " does not fit its size")
+      ESAC;
+    # (X106) the 128-bit sizes: the software word of WIDENUM for every integral and word operation, by the position in
+      wide_ops; it was a routine inside hole, whose frame held its places for every operator #
+    PROC hole_wide = (REF Task task, INT node, INT code, Value a1, Value a2, REF BOOL set) Value:
+      BEGIN Wide x = wide_of (a1), y = wide_of (a2); BOOL ovf := FALSE;
+            PROC failed = (STRING class, STRING msg) Value: BEGIN fail (task, class, node, msg); set := FALSE; undefined END;
+            PROC wide_assign = (PROC (Wide, Wide) Wide f, BOOL division) Value:   # the name a1 f:= y, yielding the name #
+              BEGIN REF Cell cell = cell_of (a1);
+                    IF cell IS nil_cell THEN failed ("nil dereference", "assignation to NIL")
+                    ELIF division AND wide_is_zero (y) THEN failed ("division by zero", "division by zero")
+                    ELSE v OF cell := boxed_wide (f (wide_of (v OF cell), y)); a1 FI
+              END;
+            Value res = CASE wide_index[code] IN
+              boxed_wide (wide_add (x, y, ovf)), boxed_wide (wide_sub (x, y, ovf)), boxed_wide (wide_mul (x, y, ovf)),   # int plus minus times #
+              (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (wide_over (x, y))),  # int over #
+              (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (wide_mod (x, y))),   # int mod #
+              IF int_of (a2) < LENG 0 THEN failed ("integral overflow", "negative exponent")                  # int pow #
+              ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; boxed_wide (pw) FI,
+              wide_compare (x, y) = 0, wide_compare (x, y) /= 0, wide_compare (x, y) < 0,                     # int eq ne lt #
+              wide_compare (x, y) <= 0, wide_compare (x, y) > 0, wide_compare (x, y) >= 0,                    # int le gt ge #
+              boxed_wide (wide_neg (x, ovf)), boxed_wide (wide_abs (x, ovf)),                                   # int neg abs #
+              boxed_wide (x), boxed_wide (x), boxed_wide (x), boxed_wide (x),                                 # int id bin leng shorten #
+              LENG wide_sign (x), wide_odd (x),                                                               # int sign odd #
+              wide_assign ((Wide p, Wide q) Wide: wide_add (p, q, ovf), FALSE),                               # int plusab #
+              wide_assign ((Wide p, Wide q) Wide: wide_sub (p, q, ovf), FALSE),                               # int minusab #
+              wide_assign ((Wide p, Wide q) Wide: wide_mul (p, q, ovf), FALSE),                               # int timesab #
+              wide_assign (wide_over, TRUE), wide_assign (wide_mod, TRUE),                                    # int overab modab #
+              boxed_wide (wide_and (x, y)), boxed_wide (wide_or (x, y)), boxed_wide (wide_xor (x, y)), boxed_wide (wide_not (x)),   # bits and or xor not #
+              wide_compare_unsigned (x, y) = 0, wide_compare_unsigned (x, y) /= 0,                            # bits eq ne #
+              wide_compare_unsigned (wide_or (x, y), y) = 0,                                                  # bits le: the subset relation of RR 10.2.3.8 #
+              wide_compare_unsigned (wide_or (x, y), x) = 0,                                                  # bits ge #
+              boxed_wide (x), boxed_wide (x), boxed_wide (x),                                                 # bits abs leng shorten #
+              boxed_wide (wide_shl (x, SHORTEN int_of (a2))), boxed_wide (wide_shr (x, SHORTEN int_of (a2))),   # bits shl shr #
+              wide_elem (SHORTEN int_of (a1), y),                                                             # bits elem #
+              boxed_wide (wide_of_real (real_of (a1))), boxed_wide (wide_of_real (real_of (a1))),               # real entier floor #
+              boxed_wide (wide_of_real (round_away_real (real_of (a1))))                                       # real round #
+            OUT failed ("implementation", "hole " + hole_names[code] + " is not implemented for the 128-bit sizes")
+            ESAC;
+            IF ovf THEN overflowed := TRUE FI;
+            res
+      END;
     PROC hole = (REF Task task, REF Act act, INT pc, INT sym, REF [] Value args, INT m, INT node) VOID:
       BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | ""); INT psize = size_of_hole (sym);
             INT variant = (code > 0 | hole_variant[code] | 0);   # the position of the name in its group: the handlers select on it, never on the text #
@@ -2993,62 +3051,23 @@ DEF
             BOOL undefined_arg := FALSE;
             FOR i TO na DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
             IF code = 0 AND kind OF routines[routine OF act] = rk_module THEN set_reg (act, pc, undefined)   # a prelude value nobody may use #
-            ELIF code = 0 THEN fail (task, "implementation", node, "hole " + symbols[sym] + " is not implemented by the reference engine")
-            ELIF undefined_arg AND name /= "assert" THEN fail (task, "undefined value", node, "an undefined value is used by " + name)
+            ELIF code = 0 THEN hole_failed (task, node, 1, symbols[sym])
+            ELIF (undefined_arg | name /= "assert" | FALSE) THEN hole_failed (task, node, 2, name)
             ELSE Value r := undefined; BOOL set := TRUE;
-                 # the 128-bit sizes: the software word of WIDENUM for every integral and word operation, by the position in wide_ops #
-                 PROC wide_result = Value:
-                   BEGIN Wide x = wide_of (a1), y = wide_of (a2); BOOL ovf := FALSE;
-                         PROC failed = (STRING class, STRING msg) Value: BEGIN fail (task, class, node, msg); set := FALSE; undefined END;
-                         PROC wide_assign = (PROC (Wide, Wide) Wide f, BOOL division) Value:   # the name a1 f:= y, yielding the name #
-                           BEGIN REF Cell cell = cell_of (a1);
-                                 IF cell IS nil_cell THEN failed ("nil dereference", "assignation to NIL")
-                                 ELIF division AND wide_is_zero (y) THEN failed ("division by zero", "division by zero")
-                                 ELSE v OF cell := boxed_wide (f (wide_of (v OF cell), y)); a1 FI
-                           END;
-                         Value res = CASE wide_index[code] IN
-                           boxed_wide (wide_add (x, y, ovf)), boxed_wide (wide_sub (x, y, ovf)), boxed_wide (wide_mul (x, y, ovf)),   # int plus minus times #
-                           (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (wide_over (x, y))),  # int over #
-                           (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (wide_mod (x, y))),   # int mod #
-                           IF int_of (a2) < LENG 0 THEN failed ("integral overflow", "negative exponent")                  # int pow #
-                           ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; boxed_wide (pw) FI,
-                           wide_compare (x, y) = 0, wide_compare (x, y) /= 0, wide_compare (x, y) < 0,                     # int eq ne lt #
-                           wide_compare (x, y) <= 0, wide_compare (x, y) > 0, wide_compare (x, y) >= 0,                    # int le gt ge #
-                           boxed_wide (wide_neg (x, ovf)), boxed_wide (wide_abs (x, ovf)),                                   # int neg abs #
-                           boxed_wide (x), boxed_wide (x), boxed_wide (x), boxed_wide (x),                                 # int id bin leng shorten #
-                           LENG wide_sign (x), wide_odd (x),                                                               # int sign odd #
-                           wide_assign ((Wide p, Wide q) Wide: wide_add (p, q, ovf), FALSE),                               # int plusab #
-                           wide_assign ((Wide p, Wide q) Wide: wide_sub (p, q, ovf), FALSE),                               # int minusab #
-                           wide_assign ((Wide p, Wide q) Wide: wide_mul (p, q, ovf), FALSE),                               # int timesab #
-                           wide_assign (wide_over, TRUE), wide_assign (wide_mod, TRUE),                                    # int overab modab #
-                           boxed_wide (wide_and (x, y)), boxed_wide (wide_or (x, y)), boxed_wide (wide_xor (x, y)), boxed_wide (wide_not (x)),   # bits and or xor not #
-                           wide_compare_unsigned (x, y) = 0, wide_compare_unsigned (x, y) /= 0,                            # bits eq ne #
-                           wide_compare_unsigned (wide_or (x, y), y) = 0,                                                  # bits le: the subset relation of RR 10.2.3.8 #
-                           wide_compare_unsigned (wide_or (x, y), x) = 0,                                                  # bits ge #
-                           boxed_wide (x), boxed_wide (x), boxed_wide (x),                                                 # bits abs leng shorten #
-                           boxed_wide (wide_shl (x, SHORTEN int_of (a2))), boxed_wide (wide_shr (x, SHORTEN int_of (a2))),   # bits shl shr #
-                           wide_elem (SHORTEN int_of (a1), y),                                                             # bits elem #
-                           boxed_wide (wide_of_real (real_of (a1))), boxed_wide (wide_of_real (real_of (a1))),               # real entier floor #
-                           boxed_wide (wide_of_real (round_away_real (real_of (a1))))                                       # real round #
-                         OUT failed ("implementation", "hole " + name + " is not implemented for the 128-bit sizes")
-                         ESAC;
-                         IF ovf THEN overflowed := TRUE FI;
-                         res
-                   END;
                  # integral #
-                 IF (psize > 0 | wide_index[code] > 0 | FALSE) THEN r := wide_result
+                 IF (psize > 0 | wide_index[code] > 0 | FALSE) THEN r := hole_wide (task, node, code, a1, a2, set)
                  ELSE
                    INT group = hole_group[code];
-                   IF group < 1 OR group > UPB hole_op THEN fail (task, "implementation", node, "hole " + name + " is not implemented by the reference engine"); set := FALSE
+                   IF group < 1 OR group > UPB hole_op THEN hole_failed (task, node, 1, name); set := FALSE
                    ELSE hole_op[group] (task, act, pc, args, m, node, code, psize, variant, lr, a1, a2, r, set)
                    FI
                  FI;
-                 IF overflowed THEN overflowed := FALSE; IF check_overflow THEN fail (task, "integral overflow", node, "integral overflow in " + overflow_symbol (name)); set := FALSE FI FI;
+                 IF overflowed THEN overflowed := FALSE; IF check_overflow THEN hole_failed (task, node, 3, name); set := FALSE FI FI;
                  IF set AND state OF task = ts_running THEN
                    Value fitted = fit (m, r);
-                   IF real_overflowed THEN real_overflowed := FALSE; IF check_real THEN fail (task, "real exception", node, "real overflow in a short real") ELSE narrowed := FALSE; set_reg (act, pc, fitted) FI
-                   ELIF check_real AND NOT finite_real (fitted) THEN fail (task, "real exception", node, (nan_real (fitted) | "invalid real operation" | "real overflow"))
-                   ELIF narrowed AND check_overflow AND NOT bits_abs (name) THEN narrowed := FALSE; fail (task, "integral overflow", node, "the result of " + name + " does not fit its size")
+                   IF real_overflowed THEN real_overflowed := FALSE; IF check_real THEN hole_failed (task, node, 4, "") ELSE narrowed := FALSE; set_reg (act, pc, fitted) FI
+                   ELIF (check_real | NOT finite_real (fitted) | FALSE) THEN hole_failed (task, node, (nan_real (fitted) | 5 | 6), "")
+                   ELIF (narrowed | check_overflow AND NOT bits_abs (name) | FALSE) THEN narrowed := FALSE; hole_failed (task, node, 7, name)
                    ELSE narrowed := FALSE; set_reg (act, pc, fitted)
                    FI
                  FI

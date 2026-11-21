@@ -727,6 +727,37 @@ constituent that makes a value larger again fails there. `tests/run/wide_words.a
 the tests had not (words alive at once, an element, a field, a parameter, a result, a union, a name assigned
 afterwards) and asks the operations that yield their operand as it is and the bounds of the sizes.
 
+## What step and hole do rarely (X106)
+
+`step` is entered for every instruction and `hole` for every operator, and the frame of each held the places of
+what it does rarely: the trace line, the three refusals behind an instruction (a bound beyond the integers, a row
+beyond the address space, an index the host cannot hold), the path of the 128-bit sizes, the messages of the
+failures. Their prologues were half of the samples of `step` and a third of those of `hole` (X105's profile). Those
+are routines of their own now (`refused_behind`, `hole_wide`, `hole_failed`), entered where they are taken; the
+predicates that `AND` elaborated whole at every operator (`name /= "assert"`, `bits_abs (name)`, `finite_real`)
+are asked where the condition before them holds; the trace line is written by the loop that calls `step` (`run`,
+`traced`), because a small routine is put in place by the optimiser and its places would be in `step` again.
+`step` is small enough then to be put in place in `run`, and `run` in the routines that run a task (`run_program`,
+`schedule`, `dpar`, `dpar_for`, `await`): no frame is entered for an instruction. `hole` has 4800 bytes where it had
+5856. The benchmarks of X101, the least of five runs taken in turns, each on one processor:
+
+| interpreted program | stage 0 X105 | X106 | stage 1 X105 | X106 |
+|---|---|---|---|---|
+| integer operators in a loop | 0.41 s | 0.37 s | 1.74 s | 1.50 s |
+| real operators and functions | 0.29 s | 0.28 s | 1.19 s | 1.06 s |
+| `LONG INT` and `LONG REAL` operators | 0.38 s | 0.36 s | 1.26 s | 1.18 s |
+| strings and rows | 0.54 s | 0.51 s | 2.03 s | 1.82 s |
+| `put`, `whole`, `fixed`, a format | 0.62 s | 0.58 s | 2.23 s | 1.99 s |
+| a recursion (`fib (26)`) | 0.38 s | 0.36 s | 1.27 s | 1.11 s |
+| a `DPAR FOR` over a row | 0.85 s | 0.81 s | 2.38 s | 2.22 s |
+| calls of the program's own routines (the control) | 0.90 s | 0.86 s | 2.69 s | 2.45 s |
+
+`tests/tools/interpframes-check.py` takes a label of `step` without a body for "put in place" (and fails where step
+has neither), `tests/run/fail_invalid_real.a68` asks a message of `hole` that no golden asked, and
+`tests/run/fail_wide_overflow.a68` an overflow of the 128-bit path under the overflow check, which no test asked (a
+planted defect lost it unseen). What is done and in which order is the same: the A/B of the interpreters over
+everything, and the traces of five programs at both stages byte for byte.
+
 ## Where the heap's memory comes from (X97)
 
 Until X97 the collector took every span of 256 KiB, and every large block below 4 MiB, from the C library by an

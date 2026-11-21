@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X105**: a value of the reference interpreter holds a 128-bit word by its name. The union of the interpreter's
+- **X106**: what the reference interpreter does rarely at an instruction and at an operator is in routines of its own:
+  the refusals behind an instruction, the path of the 128-bit sizes and the messages of the failures had their places
+  in the frames of `step` and `hole`, which every instruction and every operator enter, and the trace line goes to the
+  loop that calls `step`. The optimiser then puts `step` in place in the routines that run a task. The interpreter
+  PA/68 builds is 1.07 to 1.16 times as fast as behind X105, the bootstrap stage's 1.03 to 1.12 times;
+  `tests/run/fail_invalid_real.a68` asks a failure no golden asked, `fail_wide_overflow.a68` a 128-bit overflow under
+  the overflow check, which no test asked (a planted defect lost it unseen).
+- **X105** `47f096d`: a value of the reference interpreter holds a 128-bit word by its name. The union of the interpreter's
   values had the structure of eight 128-bit limbs among its constituents, and every register, slot, cell, argument and
   result was copied at its size: 144 bytes in the interpreter PA/68 builds, 72 in the bootstrap compiler's; now 32 and
   16, the word made on the heap where a 128-bit result is made. The interpreter PA/68 builds is 1.13 to 1.31 times as

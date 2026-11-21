@@ -1,0 +1,9 @@
+COMMENT an operation whose result is no number is a real exception under the real check (manifest 9): the arcsine
+  of a number beyond one, whose routine has no check of its own (the square root and the logarithm say what they
+  were given) (X106: the messages of the reference engine's holes are given by a routine of their own) COMMENT
+BEGIN
+  REAL x := 2.0;
+  print (("before", new_line));
+  REAL y = arcsin (x);
+  print (("after", new_line))
+END

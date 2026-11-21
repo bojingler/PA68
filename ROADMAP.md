@@ -230,11 +230,11 @@ before the repository is public: until then the number and the commit are all th
   takes 1.72 s under it and 0.42 s under the interpreter of the bootstrap stage, the program of calls 2.65 s and
   0.91 s (X105, which made a value of the interpreter 32 bytes where it was 144). A profile of the loop of integer
   operators at stage 1 behind X105 (470 samples by gdb): `hole` 14 %, `step` 12 %, `fit_as` 6 %, `op_ld` 6 %,
-  `pa_scope_d` 4 %, `op_hole` 4 %, `set_reg` 4 %; half of the samples of `step` and a third of those of `hole` lie
-  in their prologues, whose frames hold the places of what they do rarely (the trace line, the refusals behind
-  an instruction, the 128-bit path, the messages of the failures): those as routines of their own are the next
-  slice, then what every handler copies (the instruction, `fit_as` behind every result, the scope of a value
-  asked at every assignation). In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
+  `pa_scope_d` 4 %, `op_hole` 4 %, `set_reg` 4 %; half of the samples of `step` and a third of those of `hole` lay
+  in their prologues, whose frames held the places of what they do rarely: X106 made those routines of their own,
+  and `step` stands in place in the routines that run a task now (integers 1.50 s at stage 1). Next: what every
+  handler copies (the instruction, `fit_as` behind every result, the scope of a value asked at every assignation,
+  `hole`'s own 4800 bytes). In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
   million for the compiler on its own sources) is 26 to 36 % of what a compilation's prologues clear, and by the
   interpreter's figure for a byte cleared one to three hundredths of its time; `emit_hole` of the native emitter
   (101 KB; 289 entries for a program of one line, 15 000 for the compiler's own sources) and `raw_hole` of the C
