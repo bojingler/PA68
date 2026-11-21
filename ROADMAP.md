@@ -218,20 +218,23 @@ before the repository is public: until then the number and the commit are all th
   frame of every program; routines written as one clause over many alternatives gain most (the interpreter's `hole`
   was 142 KB for what would have been 14 KB by this estimate; X101 took its alternatives apart by hand instead).
 - The frames of the interpreter that PA/68 builds, behind `hole` (X101; `doc/native.md`, "What a frame costs"). What
-  a run's prologues clear names the next: `hole` itself still has 7920 bytes (the checks behind an alternative with
-  their messages, the path of the 128-bit sizes) and is 7 to 16 % of what a run clears, about a fiftieth of its
-  time; `step` (1424 bytes, entered for every instruction), `op_ld` (1664), `op_const` (6272), `resolve` (752),
-  `fit_as` (4448), `copy_value` (4032), `assign_to` (13 520), `op_ret`, `call_value`, `push_act` and `op_call` (1392
-  to 1856) are the rest: their clearing made twice costs an interpreted program 1 to 22 % (the program of calls
+  a run's prologues clear names the next: `hole` itself still has 5856 bytes behind X105 (7920 behind X101: the
+  checks behind an alternative with their messages, the path of the 128-bit sizes) and was 7 to 16 % of what a run
+  clears, about a fiftieth of its time; `step` (1424 bytes, entered for every instruction), `op_ld` (1008),
+  `op_const` (5680), `resolve` (752), `fit_as` (2960), `copy_value` (2576), `assign_to` (10 800), `op_ret`,
+  `call_value`, `push_act` and `op_call` (1168 to 1312) are the rest:
+  their clearing made twice costs an interpreted program 1 to 22 % (the program of calls
   most; two texts that differ so also differ by up to a tenth by where their code lies). They are no clauses over
   alternatives, so their remedy is the item before this one, or routines for their rare branches (the failures of
   `assign_to`). The interpreter that PA/68 builds is still the slower one by far: the loop of integer operators
-  takes 2.25 s under it and 0.59 s under the interpreter of the bootstrap stage, the program of calls 3.15 s and
-  1.26 s (X104). A profile of the loop of integer operators at stage 1 (694 samples by gdb, behind X104's
-  `op_const`): `hole` 19 %, `step` 11 %, `op_ld` 7 %, `fit_as` 7 %, `pa_scope_d` 5 %, `resolve` 4 %; a fifth of
-  the samples of the compiled code lie in prologues, the rest in the bodies (the samples' addresses mapped to
-  source lines by `addr2line`). What `step` and the handlers do at every instruction (an instruction copied out of the
-  row, `fit_as` behind every result, the scope of a value asked) is the next to be read so. In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
+  takes 1.72 s under it and 0.42 s under the interpreter of the bootstrap stage, the program of calls 2.65 s and
+  0.91 s (X105, which made a value of the interpreter 32 bytes where it was 144). A profile of the loop of integer
+  operators at stage 1 behind X105 (470 samples by gdb): `hole` 14 %, `step` 12 %, `fit_as` 6 %, `op_ld` 6 %,
+  `pa_scope_d` 4 %, `op_hole` 4 %, `set_reg` 4 %; half of the samples of `step` and a third of those of `hole` lie
+  in their prologues, whose frames hold the places of what they do rarely (the trace line, the refusals behind
+  an instruction, the 128-bit path, the messages of the failures): those as routines of their own are the next
+  slice, then what every handler copies (the instruction, `fit_as` behind every result, the scope of a value
+  asked at every assignation). In the compiler: `derive` of the coercer (35 040 bytes; 88 000 entries for a program of one line, 1.4
   million for the compiler on its own sources) is 26 to 36 % of what a compilation's prologues clear, and by the
   interpreter's figure for a byte cleared one to three hundredths of its time; `emit_hole` of the native emitter
   (101 KB; 289 entries for a program of one line, 15 000 for the compiler's own sources) and `raw_hole` of the C

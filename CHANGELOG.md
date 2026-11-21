@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X104**: the reference interpreter keeps the value of a denotation from the first execution of its instruction and
+- **X105**: a value of the reference interpreter holds a 128-bit word by its name. The union of the interpreter's
+  values had the structure of eight 128-bit limbs among its constituents, and every register, slot, cell, argument and
+  result was copied at its size: 144 bytes in the interpreter PA/68 builds, 72 in the bootstrap compiler's; now 32 and
+  16, the word made on the heap where a 128-bit result is made. The interpreter PA/68 builds is 1.13 to 1.31 times as
+  fast (integers 2.20 → 1.72 s, a recursion 1.61 → 1.24, transput 2.90 → 2.21), the bootstrap stage's up to 1.56
+  times, and it holds less (the program of transput at stage 0 0.95 GiB where it held 2.2).
+  `tests/tools/interpframes-check.py` reads the size of a value from the native text.
+- **X104** `32cfee9`: the reference interpreter keeps the value of a denotation from the first execution of its instruction and
   answers a mode's canonical mode from a row made once a run. It converted the text of every denotation at every
   execution (a real by the exact reader, a long integer in 128 bits) and walked the mode table's aliases in every
   handler. The interpreter PA/68 builds: a loop of reals 3.46 → 1.49 s, of long values 3.70 → 1.66, of integers

@@ -691,6 +691,42 @@ the same values through identities, on the interpreter of the bootstrap stage an
 build before takes 1.6 times). `tests/run/denotations_kept.a68` executes denotations of every kind again and again
 and changes what they gave.
 
+## What a value of the reference interpreter is (X105)
+
+`Value` (`src/engine/values.a68`) is a union, and a united value is as large as its largest constituent and the
+mark wherever it is copied: in a register, a slot, a cell, an argument, a result. Its largest constituent was the
+structure of a 128-bit word, `Wide` (eight limbs of the host's `LONG INT`): 128 bytes in the interpreter PA/68
+builds, where `LONG INT` is 128 bits, so that every value of that interpreter was 144 bytes, and 72 in the
+bootstrap compiler's. The union holds `REF Wide` now, a word made on the heap by `boxed_wide` where a 128-bit
+result is made and never changed afterwards (a conformity clause gave the structure as a value before, so no
+text assigns to a word's limbs), and a value is a `LONG INT` or a `LONG REAL` and the mark: 32 bytes, 16 at the
+bootstrap stage. `fit_as` passes a word that is one already on as it is. The price is a block of the heap for
+every 128-bit result. The benchmarks of X101, the least of five runs taken in turns, each on one processor (a run
+that lands on a processor that has been idle reads up to a fifth slower on this machine: the same user time alone,
+beside busy processors and sharing one with a busy program), before and behind:
+
+| interpreted program | stage 0 before | behind | stage 1 before | behind |
+|---|---|---|---|---|
+| integer operators in a loop | 0.50 s | 0.42 s | 2.20 s | 1.72 s |
+| real operators and functions | 0.34 s | 0.30 s | 1.44 s | 1.18 s |
+| `LONG INT` and `LONG REAL` operators | 0.39 s | 0.38 s | 1.40 s | 1.24 s |
+| strings and rows | 0.65 s | 0.54 s | 2.54 s | 2.02 s |
+| `put`, `whole`, `fixed`, a format | 0.97 s | 0.62 s | 2.90 s | 2.21 s |
+| a recursion (`fib (26)`) | 0.55 s | 0.38 s | 1.61 s | 1.24 s |
+| a `DPAR FOR` over a row | 1.09 s | 0.87 s | 3.03 s | 2.36 s |
+| calls of the program's own routines (the control) | 1.22 s | 0.91 s | 3.34 s | 2.65 s |
+
+What a run holds is less too. The interpreter of the bootstrap stage keeps what it allocates, and copies of values
+were a good part of it: the program of transput held 2.2 GiB at its end and holds 0.95 GiB, the loop of integer
+operators 766 MiB and 574 MiB, the loop of 128-bit integers what it held (616 MiB and 609 MiB: a box for each
+result where a value of 72 bytes was copied). At stage 1 a cell is 48 bytes where it was 160: a program that fills a row
+of 200 000 integers holds 136 MiB at its largest where it held 206 MiB, and allocates 291 MiB in all where it
+allocated 427 MiB. `make check-fp-stage1` holds the size (`tests/tools/interpframes-check.py`): `set_reg` is given
+its value on the stack, and its prologue copies at most four words of it (the build before copies eighteen); a
+constituent that makes a value larger again fails there. `tests/run/wide_words.a68` hands words on in the ways
+the tests had not (words alive at once, an element, a field, a parameter, a result, a union, a name assigned
+afterwards) and asks the operations that yield their operand as it is and the bounds of the sizes.
+
 ## Where the heap's memory comes from (X97)
 
 Until X97 the collector took every span of 256 KiB, and every large block below 4 MiB, from the C library by an

@@ -11,6 +11,13 @@ interpreter (pa68c --native writes `# routine N: routine NAME at FILE:LINE:COLUM
   step, op_hole    entered for every instruction, for every hole:   at most 2048 bytes
   hole             entered for every hole (what is common to them): at most 10240 bytes
   a hole handler   every routine that the source gives to hole_op:  at most 16384 bytes
+  a value          what set_reg (the result of every instruction) is given as its Value and its prologue copies
+                   from the stack word by word: at most 4 words (X105)
+
+The value is the size of everything the interpreter copies: a register, a slot, a cell, an argument, a result.  Its
+largest constituent was the structure of a 128-bit word (eight limbs of the host's LONG INT, 128 bytes here), and
+every value was 144 bytes; the word is held by its name now, and a value is a LONG INT or a LONG REAL of 16 bytes
+and the mark.  A constituent that makes it larger again fails here.
 
 A routine named here that has no body in the text, or a handler of the source that the text lacks, fails the
 check too: then the names have moved and the check reads nothing.  Run where a stage 1 is built (check-fp-stage1).
@@ -18,7 +25,27 @@ check too: then the names have moved and the check reads nothing.  Run where a s
 Usage: interpframes-check.py --text STAGE1/pa68run.s [--source src/engine/interp.a68] [--table]"""
 import argparse, re, sys
 
-EVERY = 2048; COMMON = 10240; HANDLER = 16384
+EVERY = 2048; COMMON = 10240; HANDLER = 16384; VALUE_WORDS = 4
+
+def value_words(path, source):
+    """the words the prologue of the routine set_reg of `source` copies from its stack arguments (its third
+    parameter is a Value; the first two come in registers): None where the routine has no body in the text"""
+    label = re.compile(r"^pa_r(\d+)_(\w*):$"); com = re.compile(r"^# routine (\d+): routine (\w+) at (\S+?):\d+:\d+")
+    place = {}; cur = None; body = False; words = 0
+    with open(path, errors="replace") as f:
+        for line in f:
+            m = com.match(line)
+            if m: place[int(m.group(1))] = m.group(3); continue
+            m = label.match(line)
+            if m:
+                cur = (int(m.group(1)), m.group(2)) if m.group(2) == "setreg" else None; body = False; words = 0; continue
+            if cur is None or place.get(cur[0]) != source: continue
+            s = line.strip()
+            if s == ".cfi_startproc": body = True; continue
+            if not body: continue
+            if s.startswith("# %") or s == ".cfi_endproc": return words   # (the prologue ends at the first instruction)
+            if re.match(r"movq \d+\+16\(%rbp\), %rax$", s): words += 1
+    return None
 
 def frames(path, source):
     """{name: frame} of the routines of `source` that have a body in the native text"""
@@ -54,6 +81,10 @@ def main():
     for name, bound, what in (("step", EVERY, "entered for every instruction"), ("ophole", EVERY, "entered for every hole"), ("hole", COMMON, "entered for every hole")):
         if name not in got: fail(f"the routine {name} of {a.source} ({what}) has no body in {a.text}")
         elif got[name] > bound: fail(f"the routine {name} ({what}) has a frame of {got[name]} bytes; at most {bound} are expected")
+    words = value_words(a.text, a.source)
+    if words is None: fail(f"the routine set_reg of {a.source} (the result of every instruction) has no body in {a.text}")
+    elif words == 0: fail(f"the prologue of set_reg copies no word from the stack: a Value was looked for as `movq N+16(%rbp), %rax` lines")
+    elif words > VALUE_WORDS: fail(f"a value of the interpreter is {words} words (set_reg's prologue copies so many from the stack); at most {VALUE_WORDS} are expected")
     absent = [h for h in handlers if h not in got]
     if absent: fail(f"{len(absent)} of {len(handlers)} hole handlers have no body in {a.text}: {', '.join(absent[:6])}")
     for h in handlers:
@@ -61,9 +92,9 @@ def main():
     sizes = sorted((got[h] for h in handlers if h in got), reverse=True)
     if a.table:
         for h in sorted((h for h in handlers if h in got), key=lambda h: -got[h]): print(f"{got[h]:8d}  {h}")
-    print("interpframes: step %s, op_hole %s, hole %s bytes; %d hole handlers, the largest %s, the median %s bytes: %s"
+    print("interpframes: step %s, op_hole %s, hole %s bytes; %d hole handlers, the largest %s, the median %s bytes; a value %s words: %s"
           % (got.get("step", "?"), got.get("ophole", "?"), got.get("hole", "?"), len(sizes), sizes[0] if sizes else "?", sizes[len(sizes) // 2] if sizes else "?",
-             "ok" if not bad else f"{bad} failures"))
+             words if words is not None else "?", "ok" if not bad else f"{bad} failures"))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__": main()

@@ -1,0 +1,28 @@
+COMMENT The 128-bit words as values (X105: the reference interpreter holds a word by its name). Words alive at
+  once are words of their own; a word handed on (assigned, an element, a field, a parameter, a result, a
+  constituent of a union) is the word it was, also where the one it came from is assigned afterwards; and the
+  operations that yield their operand as it is and the bounds of the sizes, which the other tests do not ask. COMMENT
+BEGIN
+  print (("bounds ", whole (long_min_int, 0), " ", whole (long_long_min_int, 0), " ", whole (long_max_int, 0), new_line));
+  LONG INT a = LONG 12345678901234567890123456789, b = - LONG 98765432109876543210987654321;
+  print (("as they are ", whole (+ a, 0), " ", whole (+ b, 0), " ", whole (SHORTEN LENG a, 0), " ", whole (SHORTEN LENG b, 0), new_line));
+  LONG BITS w = BIN a;
+  print (("words ", whole (ABS w, 0), " ", whole (ABS SHORTEN LENG w, 0), " ", whole (ABS (w AND NOT w), 0), new_line));
+  [1 : 4] LONG INT row;
+  FOR i TO 4 DO row[i] := a * LENG i OD;
+  LONG INT s := LONG 0;
+  FOR i TO 4 DO s := s + row[i] OD;
+  print (("row ", whole (row[1], 0), " ", whole (row[4], 0), " ", whole (s, 0), new_line));
+  MODE Pair = STRUCT (LONG INT first, LONG BITS second);
+  PROC turned = (Pair q) Pair: (ABS second OF q, BIN first OF q);
+  Pair p = (a, BIN (a + LONG 1));
+  Pair r = turned (p);
+  print (("pair ", whole (first OF p, 0), " ", whole (ABS second OF p, 0), " ", whole (first OF r, 0), " ", whole (ABS second OF r, 0), new_line));
+  UNION (LONG INT, INT) u := b;
+  LONG INT t := b;
+  t +:= a; t *:= LONG 3;
+  CASE u IN (LONG INT x): print (("united ", whole (x, 0), " ", whole (t, 0), " ", whole (b, 0), new_line)) OUT print (("not united", new_line)) ESAC;
+  LONG INT before := t;
+  t := t - LONG 1;
+  print (("assigned ", whole (before - t, 0), " ", whole (row[2] - row[1], 0), new_line))
+END
