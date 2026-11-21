@@ -19,6 +19,9 @@ BEGIN
           REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller: a value would be copied at every identifier #
           INT bound := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
+          PROC operator_text = (INT node) STRING:   # (X108) an operator by its symbol; AWAIT and SNAPSHOT are reserved words and have none #
+            (sym OF nodes[node] > 0 | symbols[sym OF nodes[node]]
+             |: kind OF toks[tok OF nodes[node]] = tk_await | "AWAIT" |: kind OF toks[tok OF nodes[node]] = tk_snapshot | "SNAPSHOT" | "?");
           FOR q FROM user_base + 1 TO UPB nodes DO
             INT k = kind OF nodes[q];
             IF (k = nk_identifier OR k = nk_jump) AND binding[q] /= 0 THEN
@@ -30,7 +33,7 @@ BEGIN
                                 (mode OF d > 0 | " " + spell_named (t, symr, mode OF d) | "")))
               FI
             ELIF (k = nk_dyadic OR k = nk_monadic) AND NOT counts_only THEN
-              put_line (out, (pos (q), " ", symbols[sym OF nodes[q]], " candidates ", whole ((cand_count OF r)[q], 0)))
+              put_line (out, (pos (q), " ", operator_text (q), " candidates ", whole ((cand_count OF r)[q], 0)))
             FI
           OD;
           IF counts_only THEN

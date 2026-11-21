@@ -1,0 +1,6 @@
+COMMENT the identification of a program that awaits a future: the operator node of AWAIT has no symbol (it is a
+  reserved word), and the dump wrote the node by its symbol (X108) COMMENT
+BEGIN
+  FUT INT z = ASYNC (1);
+  print ((AWAIT z, new_line))
+END

@@ -22,17 +22,23 @@ BEGIN
           [] BOOL is_env = is_env OF sc; [] BOOL env_local = env_local OF sc;
           INT user_base = node_base OF (units OF p)[np + 1]; INT analysed := 0; INT nchecks := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
-          PROC carries_scope = (INT m) BOOL:   # names, routines, futures and what contains them #
+          # (X108) every mode is asked once a question: a mode that is not well formed may hold itself through others #
+          REF [] INT asked = HEAP [1 : nm OF t] INT; FOR i TO nm OF t DO asked[i] := 0 OD; INT question := 0;
+          PROC reaches_scope = (INT m) BOOL:
             IF m < 1 THEN FALSE
-            ELSE INT cm = canonical (t, m); INT k = kind_of_mode (t, cm);
-                 IF k = mk_ref OR k = mk_proc OR k = mk_fut THEN TRUE
-                 ELIF k = mk_struct OR k = mk_row OR k = mk_union THEN
-                   BOOL yes := FALSE;
-                   FOR i TO arity (t, cm) WHILE NOT yes DO INT ch = child (t, cm, i); IF canonical (t, ch) /= cm THEN yes := carries_scope (ch) FI OD;
-                   yes
-                 ELSE FALSE
+            ELSE INT cm = canonical (t, m);
+                 IF asked[cm] = question THEN FALSE
+                 ELSE asked[cm] := question; INT k = kind_of_mode (t, cm);
+                      IF k = mk_ref OR k = mk_proc OR k = mk_fut THEN TRUE
+                      ELIF k = mk_struct OR k = mk_row OR k = mk_union THEN
+                        BOOL yes := FALSE;
+                        FOR i TO arity (t, cm) WHILE NOT yes DO yes := reaches_scope (child (t, cm, i)) OD;
+                        yes
+                      ELSE FALSE
+                      FI
                  FI
             FI;
+          PROC carries_scope = (INT m) BOOL: BEGIN question +:= 1; reaches_scope (m) END;   # names, routines, futures and what contains them #
           FOR q FROM user_base + 1 TO UPB nodes DO
             INT k = kind OF nodes[q];
             IF result[q] /= 0 AND (carries_scope (result[q]) OR checks[q] /= 0 OR k = nk_routine_text) THEN

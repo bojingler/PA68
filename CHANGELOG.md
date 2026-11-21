@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
+- **X108**: three dump tools that died on programs of the tests. `pa68ident` wrote an operator's node by its symbol,
+  and the node of `AWAIT` has none (68 of the 498 programs of the test directories); `pa68modes` wrote a mode
+  declaration by its indication's, which a declaration the parser found without one lacks; `pa68scope` asked whether a
+  mode carries a scope by a recursion that ended only at a mode that holds itself directly, and two modes that hold
+  each other took the stack. The first two write the word and `?`, the third asks every mode once a question.
+  `tests/ident/await.a68`, `tests/modes/unnamed.a68` and `tests/scope/illformed.a68` are the three programs, each a
+  golden of its tool.
 - **X107**: the C path computes the short reals in binary64. The C emitter gave the operands of a real operation to C
   as they were, and a `SHORT REAL` is a `float` there: C multiplied two floats in binary32, an overflow became an
   infinity in the operation itself, and the program went on where the other engines fail with `real overflow in a

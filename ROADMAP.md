@@ -421,18 +421,14 @@ before the repository is public: until then the number and the commit are all th
   PA/68 built among them (`ulimit -f 100; stage1/pa68c --native ... -o out.s`: status 153, no word; the tools of
   the bootstrap stage hold the signal back while they write and say `cannot write out.s`). (c) A book that a
   program leaves under the Report's transput and that cannot be written is lost without a word (`close` yields
-  nothing; `tests/run/device_full.a68` pins what happens). (d) The dump tool of the identification dies on any
-  program with `AWAIT` (`BEGIN FUT INT z = ASYNC (1); print ((AWAIT z, new_line)) END` through `pa68ident`:
-  `pa68ident.a68:33: runtime error: bound 0 out of range`, an operator's node without a symbol; 68 of the 498
-  programs of the test directories), the dump tool of the modes on `BEGIN MODE ( = INT; SKIP END` and on
-  `tests/run/fail_mode_reserved.a68` (line 21 of its driver), and `pa68scope` faults on
-  `tests/effects/lend_illformed.a68`. (e) A user's unit in a file whose name begins with `input ` and whose
+  nothing; `tests/run/device_full.a68` pins what happens). (d) A
+  user's unit in a file whose name begins with `input ` and whose
   module begins with `SESSION`, given with `--prelude`, is taken for an input of a session by every tool: it is
   elaborated though nothing accesses it, and what it does not publicize is seen; and a program in a file named
-  `pa68i session` has its modules elaborated at the start and no postlude. (f) A module given to a session with
+  `pa68i session` has its modules elaborated at the start and no postlude. (e) A module given to a session with
   `--prelude` is elaborated before the first prompt by the compiled session and with the first input by the
   interpreting one, which does not elaborate it at all where no input comes (what the module writes while it is
-  elaborated tells the two apart; `tests/repl/prelude_module.in` has a module that writes nothing). (g) A
+  elaborated tells the two apart; `tests/repl/prelude_module.in` has a module that writes nothing). (f) A
   carriage return in the name of a program's file goes into the `.file` line of the native text as it is.
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars

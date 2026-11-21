@@ -1,0 +1,2 @@
+illformed.a68:5:8: error E-MODE-2: mode PING is not well formed (RR 7.4)
+illformed.a68:5:42: error E-MODE-2: mode PONG is not well formed (RR 7.4)

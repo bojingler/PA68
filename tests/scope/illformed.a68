@@ -1,0 +1,8 @@
+COMMENT two structures that hold each other with no name between them are not well formed (RR 7.4.1): the dump of
+  the scopes asked whether a value of such a mode carries a scope by a recursion that stopped only where a mode
+  holds itself directly, and it did not end (X108) COMMENT
+BEGIN
+  MODE Ping = STRUCT (INT i, Pong next), Pong = STRUCT (REAL r, Ping back);
+  PROC first = (Ping x) INT: i OF x;
+  SKIP
+END

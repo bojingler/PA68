@@ -18,7 +18,7 @@ BEGIN
           FOR q FROM user_base + 1 TO UPB nodes DO
             IF kind OF nodes[q] = nk_mode_decl THEN
               INT mode = (mode_of_node OF t)[q]; TOKEN tt = toks[tok OF nodes[q]];
-              put_line (out, (whole (line OF tt, 0), ":", whole (column OF tt, 0), " MODE ", symbols[sym OF nodes[q]], " = ",
+              put_line (out, (whole (line OF tt, 0), ":", whole (column OF tt, 0), " MODE ", (sym OF nodes[q] > 0 | symbols[sym OF nodes[q]] | "?"), " = ",   # (X108: a declaration the parser found without its indication) #
                               spell (t, symbols, mode), "  class ", whole (canonical (t, mode), 0),
                               ((well_formed OF t)[mode] | "" | "  ILL-FORMED"), ((shareable OF t)[mode] | "  shareable" | "")))
             FI
