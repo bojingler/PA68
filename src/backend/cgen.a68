@@ -765,7 +765,8 @@ DEF
             BOOL lreal = kd (m) = mk_real AND sz (m) > 0;   # a LONG REAL result: the x87 format and its functions #
             STRING rct = (lreal | "pa_lreal" | "pa_real"), fl = (lreal | "l" | ""), rp = (lreal | "pa_l" | "pa_");
             STRING ff = (sz (m) = -1 | "f" | "");   # a binary32 result: the forms that round to binary32 themselves (no double rounding) #
-            PROC real_as = (INT i) STRING: (kd (mode OF instrs[i]) = mk_real | reg (i) | "((" + rct + ")" + reg (i) + ")");
+            # an operand in the C type of the computation: a short real is a float, which C would compute with in binary32 (X107) #
+            PROC real_as = (INT i) STRING: (kd (mode OF instrs[i]) = mk_real AND sz (mode OF instrs[i]) /= -1 | reg (i) | "((" + rct + ")" + reg (i) + ")");
             STRING r1 = (na >= 1 | real_as (args[1]) | "0.0"), r2 = (na >= 2 | real_as (args[2]) | "0.0");
             STRING ct = ctype (m);
             INT m1 = (na >= 1 | mode OF instrs[args[1]] | 0), m2 = (na >= 2 | mode OF instrs[args[2]] | 0);

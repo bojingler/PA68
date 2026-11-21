@@ -1,0 +1,8 @@
+COMMENT a short real beyond its format in an assigning operator (X107: the C path computed s *:= SHORT 2.0 in
+  binary32 and said nothing; manifest 9) COMMENT
+BEGIN
+  SHORT REAL s := SHORT 3.0e38;
+  print (("before", new_line));
+  s *:= SHORT 2.0;
+  print (("after", new_line))
+END

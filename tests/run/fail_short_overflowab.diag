@@ -1,0 +1,1 @@
+fail_short_overflowab.a68:6:5: error F-real-exception: real overflow in a short real in task main

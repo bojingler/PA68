@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
+- **X107**: the C path computes the short reals in binary64. The C emitter gave the operands of a real operation to C
+  as they were, and a `SHORT REAL` is a `float` there: C multiplied two floats in binary32, an overflow became an
+  infinity in the operation itself, and the program went on where the other engines fail with `real overflow in a
+  short real` (manifest 9). Every value stays as it was (an operation in binary64 rounded to binary32 is the correctly
+  rounded binary32 result); `tests/run/fail_short_overflow.a68` and `fail_short_overflowab.a68` ask a formula and an
+  assigning operator.
 - **X106**: what the reference interpreter does rarely at an instruction and at an operator is in routines of its own:
   the refusals behind an instruction, the path of the 128-bit sizes and the messages of the failures had their places
   in the frames of `step` and `hole`, which every instruction and every operator enter, and the trace line goes to the

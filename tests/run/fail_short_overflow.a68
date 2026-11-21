@@ -1,0 +1,9 @@
+COMMENT a short real beyond its format is a real exception under the real check (manifest 9), and the message says
+  that the format holds no such number: the product is a number in binary64, where every engine computes it (the C
+  path multiplied two floats in binary32 and said nothing, X107) COMMENT
+BEGIN
+  SHORT REAL s := SHORT 3.0e38;
+  print (("before", new_line));
+  SHORT REAL t = s * SHORT 2.0;
+  print (("after", new_line))
+END
