@@ -326,7 +326,8 @@ What changes is when another process sees the output: into a pipe it comes in bl
 a program that is killed leaves up to 64 KiB unwritten. `PA68_OUT_LINES=1` in the environment (anything but `0`)
 makes a program write every line as it ends, whatever the output is. One more thing moves: where the system
 refuses a write to a descriptor that is open for writing (a device that is full), the write that fills the
-block says so, or the `close`; a write to a descriptor that is not open for writing fails at once, as it did.
+block says so, or the next write, the `close` or the end of the run (X121, below); a write to a descriptor that is
+not open for writing fails at once, as it did.
 The reference interpreter built by the bootstrap compiler writes every line as it ends; built by PA/68 it is a
 compiled program, and what it writes for the program it runs is held like any other program's.
 
@@ -334,9 +335,37 @@ A file that the system does not take (X99): the close of a file made through the
 `errno` is the system's error number of the write that failed (28 on a device without space), on every engine. The
 compiled engines hold the lines of the file and say so at the write that fails or at the close; the reference
 interpreter writes the book of a descriptor when it is closed, and said nothing of a failure there until X99. The
-descriptor is closed either way. Through the Report's transput `close` yields nothing: the book of a file on the
-stand back channel that cannot be written is lost without a word, as it was (`tests/run/device_full.a68` has both;
-the roadmap).
+descriptor is closed either way.
+
+When the output cannot be written (X121, decision D73: "A program whose output cannot be written because of a
+"disk full error" shall receive this exact error"): a write that the system refuses is the program's failure
+`F-transput` with the system's own text, status 1, on every engine and for every error a write can have ("No space
+left on device" for a device without space). Where it is told depends on where the text was held:
+
+- at the write itself, where the engine writes at once: the reference interpreter of the bootstrap stage writes
+  every line of the standard output at its end, the compiled engines a block of 64 KiB of held lines; the prelude
+  looks at what every write answers (`pa68_emit`, `pa68_emit_char`) and fails there (`standard.a68: error
+  F-transput: the standard output cannot be written: No space left on device`, or `the file NAME`);
+- at the close of a file that was opened or established on a channel that writes to it, and where a book on the
+  stand back channel is written (`the book cannot be written to its file NAME: ...`): `close` does not go on;
+- at the next write of that descriptor, where held text was written on another occasion and refused there (before
+  the standard input is read, before a C function is called, before something goes to the standard error, when
+  the same file is read): the system layer keeps the refusal with the descriptor's line until the program is told;
+- at the end of the run for what is written there: `pa68: error F-transput: the standard output cannot be written:
+  No space left on device` (`the file of descriptor N` for another descriptor), status 1. Every end of a run comes
+  there: the end of the program, the POSIX layer's `exit`, a stop while a function that may wait is out, a program
+  that `pa68jrun` runs. A run that has failed already keeps its own failure and status.
+
+A refusal is told once: a program of the POSIX layer that was told by what `fputs` or `fclose` answered and goes
+on is not failed again at its end (`puts` answers nothing, so its refusals are told at the end). Between two inputs
+of a session nothing is told (a refusal is kept for the descriptor's next write; a session whose standard output
+cannot be written ends at its own first prompt, X111). The tools that PA/68 builds are programs like any other: on a
+full standard output they end with status 1 and the line above, where the tools of the bootstrap stage say
+`cannot write the standard output` and end with 2. `tests/tools/fullout-check.py` runs twelve programs with the
+standard output on a device without space and once more into a file, and one that writes nothing, on every engine
+and at stage 1;
+`tests/run/fail_book_full.a68` and `fail_stream_full.a68` hold a book and a file on such a device,
+`tests/run/device_full.a68` the POSIX layer's files, a refusal told at the close among them.
 
 `tests/run/foreign_order.a68` (what the program wrote stands before what a C function writes), `files_held.a68`
 (finished lines alone, looked at through another descriptor; a file made again); `tests/tools/writes-check.py`

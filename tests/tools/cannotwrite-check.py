@@ -59,9 +59,9 @@ output a device that takes nothing: status 2 and `cannot write the standard outp
 standard error; and each once more where its standard output can be written: status 0 and a text.  The output
 of a program that the reference interpreter runs is no tool's (no engine checks it on a full device).
 
-Not told still, and not tried here: a tool that PA/68 built (stage 1) ends with 0 on a full standard output; its
-HOSTTEXT writes through the runtime, which holds the lines of a descriptor that is no terminal and writes them at
-the end, where nobody asks how it went."""
+A tool that PA/68 built (stage 1) writes its standard output through the runtime, which holds the lines of a
+descriptor that is no terminal: since X121 the end of its run is told that the system refused them and the tool
+fails with F-transput and the status 1, as every program does (tests/tools/fullout-check.py --stage1)."""
 import argparse, os, resource, signal, sys, tempfile
 import limited
 from limited import run_limited

@@ -1,0 +1,17 @@
+COMMENT fail_book_full - a book on the stand back channel whose file is a device without space (X121, D73): the book is
+  written when the file is closed, the system refuses it, and the program receives the system's error, F-transput with
+  "No space left on device"; it does not go on behind the close.  Before it a book into which nothing but an empty
+  text was put is written to its file and closed well (nothing written is no refusal). COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE e;
+  print ((whole (establish (e, dir + "/pa68-empty-book.txt", stand_back_channel, 1, 1, 80), 0), new_line));
+  put (e, "");
+  close (e);
+  print (("an empty book closed", new_line));
+  FILE b;
+  print ((whole (establish (b, "/dev/full", stand_back_channel, 1, 1, 80), 0), new_line));
+  put (b, ("a line of text", new_line));
+  close (b);
+  print (("after the close", new_line))
+END

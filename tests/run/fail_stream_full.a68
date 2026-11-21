@@ -1,0 +1,10 @@
+COMMENT fail_stream_full - a file opened by its name on the standard output channel, a device without space (X121, D73):
+  what is put is held until the close, the system refuses it there, and the program receives the system's error,
+  F-transput with "No space left on device". COMMENT
+BEGIN
+  FILE f;
+  print ((whole (open (f, "/dev/full", stand_out_channel), 0), new_line));
+  put (f, ("a line of text", new_line));
+  close (f);
+  print (("after the close", new_line))
+END

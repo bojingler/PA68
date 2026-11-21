@@ -372,6 +372,9 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
 # (X114) the tools that PA/68 built on files that tell no size and on a directory, as at the bootstrap stage
 > python3 tests/tools/unsized-check.py --build $(O) --stage1 $(S1)
+# (X121, D73) a program whose standard output is a device without space fails with the system's error: the interpreter
+# that PA/68 built, and a tool that PA/68 built, whose output goes through its runtime
+> python3 tests/tools/fullout-check.py --build $(O) --stage1 $(S1)
 # (X101) the frames of what the interpreter enters for every instruction and for every hole of the interpreted program,
 # read from the native text of the interpreter that PA/68 has just built (a hole's alternative is a routine of its own)
 > python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
@@ -391,9 +394,9 @@ check-gc: runtime
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 366 --bare 99 --loops 235 --left 191 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 386 --bare 99 --loops 245 --left 201 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 232 --bare 34 --loops 229 --left 175 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 247 --bare 34 --loops 244 --left 195 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
@@ -493,6 +496,9 @@ check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 # text (no more: the cost is back; no less: a routine variable, a long routine, a frozen one were resolved), the copy of a
 # routine for the routine a call gives it in the account, and a module's routines copied for routines of the program
 > python3 tests/tools/inbody-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --bodies 13 --calls 4 tests/opt/known.a68
+# (X121) a routine that fails on its only path is not copied into its callers: the routines that write a character call
+# the prelude's message for a refused write, the routines that look for a good line call pa68_undefined (native text)
+> python3 tests/tools/cold-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68"
 > $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/known.a68 2>&1 | grep -Eq "call of mapped in the program: a copy of the routine made for the routines it is given \([1-9][0-9]* instructions\)" && echo "explain-opt: the account names the routine copied for a call and what the copy weighs"
 # (X84) the copies of a routine have a budget: generated programs that ask for a copy for every word over their routines
 # or for forty copies of a long routine, bounded by counts of copies and instructions; the account names the call that
@@ -752,6 +758,11 @@ check-limits: stage0 runtime
 # standard input given by its name (a pipe), a named pipe, a long text through a pipe, a file of /proc, an empty file
 # and a directory, and the module finder beside a directory of a module's file name (tests/tools/unsized-check.py)
 > python3 tests/tools/unsized-check.py --build $(O)
+# (X121, D73) a program whose output cannot be written receives the system's error: its standard output a device
+# without space, on every engine, at the end of the run and at a write (more than the 64 KiB the compiled engines hold,
+# a read, a call of a C function in between), through the Report's transput and the POSIX layer; and once more where
+# the output can be written (tests/tools/fullout-check.py; a book and a file on such a device: tests/run/fail_*_full.a68)
+> python3 tests/tools/fullout-check.py --build $(O)
 # (X99) what a tool of the stage asks of the system for a compilation: the page faults and the largest resident set of
 # every tool against bounds a kibibyte of the texts given, on a program of one line, on one of three hundred, with
 # modules found, in a session and on the runtime core (tests/tools/toolcost-check.py: a program of the bootstrap

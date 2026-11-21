@@ -2354,7 +2354,7 @@ DEF
       OD;
       line (("    ", rname (main_r), "(", link, ");"));
       line ("  }");
-      line ("  pa68_sys_flush(1); return pa_status;"); line ("}")
+      line ("  return pa_x_end_output(pa_status);"); line ("}")   { (X121) a refused write of the output is the run's failure }
     FI;
     # the order of the text: the head, every helper (the chunks in routine order, then the tail's), the routines, the tail #
     INT total := n OF head + n OF cur;

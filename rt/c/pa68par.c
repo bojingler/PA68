@@ -1398,8 +1398,30 @@ static int last_entry = 0;
 void pa_x_session_last(void) { last_entry = 1; }
 static void calls_at_an_end(int status) {
   if (pa_calls_beside == 0) return;
-  if (last_entry) { pa68_sys_flush_all(); pa68_sys_exit(status); }
+  if (last_entry) pa68_sys_exit(pa_x_end_output(status));
   wait_calls(NULL);
+}
+/* (X121, D73: "A program whose output cannot be written because of a "disk full error" shall receive this exact error".)
+   The end of a program's run: what the descriptors hold is written out, and a write of it that the system refused (a
+   device without space: "No space left on device"), now or earlier where the program was not told of it, is the
+   run's failure F-transput with the system's own text, where the run has not failed already; yields the status the
+   run ends with.  Every end of a run comes here: the program's main (native and through C), a stop with functions
+   out, the last entry of the interactive engine (a program that pa68jrun runs), the POSIX layer's exit.  Between two
+   inputs of a session nothing is told: a refusal is kept for the descriptor's next write and the session's end (a
+   session whose standard output cannot be written ends at its own first prompt, X111). */
+int pa_x_end_output(int status) {
+  int32_t code = 0; int32_t fd = pa68_sys_flush_end(&code);
+  if (fd < 0 || status != 0) return status;
+  uint8_t text[256]; int64_t n = pa68_sys_error_text(code, text, sizeof text - 1);
+  if (n < 0) n = 0; if (n > (int64_t)sizeof text - 1) n = (int64_t)sizeof text - 1; text[n] = 0;
+  char line[512]; line[0] = 0;
+  pa_append_cstr(line, sizeof line, "pa68: error F-transput: ");
+  if (fd == 1) pa_append_cstr(line, sizeof line, "the standard output");
+  else { pa_append_cstr(line, sizeof line, "the file of descriptor "); pa_append_int(line, sizeof line, fd); }
+  pa_append_cstr(line, sizeof line, " cannot be written: "); pa_append_cstr(line, sizeof line, (const char *)text);
+  pa_append_cstr(line, sizeof line, "\n");
+  pa_write_cstr(2, line);
+  return 1;
 }
 /* at a stop (pa_stop, rt/c/pa68rt.h), before the frames above the program's entry go.  A program ends here, on this stack,
    and does not wait: the frames a function may still write into stay where they are until the process is gone */
@@ -1407,7 +1429,7 @@ extern void pa68_gc_report(void);
 void pa_x_before_stop(void) {
   if (pa_calls_beside == 0) return;
   if (session) { calls_at_an_end(pa_status); return; }
-  pa68_sys_flush_all(); pa68_gc_report(); pa68_sys_exit(pa_status);
+  int st = pa_x_end_output(pa_status); pa68_gc_report(); pa68_sys_exit(st);
 }
 static void schedule_from(pa_fiber *start) {   /* the running fiber has halted, ended or started a clause: run another */
   int out = pa_calls_beside;   /* (read before the look: a call that comes home between the two is found by the idle context, under mu) */

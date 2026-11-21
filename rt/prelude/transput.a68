@@ -23,6 +23,7 @@
        pa68_fsize = (INT fd) INT: NEST PA68 "fsize",
        pa68_fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
        pa68_errno = INT: NEST PA68 "errno",
+       pa68_strerror = (INT e) STRING: NEST PA68 "strerror",
        pa68_file_handle = (REF FILE f) INT: NEST PA68 "file handle",
        pa68_set_file_handle = (REF FILE f, INT h) VOID: NEST PA68 "set file handle",
        pa68_file_of_handle = (INT h) REF FILE: NEST PA68 "file of handle",
@@ -331,7 +332,12 @@
   PROC pa68_write_book = (REF Pa68File r) VOID:   # the book of a file on the stand back channel goes to the file its identification names #
     BEGIN INT fd = pa68_fcreate (idf OF r, 8r644);
           IF fd < 0 THEN pa68_undefined ("the book cannot be written to its file")
-          ELSE VOID (pa68_fputs (fd, pa68_text_of (r))); VOID (pa68_fclose (fd))
+          ELSE STRING text = pa68_text_of (r);
+               BOOL whole_text = pa68_fputs (fd, text) /= 0 OR ELEMS text = 0;
+               BOOL closed = pa68_fclose (fd) = 0;   # a close that succeeds leaves the error number of the refused write #
+               IF NOT whole_text OR NOT closed THEN   # (X121) what the system did not take #
+                 pa68_transput_error ("the book cannot be written to its file " + idf OF r + ": " + pa68_strerror (pa68_errno))
+               FI
           FI
     END;
   COMMENT The end of the program: the books of the files that are still open on the stand back channel are written, as
@@ -346,7 +352,7 @@
   PROC pa68_unlink = (REF FILE f, BOOL keep) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           CASE kind OF r IN
-            (fd OF r > 2 | VOID (pa68_fclose (fd OF r))),
+            (fd OF r > 2 | (pa68_fclose (fd OF r) /= 0 | pa68_unwritten (r))),   # (X121) what the system did not take #
             (fd OF r > 2 | VOID (pa68_fclose (fd OF r))),
             BEGIN (written OF r | pa68_hand_over (r)); (keep AND written OF r AND pa68_named_book (r) | pa68_write_book (r)) END,
             SKIP   # (the rows are the text) #
@@ -427,7 +433,15 @@
           read_mood OF r OR (NOT write_mood OF r AND get_possible OF r AND NOT put_possible OF r)
     END;
   # writing through: a stream gets its characters at once, a memory book stores them in its lines #
-  PROC pa68_emit = (REF Pa68File r, STRING s) VOID: VOID (pa68_fputs (fd OF r, s));
+  # (X121, D73) a write that the system refused is the program's failure, with the system's text (a device without
+    space: No space left on device) #
+  PROC pa68_unwritten_text = (REF Pa68File r) STRING:
+    (fd OF r = 1 | "the standard output" |: fd OF r = 2 | "the standard error" | "the file " + idf OF r)
+    + " cannot be written: " + pa68_strerror (pa68_errno);
+  # a routine that fails on its only path: the optimiser does not copy it into the routines that write (doc/ir.md) #
+  PROC pa68_unwritten = (REF Pa68File r) VOID: pa68_transput_error (pa68_unwritten_text (r));
+  PROC pa68_emit = (REF Pa68File r, STRING s) VOID: (pa68_fputs (fd OF r, s) = 0 AND ELEMS s > 0 | pa68_unwritten (r));
+  PROC pa68_emit_char = (REF Pa68File r, CHAR c) VOID: (ABS pa68_fputc (fd OF r, c) = 65535 AND ABS c /= 65535 | pa68_unwritten (r));
   COMMENT the line of the current position in a memory book, made to reach the place `last`: blanks where it was
     shorter.  Where its row is too short the line gets a row of twice its length (or as long as is asked for), so
     that a line written character by character is not copied at every character COMMENT
@@ -492,7 +506,7 @@
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
           IF NOT pa68_get_good_line (f, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
           IF NOT reading THEN
-            CASE kind OF r IN VOID (pa68_fputc (fd OF r, " ")), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")), SKIP ESAC
+            CASE kind OF r IN pa68_emit_char (r, " "), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")), SKIP ESAC
           FI;
           c OF cpos OF r +:= 1;
           IF NOT reading THEN (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r) FI
@@ -510,7 +524,7 @@
           IF NOT pa68_get_good_page (f, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
           Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
-            (kind OF r = pa68_stream_out | VOID (pa68_fputc (fd OF r, REPR 10)));
+            (kind OF r = pa68_stream_out | pa68_emit_char (r, REPR 10));
             (next BEYOND lpos OF r | lpos OF r := next)
           FI;
           cpos OF r := next;
@@ -565,7 +579,7 @@
   PROC pa68_no_char = (REF Pa68File r) BOOL: (pa68_ahead (r) > 0 | FALSE | pa68_line_ended (r) OR pa68_logical_file_ended (r));
   PROC pa68_put_char = (REF FILE f, CHAR k) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
-          CASE kind OF r IN VOID (pa68_fputc (fd OF r, k)), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
+          CASE kind OF r IN pa68_emit_char (r, k), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
           c OF cpos OF r +:= 1;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
@@ -582,7 +596,7 @@
   # the same of a row that is held by its name (the text of a value under a picture, the store of a picture's literals) #
   PROC pa68_put_run_of = (REF Pa68File r, REF [] CHAR b, INT from, INT n) VOID:
     BEGIN CASE kind OF r IN
-            BEGIN FOR i FROM from TO from + n - 1 DO VOID (pa68_fputc (fd OF r, b[i])) OD; c OF cpos OF r +:= n END,
+            BEGIN FOR i FROM from TO from + n - 1 DO pa68_emit_char (r, b[i]) OD; c OF cpos OF r +:= n END,
             SKIP,
             BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
                   FOR j TO n DO (lines OF r)[i][c + j - 1] := b[from + j - 1] OD;

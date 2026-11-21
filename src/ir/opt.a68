@@ -74,7 +74,7 @@ DEF
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
          operands, labels, slots and static-link depths remapped, and the yield of its ret replaces the call's value.  A
          callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation. ---- COMMENT
-  PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth, REF Notes notes) IrUnit:
+  PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth, INT failing, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
           REF [] Instr old = HEAP [1 : ni] Instr := instrs OF u;
@@ -167,17 +167,23 @@ DEF
               FI
             OD
           OD;
-          # which routines may be copied into a caller #
+          # which routines may be copied into a caller.  (X121) Not one that fails on its only path (no branch, and the
+            hole of a failure of the transput, `failing`, the symbol of "transput error" or 0): it is a cold path, and
+            copied, its values join the frame of the routine that holds it, which clears them at every call (the
+            prelude's message for a write the system refused, copied into the routines that write a character, made
+            them 3 % slower) #
           PROC body_ok = (INT r) BOOL:
             BEGIN Routine rt = routines[r]; BOOL ok := kind OF rt = rk_routine AND count OF rt <= budget AND NOT jump_target[r] AND nparams OF rt <= 8;
-                  INT nret := 0;
+                  INT nret := 0; BOOL fails := FALSE, branches := FALSE;
                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE ok DO
                     INT op = op OF old[i];
                     IF op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_jump OR op = io_stop
                        OR op = io_env OR op = io_capture THEN ok := FALSE FI;
-                    IF op = io_ret THEN nret +:= 1 FI
+                    IF op = io_ret THEN nret +:= 1 FI;
+                    IF op = io_br OR op = io_brfalse OR op = io_brcase THEN branches := TRUE FI;
+                    IF op = io_hole AND failing > 0 THEN fails := fails OR a OF old[i] = failing FI
                   OD;
-                  ok AND nret >= 1
+                  ok AND nret >= 1 AND NOT (fails AND NOT branches)
             END;
           REF [] BOOL inlinable = HEAP [1 : nr + 1] BOOL;
           FOR r TO nr DO inlinable[r] := body_ok (r) OD;
@@ -1210,7 +1216,8 @@ DEF
          IrUnit result =
            IF inline_budget <= 0 THEN rewrite_unit (replace_locals (rewrite_unit (u0, t, symbols, lowered, notes), t, symbols, notes), t, symbols, lowered, notes)
            ELSE IrUnit u1 = replace_locals (rewrite_unit (u0, t, symbols, lowered, notes), t, symbols, notes);
-                IrUnit u2 = inline_calls (u1, t, inline_budget, inline_depth, inline_growth, notes);
+                INT failing = (INT f := 0; FOR k TO UPB symbols WHILE f = 0 DO IF symbols[k] = "transput error" THEN f := k FI OD; f);
+                IrUnit u2 = inline_calls (u1, t, inline_budget, inline_depth, inline_growth, failing, notes);
                 rewrite_unit (u2, t, symbols, lowered, notes)
            FI;
          account := (buf OF notes)[1 : n OF notes];

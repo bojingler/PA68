@@ -4,5 +4,4 @@ closed: -1, error 28: No space left on device
 closed again: -1, error 9
 a file of nothing closed: 0
 a file of a line closed: 0
-established: 0
-closed
+a line refused before the close: -1, error 28

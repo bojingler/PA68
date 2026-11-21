@@ -246,7 +246,10 @@ the result: inlining of small known routines (`inline_calls`: the callee's instr
 the caller with fresh slots, labels and lists, outer-frame accesses rebased by the static-link distance,
 an environ bracket when the callee creates names; recursive over the copied body's own calls to the
 processor record's depth; a body up to a third of the budget at every site, a larger one inside loops or
-while its copies stay within the growth bound), branch splitting of pure conjunctions, forwarding and promotion of frame slots to the values stored in them, deletion of unused
+while its copies stay within the growth bound; never a routine that fails on its only path, X121: no branch and the
+hole of a failure of the transput, as `pa68_undefined` and the prelude's message for a write the system refused, a
+cold path whose values, copied, join the frame of the routine that holds them and are cleared at every call of it;
+`tests/tools/cold-check.py` reads the decision from the native text), branch splitting of pure conjunctions, forwarding and promotion of frame slots to the values stored in them, deletion of unused
 pure values and of stores no load reaches, elision of environ brackets nothing observes, and a
 compaction that renumbers the instructions. The drivers run `verify` over the result. The optimiser's
 rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the

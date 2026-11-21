@@ -411,20 +411,15 @@ before the repository is public: until then the number and the commit are all th
   standard prelude, compiled again in every compilation (a program of one line costs what the prelude costs); a
   prelude kept in a compiled form is a design of its own, and the owner's. A collector or an arena for the tools
   of the bootstrap stage would be the bootstrap compiler's library's affair, not ours.
-- Met by X99 and its review, all old, the same before and behind it, each with its program. (a) What a tool
-  that PA/68 built (stage 1) writes to the standard output goes through its runtime, which holds the lines of a
-  descriptor that is no terminal and writes them at the end, where nobody asks how it went: `stage1/pa68lex FILE >
-  /dev/full` ends with 0 (the tools of the bootstrap stage say `cannot write the standard output` since X111).
-  (b) The runtime of PA/68 takes the signal of a
+- Met by X99 and its review, all old, the same before and behind it, each with its program. (a) The runtime of
+  PA/68 takes the signal of a
   file that may not grow: under a plain `ulimit -f` a program of PA/68 ends by it at the write, a compiler that
   PA/68 built among them (`ulimit -f 100; stage1/pa68c --native ... -o out.s`: status 153, no word; the tools of
-  the bootstrap stage hold the signal back while they write and say `cannot write out.s`). (c) A book that a
-  program leaves under the Report's transput and that cannot be written is lost without a word (`close` yields
-  nothing; `tests/run/device_full.a68` pins what happens). (d) A
+  the bootstrap stage hold the signal back while they write and say `cannot write out.s`). (b) A
   user's unit in a file whose name begins with `input ` and whose
   module begins with `SESSION`, given with `--prelude`, is taken for an input of a session by every tool: it is
   elaborated though nothing accesses it, and what it does not publicize is seen; and a program in a file named
-  `pa68i session` has its modules elaborated at the start and no postlude. (e) A module given to a session with
+  `pa68i session` has its modules elaborated at the start and no postlude. (c) A module given to a session with
   `--prelude` is elaborated before the first prompt by the compiled session and with the first input by the
   interpreting one, which does not elaborate it at all where no input comes (what the module writes while it is
   elaborated tells the two apart; `tests/repl/prelude_module.in` has a module that writes nothing). A first

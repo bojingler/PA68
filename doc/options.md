@@ -225,8 +225,10 @@ take the limit's signal while they write, and say `cannot write FILE` there too;
 by that signal, as every program of PA/68 does today. A tool of the bootstrap stage whose standard output takes
 nothing (a dump, the neutralizer without `-o`, `pa68restyle --stdout`, `--help`, `--version`, the prompts of a
 session) says `cannot write the standard output` and ends with 2 (X111; it ended with 0 before); a tool that
-PA/68 built still ends with 0 there, because its runtime holds the lines of a descriptor that is no terminal and
-writes them at the end. What a program writes is its own transput: no engine checks it on a full device.
+PA/68 built ends there as every program of PA/68 does since X121 (decision D73): its runtime holds the lines of a
+descriptor that is no terminal, and the end of the run, told that the system refused them, says `pa68: error
+F-transput: the standard output cannot be written: No space left on device` and ends with 1
+(`doc/transput.md`, "When the output cannot be written").
 
 `pa68restyle` writes a source whole or not at all (X103). The styled text goes first into a file beside the
 source, its name with `.pa68new` behind; only where that is whole is the source written, in place, so that it

@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X120**: the digits of an integer by divisions of `INT` where it lies within the range of both hosts' `INT`.
+- **X121**: a program whose output cannot be written receives the system's error (decision D73, the user's). A write
+  that the system refuses is the failure `F-transput` with the system's text ("No space left on device"), status 1, on
+  every engine: at the write where the engine writes at once, at the close of a file and where a book is written, at
+  the next write where held text was refused on another occasion (a read, a C call, the standard error), and at the
+  end of the run (`pa68: error F-transput: the standard output cannot be written: ...`). Until then the prelude looked
+  at none of its writes, `close` of a book yielded nothing and a full standard output ended a program with 0. The
+  system layer keeps a refusal with its descriptor until the program is told; every end of a run goes through
+  `pa_x_end_output`. The optimiser copies no routine that fails on its only path (the message copied into the routines
+  that write a character made them 3 % slower). `tests/tools/fullout-check.py`, `cold-check.py`,
+  `tests/run/fail_book_full.a68`, `fail_stream_full.a68`.
+- **X120** `d2b2fa0`: the digits of an integer by divisions of `INT` where it lies within the range of both hosts' `INT`.
   `whole_int` of the runtime core, which every engine's `whole` and the reference interpreter's `print` of an integer
   go through, divided a `LONG INT` twice a digit, and through C that is a routine of the C library: 7.8 calls for a
   printed integer. Within 2^31 - 1 the same loops run on `INT` (the standard prelude's `max int` is not at hand in the

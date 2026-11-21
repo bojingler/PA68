@@ -106,10 +106,12 @@ DEF
       be stepped back in it (RR 10.3.1.6 backspace); written out unfinished before the standard input is read,
       before anything goes to the standard error and when the run ends, and then no longer stepped back into #
     REF [] CHAR line := HEAP [1 : 256] CHAR; INT line_cap := 256, line_len := 0, line_pos := 0;
+    INT out_refused := 0;   # (X121) the error number of a write of the standard output that the system refused, not yet told #
     PROC flush_line = VOID:
       IF line_len > 0 THEN
         [1 : line_len] CHAR text; FOR q TO line_len DO text[q] := line[q] OD;
-        line_len := line_pos := 0; write_program_stdout (text)
+        line_len := line_pos := 0;
+        INT refused = write_program_stdout (text); IF refused /= 0 AND out_refused = 0 THEN out_refused := refused FI
       FI;
     PROC out = (STRING s) VOID:
       FOR q FROM LWB s TO UPB s DO
@@ -2699,7 +2701,7 @@ DEF
       BEGIN
         STRING s = string_of (a2); INT k = file_of (a1); INT n = UPB s - LWB s + 1;
         IF int_of (a1) = LENG 2 THEN err (s); r := LENG n
-        ELIF int_of (a1) = LENG 1 THEN out (s); r := LENG n
+        ELIF int_of (a1) = LENG 1 THEN out (s); r := LENG n; (out_refused /= 0 | posix_errno := out_refused; out_refused := 0; r := LENG 0)
         ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := LENG 0
         ELSE file_write (k, s); r := LENG n
         FI
@@ -2708,7 +2710,7 @@ DEF
       BEGIN
         CHAR c = char_of (a2); INT k = file_of (a1);
         IF int_of (a1) = LENG 2 THEN err (STRING (c)); r := a2
-        ELIF int_of (a1) = LENG 1 THEN out (STRING (c)); r := a2
+        ELIF int_of (a1) = LENG 1 THEN out (STRING (c)); r := a2; (out_refused /= 0 | posix_errno := out_refused; out_refused := 0; r := eof_char)
         ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := eof_char
         ELSE file_write (k, STRING (c)); r := a2
         FI
@@ -3143,6 +3145,9 @@ DEF
       FI
     FI;
     flush_line; write_open_books;
+    IF out_refused /= 0 AND status = 0 THEN   # (X121) as the runtime ends a run whose output the system refused #
+      write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); status := 1
+    FI;
     status
   END;
   SKIP

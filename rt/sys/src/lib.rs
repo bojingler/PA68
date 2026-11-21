@@ -94,7 +94,7 @@ pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
 // What moves is when another process sees the lines (PA68_OUT_LINES=1 in the environment: as they end), and
 // where the system's refusal of a write to a descriptor that is open for writing shows (a full device): at the
 // write that fills the block, or at the close; at the end of the program nobody is told, as before.
-struct Line { fd: i32, id: (u64, u64), same: (u64, u64), buf: Vec<u8>, pos: usize, done: Vec<u8>, hold: bool }
+struct Line { fd: i32, id: (u64, u64), same: (u64, u64), buf: Vec<u8>, pos: usize, done: Vec<u8>, hold: bool, refused: i32 }
 const LINE_LIMIT: usize = 1 << 16;
 /// How many descriptors hold finished lines back: compiled code looks at it before a call of a C function.
 #[no_mangle]
@@ -120,7 +120,7 @@ fn put(fd: i32, s: &[u8]) -> std::io::Result<()> {
     if s.is_empty() { return Ok(()); }
     IN_OUTPUT.with(|f| f.set(true));
     let r = match fd {
-        1 => std::io::stdout().write_all(s),
+        1 => { let mut o = std::io::stdout(); o.write_all(s).and_then(|_| o.flush()) }   // (X121) its own buffer's error too
         2 => std::io::stderr().write_all(s),
         _ => { let mut f = unsafe { File::from_raw_fd(fd) }; let r = f.write_all(s); let _ = f.into_raw_fd(); r }
     };
@@ -129,6 +129,11 @@ fn put(fd: i32, s: &[u8]) -> std::io::Result<()> {
 }
 
 fn holds(l: &Line) -> bool { !l.buf.is_empty() || !l.done.is_empty() }
+/// (X121, D73) A write of a line's held text that the system refused is kept with the line until the program is told of
+/// it: at the next write of the descriptor, at its close, at the program's end (`pa68_sys_flush_end`).
+fn note(l: &mut Line, r: std::io::Result<()>) {
+    if let Err(e) = r { if l.refused == 0 { l.refused = e.raw_os_error().unwrap_or(5); } }
+}
 fn count_pending(ls: &[Line]) {
     PENDING.store(ls.iter().filter(|l| holds(l)).count() as i32, Ordering::Relaxed);
     pa68_out_held.store(ls.iter().filter(|l| !l.done.is_empty()).count() as i32, Ordering::Relaxed);
@@ -152,7 +157,7 @@ fn finish(l: &mut Line, tail: &[u8]) -> std::io::Result<()> {
 }
 
 /// Writes out the finished lines that are held back, of every descriptor.
-fn write_done(ls: &mut Vec<Line>) { for l in ls.iter_mut() { let _ = put(l.fd, &l.done); l.done.clear(); } }
+fn write_done(ls: &mut Vec<Line>) { for l in ls.iter_mut() { let r = put(l.fd, &l.done); l.done.clear(); note(l, r); } }
 
 /// Writes out what a descriptor holds: the finished lines, then the line as far as it stands; nothing of it can be
 /// stepped back into afterwards.
@@ -175,7 +180,7 @@ fn line_of(ls: &mut Vec<Line>, fd: i32) -> usize {
     let as_they_end = std::env::var_os("PA68_OUT_LINES").map_or(false, |v| v != "0");
     let hold = how >= 0 && how & 3 != 0 && unsafe { isatty(fd) } == 0 && !as_they_end;
     let same = identity(fd);
-    ls.push(Line { fd, id: if fd == 1 { (0, 0) } else { same }, same, buf: Vec::new(), pos: 0, done: Vec::new(), hold });
+    ls.push(Line { fd, id: if fd == 1 { (0, 0) } else { same }, same, buf: Vec::new(), pos: 0, done: Vec::new(), hold, refused: 0 });
     ls.len() - 1
 }
 
@@ -233,10 +238,27 @@ pub extern "C" fn pa68_sys_back(fd: i32, n: i64) -> i64 {
 pub extern "C" fn pa68_sys_flush_all() {
     if IN_OUTPUT.with(|f| f.get()) { return; }
     let Ok(mut ls) = LINES.try_lock() else { return };
-    for l in ls.iter_mut() { if holds(l) { let _ = write_out(l); } }
+    for l in ls.iter_mut() { if holds(l) { let r = write_out(l); note(l, r); } }
     count_pending(&ls);
     drop(ls);
     IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false));
+}
+
+/// (X121, D73) The end of a program's run: writes out what every descriptor holds and answers the first write that the
+/// system refused, now or earlier without the program being told: its descriptor, and its error number in `code`; -1
+/// where everything was taken. A refusal is told once.
+#[no_mangle]
+pub extern "C" fn pa68_sys_flush_end(code: *mut i32) -> i32 {
+    if IN_OUTPUT.with(|f| f.get()) { return -1; }
+    let Ok(mut ls) = LINES.try_lock() else { return -1 };
+    for l in ls.iter_mut() { if holds(l) { let r = write_out(l); note(l, r); } }
+    let mut fd = -1;
+    for l in ls.iter_mut() {
+        if l.refused != 0 && fd < 0 { fd = l.fd; if !code.is_null() { unsafe { *code = l.refused; } } }
+        l.refused = 0;
+    }
+    count_pending(&ls);
+    fd
 }
 
 /// (X76) Writes out the finished lines that are held back: before a call of a C function (it may write to a descriptor
@@ -257,11 +279,11 @@ pub extern "C" fn pa68_sys_before_read(fd: i32) {
     if PENDING.load(Ordering::Relaxed) == 0 { return; }
     let mut ls = lines();
     if fd == 0 {
-        if let Some(l) = ls.iter_mut().find(|l| l.fd == 1) { if !l.buf.is_empty() { let _ = write_out(l); } }
+        if let Some(l) = ls.iter_mut().find(|l| l.fd == 1) { if !l.buf.is_empty() { let r = write_out(l); note(l, r); } }
     } else {
         let id = match ls.iter().find(|l| l.fd == fd) { Some(l) => l.id, None => identity(fd) };
         for l in ls.iter_mut() {
-            if holds(l) && (l.fd == fd || (id != (0, 0) && l.id == id)) { let _ = write_out(l); }
+            if holds(l) && (l.fd == fd || (id != (0, 0) && l.id == id)) { let r = write_out(l); note(l, r); }
         }
     }
     count_pending(&ls);
@@ -279,9 +301,11 @@ pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
             // its lines), and all of them where this call may ask the system to write (the program may wait there for a
             // reader that waits for one of those lines)
             let (same, asks) = { let l = &ls[k]; (l.same, !l.hold || l.done.len() + l.buf.len() + s.len() >= LINE_LIMIT) };
-            for (j, l) in ls.iter_mut().enumerate() { if j != k && (asks || l.same == same) { let _ = put(l.fd, &l.done); l.done.clear(); } }
+            for (j, l) in ls.iter_mut().enumerate() { if j != k && (asks || l.same == same) { let r = put(l.fd, &l.done); l.done.clear(); note(l, r); } }
         }
-        let r = line_write(&mut ls[k], s);
+        let r = if ls[k].refused != 0 {   // (X121) a refusal of this descriptor's held text that nobody was told of: told here
+            let e = std::io::Error::from_raw_os_error(ls[k].refused); ls[k].refused = 0; Err(e)
+        } else { line_write(&mut ls[k], s) };
         count_pending(&ls);
         r
     };
@@ -295,7 +319,7 @@ pub extern "C" fn pa68_sys_flush(fd: i32) {
     if fd == 2 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stderr().flush(); IN_OUTPUT.with(|f| f.set(false)); return; }
     let mut ls = lines();
     write_done(&mut ls);                                   // (X76) nothing finished is held back anywhere when something goes to the standard error
-    if let Some(l) = ls.iter_mut().find(|l| l.fd == fd) { if !l.buf.is_empty() { let _ = write_out(l); } }
+    if let Some(l) = ls.iter_mut().find(|l| l.fd == fd) { if !l.buf.is_empty() { let r = write_out(l); note(l, r); } }
     count_pending(&ls);
     drop(ls);
     if fd == 1 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false)); }
@@ -333,6 +357,7 @@ pub extern "C" fn pa68_sys_close(fd: i32) -> i32 {
         let mut ls = lines();
         if let Some(k) = ls.iter().position(|l| l.fd == fd) {
             if holds(&ls[k]) { if let Err(e) = write_out(&mut ls[k]) { set_errno(&e); failed = true; } }
+            if !failed && ls[k].refused != 0 { set_errno(&std::io::Error::from_raw_os_error(ls[k].refused)); failed = true; }   // (X121)
             ls.swap_remove(k);
         }
         count_pending(&ls);

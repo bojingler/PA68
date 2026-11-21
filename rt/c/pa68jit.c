@@ -60,7 +60,7 @@ static void cstr_of(char *dst, size_t cap, const uint32_t *s, size_t len, size_t
 }
 /* the entry of a loaded object run as one input: a failure of the main thread unwinds here (raise_failure in the session,
    rt/c/pa68par.c), the fibers it left end, the frame chain, data stack and task path are restored; the status is the input's */
-static int64_t run_entry(void (*entry)(void)) {
+static int64_t run_entry(void (*entry)(void), int last) {
   jmp_buf saved; memcpy(&saved, &pa_stop_jb, sizeof(jmp_buf));   /* a PA/68-compiled host has its own */
   int saved_status = pa_status; pa_status = 0;
   void *frame_top = pa_gc_frame_top; int path_len = pa_task_path_len;
@@ -69,8 +69,8 @@ static int64_t run_entry(void (*entry)(void)) {
   if (setjmp(pa_stop_jb) == 0) entry(); else pa_x_session_reset(frame_top, path_len);
   if (pa_ds_top > sess_top) sess_top = pa_ds_top;   /* the modules' storage stays; a failed input's activations leak into it */
   pa_ds_base = host_base; pa_ds_top = host_top; pa_ds_limit = host_limit; session_active = 0;
-  pa68_sys_flush(1); pa68_sys_flush(2);
-  int64_t status = pa_status; pa_status = saved_status; memcpy(&pa_stop_jb, &saved, sizeof(jmp_buf));
+  if (!last) { pa68_sys_flush(1); pa68_sys_flush(2); }
+  int64_t status = last ? pa_x_end_output(pa_status) : pa_status;   /* (X121) the end of a program pa68jrun runs: a refused write is its failure */ pa_status = saved_status; memcpy(&pa_stop_jb, &saved, sizeof(jmp_buf));
   return status;
 }
 /* the assembly text written as a<serial>.s, assembled and linked into a<serial>.so (-Bsymbolic: the object's own symbols
@@ -78,7 +78,8 @@ static int64_t run_entry(void (*entry)(void)) {
    build fails (the assembler's or linker's diagnostics went to standard error), -2 when the object cannot be loaded */
 extern void pa_x_session_last(void);
 int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_t serial, const uint32_t *e, size_t elen, size_t estride) {
-  if (serial >= 1000000) { serial -= 1000000; pa_x_session_last(); }   /* (F6b-2) the process's last entry: its failure or stop is the process's end (rt/c/pa68par.c) */
+  int last = serial >= 1000000;
+  if (last) { serial -= 1000000; pa_x_session_last(); }   /* (F6b-2) the process's last entry: its failure or stop is the process's end (rt/c/pa68par.c) */
   char base[340], path[360], entry[256];
   if (!jit_ready) return -2;
   snprintf(base, sizeof base, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;
@@ -95,7 +96,7 @@ int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_
   cstr_of(entry, sizeof entry, e, elen, estride);
   void (*fn)(void) = (void (*)(void))dlsym(h, entry);
   if (!fn) { pa_write_cstr(2, "pa68i: no entry "); pa_write_cstr(2, entry); pa_write_cstr(2, "\n"); return -2; }
-  return run_entry(fn);
+  return run_entry(fn, last);
 }
 
 /* (X115) The session's own lines (pa68i --native, jit_line of the module JIT), read as the programs it hosts read the
