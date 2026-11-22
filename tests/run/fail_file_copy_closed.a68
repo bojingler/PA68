@@ -1,0 +1,13 @@
+COMMENT fail_file_copy_closed - a copy of a FILE shares whether the file is open (X124, D75; RR 10.3.1.3.gg: close of
+  f2 closes f1 too): the file is written through a copy that was closed COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR book;
+  FILE a;
+  associate (a, book);
+  FILE b := a;
+  put (b, "ab");
+  close (b);
+  print (("the copy is closed", new_line));
+  put (a, "cd");
+  print (("not reached", new_line))
+END

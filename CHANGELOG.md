@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X123**: an event routine whose environ has ended fails where the file calls it (decision D74, the owner's: check
+- **X124**: a `FILE` value copies its terminator and its event routines (decision D75, the owner's). A `FILE` holds
+  the handle of a view, which names the record its copies share (the book, the moods, the position, the format) and
+  holds the values the Report's structure has as plain fields (RR 10.3.1.3.a): `on line end (f2, p)` after
+  `f2 := f1` changes `f2` alone, `reset (f1)` resets both. Opening gives a view with the defaults; a setter gives
+  the name a copy of its view. The blank alignment of a format now asks D74's check (X123 had missed it).
+  `tests/run/file_copies.a68`, `fail_file_*.a68`, `fail_event_blank.a68`.
+- **X123** `eb6f076`: an event routine whose environ has ended fails where the file calls it (decision D74, the owner's: check
   at the call; the Report's letter would refuse `on logical file end (stand in, ...)` with a routine of the program).
   Where it is set, the engine takes a witness of the environ that holds the routine's storage (the ages of its frame
   and bracket) and asks it where the file calls it: F-scope `an event routine is called whose environ has ended`. The

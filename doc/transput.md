@@ -11,11 +11,22 @@ hidden fields of `FORMAT`, and `transput error` (the Report's `undefined`).
 
 ## Books, channels, files (RR 10.3.1)
 
-A `FILE` is an opaque value holding one `INT`, a handle into the prelude's file table
-(`Pa68File`); a `CHANNEL` is a channel number (1 stand in, 2 stand out, 3 stand back, 4
-an associated text). A book is the Report's: pages of lines of characters, with a current
-position and a logical end, moods, possibilities, the `term` string and the seven event
-routines. The record keeps the positions under the Report's names: `cpos` (RR 10.3.1.3.a) and
+A `FILE` is an opaque value holding one `INT`, the handle of a *view* (`Pa68View`); a
+`CHANNEL` is a channel number (1 stand in, 2 stand out, 3 stand back, 4 an associated text).
+The Report's `FILE` (RR 10.3.1.3.a) is a structure whose book, text, format, moods, `opened` and
+position are names, and whose string terminator, conversion key and event routines are plain
+values: after `FILE f2 := f1`, `reset (f1)` resets `f2` too and `close (f2)` closes `f1`, but
+`on line end (f2, p)` and `make term (f2, ",")` change `f2` alone (the Report's examples in
+10.3.1.3.cc and gg). So a view names the record that every copy shares (`Pa68File`: the book,
+the moods, the position, the format, the possibilities) and holds the values of its own: the
+terminator, the seven event routines and their witnesses (X124, decision D75; PA/68 has no
+conversion keys). Opening gives the name a view with the defaults (also `open (f, "", stand in
+channel)`, which shares the standard input's record); a routine that changes a value gives the
+name a copy of its view, at every call, since nothing tells whether another `FILE` holds the
+view; the events read the view of the file where they happen. Until X124 a `FILE` held the
+record's handle, and a copy shared everything. `tests/run/file_copies.a68`. A book is the
+Report's: pages of lines of characters, with a current position and a logical end, moods and
+possibilities. The record keeps the positions under the Report's names: `cpos` (RR 10.3.1.3.a) and
 `lpos` (RR 10.3.1.1.a) are values of `Pa68Pos`, the Report's `STRUCT (INT p, l, c)`, and are
 compared with its operator `BEYOND` (RR 10.3.1.1.d), page first: the logical file has ended when
 `lpos` is not beyond `cpos`, writing moves `lpos` when `cpos` gets beyond it, and `set` refuses

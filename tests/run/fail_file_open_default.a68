@@ -1,0 +1,12 @@
+COMMENT fail_file_open_default - a file opened on the standard input has the event routines a file has when it is
+  opened (X124, D75; RR 10.3.1.3.cc): the routine set on stand in is not called where it reaches the logical end, and
+  the default fails there COMMENT
+BEGIN
+  on_logical_file_end (stand_in, (REF FILE g) BOOL: GOTO done);
+  FILE j;
+  open (j, "", stand_in_channel);
+  INT lines := 0;
+  DO STRING s; get (j, (s, new_line)); lines +:= 1; print (("read ", s, new_line)) OD;
+done:
+  print (("the routine of the standard input", new_line))
+END

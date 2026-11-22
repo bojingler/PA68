@@ -1,0 +1,13 @@
+COMMENT fail_event_blank - a routine for character errors set in a block that has ended (X124; the check of D74 at the
+  seventeenth call, which X123 had not seen): a blank alignment of a format reads a character that is no blank, and
+  that is F-scope there COMMENT
+BEGIN
+  STRING text := "x5";
+  FILE f;
+  associate (f, text);
+  BEGIN INT fixes := 0; on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (fixes +:= 1; TRUE)) END;
+  INT n;
+  print (("set in a block that has ended", new_line));
+  getf (f, ($ q d $, n));
+  print (("not reached ", whole (n, 0), new_line))
+END

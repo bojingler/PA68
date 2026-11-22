@@ -88,10 +88,10 @@ before the repository is public: until then the number and the commit are all th
   a deterministic body or a pure routine text and applied inside it, is refused (`E-EFF-4`): the body elaborates
   the bounds of such a mode over what it has captured, and the bound is a routine over the environ of the
   declaration. It would need a copy of that routine inside the body.
-- A `FILE` value copies its event routines (decision D75, the owner's, 2026-11-21: a slice of its own). A `FILE`
-  holds a handle into the prelude's table of records, so after `FILE f := stand out`, `on line end (f, p)` changes
-  the event routine of `stand out` too; in the Report `FILE` is a structure whose event routines are fields
-  (RR 10.3.1.3.a), so `f` is a copy. The moods and the position are names in the Report's structure and stay shared.
+- The prelude's tables of files and of their views never shrink: every open makes a record and a view, every
+  routine that sets an event routine or a terminator a view (X124: whether another `FILE` holds a view cannot be
+  told, since a `FILE` is an index the collector does not follow). A `FILE` that the engines represent as a name of
+  its view would let the collector free both.
 - A unit of a `DPAR` that is itself a routine text is refused (`E-IR-5`: the unit's routine and the text's would be
   one; write the unit as a clause that declares the routine).
 - Also from that review: the collector's stress mode on the native engine takes minutes for a program of tasks

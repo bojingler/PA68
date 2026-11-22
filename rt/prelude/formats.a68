@@ -381,7 +381,7 @@
                      pa68_perform_alone (f, read, alone)
                    ELIF flush THEN type OF mine := -1; found := TRUE
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
-                        IF NOT pa68_mended (on_format OF r, format_w OF r, f) THEN
+                        IF NOT pa68_mended (pa68_format_event, f) THEN
                           IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
                           ELIF (again +:= 1) > 1 THEN   # (begun a second time, and no picture was met in between) #
                             pa68_undefined ("the format has no picture for a value"); found := TRUE
@@ -477,7 +477,7 @@
             TO r DO
               IF read THEN CHAR c; VOID (pa68_check_pos (f)); pa68_get_char (f, c);
                            IF c /= blank THEN CHAR sugg := blank;
-                             IF NOT (on_char OF pa68_rec (f)) (f, sugg) THEN pa68_undefined ("a blank was expected on input") FI
+                             IF NOT pa68_char_mended (f, sugg) THEN pa68_undefined ("a blank was expected on input") FI   # (X124: the check of D74 too) #
                            FI;
                            pa68_set_read_mood (f)
               ELSE pa68_copy_char (f, blank)
@@ -504,7 +504,7 @@
                      CHAR c; VOID (pa68_check_pos (f)); pa68_get_char (f, c);
                      IF c /= (chars OF p)[i] THEN
                        CHAR sugg := (chars OF p)[i];
-                       IF NOT pa68_char_mended (on_char OF r, char_w OF r, f, sugg) THEN pa68_undefined ("a literal of the format was not found on input") FI
+                       IF NOT pa68_char_mended (f, sugg) THEN pa68_undefined ("a literal of the format was not found on input") FI
                      FI;
                      pa68_set_read_mood (f)
                    OD
@@ -805,7 +805,7 @@
         taken := type /= pa68_void_pattern AND type /= pa68_format_pattern;
         IF incomp THEN
           pa68_set_write_mood (f);
-          IF NOT pa68_mended (on_value OF r, value_w OF r, f) THEN put (f, y); pa68_undefined ("a value does not fit its picture") FI
+          IF NOT pa68_mended (pa68_value_event, f) THEN put (f, y); pa68_undefined ("a value does not fit its picture") FI
         FI;
         pa68_put_insertion (f, p, pic_first OF p, pic_n OF p)
       OD;
@@ -834,7 +834,7 @@
             BEGIN CHAR k; VOID (pa68_check_pos (f)); pa68_get_char (f, k); INT i;
                   IF char_in_string (k, i, set) THEN k
                   ELSE CHAR sugg := c;
-                       CHAR got = IF pa68_char_mended (on_char OF r, char_w OF r, f, sugg) THEN (char_in_string (sugg, i, set) | sugg | pa68_undefined ("character error on input"); c)
+                       CHAR got = IF pa68_char_mended (f, sugg) THEN (char_in_string (sugg, i, set) | sugg | pa68_undefined ("character error on input"); c)
                                   ELSE pa68_undefined ("character error on input"); c
                                   FI;
                        pa68_set_read_mood (f); got
@@ -979,7 +979,7 @@
         taken := type /= pa68_void_pattern AND type /= pa68_format_pattern;
         IF incomp THEN
           pa68_set_read_mood (f);
-          IF NOT pa68_mended (on_value OF r, value_w OF r, f) THEN pa68_undefined ("a value read does not fit its picture") FI
+          IF NOT pa68_mended (pa68_value_event, f) THEN pa68_undefined ("a value read does not fit its picture") FI
         FI;
         pa68_get_insertion (f, p, pic_first OF p, pic_n OF p)
       OD;

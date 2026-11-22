@@ -1,0 +1,12 @@
+COMMENT fail_file_set_closed - a routine set on a copy of a file that was closed through another copy (X124, D75):
+  the copies share whether the file is open, and PA/68 sets nothing on a file that is not open COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR book;
+  FILE a;
+  associate (a, book);
+  FILE b := a;
+  close (a);
+  print (("the file is closed", new_line));
+  make_term (b, ",");
+  print (("not reached", new_line))
+END

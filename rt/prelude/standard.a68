@@ -661,13 +661,8 @@ DEF
                           BOOL read_mood, BOOL write_mood, BOOL char_mood, BOOL bin_mood,
                           BOOL get_possible, BOOL put_possible, BOOL bin_possible, BOOL set_possible,
                           BOOL reset_possible, BOOL reidf_possible, BOOL compressible,
-                          STRING term,
-                          PROC (REF FILE) BOOL on_lfe, PROC (REF FILE) BOOL on_pfe, PROC (REF FILE) BOOL on_page,
-                          PROC (REF FILE) BOOL on_line, PROC (REF FILE) BOOL on_format, PROC (REF FILE) BOOL on_value,
-                          PROC (REF FILE, REF CHAR) BOOL on_char,
                           REF [] REF Pa68FState fstack, INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
-                          REF Pa68Picture pending, BOOL has_pending, INT frestarts,   # a picture taken ahead; restarts of the format #
-                          Pa68Witness lfe_w, pfe_w, page_w, line_w, format_w, value_w, char_w);   # (X123) the witnesses of the event routines #
+                          REF Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
   COMMENT the table of files: the names of their records.  A record stays where it is made: a routine that works on a
     file while another file is opened (by a routine of a transput list, by an event routine) works on the record
     the table has.  Only the row of names is replaced, by one of twice the size, when it is full COMMENT
@@ -680,18 +675,49 @@ DEF
           FI;
           pa68_files[pa68_nfiles +:= 1] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
-             FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put, "",
-             pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char, NIL, 0, 0, 0, NIL, FALSE, 0,
-             (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0));
+             FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
+             NIL, 0, 0, 0, NIL, FALSE, 0);
           pa68_nfiles
     END;
-  PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file #
+  COMMENT (X124, D75) What RR 10.3.1.3.a keeps in a file as plain values, not as names: the string terminator and the
+    event routines (and a conversion key, which PA/68 does not have).  A copy of a FILE has them as they were and keeps
+    them for itself (the Report's own examples: auxin := intape, then on logical file end of auxin, RR 10.3.1.3.cc;
+    make conv of two copies, gg), while the book, the moods, the position and the format are names that every copy
+    shares.  So a FILE holds the handle of a view, which names the record its copies share and holds the values.
+    Opening gives the name a view with the defaults; a routine that changes a value gives the name a copy of its view,
+    at every call (whether another FILE holds the view cannot be told).  Views stay, as records do COMMENT
+  MODE Pa68View = STRUCT (REF Pa68File file, STRING term,
+                          PROC (REF FILE) BOOL on_lfe, on_pfe, on_page, on_line, on_format, on_value,
+                          PROC (REF FILE, REF CHAR) BOOL on_char,
+                          Pa68Witness lfe_w, pfe_w, page_w, line_w, format_w, value_w, char_w);   # (X123) the witnesses of the event routines #
+  REF [] REF Pa68View pa68_views := HEAP [1 : 8] REF Pa68View; INT pa68_nviews := 0;
+  PROC pa68_add_view = (Pa68View v) INT:
+    BEGIN IF pa68_nviews = UPB pa68_views THEN
+            REF [] REF Pa68View bigger = HEAP [1 : 2 * pa68_nviews] REF Pa68View; FOR i TO pa68_nviews DO bigger[i] := pa68_views[i] OD; pa68_views := bigger
+          FI;
+          pa68_views[pa68_nviews +:= 1] := HEAP Pa68View := v;
+          pa68_nviews
+    END;
+  PROC pa68_default_view = (INT h) INT:   # a view of the record h with the values a file has when it is opened #
+    pa68_add_view ((pa68_files[h], "", pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char,
+                    (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)));
+  PROC pa68_give_view = (REF FILE f, INT h) VOID: pa68_set_file_handle (f, pa68_default_view (h));
+  PROC pa68_view = (REF FILE f) REF Pa68View:   # the view of an opened file #
     BEGIN INT h = pa68_file_handle (f);
-          IF h < 1 OR h > pa68_nfiles THEN pa68_transput_error ("the file is not open"); pa68_files[1]
-          ELIF NOT opened OF pa68_files[h] THEN pa68_transput_error ("the file is not open"); pa68_files[1]
-          ELSE pa68_files[h]
+          IF h < 1 OR h > pa68_nviews THEN pa68_transput_error ("the file is not open"); pa68_views[1]
+          ELIF NOT opened OF file OF pa68_views[h] THEN pa68_transput_error ("the file is not open"); pa68_views[1]
+          ELSE pa68_views[h]
           FI
     END;
+  PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file (pa68_view written out: every transput asks it) #
+    BEGIN INT h = pa68_file_handle (f);
+          IF h < 1 OR h > pa68_nviews THEN pa68_transput_error ("the file is not open"); pa68_files[1]
+          ELIF NOT opened OF file OF pa68_views[h] THEN pa68_transput_error ("the file is not open"); pa68_files[1]
+          ELSE file OF pa68_views[h]
+          FI
+    END;
+  PROC pa68_own_view = (REF FILE f) REF Pa68View:   # (D75) a view for f alone: a copy of the one it has, which other FILEs may hold #
+    BEGIN INT h = pa68_add_view (pa68_view (f)); pa68_set_file_handle (f, h); pa68_views[h] END;
   PROC pa68_undefined = (STRING what) VOID: pa68_transput_error (what);
   # (X123, D74) an event routine is called only while the environ that holds its storage lives: its witness is taken
     where it is set and asked where it is called; one that has ended is F-scope there (the Report requires the scope at
@@ -699,18 +725,26 @@ DEF
   PROC pa68_witness = (PROC (REF FILE) BOOL p) Pa68Witness: (pa68_event_base (p), pa68_event_storage (p));
   PROC pa68_char_witness = (PROC (REF FILE, REF CHAR) BOOL p) Pa68Witness: (pa68_char_event_base (p), pa68_char_event_storage (p));
   PROC pa68_event_ended = VOID: pa68_scope_error ("an event routine is called whose environ has ended");
-  PROC pa68_mended = (PROC (REF FILE) BOOL p, Pa68Witness w, REF FILE f) BOOL:
-    (pa68_event_alive (p, base OF w, storage OF w) | p (f) | pa68_event_ended; FALSE);
-  PROC pa68_char_mended = (PROC (REF FILE, REF CHAR) BOOL p, Pa68Witness w, REF FILE f, REF CHAR c) BOOL:
-    (pa68_char_event_alive (p, base OF w, storage OF w) | p (f, c) | pa68_event_ended; FALSE);
+  # the events of a file, in the order of the fields of a view (RR 10.3.1.3.cc) #
+  INT pa68_lfe_event = 1, pa68_pfe_event = 2, pa68_page_event = 3, pa68_line_event = 4, pa68_format_event = 5, pa68_value_event = 6;
+  PROC pa68_mended = (INT event, REF FILE f) BOOL:   # whether f's event routine for the event has mended the condition #
+    BEGIN REF Pa68View v = pa68_view (f);
+          PROC (REF FILE) BOOL p = CASE event IN on_lfe OF v, on_pfe OF v, on_page OF v, on_line OF v, on_format OF v, on_value OF v ESAC;
+          Pa68Witness w = CASE event IN lfe_w OF v, pfe_w OF v, page_w OF v, line_w OF v, format_w OF v, value_w OF v ESAC;
+          (pa68_event_alive (p, base OF w, storage OF w) | p (f) | pa68_event_ended; FALSE)
+    END;
+  PROC pa68_char_mended = (REF FILE f, REF CHAR c) BOOL:   # whether f's character-error routine has mended c #
+    BEGIN REF Pa68View v = pa68_view (f); PROC (REF FILE, REF CHAR) BOOL p = on_char OF v; Pa68Witness w = char_w OF v;
+          (pa68_char_event_alive (p, base OF w, storage OF w) | p (f, c) | pa68_event_ended; FALSE)
+    END;
 
   # the standard files: 1 input, 2 output, 3 back (the Report's scratch book: readable, writable, random, binary) #
   INT pa68_stand_in_handle = pa68_new_file (1, "", pa68_stream_in, 0, NIL, TRUE, FALSE, FALSE);
   INT pa68_stand_out_handle = pa68_new_file (2, "", pa68_stream_out, 1, NIL, FALSE, TRUE, FALSE);
   INT pa68_stand_back_handle = pa68_new_file (3, "", pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
-  PUB REF FILE stand_in = pa68_file_of_handle (pa68_stand_in_handle),
-               stand_out = pa68_file_of_handle (pa68_stand_out_handle),
-               stand_back = pa68_file_of_handle (pa68_stand_back_handle);
+  PUB REF FILE stand_in = pa68_file_of_handle (pa68_default_view (pa68_stand_in_handle)),
+               stand_out = pa68_file_of_handle (pa68_default_view (pa68_stand_out_handle)),
+               stand_back = pa68_file_of_handle (pa68_default_view (pa68_stand_back_handle));
 
   # ---- enquiries and event routines (RR 10.3.1.3) ---- #
   PUB PROC get_possible = (REF FILE f) BOOL: get_possible OF pa68_rec (f),
@@ -721,21 +755,21 @@ DEF
            set_possible = (REF FILE f) BOOL: set_possible OF pa68_rec (f),
            reidf_possible = (REF FILE f) BOOL: reidf_possible OF pa68_rec (f),
            chan = (REF FILE f) CHANNEL: pa68_channel_of (chan OF pa68_rec (f)),
-           make_term = (REF FILE f, STRING t) VOID: term OF pa68_rec (f) := t,
+           make_term = (REF FILE f, STRING t) VOID: term OF pa68_own_view (f) := t,
            on_logical_file_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_lfe OF r := pa68_primal_event (p); lfe_w OF r := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_lfe OF v := pa68_primal_event (p); lfe_w OF v := pa68_witness (p)),
            on_physical_file_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_pfe OF r := pa68_primal_event (p); pfe_w OF r := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_pfe OF v := pa68_primal_event (p); pfe_w OF v := pa68_witness (p)),
            on_page_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_page OF r := pa68_primal_event (p); page_w OF r := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_page OF v := pa68_primal_event (p); page_w OF v := pa68_witness (p)),
            on_line_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_line OF r := pa68_primal_event (p); line_w OF r := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_line OF v := pa68_primal_event (p); line_w OF v := pa68_witness (p)),
            on_format_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_format OF r := pa68_primal_event (p); format_w OF r := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_format OF v := pa68_primal_event (p); format_w OF v := pa68_witness (p)),
            on_value_error = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_value OF r := pa68_primal_event (p); value_w OF r := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_value OF v := pa68_primal_event (p); value_w OF v := pa68_witness (p)),
            on_char_error = (REF FILE f, PROC (REF FILE, REF CHAR) BOOL p) VOID:
-             (REF Pa68File r = pa68_rec (f); on_char OF r := pa68_primal_char_event (p); char_w OF r := pa68_char_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_char OF v := pa68_primal_char_event (p); char_w OF v := pa68_char_witness (p)),
            reidf = (REF FILE f, STRING idf) VOID: IF reidf_possible OF pa68_rec (f) THEN idf OF pa68_rec (f) := idf FI;
 
   # ---- opening and closing (RR 10.3.1.4) ---- #
@@ -814,7 +848,7 @@ DEF
             INT n = nlines OF r; INT last = n - (page_first OF r)[npages OF r] + 1;
             lpos OF r := (npages OF r, (last > 0 | last | 1), (last > 0 | (used OF r)[n] + 1 | 1))
           FI;
-          pa68_set_file_handle (f, h)
+          pa68_give_view (f, h)
     END;
   COMMENT RR 10.3.1.4.cc, dd, ff: a book comes to the chain of backfiles when its file is closed, so a book that is being
     put is not found there; and a book that is open is neither opened for putting nor established anew.  Such an
@@ -860,13 +894,13 @@ DEF
   PUB PROC create = (REF FILE f, CHANNEL chan) INT:   # a scratch book in memory, readable, writable, random access #
     BEGIN INT h = pa68_new_file (pa68_channel_number (chan), "", pa68_memory, -1, NIL, TRUE, TRUE, TRUE); pa68_link (f, h); 0 END;
   PROC pa68_open_for_reading = (REF FILE f, STRING idf) INT:
-    IF idf = "" THEN pa68_set_file_handle (f, pa68_stand_in_handle); 0
+    IF idf = "" THEN pa68_give_view (f, pa68_stand_in_handle); 0
     ELIF pa68_book_in_use (idf, TRUE) THEN pa68_busy
     ELSE INT fd = pa68_fopen (idf, 2r10);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (1, idf, pa68_stream_in, fd, NIL, TRUE, FALSE, FALSE)); 0 END)
     FI;
   PROC pa68_open_for_writing = (REF FILE f, STRING idf, INT n, INT standard) INT:
-    IF idf = "" THEN pa68_set_file_handle (f, standard); 0
+    IF idf = "" THEN pa68_give_view (f, standard); 0
     ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
     ELSE INT fd = pa68_fcreate (idf, 8r644);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE)); 0 END)
@@ -888,7 +922,7 @@ DEF
           text[1 : n]
     END;
   PROC pa68_open_book = (REF FILE f, STRING idf) INT:   # the book as its file holds it: the position at its start, the logical end behind its text #
-    IF idf = "" THEN pa68_set_file_handle (f, pa68_stand_back_handle); 0
+    IF idf = "" THEN pa68_give_view (f, pa68_stand_back_handle); 0
     ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
     ELSE INT fd = pa68_fopen (idf, 2r10);
          IF fd < 0 THEN pa68_errno
@@ -1099,7 +1133,7 @@ DEF
     BEGIN BOOL good := TRUE; INT guard := 0;
           WHILE pa68_mood_of (r, reading);
                 (good | (reading | pa68_logical_file_ended (r) | pa68_physical_file_ended (r)) AND guard < 100 | FALSE) DO
-            guard +:= 1; good := (reading | pa68_mended (on_lfe OF r, lfe_w OF r, f) | pa68_mended (on_pfe OF r, pfe_w OF r, f)); r := pa68_rec (f)
+            guard +:= 1; good := (reading | pa68_mended (pa68_lfe_event, f) | pa68_mended (pa68_pfe_event, f)); r := pa68_rec (f)
           OD;
           good
     END;
@@ -1107,7 +1141,7 @@ DEF
     BEGIN BOOL good := TRUE; INT guard := 0;
           WHILE good := pa68_good_file (f, r, reading); (good | pa68_page_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
-            IF NOT pa68_mended (on_page OF r, page_w OF r, f) THEN pa68_set_mood (f, reading); newpage (f) FI;
+            IF NOT pa68_mended (pa68_page_event, f) THEN pa68_set_mood (f, reading); newpage (f) FI;
             r := pa68_rec (f)
           OD;
           good
@@ -1116,7 +1150,7 @@ DEF
     BEGIN BOOL good := TRUE; INT guard := 0;
           WHILE good := pa68_good_page (f, r, reading); (good | pa68_line_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
-            IF NOT pa68_mended (on_line OF r, line_w OF r, f) THEN pa68_set_mood (f, reading); newline (f) FI;
+            IF NOT pa68_mended (pa68_line_event, f) THEN pa68_set_mood (f, reading); newline (f) FI;
             r := pa68_rec (f)
           OD;
           good
@@ -1164,7 +1198,7 @@ DEF
     BEGIN REF Pa68File r = pa68_rec (f); Pa68Pos to = (p, l, c);
           IF NOT set_possible OF r THEN pa68_undefined ("the file cannot be set")
           ELIF p < 1 OR l < 1 OR c < 1 OR to BEYOND lpos OF r THEN
-            IF NOT pa68_mended (on_lfe OF r, lfe_w OF r, f) THEN pa68_undefined ("set beyond the logical end of the file") FI
+            IF NOT pa68_mended (pa68_lfe_event, f) THEN pa68_undefined ("set beyond the logical end of the file") FI
           ELSE cpos OF r := to
           FI
     END;
@@ -1236,9 +1270,9 @@ DEF
   PROC pa68_check_pos = (REF FILE f) BOOL:
     BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
           IF pa68_ahead (r) > 0 THEN TRUE
-          ELIF (reading | pa68_logical_file_ended (r) | FALSE) THEN pa68_mended (on_lfe OF r, lfe_w OF r, f)
-          ELIF pa68_page_ended (r) THEN pa68_mended (on_page OF r, page_w OF r, f)
-          ELIF pa68_line_ended (r) THEN pa68_mended (on_line OF r, line_w OF r, f)
+          ELIF (reading | pa68_logical_file_ended (r) | FALSE) THEN pa68_mended (pa68_lfe_event, f)
+          ELIF pa68_page_ended (r) THEN pa68_mended (pa68_page_event, f)
+          ELIF pa68_line_ended (r) THEN pa68_mended (pa68_line_event, f)
           ELSE TRUE
           FI
     END;
@@ -1260,7 +1294,7 @@ DEF
           WHILE pa68_next_pos_of (f, r);
                 c OF cpos OF r + (c OF cpos OF r = 1 | n | n + 1) - 1 > pa68_line_room (r, cpos OF r) AND guard < 100 DO
             guard +:= 1;
-            IF NOT pa68_mended (on_line OF r, line_w OF r, f) THEN newline (f) FI;
+            IF NOT pa68_mended (pa68_line_event, f) THEN newline (f) FI;
             r := pa68_rec (f); pa68_write_mood_of (r)
           OD;
           IF c OF cpos OF r /= 1 THEN pa68_put_char_of (r, " ") FI;
@@ -1344,7 +1378,7 @@ DEF
                   k_empty := TRUE; INT i;
                   IF char_in_string (k, i, s) THEN k
                   ELSE CHAR suggestion := sugg;
-                       IF pa68_char_mended (on_char OF r, char_w OF r, f, suggestion) THEN (char_in_string (suggestion, i, s) | suggestion | sugg)
+                       IF pa68_char_mended (f, suggestion) THEN (char_in_string (suggestion, i, s) | suggestion | sugg)
                        ELSE pa68_undefined ("unexpected character on input"); sugg
                        FI
                   FI
@@ -1412,7 +1446,7 @@ DEF
           PROC real_read = (INT bits, INT emin, LONG REAL largest, REF LONG REAL v) BOOL: BEGIN kept := 0; read_real; to_real (bits, emin, largest, v) END;
           PROC real_read_d = (REF REAL x) BOOL:   # a REAL #
             BEGIN LONG REAL v; (real_read (53, -1022, LENG max_real, v) | x := SHORTEN v; TRUE | FALSE) END;
-          PROC value_error = VOID: IF NOT pa68_mended (on_value OF r, value_w OF r, f) THEN pa68_undefined ("a value could not be converted on input") FI;
+          PROC value_error = VOID: IF NOT pa68_mended (pa68_value_event, f) THEN pa68_undefined ("a value could not be converted on input") FI;
           PROC read_bits = (INT width) BITS:
             BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect (both, flop) = flip | 2r1 | 2r0) OD; b END;
           FOR j FROM LWB x TO UPB x DO
@@ -1440,7 +1474,7 @@ DEF
               (REF CHAR cc): BEGIN pa68_next_pos (f); pa68_get_char (f, cc) END,
               (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO pa68_next_pos (f); pa68_get_char (f, ss[i]) OD,
               (REF STRING ss):
-                BEGIN STRING stop = term OF r; BOOL stops = UPB stop >= LWB stop; kept := 0;
+                BEGIN STRING stop = term OF pa68_view (f); BOOL stops = UPB stop >= LWB stop; kept := 0;
                       COMMENT the characters up to a terminator or to the end of the line where no event routine mends the
                         position (RR 10.3.3.2.a).  What the line has without asking is taken as a run, and a terminator
                         met there stays unread; one that is read by itself goes back once, behind the ESAC COMMENT
@@ -1848,7 +1882,7 @@ DEF
                      pa68_perform_alone (f, read, alone)
                    ELIF flush THEN type OF mine := -1; found := TRUE
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
-                        IF NOT pa68_mended (on_format OF r, format_w OF r, f) THEN
+                        IF NOT pa68_mended (pa68_format_event, f) THEN
                           IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
                           ELIF (again +:= 1) > 1 THEN   # (begun a second time, and no picture was met in between) #
                             pa68_undefined ("the format has no picture for a value"); found := TRUE
@@ -1944,7 +1978,7 @@ DEF
             TO r DO
               IF read THEN CHAR c; VOID (pa68_check_pos (f)); pa68_get_char (f, c);
                            IF c /= blank THEN CHAR sugg := blank;
-                             IF NOT (on_char OF pa68_rec (f)) (f, sugg) THEN pa68_undefined ("a blank was expected on input") FI
+                             IF NOT pa68_char_mended (f, sugg) THEN pa68_undefined ("a blank was expected on input") FI   # (X124: the check of D74 too) #
                            FI;
                            pa68_set_read_mood (f)
               ELSE pa68_copy_char (f, blank)
@@ -1971,7 +2005,7 @@ DEF
                      CHAR c; VOID (pa68_check_pos (f)); pa68_get_char (f, c);
                      IF c /= (chars OF p)[i] THEN
                        CHAR sugg := (chars OF p)[i];
-                       IF NOT pa68_char_mended (on_char OF r, char_w OF r, f, sugg) THEN pa68_undefined ("a literal of the format was not found on input") FI
+                       IF NOT pa68_char_mended (f, sugg) THEN pa68_undefined ("a literal of the format was not found on input") FI
                      FI;
                      pa68_set_read_mood (f)
                    OD
@@ -2272,7 +2306,7 @@ DEF
         taken := type /= pa68_void_pattern AND type /= pa68_format_pattern;
         IF incomp THEN
           pa68_set_write_mood (f);
-          IF NOT pa68_mended (on_value OF r, value_w OF r, f) THEN put (f, y); pa68_undefined ("a value does not fit its picture") FI
+          IF NOT pa68_mended (pa68_value_event, f) THEN put (f, y); pa68_undefined ("a value does not fit its picture") FI
         FI;
         pa68_put_insertion (f, p, pic_first OF p, pic_n OF p)
       OD;
@@ -2301,7 +2335,7 @@ DEF
             BEGIN CHAR k; VOID (pa68_check_pos (f)); pa68_get_char (f, k); INT i;
                   IF char_in_string (k, i, set) THEN k
                   ELSE CHAR sugg := c;
-                       CHAR got = IF pa68_char_mended (on_char OF r, char_w OF r, f, sugg) THEN (char_in_string (sugg, i, set) | sugg | pa68_undefined ("character error on input"); c)
+                       CHAR got = IF pa68_char_mended (f, sugg) THEN (char_in_string (sugg, i, set) | sugg | pa68_undefined ("character error on input"); c)
                                   ELSE pa68_undefined ("character error on input"); c
                                   FI;
                        pa68_set_read_mood (f); got
@@ -2446,7 +2480,7 @@ DEF
         taken := type /= pa68_void_pattern AND type /= pa68_format_pattern;
         IF incomp THEN
           pa68_set_read_mood (f);
-          IF NOT pa68_mended (on_value OF r, value_w OF r, f) THEN pa68_undefined ("a value read does not fit its picture") FI
+          IF NOT pa68_mended (pa68_value_event, f) THEN pa68_undefined ("a value read does not fit its picture") FI
         FI;
         pa68_get_insertion (f, p, pic_first OF p, pic_n OF p)
       OD;

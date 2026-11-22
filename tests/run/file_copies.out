@@ -1,0 +1,15 @@
+two copies: abcd efgh ij.. ....
+line ends: a 1, b 1
+a copy, then the file set anew: klmn opqr st.. ....
+line ends: the first routine 2, the new one 1
+an element, a field, a parameter: CDEF Gz12 3456 78..
+line ends: the element 1, the field 1, the parameter 1, the file 2
+terminators: ab ,c de
+page ends: 1 1
+physical file ends: 1 1, the book ed
+format ends: 2 1, value errors: 1 1
+character errors: 1 1, read 15 26
+1234
+format ends of the standard output: 1
+the routine of the copy after 2 lines
+the routine of the standard input
