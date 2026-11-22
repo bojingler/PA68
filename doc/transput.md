@@ -501,7 +501,8 @@ The library parses the canonical text whenever a picture is taken (`pa68 next pi
 the Report's `get next picture`): replicated collections are entered, repeated and left with
 a small stack, their first insertion performed on entry and their second appended to the
 insertion of their last picture, exactly as the Report's `extra` insertion. A picture is
-staticized when it is taken: its replicators are called in textual order and its frames and
+taken before it is staticized (since X130, "A routine of a picture that transputs under its
+format"), and then staticized: its replicators are called in textual order and its frames and
 insertions are recorded (`Pa68Picture`: in rows that stay, the characters of its literals in
 one store; "What a value written costs"). Output edits a value into the string a pattern
 controls (`pa68 edit`, RR 10.3.5.1.a) and writes it under the frames (`pa68 edit string`,
@@ -605,15 +606,101 @@ replicator that writes was seen behind the first insertion until X66:
 `printf (($ "[" n (noisy) (d) "]" l $, 1, 2))` with `PROC noisy = INT: (print ("~"); 2)`
 writes `~[12]`, where it wrote `[~12]`.
 
-Not as the Report has it (ROADMAP): a routine of a picture that transputs under the format
-the picture is of, giving the file none. The Report has moved the format past a picture
-before the picture is staticized, so such a routine's value takes the next picture; the
-reader moves on when it has read the picture, and the routine meets the picture it was
-called from.
-
 `tests/transput/format_given.a68` (nine cases, their outputs worked out from the Report's
 routines), `fail_format_given.a68`, `fail_format_given_none.a68`,
 `fail_format_given_behind.a68`.
+
+### A routine of a picture that transputs under its format (RR 10.3.5.b, X130)
+
+The Report's `get next picture` moves the format past a picture, and past the ends of the
+collections the picture closes (appending their second insertions to its insertion), and
+yields the picture; `putf` and `getf` staticize it after that, which calls its replicators
+(10.3.5.1.a, 10.3.5.2.a). So a routine of a picture that transputs under the same format,
+giving the file none, takes the next picture of the format, and so does the next value
+behind a jump out of such a routine. The reader of the prelude staticized a picture while
+it read it and moved on at its end until X130: such a routine met the picture it was called
+from, with the routines counted on, and failed with `a format lacks the routine of a
+replicator` (or called the wrong ones, where the format had more).
+
+Since X130 a picture is *taken* first: a dry reading, the same scanner with the routines
+counted and not called (`Pa68Reading`), finds where the picture ends and what it holds; the
+cursor moves past it, the collections it ends are passed (their second insertions read dry,
+noted with the picture as `extras`), and a format of a format pattern that it exhausts
+gives its level back. Only where a routine stands in what was taken is the picture
+staticized again from it, its routines called in the order of the text, the picture's own
+before those of the second insertions (`pa68_staticize`); a picture without one is what the
+dry reading made. An insertion that stands alone (a collection's second insertion where its
+list ends behind no picture, or behind a collection repeated no times) is taken the same
+way (`pa68_take_insertion`). The states read from are busy while their routines run, and a
+format pattern reached meanwhile pushes its format into a new state rather than into one a
+picture is being staticized from (a routine of the last picture of a format pattern's format
+that transputs under the same format meets that pattern again).
+
+While the first insertion and the replicator of a collection are staticized the Report's
+`forp` is `skip`: whether the collection is entered is not known yet. A transput under the
+same format there is undefined, also the next value behind a jump out of such a routine:
+`a routine of a collection transputs under its format, or was left by a jump` (it re-read
+the collection with the routines counted on).
+
+The pictures that a flush takes ahead are used in the order they were taken. A routine of the
+picture a flush takes runs after the cursor has passed the picture; one that transputs under the
+same format takes the pictures behind it, and the flush of its own call takes one ahead in turn.
+So the pictures taken ahead are a row of the file's formatting record, the next to be used on top:
+the outer flush keeps its picture on top of what its routines took (it was taken first), a value
+takes the one on top, an association gives them all back. Until the review of the series the file
+had one place for it, and the outer flush wrote its picture over the one taken meanwhile, whose
+routines had run and which the cursor had passed: values went under the wrong pictures
+(`tests/transput/format_ahead.a68`, six cases).
+
+Of a choice pattern only the chosen literal is staticized (RR 10.3.5.1.a: the literal of the
+value; 10.3.5.2.a: on input the literals in turn until one is found on the line). A literal whose
+replicator is a routine is kept with its place in the text and its first routine, and staticized
+where it is chosen, its routines called then, from a state of the picture's own (the text and the
+routines as they were when the picture was taken: a format begun later in the same state writes its
+rows in place); a literal without one stays in the picture's store. Until then every literal's
+replicators were called with the picture. The picture's own insertion is staticized with the
+picture, before the value, as for every other pattern (the Report staticizes it behind the chosen
+literal). What it costs: a value under a choice picture whose literals have routines a third more
+natively, half again through C, than when every literal was staticized with the picture (a state of
+the picture's own is made for every value; 200000 values 0.46 s for 0.35, through C 0.32 for 0.20,
+build/validation/x127/r3/bench/table.txt); other pictures nothing.
+`tests/transput/format_choice_routines.a68` (seven cases: the trace of the routines, a
+choice taken ahead, a boolean choice, reading, a format given to the file by an event routine
+before the literal is chosen, a literal's routine that gives the file another book, on output and
+on input).
+
+Not as the Report has it, and left so: the insertion behind the picture of a format pattern is
+staticized when the pattern is taken, with its routines, where the Report's `get next picture`
+reads that insertion (its `extra`) after the cursor has moved past the picture and `do fpattern`
+has set the cursor to the start of the pattern's format; the Report's text is not consistent
+there, and the order of its routines against the pattern's own is not settled by it.
+
+What it costs, natively
+(the least of five runs, two tables): a value under a picture without a routine 0 to 11 % more
+with X130 alone, one under a picture with a routine 16 to 27 %, as such a picture is read twice;
+X127 takes the first back and most of the second.
+
+`tests/transput/format_cursor.a68` (ten cases: the replicator of a frame, a jump out of it,
+the second insertion of a collection a picture ends and of one whose list ends behind no
+picture, a width specification, a literal of a choice pattern, the insertion of a format
+pattern, the picture that ends a format pattern's format, a format pattern reached again,
+reading; the outputs worked out from the Report's routines, Algol 68 Genie fails on them),
+`fail_format_head.a68`, `fail_format_head_jump.a68`.
+
+The states of a file's format and the picture taken ahead are a record of their own since
+X130 (`Pa68Formatting`, at the file's place in `pa68_formattings`; the depth, the generation
+and the restarts stay in the file's record). The record of a file is a parameter of every
+transput routine, and the native compiler writes for every mode a descriptor whose name is
+the mode's canonical spelling, which has no names: a structure is spelled with all its
+fields, a name of one likewise. With the states and the picture in the file's record, the
+mode of every transput routine spelled them, twice once a picture names its state; the native compilation of a program of one line asked 1.9 % more a
+kibibyte of its text than before X130 (the spelling of the modes took 47 MB of its 434), and
+would have asked 11.6 % more with X127's texts. With the record of its own, the 54 modes that
+hold a file's record are spelled in 978 characters each (1866 before X130), and the compilation
+asks 3.6 % less a kibibyte than before X130 (the spelling 25 MB).
+A mode of the prelude that names a structure of many fields is paid for by every mode that
+holds it, in every compilation (`tests/tools/toolcost-check.py` bounds what a compilation
+asks for).
 
 ### The digits of pictures
 

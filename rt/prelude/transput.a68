@@ -76,8 +76,19 @@
                           BOOL read_mood, BOOL write_mood, BOOL char_mood, BOOL bin_mood,
                           BOOL get_possible, BOOL put_possible, BOOL bin_possible, BOOL set_possible,
                           BOOL reset_possible, BOOL reidf_possible, BOOL compressible,
-                          REF [] REF Pa68FState fstack, INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
-                          REF Pa68Picture pending, BOOL has_pending, INT frestarts);   # a picture taken ahead; restarts of the format #
+                          INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
+                          INT npending, INT frestarts,   # the pictures taken ahead (in pa68_formattings: X130); restarts of the format #
+                          INT formatting);   # (X130) the place of its states and of the picture taken ahead in pa68_formattings #
+  COMMENT (X130) The states of the format of a file and the picture taken ahead: a record of their own, at the place of
+    the file's record in a table of their own.  The record of a file is a parameter of every transput routine, and the
+    native compiler spells the mode of every routine in full for the name of its descriptor (a canonical spelling has
+    no names): with the states and the picture in the file's record every one of those modes spelled them, twice since
+    a picture names its state, and that cost every compilation of a program a tenth of what it asked for.  The numbers
+    of the format stay in the file's record, where the transput reads them most COMMENT
+  MODE Pa68Formatting = STRUCT (REF [] REF Pa68FState fstack,
+                                REF [] REF Pa68Picture pending);   # the pictures taken ahead, the next one on top (npending of the file's record) #
+  REF [] REF Pa68Formatting pa68_formattings := HEAP [1 : 8] REF Pa68Formatting;
+  PROC pa68_formatting = (REF Pa68File r) REF Pa68Formatting: pa68_formattings[formatting OF r];
   COMMENT the table of files: the names of their records.  A record stays where it is made: a routine that works on a
     file while another file is opened (by a routine of a transput list, by an event routine) works on the record
     the table has.  Only the row of names is replaced, by one of twice the size, when it is full COMMENT
@@ -86,13 +97,17 @@
   PROC pa68_false_char = (REF FILE f, REF CHAR c) BOOL: FALSE;
   PROC pa68_new_file = (INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, BOOL get, BOOL put, BOOL random) INT:
     BEGIN IF pa68_nfiles = UPB pa68_files THEN
-            REF [] REF Pa68File bigger = HEAP [1 : 2 * pa68_nfiles] REF Pa68File; FOR i TO pa68_nfiles DO bigger[i] := pa68_files[i] OD; pa68_files := bigger
+            REF [] REF Pa68File bigger = HEAP [1 : 2 * pa68_nfiles] REF Pa68File; FOR i TO pa68_nfiles DO bigger[i] := pa68_files[i] OD; pa68_files := bigger;
+            REF [] REF Pa68Formatting more = HEAP [1 : 2 * pa68_nfiles] REF Pa68Formatting;
+            FOR i TO pa68_nfiles DO more[i] := pa68_formattings[i] OD; pa68_formattings := more
           FI;
-          pa68_files[pa68_nfiles +:= 1] := HEAP Pa68File :=
+          INT h = pa68_nfiles + 1;   # (the place named once: the destination of an assignation may be elaborated before its source) #
+          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP [1 : 2] REF Pa68Picture);
+          pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
-             NIL, 0, 0, 0, NIL, FALSE, 0);
-          pa68_nfiles
+             0, 0, 0, 0, 0, h);
+          pa68_nfiles := h; h
     END;
   COMMENT (X124, D75) What RR 10.3.1.3.a keeps in a file as plain values, not as names: the string terminator and the
     event routines (and a conversion key, which PA/68 does not have).  A copy of a FILE has them as they were and keeps

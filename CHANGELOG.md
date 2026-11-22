@@ -7,7 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X133**: a skill for Claude sessions that write, review and run ALGOL 68 with PA/68 (decision D84), in the repository:
+- **X130**: a picture is taken before it is staticized, as the Report's `get next picture` moves the format past a
+  picture and the collections it closes before `putf` and `getf` staticize it (RR 10.3.5.b): a routine of a picture
+  that transputs under the same format takes the next picture, and so does the next value behind a jump out of it
+  (both failed with "a format lacks the routine of a replicator"). A dry reading finds where the picture ends; where
+  a routine stands in it, it is staticized again from what was taken. A transput under the format while a
+  collection's replicator runs is undefined, as the Report's `forp` is `skip` there. The states of a file's format
+  and its picture taken ahead are a record of their own: the mode of every transput routine spelled them in full in
+  the native text's descriptors; the native compilation of a line asks 3.6 % less than before. A value under a
+  picture with a routine costs 16 to 27 % more, as such a picture is read twice (X127 takes most of it back). The
+  pictures a flush takes ahead are used in the order they were taken (a routine of the one taken that transputs
+  under the same format takes another ahead: the second was written over the first, and values went under the wrong
+  pictures); of a choice pattern only the chosen literal is staticized, its routines called where the value chooses
+  it (RR 10.3.5.1.a, 10.3.5.2.a; every literal's were called with the picture). `tests/transput/format_cursor.a68`,
+  `format_ahead.a68`, `format_choice_routines.a68`, `fail_format_head.a68`, `fail_format_head_jump.a68`.
+- **X133** `8b0460b`: a skill for Claude sessions that write, review and run ALGOL 68 with PA/68 (decision D84), in the repository:
   `skills/pa68/SKILL.md` (compiling and running, a program's command line and status, where the language is
   written down, the diagnostics, what PA/68 fixes where the Report leaves a choice, the house style, the Report's
   idioms, the traps, what costs time and storage) and six reference files (the idioms and the traps with programs,

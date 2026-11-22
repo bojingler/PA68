@@ -1,0 +1,8 @@
+COMMENT fail_format_head - a routine of a collection's replicator transputs under the format the collection stands in
+  (X130).  While the first insertion and the replicator of a collection are staticized, the Report's get next picture
+  has made the format's cursor skip (RR 10.3.5.b): reading the format there is undefined. COMMENT
+BEGIN
+  PROC two = INT: (printf (7); 2);
+  printf (($ n (two) (d), 3d l $, 1, 2));
+  print (("not reached", new_line))
+END

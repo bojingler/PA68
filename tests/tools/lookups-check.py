@@ -49,9 +49,10 @@ build before fails it (get held one lookup, and its routines called those that l
   pa68_put_general, pa68_do_format_pattern, pa68_alignment_of, pa68_get_insertion_of, expect (of indit string),
   pa68_next_picture   1   behind put, the routine of the pattern, the routine for character errors, the format-end
                           routine (which may give the file another book, whose format goes on)
-  pa68_edit_string, pa68_copy_run_of, pa68_copy_char_of, pa68_put_insertion_of, pa68_put_choice, pa68_indit_string,
-  pa68_get_choice, pa68_get_edited
+  pa68_edit_string, pa68_copy_run_of, pa68_copy_char_of, pa68_put_insertion_of, pa68_indit_string, pa68_get_edited
                       0
+  pa68_put_choice,    1   (X130) behind the routine of a choice literal, which is staticized where the value chooses it
+  pa68_get_choice         (on input where it is tried)
 
 and none of these calls a routine that looks the record up for a character, a mood or an alignment.  The build
 before fails it (the routines of the formatted path looked the record up at every character read)."""
@@ -79,7 +80,7 @@ WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa
         "skipspaces": 0, "readdigits": 0, "pa68checkposof": 0, "pa68getcharof": 0, "pa68backspaceof": 0,
         "putf": 4, "getf": 4, "pa68putformatted": 2, "pa68getformatted": 3, "pa68putgeneral": 1, "pa68doformatpattern": 1,
         "pa68alignmentof": 1, "pa68getinsertionof": 1, "expect": 1, "pa68editstring": 0, "pa68copyrunof": 0,
-        "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 0, "pa68inditstring": 0, "pa68getchoice": 0,
+        "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 1, "pa68inditstring": 0, "pa68getchoice": 1,
         "pa68getedited": 0, "pa68nextpicture": 1}
 FMT_PATH = ("putf", "getf", "pa68putformatted", "pa68getformatted", "pa68putedited", "pa68editstring", "copy", "writeout",
             "pa68copyrunof", "pa68copycharof", "pa68alignmentof", "pa68putinsertionof", "pa68getinsertionof", "pa68putchoice",

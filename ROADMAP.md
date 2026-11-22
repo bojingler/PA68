@@ -63,14 +63,6 @@ before the repository is public: until then the number and the commit are all th
   The two programs that read more than a number are given no input and count as checked while every engine ends them alike (D67). GNU Algol 68's own executables fault on three of thirty generated programs
   of its profile (seed 7), with or without what this series added to the generator: the shapes are to be found
   and kept out of that profile.
-- A routine of a picture that transputs under the format the picture is of. The Report's `get next picture` has
-  moved the format past a picture before the picture is staticized (10.3.5.b), so `printf (7)` in the clause of
-  a replicator takes the next picture of the same format. The reader of the prelude moves on when it has read
-  the picture, and such a routine meets the picture it was called from: a failure with a message that says
-  something else (`a format lacks the routine of a replicator`). The same holds for the next value after a jump
-  out of such a clause. To be the Report's way: the cursor moved first, the picture staticized from what was
-  taken (found with X66, 2026-11-15; a routine that gives the file *another* format is as the Report has it
-  since then).
 - What transput costs (measured with X59 to X63, `doc/transput.md` "What a conversion costs", "What a value
   written costs"). A call of `print` or `printf` leaves the row of its values (64 bytes a value, 144 where a
   format may stand among them: the compiler makes a row display on the heap also where the routine called does

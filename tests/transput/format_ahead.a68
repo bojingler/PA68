@@ -1,0 +1,50 @@
+COMMENT format_ahead - the pictures a flush takes ahead are used in the order they were taken (X130).  At the end of a
+  putf or a getf the next picture with a pattern is taken ahead for the next value.  A routine of that picture runs
+  after the cursor has passed it; one that transputs under the same format takes the pictures behind it, and the flush
+  of its own call takes one ahead in turn.  Both wait for the next values, the one taken first (whose routine took the
+  other) first.  Every routine of a format notes its number in a trace. COMMENT
+BEGIN
+  STRING trace;
+  PROC r = (INT id, v) INT: (trace +:= whole (id, 0) + " "; v);
+  PROC show = VOID: (print ((new_line, "T: ", trace, new_line)); trace := "");
+
+  # 1. a routine of the picture taken ahead calls putf with no value: its flush takes the next picture ahead #
+  putf (stand_out, ($ n (r (1, 1)) d, n (r (2, 1); putf (stand_out, ()); 1) d "B", n (r (3, 2)) d "C", n (r (4, 3)) d "D" $, 1));
+  print ("|");
+  putf (stand_out, (5, 66));
+  show;
+
+  # 2. it writes a value under the same format, under the picture behind it; its flush takes the next one ahead #
+  putf (stand_out, ($ n (r (1, 1)) d, n (r (2, 1); putf (stand_out, 44); 1) d "B", n (r (3, 2)) d "C", n (r (4, 3)) d "D", "E" $, 1));
+  print ("|");
+  putf (stand_out, (5, 666));
+  show;
+
+  # 3. two levels: the routine of the picture taken by the inner flush flushes too #
+  putf (stand_out, ($ n (r (1, 1)) d, n (r (2, 1); putf (stand_out, ()); 1) d "B", n (r (3, 1); putf (stand_out, ()); 1) d "C",
+                     n (r (4, 1)) d "D", n (r (6, 1)) d "E" $, 1));
+  print ("|");
+  putf (stand_out, (5, 6, 7, 8));
+  show;
+
+  # 4. the routine gives the file another format: that putf takes its first picture ahead; the outer picture comes first #
+  FORMAT other = $ "<" n (r (9, 2)) d ">", "[" 3d "]" $;
+  putf (stand_out, ($ n (r (1, 1)) d, n (r (2, 1); putf (stand_out, other); 1) d "B", n (r (3, 2)) d "C" $, 1));
+  print ("|");
+  putf (stand_out, (5, 66, 777));
+  show;
+
+  # 5. an association gives back every picture taken ahead #
+  putf (stand_out, ($ n (r (1, 1)) d, n (r (2, 1); putf (stand_out, ()); 1) d "B", n (r (3, 1)) d "C" $, 1));
+  print ("|");
+  putf (stand_out, ($ "<" d ">" $, 4));
+  putf (stand_out, 5);
+  show;
+
+  # 6. reading: the routine calls getf with no value #
+  INT a, b, c;
+  getf (stand_in, ($ n (r (1, 1)) d, n (r (2, 1); getf (stand_in, ()); 1) d "B", n (r (3, 2)) d "C", n (r (4, 3)) d "D" $, a));
+  getf (stand_in, (b, c));
+  print ((whole (a, 0), " ", whole (b, 0), " ", whole (c, 0)));
+  show
+END

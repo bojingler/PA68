@@ -14,7 +14,9 @@ it takes and well below what it took before:
   format, 5 to 8 KB a value): with a literal, with the digits of a real, under a format given once, where a
   picture is taken ahead and used by the next call or dropped for another format, and in a collection.  What a
   value leaves now is the row of the values of its call and the digits of a real; the bounds are such that a
-  picture that is not given back, or a store of literals that is not emptied, is beyond them.
+  picture that is not given back, or a store of literals that is not emptied, is beyond them; and (X130) a picture
+  with a dynamic replicator, the format in the call: a state that stayed busy behind the picture would be made anew
+  at every call.
 Usage: putcost-check.py --cc "COMMAND ..." [--tree DIR] [--show]
 (the command that compiles a program through C: pa68cc with the prelude; --show: what every run took)"""
 import argparse, sys
@@ -41,7 +43,8 @@ def main():
              ("200000 integers under a format given once", "200000 7\n", lines(200000, 7), 60, 96),
              ("200000 digits under a format of two pictures given once, a value a call", "200000 8\n", lines(100000, 3), 60, 96),
              ("200000 digits under the first of two pictures, the format in the call", "200000 9\n", lambda out: None if len(out) == 200000 else "%d characters written where 200000 are expected" % len(out), 60, 128),
-             ("100000 pairs of digits under a collection", "100000 10\n", lines(100000, 4), 60, 128)]
+             ("100000 pairs of digits under a collection", "100000 10\n", lines(100000, 4), 60, 128),
+             ("200000 digits under a picture with a dynamic replicator, the format in the call", "200000 11\n", lines(200000, 1), 60, 128)]
     bad = cost.bounded("putcost", "tests/tools/putcost.a68", a.cc, a.tree, cases, a.show)
     print("putcost: %d runs of values written with bounds on time and storage, %d beyond them or wrong" % (len(cases), bad))
     sys.exit(1 if bad else 0)

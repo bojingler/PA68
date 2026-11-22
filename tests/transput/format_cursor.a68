@@ -1,0 +1,50 @@
+COMMENT format_cursor - a routine of a picture that transputs under the format the picture is of (X130).  The Report's
+  get next picture moves the format past a picture, and past the ends of the collections the picture closes, before
+  the picture is staticized (RR 10.3.5.b; putf and getf staticize it, 10.3.5.1.a, 10.3.5.2.a): such a routine takes
+  the next picture of the format, and so does the next value behind a jump out of it.  The expected lines are worked
+  out from the Report's routines (Algol 68 Genie fails on these programs). COMMENT
+BEGIN
+  # a dynamic replicator of a frame: its routine writes under the next picture, the value under its own; the second
+    value finds the format ended, which begins again (no event routine), and the routine is called again #
+  PROC seven = INT: (printf (7); 1);
+  printf (($ n (seven) d, d l $, 1, 2));
+  print (new_line);
+  # a jump out of such a routine: the next value takes the picture behind the one the jump left #
+  BEGIN printf (($ n (GOTO behind; 1) d, 2d l $, 1));
+  behind: printf (42)
+  END;
+  # the second insertion of a collection that the picture ends: the cursor is behind it #
+  printf (($ 2 (d) n (seven) "x", 3d l $, 1, 2));
+  print (new_line);
+  # the second insertion of a collection whose list ends behind a collection repeated no times #
+  printf (($ 2 (d, 0 (d)) n (seven) "y", 3d l $, 1, 2, 3));
+  print (new_line);
+  # a width specification #
+  PROC four = INT: (printf (5); 4);
+  printf (($ g (four), d l $, 12));
+  print (new_line);
+  # a replicated literal of a choice pattern #
+  PROC two = INT: (printf (6); 2);
+  printf (($ c (n (two) "a", "b"), d l $, 1));
+  print (new_line);
+  # the insertion of a format pattern: the value goes to the format of the pattern #
+  FORMAT digits = $ 2d $;
+  printf (($ n (seven) "q" f (digits), d l $, 34));
+  print (new_line);
+  # a picture that ends the format of a format pattern and a collection in it: the second insertion's routine writes
+    under the next picture of the outer format, and the picture keeps the pattern's own insertion behind it #
+  FORMAT twice = $ 2 (d) n (seven) "x" $;
+  printf (($ f (twice) "!", d l $, 1, 2));
+  print (new_line);
+  # a picture that ends the format of a format pattern: its routine reaches the pattern again, whose format is
+    pushed into a new state, while the picture is staticized from the one it was taken from #
+  INT picks := 0;
+  FORMAT long = $ n (printf (9); 1) "<" d ">" $, short = $ "[" 3d "]" $;
+  PROC pick = FORMAT: ((picks +:= 1) = 1 | long | short);
+  printf (($ f (pick) $, 5));
+  print (new_line);
+  # reading: a routine of a picture reads under the next picture of the same format #
+  PROC count = INT: (INT k; readf (k); k);
+  STRING s; readf (($ n (count) a, d l $, s));
+  print ((s, new_line))
+END

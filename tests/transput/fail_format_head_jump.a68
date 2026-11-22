@@ -1,0 +1,7 @@
+COMMENT fail_format_head_jump - a jump out of a routine of a collection's replicator leaves the format without a cursor
+  (the Report's forp is skip there, RR 10.3.5.b): the next value under that format is undefined (X130). COMMENT
+BEGIN
+  printf (($ "<" n (GOTO behind; 2) (d), 3d l $, 1));
+  behind: printf (5);
+  print (("not reached", new_line))
+END
