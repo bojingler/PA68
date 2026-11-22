@@ -14,8 +14,8 @@ reproduces itself through both compiled paths (`make stage1 check-fixpoint`,
 and corpus, and with Algol 68 Genie and GNU Algol 68 on generated programs; the 190 programs of the MC ALGOL 68
 Test Set are checked against a table of outcomes (`tests/mcts/expect.txt`). The default toolchain
 needs no library beyond libc. Bootstrap timings (`doc/validation.md`): stage 0 in 37 s, stage 1 natively in 14 s,
-each fixpoint in about 2 min, `make check` in 5 to 6 min; the compiler compiles itself in 10 s at one worker and
-6.5 s at 16.
+each fixpoint in about 2 min, the whole check in 10 to 12 min (its two halves side by side, 2026-11-22);
+the compiler compiles itself in 10 s at one worker and 6.5 s at 16.
 
 The milestones reached and every slice that has landed are in `CHANGELOG.md`.
 
@@ -42,7 +42,32 @@ before the repository is public: until then the number and the commit are all th
 
 ## Next
 
-- The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run (the access clause around the program); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). Old defects the review of M2c-2 met: a label in the prelude of a module, jumped to through a routine of the module when the prelude has ended, is taken three ways by the engines. The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). Old things the review of M2d-1 met: `ACCESS Standard (...)` is accepted, though the standard environment is no module to access; a mode indication of an inner range does not hide a module indication of a range around it (bold words of different kinds hide each other in the Report's one name space). What X74 leaves: a packet *given* to a tool under the indication `STANDARD`, `GA68` or `JIT` is the standard environment whoever wrote it (the tools take the installation's preludes through the same option as a user's modules, `--prelude`); an option of its own for the standard environment would end that. With separate compilation: interfaces and imposed interfaces.
+- Before Alpha 0.1.0 (the conditions in the table above; in this order, each change verified on its tree and again
+  on the repository):
+  1. Install: `make install PREFIX=...` puts the programs, the runtime archives, the preludes, the library, the
+     documents and the skill (`skills/pa68`) under the prefix; the wrappers find their files from where they are
+     installed; the standard environment gets an option of its own (D79), so that a packet given with `--prelude`
+     under `STANDARD`, `GA68` or `JIT` is no longer trusted as the standard environment; a check installs into a
+     scratch prefix and runs the README's first program from there with the build directory moved away.
+  2. Module soundness: a label in the prelude of a module, jumped to through a routine of the module after the
+     prelude has ended (three engines, three outcomes); the scope rule of Companion M 3.4 (5) for a module whose
+     storage is laid out for the run; `ACCESS Standard (...)` refused; a mode indication of an inner range hiding a
+     module indication around it. With a review.
+  3. An application elaborated before its declaration (D80): a compile-time warning where the compiler sees it,
+     elsewhere one run-time failure at the application on every engine, with and without `--opt`.
+  4. Foreign soundness (D83): what a C function writes into a value it was given is lost on every engine (a copy
+     where the value's storage is not the program's own); the specification is to say so (3.1) and to show how to
+     call a function that is meant to write (9); the name of a C constant holding a truth value, given to a C
+     function, no longer ends a compiled program.
+  5. A clean nightly: the GNU profile of the generated programs without the shapes GNU's own executables fault on,
+     then `make nightly` on main with every disagreement read. The first run behind a day's batch (2026-11-22, on
+     48ec11c) was clean in 52 of its 53 steps. The GNU lane ran out of its two hours in the reducer. Run again with
+     the same seed and no reducer, it had 37 disagreements in 300 programs: in each, GNU's executable ends by a
+     signal and the eight PA/68 engines agree. The matrix's time limit ends `make` and not the steps below it: a
+     step is to run in a process group of its own, and the whole group is ended.
+  6. The release commit: `0.1.0` in `src/sysio/sysio.a68`, the change log's entry, the README and this file, from a
+     commit that has passed the whole matrix; no tag and no package while the repository is not public.
+- The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run (the access clause around the program); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). Old defects the review of M2c-2 met: a label in the prelude of a module, jumped to through a routine of the module when the prelude has ended, is taken three ways by the engines. The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). Old things the review of M2d-1 met: `ACCESS Standard (...)` is accepted, though the standard environment is no module to access; a mode indication of an inner range does not hide a module indication of a range around it (bold words of different kinds hide each other in the Report's one name space). What X74 leaves: a packet *given* to a tool under the indication `STANDARD`, `GA68` or `JIT` is the standard environment whoever wrote it (the tools take the installation's preludes through the same option as a user's modules, `--prelude`); an option of its own for the standard environment ends that (decided, D79: with the install, before Alpha 0.1.0). With separate compilation: interfaces and imposed interfaces.
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
@@ -51,6 +76,10 @@ before the repository is public: until then the number and the commit are all th
   two modes in PA/68 (a routine of the one is no value of the other; Algol 68 Genie agrees), and so are
   `UNION ([] STRING, INT)` and `UNION ([] [] CHAR, INT)` (a value of the one unites into the other, names and rows of
   them do not mix; Genie unites and then chooses no alternative). The mode table would build such declarers deflexed.
+  Two more, met by X133: a union of one constituent written so (`UNION (INT)`) is accepted without a word, where
+  `UNION (INT, INT)` is `E-MODE-103`; and a mode declaration with a formal declarer (`MODE Bag = STRUCT ([] INT
+  items)`, where RR 4.2.1.b wants an actual one) is accepted, every variable of the mode then holding an empty row in
+  the field that takes no other (`F-bounds` at the first assignation).
   Two things the review of X128 met: a chain of two hundred structure modes, each holding a name of the next, costs
   the native compilation 11 GB (5.7 before X128, which doubled it; four hundred take more than 24 GB on both,
   `build/validation/x128/review/work/cost/z_chain200.a68`); and, older, two operators of one range on
@@ -80,7 +109,9 @@ before the repository is public: until then the number and the commit are all th
   hole that reads into the row of the line would leave nothing. The limb loops of the runtime core take three nanoseconds a
   limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
 - What X76 leaves. A program cannot ask for its lines to be written out itself: `PA68_OUT_LINES=1` holds for the
-  whole run, and the prelude has no routine for it (the Report has none; a C program has `fflush`). Met there:
+  whole run, and the prelude has no routine for it (the Report has none; a C program has `fflush`). Decided (D77):
+  a routine of the prelude that writes out the held lines of a file, an extension, with the change of the system
+  layer's files (its name and exact effect are that change's design). Met there:
   `fopen` of the GNU layer opens a file for reading whatever its flags say (`fcreate` is the way to write one).
 - What the formats series left (X130 to X132; its review, 2026-11-22). A routine text inside the unit of a format
   is made over the frame of the unit's routine whatever it needs (`home_of_text` in the lowering stops at a format
@@ -363,9 +394,11 @@ before the repository is public: until then the number and the commit are all th
   participants, each bound to a chiplet while the copy runs). Most likely it gets a long copy of its own that
   takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
-- A diagnostic of the compiler for an application that is elaborated before its declaration (now a
-  checker beside the compiler, X23; the engines differ on such a program: the reference engine and
-  the C backend fail, the native backend runs it), and the reference engine's failure class for it.
+- An application that is elaborated before its declaration (before Alpha 0.1.0; decided, D80): a compile-time
+  warning where the compiler can see it (the checker beside the compiler, X23, shows where), elsewhere the same
+  run-time failure at the application on every engine, with and without `--opt`. Today the engines differ: the
+  reference engine and the C backend fail, the native backend runs it, and with `--opt` the value of the previous
+  elaboration is read.
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
   costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it
@@ -482,12 +515,18 @@ before the repository is public: until then the number and the commit are all th
   the other documents' command lines as they stand: `doc/options.md` has its own run by `make check-options`).
   The command line itself, found when the switches were written down (X92; since X93 every tool refuses a
   switch it does not know and answers `--help`): five names of `--check` (`nil`, `scope`, `undefined`,
-  `isolation`, `assert`) are taken and switch nothing; the checks cannot be set by a pragmat; the wrappers
+  `isolation`, `assert`) are taken and switch nothing (decided, D78: they go, refused as any name a tool does not
+  know); the checks cannot be set by a pragmat; the wrappers
   that run a program (`pa68nrun`, `pa68crun`) take no arguments for it. And the GNU profile of the generated
   programs: GNU Algol 68's own executables fault on about one program in ten (8 of 80 for one seed, equally with
   the generator before MC34), so that profile is no oracle until the shape is found and kept out of it.
-- The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`); new language
-  constructs go into the program generator as well as into the tests.
+  The whole check has doubled in five days: 355 s on 2026-11-18, 536 to 562 s on 2026-11-21, 632 to 759 s on
+  2026-11-22 (with other runs beside it); which targets grew, by new tests or by cost, is to be measured target by
+  target before the next check is added.
+- The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`): it runs on main behind the
+  day's batch of landings and behind a batch meant to make a release, never on a schedule (D82), and every
+  disagreement of its report is read before the next day's landings. New language constructs go into the program
+  generator as well as into the tests.
 - The foreign interface (`spec/foreign_interface.md`, whose section 12 says what is implemented): every scalar,
   the libraries, names and rows as parameters, structures by value and the `FOREIGN` mode are there (F1 to F4).
   C objects are read as values and taken as names (F5), and the library has the texts as C takes and gives
@@ -539,8 +578,11 @@ before the repository is public: until then the number and the commit are all th
   stain a row of their own and hand its value to a C function that reads every byte. (8) Old, met by X104: a C
   function that writes into a row value it is given ends a native program with a fault where the value is a
   denotation (`PROC ([] CHAR) VOID upper = NEST C "ffitest_upper"; upper ("abc")`): the characters lie in storage
-  that cannot be written. The reference interpreter takes nothing of such a write back. Whether a value is lent
-  where it lies or copied for a function that may write into it is for the specification to say (3.1). A module's interface description is not a file yet, so the libraries a module
+  that cannot be written. The reference interpreter takes nothing of such a write back. Decided (D83, before Alpha
+  0.1.0): what a C function writes into a value it was given is lost on every engine, a copy being made where the
+  value's storage is not the program's own; the specification is to say so (3.1) and to show how to call a
+  function that is meant to write (9: a name parameter, a row variable's name, the first byte of `c_string`'s
+  fresh row). A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of

@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X132**: a format kept by a file whose environ has ended fails with F-scope where the file calls one of its
+- **X132** `48ec11c`: a format kept by a file whose environ has ended fails with F-scope where the file calls one of its
   routines (D76: the rule of the event routines, D74; each routine judged by its own environ, the environ necessary
   for its unit, RR 10.3.4.1.2.c: the lowering gives every unit's routine that scope, the witnesses of X123 are taken
   a routine where the format is begun and asked where a replicator, a width or a format pattern is called); the
@@ -17,18 +17,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   too (the first form: 30 times as long at 64000 levels). `tests/run/format_scope_alive.a68`,
   `format_scope_own.a68`, `tests/run/fail_format_scope_*.a68`, `tests/scope/format_units.a68`,
   `tests/native/watch_order_test.c`, `tests/tools/watchcost-check.py`, `tests/repl/formatscope.in`.
-- **X131**: a value read under a picture is put together in a row of the reader, not by joining every character to a
+- **X131** `4754110`: a value read under a picture is put together in a row of the reader, not by joining every character to a
   string, and the sets of characters a frame expects are given once, not put together for every character (RR
   10.3.5.2.b `indit string`). It saves a tenth of what a value read under a picture leaves behind; its time does not
   move beyond the noise. `tests/tools/getcost-check.py` reads under pictures;
   `tests/transput/format_read_blanks.a68`.
-- **X127**: a picture without a routine is staticized once for the text of its format and shared where it is met
+- **X127** `a783690`: a picture without a routine is staticized once for the text of its format and shared where it is met
   again (its text, where it ends and what routines it holds are kept for every text; a kept picture is never given
   back or written, a reader copies it where a collection adds an insertion); a picture with a routine is staticized
   whenever it is taken. A value written under a picture is 12 to 36 % faster natively, one read 9 to 18 %; one under
   a picture with a routine stays 4 to 9 % slower than before X130, which reads such a picture twice.
   `tests/transput/format_kept.a68`, `tests/tools/piccost-check.py`.
-- **X130**: a picture is taken before it is staticized, as the Report's `get next picture` moves the format past a
+- **X130** `195c3d3`: a picture is taken before it is staticized, as the Report's `get next picture` moves the format past a
   picture and the collections it closes before `putf` and `getf` staticize it (RR 10.3.5.b): a routine of a picture
   that transputs under the same format takes the next picture, and so does the next value behind a jump out of it
   (both failed with "a format lacks the routine of a replicator"). A dry reading finds where the picture ends; where
