@@ -30,7 +30,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame of its necessary environ (RR 7.2.2.c: the routine the text stands in, or one further out when it needs nothing nearer), so that a routine value that has left the routine that made it never reaches through a frame that has returned. A pure routine that is held as a value and applies what can end has a frame of its own on the heap instead, its frozen environment (Foundation 6.2.2; `capture` in doc/ir.md): link, age, then the captured values; `fn == NULL` is an undefined routine |
 | `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
-| `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index of the unit |
+| `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index, in the unit, of the deflexed mode (RR 4.7.1: a structure with a flexible row inside and the structure without `FLEX` are one value, X128) |
 | `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined |
 | `FILE`, `CHANNEL` | `pa_int` | a handle into the prelude's file table, a channel number (`doc/transput.md`) |
 | `FORMAT` | `struct s9 { pa_row1 f1, f2, f3; }` | a hidden structure: the canonical text, the replicator routines, the format routines (D22) |
@@ -318,7 +318,7 @@ denotations, thunks), the straightening helpers generated on demand, the routine
 chunk of its own (its text and the helpers it asked for, as named records) by a `PURE PROC` under
 a deterministic loop (`[] Chunk chunks = DPAR FOR r TO nr DO emit_chunk (r) OD`), and the chunks
 are joined in routine order with one copy of each helper name. The mode table is closed before the
-loop (the name modes straightening asks for, the deflexed rows) and read only through value rows
+loop (the name modes straightening asks for, the deflexed modes) and read only through value rows
 and pure routines; the runtime runs the bodies in parallel once it has workers (R0).
 
 Non-local jumps (`jump depth label`) `longjmp` to the target frame's `jb`; a routine with jump

@@ -660,7 +660,7 @@ DEF
       value that unites into the list's element is united and rowed, a stowed one is straightened COMMENT
     PROC in_union = (INT u, INT m) BOOL:
       BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
-            FOR i TO arity (t, cu) WHILE NOT found DO found := canonical (t, child (t, cu, i)) = canonical (t, m) OD;
+            FOR i TO arity (t, cu) WHILE NOT found DO found := deflex (t, child (t, cu, i)) = deflex (t, m) OD;   # (as values: X128) #
             found
       END;
     PROC straighten_united = (INT n, INT uv, INT um, INT target) INT:

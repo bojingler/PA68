@@ -1,0 +1,4 @@
+fail_deflex_illformed.a68:5:8: error E-MODE-2: mode LOOP is not well formed (RR 7.4)
+fail_deflex_illformed.a68:6:8: error E-MODE-2: mode ROWS is not well formed (RR 7.4)
+fail_deflex_illformed.a68:7:8: error E-MODE-2: mode FLEXES is not well formed (RR 7.4)
+fail_deflex_illformed.a68:8:8: error E-MODE-2: mode TWIST is not well formed (RR 7.4)

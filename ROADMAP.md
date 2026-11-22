@@ -46,9 +46,16 @@ before the repository is public: until then the number and the commit are all th
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
-  Modes: a value keeps the flexibility of the rows inside it, where the Report deflexes all the way (RR 4.7.1,
-  5.2.1.1.c): `FLEX [1 : 0] FLEX [1 : 0] INT a; [1 : 2] [1 : 2] INT b; a := b` is refused (`E-MODE-110`; Algol 68
-  Genie takes it; found by the review of MC35, 2026-11-16).
+  Modes: values are deflexed all the way since X128, but a formal declarer inside a routine mode or a union is kept
+  as it is written, where the Report deflexes it too (RR 4.6.1.b): `PROC (STRING) INT` and `PROC ([] CHAR) INT` are
+  two modes in PA/68 (a routine of the one is no value of the other; Algol 68 Genie agrees), and so are
+  `UNION ([] STRING, INT)` and `UNION ([] [] CHAR, INT)` (a value of the one unites into the other, names and rows of
+  them do not mix; Genie unites and then chooses no alternative). The mode table would build such declarers deflexed.
+  Two things the review of X128 met: a chain of two hundred structure modes, each holding a name of the next, costs
+  the native compilation 11 GB (5.7 before X128, which doubled it; four hundred take more than 24 GB on both,
+  `build/validation/x128/review/work/cost/z_chain200.a68`); and, older, two operators of one range on
+  `UNION (INT, BOOL)` and `UNION (INT, CHAR)` are accepted (Algol 68 Genie too), though RR 7.1.1.k, l makes them
+  firmly related (`build/validation/x128/review/work/p/o07_unions_related.a68`).
   Transput: the
   size given to `establish` bounds lines and characters, not pages. Files: a reader of the compiled engines keeps
   what it has read ahead when another descriptor makes the file anew, and its first read takes all there is, so a

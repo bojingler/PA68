@@ -1,0 +1,22 @@
+COMMENT fail_deflex_unions - the constituents of a union are formal declarers, which specify deflexed modes (RR 4.6.1.b,
+  u; spread 037): a structure with a flexible field and the structure without it, [] STRING and [] [] CHAR, a flexible
+  row of flexible rows and the row of rows, are one mode written twice, and a union of them is of one mode (4.6.1.s:
+  E-MODE-103).  And a constituent that is a name or a parameterless routine is firmly coerced to the deflexed mode of
+  what it refers to or yields (6.2.1.a, 7.1.1.n), so a name of a row of strings beside a row of rows of characters is
+  incestuous (4.7.1.f and the remark behind it; spread 038: E-MODE-138), as is a name of a flexible row beside the
+  row, and a name of a union whose constituents are the others as values.  The legal side: deflex_unions.a68 (X128) COMMENT
+BEGIN
+  MODE Rec = STRUCT (STRING name, INT n);
+  MODE Plain = STRUCT ([] CHAR name, INT n);
+  UNION (Rec, Plain) both;
+  UNION ([] STRING, [] [] CHAR) lines;
+  UNION (FLEX [] FLEX [] INT, [] [] INT) grid;
+  UNION (REF [] STRING, [] [] CHAR) named;
+  UNION (REF Rec, Plain) record;
+  UNION (Rec, REF Plain) mirrored;
+  UNION (PROC [] STRING, [] [] CHAR) called;
+  UNION (REF FLEX [] INT, [] INT) flat;
+  UNION (STRING, REF [] CHAR) text;
+  UNION (INT, [] [] CHAR, REF UNION (INT, [] STRING)) wrapped;
+  SKIP
+END

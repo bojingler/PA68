@@ -1,0 +1,37 @@
+COMMENT fail_deflex_wide - a mode built of a mode twice over, twenty-eight times: deflexing it walks every mode once
+  (the answer is kept per mode), where a walk of the parts as they come would take 2 ** 28 steps.  The routine is
+  never called and the program is refused for a line of its own, so that no engine lays out values of the
+  widest mode (X128) COMMENT
+BEGIN
+  MODE Na = STRUCT (FLEX [1 : 0] INT f, INT n);
+  MODE Nb = STRUCT (Na left, Na right);
+  MODE Nc = STRUCT (Nb left, Nb right);
+  MODE Nd = STRUCT (Nc left, Nc right);
+  MODE Ne = STRUCT (Nd left, Nd right);
+  MODE Nf = STRUCT (Ne left, Ne right);
+  MODE Ng = STRUCT (Nf left, Nf right);
+  MODE Nh = STRUCT (Ng left, Ng right);
+  MODE Ni = STRUCT (Nh left, Nh right);
+  MODE Nj = STRUCT (Ni left, Ni right);
+  MODE Nk = STRUCT (Nj left, Nj right);
+  MODE Nl = STRUCT (Nk left, Nk right);
+  MODE Nm = STRUCT (Nl left, Nl right);
+  MODE Nn = STRUCT (Nm left, Nm right);
+  MODE No = STRUCT (Nn left, Nn right);
+  MODE Np = STRUCT (No left, No right);
+  MODE Nq = STRUCT (Np left, Np right);
+  MODE Nr = STRUCT (Nq left, Nq right);
+  MODE Ns = STRUCT (Nr left, Nr right);
+  MODE Nt = STRUCT (Ns left, Ns right);
+  MODE Nu = STRUCT (Nt left, Nt right);
+  MODE Nv = STRUCT (Nu left, Nu right);
+  MODE Nw = STRUCT (Nv left, Nv right);
+  MODE Nx = STRUCT (Nw left, Nw right);
+  MODE Ny = STRUCT (Nx left, Nx right);
+  MODE Nz = STRUCT (Ny left, Ny right);
+  MODE Nza = STRUCT (Nz left, Nz right);
+  MODE Nzb = STRUCT (Nza left, Nza right);
+  PROC never = (REF Nzb r) Nzb: r;
+  INT wrong = "a";
+  SKIP
+END

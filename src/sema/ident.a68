@@ -65,21 +65,24 @@ DEF
     PROC pop_range = VOID: BEGIN sp := range_mark[depth]; depth -:= 1 END;
     COMMENT whether a value of the mode x is firmly coerced to the mode y: by dereferencing and deproceduring to y itself,
       or to a mode y is united from (RR 6.1.1.A: firm is meek and united).  Two operators of one symbol whose operand modes
-      are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either COMMENT
+      are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either.
+      Modes are compared as values, deflexed all the way (7.1.1.n: what a name refers to is deflexed; the parameters of
+      an operator are formal declarers, 4.6.1.b): `[] STRING` and `[] [] CHAR` are one mode there (X128) COMMENT
     PROC firm_to = (INT x0, INT y) BOOL:
-      BEGIN INT x := canonical (t, x0); INT cy = canonical (t, y); BOOL found := FALSE, more := TRUE; INT steps := 0;
+      BEGIN INT x := canonical (t, x0); INT cy = canonical (t, y); INT dy = deflex (t, cy); BOOL found := FALSE, more := TRUE; INT steps := 0;
             WHILE more AND NOT found AND steps < 64 DO
               steps +:= 1;
-              IF x = cy THEN found := TRUE
+              IF deflex (t, x) = dy THEN found := TRUE
               ELIF kind OF (modes OF t)[cy] = mk_union AND kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #
                 BOOL all := arity (t, x) > 0;
                 FOR j TO arity (t, x) WHILE all DO
-                  BOOL among := FALSE; FOR i TO arity (t, cy) WHILE NOT among DO among := canonical (t, child (t, cy, i)) = canonical (t, child (t, x, j)) OD;
+                  BOOL among := FALSE; FOR i TO arity (t, cy) WHILE NOT among DO among := deflex (t, child (t, cy, i)) = deflex (t, child (t, x, j)) OD;
                   all := among
                 OD;
                 found := all
               ELIF kind OF (modes OF t)[cy] = mk_union THEN
-                FOR i TO arity (t, cy) WHILE NOT found DO found := canonical (t, child (t, cy, i)) = x OD
+                INT dx = deflex (t, x);
+                FOR i TO arity (t, cy) WHILE NOT found DO found := deflex (t, child (t, cy, i)) = dx OD
               FI;
               INT kx = kind OF (modes OF t)[x];
               IF kx = mk_ref OR (kx = mk_proc AND arity (t, x) = 1) THEN x := canonical (t, child (t, x, 1)) ELSE more := FALSE FI

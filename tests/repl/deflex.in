@@ -1,0 +1,15 @@
+FLEX [1 : 0] FLEX [1 : 0] INT a
+[1 : 2] [1 : 2] INT b := ((1, 2), (3, 4))
+a := b
+a[1] := (7, 8, 9)
+print ((whole (UPB a[1], 0), whole (UPB a[2], 0), whole (a[1][3], 0), new_line))
+MODE Rec = STRUCT (STRING name, INT n)
+Rec r
+STRUCT ([] CHAR name, INT n) v = ("ann", 3)
+r := v
+name OF r := "longer"
+print ((name OF r, " ", whole (n OF r, 0), new_line))
+[] [] CHAR rows = (name OF r, "x")
+FLEX [1 : 0] STRING words
+words := rows
+print ((words[1], words[2], " ", whole (UPB a, 0), new_line))

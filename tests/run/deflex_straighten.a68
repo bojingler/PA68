@@ -1,0 +1,36 @@
+COMMENT deflex_straighten - a row is straightened into the elements of a row of a union with a layout routine among its
+  modes (RR 10.3.2.3, PA/68 does it for any such union), and an element is a leaf where it is a constituent as a value:
+  a record that holds a flexible row is the constituent written without FLEX (RR 4.7.1.c).  The engines decide it at run
+  time by the descriptors (the native runtime: the deflexed descriptor of a structure), the compiler at compile time:
+  both must agree (X128) COMMENT
+BEGIN
+  MODE Rec = STRUCT (STRING name, INT age);
+  MODE Item = UNION (STRUCT ([] CHAR name, INT age), [] [] CHAR, PROC (REF FILE) VOID);
+  [1 : 2] Rec people;
+  people[1] := ("ann", 31); people[2] := ("bo", 7);
+  FLEX [1 : 0] STRING words;
+  words := ("x", "yz");
+  [] Item items = (people, new_line, words);
+  FOR i FROM LWB items TO UPB items DO
+    CASE items[i] IN
+      (STRUCT ([] CHAR name, INT age) p): print ((name OF p, " ", whole (age OF p, 0), ";")),
+      ([] [] CHAR w): print ((whole (UPB w, 0), " words", ";")),
+      (PROC (REF FILE) VOID layout): print ("|")
+    ESAC
+  OD;
+  print ((" ", whole (UPB items, 0), new_line));
+  # the other way round: the union has the record with the flexible field, a united value holds it without #
+  MODE Plain = STRUCT ([] CHAR name, INT age);
+  MODE Entry = UNION (Rec, PROC (REF FILE) VOID);
+  UNION (Plain, [] Plain) one := Plain ("cy", 40);
+  [] Plain pair = (("di", 2), ("ed", 3));
+  UNION (Plain, [] Plain) two := pair;
+  [] Entry entries = (one, new_line, two);
+  FOR i FROM LWB entries TO UPB entries DO
+    CASE entries[i] IN
+      (Rec p): print ((name OF p, " ", whole (age OF p, 0), ";")),
+      (PROC (REF FILE) VOID layout): print ("|")
+    ESAC
+  OD;
+  print ((" ", whole (UPB entries, 0), new_line))
+END

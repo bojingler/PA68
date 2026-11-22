@@ -13,7 +13,7 @@ DEF
   PUB MODE RowVal = STRUCT (INT dims, REF [] INT lwb, REF [] INT upb, REF [] INT stride, INT offset, REF [] REF Cell cells, INT elem);   # cells may be shared: a rowed name, a selected field #
   PUB MODE StructVal = STRUCT (REF [] REF Cell fields, INT mode);
   PUB MODE Closure = STRUCT (INT routine, REF Frame env, INT scope);
-  PUB MODE United = STRUCT (INT mode, REF Cell payload);
+  PUB MODE United = STRUCT (INT mode, REF Cell payload, INT era);   { era: the run whose mode table numbers the mode (INTERP, X128) }
   PUB MODE Future = STRUCT (INT state, REF Cell result, REF Failure failure, REF Task task, INT scope);
   PUB MODE Failure = STRUCT (STRING class, INT node, STRING path, STRING message, REF [] INT trace);
   PUB MODE Frame = STRUCT (INT routine, REF Frame link, REF [] Value slots, INT env);
@@ -99,7 +99,7 @@ DEF
                                FOR i TO n DO v OF fs[i] := copy_value (v OF (fields OF s)[i], env) OD;
                                HEAP StructVal := (fs, mode OF s)
                          END,
-      (REF United u): HEAP United := (mode OF u, new_cell (copy_value (v OF payload OF u, env), env))
+      (REF United u): HEAP United := (mode OF u, new_cell (copy_value (v OF payload OF u, env), env), era OF u)
     OUT v
     ESAC;
   COMMENT a variant of a value (RR 4.4.2.c): the same descriptors all the way down, with cells of its own.  It is

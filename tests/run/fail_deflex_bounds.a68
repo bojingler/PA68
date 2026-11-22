@@ -1,0 +1,18 @@
+COMMENT fail_deflex_bounds - a value of rows that are not flexible is taken by a name of flexible rows of flexible rows
+  of pairs (RR 4.7.1, 5.2.1.1.c), and its innermost rows are assigned to variants of the old elements (5.2.1.2.b, Case
+  C, then Case B): rows of any number of pairs are taken, a triple is not.  Before X128 the compiler refused the
+  assignation itself; flex_ghost.a68 and fail_flex_nested.a68 give the same by displays (X128) COMMENT
+BEGIN
+  FLEX [1 : 0] FLEX [1 : 0] [1 : 2] INT groups;
+  [1 : 2] [1 : 2] [1 : 2] INT cube;
+  cube[1] := ((1, 2), (3, 4)); cube[2] := ((5, 6), (7, 8));
+  groups := cube;
+  [1 : 1] [1 : 3] [1 : 2] INT three;
+  three[1] := ((9, 9), (9, 9), (9, 9));
+  groups[2] := three[1];
+  print ((whole (UPB groups, 0), whole (UPB groups[1], 0), whole (UPB groups[2], 0), whole (groups[1][2][1], 0), new_line));
+  [1 : 1] [1 : 1] [1 : 3] INT long;
+  long[1][1] := (1, 2, 3);
+  groups := long;
+  print (("not reached", new_line))
+END

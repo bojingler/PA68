@@ -1,0 +1,2 @@
+fail_deflex_related.a68:9:6: error E-ID-7: operator NAME is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_deflex_related.a68:11:6: error E-ID-7: operator COUNT is declared twice in the same range for operands that are firmly related: a formula could mean either

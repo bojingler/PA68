@@ -1,0 +1,27 @@
+COMMENT deflex_unions - unions that stay legal when their constituents are taken as values (RR 4.6.1.b, u; 4.7.1.f).
+  A union written with a flexible row and the row is the union of the row and the rest: the constituents are a set
+  of deflexed modes (4.6.1, the remark behind the examples), and a conformity clause takes the first alternative
+  that fits.  Names of a structure with a flexible field and of the structure without it stay two modes (REF is
+  not deflexed through, 4.7.1.a): their union is no union of one mode, and neither is incestuous, for a name is
+  dereferenced to a value and the constituents are names.  A name of a flexible row of strings beside a row of
+  integers is in order; and a union written inside a union is flattened before its constituents are taken as a
+  set.  The refused side: fail_deflex_unions.a68 (X128) COMMENT
+BEGIN
+  MODE Rec = STRUCT (STRING name, INT n);
+  MODE Plain = STRUCT ([1 : 5] CHAR name, INT n);
+  [] INT seven = (7, 8, 9);
+  UNION (FLEX [] INT, [] INT, REAL) u := seven;
+  CASE u IN ([] INT r): print (("row ", whole (r[3], 0), new_line)), (REAL x): print (("real", new_line)) ESAC;
+  CASE u IN (FLEX [] INT r): print (("flex ", whole (UPB r, 0), new_line)), (REAL x): print (("real", new_line)) ESAC;
+  Rec r := ("rec", 1);
+  Plain p := ("plain", 2);
+  UNION (REF Rec, REF Plain) either := r;
+  CASE either IN (REF Rec x): print (("name of rec ", name OF x, new_line)), (REF Plain y): print (("name of plain", new_line)) ESAC;
+  either := p;
+  CASE either IN (REF Rec x): print (("name of rec", new_line)), (REF Plain y): print (("name of plain ", name OF y, new_line)) ESAC;
+  FLEX [1 : 0] STRING list := ("x", "yz");
+  UNION (REF FLEX [] STRING, [] INT) held := list;
+  CASE held IN (REF FLEX [] STRING l): (l := ("a", "b", "c"); print ((whole (UPB list, 0), new_line))), ([] INT v): print (("ints", new_line)) ESAC;
+  UNION (INT, UNION ([] STRING, REAL), [] [] CHAR) mix := [] [] CHAR ("p", "q");
+  CASE mix IN ([] [] CHAR c): print ((c[2], new_line)), (INT i): print (("int", new_line)), (REAL x): print (("real", new_line)) ESAC
+END

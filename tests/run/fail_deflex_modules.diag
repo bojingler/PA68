@@ -1,0 +1,2 @@
+fail_deflex_modules.a68:8:16: error E-MOD-3: operator SPAN is revealed by two modules of one revelation for operands that are firmly related
+fail_deflex_modules.a68:8:37: error E-MODE-114: operator SPAN is ambiguous for these operands

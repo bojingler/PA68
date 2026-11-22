@@ -1,0 +1,9 @@
+COMMENT fail_deflex_modules - two modules of one revelation reveal operators of one symbol on [] STRING and on
+  [] [] CHAR: one mode as values (RR 4.6.1.b, 7.1.1.n), so the revelation is refused (E-MOD-3), and the formula
+  that could mean either is ambiguous.  One of them alone, and an inner range that hides it: deflex_hide.a68 (X128) COMMENT
+BEGIN
+  MODULE Wide = DEF PUB OP SPAN = ([] STRING x) INT: 1; SKIP FED;
+  MODULE Deep = DEF PUB OP SPAN = ([] [] CHAR x) INT: 2; SKIP FED;
+  [] [] CHAR rows = ("a", "bc");
+  ACCESS Wide, Deep (print ((whole (SPAN rows, 0), new_line)))
+END

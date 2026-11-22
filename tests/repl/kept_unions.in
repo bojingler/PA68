@@ -1,0 +1,25 @@
+MODE Rec = STRUCT (STRING name, FLEX [1 : 0] INT xs)
+MODE Pq = STRUCT (INT p, INT q), Pt = STRUCT (INT x, INT y)
+UNION (Rec, INT) u
+Rec r := ("rec", (1, 2, 3))
+u := r
+UNION (Pt, REAL) p := Pt (3, 4)
+UNION (STRUCT ([] CHAR name, [] INT xs), BOOL) w := Rec ("plain", (4, 5))
+UNION ([] STRING, BOOL) names := [] [] CHAR ("ab", "cde")
+UNION (LONG INT, REAL) num := LONG 5
+[1 : 2] UNION (Rec, INT) pair := (r, 9)
+[1 : 3] INT fixed_row := (1, 2, 3); FLEX [1 : 0] INT flex_row := (4, 5); UNION (REF FLEX [] INT, REF [] INT) w1 := flex_row, w2 := fixed_row
+MODE Link = STRUCT (STRING tag, REF Link next); UNION (Link, INT) chain := Link ("head", NIL)
+UNION (STRUCT (UNION (INT, REAL) v, INT n), BOOL) nest := STRUCT (UNION (INT, REAL) v, INT n) (2.5, 7)
+MODE Aa = STRUCT (INT a1, REAL a2); MODE Swap = UNION (REAL, INT)
+CASE u IN (Rec x): print (("rec ", name OF x, " ", whole (UPB xs OF x, 0), new_line)) OUT print (("other", new_line)) ESAC
+PROC (REAL) BOOL positive = (REAL x) BOOL: x > 0
+CASE p IN (Pt q): print (("pt ", whole (x OF q + y OF q, 0), new_line)), (REAL z): print (("real", new_line)) ESAC
+STRUCT (Aa a, FLEX [1 : 0] Rec recs, UNION (Aa, CHAR) c) big
+CASE w IN (STRUCT ([] CHAR name, [] INT xs) q): print (("plain ", name OF q, " ", whole ((xs OF q)[2], 0), new_line)), (BOOL b): print (("bool", new_line)) ESAC
+CASE names IN ([] STRING s): print ((s[2], new_line)), (BOOL b): print (("bool", new_line)) ESAC
+print ((whole (num, 0), new_line))
+CASE pair[1] IN (Rec x): print (("first ", name OF x, new_line)), (INT i): print (("int", new_line)) ESAC
+print (((w1 | (REF FLEX [] INT a): "flex" | "fixed"), " ", (w2 | (REF FLEX [] INT a): "flex" | "fixed"), " ", (chain | (Link l): tag OF l | "int"), " ", (nest | (STRUCT (UNION (INT, REAL) v, INT n) s): whole (n OF s, 0) | "bool"), new_line))
+print ((u, new_line))
+print ((STRUCT (LONG INT big, INT small) (LONG 7, 8), new_line))

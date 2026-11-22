@@ -1,0 +1,1 @@
+fail_deflex_wide.a68:35:15: error E-MODE-110: CHAR cannot be coerced to INT in a strong position

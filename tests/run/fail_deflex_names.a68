@@ -1,0 +1,26 @@
+COMMENT fail_deflex_names - what deflexing does not touch: a name keeps the flexibility of what it refers to (RR 4.7.1
+  deflexes values; REF is NONSTOWED and deflexes to itself, 4.7.1.a), so names of rows and structures that differ in a
+  FLEX are not one another, at any depth.  And two operators of one symbol on [] STRING and [] [] CHAR in one range are
+  firmly related: their operands are one mode as values (7.1.1.k, n with 4.6.1.b), also as constituents of unions
+  (a union and a union, a union and a mode it unites from).  The legal side: deflex_rows.a68,
+  deflex_structs.a68 (X128) COMMENT
+BEGIN
+  FLEX [1 : 0] FLEX [1 : 0] INT a;
+  REF [] [] INT rows = a;
+  REF [] FLEX [] INT outer = a;
+  REF FLEX [] [] INT inner = a;
+  [1 : 2] FLEX [1 : 0] INT b;
+  REF [] [] INT fixed = b;
+  MODE Rec = STRUCT (STRING name, INT n);
+  Rec r;
+  REF STRUCT ([] CHAR name, INT n) plain = r;
+  REF REF FLEX [] FLEX [] INT ra = LOC REF FLEX [] FLEX [] INT := a;
+  REF REF [] [] INT rb = ra;
+  OP WIDTH = ([] STRING x) INT: 1;
+  OP WIDTH = ([] [] CHAR x) INT: 2;
+  OP DEPTH = (UNION ([] STRING, INT) u) INT: 1;
+  OP DEPTH = (UNION ([] [] CHAR, INT) u) INT: 2;
+  OP SPAN = (UNION ([] STRING, INT) u) INT: 1;
+  OP SPAN = ([] [] CHAR x) INT: 2;
+  SKIP
+END

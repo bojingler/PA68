@@ -1,0 +1,9 @@
+fail_deflex_names.a68:20:6: error E-ID-7: operator WIDTH is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_deflex_names.a68:22:6: error E-ID-7: operator DEPTH is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_deflex_names.a68:24:6: error E-ID-7: operator SPAN is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_deflex_names.a68:9:24: error E-MODE-110: REF FLEX [] FLEX [] INT cannot be coerced to REF [] [] INT in a strong position
+fail_deflex_names.a68:10:30: error E-MODE-110: REF FLEX [] FLEX [] INT cannot be coerced to REF [] FLEX [] INT in a strong position
+fail_deflex_names.a68:11:30: error E-MODE-110: REF FLEX [] FLEX [] INT cannot be coerced to REF FLEX [] [] INT in a strong position
+fail_deflex_names.a68:13:25: error E-MODE-110: REF [] FLEX [] INT cannot be coerced to REF [] [] INT in a strong position
+fail_deflex_names.a68:16:44: error E-MODE-110: REF STRUCT (FLEX [] CHAR name, INT n) cannot be coerced to REF STRUCT ([] CHAR name, INT n) in a strong position
+fail_deflex_names.a68:18:26: error E-MODE-110: REF REF FLEX [] FLEX [] INT cannot be coerced to REF REF [] [] INT in a strong position

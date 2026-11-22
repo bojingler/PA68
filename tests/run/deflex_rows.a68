@@ -1,0 +1,61 @@
+COMMENT deflex_rows - a value has no flexible rows inside it: the Report deflexes a mode all the way down, through rows
+  and structures (RR 4.7.1.b, c).  The source of an assignation is strong in the deflexed mode of what the name refers
+  to (5.2.1.1.c), dereferencing yields that mode (6.2.1.a), and a formal declarer specifies it (4.6.1.b).  So a row of
+  rows that are not flexible is assigned to a flexible row of flexible rows, and afterwards every element is a flexible
+  name of its own (5.2.1.2.b, Case C); [] STRING and [] [] CHAR are one mode for values.  Names stay apart
+  (fail_deflex_names.a68); structures are in deflex_structs.a68 (X128) COMMENT
+BEGIN
+  PROC show = ([] INT xs) VOID: BEGIN FOR i FROM LWB xs TO UPB xs DO print ((" ", whole (xs[i], 0))) OD; print (new_line) END;
+  # the case of the roadmap: the inner rows of the name change their bounds one by one afterwards #
+  FLEX [1 : 0] FLEX [1 : 0] INT a;
+  [1 : 2] [1 : 2] INT b := ((1, 2), (3, 4));
+  a := b;
+  show ((UPB a, UPB a[1], UPB a[2]));
+  a[1] := (7, 8, 9);
+  show ((UPB a[1], UPB a[2], a[1][3], b[1][2]));
+  # the value of the variable has the deflexed mode, and goes back #
+  [] [] INT c = a;
+  show ((UPB c[1], c[2][2]));
+  a := c[2 : 2];
+  show ((UPB a, UPB a[1]));
+  # through a name, with no element, and an inner row emptied #
+  REF FLEX [] FLEX [] INT ra = a;
+  [1 : 0] [1 : 5] INT none;
+  ra := none;
+  show (UPB a);
+  ra := b;
+  a[2] := LOC [1 : 0] INT;
+  show ((UPB a[1], UPB a[2]));
+  # strings #
+  FLEX [1 : 0] STRING names;
+  [] [] CHAR given = ("one", "two", "three");
+  names := given;
+  names[2] := "twenty-two";
+  print ((whole (UPB names, 0), " ", names[2], " ", names[3], new_line));
+  [] STRING back = names;
+  [] [] CHAR again = back;
+  print ((back[1], " ", again[2], new_line));
+  # a parameter, a yield, a balance, an operator, a union #
+  PROC longest = ([] STRING words) INT:
+    BEGIN INT n := 0; FOR i FROM LWB words TO UPB words DO (UPB words[i] > n | n := UPB words[i]) OD; n END;
+  show (longest (given));
+  PROC first = ([] [] CHAR rows) [] CHAR: rows[LWB rows];
+  print ((first (names), new_line));
+  PROC copied = ([] [] CHAR rows) [] STRING: rows;
+  print ((copied (back)[3], new_line));
+  BOOL which := UPB names > 2;
+  [] [] CHAR chosen = (which | back | given);
+  print ((chosen[2], new_line));
+  OP COUNT = ([] [] CHAR rows) INT: ELEMS rows;
+  show ((COUNT back, COUNT names));
+  UNION ([] STRING, INT) either := given;
+  CASE either IN ([] [] CHAR rows): print ((rows[3], new_line)), (INT): print (("an integer", new_line)) ESAC;
+  # three levels #
+  FLEX [1 : 0] FLEX [1 : 0] FLEX [1 : 0] INT deep;
+  [1 : 2] [1 : 1] [1 : 2] INT cube;
+  cube[1][1] := (1, 2); cube[2][1] := (3, 4);
+  deep := cube;
+  deep[2][1] := (5, 6, 7);
+  deep[1] := (deep[2][1], 8);
+  show ((UPB deep[1], UPB deep[1][1], UPB deep[1][2], deep[1][1][3], UPB deep[2][1], deep[1][2][1]))
+END

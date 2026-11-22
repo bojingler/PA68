@@ -1,0 +1,13 @@
+COMMENT fail_deflex_related - two operators of one symbol in one range whose operands are one mode as values: a
+  structure with a flexible field and the structure without it (the parameters are formal declarers, deflexed: RR
+  4.6.1.b), and a name of the one beside the other (dereferencing yields the deflexed referent, 6.2.1.a; 7.1.1.n).
+  A formula could mean either: E-ID-7.  The legal side: deflex_hide.a68 (X128) COMMENT
+BEGIN
+  MODE Rec = STRUCT (STRING name, INT n);
+  MODE Plain = STRUCT ([] CHAR name, INT n);
+  OP NAME = (Rec x) STRING: name OF x;
+  OP NAME = (Plain x) STRING: "plain";
+  OP COUNT = (REF Rec x) INT: 1;
+  OP COUNT = (Plain x) INT: 2;
+  SKIP
+END

@@ -1,0 +1,15 @@
+COMMENT fail_deflex_illformed - modes that hold themselves with no REF or PROC between are not well formed (RR 7.4,
+  E-MODE-2), and every pass that asks for the deflexed mode of one must come to an end there: deflexing walks rows and
+  structures and stops where it meets a mode it is working out (X128) COMMENT
+BEGIN
+  MODE Loop = STRUCT (INT n, Loop next);
+  MODE Rows = [1 : 2] Rows;
+  MODE Flexes = FLEX [1 : 0] Flexes;
+  MODE Twist = STRUCT (FLEX [1 : 0] INT f, Twist t);
+  Loop l; Loop m = l;
+  Rows r; Rows s = r;
+  Flexes f; Flexes g = f;
+  Twist w; Twist x = w;
+  w := x;
+  SKIP
+END

@@ -57,6 +57,16 @@ DEF
   REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
   REF [] REF Book books := NIL; INT nbooks := 0, books_cap := 0;
 
+  COMMENT (X128) the mode tables of the runs of this process.  A united value names its mode by a number of the table of
+    the run that united it, and keeps which run that was (era OF a United).  A session runs the interpreter anew for
+    every input, on a table made anew, in which a later input may put modes before an earlier input's (its mode
+    declarations, the modes the coercer makes for it, the deflexed ones above all), while a value an earlier input left
+    in the session's frames keeps its own run's number.  So every run's table stays here with its symbols (the
+    selectors of a structure are compared by their texts), and a run that meets a united value of another run asks
+    which of its own modes that mode is (mode_now in run_program).  An era keeps the answers of one run, now_era COMMENT
+  MODE Era = STRUCT (ModeTable t, REF [] STRING symbols, REF [] INT now, INT now_era);
+  REF [] Era eras := NIL; INT neras := 0, eras_cap := 0;
+
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
     an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's #
@@ -75,6 +85,72 @@ DEF
     INT canonical_known = UPB canonical_row;
     PROC canonical_of = (INT m) INT: (m >= 1 AND m <= canonical_known | canonical_row[m] | canonical (t, m));
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical_of (m)));
+    INT era =   # (X128) this run among the runs of the process: its table and its symbols kept for later runs #
+      BEGIN IF neras = eras_cap THEN
+              INT bigger = (eras_cap = 0 | 4 | 2 * eras_cap); REF [] Era more = HEAP [1 : bigger] Era;
+              FOR k TO neras DO more[k] := eras[k] OD; eras := more; eras_cap := bigger
+            FI;
+            eras[neras +:= 1] := (t, HEAP [1 : UPB symbols] STRING := symbols, HEAP [1 : 0] INT, 0); neras
+      END;
+    COMMENT the mode of a united value in this run's table: its own number where this run made it, else the mode of this
+      table that is the mode of the run's table that made it (the two compared as RR 7.3 compares modes: alike).  0 where
+      no mode of this table is that mode (a session compiles every earlier input again, so its modes are all here) COMMENT
+    PROC mode_now = (REF United un) INT: (era OF un = era | mode OF un | mode_of_era (era OF un, mode OF un));
+    PROC mode_of_era = (INT from, INT old) INT:
+      BEGIN REF Era e = eras[from];
+            IF now_era OF e /= era THEN
+              INT n = nm OF t OF e; REF [] INT fresh = HEAP [1 : n] INT; FOR q TO n DO fresh[q] := 0 OD;
+              now OF e := fresh; now_era OF e := era
+            FI;
+            INT known = (old >= 1 AND old <= UPB now OF e | (now OF e)[old] | -1);
+            IF known > 0 THEN known
+            ELIF known < 0 THEN 0
+            ELSE INT found := 0; INT n0 = nm OF t; ModeEntry x = (modes OF t OF e)[canonical (t OF e, old)];
+                 FOR c TO n0 WHILE found = 0 DO
+                   IF canonical_of (c) = c THEN
+                     ModeEntry y = modes[c];
+                     IF kind OF x = kind OF y AND size OF x = size OF y AND flags OF x = flags OF y AND count OF x = count OF y THEN
+                       IF alike (e, old, c) THEN found := c FI
+                     FI
+                   FI
+                 OD;
+                 (now OF e)[old] := (found = 0 | -1 | found);
+                 found
+            FI
+      END;
+    COMMENT whether a mode of an earlier run's table and a mode of this one are one mode (RR 7.3): the same kind, size and
+      flags, the same selectors (by their texts) and alike parts in order, a union's constituents alike as a set (each
+      constituent of the one alike to one of the other: as many of them, and no two of a table alike).  A pair that is
+      being compared further up counts as alike: two modes that hold themselves are alike when nothing else tells
+      them apart COMMENT
+    PROC alike = (REF Era e, INT a0, INT b0) BOOL:
+      BEGIN ModeTable ot = t OF e; REF [] STRING osyms = symbols OF e;
+            REF [] INT pa := HEAP [1 : 16] INT, pb := HEAP [1 : 16] INT; INT np := 0;
+            PROC sym_alike = (INT x, INT y) BOOL: (x > 0 AND y > 0 | osyms[x] = symbols[y] | x = y);
+            PROC same = (INT a1, INT b1) BOOL:
+              BEGIN INT a = canonical (ot, a1), b = canonical_of (b1); BOOL assumed := FALSE;
+                    FOR q TO np WHILE NOT assumed DO assumed := (pa[q] = a | pb[q] = b | FALSE) OD;
+                    IF assumed THEN TRUE
+                    ELSE ModeEntry x = (modes OF ot)[a], y = modes[b];
+                         IF kind OF x /= kind OF y OR size OF x /= size OF y OR flags OF x /= flags OF y OR count OF x /= count OF y THEN FALSE
+                         ELSE IF np = UPB pa THEN
+                                REF [] INT ma = HEAP [1 : 2 * np] INT, mb = HEAP [1 : 2 * np] INT;
+                                FOR q TO np DO ma[q] := pa[q]; mb[q] := pb[q] OD; pa := ma; pb := mb
+                              FI;
+                              np +:= 1; pa[np] := a; pb[np] := b;
+                              INT n = arity (ot, a); BOOL ok := TRUE;
+                              IF kind OF x = mk_union THEN   # (as many constituents, each one class of its table: one way is enough) #
+                                FOR i TO n WHILE ok DO BOOL any := FALSE; FOR j TO n WHILE NOT any DO any := same (child (ot, a, i), child (t, b, j)) OD; ok := any OD
+                              ELSE
+                                FOR i TO n WHILE ok DO ok := (sym_alike (child_sym (ot, a, i), child_sym (t, b, i)) | same (child (ot, a, i), child (t, b, i)) | FALSE) OD
+                              FI;
+                              np -:= 1;
+                              ok
+                         FI
+                    FI
+              END;
+            same (a0, b0)
+      END;
     PROC referent = (INT m) INT: BEGIN INT cm = canonical_of (m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
     PROC is_flex = (INT m) BOOL: BEGIN INT cm = canonical_of (m); kind OF modes[cm] = mk_row AND flags OF modes[cm] = 1 END;
     PROC dims_of_mode = (INT m) INT: BEGIN INT cm = canonical_of (m); (kind OF modes[cm] = mk_row | count OF modes[cm] | 0) END;
@@ -650,7 +726,7 @@ DEF
     PROC op_unite = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               INT am = mode OF instrs[a]; Value v = reg (act, a);
-              set_reg (act, pc, (kind (am) = mk_union | v | Value (HEAP United := (deflex (t, am), new_cell (v, current_env (act))))))
+              set_reg (act, pc, (kind (am) = mk_union | v | Value (HEAP United := (deflex (t, am), new_cell (v, current_env (act)), era))))
       END;
     PROC op_rowed = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1400,7 +1476,7 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
               CASE v IN
-                (REF United un): set_reg (act, pc, (kind (m) = mk_union | union_has (m, mode OF un) | equivalent (t, deflex (t, m), deflex (t, mode OF un))))
+                (REF United un): BEGIN INT um = mode_now (un); set_reg (act, pc, (kind (m) = mk_union | union_has (m, um) | equivalent (t, deflex (t, m), deflex (t, um)))) END
               OUT set_reg (act, pc, FALSE)
               ESAC
       END;
@@ -1485,7 +1561,7 @@ DEF
             REF [] Value items := HEAP [1 : 16] Value; INT n := 0;
             PROC add = (Value x, INT xm) VOID:
               BEGIN IF n = UPB items THEN REF [] Value bigger = HEAP [1 : 2 * n] Value; FOR i TO n DO bigger[i] := items[i] OD; items := bigger FI;
-                    items[n +:= 1] := HEAP United := (deflex (t, xm), new_cell (x, env))
+                    items[n +:= 1] := HEAP United := (deflex (t, xm), new_cell (x, env), era)
               END;
             PROC walk = (Value x, INT xm) VOID:
               IF union_has (u, xm) THEN add (x, xm)
@@ -2100,7 +2176,7 @@ DEF
     # formatless output of one straightened item (RR 10.3.3.1) #
     PROC put_item = (REF Task task, Value item, INT node) VOID:
       CASE item IN
-        (REF United un): put_value (task, v OF payload OF un, mode OF un, node),
+        (REF United un): put_value (task, v OF payload OF un, mode_now (un), node),
         (REF RowVal r): FOR q TO row_elements (r) DO put_item (task, v OF nth_cell (r, q), node) OD
       OUT put_value (task, item, 0, node)
       ESAC;
@@ -2125,7 +2201,7 @@ DEF
                                   FI
                                 OD
                           END,
-        (REF United un): put_value (task, v OF payload OF un, mode OF un, node),
+        (REF United un): put_value (task, v OF payload OF un, mode_now (un), node),
         (Undef x): fail (task, "undefined value", node, "printing an undefined value")
       OUT SKIP
       ESAC;
@@ -3122,7 +3198,7 @@ DEF
     PROC nan_real = (Value v) BOOL: CASE v IN (LONG REAL x): x /= x OUT FALSE ESAC;
     # is a NUMBER's constituent one of the LONG sizes #
     PROC long_number = (Value v) BOOL:
-      CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical_of (mode OF un)]) > 0) OUT FALSE ESAC;
+      CASE v IN (REF United un): (un IS REF United (NIL) | FALSE | eff_size (size OF modes[canonical_of (mode_now (un))]) > 0) OUT FALSE ESAC;
     COMMENT the arithmetic of the non-LONG real sizes is binary64 (TREAL) exactly and the LONG sizes the host's LONG REAL, so that no
       result is rounded twice (manifest 9); the functions are the platform's, the compiled engines' implementations COMMENT
     PROC long_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical_of (m)]) > 0 | FALSE);

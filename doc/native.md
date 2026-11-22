@@ -20,8 +20,9 @@ the program's positions through `pa_pos_hook`, a shared state cell the program's
 
 **Mode descriptors** (`rt/c/pa68desc.h`, decision D25 candidate). One `pa_desc` per canonical mode:
 kind, size, alignment, count, flags (`FLAT`: a plain store copies the value; `SCOPE`: it may carry an
-environ age; `FLEX`), the union's payload offset, the row's element descriptor, a flexible row's deflexed
-descriptor, a structure's or union's component descriptors and the structure's field offsets, and the
+environ age; `FLEX`), the union's payload offset, the row's element descriptor, the descriptor of the deflexed mode
+where that is another (a flexible row, a row or a structure with one inside: RR 4.7.1, X128), a structure's or
+union's component descriptors and the structure's field offsets, and the
 mode's spelling. A `REF` descriptor keeps its referent in `elem` and, for the straightening of names,
 the `REF` descriptors of the referent's element or fields in `fields`. The backend emits the descriptors
 into `.rodata`; the same tables are the collector's layout maps.

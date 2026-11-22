@@ -1,0 +1,60 @@
+COMMENT deflex_structs - a structure deflexes field by field (RR 4.7.1.c, d, e): the value of a structure that holds a
+  flexible row is the structure that holds the row, not flexible.  So such a value is assigned to a name of the
+  structure, as a field, as an element, inside another structure; it is given to a parameter, united, chosen in a
+  conformity clause; and the fields of the name are flexible names afterwards (5.2.1.2.b, Case A, then C).
+  Algol 68 Genie deflexes rows only and refuses these programs; the expected lines are worked out from the Report.
+  Rows of rows: deflex_rows.a68 (X128) COMMENT
+BEGIN
+  PROC show = ([] INT xs) VOID: BEGIN FOR i FROM LWB xs TO UPB xs DO print ((" ", whole (xs[i], 0))) OD; print (new_line) END;
+  MODE Rec = STRUCT (STRING name, FLEX [1 : 0] INT marks);
+  MODE Plain = STRUCT ([] CHAR name, [] INT marks);
+  Rec r;
+  Plain fixed = ("ann", (1, 2, 3));
+  r := fixed;
+  show ((UPB name OF r, UPB marks OF r, (marks OF r)[3]));
+  name OF r := "annabel";
+  marks OF r := 4;
+  show ((UPB name OF r, UPB marks OF r, (marks OF r)[1]));
+  # the value of the variable is a Plain #
+  Plain seen = r;
+  print ((name OF seen, new_line));
+  PROC total = (Plain x) INT: BEGIN INT s := 0; FOR i FROM LWB marks OF x TO UPB marks OF x DO s +:= (marks OF x)[i] OD; s END;
+  show ((total (r), total (fixed)));
+  PROC renamed = (Rec x, STRING n) Plain: (n, marks OF x);
+  print ((name OF renamed (r, "bea"), new_line));
+  # a row of records #
+  [1 : 2] Rec book;
+  [] Plain given = (("bo", (5, 5)), ("cy", (1, 2, 3, 4)));
+  book := given;
+  marks OF book[1] := (9, 9, 9);
+  show ((UPB marks OF book[1], UPB marks OF book[2], total (book[2]), total (book[1])));
+  FLEX [1 : 0] Rec more;
+  more := given;
+  more := book[2 : 2];
+  show ((UPB more, UPB name OF more[1]));
+  # a structure that holds such a structure #
+  MODE Shelf = STRUCT (INT n, Rec top);
+  Shelf s;
+  s := (1, fixed);
+  marks OF top OF s := (7, 7);
+  show ((n OF s, UPB marks OF top OF s, UPB name OF top OF s));
+  STRUCT (INT n, Plain top) flat = s;
+  show (total (top OF flat));
+  # a structure inside a structure whose deflexed mode no declarer of the program writes #
+  MODE Inner = STRUCT (FLEX [1 : 0] INT xs, INT k);
+  MODE Outer = STRUCT (Inner in, INT m);
+  Outer o;
+  o := (((1, 2), 3), 4);
+  xs OF in OF o := (5, 6, 7);
+  show ((UPB xs OF in OF o, k OF in OF o, m OF o, (xs OF in OF o)[3]));
+  # united, and chosen #
+  UNION (Rec, INT) u := fixed;
+  CASE u IN (Plain x): print ((name OF x, new_line)), (INT): print (("an integer", new_line)) ESAC;
+  u := r;
+  CASE u IN (Rec x): print ((name OF x, new_line)) OUT print (("other", new_line)) ESAC;
+  # a structure of strings printed whole #
+  MODE Pair = STRUCT (STRING left, STRING right);
+  Pair p;
+  p := STRUCT ([] CHAR left, [] CHAR right) ("<", "abc>");
+  print ((p, new_line))
+END

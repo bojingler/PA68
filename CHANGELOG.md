@@ -7,7 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X129**: one place in a native frame for values that are never needed at once. The native emitter gave every value
+- **X128**: a value has no flexible row inside it: deflexing goes all the way through rows and structures (RR 4.7.1),
+  so `FLEX [1 : 0] FLEX [1 : 0] INT a := b` takes a `[] [] INT b` (every element of `a` is a flexible name
+  afterwards), a structure with a flexible field takes the value of the structure without `FLEX`, and `[] STRING`
+  and `[] [] CHAR` are one mode for values (all were `E-MODE-110`). Some meanings change with it, as the Report
+  has them (`spec/manifest.md` section 12): operators on the two forms, or on a name of one, are firmly related
+  (`E-ID-7` in one range, `E-MOD-3` from two modules of one revelation, an inner one hides an outer one); a union
+  of the two is of one mode (`E-MODE-103`), a name of the one beside the other is incestuous (`E-MODE-138`). A
+  structure's C type is that of its deflexed mode. Beside it: the optimiser recursed without an end asking about
+  a mode that is not well formed (`compares_bounds`), and the interpreting session lost a united value an earlier
+  input kept once a later input brought a mode (a united value now names the run whose table numbers its mode).
+  `tests/run/deflex_*.a68`, `fail_deflex_*.a68`, `tests/repl/kept_unions.in`.
+- **X129** `8fc7137`: one place in a native frame for values that are never needed at once. The native emitter gave every value
   a place of its own; now a value's interval is found from the IR (walking back from every reader of its place over
   the routine's blocks; fields read inside a structure or through a base count as readers of it, the row of a fused
   slice lives while its element's address is read) and values whose closed intervals do not meet share a place of

@@ -320,7 +320,7 @@ DEF
             m +:= 1;
             IF canon OF modes_n[m] = m THEN
               INT k = kind OF modes_n[m];
-              IF k = mk_row THEN IF flags OF modes_n[m] = 1 THEN VOID (deflex (t, m)) FI
+              IF k = mk_row OR k = mk_struct THEN VOID (deflex (t, m))   { (all the way: X128) }
               ELIF k = mk_ref THEN
                 INT rm = canonical (t, child (t, m, 1)); INT rk = kind OF modes_n[rm];
                 IF rk = mk_row THEN VOID (intern_ref (t, child (t, rm, 1)))
@@ -396,7 +396,7 @@ DEF
     [] BOOL bounded_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := compares_bounds (t, m) OD; f END;
     [] BOOL init_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := needs_init_t (m) OD; f END;
     [] BOOL flex_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := is_flex_t (m) OD; f END;
-    [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := (kd_t (m) = mk_row | deflex (t, m) | cm_t (m)) OD; d END;
+    [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := deflex (t, m) OD; d END;
     [] INT payload_of = BEGIN [0 : nm] INT u; u[0] := 0; FOR m TO nm DO u[m] := (kd_t (m) = mk_union | union_payload (t, m) | 0) OD; u END;
     [] ArgClass class_of = BEGIN [0 : nm] ArgClass c; c[0] := classify (t, 0); FOR m TO nm DO c[m] := classify (t, m) OD; c END;
     { (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) }
@@ -993,7 +993,7 @@ DEF
         ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", desc (m))) FI; ro ((desc (m), ":"));
         ro (("        .long ", w (pa_kind (m)), ", ", w (csize (m)), ", ", w (calign (m)), ", ", w (n), ", ", w (fl), ", ", w ((k = mk_union | payload_of_union (m) | 0))));
         ro (("        .quad ", (k = mk_row OR k = mk_ref | desc (kid_of (m, 1)) | "0")));
-        ro (("        .quad ", (is_flex (m) | desc (deflexed_mode (m)) | "0")));
+        ro (("        .quad ", (deflexed_mode (m) /= m | desc (deflexed_mode (m)) | "0")));   { (a row or a structure with a flexible row inside: X128) }
         BOOL has_fields = k = mk_struct OR k = mk_union OR (k = mk_ref | kind OF modes_n[cm (kid_of (m, 1))] = mk_row OR kind OF modes_n[cm (kid_of (m, 1))] = mk_struct | FALSE);
         ro (("        .quad ", (has_fields | "pa_fields_" + w (m) | "0")));
         ro (("        .quad ", (k = mk_struct | "pa_offsets_" + w (m) | "0")));

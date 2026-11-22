@@ -253,11 +253,8 @@ DEF
     # (safe on childless modes: AND and OR elaborate both operands) #
     PROC referent = (INT m) INT:   # of REF, FUT, row #
       BEGIN INT c = canonical (t, m); (arity (t, c) > 0 | child (t, c, 1) | error_mode) END;
-    PROC same = (INT a, INT b) BOOL:   # equivalent as values: flexible rows deflexed #
-      IF a < 1 OR b < 1 THEN FALSE ELSE
-      BEGIN INT ca = canonical (t, a), cb = canonical (t, b);
-            ca = cb OR (kind OF modes[ca] = mk_row AND kind OF modes[cb] = mk_row AND deflex (t, ca) = deflex (t, cb))
-      END FI;
+    PROC same = (INT a, INT b) BOOL:   # equivalent as values: deflexed all the way down (RR 4.7.1; X128) #
+      IF a < 1 OR b < 1 THEN FALSE ELSE deflex (t, a) = deflex (t, b) FI;
     PROC is_proc = (INT m) BOOL: kind (m) = mk_proc;
     PROC proc_params = (INT m) INT: arity (t, canonical (t, m)) - 1;
     PROC proc_result = (INT m) INT:

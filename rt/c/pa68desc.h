@@ -25,7 +25,8 @@ struct pa_desc {
   int32_t flags;                  /* enum pa_desc_flags */
   int32_t payload;                /* union: byte offset of the payload after the tag */
   const pa_desc *elem;            /* row: the element; REF: the referent (NULL for REF of a routine mode's parameter...) */
-  const pa_desc *deflexed;        /* flexible row: the descriptor of the same row without FLEX, else itself */
+  const pa_desc *deflexed;        /* the descriptor of the deflexed mode (RR 4.7.1: a flexible row, a row or a structure
+                                     with one inside; X128), else NULL: pa_deflex_d gives the descriptor itself then */
   const pa_desc *const *fields;   /* struct, union: n descriptors; REF of a row or structure (straightening of names,
                                      RR 10.3.2.3): the REF descriptors of the element (one) or of each field */
   const int32_t *offsets;         /* struct: n byte offsets */

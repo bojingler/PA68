@@ -127,13 +127,13 @@ DEF
             IF op OF in = io_straighten THEN IF b OF in = 1 THEN close (mode OF instrs[a OF in], kid_t (mode OF in, 1)) FI FI
           OD;
           INT m := 0;
-          WHILE m < nm OF t DO m +:= 1; IF canon OF modes_n[m] = m THEN IF kind OF modes_n[m] = mk_row THEN IF flags OF modes_n[m] = 1 THEN VOID (deflex (t, m)) FI FI FI OD
+          WHILE m < nm OF t DO m +:= 1; IF canon OF modes_n[m] = m THEN VOID (deflex (t, m)) FI OD   { (rows and structures deflexed all the way: X128) }
     END;
     INT nm = nm OF t;
     { ---- the table and its facts as values and pure routines: what the head and the pure body of the routine map read ---- }
     [] ModeEntry modes = modes_n; [] INT kids = kids OF t;
     [] INT canon_of = BEGIN [0 : nm] INT c; c[0] := 0; FOR m TO nm DO c[m] := cm_t (m) OD; c END;
-    [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := (kd_t (m) = mk_row | deflex (t, m) | cm_t (m)) OD; d END;
+    [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := deflex (t, m) OD; d END;
     PURE PROC cm = (INT m) INT: (m < 1 OR m > nm | 0 | canon_of[m]);
     PURE PROC kd = (INT m) INT: (m < 1 | mk_void | kind OF modes[cm (m)]);
     PURE PROC sz = (INT m) INT: (m < 1 | 0 | BEGIN INT s = size OF modes[cm (m)]; (s = 100 | 0 | s) END);   # the size of a numeric mode: SHORT -n, LONG +n #
@@ -209,7 +209,7 @@ DEF
               (size = -1 | "float" |: size > 0 | "pa_lreal" | "pa_real"), "pa_bool", "pa_char",                                  # REAL BOOL CHAR #
               (size = -1 | "uint32_t" |: size = -2 | "uint16_t" |: size = -3 | "uint8_t" |: size > 0 | "pa_uwide" | "pa_bits"),   # BITS #
               "pa_bits", "void", "pa_int", "pa_int", "pa_int",                                                                   # BYTES VOID FORMAT FILE CHANNEL #
-              "pa_ref", "pa_row" + w (dims (m)), "s" + w (cm (m)), "s" + w (cm (m)), "pa_proc", "pa_fut *"                        # REF row STRUCT UNION PROC FUT #
+              "pa_ref", "pa_row" + w (dims (m)), "s" + w (cm (deflexed_mode (m))), "s" + w (cm (m)), "pa_proc", "pa_fut *"     # REF row STRUCT UNION PROC FUT #
             OUT "pa_int"
             ESAC
       END;
@@ -1059,8 +1059,8 @@ DEF
     OD;
     [1 : nm] INT defined; FOR m TO nm DO defined[m] := 0 OD;
     REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller of modes: a value is copied whole at every call (X79) #
-    PROC define_type = (INT m0) VOID:
-      BEGIN INT m = cm (m0);
+    PROC define_type = (INT m0) VOID:   { (a structure is defined as the deflexed one, which ctype names: X128) }
+      BEGIN INT m = (kd (m0) = mk_struct | cm (deflexed_mode (m0)) | cm (m0));
             IF m > 0 THEN
               IF defined[m] = 0 THEN
                 defined[m] := 1; INT k = kind OF modes[m];

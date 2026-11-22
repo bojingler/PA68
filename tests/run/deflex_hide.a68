@@ -1,0 +1,33 @@
+COMMENT deflex_hide - operators whose operands are one mode as values: the parameters of an operator are formal
+  declarers, which specify deflexed modes (RR 4.6.1.b), and what a name refers to is deflexed when it is
+  dereferenced (6.2.1.a), so an operator on [] STRING, one on [] [] CHAR and one on a name of a flexible row of
+  strings are firmly related (7.1.1.n).  An operator declared in an inner range hides every one of the same symbol
+  outside to which it is so related (7.2.1.a): also one a module reveals.  Dyadic operators are related only where
+  both operands are (7.1.1.i).  The refused side: fail_deflex_related.a68, fail_deflex_modules.a68 (X128) COMMENT
+BEGIN
+  MODULE Words = DEF PUB OP COUNT = ([] [] CHAR rows) INT: 100 + UPB rows; SKIP FED;
+  OP KIND = ([] [] CHAR rows) STRING: "chars";
+  [] [] CHAR pair = ("one", "three");
+  FLEX [1 : 0] STRING list := ("x", "yy", "zzz");
+  print ((KIND pair, " ", KIND list, new_line));
+  BEGIN
+    OP KIND = ([] STRING rows) STRING: "strings";
+    print ((KIND pair, " ", KIND list, new_line))
+  END;
+  OP SIZE = (REF FLEX [] STRING rows) INT: UPB rows;
+  print ((whole (SIZE list, 0), new_line));
+  BEGIN
+    OP SIZE = ([] [] CHAR rows) INT: -1;
+    print ((whole (SIZE list, 0), " ", whole (SIZE pair, 0), new_line))
+  END;
+  ACCESS Words (
+    print ((whole (COUNT pair, 0), new_line));
+    BEGIN
+      OP COUNT = ([] STRING rows) INT: 200 + UPB rows;
+      print ((whole (COUNT pair, 0), " ", whole (COUNT list, 0), new_line))
+    END);
+  PRIO JOIN = 5;
+  OP JOIN = ([] STRING a, INT k) STRING: "int";
+  OP JOIN = ([] [] CHAR a, CHAR c) STRING: "char";
+  print ((pair JOIN 1, " ", pair JOIN "c", new_line))
+END

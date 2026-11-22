@@ -1,0 +1,21 @@
+COMMENT deflex_tasks - values of rows of rows and of records go into tasks and come out of them with their deflexed
+  modes (RR 4.7.1): a DPAR FOR whose bodies yield rows of different lengths is a row of rows that a flexible row of
+  flexible rows takes, a body reads a captured row of flexible rows as a value, a future yields a record whose name
+  field is flexible in the variable it is assigned to (X128) COMMENT
+BEGIN
+  PROC show = ([] INT xs) VOID: BEGIN FOR i FROM LWB xs TO UPB xs DO print ((" ", whole (xs[i], 0))) OD; print (new_line) END;
+  INT n = 40;
+  FLEX [1 : 0] FLEX [1 : 0] INT tri;
+  tri := DPAR FOR i TO n DO [1 : i] INT row; FOR j TO i DO row[j] := j OD; row OD;
+  tri[1] := (5, 5, 5, 5, 5);
+  show ((UPB tri, UPB tri[1], UPB tri[n], tri[n][n]));
+  [] INT sums = DPAR FOR i TO n DO INT s := 0; FOR j FROM LWB tri[i] TO UPB tri[i] DO s +:= tri[i][j] OD; s OD;
+  INT all := 0; FOR i TO n DO all +:= sums[i] OD;
+  show ((sums[1], sums[2], sums[n], all));
+  MODE Rec = STRUCT (STRING name, INT n);
+  Rec r;
+  FUT STRUCT ([] CHAR name, INT n) later = ASYNC (STRUCT ([] CHAR name, INT n) ("made", 4));
+  r := AWAIT later;
+  name OF r := "made longer";
+  print ((name OF r, " ", whole (n OF r, 0), new_line))
+END
