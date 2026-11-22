@@ -44,27 +44,23 @@ before the repository is public: until then the number and the commit are all th
 
 - Before Alpha 0.1.0 (the conditions in the table above; in this order, each change verified on its tree and again
   on the repository):
-  1. Install: `make install PREFIX=...` puts the programs, the runtime archives, the preludes, the library, the
-     documents and the skill (`skills/pa68`) under the prefix; the wrappers find their files from where they are
-     installed; a check installs into a scratch prefix and runs the README's first program from there with the
-     build directory moved away. (The standard environment's switch of its own, D79, is there: X134.)
-  2. Module soundness: a label in the prelude of a module, jumped to through a routine of the module after the
+  1. Module soundness: a label in the prelude of a module, jumped to through a routine of the module after the
      prelude has ended (three engines, three outcomes); the scope rule of Companion M 3.4 (5) for a module whose
      storage is laid out for the run; `ACCESS Standard (...)` refused; a mode indication of an inner range hiding a
      module indication around it. With a review.
-  3. An application elaborated before its declaration (D80): a compile-time warning where the compiler sees it,
+  2. An application elaborated before its declaration (D80): a compile-time warning where the compiler sees it,
      elsewhere one run-time failure at the application on every engine, with and without `--opt`.
-  4. Foreign soundness (D83): what a C function writes into a value it was given is lost on every engine (a copy
+  3. Foreign soundness (D83): what a C function writes into a value it was given is lost on every engine (a copy
      where the value's storage is not the program's own); the specification is to say so (3.1) and to show how to
      call a function that is meant to write (9); the name of a C constant holding a truth value, given to a C
      function, no longer ends a compiled program.
-  5. A clean nightly: the GNU profile of the generated programs without the shapes GNU's own executables fault on,
+  4. A clean nightly: the GNU profile of the generated programs without the shapes GNU's own executables fault on,
      then `make nightly` on main with every disagreement read. The first run behind a day's batch (2026-11-22, on
      48ec11c) was clean in 52 of its 53 steps. The GNU lane ran out of its two hours in the reducer. Run again with
      the same seed and no reducer, it had 37 disagreements in 300 programs: in each, GNU's executable ends by a
      signal and the eight PA/68 engines agree. The matrix's time limit ends `make` and not the steps below it: a
      step is to run in a process group of its own, and the whole group is ended.
-  6. The release commit: `0.1.0` in `src/sysio/sysio.a68`, the change log's entry, the README and this file, from a
+  5. The release commit: `0.1.0` in `src/sysio/sysio.a68`, the change log's entry, the README and this file, from a
      commit that has passed the whole matrix; no tag and no package while the repository is not public.
 - The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run (the access clause around the program); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). Old defects the review of M2c-2 met: a label in the prelude of a module, jumped to through a routine of the module when the prelude has ended, is taken three ways by the engines. The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). Old things the review of M2d-1 met: `ACCESS Standard (...)` is accepted, though the standard environment is no module to access; a mode indication of an inner range does not hide a module indication of a range around it (bold words of different kinds hide each other in the Report's one name space). With separate compilation: interfaces and imposed interfaces.
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).

@@ -1,14 +1,17 @@
 #!/bin/bash
 # pa68cc - compiles a PA/68 program to C with pa68c and links it with the runtime.
-# Usage: pa68cc [pa68c options] file -o executable        (make instantiates @S0@, @RT@, @CC@, @CFLAGS@)
+# Usage: pa68cc [pa68c options] file -o executable        (make instantiates @RTREL@, @CC@, @CFLAGS@)
 # --version: the line of the compiler behind this wrapper, under the wrapper's name; --help: this wrapper's usage and the
 # switches of the compiler behind it
+# (X135) the directory of this wrapper's own file, links resolved: the tools stand beside it, the runtime at @RTREL@
+# from there (../rt in a build directory, ../lib/pa68 in an installation), so that a build or an installation may move
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 for a in "$@"; do   # (wherever they stand before a lone --; X93)
   case "$a" in
     --) break;;
-    --version) "@S0@/pa68c" --version | sed "s/^pa68c /pa68cc /"; exit 0;;
+    --version) "$here/pa68c" --version | sed "s/^pa68c /pa68cc /"; exit 0;;
     --help) echo "Usage: pa68cc [switch]... FILE -o PROGRAM"; echo; echo "Compiles a PA/68 program to C and makes a program of that with the C compiler and the runtime. -o names the program (a.out unless given); the other switches are the compiler's."; echo
-            "@S0@/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
+            "$here/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
 # given nothing: this wrapper's own usage line (X94)
@@ -31,9 +34,9 @@ while [ $# -gt 0 ]; do
     *) args+=("$1"); shift;;
   esac
 done
-tune=$(cat "@S0@/cpu.tune" 2>/dev/null || true)
-${PA68_TOOL_WRAP:-} "@S0@/pa68c" $tune -o "$out.c" "${args[@]}"
+tune=$(cat "$here/cpu.tune" 2>/dev/null || true)
+${PA68_TOOL_WRAP:-} "$here/pa68c" $tune -o "$out.c" "${args[@]}"
 # the libraries of the program's link pragmats (spec/foreign_interface.md 7): the compiler names them in the first lines
 # of its text; they are linked after the program and the runtime, before the system's own
 libs=$(sed -n '\|^/\* pa68 link: |!q; s|^/\* pa68 link: \(.*\) \*/$|-l\1|p' "$out.c")
-@CC@ @CFLAGS@ "$out.c" "@RT@/libpa68rt.a" "@RT@/libpa68sys.a" "${dirs[@]}" $libs -lm -lpthread -ldl -o "$out"
+@CC@ @CFLAGS@ "$out.c" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "${dirs[@]}" $libs -lm -lpthread -ldl -o "$out"

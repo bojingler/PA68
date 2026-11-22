@@ -4,12 +4,12 @@ Every knob of the processor record is a property of the hardware: the inliner's 
 (call overhead against instruction-cache pressure), the prefetch hint, the alignment of loop heads. The tool builds
 the tuning workloads natively under the alternatives of one knob at a time, times the runs, keeps the setting with
 the smallest total of normalised medians (code size as the tie-breaker), and writes the result to
-@S0@/cpu.tune, which pa68nc and pa68cc prepend to every compile.
+cpu.tune beside it, which pa68nc and pa68cc prepend to every compile.
 Usage: pa68tune [--cpu NAME] [--repeat N] [--workloads DIR] [--program FILE [--build-flags "..."] [--args "..."]]... [--dry]
-(make instantiates @S0@)"""
+(the tools beside this file's own, links resolved: X135)"""
 import argparse, glob, os, resource, statistics, subprocess, sys, tempfile, time
 
-S0 = "@S0@"
+S0 = os.path.dirname(os.path.realpath(__file__))   # (X135) where the tools stand, beside this file
 if sys.argv[1:2] == ["--version"]:   # the line of the compiler behind this tool, under the tool's name
     print(subprocess.run([S0 + "/pa68c", "--version"], capture_output=True, text=True).stdout.strip().replace("pa68c ", "pa68tune ", 1)); sys.exit(0)
 KNOBS = [("inline-budget", ["0", "20", "40", "60", "90"]),

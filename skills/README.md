@@ -8,6 +8,7 @@ To import it, copy the directory:
 ```sh fragment
 cp -r skills/pa68 ~/.claude/skills/            # for every project of the user
 cp -r skills/pa68 PROJECT/.claude/skills/      # for one project, shared with whoever works on it
+cp -r DIR/share/pa68/skills/pa68 ~/.claude/skills/   # from an installation (make install PREFIX=DIR)
 ```
 
 What it covers: `SKILL.md` is the core (compiling and running, the command line of a program, where the language

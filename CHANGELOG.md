@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
+- **X135**: `make install PREFIX=DIR` puts the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
+  environment and the library under `DIR/share/pa68`, the skill (D84) under `DIR/share/pa68/skills` and the documents
+  under `DIR/share/doc/pa68`. The wrappers find the compiler beside their own file and the runtime from there (`../rt`
+  in a build directory, `../lib/pa68` installed) and name no directory: a build directory or an installation may be
+  moved or copied (a copied build used to link the original's runtime). `make check-install` installs into a scratch
+  directory, moves the installation to a directory whose name goes beyond ASCII and runs the README's first program by
+  every tool from there, with nothing of the build or the tree named or, under `strace`, opened.
 - **X134**: the standard environment has a switch of its own (D79). `--standard FILE` gives a unit of the standard
   environment in every tool that takes `--prelude`; where none is given, a tool takes the standard prelude of its
   installation from beside its own directory (`../share/pa68/prelude/standard.a68`, the program's file as the

@@ -192,7 +192,9 @@ for that program. An unknown name ends the tool with status 2.
 ## The wrappers
 
 `pa68c` writes a text; the wrappers make a program of it. They take the compiler's switches and hand them on;
-their `--help` lists them.
+their `--help` lists them. A wrapper finds the compiler beside its own file (links resolved) and the runtime from
+there: `../rt` in a build directory, `../lib/pa68` in an installation (`make install`); it names no directory of its
+own, so a build directory or an installation may be moved or copied.
 
 | Wrapper | What it does | Its own part |
 |---|---|---|

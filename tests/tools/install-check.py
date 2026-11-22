@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""install-check.py --build BUILD --programs "NAME ..." [--make MAKE]
+
+make install, and the installation used where the build and the tree are not (X135).  From the tree (the working
+directory), `make install PREFIX=A` into a scratch directory outside the build and the tree; A is copied to B, in a directory whose name
+goes beyond ASCII, and removed: the installation has moved.  Then, from a scratch working directory with B/bin first on
+the PATH:
+
+  1. no text file of B names the build directory or the tree (the programs of the bootstrap stage and the runtime's
+     archives are left out: their debugging information names the sources they were compiled from), nor does a
+     wrapper of the build directory; B holds the programs of the stage (PROGRAMS) and the wrappers, the runtime, and
+     the standard environment, the library, the skill and the documents as the tree has them;
+  2. the first program of the README by every way a user has: pa68nc and pa68cc (then the program), pa68nrun,
+     pa68crun, pa68run, pa68jrun, an input to pa68i --native; a program that accesses a module of the library; a
+     program written for GNU Algol 68 with --gnu; a wrapper through a link from elsewhere; --version of a tool
+     and of a wrapper;
+  3. where strace runs (ptrace may be refused): a compilation by pa68nc, the program it made, and pa68run on the
+     library's program opened and executed no file under the build directory or the tree; else that is named as
+     not tried."""
+import argparse, os, shlex, shutil, subprocess, sys, tempfile
+from limited import run_limited, tool_crashed, flake, report_flakes
+
+HELLO = 'BEGIN print (("Hello, world", newline)) END\n'
+LIBRARY = 'ACCESS TEXTS BEGIN print ((whole (find_text ("a needle", "needle"), 0), newline)) END\n'
+GNU = 'BEGIN puts ("gnu") END\n'
+INPUT = "print ((whole (6 * 7, 0), newline))\n"
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--build", required=True); ap.add_argument("--make", default="make"); ap.add_argument("--programs", required=True)
+    a = ap.parse_args()
+    build, tree = os.path.abspath(a.build), os.path.abspath(".")
+    scratch = tempfile.mkdtemp(prefix="install-check-")   # (outside the build and the tree: what is opened there is the finding)
+    bad = []; tried = 0; skipped = []
+    try:
+        first = os.path.join(scratch, "a")
+        p = run_limited([a.make, "-s", "O=" + build, "PREFIX=" + first, "install"], 1200, cwd=tree)
+        if p.returncode != 0:
+            print("INSTALL FAIL make install: status %s %s" % (p.returncode, (p.stdout + p.stderr).strip()[-600:])); return 1
+        moved = os.path.join(scratch, "möved ☃", "b")
+        shutil.copytree(first, moved, symlinks=True); shutil.rmtree(first)
+        # ---- 1. nothing names the build or the tree ----
+        for root, _, files in os.walk(moved):
+            for f in files:
+                path = os.path.join(root, f); data = open(path, "rb").read()
+                if data[:4] == b"\x7fELF" or data[:8] == b"!<arch>\n": continue
+                for what, place in (("the build directory", build), ("the tree", tree)):
+                    if place.encode() in data: bad.append("%s names %s (%s)" % (os.path.relpath(path, moved), what, place))
+        # ---- 1b. what an installation holds: the programs and the wrappers, the runtime, the standard environment,
+        #      the library, the skill and the documents as the tree has them ----
+        wrappers = ["pa68nc", "pa68cc", "pa68nrun", "pa68crun", "pa68jrun", "pa68tune"]
+        for name in a.programs.split() + wrappers:
+            path = os.path.join(moved, "bin", name)
+            if not os.access(path, os.X_OK): bad.append("bin/%s is not there, or cannot be run" % name)
+        for name in ("libpa68rt.a", "libpa68sys.a", "pa68main.o"):
+            if not os.path.isfile(os.path.join(moved, "lib", "pa68", name)): bad.append("lib/pa68/%s is not there" % name)
+        same = [("share/pa68/prelude/standard.a68", "rt/prelude/standard.a68"), ("share/pa68/prelude/ga68compat.a68", "rt/prelude/ga68compat.a68"),
+                ("share/pa68/lib/texts.a68", "rt/lib/texts.a68"), ("share/pa68/lib/UNICODE-LICENSE.txt", "rt/lib/UNICODE-LICENSE.txt"),
+                ("share/pa68/skills/pa68/SKILL.md", "skills/pa68/SKILL.md"), ("share/pa68/skills/pa68/reference/traps.md", "skills/pa68/reference/traps.md"),
+                ("share/doc/pa68/README.md", "README.md"), ("share/doc/pa68/LICENSE", "LICENSE"), ("share/doc/pa68/doc/options.md", "doc/options.md"),
+                ("share/doc/pa68/spec/modules.md", "spec/modules.md")]
+        for there, here in same:
+            path = os.path.join(moved, there)
+            if not os.path.isfile(path) or open(path, "rb").read() != open(os.path.join(tree, here), "rb").read():
+                bad.append("%s is not the tree's %s" % (there, here))
+        # the build directory's own wrappers name no directory either (a copied build runs its own runtime)
+        for name in wrappers:
+            text = open(os.path.join(build, "stage0", name), "rb").read()
+            if build.encode() in text or tree.encode() in text: bad.append("the build's %s names a directory" % name)
+        # ---- 2. the tools from there ----
+        work = os.path.join(scratch, "work"); os.makedirs(work)
+        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU)):
+            open(os.path.join(work, name), "w").write(text)
+        env = dict(os.environ, PATH=os.path.join(moved, "bin") + os.pathsep + "/usr/bin:/bin", TMPDIR=work)
+        env.pop("PA68_LIB", None)
+        def run(command, stdin=""):
+            nonlocal tried
+            tried += 1
+            p = run_limited(["bash", "-c", command], 600, cwd=work, env=env, input=stdin)
+            if tool_crashed(p.stderr, p.returncode if isinstance(p.returncode, int) else None):
+                flake(command[:60], p.stderr); p = run_limited(["bash", "-c", command], 600, cwd=work, env=env, input=stdin)
+            return p
+        cases = [("pa68nc hello.a68 -o hello && ./hello", "", "Hello, world"),
+                 ("pa68cc hello.a68 -o hello_c && ./hello_c", "", "Hello, world"),
+                 ("pa68nrun hello.a68", "", "Hello, world"), ("pa68crun hello.a68", "", "Hello, world"),
+                 ("pa68run hello.a68", "", "Hello, world"), ("pa68jrun hello.a68", "", "Hello, world"),
+                 ("pa68i --native --prompt=", INPUT, "42"),
+                 ("pa68run library.a68", "", "3"), ("pa68nc library.a68 -o library && ./library", "", "3"),
+                 ("pa68nc --gnu gnu.a68 -o gnu && ./gnu", "", "gnu"),
+                 # a wrapper through a link from elsewhere: it finds the compiler and the runtime beside its own file
+                 ("ln -sf %s mync && ./mync hello.a68 -o linked && ./linked" % shlex.quote(os.path.join(moved, "bin", "pa68nc")), "", "Hello, world")]
+        for command, stdin, want in cases:
+            p = run(command, stdin)
+            if p.returncode != 0 or p.stdout.strip() != want:
+                bad.append("`%s`: status %s, %r %r (%r is expected)" % (command, p.returncode, p.stdout[:60], p.stderr.strip()[:240], want))
+        for tool in ("pa68c", "pa68nc"):
+            p = run(tool + " --version")
+            if p.returncode != 0 or not p.stdout.startswith(tool + " (PA/68) "):
+                bad.append("`%s --version`: status %s, %r" % (tool, p.returncode, p.stdout[:60]))
+        # ---- 3. what is opened: nothing of the build or the tree ----
+        strace = shutil.which("strace")
+        probe = run_limited(["strace", "-f", "-qq", "-e", "trace=none", "true"], 60) if strace else None
+        if probe is None or probe.returncode != 0:
+            skipped.append("what the installed tools open (no strace, or ptrace refused)")
+        else:
+            log = os.path.join(work, "opened.txt")
+            for command in ("pa68nc hello.a68 -o traced && ./traced", "pa68run library.a68"):
+                p = run("strace -f -qq -e trace=open,openat,execve -o %s bash -c '%s'" % (log, command))
+                if p.returncode != 0: bad.append("`%s` under strace: status %s %s" % (command, p.returncode, p.stderr.strip()[:200])); continue
+                for line in open(log, errors="replace"):
+                    if (build in line or tree in line) and "ENOENT" not in line:
+                        bad.append("`%s` opened %s" % (command, line.strip()[:200])); break
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    report_flakes()
+    for b in bad: print("INSTALL FAIL " + b)
+    for s in skipped: print("install: not tried: " + s)
+    print("install: an installation moved, %d runs: %d failures" % (tried, len(bad)))
+    return 1 if bad else 0
+
+sys.exit(main())

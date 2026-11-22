@@ -1,15 +1,18 @@
 #!/bin/bash
 # pa68crun - compiles a PA/68 program with pa68cc, runs it and removes the executable again:
 # the C backend as an engine for the test tools. Usage: pa68crun [pa68c options] file
-# (make instantiates @S0@)
+# (make instantiates @RTREL@)
 # --version: the line of the compiler behind this wrapper, under the wrapper's name; --help: this wrapper's usage and the
 # switches of the compiler behind it
+# (X135) the directory of this wrapper's own file, links resolved: the tools stand beside it, the runtime at @RTREL@
+# from there (../rt in a build directory, ../lib/pa68 in an installation), so that a build or an installation may move
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 for a in "$@"; do   # (wherever they stand before a lone --; X93)
   case "$a" in
     --) break;;
-    --version) "@S0@/pa68c" --version | sed "s/^pa68c /pa68crun /"; exit 0;;
+    --version) "$here/pa68c" --version | sed "s/^pa68c /pa68crun /"; exit 0;;
     --help) echo "Usage: pa68crun [switch]... FILE"; echo; echo "Compiles a PA/68 program through C, runs it and removes the program again; the status is the program's. The switches are the compiler's (-o is not given)."; echo
-            "@S0@/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
+            "$here/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
 # given nothing: this wrapper's own usage line; -o among the switches is refused: the program is run and removed (X94)
@@ -21,7 +24,7 @@ for a in "$@"; do
   esac
 done
 exe=$(mktemp "${TMPDIR:-/tmp}/pa68crun.XXXXXX")
-"@S0@/pa68cc" -o "$exe" "$@"; made=$?
+"$here/pa68cc" -o "$exe" "$@"; made=$?
 if [ $made = 0 ]; then
   # a shared library that the linker found in a -L directory is found there when the program runs
   libpath=""; prev=""

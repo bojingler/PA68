@@ -99,6 +99,14 @@ the end of its input ends it (`doc/repl.md`). A tool of the bootstrap stage asks
 starts (8 GiB of address space unless `PA68_STACK_KB` names a number of kilobytes), so these lines run from an
 ordinary shell; `make check-limits` runs them as they stand here.
 
+To install, `make install PREFIX=DIR`: the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
+environment and the library under `DIR/share/pa68` (the skill for Claude sessions under `DIR/share/pa68/skills`), the
+documents under `DIR/share/doc/pa68`. An installed tool finds its files from where it is and nothing in an
+installation names the build or the tree, so an installation may be moved as a whole. The tools need a C compiler
+(`cc`) and, being the tools of the bootstrap stage, the runtime library of the compiler that built them. With
+`DIR/bin` on the `PATH` the first program is `pa68nc hello.a68 -o hello && ./hello`; `make check-install` installs into
+a scratch directory, moves the installation and runs the first program by every tool from there.
+
 Every switch of the compiler and its tools is in `doc/options.md`: which tool takes which, the checks of
 `--check`, the optimiser and the tuning items, the wrappers, the statuses, the pragmats, and what the
 environment sets. Every tool answers `--help` and refuses a switch it does not know.

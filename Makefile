@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -590,6 +590,33 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
 # the one list of the compiler's modules: scripts and check tools ask for it instead of keeping a copy
+# (X135) make install PREFIX=DIR: the tools under DIR/bin (the programs of the bootstrap stage and the wrappers, made for
+# an installation: the runtime at ../lib/pa68 from them), the runtime under DIR/lib/pa68, the standard environment and
+# the library under DIR/share/pa68 (where a tool looks for its standard prelude: ../share/pa68/prelude beside its
+# directory), the skill under DIR/share/pa68/skills, the documents under DIR/share/doc/pa68.  Nothing in it names the
+# build directory or the tree: the installation may move as a whole (make check-install moves one).  cpu.tune, where
+# pa68tune has measured this machine in, goes beside the tools.
+PREFIX ?= /usr/local
+INSTALL_WRAPPERS := pa68nc pa68cc pa68nrun pa68crun pa68jrun pa68tune
+.PHONY: install
+install: all
+> @test -n "$(PREFIX)" || { echo "make install: PREFIX names no directory"; exit 2; }
+> install -d $(PREFIX)/bin $(PREFIX)/lib/pa68 $(PREFIX)/share/pa68/prelude $(PREFIX)/share/pa68/lib $(PREFIX)/share/pa68/skills/pa68/reference \
+>   $(PREFIX)/share/doc/pa68/doc $(PREFIX)/share/doc/pa68/spec
+> install -m 755 $(addprefix $(S0)/,$(PROGRAMS)) $(PREFIX)/bin/
+> for w in $(INSTALL_WRAPPERS); do \
+>   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
+>   && chmod 755 $(PREFIX)/bin/$$w.new && mv $(PREFIX)/bin/$$w.new $(PREFIX)/bin/$$w || exit 1; done
+> if [ -f $(S0)/cpu.tune ]; then install -m 644 $(S0)/cpu.tune $(PREFIX)/bin/; fi
+> install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(PREFIX)/lib/pa68/
+> install -m 644 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(PREFIX)/share/pa68/prelude/
+> install -m 644 $(wildcard rt/lib/*.a68 rt/lib/*.a68.md) rt/lib/UNICODE-LICENSE.txt $(PREFIX)/share/pa68/lib/
+> install -m 644 skills/README.md $(PREFIX)/share/pa68/skills/
+> install -m 644 skills/pa68/SKILL.md $(PREFIX)/share/pa68/skills/pa68/
+> install -m 644 $(wildcard skills/pa68/reference/*.md) $(PREFIX)/share/pa68/skills/pa68/reference/
+> install -m 644 README.md LICENSE CHANGELOG.md ROADMAP.md $(PREFIX)/share/doc/pa68/
+> install -m 644 $(wildcard doc/*.md) $(PREFIX)/share/doc/pa68/doc/
+> install -m 644 $(wildcard spec/*.md) $(PREFIX)/share/doc/pa68/spec/
 .PHONY: print-modules print-standard
 print-modules:
 > @echo $(ALL_MODULES)
@@ -621,24 +648,26 @@ check-fixpoint-c: $(S1C)/pa68c $(S1C)/pa68ir
 > python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
 # (the stage-0 tools need a stack that grows with their input: the recipe shell gives it, tools/limits.sh)
 
+# (X135) the runtime from the tools of the build directory (the wrappers name no directory: they find theirs)
+RTREL := ../rt
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
 $(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+> sed -e 's|@RTREL@|$(RTREL)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68nc: tools/pa68nc.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' -e 's|@RT@|$(RT)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+> sed -e 's|@RTREL@|$(RTREL)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68nrun: tools/pa68nrun.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' $< > $@
+> sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68jrun: tools/pa68jrun.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' $< > $@
+> sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68tune: tools/pa68tune.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' $< > $@
+> sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
-> sed -e 's|@S0@|$(S0)|g' $< > $@
+> sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
 > chmod +x $@
 
 # the version (ROADMAP.md, "Releases and version numbers"): written once, in src/sysio/sysio.a68; every tool and
@@ -658,7 +687,7 @@ check-version: stage0 runtime
 # is built before either starts.  check-fuzz stands in the first half: the generated programs of a validation
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves take about the same time.
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt
+CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -755,6 +784,10 @@ check-start: runtime $(S0)/pa68run
 > $(CC) $(PA68_CFLAGS) tests/native/platform_test.c -o $(RT)/platform_test
 > python3 tests/tools/platform-check.py --reader $(RT)/platform_test --count 400 --system --program tests/run/platform_values.a68 --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68"
 > python3 tests/tools/startcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --trivial-cc "$(CC)"
+# (X135) make install into a scratch prefix, the installation moved, the README's first program by every tool from
+# there; nothing of the build or the tree opened (tests/tools/install-check.py; its scratch lies outside both)
+check-install: stage0 runtime
+> python3 tests/tools/install-check.py --build $(O) --make $(MAKE) --programs "$(PROGRAMS)"
 check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test

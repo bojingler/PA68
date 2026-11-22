@@ -1,16 +1,19 @@
 #!/bin/bash
 # pa68jrun - runs a PA/68 program as one input of the interactive engine's compiled mode (the JIT, E4): the program's
 # file is the input, its name the unit, its status the exit status. Usage: pa68jrun [pa68i options] file
-# (make instantiates @S0@)
+# (make instantiates @RTREL@)
 # --version: the line of the compiler behind this wrapper, under the wrapper's name
-[ "$1" = --version ] && { "@S0@/pa68i" --version | sed "s/^pa68i /pa68jrun /"; exit 0; }
+# (X135) the directory of this wrapper's own file, links resolved: the tools stand beside it, the runtime at @RTREL@
+# from there (../rt in a build directory, ../lib/pa68 in an installation), so that a build or an installation may move
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+[ "$1" = --version ] && { "$here/pa68i" --version | sed "s/^pa68i /pa68jrun /"; exit 0; }
 # --help as the first argument: this wrapper's usage and the switches of the engine behind it (behind the program's
 # file the word is the program's own argument, and among the switches the engine answers it itself; X93)
 [ "$1" = --help ] && { echo "Usage: pa68jrun [switch]... FILE [argument]..."; echo
   echo "Runs a PA/68 program as one input of the interactive engine in its compiled mode (pa68i --native FILE); the status is the program's."; echo
-  "@S0@/pa68i" --help | sed -n '/^Switches:/,$p'; exit 0; }
+  "$here/pa68i" --help | sed -n '/^Switches:/,$p'; exit 0; }
 # the stage-0 compiler's stack grows with its input, so the default of 8 MiB is too little; no limit at all let a
 # recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
 # itself needs 0.36 GiB), and what the system does not allow stays as it is
 ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
-exec "@S0@/pa68i" --native "$@"
+exec "$here/pa68i" --native "$@"
