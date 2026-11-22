@@ -396,9 +396,9 @@ check-gc: runtime
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 426 --bare 104 --loops 270 --left 211 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 421 --bare 104 --loops 280 --left 216 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 267 --bare 34 --loops 274 --left 230 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 272 --bare 34 --loops 279 --left 230 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \

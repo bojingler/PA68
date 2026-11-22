@@ -336,6 +336,23 @@ and without the optimiser: a million integers one a line 3 to 5 %, ten a line 6 
 to 14 %, lines and reals 0 to 3 %). `tests/run/transput_get_refile.a68`; `tests/tools/lookups-check.py` reads the
 input's routines from the native text too.
 
+Since X126 the formatted transput does the same: `putf` and `getf` look the record up where they are entered and hand
+it to the routines of a value's path (`pa68_edit_string`, `pa68_indit_string`, the insertions, the alignments, which
+use `space`, `newline`, `newpage` and `set char number` on a record). It is looked up again behind every place where
+the program's code runs: behind `next picture` (the replicators, the parameters of general patterns, the format-end
+routine), the routine of a format pattern, the `put` or `get` of a general pattern, the value-error routine, the
+routine for character errors, the event routines of `check pos` and of the alignments; behind a routine of the list
+before the next item. Where the format-end routine has given the file another book, `next picture` goes on with that
+file's format, as the Report's `get next picture` does through `forp of f` and `format of f` (RR 10.3.5.b); it
+reported "the format is exhausted". Before, a routine that gave the file another book left the format's state on the
+old record while the characters went to the new book: a later `putf` without a format found none. And a character
+written by itself under a format sets the write mood behind `check pos`, as the Report's `put char` does (RR
+10.3.3.1.b, the copy of `edit string`, 10.3.5.1.b): an event routine that read from the file left the rest of its
+frame in read mood, each character asking whether the book had ended. `set char number` kept the record of its
+entry across `space`, whose event routine may give the file another book: its loop then tested the old position until
+its guard ran out. A value written under a format is 1 to 4 % faster, a value read 5 to 11 % (natively, with and
+without the optimiser). `tests/run/transput_getf_refile.a68` (seventeen cases).
+
 `tests/transput/get_runs.a68` reads numbers and strings from a stream, a book in memory and a book of fixed size:
 values longer than the row they are collected in, terminators, a string that an event routine carries on in the
 next line, the line number and a step back after many lines, a last line without a newline, the end by a jump.

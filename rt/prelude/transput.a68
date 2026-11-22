@@ -124,6 +124,8 @@
           ELSE pa68_views[h]
           FI
     END;
+  PROC pa68_opened = (REF FILE f) BOOL:   # whether f is open (X126: a routine of a list may have closed it) #
+    BEGIN INT h = pa68_file_handle (f); (h < 1 OR h > pa68_nviews | FALSE | opened OF file OF pa68_views[h]) END;
   PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file (pa68_view written out: every transput asks it) #
     BEGIN INT h = pa68_file_handle (f);
           IF h < 1 OR h > pa68_nviews THEN pa68_transput_error ("the file is not open"); pa68_files[1]
@@ -550,7 +552,7 @@
     BEGIN BOOL good := TRUE; INT guard := 0;
           WHILE pa68_mood_of (r, reading);
                 (good | (reading | pa68_logical_file_ended (r) | pa68_physical_file_ended (r)) AND guard < 100 | FALSE) DO
-            guard +:= 1; good := (reading | pa68_mended (pa68_lfe_event, f) | pa68_mended (pa68_pfe_event, f)); r := pa68_rec (f)
+            guard +:= 1; good := (reading | pa68_mended_of (pa68_lfe_event, f, r) | pa68_mended_of (pa68_pfe_event, f, r))
           OD;
           good
     END;
@@ -558,8 +560,7 @@
     BEGIN BOOL good := TRUE; INT guard := 0;
           WHILE good := pa68_good_file (f, r, reading); (good | pa68_page_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
-            IF NOT pa68_mended (pa68_page_event, f) THEN pa68_set_mood (f, reading); newpage (f) FI;
-            r := pa68_rec (f)
+            IF NOT pa68_mended_of (pa68_page_event, f, r) THEN pa68_mood_of (r, reading); pa68_newpage_of (f, r) FI
           OD;
           good
     END;
@@ -567,13 +568,12 @@
     BEGIN BOOL good := TRUE; INT guard := 0;
           WHILE good := pa68_good_page (f, r, reading); (good | pa68_line_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
-            IF NOT pa68_mended (pa68_line_event, f) THEN pa68_set_mood (f, reading); newline (f) FI;
-            r := pa68_rec (f)
+            IF NOT pa68_mended_of (pa68_line_event, f, r) THEN pa68_mood_of (r, reading); pa68_newline_of (f, r) FI
           OD;
           good
     END;
-  PUB PROC space = (REF FILE f) VOID:
-    BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
+  PROC pa68_space_of = (REF FILE f, REF REF Pa68File r) VOID:
+    BEGIN BOOL reading = pa68_reading_of (r);
           IF NOT pa68_good_line (f, r, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
           IF NOT reading THEN
             CASE kind OF r IN pa68_emit_char (r, " "), SKIP, (pa68_logical_file_ended (r) | pa68_store_char (r, " ")), SKIP ESAC
@@ -581,6 +581,7 @@
           c OF cpos OF r +:= 1;
           IF NOT reading THEN (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r) FI
     END;
+  PUB PROC space = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_space_of (f, r));
   PROC pa68_backspace_of = (REF Pa68File r) VOID:
     IF c OF cpos OF r <= 1 THEN pa68_undefined ("backspace at the start of a line")
     ELIF (kind OF r = pa68_stream_out | pa68_fback (fd OF r, 1) = 0 | FALSE) THEN
@@ -588,8 +589,8 @@
     ELSE c OF cpos OF r -:= 1
     FI;
   PUB PROC backspace = (REF FILE f) VOID: pa68_backspace_of (pa68_rec (f));
-  PUB PROC newline = (REF FILE f) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
-    BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
+  PROC pa68_newline_of = (REF FILE f, REF REF Pa68File r) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
+    BEGIN BOOL reading = pa68_reading_of (r);
           IF NOT pa68_good_page (f, r, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
           Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
@@ -599,8 +600,9 @@
           cpos OF r := next;
           (NOT reading | pa68_hand_over (r))
     END;
-  PUB PROC newpage = (REF FILE f) VOID:   # RR 10.3.1.6.d #
-    BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
+  PUB PROC newline = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_newline_of (f, r));
+  PROC pa68_newpage_of = (REF FILE f, REF REF Pa68File r) VOID:   # RR 10.3.1.6.d #
+    BEGIN BOOL reading = pa68_reading_of (r);
           IF NOT pa68_good_file (f, r, reading) THEN pa68_undefined ("newpage beyond the end of the file") FI;
           Pa68Pos next = (p OF cpos OF r + 1, 1, 1);
           IF p OF cpos OF r < p OF lpos OF r THEN cpos OF r := next   # a page inside the text: the next one stands behind it #
@@ -610,6 +612,7 @@
           FI;
           (NOT reading | pa68_hand_over (r))
     END;
+  PUB PROC newpage = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_newpage_of (f, r));
   PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:   # RR 10.3.1.6.i: no position beyond the logical end #
     BEGIN REF Pa68File r = pa68_rec (f); Pa68Pos to = (p, l, c);
           IF NOT set_possible OF r THEN pa68_undefined ("the file cannot be set")
@@ -623,10 +626,11 @@
           IF NOT reset_possible OF r THEN pa68_undefined ("the file cannot be reset")
           ELSE read_mood OF r := write_mood OF r := FALSE; cpos OF r := (1, 1, 1) FI
     END;
-  PUB PROC set_char_number = (REF FILE f, INT c) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f); INT guard := 0;
-          WHILE c OF cpos OF r /= c AND guard < 1000000 DO guard +:= 1; IF c > c OF cpos OF r THEN space (f) ELSE backspace (f) FI OD
+  PROC pa68_set_char_number_of = (REF FILE f, REF REF Pa68File r, INT c) VOID:   # (the position of the record as it stands behind space: X126) #
+    BEGIN INT guard := 0;
+          WHILE c OF cpos OF r /= c AND guard < 1000000 DO guard +:= 1; IF c > c OF cpos OF r THEN pa68_space_of (f, r) ELSE pa68_backspace_of (r) FI OD
     END;
+  PUB PROC set_char_number = (REF FILE f, INT c) VOID: (REF Pa68File r := pa68_rec (f); pa68_set_char_number_of (f, r, c));
 
   # ---- formatless output (RR 10.3.3.1) ---- #
   COMMENT Characters are written in runs.  While a file is being written and its page has not ended (a book of fixed
@@ -709,8 +713,8 @@
           WHILE pa68_next_pos_of (f, r);
                 c OF cpos OF r + (c OF cpos OF r = 1 | n | n + 1) - 1 > pa68_line_room (r, cpos OF r) AND guard < 100 DO
             guard +:= 1;
-            IF NOT pa68_mended (pa68_line_event, f) THEN newline (f) FI;
-            r := pa68_rec (f); pa68_write_mood_of (r)
+            IF NOT pa68_mended_of (pa68_line_event, f, r) THEN pa68_newline_of (f, r) FI;
+            pa68_write_mood_of (r)
           OD;
           IF c OF cpos OF r /= 1 THEN pa68_put_char_of (r, " ") FI;
           pa68_put_run (r, s, 1, n)

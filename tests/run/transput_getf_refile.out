@@ -1,0 +1,17 @@
+(a) [] [34.56.]
+(b) 12 56 78
+(c) small: 1234 large: 5678!... ........ (calls: 1)
+(d) 0 567 (calls: 1)
+(e) [12]
+(f) short: ab.. wide: ......z... (calls: 1)
+(i) 124 (calls: 1)
+(j) 34 (calls: 1)
+(k) 56 (calls: 1)
+(l) narrow: ab broad: 567!.. (calls: 1)
+(m) 8 23 (calls: 1)
+(n) first: 12.. second: 34#56#..
+(o) one: 12.. two: 34+. (calls: 1)
+(r) one: .... two: 345% (calls: 1)
+(p) one: .... two: 12..
+(q) 56
+(h) line ends 1, logical ends 1

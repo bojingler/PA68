@@ -1,0 +1,152 @@
+COMMENT transput_getf_refile - a routine of the program gives the file another book in the middle of a putf or a getf
+  (X126, as X122 and X125 for put and get).  The Report's formatted transput reaches the file through f at every step
+  (RR 10.3.5.b, 10.3.5.1.a, 10.3.5.2.a), its format among it: (a) a routine of putf's list associates another book,
+  the format and the value behind it are the new file's, and a later putf without a format writes under it; (b) the
+  same for getf; (c) the routine for the end of a line associates another book and gives it a format, under which
+  the next value is written; (d) the value-error routine of getf does the same for reading; (e) a list whose last item
+  closes the file ends well; (f) set char number meets the end of a line whose routine associates a wider book, and
+  goes on counting there (it counted on the old book's position until the guard of its loop ran out); (h) the read
+  mood is set again where an event routine of check pos has written (RR 10.3.3.2.b: get char), so the logical end
+  is noticed at the next character.  And the routines for character errors behind (i) a frame, (j) a literal of an
+  insertion, (k) a blank alignment, (l) the put of a general pattern, (m) its get, and (n) the routine of a format
+  pattern each associate another book: what follows is the new file's.  (o) The format-end routine associates
+  another book with a format of its own, under which the next value is written (it was "the format is exhausted");
+  (p) a replicator's routine associates another book while the picture is staticized: the picture is the old
+  format's, the value goes to the new file; (q) the same for reading; (r) the value-error routine of putf associates
+  another book with a format of its own.  Where the old format has a picture left, the next value is the new
+  format's (d, l, r), and a later putf without a format finds the format a pattern gave the new file (n).  Each event
+  routine is called once. COMMENT
+BEGIN
+  INT calls := 0;
+  PROC dots = (REF [] [] [] CHAR b) VOID:
+    FOR p FROM LWB b TO UPB b DO FOR l FROM LWB b[p] TO UPB b[p] DO FOR c FROM LWB b[p][l] TO UPB b[p][l] DO b[p][l][c] := "." OD OD OD;
+  PROC show = (STRING name, REF [] [] [] CHAR b) VOID:
+    BEGIN print ((" ", name, ":"));
+          FOR p FROM LWB b TO UPB b DO FOR l FROM LWB b[p] TO UPB b[p] DO print ((" ", b[p][l])) OD OD
+    END;
+  STRING one := "", two := "";
+  FILE fa;
+  associate (fa, one);
+  putf (fa, ($ 2d $, 12, (REF FILE g) VOID: associate (g, two), $ 2d "." $, 34));
+  putf (fa, 56);
+  close (fa);
+  print (("(a) [", one, "] [", two, "]", new_line));
+  STRING three := "1234", four := "5678";
+  FILE fb;
+  associate (fb, three);
+  INT b1, b2, b3;
+  getf (fb, ($ 2d $, b1, (REF FILE g) VOID: associate (g, four), $ 2d $, b2));
+  getf (fb, b3);
+  print (("(b) ", whole (b1, 0), " ", whole (b2, 0), " ", whole (b3, 0), new_line));
+  [1 : 1] [1 : 1] [1 : 4] CHAR small; [1 : 1] [1 : 2] [1 : 8] CHAR large; dots (small); dots (large);
+  FILE fc;
+  associate (fc, small);
+  on_line_end (fc, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, large); putf (g, $ 2d "!" $); TRUE END);
+  putf (fc, ($ 3d $, 123, 456, 78));
+  print ("(c)"); show ("small", small); show ("large", large); print ((" (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  STRING five := 40 * "9", six := "567 8";
+  FILE fd;
+  associate (fd, five);
+  on_value_error (fd, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, six); getf (g, $ 3d $); TRUE END);
+  INT d1 := 0, d2;
+  getf (fd, ($ 40d, 2d $, d1, d2));
+  print (("(d) ", whole (d1, 0), " ", whole (d2, 0), " (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  STRING ee := "";
+  FILE fe;
+  associate (fe, ee);
+  putf (fe, ($ 2d $, 12, close));
+  print (("(e) [", ee, "]", new_line));
+  [1 : 1] [1 : 1] [1 : 4] CHAR short; [1 : 1] [1 : 1] [1 : 10] CHAR wide; dots (short); dots (wide);
+  FILE ff;
+  associate (ff, short);
+  on_line_end (ff, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, wide); TRUE END);
+  put (ff, "ab");
+  set_char_number (ff, 7);
+  put (ff, "z");
+  print ("(f)"); show ("short", short); show ("wide", wide); print ((" (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  STRING ti := "1x3", ui := "45";
+  FILE fi;
+  associate (fi, ti);
+  on_char_error (fi, (REF FILE g, REF CHAR c) BOOL: BEGIN calls +:= 1; associate (g, ui); c := "2"; TRUE END);
+  INT i1;
+  getf (fi, ($ 3d $, i1));
+  print (("(i) ", whole (i1, 0), " (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  STRING tj := "aX12", uj := "34";
+  FILE fj;
+  associate (fj, tj);
+  on_char_error (fj, (REF FILE g, REF CHAR c) BOOL: BEGIN calls +:= 1; associate (g, uj); TRUE END);
+  INT j1;
+  getf (fj, ($ "ab" 2d $, j1));
+  print (("(j) ", whole (j1, 0), " (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  STRING tk := "x12", uk := "56";
+  FILE fk;
+  associate (fk, tk);
+  on_char_error (fk, (REF FILE g, REF CHAR c) BOOL: BEGIN calls +:= 1; associate (g, uk); TRUE END);
+  INT k1;
+  getf (fk, ($ q 2d $, k1));
+  print (("(k) ", whole (k1, 0), " (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  [1 : 1] [1 : 1] [1 : 2] CHAR narrow; [1 : 1] [1 : 1] [1 : 6] CHAR broad; dots (narrow); dots (broad);
+  FILE fl;
+  associate (fl, narrow);
+  on_line_end (fl, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, broad); putf (g, $ 2d "!" $); TRUE END);
+  put (fl, "ab");
+  putf (fl, ($ g(0), 2d $, 5, 67));
+  print ("(l)"); show ("narrow", narrow); show ("broad", broad); print ((" (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  STRING tm := "", um := "8 23";
+  FILE fm;
+  associate (fm, tm);
+  on_logical_file_end (fm, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, um); getf (g, $ x 2d $); TRUE END);
+  INT m1, m2;
+  getf (fm, ($ g, 2d $, m1, m2));
+  print (("(m) ", whole (m1, 0), " ", whole (m2, 0), " (calls: ", whole (calls, 0), ")", new_line));
+  [1 : 1] [1 : 1] [1 : 4] CHAR first_n; [1 : 1] [1 : 1] [1 : 8] CHAR second_n; dots (first_n); dots (second_n);
+  FILE fn;
+  associate (fn, first_n);
+  PROC FORMAT switched = FORMAT: BEGIN associate (fn, second_n); $ 2d "#" $ END;
+  putf (fn, ($ 2d, f (switched) $, 12, 34));
+  putf (fn, 56);
+  print ("(n)"); show ("first", first_n); show ("second", second_n); print (new_line);
+  calls := 0;
+  [1 : 1] [1 : 1] [1 : 4] CHAR o_one, o_two; dots (o_one); dots (o_two);
+  FILE fo;
+  associate (fo, o_one);
+  on_format_end (fo, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, o_two); putf (g, $ 2d "+" $); TRUE END);
+  putf (fo, ($ 2d $, 12, 34));
+  print ("(o)"); show ("one", o_one); show ("two", o_two); print ((" (calls: ", whole (calls, 0), ")", new_line));
+  calls := 0;
+  [1 : 1] [1 : 1] [1 : 4] CHAR r_one, r_two; dots (r_one); dots (r_two);
+  FILE fr;
+  associate (fr, r_one);
+  on_value_error (fr, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, r_two); putf (g, $ 3d "%" $); TRUE END);
+  putf (fr, ($ 1d, 3d $, 12, 345));
+  print ("(r)"); show ("one", r_one); show ("two", r_two); print ((" (calls: ", whole (calls, 0), ")", new_line));
+  [1 : 1] [1 : 1] [1 : 4] CHAR p_one, p_two; dots (p_one); dots (p_two);
+  FILE fp;
+  associate (fp, p_one);
+  PROC two_places = INT: BEGIN associate (fp, p_two); 2 END;
+  putf (fp, ($ n (two_places) d $, 12));
+  print ("(p)"); show ("one", p_one); show ("two", p_two); print (new_line);
+  STRING q_one := "12", q_two := "56";
+  FILE fq;
+  associate (fq, q_one);
+  PROC two_read = INT: BEGIN associate (fq, q_two); 2 END;
+  INT q1;
+  getf (fq, ($ n (two_read) d $, q1));
+  print (("(q) ", whole (q1, 0), new_line));
+  STRING bh := "1" + REPR 10 + "2";
+  FILE fh;
+  associate (fh, bh);
+  INT lines := 0, ends := 0, h1 := 0;
+  on_line_end (fh, (REF FILE g) BOOL: BEGIN lines +:= 1; newline (g); put (g, "5"); backspace (g); TRUE END);
+  on_logical_file_end (fh, (REF FILE g) BOOL: BEGIN ends +:= 1; GOTO h_done END);
+  getf (fh, ($ 3d $, h1));
+h_done:
+  print (("(h) line ends ", whole (lines, 0), ", logical ends ", whole (ends, 0), new_line))
+END

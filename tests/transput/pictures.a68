@@ -94,9 +94,11 @@ BEGIN
   putf (u, ($ "ab" 6d x, 3a "lit", 4d $, 123456, "xyz", 7890));
   close (u);
 
-  COMMENT an event routine that reads from the file it mends: the file is in read mood when the routine has ended, and
-    the characters of the frame it was called in are written so (where each asks whether the book has ended there);
-    the next frame is written in write mood again, as every frame begins (RR 10.3.5.1.b: put insertion) COMMENT
+  COMMENT an event routine that reads from the file it mends: the file is in read mood when the routine has ended; the
+    character the routine was called for is written by put char, which sets the write mood (RR 10.3.3.1.b, spread
+    084; the copy of edit string is check pos and put char, 10.3.5.1.b, spread 101), so the characters behind it ask
+    nothing of the book's end (until X126 they were written in read mood, and each asked whether the book had ended
+    there) COMMENT
   INT asked := 0;
   FILE w; establish (w, dir + "/pa68-pictures-mood.txt", stand_back_channel, 1, 6, 10);
   on_line_end (w, (REF FILE f) BOOL:

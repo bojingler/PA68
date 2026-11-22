@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X125**: `get` looks the record of its file up once and hands it on, as `put` does since X122; behind a routine of
+- **X126**: the formatted transput hands the record of its file on, as `put` and `get` do since X122 and X125; behind
+  every place where the program's code runs it looks it up again, so a routine that gives the file another book
+  is followed (the format went on in the old record, a later `putf` found none). The format-end routine may give
+  the file another book whose format goes on (it was "the format is exhausted"); a character written under a
+  format sets the write mood behind `check pos`, as the Report's `put char` does; `set char number` follows an event
+  routine that gives the file another book. Reading under formats 5 to 11 % faster, writing 1 to 4 %.
+  `tests/run/transput_getf_refile.a68`, `tests/tools/lookups-check.py`.
+- **X125** `d129e94`: `get` looks the record of its file up once and hands it on, as `put` does since X122; behind a routine of
   the list, an event routine, the routine for character errors and the value-error routine it looks it up again,
   so that a routine that gives the file another book is read from (it was not: the old book went on being read).
   As the Report's `get` (RR 10.3.3.2.a): the moods before every item, a character read ahead given back before the
