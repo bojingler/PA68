@@ -1204,6 +1204,7 @@ typedef struct pa_fiber {
   void (*routine)(pa_frame *); pa_frame *link;
   struct pa_fiber *next;                 /* every live fiber, in creation order */
   pa_group *open;                        /* the groups it has begun and not joined, as saved when suspended */
+  struct pa_watched_frame *watched; int nwatched, watched_cap;   /* (X123, X132) the watched frames on its stack */
 } pa_fiber;
 struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 
@@ -1233,44 +1234,71 @@ static int frame_lives_at(uintptr_t at, uintptr_t here) {
 /* (X123) the frames on a stack that event routines were set over, while they run: an entry is made by the witness and goes
    where the frame ends: where a routine that is the home of a routine text returns (pa_x_frame_ends, which compiled code
    calls while anything is watched), where a jump arrives at a frame above it on its stack (pa_x_frames_left), where an
-   input of a session ends (pa_x_watch_reset).  A stale frame is not told by its bytes: the calls behind it may occupy its
-   place on the stack without writing the word of its age */
-typedef struct { uintptr_t frame; int64_t age; } pa_watched_frame;
-static pa_watched_frame *watched = NULL; static int nwatched = 0, watched_cap = 0;
+   input of a session ends (pa_x_watch_reset), where a fiber ends.  A stale frame is not told by its bytes: the calls
+   behind it may occupy its place on the stack without writing the word of its age.
+   (X132) Every stack has the entries of its frames (the fiber's record, the root's for the thread's own stack), ordered by
+   the frames' places, the highest (the oldest frame) first: a frame is found by halving after a look at the last entry,
+   which in the common case is the frame watched or ended (frames end in the order of the stack; a recursion watches its
+   levels in that order), so a recursion that begins a format at every level costs no scan of the levels above it.  A
+   frame has one entry, with the age of its newest activation (an older one at the same place has ended).  Frames are
+   watched on the main thread only (transput and event routines are not in tasks, E-EFF-2): a worker's returns and
+   jumps leave the registry alone */
+typedef struct pa_watched_frame { uintptr_t frame; int64_t age; } pa_watched_frame;
+static int nwatched = 0;   /* the entries of every stack */
 volatile int32_t pa_watching = 0;
-static void watch_frame(uintptr_t at, int64_t age) {
-  for (int i = 0; i < nwatched; i++) if (watched[i].frame == at && watched[i].age == age) return;
-  if (nwatched == watched_cap) {
-    int cap = watched_cap ? 2 * watched_cap : 16; pa_watched_frame *w = (pa_watched_frame *)malloc((size_t)cap * sizeof *w);
-    if (!w) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
-    for (int i = 0; i < nwatched; i++) w[i] = watched[i];
-    free(watched); watched = w; watched_cap = cap;
-  }
-  watched[nwatched++] = (pa_watched_frame){ at, age }; pa_watching = nwatched;
-}
-static int frame_watched(uintptr_t at, int64_t age) {
-  for (int i = 0; i < nwatched; i++) if (watched[i].frame == at && watched[i].age == age) return 1;
-  return 0;
-}
-static const pa_fiber *stack_of(uintptr_t at) {   /* the fiber whose stack holds a place, the root for the thread's own */
-  for (const pa_fiber *f = all_fibers; f; f = f->next)
+static pa_fiber *stack_of(uintptr_t at) {   /* the fiber whose stack holds a place, the root for the thread's own */
+  for (pa_fiber *f = all_fibers; f; f = f->next)
     if (f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + f->stack_size) return f;
   return &root_fiber;
 }
-void pa_x_frame_ends(void *fp) {
-  int k = 0;
-  for (int i = 0; i < nwatched; i++) if (watched[i].frame != (uintptr_t)fp) watched[k++] = watched[i];
-  nwatched = k; pa_watching = nwatched;
+static int watch_place(const pa_fiber *s, uintptr_t at) {   /* the first entry of s whose frame is not above at (nwatched: none) */
+  int n = s->nwatched;
+  if (n == 0 || s->watched[n - 1].frame > at) return n;
+  if (s->watched[n - 1].frame == at) return n - 1;
+  int lo = 0, hi = n - 1;
+  while (lo < hi) { int mid = lo + (hi - lo) / 2; if (s->watched[mid].frame > at) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+static void watch_frame(uintptr_t at, int64_t age) {
+  pa_fiber *s = stack_of(at); int i = watch_place(s, at);
+  if (i < s->nwatched && s->watched[i].frame == at) { s->watched[i].age = age; return; }
+  if (s->nwatched == s->watched_cap) {
+    int cap = s->watched_cap ? 2 * s->watched_cap : 16; pa_watched_frame *w = (pa_watched_frame *)malloc((size_t)cap * sizeof *w);
+    if (!w) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
+    for (int k = 0; k < s->nwatched; k++) w[k] = s->watched[k];
+    free(s->watched); s->watched = w; s->watched_cap = cap;
+  }
+  for (int k = s->nwatched; k > i; k--) s->watched[k] = s->watched[k - 1];
+  s->watched[i] = (pa_watched_frame){ at, age }; s->nwatched++; pa_watching = ++nwatched;
+}
+static int frame_watched(uintptr_t at, int64_t age) {
+  const pa_fiber *s = stack_of(at); int i = watch_place(s, at);
+  return i < s->nwatched && s->watched[i].frame == at && s->watched[i].age == age;
+}
+static void watch_drop(pa_fiber *f) {   /* a fiber has ended: none of its frames lives */
+  nwatched -= f->nwatched; f->nwatched = 0; pa_watching = nwatched;
+}
+void pa_x_frame_ends(void *fp) {   /* (on the stack it runs on) */
+  if (pa_worker != 0) return;
+  pa_fiber *s = cur_fiber; int i = watch_place(s, (uintptr_t)fp);
+  if (i < s->nwatched && s->watched[i].frame == (uintptr_t)fp) {
+    for (int k = i + 1; k < s->nwatched; k++) s->watched[k - 1] = s->watched[k];
+    s->nwatched--; pa_watching = --nwatched;
+  }
 }
 int32_t pa_x_frames_left(void *sp, int32_t label) {   /* a jump has arrived where sp is: the frames below it on its stack were left
                                                            (sp, not the frame: the program's and the modules' frames are static) */
-  const pa_fiber *s = stack_of((uintptr_t)sp); int k = 0;
-  for (int i = 0; i < nwatched; i++)
-    if (!(watched[i].frame < (uintptr_t)sp && stack_of(watched[i].frame) == s)) watched[k++] = watched[i];
-  nwatched = k; pa_watching = nwatched;
+  if (pa_worker != 0) return label;
+  pa_fiber *s = stack_of((uintptr_t)sp); int k = s->nwatched;
+  while (k > 0 && s->watched[k - 1].frame < (uintptr_t)sp) k--;
+  nwatched -= s->nwatched - k; s->nwatched = k; pa_watching = nwatched;
   return label;
 }
-void pa_x_watch_reset(void) { nwatched = 0; pa_watching = 0; }
+void pa_x_watch_reset(void) {
+  root_fiber.nwatched = 0;
+  for (pa_fiber *f = all_fibers; f; f = f->next) f->nwatched = 0;
+  nwatched = 0; pa_watching = 0;
+}
 /* the head every frame has (X123, step a): the age of the frame 8, the bracket depth 16, the ages of the brackets from 40 */
 #define FRAME_AGE(at) (*(const int64_t *)((at) + 8))
 #define FRAME_DEPTH(at) (*(const int32_t *)((at) + 16))
@@ -1343,12 +1371,13 @@ static void reap(void) {   /* the stacks of ended fibers; never the one this cal
     pa_fiber *f = reap_list; reap_list = f->next;
     if (f->stack) munmap(f->stack, f->stack_size);
     if (f->ds_base) munmap(f->ds_base, FIBER_DS);
-    free(f->path); free(f);
+    free(f->path); free(f->watched); free(f);
   }
 }
 static void unlink_fiber(pa_fiber *f) {
   pa_fiber **p = &all_fibers; while (*p && *p != f) p = &(*p)->next;
   if (*p) { *p = f->next; nfibers--; }
+  watch_drop(f);   /* (X132) */
 }
 static void switch_to(pa_fiber *f) {   /* the running fiber suspends, f resumes (or starts) */
   pa_fiber *me = cur_fiber;

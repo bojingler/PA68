@@ -1,0 +1,21 @@
+COMMENT format_scope_jump_home - a routine of a format and an event routine over the frame of a routine that a jump
+  arrives at live there (X132, X123): the frames the jump left are those below the arriving routine's own frame.
+  Through C the registry was given the C function's frame address, below which the routine's own frame lies, and
+  both were refused behind the jump. COMMENT
+BEGIN
+  PROC p = (INT k) VOID:
+    BEGIN
+      INT kk := k, calls := 0;
+      [1 : 1] [1 : 2] [1 : 4] CHAR book; FOR l TO 2 DO FOR i TO 4 DO book[1][l][i] := "." OD OD;
+      FILE f; associate (f, book);
+      on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; newline (g); TRUE));
+      printf (($ n (kk) d l $, 1));
+      PROC leave = VOID: GOTO back;
+      leave;
+      back: printf (2);
+      put (f, "abcdefg");
+      print ((book[1][1], " ", book[1][2], " ", whole (calls, 0), new_line))
+    END;
+  p (2);
+  print (("done", new_line))
+END

@@ -1,0 +1,11 @@
+COMMENT fail_format_scope_pattern - a format pattern of a format kept by a file, whose routine yields a format of a block
+  that has ended (X132, D76): F-scope where the next value reaches the pattern. COMMENT
+BEGIN
+  BEGIN
+    FORMAT inner = $ "<" d ">" $;
+    printf (($ f (inner) l $, 1))
+  END;
+  print (("the block has ended", new_line));
+  printf (2);
+  print (("not reached", new_line))
+END

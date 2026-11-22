@@ -1,0 +1,26 @@
+COMMENT format_scope_alive - formats kept by a file whose routines are called while their environ lives, or that have
+  no routine to call (X132, D76): no failure.  (a) Used in the block that associated it.  (b) A format of the program's
+  range, used again behind a block that has ended.  (c) Associated in a routine and used there, the routine called
+  twice.  (d) No routine, kept behind its block.  (e) A replicator that needs nothing of the block around it, kept
+  behind the block.  (f) Associated and used in a constituent of a parallel clause.  (g) A format pattern whose
+  format needs nothing of its block, kept behind the block.  (h) A format of an outer block, associated in an inner
+  block that has ended: the outer block lives.  (i) A format whose environ has ended, given up for a new one before a
+  value needs it: nothing of it is called. COMMENT
+BEGIN
+  BEGIN INT k := 2; printf (($ n (k) d l $, 1)); printf (2) END;
+  INT w := 3; FORMAT outer = $ n (w) d l $;
+  BEGIN INT j := 1; printf ((outer, j)) END;
+  printf (2);
+  PROC twice = (INT k) VOID: (printf (($ n (k) d l $, k)); printf (k + 1));
+  twice (2); twice (3);
+  BEGIN INT unused := 0; printf (($ 3d l $, 5 + unused)) END;
+  printf (6);
+  BEGIN INT unused := 0; printf (($ n (3) d l $, 7 + unused)) END;
+  printf (8);
+  PAR (BEGIN INT k := 2; printf (($ n (k) d l $, 9)); printf (10) END, SKIP);
+  BEGIN INT unused := 0; printf (($ f ($ "[" d "]" $) l $, 1 + unused)) END;
+  printf (2);
+  BEGIN INT k := 2; FORMAT g = $ n (k) d l $; BEGIN INT unused := 0; printf ((g, 3 + unused)) END; printf (4) END;
+  BEGIN INT k := 2; printf (($ n (k) d l $, 1)) END;
+  printf (($ 2d l $, 5))
+END

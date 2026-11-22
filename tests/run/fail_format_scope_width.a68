@@ -1,0 +1,11 @@
+COMMENT fail_format_scope_width - the width of a general pattern of a format kept by a file needs a variable of a block
+  that has ended (X132, D76): F-scope where the next value calls it. COMMENT
+BEGIN
+  BEGIN
+    INT k := 4;
+    printf (($ g (k) l $, 7))
+  END;
+  print (("the block has ended", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

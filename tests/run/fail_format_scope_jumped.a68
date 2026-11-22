@@ -1,0 +1,10 @@
+COMMENT fail_format_scope_jumped - a format associated in a routine that a jump has left (X132, D76): the routine never
+  returned, its frame was left where the jump arrived; the next value under the format calls its replicator, and
+  that is F-scope there. COMMENT
+BEGIN
+  PROC digits = (INT k) VOID: BEGIN printf (($ n (k) d l $, 7)); GOTO done END;
+  digits (2);
+  done: print (("left by a jump", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

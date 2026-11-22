@@ -1,0 +1,8 @@
+COMMENT fail_format_scope_constituent - a format associated in a constituent of a parallel clause that has ended, its
+  replicator called from the sibling (X132, D76): F-scope.  The first constituent associates the format and runs to
+  its end behind the UP; the second waits at the DOWN until then. COMMENT
+BEGIN
+  SEMA set = LEVEL 0;
+  PAR (BEGIN INT k := 2; printf (($ n (k) d l $, 7)); UP set END,
+       BEGIN DOWN set; print (("the first constituent has ended", new_line)); printf (8); print (("not reached", new_line)) END)
+END

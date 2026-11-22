@@ -137,6 +137,52 @@ the program or a module, or over a frozen environment are always called. Event r
 called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
 the cases that live, `tests/run/fail_event_*.a68` those that have ended.
 
+A format that a file keeps has the same rule (X132, decision D76): associating a format is
+always allowed, and where the file calls a routine of the format (the unit of a dynamic
+replicator or of the width of a general pattern, `pa68 next int`; a format pattern,
+`pa68 do format pattern`) whose environ has ended, the program fails there with F-scope,
+`a routine of a format is called whose environ has ended`. Each routine is judged by its own
+environ, the environ necessary for its unit (RR 10.3.4.1.2.c, "the environ necessary for U in
+E"; the owner's refinement of D76): where another unit of the same format needs an environ that
+has ended, a routine whose own environ lives is called. The scope pass finds that environ for
+every unit (the unit stands on its stack of texts while it is walked, beside the format text,
+which needs what any of its units needs: the scope of the `FORMAT` value), and the lowering makes
+the routine of the unit a child of the routine that owns it, with its scope, as it does for a
+routine text (`format text`); `pa68scope` prints it for every unit (`format unit`,
+`tests/scope/format_units.a68`). The witnesses are X123's, one a routine, taken where the format
+is begun in a state of the file (every association, and the format of a format pattern) before
+the routines are made primal. A format without routines is never asked; a routine that needs
+nothing of the ranges around (`$ n (3 + 0) d $`: primal scope) always lives. A picture that a
+flush takes ahead is staticized there (X130), so a routine of it over an environ that has ended
+fails at the end of the call that took it; a choice literal's routine is called, and asked, where
+the value chooses it. What it costs, natively
+(the least of five runs pinned to one processor, the builds in turns, build/validation/x127/r3/bench/table.txt;
+a defects run of another agent beside): a value under a picture with a replicator, the format given
+in the call, within the table's noise of the series before X132 (200000 values: 0.480 s for 0.461,
+through C 0.300 for 0.308; with four replicators, a witness each, 0.365 for 0.367); the format
+given once 0.440 for 0.460.
+
+The registry of the frames on a stack that event routines and formats were set over keeps, for
+every stack, the entries of its frames ordered by their places, the oldest frame first: a frame is
+found by halving after a look at the last entry, which is the frame watched or ended in the common
+case, and the entries below a stack pointer that a jump arrives at go from the end. Frames end in
+the order of their stack and a recursion watches them in that order, so a recursion that writes
+under a format over its own frame at every level costs what it did before X132; the first form of
+X132 scanned the whole registry at every witness, question and return. What it costs, in the same table: a recursion 16000 levels
+deep that writes a value under a format over its parameter at every level 0.042 s natively
+(0.042 before X132, 0.325 with X132's first form), 64000 levels 0.167 s (0.162, 4.7), through C
+with the optimiser 0.022 and 0.096 s (0.021 and 0.091; 0.25 and 3.8); 50000 values under the format
+of the deepest of 10000 levels 0.130 s (0.125, 0.92).
+`tests/native/watch_order_test.c` drives the registry against a model, `tests/tools/watchcost-check.py`
+bounds its cost.
+
+`tests/run/format_scope_alive.a68` and `format_scope_own.a68` have the cases that live,
+`tests/run/fail_format_scope_*.a68` those that have ended (a block, a routine that has returned,
+one left by a jump, a later activation at the same place, a constituent of a parallel clause, a
+format pattern, the width of a general pattern, reading, a literal of a choice, routines of one
+format over environs of which one has ended); `tests/repl/formatscope.in` a format over a variable
+of the session kept from one input to the next.
+
 ### The value of a real that is read (RR 10.3.3.2.a, 10.3.2.2.c)
 
 A real that is read, without a format or under one, is the correctly rounded value of the format of the name it

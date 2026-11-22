@@ -2037,7 +2037,12 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           line (("L", w (a), ": ;"));
           BOOL entered := FALSE; FOR j TO njt DO IF jt_routine[j] = r AND jt_label[j] = a THEN entered := TRUE FI OD;
-          IF entered THEN line (("  pa_ds_top = fp->own;", (runtime_unit | "" | " if (pa_watching) (void)pa_x_frames_left(__builtin_frame_address(0), 0);"))) FI;   # (X123) #
+          COMMENT (X123) the frames the jump left are told to the registry: those below the routine's own frame, which lies
+            in the C function's frame below its frame address (given that address, the registry dropped the routine's own
+            frame, and an event routine or a format over it was refused behind the jump: X132's repair round); the
+            program's and the modules' frames are static storage, so for them the C function's frame address COMMENT
+          STRING left = (is_activation (r) | " if (pa_watching) (void)pa_x_frames_left(fp, 0);" | " if (pa_watching) (void)pa_x_frames_left(__builtin_frame_address(0), 0);");
+          IF entered THEN line (("  pa_ds_top = fp->own;", (runtime_unit | "" | left))) FI;
           line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), ";", own_noted, " }"));
           IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI
         END;

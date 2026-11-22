@@ -1,0 +1,20 @@
+COMMENT format_units - the scope of the routine made of each unit of a format text (X132, D76 as the owner refined it):
+  the environ necessary for the unit (RR 10.3.4.1.2.c), not the newest any unit of the format needs; the format value
+  itself has the newest.  The units need a parameter of a routine, a variable of the routine's range, a variable of an
+  inner block, a variable of the program, nothing, a format of the routine (a format pattern), and the two units of a
+  width specification each their own; a unit that declares needs nothing of what it declares, also where it stands
+  in a format text that is the unit of a format pattern. COMMENT
+BEGIN
+  INT w := 1;
+  PROC p = (INT k) VOID:
+    BEGIN
+      INT a := 2; FORMAT outer = $ n (k) d $;
+      BEGIN
+        INT b := 3;
+        FORMAT fmt = $ n (k) d, n (a) d, n (b) d, n (w) d, n (1 + 1) d, f (outer), g (k, b), n (INT i = b; i) d, n (INT i = 1; i) d,
+                       f ($ n (INT j = b; j) d $) $;
+        printf ((fmt, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10))
+      END
+    END;
+  p (1)
+END

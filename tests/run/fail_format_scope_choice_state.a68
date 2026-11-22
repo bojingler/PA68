@@ -1,0 +1,17 @@
+COMMENT fail_format_scope_choice_state - a choice picture taken ahead keeps the witnesses of its literals' routines as
+  they were when it was taken (X130, X132): an event routine gives the file another format, with as many routines, begun
+  in the same state before the literal is chosen, and its routine lives; the chosen literal's routine is over a block
+  that has ended, and that is F-scope where it is called, whatever the format given meanwhile. COMMENT
+BEGIN
+  [1 : 1] [1 : 3] [1 : 4] CHAR book; FOR l TO 3 DO FOR i TO 4 DO book[1][l][i] := "." OD OD;
+  FILE f; associate (f, book);
+  INT w := 1;
+  on_line_end (f, (REF FILE g) BOOL: (putf (g, $ n (w) d $); newline (g); TRUE));
+  BEGIN
+    INT k := 1;
+    putf (f, ($ d, "abcde" c (n (k) "X", "Y") $, 7))
+  END;
+  print (("the block has ended", new_line));
+  putf (f, 1);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,19 @@
+COMMENT format_scope_own - a routine of a format is judged by its own environ, the environ necessary for its unit (X132,
+  D76 as the owner refined it: RR 10.3.4.1.2.c), not by the newest environ any unit of the format needs.  In each case
+  another unit of the same format needs a variable of an inner block, which has ended when the format is used again;
+  that unit stands in a collection repeated no times, whose routines are passed over, so no routine over the ended
+  block is called.  The routines that are called need a parameter of the routine around, a constant of it, a variable
+  of the program, nothing, or (a format pattern) a format of the routine around, and their environs live. COMMENT
+BEGIN
+  INT g := 7;
+  PROC p = (INT k) VOID:
+    BEGIN
+      INT c = 3; FORMAT outer = $ "<" n (k) d ">" $;
+      BEGIN INT j := 4; printf (($ n (k) d l, 0 (n (j) d) $, 1)) END; printf (2);
+      BEGIN INT j := 4; printf (($ n (c) d l, 0 (n (j) d) $, 3)) END; printf (4);
+      BEGIN INT j := 4; printf (($ n (g - 6) d l, 0 (n (j) d) $, 5)) END; printf (6);
+      BEGIN INT j := 4; printf (($ n (1 + 1) d l, 0 (n (j) d) $, 7)) END; printf (8);
+      BEGIN INT j := 4; printf (($ f (outer) l, 0 (n (j) d) $, 9)) END; printf (1)
+    END;
+  p (2)
+END

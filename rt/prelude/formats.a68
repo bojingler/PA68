@@ -13,7 +13,14 @@
        pa68_format_formats = (FORMAT fmt) [] PROC FORMAT: NEST PA68 "format formats",
        # the routines of a format as the file table keeps them, counted as primal (as the event routines are) #
        pa68_primal_unit = (PROC INT p) PROC INT: NEST PA68 "primal routine",
-       pa68_primal_pattern = (PROC FORMAT p) PROC FORMAT: NEST PA68 "primal routine";
+       pa68_primal_pattern = (PROC FORMAT p) PROC FORMAT: NEST PA68 "primal routine",
+       # (X132, D76) the witness of the environ of a format's routines, and the question where one is called (X123's holes) #
+       pa68_unit_base = (PROC INT p) INT: NEST PA68 "event base",
+       pa68_pattern_base = (PROC FORMAT p) INT: NEST PA68 "event base",
+       pa68_unit_storage = (PROC INT p) INT: NEST PA68 "event storage",
+       pa68_pattern_storage = (PROC FORMAT p) INT: NEST PA68 "event storage",
+       pa68_unit_alive = (PROC INT p, INT base, INT storage) BOOL: NEST PA68 "event alive",
+       pa68_pattern_alive = (PROC FORMAT p, INT base, INT storage) BOOL: NEST PA68 "event alive";
 
   COMMENT A picture is staticized (RR 10.3.5.a) into rows that are used again.  The pictures a value needs are taken
     from those that are spare and given back; a row of a picture, or of a format being read, is a fixed row that is
@@ -110,10 +117,11 @@
                             REF [] INT cstart, REF [] INT cq, REF [] INT cr, REF [] INT ccount,
                             REF [] Pa68SIns after, INT nafter, REF [] CHAR achars, INT nachars,
                             INT busy,   # busy: so many readers staticize from it, and a routine they call may give the file another format (X130: a count, readers nest) #
-                            INT known);   # (X127) what is known of the pictures of its text: its place in pa68_ftexts (0: none yet) #
+                            INT known,   # (X127) what is known of the pictures of its text: its place in pa68_ftexts (0: none yet) #
+                            REF [] Pa68Witness iw, REF [] Pa68Witness pw);   # (X132) the witnesses of the environs of its routines, taken where the format is begun #
   PROC pa68_new_fstate = Pa68FState:
     (HEAP [1 : 0] CHAR, 0, HEAP [1 : 0] PROC INT, HEAP [1 : 0] PROC FORMAT, 1, 1, 1, 0,
-     HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 4] Pa68SIns, 0, HEAP [1 : 16] CHAR, 0, 0, 0);
+     HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 16] INT, HEAP [1 : 4] Pa68SIns, 0, HEAP [1 : 16] CHAR, 0, 0, 0, HEAP [1 : 0] Pa68Witness, HEAP [1 : 0] Pa68Witness);
   COMMENT (X127) What a picture is, read from a place of the text of a format, follows from the text alone where no routine
     stands in it (since X130 the reading that finds where it ends calls none).  So for every text of a format the pictures
     met in it are kept: for the place where a picture begins, where it ends, the integral routines and the format
@@ -194,10 +202,22 @@
           BOOL same := (known OF s > 0 | ntext OF s = n | FALSE);   # (X127) the text the state has already: its pictures are known #
           FOR i TO n WHILE same DO same := (text OF s)[i] = canon[LWB canon + i - 1] OD;
           IF NOT same THEN INT e = pa68_text_kept (canon, n); known OF s := e; text OF s := text OF pa68_ftexts[e]; ntext OF s := n FI;
+          COMMENT (X132, D76) The file keeps the format and calls its routines later: where the environ of one has ended
+            that is F-scope at its call (pa68_next_int, pa68_do_format_pattern), as for an event routine (X123).  Each
+            routine has the scope of the environ necessary for its unit (RR 10.3.4.1.2.c): a witness each, taken before
+            it is made primal (a primal routine says nothing of its environ) COMMENT
           IF UPB ints OF s /= nu THEN ints OF s := HEAP [1 : nu] PROC INT FI;
-          FOR i TO nu DO (ints OF s)[i] := pa68_primal_unit (units[LWB units + i - 1]) OD;
+          IF UPB iw OF s /= nu THEN iw OF s := HEAP [1 : nu] Pa68Witness FI;
+          FOR i TO nu DO
+            PROC INT u = units[LWB units + i - 1];
+            (iw OF s)[i] := (pa68_unit_base (u), pa68_unit_storage (u)); (ints OF s)[i] := pa68_primal_unit (u)
+          OD;
           IF UPB formats OF s /= np THEN formats OF s := HEAP [1 : np] PROC FORMAT FI;
-          FOR i TO np DO (formats OF s)[i] := pa68_primal_pattern (patterns[LWB patterns + i - 1]) OD;
+          IF UPB pw OF s /= np THEN pw OF s := HEAP [1 : np] Pa68Witness FI;
+          FOR i TO np DO
+            PROC FORMAT f = patterns[LWB patterns + i - 1];
+            (pw OF s)[i] := (pa68_pattern_base (f), pa68_pattern_storage (f)); (formats OF s)[i] := pa68_primal_pattern (f)
+          OD;
           pos OF s := q OF s := r OF s := 1; depth OF s := nafter OF s := nachars OF s := 0
     END;
   COMMENT a format becomes the current format of a file (RR 10.3.5.k associate format).  (X130) Not into a state from
@@ -235,10 +255,12 @@
     dry reading calls no routine: it counts them, a dynamic replicator yields 0 there, and it finds where a picture
     ends and what it holds, exactly as the reading that calls them COMMENT
   MODE Pa68Reading = STRUCT (INT q, INT r, BOOL dry);
+  PROC pa68_format_ended = VOID: pa68_scope_error ("a routine of a format is called whose environ has ended");   # (X132, D76) #
   PROC pa68_next_int = (REF Pa68FState s, REF Pa68Reading t) INT:   # the next integral routine, called (counted where the reading is dry) #
     IF dry OF t THEN q OF t +:= 1; 0
     ELIF q OF t > UPB ints OF s THEN pa68_undefined ("a format lacks the routine of a replicator"); 0
-    ELSE PROC INT rp = (ints OF s)[q OF t]; q OF t +:= 1; rp
+    ELSE PROC INT rp = (ints OF s)[q OF t]; Pa68Witness w = (iw OF s)[q OF t]; q OF t +:= 1;
+         (pa68_unit_alive (rp, base OF w, storage OF w) | rp | pa68_format_ended; 0)   # (X132, D76) #
     FI;
   # the position after the literal at i (a quote inside is doubled) #
   PROC pa68_after_literal = (REF Pa68FState s, INT i) INT:
@@ -342,7 +364,8 @@
     BEGIN REF Pa68FState c = HEAP Pa68FState := s;
           REF [] CHAR text = text OF s;   # (X127: the text of a state is a kept text, never written over) #
           INT nu = UPB ints OF s; REF [] PROC INT units = HEAP [1 : nu] PROC INT; FOR k TO nu DO units[k] := (ints OF s)[k] OD;
-          text OF c := text; ints OF c := units;
+          REF [] Pa68Witness ws = HEAP [1 : nu] Pa68Witness; FOR k TO nu DO ws[k] := (iw OF s)[k] OD;   # (X132) #
+          text OF c := text; ints OF c := units; iw OF c := ws;
           c
     END;
   COMMENT the literals of a choice pattern, from after its ( to after its ) (RR 10.3.4.8.1.c).  (X130) A literal with a
@@ -999,6 +1022,7 @@
   PROC pa68_do_format_pattern = (REF FILE f, REF REF Pa68File r, REF Pa68Picture p, BOOL read) VOID:   # (the routine of the pattern is the program's: X126) #
     BEGIN REF Pa68FState s = home OF p;   # (not the current format: that of the pattern is left already where the pattern was its last picture) #
           IF fmt OF p > UPB formats OF s THEN pa68_undefined ("a format lacks the routine of a format pattern")
+          ELIF NOT pa68_pattern_alive ((formats OF s)[fmt OF p], base OF (pw OF s)[fmt OF p], storage OF (pw OF s)[fmt OF p]) THEN pa68_format_ended   # (X132, D76) #
           ELSE PROC FORMAT pf = (formats OF s)[fmt OF p]; FORMAT nested = pf;
                r := pa68_rec (f);
                pa68_perform_of (f, r, read, p, pat_first OF p, pat_n OF p);

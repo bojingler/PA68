@@ -1,0 +1,32 @@
+9:12 routine: = clause@8:3
+11:34 format: = routine@9:12
+11:39 format unit: = routine@9:12
+14:22 format: = clause@13:9
+14:27 format unit: = routine@9:12
+14:36 format unit: = clause@11:7
+14:45 format unit: = clause@13:9
+14:54 format unit: = clause@8:3
+14:65 format unit: primal
+14:76 format unit: = clause@11:7
+14:76 id outer: = routine@9:12
+14:87 format unit: = routine@9:12
+14:90 format unit: = clause@13:9
+14:96 format unit: = clause@13:9
+14:116 format unit: primal
+15:27 format unit: = clause@13:9
+15:27 format: = clause@13:9
+15:31 format unit: = clause@13:9
+16:9 id printf: primal
+16:18 collateral: = clause@13:9
+16:18 id fmt: = clause@13:9
+16:23 int 1: primal
+16:26 int 2: primal
+16:29 int 3: primal
+16:32 int 4: primal
+16:35 int 5: primal
+16:38 int 6: primal
+16:41 int 7: primal
+16:44 int 8: primal
+16:47 int 9: primal
+16:50 int 10: primal
+19:3 id p: = clause@8:3

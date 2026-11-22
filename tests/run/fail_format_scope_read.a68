@@ -1,0 +1,11 @@
+COMMENT fail_format_scope_read - reading under a format kept by the standard input, its replicator over a variable of a
+  block that has ended (X132, D76): F-scope where the next value read calls it. COMMENT
+BEGIN
+  BEGIN
+    INT k := 2;
+    INT x; readf (($ n (k) d l $, x)); print ((whole (x, 0), new_line))
+  END;
+  print (("the block has ended", new_line));
+  INT y; readf (y);
+  print (("not reached", new_line))
+END

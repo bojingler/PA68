@@ -1,0 +1,14 @@
+COMMENT fail_format_scope_inner - the routines of one format need different environs (X132, D76 as the owner refined it:
+  each is judged by its own): the first replicator a parameter of the routine around, the second a variable of an
+  inner block.  Behind the end of the block the first is called, its environ lives; the second is called where the
+  flush takes its picture ahead at the end of that call, and fails with F-scope there. COMMENT
+BEGIN
+  PROC p = (INT k) VOID:
+    BEGIN
+      BEGIN INT j := 3; printf (($ n (k) d, n (j) d l $, 1, 2)) END;
+      print (("the inner block has ended", new_line));
+      printf (4);
+      print (("not reached", new_line))
+    END;
+  p (2)
+END

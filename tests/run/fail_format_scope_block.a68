@@ -1,0 +1,12 @@
+COMMENT fail_format_scope_block - a format kept by a file whose environ has ended (X132, D76): the replicator of the
+  format of the standard output needs a variable of a block that has ended; the next value under the format calls it,
+  and that is F-scope there (associating the format was allowed, and it was used while the block lived). COMMENT
+BEGIN
+  BEGIN
+    INT k := 2;
+    printf (($ n (k) d l $, 7))
+  END;
+  print (("the block has ended", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

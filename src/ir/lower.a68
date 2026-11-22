@@ -17,6 +17,7 @@ DEF
     [] BOOL env_local_flag = env_local OF sc; [] INT checks = checks OF sc;
     [] BOOL bound_routine = routine_bounds (nodes);   # a bound of a mode declaration that is a routine of its own (X42) #
     [] INT scope_kind_of = scope_kind OF sc, scope_env_of = scope_env OF sc, env_of_node = env_of_node OF sc, env_parent = env_parent OF sc;
+    [] INT fmt_unit_kind_of = fmt_unit_kind OF sc, fmt_unit_env_of = fmt_unit_env OF sc;   # (X132) the scope of the routine of a format's unit #
     [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e, lent_arg = lent_arg OF e;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
@@ -245,22 +246,19 @@ DEF
       and changes nothing else: local generators inside it keep the scope and the storage of the local environ. COMMENT
     [1 : nn] BOOL wants_age; [1 : nn] INT age_slot, routine_of_env;
     FOR q TO nn DO wants_age[q] := FALSE; age_slot[q] := routine_of_env[q] := 0 OD;
-    # what has the scope of an environ: a routine text, a jump that yields a routine, a format text, whose routines
-      close over the environ of its units (a future has the scope of what it captures, which the engines take
-      from the captured values) #
+    # what has the scope of an environ: a routine text, a jump that yields a routine (and the routine of a unit of a format
+      text, below: X132) (a future has the scope of what it captures, which the engines take from the captured values) #
     PROC scoped_by_environ = (INT q) BOOL:
       BEGIN INT k = kind OF nodes[q];
             IF scope_kind_of[q] /= sc_exact THEN FALSE
-            ELIF k = nk_routine_text OR k = nk_jump OR k = nk_format THEN TRUE
+            ELIF k = nk_routine_text OR k = nk_jump THEN TRUE
             ELIF k = nk_identifier THEN (binding[q] /= 0 | kind OF decls[binding[q]] = dk_label | FALSE)
             ELSE FALSE
             FI
       END;
     [1 : nn] INT parent_of; FOR q TO nn DO parent_of[q] := 0 OD;
     FOR q TO nn DO INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent_of[ch] := q; ch := next OF nodes[ch] OD OD;
-    FOR q TO nn DO
-      IF scoped_by_environ (q) THEN
-        INT e = scope_env_of[q];
+    PROC want_age = (INT q, INT e) VOID:   # the age of environ e is wanted by what stands at q #
         IF e > 0 THEN
           # a newer local environ, or a routine, between the text and e: the current environ there is not e #
           INT x := env_of_node[q]; BOOL between := FALSE;
@@ -272,7 +270,12 @@ DEF
             y := parent_of[y]
           OD;
           IF between OR NOT env_local_flag[e] THEN wants_age[e] := TRUE FI
-        FI
+        FI;
+    FOR q TO nn DO
+      IF scoped_by_environ (q) THEN want_age (q, scope_env_of[q])
+      ELIF kind OF nodes[q] = nk_fmt_unit THEN   # (X132) the routine of each unit of a format text has the scope of its own environ #
+        INT u := first OF nodes[q];
+        WHILE u /= 0 DO (fmt_unit_kind_of[u] = sc_exact | want_age (q, fmt_unit_env_of[u])); u := next OF nodes[u] OD
       FI
     OD;
     INT cur_env_slot := 0;   # the slot with the age of the environ without a bracket the code is in, 0 inside a newer local one #
@@ -1680,17 +1683,14 @@ DEF
             INT ints_mode = child (t, fm, 2), formats_mode = child (t, fm, 3);
             INT proc_int = child (t, canonical (t, ints_mode), 1), proc_format = child (t, canonical (t, formats_mode), 1);
             INT text = emit (io_const, child (t, fm, 1), sym OF nd, 0, 0, n);
-            COMMENT its routines are children of the routine that owns the necessary environ of the format text, and
-              are made over that routine's frame, as a routine text's is (X31): children of the routine the text
-              stands in, they were called over a frame that had ended when a routine yielded a format whose units
-              apply only what is older than the routine (`PROC f = FORMAT: $n (width) d$`, width of the program).
-              Their scope: nothing local (primal), the age kept for the environ, the current environ, or that frame COMMENT
-            INT sk = scope_kind_of[n]; BOOL settled = sk = sc_primal OR sk = sc_exact; INT e = (sk = sc_exact | scope_env_of[n] | 0);
-            INT home = (NOT settled | cur | home_of_text (e));
-            INT up = depth_to (home);
-            BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);
-            INT kept = ((owned | NOT frame_environ (e) | FALSE) | age_slot[e] | 0);
-            INT how = (settled AND e = 0 | 2 |: kept /= 0 | 0 |: (owned | NOT frame_environ (e) AND up = 0 AND env_local_flag[e] | FALSE) | 1 | 0);
+            COMMENT the routine of each unit is a child of the routine that owns the environ necessary for the unit (X132,
+              D76: RR 10.3.4.1.2.c, "the environ necessary for U in E"), made over that routine's frame, as a routine
+              text's is (X31): children of the routine the text stands in, they were called over a frame that had
+              ended when a routine yielded a format whose units apply only what is older than the routine (`PROC f =
+              FORMAT: $n (width) d$`, width of the program).  Its scope: nothing local (primal), the age kept for the
+              environ, the current environ, or that frame.  (Until X132 every routine of a format had the scope of the
+              format text, the newest any unit needs: a routine whose own environ lived was refused where another unit
+              needed an environ that had ended) COMMENT
             [1 : 3 * siblings (first OF nd) + 1] INT ints, formats; INT ni := 0, nf := 0;
             INT c := first OF nd;
             WHILE c /= 0 DO
@@ -1698,6 +1698,12 @@ DEF
                 BOOL is_format = aux OF nodes[c] = 3; INT pm = (is_format | proc_format | proc_int);
                 INT u := first OF nodes[c];
                 WHILE u /= 0 DO
+                  INT sk = fmt_unit_kind_of[u]; BOOL settled = sk = sc_primal OR sk = sc_exact; INT e = (sk = sc_exact | fmt_unit_env_of[u] | 0);
+                  INT home = (NOT settled | cur | home_of_text (e));
+                  INT up = depth_to (home);
+                  BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);
+                  INT kept = ((owned | NOT frame_environ (e) | FALSE) | age_slot[e] | 0);
+                  INT how = (settled AND e = 0 | 2 |: kept /= 0 | 0 |: (owned | NOT frame_environ (e) AND up = 0 AND env_local_flag[e] | FALSE) | 1 | 0);
                   BOOL known = fmt_unit_known (u); INT r = fmt_unit_routine (home, u, pm);
                   INT link = (known | depth_to (parent OF routines[r]) | up);
                   INT age = (kept /= 0 | emit (io_ld, int_mode, link, kept, 0, u) | 0);

@@ -223,6 +223,7 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test
 # (X123, D74) the registry of the frames event routines were set over, driven directly (the programs cannot show it)
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/watch_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/watch_test && $(RT)/watch_test
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/watch_order_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/watch_order_test && $(RT)/watch_order_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
 > $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
@@ -348,6 +349,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/piccost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68"
+> python3 tests/tools/watchcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/treecost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --text "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68"
 > python3 tests/tools/scancost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --effects "$(S0)/pa68effects --prelude rt/prelude/standard.a68"

@@ -1,0 +1,14 @@
+COMMENT fail_format_scope_choice - the literal of a choice pattern is staticized where the value chooses it (X130),
+  and its replicator is a routine of the format: a picture taken ahead while its environ lived calls it where the
+  value comes, behind the end of that environ, and that is F-scope there (X132, D76).  A literal without a routine
+  is chosen behind the end too: no routine is called for it. COMMENT
+BEGIN
+  BEGIN
+    INT k := 2;
+    printf (($ d, c (n (k) "a", "b") l $, 7))
+  END;
+  print (("the block has ended", new_line));
+  printf ((2, 1));
+  printf (1);
+  print (("not reached", new_line))
+END

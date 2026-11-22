@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
+- **X132**: a format kept by a file whose environ has ended fails with F-scope where the file calls one of its
+  routines (D76: the rule of the event routines, D74; each routine judged by its own environ, the environ necessary
+  for its unit, RR 10.3.4.1.2.c: the lowering gives every unit's routine that scope, the witnesses of X123 are taken
+  a routine where the format is begun and asked where a replicator, a width or a format pattern is called); the
+  build before called the routine over storage given back. The registry of watched frames is ordered by the frames'
+  places on every stack: a recursion that writes under a format at every level is no longer quadratic. A value under
+  a picture with a replicator costs what it did before X132; a recursion that writes under a format at every level
+  too (the first form: 30 times as long at 64000 levels). `tests/run/format_scope_alive.a68`,
+  `format_scope_own.a68`, `tests/run/fail_format_scope_*.a68`, `tests/scope/format_units.a68`,
+  `tests/native/watch_order_test.c`, `tests/tools/watchcost-check.py`, `tests/repl/formatscope.in`.
 - **X131**: a value read under a picture is put together in a row of the reader, not by joining every character to a
   string, and the sets of characters a frame expects are given once, not put together for every character (RR
   10.3.5.2.b `indit string`). It saves a tenth of what a value read under a picture leaves behind; its time does not

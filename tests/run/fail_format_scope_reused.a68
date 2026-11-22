@@ -1,0 +1,12 @@
+COMMENT fail_format_scope_reused - a format associated in an activation of a routine that has returned, its replicator
+  called from a later activation of the same routine, whose frame lies where the first one's lay (X132, D76):
+  F-scope (the later activation is another environ, of a newer age). COMMENT
+BEGIN
+  PROC level = (INT k) VOID:
+    IF k = 2 THEN printf (($ n (k) d l $, 7))
+    ELSE print (("the second activation writes", new_line)); printf (8)
+    FI;
+  level (2);
+  level (3);
+  print (("not reached", new_line))
+END

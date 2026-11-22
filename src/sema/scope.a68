@@ -24,6 +24,7 @@ DEF
                                  FLEX [1 : 0] INT checks,            # per node: the dynamic checks it needs (chk bits) #
                                  FLEX [1 : 0] INT import_unit, FLEX [1 : 0] INT import_decl,   # (M2c-2) what a module on the stack takes from others: unit, declaration #
                                  FLEX [1 : 0] BOOL exported,         # per declaration: one of a module on the stack that is applied outside its text #
+                                 FLEX [1 : 0] INT fmt_unit_kind, FLEX [1 : 0] INT fmt_unit_env,   # (X132) per unit of a format text: the scope of its routine #
                                  FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   # an environ is named after the construct establishing it, a scope after its environ #
@@ -407,22 +408,36 @@ DEF
       (the nodes of a text follow its own node), and what such a clause declares is the format's own.  Taken for
       outside, it made the clause the necessary environ of the format: `kept := $n (INT k = n; k) d$` drew W-scope COMMENT
     [1 : nn] INT fmt_last; FOR q TO nn DO fmt_last[q] := 0 OD;   # per format text: the last node of its text #
+    COMMENT (X132, D76) per unit of a format text: the environ necessary for it (RR 10.3.4.1.2.c), the scope of the routine
+      made of it.  A unit stands on the stack of texts as -u while it is walked.  Per node: the innermost unit of a format
+      text whose text holds it, marked from the unit down when the unit is walked (the nodes inside a unit need not
+      follow its own node).  A unit is asked whether it holds an environ only while it is the innermost text on the stack
+      that can hold it: the stack is asked from the innermost text out and stops at one that holds the environ, and an
+      environ inside a unit that has been walked is named by nothing outside it, so a unit around another needs no chain
+      to the inner one (one was planted out and nothing told) COMMENT
+    [1 : nn] INT fu_kind, fu_env, in_fu; FOR q TO nn DO fu_kind[q] := sc_primal; fu_env[q] := in_fu[q] := 0 OD;
+    PROC mark_unit = (INT x, INT u) VOID:
+      BEGIN in_fu[x] := u; INT ch := first OF nodes[x]; WHILE ch /= 0 DO mark_unit (ch, u); ch := next OF nodes[ch] OD END;
     PROC last_node = (INT n) INT:
       BEGIN INT m := n; INT ch := first OF nodes[n];
             WHILE ch /= 0 DO INT l = last_node (ch); (l > m | m := l); ch := next OF nodes[ch] OD;
             m
       END;
     PROC encloses = (INT rt, INT de) BOOL:
-      (is_ancestor (rt, de) | TRUE |: kind OF nodes[rt] = nk_format | de > rt AND de <= fmt_last[rt] | FALSE);
+      (rt < 0 | (de > 0 | in_fu[de] = -rt | FALSE)
+       |: is_ancestor (rt, de) | TRUE |: kind OF nodes[rt] = nk_format | de > rt AND de <= fmt_last[rt] | FALSE);
+    PROC is_body = (INT rt) BOOL: (rt > 0 | kind OF nodes[rt] = nk_async | FALSE);   # (a unit of a format text is no body) #
+    PROC text_needs = (INT rt, INT k, INT e) VOID:   # the text rt (a unit of a format text where it is negative) needs scope k, e besides #
+      IF rt < 0 THEN INT nk := 0, ne := 0; newest (fu_kind[-rt], fu_env[-rt], k, e, nk, ne); fu_kind[-rt] := nk; fu_env[-rt] := ne
+      ELSE INT nk := 0, ne := 0; newest (skind[rt], senv[rt], k, e, nk, ne); skind[rt] := nk; senv[rt] := ne
+      FI;
     PROC depend_env = (INT env) VOID:   # environ env (0: primal, nothing to depend on) is necessary for the texts being walked that it lies outside of #
       BEGIN INT de := env;
             INT outermost := rtn + 1;   # the outermost text or body that the environ lies outside of #
             FOR i FROM rtn BY -1 TO 1 WHILE de /= 0 AND NOT encloses (rt_stack[i], de) DO outermost := i OD;
             FOR i FROM outermost TO rtn DO
               INT rt = rt_stack[i];
-              IF kind OF nodes[rt] = nk_async THEN de := rt
-              ELSE INT nk := 0, ne := 0; newest (skind[rt], senv[rt], sc_exact, de, nk, ne); skind[rt] := nk; senv[rt] := ne
-              FI
+              IF is_body (rt) THEN de := rt ELSE text_needs (rt, sc_exact, de) FI
             OD
       END;
     COMMENT (D69) what a module declares in its outermost range is primal, and so is a routine text that applies
@@ -435,13 +450,13 @@ DEF
     PROC held_by_bodies = (INT d) BOOL:   # d: a declaration of the primal environ; whether a body holds it #
       (node OF decls[d] <= 0 | FALSE | NOT in_environment (all_units, env_unit, node OF decls[d]));
     PROC body_open = BOOL:
-      BEGIN BOOL found := FALSE; FOR i TO rtn WHILE NOT found DO found := kind OF nodes[rt_stack[i]] = nk_async OD; found END;
+      BEGIN BOOL found := FALSE; FOR i TO rtn WHILE NOT found DO found := is_body (rt_stack[i]) OD; found END;
     PROC depend_body = VOID:   # the texts being walked inside a body need the environ of the innermost body around each #
       BEGIN INT de := 0;
             FOR i TO rtn DO
               INT rt = rt_stack[i];
-              IF kind OF nodes[rt] = nk_async THEN de := rt
-              ELIF de /= 0 THEN INT nk := 0, ne := 0; newest (skind[rt], senv[rt], sc_exact, de, nk, ne); skind[rt] := nk; senv[rt] := ne
+              IF is_body (rt) THEN de := rt
+              ELIF de /= 0 THEN text_needs (rt, sc_exact, de)
               FI
             OD
       END;
@@ -459,7 +474,7 @@ DEF
         IF (de /= 0 | (m < 1 | TRUE | scoped (m)) | FALSE) THEN   # (a mode not known here is taken to have a scope) #
           FOR i FROM rtn BY -1 TO 1 WHILE NOT is_ancestor (rt_stack[i], de) DO
             INT rt = rt_stack[i];
-            IF kind OF nodes[rt] = nk_async THEN INT nk := 0, ne := 0; newest (skind[rt], senv[rt], vk, ve, nk, ne); skind[rt] := nk; senv[rt] := ne FI
+            IF is_body (rt) THEN text_needs (rt, vk, ve) FI
           OD
         FI
       FI;
@@ -847,6 +862,18 @@ DEF
             coerced (n)
       END;
     PROC scope_loop = (INT n) VOID: BEGIN walk_children (n); IF aux OF nodes[n] = loop_dpar THEN published (n) ELSE set (n, sc_primal, 0) FI END;
+    COMMENT (X132, D76) every unit of a format text is a routine of its own, with the scope of the environ necessary for
+      the unit (RR 10.3.4.1.2.c): it stands on the stack of texts while it is walked, inside the format text, which
+      needs what any of its units needs COMMENT
+    PROC scope_fmt_unit = (INT c) VOID:
+      BEGIN INT u := first OF nodes[c];
+            WHILE u /= 0 DO
+              fu_kind[u] := sc_primal; fu_env[u] := 0; mark_unit (u, u);
+              push_rt (-u); walk (u); IF rtn > 0 THEN rtn -:= 1 FI;
+              u := next OF nodes[u]
+            OD;
+            set (c, sc_primal, 0); coerced (c)
+      END;
     PROC scope_format = (INT n) VOID:
       # the routines of its replicators, width specifications and format patterns close over the environ
         of the format text (RR 10.3.4.1.2.c): the format depends on what they apply #
@@ -904,6 +931,7 @@ DEF
     scope_by_kind[nk_dyadic] := scope_by_kind[nk_monadic] := scope_formula;
     scope_by_kind[nk_loop] := scope_loop;
     scope_by_kind[nk_format] := scope_format;
+    scope_by_kind[nk_fmt_unit] := scope_fmt_unit;
     scope_by_kind[nk_async] := scope_async;
     scope_by_kind[nk_access] := scope_access;
     scope_by_kind[nk_declaration_group] := declarations;
@@ -938,7 +966,7 @@ DEF
     IF any_stack THEN find_imports FI;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
     [1 : n_imp] INT taken_by, taken_what; FOR q TO n_imp DO taken_by[q] := imp_unit[q]; taken_what[q] := imp_decl[q] OD;
-    (skind, senv, env_of_node, env_parent, env_depth, env_local, is_env, checks, taken_by, taken_what, exported, diags[1 : nd])
+    (skind, senv, env_of_node, env_parent, env_depth, env_local, is_env, checks, taken_by, taken_what, exported, fu_kind, fu_env, diags[1 : nd])
   END;
   SKIP
 FED

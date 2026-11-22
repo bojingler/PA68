@@ -1,0 +1,9 @@
+COMMENT fail_format_scope_routine - a format associated in a routine that has returned, its replicator over the
+  routine's parameter (X132, D76): F-scope where the next value calls the replicator. COMMENT
+BEGIN
+  PROC digits = (INT k) VOID: printf (($ n (k) d l $, 7));
+  digits (3);
+  print (("the routine has returned", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

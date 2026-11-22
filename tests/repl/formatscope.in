@@ -1,0 +1,9 @@
+INT k := 2
+printf (($ n (k) d l $, 7))
+printf (8)
+BEGIN INT j := 3; printf (($ n (j) d l $, 9)) END
+printf (($ 2d l $, 10))
+PROC digits = (INT d) VOID: printf (($ n (d) d l $, 11))
+digits (3)
+printf (($ n (k + 1) d l $, 12))
+printf (13)
