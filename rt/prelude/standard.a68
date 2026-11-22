@@ -733,6 +733,8 @@ DEF
           Pa68Witness w = CASE event IN lfe_w OF v, pfe_w OF v, page_w OF v, line_w OF v, format_w OF v, value_w OF v ESAC;
           (pa68_event_alive (p, base OF w, storage OF w) | p (f) | pa68_event_ended; FALSE)
     END;
+  PROC pa68_mended_of = (INT event, REF FILE f, REF REF Pa68File r) BOOL:   # the same, r the record as it stands behind the routine #
+    BEGIN BOOL mended = pa68_mended (event, f); r := pa68_rec (f); mended END;
   PROC pa68_char_mended = (REF FILE f, REF CHAR c) BOOL:   # whether f's character-error routine has mended c #
     BEGIN REF Pa68View v = pa68_view (f); PROC (REF FILE, REF CHAR) BOOL p = on_char OF v; Pa68Witness w = char_w OF v;
           (pa68_char_event_alive (p, base OF w, storage OF w) | p (f, c) | pa68_event_ended; FALSE)
@@ -1164,14 +1166,13 @@ DEF
           c OF cpos OF r +:= 1;
           IF NOT reading THEN (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r) FI
     END;
-  PUB PROC backspace = (REF FILE f) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          IF c OF cpos OF r <= 1 THEN pa68_undefined ("backspace at the start of a line")
-          ELIF (kind OF r = pa68_stream_out | pa68_fback (fd OF r, 1) = 0 | FALSE) THEN
-            pa68_undefined ("backspace into what has been written out")   # manifest 12: the line of an output stream #
-          ELSE c OF cpos OF r -:= 1
-          FI
-    END;
+  PROC pa68_backspace_of = (REF Pa68File r) VOID:
+    IF c OF cpos OF r <= 1 THEN pa68_undefined ("backspace at the start of a line")
+    ELIF (kind OF r = pa68_stream_out | pa68_fback (fd OF r, 1) = 0 | FALSE) THEN
+      pa68_undefined ("backspace into what has been written out")   # manifest 12: the line of an output stream #
+    ELSE c OF cpos OF r -:= 1
+    FI;
+  PUB PROC backspace = (REF FILE f) VOID: pa68_backspace_of (pa68_rec (f));
   PUB PROC newline = (REF FILE f) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
     BEGIN REF Pa68File r := pa68_rec (f); BOOL reading = pa68_reading_of (r);
           IF NOT pa68_good_page (f, r, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
@@ -1267,15 +1268,14 @@ DEF
     FI;
   PROC pa68_next_pos = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_next_pos_of (f, r));
   # the position is good, or an event routine has mended it; unlike next pos, no default newline (RR 10.3.3.2) #
-  PROC pa68_check_pos = (REF FILE f) BOOL:
-    BEGIN REF Pa68File r = pa68_rec (f); BOOL reading = pa68_reading (f);
-          IF pa68_ahead (r) > 0 THEN TRUE
-          ELIF (reading | pa68_logical_file_ended (r) | FALSE) THEN pa68_mended (pa68_lfe_event, f)
-          ELIF pa68_page_ended (r) THEN pa68_mended (pa68_page_event, f)
-          ELIF pa68_line_ended (r) THEN pa68_mended (pa68_line_event, f)
-          ELSE TRUE
-          FI
-    END;
+  PROC pa68_check_pos_of = (REF FILE f, REF REF Pa68File r) BOOL:   # (the record in r as it stands behind the event routine: X125) #
+    IF pa68_ahead (r) > 0 THEN TRUE
+    ELIF (pa68_reading_of (r) | pa68_logical_file_ended (r) | FALSE) THEN pa68_mended_of (pa68_lfe_event, f, r)
+    ELIF pa68_page_ended (r) THEN pa68_mended_of (pa68_page_event, f, r)
+    ELIF pa68_line_ended (r) THEN pa68_mended_of (pa68_line_event, f, r)
+    ELSE TRUE
+    FI;
+  PROC pa68_check_pos = (REF FILE f) BOOL: (REF Pa68File r := pa68_rec (f); pa68_check_pos_of (f, r));
   # the characters of s, each at the next good position (RR 10.3.3.1.a): a run of those the line takes #
   PROC pa68_put_string_of = (REF FILE f, REF REF Pa68File r, [] CHAR s) VOID:
     BEGIN INT k := LWB s;
@@ -1355,30 +1355,37 @@ DEF
     check pos anything to do: the digits of a number and the characters of a string are taken from the line as
     far as they stand there.  At any other place (the end of a line, of a page, of the text; a book of fixed
     size) a character is asked for by itself, as the Report has it (pa68_ahead says how many stand there) COMMENT
-  PROC pa68_get_char = (REF FILE f, REF CHAR k) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          IF pa68_no_char (r) THEN pa68_undefined ("reading beyond the end of the line")
-          ELSE k := (kind OF r = pa68_fixed | pa68_fixed_char (r, cpos OF r) | (lines OF r)[pa68_held (r)][c OF cpos OF r]);
-               c OF cpos OF r +:= 1
-          FI
-    END;
+  PROC pa68_get_char_of = (REF Pa68File r, REF CHAR k) VOID:
+    IF pa68_no_char (r) THEN pa68_undefined ("reading beyond the end of the line")
+    ELSE k := (kind OF r = pa68_fixed | pa68_fixed_char (r, cpos OF r) | (lines OF r)[pa68_held (r)][c OF cpos OF r]);
+         c OF cpos OF r +:= 1
+    FI;
+  PROC pa68_get_char = (REF FILE f, REF CHAR k) VOID: pa68_get_char_of (pa68_rec (f), k);
+  COMMENT (X125) The record is looked up where get is entered and handed on, as in put (X122): behind a routine of the
+    list it is looked up again before the next item, behind an event routine, the routine for character errors and the
+    value-error routine where it is next needed (the Report sets the read mood there).  The moods are set before every
+    item (RR 10.3.3.2.a: set read mood, set char mood, then the item) COMMENT
   PUB PROC get = (REF FILE f, [] SIMPLIN x) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f); pa68_set_read_mood (f); char_mood OF r := TRUE;
-          CHAR k; BOOL k_empty := TRUE;
+    BEGIN REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
+          CHAR k; BOOL k_empty := TRUE, incomp := FALSE;
           COMMENT RR's op ?: TRUE when the next character of the line is one of s (it is then consumed, k empty),
             FALSE at the end of the line or when it is another character (kept in k for the next test) COMMENT
           PROC peek = (STRING s) BOOL:
             IF (k_empty | pa68_no_char (r) | FALSE) THEN FALSE
-            ELSE IF k_empty THEN pa68_get_char (f, k) FI;
+            ELSE IF k_empty THEN pa68_get_char_of (r, k) FI;
                  INT i; k_empty := char_in_string (k, i, s);
                  k_empty
             FI;
-          PROC expect = (STRING s, CHAR sugg) CHAR:
-            BEGIN IF k_empty THEN VOID (pa68_check_pos (f)); pa68_get_char (f, k) FI;
+          # check pos, and the read mood set again where an event routine may have changed it (RR 10.3.3.2.b: get char) #
+          PROC checked = VOID: BEGIN VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r) END;
+          PROC expect_char = (STRING s, CHAR sugg) CHAR:   # RR's op !: the read mood set again behind the routine for character errors #
+            BEGIN IF k_empty THEN checked; pa68_get_char_of (r, k) FI;
                   k_empty := TRUE; INT i;
                   IF char_in_string (k, i, s) THEN k
                   ELSE CHAR suggestion := sugg;
-                       IF pa68_char_mended (f, suggestion) THEN (char_in_string (suggestion, i, s) | suggestion | sugg)
+                       BOOL mended = pa68_char_mended (f, suggestion);
+                       r := pa68_rec (f); pa68_read_mood_of (r);
+                       IF mended THEN (char_in_string (suggestion, i, s) | suggestion | sugg)
                        ELSE pa68_undefined ("unexpected character on input"); sugg
                        FI
                   FI
@@ -1386,11 +1393,11 @@ DEF
           # the same for one character (a character where a string is wanted is rowed at every call) #
           PROC peek_one = (CHAR c) BOOL:
             IF (k_empty | pa68_no_char (r) | FALSE) THEN FALSE
-            ELSE IF k_empty THEN pa68_get_char (f, k) FI;
+            ELSE IF k_empty THEN pa68_get_char_of (r, k) FI;
                  k_empty := k = c;
                  k_empty
             FI;
-          PROC skip_initial_spaces = VOID: WHILE (k_empty | pa68_next_pos (f)); peek_one (" ") DO SKIP OD;
+          PROC skip_initial_spaces = VOID: WHILE (k_empty | pa68_next_pos_of (f, r)); peek_one (" ") DO SKIP OD;
           PROC skip_spaces = VOID: WHILE peek_one (" ") DO SKIP OD;
           COMMENT the characters of the value that is being read stand in one row, held by its name: text, of which
             kept are in use; where it is full, a row of twice the size takes its characters and its place COMMENT
@@ -1403,7 +1410,7 @@ DEF
                   text[kept +:= 1] := c
             END;
           PROC read_digits = VOID:   # at least one digit (RR: read dig); those that follow in the line are taken as a run #
-            BEGIN keep (expect ("0123456789", "0"));
+            BEGIN keep (expect_char ("0123456789", "0"));
                   INT have = pa68_ahead (r);
                   IF have > 0 THEN
                     INT i = pa68_held (r), c0 = c OF cpos OF r; INT m := 0;
@@ -1446,39 +1453,40 @@ DEF
           PROC real_read = (INT bits, INT emin, LONG REAL largest, REF LONG REAL v) BOOL: BEGIN kept := 0; read_real; to_real (bits, emin, largest, v) END;
           PROC real_read_d = (REF REAL x) BOOL:   # a REAL #
             BEGIN LONG REAL v; (real_read (53, -1022, LENG max_real, v) | x := SHORTEN v; TRUE | FALSE) END;
-          PROC value_error = VOID: IF NOT pa68_mended (pa68_value_event, f) THEN pa68_undefined ("a value could not be converted on input") FI;
           PROC read_bits = (INT width) BITS:
-            BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect (both, flop) = flip | 2r1 | 2r0) OD; b END;
+            BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect_char (both, flop) = flip | 2r1 | 2r0) OD; b END;
           FOR j FROM LWB x TO UPB x DO
-            k_empty := TRUE;
+            IF stale THEN r := pa68_rec (f); stale := FALSE FI;
+            pa68_read_mood_of (r); char_mood OF r := TRUE;
+            k_empty := TRUE; incomp := FALSE;
             CASE x[j] IN
-              (PROC (REF FILE) VOID pf): pf (f),
-              (REF SHORT SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN SHORTEN SHORTEN v ELSE value_error FI END, (REF SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN SHORTEN v ELSE value_error FI END,
-              (REF SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN v ELSE value_error FI END,
-              (REF INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := v ELSE value_error FI END,
-              (REF LONG INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := LENG v ELSE value_error FI END,
-              (REF LONG LONG INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := LENG LENG v ELSE value_error FI END,
-              (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE value_error FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
-              (REF SHORT REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (24, -126, LENG LENG short_max_real, v) THEN rr := SHORTEN SHORTEN v ELSE value_error FI END,
-              (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := v ELSE value_error FI END,
-              (REF LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (64, -16382, long_max_real, v) THEN rr := v ELSE value_error FI END,
-              (REF LONG LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (64, -16382, long_max_real, v) THEN rr := LENG v ELSE value_error FI END,
-              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := real_read_d (a); skip_spaces; VOID (expect ("iI", "I"));
-                                    IF (ok | real_read_d (b) | FALSE) THEN zz := a I b ELSE value_error FI END,
-              (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect (flip + flop, flop) = flip END,
+              (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END,
+              (REF SHORT SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END, (REF SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
+              (REF SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN v ELSE incomp := TRUE FI END,
+              (REF INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := v ELSE incomp := TRUE FI END,
+              (REF LONG INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := LENG v ELSE incomp := TRUE FI END,
+              (REF LONG LONG INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := LENG LENG v ELSE incomp := TRUE FI END,
+              (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
+              (REF SHORT REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (24, -126, LENG LENG short_max_real, v) THEN rr := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
+              (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := v ELSE incomp := TRUE FI END,
+              (REF LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (64, -16382, long_max_real, v) THEN rr := v ELSE incomp := TRUE FI END,
+              (REF LONG LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (64, -16382, long_max_real, v) THEN rr := LENG v ELSE incomp := TRUE FI END,
+              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := real_read_d (a); skip_spaces; VOID (expect_char ("iI", "I"));
+                                    IF (ok | real_read_d (b) | FALSE) THEN zz := a I b ELSE incomp := TRUE FI END,
+              (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect_char (flip + flop, flop) = flip END,
               (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
               (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),
               (REF BITS lb): lb := read_bits (bits_width),
               (REF LONG BITS lb): lb := LENG read_bits (long_bits_width),
               (REF LONG LONG BITS lb): lb := LENG LENG read_bits (long_long_bits_width),
-              (REF CHAR cc): BEGIN pa68_next_pos (f); pa68_get_char (f, cc) END,
-              (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO pa68_next_pos (f); pa68_get_char (f, ss[i]) OD,
+              (REF CHAR cc): BEGIN pa68_next_pos_of (f, r); pa68_get_char_of (r, cc) END,
+              (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO pa68_next_pos_of (f, r); pa68_get_char_of (r, ss[i]) OD,
               (REF STRING ss):
                 BEGIN STRING stop = term OF pa68_view (f); BOOL stops = UPB stop >= LWB stop; kept := 0;
                       COMMENT the characters up to a terminator or to the end of the line where no event routine mends the
                         position (RR 10.3.3.2.a).  What the line has without asking is taken as a run, and a terminator
                         met there stays unread; one that is read by itself goes back once, behind the ESAC COMMENT
-                      WHILE VOID (pa68_check_pos (f));
+                      WHILE checked;
                             INT have = pa68_ahead (r);
                             IF have > 0 THEN
                               INT i = pa68_held (r), c0 = c OF cpos OF r; INT m := 0, at;
@@ -1488,14 +1496,17 @@ DEF
                               c OF cpos OF r +:= m;
                               m = have
                             ELIF pa68_line_ended (r) OR pa68_logical_file_ended (r) THEN FALSE
-                            ELSE pa68_get_char (f, k); INT at; k_empty := NOT char_in_string (k, at, stop); (k_empty | keep (k)); k_empty
+                            ELSE pa68_get_char_of (r, k); INT at; k_empty := NOT char_in_string (k, at, stop); (k_empty | keep (k)); k_empty
                             FI
                       DO SKIP OD;
                       ss := text[1 : kept]
                 END
             ESAC;
-            IF NOT k_empty THEN backspace (f) FI;
-            pa68_set_read_mood (f)
+            IF NOT k_empty THEN pa68_backspace_of (r) FI;   # (before the value-error routine, as the Report has it) #
+            IF incomp THEN
+              IF NOT pa68_mended (pa68_value_event, f) THEN pa68_undefined ("a value could not be converted on input") FI;
+              r := pa68_rec (f); pa68_read_mood_of (r)
+            FI
           OD
     END;
   PUB PROC read = ([] SIMPLIN x) VOID: get (stand_in, x);

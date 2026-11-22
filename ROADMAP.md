@@ -70,8 +70,9 @@ before the repository is public: until then the number and the commit are all th
   not keep it); measured on a million `print ((i, new_line))` (2026-11-21), that row is no cost one can see: the
   same values written by two calls or through `put` of a `whole` take the same time, and the collections take 2 ms
   of the 640. The formatless output looks the record of a file up twice for `print ((i, new_line))` since X122
-  (it did ten times, a fifth of the time); the input still looks it up for every routine on its way (eight times
-  for a read of an integer) and so does the formatted transput: the same handing on would end that. A value
+  (it did ten times, a fifth of the time), the formatless input once for a read of an integer since X125 (it did
+  five to eight times); the formatted transput still looks it up for every routine on its way: the same handing on
+  would end that. A value
   under a picture takes 4 to 7 µs, of which two fifths go into reading the text of the
   picture again for every value: a picture without a routine could be staticized once for a format. A value
   read under a picture is put together from strings still (`pa68_indit_string`; formatless input is in runs

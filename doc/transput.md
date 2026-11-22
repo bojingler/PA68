@@ -320,6 +320,22 @@ What a value leaves behind now is the row of the values of its call and, for a l
 when it fetches it (the bytes and the characters of the line). Most of the time of a real is its conversion.
 Values read under pictures are as they were (`pa68_indit_string`: the roadmap).
 
+Since X125 `get` looks the record of its file up where it is entered and hands it on to the routines of its path, as
+`put` does since X122 (above, "What a value written costs"): a read of an integer looked it up five to eight times
+(at the entry, to set the read mood, in `next pos`, at every character asked for, in `check pos`, in `backspace`, to
+set the read mood behind the item), and its routines held the one taken at the entry across the routines of the
+program they call; a routine of the list or an event routine that gave the file another book left `get` reading the
+old one. Now the record is looked up again before an item behind a routine of the list, behind an event routine that
+`check pos` or `next pos` calls, behind the routine for character errors and behind the value-error routine, as the
+Report's `get` reaches the file through `f` at every step. Three things follow the Report's text (RR 10.3.3.2.a, b,
+spreads 085, 086) where `get` did not: the read mood and the character mood are set before every item, a routine of
+the list included; a character read ahead goes back before the value-error routine is called, which can then read it;
+behind the routine for character errors and the value-error routine, and where `check pos` has called an event
+routine, the read mood is set again (the Report's op `!` and `get char`). Reading is 0 to 15 % faster (natively, with
+and without the optimiser: a million integers one a line 3 to 5 %, ten a line 6 to 15 %, four million characters 13
+to 14 %, lines and reals 0 to 3 %). `tests/run/transput_get_refile.a68`; `tests/tools/lookups-check.py` reads the
+input's routines from the native text too.
+
 `tests/transput/get_runs.a68` reads numbers and strings from a stream, a book in memory and a book of fixed size:
 values longer than the row they are collected in, terminators, a string that an event routine carries on in the
 next line, the line number and a step back after many lines, a last line without a newline, the end by a jump.

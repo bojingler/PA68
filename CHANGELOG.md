@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X124**: a `FILE` value copies its terminator and its event routines (decision D75, the owner's). A `FILE` holds
+- **X125**: `get` looks the record of its file up once and hands it on, as `put` does since X122; behind a routine of
+  the list, an event routine, the routine for character errors and the value-error routine it looks it up again,
+  so that a routine that gives the file another book is read from (it was not: the old book went on being read).
+  As the Report's `get` (RR 10.3.3.2.a): the moods before every item, a character read ahead given back before the
+  value-error routine, the read mood set again behind the program's routines. Reading 0 to 15 % faster.
+  `tests/run/transput_get_refile.a68`, `tests/tools/lookups-check.py`.
+- **X124** `18f9297`: a `FILE` value copies its terminator and its event routines (decision D75, the owner's). A `FILE` holds
   the handle of a view, which names the record its copies share (the book, the moods, the position, the format) and
   holds the values the Report's structure has as plain fields (RR 10.3.1.3.a): `on line end (f2, p)` after
   `f2 := f1` changes `f2` alone, `reset (f1)` resets both. Opening gives a view with the defaults; a setter gives
