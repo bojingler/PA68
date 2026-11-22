@@ -347,6 +347,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --long
 > python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
+> python3 tests/tools/piccost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
 > python3 tests/tools/treecost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --text "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68"
 > python3 tests/tools/scancost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --effects "$(S0)/pa68effects --prelude rt/prelude/standard.a68"
@@ -399,9 +400,9 @@ check-gc: runtime
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 421 --bare 104 --loops 255 --left 198 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 426 --bare 104 --loops 255 --left 198 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 272 --bare 34 --loops 215 --left 169 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 277 --bare 34 --loops 215 --left 169 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \

@@ -71,8 +71,10 @@ before the repository is public: until then the number and the commit are all th
   of the 640. The formatless output looks the record of a file up twice for `print ((i, new_line))` since X122
   (it did ten times, a fifth of the time), the formatless input once for a read of an integer since X125 (it did
   five to eight times), the formatted transput once a call and once a value since X126. A value
-  under a picture takes 4 to 7 µs, of which two fifths go into reading the text of the
-  picture again for every value: a picture without a routine could be staticized once for a format. A value
+  under a picture took 2.7 µs natively, two fifths of it in reading the text of the picture
+  again for every value: since X127 a picture without a routine is staticized once for the
+  text of its format
+  (a value written under a picture 12 to 36 % faster natively, one read 9 to 18 %; one under a picture with a routine 4 to 9 % slower, which X130 reads twice). A value
   read under a picture is put together from strings still (`pa68_indit_string`; formatless input is in runs
   since X77), and a line that a stream fetches is made three times (the bytes, the characters, the line held): a
   hole that reads into the row of the line would leave nothing. The limb loops of the runtime core take three nanoseconds a

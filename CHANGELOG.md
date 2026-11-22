@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
+- **X127**: a picture without a routine is staticized once for the text of its format and shared where it is met
+  again (its text, where it ends and what routines it holds are kept for every text; a kept picture is never given
+  back or written, a reader copies it where a collection adds an insertion); a picture with a routine is staticized
+  whenever it is taken. A value written under a picture is 12 to 36 % faster natively, one read 9 to 18 %; one under
+  a picture with a routine stays 4 to 9 % slower than before X130, which reads such a picture twice.
+  `tests/transput/format_kept.a68`, `tests/tools/piccost-check.py`.
 - **X130**: a picture is taken before it is staticized, as the Report's `get next picture` moves the format past a
   picture and the collections it closes before `putf` and `getf` staticize it (RR 10.3.5.b): a routine of a picture
   that transputs under the same format takes the next picture, and so does the next value behind a jump out of it

@@ -277,9 +277,56 @@ of the places its frames have and from there to the book, at once where the line
 
 What is left behind is the row of the values of the call (144 bytes a value where a format may stand among
 them), the two rows of routines of a format text that is elaborated in the call, and the text and the digits
-that `fixed` or `float` make for a real. Where the time goes now, sampled for an integer under a picture: two
+that `fixed` or `float` make for a real. Where the time went, sampled for an integer under a picture before X127: two
 fifths in reading the text of the picture again for every value (a picture is staticized whenever it is taken,
 RR 10.3.5.b, since its replicators may be routines), an eighth in the system call of the line.
+
+Since X127 a picture without a routine is staticized once for the text of its format. What a picture is, read from a
+place of a text, follows from the text alone where no routine stands in it (since X130 the reading that finds where it
+ends calls none), and so do where it ends and the routines it holds. The prelude keeps them for every text
+(`Pa68FText`: for each place where a picture has begun, where it ends, its integral and format routines, and the
+picture itself where it holds no routine and is no format pattern), finds the text where a format is begun (the one the
+state had first, then through the chains of a table of 128 heads by a hash of the length and eight characters), and
+hands the kept picture to every reader of the place. A text is kept once and never written over: the texts of formats
+are the format texts of the program, finitely many. A state names its text by the text's place in the table
+(`pa68_ftexts`), not by a name: with a name, the mode of a state spelled a picture and that of a picture its state, in
+the mode of every routine on either, which the native compiler spells in full for every descriptor (X130 has the
+rule); that cycle cost the native compilation of a line 2.5 % of what it asks for a kibibyte of its
+text (with the record of X130 and the places, the series asks 0.6 % less than before X130). A state reads the kept text, which is never written. A kept picture is shared, never given back to the
+spare pictures and never written; where a collection the picture ends or a format of a format pattern it exhausts adds
+an insertion, the picture is first copied into the reader's own (`pa68_own`). A picture with a routine is staticized
+whenever it is taken, its dry reading passed over. A first form copied every kept picture into the reader's: a picture
+behind a literal of 240 characters written no times took 1.54 times the bare picture (3.5 before X127); shared, 1.03.
+Natively, the least of five runs, microseconds a value (the build before, X130, X127 and the series' top X132; the
+format in the call unless said; a picture with a routine is read twice since X130 and X127 does not keep it):
+
+| shape (the format in the call unless said) | build before | X130 | X127 | X132 | with --opt: before | X127 | X132 |
+|---|---|---|---|---|---|---|---|
+| `printf (($6d l$, i))` | 2.60 | 2.79 | 2.10 | 2.21 | 2.12 | 1.76 | 1.77 |
+| `printf (i)` under `$6d l$`, given once | 2.42 | 2.50 | 1.97 | 1.93 | 2.06 | 1.59 | 1.60 |
+| `printf (($-d.3d l$, x))` | 3.89 | 4.02 | 2.85 | 2.90 | 3.34 | 2.60 | 2.73 |
+| `printf (($9a l$, s))` | 2.56 | 2.56 | 1.96 | 2.06 | 2.21 | 1.72 | 1.78 |
+| `printf (($"value " 6d ", " 3x "end" l$, i))` | 4.38 | 4.47 | 3.00 | 3.11 | 3.50 | 2.51 | 2.59 |
+| a literal of forty characters before `zd l` | 4.95 | 5.04 | 3.16 | 3.14 | 3.97 | 2.60 | 2.68 |
+| ten values under `10 (6d x) l` | 2.30 | 2.23 | 1.63 | 1.67 | 1.75 | 1.41 | 1.39 |
+| three values under `6d, x, 6d, x, 9a l` | 2.80 | 2.81 | 2.01 | 2.03 | 2.23 | 1.67 | 1.75 |
+| two formats in turn, `6d l` and `3d l` | 2.49 | 2.56 | 2.07 | 2.13 | 2.07 | 1.82 | 1.89 |
+| `printf (($n (w) d l$, i))`, `w` of a block | 2.51 | 3.08 | 2.61 | 2.72 | 2.12 | 2.20 | 2.39 |
+| the same in a routine, `w` its parameter | 2.33 | 2.90 | 2.47 | 2.62 | 1.97 | 2.12 | 2.20 |
+| `printf (i)` under `$n (w) d l$`, given once | 2.21 | 2.80 | 2.40 | 2.34 | 1.95 | 2.03 | 2.07 |
+| `readf (($6d l$, i))` | 3.10 | 3.15 | 2.58 | 2.61 | 2.79 | 2.38 | 2.32 |
+| `readf (i)` under `$6d l$`, given once | 3.08 | 3.18 | 2.63 | 2.65 | 2.66 | 2.32 | 2.26 |
+| `readf (($3d.3d l$, x))` | 7.85 | 7.93 | 6.98 | 7.49 | 7.82 | 7.13 | 7.32 |
+
+`tests/transput/format_kept.a68` (eleven cases: pictures met again with and without routines, collections repeated
+three times, once and no times, two texts alike but for their routines, texts of one length that differ, a file that
+keeps its format while sixty-four texts of one length and one chain are begun twice on another, format patterns, the
+insertion of a format pattern's format, reading, a kept picture taken ahead that a new format gives back before a
+picture with a routine and a collection, and the same inside the reader through a format-end routine left by a jump;
+worked out from the Report's routines, the build before agrees); `tests/tools/piccost-check.py` (in `make
+check-lib`: a picture behind a literal written no times against the bare picture, the format given once and two
+formats in turn, the build before takes 3.5 and 2.4 times, X127 1.03 and 1.3; and two hundred formats in turn
+against one of them, which a chain that is not walked takes to 2.4 times, X127 1.14).
 
 `tests/transput/runs.a68` writes across the ends of lines and pages into every kind of book, with event routines
 that mend, that do not, and that say they did; `tests/transput/pictures.a68` has the cases in which a row grows,
@@ -497,8 +544,9 @@ parameterless routine (`rk fmt unit`) per unit, closing over the environ of the 
 its replicators is reported by the static scope check (the format node depends on every
 identifier its units apply), not at run time.
 
-The library parses the canonical text whenever a picture is taken (`pa68 next picture`,
-the Report's `get next picture`): replicated collections are entered, repeated and left with
+The library reads the canonical text where a picture is taken (`pa68 next picture`, the
+Report's `get next picture`), a picture without a routine only the first time it is met in
+its text (since X127, "What a value written costs"): replicated collections are entered, repeated and left with
 a small stack, their first insertion performed on entry and their second appended to the
 insertion of their last picture, exactly as the Report's `extra` insertion. A picture is
 taken before it is staticized (since X130, "A routine of a picture that transputs under its

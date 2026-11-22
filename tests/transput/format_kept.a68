@@ -1,0 +1,78 @@
+COMMENT format_kept - pictures kept for the text of their format (X127).  A picture without a routine is staticized
+  once for its text and shared where it is met again; one with a routine is staticized whenever it is taken, its
+  routines called in the order of the text.  What the collections a picture ends give it, the insertion a format
+  pattern's format keeps for it, the format's restarts and the formats of format patterns are as before.  The
+  routine note writes where it is called. COMMENT
+BEGIN
+  INT calls := 0;
+  PROC note = (INT k) INT: (calls +:= 1; print (("<", whole (k, 0), ">")); k);
+  # 1. pictures without a routine and one with, the format begun again at its end: every picture is met twice #
+  printf (($ d, n (note (2)) d, "x" 2d l $, 1, 2, 34, 5, 6, 78));
+  # 2. collections repeated three times, once and no times, nested; the second insertions of the collections that a
+    picture ends #
+  printf (($ 3 (d "a", 1 (n (note (1)) d "b") "c") "!", 0 (n (note (9)) d) "-", d l $, 1, 2, 3, 4, 5, 6, 7));
+  print ((whole (calls, 0), new_line));
+  # 3. a picture without a routine that ends a collection: the second insertion is its, at the last turn only #
+  printf (($ 2 (d ";") "|", d l $, 1, 2, 3, 4, 5, 6));
+  # 4. two format texts alike but for their routines: what is kept serves both, the routines are each format's own #
+  PROC two = INT: note (2), three = INT: note (3);
+  FORMAT fa = $ n (two) d, d l $, fb = $ n (three) d, d l $;
+  printf ((fa, 1, 2));
+  printf ((fb, 3, 4));
+  # 5. texts of one length that differ #
+  printf (($ 3d l $, 7));
+  printf (($ 3a l $, "xyz"));
+  printf (($ 3d l $, 8));
+  # 6. a file keeps its format while sixty-four other texts are begun on another, twice; the sixty-four are of one
+    length and fall into one chain of the table that finds texts (their literals are chosen so): the pictures of the
+    kept format are found again, and the second time each of the others is found behind the rest of its chain #
+  [1 : 24] CHAR line;
+  FOR i TO 24 DO line[i] := "." OD;
+  FILE g;
+  associate (g, line);
+  putf (g, ($ d, "y" d, "z" 2d $, 1));
+  [] FORMAT many = ($ "acv" $, $ "agz" $, $ "apc" $, $ "atg" $, $ "axk" $, $ "bas" $, $ "bef" $, $ "bij" $,
+                     $ "bmn" $, $ "bqr" $, $ "buv" $, $ "byz" $, $ "ccc" $, $ "cgg" $, $ "ckk" $, $ "coo" $,
+                     $ "css" $, $ "cww" $, $ "ded" $, $ "dhv" $, $ "dlz" $, $ "duc" $, $ "dyg" $, $ "ebo" $,
+                     $ "efs" $, $ "ejw" $, $ "ewd" $, $ "fdp" $, $ "fht" $, $ "flx" $, $ "fpk" $, $ "fto" $,
+                     $ "fxs" $, $ "gjd" $, $ "gnh" $, $ "grl" $, $ "gvp" $, $ "gzt" $, $ "hha" $, $ "hle" $,
+                     $ "hpi" $, $ "iah" $, $ "iel" $, $ "iip" $, $ "imt" $, $ "iqx" $, $ "iza" $, $ "jci" $,
+                     $ "jgm" $, $ "jkq" $, $ "jou" $, $ "jsy" $, $ "kdx" $, $ "kma" $, $ "kqe" $, $ "kui" $,
+                     $ "kym" $, $ "lbu" $, $ "lfy" $, $ "lob" $, $ "lsf" $, $ "lwj" $, $ "mde" $, $ "mhi" $);
+  FOR k FROM LWB many TO UPB many DO printf (many[k]) OD;
+  FOR k FROM LWB many TO UPB many DO printf (many[k]) OD;
+  print (new_line);
+  putf (g, (2, 34, 5));
+  print ((line, new_line));
+  # 7. format patterns are read again every time #
+  FORMAT inner = $ "<" d ">" $;
+  printf (($ f (inner), f (inner) l $, 1, 2, 3, 4));
+  # 8. a picture without a routine that exhausts the format of a format pattern: the pattern's insertion is its #
+  FORMAT digit = $ d $;
+  printf (($ f (digit) "!" l $, 1, 2));
+  # 9. reading: a kept picture reads as it did the first time #
+  INT a, b, c, d;
+  readf (($ 2d, x 2d l $, a, b, c, d));
+  print ((whole (a + b + c + d, 0), " ", whole (calls, 0), new_line));
+  # 10. a picture taken ahead for the next value, met before, is a kept one, which a new format gives back (RR
+    10.3.5.k): it is no spare picture, and a reader that takes a spare one and writes into it (a picture with a
+    routine; the first insertion of a collection) does not meet it #
+  printf (($ 6d l, 6d l $, 1, 2));
+  printf (($ 6d l, 6d l $, 3));
+  printf (($ n (1) d l $, 7));
+  printf (($ 6d l, 6d l $, 4, 5));
+  printf (($ 5d l, 5d l $, 6, 7));
+  printf (($ 5d l, 5d l $, 8));
+  printf (($ 2 (d) "|" l $, 1, 2));
+  printf (($ 5d l, 5d l $, 9, 10));
+  # 11. the same inside the reader: the format-end routine writes a value under a kept picture of another format and
+    leaves that call by a jump (before its end, which takes a spare picture), so that the outer reader goes on under
+    the other format, at a collection, whose first insertion is read into a spare picture: the kept one was not
+    given back #
+  FORMAT twice = $ 6d l, 2 (d) l $;
+  printf ((twice, 1, 2, 3));
+  on_format_end (stand_out, (REF FILE g) BOOL: BEGIN putf (g, (twice, 4, (REF FILE h) VOID: GOTO out)); FALSE EXIT out: TRUE END);
+  printf (($ 6d l $, 5, 6));
+  on_format_end (stand_out, (REF FILE g) BOOL: FALSE);
+  printf ((twice, 7, 8, 9))
+END
