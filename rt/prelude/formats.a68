@@ -1065,70 +1065,80 @@
            writef = ([] UNION (SIMPLOUT, FORMAT) x) VOID: putf (stand_out, x);
 
   # ---- formatted input (RR 10.3.5.2) ---- #
-  # the characters a frame pattern controls are read into s (RR 10.3.5.2.b indit string) #
-  PROC pa68_indit_string = (REF FILE f, REF REF Pa68File r, REF STRING s, REF Pa68Picture p, INT radix) VOID:
+  COMMENT the characters a frame pattern controls are read into the row s from its place 1 on (RR 10.3.5.2.b indit
+    string), a sign first; n counts them.  Yields the place where the Report's string begins: 2 where the pattern has no
+    sign, which it drops.  (X131) The row is the caller's, with a place for every character the frames can read (each
+    replication of a frame reads one at the most, an exponent or complex frame adds two): a character joined to a
+    string made a string for every character.  A set of characters a frame expects is a row given once, a blank that
+    it takes or not a truth value beside it COMMENT
+  [] CHAR pa68_point_set = ".", pa68_truth_set = flip + flop;
+  PROC pa68_indit = (REF FILE f, REF REF Pa68File r, REF [] CHAR s, REF INT n, REF Pa68Picture p, INT radix) INT:
     BEGIN BOOL supp := FALSE, zs := TRUE, sign_found := FALSE, space_found := FALSE, no_sign := FALSE; INT sp := 1;
-          # RR's op !: a character of set is expected, with c as the suggestion on a character error #
-          PROC expect = (STRING set, CHAR c) CHAR:   # (get char sets the read mood, op ! sets it behind the routine for character errors) #
+          # RR's op !: a character of set (or a blank where blank holds) is expected, with c as the suggestion on a character error #
+          PROC expect = ([] CHAR set, BOOL blank, CHAR c) CHAR:   # (get char sets the read mood, op ! sets it behind the routine for character errors) #
             BEGIN CHAR k; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, k); INT i;
-                  IF char_in_string (k, i, set) THEN k
+                  IF (blank AND k = " ") OR char_in_string (k, i, set) THEN k
                   ELSE CHAR sugg := c;
                        BOOL mended = pa68_char_mended (f, sugg);
                        r := pa68_rec (f);
-                       CHAR got = IF mended THEN (char_in_string (sugg, i, set) | sugg | pa68_undefined ("character error on input"); c)
+                       CHAR got = IF NOT mended THEN pa68_undefined ("character error on input"); c
+                                  ELIF (blank AND sugg = " ") OR char_in_string (sugg, i, set) THEN sugg
                                   ELSE pa68_undefined ("character error on input"); c
                                   FI;
                        pa68_read_mood_of (r); got
                   FI
             END;
+          PROC add = (CHAR c) VOID: s[n +:= 1] := c;
           [] CHAR good_digits = "0123456789abcdef"[1 : radix];
-          s := "+";
+          n := 0; add ("+");
           FOR k TO nframes OF p DO
             REF Pa68SFrame sfk = (frames OF p)[k]; supp := supp OF sfk;
             pa68_get_insertion_of (f, r, p, sif OF sfk, nsi OF sfk);
             TO rep OF sfk DO
               CHAR marker = marker OF sfk; INT mi; VOID (char_in_string (marker, mi, "dzuv+-.eiabr"));
               CASE mi IN
-                BEGIN s +:= (supp | "0" | expect (good_digits, "0")); zs := TRUE END,
-                IF supp THEN s +:= "0"
-                ELSE CHAR c = expect ((zs | " " | "") + good_digits, "0"); IF c /= " " THEN zs := FALSE FI; s +:= c
+                BEGIN add ((supp | "0" | expect (good_digits, FALSE, "0"))); zs := TRUE END,
+                IF supp THEN add ("0")
+                ELSE CHAR c = expect (good_digits, zs, "0"); IF c /= " " THEN zs := FALSE FI; add (c)
                 FI,
-                IF sign_found THEN zs := FALSE; s +:= expect ("0123456789", "0")
-                ELSE CHAR c = expect ("+-" + (marker = "u" | " " | ""), "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c FI
+                IF sign_found THEN zs := FALSE; add (expect ("0123456789", FALSE, "0"))
+                ELSE CHAR c = expect ("+-", marker = "u", "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c FI
                 FI,
-                IF sign_found THEN zs := FALSE; s +:= expect ("0123456789", "0")
+                IF sign_found THEN zs := FALSE; add (expect ("0123456789", FALSE, "0"))
                 ELIF space_found THEN
-                  CHAR c = expect ("+- 0123456789", "+");
+                  CHAR c = expect ("+-0123456789", TRUE, "+");
                   IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c
-                  ELIF c /= " " THEN zs := FALSE; sign_found := TRUE; s +:= c
+                  ELIF c /= " " THEN zs := FALSE; sign_found := TRUE; add (c)
                   FI
-                ELSE CHAR c = expect ("+- ", "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c ELSE space_found := TRUE FI
+                ELSE CHAR c = expect ("+-", TRUE, "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c ELSE space_found := TRUE FI
                 FI,
-                IF sign_found THEN zs := FALSE; s +:= expect ("0123456789", "0")
-                ELSE CHAR c = expect ("+-", "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c FI
+                IF sign_found THEN zs := FALSE; add (expect ("0123456789", FALSE, "0"))
+                ELSE CHAR c = expect ("+-", FALSE, "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c FI
                 FI,
-                IF sign_found THEN zs := FALSE; s +:= expect ("0123456789", "0")
+                IF sign_found THEN zs := FALSE; add (expect ("0123456789", FALSE, "0"))
                 ELIF space_found THEN
-                  CHAR c = expect ("+- 0123456789", "+");
+                  CHAR c = expect ("+-0123456789", TRUE, "+");
                   IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c
-                  ELIF c /= " " THEN zs := FALSE; sign_found := TRUE; s +:= c
+                  ELIF c /= " " THEN zs := FALSE; sign_found := TRUE; add (c)
                   FI
-                ELSE CHAR c = expect ("+- ", "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c ELSE space_found := TRUE FI
+                ELSE CHAR c = expect ("+-", TRUE, "+"); IF c = "+" OR c = "-" THEN sign_found := TRUE; s[sp] := c ELSE space_found := TRUE FI
                 FI,
-                s +:= (supp | "." | expect (".", ".")),
-                BEGIN IF NOT supp THEN VOID (expect ("eE\", "e")) FI; s +:= "e"; sign_found := FALSE; zs := TRUE; s +:= "+"; sp := UPB s END,
-                BEGIN IF NOT supp THEN VOID (expect ("iI", "I")) FI; s +:= "I"; sign_found := FALSE; zs := TRUE; s +:= "+"; sp := UPB s END,
-                BEGIN IF supp THEN s +:= " " ELSE CHAR c; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, c); s +:= c FI; no_sign := TRUE END,
-                BEGIN s +:= expect (flip + flop, flop); no_sign := TRUE END,
+                add ((supp | "." | expect (pa68_point_set, FALSE, "."))),
+                BEGIN IF NOT supp THEN VOID (expect ("eE\", FALSE, "e")) FI; add ("e"); sign_found := FALSE; zs := TRUE; add ("+"); sp := n END,
+                BEGIN IF NOT supp THEN VOID (expect ("iI", FALSE, "I")) FI; add ("I"); sign_found := FALSE; zs := TRUE; add ("+"); sp := n END,
+                BEGIN IF supp THEN add (" ") ELSE CHAR c; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, c); add (c) FI; no_sign := TRUE END,
+                BEGIN add (expect (pa68_truth_set, FALSE, flop)); no_sign := TRUE END,
                 SKIP
               ESAC
             OD
           OD;
-          IF no_sign THEN s := s[2 : UPB s] FI
+          (no_sign | 2 | 1)
     END;
   PROC pa68_get_edited = (REF FILE f, REF REF Pa68File r, REF Pa68Picture p, SIMPLIN y, REF BOOL incomp) VOID:
-    BEGIN STRING s; INT radix = (type OF p = pa68_bits_pattern | radix OF p | 10);
-          pa68_indit_string (f, r, s, p, radix);
+    BEGIN INT radix = (type OF p = pa68_bits_pattern | radix OF p | 10);
+          [1 : 2 * pa68_frame_places (p) + 1] CHAR chars_read; INT n := 0;   # (X131) the characters read, in a row sized by the frames #
+          INT first = pa68_indit (f, r, chars_read, n, p, radix);
+          [] CHAR s = chars_read[first : n @ 1];
           CASE type OF p IN
             BEGIN LONG INT v; incomp := NOT pa68_string_to_int (s, 10, v);
                   IF NOT incomp THEN

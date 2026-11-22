@@ -75,8 +75,8 @@ before the repository is public: until then the number and the commit are all th
   again for every value: since X127 a picture without a routine is staticized once for the
   text of its format
   (a value written under a picture 12 to 36 % faster natively, one read 9 to 18 %; one under a picture with a routine 4 to 9 % slower, which X130 reads twice). A value
-  read under a picture is put together from strings still (`pa68_indit_string`; formatless input is in runs
-  since X77), and a line that a stream fetches is made three times (the bytes, the characters, the line held): a
+  read under a picture is put together in a row since X131 (a tenth less storage, no time that can be told),
+  and a line that a stream fetches is made three times (the bytes, the characters, the line held): a
   hole that reads into the row of the line would leave nothing. The limb loops of the runtime core take three nanoseconds a
   limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
 - What X76 leaves. A program cannot ask for its lines to be written out itself: `PA68_OUT_LINES=1` holds for the

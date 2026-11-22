@@ -46,10 +46,10 @@ build before fails it (get held one lookup, and its routines called those that l
   pa68_put_formatted  2   behind next picture (the routines of the format, the format-end routine), behind the
                           value-error routine
   pa68_get_formatted  3   the same, and behind the get of a general pattern
-  pa68_put_general, pa68_do_format_pattern, pa68_alignment_of, pa68_get_insertion_of, expect (of indit string),
+  pa68_put_general, pa68_do_format_pattern, pa68_alignment_of, pa68_get_insertion_of, expect (of indit),
   pa68_next_picture   1   behind put, the routine of the pattern, the routine for character errors, the format-end
                           routine (which may give the file another book, whose format goes on)
-  pa68_edit_string, pa68_copy_run_of, pa68_copy_char_of, pa68_put_insertion_of, pa68_indit_string, pa68_get_edited
+  pa68_edit_string, pa68_copy_run_of, pa68_copy_char_of, pa68_put_insertion_of, pa68_indit, pa68_get_edited
                       0
   pa68_put_choice,    1   (X130) behind the routine of a choice literal, which is staticized where the value chooses it
   pa68_get_choice         (on input where it is tried)
@@ -80,11 +80,11 @@ WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa
         "skipspaces": 0, "readdigits": 0, "pa68checkposof": 0, "pa68getcharof": 0, "pa68backspaceof": 0,
         "putf": 4, "getf": 4, "pa68putformatted": 2, "pa68getformatted": 3, "pa68putgeneral": 1, "pa68doformatpattern": 1,
         "pa68alignmentof": 1, "pa68getinsertionof": 1, "expect": 1, "pa68editstring": 0, "pa68copyrunof": 0,
-        "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 1, "pa68inditstring": 0, "pa68getchoice": 1,
+        "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 1, "pa68indit": 0, "pa68getchoice": 1,
         "pa68getedited": 0, "pa68nextpicture": 1}
 FMT_PATH = ("putf", "getf", "pa68putformatted", "pa68getformatted", "pa68putedited", "pa68editstring", "copy", "writeout",
             "pa68copyrunof", "pa68copycharof", "pa68alignmentof", "pa68putinsertionof", "pa68getinsertionof", "pa68putchoice",
-            "pa68putgeneral", "pa68doformatpattern", "pa68inditstring", "expect", "pa68getedited", "pa68getchoice")
+            "pa68putgeneral", "pa68doformatpattern", "pa68indit", "expect", "pa68getedited", "pa68getchoice")
 FMT_NOT = ("pa68getchar", "pa68putchar", "pa68checkpos", "pa68nextpos", "pa68setreadmood", "pa68setwritemood", "backspace",
            "space", "newline", "newpage", "setcharnumber", "pa68copychar", "pa68copyrun", "pa68alignment", "pa68putinsertion",
            "pa68getinsertion")

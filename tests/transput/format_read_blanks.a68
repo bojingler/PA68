@@ -1,0 +1,14 @@
+COMMENT format_read_blanks - blanks read under pictures where the Report takes them (X131, RR 10.3.5.2.b): under zero
+  frames before the first digit, under the zero frames of a plus sign mould and of a minus one before the sign, and a
+  blank that the routine for character errors suggests where a zero frame takes one.  The routine counts its calls:
+  only the last value has a character that no frame takes. COMMENT
+BEGIN
+  INT errors := 0;
+  on_char_error (stand_in, (REF FILE f, REF CHAR c) BOOL: (errors +:= 1; c := " "; TRUE));
+  INT a, b, c, d;
+  readf (($ 3z d l $, a));
+  readf (($ 2z + 2d l $, b));
+  readf (($ 2z - 2d l $, c));
+  readf (($ 3z d l $, d));
+  print ((whole (a, 0), " ", whole (b, 0), " ", whole (c, 0), " ", whole (d, 0), " ", whole (errors, 0), new_line))
+END

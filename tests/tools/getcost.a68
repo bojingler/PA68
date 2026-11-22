@@ -6,7 +6,9 @@ BEGIN
   CASE kind IN
     FOR k TO n DO read (i); sum +:= i OD,
     FOR k TO n DO read (x); sum +:= ENTIER x OD,
-    FOR k TO n DO read ((s, newline)); sum +:= UPB s OD
+    FOR k TO n DO read ((s, newline)); sum +:= UPB s OD,
+    FOR k TO n DO readf (($ 6d l $, i)); sum +:= i OD,
+    FOR k TO n DO readf (($ 3d.3d l $, x)); sum +:= ENTIER x OD
   ESAC;
   print ((whole (sum, 0), newline))
 END

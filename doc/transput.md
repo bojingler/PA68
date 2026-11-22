@@ -400,6 +400,20 @@ entry across `space`, whose event routine may give the file another book: its lo
 its guard ran out. A value written under a format is 1 to 4 % faster, a value read 5 to 11 % (natively, with and
 without the optimiser). `tests/run/transput_getf_refile.a68` (seventeen cases).
 
+A value read under a picture (RR 10.3.5.2.b `indit string`) was put together by joining every character to a string,
+and the sets of characters some frames expect were put together for every character (a zero frame's digits with a
+blank, a sign mould's signs with a blank, `flip + flop`, a point rowed to a string). Since X131 `pa68_indit` reads
+into a row of `pa68_get_edited` with a place for every character the frames can read (two for a replication of an
+exponent or complex frame, one for the sign), yields where the Report's string begins (2 where the pattern has no
+sign), and a frame's set is a row given once with a truth value for a blank beside it. A character joined to a string
+did not make a string every time (the strings of a STRING variable grow in place, as X77 found), so what this saves is
+small: 200000 integers read under a picture, the format in the call, leave 156 MB behind through C where they left
+173, 200000 reals 238 MB where 263 (the cases 4 and 5 of `tests/tools/getcost-check.py`), and the time of a value read
+does not move beyond what one table can tell (within 5 %, natively, with and without the optimiser).
+`tests/transput/format_read_blanks.a68` reads blanks where the Report takes them (under zero frames before the first
+digit, under the zero frames of a sign mould before the sign, a blank suggested by the routine for character errors),
+which no test did before.
+
 `tests/transput/get_runs.a68` reads numbers and strings from a stream, a book in memory and a book of fixed size:
 values longer than the row they are collected in, terminators, a string that an event routine carries on in the
 next line, the line number and a step back after many lines, a last line without a newline, the end by a jump.

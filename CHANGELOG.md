@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
+- **X131**: a value read under a picture is put together in a row of the reader, not by joining every character to a
+  string, and the sets of characters a frame expects are given once, not put together for every character (RR
+  10.3.5.2.b `indit string`). It saves a tenth of what a value read under a picture leaves behind; its time does not
+  move beyond the noise. `tests/tools/getcost-check.py` reads under pictures;
+  `tests/transput/format_read_blanks.a68`.
 - **X127**: a picture without a routine is staticized once for the text of its format and shared where it is met
   again (its text, where it ends and what routines it holds are kept for every text; a kept picture is never given
   back or written, a reader copies it where a collection adds an insertion); a picture with a routine is staticized
