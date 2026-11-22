@@ -1,0 +1,23 @@
+COMMENT places_jumps_body - a loop that a jump closes inside the body of a DPAR FOR (X129, from its review).  With the
+  optimiser (as the Makefile runs it) the identities of a body are the values of their declarations: base and tag are
+  read in the block of the jump back and live over every turn, behind their last reading in that block too, where
+  values of their classes are made. COMMENT
+BEGIN
+  PURE PROC seed = (INT k) INT: (k > 100 | k | k * 3 + 1);
+  [] INT r = DPAR FOR i TO 6 DO
+    INT base = seed (i + 2);
+    STRING tag = whole (i * 7, 0) + "/";
+    INT turn := 0, sum := i; STRING all := "";
+  again:
+    IF turn < 4 THEN
+      turn := turn + 1;
+      sum := sum + base * turn;
+      all := all + tag;
+      sum := sum + (sum * 5 + turn) MOD 17;
+      all := all + whole (sum MOD 10, 0);
+      GOTO again
+    FI;
+    sum * 1000 + UPB all
+  OD;
+  FOR i TO UPB r DO print ((whole (r[i], 0), new_line)) OD
+END

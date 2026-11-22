@@ -734,11 +734,24 @@ class Gen:
         if k == 18:   # a bounded backward jump: a counter, a label, the jump while the counter is low
             vs = self.visible(lambda dd: dd.mode == INT and dd.var)
             c = self.fresh("j"); lab = self.fresh("back")
-            self.emit("BEGIN INT %s := 0;" % c); self.indent += 1
+            # (X129) two identities made before the label, an integer and a string, read after the label and in the block of
+            # the jump back with values of their classes made behind the reading there: with the optimiser an identity is the
+            # value of its declaration, which lives over the loop and in the block of the jump to its end (the review of
+            # X129).  Their text is made of what is drawn already, and they are no part of the scopes: the program's other
+            # text stays as the seed made it
+            ix, sx, base = c + "x", c + "y", len(self.lines) % 89
+            self.emit("BEGIN INT %s := 0; INT %s = wrap (%s * 7 + %d); STRING %s = whole (%s + %d, 0) + \"|\";" % (c, ix, c, base, sx, c, base)); self.indent += 1
             self.emit("%s:" % lab)
+            self.emit("show (whole (%s, 0) + %s);" % (ix, sx))
             self.scopes.append([Decl(c, INT)]); self.block(d, new_scope=False); self.scopes.pop()
-            self.emit("; %s +:= 1; IF %s < %d THEN GOTO %s FI" % (c, c, self.r.randint(1, 3), lab))
-            self.indent -= 1; self.emit("END;"); return
+            self.emit("; %s +:= 1; IF %s < %d THEN show (whole (wrap (%s * 3 + %s), 0) + %s + \"/\"); GOTO %s FI" % (c, c, self.r.randint(1, 3), ix, c, sx, lab))
+            self.indent -= 1; self.emit("END;")
+            # (X129) a jump forward over the one assignation of a variable and one back behind it: the block between lies before
+            # the assignation in the text, and with the optimiser the value assigned lives in it (one line: the reducer drops lines)
+            g, h, a, m, w, t = c + "g", c + "h", c + "a", lab + "m", lab + "w", lab + "r"
+            self.emit(("BEGIN INT %s; STRING %s; INT %s := %d; GOTO %s; %s: %s := wrap (%s * 31 + 17); show (whole (%s, 0) + \"~\"); GOTO %s; "
+                       "%s: %s := wrap (%s * 7 + 1); %s := whole (%s, 0) + \"#\"; GOTO %s; %s: show (whole (%s, 0) + \" \" + %s) END;")
+                      % (g, h, a, base, m, w, a, a, a, t, m, g, a, h, g, w, t, g, h)); return
         if k == 19:   # a forward jump over statements
             lab = self.fresh("fwd")
             self.emit("IF %s THEN GOTO %s FI;" % (self.bool_expr(1), lab))

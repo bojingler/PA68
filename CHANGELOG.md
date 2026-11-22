@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X126**: the formatted transput hands the record of its file on, as `put` and `get` do since X122 and X125; behind
+- **X129**: one place in a native frame for values that are never needed at once. The native emitter gave every value
+  a place of its own; now a value's interval is found from the IR (walking back from every reader of its place over
+  the routine's blocks; fields read inside a structure or through a base count as readers of it, the row of a fused
+  slice lives while its element's address is read) and values whose closed intervals do not meet share a place of
+  their class (a value that may point with its own mode only, plain values by size). The frame map and the prologue
+  name each place once, the places that may point first: the stage-1 interpreter's frames 2.33 → 1.06 MB, the
+  compiler's 2.62 → 0.97 MB; what their prologues clear in a run about halves; the interpreter 4 to 13 % faster on
+  X101's programs, the compiler on itself 5 % natively and 11 % through C; X95's known price is gone where it was met.
+  A value read in a loop that a jump back closes lives over the loop, behind its last reading in the block of the jump
+  too, and in a block before its instruction that a jump forward over it and one back lead to; `tests/tools/a68gen.py`
+  writes both loops. `tests/run/places_loops.a68`, `places_fields.a68`, `places_jumps.a68`, `places_own_loop.a68`,
+  `places_jumps_body.a68`, `tests/gc/places_rows.a68`, `places_classes.a68`.
+- **X126** `8ba0eae`: the formatted transput hands the record of its file on, as `put` and `get` do since X122 and X125; behind
   every place where the program's code runs it looks it up again, so a routine that gives the file another book
   is followed (the format went on in the old record, a later `putf` found none). The format-end routine may give
   the file another book whose format goes on (it was "the format is exhausted"); a character written under a

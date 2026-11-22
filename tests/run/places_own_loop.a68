@@ -1,0 +1,23 @@
+COMMENT places_own_loop - a block that is its own loop (X129, from its review): a label, a straight run of units that
+  reads values made before the label, and the jump back to the label at its end; the program ends in a routine that
+  the run calls (stop), which is no branch, so the block is one.  With the optimiser (as the Makefile runs it) the
+  identities step and tag are the values of their declarations: they live over the whole block, also behind their
+  last reading in it, where values of their classes are made. COMMENT
+BEGIN
+  PROC seed = (INT k) INT: (k > 100 | k | k * 3 + 1);
+  INT step = seed (2);
+  STRING tag = whole (seed (3), 0) + "-";
+  INT turn := 0, sum := 0; STRING all := "";
+  PROC finish = (INT k) VOID:
+    IF k < 0 THEN finish (- k)
+    ELIF k > 4 THEN print (("own loop ", whole (sum, 0), " ", all, new_line)); stop
+    FI;
+again:
+  turn := turn + 1;
+  finish (turn);
+  sum := sum + step * turn;
+  all := all + tag;
+  sum := sum + (sum * 3 + turn) MOD 11;
+  all := all + whole (sum MOD 100, 0) + ";";
+  GOTO again
+END

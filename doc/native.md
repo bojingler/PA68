@@ -584,8 +584,9 @@ a millisecond does not.
 
 The reference interpreter is a PA/68 program, and the one that PA/68 builds (stage 1: what a self-hosted system
 runs, and what `make check-fp-stage1` runs) pays for its frames as every program of PA/68 does: the native emitter
-gives every declaration and every value of a routine a place of its own in the routine's frame, also where two of
-them stand in alternatives of a choice that never live at once, and the prologue clears the frame at every entry.
+gave every declaration and every value of a routine a place of its own in the routine's frame, also where two of
+them stand in alternatives of a choice that never live at once (since X129 values that are never needed at once share
+places: the section of that name), and the prologue clears the frame at every entry.
 The interpreter's routine `hole` (`src/engine/interp.a68`) is entered for every hole of the interpreted program,
 which is every operator and every routine of the prelude that is an intrinsic. It was one case clause over the 180
 groups of holes: a frame of 142 016 bytes, cleared by one string store at every entry, with 21 calls of the runtime
@@ -1386,6 +1387,28 @@ middle rule is built: where the stack is in the caches the string store loses fo
 kilobytes: 29.5 ns for 20.9 at 30 to 100 levels), and the emitter does not know where the stack is. The
 roadmap has the candidates.
 
+Since X129 (the section "One place for what is never needed at once" below) the price is gone where it was met.
+The cells a prologue clears are one run now: the declaration slots and the scratch areas, then the places of the
+values that may point, which lie first in the value area, the plain places behind them. So a frame with four
+kilobytes and more to clear has the string store: of the routines of the two stage-1 tools that clear four
+kilobytes and more at every entry (13 of the interpreter's, 17 of the compiler's) none is without one, where 81 of
+91 and 98 of 113 were before. And the review's frames of eight and four kilobytes were values, which share places
+now. Its two programs, again (`reco_dense_54`, `reco_dense_26` of the review; a frame of 400 bytes now where they had
+8016 and 3984), and the same recursions with the strings held by identity declarations instead (slots, which X129
+does not share: frames of 5120 and 9920 bytes, each cleared by one string store, where the build before had 14 656
+and 29 056 cleared in runs), nanoseconds a level, the build before / X129, the least of three runs on one processor:
+
+| the frame | 1000 levels | 3000 | 5000 | 7000 | 20 000 |
+|---|---|---|---|---|---|
+| strings in values, 8 KB before | 62.9 / 6.5 | 112.6 / 7.6 | 327.1 / 7.4 | 394.2 / 8.2 | |
+| strings in values, 4 KB before | | | | | 221.4 / 8.2 |
+| 200 strings declared | 483.4 / 81.4 | 990.6 / 116.5 | 1046.8 / 156.0 | 1066.0 / 188.0 | |
+| 100 strings declared | | | | | 707.2 / 145.3 |
+
+(the four-kilobyte rows at 4000 to 20 000 levels: 40.0 to 221.4 / 7.3 to 8.2, and 636.8 to 707.2 / 57.1 to 145.3).
+A frame with a run below four kilobytes and a recursion beyond the caches through it pays what X95 measured for
+such a run (no price for runs of one and two kilobytes); a frame that clears more is cleared by the string store.
+
 What a program can tell of all this: nothing inside the language. Its output and status do not depend on what
 a frame held before its routine was entered, and the collector reads no cell that was not cleared or written.
 (What a C function is given has zeros where no value is whatever a frame held: X100.) A routine with a
@@ -1414,6 +1437,133 @@ real parameters read behind it, under the stress mode of the collector. `tests/r
 narrower than a word or in part and read back (truth values, characters, the short integers, bits and
 reals, the truth value of a conformity test, unions with narrow constituents, structures with padding, long
 reals of which ten bytes of sixteen are written, the alternatives of a choice).
+
+## One place for what is never needed at once (X129)
+
+The native emitter gave every value of a routine a place of its own in the frame's value area, laid out in the order
+of the instructions, also where two values never live at once (two alternatives of a choice, two statements of a
+serial clause): the frame of a routine was the sum of all it ever computes, and the prologue cleared the cells of the
+values that may point (X95) at every entry. Since X129 the values that are never needed at once share places
+(`value_ranges` and `share_places` in `src/backend/amdsysv.a68`).
+
+*What a value needs.* A value with a place of its own (one that is not read through a base register, not a load or a
+store fused with its declaration's slot, not a field read inside its structure: X3, X4) holds its place over the hull
+of the points where it is live: its instruction and every point of a path from there to a reader of the place that
+does not come to its instruction again. The emitter finds them by walking back from every reader over the routine's
+blocks to the block of the instruction; a block the walk meets is one the value lives in from its beginning to its
+end, also where the walk meets it again (a reader's block that a jump back behind the reading leads to, a block that
+is its own loop) and where it lies before the instruction in the text (a jump forward over the instruction and one
+back behind it lead there). So a value read in a loop that it was made before lives over the whole loop, behind its
+last reading in the block of the jump back too. The hull may hold stretches where the value is dead (between two
+blocks it lives in); it holds every point where it lives. The readers of a place are the instructions that name the
+value, those that name a field read inside it (X3: they read the structure's place), the readers of a field read
+through it as a base (X4: the base register is loaded where the field is used), and for the row of a slice whose
+element is read through its address (X4) the readers of that address: the collector must keep the row's block while
+the address is used, and the row may be held by its value alone (a row from a call). Where the walk comes to the
+routine's first block (a reader that its instruction does not precede on every path, which the verifier does not
+exclude) or to a label that a nonlocal jump comes to (a jump may come there from any call), the value is live in the
+whole routine. Neither occurs today: a jump comes to a label only from inside the label's serial clause, which lies
+within the stretch of every value live at the label, and the optimiser promotes nothing across the blocks of a routine
+that a jump enters; the emitter does not lean on either.
+
+*Who shares a place.* Two values share a place where their closed intervals do not meet (an expansion may write its
+destination before it has read its operands) and they are of one class: a value that may point shares with values of
+its own mode alone, a plain value with plain values of the same size rounded up to words and the same alignment. A
+linear scan over the intervals in the order of their beginnings gives each value a free place of its class or a new
+one; the places that may point lie first in the value area, the plain places behind them, which the prologue does not
+clear. The frame map and the prologue's clearing name each place once, by the first value placed there
+(`place_head`), so that every place the map names holds zeros (the prologue's) or a whole value of the mode the map
+names there at every poll; `tests/tools/clears-check.py` refuses a map that names a place twice. A place whose value
+has died holds a value of its class that the activation wrote there; where it may point the collector follows it and
+keeps its block, as it kept every dead value in a place of its own until the routine returned before: a frame keeps
+alive nothing it did not keep alive before. Not shared: the declaration slots (inner routines, frozen environments and
+the later inputs of a session reach them), the frame's head and the scratch areas; and the program's and the
+modules' routines of an attempt of a session (position independent: an attempt is one emission among several, X39)
+keep a place a value: their frames are static storage, entered once, and nothing is gained there.
+
+*What it gives.* The frames of the two large tools that PA/68 builds (natively, with the optimiser; the bytes of every
+routine's `subq` and what its prologue clears, read from the text by `plan/scratch/x129/cleared.py`), before and
+behind:
+
+| | routines with a body | their frames | cleared by their prologues | frames above 4 KB |
+|---|---|---|---|---|
+| the interpreter, before | 1239 | 2 329 472 bytes | 1 832 104 bytes | 119 |
+| the interpreter, behind | 1239 | 1 060 512 bytes (46 %) | 931 728 bytes (51 %) | 14 |
+| the compiler, before | 1166 | 2 618 928 bytes | 2 176 576 bytes | 126 |
+| the compiler, behind | 1173 | 973 520 bytes (37 %) | 857 016 bytes (39 %) | 17 |
+
+The largest went most: the interpreter's `run_program` 51 792 → 19 040 bytes (what is left is mostly the 180
+routines that `hole_op` is filled with, declarations), `derive` of the coercer 35 040 → 3552, `link_units` 32 320 →
+9152, `lower` 31 184 → 14 288, `op_foreign` 24 336 → 5632, `hole_wide` 23 760 → 6784; the compiler's `emit_hole`
+101 280 → 9952, `generate_c` 89 392 → 15 376, the native emitter's outer routine 80 672 → 18 992, `raw_hole` 59 136
+→ 5072. What the routines entered for every instruction and every hole of an interpreted program clear at every
+entry: `op_const` 4688 → 2128 bytes, `assign_to` 10 096 → 2992, `hole` 4088 → 1888, `copy_value` 2336 → 1184,
+`fit_as` 1656 → 1456. What all prologues of a run clear (X101's counter behind every routine's entry, the counts
+of the build before; the routines are numbered by the IR, which both texts share): the interpreter on X101's eight
+programs 26 to 55 GB → 14 to 35 GB (the program of calls 53.8 → 34.8, the loop of integer operators 43.1 → 25.5);
+the compiler on its own sources 134.7 → 58.4 GB, on a program of one line 10.6 → 4.9 GB.
+
+The time, the least of three fresh copies of each executable in two rounds (the interpreter) or one (the compiler),
+every run pinned to one processor, other agents' work beside it (load 4 to 27):
+
+| | the build before | behind |
+|---|---|---|
+| the stage-1 interpreter: integer operators in a loop | 1.56 s | 1.42 s (0.91) |
+| real operators and functions | 1.16 s | 1.03 s (0.89) |
+| `LONG INT` and `LONG REAL` operators | 1.34 s | 1.17 s (0.87) |
+| strings and rows | 1.94 s | 1.70 s (0.88) |
+| `put`, `whole`, `fixed`, a format | 2.05 s | 1.82 s (0.89) |
+| a recursion (`fib (26)`) | 1.12 s | 1.00 s (0.89) |
+| a `DPAR FOR` over a row | 2.68 s | 2.57 s (0.96) |
+| calls of the program's own routines | 2.61 s | 2.43 s (0.93) |
+| the stage-1 compiler on its own sources, natively | 11.84 s | 11.24 s (0.95) |
+| the same through C | 8.47 s | 7.56 s (0.89) |
+| `fib (38)` natively, with the optimiser and without | 0.45 s, 0.45 s | 0.42 s, 0.42 s (0.93) |
+| a recursion 800 deep | 0.17 s, 0.33 s | 0.17 s, 0.33 s (1.00) |
+| a recursion over rows | 0.18 s, 0.21 s | 0.17 s, 0.20 s (0.94, 0.95) |
+| a recursion over strings | 0.26 s, 0.22 s | 0.24 s, 0.21 s (0.92, 0.95) |
+
+The stage-0 compiler on the compiler's sources natively takes 3.9 to 4.0 s of user time where it took 3.6 to 3.9
+(the walks), and its largest resident set is 8.51 GB where it was 8.75 (the texts it writes are shorter); the 39
+runs of `tests/tools/toolcost-check.py` stay within their bounds, its native compilations 0.4 to 1.1 % below the
+page faults they had.
+
+*What checks it.* What a program can tell: a value that shares a place with one still to be read shows as a wrong
+value or a failure, and a block that a collection takes while a value or an address in use holds it shows under the
+stress mode of the collector. `tests/run/places_loops.a68` (with the optimiser in `check-opt`: identities read in
+loops are the values of their declarations, which live over the loop; FOR and WHILE, nested; integers, strings, rows,
+names), `tests/run/places_fields.a68` (a field read inside a structure from a call, a field read through a name, each
+with a value of the same class made before the reading), `tests/gc/places_rows.a68` (the row of an element read
+through its address, held by its value alone, two rows of the mode made before, the second at a poll) and
+`tests/gc/places_classes.a68` (a string where a plain structure of forty bytes lay, a structure whose name stands
+eight bytes in where one of the same size had its name at the beginning) under the stress mode in `check-gc`, also
+with the optimiser. `tests/run/places_jumps.a68`, `places_own_loop.a68` and `places_jumps_body.a68` (with the
+optimiser in `check-opt`, under the stress mode with it in `check-gc`, the body's at 1, 4 and 128 workers in
+`check-workers`) have loops that a jump back closes: integers, strings and rows read in the block of the jump with
+values of their class made behind the reading, a block that is its own loop, the same in the body of a `DPAR FOR`, and
+a jump forward over the one assignation of a variable and one back behind it. The review of X129 found the first kinds
+wrong natively with the optimiser (the walk took the end of a block only where it met the block first, and a reader's
+block is met first when the walk begins), the repair the last (the hull began at the instruction); since then
+`tests/tools/a68gen.py` writes both kinds of loop, so every validation's generated programs have them. What no output
+shows is held by the texts: `tests/tools/clears-check.py` refuses a frame map that names a place twice (and its counts
+moved: fewer runs are long enough for a loop), and `tests/tools/interpframes-check.py` bounds `hole` at 3072 bytes (it
+has 2048) and a handler at 6144 (the largest has 3904): the build before fails both. Planted in a copy of the tree
+each (`plan/scratch/x129/defects_x129.py`): closed intervals made open at the last reader, the walk taken out, the end
+of a block the walk passes, the end of a block taken only at its first meeting and the hull begun at the instruction
+(each caught by the tests and by the generated programs), a reader dropped, the readers of a field, of a base and of
+the row of a fused slice, the class of a place (pointers among plain values, pointer modes by size), the map and the
+prologue over every value or none, a place never given back, the plain places among the others; what no program
+reaches is said in the script's header (the three guards that make a value live in the whole routine, the alignment of
+plain places, the session's frames). Two judges that are no part of the check were run beside: a copy whose native
+text writes the number of a value's instruction into a shadow word of its place and compares it wherever the place is
+read (`plan/scratch/x129/tags.py`; taking the walk out made 71 of the run tests stop there with the optimiser), and
+X95's poisoned prologues.
+
+*What is left.* The declaration slots keep a place each, and they are most of what the frames still hold
+(`run_program`'s 180 routines, the slots of `lower` and of the native emitter's outer routine); two of them could
+share where their ranges exclude each other and nothing reaches the slot of an ended range (the routines inside,
+frozen environments, the later inputs of a session). A value that lives in a register (X8) still has a place, shared
+like any other. The roadmap has both.
 
 ## Position-independent mode (the JIT's objects, X6b)
 

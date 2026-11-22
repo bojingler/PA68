@@ -1,0 +1,25 @@
+COMMENT places_classes - which values share a place (X129), under the collector's stress mode (check-gc).  The frame
+  map names a place once, by the mode of the first value placed there, and the collector reads every value of the
+  place by it: so a place is shared by values of one mode alone.  Two cases in which another rule would lose a
+  block to a collection while a value holds it: a string where a plain structure of the same size lay, and
+  structures of one size whose names stand at other offsets (and a routine value, whose environment is at eight,
+  has their size too). COMMENT
+BEGIN
+  MODE Five = STRUCT (INT a, b, c, d, e);
+  MODE Ra = STRUCT (REF INT r, INT k);
+  MODE Rb = STRUCT (INT k, REF INT r);
+  PROC five = (INT k) Five: (k, k + 1, k + 2, k + 3, k + 4);
+  PROC text = (INT k) STRING: whole (k, 0) + "-" + whole (k * 2, 0);
+  PROC make_ra = (INT v) Ra: (HEAP INT := v * 5, v);
+  PROC make_rb = (INT v) Rb: (v, HEAP INT := v * 3);
+  PROC both = (REF INT q, STRING s) INT: q * 1000 + UPB s;
+  FOR i TO 3 DO
+    { a string from a call, made where a plain value of forty bytes has died; it is read behind a collection }
+    print ((text (a OF five (i)) + text (i * 7), new_line));
+    { a structure with a name at its beginning, then one with its name eight bytes in, each held by the value alone and
+      its name's referent read behind a collection (two strings are made before it, the second at a poll): one of them
+      is wrong when the map names the other's mode there }
+    print ((whole (both (r OF make_ra (i), whole (54321 * i, 0) + whole (i, 0)), 0), " ", whole (k OF make_ra (i + 1), 0), new_line));
+    print ((whole (both (r OF make_rb (i + 4), whole (12345 * i, 0) + whole (i, 0)), 0), " ", whole (k OF make_rb (i + 5), 0), new_line))
+  OD
+END

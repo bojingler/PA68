@@ -1,0 +1,14 @@
+COMMENT places_rows - the row of an element that is read through its address (X4, X129), under the collector's stress
+  mode (check-gc).  A field of an element of a row value is read through the element's address, and the row from a
+  call is held by nothing but its value: the value keeps its place, though no instruction names it after the slice,
+  until the fields are read.  Two rows of the same mode are made before that, the second at a poll, where the
+  stress mode collects: a place given to them would leave the first row to the collector. COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT x, INT y);
+  PROC rows = (INT n) [] Pair: BEGIN [1 : n] Pair r; FOR i TO n DO r[i] := (i, i * 10) OD; r END;
+  INT v = x OF rows (3)[2] + (UPB [] Pair ((5, 6), (7, 8)) + UPB [] Pair ((9, 10), (11, 12), (13, 14)));
+  INT w = y OF rows (4)[3] * 100 + (UPB [] Pair ((1, 1), (4, 4)) + ELEMS [] Pair ((2, 2), (3, 3)));
+  INT s := 0;
+  FOR i TO 3 DO s +:= y OF rows (i + 1)[i] + (UPB [] Pair ((i, i), (i, 0)) + ELEMS [] Pair ((0, i), (i, 0))) OD;
+  print ((whole (v, 0), " ", whole (w, 0), " ", whole (s, 0), new_line))
+END

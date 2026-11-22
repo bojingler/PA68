@@ -207,17 +207,16 @@ before the repository is public: until then the number and the commit are all th
   open: a plain loop put in place in a routine whose frame grew from 5952 to 8224 bytes takes 4 to 9 % more
   for rows of 1 to 17 elements natively with the optimiser, the same instructions, wherever the routine, the
   stack and the static frame lie; which property of the frame's layout does it was not found.
-- A place for what is never needed at once (the figure of X101). The native emitter gives every declaration and
-  every value of a routine a place of its own in the routine's frame, also where two of them stand in alternatives
-  that never live at once, and a prologue clears the frame at every entry. Estimated from the native texts of the
-  two large tools that PA/68 builds (a place counts as needed from the first to the last line of its routine's text
-  that names it, a loop taken whole; places whose stretches do not meet share storage; an estimate from the text,
-  not a design): with the places of values shared, the frames of the interpreter's 1017 routines would be 28 % of
-  the 2.3 MB they are, with the places of declarations shared too 20 % (its 122 routines above 4 KB: 18 % and 12 %);
-  the compiler's 1113 routines 24 % and 17 % of 2.6 MB (the 125 above 4 KB: 13 % and 9 %). It is the emitter's
-  affair (the frame maps, what the collector reads of a frame, bare frames, register homes) and would shrink every
-  frame of every program; routines written as one clause over many alternatives gain most (the interpreter's `hole`
-  was 142 KB for what would have been 14 KB by this estimate; X101 took its alternatives apart by hand instead).
+- Declarations that are never needed at once (what X129 left). Since X129 the values of a routine share places in
+  its frame (`doc/native.md`, "One place for what is never needed at once"): the stage-1 interpreter's frames are
+  1.06 MB in all where they were 2.33, the compiler's 0.97 where they were 2.62. What they still hold is mostly
+  declaration slots, one place each: `run_program` (19 040 bytes: the 180 routines that fill `hole_op`), `lower`
+  (14 288), the native emitter's outer routine (18 992), `generate_c` (15 376). Two slots could share a place where
+  their ranges exclude each other (the `enter`/`leave` brackets of their serial clauses) and nothing can reach the
+  slot of an ended range: the routines inside that read it by the static chain (a routine value made there may
+  outlive the range only within its scope), a frozen environment (it copies the values), the later inputs of a
+  session (the program's and the modules' slots, X39), a jump back into the range. Beside it: a value that lives in
+  a register (a home, X8) still has a place in the frame, shared like any other but never written.
 - The frames of the interpreter that PA/68 builds, behind `hole` (X101; `doc/native.md`, "What a frame costs"). What
   a run's prologues clear names the next: `hole` itself still has 5856 bytes behind X105 (7920 behind X101: the
   checks behind an alternative with their messages, the path of the 128-bit sizes) and was 7 to 16 % of what a run
@@ -226,8 +225,16 @@ before the repository is public: until then the number and the commit are all th
   `call_value`, `push_act` and `op_call` (1168 to 1312) are the rest:
   their clearing made twice costs an interpreted program 1 to 22 % (the program of calls
   most; two texts that differ so also differ by up to a tenth by where their code lies). They are no clauses over
-  alternatives, so their remedy is the item before this one, or routines for their rare branches (the failures of
-  `assign_to`). The interpreter that PA/68 builds is still the slower one by far: the loop of integer operators
+  alternatives, so their remedy was X129 (places shared), or routines for their rare branches (the failures of
+  `assign_to`). Since X129 the values of these routines share places: `op_ld` 832 bytes, `op_const` 2384, `resolve`
+  592, `fit_as` 1712, `copy_value` 1248, `assign_to` 3072, `op_ret` 864, `call_value` 912, `push_act` 768,
+  `op_call` 880, `op_hole` 848, `hole` 2048, `hole_wide` 6784 (23 760 before); what all prologues of a run clear
+  went from 26 to 55 GB to 14 to 35 GB, and the loop of integer operators takes 1.42 s at stage 1 for 1.56 beside it,
+  the program of calls 2.43 s for 2.61 (the build before measured in the same table; X129's table in
+  `doc/native.md`). In the compiler `derive` has 3552 bytes (35 040), `emit_hole` 9952 (101 280), `raw_hole` 5072
+  (59 136), `generate_c` 15 376 (89 392), the native emitter's outer routine 18 992 (80 672): what a compilation of
+  the compiler's own sources clears went from 134.7 to 58.4 GB.
+  The interpreter that PA/68 builds is still the slower one by far: the loop of integer operators
   takes 1.72 s under it and 0.42 s under the interpreter of the bootstrap stage, the program of calls 2.65 s and
   0.91 s (X105, which made a value of the interpreter 32 bytes where it was 144). A profile of the loop of integer
   operators at stage 1 behind X105 (470 samples by gdb): `hole` 14 %, `step` 12 %, `fit_as` 6 %, `op_ld` 6 %,
@@ -256,7 +263,14 @@ before the repository is public: until then the number and the commit are all th
   is five bytes for nine. (2) The known price (`doc/native.md`): a recursion repeated over a stack beyond about
   24 MB through frames of four kilobytes and more is up to 2.7 times as slow as with the string store (3000
   levels of eight kilobytes 1.3 times, 5000 levels 2.65 times; 8000 levels of four kilobytes 1.5 times; with all
-  128 workers recursing a tenth of the depth). Candidates, none built: in the prologue of a routine with a frame of four
+  128 workers recursing a tenth of the depth).
+  Since X129 the cells a prologue clears are one run (the places that may point lie first in the value area), so
+  a frame with four kilobytes and more to clear has the string store: none of the stage-1 tools' routines that
+  clear that much is without it (81 of 91 and 98 of 113 were), and the review's recursions through frames of values
+  of eight and four kilobytes take 6.5 to 8.2 ns a level at every depth (their frames are 400 bytes now; the build
+  before 63 to 394 and 40 to 221): the price is gone where it was met, and comes back only for a run below four
+  kilobytes through which a recursion goes beyond the caches (`doc/native.md`, the known price).
+  Candidates, none built: in the prologue of a routine with a frame of four
   kilobytes and more a branch on how deep the stack is (the string store beyond some depth, the stores above
   it: the string store loses 29.5 ns to 20.9 at 30 to 100 levels of four kilobytes, so the depth must be
   known, not guessed); a store that fetches no line. (3) Words or vector stores: where the frames of a

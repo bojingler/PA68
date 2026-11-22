@@ -9,8 +9,8 @@ interpreter (pa68c --native writes `# routine N: routine NAME at FILE:LINE:COLUM
 `subq $BYTES, %rsp` in its prologue) that it stays so:
 
   step, op_hole    entered for every instruction, for every hole:   at most 2048 bytes
-  hole             entered for every hole (what is common to them): at most 10240 bytes
-  a hole handler   every routine that the source gives to hole_op:  at most 16384 bytes
+  hole             entered for every hole (what is common to them): at most 3072 bytes
+  a hole handler   every routine that the source gives to hole_op:  at most 6144 bytes
   a value          what set_reg (the result of every instruction) is given as its Value and its prologue copies
                    from the stack word by word: at most 4 words (X105)
 
@@ -19,7 +19,9 @@ largest constituent was the structure of a 128-bit word (eight limbs of the host
 every value was 144 bytes; the word is held by its name now, and a value is a LONG INT or a LONG REAL of 16 bytes
 and the mark.  A constituent that makes it larger again fails here.
 
-A routine named here that has no body in the text, or a handler of the source that the text lacks, fails the
+Since X129 the values of a routine that never live at once share places in its frame: `hole` has 2048 bytes where
+it had 4800, the largest handler (the complex assigning operators) 3904 where it had 10 704; the bounds were 10240
+and 16384 before.  A routine named here that has no body in the text, or a handler of the source that the text lacks, fails the
 check too: then the names have moved and the check reads nothing.  One exception: step is small enough since X106 for
 the optimiser to put it in place in run, its one caller, and run in the routines that run a task (run_program,
 schedule, dpar, dpar_for, await, each entered once for a task): where step's label has no body, no frame is entered
@@ -28,7 +30,7 @@ for an instruction, and there is nothing to bound for step.  Run where a stage 1
 Usage: interpframes-check.py --text STAGE1/pa68run.s [--source src/engine/interp.a68] [--table]"""
 import argparse, re, sys
 
-EVERY = 2048; COMMON = 10240; HANDLER = 16384; VALUE_WORDS = 4
+EVERY = 2048; COMMON = 3072; HANDLER = 6144; VALUE_WORDS = 4
 
 def value_words(path, source):
     """the words the prologue of the routine set_reg of `source` copies from its stack arguments (its third

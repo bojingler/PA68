@@ -1,0 +1,46 @@
+COMMENT places_loops - values that live across the turns of a loop (X129).  With the optimiser (places_loops.flags) an
+  identity read in a loop is the value of its declaration, which lives from before the loop to its end; the values
+  of a turn that come behind its last reading in the turn are never needed at once with the next turn's reading,
+  but share no place with it either: the next turn reads it again.  Integers, strings, rows and names, in FOR and
+  WHILE loops, nested, and a loop whose value is read in its WHILE part only. COMMENT
+BEGIN
+  PROC seed = (INT k) INT: (k > 100 | k | k * 3 + 1);
+  PROC word = (INT k) STRING: whole (seed (k), 0) + "/";
+  PROC cell = (INT k) REF INT: HEAP INT := seed (k);
+  INT base = seed (4);
+  STRING tag = word (2);
+  REF INT box = cell (5);
+  [] INT row = (seed (1), seed (2), seed (3));
+  INT total := 0; STRING all := "";
+  FOR i TO 5 DO
+    INT a = i * 7 + 1;
+    total +:= a * base;
+    INT b = a * 2 + i;
+    total +:= b - box;
+    STRING s = tag + whole (a, 0);
+    STRING t = s + "!" + whole (b, 0);
+    all +:= t + row[i MOD 3 + 1] * "*"
+  OD;
+  print ((whole (total, 0), " ", all, new_line));
+  INT k := 0, w := 0;
+  WHILE k < base DO
+    INT c = k * k;
+    k +:= 3;
+    INT d = c + k;
+    w +:= d MOD 7
+  OD;
+  print ((whole (k, 0), " ", whole (w, 0), new_line));
+  INT sum := 0;
+  FOR i TO 3 DO
+    INT outer = i * base;
+    FOR j TO 4 DO
+      INT e = j + outer;
+      sum +:= e * row[j MOD 3 + 1];
+      INT f = e * 3;
+      sum +:= f MOD 5
+    OD;
+    INT g = outer + 1;
+    sum +:= g
+  OD;
+  print ((whole (sum, 0), " ", whole (box, 0), " ", tag, new_line))
+END

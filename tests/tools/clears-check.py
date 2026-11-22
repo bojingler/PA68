@@ -34,6 +34,9 @@ not cleared.  The counts given (--routines, --bare, --loops, --left, --strings) 
 vanishes from a text is a failure too (when the prelude moves them, read why, then write the new counts into
 the Makefile).
 
+A frame map names every place once (X129: the values that share a place have its mode, and the map and the prologue
+name the place by the first of them): a map with an offset twice is a failure.
+
 What it does not read: the frame maps themselves (an entry that the emitter left out of a map is the collector's
 loss, and shows here only where the value's words were cleared by themselves or no other entry lies in its
 cells); a thunk's frame (pa_thN: it clears nothing and copies its arguments); what stands in a prologue behind
@@ -148,6 +151,8 @@ def check(path, show, counts):
             if (how != "word" and off % 16) or (how == "word" and off % 8) or off + (16 * n if how != "word" else 8) > size: wrong = "a store at %d that lies beyond its frame of %d bytes or at no cell" % (off, size); break
         if wrong: faults.append("%s: %s" % (label, wrong)); continue
         if r not in maps: faults.append("%s: no frame map in the text" % label); continue
+        named = [e[0] for e in maps[r] if e[2] is not None]
+        if len(named) != len(set(named)): faults.append("%s: its frame map names the place at %d more than once (X129: one entry a place)" % (label, next(o for o in named if named.count(o) > 1))); continue
         scratch = [e for e in maps[r] if e[1] == SCRATCH_WORDS and e[2] is None]
         if len(scratch) != 1: faults.append("%s: its frame map has %d scratch areas" % (label, len(scratch))); continue
         temp = scratch[0][0]; bare = not any(re.search(r"pa_\w*?map%d\(%%rip\)" % r, l) for l in body)

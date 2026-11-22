@@ -754,6 +754,171 @@ DEF
     REF [] INT slot_off_n = HEAP [1 : total_slots + 1] INT;     { declaration slot k of routine r: slot_off_n[slot_base_n[r] + k] }
     REF [] INT value_off_n = HEAP [1 : ni + 1] INT;              { the slot of the value of instruction i (0: none) }
     [1 : nr] INT frame_size_n, marks_off_n, envs_off_n, jb_off_n, temp_off_n, values_start_n;   { temp_off_n: two 48-byte scratch areas of the expansions, then the group pointer of a DPAR (R0) }
+    { (X129) one place for values that are never needed at once.  A value with a place of its own in the value area (not
+      read through a base register, not a load or a store fused with its slot, not a field read inside its structure:
+      X3, X4) has an interval of the routine's instructions in which its place is its own: the hull of its instruction
+      and of every point of a path from there to a reader of the place that does not pass its instruction again (such
+      a path may go back in the text, and forward over the instruction before it goes back).  The points are found by
+      walking back from every reader over the routine's blocks to the block of the instruction; where the walk comes to
+      the routine's first block, or to a label that a nonlocal jump comes to (which any block may precede: a jump comes
+      from a call), the value is live in the whole routine.  The readers of a place: the instructions that name the
+      value, those that name a field read inside it (X3), those that read a field through it as a base (X4: the base is
+      loaded where the field's reader stands), and for the row of a slice whose element is read through its address
+      (X4) the readers of that address, since the collector must keep the row's block meanwhile.  The interval is the
+      hull of those points.  Two values share a place where their closed intervals do not meet (an expansion may write
+      its destination before it has read its operands) and their class is one: a value that may point with values of
+      its own mode alone, so that a place the frame map names holds zeros or a whole value of its mode at every poll,
+      and the map and the prologue name the place once (`place_head`); a plain value with plain values of the same size
+      in words and the same alignment.  A place whose value has died holds a value of its class that this activation
+      wrote there: where it may point the collector keeps what it points to, as it kept every dead value in a place of
+      its own before.  The program's and the modules' routines of an attempt of a session keep a place for every value
+      (pic: an attempt is one emission among several, X39) }
+    REF [] BOOL own_place_n = HEAP [1 : ni + 1] BOOL, place_head_n = HEAP [1 : ni + 1] BOOL;
+    REF [] INT live_from_n = HEAP [1 : ni + 1] INT, live_to_n = HEAP [1 : ni + 1] INT;
+    FOR i TO ni + 1 DO own_place_n[i] := place_head_n[i] := FALSE; live_from_n[i] := live_to_n[i] := 0 OD;
+    PROC has_own_place = (INT i) BOOL:   { the cases of the layout below, in its order }
+      IF indirect_base_n[i] /= 0 OR fused_deref_n[i] OR fused_ld_n[i] OR fused_st_n[i] > 0 OR fused_sel_n[i] THEN FALSE
+      ELSE NOT is_void (value_mode (i)) AND op OF instrs[i] /= io_label
+      FI;
+    { the rows of one routine at a time, as long as the largest routine needs: blocks, values, places, classes }
+    INT most := 1; FOR r TO nr DO IF count OF routines[r] > most THEN most := count OF routines[r] FI OD;
+    REF [] INT bstart = HEAP [1 : most + 2] INT, bend = HEAP [1 : most + 2] INT, npred = HEAP [1 : most + 2] INT, pfirst = HEAP [1 : most + 2] INT,
+               pfill = HEAP [1 : most + 2] INT, seen = HEAP [1 : most + 2] INT, work = HEAP [1 : most + 2] INT;
+    REF [] BOOL any_entry = HEAP [1 : most + 2] BOOL;
+    REF [] INT ucount = HEAP [1 : most + 2] INT, ufirst = HEAP [1 : most + 2] INT, ufill = HEAP [1 : most + 2] INT;
+    REF [] INT start_head = HEAP [1 : most + 2] INT, start_next = HEAP [1 : most + 2] INT, end_head = HEAP [1 : most + 2] INT, end_next = HEAP [1 : most + 2] INT;
+    REF [] INT place_off = HEAP [1 : most + 2] INT, place_class = HEAP [1 : most + 2] INT, free_next = HEAP [1 : most + 2] INT,
+               place_size = HEAP [1 : most + 2] INT, place_align = HEAP [1 : most + 2] INT, value_place = HEAP [1 : most + 2] INT,
+               class_key = HEAP [1 : most + 2] INT, class_free = HEAP [1 : most + 2] INT;
+    REF [] BOOL place_points = HEAP [1 : most + 2] BOOL;
+    FOR q TO most + 2 DO seen[q] := 0 OD;   { a block is marked with the value whose walk has met it: values are numbered apart }
+    REF [] INT preds := HEAP [1 : 2 * most + 2] INT; INT preds_cap := 2 * most + 2;
+    REF [] INT uses := HEAP [1 : 4 * most + 4] INT; INT uses_cap := 4 * most + 4;
+    PROC value_ranges = (INT r) VOID:   { live_from_n and live_to_n of the values of r that have a place of their own }
+      BEGIN Routine rt = routines[r]; INT lo = first OF rt, hi = first OF rt + count OF rt - 1;
+            INT b0 = block_id_n[lo] - 1; INT nb = block_id_n[hi] - b0; INT nv = hi - lo + 1;
+            BOOL odd := FALSE;   { a branch to a label outside the routine (the verifier refuses one): no value is shared }
+            FOR k TO nb + 1 DO npred[k] := 0; any_entry[k] := FALSE OD;
+            FOR i FROM lo TO hi DO
+              INT k = block_id_n[i] - b0;
+              IF (i = lo | TRUE | block_id_n[i - 1] /= block_id_n[i]) THEN bstart[k] := i FI;
+              bend[k] := i;
+              IF op OF instrs[i] = io_label THEN
+                INT l = a OF instrs[i]; IF (l >= 0 AND l <= maxlab | lab_nonlocal[l] | FALSE) THEN any_entry[k] := TRUE FI
+              FI
+            OD;
+            PROC block_of_label = (INT l) INT:
+              IF l < 0 OR l > maxlab THEN 0 ELSE INT p = lab_pos[l]; (p >= lo AND p <= hi | block_id_n[p] - b0 | 0) FI;
+            PROC successors = (INT k, PROC (INT) VOID f) VOID:
+              BEGIN Instr in = instrs[bend[k]]; INT op = op OF in;
+                    PROC to_label = (INT l) VOID: BEGIN INT t = block_of_label (l); IF t = 0 THEN odd := TRUE ELSE f (t) FI END;
+                    PROC fall = VOID: IF k < nb THEN f (k + 1) FI;
+                    IF op = io_br THEN to_label (a OF in)
+                    ELIF op = io_brfalse THEN to_label (b OF in); fall
+                    ELIF op = io_brcase THEN FOR q FROM b OF in TO b OF in + c OF in - 1 DO to_label (extra[q]) OD; fall
+                    ELIF op = io_jump OR op = io_ret OR op = io_stop THEN SKIP
+                    ELSE fall
+                    FI
+              END;
+            FOR k TO nb DO successors (k, (INT t) VOID: npred[t] +:= 1) OD;
+            pfirst[1] := 1; FOR k TO nb DO pfirst[k + 1] := pfirst[k] + npred[k] OD;
+            IF pfirst[nb + 1] > preds_cap THEN preds_cap := 2 * pfirst[nb + 1]; preds := HEAP [1 : preds_cap] INT FI;
+            FOR k TO nb DO pfill[k] := pfirst[k] OD;
+            FOR k TO nb DO successors (k, (INT t) VOID: BEGIN preds[pfill[t]] := k; pfill[t] +:= 1 END) OD;
+            { the readers of each place: an operand names the value whose place it reads }
+            PROC owners = (INT v, PROC (INT) VOID f) VOID:
+              IF v < lo OR v > hi THEN SKIP
+              ELIF own_place_n[v] THEN f (v); IF fused_slice_n[v] THEN owners (a OF instrs[v], f) FI   { the row stays while its element's address is read }
+              ELIF indirect_base_n[v] /= 0 THEN owners (indirect_base_n[v], f)   { a field read through its base, where the field's reader stands }
+              ELIF fused_sel_n[v] THEN owners (a OF instrs[v], f)   { a field inside its structure }
+              FI;   { (the selections of X3 and X4 themselves emit nothing: their readers read the place) }
+            FOR q TO nv + 1 DO ucount[q] := 0 OD;
+            FOR k FROM lo TO hi DO
+              visit_operands (instrs[k], (INT q) INT: extra[q], (INT v) INT: BEGIN owners (v, (INT o) VOID: ucount[o - lo + 1] +:= 1); v END)
+            OD;
+            ufirst[1] := 1; FOR q TO nv DO ufirst[q + 1] := ufirst[q] + ucount[q] OD;
+            IF ufirst[nv + 1] > uses_cap THEN uses_cap := 2 * ufirst[nv + 1]; uses := HEAP [1 : uses_cap] INT FI;
+            FOR q TO nv DO ufill[q] := ufirst[q] OD;
+            FOR k FROM lo TO hi DO
+              visit_operands (instrs[k], (INT q) INT: extra[q], (INT v) INT:
+                BEGIN owners (v, (INT o) VOID: BEGIN uses[ufill[o - lo + 1]] := k; ufill[o - lo + 1] +:= 1 END); v END)
+            OD;
+            { the walk back from the readers.  The value is live in a reader's block from its beginning to the reader, and
+              in a block met as a predecessor of a block it is live in, from its beginning to its end.  The block of the
+              instruction ends the walk, and a block is walked on from once.  The interval is the hull of all of it, so
+              the end of a block met is taken at every meeting: a reader's block, marked when the walk begins, is met
+              again where a jump back closes a loop behind the reading or where the block is its own loop (the review of
+              X129: the values of a turn made behind the reading took the value's place).  And the beginning of a block
+              met is taken too: such a block may lie before the instruction in the text (a jump forward over the
+              instruction and one back behind it lead there).  It is taken where a block is first met as a predecessor,
+              which a reader's block never is: a reader lies behind the instruction (the verifier asks for that order),
+              and so does the beginning of a reader's block other than the instruction's }
+            FOR v FROM lo TO hi DO
+              IF own_place_n[v] THEN
+                INT bd = block_id_n[v] - b0; INT from_i := v, to_i := v, sp := 0; BOOL whole := odd;
+                FOR q FROM ufirst[v - lo + 1] TO ufirst[v - lo + 2] - 1 DO
+                  INT k = uses[q]; INT bk = block_id_n[k] - b0;
+                  IF k > to_i THEN to_i := k FI;
+                  IF bk /= bd THEN IF seen[bk] /= v THEN seen[bk] := v; work[sp +:= 1] := bk FI FI
+                OD;
+                WHILE (whole | FALSE | sp > 0) DO
+                  INT k = work[sp]; sp -:= 1;
+                  IF k = 1 OR any_entry[k] THEN whole := TRUE   { a reader the instruction does not precede on every path (the verifier asks only for the order), a label a jump comes to }
+                  ELSE
+                    FOR q FROM pfirst[k] TO pfirst[k + 1] - 1 DO
+                      INT p = preds[q];
+                      IF p /= bd THEN
+                        (bend[p] > to_i | to_i := bend[p]);   { at every meeting: a reader's block met again too }
+                        IF seen[p] /= v THEN seen[p] := v; (bstart[p] < from_i | from_i := bstart[p]); work[sp +:= 1] := p FI
+                      FI
+                    OD
+                  FI
+                OD;
+                live_from_n[v] := (whole | lo | from_i); live_to_n[v] := (whole | hi | to_i)
+              FI
+            OD
+      END;
+    PROC share_places = (INT r, REF INT off) VOID:   { a linear scan over the intervals: value_off_n and place_head_n of the values of r with places of their own;
+                                                       the places that may point lie first, behind them the plain ones, which the prologue does not clear }
+      BEGIN Routine rt = routines[r]; INT lo = first OF rt, hi = first OF rt + count OF rt - 1; INT nv = hi - lo + 1;
+            FOR q TO nv + 1 DO start_head[q] := end_head[q] := 0 OD;
+            FOR v FROM hi BY -1 TO lo DO
+              IF own_place_n[v] THEN INT q = live_from_n[v] - lo + 1; start_next[v - lo + 1] := start_head[q]; start_head[q] := v FI
+            OD;
+            PROC class_of_value = (INT v) INT:   { a value that may point: its mode; a plain one: minus 64 times its size in words, plus its alignment }
+              BEGIN INT m = value_mode (v); INT size = round_up (csize (m), 8);
+                    (may_point (m) | cm (m) | - (64 * (size < 8 | 8 | size) + (calign (m) > 8 | 16 | 8)))
+              END;
+            INT nclasses := 0, nplaces := 0;
+            FOR at FROM lo TO hi DO
+              IF at > lo THEN   { the places of the values whose intervals ended at the instruction before are free }
+                INT p := end_head[at - lo];
+                WHILE p /= 0 DO INT nx = end_next[p]; INT c = place_class[p]; free_next[p] := class_free[c]; class_free[c] := p; p := nx OD
+              FI;
+              INT v := start_head[at - lo + 1];
+              WHILE v /= 0 DO
+                INT key = class_of_value (v); INT c := 0;
+                FOR k TO nclasses WHILE c = 0 DO IF class_key[k] = key THEN c := k FI OD;
+                IF c = 0 THEN nclasses +:= 1; c := nclasses; class_key[c] := key; class_free[c] := 0 FI;
+                INT p := class_free[c];
+                IF p /= 0 THEN class_free[c] := free_next[p]
+                ELSE INT m = value_mode (v);
+                     nplaces +:= 1; p := nplaces; place_class[p] := c; place_points[p] := key > 0;
+                     place_size[p] := (key > 0 | csize (m) | (- key) OVER 64); place_align[p] := (key > 0 | calign (m) | (- key) MOD 64);
+                     place_head_n[v] := TRUE
+                FI;
+                value_place[v - lo + 1] := p;
+                INT e = live_to_n[v] - lo + 1; end_next[p] := end_head[e]; end_head[e] := p;
+                v := start_next[v - lo + 1]
+              OD
+            OD;
+            FOR pass TO 2 DO
+              FOR p TO nplaces DO
+                IF (pass = 1 | place_points[p] | NOT place_points[p]) THEN off := round_up (off, place_align[p]); place_off[p] := off; off +:= place_size[p] FI
+              OD
+            OD;
+            FOR v FROM lo TO hi DO IF own_place_n[v] THEN value_off_n[v] := place_off[value_place[v - lo + 1]] FI OD
+      END;
     FOR r TO nr DO
       Routine rt = routines[r]; BOOL heap_frame = kind OF rt = rk_capture;   { a frozen environment (X35): link 0, age 8, then its slots }
       INT off := (heap_frame | 16 | 40);   { link 0, env 8, d 16; the collector's dynamic link at 24 and frame map at 32 (D35) }
@@ -770,14 +935,20 @@ DEF
       { the scratch areas lie before the values: the prologue's block zeroing covers them (step 3) }
       off := round_up (off, 16); temp_off_n[r] := off; IF NOT heap_frame THEN off +:= 112 FI;
       values_start_n[r] := off;
-      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-        INT m = value_mode (i);
-        IF indirect_base_n[i] /= 0 OR fused_deref_n[i] THEN value_off_n[i] := 0   { read through a base register (X4) }
+      INT lo = first OF rt, hi = first OF rt + count OF rt - 1;
+      FOR i FROM lo TO hi DO own_place_n[i] := has_own_place (i) OD;
+      IF count OF rt > 0 AND (pic | is_activation (r) | TRUE) THEN value_ranges (r); share_places (r, off)   { (X129) }
+      ELSE
+        FOR i FROM lo TO hi DO
+          IF own_place_n[i] THEN INT m = value_mode (i); off := round_up (off, calign (m)); value_off_n[i] := off; off +:= csize (m); place_head_n[i] := TRUE FI
+        OD
+      FI;
+      FOR i FROM lo TO hi DO
+        IF own_place_n[i] THEN SKIP
+        ELIF indirect_base_n[i] /= 0 OR fused_deref_n[i] THEN value_off_n[i] := 0   { read through a base register (X4) }
         ELIF fused_ld_n[i] THEN value_off_n[i] := slot_off_n[slot_base_n[r] + b OF instrs[i]]   { the load reads its slot (X3) }
         ELIF fused_st_n[i] > 0 THEN value_off_n[i] := slot_off_n[slot_base_n[r] + fused_st_n[i]]   { the value is computed into the slot it is stored to }
         ELIF fused_sel_n[i] THEN value_off_n[i] := value_off_n[a OF instrs[i]] + offset_of_field (cm (mode OF instrs[a OF instrs[i]]), b OF instrs[i])   { the field inside its structure }
-        ELIF NOT is_void (m) AND op OF instrs[i] /= io_label THEN
-          off := round_up (off, calign (m)); value_off_n[i] := off; off +:= csize (m)
         ELSE value_off_n[i] := 0
         FI
       OD;
@@ -837,6 +1008,7 @@ DEF
     [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n, bare_sym = bare_sym_n, jump_target = jump_target_n;
     [] INT extra_name = extra_name_n, marks_off = marks_off_n, envs_off = envs_off_n, jb_off = jb_off_n, fused_st = fused_st_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
+    [] BOOL place_head = place_head_n;   { (X129) the first value of its place: the frame map and the prologue name each place once }
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
     REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;
     FOR q TO total_slots + 1 DO slot_closure_n[q] := slot_stores_n[q] := 0 OD;
@@ -1066,7 +1238,7 @@ DEF
               FOR z FROM 0 TO ncells DO cell[z] := z < block; by_word[z] := FALSE OD;
               IF NOT bare THEN
                 FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
-                  IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN
+                  IF place_head[i] THEN   { (X129) a place once: the values that share it have its mode }
                     INT m = value_mode (i);
                     IF may_point (m) THEN FOR h FROM value_off[i] OVER 8 TO (value_off[i] + csize (m) - 1) OVER 8 DO word[h] := TRUE; cell[h OVER 2] := TRUE OD FI
                   FI
@@ -3321,7 +3493,7 @@ DEF
               IF may_point (m) THEN ro (("        .long ", w (slot_off[slot_base[r] + k]), ", 0")); ro (("        .quad ", desc (m))) FI
             OD;
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-              IF value_off[i] >= values_start[r] AND NOT fused_sel[i] THEN
+              IF place_head[i] THEN   { (X129) a place once: the values that share it have its mode }
                 INT m = value_mode (i);
                 IF may_point (m) THEN ro (("        .long ", w (value_off[i]), ", 0")); ro (("        .quad ", desc (m))) FI
               FI

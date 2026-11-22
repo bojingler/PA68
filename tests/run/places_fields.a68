@@ -1,0 +1,25 @@
+COMMENT places_fields - a value whose place is read where another instruction names it (X129).  A field of a
+  structure value is read inside the structure's place by the instruction that uses the field (X3), and a field of
+  what a name refers to through the name, loaded where the field is used (X4): the structure and the name live to
+  that use, though the instruction that names them last stands before it.  Between the two stands a value of the
+  same size or the same mode that would take the place: a structure from a call, a name from a generator. COMMENT
+BEGIN
+  MODE Pair = STRUCT (INT a, INT b);
+  MODE Trio = STRUCT (INT x, INT y, INT z);
+  PROC make = (INT k) Pair: (k, k * 10);
+  PROC three = (INT k) Trio: (k, k + 1, k + 2);
+  PROC get = (INT k) REF Pair: HEAP Pair := (k, k * 100);
+  { a field read inside its structure, a structure of the same size made before the field is used }
+  INT u = a OF make (3) + b OF make (5);
+  INT v = (a OF make (2) * 1000 + b OF make (4)) * 10 + a OF make (6);
+  INT w = y OF three (7) + z OF three (20) * 100 + x OF three (300) * 10000;
+  print ((whole (u, 0), " ", whole (v, 0), " ", whole (w, 0), new_line));
+  { a field of what a name refers to, read through the name; a name of the mode made before the field is used }
+  INT p = a OF Pair (get (7)) + b OF Pair (HEAP Pair);
+  INT q = b OF Pair (get (8)) - a OF Pair (HEAP Pair) + a OF Pair (get (9));
+  print ((whole (p, 0), " ", whole (q, 0), new_line));
+  { the same in a loop, where every turn makes them again }
+  INT s := 0;
+  FOR i TO 4 DO s +:= a OF make (i) + b OF make (i + 1) + b OF Pair (get (i)) + a OF Pair (HEAP Pair) OD;
+  print ((whole (s, 0), new_line))
+END

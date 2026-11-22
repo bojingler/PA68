@@ -386,6 +386,9 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 check-gc: runtime
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
+# (X129) the places that values share, with the optimiser too (its values live longer: identities read where they stand)
+> PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/places_rows.a68 tests/gc/places_classes.a68 tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 4 --timeout 600
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
 > python3 tests/tools/heapcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68" --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68" \
 >   --pieces "$(CC) $(PA68_CFLAGS) tests/native/pieces.c $(RT)/libpa68sys.a -lm -lpthread -ldl"
@@ -396,9 +399,9 @@ check-gc: runtime
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 421 --bare 104 --loops 280 --left 216 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 421 --bare 104 --loops 255 --left 198 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
->   --routines 272 --bare 34 --loops 279 --left 230 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 272 --bare 34 --loops 215 --left 169 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
@@ -469,6 +472,10 @@ check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
+# (X129) a loop that a jump closes in the body of a DPAR FOR, with the optimiser: the body's identities are the values of
+# their declarations and live over the loop, behind their last reading in the block of the jump too
+> for w in 1 4 128; do for e in pa68crun pa68nrun; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--prelude rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/places_jumps_body.a68 --jobs 1 --timeout 300 || exit 1; done; done
 > for s in "PA68_WORKERS=4" "PA68_WORKERS=128" "PA68_WORKERS=16 PA68_MEM_WORKERS=8 PA68_MEM_SLAB=8192" "PA68_WORKERS=128 PA68_MEM_WORKERS=32 PA68_MEM_SLAB=65536"; do for e in pa68crun pa68nrun; do echo "== $$e, long rows, $$s"; \
 >   env $$s python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/longrows.a68 --jobs 1 --timeout 600 || exit 1; done; done
 > for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w tests/gc/pool.a68 || exit 1; done; done
@@ -525,6 +532,10 @@ check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 # as the prologue left it (the run tests take the program without the optimiser, where it tells nothing)
 > for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/early_slots.a68 --jobs 1 --timeout 300 || exit 1; done
+# (X129) values that share places in a frame: with the optimiser an identity read in a loop is the value of its
+# declaration, which lives over the loop, and a value read through another's place lives to that reading
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 2 --timeout 300 || exit 1; done
 # (X84) the library with the optimiser, which check-lib runs without it: the bodies of its modules call routines of the
 # modules, which are known there, and its kernels and maps are copied for the routines their tests give them
 > for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \

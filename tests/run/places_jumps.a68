@@ -1,0 +1,70 @@
+COMMENT places_jumps - values that live across a loop that a jump closes (X129, from its review).  With the optimiser
+  (as the Makefile runs it) an identity, and a variable assigned once, is the value of its declaration or of the
+  assignation, and that value lives wherever a path leads from it to a reading: over every turn of a loop that a jump
+  back to a label closes, in the block of the jump behind its last reading there too, and in a block that lies before
+  the assignation in the text where a jump forward over the assignation and one back behind it lead.  Values of the
+  same class are made behind the last reading of each turn: a place given to them as well would be read on the next
+  turn.  Integers, strings and rows (the rows last: a place lost there is a failure). COMMENT
+BEGIN
+  PROC seed = (INT k) INT: (k > 100 | k | k * 3 + 1);
+  PROC word = (INT k) STRING: whole (seed (k), 0) + ":";
+  PROC squares = (INT n) [] INT: BEGIN [1 : n] INT r; FOR i TO n DO r[i] := i * i + seed (i) OD; r END;
+  { integers: base is read in the block of the jump, integers are made behind the reading }
+  BEGIN
+    INT base = seed (5);
+    INT turn := 0, sum := 0;
+  again:
+    IF turn < 4 THEN
+      turn := turn + 1;
+      sum := sum + base * turn;
+      sum := sum + (sum * 7 - turn) MOD 13;
+      GOTO again
+    FI;
+    print (("integers ", whole (sum, 0), new_line))
+  END;
+  { strings: head is read in the block of the jump, strings are made behind the reading }
+  BEGIN
+    STRING head = word (3);
+    INT turn := 0; STRING all := "";
+  again:
+    IF turn < 4 THEN
+      turn := turn + 1;
+      all := all + head;
+      all := all + whole (turn * 11, 0) + ";";
+      GOTO again
+    FI;
+    print (("strings ", all, new_line))
+  END;
+  { a jump forward over the assignations of once and mark, and one back behind them: the block between lies before the
+    assignations in the text, and both values live in it }
+  BEGIN
+    INT once;
+    STRING mark;
+    INT acc := 0;
+    GOTO to_assign;
+  to_spend:
+    acc := acc + (seed (6) * 5 + 1) MOD 13 + (seed (7) * 3) MOD 7;
+    acc := acc + UPB (whole (seed (9), 0) + "..") * 10;
+    GOTO to_tell;
+  to_assign:
+    once := seed (4);
+    mark := word (8);
+    GOTO to_spend;
+  to_tell:
+    print (("before ", whole (once, 0), " ", mark, " ", whole (acc, 0), new_line))
+  END;
+  { rows: long is subscripted in the block of the jump, a shorter row of its mode is made behind the reading }
+  BEGIN
+    [] INT long = squares (9);
+    INT turn := 0, sum := 0;
+  again:
+    IF turn < 3 THEN
+      turn := turn + 1;
+      sum := sum + long[8] + long[turn];
+      [] INT short = (turn, turn * 2);
+      sum := sum + short[2] + UPB short;
+      GOTO again
+    FI;
+    print (("rows ", whole (sum, 0), new_line))
+  END
+END
