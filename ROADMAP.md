@@ -453,6 +453,12 @@ before the repository is public: until then the number and the commit are all th
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the
   shared extension `.a68` and the samples are on a local branch; it is submitted when this repository is public,
   since the package refers to it.
+- The skill for Claude sessions that write programs with PA/68 (`skills/pa68`, decision D84): `make install` is to
+  put it under the prefix (until then `skills/README.md` says how to copy it). It names the tools as
+  `"$PA68"/pa68nc --prelude "$PRELUDE"` and reaches a program's command line through the GNU compatibility prelude:
+  both to follow when the standard environment has an option of its own (D79) and PA/68 a command line of its
+  own. What it shows is held to the engines by `make check-skill`; what it says in prose is not, and every change
+  that alters a rule it states (a new refusal, a cost, a meaning) reads it.
 - The checks and the tools of the system. A harness runs a tool once more when the tool itself has died (`FLAKE`,
   V5); it does not yet where the system's assembler refuses the text its C compiler wrote (`Assembler messages:`
   for one program of the MC Test Set through C, once, in a whole check beside a defects run on 2026-11-16; the

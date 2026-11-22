@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X128**: a value has no flexible row inside it: deflexing goes all the way through rows and structures (RR 4.7.1),
+- **X133**: a skill for Claude sessions that write, review and run ALGOL 68 with PA/68 (decision D84), in the repository:
+  `skills/pa68/SKILL.md` (compiling and running, a program's command line and status, where the language is
+  written down, the diagnostics, what PA/68 fixes where the Report leaves a choice, the house style, the Report's
+  idioms, the traps, what costs time and storage) and six reference files (the idioms and the traps with programs,
+  the parallel extensions, modules and the library, calling C, transput and formats), brushed from the workspace's
+  own skill for programs written with PA/68; `skills/README.md` says how to import it. `make check-skill`
+  (`tests/tools/skill-check.py`) runs its 37 complete programs on the reference interpreter and natively
+  against the output each shows, its 35 refused texts and 11 failing programs against the codes they
+  name, its 7 blocks of command lines as they stand and its examples through the house style, after a
+  self-test on texts made to fail.
+- **X128** `b4cf2e8`: a value has no flexible row inside it: deflexing goes all the way through rows and structures (RR 4.7.1),
   so `FLEX [1 : 0] FLEX [1 : 0] INT a := b` takes a `[] [] INT b` (every element of `a` is a flexible name
   afterwards), a structure with a flexible field takes the value of the structure without `FLEX`, and `[] STRING`
   and `[] [] CHAR` are one mode for values (all were `E-MODE-110`). Some meanings change with it, as the Report

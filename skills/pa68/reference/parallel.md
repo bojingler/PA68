@@ -1,0 +1,200 @@
+# Parallel clauses, deterministic bodies, futures and pure routines
+
+PA/68 has two kinds of parallelism. The Report's parallel clause (`PAR`) with semaphores is concurrency: its
+constituents share the program's names and synchronise on semaphores. The extensions (`DPAR`, `DPAR FOR`,
+`ASYNC`) are deterministic: their bodies share nothing that changes, and a program yields the same values and the
+same failure on every run, at every number of workers. The normative text is `spec/foundation_specification.md`
+(4 for the Report's clauses, 5 and 6 for the extensions; 10.3.1 lists their codes). A compiled program runs tasks on
+`PA68_WORKERS` threads (1 unless set); the reference interpreter runs them one after the other.
+
+## The Report's parallel clause
+
+- The constituents of a `PAR` are fibers of one thread: they take turns only where one waits, at a `DOWN` that
+  halts it, at a parallel clause of its own, at its end, and inside a call of a C function marked `BLOCKING`.
+  Between those places a constituent runs alone, and the constituents start in the order they are written, so a
+  program with semaphores can be traced by hand.
+- A semaphore is `SEMA s = LEVEL 1`; `DOWN s` waits until the level is above zero and lowers it, `UP s` raises it.
+- When every constituent is halted, the program fails with `F-deadlock` (status 72) and names where each waits.
+- A parallel clause has two units at least: `PAR (work, SKIP)` for one constituent.
+- A jump out of a parallel clause ends the other constituents where they wait: nothing they would have done
+  afterwards happens (an `UP`, a postlude of a module they invoked).
+- A stack or a counter that a routine pushes before a call and pops after it is shared by every constituent that
+  calls the routine, and they do not end in the order they began: keep such state with the constituent.
+
+```algol68 program
+BEGIN
+  SEMA full = LEVEL 0, empty = LEVEL 1;
+  INT slot := 0, sum := 0;
+  PAR (
+    FOR i TO 3 DO DOWN empty; slot := i * i; print (("put ", whole (slot, 0), newline)); UP full OD,
+    TO 3 DO DOWN full; sum +:= slot; print (("took ", whole (slot, 0), newline)); UP empty OD
+  );
+  print ((whole (sum, 0), newline))
+END
+```
+```output
+put 1
+took 1
+put 4
+took 4
+put 9
+took 9
+14
+```
+
+```algol68 fails F-deadlock
+BEGIN
+  SEMA a = LEVEL 0, b = LEVEL 0;
+  PAR (BEGIN DOWN a; UP b END, BEGIN DOWN b; UP a END)
+END
+```
+
+## `DPAR`, `DPAR FOR` and `ASYNC`
+
+- `DPAR (u1, u2, ...)`, two units at least, yields their values as a row or as a structure, by the mode its
+  position requires, like a display; each unit is a task.
+- `DPAR FOR i FROM a BY b TO c DO body OD` yields a row `[1 : n]` of the bodies' values, one for every turn the loop
+  would make; `FROM` and `BY` are 1 unless given, a step of zero fails.
+- `FUT M f = ASYNC (clause)` starts the clause as a task and yields its future; `AWAIT f` waits for the value and
+  yields it, as often as it is asked. `ASYNC` needs a position that gives its mode, a declaration of the future:
+  `AWAIT ASYNC (...)` is refused.
+- All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing.
+
+```algol68 refused E-EFF-7
+BEGIN DPAR (1, 2); SKIP END
+```
+
+```algol68 refused E-SYN-28
+BEGIN INT k = AWAIT ASYNC (2); SKIP END
+```
+
+```algol68 program
+BEGIN
+  PURE PROC fib = (INT n) INT: (n < 2 | n | fib (n - 1) + fib (n - 2));
+  [] INT pair = DPAR (fib (10), fib (12));
+  [] INT squares = DPAR FOR i TO 5 DO i * i OD;
+  FUT INT later = ASYNC (fib (15));
+  INT here = fib (8);
+  print ((whole (pair[1], 0), " ", whole (pair[2], 0), " ", whole (squares[5], 0), " ",
+          whole (AWAIT later + here, 0), newline))
+END
+```
+```output
+55 144 25 631
+```
+
+What a body (a unit of `DPAR`, the body of a `DPAR FOR`, the clause of an `ASYNC`) may do:
+
+- It sees what it applies from outside as *values*: a variable of the outside is its value at the moment the
+  construct begins (the body has no name of it), and assigning to it is `E-EFF-1`. A variable assigned after the
+  construct began does not change what a body sees. Inside, a body makes and changes what it declares itself.
+- It calls only pure routines (`PURE PROC`, and the standard environment's mathematical and conversion routines):
+  a routine variable or an unqualified routine of the outside is `E-CAP-1` or `E-EFF-4`.
+- It does no transput (`E-EFF-2`), no semaphore (`E-EFF-3`), no `PAR` (`E-EFF-5`), jumps to no label outside
+  itself (`E-CAP-3`), and yields a value that holds no name and no unqualified routine (`E-EFF-6`).
+- What it may hold and yield is *shareable*: plain values of every size, rows and structures and unions of them,
+  `STRING`, `COMPL`, `PURE PROC` values, futures of such modes. `FILE`, `SEMA`, names and routine variables are not.
+- A routine made inside a body over a value the body holds has the body's scope: it cannot be the body's result
+  (`F-scope`). Yield the value worked out, or make the routine outside the body.
+
+```algol68 refused E-EFF-1
+BEGIN
+  INT total := 0;
+  [] INT parts = DPAR FOR i TO 3 DO total := i; i OD;
+  SKIP
+END
+```
+
+```algol68 refused E-EFF-2
+BEGIN
+  [] INT parts = DPAR (BEGIN print ("x"); 1 END, 2);
+  SKIP
+END
+```
+
+```algol68 refused E-CAP-3
+BEGIN
+  [] INT r = DPAR FOR i TO 3 DO (i = 2 | GOTO out | i) OD;
+out:
+  SKIP
+END
+```
+
+```algol68 program
+BEGIN
+  INT n := 10;
+  FUT INT f = ASYNC (n * n);
+  n := 0;
+  print ((whole (AWAIT f, 0), " ", whole (n, 0), newline))
+END
+```
+```output
+100 0
+```
+
+Failures are deterministic: where bodies fail, the failure reported is that of the first of them by its index, on
+every run and at every number of workers, with the path of the task (`main/DPAR FOR@prog.a68:3:20[2]`); a failure
+inside an `ASYNC` is reported where it is awaited, and a future nobody awaits is dropped with its failure.
+
+```algol68 fails F-division-by-zero
+BEGIN
+  [] INT quotients = DPAR FOR i FROM -1 TO 1 DO 6 OVER i OD;
+  print ((whole (quotients[1], 0), newline))
+END
+```
+
+A future is no helper for a parallel clause: with one worker it is not run before its `AWAIT`, and nothing another
+task waits for can come from it. Only constituents of a `PAR` exchange things while they run.
+
+## Pure routines
+
+`PURE PROC f = (REAL x) REAL: ...` (and `PURE OP`) is a routine whose text the compiler checks: it applies no
+variable of the outside (`E-PURE-1`, also under `SNAPSHOT`), calls only pure routines, and writes only what it
+declares or what its parameters give it. Its parameters and result may be of any mode. A pure routine applies only
+values that are there when it is made (`E-PURE-2`): declare what it uses before it. Take a snapshot of a variable
+outside the text and apply the value: `INT saved = SNAPSHOT counter; PURE PROC peek = INT: saved`.
+
+```algol68 refused E-PURE-1
+BEGIN
+  INT counter := 0;
+  PURE PROC bad = INT: counter + 1;
+  SKIP
+END
+```
+
+```algol68 refused E-PURE-2
+BEGIN
+  PURE PROC force = INT: AWAIT f;
+  FUT INT f = ASYNC (force);
+  SKIP
+END
+```
+
+A C function that is a pure routine by the programmer's word is a hole marked `PURE`
+(`PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"`, `reference/foreign.md`); it may be called in bodies.
+
+## Bodies that are fast
+
+- A body that only subscripts a row variable of the outside (`a[i]`, `x OF recs[i]`, `m[i, j]`) reads the
+  variable's own elements. A body that hands the row to a routine, trims it, or names it in an `ASYNC` clause or a
+  routine text gets a copy of the whole row; take bounds outside (`INT n = UPB a`), and the loop's own `TO UPB a` is
+  outside already.
+- A pure routine over a row that only subscripts its parameter, asks `LWB`, `UPB` or `ELEMS` of it, or hands it on
+  to such a routine reads the caller's row variable in place; one that yields the row, trims it, or names it in an
+  `ASYNC` clause or a routine text inside gets a copy at every call. At the call keep the other actual parameters to
+  identifiers and denotations (`total (a, 1, n)`, not `total (a, 1, UPB a)`: take the bound first), and call the
+  routine by the name it was declared with.
+- The routine a parallel loop calls for every element, or that a map or a reduction of the library is given
+  (`map_real (a, f)`, `reduce_real (a, f, 0.0)`), costs what its operations cost written in place when `--opt`
+  knows it: declare it as a short pure routine with its text (`PURE PROC f = (REAL x) REAL: x * 2.0 + 1.0`), let its
+  text need nothing of the routine it stands in, keep it to one formula without declarations of its own, give it by
+  its name, and declare it before the loop. A routine variable, a second name for a routine (`PROC g = f`), a text
+  over local values and a long routine stay calls.
+- A `DPAR FOR` measures its first iterations and cuts the rest into chunks by what they cost: a short loop makes no
+  tasks at all. A library routine over a long row is a loop over a piece of the index range given to a kernel that
+  decides how to cut it (`KERNELS`, `reference/modules.md`), not a routine call for every element.
+- A sum of reals over a tree depends on the tree's shape: the library's reductions fix the tree by the number of
+  elements alone, so the bits of a result do not depend on the workers. A test that the bits are right needs values
+  that tell (a value of another magnitude among small whole numbers).
+- Timing with workers: compare within one run of one table, at 1, 4 and 16 workers, and at the short ends (one,
+  two, four elements) as well as the long ones.

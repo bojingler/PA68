@@ -98,6 +98,10 @@ Every switch of the compiler and its tools is in `doc/options.md`: which tool ta
 `--check`, the optimiser and the tuning items, the wrappers, the statuses, the pragmats, and what the
 environment sets. Every tool answers `--help` and refuses a switch it does not know.
 
+For Claude sessions that write, review or run programs with PA/68 there is a skill to import, `skills/pa68`
+(`skills/README.md` says how): the tools, the house style, the Report's idioms and traps, what costs time and
+storage, the extensions, with examples that `make check-skill` runs on the engines.
+
 A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
 directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`). The
