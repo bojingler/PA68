@@ -1,0 +1,1 @@
+tests/mod/not_standard.a68:2:8: error E-MOD-17: a unit given with --standard defines no module of the standard environment (STANDARD, GA68 or JIT)

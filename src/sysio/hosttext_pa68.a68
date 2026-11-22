@@ -55,6 +55,50 @@ DEF
 
   # (X103) the file of that name removed: whether it is.  The C library takes the name as its bytes in UTF-8 with
     a null byte behind them (and keeps its error number for itself: the runtime's errno is not the C library's). #
+  # (X134) the text of bytes in UTF-8; the empty string where they are no UTF-8 (a byte that begins nothing, a sequence
+    cut short, too long a form, a surrogate, a number beyond the last character) #
+  PROC text_of_bytes = ([] INT bytes) STRING:
+    BEGIN [1 : UPB bytes - LWB bytes + 1] CHAR text; INT n := 0, i := LWB bytes; BOOL good := TRUE;
+          WHILE (good | i <= UPB bytes | FALSE) DO
+            INT b = bytes[i];
+            INT len = (b < 128 | 1 |: b >= 194 AND b < 224 | 2 |: b >= 224 AND b < 240 | 3 |: b >= 240 AND b < 245 | 4 | 0);
+            IF len = 0 OR i + len - 1 > UPB bytes THEN good := FALSE
+            ELSE INT c := (len = 1 | b |: len = 2 | b - 192 |: len = 3 | b - 224 | b - 240);
+                 FOR k TO len - 1 DO
+                   INT cb = bytes[i + k];
+                   IF cb < 128 OR cb >= 192 THEN good := FALSE FI;
+                   c := c * 64 + cb MOD 64
+                 OD;
+                 IF good THEN good := (len = 3 | c >= 2048 AND (c < 55296 OR c > 57343) |: len = 4 | c >= 65536 AND c <= 1114111 | TRUE) FI;
+                 IF good THEN text[n +:= 1] := REPR c FI;
+                 i +:= len
+            FI
+          OD;
+          (good | text[1 : n] | "")
+    END;
+  # (X134) the file of the running program, as the system names it (links resolved): what readlink says of
+    /proc/self/exe, in a row that doubles until the name fits; the empty string where the system does not say.  The
+    function takes a pointer where a row would be three parameters (its elements, their number, the stride: the
+    specification's table, section 3.1): it is given the names of the first elements, which lend the whole rows #
+  PROC (REF INT8, REF INT8, INT) INT c_readlink = NEST C "readlink";
+  PUB PROC own_program = STRING:
+    BEGIN STRING self = "/proc/self/exe"; REF [] INT8 name = HEAP [1 : UPB self + 1] INT8;
+          FOR i TO UPB self DO name[i] := SHORTEN SHORTEN SHORTEN ABS self[i] OD; name[UPB self + 1] := SHORTEN SHORTEN SHORTEN 0;
+          INT cap := 256; STRING found := ""; BOOL done := FALSE;
+          WHILE NOT done DO
+            REF [] INT8 buf = HEAP [1 : cap] INT8;
+            INT n = c_readlink (name[1], buf[1], cap);
+            IF n < 0 THEN done := TRUE
+            ELIF n < cap THEN
+              [1 : n] INT bytes; FOR i TO n DO INT b = LENG LENG LENG buf[i]; bytes[i] := (b < 0 | b + 256 | b) OD;
+              found := text_of_bytes (bytes); done := TRUE
+            ELIF cap >= 1048576 THEN done := TRUE
+            ELSE cap *:= 2
+            FI
+          OD;
+          found
+    END;
+
   PROC (REF [] INT8) INT32 c_unlink = NEST C "unlink";
   PUB PROC remove_file = (STRING path) BOOL:
     BEGIN REF [] INT8 bytes = HEAP [1 : 4 * ELEMS path + 1] INT8; INT n := 0;

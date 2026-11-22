@@ -1,0 +1,6 @@
+COMMENT a module that is no part of the standard environment (tests/mod/fail_standard_given.a68) COMMENT
+MODULE NOTSTANDARD =
+DEF
+  PUB INT seven = 7;
+  SKIP
+FED

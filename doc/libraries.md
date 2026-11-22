@@ -20,11 +20,12 @@ defines it, the first one in these directories:
 3. the directories of the options `-I DIR` and `-L DIR`, as they were given,
 4. the directories of the environment variable `PA68_LIB`, separated by colons,
 5. the library of the installation: the directory `lib` beside the directory of each prelude
-   (`rt/lib` beside `rt/prelude/standard.a68`).
+   (`rt/lib` beside `rt/prelude/standard.a68`; `share/pa68/lib` beside the standard prelude a tool takes from its
+   installation, which is `rt/lib` in a build directory).
 
 ```
-pa68nc --prelude rt/prelude/standard.a68 prog.a68 -o prog      # prog.a68: ACCESS ROWS, PARALLEL BEGIN … END
-pa68run --prelude rt/prelude/standard.a68 -I ../mylib prog.a68
+pa68nc prog.a68 -o prog      # prog.a68: ACCESS ROWS, PARALLEL BEGIN … END
+pa68run -I ../mylib prog.a68
 ```
 
 A file of that name which holds something else is passed over (a program `rows.a68` that accesses `ROWS`

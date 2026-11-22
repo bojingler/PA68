@@ -1,0 +1,1 @@
+tests/mod/fake_jit.a68:3:8: error E-MOD-16: the module JIT belongs to the standard environment: a unit that defines it is given with --standard, not with --prelude or as the program

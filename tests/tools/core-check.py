@@ -26,7 +26,7 @@ slot of a frame that is not there).
 With --core the text of the real core is read: its line is the one expected (--units), every unit that is not
 elaborated has a head and no more, and no routine of such a unit is in the text.
 
-Usage: core-check.py --compiler "PA68C --prelude STANDARD" --cc "CC FLAGS" --rt DIR --include DIR [--core RTCORE.C --units LINE] DIR"""
+Usage: core-check.py --compiler "PA68C --standard STANDARD" --cc "CC FLAGS" --rt DIR --include DIR [--core RTCORE.C --units LINE] DIR"""
 import argparse, glob, os, re, sys, tempfile
 import limited
 from limited import run_limited

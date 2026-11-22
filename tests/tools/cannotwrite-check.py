@@ -81,7 +81,7 @@ def main():
     ap.add_argument("--build", required=True); ap.add_argument("--tree", default="."); ap.add_argument("--shim"); ap.add_argument("--stage1")
     a = ap.parse_args()
     tree = os.path.abspath(a.tree); s0 = os.path.join(os.path.abspath(a.build), "stage0")
-    prelude = ["--prelude", os.path.join(tree, "rt/prelude/standard.a68")]
+    prelude = ["--standard", os.path.join(tree, "rt/prelude/standard.a68")]
     modes = ["--modes", os.path.join(tree, "tools/restyle-modes.txt")]
     bad = []; tried = 0
     with tempfile.TemporaryDirectory(prefix="cannotwrite-") as tmp:
@@ -180,7 +180,7 @@ def main():
         with open(remover, "w") as f:
             f.write('ACCESS HOSTTEXT\nBEGIN\n  BOOL a = remove_file ("gone.txt"), b = remove_file ("gone_" + REPR 233 + "_" + REPR 8364 + "_" + REPR 128512 + ".txt"),\n'
                     '      c = remove_file ("never_there.txt");\n  print (((a | "yes" | "no"), " ", (b | "yes" | "no"), " ", (c | "yes" | "no"), new_line))\nEND\n')
-        variant = prelude + ["--prelude", os.path.join(tree, "rt/prelude/ga68compat.a68"), "--prelude", os.path.join(tree, "src/sysio/hosttext_pa68.a68")]
+        variant = prelude + ["--standard", os.path.join(tree, "rt/prelude/ga68compat.a68"), "--prelude", os.path.join(tree, "src/sysio/hosttext_pa68.a68")]
         for engine in ("pa68nrun", "pa68run"):
             for g in gone:
                 with open(os.path.join(tmp, g), "w") as f: f.write("x\n")

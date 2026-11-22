@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
+- **X134**: the standard environment has a switch of its own (D79). `--standard FILE` gives a unit of the standard
+  environment in every tool that takes `--prelude`; where none is given, a tool takes the standard prelude of its
+  installation from beside its own directory (`../share/pa68/prelude/standard.a68`, the program's file as the
+  system names it; with `--gnu` the GNU names too), and a build directory has that layout (`make` links its
+  `share/pa68` to the tree's `rt/prelude` and `rt/lib`), so `pa68nc hello.a68 -o hello` is a whole command line.
+  The link refuses a unit that defines `STANDARD`, `GA68` or `JIT` and was not given so (`E-MOD-16`) and a unit
+  given so that defines none (`E-MOD-17`): a packet of a user's under one of those names, given with `--prelude`,
+  had been trusted as the standard environment (X74). Every command line of the repository, its check tools and
+  its documents gives the standard environment so.
 - **X132** `48ec11c`: a format kept by a file whose environ has ended fails with F-scope where the file calls one of its
   routines (D76: the rule of the event routines, D74; each routine judged by its own environ, the environ necessary
   for its unit, RR 10.3.4.1.2.c: the lowering gives every unit's routine that scope, the witnesses of X123 are taken

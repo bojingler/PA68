@@ -176,14 +176,14 @@ def main():
         # (the key of its bounds, what is said of it, the tool, its arguments ("@" begins the name of a text it is to write), its
         #  standard input, the directory it runs in, the kibibytes of the texts given)
         cases = []
-        for key, layer, preludes, given in (("", "", ["--prelude", standard], [standard]), ("+gnu", ", the GNU names beside it", ["--prelude", standard, "--gnu", "--prelude", gnu], [standard, gnu])):
+        for key, layer, preludes, given in (("", "", ["--standard", standard], [standard]), ("+gnu", ", the GNU names beside it", ["--standard", standard, "--gnu", "--standard", gnu], [standard, gnu])):
             for k, what, tool, args in (("modes", "the modes", "pa68modes", []), ("ident", "the identification", "pa68ident", []), ("coerce", "the coercions", "pa68coerce", []),
                                         ("scope", "the scopes", "pa68scope", []), ("effects", "the effects", "pa68effects", []), ("ir", "the lowering", "pa68ir", []),
                                         ("ir-opt", "the lowering and the optimiser", "pa68ir", ["--opt"]), ("run", "the reference interpreter", "pa68run", []),
                                         ("c", "the compiler through C", "pa68c", ["-o", "@.c"]), ("c-opt", "the compiler through C, the optimiser", "pa68c", ["--opt", "-o", "@.c"]),
                                         ("native", "the compiler natively", "pa68c", ["--native", "-o", "@.s"]), ("native-opt", "the compiler natively, the optimiser", "pa68c", ["--native", "--opt", "-o", "@.s"])):
                 cases.append((k + key, what + layer, tool, args + preludes + [one], none, kib(one, *given)))
-        p = ["--prelude", standard]
+        p = ["--standard", standard]
         for k, what, tool, args in (("long-ir", "the lowering", "pa68ir", []), ("long-c", "the compiler through C", "pa68c", ["-o", "@.c"]), ("long-native", "the compiler natively", "pa68c", ["--native", "-o", "@.s"])):
             cases.append((k, what + ", a program of three hundred lines", tool, args + p + [long], none, kib(long, standard)))
         found = [name for name, _ in MODULES]

@@ -3,7 +3,7 @@ COMMENT DRIVER - what the command-line tools share (ST4, plan/style_review.md): 
   and the option table with its parser.  The bootstrap base tools (pa68lex, pa68neutralize, pa68restyle) compile
   before the neutralizer exists and keep their own copies. COMMENT
 MODULE DRIVER =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, TARGETS
+ACCESS SYSIO, HOSTTEXT, LEXER, SKELETON, PARSER, COMPILATION, TARGETS
 DEF
   # the text of a file; a failure is reported and ends the tool with the status #
   PUB PROC read_or_die = (STRING name, INT status) STRING:
@@ -26,11 +26,58 @@ DEF
     IF dir = "." THEN "../lib"
     ELSE STRING up = directory_of (dir); (up = "." | "lib" |: up = "/" | "/lib" | up + "/lib")
     FI;
+  COMMENT ---- the units given (X134, D79): with --standard a unit of the standard environment, with --prelude a module of
+    the program's, in the order of the command line.  Where no unit is given with --standard, the installation's
+    standard prelude stands first: DIR/../share/pa68/prelude/standard.a68, DIR the directory of the running program as
+    the system names it (a build directory has that layout: make links its share/pa68 to the tree's rt/prelude and
+    rt/lib), and with --gnu its ga68compat.a68 behind it.  A tool whose installation has none says so and ends with
+    the status 2.  The link refuses a unit of the standard environment given otherwise (E-MOD-16) and a unit given
+    with --standard that is none (E-MOD-17). ---- COMMENT
+  PUB FLEX [1 : 0] STRING units_given; PUB FLEX [1 : 0] BOOL standard_given;   # (PUB: as lib_dirs) #
+  PUB STRING tool_named := "pa68";   # the tool's name for what it says of its installation (parse_options sets it) #
+  PUB STRING standard_help = "a unit of the standard environment (STANDARD, GA68, JIT); where none is given, the standard prelude of the installation",
+             prelude_help = "a unit that stands before the program: a module that the program uses";
+  PUB PROC give_unit = (STRING file, BOOL standard) VOID:
+    BEGIN INT n = UPB units_given; [1 : n + 1] STRING names; [1 : n + 1] BOOL flags;
+          FOR q TO n DO names[q] := units_given[q]; flags[q] := standard_given[q] OD;
+          names[n + 1] := file; flags[n + 1] := standard;
+          units_given := names; standard_given := flags
+    END;
+  PROC any_standard_given = BOOL: BEGIN BOOL any := FALSE; FOR q TO UPB standard_given DO any := any OR standard_given[q] OD; any END;
+  # the installation's units of the standard environment, where none is given (the tool ends where they are not there) #
+  PROC installed_standard = (LEXOPTIONS options) [] STRING:
+    BEGIN STRING program = own_program;
+          PROC refuse = (STRING why) VOID:
+            BEGIN write_stderr (tool_named + ": no standard environment: " + why + " (--standard FILE gives one)" + newline_char); terminate (2) END;
+          IF program = "" THEN refuse ("the tool cannot tell where it is installed") FI;
+          STRING home = directory_of (directory_of (program)) + "/share/pa68/prelude/";
+          STRING standard = home + "standard.a68", gnu_names = home + "ga68compat.a68";
+          IF NOT file_readable (standard) THEN refuse (standard + " is not there") FI;
+          IF gnu OF options THEN
+            IF NOT file_readable (gnu_names) THEN refuse (gnu_names + " is not there") FI;
+            [1 : 2] STRING both; both[1] := standard; both[2] := gnu_names; both
+          ELSE [1 : 1] STRING one; one[1] := standard; one
+          FI
+    END;
+  # the units before the program, in their order, and which of them are the standard environment's #
+  PUB PROC given_units = (LEXOPTIONS options) [] STRING:
+    IF any_standard_given THEN units_given
+    ELSE [] STRING installed = installed_standard (options); INT ni = UPB installed, n = UPB units_given;
+         [1 : ni + n] STRING all; FOR q TO ni DO all[q] := installed[q] OD; FOR q TO n DO all[ni + q] := units_given[q] OD;
+         all
+    FI;
+  PUB PROC given_standard = (LEXOPTIONS options) [] BOOL:
+    BEGIN INT ni = (any_standard_given | 0 | UPB installed_standard (options)), n = UPB standard_given;
+          [1 : ni + n] BOOL all; FOR q TO ni DO all[q] := TRUE OD; FOR q TO n DO all[ni + q] := standard_given[q] OD;
+          all
+    END;
+  PUB PROC units_before = (LEXOPTIONS options) INT: UPB given_units (options);
   COMMENT the units given as texts linked, with the modules they access looked for.  The first np names are the files of
-    the preludes, the last one is the program (a file, or the name of an input).  The lines of every unit given are
+    the preludes, the last one is the program (a file, or the name of an input); standard says which are the standard
+    environment's.  The lines of every unit given are
     moved by its delta (0: not moved).  A file found that cannot be read ends the tool with that status.  The program
     comes by its name, as COMPILATION made it: the tool takes its value (Program p = link_files (...)). COMMENT
-  PUB PROC link_texts = ([] STRING names, [] STRING texts, INT np, LEXOPTIONS options, [] INT deltas, INT status) REF Program:
+  PUB PROC link_texts = ([] STRING names, [] STRING texts, [] BOOL standard, INT np, LEXOPTIONS options, [] INT deltas, INT status) REF Program:
     BEGIN # the directories, each once, in the order of the search #
           INT cap := 8, ndirs := 0; REF [] STRING dirs := HEAP [1 : cap] STRING;
           PROC add = (STRING dir) VOID:
@@ -60,16 +107,17 @@ DEF
                   found
             END;
           PROC places = STRING: BEGIN STRING s := ""; FOR q TO ndirs DO s +:= (q > 1 | ", " | "") + dirs[q] OD; s END;
-          link_finding_shifted (names, texts, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
+          link_finding_shifted (names, texts, standard, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
     END;
-  # the preludes and the program read and linked: the program is the last unit #
-  PUB PROC link_files = ([] STRING preludes, STRING program, LEXOPTIONS options, INT status) REF Program:
-    BEGIN INT np = UPB preludes - LWB preludes + 1;
-          [1 : np + 1] STRING names, texts;
-          FOR q TO np DO names[q] := preludes[LWB preludes + q - 1]; texts[q] := read_or_die (names[q], status) OD;
-          names[np + 1] := program; texts[np + 1] := read_or_die (program, status);
+  # the units given and the program read and linked: the program is the last unit #
+  PUB PROC link_files = (STRING program, LEXOPTIONS options, INT status) REF Program:
+    BEGIN [] STRING units = given_units (options); [] BOOL standard = given_standard (options);
+          INT np = UPB units;
+          [1 : np + 1] STRING names, texts; [1 : np + 1] BOOL flags;
+          FOR q TO np DO names[q] := units[q]; texts[q] := read_or_die (names[q], status); flags[q] := standard[q] OD;
+          names[np + 1] := program; texts[np + 1] := read_or_die (program, status); flags[np + 1] := FALSE;
           [1 : np + 1] INT as_written; FOR q TO np + 1 DO as_written[q] := 0 OD;
-          link_texts (names, texts, np, options, as_written, status)
+          link_texts (names, texts, flags, np, options, as_written, status)
     END;
   # the row with x after the elements of xs #
   PUB PROC appended = ([] STRING xs, STRING x) [] STRING:
@@ -149,7 +197,7 @@ DEF
     own arguments).  usage_text is the usage line of the tool, whose first word is its name; about says in a
     sentence what the tool does COMMENT
   PUB PROC parse_options = ([] STRING args, STRING usage_text, STRING about, [] Option table, PROC (STRING) BOOL operand) VOID:
-    BEGIN INT k := 2; BOOL ended := FALSE; STRING tool = tool_of (usage_text);
+    BEGIN INT k := 2; BOOL ended := FALSE; STRING tool = tool_of (usage_text); tool_named := tool;
           WHILE k <= UPB args DO
             STRING a = args[k]; BOOL taken := FALSE;
             IF NOT ended THEN

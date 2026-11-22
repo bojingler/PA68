@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generic corpus sweep: run TOOL --count [flags] on every ALGOL 68 file of the prerequisite
 corpora; a nonzero status or any stderr is a failure unless the basename is allowlisted.
-Files without 'fstropping=upper' get --supper; the ga68 corpora get --gnu and --prelude
+Files without 'fstropping=upper' get --supper; the ga68 corpora get --gnu and --standard
 rt/prelude/ga68compat.a68 in addition to the flags given.
 The files are independent of each other: --jobs of them run at once (the tool is one process a file and writes nothing);
 the failures are reported in the order of the sorted file names, whatever the order of completion.
@@ -35,7 +35,7 @@ def main():
         flags = ["--count"] + a.flags.split()
         if path.startswith(a.prereq):
             flags.append("--gnu")
-            if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
+            if a.gnu_prelude: flags += ["--standard", a.gnu_prelude]
             if "fstropping=upper" not in head: flags.append("--supper")
         p = subprocess.run([a.tool] + flags + [path], capture_output=True, text=True, timeout=120)
         failed = p.returncode != 0 or any(": warning " not in l for l in p.stderr.splitlines())   # warnings are not failures #

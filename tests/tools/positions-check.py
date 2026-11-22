@@ -56,7 +56,7 @@ def main():
             if limited.tool_crashed(p.stderr, p.returncode if isinstance(p.returncode, int) else None):
                 limited.flake(os.path.basename(cmd[0]), p.stderr); p = run_limited(cmd, 300, cwd=here, env=env)
             return p
-        layers = [("", [], 2)] + ([(", the GNU names beside the prelude", ["--gnu", "--prelude", a.gnu_prelude], 3)] if a.gnu_prelude else [])
+        layers = [("", [], 2)] + ([(", the GNU names beside the prelude", ["--gnu", "--standard", a.gnu_prelude], 3)] if a.gnu_prelude else [])
         for k, (name, text) in enumerate(TEXTS):
             program = os.path.join(tmp, "ends%d.a68" % k)
             with open(program, "w") as f: f.write(text)   # (no newline: the end of the text stands behind its last character)

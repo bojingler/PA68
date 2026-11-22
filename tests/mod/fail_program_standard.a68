@@ -1,0 +1,7 @@
+COMMENT (X134, D79) A program is no unit of the standard environment: a program that is the module JIT is refused
+  (E-MOD-16), where its declarations would have been standard facilities. COMMENT
+MODULE JIT =
+DEF
+  PUB INT answer = 42;
+  SKIP
+FED

@@ -1,0 +1,6 @@
+COMMENT (X134, D79) A unit given with --standard declares a module of the standard environment (STANDARD, GA68 or
+  JIT): the flags give tests/mod/not_standard.a68 so, and it is refused (E-MOD-17). COMMENT
+ACCESS NOTSTANDARD
+BEGIN
+  print ((whole (seven, 0), newline))
+END

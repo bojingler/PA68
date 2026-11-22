@@ -98,7 +98,7 @@ def main():
         for name in ("alone.a68", "hello.a68"): open(os.path.join(scratch, name), "w").write(HELLO)
         prelude = os.path.join(repo, "rt/prelude/standard.a68")
         tried += 1
-        p = run(under(SHELL_KB, None, "%s/pa68c --native --prelude %s alone.a68 -o alone.s" % (s0, prelude)))
+        p = run(under(SHELL_KB, None, "%s/pa68c --native --standard %s alone.a68 -o alone.s" % (s0, prelude)))
         text = os.path.join(scratch, "alone.s")
         if p.returncode != 0 or not os.path.exists(text) or os.path.getsize(text) < 1000:
             bad.append("pa68c --native by hand: status %s %s" % (p.returncode, p.stderr.strip()[:200]))

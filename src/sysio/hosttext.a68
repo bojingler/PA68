@@ -20,6 +20,8 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 
   to its end: the block as far as there are bytes where the file can be read at a place, the library's pieces from
   where the descriptor stands where it cannot (a pipe: a byte a system call, as the library reads).  Whether a
   descriptor is a directory is asked in C as well.
+  And (X134) the file of the running program, as the system names it: its bytes in the block (wholefile.c), decoded
+  here.  A tool finds the installation's standard prelude from there.
   The PA/68 variant is hosttext_pa68.a68, same interface: the runtime of PA/68 reads in blocks itself. COMMENT
 
 MODULE HOSTTEXT =
@@ -36,6 +38,8 @@ DEF
   # the file whose name is in that block removed, and the block given back (0, or the system's error number; with 0:
     given back only) #
   PROC (LONG INT) LONG INT c_remove = NEST C "pa68_whole_remove";
+  # (X134) the bytes of the running program's file in the block: how many, or -1 where the system does not say #
+  PROC (LONG INT) LONG INT c_self = NEST C "pa68_whole_self";
 
   # (X114) The text of the open file fd from where it stands to its end, by the library's pieces until a piece is
     empty: a pipe, a named pipe. #
@@ -82,6 +86,38 @@ DEF
           FOR i TO n WHILE refused = 0 DO refused := SHORTEN c_give (LENG ABS text[i]) OD;
           INT failed = SHORTEN c_write (LENG (refused = 0 | fd | -1));   # (the block is given back either way) #
           (refused /= 0 | refused | failed)
+    END;
+
+  # (X134) the text of bytes in UTF-8; the empty string where they are no UTF-8 (a byte that begins nothing, a sequence
+    cut short, too long a form, a surrogate, a number beyond the last character) #
+  PROC text_of_bytes = ([] INT bytes) STRING:
+    BEGIN [1 : UPB bytes - LWB bytes + 1] CHAR text; INT n := 0, i := LWB bytes; BOOL good := TRUE;
+          WHILE (good | i <= UPB bytes | FALSE) DO
+            INT b = bytes[i];
+            INT len = (b < 128 | 1 |: b >= 194 AND b < 224 | 2 |: b >= 224 AND b < 240 | 3 |: b >= 240 AND b < 245 | 4 | 0);
+            IF len = 0 OR i + len - 1 > UPB bytes THEN good := FALSE
+            ELSE INT c := (len = 1 | b |: len = 2 | b - 192 |: len = 3 | b - 224 | b - 240);
+                 FOR k TO len - 1 DO
+                   INT cb = bytes[i + k];
+                   IF cb < 128 OR cb >= 192 THEN good := FALSE FI;
+                   c := c * 64 + cb MOD 64
+                 OD;
+                 IF good THEN good := (len = 3 | c >= 2048 AND (c < 55296 OR c > 57343) |: len = 4 | c >= 65536 AND c <= 1114111 | TRUE) FI;
+                 IF good THEN text[n +:= 1] := REPR c FI;
+                 i +:= len
+            FI
+          OD;
+          (good | text[1 : n] | "")
+    END;
+  # (X134) the file of the running program, as the system names it (links resolved); the empty string where the
+    system does not say #
+  PUB PROC own_program = STRING:
+    BEGIN INT n = SHORTEN c_self (LONG 0);
+          IF n < 0 THEN ""
+          ELSE [1 : n] INT bytes; FOR i TO n DO bytes[i] := SHORTEN c_byte (LENG (i - 1)) OD;
+               VOID (c_drop (LONG 0));
+               text_of_bytes (bytes)
+          FI
     END;
 
   # (X103) the file of that name removed: whether it is (not where a character has no place in the block) #

@@ -184,12 +184,12 @@ def main():
         program = os.path.join(scratch, "program.a68"); open(program, "w").write(PROGRAM)
         long_enough = os.path.getsize(prelude) > 100000 and all(b < 128 for b in open(prelude, "rb").read())
         if not long_enough: bad.append("rt/prelude/standard.a68 is no long text of ASCII any more: this check needs another text")
-        with_prelude = ["--prelude", prelude, program]
+        with_prelude = ["--standard", prelude, program]
         table = {"pa68lex": ([prelude], None), "pa68neutralize": ([prelude, "-o", os.path.join(scratch, "neutral.a68")], None),
                  "pa68skel": ([prelude], None), "pa68parse": ([prelude], None), "pa68restyle": (["--modes", modes, "--check", prelude], None),
                  "pa68modes": (with_prelude, None), "pa68ident": (with_prelude, None), "pa68coerce": (with_prelude, None), "pa68scope": (with_prelude, None),
                  "pa68effects": (with_prelude, None), "pa68ir": (with_prelude, None), "pa68run": (with_prelude, None),
-                 "pa68c": (with_prelude + ["-o", os.path.join(scratch, "program.c")], None), "pa68i": (["--prelude", prelude], SESSION)}
+                 "pa68c": (with_prelude + ["-o", os.path.join(scratch, "program.c")], None), "pa68i": (["--standard", prelude], SESSION)}
         for name in a.programs.split():
             if name not in table: bad.append("%s: a program of the stage without a line in tests/tools/reads-check.py" % name); continue
             arguments, stdin = table[name]

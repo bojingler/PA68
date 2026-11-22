@@ -94,7 +94,7 @@ def main():
     ap.add_argument("--build", required=True); ap.add_argument("--tree", default="."); ap.add_argument("--stage1")
     a = ap.parse_args()
     tree = os.path.abspath(a.tree); s0 = os.path.join(os.path.abspath(a.build), "stage0")
-    flags = ["--prelude", os.path.join(tree, "rt/prelude/standard.a68"), "--gnu", "--prelude", os.path.join(tree, "rt/prelude/ga68compat.a68")]
+    flags = ["--standard", os.path.join(tree, "rt/prelude/standard.a68"), "--gnu", "--standard", os.path.join(tree, "rt/prelude/ga68compat.a68")]
     if not os.path.exists("/dev/full"):
         print("fullout: not tried: this system has no /dev/full"); sys.exit(0)
     bad = []; tried = 0

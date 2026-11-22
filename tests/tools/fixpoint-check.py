@@ -22,10 +22,14 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     drivers = a.drivers or sorted(glob.glob("src/driver/*.a68"))
-    preludes = [x for m in a.modules for x in ("--prelude", m)]
+    # (X134) the units of the standard environment among the modules (`make print-standard`) are given with --standard
+    p = subprocess.run(["make", "-s", "print-standard"], capture_output=True, text=True)
+    standard = p.stdout.split() if p.returncode == 0 else []
+    def switch(m): return "--standard" if m in standard else "--prelude"
+    preludes = [x for m in a.modules for x in (switch (m), m)]
     # (a source that is one of the modules, DRIVER, is compiled with the modules before it: a module indication is
     #  declared by one packet, E-MOD-12; it used to be given all of them, itself included)
-    def given(d): return preludes if d not in a.modules else [x for m in a.modules[:a.modules.index(d)] for x in ("--prelude", m)]
+    def given(d): return preludes if d not in a.modules else [x for m in a.modules[:a.modules.index(d)] for x in (switch (m), m)]
     def run(cmd):
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=a.timeout)

@@ -24,7 +24,11 @@ DEF
     standard facility.  (Until X26 every unit before the program counted as one, so a pure routine or the body of a
     DPAR FOR could write a public variable of a module and nothing was said.)  A unit of the standard environment is
     given to the tool: the finder looks for no file under these indications (X74, in link_units), or a file of a
-    user's that lies on the path would be taken on trust as the installation's preludes are COMMENT
+    user's that lies on the path would be taken on trust as the installation's preludes are.  And (X134, D79) it is
+    given as such, with --standard: the link refuses a unit that defines one of these modules and was not given so
+    (E-MOD-16) and a unit given so that defines none (E-MOD-17), so that "defines STANDARD, GA68 or JIT" is "was
+    given with --standard" wherever a pass asks (a packet of a user's under one of these names, given with --prelude,
+    used to be the standard environment whoever wrote it) COMMENT
   PROC standard_module = (STRING name) BOOL: name = "STANDARD" OR name = "GA68" OR name = "JIT";
   PROC begins = (STRING s, STRING with) BOOL: (UPB s < UPB with | FALSE | s[1 : UPB with] = with);
   PROC session_module = (STRING module, STRING unit) BOOL: begins (module, "SESSION") AND begins (unit, "input ");
@@ -537,8 +541,10 @@ DEF
     symbol table as PA/68 text, like a prelude, and looked through in turn.  A module found goes before the first unit
     that accesses it and after the modules it accesses itself, since a unit sees the declarations of the units before
     it; the units given keep their order and the program stays last.  A module that no unit defines and no file found
-    defines is E-MOD-2 at its access; an access that closes a cycle among the modules found is E-MOD-8. COMMENT
-  PROC link_units = ([] STRING given_names, [] STRING given_texts, LEXOPTIONS options, BOOL finding,
+    defines is E-MOD-2 at its access; an access that closes a cycle among the modules found is E-MOD-8.  Of the units
+    given, given standard says which are the standard environment's (X134: given with --standard; the program never
+    is one). COMMENT
+  PROC link_units = ([] STRING given_names, [] STRING given_texts, [] BOOL given_standard, LEXOPTIONS options, BOOL finding,
                      PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) REF Program:
   BEGIN
     FLEX [1 : 0] STRING symbol_table;
@@ -995,6 +1001,19 @@ DEF
         note_revelation_fault (u, pub_first[u], "E-MOD-7", "PUB before the module of a packet: nothing is publicized there (PUB belongs to what the prelude of a module declares)")
       FI
     OD;
+    # (X134, D79) a unit of the standard environment is given as such, and a unit given as such is one: the module of
+      the packet tells which it is, the switch it was given with which it may be.  A module found is never one (X74) #
+    FOR u TO n DO
+      INT g = order[u];
+      BOOL given_so = (g <= ng | given_standard[LWB given_standard + g - 1] | FALSE);
+      IF unit_kind[u] = of_standard AND NOT given_so THEN
+        note_revelation_fault (u, module_tok[u], "E-MOD-16", "the module " + symbols[unit_module[u]]
+                               + " belongs to the standard environment: a unit that defines it is given with --standard, not with --prelude or as the program")
+      ELIF given_so AND unit_kind[u] /= of_standard THEN
+        note_revelation_fault (u, (module_tok[u] > 0 | module_tok[u] | 1), "E-MOD-17",
+                               "a unit given with --standard defines no module of the standard environment (STANDARD, GA68 or JIT)")
+      FI
+    OD;
     # a module indication is declared once among the packets of a program (Companion M 6.3; Lindsey and Boom 10.6.1.c to e) #
     FOR u TO n DO
       BOOL said := FALSE;
@@ -1186,7 +1205,7 @@ DEF
       STRING text = (cycle
                      | "module " + module + " is accessed in a cycle: it accesses the accessing module itself, directly or through others"
                      |: standard_module (module)
-                     | "module " + module + " is accessed, but no unit given defines it: a module of the standard environment is given to the tool, no file is looked for under its name"
+                     | "module " + module + " is accessed, but no unit given defines it: a module of the standard environment is given to the tool with --standard, no file is looked for under its name"
                      | "module " + module + " is accessed, but no unit defines it and no file " + base_name (module) + ".a68 that defines it was found in: " + places);
       IF nd = UPB diags THEN
         REF [] DIAGNOSTIC bigger = HEAP [1 : 2 * nd] DIAGNOSTIC; FOR q TO nd DO bigger[q] := diags[q] OD; diags := bigger
@@ -1204,11 +1223,13 @@ DEF
     (the interactive engine's module wrapper) reports its positions as the user sees them, in every engine COMMENT
   # the units linked as they are given: the modules they access are not looked for (a tool that reads one text) #
   PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) REF Program:
-    link_units (names, texts, options, FALSE, (STRING module, INT nth) STRING: "", (STRING file) STRING: "", STRING: "");
+    BEGIN [LWB names : UPB names] BOOL none; FOR q FROM LWB names TO UPB names DO none[q] := FALSE OD;
+          link_units (names, texts, none, options, FALSE, (STRING module, INT nth) STRING: "", (STRING file) STRING: "", STRING: "")
+    END;
   # the units linked and the modules they access looked for through the finder (see link units) #
-  PUB PROC link_finding = ([] STRING names, [] STRING texts, LEXOPTIONS options,
+  PUB PROC link_finding = ([] STRING names, [] STRING texts, [] BOOL standard, LEXOPTIONS options,
                            PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) REF Program:
-    link_units (names, texts, options, TRUE, file_of_module, text_of_file, places);
+    link_units (names, texts, standard, options, TRUE, file_of_module, text_of_file, places);
   PUB PROC shift_unit_lines = (REF Program p, INT unit, INT delta) VOID:
     IF unit >= 1 AND unit <= UPB units OF p THEN
       Unit un = (units OF p)[unit];
@@ -1225,9 +1246,9 @@ DEF
   COMMENT link finding, then the lines of every unit given moved by its delta (0: not moved); a unit stands wherever the
     modules found before it put it, so it is found by its name (built here: ga68 crashes on a variable of mode Program
     in another module).  The lines are moved in the program that link_units made, which nobody else holds yet COMMENT
-  PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, LEXOPTIONS options, PROC (STRING, INT) STRING file_of_module,
+  PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, [] BOOL standard, LEXOPTIONS options, PROC (STRING, INT) STRING file_of_module,
                                    PROC (STRING) STRING text_of_file, PROC STRING places, [] INT deltas) REF Program:
-    BEGIN REF Program p = link_finding (names, texts, options, file_of_module, text_of_file, places);
+    BEGIN REF Program p = link_finding (names, texts, standard, options, file_of_module, text_of_file, places);
           FOR unit FROM LWB names TO UPB names DO
             INT delta = deltas[LWB deltas + unit - LWB names];
             IF delta /= 0 THEN

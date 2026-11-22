@@ -23,7 +23,7 @@ lines say "copied from") and the instructions.  A case fails beyond its bounds, 
 (the bound must not refuse what it leaves room for), when the dump does not end in time or holds more memory than
 any of these takes, or when the tool fails.  The limits of time and memory are far above what a case takes (half a
 second and half a GiB): a loaded machine does not break them, the counts decide.
-Usage: copycost-check.py --ir "PA68IR --opt --prelude ..." [--show] [--keep DIR]
+Usage: copycost-check.py --ir "PA68IR --opt --standard ..." [--show] [--keep DIR]
 (--show: the counts of every case; --keep: the generated programs and their dumps stay in DIR)"""
 import argparse, os, re, shutil, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)

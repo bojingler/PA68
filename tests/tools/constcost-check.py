@@ -10,7 +10,7 @@ second: a denotation costs what an identity costs, once its instruction has been
 takes 1.3 to 1.6 times.  Each interpreter runs both programs N (3) times in turns, and the least times are compared
 (one program is compared with another on one machine at one moment, which load moves alike; a failure under a very
 heavy load is read before it is believed).  The interpreters are given with their switches, the standard prelude
-among them, e.g. "build/stage0/pa68run --prelude rt/prelude/standard.a68"."""
+among them, e.g. "build/stage0/pa68run --standard rt/prelude/standard.a68"."""
 import argparse, os, sys, tempfile, time
 import limited
 from limited import run_limited

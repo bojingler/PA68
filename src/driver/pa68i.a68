@@ -7,13 +7,13 @@ COMMENT pa68i - the interactive engine (X6, plan/x6_design.md): a session of inp
   a failure is dropped from the session.  Lines are read until their brackets balance.  With a FILE the file is the
   program unit of the session (no module wrapper: a Markdown source or a pragmat at its head are read as in any program),
   run once; its status is the exit status: a program run under the JIT (pa68jrun).
-  Usage: pa68i [--native] [--prelude F]... [-I DIR]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT] [FILE] COMMENT
+  Usage: pa68i [--native] [--standard F]... [--prelude F]... [-I DIR]... [--gnu] [--supper] [--check=LIST] [--prompt=TEXT] [--more=TEXT] [FILE] COMMENT
 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, TARGETS, VALUES, INTERP, NATIVE, JIT, DRIVER
 BEGIN
   [] STRING args = arguments; CheckSet checks := all_checks;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
-  FLEX [1 : 0] STRING preludes; STRING prompt := "> ", more_prompt := ". ";
+  STRING prompt := "> ", more_prompt := ". ";
   BOOL native := FALSE; STRING file := ""; FLEX [1 : 0] STRING program_args;   { the compiled mode; the program FILE and its arguments }
   STRING usage_text = "pa68i [switch]... [FILE [argument]...]";
   parse_options (args, usage_text, "The interactive engine: a session of inputs from the standard input; with a FILE, that program run once, with its arguments.",
@@ -23,13 +23,15 @@ BEGIN
      ("--prompt=", opt_prefix, "TEXT", "the prompt of an input (> )", (STRING v) VOID: prompt := v),
      ("--more=", opt_prefix, "TEXT", "the prompt of a continuation line (. )", (STRING v) VOID: more_prompt := v),
      ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real, ...)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68i: unknown check in --check=" + v + newline_char); terminate (2) FI),
-     ("--prelude", opt_value, "FILE", "a unit that stands before the program; the standard environment is one", (STRING v) VOID: preludes := appended (preludes, v))),
+     ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
+     ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
     # the first operand is the program FILE, the arguments after it are its own #
     (STRING a) BOOL:
       IF file /= "" THEN program_args := appended (program_args, a); TRUE
       ELIF a /= "" THEN file := a; TRUE
       ELSE usage (usage_text, 2); FALSE
       FI);
+  [] STRING preludes = given_units (options); [] BOOL standard_units = given_standard (options);   { (X134) the standard environment first where none is given }
   INT np = UPB preludes;
   [1 : np] STRING prelude_texts; FOR q TO np DO prelude_texts[q] := read_or_die (preludes[q], 2) OD;
 
@@ -130,6 +132,7 @@ BEGIN
   PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
     BEGIN BOOL with_candidate = candidate /= ""; INT n = np + accepted + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
+          [1 : n] BOOL std_flags; FOR q TO n DO std_flags[q] := (q <= np | standard_units[q] | FALSE) OD;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
           { an input that was kept is kept as its module text, which begins on line 2: its lines are the user's in every
             later compilation too (the interpreting session, which lowers the whole session for every input, positioned a
@@ -137,7 +140,7 @@ BEGIN
           FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q]; deltas[np + q] := -1 OD;
           IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate; deltas[n - 1] := shift FI;
           names[n] := program_name; texts[n] := program_text;
-          Program p = link_texts (names, texts, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
+          Program p = link_texts (names, texts, std_flags, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);

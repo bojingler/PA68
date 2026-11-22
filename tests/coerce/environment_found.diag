@@ -1,2 +1,2 @@
-environment_found.a68:5:10: error E-MOD-2: module JIT is accessed, but no unit given defines it: a module of the standard environment is given to the tool, no file is looked for under its name
+environment_found.a68:5:10: error E-MOD-2: module JIT is accessed, but no unit given defines it: a module of the standard environment is given to the tool with --standard, no file is looked for under its name
 environment_found.a68:5:30: error E-ID-2: identifier squareroot is not declared

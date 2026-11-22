@@ -14,7 +14,7 @@ from limited import run_limited
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True, help="the directory of the engines")
-    ap.add_argument("--flags", default="--prelude rt/prelude/standard.a68")
+    ap.add_argument("--flags", default="--standard rt/prelude/standard.a68")
     ap.add_argument("--symbol", default="pa68_no_such_function")
     ap.add_argument("--library", default="", help="the library of a link pragmat that does not exist (in the place of a function)")
     ap.add_argument("--character", action="store_true", help="the program's C functions yield and store codes that are no characters")

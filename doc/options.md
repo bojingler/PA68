@@ -13,8 +13,9 @@ last section are run there as they stand: when a driver gains a switch, this fil
   its value behind an equals sign in the same argument (`--check=LIST`). Switches may stand in any order, before
   or behind the file. The engines that interpret are the exception (`pa68run`, `pa68i` with a file, `pa68jrun`):
   there the first operand is the program, and everything behind it is the program's own.
-- The standard environment is a unit that is given like any other: every command line names it,
-  `--prelude rt/prelude/standard.a68`. Without it `print` is not declared.
+- The standard environment is a unit of its own kind (D79): a tool takes the one of its installation, beside its
+  own directory (`../share/pa68/prelude/standard.a68`; a build directory has that layout, linked to the tree's
+  `rt/prelude`), and `--standard FILE` gives another. No command line has to name it.
 - Every tool answers `--help` with its usage line and a line for each of its switches, and `--version` with its
   version: on the standard output, with status 0. The wrappers answer with their own usage and the switches of
   the tool behind them.
@@ -33,6 +34,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 
 | Switch | pa68c | pa68run | pa68i | pa68ir | pa68effects | pa68scope | pa68coerce | pa68ident | pa68modes | pa68parse | pa68skel |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| `--standard FILE` | x | x | x | x | x | x | x | x | x | | |
 | `--prelude FILE` | x | x | x | x | x | x | x | x | x | | |
 | `-I DIR`, `-L DIR` | x | x | x | x | x | x | x | x | x | x | x |
 | `--gnu` | x | x | x | x | x | x | x | x | x | x | |
@@ -74,9 +76,15 @@ The three tools of the bootstrap base read their arguments themselves:
 
 ## What is compiled
 
-- `--prelude FILE` gives a unit that stands before the program: the standard environment
-  (`rt/prelude/standard.a68`), the additions for programs written for GNU Algol 68 (`rt/prelude/ga68compat.a68`),
-  a module of the program's own. It may be given any number of times; the units stand in the order given.
+- `--standard FILE` gives a unit of the standard environment: the standard prelude (`rt/prelude/standard.a68`), the
+  additions for programs written for GNU Algol 68 (`rt/prelude/ga68compat.a68`), the host of the interactive engine
+  that the compiler's own sources use (`rt/prelude/jit_pa68.a68`). Where none is given, the tool takes the standard
+  prelude of its installation, and with `--gnu` its GNU additions behind it; a tool that finds none there says so
+  and ends with the status 2. A unit given so must define `STANDARD`, `GA68` or `JIT` (else `E-MOD-17`), and a unit
+  that defines one of them is given so (else `E-MOD-16`, also for a program that is such a module): the standard
+  environment is no longer whatever packet bears its name.
+- `--prelude FILE` gives a module that the program uses, which is then not looked for. Both may be given any number
+  of times; the units stand in the order given, the installation's standard environment first.
 - `-I DIR` and `-L DIR` (also written `-IDIR`, `-LDIR`) add a directory in which a module is looked for that a
   unit accesses and no unit given defines. The module `ROWS` is the file `rows.a68` or `rows.a68.md`, the first one
   in: the working directory, the program's directory, the directories of `-I` and `-L` in their order, those of
@@ -95,8 +103,9 @@ The three tools of the bootstrap base read their arguments themselves:
 - The default is upper stropping: reserved words and mode indications in capitals, PA/68's extensions and
   modules reserved.
 - `--gnu` takes what texts written for GNU Algol 68 use beyond the Report as well, among them `NOTE ... ETON`
-  comments and tags that end in an underscore; such programs are given `--prelude rt/prelude/ga68compat.a68` too,
-  for what that compiler's standard environment has and the Report's has not.
+  comments and tags that end in an underscore; without `--standard` it also takes the installation's
+  `ga68compat.a68`, for what that compiler's standard environment has and the Report's has not (with `--standard`,
+  `--standard rt/prelude/ga68compat.a68` names it).
 - `--supper` reads reserved words in small letters (`begin print (x) end`), as GNU Algol 68's supper stropping;
   it takes those conveniences too.
 - `pa68lex` alone also has `--point` (point stropping), `--extended` and `--no-modules`, which set what the
@@ -284,14 +293,14 @@ echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
 ../build/stage0/pa68c --version
 ../build/stage0/pa68c --help
 ../build/stage0/pa68nc --help
-../build/stage0/pa68c --prelude rt/prelude/standard.a68 hello.a68 -o hello.c
-../build/stage0/pa68c --prelude rt/prelude/standard.a68 --opt --cpu=zen5 --tune=inline-budget=60,loop-align=32 hello.a68 -o hello.s
-../build/stage0/pa68nc --prelude rt/prelude/standard.a68 --opt --check=all hello.a68 -o hello && ./hello
-../build/stage0/pa68nc --prelude rt/prelude/standard.a68 --explain-opt hello.a68 -o hello 2> account.txt
-../build/stage0/pa68cc --prelude rt/prelude/standard.a68 --check=no-bounds,overflow hello.a68 -o hello_c && ./hello_c
-../build/stage0/pa68run --prelude rt/prelude/standard.a68 --check=no-overflow hello.a68 first second
-../build/stage0/pa68nrun --prelude rt/prelude/standard.a68 --opt hello.a68
-../build/stage0/pa68jrun --prelude rt/prelude/standard.a68 hello.a68
-../build/stage0/pa68ir --prelude rt/prelude/standard.a68 --opt --count hello.a68
+../build/stage0/pa68c hello.a68 -o hello.c
+../build/stage0/pa68c --opt --cpu=zen5 --tune=inline-budget=60,loop-align=32 hello.a68 -o hello.s
+../build/stage0/pa68nc --opt --check=all hello.a68 -o hello && ./hello
+../build/stage0/pa68nc --explain-opt hello.a68 -o hello 2> account.txt
+../build/stage0/pa68cc --check=no-bounds,overflow hello.a68 -o hello_c && ./hello_c
+../build/stage0/pa68run --check=no-overflow hello.a68 first second
+../build/stage0/pa68nrun --opt hello.a68
+../build/stage0/pa68jrun hello.a68
+../build/stage0/pa68ir --opt --count hello.a68
 PA68_WORKERS=4 PA68_GC=verbose ./hello
 ```

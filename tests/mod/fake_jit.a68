@@ -1,0 +1,7 @@
+COMMENT a packet of a user's that bears the name of a module of the standard environment
+  (tests/mod/fail_given_standard.a68) COMMENT
+MODULE JIT =
+DEF
+  PUB INT answer = 42;
+  SKIP
+FED

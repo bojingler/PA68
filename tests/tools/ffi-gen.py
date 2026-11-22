@@ -652,7 +652,7 @@ def one(a, seed):
         if a.engines and label not in a.engines: continue
         def once():
             tmp = tempfile.mkdtemp(prefix="run.", dir=d)
-            r = run_limited([os.path.join(a.build, tool), "--prelude", "rt/prelude/standard.a68", "-L", d] + more + [src + ".a68"], a.timeout,
+            r = run_limited([os.path.join(a.build, tool), "--standard", "rt/prelude/standard.a68", "-L", d] + more + [src + ".a68"], a.timeout,
                             env=dict(os.environ, TMPDIR=tmp, **env))
             shutil.rmtree(tmp, ignore_errors=True)
             return r

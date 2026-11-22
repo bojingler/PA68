@@ -832,7 +832,7 @@ def main():
         sys.exit(0)
 
     def run(k, d, tool, more, text):
-        cmd = [os.path.join(build, tool), "--prelude", prelude] + more + [text]
+        cmd = [os.path.join(build, tool), "--standard", prelude] + more + [text]
         p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
         if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):   # (the tool on itself, not the program: once more)
             limited.flake(f"mod-gen s{a.seed}p{k}, {tool} {' '.join(more)}", p.stderr)

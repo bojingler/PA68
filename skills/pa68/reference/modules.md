@@ -181,7 +181,7 @@ END
 
 ```sh run
 mkdir -p lib && mv shapes.a68 lib/
-"$PA68"/pa68nc --prelude "$PRELUDE" -I lib figures.a68 -o figures && ./figures
+"$PA68"/pa68nc -I lib figures.a68 -o figures && ./figures
 ```
 ```output
 7.1416

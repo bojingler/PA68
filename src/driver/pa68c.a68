@@ -1,6 +1,6 @@
 COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it to the typed IR,
   verifies it and emits one C translation unit.  Exit status per observability O-3.4.
-  Usage: pa68c [--prelude F]... [-I DIR]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file
+  Usage: pa68c [--standard F]... [--prelude F]... [-I DIR]... [--gnu] [--supper] [--runtime] [--native] [--target=T] [--check=LIST] [--opt] [--explain-opt] -o out.c file
   --opt: the IR optimiser (OPT, plan/x_design.md) before code generation; --explain-opt: the same, with its account on standard error;
   --cpu=NAME: the processor whose facts tune the code (TARGETS: generic, zen5); --tune=ITEM,...: changes to them
   (prefetch, no-prefetch, prefetch=HINT, distance=N, loop-align=N, inline-budget=N, inline-depth=N, inline-growth=N, latency=N);
@@ -14,7 +14,7 @@ ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE,
 BEGIN
   [] STRING args = arguments;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
-  FLEX [1 : 0] STRING preludes; STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE; INT opt_level := 0;
+  STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE; INT opt_level := 0;
   BOOL explain := FALSE;   # --explain-opt: the optimiser's account on standard error #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
@@ -31,7 +31,8 @@ BEGIN
      ("--target=", opt_prefix, "TRIPLE", "the target of native text (x86_64-linux-gnu)", (STRING v) VOID: target_name := v),
      ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real, ...)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68c: unknown check in --check=" + v + newline_char); terminate (2) FI),
      ("-o", opt_value, "FILE", "the text to write; a name that ends in .s selects the native backend", (STRING v) VOID: output := v),
-     ("--prelude", opt_value, "FILE", "a unit that stands before the program; the standard environment is one", (STRING v) VOID: preludes := appended (preludes, v))),
+     ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
+     ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
     # the operand is the program: one a compilation (the last of several was taken and nothing said of the others) #
     (STRING a) BOOL:
       BEGIN IF program /= "" THEN write_stderr ("pa68c: one program a compilation: " + program + " and " + a + " are given" + newline_char); terminate (2) FI;
@@ -43,7 +44,7 @@ BEGIN
   IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;
   cpu OF tg := processor ("pa68c", tg, cpu_name, tunes);
   Cpu cpu = cpu OF tg;
-  Program p = link_files (preludes, program, options, 2);
+  Program p = link_files (program, options, 2);
   ModeTable t = build_modes (p);
   IdentResult id = identify (p, t);
   CoerceResult c = analyse (p, t, id);

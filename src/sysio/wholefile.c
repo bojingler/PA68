@@ -31,6 +31,11 @@
    the file of that name and gives the block back (with 0 it only gives the block back); it answers 0 where the
    file is gone, else the system's error number.
 
+   And (X134) the file of the running program, as the system names it (/proc/self/exe: links resolved):
+   pa68_whole_self puts its bytes into the block that pa68_whole_byte reads and pa68_whole_drop gives back, and
+   says how many there are; -1 where the system does not say (no block is held then).  A tool finds the
+   installation's standard prelude from there.
+
    This object is linked into every program of the bootstrap stage (the Makefile's PROGRAMS), beside ownstack.o.
    A program that PA/68 compiles needs none: its runtime reads in blocks.  The integers are the C long, which is
    what the bootstrap compiler's LONG INT is. */
@@ -80,6 +85,23 @@ long pa68_whole_directory (long fd)
 long pa68_whole_byte (long i)
 {
   return (long) whole[i];
+}
+
+long pa68_whole_self (long unused)
+{
+  size_t cap = 256;
+  (void) unused;
+  for (;;) {
+    unsigned char *block = malloc (cap);
+    ssize_t n;
+    if (block == NULL) return -1;
+    n = readlink ("/proc/self/exe", (char *) block, cap);
+    if (n < 0) { free (block); return -1; }
+    if ((size_t) n < cap) { whole = block; return (long) n; }
+    free (block);   /* (the name may be longer: as long as a path may be) */
+    if (cap >= ((size_t) 1 << 20)) return -1;
+    cap *= 2;
+  }
 }
 
 long pa68_whole_drop (long unused)

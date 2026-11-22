@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""skill-check.py --tools DIR --prelude FILE [--gnu-prelude FILE] [--jobs N] [--timeout S] [--self-test] PATH...
+"""skill-check.py --tools DIR --standard FILE [--gnu-prelude FILE] [--jobs N] [--timeout S] [--self-test] PATH...
 
 The published skill for writing ALGOL 68 with PA/68 (`skills/pa68`, decision D84) says what programs do and how the
 tools are run; this tool holds it to what PA/68 does. It reads the Markdown files given (a directory: its `*.md`
@@ -141,7 +141,7 @@ class Judge:
             with open(os.path.join(d, b.file), "w") as f: f.write(b.text)
         return d
     def run(self, cmd, d, what):
-        env = dict(os.environ, TMPDIR=d, PA68=self.a.tools, PRELUDE=self.a.prelude, GNU_PRELUDE=self.a.gnu_prelude or "")
+        env = dict(os.environ, TMPDIR=d, PA68=self.a.tools, PRELUDE=self.a.standard, GNU_PRELUDE=self.a.gnu_prelude or "")
         p = run_limited(cmd, self.a.timeout, cwd=d, env=env)
         if tool_crashed(p.stderr, p.returncode if isinstance(p.returncode, int) else None):
             flake(what, p.stderr); p = run_limited(cmd, self.a.timeout, cwd=d, env=env)
@@ -160,7 +160,7 @@ class Judge:
                 bad.append("%s: the commands write another output:%s\n    where the block says:%s" % (b.where(), shown(p.stdout), shown(b.output)))
             return bad
         for name, tool in self.engines:
-            cmd = [tool, "--prelude", self.a.prelude] + (["--prelude", self.a.gnu_prelude] if b.gnu else []) + b.switches + [b.file]
+            cmd = [tool, "--standard", self.a.standard] + (["--standard", self.a.gnu_prelude] if b.gnu else []) + b.switches + [b.file]
             p = self.run(cmd, d, "%s on %s" % (b.where(), name))
             st, out, err = p.returncode, p.stdout, p.stderr
             lines = err.split("\n")
@@ -243,8 +243,8 @@ SELF = {
     "ALGOL 68 under another name": "```a68 program\nBEGIN prnt ((\"fine\", newline)) END\n```\n```output\nfine\n```\n",
     "a block that names no language": "~~~\nBEGIN prnt ((\"fine\", newline)) END\n~~~\n",
     "a program that draws a warning": "```algol68 program\nBEGIN print ((\"fine\", newline)); END\n```\n```output\nfine\n```\n",
-    "a command that fails": "```sh run\n\"$PA68\"/pa68nc --prelude \"$PRELUDE\" missing.a68 -o missing\n```\n",
-    "a command that fails inside a pipe": "```sh run\n\"$PA68\"/pa68run --prelude \"$PRELUDE\" missing.a68 | cat\n```\n",
+    "a command that fails": "```sh run\n\"$PA68\"/pa68nc missing.a68 -o missing\n```\n",
+    "a command that fails inside a pipe": "```sh run\n\"$PA68\"/pa68run missing.a68 | cat\n```\n",
     "a module that is not beside the program": "```algol68 program\nACCESS Absent BEGIN print ((\"fine\", newline)) END\n```\n```output\nfine\n```\n",
     "a program that the reference interpreter alone ends": "```algol68 program\nBEGIN INT k := max_int; k +:= 1; print ((k < 0, newline)) END\n```\n```output\nT\n```\n",
     "a program whose output the native engine alone changes": "```algol68 program gnu\nBEGIN print ((argv (1), newline)) END\n```\n```output\nexample.a68\n```\n",
@@ -256,7 +256,7 @@ GOOD = ("A module and a program that finds it by its name, a refusal, a failure,
         "```algol68 fails F-integral-overflow --check=overflow\nBEGIN INT k := max_int; print ((\"before\", newline)); k +:= 1 END\n```\n```output\nbefore\n```\n\n"
         "```algol68 warns W-separator\nBEGIN print ((\"fine\", newline)); END\n```\n```output\nfine\n```\n\n"
         "```algol68 fragment\nCASE k IN first, second OUT other ESAC\n```\n\n"
-        "```sh run\n\"$PA68\"/pa68nc --prelude \"$PRELUDE\" twice.a68 -o twice && ./twice\n```\n```output\n2\n```\n\n"
+        "```sh run\n\"$PA68\"/pa68nc twice.a68 -o twice && ./twice\n```\n```output\n2\n```\n\n"
         "```sh fragment\npa68nc FILE -o PROGRAM\n```\n")
 
 def self_test(a):
@@ -282,14 +282,14 @@ def self_test(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[1], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tools", required=True, help="the directory of pa68run, pa68nrun, pa68restyle and the wrappers")
-    ap.add_argument("--prelude", required=True, help="the standard prelude")
+    ap.add_argument("--standard", required=True, help="the standard prelude")
     ap.add_argument("--gnu-prelude", default=None, help="the GNU compatibility prelude, for $GNU_PRELUDE")
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--explain", action="store_true", help="the status and the diagnostics of every block run, as each engine gave them")
     ap.add_argument("paths", nargs="*")
     a = ap.parse_args()
-    a.tools, a.prelude = os.path.abspath(a.tools), os.path.abspath(a.prelude)
+    a.tools, a.standard = os.path.abspath(a.tools), os.path.abspath(a.standard)
     if a.gnu_prelude: a.gnu_prelude = os.path.abspath(a.gnu_prelude)
     ok = True
     if a.self_test and not a.gnu_prelude: ap.error("--self-test needs --gnu-prelude")

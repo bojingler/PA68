@@ -1,0 +1,8 @@
+COMMENT bare - a unit of the standard environment without the routines of the standard prelude (X134): the IR check
+  of tests/ir/foreign_blocking.a68 gives it with --standard, so that a hole marked BLOCKING needs the routines of
+  its bracket and finds none (E-FFI-11).  Until X134 that check gave no prelude at all, which a tool no longer
+  takes: where none is given it takes the standard prelude of its installation. COMMENT
+MODULE STANDARD =
+DEF
+  SKIP
+FED

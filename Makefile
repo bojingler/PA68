@@ -35,7 +35,14 @@ vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src
 
 .PHONY: all stage0 runtime chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
-stage0: $(addprefix $(S0)/,$(PROGRAMS))
+stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
+# (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
+# $(S0) or a stage-1 directory, ../share/pa68/prelude, and the library beside it (links to the tree's rt/prelude
+# and rt/lib: a build directory is made for one tree, as its wrappers say)
+$(O)/share/pa68/prelude $(O)/share/pa68/lib: | $(O)/share/pa68
+> ln -sfn $(CURDIR)/rt/$(notdir $@) $@
+$(O)/share/pa68:
+> mkdir -p $@
 
 $(S0):
 > mkdir -p $@
@@ -165,7 +172,7 @@ PA68_RT_CFLAGS ?= $(PA68_CFLAGS) $(CLEAR_UPPER)
 $(RT)/flags: FORCE | $(RT)
 > @echo '$(CC) $(PA68_RT_CFLAGS)' | cmp -s - $@ || echo '$(CC) $(PA68_RT_CFLAGS)' > $@
 FORCE:
-RT_PRELUDES := --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
+RT_PRELUDES := --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
 runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
 $(RT):
 > mkdir -p $@
@@ -236,7 +243,7 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 # values beyond binary64 on the engines that have the format (the reference engine from stage 1 on: check-fp-stage1)
 $(RT)/libpa68ffitest.so: tests/ffi/ffitest.c | $(RT)
 > $(CC) -std=gnu11 -O1 -g -shared -fPIC $< -o $@
-FFI_FLAGS := --prelude rt/prelude/standard.a68 -L $(RT)
+FFI_FLAGS := --standard rt/prelude/standard.a68 -L $(RT)
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
 # (X86) rows without elements whose bounds lie far apart, lent to C functions: the count is none; and rows that end at the largest
@@ -256,17 +263,17 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 --jobs 4 --timeout 600 || exit 1; done
 # (X100) the bytes of a C function's arguments that are no value are zeros for it: what the emitted texts write for that, and
 # that they write nothing for a call without such bytes (tests/tools/cpad-check.py reads the native and the C text)
-> python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" tests/ffi/padtext.a68
+> python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" tests/ffi/padtext.a68
 # the row behind the name of one of its elements (C's array through its first element): the pass over the whole row before the
 # call in the texts; counted and bounded, with its way out (a name through an identity is one element), on the two compilers; no
 # place of an element in the frame of such a call (read from the native text, and a recursion under a shell's stack limit);
 # and whose the storage is asked without a lock: a name of the heap beside a variable's at 1, 4, 16 and 64 workers
-> python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" --rows tests/ffi/padtext_rows.a68
-> LD_LIBRARY_PATH=$(RT) python3 tests/tools/rowpass-check.py --compile "$(S0)/pa68nc --prelude rt/prelude/standard.a68 --gnu -L $(RT)" \
->   --compile "$(S0)/pa68nc --opt --prelude rt/prelude/standard.a68 --gnu -L $(RT)" --compile "$(S0)/pa68cc --prelude rt/prelude/standard.a68 --gnu -L $(RT)" \
->   --text "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu"
-> python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" tests/ffi/missing.a68
-> python3 tests/tools/ffi-check.py --build $(S0) --flags "--prelude rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
+> python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" --rows tests/ffi/padtext_rows.a68
+> LD_LIBRARY_PATH=$(RT) python3 tests/tools/rowpass-check.py --compile "$(S0)/pa68nc --standard rt/prelude/standard.a68 --gnu -L $(RT)" \
+>   --compile "$(S0)/pa68nc --opt --standard rt/prelude/standard.a68 --gnu -L $(RT)" --compile "$(S0)/pa68cc --standard rt/prelude/standard.a68 --gnu -L $(RT)" \
+>   --text "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu"
+> python3 tests/tools/ffi-check.py --build $(S0) --flags "--standard rt/prelude/standard.a68" tests/ffi/missing.a68
+> python3 tests/tools/ffi-check.py --build $(S0) --flags "--standard rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_struct.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_object.a68
@@ -279,16 +286,16 @@ fuzz-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > mkdir -p $(FUZZ_OUT)/ffi
 > python3 tests/tools/ffi-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --jobs 16 --out $(FUZZ_OUT)/ffi
 check-native-run: runtime $(S0)/pa68run $(S0)/pa68jrun
-> python3 tests/tools/names-check.py --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" \
->   --engine "$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --prelude rt/prelude/standard.a68"
-> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/names-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" \
+>   --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68"
+> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 check-native-corpus: runtime
-> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 # the debugging information of native programs (doc/native.md, S5): line table, frame entries, a gdb breakpoint by source line
 check-dwarf: runtime
-> python3 tests/tools/dwarf-check.py --nc $(S0)/pa68nc --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --file tests/gc/closures.a68 --line 14 --symbol work
+> python3 tests/tools/dwarf-check.py --nc $(S0)/pa68nc --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --file tests/gc/closures.a68 --line 14 --symbol work
 # the collector (plan/g_design.md): the memory tests of spec 10.6 natively with a collection after every allocation
 # (PA68_GC=stress), then the churn program's peak heap against its bound (tests/tools/gc-check.py).  In the stress runs
 # a collection fills what it frees and what it gives back to the system (PA68_GC=stress,poison, X97): a block handed
@@ -300,13 +307,13 @@ check-dwarf: runtime
 # the floating-point determinism suite (Foundation 10.9, plan/d_design.md D4): bitwise agreement of the engines on
 # arithmetic, functions, conversions; the stage-0 reference engine computes LONG reals in binary64 and skips extended.a68
 check-fp: runtime $(S0)/pa68run
-> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
-> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
-> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 8 --timeout 600
+> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
+> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/*.a68 --jobs 8 --timeout 600
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 8 --timeout 600
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
-MOD_TESTS := tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68 \
+MOD_TESTS := tests/mod/fail_given_standard.a68 tests/mod/fail_standard_given.a68 tests/mod/fail_program_standard.a68 tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68 \
              tests/mod/visible.a68 tests/mod/hidden.a68 tests/mod/hidden_mode.a68 tests/mod/hidden_priority.a68 tests/mod/unaccessed.a68 tests/mod/revealed_twice.a68 tests/mod/public_access.a68 tests/mod/declared_twice.a68 tests/mod/hidden_standard.a68 tests/mod/hidden_standard_priority.a68 \
              tests/mod/body_values.a68 tests/mod/fail_body_variable.a68 tests/mod/fail_body_constant.a68 tests/mod/fail_body_routine.a68 tests/mod/fail_body_nested.a68 \
              tests/mod/invoked.a68 tests/mod/fin_ends.a68 tests/mod/stop_ends.a68 tests/mod/stop_revokes.a68 tests/mod/jump_out.a68 tests/mod/fail_invoked.a68 \
@@ -338,45 +345,47 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 >   cmp -s $(S0)/chartables.check.a68 rt/lib/chartables.a68 || { echo "check-lib: rt/lib/chartables.a68 is not the generated text, run make chartables"; exit 1; }; \
 >   echo "check-lib: rt/lib/chartables.a68 is current"; \
 > else echo "check-lib: no Unicode Character Database $(UCD_VERSION) in the cache: rt/lib/chartables.a68 is not compared with its source"; fi
-> python3 tests/tools/chars-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --prereq $(PREREQ)
-> python3 tests/tools/utf8-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68"
-> python3 tests/tools/realread-check.py --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --count 500
-> python3 tests/tools/realread-check.py --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --long
-> python3 tests/tools/realread-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --long
-> python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --count 500
-> python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --long
-> python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --long
-> python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
-> python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
-> python3 tests/tools/piccost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68"
-> python3 tests/tools/watchcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68"
-> python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
-> python3 tests/tools/treecost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --text "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68"
-> python3 tests/tools/scancost-check.py --reference "$(S0)/pa68run --prelude rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --c "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --effects "$(S0)/pa68effects --prelude rt/prelude/standard.a68"
+> python3 tests/tools/chars-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --prereq $(PREREQ)
+> python3 tests/tools/utf8-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68"
+> python3 tests/tools/realread-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --count 500
+> python3 tests/tools/realread-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/realread-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --count 500
+> python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
+> python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
+> python3 tests/tools/piccost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68"
+> python3 tests/tools/watchcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68"
+> python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
+> python3 tests/tools/treecost-check.py --reference "$(S0)/pa68run --standard rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --text "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68" --c "$(S0)/pa68crun --standard rt/prelude/standard.a68"
+> python3 tests/tools/scancost-check.py --reference "$(S0)/pa68run --standard rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --c "$(S0)/pa68crun --standard rt/prelude/standard.a68" --effects "$(S0)/pa68effects --standard rt/prelude/standard.a68"
 > for e in pa68run pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 24 --timeout 600 || exit 1; \
->   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 $(MOD_TESTS) --jobs 24 --timeout 600 || exit 1; \
+>   PA68_LIB=/nonexistent:tests/mod/inc python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/mod/envpath.a68 --jobs 1 --timeout 600 || exit 1; \
 > done
 # rows at the ends of the integers (tests/lib/compiled): the compiled engines and the interactive one; the reference
 # interpreter of the first stage has no row beyond the integers of its host
-> for e in pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/compiled/*.a68 --jobs 4 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/compiled/*.a68 --jobs 4 --timeout 600 || exit 1; done
 # the module tests on the JIT engine too: it compiles the preludes given as an attempt of their own, before the program's
-> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 24 --timeout 600
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 24 --timeout 600
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 --jobs 4 --timeout 900
 # (F6b-2) the calls of constituents that may wait: at stage 1 the interpreter is a PA/68 program that starts C threads for them
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
 # (X99) a file that the system does not take: the interpreter that PA/68 built says at the close what every engine says
 # there, and the compiler that PA/68 built says that it cannot write its text, as the compiler of the bootstrap stage does
 # (the shim once more, under a name of this target's own: the limits check makes its own beside the other checks)
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/device_full.a68
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/device_full.a68
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites1.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
 # (X114) the tools that PA/68 built on files that tell no size and on a directory, as at the bootstrap stage
 > python3 tests/tools/unsized-check.py --build $(O) --stage1 $(S1)
+# (X134) the standard environment beside a tool that PA/68 built (the PA/68 variant of HOSTTEXT's own_program)
+> python3 tests/tools/installed-check.py --tool $(S1)/pa68run --repo .
 # (X121, D73) a program whose standard output is a device without space fails with the system's error: the interpreter
 # that PA/68 built, and a tool that PA/68 built, whose output goes through its runtime
 > python3 tests/tools/fullout-check.py --build $(O) --stage1 $(S1)
@@ -385,41 +394,41 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
 # (X104) a denotation costs the reference interpreter what an identity costs, once its instruction has run: the
 # interpreter of the bootstrap stage and the one PA/68 has just built (a time compared with a time of one moment)
-> python3 tests/tools/constcost-check.py "$(S0)/pa68run --prelude $(CURDIR)/rt/prelude/standard.a68" "$(S1)/pa68run --prelude $(CURDIR)/rt/prelude/standard.a68"
+> python3 tests/tools/constcost-check.py "$(S0)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68" "$(S1)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68"
 check-gc: runtime
-> PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+> PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
 # (X129) the places that values share, with the optimiser too (its values live longer: identities read where they stand)
-> PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/places_rows.a68 tests/gc/places_classes.a68 tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 4 --timeout 600
-> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
-> python3 tests/tools/heapcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68" --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68" \
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
+> python3 tests/tools/heapcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" \
 >   --pieces "$(CC) $(PA68_CFLAGS) tests/native/pieces.c $(RT)/libpa68sys.a -lm -lpthread -ldl"
-> python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68" \
+> python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68" \
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
-> python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" \
+> python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68" \
 >   --bare pure_mix,pure_third --absent pop,swap,push,second_value,third,weigh,mix,is_last,framed,pop_noting tests/gc/bare.a68
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
-> python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
+> python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --routines 426 --bare 104 --loops 255 --left 198 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
-> python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" \
+> python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --routines 277 --bare 34 --loops 215 --left 169 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
-> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
+> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
-> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --prelude rt/prelude/standard.a68 --gnu" \
+> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,read,write,gettid --plain pipe,close,getpid,pthread_self --min 8 tests/run/foreign_blocking_par.a68 || exit 1; done
-> python3 tests/tools/needs-check.py --ratio 1.5 --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" \
+> python3 tests/tools/needs-check.py --ratio 1.5 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" \
 >   --with called,passed,stored,inarowone,inarowtwo,inafield,yielded,throughreaches,reaches,apply,choose,inabody \
 >   --without never,onlyfromnever,callernever,itselfalone,pingalone,pongalone tests/run/needs.a68
-> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 204800 --max-walked 10000 tests/gc/large.a68
-> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-stack-words 10000 tests/gc/far_large.a68
-> for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_large.a68 || exit 1; done
-> for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_call_large.a68 || exit 1; done
-> python3 tests/tools/lendcost-check.py --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68"
-> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_after.a68
-> PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
-> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 204800 --max-walked 10000 tests/gc/large.a68
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-stack-words 10000 tests/gc/far_large.a68
+> for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_large.a68 || exit 1; done
+> for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_call_large.a68 || exit 1; done
+> python3 tests/tools/lendcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_after.a68
+> PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the
 # native backend with the same options, status, stdout and stderr compared, once more with the overflow check
 # (check-diff-native, ~15 minutes); check-diff-engines adds the reference interpreter as the first engine
@@ -473,81 +482,81 @@ check-mcts: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mcts-check.py --set "$(MCTS_SET)" --build $(S0) --out $(O)/mcts --expect tests/mcts/expect.txt --inputs tests/mcts --engines $(MCTS_ENGINES) --jobs 16 --timeout 300
 check-workers: runtime
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
->   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
+>   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
 # (X129) a loop that a jump closes in the body of a DPAR FOR, with the optimiser: the body's identities are the values of
 # their declarations and live over the loop, behind their last reading in the block of the jump too
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
->   --flags "--prelude rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/places_jumps_body.a68 --jobs 1 --timeout 300 || exit 1; done; done
+>   --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/places_jumps_body.a68 --jobs 1 --timeout 300 || exit 1; done; done
 > for s in "PA68_WORKERS=4" "PA68_WORKERS=128" "PA68_WORKERS=16 PA68_MEM_WORKERS=8 PA68_MEM_SLAB=8192" "PA68_WORKERS=128 PA68_MEM_WORKERS=32 PA68_MEM_SLAB=65536"; do for e in pa68crun pa68nrun; do echo "== $$e, long rows, $$s"; \
->   env $$s python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/longrows.a68 --jobs 1 --timeout 600 || exit 1; done; done
-> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w tests/gc/pool.a68 || exit 1; done; done
-> for w in 4 128; do python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,left tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 || exit 1; done
-> for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers 2 --need own,below tests/gc/helpfut.a68 || exit 1; done
-> for w in 2 4; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,futidle tests/gc/futfirst.a68 || exit 1; done; done
-> for w in 4 16 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,settled tests/gc/cancelfut.a68 || exit 1; done; done
-> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,idle,whole,cut tests/gc/loops.a68 || exit 1; done; done
-> for w in 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--prelude rt/prelude/standard.a68" --workers $$w --need own,idle tests/lib/texts.a68 tests/lib/kernels.a68 tests/lib/pieces.a68 tests/lib/chars.a68 tests/lib/encodings.a68 || exit 1; done; done
+>   env $$s python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/longrows.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w tests/gc/pool.a68 || exit 1; done; done
+> for w in 4 128; do python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,left tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 || exit 1; done
+> for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers 2 --need own,below tests/gc/helpfut.a68 || exit 1; done
+> for w in 2 4; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,futidle tests/gc/futfirst.a68 || exit 1; done; done
+> for w in 4 16 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,settled tests/gc/cancelfut.a68 || exit 1; done; done
+> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,idle,whole,cut tests/gc/loops.a68 || exit 1; done; done
+> for w in 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,idle tests/lib/texts.a68 tests/lib/kernels.a68 tests/lib/pieces.a68 tests/lib/chars.a68 tests/lib/encodings.a68 || exit 1; done; done
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
 # a call that may wait and a collection beside it (tests/native/block_test.c, F6b): the time limit is the failure
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/block_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/block_test
 > for w in 2 4 128; do for g in verbose stress; do PA68_WORKERS=$$w PA68_GC=$$g timeout 120 $(RT)/block_test 20 > $(RT)/block_test.out 2>&1 && grep -q "^block_test ok" $(RT)/block_test.out || { echo "BLOCK TEST FAIL: $$w workers, PA68_GC=$$g"; tail -n 3 $(RT)/block_test.out; exit 1; }; done; done
-> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/gc/workers/*.a68 tests/run/longcopy.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 --jobs 8 --timeout 900 || exit 1; done
+> for w in 4 128; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/gc/workers/*.a68 tests/run/longcopy.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 --jobs 8 --timeout 900 || exit 1; done
 check-diff-native: runtime
-> python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/diff-check.py --engines $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt tests/c/diff-allow.txt \
 >   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 "--variant=--check=overflow" --jobs 32 --timeout 300
 # the optimiser (plan/x_design.md, WP X): the optimised dumps against their goldens, then every own test
 # under --opt on the three engines with the goldens of the unoptimised runs
 check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68 --opt" tests/opt
-> $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--standard rt/prelude/standard.a68 --opt" tests/opt
+> $(S0)/pa68c --standard rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
 # (X84) a routine known where a deterministic body takes it: the calls of routine values left in the bodies of the native
 # text (no more: the cost is back; no less: a routine variable, a long routine, a frozen one were resolved), the copy of a
 # routine for the routine a call gives it in the account, and a module's routines copied for routines of the program
-> python3 tests/tools/inbody-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68" --bodies 13 --calls 4 tests/opt/known.a68
+> python3 tests/tools/inbody-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68" --bodies 13 --calls 4 tests/opt/known.a68
 # (X121) a routine that fails on its only path is not copied into its callers: the routines that write a character call
 # the prelude's message for a refused write, the routines that look for a good line call pa68_undefined (native text)
-> python3 tests/tools/cold-check.py --compiler "$(S0)/pa68c --native --opt --prelude rt/prelude/standard.a68"
+> python3 tests/tools/cold-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68"
 # (X122) the record of a file is looked up where a routine of the formatless output is entered and behind a call of the
 # program's routines, and handed on elsewhere: the lookups of every routine of the path, read from the native text
-> python3 tests/tools/lookups-check.py --compiler "$(S0)/pa68c --native --prelude rt/prelude/standard.a68"
+> python3 tests/tools/lookups-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68"
 # (X123) a frame leaves the registry of event routines where its routine returns (the home of a routine text) and where a
 # jump arrives above it: the hooks read from the native text and the C text
-> python3 tests/tools/hooks-check.py --native "$(S0)/pa68c --native --prelude rt/prelude/standard.a68" --c "$(S0)/pa68c --prelude rt/prelude/standard.a68"
-> $(S0)/pa68c --prelude rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/known.a68 2>&1 | grep -Eq "call of mapped in the program: a copy of the routine made for the routines it is given \([1-9][0-9]* instructions\)" && echo "explain-opt: the account names the routine copied for a call and what the copy weighs"
+> python3 tests/tools/hooks-check.py --native "$(S0)/pa68c --native --standard rt/prelude/standard.a68" --c "$(S0)/pa68c --standard rt/prelude/standard.a68"
+> $(S0)/pa68c --standard rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/known.a68 2>&1 | grep -Eq "call of mapped in the program: a copy of the routine made for the routines it is given \([1-9][0-9]* instructions\)" && echo "explain-opt: the account names the routine copied for a call and what the copy weighs"
 # (X84) the copies of a routine have a budget: generated programs that ask for a copy for every word over their routines
 # or for forty copies of a long routine, bounded by counts of copies and instructions; the account names the call that
 # got no copy (the decisions are the dumps of tests/opt/budget.a68 and sites.a68, under a smaller bound by their flags)
-> python3 tests/tools/copycost-check.py --ir "$(S0)/pa68ir --opt --prelude rt/prelude/standard.a68"
+> python3 tests/tools/copycost-check.py --ir "$(S0)/pa68ir --opt --standard rt/prelude/standard.a68"
 # (X90) the library's reductions with routines known at the call: a chain of copies with the routine in place, counted in
 # the dump (three simple routines for reals and one for integers: twenty copies, none for the routine with a row of
 # its own; seven calls of a routine value in them, those of the larger of two in the copy of the tree).  The loop
 # above runs every module test with the optimiser since X90: a module on the stack calls its continuation through a
 # routine parameter, and where its routine is put in place the continuation is known and stands in place too
-> python3 tests/tools/given-check.py --ir "$(S0)/pa68ir --opt --prelude rt/prelude/standard.a68" --copies 20 --value-calls 7 tests/tools/reduced.a68
-> $(S0)/pa68c --prelude rt/prelude/standard.a68 --tune=inline-growth=154 --explain-opt -o /dev/null tests/opt/budget.a68 2>&1 | grep -Eq "call of spread in the program: no copy of the routine for the routines it is given \([1-9][0-9]* instructions more" && echo "explain-opt: the account names the call that got no copy"
-> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> python3 tests/tools/given-check.py --ir "$(S0)/pa68ir --opt --standard rt/prelude/standard.a68" --copies 20 --value-calls 7 tests/tools/reduced.a68
+> $(S0)/pa68c --standard rt/prelude/standard.a68 --tune=inline-growth=154 --explain-opt -o /dev/null tests/opt/budget.a68 2>&1 | grep -Eq "call of spread in the program: no copy of the routine for the routines it is given \([1-9][0-9]* instructions more" && echo "explain-opt: the account names the call that got no copy"
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 16 --timeout 300 || exit 1; done
 # (X95) what a bare routine reads from a slot before its declaration: with the optimiser the native text reads the slot
 # as the prologue left it (the run tests take the program without the optimiser, where it tells nothing)
-> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/early_slots.a68 --jobs 1 --timeout 300 || exit 1; done
 # (X129) values that share places in a frame: with the optimiser an identity read in a loop is the value of its
 # declaration, which lives over the loop, and a value read through another's place lives to that reading
-> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 2 --timeout 300 || exit 1; done
 # (X84) the library with the optimiser, which check-lib runs without it: the bodies of its modules call routines of the
 # modules, which are known there, and its kernels and maps are copied for the routines their tests give them
-> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 --jobs 8 --timeout 600 || exit 1; done
-> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/opt/*.a68 --jobs 32 --timeout 300
-> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/opt/*.a68 --jobs 32 --timeout 300
-> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68 --opt" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/opt/*.a68 --jobs 32 --timeout 300
 # an A/B measurement of code generation settings (plan/x_design.md X7): AB_PROGRAM, AB_ARGS and AB_CONFIGS name the
 # workload and the --cpu/--tune settings, e.g. make ab AB_CONFIGS='base= prefetch=--tune=prefetch'
@@ -559,14 +568,14 @@ AB_PROGRAM ?= tests/opt/basics.a68
 AB_ARGS ?=
 AB_CONFIGS ?= base= prefetch=--tune=prefetch
 ab: runtime
-> python3 tests/tools/ab-check.py --nc $(S0)/pa68nc --flags "--prelude rt/prelude/standard.a68 --opt" --program $(AB_PROGRAM) --args "$(AB_ARGS)" $(AB_CONFIGS)
+> python3 tests/tools/ab-check.py --nc $(S0)/pa68nc --flags "--standard rt/prelude/standard.a68 --opt" --program $(AB_PROGRAM) --args "$(AB_ARGS)" $(AB_CONFIGS)
 # the corpora and the differential with the optimiser as the variant (minutes)
 check-opt-corpus: runtime $(S0)/pa68run
-> python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt tests/c/corpus-allow.txt tests/c/diff-allow.txt \
 >   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 "--variant=--opt" --jobs 32 --timeout 600
 check-diff-engines: runtime $(S0)/pa68run
-> python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt tests/c/corpus-allow.txt tests/c/diff-allow.txt \
 >   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 600
 # ---- stage 1: the compiler compiled by itself, natively (the default toolchain since L1, plan/l_design.md); the fixpoint
@@ -577,11 +586,16 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
-ALL_PRELUDES := $(addprefix --prelude ,$(ALL_MODULES))
+# (X134) the units of the standard environment among them, given with --standard where they stand
+STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
+ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
 # the one list of the compiler's modules: scripts and check tools ask for it instead of keeping a copy
-.PHONY: print-modules
+.PHONY: print-modules print-standard
 print-modules:
 > @echo $(ALL_MODULES)
+# (X134) which of them are units of the standard environment, given with --standard
+print-standard:
+> @echo $(STANDARD_UNITS)
 # sources compiled at once by a fixpoint check (six compiles each, the largest about 30 GiB)
 FIXPOINT_JOBS ?= 5
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
@@ -684,16 +698,16 @@ prelude: $(S0)/pa68restyle
 classification:
 > python3 rt/prelude/gen_classification.py
 check-purity: $(S0)/pa68effects
-> python3 tests/tools/purity-check.py --tool $(S0)/pa68effects --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68"
+> python3 tests/tools/purity-check.py --tool $(S0)/pa68effects --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68"
 
 # the C backend as an engine over the execute corpora (differential against the reference engine's expectations)
 check-c: runtime
-> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
-> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68crun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/flex_unchecked.a68 --jobs 1 --timeout 300
-> python3 tests/tools/held-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68 --gnu" --need 20 tests/run/jump_in_hand.a68
-> python3 tests/tools/held-check.py --compiler "$(S0)/pa68c --opt --prelude rt/prelude/standard.a68 --gnu" --need 20 tests/run/jump_in_hand.a68
+> python3 tests/tools/held-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" --need 20 tests/run/jump_in_hand.a68
+> python3 tests/tools/held-check.py --compiler "$(S0)/pa68c --opt --standard rt/prelude/standard.a68 --gnu" --need 20 tests/run/jump_in_hand.a68
 
 # self-application: the compiler's own sources through its front end, the interpreted parser
 check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
@@ -703,7 +717,7 @@ check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
 > python3 tests/tools/self-check.py --build $(S0) --run --modules $(ALL_MODULES)
 
 check-run: $(S0)/pa68run
-> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs $(CHECK_JOBS)
 
 # the interactive engine (X6, plan/x6_design.md): transcripts of sessions
@@ -719,13 +733,13 @@ check-run: $(S0)/pa68run
 # (X76) how often a program asks the system to write: the finished lines of an output that is no terminal wait for a block
 check-writes: runtime
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
-> for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
+> for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
 # (X86) the engines of the rows check (tests/tools/rows-check.py); and trims drawn without quotas, where the model of the
 # generator says what each must do: make fuzz-trims SEED=n COUNT=n
-ROWS_NATIVE = --compiler e3="$(S0)/pa68nc --prelude rt/prelude/standard.a68" --compiler e3opt="$(S0)/pa68nc --opt --prelude rt/prelude/standard.a68" \
-  --runner e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68"
-ROWS_ENGINES = --interpreter e1="$(S0)/pa68run --prelude rt/prelude/standard.a68" \
-  --compiler e2="$(S0)/pa68cc --prelude rt/prelude/standard.a68" --compiler e2opt="$(S0)/pa68cc --opt --prelude rt/prelude/standard.a68" $(ROWS_NATIVE)
+ROWS_NATIVE = --compiler e3="$(S0)/pa68nc --standard rt/prelude/standard.a68" --compiler e3opt="$(S0)/pa68nc --opt --standard rt/prelude/standard.a68" \
+  --runner e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68"
+ROWS_ENGINES = --interpreter e1="$(S0)/pa68run --standard rt/prelude/standard.a68" \
+  --compiler e2="$(S0)/pa68cc --standard rt/prelude/standard.a68" --compiler e2opt="$(S0)/pa68cc --opt --standard rt/prelude/standard.a68" $(ROWS_NATIVE)
 fuzz-trims: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 > mkdir -p $(FUZZ_OUT)
 > python3 tests/tools/trims-gen.py tests/rows/trims.a68 --random $(COUNT) --seed $(SEED) > $(FUZZ_OUT)/trims.cases
@@ -737,18 +751,18 @@ fuzz-trims: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 check-start: runtime $(S0)/pa68run
 > python3 tests/tools/realconsts-check.py --self-test
 > python3 tests/tools/realconsts-check.py rt/core/realmath.a68
-> python3 tests/tools/core-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68" --cc "$(CC) $(PA68_RT_CFLAGS)" --rt $(RT) --include rt/c --core $(RT)/rtcore.c --units "$(RT_CORE_UNITS)" tests/core
+> python3 tests/tools/core-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68" --cc "$(CC) $(PA68_RT_CFLAGS)" --rt $(RT) --include rt/c --core $(RT)/rtcore.c --units "$(RT_CORE_UNITS)" tests/core
 > $(CC) $(PA68_CFLAGS) tests/native/platform_test.c -o $(RT)/platform_test
-> python3 tests/tools/platform-check.py --reader $(RT)/platform_test --count 400 --system --program tests/run/platform_values.a68 --engine "$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68crun --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --prelude rt/prelude/standard.a68"
-> python3 tests/tools/startcost-check.py --nc "$(S0)/pa68nc --prelude rt/prelude/standard.a68" --cc "$(S0)/pa68cc --prelude rt/prelude/standard.a68" --trivial-cc "$(CC)"
+> python3 tests/tools/platform-check.py --reader $(RT)/platform_test --count 400 --system --program tests/run/platform_values.a68 --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68"
+> python3 tests/tools/startcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --trivial-cc "$(CC)"
 check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
 > $(RT)/exhaust_test 2> $(RT)/exhaust_test.err; st=$$?; if [ $$st = 71 ] && grep -q "F-resource-exhaustion: out of memory" $(RT)/exhaust_test.err; then echo "limits: memory refused to the system layer: the failure resource exhaustion"; \
 >   else echo "LIMITS FAIL memory refused to the system layer: status $$st"; cat $(RT)/exhaust_test.err; exit 1; fi
-> python3 tests/tools/limits-check.py --engine e1="$(S0)/pa68run --prelude rt/prelude/standard.a68" --engine e2="$(S0)/pa68crun --prelude rt/prelude/standard.a68" \
->   --engine e3="$(S0)/pa68nrun --prelude rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --prelude rt/prelude/standard.a68" \
->   --engine e4="$(S0)/pa68jrun --prelude rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
+> python3 tests/tools/limits-check.py --engine e1="$(S0)/pa68run --standard rt/prelude/standard.a68" --engine e2="$(S0)/pa68crun --standard rt/prelude/standard.a68" \
+>   --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
+>   --engine e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68
 # (X86) rows that cannot be had, and rows without elements whose bounds lie far apart: every maker that takes bounds or a count
@@ -769,6 +783,8 @@ check-limits: stage0 runtime
 # alone on native text, and the lines of the README's first program as they stand there
 > $(CC) $(PA68_CFLAGS) tests/native/ownstack_test.c $(S0)/ownstack.o -o $(RT)/ownstack_test
 > python3 tests/tools/byhand-check.py --build $(O) --programs "$(PROGRAMS)" --unit $(RT)/ownstack_test --readme README.md
+# (X134) the standard environment beside the tool: none there, a directory beyond ASCII, a link, the library, --gnu
+> python3 tests/tools/installed-check.py --tool $(S0)/pa68run --repo .
 # (X98) how the tools of the stage read their texts: the module HOSTTEXT against the bootstrap compiler's library on
 # files made for it (tests/native/hosttext_probe.a68, compiled by the bootstrap compiler with the module's objects),
 # and the calls of read of every program of the stage, counted before the C library (tests/native/countreads.c): no
@@ -800,9 +816,9 @@ check-limits: stage0 runtime
 > $(CC) -std=gnu11 -O1 tests/native/wholefile_test.c $(S0)/wholefile.o -o $(RT)/wholefile_test
 > mkdir -p $(RT)/wholefile_test.d && $(RT)/wholefile_test $(RT)/wholefile_test.d
 > $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_put_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_put_probe
-> python3 tests/tools/heldtext-check.py --probe $(RT)/hosttext_put_probe --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68" --shim $(RT)/libshapewrites.so
+> python3 tests/tools/heldtext-check.py --probe $(RT)/hosttext_put_probe --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68" --shim $(RT)/libshapewrites.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --shim $(RT)/libshapewrites.so
-> python3 tests/tools/positions-check.py --compiler "$(S0)/pa68c --prelude rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68
+> python3 tests/tools/positions-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68
 # (X92) the overview of the switches (doc/options.md) against the drivers: which tool takes which switch, the names of
 # the checks, the tuning items, the processors and targets, both ways; and the document's command lines run as they stand
 check-options: stage0 runtime
@@ -812,18 +828,18 @@ check-options: stage0 runtime
 # failing programs with the codes they name; its command lines as they stand; its examples in the house style; and
 # first the checker itself on texts made to fail (tests/tools/skill-check.py)
 check-skill: stage0 runtime
-> python3 tests/tools/skill-check.py --self-test --tools $(S0) --prelude rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 skills/pa68
+> python3 tests/tools/skill-check.py --self-test --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 skills/pa68
 check-repl: $(S0)/pa68i runtime
-> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
-> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
-> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 16 --timeout 900
 # the elementary functions against MPFR (WP L2, plan/l_design.md): needs MPFR and GMP; MPFR_CFLAGS and MPFR_LIBS say where
 MPFR_CFLAGS ?= -I $(HOME)/dev/mpfr/src -I $(HOME)/dev/gmp
 MPFR_LIBS   ?= /usr/lib/x86_64-linux-gnu/libmpfr.so.6 /usr/lib/x86_64-linux-gnu/libgmp.so.10
-MATH_PRELUDES := --check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68
+MATH_PRELUDES := --check=no-real --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68
 $(RT)/oracle: tests/math/oracle.c | $(RT)
 > $(CC) $(MPFR_CFLAGS) $< $(MPFR_LIBS) -lm -o $@
 check-math: $(RT)/oracle runtime
@@ -833,15 +849,15 @@ check-math: $(RT)/oracle runtime
 > python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68run --preludes "$(MATH_PRELUDES)" --count 40 --seed 4
 > python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 150 --format 80 --seed 5
 > python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "$(MATH_PRELUDES)" --count 40 --format 80 --seed 6
-> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 60 --prelude --seed 7
-> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "--check=no-real --prelude rt/prelude/standard.a68 --prelude rt/prelude/ga68compat.a68" --count 40 --prelude --seed 8
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "--check=no-real --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68" --count 60 --prelude --seed 7
+> python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68crun --preludes "--check=no-real --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68" --count 40 --prelude --seed 8
 check-jit-corpus: $(S0)/pa68i $(S0)/pa68jrun runtime
-> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 16 --timeout 900
 # generated programs across the engines and the external oracles (WP V, plan/v_design.md, doc/validation.md):
 # check-fuzz is the quick slice in make check; fuzz runs SEED/COUNT/PROFILE/SIZE across every engine, the worker counts and Genie
 A68G ?= $(firstword $(wildcard $(PREREQ)/a68g/bin/a68g) $(shell which a68g 2>/dev/null))
-FUZZ_P = --prelude rt/prelude/standard.a68 $(if $(filter ga68,$(PROFILE)),--prelude rt/prelude/ga68compat.a68,)
+FUZZ_P = --standard rt/prelude/standard.a68 $(if $(filter ga68,$(PROFILE)),--standard rt/prelude/ga68compat.a68,)
 FUZZ_A68G = $(if $(A68G),--a68g $(A68G),)
 check-fuzz: runtime $(S0)/pa68run
 > python3 tests/tools/fuzz-check.py --seed 1 --count 40 --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" \
@@ -868,37 +884,37 @@ check-dispatch:
 > python3 tests/tools/dispatch-check.py
 # (which pure texts are values is a decision a program's output does not show: asserted from the IR dump, X40)
 check-ir: $(S0)/pa68ir
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--prelude rt/prelude/standard.a68" tests/ir
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--standard rt/prelude/standard.a68" tests/ir
 # (F6b) a hole marked BLOCKING with a standard prelude that has not the routines of the bracket: refused, not called without
-> $(S0)/pa68ir tests/ir/foreign_blocking.a68 2>&1 >/dev/null | grep -c "error E-FFI-11: a hole marked BLOCKING needs the routine pa68_blocking_" | grep -qx 4 || \
->   { echo "IR FAIL foreign_blocking.a68 without a prelude: E-FFI-11 is expected for both routines at both places"; exit 1; }
-> python3 tests/tools/captures-check.py --tool $(S0)/pa68ir --flags "--prelude rt/prelude/standard.a68" \
+> $(S0)/pa68ir --standard tests/ir/standard/bare.a68 tests/ir/foreign_blocking.a68 2>&1 >/dev/null | grep -c "error E-FFI-11: a hole marked BLOCKING needs the routine pa68_blocking_" | grep -qx 4 || \
+>   { echo "IR FAIL foreign_blocking.a68 with a bare standard environment: E-FFI-11 is expected for both routines at both places"; exit 1; }
+> python3 tests/tools/captures-check.py --tool $(S0)/pa68ir --flags "--standard rt/prelude/standard.a68" \
 >   --frozen f_passed,f_kept,f_unit,f_text,g_text,h_text,g_down,g_up,f_bound,f_alias,f_round,f_renamed --plain f_called,g_called,slow tests/run/frozen_values.a68
-> python3 tests/tools/corpus-check.py --tool $(S0)/pa68ir --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68ir --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ir/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-effects: $(S0)/pa68effects
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68effects --ext .effects --flags "--prelude rt/prelude/standard.a68" tests/effects
-> python3 tests/tools/corpus-check.py --tool $(S0)/pa68effects --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68effects --ext .effects --flags "--standard rt/prelude/standard.a68" tests/effects
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68effects --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/effects/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-scope: $(S0)/pa68scope
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68scope --ext .scope --flags "--prelude rt/prelude/standard.a68" tests/scope
-> python3 tests/tools/corpus-check.py --tool $(S0)/pa68scope --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68scope --ext .scope --flags "--standard rt/prelude/standard.a68" tests/scope
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68scope --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/scope/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-coerce: $(S0)/pa68coerce
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--prelude rt/prelude/standard.a68" tests/coerce
-> python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--standard rt/prelude/standard.a68" tests/coerce
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-ident: $(S0)/pa68ident
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68ident --ext .ident --flags "--prelude rt/prelude/standard.a68" tests/ident
-> python3 tests/tools/corpus-check.py --tool $(S0)/pa68ident --prereq $(PREREQ) --flags "--prelude rt/prelude/standard.a68" \
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68ident --ext .ident --flags "--standard rt/prelude/standard.a68" tests/ident
+> python3 tests/tools/corpus-check.py --tool $(S0)/pa68ident --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ident/corpus-allow.txt --jobs $(CHECK_JOBS)
 
 check-modes: $(S0)/pa68modes
-> python3 tests/tools/golden-check.py --tool $(S0)/pa68modes --ext .modes --flags "--prelude rt/prelude/standard.a68" tests/modes
+> python3 tests/tools/golden-check.py --tool $(S0)/pa68modes --ext .modes --flags "--standard rt/prelude/standard.a68" tests/modes
 
 check-syntax: $(S0)/pa68parse
 > python3 tests/tools/parse-check.py --parser $(S0)/pa68parse --prereq $(PREREQ) \

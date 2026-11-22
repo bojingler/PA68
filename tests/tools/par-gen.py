@@ -56,7 +56,7 @@ def main():
         d = os.path.join(out, f"s{a.seed}p{k}"); os.makedirs(d, exist_ok=True); open(os.path.join(d, "prog.a68"), "w").write(text)
         res = []
         for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]:
-            cmd = [os.path.join(build, tool), "--gnu", "--prelude", prelude] + more + ["prog.a68"]
+            cmd = [os.path.join(build, tool), "--gnu", "--standard", prelude] + more + ["prog.a68"]
             p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
             if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):   # (the tool on itself, not the program: once more)
                 limited.flake(f"par-gen s{a.seed}p{k}, {tool} {' '.join(more)}", p.stderr)

@@ -85,9 +85,14 @@ A first program, compiled natively or typed into the interactive engine (from th
 
 ```
 echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
-../build/stage0/pa68nc --prelude rt/prelude/standard.a68 hello.a68 -o hello && ./hello
-../build/stage0/pa68i --native --prelude rt/prelude/standard.a68
+../build/stage0/pa68nc hello.a68 -o hello && ./hello
+../build/stage0/pa68i --native
 ```
+
+A tool takes the standard environment from where it stands: `../share/pa68/prelude/standard.a68` beside its own
+directory, which `make` links to the tree's `rt/prelude` (and `../share/pa68/lib` to `rt/lib`); with `--gnu` the
+names of GNU Algol 68 too (`ga68compat.a68` there). `--standard FILE` gives the standard environment instead, and
+`--prelude FILE` a module that the program uses (`doc/options.md`).
 
 The session takes declarations and units behind its prompt and shows the value of a unit (`6 * 7` answers `+42`);
 the end of its input ends it (`doc/repl.md`). A tool of the bootstrap stage asks for the stack it needs when it

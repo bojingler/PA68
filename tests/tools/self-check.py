@@ -16,8 +16,12 @@ threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; u
 # the modules in dependency order (ACCESS lines) come from the Makefile's ALL_MODULES (--modules, or `make print-modules`):
 # a list copied here by hand had lost rt/core/realmathl.a68 (2026-11-11); the first two are the standard prelude and
 # the GNU names SYSIO is built on
-STD = ["--prelude", "rt/prelude/standard.a68"]
-GNU = STD + ["--gnu", "--prelude", "rt/prelude/ga68compat.a68"]
+STD = ["--standard", "rt/prelude/standard.a68"]
+GNU = STD + ["--gnu", "--standard", "rt/prelude/ga68compat.a68"]
+# (X134) the units of the standard environment among the modules (`make print-standard`) are given with --standard
+def standard_units():
+    p = subprocess.run(["make", "-s", "print-standard"], capture_output=True, text=True)
+    return p.stdout.split() if p.returncode == 0 else []
 
 def main():
     ap = argparse.ArgumentParser()
@@ -27,7 +31,9 @@ def main():
     a = ap.parse_args()
     MODULES = a.modules or subprocess.run(["make", "-s", "print-modules"], capture_output=True, text=True, check=True).stdout.split()
     if len(MODULES) < 2 or not all(os.path.exists(m) for m in MODULES): sys.exit("self-check: no module list (--modules, or make print-modules)")
-    preludes = [x for m in MODULES for x in ("--prelude", m)]
+    STANDARD = standard_units()
+    def switch(m): return "--standard" if m in STANDARD else "--prelude"
+    preludes = [x for m in MODULES for x in (switch (m), m)]
     ir, run = os.path.join(a.build, "pa68ir"), os.path.join(a.build, "pa68run")
     def sh(cmd):
         try:
@@ -38,7 +44,7 @@ def main():
     bad = []
     # (a source of src/driver that is a module itself, DRIVER, is given the modules before it: a module indication is
     #  declared by one packet, E-MOD-12; it used to be given all of them, itself included)
-    def given(source): return preludes if source not in MODULES else [x for m in MODULES[:MODULES.index(source)] for x in ("--prelude", m)]
+    def given(source): return preludes if source not in MODULES else [x for m in MODULES[:MODULES.index(source)] for x in (switch (m), m)]
     def lower(driver):
         rc, out, err = sh([ir] + given(driver) + ["--count", driver])
         ok = rc == 0 and out.strip().endswith("0 faults, 0 diagnostics") and not err.strip()
@@ -52,9 +58,10 @@ def main():
     # no application is elaborated before the declaration it identifies (tests/tools/forward-use.py): every module with the
     # modules before it, every driver with all of them, the libraries with the standard prelude
     def forward(source, before):
-        rc, out, err = sh([sys.executable, "tests/tools/forward-use.py", a.build, source] + [x for m in before for x in ("--prelude", m)])
+        rc, out, err = sh([sys.executable, "tests/tools/forward-use.py", a.build, source] + [x for m in before for x in (switch (m), m)])
         return f"forward {source}", rc == 0 and out.strip().endswith(": 0"), (out + err).strip()[:1200]
-    jobs += [lambda k=k: forward(MODULES[k], MODULES[:k]) for k in range(2, len(MODULES))]
+    # (a unit of the standard environment is no program: X134, E-MOD-16; the first two are the standard prelude and the GNU names)
+    jobs += [lambda k=k: forward(MODULES[k], MODULES[:k]) for k in range(2, len(MODULES)) if MODULES[k] not in STANDARD]
     jobs += [lambda d=d: forward(d, MODULES) for d in sorted(glob.glob("src/driver/*.a68")) if d not in MODULES]
     jobs += [lambda l=l: forward(l, MODULES[:1]) for l in sorted(glob.glob("rt/lib/*.a68"))]
     jobs.append(lambda: same("interpreted pa68parse tests/run/files.a68",

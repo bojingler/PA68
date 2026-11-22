@@ -7,7 +7,7 @@ inline_calls).  For the library's reductions that is a chain of copies; their du
 library's text moves, so the decision is counted: the routines the dump shows as "copied from", and in them the
 calls of a routine value, which is a call whose routine is loaded from a parameter of the copy (the routine given
 was not put in place, or was not known there).  A program run does not show either.
-Usage: given-check.py --ir "PA68IR --opt --prelude ..." --copies N --value-calls M FILE
+Usage: given-check.py --ir "PA68IR --opt --standard ..." --copies N --value-calls M FILE
 (exactly N copies and M such calls: the check fails both ways)"""
 import argparse, re, subprocess, sys
 import limited   # (the watcher on the memory in use of the programs this tool starts)

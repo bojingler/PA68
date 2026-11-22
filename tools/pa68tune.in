@@ -45,7 +45,7 @@ def main():
     a = ap.parse_args()
     try: resource.setrlimit(resource.RLIMIT_STACK, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
     except (ValueError, OSError): pass
-    nc = os.path.join(S0, "pa68nc"); flags = ["--prelude", "rt/prelude/standard.a68", "--opt", "--cpu=" + a.cpu]
+    nc = os.path.join(S0, "pa68nc"); flags = ["--standard", "rt/prelude/standard.a68", "--opt", "--cpu=" + a.cpu]
     work = [(p, [], []) for p in sorted(glob.glob(os.path.join(a.workloads, "*.a68")))]
     pad = lambda l: l + [""] * (len(a.program) - len(l))
     work += [(p, b.split(), s.split()) for p, b, s in zip(a.program, pad(a.build_flags), pad(a.args))]

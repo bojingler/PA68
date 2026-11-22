@@ -3,7 +3,7 @@
 `pa68i` reads a session of inputs from standard input and runs them on the reference interpreter, keeping every
 declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
 
-    $ build/stage0/pa68i --prelude rt/prelude/standard.a68 --gnu --prelude rt/prelude/ga68compat.a68
+    $ build/stage0/pa68i --gnu
     > INT x := 3
     > x + 4
              +7
@@ -57,7 +57,7 @@ tools: `make check-jit` runs the own tests through it against the goldens of the
 
 ## Options
 
-`--native` (the compiled engine); `--prelude F` (repeatable), `--gnu`, `--supper`, `--check=LIST` as for `pa68run`
+`--native` (the compiled engine); `--standard F`, `--prelude F` (repeatable), `--gnu`, `--supper`, `--check=LIST` as for `pa68run`
 (under `--native` the check set also becomes the shared runtime's, `pa_native_checks`); `--prompt=TEXT` and
 `--more=TEXT` set the two prompts (`> ` and `. `).
 

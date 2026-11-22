@@ -1,0 +1,6 @@
+COMMENT (X134, D79) A packet given with --prelude that declares a module of the standard environment is refused:
+  the standard environment is given with --standard (E-MOD-16).  The flags give tests/mod/fake_jit.a68, which declares
+  JIT; until X134 its declarations were standard facilities, exempt from the purity rules, whoever wrote them. COMMENT
+BEGIN
+  print ((whole (answer, 0), newline))
+END

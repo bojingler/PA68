@@ -30,8 +30,9 @@ of the PA/68 repository.
 ## Compiling and running
 
 `$PA68` stands for the directory of the tools (a build's `stage0`: `make` in the repository builds `../build/stage0`
-unless `O=DIR` names another directory) and `$PRELUDE` for the standard prelude, `rt/prelude/standard.a68` in the
-repository. Every command line names the standard prelude: without it `print` is not declared.
+unless `O=DIR` names another directory, or the `bin` of an installation). A tool takes the standard prelude from
+where it is installed (`../share/pa68/prelude` beside its directory; a build directory has the same), so a command
+line names only the program; `--standard FILE` gives another standard environment.
 
 ```algol68 program hello.a68
 BEGIN
@@ -43,9 +44,9 @@ Hello, world
 ```
 
 ```sh run
-"$PA68"/pa68nc --prelude "$PRELUDE" hello.a68 -o hello && ./hello
-"$PA68"/pa68nrun --prelude "$PRELUDE" hello.a68
-"$PA68"/pa68run --prelude "$PRELUDE" hello.a68
+"$PA68"/pa68nc hello.a68 -o hello && ./hello
+"$PA68"/pa68nrun hello.a68
+"$PA68"/pa68run hello.a68
 ```
 ```output
 Hello, world
@@ -73,12 +74,14 @@ refused with status 2; `doc/options.md` has them all):
   (on by default: an infinity or a value that is no number fails). `--check=no-bounds` drops subscript checks in
   compiled code: a wrong subscript then writes where it points.
 - `-I DIR`: a directory where a module is looked for (`reference/modules.md`); `-L DIR`: one where a C library is.
-- `--prelude FILE`, any number of times: units that stand before the program, the standard prelude first.
+- `--prelude FILE`, any number of times: a module the program uses, given (then it is not looked for).
+- `--standard FILE`: the standard environment, where it is not the installation's; a packet of the standard
+  environment given with `--prelude` is refused (`E-MOD-16`).
 
 A session keeps what earlier inputs declared and shows the value of a unit:
 
 ```sh run
-printf 'INT x := 3\nPROC f = (INT n) INT: n * x\nf (5)\n' | "$PA68"/pa68i --prelude "$PRELUDE" --prompt= | grep -o '[+-][0-9]*'
+printf 'INT x := 3\nPROC f = (INT n) INT: n * x\nf (5)\n' | "$PA68"/pa68i --prompt= | grep -o '[+-][0-9]*'
 ```
 ```output
 +15
@@ -100,9 +103,9 @@ small inputs, and run long computations compiled.
 ### The command line, the environment and the status of a program
 
 The routines of the Report have no command line. Until PA/68 has its own, the GNU compatibility prelude
-(`rt/prelude/ga68compat.a68`, `$GNU_PRELUDE` below) gives a program `argc`, `argv (i)` (`argv (1)` names the
-program), `getenv`, `posix_exit` and the descriptors of POSIX (`fopen`, `fgets`, `fputs`, `fclose`); give it as a
-second prelude. `getenv` is also a C function away (`reference/foreign.md`, `CTEXTS`).
+(`rt/prelude/ga68compat.a68`) gives a program `argc`, `argv (i)` (`argv (1)` names the program), `getenv`,
+`posix_exit` and the descriptors of POSIX (`fopen`, `fgets`, `fputs`, `fclose`); `--gnu` takes it from the
+installation beside the standard prelude. `getenv` is also a C function away (`reference/foreign.md`, `CTEXTS`).
 
 ```algol68 program args.a68 gnu
 BEGIN
@@ -114,7 +117,7 @@ END
 ```
 
 ```sh run
-"$PA68"/pa68nc --prelude "$PRELUDE" --prelude "$GNU_PRELUDE" args.a68 -o args
+"$PA68"/pa68nc --gnu args.a68 -o args
 ./args first second || echo "status $?"
 ```
 ```output
@@ -145,7 +148,7 @@ END
 ```
 
 ```sh run
-"$PA68"/pa68nc --prelude "$PRELUDE" lines.a68 -o lines
+"$PA68"/pa68nc lines.a68 -o lines
 printf 'alpha\nbeta\ngamma\n' | ./lines
 ```
 ```output

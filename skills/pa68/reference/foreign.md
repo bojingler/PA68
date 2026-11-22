@@ -169,7 +169,7 @@ END
 ```
 
 ```sh run
-"$PA68"/pa68nc --prelude "$PRELUDE" reader.a68 -o reader && printf 'abc' | ./reader
+"$PA68"/pa68nc reader.a68 -o reader && printf 'abc' | ./reader
 ```
 ```output
 3 [abc]
@@ -194,7 +194,7 @@ END
 ```
 
 ```sh run
-"$PA68"/pa68nc --prelude "$PRELUDE" cube.a68 -o cube && ./cube
+"$PA68"/pa68nc cube.a68 -o cube && ./cube
 ```
 ```output
 3.0

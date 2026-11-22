@@ -144,29 +144,29 @@ def main():
             p = ask(tool)
             if not refused(p, "usage: %s " % tool): bad.append("%s without an argument: status %s, %r (its own usage line and status 2 are expected)" % (tool, p.returncode, p.stderr[:160]))
             for switch in (("-o", "-L") if tool in ("pa68nc", "pa68cc") else ("-L",)):
-                p = ask(tool, "--prelude", prelude, "probe.a68", switch)
+                p = ask(tool, "--standard", prelude, "probe.a68", switch)
                 if not refused(p, "the switch %s needs a value" % switch): bad.append("%s probe.a68 %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:160]))
             p = ask(tool, "--", "-o")
             if "cannot open -o" not in p.stderr or p.returncode != 2: bad.append("%s -- -o: status %s, %r (behind a lone -- it is a file that cannot be opened: status 2)" % (tool, p.returncode, p.stderr[:160]))
         for tool in ("pa68nrun", "pa68crun"):
-            p = ask(tool, "-o", "probe.kept", "--prelude", prelude, "probe.a68")
+            p = ask(tool, "-o", "probe.kept", "--standard", prelude, "probe.a68")
             if not refused(p, "the switch -o is not taken") or os.path.exists(os.path.join(scratch, "probe.kept")):
                 bad.append("%s -o probe.kept probe.a68: status %s, %r %r (the wrapper runs and removes the program: -o is refused)" % (tool, p.returncode, p.stdout[:40], p.stderr[:160]))
-            p = ask(tool, "--prelude", prelude, "--", "probe.a68")
+            p = ask(tool, "--standard", prelude, "--", "probe.a68")
             if p.returncode != 0 or p.stdout != "42\n": bad.append("%s -- probe.a68: status %s, %r %r (the program runs)" % (tool, p.returncode, p.stdout[:40], p.stderr[:160]))
         for tool in ("pa68nc", "pa68cc"):
             made = os.path.join(scratch, "probe." + tool)
-            p = ask(tool, "-o", made, "--prelude", prelude, "--", "probe.a68")
+            p = ask(tool, "-o", made, "--standard", prelude, "--", "probe.a68")
             q = run_limited([made], 60, cwd=scratch, env=dict(os.environ, TMPDIR=scratch)) if p.returncode == 0 and os.path.exists(made) else None
             if q is None or q.returncode != 0 or q.stdout != "42\n":
                 bad.append("%s -o PROGRAM -- probe.a68: status %s, %r (the program is made and runs)" % (tool, p.returncode, p.stderr[:160]))
-        p = ask("pa68c", "--prelude", prelude, "probe.a68", "probe.a68", "-o", "probe.c")
+        p = ask("pa68c", "--standard", prelude, "probe.a68", "probe.a68", "-o", "probe.c")
         if not refused(p, "one program a compilation"): bad.append("pa68c with two programs: status %s, %r" % (p.returncode, p.stderr[:120]))
         for tool in ("pa68ir", "pa68effects", "pa68scope", "pa68coerce", "pa68ident", "pa68modes", "pa68parse", "pa68skel", "pa68lex", "pa68restyle", "pa68neutralize"):
             p = ask(tool)
             if p.returncode != 2 or not p.stderr.startswith("usage: %s" % tool): bad.append("%s without a file: status %s, %r (its usage line and status 2 are expected)" % (tool, p.returncode, p.stderr[:80]))
         for tool in ("pa68run", "pa68i", "pa68jrun"):
-            p = ask(tool, "--prelude", prelude, "probe.a68", "--frobnicate", "-x", "--help")
+            p = ask(tool, "--standard", prelude, "probe.a68", "--frobnicate", "-x", "--help")
             if p.returncode != 0 or p.stdout != "42\n": bad.append("%s with arguments of the program: status %s, %r %r (they are the program's own)" % (tool, p.returncode, p.stdout[:40], p.stderr[:120]))
         p = ask("pa68lex", "--count", "--version")
         if p.returncode != 0 or not p.stdout.startswith("pa68lex (PA/68) "): bad.append("pa68lex --count --version: status %s, %r" % (p.returncode, p.stdout[:60]))

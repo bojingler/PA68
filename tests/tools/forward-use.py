@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""forward-use.py STAGE0_DIR FILE [--prelude F]...: the applications in FILE that are elaborated before the
+"""forward-use.py STAGE0_DIR FILE [--standard F | --prelude F]...: the applications in FILE that are elaborated before the
 declaration they identify: a routine called, directly or through the routines it calls, from a phrase that stands
 before the routine's declaration in the same serial clause; likewise a value or a variable.  Such a use is undefined
 (the yield of a declaration that has not been elaborated).  GNU Algol 68 and the native backend tolerate a routine

@@ -48,7 +48,7 @@ def main():
         head = open(path, errors="replace").read(400)
         stem = path[:-7] if path.endswith(".a68.md") else path[:-4]
         flags = a.flags.split() + ["--gnu"]   # own programs may use the GNU prelude too #
-        if a.gnu_prelude: flags += ["--prelude", a.gnu_prelude]
+        if a.gnu_prelude: flags += ["--standard", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
         want_left = open(stem + ".left").read() if os.path.exists(stem + ".left") else None

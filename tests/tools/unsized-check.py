@@ -67,7 +67,7 @@ def main():
     ap.add_argument("--build", required=True); ap.add_argument("--tree", default="."); ap.add_argument("--stage1")
     a = ap.parse_args()
     tree = os.path.abspath(a.tree); s0 = os.path.join(os.path.abspath(a.build), "stage0")
-    prelude = ["--prelude", os.path.join(tree, "rt/prelude/standard.a68")]
+    prelude = ["--standard", os.path.join(tree, "rt/prelude/standard.a68")]
     bad = []; tried = 0
     with tempfile.TemporaryDirectory(prefix="unsized-") as tmp:
         env = dict(os.environ, TMPDIR=tmp)
@@ -180,7 +180,7 @@ def main():
                                % (what, p.returncode, p.stdout[:40], p.stderr.strip()[-120:]))
             if "many" in texts:   # a file and a directory opened and closed 200 times under 64 descriptors
                 many = plain("many.a68", MANY % (base, directory))
-                p = run(cmd_of(many)[:1] + prelude + ["--gnu", "--prelude", os.path.join(tree, "rt/prelude/ga68compat.a68"), many], limit=few_descriptors); tried += 1
+                p = run(cmd_of(many)[:1] + prelude + ["--gnu", "--standard", os.path.join(tree, "rt/prelude/ga68compat.a68"), many], limit=few_descriptors); tried += 1
                 if p.returncode != 0 or p.stdout != "200\n":
                     bad.append("%s, fopen of a file and of a directory 200 times under a limit of 64 descriptors: status %s, %r opens taken and %r (0 and 200 are expected)"
                                % (what, p.returncode, p.stdout.strip()[:20], p.stderr.strip()[-120:]))
