@@ -120,7 +120,7 @@ DEF
       `named_modules` of COMPILATION: the one rule, by the ranges around the call COMMENT
     [] Unit all_units = units OF p;
     ModuleFacts facts = module_facts (all_units, nodes, symbols);   # (found together, once: X99) #
-    [] INT module_def = module_def OF facts, named = named OF facts;
+    [] INT module_def = module_def OF facts, named = named OF facts; [] BOOL hidden = hidden OF facts, unit_of_standard = standard OF facts;
     [1 : nn] INT mod_of_node, predeclared; FOR q TO nn DO mod_of_node[q] := predeclared[q] := 0 OD;
     # (X116) the serial clauses that are the prelude of a module: the only ranges where PUB publicizes #
     [1 : nn] BOOL a_prelude, a_packet; FOR q TO nn DO a_prelude[q] := a_packet[q] := FALSE OD;
@@ -447,7 +447,18 @@ DEF
         WHILE c /= 0 DO
           IF kind OF nodes[c] = nk_module_name THEN
             INT k = module_of_call (c);
-            IF named[c] = 0 THEN
+            STRING called = symbols[sym OF nodes[c]];
+            IF (named[c] = 0 | hidden[c] | FALSE) THEN
+              error (c, "E-MOD-19", "a range around the access clause declares " + called + " as a mode indication, an operator or a priority, and that hides the module "
+                                    + called + " around it: bold words of different kinds hide each other (RR 7.2.1, Companion M 2)")
+            ELIF (named[c] >= 1 AND named[c] <= UPB unit_of_standard | unit_of_standard[named[c]] AND (called = "STANDARD" OR called = "GA68") | FALSE) THEN
+              COMMENT (X136) the standard environment is no module: what it declares is seen everywhere, and an access
+                clause that names it invoked nothing; a module of the program's of that name was taken for it without a
+                word.  JIT, which the compiler's own texts access (the bootstrap compiler has a module of that name), may
+                be named and invokes nothing COMMENT
+              error (c, "E-MOD-18", called + " names the standard environment, which is no module to access: what it declares is seen everywhere"
+                                    + " (a module of the program needs another name)")
+            ELIF named[c] = 0 THEN
               COMMENT where no unit declares a module of that indication the finder has said so (E-MOD-2).  Where a range of
                 some unit declares one, the finder is silent (the module may be revealed where it is accessed), and
                 here the call stands outside that range and nothing reveals the module to it COMMENT

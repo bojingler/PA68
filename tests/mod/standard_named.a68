@@ -1,9 +1,6 @@
-COMMENT An access clause may name a module of the standard environment: the standard prelude lies around every
-  program and is elaborated before it, so such a clause finds the module invoked and invokes nothing, as often as
-  it stands and wherever (it revealed nothing new either: what the standard prelude publicizes is seen
-  everywhere). COMMENT
+COMMENT (X136) The standard environment is no module: an access clause that names STANDARD is refused (E-MOD-18;
+  GA68, which a test under --gnu cannot spell, in tests/ident/fail_access_gnu.a68).  What they declare is seen everywhere, and such a clause invoked nothing; a module of the program's of
+  that name was taken for the standard environment without a word.  (Until X136 this test ran such clauses.) COMMENT
 BEGIN
-  ACCESS STANDARD (print (("one", newline)));
-  ACCESS STANDARD (print (("two", newline)));
-  FOR i TO 2 DO ACCESS STANDARD (print ((whole (i, 0), newline))) OD
+  ACCESS STANDARD (print (("one", newline)))
 END

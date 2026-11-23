@@ -1,0 +1,1 @@
+standard_named.a68:5:10: error E-MOD-18: STANDARD names the standard environment, which is no module to access: what it declares is seen everywhere (a module of the program needs another name)

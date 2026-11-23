@@ -1,0 +1,89 @@
+many_calls.a68:6:42: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:6:63: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:9:86: error E-ID-2: identifier v33 is not declared
+many_calls.a68:11:62: error E-ID-2: identifier v33 is not declared
+many_calls.a68:18:57: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:19:23: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:19:55: error E-ID-2: identifier v33 is not declared
+many_calls.a68:20:16: error E-ID-2: identifier v33 is not declared
+many_calls.a68:21:37: error E-ID-2: identifier v33 is not declared
+many_calls.a68:25:70: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:25:131: error E-ID-2: identifier v33 is not declared
+many_calls.a68:25:140: error E-ID-2: identifier v33 is not declared
+many_calls.a68:29:33: error E-ID-2: identifier v33 is not declared
+many_calls.a68:31:25: error E-ID-2: identifier v33 is not declared
+many_calls.a68:34:55: error E-ID-2: identifier p34 is not declared
+many_calls.a68:37:25: error E-ID-2: identifier v33 is not declared
+many_calls.a68:41:25: error E-ID-2: identifier c37 is not declared
+many_calls.a68:44:47: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:44:78: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:45:17: error E-ID-2: identifier p34 is not declared
+many_calls.a68:46:12: error E-ID-2: identifier c35 is not declared
+many_calls.a68:47:1: error E-ID-2: identifier c37 is not declared
+many_calls.a68:48:72: error E-ID-2: identifier c35 is not declared
+many_calls.a68:49:2: error E-ID-2: identifier c35 is not declared
+many_calls.a68:49:8: error E-ID-2: identifier v33 is not declared
+many_calls.a68:50:68: error E-ID-2: identifier p36 is not declared
+many_calls.a68:52:36: error E-ID-2: identifier v33 is not declared
+many_calls.a68:52:44: error E-ID-2: identifier v33 is not declared
+many_calls.a68:53:26: error E-ID-2: identifier v33 is not declared
+many_calls.a68:54:49: error E-ID-2: identifier v33 is not declared
+many_calls.a68:55:19: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:55:59: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:58:26: error E-ID-2: identifier c37 is not declared
+many_calls.a68:60:12: error E-ID-2: identifier p34 is not declared
+many_calls.a68:62:34: error E-ID-2: identifier p34 is not declared
+many_calls.a68:63:30: error E-ID-2: identifier p36 is not declared
+many_calls.a68:63:35: error E-ID-2: identifier c35 is not declared
+many_calls.a68:64:72: error E-ID-2: identifier v33 is not declared
+many_calls.a68:66:39: error E-ID-2: identifier v33 is not declared
+many_calls.a68:67:32: error E-ID-2: identifier p34 is not declared
+many_calls.a68:68:18: error E-ID-2: identifier c37 is not declared
+many_calls.a68:69:36: error E-ID-2: identifier c35 is not declared
+many_calls.a68:70:25: error E-ID-2: identifier c35 is not declared
+many_calls.a68:71:34: error E-ID-2: identifier c35 is not declared
+many_calls.a68:73:1: error E-ID-2: identifier v33 is not declared
+many_calls.a68:75:26: error E-ID-2: identifier v33 is not declared
+many_calls.a68:76:18: error E-ID-2: identifier c35 is not declared
+many_calls.a68:77:37: error E-ID-2: identifier c35 is not declared
+many_calls.a68:79:1: error E-ID-2: identifier c37 is not declared
+many_calls.a68:82:2: error E-ID-2: identifier v33 is not declared
+many_calls.a68:83:17: error E-ID-2: identifier c35 is not declared
+many_calls.a68:84:2: error E-ID-2: identifier v33 is not declared
+many_calls.a68:88:1: error E-ID-2: identifier v33 is not declared
+many_calls.a68:99:2: error E-ID-2: identifier v33 is not declared
+many_calls.a68:99:15: error E-ID-2: identifier v33 is not declared
+many_calls.a68:100:47: error E-ID-2: identifier v33 is not declared
+many_calls.a68:107:17: error E-ID-2: identifier v33 is not declared
+many_calls.a68:108:43: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:108:77: error E-ID-2: identifier v33 is not declared
+many_calls.a68:119:32: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:120:59: error E-ID-2: identifier v33 is not declared
+many_calls.a68:122:20: error E-ID-2: identifier v33 is not declared
+many_calls.a68:124:40: error E-ID-2: identifier c35 is not declared
+many_calls.a68:125:14: error E-ID-2: identifier v33 is not declared
+many_calls.a68:127:13: error E-ID-2: identifier p34 is not declared
+many_calls.a68:131:51: error E-ID-2: identifier c35 is not declared
+many_calls.a68:134:37: error E-ID-2: identifier c35 is not declared
+many_calls.a68:146:2: error E-ID-2: identifier v33 is not declared
+many_calls.a68:149:23: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:152:16: error E-ID-2: identifier v33 is not declared
+many_calls.a68:160:27: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:160:64: error E-ID-2: identifier v33 is not declared
+many_calls.a68:161:5: error E-ID-2: identifier v33 is not declared
+many_calls.a68:164:26: error E-ID-2: identifier v33 is not declared
+many_calls.a68:166:25: error E-ID-2: identifier v33 is not declared
+many_calls.a68:170:33: error E-ID-2: identifier v33 is not declared
+many_calls.a68:171:50: error E-ID-2: identifier v33 is not declared
+many_calls.a68:172:41: error E-ID-2: identifier v33 is not declared
+many_calls.a68:173:34: error E-ID-2: identifier v33 is not declared
+many_calls.a68:176:30: error E-ID-2: identifier v33 is not declared
+many_calls.a68:177:8: error E-ID-2: identifier v33 is not declared
+many_calls.a68:187:26: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:191:32: error E-ID-2: identifier v33 is not declared
+many_calls.a68:193:36: error E-ID-2: identifier v33 is not declared
+many_calls.a68:238:26: error E-MOD-2: module ZQBG is accessed, but no range around the access clause declares it, no revelation there reveals it, and no packet declares it
+many_calls.a68:239:34: error E-ID-2: identifier v33 is not declared
+many_calls.a68:52:49: error E-MODE-127: no declaration of operator - applies to a balance of ? and INT
+many_calls.a68:120:56: error E-MODE-127: no declaration of operator + applies to INT and a balance of ?
+many_calls.a68:122:31: error E-MODE-127: no declaration of operator - applies to a balance of ? and INT

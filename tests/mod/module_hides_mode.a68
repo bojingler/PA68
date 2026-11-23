@@ -1,0 +1,9 @@
+COMMENT (X136) A module declared in a range hides a mode indication of a range around it, as a mode hides a module:
+  the access clause names the inner module, whose declaration it sees. COMMENT
+BEGIN
+  MODE Shape = REAL;
+  BEGIN
+    MODULE Shape = DEF PUB INT sides = 4; SKIP FED;
+    ACCESS Shape (print ((whole (sides, 0), newline)))
+  END
+END

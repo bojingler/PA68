@@ -1,0 +1,320 @@
+COMMENT (X136) many module calls in many ranges: program 41 of seed 2719 of tests/tools/mod-gen.py, publicized kind, the
+  text that must be refused.  The token form of the module rule took a row of the skeleton out at every step of every
+  call, which the bootstrap compiler copies whole: 14.5 GB in the front end of the reference interpreter, 0.3 GB
+  without (make check-modgen runs it under a limit of 2 GiB a program). COMMENT
+BEGIN
+IF 3 > 0 THEN ACCESS Beta TO 2 DO ACCESS Zqbg IF ACCESS Beta, Zqbg (print (("t51 ", whole (c31, 0), new_line));
+MODE Pair = STRUCT (INT a, INT b);
+print (("t52 ", whole (3, 0), new_line));
+c31) > 0 THEN print (("t53 ", whole (c31, 0), new_line)) ELSE print (("t54 ", whole (v33, 0), new_line));
+print (("t55 ", whole (c31, 0), new_line));
+PROC p56 = (INT k57) INT: IF k57 > 0 THEN 3 ELSE (Twin zz = (v33, 4); a OF zz * 3 + b OF zz) FI;
+print (("t58 ", whole (c31, 0), new_line)) FI;
+TO 2 DO print (("t59 ", whole (6, 0), new_line)) OD OD ELSE TO 2 DO TO 3 DO INT c60 = 7;
+MODE Duo = STRUCT (INT b, INT a);
+print (("t61 ", whole (4, 0), new_line)) OD OD;
+MODE Pair = STRUCT (INT b, INT a);
+print (("t62 ", whole (7, 0), new_line)) FI;
+ACCESS Beta TO 2 DO print (("t63 ", whole (ACCESS Beta, Zqbg (MODE Twin = STRUCT (INT b, INT a);
+MODULE Gamma = ACCESS Zqbg DEF print (("t74 ", whole (v33, 0), new_line));
+ PUB INT c64 = v33;
+ print (("t75 ", whole ((Pair zz = (v33, c31); a OF zz * 3 + b OF zz), 0), new_line));
+ PUB MODE Pair = STRUCT (INT b, INT a);
+ PUB INT c66 = 8;
+ PUB INT c65 = p30 (0) FED,
+   Kappa = ACCESS PUB Gamma DEF PUB PROC p67 = (INT k76) INT: ACCESS Zqbg, Beta (MODULE Zqcz = DEF PUB PROC p78 = (INT k81) INT: (v33 +:= (v33 +:= c66));
+ PUB MODE Pair = STRUCT (INT b, INT a);
+ INT c82 = c31;
+ PUB MODE Duo = STRUCT (INT b, INT a);
+ PUB INT c79 = ACCESS Gamma (IF v33 > 0 THEN MODE Duo = STRUCT (INT b, INT a);
+PROC p194 = (INT k195) INT: c82;
+print (("t196 ", whole (v33, 0), new_line)) ELSE INT v197 := c64;
+print (("t198 ", whole (c64, 0), new_line)) FI;
+MODULE Zqdf = ACCESS Gamma DEF TO 2 DO print (("t96 ", whole (c66, 0), new_line));
+MODULE Sigma = DEF ACCESS Kappa (MODULE Zqdt = DEF IF p34 (1) > 0 THEN MODE Duo = STRUCT (INT b, INT a);
+MODULE Zqdv = ACCESS PUB Alpha, Kappa DEF print (("t104 ", whole ((Duo zz = (ACCESS Kappa (MODE Pair = STRUCT (INT a, INT b);
+INT c105 = v102;
+print (("t106 ", whole (v33, 0), new_line));
+print (("t107 ", whole (2, 0), new_line));
+c101), 7); a OF zz * 3 + b OF zz), 0), new_line));
+ PUB PROC p100 = (INT k108) INT: ACCESS Delta ACCESS Delta, Kappa (PROC p145 = (INT k146) INT: c64;
+print (("t147 ", whole (c37, 0), new_line));
+print (("t148 ", whole ((4 - v102), 0), new_line));
+MODULE Zqef = DEF MODE Duo = STRUCT (INT b, INT a);
+ print (("t111 ", whole (ACCESS Kappa, Delta, Zqbg (MODULE Zqei = ACCESS PUB Zqbg DEF ACCESS Kappa ACCESS Kappa (MODULE Kappa = DEF PUB MODE Duo = STRUCT (INT a, INT b);
+ PUB INT c116 = p34 (ACCESS Delta (MODE Duo = STRUCT (INT b, INT a);
+INT c121 = c35;
+c37));
+ print (("t122 ", whole (ACCESS Beta (PROC p123 = (INT k124) INT: (3 - c35);
+(c35 + v33)), 0), new_line));
+ PUB MODULE Kappa = ACCESS Delta DEF print (("t125 ", whole (p103 (p36 (5)), 0), new_line));
+ PUB INT v118 := (7 + 1);
+ PUB PROC p117 = (INT k126) INT: ((v33 +:= v33) - 7);
+ print (("t127 ", whole (v33, 0), new_line))
+ POSTLUDE print (("-Kappa ", whole ((Twin zz = (v33, 3); a OF zz * 3 + b OF zz), 0), new_line)) FED,
+   Sigma = ACCESS Zqbg DEF PUB INT v119 := (ACCESS Delta, Zqbg (2) + (v102 +:= 3));
+ ACCESS Delta TO 2 DO print (("t120 ", whole (7, 0), new_line)) OD
+ POSTLUDE print (("-Sigma ", whole (v119, 0), new_line)) FED;
+ print (("t128 ", whole (c37, 0), new_line));
+ INT c129 = c116 FED;
+INT c130 = p34 (6);
+print (("t131 ", whole (0, 0), new_line)));
+ PUB PROC p114 = (INT k132) INT: p34 (7);
+ PROC p133 = (INT k134) INT: p36 (c35);
+ PUB INT c115 = (Twin zz = ((Pair zz = (1, 4); a OF zz * 3 + b OF zz), v33); a OF zz * 3 + b OF zz);
+ INT v135 := (Twin zz = (c31, c115); a OF zz * 3 + b OF zz);
+ print (("t136 ", whole ((Pair zz = ((v33 +:= k76), 2); a OF zz * 3 + b OF zz), 0), new_line));
+ print (("t137 ", whole (p133 (p34 (c66)), 0), new_line));
+ PUB INT v113 := c37
+ POSTLUDE print (("-Zqei ", whole (c35, 0), new_line)) FED;
+print (("t138 ", whole (c35, 0), new_line));
+PROC p139 = (INT k140) INT: (0 + c35);
+print (("t141 ", whole ((1 - 9), 0), new_line));
+v33), 0), new_line));
+ PROC p142 = (INT k143) INT: IF k143 > 0 THEN k108 ELSE 2 FI;
+ print (("t144 ", whole (v33, 0), new_line));
+ PUB INT v110 := c35
+ POSTLUDE print (("-Zqef ", whole ((c35 + 0), 0), new_line)) FED;
+MODE Twin = STRUCT (INT b, INT a);
+c37);
+ INT v149 := (Pair zz = (c66, 7); a OF zz * 3 + b OF zz) FED,
+   Alpha = DEF print (("t150 ", whole (8, 0), new_line));
+ v33 := c65;
+ PUB INT c101 = c35;
+ v33 := c66;
+ PUB INT v102 := c66;
+ PUB PROC p103 = (INT k151) INT: v102
+ POSTLUDE print (("-Alpha ", whole (3, 0), new_line)) FED;
+v33 := (c65 - c65) ELSE print (("t152 ", whole (c66, 0), new_line)) FI;
+ MODE Duo = STRUCT (INT a, INT b);
+ INT v153 := (Twin zz = (3, 3); a OF zz * 3 + b OF zz);
+ print (("t154 ", whole (8, 0), new_line));
+ print (("t155 ", whole ((p30 (k76) + c66), 0), new_line));
+ INT v156 := c64;
+ PUB MODE Twin = STRUCT (INT a, INT b);
+ PUB PROC p98 = (INT k157) INT: 2 FED;
+INT v158 := (c65 + c65);
+MODE Twin = STRUCT (INT a, INT b);
+print (("t159 ", whole (c66, 0), new_line)));
+ v33 := p30 ((v33 + 1));
+ print (("t160 ", whole ((Pair zz = (p30 (9), v33); a OF zz * 3 + b OF zz), 0), new_line));
+ PROC p161 = (INT k162) INT: IF k162 > 0 THEN (p161 (k162 - 1) + c82) ELSE (c65 - 0) FI;
+ PUB PROC p88 = (INT k163) INT: (k163 + (5 + c64));
+ PUB PROC p89 = (INT k164) INT: c82
+ POSTLUDE print (("-Sigma ", whole (p161 (0), 0), new_line)); print (("t165 ", whole ((Twin zz = (c64, c31); a OF zz * 3 + b OF zz), 0), new_line)) FED,
+   Zqdm = DEF PROC p166 = (INT k167) INT: p30 (9);
+ PUB PROC p91 = (INT k168) INT: c65;
+ PUB INT c92 = (v33 +:= c64);
+ PUB MODULE Alpha = ACCESS PUB Kappa, PUB Zqbg DEF print (("t169 ", whole ((v33 +:= 4), 0), new_line));
+ print (("t170 ", whole (c65, 0), new_line));
+ PUB MODE Twin = STRUCT (INT a, INT b);
+ PUB INT v93 := c65;
+ PUB PROC p95 = (INT k171) INT: IF k171 > 0 THEN 2 ELSE 5 FI;
+ PUB INT v94 := 7 FED;
+ MODE Twin = STRUCT (INT b, INT a);
+ print (("t172 ", whole (c92, 0), new_line))
+ POSTLUDE print (("-Zqdm ", whole (5, 0), new_line)); print (("t173 ", whole ((c66 - c66), 0), new_line)) FED;
+MODE Twin = STRUCT (INT b, INT a);
+print (("t174 ", whole (c31, 0), new_line)) OD;
+ PUB MODULE Gamma = ACCESS PUB Zqbg, PUB Kappa DEF TO 1 DO INT v180 := c64;
+MODULE Alpha = DEF print (("t181 ", whole ((p30 (v180) + (v33 +:= c65)), 0), new_line));
+ PUB MODE Pair = STRUCT (INT a, INT b);
+ PUB INT v176 := ((v33 +:= 1) - c65);
+ print (("t182 ", whole (c66, 0), new_line));
+ PUB PROC p175 = (INT k183) INT: (p78 (c35) - (k183 + v180));
+ INT c184 = (v33 +:= p30 (c66));
+ print (("t185 ", whole (p30 (c31), 0), new_line));
+ INT c186 = p34 (p78 (k76));
+ PUB MODE Duo = STRUCT (INT a, INT b) FED,
+   Delta = DEF PUB INT v178 := v180;
+ PUB INT v179 := (v180 - c65);
+ PUB PROC p177 = (INT k187) INT: IF k187 > 0 THEN c35 ELSE c65 FI;
+ v180 := 7;
+ print (("t188 ", whole (c64, 0), new_line))
+ POSTLUDE print (("-Delta ", whole (c35, 0), new_line)) FED;
+print (("t189 ", whole (c31, 0), new_line)) OD;
+ MODE Pair = STRUCT (INT a, INT b);
+ PUB MODE Twin = STRUCT (INT a, INT b);
+ PUB PROC p87 = (INT k190) INT: IF k190 > 0 THEN (Duo zz = (c64, c66); a OF zz * 3 + b OF zz) ELSE c66 FI;
+ INT c191 = 3
+ POSTLUDE print (("-Gamma ", whole ((Duo zz = (9, c64); a OF zz * 3 + b OF zz), 0), new_line)) FED;
+ PUB PROC p85 = (INT k192) INT: 3;
+ PUB PROC p86 = (INT k193) INT: c65;
+ PUB INT v84 := p86 (p86 (c31))
+ POSTLUDE print (("-Zqdf ", whole ((c64 - c65), 0), new_line)) FED;
+p30 (c66));
+ v33 := c64;
+ PROC p199 = (INT k200) INT: IF k200 > 0 THEN (Pair zz = (c31, c79); a OF zz * 3 + b OF zz) ELSE (k200 - c82) FI
+ POSTLUDE print (("-Zqcz ", whole (c82, 0), new_line)) FED,
+   Delta = ACCESS PUB Zqbg DEF print (("t201 ", whole (c66, 0), new_line));
+ PROC p202 = (INT k203) INT: (Duo zz = (8, k203); a OF zz * 3 + b OF zz);
+ PUB MODE Duo = STRUCT (INT b, INT a);
+ PUB INT c80 = v33;
+ print (("t204 ", whole (p30 ((Duo zz = (3, c31); a OF zz * 3 + b OF zz)), 0), new_line));
+ print (("t205 ", whole (p30 (c64), 0), new_line))
+ POSTLUDE print (("-Delta ", whole (c31, 0), new_line)) FED;
+(c31 + c64));
+ print (("t206 ", whole (8, 0), new_line));
+ PROC p207 = (INT k208) INT: c31;
+ PUB PROC p68 = (INT k209) INT: c66;
+ PUB MODULE Zqcs = ACCESS Zqbg DEF PROC p210 = (INT k211) INT: v33;
+ IF v33 > 0 THEN MODE Pair = STRUCT (INT b, INT a);
+print (("t212 ", whole (c31, 0), new_line)) ELSE MODULE Zqif = ACCESS Kappa DEF PUB PROC p214 = (INT k215) INT: IF k215 > 0 THEN 1 ELSE 7 FI;
+ print (("t216 ", whole (c31, 0), new_line));
+ print (("t217 ", whole (v33, 0), new_line)) FED;
+INT c218 = c31;
+print (("t219 ", whole (v33, 0), new_line)) FI;
+ MODE Twin = STRUCT (INT a, INT b);
+ INT v220 := p30 (c65);
+ PUB PROC p72 = (INT k221) INT: c65;
+ PUB PROC p73 = (INT k222) INT: v33;
+ PUB PROC p71 = (INT k223) INT: IF k223 > 0 THEN v33 ELSE k223 FI
+ POSTLUDE print (("-Zqcs ", whole ((6 + v33), 0), new_line)) FED;
+ PUB PROC p69 = (INT k224) INT: (v33 +:= (Pair zz = (c64, 1); a OF zz * 3 + b OF zz));
+ PROC p225 = (INT k226) INT: c31
+ POSTLUDE print (("-Kappa ", whole (p30 (c31), 0), new_line)) FED;
+print (("t227 ", whole ((3 + v33), 0), new_line));
+(c31 + v33)), 0), new_line));
+MODE Pair = STRUCT (INT b, INT a);
+print (("t228 ", whole ((c31 - 8), 0), new_line)) OD;
+MODULE Zqb = ACCESS Beta DEF PUB INT v3 := 5;
+ v3 := c31;
+ INT c229 = (v3 - 2);
+ PUB INT c2 = (v3 +:= (c229 + c229));
+ PUB INT c4 = ((6 + c229) + (Pair zz = (0, v3); a OF zz * 3 + b OF zz));
+ v3 := p30 (v3);
+ print (("t230 ", whole (c4, 0), new_line));
+ PUB MODULE Zqf = ACCESS Zqbg DEF PROC p231 = (INT k232) INT: ((8 + 6) + 2);
+ PUB INT c7 = p30 (c31);
+ print (("t233 ", whole ((c2 + p30 (v3)), 0), new_line));
+ print (("t234 ", whole (c31, 0), new_line));
+ PUB PROC p6 = (INT k235) INT: v33;
+ print (("t236 ", whole (c7, 0), new_line))
+ POSTLUDE print (("-Zqf ", whole ((v33 +:= c31), 0), new_line)) FED;
+ PUB MODE Pair = STRUCT (INT b, INT a)
+ POSTLUDE print (("-Zqb ", whole (p30 (c229), 0), new_line)) FED;
+MODULE Zqi = DEF PUB INT c9 = 1;
+ PUB MODULE Zqm = ACCESS PUB Zqi DEF PUB INT c13 = c9;
+ print (("t237 ", whole (c13, 0), new_line));
+ PUB INT c15 = c9;
+ PUB MODE Pair = STRUCT (INT a, INT b);
+ INT c238 = p11 (p10 (c15));
+ MODULE Zqq = ACCESS PUB Zqm DEF print (("t239 ", whole (c9, 0), new_line));
+ PUB MODE Twin = STRUCT (INT b, INT a);
+ PUB INT c17 = 5;
+ PUB INT c18 = c13;
+ INT c240 = p11 (3);
+ print (("t241 ", whole (c9, 0), new_line));
+ INT c242 = p11 (p10 (c9))
+ POSTLUDE print (("-Zqq ", whole (p10 (c9), 0), new_line)) FED;
+ PUB PROC p14 = (INT k243) INT: 9
+ POSTLUDE print (("-Zqm ", whole (c13, 0), new_line)); print (("t244 ", whole (p10 (c15), 0), new_line)) FED,
+   Zqt = ACCESS Zqm DEF print (("t245 ", whole (c15, 0), new_line));
+ PUB INT c20 = c15;
+ PROC p246 = (INT k247) INT: c20;
+ INT c248 = c15;
+ PUB INT c21 = ((c15 - 9) - c20);
+ MODULE Alpha = ACCESS Beta DEF PUB INT c22 = p10 (p14 (0));
+ print (("t249 ", whole ((c31 - (Pair zz = (8, c13); a OF zz * 3 + b OF zz)), 0), new_line));
+ PUB PROC p24 = (INT k250) INT: c248;
+ IF p30 (9) > 0 THEN print (("t251 ", whole (c31, 0), new_line)) ELSE MODULE Zqjs = DEF PUB MODE Twin = STRUCT (INT a, INT b);
+ PUB INT v253 := c21;
+ PUB INT v254 := 1;
+ PUB MODULE Gamma = ACCESS PUB Zqm DEF PUB PROC p255 = (INT k256) INT: k256;
+ PUB MODE Twin = STRUCT (INT b, INT a);
+ print (("t257 ", whole (c9, 0), new_line));
+ print (("t258 ", whole ((p30 (7) - c21), 0), new_line)) FED;
+ print (("t259 ", whole (((9 + c9) + 4), 0), new_line));
+ PUB MODE Pair = STRUCT (INT b, INT a)
+ POSTLUDE print (("-Zqjs ", whole (v253, 0), new_line)) FED;
+print (("t260 ", whole (c22, 0), new_line));
+print (("t261 ", whole (c20, 0), new_line));
+MODE Pair = STRUCT (INT b, INT a);
+print (("t262 ", whole (c13, 0), new_line)) FI;
+ TO 3 DO print (("t263 ", whole (p24 (5), 0), new_line));
+TO 2 DO print (("t264 ", whole (c20, 0), new_line)) OD;
+MODE Duo = STRUCT (INT b, INT a);
+print (("t265 ", whole (3, 0), new_line)) OD;
+ PUB MODULE Zqz = ACCESS Zqbg, Alpha DEF PUB INT c26 = 6;
+ TO 1 DO print (("t266 ", whole (v33, 0), new_line));
+INT c267 = 8;
+TO 2 DO print (("t268 ", whole (5, 0), new_line)) OD OD;
+ INT c269 = ((c22 + c31) - p11 (5));
+ PUB MODE Pair = STRUCT (INT a, INT b)
+ POSTLUDE print (("-Zqz ", whole (c248, 0), new_line)) FED;
+ PUB PROC p23 = (INT k270) INT: 2 FED;
+ IF c248 > 0 THEN PROC p271 = (INT k272) INT: IF k272 > 0 THEN (Duo zz = (5, 3); a OF zz * 3 + b OF zz) ELSE c15 FI;
+MODE Duo = STRUCT (INT a, INT b);
+print (("t273 ", whole (c20, 0), new_line)) ELSE INT c274 = c13;
+print (("t275 ", whole (c15, 0), new_line)) FI;
+ MODE Duo = STRUCT (INT a, INT b);
+ IF c13 > 0 THEN INT v276 := c15;
+print (("t277 ", whole (6, 0), new_line)) ELSE MODULE Zqks = DEF INT c284 = c248;
+ PUB PROC p279 = (INT k285) INT: (c15 + c15);
+ INT v286 := 6;
+ MODE Twin = STRUCT (INT a, INT b);
+ print (("t287 ", whole (c248, 0), new_line));
+ PUB PROC p280 = (INT k288) INT: (v286 + 7)
+ POSTLUDE print (("-Zqks ", whole ((Duo zz = (6, c21); a OF zz * 3 + b OF zz), 0), new_line)) FED,
+   Gamma = ACCESS Beta DEF print (("t289 ", whole (c15, 0), new_line));
+ PUB INT c281 = (c13 + c21);
+ PUB MODE Duo = STRUCT (INT a, INT b);
+ PUB MODE Twin = STRUCT (INT a, INT b);
+ print (("t290 ", whole (c31, 0), new_line));
+ PUB INT c283 = (c13 - (Pair zz = (c15, c281); a OF zz * 3 + b OF zz));
+ PUB INT v282 := (6 - c15) FED;
+print (("t291 ", whole (c15, 0), new_line));
+IF c13 > 0 THEN MODE Twin = STRUCT (INT b, INT a);
+print (("t292 ", whole (c21, 0), new_line)) ELSE MODE Duo = STRUCT (INT b, INT a);
+PROC p293 = (INT k294) INT: c20;
+print (("t295 ", whole (c13, 0), new_line)) FI FI
+ POSTLUDE print (("-Zqt ", whole ((Duo zz = (5, 2); a OF zz * 3 + b OF zz), 0), new_line)) FED;
+ PUB PROC p10 = (INT k299) INT: (Duo zz = (5, c9); a OF zz * 3 + b OF zz);
+ PUB PROC p11 = (INT k300) INT: IF k300 > 0 THEN (p11 (k300 - 1) + 2) ELSE c9 FI;
+ IF (c9 + c9) > 0 THEN MODE Duo = STRUCT (INT b, INT a);
+print (("t301 ", whole (c9, 0), new_line)) ELSE MODULE Kappa = DEF INT c303 = 5;
+ PUB MODE Duo = STRUCT (INT b, INT a);
+ PUB INT v302 := (c303 - p10 (c303));
+ print (("t304 ", whole (p11 (2), 0), new_line)) FED;
+print (("t305 ", whole (4, 0), new_line)) FI;
+ INT v306 := p11 (1);
+ PUB MODULE Kappa = ACCESS Zqt, Zqm, Zqi DEF PUB PROC p27 = (INT k296) INT: IF k296 > 0 THEN c15 ELSE (c15 - c9) FI;
+ print (("t297 ", whole (c9, 0), new_line));
+ PUB PROC p28 = (INT k298) INT: IF k298 > 0 THEN p14 ((c9 - c20)) ELSE k298 FI;
+ PUB INT c29 = (Duo zz = ((Duo zz = (5, c15); a OF zz * 3 + b OF zz), c20); a OF zz * 3 + b OF zz) FED;
+ MODE Pair = STRUCT (INT b, INT a);
+ PUB MODE Duo = STRUCT (INT a, INT b);
+ print (("t307 ", whole (p10 (v306), 0), new_line));
+ print (("t308 ", whole ((v306 + c9), 0), new_line))
+ POSTLUDE print (("-Zqi ", whole ((v306 + c9), 0), new_line)) FED;
+TO 2 DO print (("t309 ", whole (5, 0), new_line));
+print (("t310 ", whole ((1 + 1), 0), new_line));
+INT c311 = 6;
+print (("t312 ", whole (4, 0), new_line)) OD;
+MODULE Beta = DEF PUB MODE Twin = STRUCT (INT b, INT a);
+ print (("t38 ", whole ((0 + 0), 0), new_line));
+ PUB INT c31 = (6 - 1);
+ PUB PROC p30 = (INT k39) INT: ((Twin zz = (8, k39); a OF zz * 3 + b OF zz) + 9);
+ MODULE Zqbg = DEF PUB INT v33 := (9 - 8);
+ PUB MODULE Kappa = ACCESS PUB Zqbg DEF PUB MODULE Delta = ACCESS Kappa DEF print (("t40 ", whole ((Pair zz = (v33, 6); a OF zz * 3 + b OF zz), 0), new_line));
+ v33 := v33;
+ PUB PROC p36 = (INT k41) INT: p30 (p34 (c35));
+ PUB INT c37 = (v33 +:= (Twin zz = (c31, c31); a OF zz * 3 + b OF zz));
+ INT c42 = c35;
+ PROC p43 = (INT k44) INT: 3;
+ MODE Pair = STRUCT (INT b, INT a) FED;
+ PUB PROC p34 = (INT k45) INT: IF k45 > 0 THEN (Twin zz = (p30 (v33), 5); a OF zz * 3 + b OF zz) ELSE c31 FI;
+ INT c46 = c31;
+ print (("t47 ", whole ((v33 +:= 3), 0), new_line));
+ print (("t48 ", whole (c31, 0), new_line));
+ TO 2 DO v33 := (v33 +:= v33);
+MODE Pair = STRUCT (INT a, INT b);
+print (("t49 ", whole (c46, 0), new_line)) OD;
+ PUB INT c35 = 1
+ POSTLUDE print (("-Kappa ", whole (c35, 0), new_line)) FED;
+ print (("t50 ", whole (v33, 0), new_line));
+ PUB MODE Pair = STRUCT (INT a, INT b) FED
+ POSTLUDE print (("-Beta ", whole (6, 0), new_line)) FED;
+PROC p313 = (INT k314) INT: k314;
+print (("t315 ", whole (4, 0), new_line))
+END

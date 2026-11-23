@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/fail_hidden_packet.a68: an operator and its priority that a hidden access may not see COMMENT
+MODULE UPONPACKET =
+DEF
+  PUB PRIO UPON = 9;
+  PUB OP UPON = (INT a, b) INT: 10 * a + b;
+  SKIP
+FED

@@ -5,6 +5,16 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-23
+
+- **X136**: module identification, the first half of Alpha change II. A mode indication, an operator or a priority
+  declared in a range hides a module of the same bold word around that range (RR 7.1.1, 7.2.1; Companion M 2): an
+  access clause there that names it is `E-MOD-19`, and the module's bold words are not revealed to it (by the nodes,
+  `named_modules` and a row `hidden` of the module facts; by the tokens, `module_named`). It used to find the module
+  outside. No access clause names `STANDARD` or `GA68` (`E-MOD-18`): a module of a program's named `Standard` in
+  `standard.a68` was taken for the standard environment without a word, and the program then missed its declarations.
+  `JIT`, which the compiler's own texts access, may be named and invokes nothing, as before.
+
 ## 2026-11-22
 
 - **X135**: `make install PREFIX=DIR` puts the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
@@ -121,120 +131,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-21
 
-- **X122** `1622dcb`: the record of a file is looked up once and handed on. Every routine of the formatless output looked up the
-  file's record again (`pa68_rec`): ten times for a `print ((i, new_line))`, a fifth of its time. They look it up
-  where they are entered and hand it on, and again behind a call of the program's routines (an event routine, a
-  routine of the list), which may give `f` another book, as the Report's routines reach the file through `f` at every
-  step: twice for that print, which is 12 % faster (single characters 13 to 18 %). Where the old loops kept the record
-  across an event routine, one that associated another book was called a hundred times and the text went to the wrong
-  place (`tests/run/transput_refile.a68`). Behind a routine of its list `put` sets the moods again before the next
-  item, as the Report's `put` does before every item: a routine that read had left the items in read mood
-  (`tests/transput/runs.a68` follows the Report now). `tests/tools/lookups-check.py` reads the lookups from the native
-  text.
-- **X121** `fdcc4f2`: a program whose output cannot be written receives the system's error (decision D73, the user's). A write
-  that the system refuses is the failure `F-transput` with the system's text ("No space left on device"), status 1, on
-  every engine: at the write where the engine writes at once, at the close of a file and where a book is written, at
-  the next write where held text was refused on another occasion (a read, a C call, the standard error), and at the
-  end of the run (`pa68: error F-transput: the standard output cannot be written: ...`). Until then the prelude looked
-  at none of its writes, `close` of a book yielded nothing and a full standard output ended a program with 0. The
-  system layer keeps a refusal with its descriptor until the program is told; every end of a run goes through
-  `pa_x_end_output`. The optimiser copies no routine that fails on its only path (the message copied into the routines
-  that write a character made them 3 % slower). `tests/tools/fullout-check.py`, `cold-check.py`,
-  `tests/run/fail_book_full.a68`, `fail_stream_full.a68`.
-- **X120** `d2b2fa0`: the digits of an integer by divisions of `INT` where it lies within the range of both hosts' `INT`.
-  `whole_int` of the runtime core, which every engine's `whole` and the reference interpreter's `print` of an integer
-  go through, divided a `LONG INT` twice a digit, and through C that is a routine of the C library: 7.8 calls for a
-  printed integer. Within 2^31 - 1 the same loops run on `INT` (the standard prelude's `max int` is not at hand in the
-  runtime core); five million `print ((i, new_line))` take 2.80 s where they took 3.08. `tests/run/whole_bound.a68`
-  holds the bound and the ends of `INT` and `LONG INT`.
-- **X119** `95b9d09`: a variable in a bound of a mode that is elaborated inside a body is told for the right body. `E-EFF-1`
-  named the outermost body the variable is declared outside of, so a mode declared inside a `DPAR FOR` and applied in
-  an `ASYNC` clause there was "declared outside DPAR FOR"; it names the body that the mode's declaration lies outside
-  of now, as `E-EFF-4` beside it does. And the lowering's `E-IR-4` behind such a refusal, a consequence of it, is kept
-  back as its `E-IR-7` and `E-IR-2` are. `tests/run/fail_bound_inner.a68`.
-- **X118** `b846f3f`: the generator of programs with publicized modules writes `PUB` where nothing is publicized. Beside the
-  text without a `PUB` that a call needs (`E-MOD-2`), a program that declares a module in a block of its own text,
-  outside every module, is written once more with `PUB` before that declaration, and the reference interpreter must
-  refuse it with `E-MOD-7` (X116's refusal; the build before it takes all 60 such texts of `make check-modgen`). The
-  texts are drawn behind the program and its first mutant, so the programs of a seed are what they were.
-- **X117** `fcc73eb`: a control character in the name of a program's file is written by its octal escape in the C text. Since
-  X79 the emitters escaped a quote, a backslash and a newline in the strings that hold the names; a carriage return
-  went in as it was, the C compiler took it for the end of a line, and a program in a file whose name holds one could
-  not be compiled through C (the assembler took it; the roadmap had called it cosmetic). Every control character but
-  the newline is three octal digits in the C text now (the assembler takes them); `tests/tools/names-check.py` has a
-  carriage return, a tab and the characters 1 and 127 in its file's name.
-- **X116** `51901fb`: `PUB` where nothing is publicized is `E-MOD-7`, as the specification's table has it. It was told in the
-  revelation of an access clause and before the module of a packet; before any other declaration outside the prelude
-  of a module (in the particular program, in a routine text, in a clause inside a prelude, in a postlude) it was taken
-  and meant nothing. The identification tells it where it collects the declarations of a serial clause that is no
-  prelude. Two error tests of GNU Algol 68 that were accepted are refused now (`error-pub-out-of-def-1.a68`,
-  `-2.a68`); `tests/run/fail_pub_outside.a68` has the four places and one that publicizes.
-- **X115** `b9fe443`: the compiled session reads its lines through the runtime it hosts. It read them a byte a call with the
-  bootstrap compiler's library, and the programs it loads read the standard input through the runtime, whose reader
-  takes a block ahead from a file or a pipe: a program's `read` took the session's next lines with its own, and the
-  session ended without a word (`INT k`, `read (k)`, a number, then `print (k)`; the interpreting session prints it).
-  `jit_line` of the module `JIT` (`pa_x_jit_line` in `rt/c/pa68jit.c`) reads a line through that reader and decodes it
-  as a program's string is (`pa_utf8_decode`, the loop taken out of `pa_string_from_bytes`). `tests/repl/readinput.in`
-  and `readinput_end.in` run on both sessions against one golden.
-- **X114** `a84c439`: a file that tells no size is read to its end, and a directory is refused. Every tool read a file by its
-  size, so the standard input given by its name (`cat prog.a68 | pa68run /dev/stdin`, a process substitution), a named
-  pipe, a file of `/proc` and a directory were an empty text: the lexer's and the skeleton's dumps, the neutralizer
-  and the restyle tool answered for an empty text with the status 0, the other tools said that the text is empty
-  (`E-SYN-38`). `read_text_file` of `SYSIO` reads such a file to its end now (at the bootstrap stage the block as far
-  as there are bytes, a pipe in the library's pieces) and says `cannot read DIR: Is a directory` with the status of a
-  file that cannot be opened; the finder of modules still passes over a directory of a module's file name. The
-  reference interpreter's `fopen` reads through it, so a program there reads a file of `/proc` as the compiled engines
-  do. `tests/tools/unsized-check.py` tries every tool at both stages, `tests/run/files_unsized.a68` the four engines.
-  The prelude's `open` on the stand back channel reads a book of such a file to its end as well: it took the size, and
-  the compiled engines had an empty book where the reference interpreter now had the text.
-- **X112** `9f7b5dd`: the native emitter reads the scope of a united value in place where every constituent that carries one is
-  a name: the tag against a mask of the names, the environ 8 bytes into the payload. It asked the runtime
-  (`pa_scope_d`) at every such check, and the interpreter PA/68 builds makes one at every instruction (`set_reg`):
-  1.03 to 1.06 times as fast. `tests/run/union_scope.a68`, `fail_union_scope.a68`.
-- **X111** `3645a74`: a tool of the bootstrap stage that cannot write its standard output says so. The dumps of the pass tools,
-  the neutralizer without `-o`, `pa68restyle --stdout`, `--help`, `--version` and the prompts of a session went to the
-  bootstrap compiler's library, which tells nothing of a write that fails (`pa68ir FILE > /dev/full` ended with 0);
-  `write_stdout` writes through HOSTTEXT now, one write a call as before, and ends the tool with 2 and `cannot write
-  the standard output`. The output of an interpreted program is unchecked as on every engine.
-  `tests/tools/cannotwrite-check.py` asks eight tools (met by X99's review).
-- **X109** `5765e8d`: `SKIP` of a structure with a character field is a blank there on every engine. The native emitter zeroed
-  the value and asked the runtime for its mode's zero pattern (`pa_init_d`) only where the structure holds a row, so a
-  plain structure kept a null character where the reference engine and the C path have a blank (met by X95's review,
-  `skip1.a68`); it asks what its generators ask now (`needs_init`). `tests/run/skip_fields.a68`: a routine's `SKIP`, a
-  choice without its last part, a case clause out of range.
-- **X108** `68efd56`: three dump tools that died on programs of the tests. `pa68ident` wrote an operator's node by its symbol,
-  and the node of `AWAIT` has none (68 of the 498 programs of the test directories); `pa68modes` wrote a mode
-  declaration by its indication's, which a declaration the parser found without one lacks; `pa68scope` asked whether a
-  mode carries a scope by a recursion that ended only at a mode that holds itself directly, and two modes that hold
-  each other took the stack. The first two write the word and `?`, the third asks every mode once a question.
-  `tests/ident/await.a68`, `tests/modes/unnamed.a68` and `tests/scope/illformed.a68` are the three programs, each a
-  golden of its tool.
-- **X107** `abaa860`: the C path computes the short reals in binary64. The C emitter gave the operands of a real operation to C
-  as they were, and a `SHORT REAL` is a `float` there: C multiplied two floats in binary32, an overflow became an
-  infinity in the operation itself, and the program went on where the other engines fail with `real overflow in a
-  short real` (manifest 9). Every value stays as it was (an operation in binary64 rounded to binary32 is the correctly
-  rounded binary32 result); `tests/run/fail_short_overflow.a68` and `fail_short_overflowab.a68` ask a formula and an
-  assigning operator.
-- **X106** `7e2638b`: what the reference interpreter does rarely at an instruction and at an operator is in routines of its own:
-  the refusals behind an instruction, the path of the 128-bit sizes and the messages of the failures had their places
-  in the frames of `step` and `hole`, which every instruction and every operator enter, and the trace line goes to the
-  loop that calls `step`. The optimiser then puts `step` in place in the routines that run a task. The interpreter
-  PA/68 builds is 1.07 to 1.16 times as fast as behind X105, the bootstrap stage's 1.03 to 1.12 times;
-  `tests/run/fail_invalid_real.a68` asks a failure no golden asked, `fail_wide_overflow.a68` a 128-bit overflow under
-  the overflow check, which no test asked (a planted defect lost it unseen).
-- **X105** `47f096d`: a value of the reference interpreter holds a 128-bit word by its name. The union of the interpreter's
-  values had the structure of eight 128-bit limbs among its constituents, and every register, slot, cell, argument and
-  result was copied at its size: 144 bytes in the interpreter PA/68 builds, 72 in the bootstrap compiler's; now 32 and
-  16, the word made on the heap where a 128-bit result is made. The interpreter PA/68 builds is 1.13 to 1.31 times as
-  fast (integers 2.20 → 1.72 s, a recursion 1.61 → 1.24, transput 2.90 → 2.21), the bootstrap stage's up to 1.56
-  times, and it holds less (the program of transput at stage 0 0.95 GiB where it held 2.2).
-  `tests/tools/interpframes-check.py` reads the size of a value from the native text.
-- **X104** `32cfee9`: the reference interpreter keeps the value of a denotation from the first execution of its instruction and
-  answers a mode's canonical mode from a row made once a run. It converted the text of every denotation at every
-  execution (a real by the exact reader, a long integer in 128 bits) and walked the mode table's aliases in every
-  handler. The interpreter PA/68 builds: a loop of reals 3.46 → 1.49 s, of long values 3.70 → 1.66, of integers
-  2.81 → 2.25, a recursion 2.00 → 1.49, every benchmark of X101 faster; the bootstrap stage's (which the checks run)
-  up to 2.7 times. `tests/tools/constcost-check.py` bounds a denotation's cost against an identity's.
+- **X122** `1622dcb`: the record of a file is looked up once and handed on
+- **X121** `fdcc4f2`: a program whose output cannot be written receives the error
+- **X120** `d2b2fa0`: the digits of an integer by INT divisions within 2^31 - 1
+- **X119** `95b9d09`: a variable in a foreign bound is told for the right body
+- **X118** `b846f3f`: the generator of publicized modules writes misplaced PUB
+- **X117** `fcc73eb`: a control character in the name of a file is escaped in C text
+- **X116** `51901fb`: PUB where nothing is publicized is E-MOD-7
+- **X115** `b9fe443`: the compiled session reads its lines through the runtime it hosts
+- **X114** `a84c439`: a file that tells no size is read to its end, a directory refused
+- **X112** `9f7b5dd`: the scope of a united value without a call where it holds names
+- **X111** `3645a74`: a tool that cannot write its standard output says so
+- **X109** `5765e8d`: SKIP of a structure with a character field is a blank there
+- **X108** `68efd56`: three dump tools that died on programs of the tests
+- **X107** `abaa860`: the C path computes the short reals in binary64
+- **X106** `7e2638b`: what step and hole do rarely, in routines of their own
+- **X105** `47f096d`: the interpreter's value holds a 128-bit word by its name
+- **X104** `32cfee9`: the reference interpreter keeps denotations and canonical modes
 
 ## 2026-11-20
 

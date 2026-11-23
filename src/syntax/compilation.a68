@@ -98,8 +98,9 @@ DEF
     find each fact once; a pass calls it once and takes the fields.  The parts keep their names and their texts:
     `module_nodes` (the field module_def), `named_modules` (named), `outer_modules` (outer), `invocations`
     (invokes), `stack_modules` (stack); standard and session are what `environment_units` and `session_units`
-    above yield, by_access whether the modules are elaborated by the access clauses that invoke them. COMMENT
-  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, FLEX [1 : 0] BOOL stack, BOOL by_access);
+    above yield, by_access whether the modules are elaborated by the access clauses that invoke them; hidden (X136)
+    which module calls name no module because a bold word of another kind declared in a range around them hides it. COMMENT
+  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, FLEX [1 : 0] BOOL stack, hidden, BOOL by_access);
   PUB PROC module_facts = ([] Unit units, [] Node nodes, [] STRING symbols) ModuleFacts:
     BEGIN INT nu = UPB units, nn = UPB nodes;
           COMMENT (M2d) The modules of the units.  A module is a module definition (`nk_module_def`): that of a packet, or one
@@ -145,6 +146,7 @@ DEF
             known.  A module indication is identified like any indicator: the module declared in the nearest range around
             the call (a declaration is seen in the whole of its range, also before its text), else the module of a
             packet.  One rule for the invocations, the scope pass and the lowering. COMMENT
+          [1 : nn] BOOL hidden; FOR q TO nn DO hidden[q] := FALSE OD;   # (X136) filled by named_modules #
           PROC named_modules = [] INT:
             BEGIN [1 : nn] INT parent, named; FOR q TO nn DO parent[q] := named[q] := 0 OD;
                   PROC adopt = (INT q) VOID:
@@ -195,19 +197,35 @@ DEF
                           OD;
                           found
                     END;
+                  COMMENT (X136) the ranges that declare the indication of a module as a mode indication, an operator or a
+                    priority.  Such a bold word hides a module of that indication around its range: bold words of different
+                    kinds are not independent (RR 7.1.1, 7.2.1; Companion M 2), and in one range the link refuses them
+                    together (E-SYN-39).  The declarations stand in the declarations of a serial clause, as a module's do COMMENT
+                  INT nh := 0; [1 : nn] INT hide_sym, hide_range;
+                  FOR q TO nn DO
+                    INT k = kind OF nodes[q];
+                    IF (k = nk_mode_decl OR k = nk_op_decl OR k = nk_prio_decl) AND sym OF nodes[q] > 0 AND parent[q] /= 0 THEN
+                      BOOL of_a_module := FALSE;
+                      FOR m TO nm WHILE NOT of_a_module DO of_a_module := (module_def[m] /= 0 | sym OF nodes[module_def[m]] = sym OF nodes[q] | FALSE) OD;
+                      IF of_a_module THEN nh +:= 1; hide_sym[nh] := sym OF nodes[q]; hide_range[nh] := parent[parent[q]] FI
+                    FI
+                  OD;
+                  PROC hides = (INT range, INT sy) BOOL:
+                    BEGIN BOOL is := FALSE; FOR h TO nh WHILE NOT is DO is := hide_sym[h] = sy AND hide_range[h] = range OD; is END;
                   PROC resolve = (INT c) INT:
                     IF state[c] = 2 THEN named[c]
                     ELIF state[c] = 1 THEN 0
                     ELSE state[c] := 1;
                          INT sy = sym OF nodes[c]; INT found := 0; INT child := c, up := parent[c];
-                         WHILE up /= 0 AND found = 0 DO
+                         WHILE (up /= 0 AND found = 0 | NOT hidden[c] | FALSE) DO
                            INT range = range_around (up, child);
                            IF range /= 0 THEN   # (a module definition stands in a declaration of the range's series) #
                              FOR m FROM nu + 1 TO nm WHILE found = 0 DO
                                IF sym OF nodes[module_def[m]] = sy THEN IF parent[parent[module_def[m]]] = range THEN found := m FI FI
-                             OD
+                             OD;
+                             IF found = 0 THEN hidden[c] := hides (range, sy) FI   # (X136) #
                            FI;
-                           IF found = 0 THEN
+                           IF found = 0 AND NOT hidden[c] THEN
                              INT k = kind OF nodes[up];
                              IF k = nk_access THEN   # (the calls of the revelation themselves lie outside its range) #
                                IF kind OF nodes[child] /= nk_module_name THEN found := revealed (up, sy) FI
@@ -218,7 +236,7 @@ DEF
                            FI;
                            child := up; up := parent[up]
                          OD;
-                         FOR u TO nu WHILE found = 0 DO IF (module_def[u] /= 0 | sym OF nodes[module_def[u]] = sy | FALSE) THEN found := u FI OD;
+                         FOR u TO nu WHILE (found = 0 | NOT hidden[c] | FALSE) DO IF (module_def[u] /= 0 | sym OF nodes[module_def[u]] = sy | FALSE) THEN found := u FI OD;
                          named[c] := found; state[c] := 2; found
                     FI;
                   FOR c TO nn DO IF kind OF nodes[c] = nk_module_name THEN VOID (resolve (c)) FI OD;
@@ -382,7 +400,7 @@ DEF
                   stack
             END;
           [] BOOL stack = stack_modules;
-          (standard, session, module_def, named, outer, invokes, stack, by_access)
+          (standard, session, module_def, named, outer, invokes, stack, hidden, by_access)
     END;
   PUB PROC invokes_on_stack = ([] INT inv, [] BOOL stack, INT n) BOOL:
     (inv[n] = 0 | FALSE | stack[inv[inv[n] + 1]]);
@@ -849,18 +867,38 @@ DEF
            OD;
            rv_busy[v] := FALSE; found
       FI;
+    COMMENT (X136) the skeleton's indicants that a module's indication may be hidden by (their bold word is that of a
+      module): by unit, their symbols and ranges, taken once.  Taken out of the skeleton at every step of every call,
+      the row of a unit's indicants was copied whole by the bootstrap compiler and never given back: a generated
+      program of 316 lines with many module calls held 14.5 GB in the reference interpreter's front end (0.3 GB
+      before) COMMENT
+    [1 : n] REF [] INT hider_sym, hider_range; [1 : n] INT hider_count;
+    FOR u TO n DO
+      [] Indicant ds = indicants OF skels[u]; INT k := 0;
+      PROC of_a_module = (INT sy) BOOL: BEGIN BOOL is := FALSE; FOR t TO ntm WHILE NOT is DO is := tm_sym[t] = sy OD; is END;
+      FOR i TO UPB ds DO IF of_a_module (sym OF ds[i]) THEN k +:= 1 FI OD;
+      REF [] INT hs = HEAP [1 : k + 1] INT, hr = HEAP [1 : k + 1] INT; INT j := 0;
+      FOR i TO UPB ds DO IF of_a_module (sym OF ds[i]) THEN j +:= 1; hs[j] := sym OF ds[i]; hr[j] := range OF ds[i] FI OD;
+      hider_sym[u] := hs; hider_range[u] := hr; hider_count[u] := k
+    OD;
     COMMENT which module a module call names, by the tokens: the one declared in the nearest range around the call (r: the
       range the call stands in, of unit u) or revealed into it by a revelation (M2d-2), else the module of a
-      packet (Companion M 4.2; the same rule by the nodes is `named_modules`) COMMENT
+      packet (Companion M 4.2; the same rule by the nodes is `named_modules`).  (X136) A range that declares the bold
+      word as a mode indication, an operator or a priority (the skeleton's indicants) hides the modules around it: the
+      call names none (and the identification says so, E-MOD-19) COMMENT
     PROC module_named = (INT u, INT r, INT sy) INT:
-      BEGIN INT found := 0; INT a := r;
+      BEGIN INT found := 0; INT a := r; BOOL hidden := FALSE;
             WHILE a /= 0 AND found = 0 DO
               FOR t TO ntm WHILE found = 0 DO IF tm_unit[t] = u AND tm_sym[t] = sy AND tm_decl[t] = a THEN found := t FI OD;
               # (the revelations of a chain reveal into one range: the later one is the inner one) #
               FOR v FROM nrv BY -1 TO 1 WHILE found = 0 DO IF rv_unit[v] = u AND rv_range[v] = a THEN found := revealed_by (v, sy) FI OD;
-              a := parent OF (ranges OF skels[u])[a]
+              IF found = 0 THEN
+                REF [] INT hs = hider_sym[u], hr = hider_range[u];
+                FOR i TO hider_count[u] WHILE NOT hidden DO hidden := (hs[i] = sy | hr[i] = a | FALSE) OD
+              FI;
+              a := (hidden | 0 | parent OF (ranges OF skels[u])[a])
             OD;
-            FOR t TO ntm WHILE found = 0 DO
+            FOR t TO ntm WHILE (found = 0 | NOT hidden | FALSE) DO
               IF tm_decl[t] = 0 AND tm_sym[t] = sy THEN IF unit_kind[tm_unit[t]] = 0 THEN found := t FI FI
             OD;
             found

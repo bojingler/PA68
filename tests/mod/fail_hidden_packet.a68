@@ -1,0 +1,7 @@
+COMMENT (X136) A mode indication of a range hides the module of a packet too: UPONPACKET is found by its name (the
+  flags), and the access clause in the range that declares the mode Uponpacket names no module (E-MOD-19); the
+  operator and the priority the packet publicizes are not revealed to it either (no formula there). COMMENT
+BEGIN
+  MODE Uponpacket = INT;
+  ACCESS UPONPACKET (print ((whole (1 UPON 2, 0), newline)))
+END

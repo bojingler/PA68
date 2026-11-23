@@ -1,0 +1,8 @@
+COMMENT (X136) The host of the interactive engine, JIT, may be named by an access clause: the compiler's own texts
+  access it (the bootstrap compiler has a module of that name).  The flags give the JIT packet as a unit of the
+  standard environment; the access invokes nothing. COMMENT
+ACCESS JIT
+BEGIN
+  INT done = jit_args ("");
+  SKIP
+END

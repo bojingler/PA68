@@ -1,0 +1,10 @@
+COMMENT (X136) A mode indication declared in a range hides a module of the same bold word around it (RR 7.1.1,
+  7.2.1; Companion M 2): the access clause in the range names no module (E-MOD-19), and the bold words the module
+  publicizes are not revealed to it either (the operator UPON and its priority: the formula is no formula there). COMMENT
+BEGIN
+  MODULE Shape = DEF PUB INT sides = 4; PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: 10 * a + b; SKIP FED;
+  BEGIN
+    MODE Shape = INT;
+    ACCESS Shape (print ((whole (sides, 0), newline, whole (1 UPON 2, 0), newline)))
+  END
+END

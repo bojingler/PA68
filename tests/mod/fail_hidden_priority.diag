@@ -1,0 +1,2 @@
+fail_hidden_priority.a68:7:12: error E-MOD-19: a range around the access clause declares SHAPE as a mode indication, an operator or a priority, and that hides the module SHAPE around it: bold words of different kinds hide each other (RR 7.2.1, Companion M 2)
+fail_hidden_priority.a68:7:34: error E-ID-2: identifier sides is not declared

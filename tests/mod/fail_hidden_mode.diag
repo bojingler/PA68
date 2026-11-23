@@ -1,0 +1,9 @@
+fail_hidden_mode.a68:8:63: error E-SYN-10: expected ) but found boldtag
+fail_hidden_mode.a68:8:63: error E-SYN-20: unexpected boldtag after a unit
+fail_hidden_mode.a68:8:84: error E-SYN-10: expected END but found )
+fail_hidden_mode.a68:8:84: error E-SYN-10: expected END but found )
+fail_hidden_mode.a68:8:84: error E-SYN-33: text after the end of the program: )
+fail_hidden_mode.a68:8:12: error E-MOD-19: a range around the access clause declares SHAPE as a mode indication, an operator or a priority, and that hides the module SHAPE around it: bold words of different kinds hide each other (RR 7.2.1, Companion M 2)
+fail_hidden_mode.a68:8:34: error E-ID-2: identifier sides is not declared
+fail_hidden_mode.a68:8:25: error E-MODE-122: call with 2 arguments of a routine with 1 parameters
+fail_hidden_mode.a68:8:60: error E-MODE-122: call with 1 arguments of a routine with 2 parameters

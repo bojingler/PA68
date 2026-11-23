@@ -313,7 +313,7 @@ check-fp: runtime $(S0)/pa68run
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
-MOD_TESTS := tests/mod/fail_given_standard.a68 tests/mod/fail_standard_given.a68 tests/mod/fail_program_standard.a68 tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68 \
+MOD_TESTS := tests/mod/fail_hidden_mode.a68 tests/mod/fail_hidden_operator.a68 tests/mod/fail_hidden_priority.a68 tests/mod/fail_hidden_packet.a68 tests/mod/module_hides_mode.a68 tests/mod/fail_given_standard.a68 tests/mod/fail_standard_given.a68 tests/mod/fail_program_standard.a68 tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68 \
              tests/mod/visible.a68 tests/mod/hidden.a68 tests/mod/hidden_mode.a68 tests/mod/hidden_priority.a68 tests/mod/unaccessed.a68 tests/mod/revealed_twice.a68 tests/mod/public_access.a68 tests/mod/declared_twice.a68 tests/mod/hidden_standard.a68 tests/mod/hidden_standard_priority.a68 \
              tests/mod/body_values.a68 tests/mod/fail_body_variable.a68 tests/mod/fail_body_constant.a68 tests/mod/fail_body_routine.a68 tests/mod/fail_body_nested.a68 \
              tests/mod/invoked.a68 tests/mod/fin_ends.a68 tests/mod/stop_ends.a68 tests/mod/stop_revokes.a68 tests/mod/jump_out.a68 tests/mod/fail_invoked.a68 \
@@ -465,6 +465,9 @@ fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mod-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
 > python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
+# (X136) the front end on many module calls in many ranges (a generated text to be refused), under a limit of 2 GiB a
+# program: a row of the skeleton taken out at every step of a call made it 14.5 GB at stage 0; it holds 0.3 GB
+> PA68_CHECK_MEM_GIB=2 python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --own tests/mod/many_calls.a68 --jobs 1
 # (V10) the generators and their models alone on the seed whose program 32 ended the tool (a candidate whose model
 # recursed deeper than the interpreter goes, before its steps ran out), and on another: no engine, three seconds
 > python3 tests/tools/mod-gen.py --build $(S0) --seed 2561 --count 120 --model-only

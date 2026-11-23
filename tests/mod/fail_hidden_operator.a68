@@ -1,0 +1,9 @@
+COMMENT (X136) An operator declared in a range hides a module of the same bold word around it: the access clause
+  in the range names no module (E-MOD-19). COMMENT
+BEGIN
+  MODULE Shape = DEF PUB INT sides = 4; SKIP FED;
+  BEGIN
+    OP Shape = (INT n) INT: n + 1;
+    ACCESS Shape (print ((whole (sides, 0), newline)))
+  END
+END

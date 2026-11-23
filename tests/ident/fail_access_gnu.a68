@@ -1,0 +1,6 @@
+COMMENT (X136) The GNU names are a unit of the standard environment, no module: an access clause that names GA68
+  is refused (E-MOD-18).  The flags give the unit. COMMENT
+ACCESS GA68
+BEGIN
+  SKIP
+END
