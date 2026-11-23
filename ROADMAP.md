@@ -14,7 +14,8 @@ reproduces itself through both compiled paths (`make stage1 check-fixpoint`,
 and corpus, and with Algol 68 Genie and GNU Algol 68 on generated programs; the 190 programs of the MC ALGOL 68
 Test Set are checked against a table of outcomes (`tests/mcts/expect.txt`). The default toolchain
 needs no library beyond libc. Bootstrap timings (`doc/validation.md`): stage 0 in 37 s, stage 1 natively in 14 s,
-each fixpoint in about 2 min, the whole check in 10 to 12 min (its two halves side by side, 2026-11-22);
+each fixpoint in about 2 min, the whole check in about 9 min (its two halves side by side, 8 and 9 min in a
+validation of 10 min, 2026-11-23);
 the compiler compiles itself in 10 s at one worker and 6.5 s at 16.
 
 The milestones reached and every slice that has landed are in `CHANGELOG.md`.
@@ -387,9 +388,11 @@ before the repository is public: until then the number and the commit are all th
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
 - An application that is elaborated before its declaration (before Alpha 0.1.0; decided, D80): a compile-time
   warning where the compiler can see it (the checker beside the compiler, X23, shows where), elsewhere the same
-  run-time failure at the application on every engine, with and without `--opt`. Today the engines differ: the
-  reference engine and the C backend fail, the native backend runs it, and with `--opt` the value of the previous
-  elaboration is read.
+  run-time failure at the application on every engine, with and without `--opt`. What main does (measured
+  2026-11-23 on six engines, `plan/x140_design.md`): a value applied early reads 0 (0.0, the empty string) on every
+  engine, a loop's second turn too, with and without `--opt`; a variable is a failure everywhere, but one that says
+  "assignation to NIL"; a routine called early fails on the reference engine and through C ("calling an undefined
+  routine") and runs natively and in the session, whose direct call goes to the routine's label.
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
   costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it
@@ -489,12 +492,12 @@ before the repository is public: until then the number and the commit are all th
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the
   shared extension `.a68` and the samples are on a local branch; it is submitted when this repository is public,
   since the package refers to it.
-- The skill for Claude sessions that write programs with PA/68 (`skills/pa68`, decision D84): `make install` is to
-  put it under the prefix (until then `skills/README.md` says how to copy it). It names the tools as
-  `"$PA68"/pa68nc --prelude "$PRELUDE"` and reaches a program's command line through the GNU compatibility prelude:
-  both to follow when the standard environment has an option of its own (D79) and PA/68 a command line of its
-  own. What it shows is held to the engines by `make check-skill`; what it says in prose is not, and every change
-  that alters a rule it states (a new refusal, a cost, a meaning) reads it.
+- The skill for Claude sessions that write programs with PA/68 (`skills/pa68`, decision D84): `make install` puts it
+  under the prefix (`share/pa68/skills`, X135; `skills/README.md` says how to import it), and it names the tools
+  without a prelude, which they find beside them (X134). It reaches a program's command line through the GNU
+  compatibility prelude: to follow when PA/68 has a command line of its own. What it shows is held to the engines by
+  `make check-skill`; what it says in prose is not, and every change that alters a rule it states (a new refusal, a
+  cost, a meaning) reads it.
 - The checks and the tools of the system. A harness runs a tool once more when the tool itself has died (`FLAKE`,
   V5); it does not yet where the system's assembler refuses the text its C compiler wrote (`Assembler messages:`
   for one program of the MC Test Set through C, once, in a whole check beside a defects run on 2026-11-16; the
