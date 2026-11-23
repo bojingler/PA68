@@ -793,6 +793,8 @@ check-install: stage0 runtime
 > python3 tests/tools/install-check.py --build $(O) --make $(MAKE) --programs "$(PROGRAMS)"
 check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
+# (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)
+> python3 tests/tools/matrix.py --self-test
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
 > $(RT)/exhaust_test 2> $(RT)/exhaust_test.err; st=$$?; if [ $$st = 71 ] && grep -q "F-resource-exhaustion: out of memory" $(RT)/exhaust_test.err; then echo "limits: memory refused to the system layer: the failure resource exhaustion"; \
 >   else echo "LIMITS FAIL memory refused to the system layer: status $$st"; cat $(RT)/exhaust_test.err; exit 1; fi
@@ -898,6 +900,14 @@ FUZZ_A68G = $(if $(A68G),--a68g $(A68G),)
 check-fuzz: runtime $(S0)/pa68run
 > python3 tests/tools/fuzz-check.py --seed 1 --count 40 --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" \
 >   --engine e3="$(S0)/pa68nrun $(FUZZ_P)" --engine e3opt="$(S0)/pa68nrun --opt $(FUZZ_P)" $(FUZZ_A68G) --out $(O)/fuzz --reduce --jobs 16
+# (X137) the GNU profile makes no routine that yields a routine text (GNU's executables call it through a trampoline on a
+# stack that later calls have written over: 37 of 300 programs of a nightly died so)
+> python3 -c "import sys; sys.path.insert(0, 'tests/tools'); import a68gen; n = sum('PROC (INT) INT: (INT a) INT:' in a68gen.generate(s, 'ga68', 12) for s in range(1, 201)); sys.exit(n and 'a68gen: %d of 200 programs of the GNU profile make a routine that yields a routine text' % n)"
+# (X137) a disagreement in which every engine agrees and an oracle alone dies by a signal is not reduced
+> python3 tests/tools/fuzz-check.py --seed 1 --count 2 --engine e1="$(S0)/pa68run $(FUZZ_P)" --a68g tests/tools/oracle-dies.sh \
+>   --out $(O)/fuzz-oracle --reduce --jobs 2 > $(O)/fuzz-oracle.log || true
+> test "$$(grep -c 'not reduced: the engines agree and an oracle alone died by a signal' $(O)/fuzz-oracle.log)" = 2 || \
+>   { echo "FUZZ FAIL an oracle that dies by a signal: the disagreement was reduced (or not seen)"; cat $(O)/fuzz-oracle.log; exit 1; }
 SEED ?= 7
 COUNT ?= 200
 PROFILE ?= report

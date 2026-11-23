@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
+- **X137**: a clean nightly, Alpha change V. The GNU profile of the generated programs makes no routine that yields a
+  routine text: GNU Algol 68 calls such a text through a trampoline on its maker's stack after later calls have
+  written over it, and every one of the 37 programs of 300 whose executable died by a signal in the nightly of
+  2026-11-22 had one (the made routine is declared directly there, with the same draws: the other profiles keep their
+  programs). `fuzz-check.py` writes its lines as they come and does not reduce a disagreement in which every engine
+  agrees and an oracle alone died by a signal (the nightly's GNU lane had spent its two hours on that); `matrix.py`
+  ends a step with its whole process group at its limit (it ended `make`, and the checker below ran on).
 - **X136**: module identification, the first half of Alpha change II. A mode indication, an operator or a priority
   declared in a range hides a module of the same bold word around that range (RR 7.1.1, 7.2.1; Companion M 2): an
   access clause there that names it is `E-MOD-19`, and the module's bold words are not revealed to it (by the nodes,

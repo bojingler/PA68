@@ -105,6 +105,7 @@ def main():
     ap.add_argument("--reduce", action="store_true"); ap.add_argument("--reduce-rounds", type=int, default=3)
     ap.add_argument("--timeout", type=float, default=120.0); ap.add_argument("--jobs", type=int, default=8)
     a = ap.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)   # (X137) each line as it comes: in the nightly the output is a file, kept when the run is ended
     if a.ga68 and a.profile != "ga68": print("fuzz: the ga68 oracle needs --profile ga68 (puts instead of print)"); sys.exit(2)
     ks = [a.only] if a.only is not None else list(range(a.count))
     tmp = tempfile.mkdtemp(prefix="pa68fuzz.")
@@ -143,7 +144,14 @@ def main():
                 if err.strip(): print("    stderr: " + err.strip().split("\n")[0][:200])
         if a.out:
             final = text
-            if v == "DISAGREE" and a.reduce:
+            # (X137) every engine agrees and an oracle alone died by a signal: the oracle's own fault, which a reduction (every
+            #  engine at every step) does not narrow; the nightly of 2026-11-22 spent its two hours on such reductions
+            oracles = [n for n in results if n in ("ga68", "a68g")]
+            ours = [n for n in results if n not in oracles]
+            oracle_fault = (len({(results[n][0], results[n][1]) for n in ours}) == 1 and
+                            any(isinstance(results[n][0], int) and (results[n][0] < 0 or results[n][0] >= 128) for n in oracles))
+            if v == "DISAGREE" and a.reduce and oracle_fault: print("  not reduced: the engines agree and an oracle alone died by a signal")
+            if v == "DISAGREE" and a.reduce and not oracle_fault:
                 final = reduce_program(text, check_file, tmp, a.reduce_rounds, signature(results))
                 print("  reduced to %d lines" % (len(final.split("\n")) - 1))
                 if final != text:

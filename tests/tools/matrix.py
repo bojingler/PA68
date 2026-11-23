@@ -10,7 +10,7 @@ OUT/<date>.md holds one table (step, status, summary, time), the versions involv
 and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
 The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi and fuzz-mod are targets themselves)."""
-import argparse, datetime, os, re, shutil, subprocess, sys, time
+import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 # no memory watch: this tool starts whole checks, and the tools of a check watch the programs they start (limited.py)
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
@@ -42,18 +42,48 @@ def summarise(text):
             if p.match(line): found[i] = line
     return "; ".join(found[i] for i in sorted(found)) or "-"
 
+last_group = [0]   # (X137) the process group of the last step: the self-test asks after it
+
 def run_step(name, cmd, logdir, timeout):
-    """(status, summary, seconds) of one step, its output in logdir/name.log"""
+    """(status, summary, seconds) of one step, its output in logdir/name.log.  (X137) The step runs in a session of its
+    own, and at its time limit the whole group is ended, not only the step's first process: the nightly of 2026-11-22
+    ended make at its limit, and the checker below it ran on with its programs"""
     log = os.path.join(logdir, name + ".log"); t0 = time.time()
     with open(log, "w") as f:
-        f.write("$ " + " ".join(cmd) + "\n")
+        f.write("$ " + " ".join(cmd) + "\n"); f.flush()
+        p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+        last_group[0] = p.pid
         try:
-            p = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, text=True, timeout=timeout)
+            p.wait(timeout=timeout)
             status = "ok" if p.returncode == 0 else "FAIL (exit %d)" % p.returncode
         except subprocess.TimeoutExpired:
+            end_group(p)
             status = "FAIL (timeout)"
     text = open(log, errors="replace").read()
     return status, summarise(text), time.time() - t0, log
+
+def end_group(p):
+    """the process group of p ended: TERM, then KILL behind ten seconds, and p waited for"""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try: os.killpg(p.pid, sig)
+        except ProcessLookupError: return
+        try: p.wait(timeout=10)
+        except subprocess.TimeoutExpired: pass
+        time.sleep(0.2)
+        try: os.killpg(p.pid, 0)
+        except ProcessLookupError: return
+
+def self_test():
+    """(X137) a step that leaves children behind is ended whole at its limit: no process of its group lives after it"""
+    import tempfile
+    d = tempfile.mkdtemp(prefix="matrix-self-")
+    status, _, secs, log = run_step("group", ["bash", "-c", "sleep 300 & sleep 300 & wait"], d, 2)
+    try: os.killpg(last_group[0], 0); alive = True
+    except ProcessLookupError: alive = False
+    shutil.rmtree(d, ignore_errors=True)
+    ok = status == "FAIL (timeout)" and secs < 30 and not alive
+    print("matrix: a step that leaves children behind, ended at its limit: %s (%s, %.1f s%s)" % ("ok" if ok else "FAIL", status, secs, "; its group lives on" if alive else ""))
+    return 0 if ok else 1
 
 def versions(repo):
     def out(cmd):
@@ -70,8 +100,10 @@ def main():
     ap.add_argument("--date", default=datetime.date.today().isoformat()); ap.add_argument("--only"); ap.add_argument("--skip", default="")
     ap.add_argument("--count", type=int, default=300, help="generated programs per profile"); ap.add_argument("--seed", type=int)
     ap.add_argument("--timeout", type=float, default=7200.0, help="seconds per step")
+    ap.add_argument("--self-test", action="store_true", help="only show that a step is ended with its whole group at its limit (X137)")
     ap.add_argument("--build", default=None, help="the build directory (make's O; default: the Makefile's, ../build)")
     a = ap.parse_args()
+    if a.self_test: sys.exit(self_test())
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     out = os.path.abspath(a.out or os.path.join(repo, "..", "build", "nightly")); logdir = os.path.join(out, a.date); os.makedirs(logdir, exist_ok=True)
     seed = a.seed if a.seed is not None else int(a.date.replace("-", "")) % 100000

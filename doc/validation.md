@@ -604,5 +604,7 @@ generated programs of the three profiles with a seed taken from the date, across
 counts and the oracles. Each step's output goes to `build/nightly/<date>/<step>.log`; the report `build/nightly/<date>.md`
 (also `latest.md`) holds one table of steps with status, summary and time, the versions involved and the tail of every
 failing log; the disagreeing generated programs lie under `build/nightly/<date>/fuzz-<profile>/`. `--only` and `--skip`
-select steps, `--count` the programs per profile, `--seed` overrides the date's seed. `tools/nightly.sh` is the wrapper
+select steps, `--count` the programs per profile, `--seed` overrides the date's seed. A step runs in a session of its
+own, and at its time limit (`--timeout`, two hours) the whole group is ended: make and everything below it
+(`matrix.py --self-test`, in `make check-limits`, shows it). `tools/nightly.sh` is the wrapper
 for cron (it keeps the last thirty reports); scheduling it is the operator's choice, the repository installs nothing.

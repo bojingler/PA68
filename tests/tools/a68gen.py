@@ -404,8 +404,16 @@ class Gen:
             self.scopes.append([Decl("a", INT)]); self.no_calls = True
             body = "wrap (a + %s)" % self.int_expr(1)
             self.scopes.pop(); self.no_calls = False
-            self.emit("PROC %s = (INT %s) PROC (INT) INT: (INT a) INT: %s;" % (maker, spare, body))
-            self.emit("PROC (INT) INT %s = %s (%s);" % (made, maker, self.int_expr(1)))
+            # (X137) not in the GNU profile: GNU Algol 68 makes the routine text a nested function behind a trampoline on
+            #  its maker's stack and calls it after other calls have written over that stack (its executables died by a
+            #  signal in 37 of the 300 programs of a nightly, each with such a maker).  The made routine is declared
+            #  directly there, with the same draws, so that the other profiles keep their programs
+            argument = self.int_expr(1)
+            if self.profile == "ga68":
+                self.emit("PROC (INT) INT %s = (INT a) INT: %s;" % (made, body))
+            else:
+                self.emit("PROC %s = (INT %s) PROC (INT) INT: (INT a) INT: %s;" % (maker, spare, body))
+                self.emit("PROC (INT) INT %s = %s (%s);" % (made, maker, argument))
             self.declare(Decl(made, "PROC", False, ([INT], INT)))
         elif k == 21:
             n = self.r.randint(2, 3); name = self.fresh("ps")

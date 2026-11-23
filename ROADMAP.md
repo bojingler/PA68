@@ -54,12 +54,10 @@ before the repository is public: until then the number and the commit are all th
      where the value's storage is not the program's own); the specification is to say so (3.1) and to show how to
      call a function that is meant to write (9); the name of a C constant holding a truth value, given to a C
      function, no longer ends a compiled program.
-  4. A clean nightly: the GNU profile of the generated programs without the shapes GNU's own executables fault on,
-     then `make nightly` on main with every disagreement read. The first run behind a day's batch (2026-11-22, on
-     48ec11c) was clean in 52 of its 53 steps. The GNU lane ran out of its two hours in the reducer. Run again with
-     the same seed and no reducer, it had 37 disagreements in 300 programs: in each, GNU's executable ends by a
-     signal and the eight PA/68 engines agree. The matrix's time limit ends `make` and not the steps below it: a
-     step is to run in a process group of its own, and the whole group is ended.
+  4. A clean nightly: `make nightly` on main with every disagreement read. (Its first run, 2026-11-22, was clean but
+     for the GNU lane, whose executables died by a signal behind a routine that yields a routine text: that shape is
+     out of the GNU profile, a disagreement where an oracle alone dies is not reduced, and the matrix ends a step with
+     its whole group at its limit: X137.)
   5. The release commit: `0.1.0` in `src/sysio/sysio.a68`, the change log's entry, the README and this file, from a
      commit that has passed the whole matrix; no tag and no package while the repository is not public.
 - The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run (the access clause around the program); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). Old defects the review of M2c-2 met: a label in the prelude of a module, jumped to through a routine of the module when the prelude has ended, is taken three ways by the engines. The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces.
@@ -512,9 +510,7 @@ before the repository is public: until then the number and the commit are all th
   switch it does not know and answers `--help`): five names of `--check` (`nil`, `scope`, `undefined`,
   `isolation`, `assert`) are taken and switch nothing (decided, D78: they go, refused as any name a tool does not
   know); the checks cannot be set by a pragmat; the wrappers
-  that run a program (`pa68nrun`, `pa68crun`) take no arguments for it. And the GNU profile of the generated
-  programs: GNU Algol 68's own executables fault on about one program in ten (8 of 80 for one seed, equally with
-  the generator before MC34), so that profile is no oracle until the shape is found and kept out of it.
+  that run a program (`pa68nrun`, `pa68crun`) take no arguments for it.
   The whole check has doubled in five days: 355 s on 2026-11-18, 536 to 562 s on 2026-11-21, 632 to 759 s on
   2026-11-22 (with other runs beside it); which targets grew, by new tests or by cost, is to be measured target by
   target before the next check is added.
