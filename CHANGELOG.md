@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
-- **X144**: a union written with one constituent (`UNION (INT)`) is `E-MODE-103` at its declarer, as one written with
+- **X144** `fb722d9`: a union written with one constituent (`UNION (INT)`) is `E-MODE-103` at its declarer, as one written with
   a mode twice is (RR 4.6.1.s: two modes at least); it was taken without a word. `tests/run/fail_union_single.a68`
   (a variable, a mode declaration, a parameter); behind an error of the parser, which may break a union into one
   constituent, nothing is said of it (`fail_union_broken.a68`, found by the A/B of the front end in a mutant). No
