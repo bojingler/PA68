@@ -1,40 +1,55 @@
 #!/bin/bash
 # pa68nrun - compiles a PA/68 program natively with pa68nc, runs it and removes the executable again:
-# the native backend as an engine for the test tools. Usage: pa68nrun [pa68c options] file
+# the native backend as an engine for the test tools. Usage: pa68nrun [pa68c options] file [argument]...
 # (make instantiates @RTREL@)
 # --version: the line of the compiler behind this wrapper, under the wrapper's name; --help: this wrapper's usage and the
 # switches of the compiler behind it
 # (X135) the directory of this wrapper's own file, links resolved: the tools stand beside it, the runtime at @RTREL@
 # from there (../rt in a build directory, ../lib/pa68 in an installation), so that a build or an installation may move
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-for a in "$@"; do   # (wherever they stand before a lone --; X93)
+# (X143) the words behind the program's file are the program's own arguments, as pa68run, pa68i and pa68jrun take
+# them: the switches stand before the file. A switch that takes a value takes the word behind it (the compiler's
+# opt_value switches and -I, -L: tests/tools/options-check.py compares the list with the compiler's table); a lone --
+# ends the switches and the word behind it is the file; a lone dash is a name
+args=("$@"); count=${#args[@]}; i=0; file_at=-1
+while [ $i -lt $count ]; do
+  case "${args[$i]}" in
+    --) [ $((i + 1)) -lt $count ] && file_at=$((i + 1)); break;;
+    -o|-I|-L|--standard|--prelude) i=$((i + 2));;
+    -) file_at=$i; break;;
+    -*) i=$((i + 1));;
+    *) file_at=$i; break;;
+  esac
+done
+if [ $file_at -ge 0 ]; then own=("${args[@]:0:file_at + 1}"); given=("${args[@]:file_at + 1}"); else own=("${args[@]}"); given=(); fi
+for a in "${own[@]}"; do   # (wherever they stand among the switches, before a lone --; X93)
   case "$a" in
     --) break;;
     --version) "$here/pa68c" --version | sed "s/^pa68c /pa68nrun /"; exit 0;;
-    --help) echo "Usage: pa68nrun [switch]... FILE"; echo; echo "Compiles a PA/68 program natively, runs it and removes the program again; the status is the program's. The switches are the compiler's (-o is not given)."; echo
+    --help) echo "Usage: pa68nrun [switch]... FILE [argument]..."; echo; echo "Compiles a PA/68 program natively, runs it with the words behind its file as its arguments and removes the program again; the status is the program's. The switches are the compiler's (-o is not given)."; echo
             "$here/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
 # given nothing: this wrapper's own usage line; -o among the switches is refused: the program is run and removed (X94)
-[ $# -gt 0 ] || { echo "usage: pa68nrun [switch]... FILE (pa68nrun --help lists the switches)" >&2; exit 2; }
-for a in "$@"; do
+[ $# -gt 0 ] || { echo "usage: pa68nrun [switch]... FILE [argument]... (pa68nrun --help lists the switches)" >&2; exit 2; }
+for a in "${own[@]}"; do
   case "$a" in
     --) break;;
     -o) echo "pa68nrun: the switch -o is not taken: the program is run and removed (pa68nrun --help lists the switches)" >&2; exit 2;;
   esac
 done
 exe=$(mktemp "${TMPDIR:-/tmp}/pa68nrun.XXXXXX")
-"$here/pa68nc" -o "$exe" "$@"; made=$?
+"$here/pa68nc" -o "$exe" "${own[@]}"; made=$?
 if [ $made = 0 ]; then
   # a shared library that the linker found in a -L directory is found there when the program runs
   libpath=""; prev=""
-  for a in "$@"; do
+  for a in "${own[@]}"; do
     case "$prev" in -L) libpath="$libpath${libpath:+:}$a";; esac
     case "$a" in -L?*) libpath="$libpath${libpath:+:}${a#-L}";; esac
     prev="$a"
   done
   [ -n "$libpath" ] && export LD_LIBRARY_PATH="$libpath${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-  "$exe"; rc=$?
+  "$exe" "${given[@]}"; rc=$?
 elif [ $made = 2 ]; then rc=2   # (the command line: an unknown switch, a file that cannot be opened; X93)
 else rc=3; fi
 rm -f "$exe" "$exe.s" "$exe.o"

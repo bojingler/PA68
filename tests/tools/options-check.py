@@ -139,13 +139,35 @@ def main():
         for tool in ("pa68nc", "pa68crun"):
             p = ask(tool, "--opt", "--help")
             if p.returncode != 0 or not p.stdout.startswith("Usage: %s " % tool): bad.append("%s --opt --help: status %s, %r" % (tool, p.returncode, p.stdout[:50]))
-        # the wrappers' own switches (X94)
+        # the wrappers' own switches (X94); behind the program's file a run wrapper's words are the program's (X143)
         for tool in ("pa68nc", "pa68cc", "pa68nrun", "pa68crun"):
             p = ask(tool)
             if not refused(p, "usage: %s " % tool): bad.append("%s without an argument: status %s, %r (its own usage line and status 2 are expected)" % (tool, p.returncode, p.stderr[:160]))
             for switch in (("-o", "-L") if tool in ("pa68nc", "pa68cc") else ("-L",)):
-                p = ask(tool, "--standard", prelude, "probe.a68", switch)
-                if not refused(p, "the switch %s needs a value" % switch): bad.append("%s probe.a68 %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:160]))
+                p = ask(tool, "--standard", prelude, "probe.a68", switch) if tool in ("pa68nc", "pa68cc") else ask(tool, "--standard", prelude, switch)
+                if not refused(p, "the switch %s needs a value" % switch): bad.append("%s %s last: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:160]))
+        # (X143) every engine that runs a program hands it the words behind its file, switches of its own among them
+        gnu = os.path.join(repo, "rt/prelude/ga68compat.a68")
+        open(os.path.join(scratch, "words.a68"), "w").write('BEGIN FOR i FROM 2 TO argc DO puts ("[" + argv (i) + "]" + REPR 10) OD;\n'
+                                                           '  puts ("library path " + getenv ("LD_LIBRARY_PATH") + REPR 10) END\n')
+        for tool in ("pa68run", "pa68jrun", "pa68nrun", "pa68crun"):
+            p = ask(tool, "--gnu", "--standard", prelude, "--standard", gnu, "words.a68", "one", "-o", "--help", "-L", "two words")
+            lines = p.stdout.splitlines()
+            if p.returncode != 0 or lines[:-1] != ["[one]", "[-o]", "[--help]", "[-L]", "[two words]"] or not lines[-1:] or "two words" in lines[-1]:
+                bad.append("%s words.a68 one -o --help -L 'two words': status %s, %r %r (the program prints its five arguments, and no -L of them is a library directory)" % (tool, p.returncode, p.stdout[:80], p.stderr[:160]))
+        for tool in ("pa68nrun", "pa68crun"):   # (a lone dash is a name, the file, as the compiler takes it: X93)
+            p = ask(tool, "-", "words.a68")
+            if p.returncode != 2 or "cannot open -" not in p.stderr: bad.append("%s - words.a68: status %s, %r (the dash is the file, which cannot be opened)" % (tool, p.returncode, p.stderr[:160]))
+        for tool in ("pa68nrun", "pa68crun"):
+            p = ask(tool, "--gnu", "--standard", prelude, "--standard", gnu, "--", "words.a68", "--", "-")
+            if p.returncode != 0 or p.stdout.splitlines()[:-1] != ["[--]", "[-]"]:
+                bad.append("%s -- words.a68 -- -: status %s, %r %r (behind the file a lone -- and a dash are the program's)" % (tool, p.returncode, p.stdout[:80], p.stderr[:160]))
+        # the run wrappers' list of the switches that take a value is the compiler's (its opt_value switches, -I, -L)
+        values = set(re.findall(r'\("(-{1,2}[a-z-]+)", opt_value', read("src/driver/pa68c.a68"))) | {"-I", "-L"}
+        for w in ("pa68nrun", "pa68crun"):
+            m = re.search(r"^ +([-a-zA-Z|]+)\) i=\$\(\(i \+ 2\)\);;", read("tools/%s.in" % w), re.M)
+            if not m or set(m.group(1).split("|")) != values:
+                bad.append("tools/%s.in takes %s as the switches with a value, the compiler %s" % (w, m.group(1) if m else "nothing", "|".join(sorted(values))))
             p = ask(tool, "--", "-o")
             if "cannot open -o" not in p.stderr or p.returncode != 2: bad.append("%s -- -o: status %s, %r (behind a lone -- it is a file that cannot be opened: status 2)" % (tool, p.returncode, p.stderr[:160]))
         for tool in ("pa68nrun", "pa68crun"):

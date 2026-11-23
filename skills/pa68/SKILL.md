@@ -57,7 +57,7 @@ Hello, world
 | Tool | What it does |
 |---|---|
 | `pa68nc [switch]... FILE -o PROGRAM` | compiles natively (x86-64), assembles and links: the default way to make a program; leaves `PROGRAM.s` and `PROGRAM.o` beside it |
-| `pa68nrun [switch]... FILE` | the same into a temporary file, runs it and removes it; the program gets no arguments |
+| `pa68nrun [switch]... FILE [argument]...` | the same into a temporary file, runs it with the words behind its file as its arguments and removes it |
 | `pa68cc`, `pa68crun` | the same through C (needs the system's C compiler): `pa68cc FILE -o PROGRAM` leaves `PROGRAM.c` |
 | `pa68run [switch]... FILE [argument]...` | the reference interpreter: the authority on failures; it checks everything, integral overflow included |
 | `pa68i [switch]...` | a session: declarations and units typed one by one, each value shown; `--native` compiles every input |

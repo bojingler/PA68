@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
+- **X143**: the run wrappers hand the words behind the program's file to the program. `pa68nrun` and `pa68crun`
+  gave every word to the compiler, which refused a second operand, so a program compiled first got no arguments
+  where `pa68run`, `pa68i` and `pa68jrun` handed them on (X93). They read switches before the file only now (a
+  switch with a value takes the word behind it; the word behind a lone `--` is the file; a lone dash is a name), and
+  `options-check.py` asks every engine to hand a program `one -o --help -L 'two words'` and holds the wrappers' list
+  of the switches with a value to the compiler's table.
 - **X142** `d226fb3`: the checks set by a pragmat (spec/observability.md O-4.1). `PR check LIST PR` sets the checks as
   `--check=LIST` does, read after the command line and holding for the whole compilation wherever it stands; a name
   that the switch does not take is `E-SYN-52`. Run tests in front of the program and inside it (every engine then

@@ -507,9 +507,9 @@ before the repository is public: until then the number and the commit are all th
   of the bootstrap stage ask for their stack themselves since X91, and `make check-limits` runs the README's
   first program under a shell's limit; whether a compiled program should ask too is open, and so is a run of
   the other documents' command lines as they stand: `doc/options.md` has its own run by `make check-options`).
-  The command line itself, found when the switches were written down (X92; since X93 every tool refuses a
-  switch it does not know and answers `--help`): the wrappers
-  that run a program (`pa68nrun`, `pa68crun`) take no arguments for it.
+  The command line itself was written down by X92; since X93 every tool refuses a switch it does not know and
+  answers `--help`, since X141 the check names that switch nothing are refused, since X142 a pragmat sets the
+  checks, and since X143 the run wrappers hand the words behind the program's file to the program.
   The whole check has doubled in five days: 355 s on 2026-11-18, 536 to 562 s on 2026-11-21, 632 to 759 s on
   2026-11-22 (with other runs beside it). Measured target by target (the nightly times each target alone): the 34
   targets that the table of 2026-11-17 has took 528 s then and 969 s on 2026-11-22; `check-limits` 16 to 288 s,

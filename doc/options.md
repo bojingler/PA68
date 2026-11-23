@@ -186,7 +186,7 @@ assertion) is checked always, and those are no names of the list: the tools took
   its status.
 - The engines that compile first take the compiler's switches and then the file: `pa68nrun` (natively) and
   `pa68crun` (through C) compile into a temporary file, run it and remove it; `pa68jrun` is `pa68i --native`
-  on a file.
+  on a file. Behind the file, every word is the program's argument, as for `pa68run` and `pa68i`.
 
 ## The wrappers
 
@@ -199,13 +199,17 @@ own, so a build directory or an installation may be moved or copied.
 |---|---|---|
 | `pa68nc [switches] FILE -o PROGRAM` | compiles natively, assembles, links with the runtime | reads `-o`, `--target=`, `-L`; leaves `PROGRAM.s` and `PROGRAM.o` beside the program |
 | `pa68cc [switches] FILE -o PROGRAM` | compiles to C, compiles and links that with the system's C compiler | reads `-o`, `-L`; leaves `PROGRAM.c` |
-| `pa68nrun`, `pa68crun` `[switches] FILE` | the same and run the program | the program's status is theirs; 3 where the program is refused, 2 where the command line is |
-| `pa68jrun [switches] FILE` | `pa68i --native` on the file | |
+| `pa68nrun`, `pa68crun` `[switches] FILE [argument]...` | the same and run the program with the words behind its file as its arguments | the program's status is theirs; 3 where the program is refused, 2 where the command line is |
+| `pa68jrun [switches] FILE [argument]...` | `pa68i --native` on the file | |
 | `pa68tune` | measures the tuning items in (`--cpu NAME`, `--repeat N`, `--workloads DIR`, `--program FILE`, `--dry`) | writes `cpu.tune` |
 
 The wrappers read their own switches as the tools read theirs. `-o` or `-L` that stands last needs a value;
 `pa68nrun` and `pa68crun` refuse `-o`, because they run the program and remove it again; a lone `--` ends
 the wrapper's switches as it ends the compiler's; a wrapper that is given nothing prints its own usage line.
+The run wrappers read switches before the program's file only: a switch that takes a value (`-o`, `-I`, `-L`,
+`--standard`, `--prelude`) takes the word behind it, the word behind a lone `--` is the file, a lone dash is a
+name, and `pa68nrun prog.a68 -o x --help` hands `-o x --help` to the program (until X143 they gave everything to
+the compiler, which refused a second operand).
 Each of these is one line on the standard error and status 2. `pa68jrun` hands everything on to `pa68i`
 (given nothing, it is the session).
 
