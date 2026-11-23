@@ -50,10 +50,8 @@ before the repository is public: until then the number and the commit are all th
      storage lives for the run, so the gap is one of conformance, not of soundness (the module paragraph below).
   2. An application elaborated before its declaration (D80): a compile-time warning where the compiler sees it,
      elsewhere one run-time failure at the application on every engine, with and without `--opt`.
-  3. Foreign soundness (D83): what a C function writes into a value it was given is lost on every engine (a copy
-     where the value's storage is not the program's own); the specification is to say so (3.1) and to show how to
-     call a function that is meant to write (9); the name of a C constant holding a truth value, given to a C
-     function, no longer ends a compiled program.
+  3. Foreign soundness (D83): done (X139), but for a function marked BLOCKING that writes into a row value it was
+     given (the foreign paragraph below).
   4. A clean nightly: `make nightly` on main with every disagreement read. (Its first run, 2026-11-22, was clean but
      for the GNU lane, whose executables died by a signal behind a routine that yields a routine text: that shape is
      out of the GNU profile, a disagreement where an oracle alone dies is not reduced, and the matrix ends a step with
@@ -538,10 +536,7 @@ before the repository is public: until then the number and the commit are all th
   as the object's identifier or a selection from it (about two hours with its tests); its hole is a name of
   the object that travels (a parameter, a variable of names). The exact way, a test at every assignation
   through a name of such a mode, makes every store of a long real or a padded structure pay, against the
-  decision's "only". (2) An old defect met on the way: the name of a constant of a C library that holds a
-  truth value, given to a C function, ends a compiled program (both compiled engines make the truth values
-  behind a name zero or one after the call by writing them, also where nothing changed, into storage that
-  cannot be written); the reference engine runs it. (3) Through C the copy of a value with such bytes is made by the runtime, a call for every such
+  decision's "only". (3) Through C the copy of a value with such bytes is made by the runtime, a call for every such
   argument, because the C compiler was seen to undo a clearing that it could see; that it hands over byte for
   byte what a function it cannot see into wrote is relied on (a long double as a structure of itself, a
   structure in registers as it lies in memory), and `tests/ffi/padding.a68` with the generated calls is the
@@ -566,14 +561,11 @@ before the repository is public: until then the number and the commit are all th
   primal scope cannot be told by any program (X102 tried a parallel loop's bodies at 4 and 128 workers on both
   compiled engines, with and without the optimiser). A change that puts such a copy on a data stack, as X80 did
   for the elements of local rows, brings that test with it: bodies of a parallel loop at more than one worker that
-  stain a row of their own and hand its value to a C function that reads every byte. (8) Old, met by X104: a C
-  function that writes into a row value it is given ends a native program with a fault where the value is a
-  denotation (`PROC ([] CHAR) VOID upper = NEST C "ffitest_upper"; upper ("abc")`): the characters lie in storage
-  that cannot be written. The reference interpreter takes nothing of such a write back. Decided (D83, before Alpha
-  0.1.0): what a C function writes into a value it was given is lost on every engine, a copy being made where the
-  value's storage is not the program's own; the specification is to say so (3.1) and to show how to call a
-  function that is meant to write (9: a name parameter, a row variable's name, the first byte of `c_string`'s
-  fresh row). A module's interface description is not a file yet, so the libraries a module
+  stain a row of their own and hand its value to a C function that reads every byte. (8) What X139 left of D83: a function marked
+  BLOCKING that writes into a row value it was given still faults natively where the value is a denotation. Inside
+  the bracket of such a call a helper thread runs the text, a collection may run beside it, and the text makes the
+  one call, so no copy is made there; the copy would have to be made before `blocking begin` and given back behind
+  `blocking end`. A module's interface description is not a file yet, so the libraries a module
   needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of

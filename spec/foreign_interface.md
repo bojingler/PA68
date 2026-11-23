@@ -98,6 +98,15 @@ The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4
 
 ### 3.2 Direction
 
+**What a function writes into a value is lost (D83, X139).** A row parameter whose mode is no name may be read and is
+not to be written. Where a C function writes into it all the same, the write is lost, on every engine: where the
+elements of a row value are not the program's own (a denotation, which may lie in storage that cannot be written,
+and what shares its storage: a trim, an identity of it) the compiled engines hand over a copy, and the reference
+engine always works on a copy. A function that is meant to write is declared with a name parameter (`REF [] M`, or
+`REF M` where the function takes a plain pointer: `row[1]` lends the whole row) and given a name of the program's own
+storage (§9). After a call, a truth value behind a name is made 1 where the function left a byte other than 0 or 1,
+and is not written otherwise: the name of a C constant may be given to a function that reads it.
+
 Scalars and structures are copied in both directions. A row or name parameter is **borrowed**: the foreign code receives the address of the element storage or location and may read it, and write it when the parameter mode is a name; the PA/68 program observes the writes after the call returns (the call is a sequence point; §5.1). No mapping yields a PA/68 row or name created by foreign code: foreign memory enters the language only as a `FOREIGN` handle or by copying through intrinsics.
 
 ### 3.3 Platform modes
@@ -229,6 +238,13 @@ PROC (INT32, REF BITS8, INT) INT c write = NEST BLOCKING C "write";
 [] BITS8 bytes = utf8 of ("hello" + REPR 10);
 REF [] BITS8 buffer = HEAP [1 : UPB bytes] BITS8 := bytes;
 INT written = c write (1, buffer[1], UPB bytes);     # the foreign code reads past the first element: the programmer's responsibility #
+
+# a function meant to write into a text (void fill (uint32_t *e, size_t n, ptrdiff_t stride)): declared with a name,
+  given a variable of the program's own; what it wrote is the variable's (D83).  Given a value, as fill ("abc"), the
+  writes would be lost #
+PROC (REF [] CHAR) VOID c fill = NEST C "fill";
+[1 : 16] CHAR buffer;
+c fill (buffer);
 
 # wrapping qsort with a callback; the comparison routine is a trampoline for the call #
 MODE CMP = PROC (REF INT, REF INT) INT;

@@ -1958,14 +1958,18 @@ DEF
             + d + ".st[0] / (int64_t)sizeof(" + et + "))";
           # the truth values in a value of mode sm, a scalar or a structure, at the C lvalue: whatever byte the function left there, TRUE is 1 #
           PROC truths_of = (INT sm, STRING lvalue) STRING:
-            IF kd (sm) = mk_bool THEN " " + lvalue + " = " + lvalue + " != 0;"
+            IF kd (sm) = mk_bool THEN " if (*(unsigned char *)&" + lvalue + " > 1) " + lvalue + " = 1;"   # (X139) a byte that is 0 or 1 is not written: the name may be a C constant's #
             ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths_of (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
             ELSE ""
             FI;
           FOR j TO UPB args DO
             INT am = mode OF instrs[args[j]]; INT k = kd (am); STRING v = reg (args[j]); STRING sep = (j > 1 | ", " | "");
             IF k = mk_row THEN
-              STRING et = ctype (referent (am)); params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (v, et)
+              # (X139, D83) a row value whose elements are not the program's own (a denotation's) is handed over as a copy, freed behind the call #
+              STRING et = ctype (referent (am)); STRING d = temp, own = temp;
+              line (("  pa_row1 ", d, " = ", v, "; extern void *pa_x_c_own_row1(int64_t *, int64_t); void *", own, " = pa_x_c_own_row1((int64_t *)&", d, ", sizeof(", et, "));"));
+              params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (d, et);
+              truths +:= "  free(" + own + ");"
             ELIF (k = mk_ref | kd (referent (am)) = mk_row | FALSE) THEN
               STRING et = ctype (referent (referent (am))); STRING d = temp;
               line (("  pa_row1 ", d, "; if (", v, ".p) ", d, " = *(pa_row1 *)", v, ".p; else { memset(&", d, ", 0, sizeof ", d, "); ", d, ".lw[0] = 1; ", d, ".st[0] = sizeof(", et, "); }"));
@@ -2018,7 +2022,7 @@ DEF
           ELSE def (i, ("pa_o_", w (i)));
                IF kd (m) = mk_struct THEN
                  PROC truths = (INT sm, STRING lvalue) STRING:
-                   IF kd (sm) = mk_bool THEN " " + lvalue + " = " + lvalue + " != 0;"
+                   IF kd (sm) = mk_bool THEN " if (*(unsigned char *)&" + lvalue + " > 1) " + lvalue + " = 1;"   # (X139) a byte that is 0 or 1 is not written: the name may be a C constant's #
                    ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
                    ELSE ""
                    FI;

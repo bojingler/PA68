@@ -1675,6 +1675,31 @@ static inline int c_ours(const void *p, int64_t scope) {
   const char *q = p;
   return scope != 0 || pa68_gc_in_use(p) || (q >= c_primal[0][0] && q < c_primal[0][1]) || (q >= c_primal[1][0] && q < c_primal[1][1]);
 }
+/* (X139, D83) a row value handed to a C function by value: where its elements are not the program's own (a denotation's,
+   which lies in storage that cannot be written, and what shares that storage: a trim, an identity of it), the
+   function is given a copy of them: words are the first element (an address), their number and the stride in
+   elements, as the emitted text has worked them out; the first and the stride are replaced, and the copy is the
+   caller's to free behind the call (NULL: none was made).  What the function writes into a value is lost, on every
+   engine (spec 3.2): the reference interpreter writes into a copy and drops it.  Every other row value that reaches a
+   call is a block of the collector (a value is a snapshot) and is lent where it lies.  The copy is malloc's: a
+   collection may run beside a call that may wait, and nothing but this frame holds the copy */
+void *pa_x_c_own_row(int64_t *words, int64_t esize) {
+  const char *first = (const char *)(intptr_t)words[0]; int64_t n = words[1], st = words[2];
+  if (n <= 0 || esize <= 0 || c_ours(first, 0)) return NULL;
+  char *copy = (char *)malloc((size_t)n * (size_t)esize);
+  if (!copy) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
+  for (int64_t k = 0; k < n; k++) memcpy(copy + k * esize, first + k * st * esize, (size_t)esize);
+  words[0] = (int64_t)(intptr_t)copy; words[2] = 1;
+  return copy;
+}
+/* the same for the C emitter's descriptor of one dimension (data, offset, lower and upper bound, stride in bytes) */
+void *pa_x_c_own_row1(int64_t *d, int64_t esize) {
+  int64_t n = d[3] < d[2] ? 0 : d[3] - d[2] + 1;
+  int64_t words[3] = { d[0] + d[1], n, esize > 0 ? d[4] / esize : 1 };
+  void *copy = pa_x_c_own_row(words, esize);
+  if (copy) { d[0] = words[0]; d[1] = 0; d[4] = esize; }
+  return copy;
+}
 static inline int c_any(const char *p, int32_t n) {                     /* whether one of n bytes is not zero: words, the last one overlapping */
   if (n >= 8) { uint64_t w, any = 0; int32_t k = 0; for (; k + 8 <= n; k += 8) { memcpy(&w, p + k, 8); any |= w; } memcpy(&w, p + n - 8, 8); return (any | w) != 0; }
   if (n >= 4) { uint32_t first, last; memcpy(&first, p, 4); memcpy(&last, p + n - 4, 4); return (first | last) != 0; }

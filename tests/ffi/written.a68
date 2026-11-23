@@ -1,0 +1,18 @@
+COMMENT written - (X139, D83) what a C function writes into a value it was given is lost, on every engine, and the name
+  of a C constant holding a truth value may be given to a function that reads it (tests/ffi/ffitest.c).  scribble writes
+  an X into the first element of the row it is given: a string denotation (in storage that cannot be written, on the
+  native engine), an identity of one, a trim of it and the value of a variable; the program's values stay as they were.
+  peek reads a truth value through a name, here the name of the C constant ffitest_k_flag. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC ([] CHAR) INT scribble = NEST C "ffitest_scribble";
+  PROC (REF BOOL) BOOL peek = NEST C "ffitest_peek";
+  [] CHAR fixed_text = "abc";
+  STRING kept := "def";
+  print ((whole (scribble ("ghi"), 0), newline));
+  print ((whole (scribble (fixed_text), 0), " ", fixed_text, newline));
+  print ((whole (scribble (fixed_text[2 : 3]), 0), " ", fixed_text, newline));
+  print ((whole (scribble (kept), 0), " ", kept, newline));
+  REF BOOL flag = NEST C "&ffitest_k_flag";
+  print (((peek (flag) | "T" | "F"), (flag | "T" | "F"), newline))
+END

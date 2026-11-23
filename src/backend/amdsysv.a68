@@ -2041,7 +2041,11 @@ DEF
               BOOL row = (k = mk_row | TRUE |: k = mk_ref | kd (kid_of (cm (mode OF instrs[args[j]]), 1)) = mk_row | FALSE);
               IF row THEN nrows +:= 1; nc +:= 3 ELSE nc +:= 1 FI
             OD;
-            INT reserved = round_up (24 * nrows, 16);
+            INT reserved = round_up (32 * nrows, 16);   { (X139) a fourth word: the copy of a row value's elements, freed behind the call }
+            { (X139) between `blocking begin` and `blocking end` a helper thread runs the text, a collection may run beside it, and
+              the text makes the one call: no copy is made there (the copy asks the collector, and needs a call to make and
+              one to give back); a function marked BLOCKING that writes into a row value it was given is in the roadmap }
+            BOOL behind_begin = (i > 1 | (op OF instrs[i - 1] = io_hole | symbols[a OF instrs[i - 1]] = "blocking begin" | FALSE) | FALSE);
             REF [] STRING srcs = HEAP [1 : nc] STRING; REF [] INT ms = HEAP [1 : nc] INT; INT q := 0, at := 0;
             REF [] INT words_at = HEAP [1 : UPB args + 1] INT;   { where the three words of a row argument lie above the stack pointer }
             IF reserved > 0 THEN line (("        subq $", w (reserved), ", %rsp")) FI;
@@ -2061,9 +2065,14 @@ DEF
                 line ("        movl $0, %ecx"); line ("        cmovl %rcx, %rax"); line (("        movq %rax, ", w (at + 8), "(%rsp)"));
                 line ("        movq 32(%rsi), %rax"); line ("        cqto"); line (("        movq $", w ((es < 1 | 1 | es)), ", %rcx")); line ("        idivq %rcx");
                 line (("        movq %rax, ", w (at + 16), "(%rsp)"));
-                IF k = mk_ref THEN line ((none, ":")) FI;
+                IF k = mk_ref THEN line ((none, ":")); line (("        movq $0, ", w (at + 24), "(%rsp)"))
+                ELIF behind_begin THEN line (("        movq $0, ", w (at + 24), "(%rsp)"))   { (X139: no copy inside the bracket of a call that may wait, roadmap) }
+                ELSE   { (X139, D83) a row value whose elements are not the program's own is handed over as a copy }
+                  line (("        leaq ", w (at), "(%rsp), %rdi")); line (("        movq $", w ((es < 1 | 1 | es)), ", %rsi")); line ("        call pa_x_c_own_row");
+                  line (("        movq %rax, ", w (at + 24), "(%rsp)"))
+                FI;
                 FOR e TO 3 DO srcs[q +:= 1] := "@" + w (at + 8 * (e - 1)); ms[q] := int_mode OD;
-                words_at[j] := at; at +:= 24
+                words_at[j] := at; at +:= 32
               ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref | int_mode | am)
               FI
             OD;
@@ -2087,7 +2096,11 @@ DEF
                 IF truths_in (rm) > 0 THEN   { a truth value, or a structure that holds some }
                   REF [] INT offs = truth_offsets (rm);
                   line (("        movq ", val (args[j]), ", %rax")); line ("        testq %rax, %rax"); line (("        je ", done));
-                  FOR q TO UPB offs DO line (("        cmpb $0, ", w (offs[q]), "(%rax)")); line (("        setne ", w (offs[q]), "(%rax)")) OD;
+                  { (X139) a byte that is 0 or 1 is not written: the name may be a C constant's, in storage that cannot be written }
+                  FOR q TO UPB offs DO
+                    STRING kept = const_label;
+                    line (("        cmpb $1, ", w (offs[q]), "(%rax)")); line (("        jbe ", kept)); line (("        movb $1, ", w (offs[q]), "(%rax)")); line ((kept, ":"))
+                  OD;
                   line ((done, ":"))
                 ELIF (kd (rm) = mk_row | kd (kid_of (cm (rm), 1)) = mk_bool | FALSE) THEN
                   STRING again = const_label;
@@ -2097,6 +2110,10 @@ DEF
                   line ((done, ":"))
                 FI
               FI
+            OD;
+            { (X139) the copies of row values given back (free of a null pointer does nothing) }
+            FOR j TO UPB args DO
+              IF kd (mode OF instrs[args[j]]) = mk_row AND NOT behind_begin THEN line (("        movq ", w (words_at[j] + 24), "(%rsp), %rdi")); line ("        call free") FI
             OD;
             IF reserved > 0 THEN line (("        addq $", w (reserved), ", %rsp")) FI
       END;

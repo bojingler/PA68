@@ -473,6 +473,9 @@ const long double ffitest_k_long = 6.5L;
 const long double ffitest_k_tenth = 0.1L;   /* no binary64 holds it */
 const __int128 ffitest_k_wide = 3000;
 const bool ffitest_k_flag = true;
+/* (X139, D83) a function that writes into the row it is given, and one that only reads a truth value through a name */
+int64_t ffitest_scribble(uint32_t *e, size_t n, ptrdiff_t stride) { (void) stride; if (n > 0) e[0] = 'X'; return (int64_t) n; }
+bool ffitest_peek(const bool *b) { return *b; }
 const uint32_t ffitest_k_char = 'k';
 const uint8_t ffitest_k_byte = 201;
 const struct s_int_real ffitest_k_pair = {9, 0.75};

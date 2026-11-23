@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
+- **X139**: foreign soundness, Alpha change IV (D83). What a C function writes into a value it was given is lost, on
+  every engine: a row value whose elements are not the program's own (a denotation, which lies in storage that cannot
+  be written, and what shares its storage) is handed to C as a copy by both compiled engines (`pa_x_c_own_row`, by
+  X100's `c_ours`; the native engine faulted, and still does for a function marked BLOCKING, in the roadmap). And the
+  truth values behind a name are made 1 after a call only where the function left a byte other than 0 or 1: the name
+  of a C constant holding a truth value, given to a function that reads it, ended a compiled program. The specification
+  says both (3.2) and shows a function that is meant to write (9). `tests/ffi/written.a68`.
 - **X138**: a jump into a module's prelude when the prelude is done fails with `F-scope` at the jump, on every engine.
   A routine of the prelude that jumps to a label of the prelude stays in scope while the invocation lives (the module's
   environ outlives the prelude), and the engines took a later jump three ways: the reference engine failed with
