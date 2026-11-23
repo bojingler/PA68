@@ -223,7 +223,8 @@ the other checks of the set are made always and are no names of `--check` (decis
 
 Checks are selected per compilation unit by the pragmat `PR check bounds, no-overflow PR`
 or the option `--check=…` (a comma-separated list of names, `no-` prefixed names, `all`
-and `none`; the pragmat form is not implemented yet). Defaults: the reference implementation
+and `none`; the pragmat, wherever it stands in a compilation's texts, is read after the option
+and holds for the whole compilation). Defaults: the reference implementation
 enables everything; the compilers enable everything but `overflow`, since integral overflow
 is a defined wrap-around in PA/68 (manifest §7, decision D27) and the check exists for
 debugging. `bounds` covers subscripts, trims and the bounds comparison of a row assignation

@@ -505,7 +505,7 @@ before the repository is public: until then the number and the commit are all th
   first program under a shell's limit; whether a compiled program should ask too is open, and so is a run of
   the other documents' command lines as they stand: `doc/options.md` has its own run by `make check-options`).
   The command line itself, found when the switches were written down (X92; since X93 every tool refuses a
-  switch it does not know and answers `--help`): the checks cannot be set by a pragmat; the wrappers
+  switch it does not know and answers `--help`): the wrappers
   that run a program (`pa68nrun`, `pa68crun`) take no arguments for it.
   The whole check has doubled in five days: 355 s on 2026-11-18, 536 to 562 s on 2026-11-21, 632 to 759 s on
   2026-11-22 (with other runs beside it). Measured target by target (the nightly times each target alone): the 34

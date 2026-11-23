@@ -1,0 +1,8 @@
+COMMENT fail_check_pragmat - a check pragmat inside the program sets the checks of the whole compilation: overflow is
+  on, and the compilers (which do not check it unless told) fail with the reference interpreter. COMMENT
+BEGIN
+  INT big = max_int;
+  PR check bounds, overflow PR
+  print (("before", new_line));
+  print ((whole (big + 1, 0), new_line))
+END

@@ -1,0 +1,10 @@
+COMMENT check_pragmat - PR check LIST PR sets the checks of the compilation as --check=LIST does, read after the
+  command line (spec/observability.md O-4.1). Here overflow is off, although check_pragmat.flags switches it on: the
+  sum wraps on every engine, the reference interpreter and the interactive engine (which check overflow unless told
+  not to) too. A pragmat whose first word only begins with check is passed over, as any other. COMMENT
+PR check no-overflow PR
+PR checkpoint here PR
+BEGIN
+  INT big = max_int;
+  print (("wrapped: ", (big + 1 = - max_int - 1 | "yes" | "no"), new_line))
+END

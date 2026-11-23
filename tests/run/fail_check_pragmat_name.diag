@@ -1,0 +1,2 @@
+fail_check_pragmat_name.a68:3:1: error E-SYN-52: a check pragmat names checks as --check does: PR check bounds, no-overflow PR (bounds, overflow, real, all, none; no- before a name switches it off)
+fail_check_pragmat_name.a68:4:1: error E-SYN-52: a check pragmat names checks as --check does: PR check bounds, no-overflow PR (bounds, overflow, real, all, none; no- before a name switches it off)

@@ -140,7 +140,8 @@ interpreter and the interactive engine (`pa68run`, `pa68i`, `pa68jrun`) check ev
 overflows runs on through `pa68nrun` and fails under `pa68run` unless both are given the same list. A check
 switched off does not make an undefined program defined: with `--check=no-bounds` a compiled program writes
 where its subscript points. The pragmat `PR real exceptions ieee PR` in a program has the effect of `no-real`
-for that program. An unknown name ends the tool with status 2. What the other checks of the specification's
+for that program, and `PR check LIST PR` that of `--check=LIST`, read after the command line (below). An unknown
+name ends the tool with status 2. What the other checks of the specification's
 check set find (a dereference of `NIL`, a scope that has ended, an undefined value, the isolation of a body, an
 assertion) is checked always, and those are no names of the list: the tools took `nil`, `scope`, `undefined`,
 `isolation` and `assert` and switched nothing by them until X141 (decision D78).
@@ -249,15 +250,14 @@ write FILE: FILE.pa68new is in the way`, 2). The directory of the source must ta
 
 ## Switches in the program's text
 
-Three pragmats are read; any other pragmat is passed over.
+Four pragmats are read; any other pragmat is passed over.
 
 | Pragmat | Effect |
 |---|---|
+| `PR check LIST PR` | the checks, as `--check=LIST` sets them (names with commas, layout between them allowed: `PR check bounds, no-overflow PR`), for the whole compilation and after the command line, wherever the pragmat stands in its texts; a name that `--check` does not take is `E-SYN-52`. In a session it holds from its input on |
 | `PR link "name" PR` | the program needs the foreign library `name` (the name the linker knows it under); the wrappers link it, the interpreters load it (`spec/foreign_interface.md` section 7) |
 | `PR real exceptions ieee PR`, `PR real exceptions trap PR` | real exceptions propagate, or fail (the default), in this program (`doc/floating.md`; the spelling is provisional) |
 | `PR stop: revoke PR` | `stop` elaborates the postludes of the modules that are invoked, as `fin` does (`doc/libraries.md`) |
-
-The checks cannot be set by a pragmat yet.
 
 ## What the environment switches
 

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
+- **X142**: the checks set by a pragmat (spec/observability.md O-4.1). `PR check LIST PR` sets the checks as
+  `--check=LIST` does, read after the command line and holding for the whole compilation wherever it stands; a name
+  that the switch does not take is `E-SYN-52`. Run tests in front of the program and inside it (every engine then
+  agrees on an overflow that the compilers did not check and the interpreters did), and a session transcript.
 - **X141**: the names of `--check` that switch nothing go (D78). `nil`, `scope`, `undefined`, `isolation` and
   `assert` were taken by `pa68c`, `pa68run` and `pa68i` and set fields of the check set that nothing read: what they
   name is checked always. A tool refuses them now as any name it does not know (status 2, "unknown check"); the

@@ -1,0 +1,1 @@
+fail_check_pragmat.a68:7:22: error F-integral-overflow: integral overflow in + in task main

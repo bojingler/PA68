@@ -1668,6 +1668,14 @@ DEF
       IF kind OF nodes[n] = nk_pragmat THEN
         IF link_pragmat (symbols[sym OF nodes[n]]) = "?" THEN
           error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)")
+        FI;
+        # a check pragmat names checks as --check does (spec/observability.md O-4.1) #
+        STRING list = check_pragmat (symbols[sym OF nodes[n]]);
+        IF list /= "" THEN
+          CheckSet probe := all_checks;
+          IF NOT parse_checks (list, probe) THEN
+            error (n, "E-SYN-52", "a check pragmat names checks as --check does: PR check bounds, no-overflow PR (bounds, overflow, real, all, none; no- before a name switches it off)")
+          FI
         FI
       FI
     OD;

@@ -470,6 +470,26 @@ DEF
           OD;
           ok
     END;
+  COMMENT PR check LIST PR sets the checks as --check=LIST does (spec/observability.md O-4.1), after the command line:
+    names with commas, layout between them taken out (PR check bounds, no-overflow PR).  check_pragmat yields the list
+    for the text of a pragmat that begins with the word check, a list that parse_checks refuses for the word alone,
+    and "" for any other pragmat COMMENT
+  PUB PROC check_pragmat = (STRING text) STRING:
+    BEGIN INT a := LWB text, b := UPB text;
+          PROC layout = (CHAR c) BOOL: c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13;
+          WHILE (a <= b | layout (text[a]) | FALSE) DO a +:= 1 OD;
+          WHILE (b >= a | layout (text[b]) | FALSE) DO b -:= 1 OD;
+          PROC word_at = (INT at) BOOL: text[at] = "c" AND text[at + 1] = "h" AND text[at + 2] = "e" AND text[at + 3] = "c" AND text[at + 4] = "k";
+          BOOL alone = (b - a + 1 = 5 | word_at (a) | FALSE);
+          BOOL listed = (b - a + 1 >= 6 | (word_at (a) | layout (text[a + 5]) | FALSE) | FALSE);
+          IF alone THEN ","
+          ELIF listed THEN
+            STRING list := "";
+            FOR i FROM a + 6 TO b DO (NOT layout (text[i]) | list +:= text[i]) OD;
+            list
+          ELSE ""
+          FI
+    END;
   # PR real exceptions ieee PR selects IEEE propagation for the program, PR real exceptions trap PR the failure (manifest 9, D37) #
   PUB PROC apply_pragmats = ([] Node nodes, [] STRING symbols, REF CheckSet set) VOID:   # (the rows it reads, not the program: X99) #
     BEGIN PROC words_of = (STRING s) STRING:   # the text with runs of layout reduced to one blank, trimmed #
@@ -484,7 +504,9 @@ DEF
           FOR n TO UPB nodes DO
             IF kind OF nodes[n] = nk_pragmat THEN
               STRING text = words_of (symbols[sym OF nodes[n]]);
-              IF text = "real exceptions ieee" THEN real OF set := FALSE ELIF text = "real exceptions trap" THEN real OF set := TRUE FI
+              IF text = "real exceptions ieee" THEN real OF set := FALSE ELIF text = "real exceptions trap" THEN real OF set := TRUE FI;
+              STRING list = check_pragmat (symbols[sym OF nodes[n]]);   # (a list refused here is E-SYN-52 of the coercion pass) #
+              IF list /= "" THEN VOID (parse_checks (list, set)) FI
             FI
           OD
     END;

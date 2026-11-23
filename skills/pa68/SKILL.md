@@ -72,7 +72,8 @@ refused with status 2; `doc/options.md` has them all):
 - `--check=LIST`: names separated by commas, `no-` before a name switches it off, `all` and `none`. `bounds` (on by
   default), `overflow` (on in `pa68run` and `pa68i`, off in the compilers: integral arithmetic wraps there), `real`
   (on by default: an infinity or a value that is no number fails). `--check=no-bounds` drops subscript checks in
-  compiled code: a wrong subscript then writes where it points.
+  compiled code: a wrong subscript then writes where it points. The pragmat `PR check overflow PR` in the program
+  sets the checks as the switch does (and after it).
 - `-I DIR`: a directory where a module is looked for (`reference/modules.md`); `-L DIR`: one where a C library is.
 - `--prelude FILE`, any number of times: a module the program uses, given (then it is not looked for).
 - `--standard FILE`: the standard environment, where it is not the installation's; a packet of the standard

@@ -1,0 +1,4 @@
+INT big = max int
+big + 1 = - max int - 1
+PR check no-overflow PR SKIP
+big + 1 = - max int - 1

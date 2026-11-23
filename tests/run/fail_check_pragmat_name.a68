@@ -1,0 +1,7 @@
+COMMENT fail_check_pragmat_name - a check pragmat names the checks that --check takes: nil is no such name since D78,
+  and the word alone names none. COMMENT
+PR check bounds, nil PR
+PR check PR
+BEGIN
+  print (("not run", new_line))
+END
