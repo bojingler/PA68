@@ -510,8 +510,13 @@ before the repository is public: until then the number and the commit are all th
   know); the checks cannot be set by a pragmat; the wrappers
   that run a program (`pa68nrun`, `pa68crun`) take no arguments for it.
   The whole check has doubled in five days: 355 s on 2026-11-18, 536 to 562 s on 2026-11-21, 632 to 759 s on
-  2026-11-22 (with other runs beside it); which targets grew, by new tests or by cost, is to be measured target by
-  target before the next check is added.
+  2026-11-22 (with other runs beside it). Measured target by target (the nightly times each target alone): the 34
+  targets that the table of 2026-11-17 has took 528 s then and 969 s on 2026-11-22; `check-limits` 16 to 288 s,
+  `check-lib` 89 to 163, `check-opt` 31 to 89, `check-ffi` 61 to 82, `check-repl` 40 to 51, and new targets
+  (`check-start` 28 s, `check-native` 27, `check-skill` 16, `check-options` 11). The first half of the check was
+  twice the second (12 and 6 minutes in a validation). V11 ran the full-output check's programs side by side (91 s
+  to 7) and the rows check's compilations (93 s to 69: the rest is the interactive engine, which compiles each of
+  its 906 runs), and put `check-lib` into the second half. Not yet read line by line: `check-lib` and `check-opt`.
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`): it runs on main behind the
   day's batch of landings and behind a batch meant to make a release, never on a schedule (D82), and every
   disagreement of its report is read before the next day's landings. New language constructs go into the program

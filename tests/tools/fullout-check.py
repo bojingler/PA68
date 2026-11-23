@@ -40,11 +40,13 @@ the standard error:
   nothing  writes nothing                       status 0 and nothing on the standard error
 
 and each but the last once more with its standard output in a file: the status it has there (0, `fails` 1) and the
-whole text, no F-transput.  On every engine of the bootstrap stage: the reference interpreter, natively (also with
+whole text, no F-transput.  The runs go side by side (--jobs, 16 by default), each in a directory of its own; the
+findings are told in the order of the engines and the programs.  On every engine of the bootstrap stage: the reference interpreter, natively (also with
 the optimiser), through C, the interactive engine.  With --stage1 DIR (make check-fp-stage1): the interpreter that
 PA/68 built (its own output goes through its runtime, which holds the lines and fails at its end), and a tool that
 PA/68 built, DIR/pa68lex, whose dump has no other way of telling a full standard output (it ended with 0 until X121)."""
 import argparse, os, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 import limited
 from limited import run_limited
 
@@ -92,6 +94,7 @@ def judge(name, kind, p):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True); ap.add_argument("--tree", default="."); ap.add_argument("--stage1")
+    ap.add_argument("--jobs", type=int, default=16)
     a = ap.parse_args()
     tree = os.path.abspath(a.tree); s0 = os.path.join(os.path.abspath(a.build), "stage0")
     flags = ["--standard", os.path.join(tree, "rt/prelude/standard.a68"), "--gnu", "--standard", os.path.join(tree, "rt/prelude/ga68compat.a68")]
@@ -104,13 +107,15 @@ def main():
         for name, text in [(n, t[0]) for n, t in PROGRAMS.items()] + [("nothing", NOTHING)]:
             progs[name] = os.path.join(tmp, name + ".a68")
             with open(progs[name], "w") as f: f.write(text)
-        def run(cmd, out):
+        def run(cmd, out, here=None):
             """the command with its standard output the file out (a path), its standard input nothing (the shell puts
-            the output there: the tool's own pipe is the standard error's alone then)"""
+            the output there: the tool's own pipe is the standard error's alone then), in the directory here (its
+            TMPDIR too; the scratch directory where none is given)"""
+            here = here or tmp
             shell = ["sh", "-c", 'exec "$0" "$@" > "$FULLOUT_TO" < /dev/null'] + cmd
-            p = run_limited(shell, 300, cwd=tmp, env=dict(env, FULLOUT_TO=out))
+            p = run_limited(shell, 300, cwd=here, env=dict(env, FULLOUT_TO=out, TMPDIR=here))
             if limited.tool_crashed(p.stderr, p.returncode if isinstance(p.returncode, int) else None):
-                limited.flake(os.path.basename(cmd[0]), p.stderr); p = run_limited(shell, 300, cwd=tmp, env=dict(env, FULLOUT_TO=out))
+                limited.flake(os.path.basename(cmd[0]), p.stderr); p = run_limited(shell, 300, cwd=here, env=dict(env, FULLOUT_TO=out, TMPDIR=here))
             return p
         if a.stage1:
             s1 = os.path.abspath(a.stage1)
@@ -121,22 +126,32 @@ def main():
                        ("the native engine with the optimiser", [os.path.join(s0, "pa68nrun"), "--opt"] + flags, "c"),
                        ("the C path", [os.path.join(s0, "pa68crun")] + flags, "c"),
                        ("the interactive engine", [os.path.join(s0, "pa68jrun")] + flags, "c")]
-        for what, cmd, kind in engines:
-            for name, (text, want_lines, want_status) in PROGRAMS.items():
-                p = run(cmd + [progs[name]], "/dev/full"); tried += 1
-                wrong = judge(name, kind, p)
-                if wrong:
-                    bad.append("%s, %s, the standard output a device without space: status %s and %r (%s)"
-                               % (what, name, p.returncode, p.stderr.strip()[-200:], wrong))
-                out = os.path.join(tmp, "out.txt"); p = run(cmd + [progs[name]], out); tried += 1
-                lines = open(out, errors="replace").read().splitlines()
-                if p.returncode != want_status or len(lines) != want_lines or "F-transput" in p.stderr:
-                    bad.append("%s, %s, the standard output a file: status %s (%d expected), %d lines of %d, %r"
-                               % (what, name, p.returncode, want_status, len(lines), want_lines, p.stderr.strip()[-160:]))
-            p = run(cmd + [progs["nothing"]], "/dev/full"); tried += 1
-            if p.returncode != 0 or p.stderr.strip() != "":
-                bad.append("%s, a program that writes nothing, the standard output a device without space: status %s and %r (0 and nothing are expected)"
-                           % (what, p.returncode, p.stderr.strip()[-160:]))
+        def case(job):
+            """one program on one engine, in a directory of its own: the runs made and what is wrong"""
+            what, cmd, kind, name = job
+            here = tempfile.mkdtemp(prefix="run.", dir=tmp); found = []
+            if name == "nothing":
+                p = run(cmd + [progs["nothing"]], "/dev/full", here)
+                if p.returncode != 0 or p.stderr.strip() != "":
+                    found.append("%s, a program that writes nothing, the standard output a device without space: status %s and %r (0 and nothing are expected)"
+                                 % (what, p.returncode, p.stderr.strip()[-160:]))
+                return 1, found
+            text, want_lines, want_status = PROGRAMS[name]
+            p = run(cmd + [progs[name]], "/dev/full", here)
+            wrong = judge(name, kind, p)
+            if wrong:
+                found.append("%s, %s, the standard output a device without space: status %s and %r (%s)"
+                             % (what, name, p.returncode, p.stderr.strip()[-200:], wrong))
+            out = os.path.join(here, "out.txt"); p = run(cmd + [progs[name]], out, here)
+            lines = open(out, errors="replace").read().splitlines()
+            if p.returncode != want_status or len(lines) != want_lines or "F-transput" in p.stderr:
+                found.append("%s, %s, the standard output a file: status %s (%d expected), %d lines of %d, %r"
+                             % (what, name, p.returncode, want_status, len(lines), want_lines, p.stderr.strip()[-160:]))
+            return 2, found
+        jobs = [(what, cmd, kind, name) for what, cmd, kind in engines for name in list(PROGRAMS) + ["nothing"]]
+        with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+            for n, found in pool.map(case, jobs):   # (in the order of the jobs)
+                tried += n; bad += found
         if a.stage1:   # a tool that PA/68 built: its dump goes through its runtime
             lex = os.path.join(os.path.abspath(a.stage1), "pa68lex")
             p = run([lex, progs["line"]], "/dev/full"); tried += 1

@@ -688,9 +688,11 @@ check-version: stage0 runtime
 # validation, doc/validation.md).  What makes that right: every target writes only files of its own in the build
 # directory, the tools give every program a directory of its own, and what both halves need (stage 0, the runtime)
 # is built before either starts.  check-fuzz stands in the first half: the generated programs of a validation
-# (`make fuzz`), which write beside it, follow that half in its lane.  The halves take about the same time.
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-ffi check-repl check-jit check-lib check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt
+# (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
+# target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
+# check-lib went to the second).
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)

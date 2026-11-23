@@ -132,6 +132,18 @@ def main():
     bad = 0; lines = []; total = {k: 0 for k in KINDS}; own = 0; names = set(); jobs = []
     try:
         def words(cmd): return [os.path.abspath(w) if os.path.exists(w) else w for w in cmd.split()]   # (every run has a directory of its own: the files a command names are named in full)
+        def compiled(job):   # (the programs of every table for every compiler, side by side in the pool)
+            source, spec = job
+            n, _, cmd = spec.partition("="); exe = os.path.join(scratch, f"{os.path.basename(source)}.{n}.exe")
+            here = tempfile.mkdtemp(prefix="cc.", dir=scratch)
+            p = run_limited(words(cmd) + [source, "-o", exe], 600, cwd=here, env=dict(os.environ, TMPDIR=here))
+            if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):
+                limited.flake(f"{os.path.basename(source)} compiled for {n}", p.stderr)
+                p = run_limited(words(cmd) + [source, "-o", exe], 600, cwd=here, env=dict(os.environ, TMPDIR=here))
+            return (source, n), (exe, p)
+        sources = [os.path.abspath(a.tables[t]) for t in range(0, len(a.tables), 2)]
+        with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+            made = dict(pool.map(compiled, [(source, spec) for source in sources for spec in a.compiler]))
         for t in range(0, len(a.tables), 2):
             source = os.path.abspath(a.tables[t]); name = os.path.basename(source)
             cases = [c for c in cases_of(a.tables[t + 1], alternatives(source)) if a.only in c[0]]
@@ -141,10 +153,7 @@ def main():
             for spec in a.reference: n, _, cmd = spec.partition("="); engines.append((n, words(cmd) + [source], "later", 6))
             for spec in a.runner: n, _, cmd = spec.partition("="); engines.append((n, words(cmd) + [source], "compiled", 6))
             for spec in a.compiler:
-                n, _, cmd = spec.partition("="); exe = os.path.join(scratch, f"{name}.{n}.exe")
-                p = run_limited(words(cmd) + [source, "-o", exe], 600, env=dict(os.environ, TMPDIR=scratch))
-                if p.returncode != 0 and limited.tool_crashed(p.stderr, p.returncode):
-                    limited.flake(f"{name} compiled for {n}", p.stderr); p = run_limited(words(cmd) + [source, "-o", exe], 600, env=dict(os.environ, TMPDIR=scratch))
+                n = spec.partition("=")[0]; exe, p = made[(source, n)]
                 if p.returncode != 0:
                     bad += 1; lines.append(f"ROWS FAIL {name} is not compiled for {n}: status {p.returncode}, {(p.stderr.strip().splitlines() or ['nothing said'])[-1][:160]}")
                 else: engines.append((n, [exe], "compiled", 2))

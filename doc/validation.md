@@ -53,7 +53,10 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   said where the Makefile names them: every target writes only files of its own in the build directory, every
   program has a directory of its own, and what both halves need (stage 0 and the runtime: `make all`) is made
   before either starts. A new target goes into one of the two lists, and one that writes where another target or
-  `make fuzz` writes goes into the same half as that one.
+  `make fuzz` writes goes into the same half as that one. The halves are to take about the same time, since a
+  validation waits for the longer: a target is placed by what they take (the nightly times every target alone; in a
+  validation of 2026-11-23 the first half took 12 minutes and the second 6, until `check-lib` went to the second,
+  V11). A check tool that runs many programs runs them side by side (`--jobs`), each in a directory of its own.
 - Every program a recipe starts runs under a stack limit, which it hands on to whatever it starts (`tools/limits.sh`,
   the shell of the Makefile's recipes: `PA68_STACK_KB`, 8 GiB unless set): a tool or a program that recurses without
   an end fails by itself and does not take the machine's memory. The tools used to lift the stack limit altogether

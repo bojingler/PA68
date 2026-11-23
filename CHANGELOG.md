@@ -7,28 +7,32 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
-- **X139**: foreign soundness, Alpha change IV (D83). What a C function writes into a value it was given is lost, on
+- **V11**: the check's first half shortened. The full-output check (`fullout-check.py`, X121) ran its 125 runs one
+  after the other and the rows check (`rows-check.py`, X86) its 16 compilations: both go side by side now, each run
+  in a directory of its own, the findings in the order they had (91 s to 7, 93 s to 69). `check-lib` moved into the
+  second half: in a validation the first half took 12 minutes and the second 6.
+- **X139** `e0bafcc`: foreign soundness, Alpha change IV (D83). What a C function writes into a value it was given is lost, on
   every engine: a row value whose elements are not the program's own (a denotation, which lies in storage that cannot
   be written, and what shares its storage) is handed to C as a copy by both compiled engines (`pa_x_c_own_row`, by
   X100's `c_ours`; the native engine faulted, and still does for a function marked BLOCKING, in the roadmap). And the
   truth values behind a name are made 1 after a call only where the function left a byte other than 0 or 1: the name
   of a C constant holding a truth value, given to a function that reads it, ended a compiled program. The specification
   says both (3.2) and shows a function that is meant to write (9). `tests/ffi/written.a68`.
-- **X138**: a jump into a module's prelude when the prelude is done fails with `F-scope` at the jump, on every engine.
+- **X138** `d51d62c`: a jump into a module's prelude when the prelude is done fails with `F-scope` at the jump, on every engine.
   A routine of the prelude that jumps to a label of the prelude stays in scope while the invocation lives (the module's
   environ outlives the prelude), and the engines took a later jump three ways: the reference engine failed with
   `F-implementation`, the native engine and the session went back into the prelude, the C path aborted in the C
   library's check of `longjmp`. The lowering gives a module whose prelude holds a label a slot that says whether the
   prelude is running (both forms: elaborated once, and on the stack), and a jump from another routine to such a label
   tests it; the failure is `io_fail` of a class of its own, which no one had emitted.
-- **X137**: a clean nightly, Alpha change V. The GNU profile of the generated programs makes no routine that yields a
+- **X137** `a99c0f3`: a clean nightly, Alpha change V. The GNU profile of the generated programs makes no routine that yields a
   routine text: GNU Algol 68 calls such a text through a trampoline on its maker's stack after later calls have
   written over it, and every one of the 37 programs of 300 whose executable died by a signal in the nightly of
   2026-11-22 had one (the made routine is declared directly there, with the same draws: the other profiles keep their
   programs). `fuzz-check.py` writes its lines as they come and does not reduce a disagreement in which every engine
   agrees and an oracle alone died by a signal (the nightly's GNU lane had spent its two hours on that); `matrix.py`
   ends a step with its whole process group at its limit (it ended `make`, and the checker below ran on).
-- **X136**: module identification, the first half of Alpha change II. A mode indication, an operator or a priority
+- **X136** `a4e310b`: module identification, the first half of Alpha change II. A mode indication, an operator or a priority
   declared in a range hides a module of the same bold word around that range (RR 7.1.1, 7.2.1; Companion M 2): an
   access clause there that names it is `E-MOD-19`, and the module's bold words are not revealed to it (by the nodes,
   `named_modules` and a row `hidden` of the module facts; by the tokens, `module_named`). It used to find the module
@@ -38,14 +42,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X135**: `make install PREFIX=DIR` puts the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
+- **X135** `6f4c14a`: `make install PREFIX=DIR` puts the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
   environment and the library under `DIR/share/pa68`, the skill (D84) under `DIR/share/pa68/skills` and the documents
   under `DIR/share/doc/pa68`. The wrappers find the compiler beside their own file and the runtime from there (`../rt`
   in a build directory, `../lib/pa68` installed) and name no directory: a build directory or an installation may be
   moved or copied (a copied build used to link the original's runtime). `make check-install` installs into a scratch
   directory, moves the installation to a directory whose name goes beyond ASCII and runs the README's first program by
   every tool from there, with nothing of the build or the tree named or, under `strace`, opened.
-- **X134**: the standard environment has a switch of its own (D79). `--standard FILE` gives a unit of the standard
+- **X134** `3653598`: the standard environment has a switch of its own (D79). `--standard FILE` gives a unit of the standard
   environment in every tool that takes `--prelude`; where none is given, a tool takes the standard prelude of its
   installation from beside its own directory (`../share/pa68/prelude/standard.a68`, the program's file as the
   system names it; with `--gnu` the GNU names too), and a build directory has that layout (`make` links its
