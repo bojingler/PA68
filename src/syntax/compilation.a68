@@ -447,10 +447,11 @@ DEF
                             FLEX [1 : 0] Indicant indicants, FLEX [1 : 0] DIAGNOSTIC skeleton_diagnostics,
                             FLEX [1 : 0] Node nodes, INT root, FLEX [1 : 0] DIAGNOSTIC parse_diagnostics);
 
-  # the check set of observability O-4.1: --check=all | none | name | no-name, comma separated #
-  PUB MODE CheckSet = STRUCT (BOOL bounds, overflow, nil, scope, undefined, isolation, assert, real);   # real: real exceptions trap (manifest 9, D37) #
-  PUB CheckSet all_checks = (TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
-               compiler_default_checks = (TRUE, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE);   # D27: compiled code wraps #
+  # the check set of observability O-4.1: --check=all | none | name | no-name, comma separated.  The checks that can be
+    switched: the others of O-4.1 (nil, scope, undefined, isolation, assert) are always made and are no names (D78) #
+  PUB MODE CheckSet = STRUCT (BOOL bounds, overflow, real);   # real: real exceptions trap (manifest 9, D37) #
+  PUB CheckSet all_checks = (TRUE, TRUE, TRUE),
+               compiler_default_checks = (TRUE, FALSE, TRUE);   # D27: compiled code wraps #
   PUB PROC parse_checks = (STRING list, REF CheckSet set) BOOL:   # yields FALSE on an unknown name #
     BEGIN BOOL ok := TRUE; INT a := LWB list;
           WHILE a <= UPB list DO
@@ -458,15 +459,10 @@ DEF
             STRING item = list[a : b - 1];
             BOOL on = NOT ((UPB item >= 3 | item[1 : 3] = "no-" | FALSE));
             STRING name = (on | item | item[4 : UPB item]);
-            IF name = "all" THEN set := (on, on, on, on, on, on, on, on)
-            ELIF name = "none" THEN set := (NOT on, NOT on, NOT on, NOT on, NOT on, NOT on, NOT on, NOT on)
+            IF name = "all" THEN set := (on, on, on)
+            ELIF name = "none" THEN set := (NOT on, NOT on, NOT on)
             ELIF name = "bounds" THEN bounds OF set := on
             ELIF name = "overflow" THEN overflow OF set := on
-            ELIF name = "nil" THEN nil OF set := on
-            ELIF name = "scope" THEN scope OF set := on
-            ELIF name = "undefined" THEN undefined OF set := on
-            ELIF name = "isolation" THEN isolation OF set := on
-            ELIF name = "assert" THEN assert OF set := on
             ELIF name = "real" THEN real OF set := on
             ELSE ok := FALSE
             FI;

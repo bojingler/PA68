@@ -217,7 +217,11 @@ Dynamic checks are optional and explicit (§0.6). The check set is a subset of:
 | `isolation` | the dynamic isolation checks of §5.14 | `isolation` |
 | `assert` | `assert` contracts (O-4.3) | `assertion` |
 
-Checks are selected per compilation unit by the pragmat `PR check bounds, nil, no-scope PR`
+PA/68 switches `bounds`, `overflow` and `real` (the real exceptions under the `trap` policy);
+the other checks of the set are made always and are no names of `--check` (decision D78,
+2026-11-22: a tool refuses them as any name it does not know).
+
+Checks are selected per compilation unit by the pragmat `PR check bounds, no-overflow PR`
 or the option `--check=…` (a comma-separated list of names, `no-` prefixed names, `all`
 and `none`; the pragmat form is not implemented yet). Defaults: the reference implementation
 enables everything; the compilers enable everything but `overflow`, since integral overflow

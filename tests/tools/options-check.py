@@ -168,6 +168,13 @@ def main():
         for tool in ("pa68run", "pa68i", "pa68jrun"):
             p = ask(tool, "--standard", prelude, "probe.a68", "--frobnicate", "-x", "--help")
             if p.returncode != 0 or p.stdout != "42\n": bad.append("%s with arguments of the program: status %s, %r %r (they are the program's own)" % (tool, p.returncode, p.stdout[:40], p.stderr[:120]))
+        # (D78) the names that switched nothing are refused as any name a tool does not know
+        for tool in ("pa68c", "pa68run", "pa68i"):
+            for names in ("nil", "scope", "undefined", "isolation", "assert", "no-assert", "bounds,nil"):
+                tail = ["-o", "probe.c"] if tool == "pa68c" else []
+                p = ask(tool, "--check=" + names, "--standard", prelude, "probe.a68", *tail)
+                if not refused(p, "unknown check in --check=" + names):
+                    bad.append("%s --check=%s: status %s, %r %r (status 2 and one line, the unknown check, are expected)" % (tool, names, p.returncode, p.stdout[:40], p.stderr[:120]))
         p = ask("pa68lex", "--count", "--version")
         if p.returncode != 0 or not p.stdout.startswith("pa68lex (PA/68) "): bad.append("pa68lex --count --version: status %s, %r" % (p.returncode, p.stdout[:60]))
     finally:

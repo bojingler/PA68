@@ -18,7 +18,7 @@ BEGIN
      ("--opt", opt_flag, "", "run the optimiser and interpret what it yields", (STRING v) VOID: opt_level := 1),
      ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: cpu_name := v),
      ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: tunes := appended (tunes, v)),
-     ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real, ...)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68run: unknown check in --check=" + v + newline_char); terminate (2) FI),
+     ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68run: unknown check in --check=" + v + newline_char); terminate (2) FI),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
     # the first operand is the program, the arguments after it are its own #

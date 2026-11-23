@@ -29,7 +29,7 @@ BEGIN
      ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: cpu_name := v),
      ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: tunes := appended (tunes, v)),
      ("--target=", opt_prefix, "TRIPLE", "the target of native text (x86_64-linux-gnu)", (STRING v) VOID: target_name := v),
-     ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real, ...)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68c: unknown check in --check=" + v + newline_char); terminate (2) FI),
+     ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68c: unknown check in --check=" + v + newline_char); terminate (2) FI),
      ("-o", opt_value, "FILE", "the text to write; a name that ends in .s selects the native backend", (STRING v) VOID: output := v),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),

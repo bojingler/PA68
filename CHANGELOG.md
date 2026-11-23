@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
-- **V11**: the check's first half shortened. The full-output check (`fullout-check.py`, X121) ran its 125 runs one
+- **X141**: the names of `--check` that switch nothing go (D78). `nil`, `scope`, `undefined`, `isolation` and
+  `assert` were taken by `pa68c`, `pa68run` and `pa68i` and set fields of the check set that nothing read: what they
+  name is checked always. A tool refuses them now as any name it does not know (status 2, "unknown check"); the
+  check set is `bounds`, `overflow` and `real`, the help names the whole list, `options-check.py` asks every tool
+  that takes the switch to refuse each of the five.
+- **V11** `16885c7`: the check's first half shortened. The full-output check (`fullout-check.py`, X121) ran its 125 runs one
   after the other and the rows check (`rows-check.py`, X86) its 16 compilations: both go side by side now, each run
   in a directory of its own, the findings in the order they had (91 s to 7, 93 s to 69). `check-lib` moved into the
   second half: in a validation the first half took 12 minutes and the second 6.

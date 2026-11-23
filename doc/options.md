@@ -133,11 +133,6 @@ with `no-` before it; `all` and `none` set every one. The list is read from left
 | `bounds` | `F-bounds`: a subscript or a trim outside its row, rows of other bounds in an assignation | the compiled engines; the reference interpreter always checks |
 | `overflow` | `F-integral-overflow`: without the check integral arithmetic wraps, which is its meaning in PA/68 | every engine |
 | `real` | `F-division-by-zero` and the other real exceptions; without it they propagate as IEEE 754 has them (`doc/floating.md`) | every engine |
-| `nil` | | accepted; always checked |
-| `scope` | | accepted; always checked |
-| `undefined` | | accepted; always checked |
-| `isolation` | | accepted; always checked |
-| `assert` | | accepted; always checked |
 | `all`, `none` | every check of this table on, or off | |
 
 The defaults: the compiler (`pa68c` and its wrappers) checks everything but `overflow`; the reference
@@ -145,7 +140,10 @@ interpreter and the interactive engine (`pa68run`, `pa68i`, `pa68jrun`) check ev
 overflows runs on through `pa68nrun` and fails under `pa68run` unless both are given the same list. A check
 switched off does not make an undefined program defined: with `--check=no-bounds` a compiled program writes
 where its subscript points. The pragmat `PR real exceptions ieee PR` in a program has the effect of `no-real`
-for that program. An unknown name ends the tool with status 2.
+for that program. An unknown name ends the tool with status 2. What the other checks of the specification's
+check set find (a dereference of `NIL`, a scope that has ended, an undefined value, the isolation of a body, an
+assertion) is checked always, and those are no names of the list: the tools took `nil`, `scope`, `undefined`,
+`isolation` and `assert` and switched nothing by them until X141 (decision D78).
 
 ## The optimiser and the processor
 
