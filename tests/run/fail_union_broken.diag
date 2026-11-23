@@ -1,0 +1,6 @@
+fail_union_broken.a68:4:48: error E-SYN-13: field selector expected
+fail_union_broken.a68:4:48: error E-SYN-10: expected ) but found GOTO
+fail_union_broken.a68:4:48: error E-SYN-10: expected ) but found GOTO
+fail_union_broken.a68:4:48: error E-SYN-20: unexpected GOTO after a unit
+fail_union_broken.a68:4:60: error E-SYN-10: expected END but found )
+fail_union_broken.a68:4:60: error E-SYN-33: text after the end of the program: )

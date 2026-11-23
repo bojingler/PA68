@@ -1,0 +1,3 @@
+fail_union_single.a68:6:15: error E-MODE-103: the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)
+fail_union_single.a68:5:3: error E-MODE-103: the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)
+fail_union_single.a68:7:13: error E-MODE-103: the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)

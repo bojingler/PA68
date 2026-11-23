@@ -68,10 +68,10 @@ before the repository is public: until then the number and the commit are all th
   two modes in PA/68 (a routine of the one is no value of the other; Algol 68 Genie agrees), and so are
   `UNION ([] STRING, INT)` and `UNION ([] [] CHAR, INT)` (a value of the one unites into the other, names and rows of
   them do not mix; Genie unites and then chooses no alternative). The mode table would build such declarers deflexed.
-  Two more, met by X133: a union of one constituent written so (`UNION (INT)`) is accepted without a word, where
-  `UNION (INT, INT)` is `E-MODE-103`; and a mode declaration with a formal declarer (`MODE Bag = STRUCT ([] INT
-  items)`, where RR 4.2.1.b wants an actual one) is accepted, every variable of the mode then holding an empty row in
-  the field that takes no other (`F-bounds` at the first assignation).
+  One more, met by X133: a mode declaration with a formal declarer (`MODE Bag = STRUCT ([] INT items)`, where RR
+  4.2.1.b wants an actual one) is accepted, every variable of the mode then holding an empty row in the field that
+  takes no other (`F-bounds` at the first assignation). (The other, a union written with one constituent, is
+  `E-MODE-103` since X144.)
   Two things the review of X128 met: a chain of two hundred structure modes, each holding a name of the next, costs
   the native compilation 11 GB (5.7 before X128, which doubled it; four hundred take more than 24 GB on both,
   `build/validation/x128/review/work/cost/z_chain200.a68`); and, older, two operators of one range on

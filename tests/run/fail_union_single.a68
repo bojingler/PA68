@@ -1,0 +1,9 @@
+COMMENT fail_union_single - a union written with one constituent is no union (RR 4.6.1.s: MOODS1 MOOD1, two modes at
+  least), as one written with one mode twice is not (fail_union_one.a68): as the mode of a variable, in a mode
+  declaration and as the mode of a parameter. COMMENT
+BEGIN
+  UNION (INT) a;
+  MODE Lone = UNION (REAL);
+  PROC p = (UNION (CHAR) c) VOID: SKIP;
+  print (("not run", newline))
+END

@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
-- **X143**: the run wrappers hand the words behind the program's file to the program. `pa68nrun` and `pa68crun`
+- **X144**: a union written with one constituent (`UNION (INT)`) is `E-MODE-103` at its declarer, as one written with
+  a mode twice is (RR 4.6.1.s: two modes at least); it was taken without a word. `tests/run/fail_union_single.a68`
+  (a variable, a mode declaration, a parameter); behind an error of the parser, which may break a union into one
+  constituent, nothing is said of it (`fail_union_broken.a68`, found by the A/B of the front end in a mutant). No
+  program of ours or of the corpora wrote one.
+- **X143** `938deec`: the run wrappers hand the words behind the program's file to the program. `pa68nrun` and `pa68crun`
   gave every word to the compiler, which refused a second operand, so a program compiled first got no arguments
   where `pa68run`, `pa68i` and `pa68jrun` handed them on (X93). They read switches before the file only now (a
   switch with a value takes the word behind it; the word behind a lone `--` is the file; a lone dash is a name), and
