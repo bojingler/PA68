@@ -69,7 +69,7 @@ DEF
           io_snapshot = 40,    # mode; a: name #
           io_par = 41,         # a: extra first (routines), b: count #
           io_assert = 42,      # a: condition #
-          io_fail = 43,        # a: failure class #
+          io_fail = 43,        # a: failure class (X138: 1, a jump into the prelude of a module that is done: F-scope) #
           io_foreign = 44,     # mode (the result's); a: symbol of the C function's name, b: extra first (arguments), c: count: a call by the platform's C convention, every operand by the mapping of its mode (spec/foreign_interface.md 3) #
           io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
           io_leave = 46,

@@ -1,0 +1,15 @@
+COMMENT (X138) A unit of a parallel clause in a module's prelude jumps to a label of the prelude while the prelude is
+  being elaborated: legal, the jump ends the clause's other constituents and goes on at the label. COMMENT
+BEGIN
+  MODULE Racer =
+  DEF
+    PUB INT n = 1;
+    PAR (print (("unit one", newline)), GOTO finish);
+    print (("not printed", newline));
+  finish:
+    print (("at the label", newline))
+  POSTLUDE
+    print (("the postlude", newline))
+  FED;
+  ACCESS Racer (print ((whole (n, 0), newline)))
+END

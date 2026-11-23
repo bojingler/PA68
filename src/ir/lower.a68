@@ -195,6 +195,25 @@ DEF
       END;
     [1 : nn] INT stack_unit_of, cont_access, cont_index, cont_unit;   # by routine index: a stack module's unit; a continuation's access clause, its place in the list, its module #
     FOR q TO nn DO stack_unit_of[q] := cont_access[q] := cont_index[q] := cont_unit[q] := 0 OD;
+    COMMENT (X138) by routine index: the slot of a module's routine that holds whether its prelude is being elaborated,
+      0 where the prelude holds no label.  A label's routine value has the scope of the label's environ (X30), and a
+      module's environ is its invocation's, which outlives the prelude: a routine of the prelude that jumps to one of
+      its labels may be called when the prelude is done, and the engines took that jump three ways (the reference
+      engine failed, the native one went back into the prelude, the C path aborted) COMMENT
+    [1 : nn] INT prelude_slot; FOR q TO nn DO prelude_slot[q] := 0 OD;
+    # (a label of a clause inside the prelude is left out: a routine over it cannot leave that clause, X30) #
+    PROC holds_label = (INT q) BOOL:
+      BEGIN BOOL found := FALSE; INT ch := first OF nodes[q];
+            WHILE ch /= 0 AND NOT found DO found := kind OF nodes[ch] = nk_label; ch := next OF nodes[ch] OD;
+            found
+      END;
+    # the prelude n of the module routine r begins (running TRUE) or is done (FALSE): where it holds a label #
+    PROC note_prelude = (INT r, INT n, BOOL running) VOID:
+      IF running THEN IF holds_label (n) THEN prelude_slot[r] := new_slot FI FI;
+    PROC mark_prelude = (INT r, INT n, BOOL running) VOID:
+      BEGIN note_prelude (r, n, running);
+            IF prelude_slot[r] /= 0 THEN VOID (emit (io_st, 0, 0, prelude_slot[r], (running | lower_true (n) | lower_false (n)), n)) FI
+      END;
     [1 : nn] INT cont_home, cont_result;   # by access clause: the routine it stands in, and the slot there for what it yields #
     FOR q TO nn DO cont_home[q] := cont_result[q] := 0 OD;
     [1 : nm + 1] INT module_routine, postlude_routine; FOR q TO nm + 1 DO module_routine[q] := postlude_routine[q] := 0 OD;
@@ -1198,6 +1217,13 @@ DEF
       ELSE IF label_of_decl[d] = 0 THEN label_of_decl[d] := new_label FI;
            INT r = routine_of_decl[d];
            IF r = 0 OR r = cur THEN VOID (emit (io_br, 0, label_of_decl[d], 0, 0, n)); IF r = 0 THEN routine_of_decl[d] := cur FI
+           ELIF prelude_slot[r] /= 0 THEN
+             # (X138) a label of a module's prelude, from another routine: the prelude may be done (F-scope at the jump) #
+             INT running = emit (io_ld, bool_mode, depth_to (r), prelude_slot[r], 0, n); INT done = new_label;
+             VOID (emit (io_brfalse, 0, running, done, 0, n));
+             VOID (emit (io_jump, 0, depth_to (r), label_of_decl[d], 0, n));
+             VOID (emit (io_label, 0, done, env_depth, 0, n));
+             VOID (emit (io_fail, 0, 1, 0, 0, n))
            ELSE VOID (emit (io_jump, 0, depth_to (r), label_of_decl[d], 0, n))
            FI
       FI;
@@ -1797,7 +1823,9 @@ DEF
                 continuation runs inside it, and the postlude after that, before the environ is left COMMENT
               INT u = stack_unit_of[r]; np := imp_count[u] + 1; FOR i TO np DO VOID (new_slot) OD;
               nparams OF routines[r] := np; prepare_slots_body (n);
+              mark_prelude (r, n, TRUE);   # (X138) #
               VOID (serial_clause (n, FALSE));
+              mark_prelude (r, n, FALSE);
               [1 : exp_count[u] + 1] INT vals;
               FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN vals[exp_index[d]] := slot_load (n, d, handed_mode (d)) FI OD;
               INT cont = emit (io_ld, cont_mode (u), 0, np, 0, n);
@@ -1904,7 +1932,10 @@ DEF
               IF par_strand[r] /= 0 THEN prelude_call (n, strand_end_decl, proc_void_mode, 0) FI;
               VOID (emit (io_ret, 0, 0, 0, 0, n))
             ELSE # program or module: the clause; (MC29) where the particular program ends, the books left open are written #
-              prepare_slots_body (n); INT v = unit (n);
+              prepare_slots_body (n);
+              IF k = rk_module THEN mark_prelude (r, n, TRUE) FI;   # (X138) #
+              INT v = unit (n);
+              IF k = rk_module THEN mark_prelude (r, n, FALSE) FI;
               IF books_used AND r = main_routine THEN prelude_call (n, books_decl, proc_void_mode, 0) FI;
               VOID (emit (io_ret, 0, 0, 0, 0, n))
             FI;

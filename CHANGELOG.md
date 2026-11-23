@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
+- **X138**: a jump into a module's prelude when the prelude is done fails with `F-scope` at the jump, on every engine.
+  A routine of the prelude that jumps to a label of the prelude stays in scope while the invocation lives (the module's
+  environ outlives the prelude), and the engines took a later jump three ways: the reference engine failed with
+  `F-implementation`, the native engine and the session went back into the prelude, the C path aborted in the C
+  library's check of `longjmp`. The lowering gives a module whose prelude holds a label a slot that says whether the
+  prelude is running (both forms: elaborated once, and on the stack), and a jump from another routine to such a label
+  tests it; the failure is `io_fail` of a class of its own, which no one had emitted.
 - **X137**: a clean nightly, Alpha change V. The GNU profile of the generated programs makes no routine that yields a
   routine text: GNU Algol 68 calls such a text through a trampoline on its maker's stack after later calls have
   written over it, and every one of the 37 programs of 300 whose executable died by a signal in the nightly of

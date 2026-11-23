@@ -1433,7 +1433,9 @@ DEF
       END;
     PROC op_fail = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            fail (task, "implementation", node OF in, "fail")
+            IF a = 1 THEN fail (task, "scope", node OF in, "a jump to a label of the prelude of a module, which has been elaborated")   { (X138) }
+            ELSE fail (task, "implementation", node OF in, "fail")
+            FI
       END;
     PROC op_enter = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

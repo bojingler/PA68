@@ -1,0 +1,11 @@
+COMMENT (X138) A routine of a module's prelude that jumps to a label of the prelude, called when the prelude has been
+  elaborated, fails with F-scope at the jump: the routine is in scope (the module's environ is the invocation's, which
+  outlives its prelude), the label's clause is no longer being elaborated.  The engines took the jump three ways: the
+  reference engine failed, the native engine went back into the prelude, the C path aborted.  JUMPER is a module
+  laid out for the run (found by its name, around the program). COMMENT
+ACCESS JUMPER
+BEGIN
+  print (("the program", newline));
+  leave;
+  print (("not reached", newline))
+END

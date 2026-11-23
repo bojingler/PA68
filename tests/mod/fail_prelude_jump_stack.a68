@@ -1,0 +1,15 @@
+COMMENT (X138) The same for a module declared in a range, which is invoked on the stack: its prelude jumps to its own
+  label through its routine while it runs (legal), and the enclosed clause of the access calls that routine when the
+  prelude is done (F-scope at the jump). COMMENT
+BEGIN
+  MODULE Hopper =
+  DEF
+    PUB PROC hop = VOID: GOTO there;
+    print (("the prelude", newline));
+    hop;
+    print (("not printed", newline));
+  there:
+    print (("at the label", newline))
+  FED;
+  ACCESS Hopper (print (("inside", newline)); hop; print (("not reached", newline)))
+END

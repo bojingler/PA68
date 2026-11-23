@@ -1,0 +1,14 @@
+COMMENT (X138) A jump from a module's postlude to a label of its prelude: the prelude has been elaborated by then
+  (F-scope at the jump, as from a routine of the prelude). COMMENT
+BEGIN
+  MODULE Back =
+  DEF
+    PUB INT n = 2;
+    print (("the prelude", newline));
+  again:
+    print (("at the label", newline))
+  POSTLUDE
+    print (("the postlude", newline)); GOTO again
+  FED;
+  ACCESS Back (print ((whole (n, 0), newline)))
+END
