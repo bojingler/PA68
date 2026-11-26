@@ -1,0 +1,4 @@
+> input 1:1:30: warning W-before: g (declared at 1:38) may be applied before its declaration is elaborated, through the routine f (RR 4.8.2.b)
+input 1:1:15: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main
+> >                  +42
+> 

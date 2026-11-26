@@ -305,7 +305,8 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
 - `REPR` of an integer that is no character (a surrogate, a number above `max_abs_char`) fails
   (`F-undefined-value`).
 - Elaboration order: a declaration is elaborated where it stands, so a statement calls only what is declared before
-  it (and the routines those call); the units of a collateral clause and of a display come in an order the Report
+  it (and the routines those call): an application that comes first is warned (`W-before`) where the compiler sees
+  it and fails with `F-undefined-value` where it is elaborated; the units of a collateral clause and of a display come in an order the Report
   leaves open (put a side effect into an identity first); the parameters of a call and the operands of a formula
   are elaborated in an environ of their own, so a routine yields no name of its own locals (`F-scope`); a bound of
   a mode declaration is elaborated at every application of the mode; a name made by a heap generator is older than

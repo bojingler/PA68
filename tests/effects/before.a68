@@ -1,0 +1,19 @@
+COMMENT before - which applications the effects pass tests for the elaboration of their declaration (X140, D80): a
+  direct one, one reached through a call, one in a routine stored before the declaration; none in mutually recursive
+  routines that are called after both, nor in a routine called after the declaration it applies COMMENT
+BEGIN
+  INT seen = 1 + early;
+  INT early = 2;
+  PROC first = INT: second + 1;
+  INT called = first;
+  PROC second = INT: 41;
+  PROC INT kept;
+  PROC third = INT: fourth * 2;
+  kept := third;
+  PROC fourth = INT: 3;
+  PROC even = (INT n) BOOL: (n = 0 | TRUE | odd (n - 1));
+  PROC odd = (INT n) BOOL: (n = 0 | FALSE | even (n - 1));
+  PROC fifth = INT: sixth;
+  PROC sixth = INT: 6;
+  print ((seen, called, kept, even (2), fifth, new_line))
+END

@@ -1,0 +1,2 @@
+before.a68:5:18: warning W-before: early (declared at 6:7) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+before.a68:8:16: warning W-before: second (declared at 9:8) may be applied before its declaration is elaborated, through the routine first (RR 4.8.2.b)

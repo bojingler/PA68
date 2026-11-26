@@ -1,0 +1,9 @@
+COMMENT fail_before_chain - the application lies two calls deep: inner and outer are declared before the call of
+  outer, and only x comes after it; the analysis follows the calls through both routines (X140, D80). COMMENT
+BEGIN
+  PROC inner = INT: x + 1;
+  PROC outer = INT: inner * 2;
+  print (("outer is ", whole (outer, 0), new_line));
+  INT x = 1;
+  print (("x is ", whole (x, 0), new_line))
+END

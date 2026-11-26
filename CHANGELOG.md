@@ -5,6 +5,21 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-27
+
+- **X140**: an application elaborated before its declaration (D80, Alpha change III). The Report leaves its yield
+  undefined (RR 4.8.2.b: the value accessed, if any), and the engines read zero for values, failed with a nil
+  dereference for variables, and for routines failed on the reference engine and through C but ran natively and
+  in the session (an operator alike). The effects pass finds the applications that may come first: candidates by the
+  text (before the declaration in its serial clause, or in its own source), followed through the routines, operators
+  and modules that phrases before the declaration mention, and the declarations a jump passes over. Where a phrase
+  reaches one through calls the compiler warns (`W-before`); every declaration with such an application gets a mark
+  that the lowering sets where its clause begins and behind the declaration, and the application tests it:
+  `F-undefined-value` at that place on every engine, with and without `--opt`, in a loop's later turn too. A routine
+  stored or handed on before a declaration that it applies is tested without a warning; mutual recursion and
+  routines called after the declarations are not tested at all. The compiler's own sources draw no warning and no
+  test (the interpreter fills its dispatch rows where the run begins).
+
 ## 2026-11-23
 
 - **X144** `fb722d9`: a union written with one constituent (`UNION (INT)`) is `E-MODE-103` at its declarer, as one written with
@@ -62,117 +77,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-22
 
-- **X135** `6f4c14a`: `make install PREFIX=DIR` puts the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
-  environment and the library under `DIR/share/pa68`, the skill (D84) under `DIR/share/pa68/skills` and the documents
-  under `DIR/share/doc/pa68`. The wrappers find the compiler beside their own file and the runtime from there (`../rt`
-  in a build directory, `../lib/pa68` installed) and name no directory: a build directory or an installation may be
-  moved or copied (a copied build used to link the original's runtime). `make check-install` installs into a scratch
-  directory, moves the installation to a directory whose name goes beyond ASCII and runs the README's first program by
-  every tool from there, with nothing of the build or the tree named or, under `strace`, opened.
-- **X134** `3653598`: the standard environment has a switch of its own (D79). `--standard FILE` gives a unit of the standard
-  environment in every tool that takes `--prelude`; where none is given, a tool takes the standard prelude of its
-  installation from beside its own directory (`../share/pa68/prelude/standard.a68`, the program's file as the
-  system names it; with `--gnu` the GNU names too), and a build directory has that layout (`make` links its
-  `share/pa68` to the tree's `rt/prelude` and `rt/lib`), so `pa68nc hello.a68 -o hello` is a whole command line.
-  The link refuses a unit that defines `STANDARD`, `GA68` or `JIT` and was not given so (`E-MOD-16`) and a unit
-  given so that defines none (`E-MOD-17`): a packet of a user's under one of those names, given with `--prelude`,
-  had been trusted as the standard environment (X74). Every command line of the repository, its check tools and
-  its documents gives the standard environment so.
-- **X132** `48ec11c`: a format kept by a file whose environ has ended fails with F-scope where the file calls one of its
-  routines (D76: the rule of the event routines, D74; each routine judged by its own environ, the environ necessary
-  for its unit, RR 10.3.4.1.2.c: the lowering gives every unit's routine that scope, the witnesses of X123 are taken
-  a routine where the format is begun and asked where a replicator, a width or a format pattern is called); the
-  build before called the routine over storage given back. The registry of watched frames is ordered by the frames'
-  places on every stack: a recursion that writes under a format at every level is no longer quadratic. A value under
-  a picture with a replicator costs what it did before X132; a recursion that writes under a format at every level
-  too (the first form: 30 times as long at 64000 levels). `tests/run/format_scope_alive.a68`,
-  `format_scope_own.a68`, `tests/run/fail_format_scope_*.a68`, `tests/scope/format_units.a68`,
-  `tests/native/watch_order_test.c`, `tests/tools/watchcost-check.py`, `tests/repl/formatscope.in`.
-- **X131** `4754110`: a value read under a picture is put together in a row of the reader, not by joining every character to a
-  string, and the sets of characters a frame expects are given once, not put together for every character (RR
-  10.3.5.2.b `indit string`). It saves a tenth of what a value read under a picture leaves behind; its time does not
-  move beyond the noise. `tests/tools/getcost-check.py` reads under pictures;
-  `tests/transput/format_read_blanks.a68`.
-- **X127** `a783690`: a picture without a routine is staticized once for the text of its format and shared where it is met
-  again (its text, where it ends and what routines it holds are kept for every text; a kept picture is never given
-  back or written, a reader copies it where a collection adds an insertion); a picture with a routine is staticized
-  whenever it is taken. A value written under a picture is 12 to 36 % faster natively, one read 9 to 18 %; one under
-  a picture with a routine stays 4 to 9 % slower than before X130, which reads such a picture twice.
-  `tests/transput/format_kept.a68`, `tests/tools/piccost-check.py`.
-- **X130** `195c3d3`: a picture is taken before it is staticized, as the Report's `get next picture` moves the format past a
-  picture and the collections it closes before `putf` and `getf` staticize it (RR 10.3.5.b): a routine of a picture
-  that transputs under the same format takes the next picture, and so does the next value behind a jump out of it
-  (both failed with "a format lacks the routine of a replicator"). A dry reading finds where the picture ends; where
-  a routine stands in it, it is staticized again from what was taken. A transput under the format while a
-  collection's replicator runs is undefined, as the Report's `forp` is `skip` there. The states of a file's format
-  and its picture taken ahead are a record of their own: the mode of every transput routine spelled them in full in
-  the native text's descriptors; the native compilation of a line asks 3.6 % less than before. A value under a
-  picture with a routine costs 16 to 27 % more, as such a picture is read twice (X127 takes most of it back). The
-  pictures a flush takes ahead are used in the order they were taken (a routine of the one taken that transputs
-  under the same format takes another ahead: the second was written over the first, and values went under the wrong
-  pictures); of a choice pattern only the chosen literal is staticized, its routines called where the value chooses
-  it (RR 10.3.5.1.a, 10.3.5.2.a; every literal's were called with the picture). `tests/transput/format_cursor.a68`,
-  `format_ahead.a68`, `format_choice_routines.a68`, `fail_format_head.a68`, `fail_format_head_jump.a68`.
-- **X133** `8b0460b`: a skill for Claude sessions that write, review and run ALGOL 68 with PA/68 (decision D84), in the repository:
-  `skills/pa68/SKILL.md` (compiling and running, a program's command line and status, where the language is
-  written down, the diagnostics, what PA/68 fixes where the Report leaves a choice, the house style, the Report's
-  idioms, the traps, what costs time and storage) and six reference files (the idioms and the traps with programs,
-  the parallel extensions, modules and the library, calling C, transput and formats), brushed from the workspace's
-  own skill for programs written with PA/68; `skills/README.md` says how to import it. `make check-skill`
-  (`tests/tools/skill-check.py`) runs its 37 complete programs on the reference interpreter and natively
-  against the output each shows, its 35 refused texts and 11 failing programs against the codes they
-  name, its 7 blocks of command lines as they stand and its examples through the house style, after a
-  self-test on texts made to fail.
-- **X128** `b4cf2e8`: a value has no flexible row inside it: deflexing goes all the way through rows and structures (RR 4.7.1),
-  so `FLEX [1 : 0] FLEX [1 : 0] INT a := b` takes a `[] [] INT b` (every element of `a` is a flexible name
-  afterwards), a structure with a flexible field takes the value of the structure without `FLEX`, and `[] STRING`
-  and `[] [] CHAR` are one mode for values (all were `E-MODE-110`). Some meanings change with it, as the Report
-  has them (`spec/manifest.md` section 12): operators on the two forms, or on a name of one, are firmly related
-  (`E-ID-7` in one range, `E-MOD-3` from two modules of one revelation, an inner one hides an outer one); a union
-  of the two is of one mode (`E-MODE-103`), a name of the one beside the other is incestuous (`E-MODE-138`). A
-  structure's C type is that of its deflexed mode. Beside it: the optimiser recursed without an end asking about
-  a mode that is not well formed (`compares_bounds`), and the interpreting session lost a united value an earlier
-  input kept once a later input brought a mode (a united value now names the run whose table numbers its mode).
-  `tests/run/deflex_*.a68`, `fail_deflex_*.a68`, `tests/repl/kept_unions.in`.
-- **X129** `8fc7137`: one place in a native frame for values that are never needed at once. The native emitter gave every value
-  a place of its own; now a value's interval is found from the IR (walking back from every reader of its place over
-  the routine's blocks; fields read inside a structure or through a base count as readers of it, the row of a fused
-  slice lives while its element's address is read) and values whose closed intervals do not meet share a place of
-  their class (a value that may point with its own mode only, plain values by size). The frame map and the prologue
-  name each place once, the places that may point first: the stage-1 interpreter's frames 2.33 → 1.06 MB, the
-  compiler's 2.62 → 0.97 MB; what their prologues clear in a run about halves; the interpreter 4 to 13 % faster on
-  X101's programs, the compiler on itself 5 % natively and 11 % through C; X95's known price is gone where it was met.
-  A value read in a loop that a jump back closes lives over the loop, behind its last reading in the block of the jump
-  too, and in a block before its instruction that a jump forward over it and one back lead to; `tests/tools/a68gen.py`
-  writes both loops. `tests/run/places_loops.a68`, `places_fields.a68`, `places_jumps.a68`, `places_own_loop.a68`,
-  `places_jumps_body.a68`, `tests/gc/places_rows.a68`, `places_classes.a68`.
-- **X126** `8ba0eae`: the formatted transput hands the record of its file on, as `put` and `get` do since X122 and X125; behind
-  every place where the program's code runs it looks it up again, so a routine that gives the file another book
-  is followed (the format went on in the old record, a later `putf` found none). The format-end routine may give
-  the file another book whose format goes on (it was "the format is exhausted"); a character written under a
-  format sets the write mood behind `check pos`, as the Report's `put char` does; `set char number` follows an event
-  routine that gives the file another book. Reading under formats 5 to 11 % faster, writing 1 to 4 %.
-  `tests/run/transput_getf_refile.a68`, `tests/tools/lookups-check.py`.
-- **X125** `d129e94`: `get` looks the record of its file up once and hands it on, as `put` does since X122; behind a routine of
-  the list, an event routine, the routine for character errors and the value-error routine it looks it up again,
-  so that a routine that gives the file another book is read from (it was not: the old book went on being read).
-  As the Report's `get` (RR 10.3.3.2.a): the moods before every item, a character read ahead given back before the
-  value-error routine, the read mood set again behind the program's routines. Reading 0 to 15 % faster.
-  `tests/run/transput_get_refile.a68`, `tests/tools/lookups-check.py`.
-- **X124** `18f9297`: a `FILE` value copies its terminator and its event routines (decision D75, the owner's). A `FILE` holds
-  the handle of a view, which names the record its copies share (the book, the moods, the position, the format) and
-  holds the values the Report's structure has as plain fields (RR 10.3.1.3.a): `on line end (f2, p)` after
-  `f2 := f1` changes `f2` alone, `reset (f1)` resets both. Opening gives a view with the defaults; a setter gives
-  the name a copy of its view. The blank alignment of a format now asks D74's check (X123 had missed it).
-  `tests/run/file_copies.a68`, `fail_file_*.a68`, `fail_event_blank.a68`.
-- **X123** `eb6f076`: an event routine whose environ has ended fails where the file calls it (decision D74, the owner's: check
-  at the call; the Report's letter would refuse `on logical file end (stand in, ...)` with a routine of the program).
-  Where it is set, the engine takes a witness of the environ that holds the routine's storage (the ages of its frame
-  and bracket) and asks it where the file calls it: F-scope `an event routine is called whose environ has ended`. The
-  compiled engines keep a registry of the frames on a stack that event routines were set over (a frame leaves it where
-  its routine returns, where a jump arrives above it, with its fiber) and read the ages of brackets in a head that is
-  now the same in every frame (at 40; a first form chained the C frames and took twice the time of a recursion through
-  C); the reference interpreter asks its activations. `tests/run/event_alive.a68`, `fail_event_*.a68`.
+- **X135** `6f4c14a`: make install, and wrappers that find their files where they are
+- **X134** `3653598`: the standard environment has a switch of its own (D79)
+- **X132** `48ec11c`: a format kept by a file whose environ has ended fails at the call
+- **X131** `4754110`: values read under pictures put together in a row
+- **X127** `a783690`: a picture without a routine staticized once for its format
+- **X130** `195c3d3`: a picture is taken before it is staticized (RR 10.3.5.b)
+- **X133** `8b0460b`: a published skill for writing ALGOL 68 with PA/68, and its check
+- **X128** `b4cf2e8`: rows inside rows deflexed all the way (RR 4.7.1)
+- **X129** `8fc7137`: one place in a frame for values never needed at once
+- **X126** `8ba0eae`: the formatted transput hands the record of its file on
+- **X125** `d129e94`: get looks the record of its file up once and hands it on
+- **X124** `18f9297`: a FILE value copies its terminator and its event routines
+- **X123** `eb6f076`: an event routine whose environ has ended fails at its call
 
 ## 2026-11-21
 

@@ -1,0 +1,9 @@
+COMMENT fail_before_call - a routine called before the declaration of a routine that it calls: the reference engine
+  and the C path failed, the native path and the session ran it (its direct call goes to the routine itself, not
+  through the slot); now every engine fails at the application inside first, behind a warning at the call. COMMENT
+BEGIN
+  PROC first = INT: second + 1;
+  print (("first is ", whole (first, 0), new_line));
+  PROC second = INT: 41;
+  print (("second is ", whole (second, 0), new_line))
+END

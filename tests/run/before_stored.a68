@@ -1,0 +1,14 @@
+COMMENT before_stored - routines stored in a table before declarations that they apply and called after them run
+  as they did, without a warning; the routines of mutually recursive declarations are called after both, untested
+  (tests/effects/before.a68 shows which applications are tested). COMMENT
+BEGIN
+  [1 : 2] PROC INT table;
+  PROC first = INT: second + 1;
+  table[1] := first;
+  PROC second = INT: 41;
+  table[2] := second;
+  PROC even = (INT n) BOOL: (n = 0 | TRUE | odd (n - 1));
+  PROC odd = (INT n) BOOL: (n = 0 | FALSE | even (n - 1));
+  print (("table yields ", whole (table[1], 0), " and ", whole (table[2], 0), new_line));
+  print (((even (10) | "even" | "odd"), " ", (odd (7) | "odd" | "even"), new_line))
+END

@@ -20,6 +20,7 @@ DEF
     [] INT fmt_unit_kind_of = fmt_unit_kind OF sc, fmt_unit_env_of = fmt_unit_env OF sc;   # (X132) the scope of the routine of a format's unit #
     [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e, lent_arg = lent_arg OF e;
+    [] INT early_of_node = early_of_node OF e, early_decl = early_decl OF e;   # (X140) the applications that may come before their declaration #
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
     INT int_mode = int_mode OF t, bool_mode = bool_mode OF t, void_mode = void_mode OF t, error_mode = error_mode OF t;
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
@@ -300,6 +301,12 @@ DEF
     INT cur_env_slot := 0;   # the slot with the age of the environ without a bracket the code is in, 0 inside a newer local one #
     INT cur_body := 0;     # the innermost deterministic body node enclosing the code being lowered, 0 outside #
     PROC new_slot = INT: (nslots +:= 1);
+    COMMENT (X140, D80) a declaration that may be applied before it is elaborated has a slot `elaborated` beside its own, in
+      the routine that lowers its serial clause: FALSE where the clause begins (every turn of a loop: a new environ),
+      TRUE behind the declaration; a marked application tests it before it reads the slot (io_fail class 2).  A
+      declaration of a module on the stack too: its marked applications lie inside the module's own text, below the
+      routine whose frame holds the mark (outside, the continuations see what the prelude has elaborated) COMMENT
+    [1 : (ndecls > 0 | ndecls | 1)] INT elab_slot, elab_routine; FOR q TO (ndecls > 0 | ndecls | 1) DO elab_slot[q] := elab_routine[q] := 0 OD;
     PROC declare_slot = (INT d) INT:
       BEGIN IF slot_of_decl[d] = 0 THEN slot_of_decl[d] := new_slot; routine_of_decl[d] := cur FI; slot_of_decl[d] END;
     COMMENT the static links from the current routine up to routine r. A routine text is a child of the routine that owns
@@ -616,6 +623,18 @@ DEF
       END;
     PROC slot_load = (INT n, INT d, INT mode) INT:   # declaration d through its slot #
       BEGIN INT r = routine_of_decl[d]; INT su = stack_decl (d);
+            IF (early_of_node[n] = 0 | FALSE | early_decl[d] = 1) THEN
+              # (X140) the declaration may not be elaborated yet: F-undefined-value at the application #
+              IF elab_slot[d] = 0 THEN
+                IF NOT refused_before THEN error (n, "E-IR-8", "identifier " + symbols[sym OF decls[d]] + " is tested for its elaboration before its clause is lowered") FI
+              ELSE INT done = emit (io_ld, bool_mode, depth_to (elab_routine[d]), elab_slot[d], 0, n); INT bad = new_label, fine = new_label;
+                   VOID (emit (io_brfalse, 0, done, bad, 0, n));
+                   VOID (emit (io_br, 0, fine, 0, 0, n));
+                   VOID (emit (io_label, 0, bad, env_depth, 0, n));
+                   VOID (emit (io_fail, 0, 2, 0, 0, n));
+                   VOID (emit (io_label, 0, fine, env_depth, 0, n))
+              FI
+            FI;
             IF su /= 0 THEN
               COMMENT (M2c-2) a declaration of a module on the stack: in the module's own text its slot; elsewhere a
                 parameter of the continuation that the module of this invocation called, or of the stack module
@@ -1451,6 +1470,22 @@ DEF
                 VOID (emit (io_st, 0, 0, strand_slot, mine, n))
               FI
             FI;
+            # (X140) the declarations of this clause that may be applied before they are elaborated: not yet #
+            INT eg := first OF nd;
+            WHILE eg /= 0 DO
+              IF kind OF nodes[eg] = nk_declaration_group THEN
+                INT dd := first OF nodes[eg];
+                WHILE dd /= 0 DO
+                  INT di = decl_of_node[dd];
+                  IF (di < 1 OR di > ndecls | FALSE | early_decl[di] = 1) THEN
+                    elab_slot[di] := new_slot; elab_routine[di] := cur;
+                    VOID (emit (io_st, 0, 0, elab_slot[di], lower_false (dd), dd))
+                  FI;
+                  dd := next OF nodes[dd]
+                OD
+              FI;
+              eg := next OF nodes[eg]
+            OD;
             INT result := 0; e := first OF nd;
             WHILE e /= 0 DO
               INT k = kind OF nodes[e];
@@ -1515,6 +1550,7 @@ DEF
               ELIF k = nk_mode_decl THEN bound_thunks (first OF nodes[d], d)   # (X42) the routines of its bounds are made with the declaration, whoever applies the mode first #
               ELIF k = nk_prio_decl THEN SKIP
               FI;
+              IF (di < 1 OR di > ndecls | FALSE | elab_slot[di] /= 0) THEN VOID (emit (io_st, 0, 0, elab_slot[di], lower_true (d), d)) FI;   # (X140) #
               d := next OF dn
             OD
       END;

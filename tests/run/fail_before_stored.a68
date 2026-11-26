@@ -1,0 +1,11 @@
+COMMENT fail_before_stored - a routine stored before a declaration that it applies cannot be followed by the
+  compiler: no warning, and the application is tested where it is made; called before the declaration it fails,
+  and before_stored.a68 calls one after the declaration. COMMENT
+BEGIN
+  PROC INT later;
+  PROC first = INT: second + 1;
+  later := first;
+  print (("before: ", whole (later, 0), new_line));
+  PROC second = INT: 41;
+  print (("after: ", whole (later, 0), new_line))
+END

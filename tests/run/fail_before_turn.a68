@@ -1,0 +1,11 @@
+COMMENT fail_before_turn - a loop body is an environ of its own at every turn: in the second turn the routine shows
+  x before that turn has declared it, and the first turn's x is not read (the mark is set again where the body
+  begins). COMMENT
+BEGIN
+  FOR i TO 2 DO
+    PROC show = VOID: print (("turn ", whole (i, 0), ": x is ", whole (x, 0), new_line));
+    (i = 2 | show);
+    INT x = 10 * i;
+    show
+  OD
+END

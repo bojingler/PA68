@@ -1,0 +1,2 @@
+fail_before_operator.a68:6:13: warning W-before: PLUSONE (declared at 7:6) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+fail_before_operator.a68:6:13: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main

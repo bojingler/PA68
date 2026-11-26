@@ -69,7 +69,7 @@ DEF
           io_snapshot = 40,    # mode; a: name #
           io_par = 41,         # a: extra first (routines), b: count #
           io_assert = 42,      # a: condition #
-          io_fail = 43,        # a: failure class (X138: 1, a jump into the prelude of a module that is done: F-scope) #
+          io_fail = 43,        # a: failure class (X138: 1, a jump into the prelude of a module that is done: F-scope; X140: 2, an identifier applied before its declaration is elaborated: F-undefined-value) #
           io_foreign = 44,     # mode (the result's); a: symbol of the C function's name, b: extra first (arguments), c: count: a call by the platform's C convention, every operand by the mapping of its mode (spec/foreign_interface.md 3) #
           io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
           io_leave = 46,
@@ -440,6 +440,15 @@ DEF
     END;
   # ---- the text of an instruction's operands, one routine per opcode in a row (X10): dump_instr joins the pieces ---- #
   PUB MODE OperandText = PROC (Instr, REF [] INT, ModeTable, REF [] STRING) STRING;   # (PUB like op_name: a module-level row that is not PUB has a dangling descriptor under ga68 when a routine called from another module reaches it) #
+  PROC printable = (STRING s) STRING:   # control characters of a denotation shown as escapes #
+    BEGIN STRING r := "";
+          FOR q FROM LWB s TO UPB s DO INT c = ABS s[q]; r +:= (c = 10 | "\n" |: c = 13 | "\r" |: c = 9 | "\t" |: c < 32 | "\?" | s[q]) OD;
+          r
+    END;
+  PROC list_text = (REF [] INT extra, INT f, INT n) STRING:
+    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "%" + whole (extra[q], 0) OD; s END;
+  PROC label_list_text = (REF [] INT extra, INT f, INT n) STRING:
+    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "L" + whole (extra[q], 0) OD; s END;
   PROC w0 = (INT v) STRING: whole (v, 0);
   PROC operands_none = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: "";
   PROC operands_a = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # the default: the one operand #
@@ -513,14 +522,5 @@ DEF
     BEGIN Instr in = instrs[i]; INT op = op OF in;
           join ((w0 (i), ": ", op_name[op], (mode OF in /= 0 | " " | ""), (mode OF in /= 0 | spell_named (t, symbols, mode OF in) | ""), operand_text[op] (in, extra, t, symbols)))
     END;
-  PROC printable = (STRING s) STRING:   # control characters of a denotation shown as escapes #
-    BEGIN STRING r := "";
-          FOR q FROM LWB s TO UPB s DO INT c = ABS s[q]; r +:= (c = 10 | "\n" |: c = 13 | "\r" |: c = 9 | "\t" |: c < 32 | "\?" | s[q]) OD;
-          r
-    END;
-  PROC list_text = (REF [] INT extra, INT f, INT n) STRING:
-    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "%" + whole (extra[q], 0) OD; s END;
-  PROC label_list_text = (REF [] INT extra, INT f, INT n) STRING:
-    BEGIN STRING s := ""; FOR q FROM f TO f + n - 1 DO s +:= (q > f | " " | "") + "L" + whole (extra[q], 0) OD; s END;
   SKIP
 FED

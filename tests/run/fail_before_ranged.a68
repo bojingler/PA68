@@ -1,0 +1,14 @@
+COMMENT fail_before_ranged - a module declared in a range is on the stack, and its prelude is elaborated where the
+  access clause invokes it: the prelude calls first, which applies base before base is declared; the declaration of
+  a module on the stack is marked like any other (X140, D80). COMMENT
+BEGIN
+  MODULE Ranged =
+  DEF
+    PROC first = INT: base + 1;
+    PUB INT f = first;
+    INT base = 41;
+    SKIP
+  FED;
+  print (("before", new_line));
+  ACCESS Ranged (print (("f is ", whole (f, 0), new_line)))
+END

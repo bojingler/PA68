@@ -1,0 +1,15 @@
+COMMENT fail_before_kinds - early applications of other modes, each through a routine called before the declaration
+  (a REAL, a CHAR, a LONG INT, a STRING, a variable): every engine read zero, blanks or an empty string before, or
+  failed with "assignation to NIL" for the variable; each fails now where it is applied, and the first one ends
+  the run. The variable comes first, through its assignation. COMMENT
+BEGIN
+  PROC bump = VOID: v +:= 1;
+  PROC half = REAL: r * 2.0;
+  PROC letter = INT: ABS c;
+  PROC wide = LONG INT: big + LONG 1;
+  PROC text = INT: UPB s;
+  bump;
+  print ((fixed (half, 0, 2), " ", whole (letter, 0), " ", whole (wide, 0), " ", whole (text, 0), new_line));
+  INT v := 3; REAL r = 0.25; CHAR c = "q"; LONG INT big = LONG 40; STRING s = "abc";
+  print ((whole (v, 0), new_line))
+END

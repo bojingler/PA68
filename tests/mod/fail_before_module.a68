@@ -1,0 +1,7 @@
+COMMENT fail_before_module - the prelude of a module that the program invokes applies a declaration of the module
+  before it is elaborated: the warning is the module's, and the failure comes when the access clause invokes it,
+  on every engine. COMMENT
+BEGIN
+  print (("invoking", new_line));
+  ACCESS Aheadmod (print (("f is ", whole (f, 0), new_line)))
+END

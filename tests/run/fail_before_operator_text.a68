@@ -1,0 +1,8 @@
+COMMENT fail_before_operator_text - the routine of an operator applies a declaration that comes after the formula that
+  calls it: the formula is a call of the operator's routine, followed like a routine's (X140, D80). COMMENT
+BEGIN
+  OP PLUS = (INT a) INT: a + base;
+  INT early = PLUS 1;
+  INT base = 41;
+  print ((whole (early, 0), new_line))
+END

@@ -1,0 +1,2 @@
+tests/mod/aheadmod.a68:6:15: warning W-before: base (declared at 7:7) may be applied before its declaration is elaborated, through the routine first (RR 4.8.2.b)
+tests/mod/aheadmod.a68:5:21: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main

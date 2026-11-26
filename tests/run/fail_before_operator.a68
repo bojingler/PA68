@@ -1,0 +1,9 @@
+COMMENT fail_before_operator - an operator applied in a formula before its declaration: the reference engine and the C
+  path failed (an undefined routine), the optimised C path, the native engines and the session ran it; now every
+  engine fails at the formula, behind the warning (X140, D80). COMMENT
+PRIO PLUSONE = 6;
+BEGIN
+  INT y = 1 PLUSONE 2;
+  OP PLUSONE = (INT a, b) INT: a + b + 1;
+  print ((whole (y, 0), new_line))
+END

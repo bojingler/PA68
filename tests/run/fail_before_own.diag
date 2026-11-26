@@ -1,0 +1,2 @@
+fail_before_own.a68:5:20: warning W-before: x (declared at 5:7) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+fail_before_own.a68:5:20: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main

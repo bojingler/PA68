@@ -16,6 +16,12 @@ oper16.a68          stores local names in an outer row: Report-undefined, fails 
 plusab-4.a68        ASSERT ((LOC INT +:= 12) = 12): F-scope
 minusab-4.a68       ASSERT ((LOC INT -:= 12) = -12): F-scope
 multab-3.a68        the same with *:=: F-scope
+# GNU Algol 68 defines the value of an identifier applied before its declaration as 0; the Report leaves it undefined
+# (RR 4.8.2.b) and PA/68 fails at the application (D80, X140)
+serial-clause-2.a68
+serial-clause-3.a68
+undefined-1.a68
+idef05.a68          the MC Test Set's program (its table line: fail F-undefined-value)
 # ga68 elaborates routine-text identity declarations at range entry; the Report leaves a call before the declaration undefined
 proc-2.a68
 proc-4.a68

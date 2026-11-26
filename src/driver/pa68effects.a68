@@ -17,7 +17,7 @@ BEGIN
           EffectsResult e = analyse_effects (p, t, id, c);
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e;
-          [] INT lent_arg = lent_arg OF e;
+          [] INT lent_arg = lent_arg OF e, early_of_node = early_of_node OF e;
           [] Decl decls = decls OF id;
           INT user_base = node_base OF (units OF p)[np + 1]; INT bodies := 0; INT captures := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
@@ -37,7 +37,10 @@ BEGIN
                 put_char (out, newline_char)
               FI
             FI;
-            IF lent_arg[q] = 1 AND NOT counts_only THEN put_line (out, (pos (q), " a row lent to the call: ", symbols[sym OF nodes[q]])) FI
+            IF lent_arg[q] = 1 AND NOT counts_only THEN put_line (out, (pos (q), " a row lent to the call: ", symbols[sym OF nodes[q]])) FI;
+            IF early_of_node[q] = 1 AND NOT counts_only THEN   # (X140) #
+              put_line (out, (pos (q), " tested for the elaboration of its declaration: ", (kind OF nodes[q] = nk_identifier | symbols[sym OF nodes[q]] | "the captures of a body")))
+            FI
           OD;
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e);
           IF counts_only THEN put_line (out, (name, ": ", whole (bodies, 0), " bodies, ", whole (captures, 0), " captures, ", whole (errors, 0), " diagnostics")) FI;

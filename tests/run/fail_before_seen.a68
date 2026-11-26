@@ -1,0 +1,8 @@
+COMMENT fail_before_seen - an identifier applied before its declaration is elaborated (D80): the compiler sees it and
+  warns (W-before, RR 4.8.2.b: the yield is undefined), and the application fails on every engine with and without the
+  optimiser, where every engine read zero before. COMMENT
+BEGIN
+  print (("before: ", whole (x, 0), new_line));
+  INT x = 1;
+  print (("after: ", whole (x, 0), new_line))
+END

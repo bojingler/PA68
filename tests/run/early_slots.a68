@@ -1,10 +1,11 @@
-COMMENT early_slots (X95): what a routine reads from a slot of its own before the declaration that fills it has been
-  elaborated.  The Report leaves that undefined; on PA/68's engines the slot is zero (FALSE for a truth value; a
-  character is a blank), because a routine's slots are cleared where the routine is entered.  The routines here have no call, no loop
-  and no generator: natively the frame of each is a bare one (X21), which nothing but its prologue clears.  Each is
-  called through a routine variable, so that the optimiser leaves it a routine with a frame of its own; with the
-  optimiser the native text reads the slot as the prologue left it.  `churn` leaves words that are no zeros on the
-  stack before the calls. COMMENT
+COMMENT early_slots (X95, X140): what a routine reads from a slot of its own before the declaration that fills it has
+  been elaborated.  The Report leaves the value undefined (RR 4.8.2.b), and until X140 every engine read zero (FALSE for
+  a truth value, a blank for a character): the routines here have no call, no loop and no generator, so natively the
+  frame of each is a bare one (X21), which nothing but its prologue clears.  Since X140 (D80) the compiler warns at each
+  application (W-before) and the first one fails where it is elaborated, on every engine, with and without the
+  optimiser: by_sum (1).  The test reads the mark of the declaration, not its slot.  Each routine is called through a
+  routine variable, so that the optimiser leaves it a routine with a frame of its own; `churn` leaves words that are no
+  zeros on the stack before the calls. COMMENT
 BEGIN
   PROC churn = (INT n) INT:
     BEGIN INT p = n * 11 - 2000003, q = p * 5 - 29, r = q - p * 7, s = r * 3 - q, t = s - 77773 * n, u = t + t - s, v = u - r, w = v * 2 - p;

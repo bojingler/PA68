@@ -1,0 +1,9 @@
+COMMENT aheadmod - a module of tests/mod/fail_before_module.a68: its prelude calls a routine before the declaration of
+  a value that the routine applies (D80) COMMENT
+MODULE Aheadmod =
+DEF
+  PROC first = INT: base + 1;
+  PUB INT f = first;
+  INT base = 41;
+  SKIP
+FED

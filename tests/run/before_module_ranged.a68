@@ -1,0 +1,12 @@
+COMMENT before_module_ranged - a module declared in a range applies a declaration that comes after the module's
+  definition, and is invoked after that declaration: its prelude is elaborated where the access clause invokes it,
+  so no warning and no failure (a module is a boundary of the analysis, as a routine text is; X140) COMMENT
+BEGIN
+  MODULE Late =
+  DEF
+    PUB INT v = later + 1;
+    SKIP
+  FED;
+  INT later = 41;
+  ACCESS Late (print (("v is ", whole (v, 0), new_line)))
+END

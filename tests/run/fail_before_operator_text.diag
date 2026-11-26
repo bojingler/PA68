@@ -1,0 +1,2 @@
+fail_before_operator_text.a68:5:15: warning W-before: base (declared at 6:7) may be applied before its declaration is elaborated, through the operator PLUS (RR 4.8.2.b)
+fail_before_operator_text.a68:4:30: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main

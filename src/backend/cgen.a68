@@ -2183,6 +2183,7 @@ DEF
       PROC op_fail = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
         IF a = 1 THEN line (("  pa_fail(", q ("scope"), ", ", nd, ", ", q ("a jump to a label of the prelude of a module, which has been elaborated"), ");"))   # (X138) #
+        ELIF a = 2 THEN line (("  pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("an identifier or an operator applied before its declaration is elaborated"), ");"))   # (X140, D80) #
         ELSE line (("  pa_fail(", q ("implementation"), ", ", nd, ", ", q ("fail"), ");"))
         FI
         END;

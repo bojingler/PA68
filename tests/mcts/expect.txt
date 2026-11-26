@@ -75,7 +75,7 @@ idef01  run                        8f3e158e7296
 idef02  run                        9bf2ab821eb0
 idef03  run                        8f3e158e7296
 idef04  run                        bad5c2178d38
-idef05  run                        16d8df96c9c8
+idef05  fail F-undefined-value   -             # the source of the inner declaration applies the inner i, whose yield is undefined (RR 4.8.2.b): a failure at the application on every engine (D80, X140); it printed +0 until then
 idef06  run                        80fa29c980a4  # operators over united values, a united row printed (refused until MC13); Genie's values
 idef07  run                        bfdcb839e4da
 idef08  refuse                     -             # an operator of an outer range is hidden where a range between declares a firmly related one (RR 7.2.1.a); Genie accepts it
@@ -86,7 +86,7 @@ idef12  run                        db04fe0d5a47
 idrl01  run                        ccb86e5788b0
 idrl02  refuse                     -             # an identity relation with SKIP is accepted alone
 jump01  run                        3a3afa0e8161
-jump02  fail F-nil-dereference     -             # a variable whose declaration was jumped over: undefined by the Report
+jump02  fail F-undefined-value   -             # a variable whose declaration was jumped over: undefined by the Report; the failure at the application since X140 (D80), a nil dereference before
 jump03  run                        e3b3bb93f728
 jump04  run                        7f4ba0af65fb
 jump05  run                        43dff08c48b3

@@ -25,6 +25,8 @@ DEF
                                    FLEX [1 : 0] INT captured_of_node,   # per identifier node: the capture it applies, else 0 #
                                    FLEX [1 : 0] INT body_of_node,       # per node: the innermost body containing it, else 0 #
                                    FLEX [1 : 0] INT lent_arg,           # per node: 1 for an actual parameter whose row is lent to the call (X83) #
+                                   FLEX [1 : 0] INT early_of_node,      # per node: 1 where the slot read is tested for its declaration's elaboration (X140) #
+                                   FLEX [1 : 0] INT early_decl,         # per declaration: 1 where an application of it may come before it (X140) #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
@@ -71,6 +73,11 @@ DEF
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
             INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
             IF nd < 200 THEN diags[nd +:= 1] := (severity_error, line OF tt, column OF tt, code, message, tk) FI
+      END;
+    PROC warn = (INT node, STRING code, STRING message) VOID:
+      BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
+            INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
+            IF nd < 200 THEN diags[nd +:= 1] := (severity_warning, line OF tt, column OF tt, code, message, tk) FI
       END;
     PROC sp = (INT m) STRING: spell (t, symbols, m);
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
@@ -682,7 +689,218 @@ DEF
         FI
       FI
     OD;
-    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg, diags[1 : nd])
+    COMMENT (X140, D80) applications elaborated before their declaration (plan/x140_design.md).  A candidate is an applied
+      occurrence of an identity or variable declaration of a serial clause that stands before the declaration in that
+      clause, or in the declaration's own source outside a routine text: nothing else can read the slot before the
+      declaration is elaborated (a text after the declaration runs after it; a routine made in an earlier turn of a loop
+      holds that turn's environ).  A text reaches the declaration where a candidate lies in it, or where it mentions a
+      text that reaches it (its identifier applied in any way, a call or not, or an anonymous text where it stands), the
+      clause's own activation excepted.  An early site is a candidate in the clause's activation, or a mention there of
+      a text that reaches the declaration, before the declaration's end.  A declaration with an early site is tested at
+      every candidate (early_of_node, and the bodies around one, whose captures read the slot), and each site is
+      W-before.  The units of the standard environment are not looked at; operators are not followed COMMENT
+    [1 : nn] BOOL env_node; FOR q TO nn DO env_node[q] := FALSE OD;
+    FOR u FROM LWB units TO UPB units DO
+      IF env_unit[u] THEN FOR q FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO IF q >= 1 AND q <= nn THEN env_node[q] := TRUE FI OD FI
+    OD;
+    [1 : nn] INT text_of_node, mention_text, mention_first, mention_next, occ_next, reach_gen, early_of_node;
+    FOR q TO nn DO text_of_node[q] := mention_text[q] := mention_first[q] := mention_next[q] := 0; occ_next[q] := reach_gen[q] := early_of_node[q] := 0 OD;
+    [1 : ndecls] INT occ_first, early_decl, all_first; FOR q TO ndecls DO occ_first[q] := early_decl[q] := all_first[q] := 0 OD;
+    [1 : nn] INT all_next; FOR q TO nn DO all_next[q] := 0 OD;   # every applied occurrence of a declaration of a serial clause #
+    # a routine text, a format unit and a module (whose prelude an access clause elaborates where it invokes it) #
+    PROC boundary = (INT n) BOOL: kind OF nodes[n] = nk_routine_text OR kind OF nodes[n] = nk_fmt_unit OR kind OF nodes[n] = nk_module_def;
+    [] INT named_module = named OF facts;   # (per node of a module's name in a call: the module) #
+    PROC mark_texts = (INT n, INT around) VOID:   # the innermost routine text or format unit around each node #
+      IF n /= 0 THEN
+        text_of_node[n] := around;
+        INT inner = (boundary (n) | n | around);
+        INT ch := first OF nodes[n]; WHILE ch /= 0 DO mark_texts (ch, inner); ch := next OF nodes[ch] OD
+      FI;
+    FOR u TO UPB units DO mark_texts (root OF units[u], 0) OD;
+    PROC serial_of = (INT dn) INT:   # the serial clause whose declaration group holds the declaring node dn, else 0 #
+      BEGIN INT g = (dn > 0 | parent[dn] | 0);
+            INT s = (g = 0 | 0 |: kind OF nodes[g] /= nk_declaration_group | 0 | parent[g]);
+            (s = 0 | 0 |: kind OF nodes[s] = nk_serial | s | 0)
+      END;
+    PROC slot_decl = (INT d) BOOL:   # an identity, variable or operation declaration of a serial clause, outside the standard environment #
+      BEGIN INT dn = decl_node_of (d);
+            IF dn <= 0 THEN FALSE
+            ELIF kind OF nodes[dn] /= nk_identity_decl AND kind OF nodes[dn] /= nk_variable_decl AND kind OF nodes[dn] /= nk_op_decl THEN FALSE
+            ELIF env_node[dn] THEN FALSE
+            ELSE serial_of (dn) /= 0
+            FI
+      END;
+    PROC applied_decl = (INT x) INT:   # the declaration an identifier or a formula applies, else 0 #
+      BEGIN INT k = kind OF nodes[x];
+            (k = nk_identifier | binding[x] |: k = nk_dyadic OR k = nk_monadic | operator_of[x] | 0)
+      END;
+    BOOL any_candidate := FALSE;
+    FOR x TO nn DO
+      INT k = kind OF nodes[x];
+      IF k = nk_identifier OR k = nk_dyadic OR k = nk_monadic THEN   # (a formula applies its operator's declaration) #
+        INT d = applied_decl (x);
+        IF d > 0 THEN
+          INT dn = decl_node_of (d);
+          IF (dn > 0 | kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl | FALSE) THEN
+            INT u = first OF nodes[dn]; IF is_text (u) THEN mention_text[x] := u FI
+          FI;
+          IF slot_decl (d) THEN
+            all_next[x] := all_first[d]; all_first[d] := x;
+            INT s = serial_of (dn);
+            BOOL before = (dfs_in[x] < dfs_in[dn] | inside (s, x) | FALSE);
+            BOOL own = (inside (dn, x) | text_of_node[x] = text_of_node[s] | FALSE);
+            IF before OR own THEN occ_next[x] := occ_first[d]; occ_first[d] := x; any_candidate := TRUE FI
+          FI
+        FI
+      ELIF k = nk_module_name THEN   # a call of a module: its prelude is elaborated there #
+        INT md = (named_module[x] < 1 OR named_module[x] > UPB module_def | 0 | module_def[named_module[x]]);
+        IF md /= 0 THEN mention_text[x] := md FI
+      ELIF k = nk_routine_text OR k = nk_fmt_unit THEN
+        INT pn = parent[x];
+        BOOL ascribed = (pn = 0 | FALSE |: kind OF nodes[pn] = nk_identity_decl OR kind OF nodes[pn] = nk_op_decl | first OF nodes[pn] = x | FALSE);
+        IF NOT ascribed THEN mention_text[x] := x FI
+      FI;
+      IF mention_text[x] /= 0 THEN INT u = mention_text[x]; mention_next[x] := mention_first[u]; mention_first[u] := x FI
+    OD;
+    PROC is_call = (INT x) BOOL:   # an identifier that is called where it stands: deprocedured, or the primary of a call; a module's name in a call; a formula #
+      IF kind OF nodes[x] = nk_module_name OR kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic THEN TRUE
+      ELIF kind OF nodes[x] /= nk_identifier THEN FALSE
+      ELSE BOOL called := FALSE;
+           FOR q FROM step_first[x] TO step_first[x] + step_count[x] - 1 DO IF steps[q] = cs_deproc THEN called := TRUE FI OD;
+           INT pn = parent[x];
+           called OR (pn = 0 | FALSE |: kind OF nodes[pn] = nk_apply | first OF nodes[pn] = x | FALSE)
+      FI;
+    PROC pos_of = (INT n) STRING: BEGIN TOKEN tt = toks[tok OF nodes[n]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
+    PROC warn_before = (INT x, INT d, INT via) VOID:
+      BEGIN STRING name = symbols[sym OF decls[d]]; STRING at = " (declared at " + pos_of (decl_node_of (d)) + ")";
+            IF via = 0 THEN warn (x, "W-before", name + at + " is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)")
+            ELSE STRING routine = (kind OF nodes[x] = nk_identifier | "the routine " + symbols[sym OF nodes[x]]
+                                   |: kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic | "the operator " + symbols[sym OF decls[operator_of[x]]]
+                                   |: kind OF nodes[x] = nk_module_name | "the module " + symbols[sym OF nodes[x]] | "a routine text");
+                 warn (x, "W-before", name + at + " may be applied before its declaration is elaborated, through " + routine + " (RR 4.8.2.b)")
+            FI
+      END;
+    IF any_candidate THEN
+      [1 : nn] INT queue; INT gen := 0;
+      FOR d TO ndecls DO
+        IF occ_first[d] /= 0 THEN
+          INT dn = decl_node_of (d); INT s = serial_of (dn); INT act = text_of_node[s]; INT last = dfs_out[dn];
+          PROC early_by = (BOOL calls_only, BOOL tell) BOOL:   # whether d has an early site, through calls alone or through any mention #
+            BEGIN gen +:= 1; INT head := 0, tail := 0;
+                  PROC reach = (INT u) VOID: IF reach_gen[u] /= gen THEN reach_gen[u] := gen; queue[tail +:= 1] := u FI;
+                  PROC site = (INT x) BOOL: (text_of_node[x] /= act | FALSE |: inside (s, x) | dfs_in[x] <= last | FALSE);
+                  PROC taken = (INT x) BOOL: (calls_only | is_call (x) | TRUE);
+                  # (inside a deterministic body readiness is the front end's: E-CAP-5, E-PURE-2 refuse it there) #
+                  PROC told = (INT x) BOOL: (tell | body_of_node[x] = 0 AND body_kind[x] = 0 | FALSE);
+                  INT m := occ_first[d];
+                  WHILE m /= 0 DO IF text_of_node[m] /= act THEN reach (text_of_node[m]) FI; m := occ_next[m] OD;
+                  WHILE head < tail DO
+                    INT u = queue[head +:= 1]; INT x := mention_first[u];
+                    WHILE x /= 0 DO
+                      INT w = text_of_node[x];
+                      IF (w = 0 | FALSE |: w = act | FALSE | inside (s, w) AND taken (x)) THEN reach (w) FI;   # (what lies outside the clause makes no site in it) #
+                      x := mention_next[x]
+                    OD
+                  OD;
+                  BOOL early := FALSE;
+                  m := occ_first[d];
+                  WHILE m /= 0 DO IF text_of_node[m] = act THEN early := TRUE; (told (m) | warn_before (m, d, 0)) FI; m := occ_next[m] OD;
+                  FOR qi TO tail DO
+                    INT x := mention_first[queue[qi]];
+                    WHILE x /= 0 DO
+                      IF site (x) AND taken (x) AND applied_decl (x) /= d THEN early := TRUE; (told (x) | warn_before (x, d, 1)) FI;
+                      x := mention_next[x]
+                    OD
+                  OD;
+                  early
+            END;
+          # seen: a phrase reaches the application through calls (W-before); may: through any mention, a routine value
+            stored or handed on before the declaration included, whose calls cannot be followed (the test alone) #
+          BOOL early = early_by (TRUE, TRUE) OR early_by (FALSE, FALSE);
+          IF early THEN
+            early_decl[d] := 1; INT m := occ_first[d];
+            WHILE m /= 0 DO
+              early_of_node[m] := 1;
+              INT b := parent[m];   # the bodies around it inside the clause: their captures read the slot where they are made #
+              WHILE (b = 0 | FALSE | b /= s) DO IF body_kind[b] /= 0 THEN early_of_node[b] := 1 FI; b := parent[b] OD;
+              m := occ_next[m]
+            OD
+          FI
+        FI
+      OD
+    FI;
+    COMMENT a jump passes over a declaration: the labels of a serial clause follow its declarations (RR 3.2.1.b), so a jump
+      that stands in the clause's activation before a declaration of its label's clause comes to the label with the
+      declaration not elaborated; a jump inside a text does where the text is reached from the clause before the
+      declaration's end (the walk of the candidates, its earliest site computed once a jump: through calls for the
+      warning, through any mention for the test).  Every application of such a declaration in the clause is tested, and
+      the jump warns where the declaration is applied at all behind it COMMENT
+    PROC mark_all = (INT d, INT s) VOID:
+      BEGIN early_decl[d] := 1; INT x := all_first[d];
+            WHILE x /= 0 DO
+              IF inside (s, x) THEN
+                early_of_node[x] := 1;
+                INT b := parent[x]; WHILE (b = 0 | FALSE | b /= s) DO IF body_kind[b] /= 0 THEN early_of_node[b] := 1 FI; b := parent[b] OD
+              FI;
+              x := all_next[x]
+            OD
+      END;
+    [1 : nn] INT jreach, jqueue; FOR q TO nn DO jreach[q] := 0 OD; INT jgen := 0;
+    INT never = nn + 1;
+    PROC earliest_site = (INT j, INT s, BOOL calls_only) INT:   # the first place in the clause's activation from which the jump runs, never where none #
+      BEGIN INT act = text_of_node[s];
+            IF text_of_node[j] = act THEN dfs_in[j]
+            ELSE jgen +:= 1; INT head := 0, tail := 0; INT best := never;
+                 PROC reach = (INT u) VOID: IF jreach[u] /= jgen THEN jreach[u] := jgen; jqueue[tail +:= 1] := u FI;
+                 reach (text_of_node[j]);
+                 WHILE head < tail DO
+                   INT u = jqueue[head +:= 1]; INT x := mention_first[u];
+                   WHILE x /= 0 DO
+                     IF (calls_only | is_call (x) | TRUE) THEN
+                       INT w = text_of_node[x];
+                       IF w = act THEN (inside (s, x) | (dfs_in[x] < best | best := dfs_in[x]))
+                       ELIF (w = 0 | FALSE | inside (s, w)) THEN reach (w)
+                       FI
+                     FI;
+                     x := mention_next[x]
+                   OD
+                 OD;
+                 best
+            FI
+      END;
+    FOR j TO nn DO
+      INT dl = (kind OF nodes[j] = nk_jump OR kind OF nodes[j] = nk_identifier | binding[j] | 0);
+      IF (dl < 1 | FALSE | kind OF decls[dl] = dk_label) THEN
+        INT ln = decl_node_of (dl); INT s = (ln < 1 | 0 | parent[ln]);
+        IF (s = 0 | FALSE | kind OF nodes[s] = nk_serial AND inside (s, j)) THEN
+          INT seen = earliest_site (j, s, TRUE), may = earliest_site (j, s, FALSE);
+          INT g := first OF nodes[s];
+          WHILE g /= 0 AND may /= never DO
+            IF kind OF nodes[g] = nk_declaration_group THEN
+              INT dn := first OF nodes[g];
+              WHILE dn /= 0 DO
+                INT d = decl_of_node[dn];
+                IF (d < 1 | FALSE | slot_decl (d) AND dfs_in[j] < dfs_in[dn] AND may <= dfs_out[dn]) THEN
+                  BOOL applied := FALSE; INT x := all_first[d];
+                  WHILE x /= 0 DO IF (inside (s, x) | dfs_in[x] > dfs_out[dn] | FALSE) THEN applied := TRUE FI; x := all_next[x] OD;
+                  IF applied THEN
+                    mark_all (d, s);
+                    IF seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 THEN
+                      warn (j, "W-before", symbols[sym OF decls[d]] + " (declared at " + pos_of (dn) + ") may be applied before its declaration is elaborated: the jump to "
+                                           + symbols[sym OF decls[dl]] + " passes over it (RR 4.8.2.b)")
+                    FI
+                  FI
+                FI;
+                dn := next OF nodes[dn]
+              OD
+            FI;
+            g := next OF nodes[g]
+          OD
+        FI
+      FI
+    OD;
+    (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg,
+     early_of_node, early_decl, diags[1 : nd])
   END;
   SKIP
 FED

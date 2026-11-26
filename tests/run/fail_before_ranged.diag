@@ -1,0 +1,2 @@
+fail_before_ranged.a68:8:17: warning W-before: base (declared at 9:9) may be applied before its declaration is elaborated, through the routine first (RR 4.8.2.b)
+fail_before_ranged.a68:7:23: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main

@@ -1,0 +1,7 @@
+COMMENT fail_before_own - the source of a declaration applies the identifier it declares: elaborated before the value
+  is ascribed, so it is undefined (RR 4.8.2.b), warned and failing. COMMENT
+BEGIN
+  INT n = 3;
+  INT x = (n > 2 | x + 1 | 0);
+  print ((whole (x, 0), new_line))
+END

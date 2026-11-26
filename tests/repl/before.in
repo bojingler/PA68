@@ -1,0 +1,3 @@
+PROC f = INT: g + 1; INT v = f; PROC g = INT: 41
+INT w = 6
+w * 7

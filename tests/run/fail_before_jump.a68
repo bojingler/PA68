@@ -1,0 +1,9 @@
+COMMENT fail_before_jump - a jump that stands before a declaration of its label's clause passes over the declaration
+  (the labels of a clause follow its declarations, RR 3.2.1.b): behind the label x has not been elaborated, and every
+  engine read zero there; the jump warns, and the application fails (X140, D80). COMMENT
+BEGIN
+  INT n = 1;
+  (n = 1 | GOTO shown);
+  INT x = 7;
+  shown: print (("x is ", whole (x, 0), new_line))
+END

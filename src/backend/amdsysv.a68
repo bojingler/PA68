@@ -1939,6 +1939,7 @@ DEF
     PROC op_fail = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             IF a = 1 THEN fail_call ("scope", i, "a jump to a label of the prelude of a module, which has been elaborated")   { (X138) }
+            ELIF a = 2 THEN fail_call ("undefined value", i, "an identifier or an operator applied before its declaration is elaborated")   { (X140, D80) }
             ELSE fail_call ("implementation", i, "fail")
             FI
       END;

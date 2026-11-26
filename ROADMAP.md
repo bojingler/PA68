@@ -49,8 +49,7 @@ before the repository is public: until then the number and the commit are all th
      module indication around it; X138: a jump into a module's prelude when it is done; reviewed by the orchestrator
      alone). The scope rule of Companion M 3.4 (5) for a module laid out for the run left this list: such a module's
      storage lives for the run, so the gap is one of conformance, not of soundness (the module paragraph below).
-  2. An application elaborated before its declaration (D80): a compile-time warning where the compiler sees it,
-     elsewhere one run-time failure at the application on every engine, with and without `--opt`.
+  2. An application elaborated before its declaration (D80): done (X140; the item below has what it leaves).
   3. Foreign soundness (D83): done (X139), but for a function marked BLOCKING that writes into a row value it was
      given (the foreign paragraph below).
   4. A clean nightly: `make nightly` on main with every disagreement read. (Its first run, 2026-11-22, was clean but
@@ -386,13 +385,9 @@ before the repository is public: until then the number and the commit are all th
   participants, each bound to a chiplet while the copy runs). Most likely it gets a long copy of its own that
   takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
-- An application that is elaborated before its declaration (before Alpha 0.1.0; decided, D80): a compile-time
-  warning where the compiler can see it (the checker beside the compiler, X23, shows where), elsewhere the same
-  run-time failure at the application on every engine, with and without `--opt`. What main does (measured
-  2026-11-23 on six engines, `plan/x140_design.md`): a value applied early reads 0 (0.0, the empty string) on every
-  engine, a loop's second turn too, with and without `--opt`; a variable is a failure everywhere, but one that says
-  "assignation to NIL"; a routine called early fails on the reference engine and through C ("calling an undefined
-  routine") and runs natively and in the session, whose direct call goes to the routine's label.
+- What X140 (D80) leaves of an application before its declaration. The failure names the place, not the identifier
+  (the class's text is one for all). An input of a session that is an expression is compiled quietly first and shows
+  no warning of any kind (old: every warning).
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
   costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it
