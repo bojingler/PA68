@@ -1,0 +1,4 @@
+FUT INT f = SKIP
+AWAIT f + 5
+FUT INT g
+AWAIT g

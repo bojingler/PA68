@@ -114,6 +114,17 @@ void pa_variant_d(const pa_desc *d, const void *v, void *out) {
   }
 }
 
+/* ---- (X154) AWAIT: the place of the value of the future f, of mode d.  A future that nobody gave a computation (SKIP
+   in a FUT position, the initial content of a FUT name: a null pointer) is completed with the undefined value of its
+   mode (Foundation 2.13.6), the zero pattern (D16), made here in a block of the heap that only the caller's copy reads.
+   No collection can come between the block's making and that copy: the allocator never collects ---- */
+void *pa_await_value_d(pa_fut *f, int64_t node, const pa_desc *d) {
+  if (f) { pa_x_await(f, node); return f->value; }
+  void *p = pa_heap_d(d, 1, (size_t)d->size);
+  memset(p, 0, (size_t)d->size); pa_init_d(d, p);
+  return p;
+}
+
 /* ---- the newest environ age inside a value ---- */
 int64_t pa_scope_d(const pa_desc *d, const void *v) {
   if (!(d->flags & PA_F_SCOPE)) return 0;

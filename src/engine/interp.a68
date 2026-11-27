@@ -1914,7 +1914,9 @@ DEF
           ELSE fail (task, "implementation", node, "awaiting a running future")
           FI
         END
-      OUT fail (task, "implementation", node, "AWAIT of a value that is not a future")
+      OUT   # (X154) a future that nobody gave a computation (SKIP, a generator: the undefined value of its FUT mode) is completed with
+              the undefined value of its mode (Foundation 2.13.6), the value SKIP gives that mode #
+        set_reg (act, pc, skip_value (mode OF instrs[pc]))
       ESAC;
 
     # ---- holes: the standard environment ---- #

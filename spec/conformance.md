@@ -151,7 +151,7 @@ and the whole check (`make check`) runs it on every change.
 | the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; `E-MODE-5` is never issued |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
 | the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own (D66): the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is retired (manifest 12) |
-| `SKIP` in a `FUT` position, the initial content of a `FUT` variable: a completed future (Foundation §2.13.6) | not built | `AWAIT` of such a value ends a compiled program by a segmentation fault, the interactive engine's run likewise, and the reference interpreter with `F-implementation` ("AWAIT of a value that is not a future"): a defect, ROADMAP |
+| `SKIP` in a `FUT` position, the initial content of a `FUT` variable: a completed future (Foundation §2.13.6) | yes | `AWAIT` of it yields at once, without a task, the value `SKIP` gives the mode (the zero pattern, D16), on every engine (`tests/run/future_skip.a68`; until X154 a segmentation fault) |
 | transput of a value with `FUT` or `PURE PROC` in its mode (Foundation §2.13.7) | yes | `E-MODE-4` |
 | the scope of a future: the newest scope among what it captures; its result checked when it is published (Foundation §2.13.8) | yes | `F-scope`; a routine made inside the body over a value the body holds is `F-scope` as the result (D69) |
 | `DPAR` (Foundation §5.5): a row or a structure by the mode required, children by index | yes | in a void position `E-EFF-7` |
@@ -254,8 +254,5 @@ does, and these are the disagreements, for the documents or the implementation t
 * a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the
   message may be about a string or a comment that is not closed (manifest 3.3);
 * rows of seven dimensions run through C (manifest 12 says six);
-* `SKIP` in a `FUT` position and the initial content of a `FUT` variable are no completed futures: `AWAIT` of them
-  faults (Foundation §2.13.6), the only row of this statement where a program is not refused, does not fail with a
-  code and does not run as specified;
 * `E-MODE-1`, `E-EFF-8` and `F-loop-step` have no test in the repository, although manifest 12 counts the codes of
   Foundation §10.3.1 among those that have theirs (`doc/diagnostics.md` lists the codes no test shows).

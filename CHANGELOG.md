@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **V12**: the generators of the checks. `tests/tools/mod-gen.py` makes, in two programs of five and by a second random
+- **X154**: a future that nobody gave a computation is a completed one (Foundation §2.13.6): `SKIP` in a `FUT` position
+  and the initial content of a `FUT` name (a variable, `LOC`, `HEAP`, a field, an element) gave `AWAIT` a task record
+  that is not there, a segmentation fault natively, through C and in the interactive engine, and `F-implementation`
+  on the reference interpreter. `AWAIT` of such a future now yields at once the value `SKIP` gives its mode, the zero
+  pattern of D16, on every engine (the native emitter through `pa_await_value_d`, the C emitter in place, the
+  runtime's await and the reference interpreter's). `tests/run/future_skip.a68`: every shape, twice, voided, in a
+  future, a `DPAR FOR` and a pure routine, inside a value whose scope the run checks; `tests/repl/future_skip`
+  declares one in an input and awaits it in the next, on both sessions.
+- **V12** `ccdb82e`: the generators of the checks. `tests/tools/mod-gen.py` makes, in two programs of five and by a second random
   stream that leaves the other programs as they were, module declarations in enquiry clauses and WHILE parts (whose
   parts and FROM part access them), routines of packets that access their own packet, and in the second kind
   operators with priorities that modules publicize; of every program it writes texts that must be refused (cycles
@@ -18,7 +26,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   (`check-modlife`, `fuzz-modlife`, every one in the nightly). A harness runs a tool once more where the system's assembler refused the C compiler's text
   (`flake-check.py` in `check-limits`). The GNU profile has had no shape GNU's executables fault on since X137 (none
   of 1290 programs).
-- **X152**: a catalogue of the diagnostic codes, `doc/diagnostics.md`: every code a tool says (185 rows: 171 issued, 13
+- **X152** `9858e3f`: a catalogue of the diagnostic codes, `doc/diagnostics.md`: every code a tool says (185 rows: 171 issued, 13
   never issued, 1 retired), its meaning, the pass or the engine that says it, a test that shows it, the statuses of
   the failures. `make check-codes` (`tests/tools/codes-check.py`, in the first half of the check, a text check of a
   second) holds it to the tree both ways: what the sources can write, what the goldens show, what the documents and

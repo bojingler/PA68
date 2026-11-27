@@ -1,0 +1,67 @@
+COMMENT future_skip - (X154) a future that nobody gave a computation is a completed one (Foundation 2.13.6): SKIP in a
+  FUT position, the initial content of a FUT name (a variable declaration, a LOC and a HEAP generator, a field of a
+  structure, an element of a row), a parameter given SKIP, a future of a future.  AWAIT of each yields at once the
+  value SKIP gives its mode, the zero pattern (D16): an integer 0, a real 0, a blank, a row and a string without
+  elements; also twice, voided, in a future of its own, in the body of a DPAR FOR and in a pure routine, and inside a
+  structure, a row and a union whose scope the run checks (a future's result, an assignation through a parameter: the
+  scope of a null future is the primal one).  Until X154 the first AWAIT ended the program: a segmentation fault on
+  the compiled engines, F-implementation on the reference interpreter COMMENT
+BEGIN
+  FUT INT f = SKIP;
+  print (("identity ", whole (AWAIT f, 0), newline));
+  FUT INT g;
+  print (("variable ", whole (AWAIT g, 0), newline));
+  REF FUT INT l = LOC FUT INT;
+  print (("loc ", whole (AWAIT l, 0), newline));
+  REF FUT INT h = HEAP FUT INT;
+  print (("heap ", whole (AWAIT h, 0), newline));
+  FUT INT k := SKIP;
+  print (("assigned ", whole (AWAIT k, 0), newline));
+  MODE Pending = STRUCT (INT n, FUT INT later);
+  Pending p;
+  print (("field ", whole (AWAIT later OF p, 0), newline));
+  [1 : 3] FUT INT row;
+  print (("element ", whole (AWAIT row[2], 0), newline));
+  PROC wait = (FUT INT x) INT: AWAIT x;
+  print (("parameter ", whole (wait (SKIP), 0), newline));
+  print (("twice ", whole (AWAIT f + AWAIT f, 0), newline));
+  AWAIT g;
+  print (("voided", newline));
+  FUT FUT INT ff = SKIP;
+  print (("future of a future ", whole (AWAIT AWAIT ff, 0), newline));
+  FUT INT next = ASYNC (AWAIT f + 1);
+  print (("in a future ", whole (AWAIT next, 0), newline));
+  [] INT r = DPAR FOR i TO 3 DO AWAIT f + i OD;
+  print (("in a DPAR FOR ", whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), newline));
+  PURE PROC late = (FUT INT x) INT: AWAIT x * 10;
+  print (("pure ", whole (late (g) + 7, 0), newline));
+  FUT REAL fr = SKIP;
+  print (("real ", AWAIT fr = 0.0, newline));
+  FUT CHAR fc = SKIP;
+  print (("character ", AWAIT fc = blank, newline));
+  FUT STRING fs = SKIP;
+  print (("string ", whole (UPB AWAIT fs, 0), newline));
+  FUT [] REAL frow = SKIP;
+  [] REAL got = AWAIT frow;
+  print (("row ", whole (LWB got, 0), " ", whole (UPB got, 0), newline));
+  MODE Pair = STRUCT (STRING name, INT count);
+  FUT Pair fp = SKIP;
+  Pair pair = AWAIT fp;
+  print (("structure ", whole (UPB name OF pair, 0), " ", whole (count OF pair, 0), newline));
+  FUT Pending fh = ASYNC (Pending q := (3, SKIP); q);
+  Pending held = AWAIT fh;
+  print (("result of a future ", whole (n OF held + AWAIT later OF held, 0), newline));
+  PROC keep = (REF Pending r, Pending v) VOID: r := v;
+  Pending kept;
+  keep (kept, (4, SKIP));
+  print (("structure kept ", whole (n OF kept + AWAIT later OF kept, 0), newline));
+  PROC keep_row = (REF [] FUT INT r, [] FUT INT v) VOID: r := v;
+  [1 : 2] FUT INT rows_kept, given;
+  keep_row (rows_kept, given);
+  print (("row kept ", whole (AWAIT rows_kept[1] + AWAIT rows_kept[2], 0), newline));
+  PROC keep_one = (REF UNION (FUT INT, REAL) r, UNION (FUT INT, REAL) v) VOID: r := v;
+  UNION (FUT INT, REAL) u := 1.5;
+  keep_one (u, f);
+  print (("union kept ", CASE u IN (FUT INT x): whole (AWAIT x, 0) OUT "a real" ESAC, newline));
+  print (("done", newline))
+END

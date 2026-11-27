@@ -1152,6 +1152,7 @@ static int cycle_through_me(pa_task *f) {   /* under mu: the worker running f wa
   return 0;
 }
 void pa_x_await(pa_fut *f, int64_t node) {
+  if (!f) return;   /* (X154) a future nobody gave a computation (SKIP, a generator) is completed (Foundation 2.13.6): the reader takes the undefined value */
   for (;;) {
     cancellation_point();   /* the awaiting task may have been cancelled while it waited: what it awaits is of no use to it */
     int32_t st = atomic_load_explicit((_Atomic int32_t *)&f->state, memory_order_acquire);

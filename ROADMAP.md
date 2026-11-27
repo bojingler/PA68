@@ -75,10 +75,7 @@ whole check. Publishing it, and making the repository public, are the owner's st
   arithmetic on rows wherever they lie: on the heap, on the stack, in the shared memory of a device. The concept is
   in work (`plan/vec/`); its slices, their order and the release that brings them follow from it.
 - What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
-  program run for every row, where it disagreed with a document the row says what the run does. A soundness
-  defect: `SKIP` in a `FUT` position and a `FUT` variable never assigned are no completed futures (Foundation
-  §2.13.6), and `AWAIT` of them ends a compiled program, and the run of the interactive engine, by a segmentation
-  fault (the reference interpreter: `F-implementation`, "AWAIT of a value that is not a future"). The manifest
+  program run for every row, where it disagreed with a document the row says what the run does. The manifest
   against the engines, each a decision for the owner (the document or the implementation): every engine elaborates
   the actual parameters of a call before its primary, where manifest 6 selects the primary first (S4, part of the
   compatibility contract); a real division by zero is `F-division-by-zero`, manifest 7 says `real exception`; an

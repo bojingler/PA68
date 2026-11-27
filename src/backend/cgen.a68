@@ -2162,10 +2162,15 @@ DEF
           OD;
           def (i, ("pa_new_fut(th", w (i), ", (pa_frame *)", frame_expr (r, up), ", args", w (i), ", sc", w (i), ", ", nd, ")"))
         END;
+      # (X154) a future that nobody gave a computation (SKIP, a generator: a null pointer) is completed with the undefined
+        value of its mode (Foundation 2.13.6): the zero pattern, made as op_skip makes it; pa_x_await returns at once for it #
       PROC op_await = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
           line (("  pa_await_run(", reg (a), ", ", nd, ");"));
-          IF NOT is_void (m) THEN def (i, ("*(", rtype (i), " *)", reg (a), "->value")) FI
+          IF NOT is_void (m) THEN
+            STRING ct = rtype (i);
+            def (i, (reg (a), " ? *(", ct, " *)", reg (a), "->value : ({ ", ct, " z; memset(&z, 0, sizeof z); ", init_stmt (m, "&z"), " z; })"))
+          FI
         END;
       PROC op_snapshot = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);

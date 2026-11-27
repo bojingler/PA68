@@ -2378,10 +2378,16 @@ DEF
               line ("        call pa_n_new_fut"); IF value_off[i] > 0 THEN line (("        movq %rax, ", val (i))) FI;
               emit_thunk (i, a, xs, aoff, total, FALSE, ret_mode (a), TRUE)
       END;
+    COMMENT (X154) a future that nobody gave a computation (SKIP, a generator: a null pointer) is completed with the
+      undefined value of its mode (Foundation 2.13.6): pa_await_value_d yields the place of the value, the future's or
+      the zero pattern of the mode made for it; a void AWAIT only waits (pa_x_await returns at once for a null one) COMMENT
     PROC op_await = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-              line (("        movq ", val (a), ", %rdi")); line (("        movq ", nd_of (i), ", %rsi")); line ("        call pa_x_await_run");
-              IF NOT is_void (m) AND value_off[i] > 0 THEN line (("        movq ", val (a), ", %rsi")); line ("        movq 40(%rsi), %rsi"); move (csize (m), "+0(%rsi)", at_val (i)) FI
+              IF NOT is_void (m) AND value_off[i] > 0 THEN
+                line (("        movq ", val (a), ", %rdi")); line (("        movq ", nd_of (i), ", %rsi")); line (("        leaq ", desc (m), "(%rip), %rdx"));
+                line ("        call pa_await_value_d"); line ("        movq %rax, %rsi"); move (csize (m), "+0(%rsi)", at_val (i))
+              ELSE line (("        movq ", val (a), ", %rdi")); line (("        movq ", nd_of (i), ", %rsi")); line ("        call pa_x_await_run")
+              FI
       END;
     PROC op_straighten = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;

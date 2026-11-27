@@ -45,6 +45,7 @@ static inline size_t pa_rd_size(int n) { return 16 + 24 * (size_t)n; }
 void pa_init_d(const pa_desc *d, void *p);                               /* the zero pattern of the mode at p (D16) */
 void pa_copy_d(const pa_desc *d, const void *v, void *out);              /* a copy of the value v into out: fresh element storage, recursively */
 void pa_variant_d(const pa_desc *d, const void *v, void *out);           /* a variant (RR 4.4.2.c) of the value v, which a name refers to: its descriptors and ghosts */
+void *pa_await_value_d(pa_fut *f, int64_t node, const pa_desc *d);  /* (X154) AWAIT: the place of the value; a null future: the zero pattern of d */
 int64_t pa_scope_d(const pa_desc *d, const void *v);                     /* the newest environ age among the names, routines and futures inside */
 void pa_assign_d(const pa_desc *d, void *name, const void *v, int64_t node);   /* RR 5.2.1.2.b into the storage a name refers to */
 int64_t pa_elements_d(const pa_desc *d, const void *row);                /* the number of elements of a row value */
