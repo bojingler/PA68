@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
+- **X147**: the number of the work behind Alpha is `0.2.0-dev` (`pa68_version`): by the rule of the roadmap's
+  paragraph on version numbers the second number rises with everything that changes what the tools accept, and
+  `flush` (X145) is such a change, so the next release below `1.0.0` is `0.2.0`.
 - **X146**: a write beyond the system's limit on the size of a file is a refusal the program is told of (D73), not
   its end by the signal that comes with it: under a plain `ulimit -f` a program of PA/68 ended at such a write with
   status 153 and no word, a compiler that PA/68 built among them. The system layer holds the signal back around its

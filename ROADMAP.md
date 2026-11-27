@@ -37,7 +37,8 @@ changes what a program means or what the tools accept, the third with correction
 once, in `src/sysio/sysio.a68` (`pa68_version`; `make version` prints it), and every tool and wrapper
 answers `--version` with its name, that number and the release of the Foundation Specification it
 implements, which is a number of its own (`make check-version`). A number that ends in `-dev` is the state
-of development towards that release: such a build is identified by its commit. A release
+of development towards that release (now `0.2.0-dev`: since Alpha the tools accept more, X145): such a build is
+identified by its commit. A release
 is made only from a commit that has passed the whole matrix. No release is packaged, and none is tagged,
 before the repository is public: until then the number and the commit are all there is.
 

@@ -12,10 +12,10 @@ The normative basis is the Foundation Specification in `spec/`. What comes next 
 ## Status
 
 Alpha, `0.1.0` (2026-11-27: what the tools accept is sound as far as we know; every tool answers `--version`; the
-next stages and what closes each are in `ROADMAP.md`), self-hosting. The compiler is written in PA/68 and
-bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17 and later): stage 0 is compiled by ga68, stage 1 by stage
-0, and stage 1 reproduces itself through both compiled paths (`make stage1 check-fixpoint` natively,
-`make stage1-c check-fixpoint-c` through C).
+next stages and what closes each are in `ROADMAP.md`; the work since is `0.2.0-dev`), self-hosting. The compiler is
+written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17 and later): stage 0 is compiled by
+ga68, stage 1 by stage 0, and stage 1 reproduces itself through both compiled paths (`make stage1 check-fixpoint`
+natively, `make stage1-c check-fixpoint-c` through C).
 
 Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus, and with Algol 68 Genie and
 GNU Algol 68 on generated programs (`make check`, `make fuzz`, generated calls of C functions against C itself by `make fuzz-ffi`,
