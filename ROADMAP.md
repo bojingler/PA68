@@ -93,6 +93,12 @@ whole check. Publishing it, and making the repository public, are the owner's st
   - Vector instructions on the processor come first: kernels of the runtime chosen by the processor's features at run
     time, packed loops in the native emitter, both giving the bits of the scalar code (reductions over the library's
     trees).
+  - Co-execution: the scheduler divides one computation between the devices and the processor's idle workers in the
+    shares that make them finish together (a closed form over measured facts, corrected by the run's history);
+    element-wise work is divided anywhere, reductions, scans and sorts at nodes of the library's trees (the bits are
+    the whole computation's), a failure is the least index of all parts, ranges are cut at the memory's migration
+    unit, and the whole goes to one side where the division would not pay its own cost. One device and the processor
+    with the scheduler in 0.5.0, several devices in 0.6.0.
   - The changes and their releases: 0.3.0 (with separate compilation): the Report profile's switch; `VEC` as `HEAP` in
     the front end and every engine, with its allocation sites numbered. 0.4.0: the runtime's vector kernels; packed
     loops in the native emitter; the layer with simulated devices, `pa68devices` and `--vec-memory`. 0.5.0: the OpenCL
