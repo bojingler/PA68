@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -691,7 +691,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -869,6 +869,11 @@ check-options: stage0 runtime
 # first the checker itself on texts made to fail (tests/tools/skill-check.py)
 check-skill: stage0 runtime
 > python3 tests/tools/skill-check.py --self-test --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 skills/pa68
+# (X152) the catalogue of the diagnostic codes (doc/diagnostics.md) against what the sources can write, what the goldens
+# show, what the documents and the check tools name, and the statuses of the failures against the runtimes and
+# doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
+check-codes:
+> python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md
 check-repl: $(S0)/pa68i runtime
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl

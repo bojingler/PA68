@@ -225,8 +225,11 @@ The libraries of a program's link pragmats are linked by the wrappers (`spec/for
 | 3 | the text is refused: diagnostics `error E-...` |
 | 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`) |
 | 71 | the program ran out of stack or memory, or asked for a row beyond the address space (`F-resource-exhaustion`) |
+| 72 | every task of the program is halted at a `DOWN`, with nothing pending that could wake one (`F-deadlock`) |
 
-A warning (`warning W-...`) never changes a status.
+A warning (`warning W-...`) never changes a status. The tools that dump a pass (`pa68ir` to `pa68skel`, `pa68lex`)
+end with 1, not 3, where the text they read is refused. Every code a tool says, and the status of every failure, is
+in `doc/diagnostics.md` (held to the sources by `make check-codes`).
 
 A tool that cannot write the file of its text (the device is full, the file may not grow) says `cannot write FILE`
 on the standard error: `pa68c` and `pa68restyle` end with 2, `pa68neutralize` with 1, the status it has for

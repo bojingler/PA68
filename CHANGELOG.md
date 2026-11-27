@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
+- **X152**: a catalogue of the diagnostic codes, `doc/diagnostics.md`: every code a tool says (185 rows: 171 issued, 13
+  never issued, 1 retired), its meaning, the pass or the engine that says it, a test that shows it, the statuses of
+  the failures. `make check-codes` (`tests/tools/codes-check.py`, in the first half of the check, a text check of a
+  second) holds it to the tree both ways: what the sources can write, what the goldens show, what the documents and
+  the check tools name, which pass writes a code, and the statuses of the runtimes and of `doc/options.md`, which
+  lacked the 72 of `F-deadlock`. What it found (a code with two meanings, two told at the wrong place, 45 issued
+  codes no test shows) is in the roadmap.
 - **X149** `0057949`: an input of a session that is an expression shows its warnings. It is compiled first wrapped in `print`,
   quietly, and where that compilation is the one that runs nothing it found was shown (a conformity clause that
   misses a constituent, an application before its declaration: no warning of any kind). Now the warnings of the

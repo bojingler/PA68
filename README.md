@@ -110,7 +110,9 @@ a scratch directory, moves the installation and runs the first program by every 
 
 Every switch of the compiler and its tools is in `doc/options.md`: which tool takes which, the checks of
 `--check`, the optimiser and the tuning items, the wrappers, the statuses, the pragmats, and what the
-environment sets. Every tool answers `--help` and refuses a switch it does not know.
+environment sets. Every tool answers `--help` and refuses a switch it does not know. Every code a tool says
+(`E-` for a refusal, `W-` for a warning, `F-` for a failure at run time), with its meaning, the pass that says it
+and a test that shows it, is in `doc/diagnostics.md`.
 
 For Claude sessions that write, review or run programs with PA/68 there is a skill to import, `skills/pa68`
 (`skills/README.md` says how): the tools, the house style, the Report's idioms and traps, what costs time and

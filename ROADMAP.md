@@ -59,7 +59,8 @@ whole check. Publishing it, and making the repository public, are the owner's st
   before its validation; (3) the files of the system layer (a reader that keeps what it read ahead when another
   descriptor makes the file anew, a pipe opened by name read at its end only, the GNU layer's `fopen` flags, a line
   that a stream fetches made three times); (4) a conformance statement drafted from `spec/manifest.md` section 12 and
-  the items below, and a catalogue of the diagnostic codes that a check holds to the tools; (5) behind (2), the
+  the items below (the catalogue of the diagnostic codes is `doc/diagnostics.md`, held to the tools by
+  `make check-codes`: X152, and the item below); (5) behind (2), the
   foreign interface's lowering (a function marked BLOCKING that writes into a row value that is a denotation, what
   X100 left) and an `F-undefined-value` that names the identifier. Then the nightly on the last of them and the
   release. The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until
@@ -73,6 +74,21 @@ whole check. Publishing it, and making the repository public, are the owner's st
   128-bit integers), and does that part elsewhere. Beside it, vector instructions (SSE, AVX2, AVX-512) for
   arithmetic on rows wherever they lie: on the heap, on the stack, in the shared memory of a device. The concept is
   in work (`plan/vec/`); its slices, their order and the release that brings them follow from it.
+- What the catalogue of the diagnostic codes found (X152, `doc/diagnostics.md`), none of it repaired there.
+  `E-MODE-113` has two meanings: no alternative of a balance coerces to a meek or firm position's mode
+  (`src/sema/coerce.a68`, `coerce_balance`) and "the mode of a declaration depends on itself" (`mode_of_decl`),
+  which no program tried reaches. `E-MODE-1` and `E-EFF-8` (`src/sema/modes.a68`, the check of the `FUT` modes over
+  the mode table) are told at the first line of the standard prelude, not at the declarer: they are written for the
+  node 0. `E-SYN-27` says "not declared as a mode or an operator here" for a word that is an operator (`a OF FOO`).
+  `E-SYN-17` is reached by no program (the parser takes `PROC` as the head of such a declaration only where an
+  identifier follows), and `E-SYN-24` by none tried; `E-MODE-119` is a guard. `E-IR-3` is said behind an error of the front end (`print (p (1 : 2))`
+  draws `E-MODE-123` and "cannot lower trimmer"), where `E-IR-2`, `E-IR-7` and `E-IR-8` are not. A fault of the
+  verifier (`E-IR-1`) is written without its code and ends the tool with 3 where spec/observability.md O-3.4 gives
+  a fault of the toolchain 70; the dumping tools end with 1 where a text is refused, the compiler and the engines
+  with 3. 45 codes that are issued have no test whose golden shows them (Foundation §10.2 asks a positive and a
+  negative test for every code; `make check-codes` prints the list): `F-loop-step` among them, and `E-MODE-1` and
+  `E-EFF-8`, which spec/manifest.md section 12 counts among the codes of Foundation §10.3.1 that have their tests.
+  Specified and never issued: 13 codes and one retired (`E-PURE-4`, D66), each with its reason in the catalogue.
 - The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run: an access clause in the program's outermost range that invokes a packet module once yields the name of the module's variable out of the clause, which §3.4 (5) makes `F-scope`, and every engine runs it (`BEGIN REF INT r = ACCESS COUNTER (count); r := 5 END`, COUNTER a packet that declares `PUB INT count`; the storage lives for the run, so this is conformance, not soundness); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces.
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
