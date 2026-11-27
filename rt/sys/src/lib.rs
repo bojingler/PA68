@@ -9,7 +9,7 @@
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::io::{FromRawFd, IntoRawFd};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 
 pub mod gc;
 
@@ -94,7 +94,7 @@ pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
 // What moves is when another process sees the lines (PA68_OUT_LINES=1 in the environment: as they end), and
 // where the system's refusal of a write to a descriptor that is open for writing shows (a full device): at the
 // write that fills the block, or at the close; at the end of the program nobody is told, as before.
-struct Line { fd: i32, id: (u64, u64), same: (u64, u64), buf: Vec<u8>, pos: usize, done: Vec<u8>, hold: bool, refused: i32 }
+struct Line { fd: i32, id: (u64, u64), same: (u64, u64), buf: Vec<u8>, pos: usize, done: Vec<u8>, hold: bool, refused: i32, writable: bool }
 const LINE_LIMIT: usize = 1 << 16;
 /// How many descriptors hold finished lines back: compiled code looks at it before a call of a C function.
 #[no_mangle]
@@ -156,9 +156,11 @@ fn not_grown<T>(write: impl FnOnce() -> T) -> T {
     r
 }
 
-/// Writes bytes to the descriptor itself.
-fn put(fd: i32, s: &[u8]) -> std::io::Result<()> {
+/// Writes bytes to the descriptor itself; id is the file's identity (device and inode, (0, 0) where it is not known):
+/// (X151) the readers of that file whose bytes ahead the write touches take them for stale (`mark_put`).
+fn put(fd: i32, id: (u64, u64), s: &[u8]) -> std::io::Result<()> {
     if s.is_empty() { return Ok(()); }
+    mark_put(fd, id, s.len());
     IN_OUTPUT.with(|f| f.set(true));
     let r = not_grown(|| match fd {
         1 => { let mut o = std::io::stdout(); o.write_all(s).and_then(|_| o.flush()) }   // (X121) its own buffer's error too
@@ -187,23 +189,23 @@ fn finish(l: &mut Line, tail: &[u8]) -> std::io::Result<()> {
         l.done.extend_from_slice(&l.buf); l.done.extend_from_slice(tail);
         l.buf.clear(); l.pos = 0;
         if l.done.len() < LINE_LIMIT { return Ok(()); }
-        let r = put(l.fd, &l.done);
+        let r = put(l.fd, l.same, &l.done);
         l.done.clear();
         r
     } else {
-        let r = put(l.fd, &l.buf).and_then(|_| put(l.fd, tail));
+        let r = put(l.fd, l.same, &l.buf).and_then(|_| put(l.fd, l.same, tail));
         l.buf.clear(); l.pos = 0;
         r
     }
 }
 
 /// Writes out the finished lines that are held back, of every descriptor.
-fn write_done(ls: &mut Vec<Line>) { for l in ls.iter_mut() { let r = put(l.fd, &l.done); l.done.clear(); note(l, r); } }
+fn write_done(ls: &mut Vec<Line>) { for l in ls.iter_mut() { let r = put(l.fd, l.same, &l.done); l.done.clear(); note(l, r); } }
 
 /// Writes out what a descriptor holds: the finished lines, then the line as far as it stands; nothing of it can be
 /// stepped back into afterwards.
 fn write_out(l: &mut Line) -> std::io::Result<()> {
-    let r = put(l.fd, &l.done).and_then(|_| put(l.fd, &l.buf));
+    let r = put(l.fd, l.same, &l.done).and_then(|_| put(l.fd, l.same, &l.buf));
     l.done.clear();
     l.buf.clear(); l.pos = 0;
     if l.fd == 1 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false)); }
@@ -219,9 +221,12 @@ fn line_of(ls: &mut Vec<Line>, fd: i32) -> usize {
     extern "C" { fn isatty(fd: i32) -> i32; fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
     let how = unsafe { fcntl(fd, 3) };                          // F_GETFL: -1 for no descriptor, else the access mode in the low two bits
     let as_they_end = std::env::var_os("PA68_OUT_LINES").map_or(false, |v| v != "0");
-    let hold = how >= 0 && how & 3 != 0 && unsafe { isatty(fd) } == 0 && !as_they_end;
+    let writable = how >= 0 && (how & 3 == 1 || how & 3 == 2);   // (X151: the access 3 is neither)
+    let hold = writable && unsafe { isatty(fd) } == 0 && !as_they_end;
     let same = identity(fd);
-    ls.push(Line { fd, id: if fd == 1 { (0, 0) } else { same }, same, buf: Vec::new(), pos: 0, done: Vec::new(), hold, refused: 0 });
+    // (X151) the standard output's line too has its file's identity (it had none): a read of that file through another
+    // descriptor writes it out first
+    ls.push(Line { fd, id: same, same, buf: Vec::new(), pos: 0, done: Vec::new(), hold, refused: 0, writable });
     ls.len() - 1
 }
 
@@ -314,15 +319,21 @@ pub extern "C" fn pa68_sys_flush_done() {
 }
 
 /// Before a descriptor is read, sized or positioned: the unfinished lines of the same file are written out, so
-/// that the reader finds them; before the standard input is read, the standard output's (a prompt).
+/// that the reader finds them; before the standard input is read, the standard output's (a prompt), also where the
+/// standard input's file is read through a descriptor of its own (X151: /dev/stdin by its name).
 #[no_mangle]
-pub extern "C" fn pa68_sys_before_read(fd: i32) {
+pub extern "C" fn pa68_sys_before_read(fd: i32) { before_read_of(fd, None) }
+/// The same, where the caller knows the file's identity (the reader of the descriptor).
+fn before_read_of(fd: i32, known: Option<(u64, u64)>) {
     if PENDING.load(Ordering::Relaxed) == 0 { return; }
     let mut ls = lines();
-    if fd == 0 {
+    let id = if fd == 0 { stdin_id() } else {
+        match known { Some(id) => id, None => match ls.iter().find(|l| l.fd == fd) { Some(l) => l.id, None => identity(fd) } }
+    };
+    if fd == 0 || (id != (0, 0) && id == stdin_id()) {
         if let Some(l) = ls.iter_mut().find(|l| l.fd == 1) { if !l.buf.is_empty() { let r = write_out(l); note(l, r); } }
-    } else {
-        let id = match ls.iter().find(|l| l.fd == fd) { Some(l) => l.id, None => identity(fd) };
+    }
+    if fd != 0 {
         for l in ls.iter_mut() {
             if holds(l) && (l.fd == fd || (id != (0, 0) && l.id == id)) { let r = write_out(l); note(l, r); }
         }
@@ -334,7 +345,8 @@ pub extern "C" fn pa68_sys_before_read(fd: i32) {
 #[no_mangle]
 pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
     let s = bytes(p, n);
-    let r = if fd == 2 || fd < 0 { put(fd, s) } else {
+    if fd >= 3 { back_to_place(fd); }   // (X151) a write lands where the program has read to, not where its reader has read ahead
+    let r = if fd == 2 || fd < 0 { put(fd, (0, 0), s) } else {
         let mut ls = lines();
         let k = line_of(&mut ls, fd);
         if pa68_out_held.load(Ordering::Relaxed) > 0 {
@@ -342,9 +354,11 @@ pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
             // its lines), and all of them where this call may ask the system to write (the program may wait there for a
             // reader that waits for one of those lines)
             let (same, asks) = { let l = &ls[k]; (l.same, !l.hold || l.done.len() + l.buf.len() + s.len() >= LINE_LIMIT) };
-            for (j, l) in ls.iter_mut().enumerate() { if j != k && (asks || l.same == same) { let r = put(l.fd, &l.done); l.done.clear(); note(l, r); } }
+            for (j, l) in ls.iter_mut().enumerate() { if j != k && (asks || l.same == same) { let r = put(l.fd, l.same, &l.done); l.done.clear(); note(l, r); } }
         }
-        let r = if ls[k].refused != 0 {   // (X121) a refusal of this descriptor's held text that nobody was told of: told here
+        let r = if fd >= 3 && !ls[k].writable {   // (X151) not open for writing: nothing is taken
+            Err(std::io::Error::from_raw_os_error(9))
+        } else if ls[k].refused != 0 {   // (X121) a refusal of this descriptor's held text that nobody was told of: told here
             let e = std::io::Error::from_raw_os_error(ls[k].refused); ls[k].refused = 0; Err(e)
         } else { line_write(&mut ls[k], s) };
         count_pending(&ls);
@@ -389,27 +403,326 @@ pub extern "C" fn pa68_sys_flush_fd(fd: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
     extern "C" { fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
+    ENDING.store(true, Ordering::Relaxed);   // (X151) the readers are not marked (mark_written): this thread may hold their lock
     pa68_sys_flush_all();          // unless this thread is inside an output call or another holds the lines
     unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
 }
 
-/// Opens a file: mode 0 reads, mode 1 creates or truncates for writing, mode 2 appends.
-/// Yields a descriptor or -1 (errno set).
+// ---- input ----
+
+// (X151) The reader of a descriptor that the program reads.  It is made at the first read of the descriptor, and it
+// takes what the descriptor has when it is asked: one read of the system each time it needs more bytes for the
+// characters or the line it is asked for (a pipe answers with what has come, a file with a block of WINDOW bytes), never
+// to the end of the file.  Until X151 the first read took everything there was (a line from a named pipe came when its
+// writer closed the pipe) and the bytes of the whole file stayed.  What it has read and the program has not taken
+// stands in its window.  Characters are counted as the runtime's decoder takes them (rt/c/pa68rt.h pa_utf8_unit): a
+// well-formed sequence of UTF-8, or the maximal subpart of an ill-formed one, each one character (`unit_at`).
+// The descriptors of one file that cannot be positioned (a pipe, a named pipe, a terminal, a socket) share one reader:
+// what one of them has read ahead is there for the others (two descriptors of one named pipe read by turns, the
+// standard input and /dev/stdin by turns).  The standard input's reader takes its bytes through std's buffer of
+// descriptor 0 (X115: the compiled session reads its own lines through that buffer, pa68_sys_read of descriptor 0,
+// which takes what this reader holds first).
+// What the window of a file that can be positioned holds is the file as it was when it was read.  Where the program
+// writes bytes of that file that a window holds ahead (`put` asks the descriptor where it writes, `mark_put`) or makes
+// the file anew (an open that truncates), the reader gives up what it holds ahead at its next fetch and sets its
+// descriptor back to the program's place: it reads what the file holds there now, as a read of the system at every
+// character would.  A pipe's bytes are never given up: they have been taken from the pipe.
+// A descriptor that is read and written (the GNU layer's fopen with both): one place for both, the program's.  A write
+// sets the descriptor back first where its reader holds bytes ahead (`back_to_place`), and a fetch writes the
+// descriptor's held lines out first (`before_read_of`); a seek starts from the program's place.
+// The locks: LINES before READERS, never the other way; a reader's window is locked with neither held, and it holds
+// LINES and READERS inside it (the flush before a read, the marks of `put`); nothing locks a window inside LINES.
+struct Reader { fd: i32, id: (u64, u64), place: bool, stdin: bool, written: AtomicBool, lo: AtomicU64, hi: AtomicU64,
+                window: std::sync::Mutex<Window> }
+/// buf[at..] is not taken yet; base is the file's offset of buf[0] (a reader that can be positioned).  `found` bytes
+/// answer the last call, which asked for found_n characters (0: a line) at found_at and had no room for them: a call
+/// that asks the same at the same place takes them without counting again; any other call counts afresh.
+struct Window { buf: Vec<u8>, at: usize, base: u64, found: usize, found_n: i64, found_at: usize }
+const WINDOW: usize = 1 << 16;
+static READERS: std::sync::Mutex<Vec<(i32, std::sync::Arc<Reader>)>> = std::sync::Mutex::new(Vec::new());
+static NREADERS: AtomicI32 = AtomicI32::new(0);
+/// Counts the changes of READERS: the reader a thread asked for last is taken again without the lock while it is the same.
+static EPOCH: AtomicU64 = AtomicU64::new(1);
+static ENDING: AtomicBool = AtomicBool::new(false);
+static STDIN_ID: std::sync::OnceLock<(u64, u64)> = std::sync::OnceLock::new();
+/// Whether the reader of a descriptor below AHEAD_FDS holds bytes beyond the program's place: a write looks here
+/// before it asks for the reader (a descriptor beyond is always asked), which sets the descriptor back where it can.
+const AHEAD_FDS: usize = 1024;
+static AHEAD: [AtomicBool; AHEAD_FDS] = [const { AtomicBool::new(false) }; AHEAD_FDS];
+
+extern "C" { fn lseek(fd: i32, off: i64, whence: i32) -> i64; fn read(fd: i32, buf: *mut std::ffi::c_void, n: usize) -> isize; }
+
+fn readers() -> std::sync::MutexGuard<'static, Vec<(i32, std::sync::Arc<Reader>)>> { READERS.lock().unwrap_or_else(|e| e.into_inner()) }
+fn window(r: &Reader) -> std::sync::MutexGuard<'_, Window> { r.window.lock().unwrap_or_else(|e| e.into_inner()) }
+fn set_ahead(fd: i32, ahead: bool) { if fd >= 0 && (fd as usize) < AHEAD_FDS { AHEAD[fd as usize].store(ahead, Ordering::Relaxed); } }
+/// The standard input's file (asked once a process).
+fn stdin_id() -> (u64, u64) { *STDIN_ID.get_or_init(|| identity(0)) }
+/// The window's bytes ahead as offsets of the file, for the marks of `put` (a reader that can be positioned).
+fn publish(r: &Reader, w: &Window) {
+    if r.place { r.lo.store(w.base + w.at as u64, Ordering::Release); r.hi.store(w.base + w.buf.len() as u64, Ordering::Release); }
+}
+
+fn find_reader(fd: i32) -> Option<std::sync::Arc<Reader>> {
+    if NREADERS.load(Ordering::Relaxed) == 0 { return None; }
+    readers().iter().find(|(f, _)| *f == fd).map(|(_, r)| r.clone())
+}
+// The reader that a thread asked for last, with the count of READERS' changes then (a fetch takes from it without the
+// readers' lock while the count is the same: a character read by fgetc cost twice what it does with the lock and a count
+// of references at every call).
+thread_local!(static LAST: std::cell::RefCell<Option<(i32, u64, std::sync::Arc<Reader>)>> = const { std::cell::RefCell::new(None) });
+/// The reader of a descriptor, made at its first read: whether it can be positioned is whether the system tells its
+/// place (the standard input's never: it is read through std's buffer).  A descriptor of a file that cannot be
+/// positioned takes the reader that another descriptor of that file has, the standard input's included.
+fn reader_of(fd: i32) -> std::sync::Arc<Reader> {
+    let mut rs = readers();
+    let r = match rs.iter().find(|(f, _)| *f == fd) {
+        Some((_, r)) => r.clone(),
+        None => {
+            let at = if fd == 0 { -1 } else { unsafe { lseek(fd, 0, 1) } };
+            let place = at >= 0;
+            let id = if fd == 0 { stdin_id() } else { identity(fd) };
+            let shared = if place || id == (0, 0) { None } else { rs.iter().find(|(_, r)| !r.place && r.id == id).map(|(_, r)| r.clone()) };
+            let r = shared.unwrap_or_else(|| {
+                let stdin = fd == 0 || (!place && id != (0, 0) && id == stdin_id());
+                std::sync::Arc::new(Reader { fd, id, place, stdin, written: AtomicBool::new(false), lo: AtomicU64::new(0), hi: AtomicU64::new(0),
+                                             window: std::sync::Mutex::new(Window { buf: Vec::new(), at: 0, base: at.max(0) as u64, found: 0, found_n: 0, found_at: 0 }) })
+            });
+            rs.push((fd, r.clone()));
+            NREADERS.store(rs.len() as i32, Ordering::Relaxed);
+            EPOCH.fetch_add(1, Ordering::AcqRel);
+            r
+        }
+    };
+    let epoch = EPOCH.load(Ordering::Acquire);
+    drop(rs);
+    LAST.with(|c| *c.borrow_mut() = Some((fd, epoch, r.clone())));
+    r
+}
+/// A descriptor closed, or opened anew under its number: its reader goes with what it held (a reader that other
+/// descriptors of its file share stays theirs).
+fn drop_reader(fd: i32) {
+    if NREADERS.load(Ordering::Relaxed) == 0 { return; }
+    let mut rs = readers();
+    rs.retain(|(f, _)| *f != fd);
+    NREADERS.store(rs.len() as i32, Ordering::Relaxed);
+    EPOCH.fetch_add(1, Ordering::AcqRel);
+    set_ahead(fd, false);
+}
+/// Bytes lo to hi of the file id have been given to the system (or the file made anew: 0 to the end): what a reader of
+/// the file holds ahead there is stale.  Not where the program is ended from a signal handler (pa68_sys_exit_now):
+/// nobody reads afterwards, and the thread may hold the readers' lock.
+fn mark_written(id: (u64, u64), lo: u64, hi: u64) {
+    if id == (0, 0) || NREADERS.load(Ordering::Relaxed) == 0 || ENDING.load(Ordering::Relaxed) { return; }
+    for (_, r) in readers().iter() {   // (a reader that cannot be positioned publishes no window: lo = hi = 0, never marked)
+        if r.id == id && lo < r.hi.load(Ordering::Acquire) && hi > r.lo.load(Ordering::Acquire) { r.written.store(true, Ordering::Release); }
+    }
+}
+/// n bytes are about to be given to the system through fd, of the file id: the readers whose bytes ahead they touch are
+/// marked.  Where the descriptor writes is asked of it only where a reader of the file holds bytes ahead; one the system
+/// tells no place of may write anywhere.  (A descriptor that appends writes at the end, behind every window, wherever
+/// its place stands: a window its place lies in is given up needlessly, never one that is written kept.)
+fn mark_put(fd: i32, id: (u64, u64), n: usize) {
+    if id == (0, 0) || NREADERS.load(Ordering::Relaxed) == 0 || ENDING.load(Ordering::Relaxed) { return; }
+    let held = readers().iter().any(|(_, r)| r.id == id && r.lo.load(Ordering::Acquire) < r.hi.load(Ordering::Acquire));
+    if !held { return; }
+    let at = unsafe { lseek(fd, 0, 1) };
+    if at < 0 { mark_written(id, 0, u64::MAX) } else { mark_written(id, at as u64, at as u64 + n as u64) }
+}
+/// What the window holds ahead is given up and the descriptor set back to the program's place (a descriptor that
+/// can be positioned).
+fn give_up_ahead(r: &Reader, w: &mut Window) {
+    let ahead = w.buf.len() - w.at;
+    if ahead > 0 { unsafe { lseek(r.fd, -(ahead as i64), 1) }; }
+    w.base += w.at as u64;
+    w.buf.clear(); w.at = 0; w.found = 0;
+    publish(r, w);
+    set_ahead(r.fd, false);
+}
+/// Before the program writes to a descriptor that it also reads: the descriptor stands at the program's place.
+fn back_to_place(fd: i32) {
+    if fd >= 0 && (fd as usize) < AHEAD_FDS && !AHEAD[fd as usize].load(Ordering::Relaxed) { return; }
+    if let Some(r) = find_reader(fd) { if r.place { let mut w = window(&r); give_up_ahead(&r, &mut w); } }
+}
+/// One read of the system into the window behind what it holds, through fd (or std's buffer of the standard input):
+/// 1 where it brought bytes, 0 at the end (now), -1 where the system refused it (its error number is kept).  The program
+/// may wait here for an answer to what it wrote: that goes out first.
+fn more(r: &Reader, w: &mut Window, fd: i32) -> i32 {
+    pa68_sys_flush_done();
+    if r.place && w.buf.is_empty() { let at = unsafe { lseek(fd, 0, 1) }; if at >= 0 { w.base = at as u64; } }   // (a write through fd may have moved it)
+    if w.buf.capacity() - w.buf.len() < WINDOW { w.buf.reserve(WINDOW); }
+    loop {
+        let len = w.buf.len();
+        let room = w.buf.capacity() - len;
+        let k = if r.stdin {
+            w.buf.resize(len + room, 0);
+            let got = std::io::stdin().read(&mut w.buf[len..]);
+            w.buf.truncate(len);
+            match got { Ok(k) => k as isize, Err(e) => { if e.kind() == std::io::ErrorKind::Interrupted { continue; } set_errno(&e); return -1; } }
+        } else { unsafe { read(fd, w.buf.as_mut_ptr().add(len) as *mut std::ffi::c_void, room) } };
+        if k > 0 { unsafe { w.buf.set_len(len + k as usize) }; publish(r, w); return 1; }
+        if k == 0 { return 0; }
+        let e = std::io::Error::last_os_error();
+        if e.kind() == std::io::ErrorKind::Interrupted { continue; }
+        set_errno(&e);
+        return -1;
+    }
+}
+/// The bytes of the character of UTF-8 that begins at b[i], as the runtime's decoder takes them (rt/c/pa68rt.h
+/// pa_utf8_unit: the Unicode Standard's well-formed sequences, an ill-formed one taken as its maximal subpart, which is
+/// one character, U+FFFD); None where the bytes end before that can be told.
+fn unit_at(b: &[u8], i: usize) -> Option<usize> {
+    let (len, mut lo, mut hi): (usize, u8, u8) = match b[i] {
+        0x00..=0x7F => return Some(1),
+        0xC2..=0xDF => (2, 0x80, 0xBF), 0xE0 => (3, 0xA0, 0xBF), 0xE1..=0xEC | 0xEE..=0xEF => (3, 0x80, 0xBF), 0xED => (3, 0x80, 0x9F),
+        0xF0 => (4, 0x90, 0xBF), 0xF1..=0xF3 => (4, 0x80, 0xBF), 0xF4 => (4, 0x80, 0x8F), _ => return Some(1),
+    };
+    for j in 1..len {
+        if i + j >= b.len() { return None; }
+        if b[i + j] < lo || b[i + j] > hi { return Some(j); }
+        lo = 0x80; hi = 0xBF;
+    }
+    Some(len)
+}
+
+/// (X151) The bytes of the next n characters (n > 0), or of the next line through its newline (n <= 0), of a
+/// descriptor as far as there are: copied to buf where they fit in cap bytes and taken; yields their number.  More
+/// than cap: nothing is taken, and a call with the same n and room for them takes them without counting again.  0 at
+/// the end, where a read finds nothing now (another descriptor may write behind it); -1 where nothing was read and the
+/// system refused the read (its error number is kept).  A descriptor that cannot be positioned may make the call wait:
+/// with may_wait 0 such a call yields -2 where it would have to read or where another call is inside a read of the
+/// same reader, and takes nothing (the caller makes the call a wait, rt/c/pa68rt.h pa_fd_take, and asks again with 1).
+#[no_mangle]
+pub extern "C" fn pa68_sys_get(fd: i32, n: i64, buf: *mut u8, cap: usize, may_wait: i32) -> i64 {
+    // (the reader asked for last is used where it stands: no count of references is taken at every call)
+    let last = LAST.with(|c| match c.borrow().as_ref() {
+        Some((f, e, r)) if *f == fd && *e == EPOCH.load(Ordering::Acquire) => { before_read_of(fd, Some(r.id)); Some(take_from(r, fd, n, buf, cap, may_wait)) }
+        _ => None,
+    });
+    if let Some(k) = last { return k; }
+    let r = reader_of(fd);
+    before_read_of(fd, Some(r.id));   // an unfinished line of the same file is written out first: the reader finds it
+    take_from(&r, fd, n, buf, cap, may_wait)
+}
+fn take_from(r: &Reader, fd: i32, n: i64, buf: *mut u8, cap: usize, may_wait: i32) -> i64 {
+    // a reader that may wait is locked only inside the caller's wait: another constituent may be in a read of it
+    let mut w = if r.place || may_wait != 0 { window(r) } else {
+        match r.window.try_lock() { Ok(g) => g, Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(), Err(std::sync::TryLockError::WouldBlock) => return -2 }
+    };
+    if r.written.load(Ordering::Acquire) && r.written.swap(false, Ordering::AcqRel) { give_up_ahead(r, &mut w); }   // (marked only where it can be positioned: mark_written)
+    let asked = n.max(0);
+    let mut failed = false;
+    let len = if w.found > 0 && w.found_n == asked && w.found_at == w.at { w.found } else {
+        w.found = 0;
+        if w.at > 0 && (w.at == w.buf.len() || w.at >= WINDOW) { let at = w.at; w.buf.drain(..at); w.base += at as u64; w.at = 0; }
+        let (mut stop, mut chars) = (w.at, 0i64);
+        loop {
+            let done = if n > 0 {
+                while chars < n && stop < w.buf.len() { match unit_at(&w.buf, stop) { Some(k) => { stop += k; chars += 1; } None => break } }
+                chars >= n
+            } else {
+                match w.buf[stop..].iter().position(|&b| b == b'\n') { Some(k) => { stop += k + 1; true } None => { stop = w.buf.len(); false } }
+            };
+            if done { break; }
+            if !r.place && may_wait == 0 { return -2; }
+            let got = more(r, &mut w, fd);
+            if got <= 0 { stop = w.buf.len(); failed = got < 0 && stop == w.at; break; }   // the end now: what is there (a character cut by the end is one)
+        }
+        stop - w.at
+    };
+    if len > cap { w.found = len; w.found_n = asked; w.found_at = w.at; return len as i64; }
+    if len > 0 { unsafe { std::ptr::copy_nonoverlapping(w.buf.as_ptr().add(w.at), buf, len) }; }
+    w.at += len; w.found = 0;
+    publish(r, &w);
+    set_ahead(fd, w.at < w.buf.len());
+    if failed { -1 } else { len as i64 }
+}
+/// (X151) The bytes that the standard input's reader holds ahead, taken first where descriptor 0 is read byte-wise
+/// (pa68_sys_read: the compiled session's own lines); None where it holds none.
+fn take_stdin_held(buf: *mut u8, n: usize) -> Option<i64> {
+    if NREADERS.load(Ordering::Relaxed) == 0 || n == 0 { return None; }
+    let r = readers().iter().find(|(_, r)| r.stdin).map(|(_, r)| r.clone())?;
+    let mut w = window(&r);
+    let ahead = w.buf.len() - w.at;
+    if ahead == 0 { return None; }
+    let k = ahead.min(n);
+    unsafe { std::ptr::copy_nonoverlapping(w.buf.as_ptr().add(w.at), buf, k) };
+    w.at += k; w.found = 0;
+    Some(k as i64)
+}
+
+/// (X151) Whether an open of the file of that name may wait: a named pipe waits for its other end.
+#[no_mangle]
+pub extern "C" fn pa68_sys_open_waits(path: *const u8, len: usize) -> i32 {
+    use std::os::unix::fs::FileTypeExt;
+    let name = String::from_utf8_lossy(bytes(path, len)).into_owned();
+    std::fs::metadata(&name).map_or(0, |m| m.file_type().is_fifo() as i32)
+}
+
+/// (X151) What a descriptor is, for the reference interpreter built by PA/68 (src/sysio/hosttext_pa68.a68
+/// descriptor_key, descriptor_access; the bootstrap stage asks src/sysio/wholefile.c pa68_whole_identity): which 1 its
+/// device, 2 its inode, 3 how it may be used (0 reading, 1 writing, 2 both, 3 neither), 4 whether it is a terminal (1, else
+/// 0); -1 where the system does not say.
+#[no_mangle]
+pub extern "C" fn pa68_sys_fd_identity(fd: i64, which: i64) -> i64 {
+    use std::os::unix::fs::MetadataExt;
+    if fd < 0 || fd > i32::MAX as i64 { return -1; }
+    if which == 3 {
+        extern "C" { fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
+        let how = unsafe { fcntl(fd as i32, 3) };   // F_GETFL
+        return if how < 0 { -1 } else { (how & 3) as i64 };
+    }
+    if which == 4 { extern "C" { fn isatty(fd: i32) -> i32; } return (unsafe { isatty(fd as i32) } != 0) as i64; }
+    let f = unsafe { File::from_raw_fd(fd as i32) };
+    let m = f.metadata();
+    let _ = f.into_raw_fd();
+    match m { Ok(m) => if which == 1 { m.dev() as i64 } else { m.ino() as i64 }, Err(_) => -1 }
+}
+
+/// Opens a file: mode 0 reads, mode 1 creates or truncates for writing, mode 2 appends; (X151, the GNU layer's fopen)
+/// mode 3 reads and writes, mode 4 writes, mode 6 asks the permissions to read and to write and yields a descriptor
+/// that can do neither (the access mode 3 of the system: GNU Algol 68's rdwr with wronly), mode 5 reads and writes,
+/// where that is refused reads, where that is refused writes (GNU Algol 68's default: whatever the refusal; the error
+/// number of the last refusal stays also where a later way is taken).  None of them makes a file; 8 added to 0, 3, 4 or
+/// 6 makes the file empty (the system does so also for a file opened to be read alone).  Yields a descriptor or -1
+/// (errno set).  A file made empty (modes 1, 8 to 14) is made anew for its readers: what they hold ahead is given up.
 #[no_mangle]
 pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
+    use std::os::unix::fs::OpenOptionsExt;
     let name = String::from_utf8_lossy(bytes(path, len)).into_owned();
     pa68_sys_flush_done();          // (X76) a file that is made again loses what the program had written to it, not what is written later
-    let r = match mode {
-        0 => File::open(&name),
-        1 => File::create(&name),
-        _ => OpenOptions::new().append(true).create(true).open(&name),
+    LAST_ERRNO.store(0, Ordering::Relaxed);
+    let trunc = mode >= 8;
+    let open = |read: bool, write: bool| {
+        let mut o = OpenOptions::new(); o.read(read).write(write);
+        if trunc { o.custom_flags(0o1000); }           // O_TRUNC, whatever the access (OpenOptions refuses truncate without write)
+        o.open(&name)
     };
-    match r { Ok(f) => f.into_raw_fd(), Err(e) => { set_errno(&e); -1 } }
+    let neither = || {                                   // the access mode 3, which OpenOptions cannot ask for
+        extern "C" { fn open(path: *const std::ffi::c_char, flags: i32, ...) -> i32; }
+        let c = match std::ffi::CString::new(name.clone()) { Ok(c) => c, Err(_) => return Err(std::io::Error::from_raw_os_error(2)) };
+        let fd = unsafe { open(c.as_ptr(), 3 | 0o2000000 | if trunc { 0o1000 } else { 0 }) };   // O_CLOEXEC, as std opens
+        if fd < 0 { Err(std::io::Error::last_os_error()) } else { Ok(unsafe { File::from_raw_fd(fd) }) }
+    };
+    let r = match mode & 7 {
+        _ if mode == 1 => File::create(&name),
+        _ if mode == 2 => OpenOptions::new().append(true).create(true).open(&name),
+        0 => open(true, false),
+        3 => open(true, true),
+        4 => open(false, true),
+        5 => open(true, true).or_else(|e| { set_errno(&e); open(true, false) }).or_else(|e| { set_errno(&e); open(false, true) }),
+        6 => neither(),
+        _ => Err(std::io::Error::from_raw_os_error(22)),
+    };
+    match r {
+        Ok(f) => { let fd = f.into_raw_fd(); drop_reader(fd); if mode == 1 || trunc { mark_written(identity(fd), 0, u64::MAX); } fd }
+        Err(e) => { set_errno(&e); -1 }
+    }
 }
 
 #[no_mangle]
 pub extern "C" fn pa68_sys_close(fd: i32) -> i32 {
     if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
+    drop_reader(fd);                // (X151) what its reader held goes with it
     let mut failed = false;
     {
         let mut ls = lines();
@@ -431,6 +744,7 @@ pub extern "C" fn pa68_sys_read(fd: i32, buf: *mut u8, n: usize) -> i64 {
     pa68_sys_before_read(fd);
     pa68_sys_flush_done();          // (X76) the program may wait here for an answer to what it wrote: that goes out first
     if fd == 0 {
+        if let Some(k) = take_stdin_held(buf, n) { return k; }   // (X151) what the standard input's reader holds comes first
         let s = unsafe { std::slice::from_raw_parts_mut(buf, n) };
         return match std::io::stdin().read(s) { Ok(k) => k as i64, Err(e) => { set_errno(&e); -1 } };
     }
@@ -452,13 +766,19 @@ pub extern "C" fn pa68_sys_size(fd: i32) -> i64 {
     match r { Ok(n) => n, Err(e) => { set_errno(&e); -1 } }
 }
 
-/// Repositions a descriptor (whence 0 set, 1 current, 2 end); yields the new offset or -1.
+/// Repositions a descriptor (whence 0 set, 1 current, 2 end); yields the new offset or -1.  (X151) The place of a
+/// descriptor that is read is the program's: what its reader holds ahead is given up first (the reader asks the place
+/// again at its next read: `more`).  One that cannot be positioned (a pipe) is refused by the system, and its reader keeps
+/// what it holds.  A place before the start is refused by the system (EINVAL) and the place stays; so is a whence of none
+/// of the three here (until X151 a negative place from the start was the start, and any other whence the end).
 #[no_mangle]
 pub extern "C" fn pa68_sys_seek(fd: i32, off: i64, whence: i32) -> i64 {
     if fd < 0 { LAST_ERRNO.store(9, Ordering::Relaxed); return -1; }
     pa68_sys_before_read(fd);
+    if !(0..=2).contains(&whence) { LAST_ERRNO.store(22, Ordering::Relaxed); return -1; }
+    if let Some(r) = find_reader(fd) { if r.place { let mut w = window(&r); give_up_ahead(&r, &mut w); } }
     let mut f = unsafe { File::from_raw_fd(fd) };
-    let pos = match whence { 0 => SeekFrom::Start(off.max(0) as u64), 1 => SeekFrom::Current(off), _ => SeekFrom::End(off) };
+    let pos = match whence { 0 => SeekFrom::Start(off as u64), 1 => SeekFrom::Current(off), _ => SeekFrom::End(off) };   // (a negative start is refused by the system)
     let r = f.seek(pos);
     let _ = f.into_raw_fd();
     match r { Ok(n) => n as i64, Err(e) => { set_errno(&e); -1 } }

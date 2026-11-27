@@ -234,6 +234,8 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
 > $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
+# (X151) the reader of the system layer against the layer alone: lines, characters, pipes, files made anew, one descriptor read and written, fopen's modes
+> $(CC) $(PA68_CFLAGS) tests/native/reader_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/reader_test && $(RT)/reader_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/rows_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/rows_test && $(RT)/rows_test
 # C functions through formal holes (WP F, spec/foreign_interface.md): the reference interpreter's generic caller tried from
 # C (arguments on the stack, every kind of result), and a function that does not exist on every engine; the calls
@@ -384,6 +386,8 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
 # (X114) the tools that PA/68 built on files that tell no size and on a directory, as at the bootstrap stage
 > python3 tests/tools/unsized-check.py --build $(O) --stage1 $(S1)
+# (X151) the interpreter that PA/68 built reads named pipes line by line: its reads go through the runtime's reader
+> python3 tests/tools/pipes-check.py --build $(O) --stage1 $(S1)
 # (X134) the standard environment beside a tool that PA/68 built (the PA/68 variant of HOSTTEXT's own_program)
 > python3 tests/tools/installed-check.py --tool $(S1)/pa68run --repo .
 # (X121, D73) a program whose standard output is a device without space fails with the system's error: the interpreter
@@ -773,9 +777,11 @@ check-run: $(S0)/pa68run
 # workers, no data limit, on every engine (tests/tools/limited.py); it comes before every check that compiles the
 # run tests
 # (X76) how often a program asks the system to write: the finished lines of an output that is no terminal wait for a block
-check-writes: runtime
+check-writes: runtime $(S0)/pa68run
 > $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
 > for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
+# (X151) and when it reads: a named pipe and the standard input by its name read line by line on every engine, a constituent beside a read that waits, a long file read in a window
+> python3 tests/tools/pipes-check.py --build $(O)
 # (X86) the engines of the rows check (tests/tools/rows-check.py); and trims drawn without quotas, where the model of the
 # generator says what each must do: make fuzz-trims SEED=n COUNT=n
 ROWS_NATIVE = --compiler e3="$(S0)/pa68nc --standard rt/prelude/standard.a68" --compiler e3opt="$(S0)/pa68nc --opt --standard rt/prelude/standard.a68" \

@@ -334,7 +334,7 @@
   PROC pa68_open_for_reading = (REF FILE f, STRING idf) INT:
     IF idf = "" THEN pa68_give_view (f, pa68_stand_in_handle); 0
     ELIF pa68_book_in_use (idf, TRUE) THEN pa68_busy
-    ELSE INT fd = pa68_fopen (idf, 2r10);
+    ELSE INT fd = pa68_fopen (idf, 2r0);
          (fd < 0 | pa68_errno | BEGIN pa68_link (f, pa68_new_file (1, idf, pa68_stream_in, fd, NIL, TRUE, FALSE, FALSE)); 0 END)
     FI;
   PROC pa68_open_for_writing = (REF FILE f, STRING idf, INT n, INT standard) INT:
@@ -362,7 +362,7 @@
   PROC pa68_open_book = (REF FILE f, STRING idf) INT:   # the book as its file holds it: the position at its start, the logical end behind its text #
     IF idf = "" THEN pa68_give_view (f, pa68_stand_back_handle); 0
     ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
-    ELSE INT fd = pa68_fopen (idf, 2r10);
+    ELSE INT fd = pa68_fopen (idf, 2r0);
          IF fd < 0 THEN pa68_errno
          ELSE INT size = pa68_fsize (fd); STRING text = (size > 0 | pa68_fgets (fd, size) | pa68_text_to_end (fd));
               VOID (pa68_fclose (fd));

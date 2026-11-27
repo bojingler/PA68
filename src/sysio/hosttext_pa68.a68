@@ -54,8 +54,25 @@ DEF
     END;
   # (X145) what the program has written to fd and the runtime holds, given to the system: the standard output by the
     prelude's flush (stand_out is descriptor 1 of the same runtime), whose refusal is this tool's own failure F-transput,
-    as every refusal of its output is; 0 #
-  PUB PROC flush_descriptor = (INT fd) INT: BEGIN (fd = 1 | flush (stand_out)); 0 END;
+    as every refusal of its output is; 0.  (X151) Another descriptor of the program's own (the reference interpreter's
+    files) by the system layer: 0, or the system's error number #
+  PROC (INT32) INT32 c_flush_fd = NEST C "pa68_sys_flush_fd";
+  PROC INT32 c_layer_errno = NEST C "pa68_sys_errno";
+  PUB PROC flush_descriptor = (INT fd) INT:
+    IF fd = 1 THEN flush (stand_out); 0
+    ELIF fd >= 3 THEN (c_flush_fd (SHORTEN fd) < SHORTEN 0 | LENG c_layer_errno | 0)
+    ELSE 0
+    FI;
+  # (X151) which file the open descriptor fd is: its device and inode as a text, the empty string where the system does
+    not say; how it may be used: 0 reading, 1 writing, 2 both, 3 neither, -1 not open; whether it is a terminal (the runtime's system layer
+    answers, as wholefile.c does for the bootstrap variant) #
+  PROC (INT, INT) INT c_identity = NEST C "pa68_sys_fd_identity";
+  PUB PROC descriptor_key = (INT fd) STRING:
+    BEGIN INT dev = c_identity (fd, 1), ino = c_identity (fd, 2);
+          (dev < 0 OR ino < 0 | "" | whole (dev, 0) + ":" + whole (ino, 0))
+    END;
+  PUB PROC descriptor_access = (INT fd) INT: c_identity (fd, 3);
+  PUB PROC descriptor_terminal = (INT fd) BOOL: c_identity (fd, 4) = 1;
 
   # (X103) the file of that name removed: whether it is.  The C library takes the name as its bytes in UTF-8 with
     a null byte behind them (and keeps its error number for itself: the runtime's errno is not the C library's). #

@@ -36,7 +36,7 @@ a position beyond `lpos`. Four kinds exist:
   where the line being written is held until it is ended (see "The line of an output stream"); positions are
   counted;
 * input streams (stand in, `open` for reading): lines are fetched with `fgets` as the
-  position advances, so standard input works interactively;
+  position advances, so standard input works interactively, and so does a named pipe (X151: "When a file is read");
 * memory books (`create`, `associate` with a string, stand back, the Report's scratch book, and a file established
   or opened on the stand back channel, see "Books on the stand back channel"):
   random access over the lines of the text in page order, with the index of each page's first
@@ -410,7 +410,8 @@ behind in a program compiled through C, for 200 000 values:
 | the most storage in use while 200 000 such lines are read, natively | 313 MB | 22 MB |
 
 What a value leaves behind now is the row of the values of its call and, for a line, what the system layer makes
-when it fetches it (the bytes and the characters of the line). Most of the time of a real is its conversion.
+when it fetches it (the characters of the line; since X151 the bytes are the reader's window, which keeps 64 KiB and
+not the file: "When a file is read"). Most of the time of a real is its conversion.
 Values read under pictures are as they were (`pa68_indit_string`: the roadmap).
 
 Since X125 `get` looks the record of its file up where it is entered and hands it on to the routines of its path, as
@@ -585,6 +586,114 @@ two writes for 20 000 lines into a pipe, one a line on a terminal and with the s
 each with its block, three descriptors of one pipe by turns in the program's order, and a line written to a peer
 that is there before the program waits: for the answer in a read of its own, in a constituent's C function, and
 in a write to a pipe or a terminal that nobody reads yet.
+
+### When a file is read
+
+The compiled engines read every descriptor, the standard input included, through a reader of the system layer
+(`rt/sys/src/lib.rs`, `pa68_sys_get`; X151), beside the lines of the writers. It takes what the descriptor has when it
+is asked: one read of the system each time it needs more bytes for the line or the characters asked for (a pipe
+answers with what has come, a file with a block of 64 KiB), and it keeps what it has read and the program has not
+taken, no more. Until X151 the first read of a descriptor took everything there was and the bytes of the whole file
+stayed: a line from a named pipe, or from the standard input given by its name when that is a pipe, came when the
+writer closed the pipe, on every engine (the reference interpreter read the file whole at its open), and a file of 61
+MB read line by line held 195 MB natively (19 MB now; a thousand files open at once, each read by lines, 1.5 GB
+before, 207 MB now). The answer to a call is that call's: never more characters than it asks for and never more
+bytes than the room it gives (the review of X151 found a line handed to the next call of `fgetc`, which wrote over its
+stack in 9 runs of 40 of a program whose constituents read one named pipe by lines and by characters). The
+descriptors of one file that cannot be positioned (a pipe, a named pipe, a terminal) share one reader, so that what one
+of them has read ahead is there for the others: the standard input read through descriptor 0 and through
+`/dev/stdin` by turns, two descriptors of one named pipe (until X151 the second waited for bytes the first held).
+
+Bytes that are no UTF-8 are read by one rule, the Unicode Standard's substitution of maximal subparts, which the
+library's `ENCODINGS` follows (`rt/lib/encodings.a68`; `tests/tools/utf8-check.py` holds it against Python's decoder):
+an ill-formed sequence (a byte that begins none, a continuation byte alone, a sequence cut short, a surrogate, too
+long a form) is one character, U+FFFD, as far as its bytes could begin a well-formed sequence, and it never takes the
+well-formed bytes behind it; no character is made of nothing. Every way of reading has it, `fgetc`, `fgets (fd, n)`,
+a line, the Report's `get` and the standard input, on the compiled engines (`pa_utf8_unit` in `rt/c/pa68rt.h`, and
+the reader counts characters the same way) and on the reference interpreter from the second stage on. Until X151 a
+byte that began no sequence took the three bytes behind it (a byte of Latin-1 before `t` took the `t`), and a
+continuation byte alone left a null character behind. The reference interpreter of the first stage reads through the
+library of GNU Algol 68, which decodes otherwise (`spec/conformance.md`, section 11).
+
+What the reader holds ahead of the program is the file as it was when it was read. Where the program writes bytes of
+the same file that the reader holds ahead, through any descriptor, or makes the file anew (an open that truncates:
+`fcreate`, `establish`, `fopen` with `file_o_trunc`), the reader gives up what it holds ahead at its next read and reads
+the file at the program's place as it is then, as a read of the system at every character would. A write elsewhere in
+the file leaves the window as it is (the review found a file edited in place through two descriptors given up and read
+again at every line: 100 000 lines read by one descriptor and written back by another took 0.36 s natively with the
+build the review saw, 0.18 s now, of which the writes are the most: what the program wrote is in the file before it
+reads the file again, X76). A pipe's bytes are never given up: they have been taken from the pipe. What a C function or
+another process writes into a file after the reader has read its block is seen at its next block, as with C's own
+buffered reading. A place before the start of a file is refused (`lseek` yields -1, `errno` 22) and the place stays;
+until X151 it was the start where nothing had been read. Natively a read costs what it did (400 000 lines by `fgets`
+0.04 s, 3.6 million characters by `fgetc` 0.09 s, 400 000 lines by `get` 0.6 s, at 1, 4, 16 and 64 workers alike).
+
+A read of a descriptor that cannot be positioned may wait; on the compiled engines it is a wait of the runtime, as the
+read of the standard input is (F6b-3): another constituent of a parallel clause runs meanwhile, and a collection that
+another worker needs does not wait for it; a second constituent that reads the same descriptor while the first is
+inside its read waits for it in a wait of its own, not in the thread that runs the others. So is the open of a named
+pipe, which waits for its other end.
+
+The GNU layer's `fopen` takes its flags (X151; it opened every file for reading alone), which have GNU Algol 68's
+values (`rt/prelude/ga68compat.a68`: `file_o_default` 16r99999999, `file_o_rdwr` 2, `file_o_rdonly` 0, `file_o_wronly`
+1, `file_o_trunc` 8), and it opens as GNU Algol 68's executables open (what they ask the system, read with `strace`).
+`file_o_default` asks reading and writing, where that is refused reading, where that is refused writing, whatever the
+refusal (a directory, a file of /proc, a file that may only be read or only be written), and with `file_o_trunc` it is
+`file_o_default` (its word holds that bit). Any other flags ask the access their two lowest bits name: 0 reading
+(`file_o_rdonly`, and `file_o_trunc` alone), 1 writing (`file_o_wronly`, also with `file_o_rdonly`), 2 reading and
+writing (`file_o_rdwr`), 3 neither (`file_o_rdwr` with `file_o_wronly`: the system asks both permissions and grants
+neither); with `file_o_trunc` the file is made empty, also where it is opened to be read alone (the system's way).
+`fopen` makes no file (`fcreate` does); an existing file opened for writing is written from its start, not made empty.
+A descriptor not opened for reading yields nothing to `fgets` and `eof char` to `fgetc`, one not opened for writing
+takes nothing (`fputs` yields 0, at once), with `errno` 9. `errno` is set where a call fails and is left where it
+succeeds, except that `file_o_default` keeps the error number of the last way it could not take (as GNU's executables
+do; they also leave `errno` as it was where a read of a descriptor not open for reading fails, and leave in it what
+the C library last failed with after calls that succeed, which PA/68 does not follow). A descriptor opened for reading
+and writing has one place for both, the program's: a write lands where the reading had got to (not where the reader
+had read ahead), a read takes what follows what was written (the lines the descriptor holds are written out first, as
+before any read of the same file, X76), and `lseek` starts from it.
+
+The reference interpreter's descriptors are its host's since X151 (the library of GNU Algol 68 at the first stage, the
+runtime of PA/68 from the second on; the POSIX layer of `src/engine/interp.a68`): it reads, writes, sizes and positions
+them through the host, so what a read gives, places and sizes (in bytes), one file opened by two names or through a
+hard link, a file that never ends (`/dev/zero`), a named pipe written by `fcreate` or by the Report's `open` on the stand
+out channel (through at once where a line must go out, and `flush` gives it once), and how many descriptors a program
+may hold open are the system's, as on the compiled engines. Until X151 a file was a book of characters for each path
+as it was written, read whole at the open and written at the close: two names of one file were two books, `/dev/zero`
+was read until the memory ended, and `flush` wrote the whole book into the pipe again. It keeps of a descriptor what
+the system layer keeps of it, the finished lines and the line being written, and gives them to the host on the same
+events (below), so that `backspace` steps back in the line; which file a descriptor is (its device and inode), how it
+may be used and whether it is a terminal it asks through `HOSTTEXT` (`descriptor_key`, `descriptor_access`,
+`descriptor_terminal`: `fstat`, `fcntl` and `isatty` in `src/sysio/wholefile.c`, the system layer in the PA/68
+variant). Its reads of a pipe, a named pipe or a terminal are plain calls of its host and hold the other constituents
+of a parallel clause, as its read of the standard input does; at the first stage they read a byte a system call (the
+library's way).
+
+The rules of X76 and MC28 hold for every descriptor on every engine: what the program wrote is there before it reads,
+sizes or positions the same file through any descriptor, the standard output's file included (its line had no identity
+until X151, so a read of that file through another descriptor missed what was printed), and a program never waits
+with a finished line held (an open by name, a read of the system, a C function, the standard error see none). A read of
+the standard input's file by its name (`/dev/stdin`) is a read of the standard input: the unfinished line of the
+standard output, a prompt, is written out first. `tests/run/files_anew.a68`, `files_flags.a68`, `files_devices.a68`;
+`tests/native/reader_test.c` drives the reader against the layer alone (a line longer than the caller's room and then
+a call of another count, characters whose bytes come in two writes, bytes that are no UTF-8, a pipe where the caller
+may not wait, two descriptors of one named pipe, a write before the window and one into it, a seek before the start, the
+modes of `fopen` with permissions, a number reused behind the layer's back); `tests/tools/pipes-check.py` (in
+`check-writes`, and for the interpreter that PA/68 built in `check-fp-stage1`) is a program's peer on every engine: it
+writes lines into a named pipe or into the standard input given by its name and waits for the answers; two
+constituents read one named pipe by lines and by characters while a third writes it (twelve runs at 1, 4 and 128
+workers on both compiled engines); a prompt before `/dev/stdin`; the standard output's file read through another
+descriptor; bytes that are no UTF-8 by every way of reading against Python's decoder; named pipes written by `fcreate`
+and by the Report.
+
+A line that a stream fetches was "made three times" (X77: the bytes, the characters, the line held). The bytes are the
+reader's window now. The characters are the hole's string and its cell, which `pa68_have_line` dereferences (a copy the
+count did not have) and copies into the line it holds: of the 680 bytes a line of 42 characters leaves behind when it
+is read by `get`, 426 are the fetch's. A hole that reads into the row of the line would leave none of them, but it is a
+new hole in three engines for little time: the fetch through the GNU layer's `fgets` alone takes 100 ns natively of the
+1.7 µs a line read by `get` takes; and holding the hole's name instead of its value, the change the prelude alone could
+make, saves 213 bytes a line and makes the read 5 to 8 % slower natively (a copy by elements where an assignation copies
+the row at once). Left, with these numbers (X151).
 
 ## Straightening (RR 10.3.2.3)
 

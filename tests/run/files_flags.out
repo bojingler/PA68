@@ -1,0 +1,45 @@
+wronly: 2 written, read [] errno 9
+after wronly: [XYcdef
+ghijkl
+]
+default: read [abc] then 2 written
+after default: [abcZZf
+ghijkl
+]
+rdwr: read [ab] then 2 written then read [ef]
+after rdwr: [abQQef
+ghijkl
+]
+after wronly and trunc: [T]
+rdonly and trunc: T
+after rdonly and trunc: []
+rdonly and wronly: read [] errno 9
+after rdonly and wronly: [Rbcdef
+ghijkl
+]
+wronly of a missing file: -1 errno 2
+rdonly: 0 written, errno 9
+after rdonly: [Rbcdef
+ghijkl
+]
+default on a directory: T []
+default on a file of /proc: T T 0 written
+rdwr lines: abcdef
+seek 0
+abcdef
+LINE2
+after rdwr lines: [abcdef
+LINE2
+
+]
+beyond the end: 16 17 0 Z
+made empty, written behind a seek: 3 4 000 Z
+default and trunc on a file that may only be written: T 1 errno 13
+after it: [Wbcdef
+ghijkl
+]
+rdwr and wronly: T read [] errno 9, 0 written errno 9
+after rdwr and wronly: [abcdef
+ghijkl
+]
+open of a file that may only be read: 0 [abcdef], as a book: 0 [abcdef]

@@ -233,7 +233,13 @@ total: 42....
 The GNU compatibility prelude (`rt/prelude/ga68compat.a68`, given after the standard one) has the descriptors of
 POSIX: `fopen (path, file_o_rdonly)`, `fcreate (path, mode)`, `fgets (fd, n)` (n characters, or a line with its
 newline where n is 0), `fputs`, `fclose`, `fsize`, `lseek`, `errno`, `strerror`, beside `argc`, `argv`, `getenv` and `posix_exit`
-(`SKILL.md`). There `fopen` opens for reading whatever its flags say; a file to write is made by `fcreate`.
+(`SKILL.md`). There `fopen` opens a file that is there as its flags say, which have GNU Algol 68's values and meaning:
+`file_o_rdonly` (0), `file_o_wronly` (written from its start, not made empty; with `file_o_rdonly` the same),
+`file_o_rdwr` (one place for reading and writing), `file_o_default` (what the permissions allow: both, else reading,
+else writing; with `file_o_trunc` still `file_o_default`), `file_o_trunc` makes the file empty (also with
+`file_o_rdonly` alone); `file_o_rdwr OR file_o_wronly` neither reads nor writes. A new file is made by `fcreate`. A pipe
+or a named pipe is read as it comes: a line is there when its newline is. Bytes that are no UTF-8 are read as U+FFFD,
+one for each ill-formed sequence, the well-formed bytes behind it kept.
 
 A file's size is not its length: a pipe, a named pipe, `/dev/stdin` as a pipe and the files of `/proc` tell 0 and
 have bytes. Read by the size where it is above 0, else in pieces until a piece is empty.

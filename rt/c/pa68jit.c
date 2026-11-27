@@ -121,7 +121,7 @@ int64_t pa_x_jit_line(int64_t unused) {
   }
   free(jit_chars); jit_chars = NULL; jit_chars_n = 0;
   if (len > 0) {
-    for (int64_t i = 0; i < len; i++) if ((buf[i] & 0xC0) != 0x80) count++;
+    count = pa_utf8_count(buf, len);   /* (X151: an ill-formed sequence is one character, its maximal subpart) */
     jit_chars = (pa_char *)calloc((size_t)(count > 0 ? count : 1), sizeof(pa_char));
     if (jit_chars != NULL) { pa_utf8_decode(buf, len, jit_chars); jit_chars_n = count; }
   }

@@ -1,0 +1,14 @@
+STRING path = getenv ("TMPDIR") + "/pa68-session-files.txt"
+PROC put_text = (STRING text) VOID: BEGIN INT w = fcreate (path, 8r644); VOID (fputs (w, text)); VOID (fclose (w)) END
+put_text ("one" + REPR 10 + "two" + REPR 10 + "three" + REPR 10)
+INT fd = fopen (path, file_o_rdwr)
+print ((fgets (fd, 0)))
+VOID (fputs (fd, "TWO"))
+print (("[", fgets (fd, 0), "]"))
+INT r = fopen (path, file_o_rdonly)
+print ((fgets (r, 0)))
+put_text ("ONE" + REPR 10 + "NEW" + REPR 10)
+print ((fgets (r, 0)))
+VOID (fclose (fd)); VOID (fclose (r))
+INT g = fopen (path, file_o_rdonly)
+print ((fgets (g, 100)))

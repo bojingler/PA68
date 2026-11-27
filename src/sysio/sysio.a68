@@ -103,6 +103,14 @@ DEF
   PUB PROC write_program_stdout = (STRING s) INT: put_descriptor_text (1, s, HEAP [1 : 0] CHAR, 0);
   # (X145) the program's standard output as far as it is written, given to the system: 0, or the error number #
   PUB PROC flush_program_stdout = INT: flush_descriptor (1);
+  # (X151) for the reference interpreter's descriptors, which are the host's: which file (device and inode as a text, ""
+    where the system does not say), how it may be used (0 reading, 1 writing, 2 both, 3 neither), whether it is a
+    terminal or a directory, what the host holds of it given to the system (0, or the error number) #
+  PUB PROC file_key = (INT fd) STRING: descriptor_key (fd);
+  PUB PROC file_access = (INT fd) INT: descriptor_access (fd);
+  PUB PROC file_terminal = (INT fd) BOOL: descriptor_terminal (fd);
+  PUB PROC file_is_directory = (INT fd) BOOL: descriptor_is_directory (fd);
+  PUB PROC flush_file = (INT fd) INT: flush_descriptor (fd);
   PUB PROC write_stderr = (STRING s) VOID: VOID (fputs (stderr, s));
 
   # Command line: element 1 is the program name. #

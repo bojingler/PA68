@@ -3,7 +3,10 @@ COMMENT GA68 - names of GNU Algol 68's POSIX and extended preludes, so that its 
 MODULE GA68 =
 DEF
   PUB INT stdin = NEST PA68 "stdin", stdout = NEST PA68 "stdout", stderr = NEST PA68 "stderr";
-  PUB BITS file_o_default = 2r0, file_o_rdwr = 2r1, file_o_rdonly = 2r10, file_o_wronly = 2r100, file_o_trunc = 2r1000;
+  COMMENT (X151) the flags of fopen have GNU Algol 68's values, so that every combination of them opens as its executables
+    open: default is a word of its own (default OR trunc is default), rdonly is 0 (rdonly OR wronly is wronly), the two
+    lowest bits are the access asked (rdwr OR wronly: neither reading nor writing), trunc makes the file empty COMMENT
+  PUB BITS file_o_default = 16r99999999, file_o_rdwr = 2r10, file_o_rdonly = 2r0, file_o_wronly = 2r1, file_o_trunc = 2r1000;
   PUB INT seekcur = 1, seekend = 2, seekset = 0;
   PUB PROC errno = INT: NEST PA68 "errno", argc = INT: NEST PA68 "argc", argv = (INT i) STRING: NEST PA68 "argv",
            strerror = (INT e) STRING: NEST PA68 "strerror", fopen = (STRING path, BITS mode) INT: NEST PA68 "fopen",

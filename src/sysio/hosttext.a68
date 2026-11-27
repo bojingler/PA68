@@ -40,6 +40,8 @@ DEF
   PROC (LONG INT) LONG INT c_remove = NEST C "pa68_whole_remove";
   # (X134) the bytes of the running program's file in the block: how many, or -1 where the system does not say #
   PROC (LONG INT) LONG INT c_self = NEST C "pa68_whole_self";
+  # (X151) which file a descriptor is: 1 its device, 2 its inode, 3 its access; -1 where the system does not say #
+  PROC (LONG INT, LONG INT) LONG INT c_identity = NEST C "pa68_whole_identity";
 
   # (X114) The text of the open file fd from where it stands to its end, by the library's pieces until a piece is
     empty: a pipe, a named pipe. #
@@ -76,6 +78,15 @@ DEF
 
   # (X114) whether the open file fd is a directory (which has no text) #
   PUB PROC descriptor_is_directory = (INT fd) BOOL: SHORTEN c_directory (LENG fd) /= 0;
+  # (X151) which file the open descriptor fd is: its device and inode as a text, the empty string where the system does
+    not say (descriptors of one file have one key, whatever names it was opened by); and how it may be used: 0 reading,
+    1 writing, 2 both, 3 neither, -1 not open; whether it is a terminal #
+  PUB PROC descriptor_key = (INT fd) STRING:
+    BEGIN LONG INT dev = c_identity (LENG fd, LONG 1), ino = c_identity (LENG fd, LONG 2);
+          (dev < LONG 0 OR ino < LONG 0 | "" | whole (dev, 0) + ":" + whole (ino, 0))
+    END;
+  PUB PROC descriptor_access = (INT fd) INT: SHORTEN c_identity (LENG fd, LONG 3);
+  PUB PROC descriptor_terminal = (INT fd) BOOL: c_identity (LENG fd, LONG 4) = LONG 1;
 
   # The string head and then the first n characters of text written to the open file fd: what
     fputs (fd, head + text[1 : n]) writes there; yields 0 where it is written, else the error number (the system's

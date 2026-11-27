@@ -41,6 +41,7 @@
    what the bootstrap compiler's LONG INT is. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <time.h>
@@ -80,6 +81,19 @@ long pa68_whole_directory (long fd)
 {
   struct stat st;
   return fstat ((int) fd, &st) == 0 && S_ISDIR (st.st_mode) ? 1 : 0;
+}
+
+/* (X151) which file the open descriptor is and how it may be used, for the reference interpreter: which 1 its device, 2
+   its inode, 3 its access (0 reading, 1 writing, 2 both, 3 neither), 4 whether it is a terminal (1, else 0); -1 where the
+   system does not say (the PA/68 variant
+   asks the runtime, rt/sys/src/lib.rs pa68_sys_fd_identity) */
+long pa68_whole_identity (long fd, long which)
+{
+  struct stat st;
+  if (which == 3) { int how = fcntl ((int) fd, F_GETFL); return how < 0 ? -1 : (long) (how & O_ACCMODE); }
+  if (which == 4) return isatty ((int) fd) ? 1 : 0;
+  if (fstat ((int) fd, &st) != 0) return -1;
+  return which == 1 ? (long) st.st_dev : (long) st.st_ino;
 }
 
 long pa68_whole_byte (long i)

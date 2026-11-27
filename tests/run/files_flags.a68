@@ -1,0 +1,116 @@
+COMMENT files_flags - (X151) the flags of the GNU layer's fopen, which have GNU Algol 68's values: an existing file
+  opened for writing alone is written from its start and not made empty; file_o_default opens for reading and writing
+  where the permissions allow (else for reading: a directory, a file of /proc; else for writing: a file that may only
+  be written), and with file_o_trunc it is file_o_default (it holds the bit of trunc); one descriptor read and written
+  has one place; file_o_trunc makes the file empty, also with file_o_rdonly; file_o_rdonly, which is 0, says nothing
+  beside file_o_wronly; fopen makes no file; a descriptor not opened for reading yields nothing and sets errno to 9, one
+  not opened for writing takes nothing (errno 9); a write behind a seek beyond the end leaves zeros between, also in a
+  file made empty while another descriptor reads it.  Until X151 fopen opened every file for reading alone.  GNU
+  Algol 68's own executables open as these lines do (what they ask the system, read with strace); they leave errno
+  as it was where a read of a descriptor not open for reading fails, PA/68 sets it to 9. COMMENT
+BEGIN
+  STRING nl = REPR 10;
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp); STRING path = dir + "/pa68-flags.txt";
+  PROC show = (STRING what) VOID:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          IF fd < 0 THEN print ((what, ": no file", new_line))
+          ELSE STRING s = fgets (fd, 100); print ((what, ": [", s, "]", new_line)); VOID (fclose (fd)) FI
+    END;
+  PROC fresh = VOID: BEGIN INT fd = fcreate (path, 8r644); VOID (fputs (fd, "abcdef" + nl + "ghijkl" + nl)); VOID (fclose (fd)) END;
+  # the permissions of the file: chmod takes a pointer, given as the name of the first element of the name's bytes #
+  PROC (REF INT8, INT32) INT32 c_chmod = NEST C "chmod";
+  PROC permit = (INT32 mode) VOID:
+    BEGIN REF [] INT8 name = HEAP [1 : UPB path + 1] INT8;
+          FOR i TO UPB path DO name[i] := SHORTEN SHORTEN SHORTEN ABS path[i] OD; name[UPB path + 1] := SHORTEN SHORTEN SHORTEN 0;
+          VOID (c_chmod (name[1], mode))
+    END;
+  fresh;
+  INT w = fopen (path, file_o_wronly);
+  INT n = fputs (w, "XY");
+  STRING got = fgets (w, 3);
+  print (("wronly: ", whole (n, 0), " written, read [", got, "] errno ", whole (errno, 0), new_line));
+  VOID (fclose (w)); show ("after wronly");
+  fresh;
+  INT d = fopen (path, file_o_default);
+  STRING a = fgets (d, 3);
+  INT n2 = fputs (d, "ZZ");
+  print (("default: read [", a, "] then ", whole (n2, 0), " written", new_line));
+  VOID (fclose (d)); show ("after default");
+  fresh;
+  INT rw = fopen (path, file_o_rdwr);
+  STRING b = fgets (rw, 2);
+  INT n3 = fputs (rw, "QQ");
+  STRING c = fgets (rw, 2);
+  print (("rdwr: read [", b, "] then ", whole (n3, 0), " written then read [", c, "]", new_line));
+  VOID (fclose (rw)); show ("after rdwr");
+  fresh;
+  INT t = fopen (path, file_o_wronly OR file_o_trunc);
+  VOID (fputs (t, "T")); VOID (fclose (t)); show ("after wronly and trunc");
+  fresh;
+  INT rt = fopen (path, file_o_rdonly OR file_o_trunc);
+  print (("rdonly and trunc: ", rt >= 0, new_line));
+  VOID (fclose (rt)); show ("after rdonly and trunc");
+  fresh;
+  INT both = fopen (path, file_o_rdonly OR file_o_wronly);
+  VOID (fputs (both, "R")); STRING e = fgets (both, 0);
+  print (("rdonly and wronly: read [", e, "] errno ", whole (errno, 0), new_line));
+  VOID (fclose (both)); show ("after rdonly and wronly");
+  INT m = fopen (dir + "/pa68-flags-missing.txt", file_o_wronly);
+  print (("wronly of a missing file: ", whole (m, 0), " errno ", whole (errno, 0), new_line));
+  INT r = fopen (path, file_o_rdonly);
+  INT n4 = fputs (r, "W");
+  print (("rdonly: ", whole (n4, 0), " written, errno ", whole (errno, 0), new_line));
+  VOID (fclose (r)); show ("after rdonly");
+  INT dd = fopen (dir, file_o_default);
+  STRING in_dir = fgets (dd, 0);
+  print (("default on a directory: ", dd >= 0, " [", in_dir, "]", new_line));
+  VOID (fclose (dd));
+  INT pv = fopen ("/proc/self/status", file_o_default);
+  STRING status_line = fgets (pv, 0);
+  INT n5 = fputs (pv, "x");
+  print (("default on a file of /proc: ", pv >= 0, " ", UPB status_line > 0, " ", whole (n5, 0), " written", new_line));
+  VOID (fclose (pv));
+  fresh;
+  INT rw2 = fopen (path, file_o_rdwr);
+  STRING first = fgets (rw2, 0);
+  VOID (fputs (rw2, "LINE2" + nl));
+  LONG LONG INT at = lseek (rw2, LONG LONG 0, seekset);
+  STRING again = fgets (rw2, 0); STRING second = fgets (rw2, 0);
+  print (("rdwr lines: ", first, "seek ", whole (at, 0), nl, again, second));
+  VOID (fclose (rw2)); show ("after rdwr lines");
+  fresh;
+  INT sk = fopen (path, file_o_wronly);
+  LONG LONG INT beyond = lseek (sk, LONG LONG 2, seekend);
+  VOID (fputs (sk, "Z")); VOID (fclose (sk));
+  INT rd = fopen (path, file_o_rdonly);
+  STRING all = fgets (rd, 100);
+  print (("beyond the end: ", whole (beyond, 0), " ", whole (UPB all, 0), " ", whole (ABS all[16], 0), " ", all[17], new_line));
+  VOID (fclose (rd));
+  fresh;
+  INT keep = fopen (path, file_o_rdonly);
+  INT sk2 = fopen (path, file_o_wronly OR file_o_trunc);
+  LONG LONG INT three = lseek (sk2, LONG LONG 3, seekset);
+  VOID (fputs (sk2, "Z")); VOID (fclose (sk2));
+  STRING kept = fgets (keep, 100);
+  print (("made empty, written behind a seek: ", whole (three, 0), " ", whole (UPB kept, 0), " ",
+          whole (ABS kept[1], 0), whole (ABS kept[2], 0), whole (ABS kept[3], 0), " ", kept[4], new_line));
+  VOID (fclose (keep));
+  fresh; permit (SHORT 146);
+  INT wo = fopen (path, file_o_default OR file_o_trunc);
+  INT nw = fputs (wo, "W"); VOID (fclose (wo));
+  permit (SHORT 420);
+  print (("default and trunc on a file that may only be written: ", wo >= 0, " ", whole (nw, 0), " errno ", whole (errno, 0), new_line));
+  show ("after it");
+  fresh;
+  INT neither = fopen (path, file_o_rdwr OR file_o_wronly);
+  STRING nr = fgets (neither, 0); INT en = errno; INT nn = fputs (neither, "N");
+  print (("rdwr and wronly: ", neither >= 0, " read [", nr, "] errno ", whole (en, 0), ", ", whole (nn, 0), " written errno ", whole (errno, 0), new_line));
+  VOID (fclose (neither)); show ("after rdwr and wronly");
+  fresh; permit (SHORT 292);
+  FILE ro; INT opened = open (ro, path, stand_in_channel);
+  STRING ro_line; get (ro, (ro_line, new_line)); close (ro);
+  FILE bk; INT booked = open (bk, path, stand_back_channel);
+  STRING bk_line; get (bk, (bk_line, new_line)); close (bk);
+  permit (SHORT 420);
+  print (("open of a file that may only be read: ", whole (opened, 0), " [", ro_line, "], as a book: ", whole (booked, 0), " [", bk_line, "]", new_line))
+END

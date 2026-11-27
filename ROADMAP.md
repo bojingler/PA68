@@ -152,9 +152,8 @@ whole check. Publishing it, and making the repository public, are the owner's st
   `UNION (INT, BOOL)` and `UNION (INT, CHAR)` are accepted (Algol 68 Genie too), though RR 7.1.1.k, l makes them
   firmly related (`build/validation/x128/review/work/p/o07_unions_related.a68`).
   Transput: the
-  size given to `establish` bounds lines and characters, not pages. Files: a reader of the compiled engines keeps
-  what it has read ahead when another descriptor makes the file anew, and its first read takes all there is, so a
-  pipe opened by name is read at its end only; `L next random` of the other sizes are holes of the engines.
+  size given to `establish` bounds lines and characters, not pages. `L next random` of the other sizes are holes of
+  the engines.
   The two programs that read more than a number are given no input and count as checked while every engine ends them alike (D67).
 - What transput costs (measured with X59 to X63, `doc/transput.md` "What a conversion costs", "What a value
   written costs"). A call of `print` or `printf` leaves the row of its values (64 bytes a value, 144 where a
@@ -169,11 +168,17 @@ whole check. Publishing it, and making the repository public, are the owner's st
   text of its format
   (a value written under a picture 12 to 36 % faster natively, one read 9 to 18 %; one under a picture with a routine 4 to 9 % slower, which X130 reads twice). A value
   read under a picture is put together in a row since X131 (a tenth less storage, no time that can be told),
-  and a line that a stream fetches is made three times (the bytes, the characters, the line held): a
-  hole that reads into the row of the line would leave nothing. The limb loops of the runtime core take three nanoseconds a
+  and a line that a stream fetches is made twice (the bytes are the reader's window since X151, not the file): a
+  hole that reads into the row of the line would leave nothing of the 426 bytes the fetch leaves, for some 3 % of
+  a line read natively (X151 measured and left it, `doc/transput.md`, "When a file is read"). The limb loops of the runtime core take three nanoseconds a
   limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
-- What X76 leaves. `fopen` of the GNU layer opens a file for reading whatever its flags say (`fcreate` is the way to
-  write one).
+- What X151 leaves (`doc/transput.md`, "When a file is read"). The reference interpreter's reads of a pipe, a named
+  pipe or a terminal are plain calls of its host: a constituent of a parallel clause that reads such a file holds the
+  others, as its read of the standard input does (the compiled engines make the read a wait); at the first stage it
+  reads a byte a system call and decodes bytes that are no UTF-8 as GNU Algol 68's library does. What a C function or
+  another process writes into a file after the compiled engines' reader has read its block is seen at the next block.
+  `errno` after a call that succeeds is not GNU Algol 68's (its executables leave what the C library last failed
+  with).
 - What the formats series left (X130 to X132; its review, 2026-11-22). A routine text inside the unit of a format
   is made over the frame of the unit's routine whatever it needs (`home_of_text` in the lowering stops at a format
   unit): a replicator that writes under a format of its own (`n (printf ($ n (w) d $); 1)`, `w` of the program)
@@ -512,9 +517,8 @@ whole check. Publishing it, and making the repository public, are the owner's st
   compiler's library decodes it and decides what a text is that is not well formed (`61 80 62` are two
   characters for it, `61 ff 62` one), and a decoder of our own would have to be shown equal to it; of the
   131 354 files the slice compared, 705 are such, none of them an ALGOL 68 text of the repository. Since
-  X114 the tools, the reference interpreter's `fopen` and the prelude's books read a file that tells no size to
-  its end; the reference interpreter holds a pipe or a named pipe that `fopen` opens whole from the open on,
-  where the compiled engines read it as the program asks.
+  X114 the tools and the prelude's books read a file that tells no size to its end; since X151 the reference
+  interpreter's `fopen` reads a pipe or a named pipe as the program asks, as the compiled engines do.
 - What X99 leaves (what a tool of the bootstrap stage asks of the system for a compilation; `doc/validation.md`,
   "What a compilation asks of the system"). Half is gone; of the 450 MB that a native compilation of a program of
   one line still holds (322 through C, 247 for the reference interpreter), by size: the linked program and the

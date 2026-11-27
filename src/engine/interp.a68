@@ -44,18 +44,28 @@ DEF
   REF [] REF Cell away_cell := NIL; REF [] TINT away_at := NIL; REF [] INT away_kind := NIL, away_size := NIL, away_bytes := NIL, away_call := NIL;
   REF [] Value away_seen := NIL; REF [] BOOL away_back := NIL; REF [] INT calls_away := NIL;
 
-  COMMENT the descriptors of the POSIX layer of the GNU prelude (SYSIO reads and writes files as wholes, so they are virtual).
-    They are the process's and not a run's, like the C objects: a file of a session lives on from input to input.  A book is
-    the text of one path while descriptors are open on it: the writer and the readers of a path share it, as the descriptors
-    of a process share a file (paths are compared as they are written).  A book is written to its file when a writer of it
-    is closed, and at the end of every run for the writers still open COMMENT
-  MODE Book = STRUCT (STRING path, REF [] CHAR data, INT size, INT cap, INT users);
-  COMMENT A writer stands `behind` characters before the end of its book while its position is stepped back in the
-  current line; `frozen` characters of the book are behind it for good: what stood there when it was opened and
-  what a reader of the book has been shown since (the compiled engines write the line out then). COMMENT
-  MODE OpenFile = STRUCT (REF Book book, INT pos, BOOL writing, BOOL open, INT behind, INT frozen);
+  COMMENT the descriptors of the POSIX layer of the GNU prelude.  They are the process's and not a run's, like the C
+    objects: a file of a session lives on from input to input.  (X151) A descriptor of the program is one the host opened
+    (the library of GNU Algol 68 at the first stage, the runtime of PA/68 from the second on), and it is read, written,
+    sized and positioned through the host: what it reads, where it stands and how large its file is are the system's,
+    in bytes, as on the compiled engines.  So the descriptors of one file share it whatever names it was opened by (a
+    path written otherwise, a hard link), a file that tells no size or never ends (a pipe, /dev/zero) is read as the
+    program asks, a named pipe is written through at once, and the descriptors the system gives are the limit.  Until
+    X151 a file was a book of characters for each path as it was written, read whole at the open and written at the
+    close.  What the interpreter keeps of a descriptor is what the system layer of the compiled engines keeps of it
+    (rt/sys/src/lib.rs, `Line`; MC28, X76): the lines that are finished and the line that is being written (`pending`,
+    `used` characters of it, the first `done` finished, the position `back` characters before the end), so that the
+    position can step back in the line (fback, the Report's backspace) and the finished lines are not given to the host
+    one by one.  The finished lines go to the host where `hold` is not set (a terminal, or PA68_OUT_LINES), beyond 65 536
+    characters, before the host is asked for input, a file is opened, a C function is called, the standard error is
+    written, and those of the same file before a write of another descriptor; everything goes where the descriptor is
+    closed or flushed, where the same file (`key`: its device and inode) is read, sized or positioned through any
+    descriptor, and where a run ends.  `access` is what the system granted (0 reading, 1 writing, 2 both, 3 neither);
+    `refused` the error number of a write that the host refused where nobody was told (told at the next write or
+    close) COMMENT
+  MODE OpenFile = STRUCT (INT host, BOOL open, STRING key, INT access, REF [] CHAR pending, INT cap, INT used, INT back, INT refused, BOOL hold, INT done);
   REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
-  REF [] REF Book books := NIL; INT nbooks := 0, books_cap := 0;
+  BOOL some_held := FALSE;   # whether a descriptor may hold what was written: the loops over the descriptors look only then #
 
   COMMENT (X128) the mode tables of the runs of this process.  A united value names its mode by a number of the table of
     the run that united it, and keeps which run that was (era OF a United).  A session runs the interpreter anew for
@@ -209,121 +219,153 @@ DEF
     PROC err = (STRING s) VOID: BEGIN flush_line; write_stderr (s) END;
     INT status := 0; BOOL finished := FALSE;
 
-    # ---- the POSIX layer of the GNU prelude: the routines over the process's descriptors and books ---- #
+    # ---- the POSIX layer of the GNU prelude: the routines over the process's descriptors ---- #
     INT posix_errno := 0;   # set by failing operations only, as in ga68 #
     CHAR eof_char = REPR 65535;
-    PROC file_of = (Value fd) INT:   # the table index of an open descriptor, else 0 (0, 1, 2 are the standard streams) #
-      BEGIN INT k = SHORTEN int_of (fd) - 2; (k >= 1 AND k <= nfiles | (open OF files[k] | k | 0) | 0) END;
-    PROC book_of = (STRING wanted) REF Book:   # the book that open descriptors hold of the path, else NIL #
-      BEGIN REF Book found := NIL;
-            FOR q TO nbooks WHILE found IS REF Book (NIL) DO IF (users OF books[q] > 0 | path OF books[q] = wanted | FALSE) THEN found := books[q] FI OD;
-            found
-      END;
-    PROC new_book = (STRING path, REF [] CHAR data, INT size, INT cap) REF Book:   # in the place of a book nobody holds, else behind the last #
-      BEGIN INT at := 0;
-            FOR q TO nbooks WHILE at = 0 DO IF users OF books[q] = 0 THEN at := q FI OD;
-            IF at = 0 THEN
-              IF nbooks = books_cap THEN
-                INT more = (books_cap = 0 | 8 | 2 * books_cap); REF [] REF Book bigger = HEAP [1 : more] REF Book;
-                FOR q TO nbooks DO bigger[q] := books[q] OD;
-                books := bigger; books_cap := more
-              FI;
-              nbooks +:= 1; at := nbooks
-            FI;
-            REF Book b = HEAP Book := (path, data, size, cap, 0);
-            books[at] := b; b
-      END;
-    PROC open_file = (REF Book b, BOOL writing) INT:
-      BEGIN IF nfiles = files_cap THEN
-              INT more = (files_cap = 0 | 8 | 2 * files_cap); REF [] OpenFile bigger = HEAP [1 : more] OpenFile;
-              FOR q TO nfiles DO bigger[q] := files[q] OD;
+    PROC file_of = (Value fd) INT:   # the descriptor of the program, which is the host's, where it is open, else 0 (0, 1, 2 are the standard streams) #
+      BEGIN LONG INT k = int_of (fd); (k >= LONG 3 AND k <= LENG nfiles | (open OF files[SHORTEN k] | SHORTEN k | 0) | 0) END;
+    STRING stdin_key = file_key (0), stdout_key = file_key (1);
+    PROC opened_host = (INT host) INT:   # a descriptor the host has opened (the table is indexed by the host's descriptors) #
+      BEGIN IF host > files_cap THEN
+              INT more := (files_cap = 0 | 16 | 2 * files_cap); WHILE more < host DO more *:= 2 OD;
+              REF [] OpenFile bigger = HEAP [1 : more] OpenFile;
+              FOR q TO files_cap DO bigger[q] := files[q] OD;
+              FOR q FROM files_cap + 1 TO more DO open OF bigger[q] := FALSE OD;   # (a row from the heap is not cleared) #
               files := bigger; files_cap := more
             FI;
-            users OF b +:= 1; nfiles +:= 1; files[nfiles] := (b, 0, writing, TRUE, 0, size OF b); nfiles + 2
+            STRING lines = environment ("PA68_OUT_LINES");   # (X76: every line as it ends) #
+            BOOL hold = NOT file_terminal (host) AND (lines = "" OR lines = "0");
+            files[host] := (host, TRUE, file_key (host), file_access (host), HEAP [1 : 256] CHAR, 256, 0, 0, 0, hold, 0);
+            (host > nfiles | nfiles := host); host
       END;
     PROC error_text = (INT e) STRING:
       (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
        |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" |: e = 27 | "File too large" |: e = 28 | "No space left on device"
        | "Unknown error " + whole (e, 0));
-    PROC open_for_reading = (STRING path) INT:
-      BEGIN REF Book held = book_of (path);
-            IF held ISNT REF Book (NIL) THEN open_file (held, FALSE)
-            ELSE PROC opened = (STRING text) INT:
-                   BEGIN INT n = UPB text - LWB text + 1; REF [] CHAR d = HEAP [1 : n] CHAR;
-                         FOR q TO n DO d[q] := text[LWB text + q - 1] OD; open_file (new_book (path, d, n, n), FALSE)
-                   END;
-                 CASE read_text_file (path) IN
-                   (IOERROR e): IF code OF e = error_is_directory THEN opened ("")   { (X114) as open and read on the compiled engines }
-                                ELSE posix_errno := code OF e; -1
-                                FI,
-                   (STRING text): opened (text)
-                 ESAC
-            FI
-      END;
-    PROC create_for_writing = (STRING path) INT:   # the file is there and empty from now on, as after creat #
-      BEGIN INT e = create_text_file (path);
-            IF e /= 0 THEN posix_errno := e; -1
-            ELSE REF Book held = book_of (path);
-                 IF held IS REF Book (NIL) THEN open_file (new_book (path, HEAP [1 : 256] CHAR, 0, 256), TRUE)
-                 ELSE size OF held := 0; open_file (held, TRUE)
-                 FI
-            FI
-      END;
-    PROC file_write = (INT k, STRING s) VOID:   # at the writer's position: behind the end of the book, or in its last line #
-      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; INT n = UPB s - LWB s + 1;
-            IF size OF b + n > cap OF b THEN
-              INT more = 2 * (size OF b + n); REF [] CHAR bigger = HEAP [1 : more] CHAR;
-              FOR q TO size OF b DO bigger[q] := (data OF b)[q] OD;
-              data OF b := bigger; cap OF b := more
+    COMMENT (X151) fopen of the GNU layer, whose flags have GNU Algol 68's values (rt/prelude/ga68compat.a68): file o default
+      (16r99999999) asks reading and writing, where that is refused reading, where that is refused writing, whatever the
+      refusal (the error number of the last refusal stays); any other flags ask the access their two lowest bits name (0
+      reading, 1 writing, 2 both, 3 neither) and with file o trunc (8) a file made empty.  No file is made.  The host is
+      asked with its own flags, which are the same (GNU Algol 68's at the first stage, the GNU layer's of PA/68 from the
+      second on), so the access and the truncation are the system's, as on the compiled engines COMMENT
+    PROC open_by_name = (STRING path, LONG INT flags) INT:
+      BEGIN all_done_out; INT fd := -1;
+            IF flags = LONG 2576980377 THEN
+              fd := fopen (path, file_o_rdwr);
+              IF fd < 0 THEN posix_errno := errno; fd := fopen (path, file_o_rdonly) FI;
+              IF fd < 0 THEN posix_errno := errno; fd := fopen (path, file_o_wronly) FI
+            ELSE INT access = SHORTEN (flags MOD LONG 4); BOOL trunc = flags MOD LONG 16 >= LONG 8;
+                 BITS asked = (access = 0 | file_o_rdonly |: access = 1 | file_o_wronly |: access = 2 | file_o_rdwr | file_o_rdwr OR file_o_wronly);
+                 fd := fopen (path, (trunc | asked OR file_o_trunc | asked))
             FI;
-            FOR q TO n DO
-              CHAR c = s[LWB s + q - 1];
-              IF c = newline_char OR c = REPR 12 THEN behind OF f := 0 FI;   # the end of a line ends all of it #
-              IF behind OF f > 0 THEN (data OF b)[size OF b - behind OF f + 1] := c; behind OF f -:= 1
-              ELSE (data OF b)[size OF b +:= 1] := c
-              FI
-            OD
+            IF fd < 0 THEN posix_errno := errno; -1 ELSE opened_host (fd) FI
       END;
-    PROC file_back = (INT k, INT n) INT:   # the steps taken: not behind the start of the line, nor behind what is frozen #
-      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; INT steps := 0; BOOL more := TRUE;
-            WHILE more DO
-              INT at = size OF b - behind OF f;   # the characters before the position #
-              IF steps >= n OR at <= frozen OF f THEN more := FALSE
-              ELIF (data OF b)[at] = newline_char OR (data OF b)[at] = REPR 12 THEN more := FALSE
-              ELSE behind OF f +:= 1; steps +:= 1
-              FI
+    PROC keep_refusal = (INT k, INT e) VOID: IF e /= 0 AND refused OF files[k] = 0 THEN refused OF files[k] := e FI;
+    PROC host_put = (INT k, INT n) INT:   # the first n characters that descriptor k holds given to the host, and taken: 0, or the host's error number #
+      IF n <= 0 THEN 0
+      ELSE REF OpenFile f = files[k]; [1 : n] CHAR text; FOR q TO n DO text[q] := (pending OF f)[q] OD;
+           FOR q FROM n + 1 TO used OF f DO (pending OF f)[q - n] := (pending OF f)[q] OD;
+           used OF f -:= n; done OF f := (done OF f > n | done OF f - n | 0);
+           (fputs (k, text) = 0 | errno | 0)
+      FI;
+    PROC line_out = (INT k) INT:   # what descriptor k holds, the finished lines and the line as far as it stands, given to the host: 0, or the host's error number #
+      BEGIN back OF files[k] := 0; host_put (k, used OF files[k]) END;
+    PROC done_out = (INT k) INT: host_put (k, done OF files[k]);   # its finished lines: the line being written stays #
+    PROC all_done_out = VOID:   # before the host is asked for input, a file is opened by its name, a C function is called, the standard error is written #
+      IF some_held THEN
+        BOOL still := FALSE;
+        FOR q FROM 3 TO nfiles DO IF open OF files[q] THEN keep_refusal (q, done_out (q)); (used OF files[q] > 0 | still := TRUE) FI OD;
+        some_held := still
+      FI;
+    PROC create_by_name = (STRING path) INT:
+      BEGIN all_done_out;
+            INT fd = fcreate (path, 8r666);   # (the mode the compiled engines make a file with, before the umask) #
+            IF fd < 0 THEN posix_errno := errno; -1 ELSE opened_host (fd) FI
+      END;
+    PROC lines_shown = (INT k) VOID:   # descriptor k is read, sized or positioned: what the program has written to its file is there #
+      BEGIN STRING key = key OF files[k];
+            keep_refusal (k, line_out (k));
+            IF key /= "" THEN
+              IF some_held THEN
+                FOR q FROM 3 TO nfiles DO IF (open OF files[q] | q /= k AND key OF files[q] = key | FALSE) THEN keep_refusal (q, line_out (q)) FI OD
+              FI;
+              IF key = stdout_key OR key = stdin_key THEN flush_line FI   # the standard output's file; a prompt before the standard input's file is read by its name #
+            FI
+      END;
+    PROC file_write = (INT k, STRING s) INT:   # into the line of descriptor k, what ends a line going to the host where it holds none: 0, or the host's error number #
+      BEGIN REF OpenFile f = files[k]; INT failed := 0;
+            # (X76) what other descriptors hold back goes out first where it could be told: those of the same file, and all of
+              them where this write may give its own to the host #
+            BOOL asks = NOT hold OF f OR used OF f + (UPB s - LWB s + 1) >= 65536;
+            IF some_held THEN
+              FOR q FROM 3 TO nfiles DO
+                IF (open OF files[q] | q /= k AND (asks OR (key OF f /= "" AND key OF files[q] = key OF f)) | FALSE) THEN keep_refusal (q, done_out (q)) FI
+              OD
+            FI;
+            some_held := TRUE;
+            FOR q FROM LWB s TO UPB s DO
+              CHAR c = s[q];
+              BOOL ends = c = newline_char OR c = REPR 12;   # the end of a line ends all of it #
+              IF back OF f > 0 AND NOT ends THEN (pending OF f)[used OF f - back OF f + 1] := c; back OF f -:= 1
+              ELSE IF used OF f = cap OF f THEN
+                     REF [] CHAR bigger = HEAP [1 : 2 * cap OF f] CHAR; FOR p TO used OF f DO bigger[p] := (pending OF f)[p] OD;
+                     pending OF f := bigger; cap OF f := 2 * cap OF f
+                   FI;
+                   (pending OF f)[used OF f +:= 1] := c; back OF f := 0
+              FI;
+              INT e = (ends AND hold OF f | done OF f := used OF f; (done OF f >= 65536 | done_out (k) | 0)
+                       |: ends OR used OF f - done OF f > 65536 | line_out (k)
+                       | 0);
+              (failed = 0 | failed := e)
             OD;
-            steps
+            failed
       END;
-    PROC freeze = (INT k) VOID:   # the book of descriptor k is read, sized or positioned: its writers' lines are shown #
-      BEGIN REF Book b = book OF files[k];
-            FOR q TO nfiles DO
-              IF (open OF files[q] | writing OF files[q] | FALSE) THEN
-                IF book OF files[q] IS b THEN behind OF files[q] := 0; frozen OF files[q] := size OF b FI
-              FI
-            OD
+    PROC file_back = (INT k, INT n) INT:   # the steps taken: not behind the start of the line, nor behind what has gone to the host #
+      BEGIN REF OpenFile f = files[k]; INT room = used OF f - done OF f - back OF f;
+            INT steps = (n < 0 | 0 |: n > room | room | n); back OF f +:= steps; steps
       END;
-    PROC write_book = (REF Book b) INT:   # 0, or the system's error number where the file is not written #
-      BEGIN REF [] CHAR text = HEAP [1 : size OF b] CHAR; FOR q TO size OF b DO text[q] := (data OF b)[q] OD; put_text_file (path OF b, text) END;
     PROC file_close = (INT k) INT:
-      BEGIN REF OpenFile f = files[k]; REF Book b = book OF f; open OF f := FALSE; users OF b -:= 1;
-            IF writing OF f THEN INT failed = write_book (b); (failed = 0 | 0 | BEGIN posix_errno := failed; -1 END) ELSE 0 FI
+      BEGIN INT e = line_out (k); INT told = refused OF files[k];
+            open OF files[k] := FALSE; refused OF files[k] := 0;
+            INT gone = fclose (k);
+            IF told /= 0 THEN posix_errno := told; -1
+            ELIF e /= 0 THEN posix_errno := e; -1
+            ELIF gone < 0 THEN posix_errno := errno; -1
+            ELSE 0
+            FI
       END;
-    PROC write_open_books = VOID:   # what was written is in its file when a run ends, also where the writer is still open #
-      FOR k TO nfiles DO IF (open OF files[k] | writing OF files[k] | FALSE) THEN VOID (write_book (book OF files[k])) FI OD;
-    PROC file_size = (INT k) INT: BEGIN freeze (k); size OF book OF files[k] END;
+    PROC write_open_lines = VOID:   # what was written is in its file when a run ends, also where the descriptor is still open #
+      FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, line_out (k)); keep_refusal (k, flush_file (k)) FI OD;
+    PROC file_size = (INT k) LONG INT:
+      BEGIN lines_shown (k); LONG INT n = SHORTEN fsize (k); (n < LONG 0 | posix_errno := errno); n END;
+    PROC file_seek = (INT k, LONG INT off, INT whence) LONG INT:   # (the host's own values of whence are GNU Algol 68's at the first stage) #
+      IF whence < 0 OR whence > 2 THEN posix_errno := 22; - LONG 1
+      ELSE lines_shown (k);
+           LONG INT at = SHORTEN lseek (k, LENG off, (whence = 0 | seekset |: whence = 1 | seekcur | seekend));
+           (at < LONG 0 | posix_errno := errno); at
+      FI;
+    PROC unwritable = (INT k) BOOL: (k = 0 | TRUE | access OF files[k] = 0 OR access OF files[k] = 3);
+    COMMENT a failure of a read is told by the host's error number where it changes (from the second stage on); the library
+      of GNU Algol 68 tells none at all, so where nothing was read and the number is as it was, a directory is asked for
+      (the one failure of a read of a descriptor open for reading that a program meets, EISDIR, as the compiled engines
+      say it) COMMENT
+    PROC unreadable = (INT k) BOOL: access OF files[k] = 1 OR access OF files[k] = 3;   # (refused here with 9, as the system refuses it on the compiled engines: GNU Algol 68's library says nothing) #
     PROC file_gets = (INT k, INT n) STRING:   # up to n characters; n <= 0: through the next newline #
-      BEGIN freeze (k); REF OpenFile f = files[k]; REF Book b = book OF f; INT start = pos OF f; INT stop := start;
-            IF start >= size OF b THEN SKIP
-            ELIF n > 0 THEN stop := (start + n > size OF b | size OF b | start + n)
-            ELSE BOOL more := TRUE;
-                 WHILE more DO IF stop >= size OF b THEN more := FALSE ELSE stop +:= 1; IF (data OF b)[stop] = newline_char THEN more := FALSE FI FI OD
-            FI;
-            REF [] CHAR s = HEAP [1 : stop - start] CHAR; FOR q TO stop - start DO s[q] := (data OF b)[start + q] OD;
-            pos OF f := stop; s
+      BEGIN lines_shown (k); all_done_out;
+            IF unreadable (k) THEN posix_errno := 9; ""
+            ELSE INT before = errno; STRING s = fgets (k, n);
+                 IF errno /= before THEN posix_errno := errno ELIF UPB s < LWB s THEN (file_is_directory (k) | posix_errno := 21) FI;
+                 s
+            FI
       END;
     PROC file_getc = (INT k) CHAR:
-      BEGIN freeze (k); REF OpenFile f = files[k]; REF Book b = book OF f; (pos OF f >= size OF b | eof_char | (data OF b)[pos OF f +:= 1]) END;
+      BEGIN lines_shown (k); all_done_out;
+            IF unreadable (k) THEN posix_errno := 9; eof_char
+            ELSE INT before = errno; CHAR c = fgetc (k); BOOL ended = ABS c < 0 OR ABS c = 65535;   # the host's end: -1 at the first stage, 65535 beyond #
+                 IF errno /= before THEN posix_errno := errno ELIF ended THEN (file_is_directory (k) | posix_errno := 21) FI;
+                 (ended | eof_char | c)
+            FI
+      END;
 
     # ---- failures ---- #
     PROC position = (INT node) STRING:
@@ -1072,6 +1114,7 @@ DEF
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; INT node = node OF in;
             REF [] Value args = arguments (act, b, c);
             BOOL undefined_arg := FALSE; FOR i TO c DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
+            all_done_out;   # (X151, X76) a C function may wait for an answer to a line held, or write the file itself #
             TINT function = foreign_function (a);
             BOOL may_wait = wait_wanted; wait_wanted := FALSE;   # (F6b-2) the call stands behind `blocking begin` #
             INT out = pending_of (task);                         # this instruction has started its call before: it is taken again because the function has returned #
@@ -2709,59 +2752,59 @@ DEF
     PROC hole_eof_char = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := eof_char END;
     PROC hole_fopen = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := LENG open_for_reading (string_of (a1)) END;
+      BEGIN r := LENG open_by_name (string_of (a1), int_of_bits (bits_of (a2))) END;
     PROC hole_fcreate = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := LENG create_for_writing (string_of (a1)) END;
+      BEGIN r := LENG create_by_name (string_of (a1)) END;
     PROC hole_fclose = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_close (k) FI END;
     COMMENT (X145, D77) flush of a stream that is written (the prelude asks for no other): the standard output's line
-      written out (its refusal told here, X121), or the book of a descriptor written to its file and its lines frozen
-      (not stepped back into, as on the compiled engines); 0, or -1 with the error number COMMENT
+      written out (its refusal told here, X121), or (X151) the line of a descriptor given to the host and what the host
+      holds of it to the system (not stepped back into, as on the compiled engines); 0, or -1 with the error number COMMENT
     PROC hole_fflush = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       IF int_of (a1) = LENG 1 THEN
         flush_line; INT host = flush_program_stdout; (host /= 0 AND out_refused = 0 | out_refused := host);
         (out_refused /= 0 | posix_errno := out_refused; out_refused := 0; r := LENG (-1) | r := LENG 0)
       ELSE INT k = file_of (a1);
            IF k = 0 THEN posix_errno := 9; r := LENG (-1)   { (no index for a descriptor that is not open; the prelude asks for open ones only) }
-           ELSE freeze (k); INT failed = write_book (book OF files[k]);
+           ELSE INT told = refused OF files[k]; refused OF files[k] := 0;
+                INT e = line_out (k); INT h = flush_file (k);
+                INT failed = (told /= 0 | told |: e /= 0 | e | h);
                 (failed = 0 | r := LENG 0 | posix_errno := failed; r := LENG (-1))
            FI
       FI;
     PROC hole_fsize = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_size (k) FI END;
+      BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := file_size (k) FI END;
     PROC hole_lseek = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN INT na = UPB args;
             BEGIN
-              INT k = file_of (a1); INT off = SHORTEN int_of (a2); INT whence = (na >= 3 | SHORTEN int_of (args[3]) | 0);
-              IF k = 0 THEN posix_errno := 9; r := LENG (-1)
-              ELSE freeze (k);
-                   INT target = (whence = 0 | off |: whence = 1 | pos OF files[k] + off | file_size (k) + off);
-                   IF target < 0 THEN posix_errno := 22; r := LENG (-1) ELSE pos OF files[k] := target; r := LENG target FI
-              FI
+              INT k = file_of (a1); INT whence = (na >= 3 | SHORTEN int_of (args[3]) | 0);
+              IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := file_seek (k, int_of (a2), whence) FI
             END
       END;
     PROC hole_fputs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         STRING s = string_of (a2); INT k = file_of (a1); INT n = UPB s - LWB s + 1;
-        IF int_of (a1) = LENG 2 THEN err (s); r := LENG n
+        IF int_of (a1) = LENG 2 THEN all_done_out; err (s); r := LENG n
         ELIF int_of (a1) = LENG 1 THEN out (s); r := LENG n; (out_refused /= 0 | posix_errno := out_refused; out_refused := 0; r := LENG 0)
-        ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := LENG 0
-        ELSE file_write (k, s); r := LENG n
+        ELIF unwritable (k) THEN posix_errno := 9; r := LENG 0   # (X151) not open for writing: nothing is taken #
+        ELIF refused OF files[k] /= 0 THEN posix_errno := refused OF files[k]; refused OF files[k] := 0; r := LENG 0
+        ELSE INT e = file_write (k, s); IF e = 0 THEN r := LENG n ELSE posix_errno := e; r := LENG 0 FI
         FI
       END;
     PROC hole_fputc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         CHAR c = char_of (a2); INT k = file_of (a1);
-        IF int_of (a1) = LENG 2 THEN err (STRING (c)); r := a2
+        IF int_of (a1) = LENG 2 THEN all_done_out; err (STRING (c)); r := a2
         ELIF int_of (a1) = LENG 1 THEN out (STRING (c)); r := a2; (out_refused /= 0 | posix_errno := out_refused; out_refused := 0; r := eof_char)
-        ELIF (k = 0 | TRUE | NOT writing OF files[k]) THEN posix_errno := 9; r := eof_char
-        ELSE file_write (k, STRING (c)); r := a2
+        ELIF unwritable (k) THEN posix_errno := 9; r := eof_char
+        ELIF refused OF files[k] /= 0 THEN posix_errno := refused OF files[k]; refused OF files[k] := 0; r := eof_char
+        ELSE INT e = file_write (k, STRING (c)); IF e = 0 THEN r := a2 ELSE posix_errno := e; r := eof_char FI
         FI
       END;
     PROC hole_fgets = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT k = file_of (a1);
-        IF int_of (a1) = LENG 0 THEN flush_line FI;   # a prompt #
+        IF int_of (a1) = LENG 0 THEN flush_line; all_done_out FI;   # a prompt; (X151, X76) nothing finished is held while the program may wait #
         STRING text = (int_of (a1) = LENG 0 | fgets (0, SHORTEN int_of (a2)) |: k = 0 | "" | file_gets (k, SHORTEN int_of (a2)));
         r := new_cell (string_value (text, char_mode, 0), 0)
       END;
@@ -2802,7 +2845,7 @@ DEF
     PROC hole_gets = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN fail (task, "implementation", node, "standard input is not implemented by the reference engine yet"); set := FALSE END;
     PROC hole_perror = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN err (string_of (a1) + ": " + error_text (posix_errno) + newline_char); r := EMPTY END;
+      BEGIN all_done_out; err (string_of (a1) + ": " + error_text (posix_errno) + newline_char); r := EMPTY END;
     PROC hole_strerror = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := mk_string (act, error_text (SHORTEN int_of (a1))) END;
     PROC hole_argc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -2844,7 +2887,7 @@ DEF
     PROC hole_fback = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT k = file_of (a1); INT n = SHORTEN int_of (a2);
-        r := LENG (int_of (a1) = LENG 1 | out_back (n) |: (k = 0 | TRUE | NOT writing OF files[k]) | 0 | file_back (k, n))
+        r := LENG (int_of (a1) = LENG 1 | out_back (n) |: unwritable (k) | 0 | file_back (k, n))
       END;
     # digits, a point and an exponent to the correctly rounded value of a format; -1 beyond it.
       A format wider than this engine's own LONG REAL is read in that (the first stage, manifest 12) #
@@ -3279,7 +3322,7 @@ DEF
       ELIF state OF main_task = ts_jumped THEN err ("?: error F-implementation: a jump left the program in task main" + newline_char); status := 70
       FI
     FI;
-    flush_line; write_open_books;
+    flush_line; write_open_lines;
     IF out_refused /= 0 AND status = 0 THEN   # (X121) as the runtime ends a run whose output the system refused #
       write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); status := 1
     FI;

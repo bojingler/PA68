@@ -1,0 +1,67 @@
+COMMENT files_anew - (X151) a file that a program reads through one descriptor of the GNU layer is made anew and written
+  through others: a read gives what the file holds at the reader's place when it reads, as a read of the system at
+  every character would (the compiled engines' reader held what it had read ahead, the old bytes), also where the
+  file is made empty and nothing is written (fcreate, fopen with file_o_trunc); a descriptor that is read and
+  written has one place for both; a line longer than a reader keeps at once comes whole; and a stream of the
+  Report's transput that reads such a file reads what is there when it fetches its next line. COMMENT
+BEGIN
+  STRING nl = REPR 10;
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-anew.txt";
+  PROC put_text = (STRING text) VOID: BEGIN INT w = fcreate (path, 8r644); VOID (fputs (w, text)); VOID (fclose (w)) END;
+  put_text ("old1" + nl + "old2" + nl + "old3" + nl);
+  INT r = fopen (path, file_o_rdonly);
+  print (("1 ", fgets (r, 0)));
+  put_text ("NEW1" + nl + "NEW2" + nl + "NEW3" + nl);
+  print (("2 ", fgets (r, 0)));
+  put_text ("N" + nl);
+  STRING behind = fgets (r, 0);
+  print (("3 [", behind, "] ", whole (fsize (r), 0), new_line));
+  put_text ("abcdefghijklmn" + nl);
+  print (("4 ", fgets (r, 0)));
+  VOID (fclose (r));
+  put_text ("aaaa" + nl + "bbbb" + nl + "cccc" + nl);
+  INT r2 = fopen (path, file_o_rdonly);
+  print (("5 ", fgets (r2, 0)));
+  INT w = fopen (path, file_o_wronly);
+  VOID (fputs (w, "AAAA" + nl + "BBBB" + nl));
+  print (("6 ", fgets (r2, 0)));
+  VOID (fclose (w));
+  print (("7 ", fgets (r2, 0)));
+  VOID (fclose (r2));
+  INT rw = fopen (path, file_o_rdwr);
+  print (("8 ", fgets (rw, 0)));
+  VOID (fputs (rw, "bb"));
+  print (("9 ", fgets (rw, 0)));
+  LONG LONG INT here = lseek (rw, LONG LONG 0, seekcur);
+  LONG LONG INT back = lseek (rw, - LONG LONG 5, seekcur);
+  print (("10 ", whole (here, 0), " ", whole (back, 0), " ", fgets (rw, 0)));
+  VOID (fclose (rw));
+  put_text ("pppp" + nl + "qqqq" + nl);
+  INT r3 = fopen (path, file_o_rdonly);
+  print (("11 ", fgets (r3, 0)));
+  VOID (fclose (fcreate (path, 8r644)));
+  STRING gone = fgets (r3, 0);
+  print (("12 [", gone, "]", new_line));
+  put_text ("rrrr" + nl + "ssss" + nl + "tttt" + nl);
+  print (("13 ", fgets (r3, 0)));
+  VOID (fclose (fopen (path, file_o_wronly OR file_o_trunc)));
+  STRING gone_too = fgets (r3, 0);
+  print (("14 [", gone_too, "]", new_line));
+  VOID (fclose (r3));
+  [1 : 3000] CHAR wide; FOR i TO 3000 DO wide[i] := REPR (ABS "a" + i MOD 26) OD;
+  put_text (wide + nl + "end" + nl);
+  INT r4 = fopen (path, file_o_rdonly);
+  STRING l1 = fgets (r4, 0); STRING l2 = fgets (r4, 0);
+  print (("15 ", whole (UPB l1, 0), " ", l1[3000], " ", l1[3001] = REPR 10, " ", l2));
+  VOID (fclose (r4));
+  put_text ("AAAA" + nl + "bbBB" + nl + "cccc" + nl);
+  FILE f;
+  IF open (f, path, stand_in_channel) /= 0 THEN print (("not opened", new_line))
+  ELSE STRING a, b, c;
+       get (f, a);
+       put_text ("1111" + nl + "2222" + nl + "3333" + nl + "4444" + nl);
+       get (f, (new_line, b, new_line, c));
+       print (("16 ", a, " ", b, " ", c, new_line));
+       close (f)
+  FI
+END

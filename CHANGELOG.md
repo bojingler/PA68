@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **X154**: a future that nobody gave a computation is a completed one (Foundation §2.13.6): `SKIP` in a `FUT` position
+- **X151**: the files of the system layer. The compiled engines read a descriptor through a reader of the system layer
+  (`pa68_sys_get`) that takes what is there when it is asked: a line from a named pipe, or from the standard input
+  given by its name, is there when its newline is (every engine read such a pipe at its end only); it keeps a window of
+  64 KiB, not the file (61 MB read by lines held 195 MB natively, now 19); an answer is its call's alone; the readers of
+  one pipe share one window; what a reader holds ahead is given up where the program writes those bytes or makes the
+  file anew (it gave the old bytes). A read that may wait, and the open of a named pipe, is a wait of the runtime.
+  Bytes that are no UTF-8 are read by maximal subparts on every way of reading (a byte that began nothing took three
+  more, a continuation byte alone made a null character). The reference interpreter's descriptors are its host's (no
+  books: one file under two names, `/dev/zero`, named pipes written through, bytes for places and sizes, the system's
+  limit). The GNU layer's `fopen` takes its flags with GNU Algol 68's values and meaning, where it opened every file for
+  reading alone; a seek before the start is refused; the standard output's file and `/dev/stdin` keep MC28's and X76's
+  rules. Tests: `files_anew`, `files_flags`, `files_devices`, `tests/native/reader_test.c`, `tests/tools/pipes-check.py`.
+- **X154** `4cfc5f1`: a future that nobody gave a computation is a completed one (Foundation §2.13.6): `SKIP` in a `FUT` position
   and the initial content of a `FUT` name (a variable, `LOC`, `HEAP`, a field, an element) gave `AWAIT` a task record
   that is not there, a segmentation fault natively, through C and in the interactive engine, and `F-implementation`
   on the reference interpreter. `AWAIT` of such a future now yields at once the value `SKIP` gives its mode, the zero

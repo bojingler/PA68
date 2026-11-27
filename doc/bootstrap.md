@@ -73,9 +73,12 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   says no to it, so that the finder of modules passes over a directory of a module's file name as it did
   before (its text was empty and defined nothing). Whether a descriptor is a directory is the one question
   of the host: `fstat` in `wholefile.c`, `fdopendir` on a copy of the descriptor in the PA/68 variant. The
-  reference interpreter's `fopen` reads through the same routine (it holds a file whole as a book from the
-  open on), so a program run there reads a file of `/proc` as the compiled engines do, and a directory is
-  opened and yields nothing to a read, as `open` and `read` do there. `tests/tools/unsized-check.py` (in
+  reference interpreter's `fopen` read through the same routine until X151 (it held a file whole as a book from
+  the open on); since X151 its descriptors are its host's, read as the program asks (`doc/transput.md`, "When a
+  file is read"), and the module says which file a descriptor is, how it may be used and whether it is a terminal
+  (`descriptor_key`, `descriptor_access`, `descriptor_terminal`: `fstat`, `fcntl` and `isatty` in `wholefile.c`,
+  the system layer of the runtime in the PA/68 variant). A program run there reads a file of `/proc` as the
+  compiled engines do, and a directory is opened and yields nothing to a read, as `open` and `read` do there. `tests/tools/unsized-check.py` (in
   `check-limits`, and in `check-fp-stage1` for the tools that PA/68 built) runs every tool on such files.
   The module writes as well (X99): `put_descriptor_text` writes a head and the first characters of a row that
   its caller holds by its name, and every text file of a tool is written through it (`write_text_file`,

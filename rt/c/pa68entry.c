@@ -40,6 +40,8 @@ pa_row1 pa_x_char_string(pa_char c) { return pa_char_string(c); }
 void pa_x_times_room(int64_t len, int64_t n, int64_t node) { pa_times_room(len, n, node); }
 pa_row1 pa_x_string_times(pa_row1 s, pa_int n, int64_t node) { return pa_string_times(s, n, node); }
 void pa_x_width_room(int64_t width, int64_t node) { pa_width_room(width, node); }
+int pa_x_utf8_unit(const uint8_t *b, int64_t n, pa_char *cp) { return pa_utf8_unit(b, n, cp); }
+int64_t pa_x_utf8_count(const uint8_t *b, int64_t n) { return pa_utf8_count(b, n); }
 void pa_x_utf8_decode(const uint8_t *b, int64_t n, pa_char *d) { pa_utf8_decode(b, n, d); }
 pa_row1 pa_x_string_from_bytes(const uint8_t *b, int64_t n) { return pa_string_from_bytes(b, n); }
 pa_row1 pa_x_string_from_cstr(const char *s) { return pa_string_from_cstr(s); }
@@ -147,14 +149,11 @@ pa_real pa_x_lnf(pa_real x, int64_t node) { return pa_lnf(x, node); }
 pa_real pa_x_log10f(pa_real x, int64_t node) { return pa_log10f(x, node); }
 pa_real pa_x_random(void) { return pa_random(); }
 pa_real pa_x_arctan2(pa_real y, pa_real x) { return pa_arctan2(y, x); }
-pa_fdbuf * pa_x_fdbuf_of(int32_t fd) { return pa_fdbuf_of(fd); }
-void pa_x_fdbuf_drop(int32_t fd) { pa_fdbuf_drop(fd); }
-int pa_x_fdbuf_more(pa_fdbuf *b) { return pa_fdbuf_more(b); }
-int pa_x_fdbuf_has(pa_fdbuf *b, int64_t at) { return pa_fdbuf_has(b, at); }
-pa_fdbuf * pa_x_fdbuf_fill(int32_t fd) { return pa_fdbuf_fill(fd); }
 int pa_x_fd_is_open(int32_t fd) { return pa_fd_is_open(fd); }
 void pa_x_fd_opened(int32_t fd) { pa_fd_opened(fd); }
 void pa_x_fd_closed(int32_t fd) { pa_fd_closed(fd); }
+int32_t pa_x_fopen_mode(pa_bits flags) { return pa_fopen_mode(flags); }
+int32_t pa_x_open_by_name(pa_row1 path, int32_t mode) { return pa_open_by_name(path, mode); }
 pa_int pa_x_h_fopen(pa_row1 path, pa_bits flags) { return pa_h_fopen(path, flags); }
 pa_int pa_x_h_fcreate(pa_row1 path, pa_bits mode) { return pa_h_fcreate(path, mode); }
 pa_int pa_x_h_fclose(pa_int fd) { return pa_h_fclose(fd); }
@@ -165,6 +164,7 @@ pa_int pa_x_h_fputs(pa_int fd, pa_row1 s) { return pa_h_fputs(fd, s); }
 pa_char pa_x_h_fputc(pa_int fd, pa_char c) { return pa_h_fputc(fd, c); }
 pa_lreal pa_x_h_text_to_real(pa_row1 s, pa_int bits, pa_int emin) { return pa_h_text_to_real(s, bits, emin); }
 pa_int pa_x_h_fback(pa_int fd, pa_int n) { return pa_h_fback(fd, n); }
+uint8_t * pa_x_fd_take(int32_t fd, pa_int n, uint8_t *first, int64_t firstcap, int64_t *len, int64_t node) { return pa_fd_take(fd, n, first, firstcap, len, node); }
 pa_row1 pa_x_stdin_get(pa_int n) { return pa_stdin_get(n); }
 pa_ref pa_x_h_fgets(pa_int fd, pa_int n, int64_t node) { return pa_h_fgets(fd, n, node); }
 pa_char pa_x_h_fgetc(pa_int fd, int64_t node) { return pa_h_fgetc(fd, node); }

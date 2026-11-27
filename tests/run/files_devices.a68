@@ -1,0 +1,62 @@
+COMMENT files_devices - (X151) the descriptors of the GNU layer are the system's on every engine, the reference
+  interpreter's included: one file opened by two names is one file (a write through one name is read through the
+  other, written over where the reader had read ahead); /dev/zero is read as the program asks (it never ends) and
+  /dev/null takes what is written; places and sizes are in bytes, also in a text beyond ASCII; a seek before the
+  start is refused (errno 22) and the place stays, and so is a whence of none of the three; a read of a directory
+  yields nothing, with errno 21; a file made anew by name loses what was written to it before, not what is written
+  later (an open gives the lines a descriptor holds to the system first, X76); the lines two descriptors write into
+  one file land in the order they were written, whichever is closed first (a write gives the lines another
+  descriptor of the file holds to the system first). COMMENT
+BEGIN
+  STRING nl = REPR 10; STRING dir = getenv ("TMPDIR");
+  STRING a = dir + "/two.txt", b = dir + "/./two.txt";
+  INT w0 = fcreate (a, 8r644); VOID (fputs (w0, "line1" + nl + "line2" + nl + "line3" + nl)); VOID (fclose (w0));
+  INT r = fopen (a, file_o_rdonly);
+  puts ("1 " + fgets (r, 0));
+  INT w = fopen (b, file_o_wronly);
+  VOID (fputs (w, "AAAAA" + nl + "BBBBB" + nl));
+  puts ("2 " + fgets (r, 0));
+  puts ("size " + whole (fsize (r), 0) + nl);
+  VOID (fclose (w));
+  puts ("3 " + fgets (r, 0));
+  VOID (fclose (r));
+  INT z = fopen ("/dev/zero", file_o_rdonly);
+  STRING zs = fgets (z, 5);
+  puts ("zero " + whole (UPB zs, 0) + " " + whole (ABS zs[1], 0) + " " + whole (ABS zs[5], 0) + nl);
+  VOID (fclose (z));
+  INT null = fopen ("/dev/null", file_o_rdwr);
+  STRING ns = fgets (null, 0);
+  puts ("null [" + ns + "] " + whole (fputs (null, "gone" + nl), 0) + nl);
+  VOID (fclose (null));
+  STRING u = dir + "/bytes.txt";
+  INT wu = fcreate (u, 8r644); VOID (fputs (wu, "h" + REPR 233 + "llo" + nl + "w" + REPR 246 + "rld" + nl)); VOID (fclose (wu));
+  INT ru = fopen (u, file_o_rdonly);
+  puts ("bytes " + whole (fsize (ru), 0) + nl);
+  LONG LONG INT at = lseek (ru, LONG LONG 7, seekset);
+  puts ("at " + whole (at, 0) + " " + fgets (ru, 0));
+  LONG LONG INT neg = lseek (ru, - LONG LONG 3, seekset);
+  INT e = errno;
+  puts ("before the start " + whole (neg, 0) + " " + whole (e, 0) + nl);
+  puts ("place " + whole (lseek (ru, LONG LONG 0, seekcur), 0) + nl);
+  LONG LONG INT odd = lseek (ru, LONG LONG 0, 7);
+  INT eo = errno;
+  puts ("a whence of none of the three " + whole (odd, 0) + " " + whole (eo, 0) + ", place " + whole (lseek (ru, LONG LONG 0, seekcur), 0) + nl);
+  VOID (fclose (ru));
+  INT dd = fopen (dir, file_o_rdonly);
+  STRING ds = fgets (dd, 0);
+  puts ("a directory read [" + ds + "] errno " + whole (errno, 0) + nl);
+  VOID (fclose (dd));
+  STRING held = dir + "/held.txt";
+  INT h = fcreate (held, 8r644); VOID (fputs (h, "held" + nl));
+  INT again = fcreate (held, 8r644);
+  VOID (fputs (h, "later" + nl)); VOID (fclose (again)); VOID (fclose (h));
+  INT rh = fopen (held, file_o_rdonly); STRING hs = fgets (rh, 100); VOID (fclose (rh));
+  puts ("made anew " + whole (UPB hs, 0) + " " + whole (ABS hs[1], 0) + " " + hs[6 : UPB hs]);
+  STRING order = dir + "/order.txt";
+  INT wa = fcreate (order, 8r644); VOID (fputs (wa, "1" + nl));
+  INT wb = fopen (order, file_o_wronly);
+  VOID (fputs (wa, "AA" + nl)); VOID (fputs (wb, "BBBBB" + nl));
+  VOID (fclose (wb)); VOID (fclose (wa));
+  INT ro = fopen (order, file_o_rdonly); STRING os = fgets (ro, 100); VOID (fclose (ro));
+  puts ("in the order written [" + os[1 : UPB os - 1] + "] " + whole (UPB os, 0) + nl)
+END
