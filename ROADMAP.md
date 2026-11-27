@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-11-14). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-11-27). What has landed is in
 `CHANGELOG.md`. The normative basis is the Foundation Specification in `spec/`; the implementation documents are
 in `doc/`; the Makefile targets named below are the checks that gate every commit (`doc/validation.md`).
 
@@ -22,12 +22,12 @@ The milestones reached and every slice that has landed are in `CHANGELOG.md`.
 
 ## Releases and version numbers
 
-The project is pre-alpha. From here to a first release it passes three stages, each with the conditions
-that close it (decided 2026-11-11):
+The project has reached Alpha, `0.1.0` (2026-11-27). From here to a first release it passes two more stages, each
+with the conditions that close it (decided 2026-11-11):
 
 | Stage | Means | Reached when |
 |---|---|---|
-| Alpha, `0.1.0` | the first numbered state: what the tools accept is sound as far as we know, and a build can be named | the soundness corrections under way have landed (the purity and capture rules on modules and on the bounds of modes, futures that outlive their environ); `make nightly` is the standing gate; the tools install into a prefix (`make install`) and answer `--version` |
+| Alpha, `0.1.0` (reached 2026-11-27) | the first numbered state: what the tools accept is sound as far as we know, and a build can be named | the soundness corrections under way have landed (the purity and capture rules on modules and on the bounds of modes, futures that outlive their environ); `make nightly` is the standing gate; the tools install into a prefix (`make install`) and answer `--version` |
 | Beta 1, `1.0.0-beta.1` | the language is closed and sound: a program that is accepted keeps its meaning from here on | every construct of the Foundation Specification is implemented or excluded by name in a conformance statement; the foreign interface (`NEST C`) and modules with visibility through `ACCESS` alone and interface files are there; no soundness defect of the deterministic extensions is known, and an independent review of the front end's rules has confirmed it; the diagnostic codes are frozen; the nightly matrix has been clean for fourteen nights in a row with no disagreement between the engines |
 | Beta 2, `1.0.0-beta.2` | the toolchain stands on its own: someone outside the project installs it, writes programs and reports against a version | the first complete cut of the standard library, with a mathematical library of our own and the double-double operators; the bootstrap needs a C compiler only (a snapshot of stage 1 as C text), no longer GNU Algol 68; one driver with stable options and the users' documentation; the repository is public, with a changelog and the issues open; a published performance baseline gates regressions |
 | `1.0.0` | the promise of stability | release candidates without a finding; a second target passes the matrix |
@@ -37,27 +37,17 @@ changes what a program means or what the tools accept, the third with correction
 once, in `src/sysio/sysio.a68` (`pa68_version`; `make version` prints it), and every tool and wrapper
 answers `--version` with its name, that number and the release of the Foundation Specification it
 implements, which is a number of its own (`make check-version`). A number that ends in `-dev` is the state
-of development towards that release (now `0.1.0-dev`): such a build is identified by its commit. A release
+of development towards that release: such a build is identified by its commit. A release
 is made only from a commit that has passed the whole matrix. No release is packaged, and none is tagged,
 before the repository is public: until then the number and the commit are all there is.
 
 ## Next
 
-- Before Alpha 0.1.0 (the conditions in the table above; in this order, each change verified on its tree and again
-  on the repository):
-  1. Module soundness: done (X136: `ACCESS Standard (...)` refused, a mode indication of an inner range hiding a
-     module indication around it; X138: a jump into a module's prelude when it is done; reviewed by the orchestrator
-     alone). The scope rule of Companion M 3.4 (5) for a module laid out for the run left this list: such a module's
-     storage lives for the run, so the gap is one of conformance, not of soundness (the module paragraph below).
-  2. An application elaborated before its declaration (D80): done (X140; the item below has what it leaves).
-  3. Foreign soundness (D83): done (X139), but for a function marked BLOCKING that writes into a row value it was
-     given (the foreign paragraph below).
-  4. A clean nightly: `make nightly` on main with every disagreement read. (Its first run, 2026-11-22, was clean but
-     for the GNU lane, whose executables died by a signal behind a routine that yields a routine text: that shape is
-     out of the GNU profile, a disagreement where an oracle alone dies is not reduced, and the matrix ends a step with
-     its whole group at its limit: X137.)
-  5. The release commit: `0.1.0` in `src/sysio/sysio.a68`, the change log's entry, the README and this file, from a
-     commit that has passed the whole matrix; no tag and no package while the repository is not public.
+- Alpha 0.1.0 is reached (2026-11-27; `CHANGELOG.md` has the changes that closed it). What they left is in the items
+  below: the scope rule of Companion M 3.4 (5) for a module laid out for the run (conformance, not soundness: the
+  module paragraph), a function marked BLOCKING that writes into a row value it was given (the foreign paragraph),
+  and what X140 left of an application before its declaration. Towards Beta 1 the conditions are the table's; the
+  order of the changes is to be set.
 - The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run: an access clause in the program's outermost range that invokes a packet module once yields the name of the module's variable out of the clause, which §3.4 (5) makes `F-scope`, and every engine runs it (`BEGIN REF INT r = ACCESS COUNTER (count); r := 5 END`, COUNTER a packet that declares `PUB INT count`; the storage lives for the run, so this is conformance, not soundness); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces.
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the

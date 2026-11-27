@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **X140**: an application elaborated before its declaration (D80, Alpha change III). The Report leaves its yield
+- **Alpha**: release `0.1.0` (`pa68_version` in `src/sysio/sysio.a68`), the first numbered state: what the tools accept
+  is sound as far as we know (module soundness, X136 and X138; foreign soundness, X139; an application elaborated
+  before its declaration, X140; the formats and event routines kept beyond their environs, X123 and X132; the
+  standard environment's switch, X134), `make nightly` is the standing gate (X137; clean on the commit this one is
+  made from), the tools install into a prefix (X135) and answer `--version`, and the skill for writing PA/68 is
+  published with them (X133). No tag and no package: the repository is not public yet.
+- **X140** `b18e7c3`: an application elaborated before its declaration (D80, Alpha change III). The Report leaves its yield
   undefined (RR 4.8.2.b: the value accessed, if any), and the engines read zero for values, failed with a nil
   dereference for variables, and for routines failed on the reference engine and through C but ran natively and
   in the session (an operator alike). The effects pass finds the applications that may come first: candidates by the
