@@ -333,7 +333,10 @@ before the repository is public: until then the number and the commit are all th
   compiled session does not give the data stack back after an input that failed: a routine with a local row of
   200 MB that then fails (by a refusal of X86 or by any other failure, `bounds` for one; the same before X86),
   called by five inputs, leaves the sixth with `the data stack is exhausted`, which ends the session (found by
-  the review of X86). The first-stage reference interpreter makes every row it may make cell by cell (a row of
+  the review of X86). Giving the storage back at a failure is unsafe as it stands: an input's outer-level storage
+  has the primal scope (X100), and a failed input may have stored the name of one of its variables into a variable
+  of a kept input; only what nothing kept can name (the activations of the routines it called) may go. The
+  first-stage reference interpreter makes every row it may make cell by cell (a row of
   2^28 elements takes the machine's memory) and lays a number out in whatever width its host's integers hold
   (`whole (5, 2^30)` likewise). A number laid out in the width 0 with so many digits that its text cannot be had
   (`fixed (x, 0, 2^62)`) is refused at a place of the runtime core on the compiled engines: the width is asked at

@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **X148**: an integer of every size is read at both ends of its range, formatless and under a picture: the least
+- **X148** `24a589a`: an integer of every size is read at both ends of its range, formatless and under a picture: the least
   value of a size (which has no positive counterpart) is read, a `LONG INT` or `LONG LONG INT` beyond the range of
   `INT` is read formatless (every integer was read as an `INT` there), and a value that the size cannot hold is the
   value error on every engine (a `SHORT` one, and an `INT` under a picture, was wrapped natively and an overflow
