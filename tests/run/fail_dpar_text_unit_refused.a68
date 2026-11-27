@@ -1,0 +1,9 @@
+COMMENT a unit of a DPAR that is itself a routine text is a routine text in that place: one that is no pure routine
+  cannot be a value the DPAR yields (E-EFF-6, the result is not shareable), and a pure one may not apply a variable
+  (E-PURE-1) COMMENT
+BEGIN
+  INT n := 3;
+  [] PROC (INT) INT plain = DPAR ((INT x) INT: x + 1, (INT x) INT: x);
+  [] PURE PROC (INT) INT reads = DPAR ((INT x) INT: x + n, (INT x) INT: x);
+  print ((whole (plain[1] (1) + reads[2] (2), 0), newline))
+END

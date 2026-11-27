@@ -1,0 +1,16 @@
+COMMENT stack_bound_handed - a mode of a module that is elaborated at every invocation, with a bound that is a routine of
+  the module (it declares: X42), applied outside the module's text.  The module hands the routine of the bound to the
+  clause that invokes it, with what it publicizes (M2e; E-MOD-14 until then), and an application elaborates the bound
+  over the invocation the clause has: the module's variable as it is then.  Applied in the enclosed clause, in a
+  routine text there, through a mode the accessor declares, in an access clause inside that invokes nothing, in a
+  loop (an invocation at every turn), and inside the module's own text (tests/mod/stack_bounds.a68 has more of that) COMMENT
+BEGIN
+  PROC size = INT: ACCESS Wide (Pair a; grow; Pair b; 10 * UPB a + UPB b);
+  print ((whole (size, 0), " ", whole (size, 0), new_line));
+  print ((whole (ACCESS Wide (PROC fresh = INT: (Pair c; UPB c); INT before = fresh; grow; grow; 100 * before + fresh), 0), new_line));
+  print ((whole (ACCESS Wide (MODE Twin = STRUCT (Pair left, Pair right); Twin t; grow; Twin u; UPB left OF t + UPB right OF u), 0), new_line));
+  print ((whole (ACCESS Wide (grow; ACCESS Wide (Pair d; UPB d)), 0), new_line));
+  INT sum := 0; FOR i TO 3 DO sum +:= ACCESS Wide (TO i DO grow OD; Pair e; UPB e) OD;
+  print ((whole (sum, 0), new_line));
+  print ((whole (ACCESS Wide (grow; own), 0), new_line))
+END

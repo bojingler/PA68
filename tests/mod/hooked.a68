@@ -1,0 +1,13 @@
+COMMENT a module of tests/mod/text_scope.a68 and the tests beside it: a routine variable of its own, which its accessor
+  sets and its postlude calls, over a variable of its own (Companion M 3.4 (5): a routine text over what it declares
+  has the scope of its invocation; M2e) COMMENT
+MODULE Hooked =
+DEF
+  PUB INT count := 0;
+  PUB PROC (INT) VOID handler := (INT k) VOID: SKIP;
+  PUB PROC fire = (INT k) VOID: handler (k);
+  SKIP
+POSTLUDE
+  handler (100);
+  print (("count ", whole (count, 0), newline))
+FED

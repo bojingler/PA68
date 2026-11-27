@@ -3,7 +3,7 @@ COMMENT Which routines are copied for the routine a call gives them (X84), and w
   Copied (the copies stand behind the routines, "copied from" the place of their text): a routine whose body takes
   the routine it is given, one whose body makes a body that takes it, one that hands it to the units of a DPAR.
   Not copied, though a body takes the routine: a routine with a routine text of its own, with a pure text that
-  holds a value of the routine (a frozen environment), with a future, with a parallel clause, with a jump to a
+  holds a value of the routine (a frozen environment: its value kept), with a future, with a parallel clause, with a jump to a
   label outside it, and one whose body has a routine text.  Their instructions name a frame by its depth or a
   routine that is no body of theirs, and a copy lies elsewhere on the static chain than the routine. COMMENT
 BEGIN
@@ -19,7 +19,7 @@ BEGIN
     BEGIN PROC twice = (INT v) INT: v * 2; twice (total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD)) END;
   PROC with_frozen = ([] INT r, PURE PROC (INT) INT f) INT:
     BEGIN INT first = r[LWB r];
-          PURE PROC plus_first = (INT v) INT: v + first;
+          PURE PROC plus_first = (INT v) INT: v + first; PURE PROC (INT) INT kept = plus_first;
           total (DPAR FOR i FROM LWB r TO UPB r DO f (plus_first (r[i])) OD)
     END;
   PROC with_future = ([] INT r, PURE PROC (INT) INT f) INT:

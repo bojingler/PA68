@@ -1,0 +1,23 @@
+COMMENT invoke_behind - an access clause that invokes in a format text or in a bound, behind a routine text, a loop or a
+  label.  Elaborated in that routine, at every turn of that loop or behind that label, it is an access clause on the
+  stack like any other, with an invocation and storage of its own each time (M2e; the review of M2c-2 had such
+  programs run).  A format's unit is a routine of its own and a bound of a mode declaration that loops or has a label
+  is one too (both lowered once); the bound of an actual declarer is lowered where it stands.  Directly in a format
+  text or a bound, with nothing of the kind between, the clause is still refused (tests/mod/invoke_refused.a68) COMMENT
+BEGIN
+  # a format text: behind a routine text (called twice), in a loop (two turns), behind a label (jumped to once) #
+  printf (($n (PROC once = INT: ACCESS Ticker (tick); once + once) d, l$, 7));
+  printf (($n ((INT k := 0; FOR i TO 2 DO k +:= ACCESS Ticker (tick; tick) OD; k - 1)) d, l$, 8));
+  printf (($n ((INT k := 0; again: k +:= ACCESS Ticker (tick); IF k < 2 THEN GOTO again FI; k + 1)) d, l$, 9));
+  # the bound of an actual declarer: the same three #
+  [1 : (PROC once = INT: ACCESS Ticker (tick); once + once + once)] INT r1;
+  [1 : (INT s := 0; FOR i TO 3 DO s +:= ACCESS Ticker (tick) OD; s)] INT r2;
+  [1 : (again: SKIP; ACCESS Ticker (tick; tick; tick; tick))] INT r3;
+  print ((whole (UPB r1, 0), " ", whole (UPB r2, 0), " ", whole (UPB r3, 0), newline));
+  # the bound of a mode declaration that is a routine of its own (it loops; it has a label), applied in two places #
+  MODE Pair = [1 : (INT s := 0; TO 2 DO s +:= ACCESS Ticker (tick) OD; s)] INT;
+  MODE Trio = [1 : (again: SKIP; ACCESS Ticker (tick; tick; tick))] INT;
+  Pair p1; Trio t1;
+  PROC sizes = INT: BEGIN Pair p2; Trio t2; 10 * UPB p2 + UPB t2 END;
+  print ((whole (UPB p1, 0), " ", whole (UPB t1, 0), " ", whole (sizes, 0), newline))
+END

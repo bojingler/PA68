@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/static_head.a68: its head accesses Ledger, and its prelude keeps a routine text over
+  Ledger's variable alone in Ledger's routine variable, which Ledger's postlude calls when this module has been
+  revoked.  Ledger is invoked before this module (Companion M 3.4 (2)), so the text has Ledger's scope (3.4 (5)) and
+  Ledger may keep it COMMENT
+MODULE Byhead =
+ACCESS Ledger
+DEF
+  on_add := (INT j) VOID: total +:= j;
+  PUB PROC push = (INT k) VOID: add (k);
+  SKIP
+FED

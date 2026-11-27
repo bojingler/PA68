@@ -1,0 +1,16 @@
+COMMENT format_text_kept - a routine text in a unit of a format, over a variable of the routine around the format,
+  kept by a variable of that routine and called after the transput has returned.  The text's routine is a child of
+  the routine that owns what it applies, and its static link that routine's frame: it was the frame of the format's
+  unit, gone when the call came (a fault through C and natively, an old defect; the reference interpreter ran it).
+  The stack is used again in between COMMENT
+BEGIN
+  PROC churn = (INT d) INT: BEGIN [1 : 64] INT pad; FOR i TO 64 DO pad[i] := 900 + d OD; (d = 0 | pad[64] | churn (d - 1)) END;
+  PROC r = (INT x) INT:
+    BEGIN PROC (INT) INT keep := (INT j) INT: j;
+          FORMAT f = $ n ((keep := (INT j) INT: j + x; 2)) d l $;
+          printf ((f, 5));
+          INT c = churn (8);
+          keep (1) + c
+    END;
+  print ((whole (r (5), 0), " ", whole (r (40), 0), newline))
+END

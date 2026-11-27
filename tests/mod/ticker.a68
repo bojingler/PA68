@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/invoke_behind.a68: a count of what is done in one invocation; its prelude and its postlude
+  say when an invocation begins and ends (Companion M 3.4) COMMENT
+MODULE Ticker =
+DEF
+  PUB INT ticks := 0;
+  PUB PROC tick = INT: ticks +:= 1;
+  print (("t+", newline))
+POSTLUDE
+  print (("t- ", whole (ticks, 0), newline))
+FED

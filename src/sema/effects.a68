@@ -134,6 +134,7 @@ DEF
     INT body_cap := 64; REF [] INT body_stack := HEAP [1 : body_cap] INT;   # the bodies being walked, outermost first; grows, never drops #
     INT nbodies := 0;
     INT foreign_at := 0;   # the declarer inside a body through which the bounds of a mode declared outside it are being walked (X27); 0: none #
+    INT foreign_unit := 0;   # (M2e) the bound that is a routine of its own being walked so: what it declares is its own, 0: none #
     PROC body_top = INT: (nbodies > 0 | body_stack[nbodies] | 0);
     PROC body_name = (INT b) STRING:
       BEGIN INT k = body_kind[b];
@@ -143,6 +144,7 @@ DEF
       BEGIN INT dn = decl_node_of (d);
             IF dn = 0 THEN TRUE
             ELIF body_kind[b] = body_dpar_for AND dn = parent[b] THEN FALSE   # the loop identifier is the body's own control value #
+            ELIF (foreign_unit = 0 | FALSE | inside (foreign_unit, dn)) THEN FALSE   # (M2e) declared in the bound being walked: its own #
             ELSE NOT inside (b, dn)
             FI
       END;
@@ -293,7 +295,7 @@ DEF
             ELSE INT d = (kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
                  # a routine declared inside the body is part of the body: its text is checked with the body's
                    boundary, so calling it adds no effect (Foundation 6.2.1 item 5, revision candidate: D21) #
-                 IF (d > 0 | inside (b, decl_node_of (d)) | FALSE) THEN SKIP
+                 IF (d > 0 | inside (b, decl_node_of (d)) OR (foreign_unit = 0 | FALSE | inside (foreign_unit, decl_node_of (d))) | FALSE) THEN SKIP   # (M2e: or in the bound walked) #
                  ELIF (d > 0 | in_prelude (d) | FALSE) THEN
                    IF transput_mode (rm) THEN error (n, "E-EFF-2", "call of the transput routine " + decl_name (d) + " inside " + body_name (b))
                    ELIF NOT eligible_primitive (decl_name (d)) THEN
@@ -326,8 +328,20 @@ DEF
       IF aux OF nodes[n] /= coll_dpar THEN effects_default (n)
       ELSE INT m = mode_of_unit[n];
            IF kind (m) /= mk_void AND NOT shareable_mode (m) THEN error (n, "E-EFF-6", "the result of DPAR, " + sp (m) + ", is not shareable") FI;
+           COMMENT (M2e) a unit that is itself a routine text and yields the routine is walked as the text it is: its task
+             only makes the routine value (lower.a68, `text_unit_of`), and the node is the text's body, not a DPAR body as
+             well (as both it lay in itself).  A routine text that is deprocedured where it stands is called in the task:
+             what runs there is a body and is held to a body's rules, the call included (E-EFF-4 for a routine that is
+             not pure, which every such text is: a routine text is pure only where a PURE PROC is required, and then
+             it is not deprocedured).  So is a text in parentheses, a cast or a choice of texts: those are clauses, and
+             the unit is a body anyway COMMENT
+           PROC yields_text = (INT u) BOOL:
+             (kind OF nodes[u] /= nk_routine_text | FALSE |: step_count[u] = 0 | TRUE | steps[step_first[u]] /= cs_deproc);
            INT ch := first OF nodes[n];
-           WHILE ch /= 0 DO enter_body (ch, body_dpar); walk (ch); leave_body; ch := next OF nodes[ch] OD
+           WHILE ch /= 0 DO
+             IF yields_text (ch) THEN walk (ch) ELSE enter_body (ch, body_dpar); walk (ch); leave_body FI;
+             ch := next OF nodes[ch]
+           OD
       FI;
     PROC effects_loop = (INT n) VOID:
       IF aux OF nodes[n] /= loop_dpar THEN effects_default (n)
@@ -346,9 +360,10 @@ DEF
       IF is_pure (mode_of_unit[n]) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
     COMMENT (M2c-1) An access clause that invokes a module (Companion M 3.4; which clauses do is seen from the text:
       invocations in the parser's module).  Inside a deterministic body or a pure routine text the language refuses
-      it (Companion M 7: E-EFF-9).  The implementation refuses it in a constituent of a parallel clause, in a format
-      text and in a bound, at whatever depth inside (E-MOD-14, Companion M 10); everywhere else the module is
-      invoked where the clause stands, on the stack where it cannot be elaborated once (M2c-2: `stack_modules`). COMMENT
+      it (Companion M 7: E-EFF-9).  The implementation refuses it in a constituent of a parallel clause at whatever
+      depth inside, and directly in a format text or a bound, with no routine text, loop or label between (E-MOD-14,
+      Companion M 10; M2e); everywhere else the module is invoked where the clause stands, on the stack where it
+      cannot be elaborated once (M2c-2: `stack_modules`). COMMENT
     [] INT invokes = invokes OF facts;
     [] INT module_def = module_def OF facts;   # (M2d) the node of every module #
     PROC module_name = (INT u) STRING:
@@ -432,8 +447,19 @@ DEF
       routine text or a clause that makes a body of its own is refused: the mode can be declared inside COMMENT
     [1 : nn] BOOL mode_busy; FOR q TO nn DO mode_busy[q] := FALSE OD;   # mode declarations whose bounds are being walked #
     COMMENT a bound that is a routine of its own over the environ of the mode declaration (it declares, loops or holds a
-      routine text: `routine_bounds`, X42) is not text a body can elaborate over its captures: refused COMMENT
+      routine text: `routine_bounds`, X42) is not text a body can elaborate over its captures.  (M2e) Where every body
+      between the mode declaration and the application is a unit of a DPAR or the body of a DPAR FOR, whose creator waits
+      for it, the body calls that routine over the creator's frame (lower.a68, `bound_value`): the bound's text is walked
+      under the body's rules, what it declares being its own.  Elsewhere (an ASYNC body, a pure routine text) refused COMMENT
     [] BOOL bound_routine = routine_bounds (nodes);
+    PROC unwaited_between = (INT md) INT:   # a body around the walk that the mode declaration md lies outside of and is not waited for, 0: none #
+      BEGIN INT found := 0;
+            FOR i FROM nbodies BY -1 TO 1 WHILE NOT inside (body_stack[i], md) DO
+              INT k = body_kind[body_stack[i]]; IF k /= body_dpar AND k /= body_dpar_for AND found = 0 THEN found := body_stack[i] FI
+            OD;
+            found
+      END;
+    INT foreign_md := 0;   # the mode declaration whose bounds `foreign_bounds` walks #
     PROC foreign_bounds = (INT dn) VOID:   # dn: a declarer outside the body; its bounds, and those of the modes it names #
       IF dn /= 0 THEN
         INT k = kind OF nodes[dn];
@@ -445,7 +471,10 @@ DEF
               WHILE u /= 0 DO
                 IF kind OF nodes[u] = nk_omitted THEN SKIP
                 ELIF NOT bound_routine[u] THEN walk (u)
-                ELSE error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (body_top)
+                ELIF (foreign_md = 0 OR foreign_unit /= 0 | FALSE | unwaited_between (foreign_md) = 0) THEN
+                  foreign_unit := u; walk (u); foreign_unit := 0   # (M2e) called over the creator's frame #
+                ELSE INT b = (foreign_md = 0 OR foreign_unit /= 0 | body_top | unwaited_between (foreign_md));
+                     error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (b)
                             + " is elaborated inside it, and it declares, loops, generates locally or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration")
                 FI;
                 u := next OF nodes[u]
@@ -460,7 +489,9 @@ DEF
         ELIF k = nk_d_indicant THEN
           INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
           IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT mode_busy[md] | FALSE) THEN
-            mode_busy[md] := TRUE; foreign_bounds (first OF nodes[md]); mode_busy[md] := FALSE
+            INT saved = foreign_md; foreign_md := md;
+            mode_busy[md] := TRUE; foreign_bounds (first OF nodes[md]); mode_busy[md] := FALSE;
+            foreign_md := saved
           FI
         FI
       FI;
@@ -475,7 +506,7 @@ DEF
         IF k = nk_d_indicant THEN
           INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
           IF (md > 0 | kind OF nodes[md] /= nk_mode_decl | TRUE) THEN SKIP
-          ELIF NOT inside (body_top, md) THEN foreign_at := dn; foreign_bounds (dn); foreign_at := 0
+          ELIF NOT inside (body_top, md) THEN INT saved_at = foreign_at; foreign_at := dn; foreign_bounds (dn); foreign_at := saved_at
           ELIF NOT mode_busy[md] THEN mode_busy[md] := TRUE; actual_declarer (first OF nodes[md]); mode_busy[md] := FALSE
           FI
         ELIF k = nk_d_row THEN
@@ -487,10 +518,10 @@ DEF
         FI
       FI;
     PROC effects_generator = (INT n) VOID:
-      BEGIN effects_default (n); IF body_top /= 0 AND foreign_at = 0 THEN actual_declarer (first OF nodes[n]) FI END;
+      BEGIN effects_default (n); IF body_top /= 0 AND (foreign_at = 0 OR foreign_unit /= 0) THEN actual_declarer (first OF nodes[n]) FI END;   # (M2e: also in a bound being walked) #
     PROC effects_variable_decl = (INT n) VOID:
       BEGIN effects_default (n);
-            IF body_top /= 0 AND foreign_at = 0 THEN INT u = first OF nodes[n]; IF u /= 0 THEN actual_declarer (next OF nodes[u]) FI FI
+            IF body_top /= 0 AND (foreign_at = 0 OR foreign_unit /= 0) THEN INT u = first OF nodes[n]; IF u /= 0 THEN actual_declarer (next OF nodes[u]) FI FI
       END;
     PROC walk = (INT n) VOID:
       IF n /= 0 THEN

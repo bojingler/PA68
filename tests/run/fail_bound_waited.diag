@@ -1,0 +1,6 @@
+fail_bound_waited.a68:13:50: error E-EFF-4: a bound of a mode declared outside ASYNC is elaborated inside it, and it declares, loops, generates locally or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration
+fail_bound_waited.a68:10:30: error E-CAP-1: free identifier bump is an unqualified routine
+fail_bound_waited.a68:10:30: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_bound_waited.a68:15:37: error E-EFF-1: the variable m is applied in a bound of a mode that is declared outside DPAR FOR and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value
+fail_bound_waited.a68:12:21: error E-CAP-1: free identifier bump is an unqualified routine
+fail_bound_waited.a68:12:21: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR

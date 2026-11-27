@@ -1,0 +1,9 @@
+COMMENT bound_handed - a mode of a module on the stack whose bound is a routine of the module, applied in the clause that
+  invokes it (M2e): the continuation (the third routine of the dump) takes the routine of the bound behind the
+  declarations the module exports (width, which the bound applies, grow and own), as one more parameter of mode PROC
+  INT, and the application calls the value it was handed.  The module is tests/mod/wide.a68; where the mode is applied
+  in the module's text alone nothing is handed (bound_kept.a68: three parameters) COMMENT
+BEGIN
+  PROC outside = INT: ACCESS Wide (Pair p; grow; own + UPB p);
+  print ((whole (outside, 0), newline))
+END

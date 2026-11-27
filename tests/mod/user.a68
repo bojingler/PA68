@@ -1,0 +1,6 @@
+COMMENT a module of tests/mod/text_scope_reach.a68: it accesses Opmod, whose operator it applies COMMENT
+MODULE User = ACCESS Opmod
+DEF
+  PUB PROC twice = (INT k) INT: BUMP (2 * k);
+  SKIP
+FED

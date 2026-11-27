@@ -1,0 +1,8 @@
+COMMENT text_called - a routine text over what a module on the stack declares that is only called where it is declared
+  is never kept: it stays the routine over the frame of the clause's continuation (a closure, no capture), and the
+  module (tests/mod/hooked.a68) hands no age to its continuation for it (M2e; a capture at every turn of a loop cost
+  2.5 to 8 times).  text_capture.a68 is the text that is kept COMMENT
+BEGIN
+  PROC use = (INT k) VOID: ACCESS Hooked (PROC plus = (INT j) INT: count + j + k; fire (plus (1)));
+  use (10)
+END

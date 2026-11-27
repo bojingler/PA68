@@ -1122,7 +1122,8 @@ DEF
             bare_state = 1
       END;
     { what the routine observes of its environ (step 3): brackets, and anything reading the environ age or the data stack }
-    BOOL has_enter := jump_target[r], uses_environ := jump_target[r];
+    { (M2e) the frame of an invoked module is the environ of its invocation, whose age the closures made over it read }
+    BOOL has_enter := jump_target[r], uses_environ := jump_target[r] OR (kind OF routines[r] = rk_module AND mode OF routines[r] /= 0);
     BOOL makes_calls := FALSE;   { the routine calls routines: it polls where it is entered (below) }
     FOR i FROM home_lo TO home_hi DO
       INT op = op OF instrs[i];
@@ -1519,7 +1520,8 @@ DEF
       FI;
     PROC emit_routine = (INT r) VOID:
       BEGIN Routine rt = routines[r]; INT k = kind OF rt; BOOL activation = is_activation (r);
-            BOOL primal = k = rk_module OR (runtime_unit AND r = main OF u);
+            { (M2e) a module that an access clause invokes (it has a routine mode) takes the age of its invocation, fresh here }
+            BOOL primal = (k = rk_module AND mode OF rt = 0) OR (runtime_unit AND r = main OF u);
             line (("# routine ", w (r), ": ", (k = rk_program | "program" |: k = rk_module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk_routine | "routine" + (sym OF rt > 0 | " " + symbols[sym OF rt] | "")
                   |: k = rk_dpar_unit | "DPAR unit" |: k = rk_dpar_for_body | "DPAR FOR body" |: k = rk_async | "ASYNC" |: k = rk_fmt_unit | "format unit" | "PAR unit"), (node OF rt > 0 | " at " + pos_of (node OF rt) | "")));
             INT np = nparams OF rt; INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
@@ -1561,6 +1563,8 @@ DEF
               (no generator, closure, bracket, task or scope check) keeps the zero age and mark the frame zeroing left (step 3) }
             IF NOT uses_environ THEN SKIP
             ELIF primal THEN line ("        movq $0, 8(%r12)")
+            ELIF (k = rk_module | age_from OF rt /= 0 | FALSE) THEN   { (M2e) behind another module of its access clause: that one's age (LB 3.6.2.c) }
+              lea_frame (age_from OF rt, "%rcx"); line ("        movq 8(%rcx), %rax"); line ("        movq %rax, 8(%r12)")
             ELSE STRING ctr = tls_addr ("pa_env_counter", "%rcx"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr)); line ("        movq %rax, 8(%r12)") FI;
             IF uses_environ THEN line ("        movl $0, 16(%r12)"); STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", dst, ", %rax")); line (("        movq %rax, ", w (marks_off[r]), "(%r12)")); note_own (r) FI;
             { the zero pattern of the declaration slots that need one (the frame is zero already; the parameters keep their values) }

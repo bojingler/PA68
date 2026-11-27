@@ -17,7 +17,8 @@ DEF
                              INT first, INT count,        # instructions #
                              INT nparams, INT nslots,     # frame layout: parameters first #
                              INT mode,                    # the routine mode (0 for program and modules) #
-                             INT parent);                 # lexically enclosing routine, 0 for the outermost #
+                             INT parent,                  # lexically enclosing routine, 0 for the outermost #
+                             INT age_from);               # (M2e) a module invoked for the run behind another of its access clause: the routine whose frame's age it takes (LB 3.6.2.c), 0: a fresh one #
   PUB INT rk_program = 1, rk_module = 2, rk_routine = 3, rk_dpar_unit = 4, rk_dpar_for_body = 5, rk_async = 6, rk_par_unit = 7,
           rk_fmt_unit = 8,     # a unit of a format text: a parameterless routine (RR 10.3.4.1.2.c) #
           rk_capture = 9;      # the frozen environment of pure routine texts (Foundation 6.2.2): slots only, no instructions; its frames are made by io_capture #
@@ -322,10 +323,17 @@ DEF
         PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
         FOR r TO UPB routines DO
           Routine rt = routines[r]; INT lo = first OF rt; INT hi = lo + count OF rt - 1;
-          IF kind OF rt = rk_capture THEN   # a frozen environment: slots, a parent that is a program or a module, no code #
+          IF age_from OF rt /= 0 THEN   # (M2e) a module that takes the age of another module's frame #
+            IF (age_from OF rt < 1 OR age_from OF rt > UPB routines OR kind OF rt /= rk_module | TRUE | kind OF routines[age_from OF rt] /= rk_module) THEN
+              fault (r, "routine " + whole (r, 0) + " takes the age of a routine that is no module")
+            FI
+          FI;
+          COMMENT a frozen environment: slots, no code, a parent that is a program or a module (X35), or (M2e) the routine an
+            access clause stands in, for a routine text over what the clause's modules on the stack declare COMMENT
+          IF kind OF rt = rk_capture THEN
             IF count OF rt /= 0 THEN fault (r, "capture routine " + whole (r, 0) + " has instructions") FI;
-            IF (parent OF rt < 1 OR parent OF rt > UPB routines | TRUE | kind OF routines[parent OF rt] /= rk_program AND kind OF routines[parent OF rt] /= rk_module) THEN
-              fault (r, "capture routine " + whole (r, 0) + " is not the child of a program or a module")
+            IF (parent OF rt < 1 OR parent OF rt > UPB routines | TRUE | kind OF routines[parent OF rt] = rk_capture) THEN
+              fault (r, "capture routine " + whole (r, 0) + " has no routine as its parent")
             FI
           ELIF lo < 1 OR hi > UPB instrs THEN fault (r, "routine " + whole (r, 0) + " has an instruction range outside the unit")
           ELSE

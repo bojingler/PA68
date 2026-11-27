@@ -252,7 +252,7 @@ routine 1879 routine withtext at 18:20: 2 parameters, 10 slots, parent 1873, PRO
   34692: hole INT int times (%34690 %34691)
   34693: leave
   34694: ret %34692
-routine 1880 routine withfrozen at 20:22: 2 parameters, 10 slots, parent 1873, PROC ([] INT, PURE PROC (INT) INT) INT
+routine 1880 routine withfrozen at 20:22: 2 parameters, 11 slots, parent 1873, PROC ([] INT, PURE PROC (INT) INT) INT
   34695: enter
   34696: ld [] INT [0:1]
   34697: lwb INT %34696
@@ -265,27 +265,27 @@ routine 1880 routine withfrozen at 20:22: 2 parameters, 10 slots, parent 1873, P
   34704: ld PURE PROC (INT) INT [0:2]
   34705: dpar-for [] INT routine 1893 (%34701 %34702 %34703 %34704 %34700 %34696)
   34706: const INT 0
-  34707: st [0:10] %34706
+  34707: st [0:11] %34706
   34708: lwb INT %34705
   34709: upb INT %34705
-  34710: st [0:7] %34708
+  34710: st [0:8] %34708
   34711: const INT 1
   34712: label L2679
-  34713: ld INT [0:7]
+  34713: ld INT [0:8]
   34714: loop-test BOOL %34713 %34711 %34709
   34715: brfalse %34714 L2680
-  34716: ld INT [0:7]
+  34716: ld INT [0:8]
   34717: slice INT %34705 [%1 %34716]
-  34718: ld INT [0:10]
+  34718: ld INT [0:11]
   34719: hole INT int plus (%34718 %34717)
-  34720: st [0:10] %34719
+  34720: st [0:11] %34719
   34721: loop-more BOOL %34716 %34711 %34709
   34722: brfalse %34721 L2680
   34723: loop-step INT %34716 %34711
-  34724: st [0:7] %34723
+  34724: st [0:8] %34723
   34725: br L2679
   34726: label L2680
-  34727: ld INT [0:10]
+  34727: ld INT [0:11]
   34728: leave
   34729: ret %34727
 routine 1881 routine withfuture at 25:22: 2 parameters, 9 slots, parent 1873, PROC ([] INT, PURE PROC (INT) INT) INT

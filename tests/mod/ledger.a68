@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/static_head.a68 and fail_static_head.a68: a variable and a routine variable of its own,
+  which a module that accesses it sets and its postlude calls (M2e) COMMENT
+MODULE Ledger =
+DEF
+  PUB INT total := 0;
+  PUB PROC (INT) VOID on_add := (INT k) VOID: SKIP;
+  PUB PROC add = (INT k) VOID: on_add (k);
+  SKIP
+POSTLUDE
+  on_add (100);
+  print (("total ", whole (total, 0), newline))
+FED

@@ -1,0 +1,10 @@
+COMMENT a routine text over a value of a module invoked once, for the run, has the scope of the invocation (Companion M
+  3.4 (5)): assigned to a heap name, which has the primal scope (RR 5.2.3.2.a), it is F-scope, also where the module
+  declares values only and so makes nothing of its own that has an age (the engines give its frame the age of the
+  invocation all the same; one of them left such a frame at age 0). One over nothing of the module is taken (M2e) COMMENT
+ACCESS Limits BEGIN
+  HEAP PROC INT keep := INT: 1;
+  print ((whole (keep, 0), newline));
+  keep := INT: limit + 1;
+  print ((whole (keep, 0), newline))
+END

@@ -1,0 +1,35 @@
+COMMENT dpar_text_units - a unit of a DPAR that is itself a routine text (until M2e refused, E-IR-5).  The task of such a
+  unit makes the routine value and yields it; the text is a pure routine text like any other in that place: it keeps
+  what it applies of a range that ends (a parameter, a DPAR FOR's control value) in a frozen environment, which a
+  future may hold after the routine that made it has returned, and its scope is that of its necessary environ, so
+  that it does not leave that environ by an assignation (F-scope in fail_dpar_text_unit_scope.a68) COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT;
+  # of the outermost range: nothing that ends #
+  INT base = 10;
+  [] Fn top = DPAR ((INT x) INT: x + base, (INT x) INT: x * 2);
+  print ((whole (top[1] (1) + top[2] (2), 0), newline));
+  # over the parameters of a routine, in a loop: every call has its own values #
+  PROC apply = (INT k, INT x) INT:
+    BEGIN [] Fn fs = DPAR ((INT y) INT: y + k, (INT y) INT: y * k, (INT y) INT: k - y);
+          fs[1] (x) + fs[2] (x) + fs[3] (x)
+    END;
+  INT total := 0; FOR k TO 200 DO total +:= apply (k, k MOD 7) OD;
+  print ((whole (apply (3, 2), 0), " ", whole (total, 0), newline));
+  # held by a future that is awaited, and by one that is left behind while the routine's frame is used again #
+  PROC churn = (INT d) INT: BEGIN [1 : 64] INT pad; FOR i TO 64 DO pad[i] := 1000 + d OD; (d = 0 | pad[64] | churn (d - 1) + pad[1] - pad[1]) END;
+  PROC later = (INT k) INT:
+    BEGIN [] Fn gs = DPAR ((INT y) INT: y + 100 * k, (INT y) INT: y - k);
+          FUT INT lost = ASYNC (BEGIN INT s := 0; FOR i TO 2000 DO s := (s + gs[2] (i)) MOD 997 OD; s END);
+          FUT INT kept = ASYNC (gs[1] (7));
+          AWAIT kept
+    END;
+  INT sum := 0; FOR k TO 50 DO sum +:= later (k) + churn (8) - 1000 OD;
+  print ((whole (sum, 0), newline));
+  # inside the body of a DPAR FOR: the text holds the control value of its turn #
+  [] INT turns = DPAR FOR i TO 3 DO [] Fn g = DPAR ((INT y) INT: y + i, (INT y) INT: y * i); g[1] (1) + g[2] (2) OD;
+  print ((whole (turns[1], 0), " ", whole (turns[2], 0), " ", whole (turns[3], 0), newline));
+  # a text that applies nothing local may be kept anywhere #
+  PROC keep = Fn: BEGIN INT k = 4; [] Fn h = DPAR ((INT y) INT: y + k, (INT y) INT: y + 1); h[2] END;
+  print ((whole (keep (41), 0), newline))
+END

@@ -1,0 +1,22 @@
+COMMENT bound_in_bodies - a mode whose bound is a routine of its own (it declares, loops, holds a routine text or
+  generates locally: X42, MC34), declared outside a unit of a DPAR or the body of a DPAR FOR and applied inside it.  The
+  creator waits for such a body, so the body calls the bound's routine over the creator's frame (M2e; E-EFF-4 until
+  then): in the units of a DPAR, in the bodies of a DPAR FOR, in a DPAR inside them, through a mode a body declares,
+  and over a routine's parameter in two calls.  The bound's text is held to the body's rules (fail_bound_waited.a68);
+  inside an ASYNC body or a pure routine text it is still refused (fail_bound_body.a68) COMMENT
+BEGIN
+  PROC sizes = (INT n) INT:
+    BEGIN MODE Row = [1 : (INT k = n + 1; k)] INT;
+          MODE Loopy = [1 : (INT s := 0; FOR i TO n DO s +:= i OD; s)] INT;
+          [] INT units = DPAR ((Row a; UPB a), (Loopy b; UPB b));
+          [] INT turns = DPAR FOR i TO 3 DO Row c; UPB c + i OD;
+          [] INT inner = DPAR FOR i TO 2 DO [] INT q = DPAR ((Row d; UPB d), (Loopy e; UPB e * i)); q[1] + q[2] OD;
+          [] INT alias = DPAR FOR i TO 2 DO MODE Mine = Row; Mine f; UPB f OD;
+          units[1] + units[2] + turns[1] + turns[2] + turns[3] + inner[1] + inner[2] + alias[1] + alias[2]
+    END;
+  print ((whole (sizes (3), 0), " ", whole (sizes (5), 0), newline));
+  MODE W = [1 : (PROC three = INT: 3; three)] INT;
+  MODE G = [1 : (LOC INT := 3) + 1] INT;
+  [] INT r = DPAR FOR i TO 2 DO BEGIN W w; G g; UPB w + UPB g + i END OD;
+  print ((whole (r[1], 0), " ", whole (r[2], 0), newline))
+END

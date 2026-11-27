@@ -1,0 +1,19 @@
+COMMENT static_scope - a module whose storage is laid out for the run (invoked once, by an access clause of the program
+  that is elaborated once) has the scope of its invocation all the same (Companion M 3.4 (5), LB 3.6.2.a; M2e): what
+  stays legal.  A value of the module leaves the clause; a routine of the module that applies nothing of it is of the
+  primal scope and leaves it too; the module's routine over its variable is assigned to the module's own routine
+  variable, and so is a routine text of the program over that variable (it is as old as the module's own routines);
+  an access clause inside the first that invokes nothing yields the module's variable, which is of the invocation
+  around it.  What may not leave: fail_static_yield.a68, fail_static_assign.a68 COMMENT
+BEGIN
+  INT left; PROC (INT) INT kept := (INT k) INT: k;
+  ACCESS Purse BEGIN
+    left := (spend (1); coins);
+    kept := double;
+    hook := spend; print ((whole (hook (1), 0), newline));
+    hook := (INT k) INT: coins +:= 2 * k; print ((whole (hook (1), 0), newline));
+    REF INT purse = ACCESS Purse (coins);
+    purse +:= 10; print ((whole (coins, 0), newline))
+  END;
+  print ((whole (left, 0), " ", whole (kept (5), 0), newline))
+END

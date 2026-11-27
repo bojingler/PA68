@@ -1,0 +1,15 @@
+COMMENT a module of tests/mod/text_plain_bound.a68: a mode whose bound is a plain unit over a variable of the module that
+  is not publicized, a public variable, and a routine variable that the postlude calls after it has changed the
+  bound's variable COMMENT
+MODULE Plain =
+DEF
+  INT width := 2;
+  PUB INT shown := 0;
+  PUB MODE Line = [1 : width] INT;
+  PUB PROC (INT) INT probe := (INT j) INT: j;
+  PUB PROC widen = VOID: width +:= 5;
+  SKIP
+POSTLUDE
+  widen;
+  print (("plain ", whole (probe (100), 0), newline))
+FED

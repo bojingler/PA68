@@ -1,0 +1,10 @@
+COMMENT text_plain_bound - a routine text kept by a module on the stack that applies a mode of the module whose bound is
+  a plain unit (plain.a68): the bound is elaborated where the mode is applied (RR 4.6.2.a), so what it applies of the
+  module the text takes with it, the variable as a name: the postlude's call sees the width it has then.  Alone and
+  with a public variable beside it (the review's F2: F-scope, and E-IR-7) COMMENT
+BEGIN
+  PROC only = (INT k) VOID: ACCESS Plain (probe := (INT j) INT: (Line l; j + UPB l + k); print ((whole (probe (1), 0), newline)));
+  only (10); only (20);
+  PROC mixed = (INT k) VOID: ACCESS Plain (probe := (INT j) INT: (Line l; j + UPB l + shown + k); shown := 1000; print ((whole (probe (1), 0), newline)));
+  mixed (10)
+END

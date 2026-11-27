@@ -1,0 +1,9 @@
+COMMENT text_capture - a routine text over what a module on the stack declares (M2e): the module (tests/mod/hooked.a68)
+  hands its continuation the age of its invocation behind its declarations, and the routine text kept in the module's
+  variable is made by `capture` over a capture routine whose parent is the routine the access clause stands in, its
+  slots the module's declarations it applies and that age; the text reads them from that frame.  A module whose
+  declarations no such text applies is handed no age (bound_kept.a68) COMMENT
+BEGIN
+  PROC use = (INT k) VOID: ACCESS Hooked (handler := (INT j) VOID: count +:= j + k; fire (1));
+  use (10)
+END

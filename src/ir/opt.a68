@@ -682,11 +682,11 @@ DEF
           REF [] Routine rout = HEAP [1 : nr + ncl] Routine;
           FOR r TO nr DO
             Routine rt = routines[r];
-            rout[r] := (kind OF rt, sym OF rt, node OF rt, new_first[r], new_count[r], nparams OF rt, new_nslots[r], mode OF rt, parent OF rt)
+            rout[r] := (kind OF rt, sym OF rt, node OF rt, new_first[r], new_count[r], nparams OF rt, new_nslots[r], mode OF rt, parent OF rt, age_from OF rt)
           OD;
           FOR e TO ncl DO   # (a copy has no name of its own: a name is what the runtime core's routines are found by) #
             Routine rt = routines[cl_src[e]];
-            rout[nr + e] := (kind OF rt, 0, node OF rt, cl_first[e], cl_count[e], nparams OF rt, cl_nslots[e], mode OF rt, cl_parent[e])
+            rout[nr + e] := (kind OF rt, 0, node OF rt, cl_first[e], cl_count[e], nparams OF rt, cl_nslots[e], mode OF rt, cl_parent[e], 0)
           OD;
           (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u)
     END;
@@ -1066,7 +1066,7 @@ DEF
         Code cd = codes[r]; INT off = pos; INT cn = n OF cd; Routine rt = routines[r];
         PROC shift = (INT v) INT: (v >= 1 AND v <= cn | v + off | v);
         FOR k TO cn DO out[off + k] := copy_instr_from ((instrs OF cd)[k], shift, same_label, (INT q) INT: (extra OF cd)[q], apush) OD;
-        rout[r] := (kind OF rt, sym OF rt, node OF rt, off + 1, cn, nparams OF rt, nslots OF cd, mode OF rt, parent OF rt);
+        rout[r] := (kind OF rt, sym OF rt, node OF rt, off + 1, cn, nparams OF rt, nslots OF cd, mode OF rt, parent OF rt, age_from OF rt);
         pos +:= cn
       OD;
       (out[1 : ntot], rout, aext[1 : anx], main OF u, diagnostics OF u)
@@ -1197,7 +1197,7 @@ DEF
               ELSE nmap[i] := append (copy_instr_from (in, same, same_label, ext_at, push_ext))
               FI
             OD;
-            rout[r] := (kind OF rt, sym OF rt, node OF rt, base + 1, no - base, nparams OF rt, ns, mode OF rt, parent OF rt)
+            rout[r] := (kind OF rt, sym OF rt, node OF rt, base + 1, no - base, nparams OF rt, ns, mode OF rt, parent OF rt, age_from OF rt)
           OD;
           PROC renumber = (INT v) INT: (v >= 1 AND v <= ni | nmap[v] |: v > ni | v - ni | v);
           FOR k TO no DO remap_operands (out[k], ext, renumber) OD;

@@ -1,0 +1,33 @@
+routine 1877 program at 5:1: 0 parameters, 1 slots, parent 1
+  34647: enter
+  34648: closure PROC (INT) VOID routine 1878 scope primal
+  34649: st [0:1] %34648
+  34650: const INT 10
+  34651: ld PROC (INT) VOID [0:1]
+  34652: call VOID %34651 (%34650)
+  34653: leave
+  34654: ret
+routine 1878 routine use at 6:14: 1 parameters, 1 slots, parent 1877, PROC (INT) VOID
+  34655: closure PROC (REF INT, PROC (INT) VOID) VOID routine 1879
+  34656: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 1873 link 2 scope primal
+  34657: call VOID %34656 (%34655)
+  34658: ret
+routine 1879 routine at 6:42: 2 parameters, 3 slots, parent 1878, PROC (REF INT, PROC (INT) VOID) VOID
+  34659: enter
+  34660: closure PROC (INT) INT routine 1880
+  34661: st [0:3] %34660
+  34662: const INT 1
+  34663: ld PROC (INT) INT [0:3]
+  34664: call INT %34663 (%34662)
+  34665: ld PROC (INT) VOID [0:2]
+  34666: call VOID %34665 (%34664)
+  34667: leave
+  34668: ret
+routine 1880 routine plus at 6:55: 1 parameters, 1 slots, parent 1879, PROC (INT) INT
+  34669: ld REF INT [1:1]
+  34670: deref INT %34669
+  34671: ld INT [0:1]
+  34672: hole INT int plus (%34670 %34671)
+  34673: ld INT [2:1]
+  34674: hole INT int plus (%34672 %34673)
+  34675: ret %34674

@@ -1,11 +1,10 @@
 COMMENT A deterministic body and a pure routine text elaborate the bounds of a mode declared outside them over what
   they have captured (Foundation 5.3.2b). A bound that is a routine of its own over the environ of the mode
-  declaration (it declares, loops or holds a routine text: X42, RR 4.6.2) is not elaborated so: refused. COMMENT
+  declaration (X42, RR 4.6.2): in an ASYNC body and a pure text refused (a DPAR's: tests/run/bound_in_bodies.a68). COMMENT
 BEGIN
   INT n = 3;
   MODE Row = [1 : (INT k = n + 1; k)] INT;
   FUT INT later = ASYNC (Row r; UPB r);
   PURE PROC count = INT: BEGIN Row a; UPB a END;
-  [] INT both = DPAR ((Row b; UPB b), 2);
-  print ((whole (AWAIT later + count + both[1], 0), newline))
+  print ((whole (AWAIT later + count, 0), newline))
 END

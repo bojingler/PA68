@@ -1,0 +1,18 @@
+COMMENT a mode whose bound is a routine of its own, declared outside a unit of a DPAR or the body of a DPAR FOR and applied
+  inside it, is elaborated by calling that routine over the creator's frame (M2e): only where every body between is of
+  that kind (an ASYNC body between: refused, E-EFF-4), and its text is held to the body's rules: a routine it calls is
+  pure (E-CAP-1, E-EFF-4), also in the bound of a mode it declares a variable of, and a variable of the creator is
+  not applied (E-EFF-1) COMMENT
+BEGIN
+  INT n = 3; INT m := 2;
+  PROC bump = INT: m +:= 1;
+  MODE Row = [1 : (INT k = n + 1; k)] INT;
+  MODE Calls = [1 : (INT k = bump; k)] INT;
+  MODE Reads = [1 : (INT k = m; k)] INT;
+  MODE Inner = [1 : bump] INT; MODE Outer = [1 : (Inner x; UPB x)] INT;
+  FUT INT later = ASYNC (BEGIN [] INT q = DPAR ((Row a; UPB a), 1); q[1] END);
+  [] INT calls = DPAR ((Calls c; UPB c), 1);
+  [] INT reads = DPAR FOR i TO 2 DO Reads r; UPB r OD;
+  [] INT nested = DPAR ((Outer o; UPB o), 1);
+  print ((whole (AWAIT later + calls[1] + reads[1] + nested[1], 0), newline))
+END

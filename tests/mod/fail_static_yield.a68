@@ -1,0 +1,9 @@
+COMMENT the name of a variable of a module that is invoked once, for the run, yielded out of the access clause that
+  invoked it: Companion M 3.4 (5) makes the yield F-scope (the invocation is newer than the environ the clause stands
+  in), and the compiler sees it (W-scope).  Until M2e every engine ran it: the storage lives for the run, so this is
+  the letter of LB, not a dangling name COMMENT
+BEGIN
+  REF INT r = ACCESS Purse (coins);
+  r := 5;
+  print ((whole (r, 0), newline))
+END

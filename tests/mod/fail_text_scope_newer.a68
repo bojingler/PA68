@@ -1,0 +1,7 @@
+COMMENT a routine text over what two modules of one access clause declare has the scope of the newer invocation (LB
+  3.6.2.a): kept in a variable of the older module it is F-scope (the run checks it: both are of the clause's environ
+  for the scope pass).  One over the older module alone is taken (text_scope.a68) COMMENT
+BEGIN
+  PROC both = VOID: ACCESS Hooked, Second (handler := (INT j) VOID: count +:= j + extra; fire (1));
+  both
+END

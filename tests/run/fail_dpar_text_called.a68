@@ -1,0 +1,15 @@
+COMMENT fail_dpar_text_called - a unit of a DPAR that is a routine text deprocedured where it stands: the routine is
+  called in the unit's task, and what runs there is a body, held to a body's rules (the review's F5; the first
+  version of M2e ran these units, with their races, their transput in tasks and their jumps out).  So is a text in
+  parentheses, behind a cast or in a choice: those units are clauses, and bodies anyway COMMENT
+BEGIN
+  INT n := 0;
+  PROC bump = INT: n +:= 1;
+  [] INT a = DPAR (INT: n +:= 1, INT: 2);
+  [] INT b = DPAR (INT: (print (("b", newline)); 1), INT: 2);
+  [] INT c = DPAR (INT: bump, INT: 2);
+  [] INT d = DPAR (INT: (n > 0 | GOTO out | 1), INT: 2);
+  [] INT e = DPAR ((INT: n +:= 1), INT (INT: n +:= 1), (n > 0 | INT: n +:= 1 | INT: 2));
+  print ((a[1], b[1], c[1], d[1], e[1], newline));
+  out: SKIP
+END

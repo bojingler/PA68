@@ -1,5 +1,5 @@
-COMMENT a module of tests/mod/stack_bounds.a68 and stack_bound_refused.a68: a mode whose bound declares, and so is
-  elaborated as a routine of the module (RR 4.6.2.a) COMMENT
+COMMENT a module of tests/mod/stack_bounds.a68, stack_bound_handed.a68 and stack_bound_refused.a68: a mode whose bound
+  declares, and so is elaborated as a routine of the module (RR 4.6.2.a) COMMENT
 MODULE Wide =
 DEF
   INT width := 2;

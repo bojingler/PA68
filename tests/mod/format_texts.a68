@@ -1,0 +1,19 @@
+COMMENT format_texts - routine texts in the units of formats over what a module laid out for the run declares: one
+  kept by the module and called by its postlude, one inside a routine text of the unit, one kept by a variable of
+  the enclosed clause and called when the transput has returned.  Each is a child of the routine that owns what it
+  applies (the program's), not of the format's unit (their frames are gone when the calls come: faults through C
+  and natively once a module's declarations were no longer primal).  The stack is used again in between COMMENT
+ACCESS Tracer BEGIN
+  PROC churn = (INT d) INT: BEGIN [1 : 64] INT pad; FOR i TO 64 DO pad[i] := 900 + d OD; (d = 0 | pad[64] | churn (d - 1)) END;
+  printf (($ n (PROC set = INT: (handler := (INT j) VOID: count +:= j; 1); set) d l $, 7));
+  fire (4);
+  PROC (INT) VOID keep := (INT j) VOID: SKIP;
+  FORMAT g = $ n ((keep := (INT j) VOID: count +:= 1000 * j; 1)) d l $;
+  printf ((g, 3));
+  INT c = churn (8);
+  keep (2);
+  FORMAT f = $ n ((handler := (INT j) VOID: count +:= 2 * j; 2)) d l $;
+  printf ((f, 5));
+  fire (1);
+  print ((whole (count, 0), " ", whole (c, 0), newline))
+END

@@ -291,8 +291,12 @@ DEF
                     FOR n TO nn DO
                       IF (kind OF nodes[n] = nk_access | (parent[n] = 0 | FALSE | kind OF nodes[parent[n]] /= nk_module_def) | FALSE) THEN
                         FOR u TO nm DO invoked[u] := (u <= nu | standard[u] | FALSE); busy[u] := FALSE OD;
-                        # the nest, and the reason why nothing can be invoked here: the innermost construct that refuses the clause
-                          (`inv_refused`) wherever it stands around it, else the innermost one that asks for an invocation of its own #
+                        COMMENT the nest, and the reason why nothing can be invoked here: a constituent of a parallel clause refuses the
+                          clause wherever it stands around it; a format text or a bound only where nothing that asks for an
+                          invocation of its own stands between (a routine text, a loop, a label: then the clause is elaborated in
+                          that routine, that loop or behind that label, and is on the stack like any other, M2e; so does the
+                          prelude of a module declared there: the clause is elaborated where the module is invoked); else the
+                          innermost construct that asks for an invocation of its own COMMENT
                         INT reason := inv_fine; INT child := n, up := parent[n];
                         WHILE up /= 0 DO
                           INT k = kind OF nodes[up];
@@ -303,6 +307,7 @@ DEF
                             (reason = inv_fine | reason := inv_module)
                           ELIF inv_refused (reason) THEN SKIP
                           ELIF k = nk_async OR (k = nk_collateral | aux OF nodes[up] /= coll_plain | FALSE) THEN reason := inv_parallel
+                          ELIF reason = inv_routine OR reason = inv_loop OR reason = inv_label OR reason = inv_module THEN SKIP
                           ELIF k = nk_format OR k = nk_fmt_unit THEN reason := inv_format
                           ELIF k = nk_d_bound THEN reason := inv_bound
                           ELIF reason /= inv_fine THEN SKIP

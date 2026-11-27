@@ -1,0 +1,8 @@
+COMMENT static_head_nested - as static_head.a68, but Ledger is invoked by an access clause around the one that invokes
+  Byhead: both are laid out for the run, and Ledger's invocation is the older one (two clauses).  Byhead's prelude keeps
+  a routine text over Ledger's variable alone in Ledger's routine variable: in Byhead's text that declaration is of
+  Ledger's own environ (it was invoked before), so the text has Ledger's scope and may be kept there (Companion M 3.4
+  (5)); taken for Byhead's prelude, it would be newer than Ledger and F-scope COMMENT
+ACCESS Ledger BEGIN
+  ACCESS Byhead (push (5); print (("done", newline)))
+END

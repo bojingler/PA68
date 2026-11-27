@@ -1,0 +1,20 @@
+fail_dpar_text_called.a68:12:26: error E-EFF-1: n is captured by value (rule C2): inside DPAR it is not a name
+fail_dpar_text_called.a68:12:46: error E-EFF-1: n is captured by value (rule C2): inside DPAR it is not a name
+fail_dpar_text_called.a68:12:70: error E-EFF-1: n is captured by value (rule C2): inside DPAR it is not a name
+fail_dpar_text_called.a68:8:20: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:8:34: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:9:39: error E-EFF-2: a value of mode UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) (transput) inside DPAR
+fail_dpar_text_called.a68:9:32: error E-EFF-2: call of the transput routine print inside DPAR
+fail_dpar_text_called.a68:9:20: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:9:54: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:10:25: error E-CAP-1: free identifier bump is an unqualified routine
+fail_dpar_text_called.a68:10:25: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:10:20: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:10:31: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:11:34: error E-CAP-3: jump to label out declared outside DPAR
+fail_dpar_text_called.a68:11:20: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:11:49: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:12:21: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:12:41: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:12:65: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR
+fail_dpar_text_called.a68:12:80: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside DPAR

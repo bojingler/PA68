@@ -1,0 +1,8 @@
+COMMENT a module of tests/mod/static_format.a68: a width and a format variable of its own, which its accessor sets
+  (M2e) COMMENT
+MODULE Printer =
+DEF
+  PUB INT width := 3;
+  PUB FORMAT shape := $g$;
+  SKIP
+FED

@@ -1,0 +1,18 @@
+COMMENT the routine that a unit of a DPAR yields, when the unit is itself a routine text, has the scope of the text's
+  necessary environ (RR 7.2.2.c), as any routine text there: assigned to a name of an older environ it fails (F-scope),
+  where one that applies nothing local is taken (dpar_text_units.a68) COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT;
+  PROC try = VOID:
+    BEGIN Fn plain = (INT y) INT: y;
+          REF Fn outer = LOC Fn := plain;
+          BEGIN INT k = 7;
+                [] Fn fs = DPAR ((INT y) INT: y + k, (INT y) INT: y + 2);
+                outer := fs[2];
+                print ((whole (outer (1), 0), newline));
+                outer := fs[1]
+          END;
+          print ((whole (outer (1), 0), newline))
+    END;
+  try
+END

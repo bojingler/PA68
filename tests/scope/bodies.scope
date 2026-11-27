@@ -1,5 +1,5 @@
 10:23 routine: primal
-12:28 routine: primal
+12:28 routine: = clause@7:3
 12:33 serial: primal
 12:44 ASYNC: primal [check publication]
 12:56 serial: = task@12:44
@@ -9,7 +9,7 @@
 12:104 monadic: primal
 12:110 id f: primal
 12:32 closed: primal
-13:28 routine: primal
+13:28 routine: = clause@7:3
 13:33 serial: primal
 13:44 ASYNC: primal [check publication]
 13:56 serial: = task@13:44
@@ -19,7 +19,7 @@
 13:104 monadic: primal
 13:110 id f: primal
 13:32 closed: primal
-14:27 routine: primal
+14:27 routine: = clause@7:3
 14:32 serial: primal
 14:43 ASYNC: primal [check publication]
 14:55 serial: = task@14:43
@@ -30,7 +30,7 @@
 14:106 monadic: primal
 14:112 id f: primal
 14:31 closed: primal
-17:26 routine: primal
+17:26 routine: = clause@7:3
 18:27 ASYNC: primal
 18:57 routine: = task@18:27
 19:54 ASYNC: = task@18:27 [check publication]
@@ -53,18 +53,18 @@
 27:119 monadic: primal
 27:125 id f: primal
 27:31 closed: primal
-28:28 routine: primal
+28:28 routine: = clause@7:3
 28:46 ASYNC: primal
 28:74 routine: = task@28:46
 28:87 id shifted: primal
 28:114 id add: = task@28:46
 28:133 id f: primal
-29:29 routine: primal
-29:34 serial: primal
-29:50 routine: primal
+29:29 routine: = clause@7:3
+29:34 serial: = clause@7:3
+29:50 routine: = clause@7:3
 29:63 id shifted: primal
-29:83 id add: primal
-29:33 closed: primal
+29:83 id add: = clause@7:3
+29:33 closed: = clause@7:3
 31:18 ASYNC: primal [check publication]
 31:30 serial: primal
 31:46 routine: primal

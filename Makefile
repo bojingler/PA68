@@ -319,9 +319,9 @@ MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/fail_prelude_jump.a68 te
              tests/mod/visible.a68 tests/mod/hidden.a68 tests/mod/hidden_mode.a68 tests/mod/hidden_priority.a68 tests/mod/unaccessed.a68 tests/mod/revealed_twice.a68 tests/mod/public_access.a68 tests/mod/declared_twice.a68 tests/mod/hidden_standard.a68 tests/mod/hidden_standard_priority.a68 \
              tests/mod/body_values.a68 tests/mod/fail_body_variable.a68 tests/mod/fail_body_constant.a68 tests/mod/fail_body_routine.a68 tests/mod/fail_body_nested.a68 \
              tests/mod/invoked.a68 tests/mod/fin_ends.a68 tests/mod/stop_ends.a68 tests/mod/stop_revokes.a68 tests/mod/jump_out.a68 tests/mod/fail_invoked.a68 \
-             tests/mod/stack_loop.a68 tests/mod/stack_modules.a68 tests/mod/stack_values.a68 tests/mod/stack_jump.a68 tests/mod/stack_fin.a68 tests/mod/fail_stack_yield.a68 tests/mod/stack_nest.a68 tests/mod/stack_mixed.a68 tests/mod/stack_bounds.a68 tests/mod/stack_bound_refused.a68 tests/mod/stack_inner.a68 tests/mod/stack_bodies.a68 tests/mod/fail_stack_future.a68 tests/mod/stack_inside.a68 tests/mod/stack_labels.a68 tests/mod/stack_between.a68 tests/mod/fail_stack_between.a68 tests/mod/fail_stack_borrower.a68 \
+             tests/mod/stack_loop.a68 tests/mod/stack_modules.a68 tests/mod/stack_values.a68 tests/mod/stack_jump.a68 tests/mod/stack_fin.a68 tests/mod/fail_stack_yield.a68 tests/mod/stack_nest.a68 tests/mod/stack_mixed.a68 tests/mod/stack_bounds.a68 tests/mod/stack_bound_refused.a68 tests/mod/stack_bound_handed.a68 tests/mod/stack_bound_bodies.a68 tests/mod/stack_inner.a68 tests/mod/stack_bodies.a68 tests/mod/fail_stack_future.a68 tests/mod/stack_inside.a68 tests/mod/stack_labels.a68 tests/mod/stack_between.a68 tests/mod/fail_stack_between.a68 tests/mod/fail_stack_borrower.a68 \
             tests/mod/stack_imports.a68 tests/mod/stack_static_inside.a68 tests/mod/stack_program.a68 tests/mod/stack_par.a68 tests/mod/stack_par_fin.a68 tests/mod/stack_par_static.a68 tests/mod/stack_in_hand.a68 \
-             tests/mod/invoke_refused.a68 tests/mod/invoked_inside.a68 tests/mod/invoke_in_module.a68 tests/mod/stray_pragmat.a68 tests/mod/fin_later.a68 tests/mod/fin_in_pure.a68 tests/mod/standard_named.a68 \
+             tests/mod/invoke_refused.a68 tests/mod/invoke_behind.a68 tests/mod/static_scope.a68 tests/mod/fail_static_yield.a68 tests/mod/fail_static_assign.a68 tests/mod/fail_static_heap.a68 tests/mod/text_scope.a68 tests/mod/text_scope_static.a68 tests/mod/fail_text_scope_newer.a68 tests/mod/text_scope_reach.a68 tests/mod/text_in_bodies.a68 tests/mod/text_plain_bound.a68 tests/mod/static_head.a68 tests/mod/static_head_own.a68 tests/mod/static_head_nested.a68 tests/mod/static_one_scope.a68 tests/mod/fail_stack_one_scope.a68 tests/mod/static_format.a68 tests/mod/invoke_behind_module.a68 tests/mod/invoked_inside.a68 tests/mod/invoke_in_module.a68 tests/mod/format_texts.a68 tests/mod/format_texts_stack.a68 tests/mod/stray_pragmat.a68 tests/mod/fin_later.a68 tests/mod/fin_in_pure.a68 tests/mod/standard_named.a68 \
              tests/mod/bookfin.a68 tests/mod/bookend.a68 tests/mod/known_module.a68 tests/mod/given_module.a68 \
              tests/mod/local_module.a68 tests/mod/local_recursion.a68 tests/mod/local_behind.a68 tests/mod/local_hides.a68 tests/mod/local_par.a68 tests/mod/local_inner.a68 \
              tests/mod/local_scope.a68 tests/mod/local_reveals.a68 tests/mod/local_in_packet.a68 tests/mod/fail_local_yield.a68 tests/mod/fail_local_leaves.a68 tests/mod/local_refused.a68 tests/mod/local_beside.a68 \
@@ -401,7 +401,7 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/constcost-check.py "$(S0)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68" "$(S1)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68"
 check-gc: runtime
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 --jobs 24 --timeout 600
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 tests/run/frozen_dpar.a68 --jobs 24 --timeout 600
 # (X129) the places that values share, with the optimiser too (its values live longer: identities read where they stand)
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/places_rows.a68 tests/gc/places_classes.a68 tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 4 --timeout 600
@@ -960,6 +960,9 @@ check-ir: $(S0)/pa68ir
 >   { echo "IR FAIL foreign_blocking.a68 with a bare standard environment: E-FFI-11 is expected for both routines at both places"; exit 1; }
 > python3 tests/tools/captures-check.py --tool $(S0)/pa68ir --flags "--standard rt/prelude/standard.a68" \
 >   --frozen f_passed,f_kept,f_unit,f_text,g_text,h_text,g_down,g_up,f_bound,f_alias,f_round,f_renamed --plain f_called,g_called,slow tests/run/frozen_values.a68
+# (M2e) a text that a unit of a DPAR or the body of a DPAR FOR only calls stays plain: its creator waits for them
+> python3 tests/tools/captures-check.py --tool $(S0)/pa68ir --flags "--standard rt/prelude/standard.a68" \
+>   --frozen f_async_in_unit,f_handed --plain f_in_units,f_in_loop,f_nested tests/run/frozen_dpar.a68
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68ir --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/ir/corpus-allow.txt --jobs $(CHECK_JOBS)
 

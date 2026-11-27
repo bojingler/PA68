@@ -1,0 +1,12 @@
+COMMENT text_in_bodies - a routine text that is a value, over what a module on the stack declares, inside a unit of a
+  DPAR and the body of a DPAR FOR in the enclosed clause (hooked.a68): the body holds what it applies of the module
+  as values (rule C2), and the text is the body's, a routine over the body's frame (the review's F6: E-IR-4) COMMENT
+BEGIN
+  PROC units = INT: ACCESS Hooked ([] INT r = DPAR (BEGIN PROC (INT) INT g := (INT j) INT: j + count + 40; g (1) END, 2); r[1] + r[2]);
+  print ((whole (units, 0), newline));
+  PROC turns = VOID: ACCESS Hooked ([] INT r = DPAR FOR i TO 3 DO PROC (INT) INT g := (INT j) INT: j + count + i; g (i) OD; print ((whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), newline)));
+  turns;
+  # a pure text over the module's value in a unit, taken by a future the unit awaits: frozen there, from the unit's value #
+  PROC futures = INT: ACCESS Hooked ([] INT r = DPAR (BEGIN PURE PROC (INT) INT g = (INT j) INT: j + count + 7; FUT INT f = ASYNC (g (1)); AWAIT f END, 2); r[1] + r[2]);
+  print ((whole (futures, 0), newline))
+END

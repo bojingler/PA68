@@ -1,0 +1,2 @@
+fail_static_heap.a68:8:8: warning W-scope: a value of scope = access@5:1 is assigned to a name of primal scope (RR 5.2.1.2.b)
+fail_static_heap.a68:8:8: error F-scope: a value is assigned to a name of an older scope in task main

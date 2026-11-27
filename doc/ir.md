@@ -86,7 +86,9 @@ may be held by a future, and a future may be left behind by what created it; so 
 a value reaches may lie in a frame that ends or in a slot that is ascribed again. A pure text
 whose routine is never a value is not concerned and is a `closure` like any routine text: it
 is the source of an identity or operation declaration, every applied occurrence of what it
-declares is a call, no deterministic body captures it, and no pure text that is itself a
+declares is a call, no `ASYNC` clause captures it (a unit of a `DPAR` and the body of a `DPAR
+FOR` may: their creator waits for them, and a future made in them that could take the text
+along is an `ASYNC` clause capturing it in turn), and no pure text that is itself a
 value applies it (the lowering computes the texts that *escape* as the least set closed
 under "what an escaping text applies escapes"). What an escaping pure
 text applies from outside is captured when the text is elaborated, unless it is
@@ -177,6 +179,40 @@ a label in a routine, where the clause of the label has kept its strand and the 
 last postlude noted when it was entered: what that strand or a strand under it has noted since
 is left behind by the jump. In the program's own routine the number pending at a label is
 known from the text.
+
+**The scopes of what modules declare** (Companion M 3.4 (5); M2e). Both forms of a module have
+the scope of their invocation: the outermost range of a module whose storage is laid out for
+the run is the environ of its frame, which the engines give a fresh age where the module is
+invoked (it stays without a bracket: what it declares lives for the run), and the access clause
+that invokes it is an environ without a bracket, whose age, where a text needs it, is that of
+the frame of the module it invoked last. A bound of a mode of a module on the stack that is a
+routine of its own is handed to the continuation behind the exported declarations (one `PROC
+INT` each, where an actual declarer outside the module's text reaches it). A routine text whose
+necessary environ is an access clause (it applies, of what is newer than the clause, only what
+the clause's modules declare) and that may outlive the enclosed clause (`outlives` in the
+prepass: for a pure text X40's rule above; for another, not when it is called where it stands,
+handed as it is to a known routine whose parameter is only called, kept by a variable of the
+enclosed clause that is only called, or declared and only called; a parameter handed on counts as
+a value, so one pass over the identifiers and one over what is handed decide it; a text inside a
+deterministic body of the clause is the body's) has the scope of the
+newest invocation among the modules whose
+declarations it applies: the age a module on the stack hands its continuation behind the bounds
+(`needs_age`: where some such text applies what the module declares). Laid out for the run, the
+modules of one clause have one age, the clause's, and a text of the clause has it whatever it
+applies (no capture, no analysis). On the stack such a text that is no pure text is the child of a capture routine,
+whose parent is the routine the clause stands in: its slots are what the text applies of the
+modules (declarations, bounds, ages) as the continuations have them, and `capture` makes its
+frame where the text is elaborated, so the routine may outlive the enclosed clause and be called
+by the module's postlude (`tests/mod/text_scope.a68`). In the text of a module laid out for the
+run, what a module invoked by its head declares is of that module's own environ (`seen` in
+`scope.a68`): a routine text over it alone is that module's, and that module may keep it
+(`tests/mod/static_head.a68`). The modules one access clause invokes for the run, its heads'
+included, have one scope (LB 3.6.2.c): every one after the first takes the age of the first's
+frame where it is invoked (`age_from` of the routine, which the three engines read in the
+module's prologue), so that a text over the accessing module may be kept by the other one too
+(`tests/mod/static_head_own.a68`, `static_one_scope.a68`). On the stack
+such a declaration is a parameter of the accessing module's routine, and a text over it has that
+module's scope: the stricter case of `spec/modules.md` section 10.
 
 ## Operations
 

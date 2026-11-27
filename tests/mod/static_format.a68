@@ -1,0 +1,8 @@
+COMMENT static_format - a module whose storage is laid out for the run keeps in its format variable a format text of
+  the program over its width.  The format's replicator applies, of what is newer than the access clause, only what
+  the module declares: the text is as old as the module's invocation and may be kept there (Companion M 3.4 (5), RR
+  10.3.4.1.2.c).  The access clause's environ has no bracket, and where a text needs its age it is that of the module
+  invoked last: with a fresh age the format was newer than the module, and the assignation F-scope (the planted defect
+  that only this program tells, since a routine text of the clause takes the module's age itself).  The replicator is
+  elaborated where the format is used: 3, then 5 digits COMMENT
+ACCESS Printer (shape := $n (width) d l$; printf ((shape, 42)); width := 5; printf ((shape, 42)))

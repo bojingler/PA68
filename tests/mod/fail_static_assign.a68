@@ -1,0 +1,12 @@
+COMMENT a routine of a module invoked once, for the run, that applies the module's variable has the scope of the
+  invocation (Companion M 3.4 (5)): assigned to a variable of the program declared outside the access clause it is
+  F-scope; one that applies nothing of the module is of the primal scope and is taken (M2e) COMMENT
+BEGIN
+  PROC (INT) INT outside := (INT k) INT: k;
+  ACCESS Purse BEGIN
+    outside := double;
+    print ((whole (outside (4), 0), newline));
+    outside := spend
+  END;
+  print ((whole (outside (1), 0), newline))
+END

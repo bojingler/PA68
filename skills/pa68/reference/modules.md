@@ -92,12 +92,13 @@ END
 - A name or a routine of an invoked module cannot be the yield of the access clause (`F-scope`); a value can.
 - Of the modules one clause names, each is invoked after those before it and revoked before them, and a module is
   newer than the modules its head accesses. A routine or a name of the newer one must not be kept by a variable of
-  the older one (`F-scope`); the other way round is fine. What a clause hands to a module it has invoked (a routine
-  text written in the clause, the name of a local) lives as long as the clause: do not let the module keep it for
-  its postlude. Hand over values, or routines of an older invocation.
+  the older one (`F-scope`); the other way round is fine. What a clause hands to a module it has invoked lives as
+  long as the clause where it is the name of a local of the clause or a routine text over one: do not let the
+  module keep that for its postlude. A routine text over what the modules declare (and what is older than the
+  clause) lives as long as the newest of those invocations, and the module may keep it.
 - Inside an access clause that has a module invoked, further access clauses of that module invoke nothing again.
-- Not built yet: an access clause that invokes in the text of a constituent of a parallel clause, of a format text
-  or of a bound (`E-MOD-14`): put the clause around that, or into a routine called there.
+- Not built yet: an access clause that invokes in the text of a constituent of a parallel clause, or directly in a
+  format text or a bound (`E-MOD-14`): put the clause around that, or into a routine called there.
 
 ## Postludes and the ends of a program
 

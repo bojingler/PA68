@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/text_scope_reach.a68: a variable, a routine variable its postlude calls, an operator over the
+  variable (M2e) COMMENT
+MODULE Opmod =
+DEF
+  PUB INT count := 0;
+  PUB PROC (INT) VOID handler := (INT k) VOID: SKIP;
+  PUB OP BUMP = (INT a) INT: (count +:= a; count);
+  SKIP
+POSTLUDE
+  handler (5);
+  printf (($"count "g(0), l$, count))
+FED

@@ -1,0 +1,8 @@
+COMMENT invoke_behind_module - an access clause in the prelude of a module that is declared behind a routine text or in
+  a loop inside a format text or a bound: the clause is elaborated where the module is invoked, behind that routine
+  text or at every turn of that loop, as any access clause there (the review's F7: it was E-MOD-14) COMMENT
+BEGIN
+  printf (($n (PROC once = INT: (MODULE Inner = DEF PUB INT v = ACCESS Ticker (tick + 6) FED; ACCESS Inner (v)); once) d, l$, 5));
+  [1 : (INT s := 0; TO 2 DO s +:= (MODULE Inner = DEF PUB INT v = ACCESS Ticker (tick) FED; ACCESS Inner (v)) OD; s)] INT r;
+  print ((whole (UPB r, 0), newline))
+END

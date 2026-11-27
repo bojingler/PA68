@@ -1,6 +1,0 @@
-COMMENT a unit of a DPAR that is itself a routine text: not implemented (the unit's routine and the text's would be
-  one); written as a clause that declares the routine it is accepted COMMENT
-BEGIN
-  [] PURE PROC (INT) INT a = DPAR ((INT x) INT: x + 1, BEGIN PURE PROC (INT) INT twice = (INT x) INT: x * 2; twice END);
-  print ((whole (a[1] (1) + a[2] (2), 0), newline))
-END

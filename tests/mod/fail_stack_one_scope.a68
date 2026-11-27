@@ -1,0 +1,8 @@
+COMMENT fail_stack_one_scope - static_one_scope.a68 with the clause in a routine, so that the modules are elaborated
+  at every invocation: there each invocation lives in the frames of the continuation before it, and the second is
+  newer than the first.  Keeping its routine in the first's variable is F-scope at the assignation (a deviation from
+  LB 3.6.2.c that memory safety needs: spec/modules.md section 11) COMMENT
+BEGIN
+  PROC use = VOID: ACCESS Holdall, Giver (kept := give; print ((whole (kept (2), 0), newline)));
+  use
+END

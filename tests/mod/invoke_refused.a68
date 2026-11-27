@@ -1,19 +1,17 @@
 COMMENT Where an access clause cannot invoke a module.  By the language: inside a deterministic body and in a pure
   routine text (Companion M 7; E-EFF-9).  By the implementation (Companion M 10; E-MOD-14): in a constituent of a
-  parallel clause, in a format text and in a bound, also when a loop, a routine text or a label stands between
-  (such a construct alone asks for an invocation of its own, which the implementation has).  Everywhere else a
-  module is invoked where the access clause stands, with storage of its own for every invocation
+  parallel clause, also when a loop, a routine text or a label stands between, and directly in a format text and in
+  a bound (behind a loop, a routine text or a label there, the clause is taken: tests/mod/invoke_behind.a68).
+  Everywhere else a module is invoked where the access clause stands, with storage of its own for every invocation
   (tests/mod/stack_loop.a68 and the tests beside it). COMMENT
 BEGIN
   PAR (print ((whole (ACCESS ORDERC (c), 0), newline)), SKIP);
   printf (($n (ACCESS ORDERC (c)) d, l$, 1));
   [1 : ACCESS ORDERC (c)] INT row;
   PAR ((INT a := 0; FOR i TO 2 DO a +:= ACCESS ORDERC (c) OD; print ((whole (a, 0), newline))), SKIP);
-  printf (($n (PROC p = INT: ACCESS ORDERC (c); p) d, l$, 1));
-  [1 : (again: SKIP; ACCESS ORDERC (c))] INT hidden;
   FUT INT in_future = ASYNC (ACCESS ORDERB (b));
   [] INT in_units = DPAR (ACCESS ORDERB (b), 2);
   [] INT in_loop = DPAR FOR i TO 2 DO ACCESS ORDERB (b + i) OD;
   PURE PROC in_pure = (INT i) INT: ACCESS ORDERB (b + i);
-  print ((whole (UPB row + UPB hidden + AWAIT in_future + in_units[1] + in_loop[1] + in_pure (1), 0), newline))
+  print ((whole (UPB row + AWAIT in_future + in_units[1] + in_loop[1] + in_pure (1), 0), newline))
 END

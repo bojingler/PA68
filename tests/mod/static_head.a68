@@ -1,0 +1,6 @@
+COMMENT static_head - a module whose storage is laid out for the run (invoked once, by the access clause of the
+  program) and whose head accesses another: a routine text in its prelude over what the other module declares has
+  that module's scope, the older one (Companion M 3.4 (2), (5)), and the other module may keep it and call it from
+  its postlude.  The first derivation of M2e's item 1 gave the text the scope of the accessing module's prelude and
+  the program failed with F-scope, where the build before ran it (byhead.a68, ledger.a68) COMMENT
+ACCESS Byhead (push (5); print (("done", newline)))

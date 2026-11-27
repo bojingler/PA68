@@ -47,7 +47,7 @@ DEF
       END;
     PROC new_routine = (INT kind, INT sym, INT node, INT mode, INT parent) INT:
       BEGIN IF nr = rcap THEN REF [] Routine bigger = HEAP [1 : 2 * rcap] Routine; FOR q TO nr DO bigger[q] := routines[q] OD; routines := bigger; rcap *:= 2 FI;
-            routines[nr +:= 1] := (kind, sym, node, 0, 0, 0, 0, mode, parent); nr
+            routines[nr +:= 1] := (kind, sym, node, 0, 0, 0, 0, mode, parent, 0); nr
       END;
 
     # ---- bookkeeping across routines ---- #
@@ -55,6 +55,7 @@ DEF
     FOR q TO ndecls + 1 DO slot_of_decl[q] := routine_of_decl[q] := label_of_decl[q] := 0 OD;
     [1 : nn] INT decl_of_node, routine_of_node, bounds_first, bounds_count;   # routine of node: the routine a routine text or body node became #
     FOR q TO nn DO decl_of_node[q] := routine_of_node[q] := 0; bounds_first[q] := bounds_count[q] := 0 OD;
+    [1 : nn] INT text_unit_of; FOR q TO nn DO text_unit_of[q] := 0 OD;   # (M2e) per unit of a DPAR that is a routine text: the task that makes its value #
     FOR d TO ndecls DO INT dn = node OF decls[d]; IF dn > 0 THEN decl_of_node[dn] := d FI OD;
     [1 : nn] INT depth_of_routine;   # indexed by routine index (bounded by nn) #
     FOR q TO nn DO depth_of_routine[q] := 0 OD;
@@ -102,6 +103,21 @@ DEF
       this. ---- COMMENT
     [] BOOL stack_unit = stack OF facts;
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
+    COMMENT (M2e) the outermost range of a module that access clauses invoke and whose storage is laid out for the run: the
+      environ of its invocation (Companion M 3.4 (5)), which is its frame's.  It has no bracket (what it declares stays
+      for the run), and its age is the frame's, which the engines make fresh where the module is invoked COMMENT
+    [1 : nn] BOOL static_range; FOR q TO nn DO static_range[q] := FALSE OD;
+    IF by_access OF facts THEN
+      FOR u TO UPB all_units - 1 DO
+        IF NOT (standard OF facts)[u] AND (u > UPB stack_unit | TRUE | NOT stack_unit[u]) THEN
+          INT c := first OF nodes[root OF all_units[u]];
+          WHILE c /= 0 DO
+            IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; IF head /= 0 THEN IF next OF nodes[head] /= 0 THEN static_range[next OF nodes[head]] := TRUE FI FI FI;
+            c := next OF nodes[c]
+          OD
+        FI
+      OD
+    FI;
     COMMENT where a pass before has refused the program (the effects pass an access clause that invokes inside a body or a
       module declared where nothing invokes, the identification a cycle of modules), what is not at hand here or
       has no slot is a consequence, and has been said COMMENT
@@ -117,7 +133,10 @@ DEF
     FOR u TO nm + 1 DO unit_body[u] := exp_count[u] := imp_count[u] := cont_mode_of[u] := stack_mode_of[u] := 0 OD;
     [1 : ndecls + 1] INT exp_index; FOR d TO ndecls + 1 DO exp_index[d] := 0 OD;   # an exported declaration: its place among its module's #
     INT imp_cap := 64; REF [] INT imp_unit := HEAP [1 : imp_cap] INT, imp_decl := HEAP [1 : imp_cap] INT; INT n_imp := 0;
-    IF any_stack THEN
+    COMMENT (M2e) an access clause of the compilation invokes a module: the rows by module are needed, also where every module
+      is static (item 1 gives them scopes); elsewhere nothing of this is done (a program without modules) COMMENT
+    BOOL any_invoking := FALSE; FOR q TO nn DO IF (kind OF nodes[q] = nk_access | invokes[q] /= 0 | FALSE) THEN any_invoking := TRUE FI OD;
+    IF any_stack OR any_invoking THEN   # (M2e: the module a text stands in, also for the static form) #
       FOR u TO UPB all_units DO
         FOR q FROM node_base OF all_units[u] + 1 TO node_base OF all_units[u] + node_count OF all_units[u] DO unit_of_node[q] := u OD;
         INT c := first OF nodes[root OF all_units[u]];
@@ -178,11 +197,42 @@ DEF
     # the mode of the continuation a stack module calls, and of the module's own routine #
     PROC cont_mode = (INT u) INT:
       BEGIN IF cont_mode_of[u] = 0 THEN
-              [1 : exp_count[u]] INT ps;
+              [1 : exp_count[u] + bexp_count[u] + (needs_age[u] | 1 | 0)] INT ps;
               FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN ps[exp_index[d]] := handed_mode (d) FI OD;
+              FOR j TO bexp_count[u] DO ps[exp_count[u] + j] := proc_int_mode OD;   # (M2e) the routines of bounds it hands on #
+              IF needs_age[u] THEN ps[exp_count[u] + bexp_count[u] + 1] := int_mode FI;   # (M2e) the age of the invocation #
               cont_mode_of[u] := intern_proc (t, ps, void_mode, FALSE)
             FI;
             cont_mode_of[u]
+      END;
+    COMMENT (M2e) The bounds a module on the stack hands on.  A bound of a mode declared in the outermost range of such a
+      module that is a routine of its own (it declares, loops or holds a routine text: `routine_bounds`, X42) is a child
+      of the module's routine, made where the mode declaration is lowered.  Where an actual declarer outside the
+      module's text applies the mode (through modes that name it too), that routine is not on the static chain: the
+      module hands its value to the continuation behind the declarations it exports, and the application calls the
+      value it was handed.  The runs of these rows are per module, contiguous; they are filled before any routine is
+      lowered, below `bound_thunk` COMMENT
+    [1 : nm + 1] INT bexp_first, bexp_count; FOR m TO nm + 1 DO bexp_first[m] := 1; bexp_count[m] := 0 OD;
+    INT bcap := 16; REF [] INT bexp_unit := HEAP [1 : bcap] INT, bexp_md := HEAP [1 : bcap] INT, bexp_mod := HEAP [1 : bcap] INT; INT n_bexp := 0;
+    COMMENT (M2e) The routine texts whose necessary environ is an access clause that invokes (the scope pass: they apply
+      nothing the clause's enclosed clause declares), by node: the clause, the run of what the text applies of the
+      clause's modules (kind 1 a declaration, 2 a bound that is a routine of the module, 3 the module's age; what;
+      the module), the place in the clause's list of the newest module among them, whether the clause invokes on the
+      stack, the capture routine of such a text on the stack.  `mc_text_of`, by routine: the text whose capture
+      routine it is.  `needs_age`, by module: some such text applies what it declares, on the stack COMMENT
+    [1 : nn] INT mc_clause, mc_first, mc_count, mc_newest, mc_routine, mc_text_of;
+    FOR q TO nn DO mc_clause[q] := mc_first[q] := mc_count[q] := mc_newest[q] := mc_routine[q] := mc_text_of[q] := 0 OD;
+    [1 : nm + 1] BOOL needs_age; FOR m TO nm + 1 DO needs_age[m] := FALSE OD;
+    INT mccap := 16; REF [] INT mc_kind := HEAP [1 : mccap] INT, mc_what := HEAP [1 : mccap] INT, mc_mod := HEAP [1 : mccap] INT; INT n_mc := 0;
+    PROC mc_slot = (INT tn, INT k, INT what) INT:   # the place of an item among what text tn captures, 0: none #
+      BEGIN INT found := 0;
+            FOR j TO mc_count[tn] WHILE found = 0 DO INT at = mc_first[tn] + j - 1; IF mc_kind[at] = k AND mc_what[at] = what THEN found := j FI OD;
+            found
+      END;
+    PROC bexp_index = (INT m, INT u) INT:   # the place of bound unit u among the bounds module m hands on, 0: none #
+      BEGIN INT found := 0;
+            FOR k FROM bexp_first[m] TO bexp_first[m] + bexp_count[m] - 1 WHILE found = 0 DO IF bexp_unit[k] = u THEN found := k - bexp_first[m] + 1 FI OD;
+            found
       END;
     PROC stack_mode = (INT u) INT:
       BEGIN IF stack_mode_of[u] = 0 AND NOT mode_asked[u] THEN
@@ -283,10 +333,11 @@ DEF
           # a newer local environ, or a routine, between the text and e: the current environ there is not e #
           INT x := env_of_node[q]; BOOL between := FALSE;
           WHILE x /= 0 AND x /= e DO IF env_local_flag[x] THEN between := TRUE FI; x := env_parent[x] OD;
-          # likewise a constituent of a parallel clause: it is a routine of its own and establishes no environ (RR 3.3.2.a) #
+          COMMENT likewise a constituent of a parallel clause: it is a routine of its own and establishes no environ (RR 3.3.2.a);
+            and (M2e) a unit of a DPAR that is itself the routine text: its task makes the value COMMENT
           INT y := parent_of[q];
           WHILE y /= 0 AND y /= e DO
-            IF (kind OF nodes[y] = nk_collateral | aux OF nodes[y] = coll_par | FALSE) THEN between := TRUE FI;
+            IF (kind OF nodes[y] = nk_collateral | aux OF nodes[y] = coll_par OR (aux OF nodes[y] = coll_dpar AND y = parent_of[q] AND kind OF nodes[q] = nk_routine_text) | FALSE) THEN between := TRUE FI;
             y := parent_of[y]
           OD;
           IF between OR NOT env_local_flag[e] THEN wants_age[e] := TRUE FI
@@ -444,9 +495,11 @@ DEF
       held by a future, and a future may be left behind. A text whose value nothing ever holds cannot be held by a
       future: it is the source of an identity or operation declaration; every applied occurrence of what it declares
       is a call (the primary of a call, the operator of a formula, a parameterless routine deprocedured where it
-      stands), so the value exists for the length of a call; no deterministic body captures it (a body holds what it
-      applies as a value, and a future made in the body could take it along); and no pure text that is itself a value
-      applies it (that text's frozen environment would hold it). Such a text stays what a routine text is: the
+      stands), so the value exists for the length of a call; no ASYNC clause captures it (a future holds what it
+      applies as a value and may be left behind; a unit of a DPAR and the body of a DPAR FOR hold it too, but their
+      creator waits for them, and a future made inside them that could take it along is an ASYNC clause capturing it
+      in turn: M2e, from the review of X40); and no pure text that is itself a value applies it (that text's frozen
+      environment would hold it). Such a text stays what a routine text is: the
       routine over the frame of its necessary environ, called directly, copied into its callers by the optimiser.
       Every other pure text escapes: the least set closed under "what an escaping text applies escapes" COMMENT
     [1 : nn] BOOL escapes; FOR q TO nn DO escapes[q] := (body_kind[q] = body_pure | own_decl_of (q) = 0 | FALSE) OD;   # (a text that is not declared is a value where it stands) #
@@ -475,7 +528,8 @@ DEF
         FOR i FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 DO
           INT tm = text_of_decl (cap_decl[i]);
           IF tm = 0 OR tm = b THEN SKIP
-          ELIF body_kind[b] /= body_pure THEN escapes[tm] := TRUE
+          ELIF body_kind[b] = body_async THEN escapes[tm] := TRUE
+          ELIF body_kind[b] /= body_pure THEN SKIP   # (M2e) a unit of a DPAR, the body of a DPAR FOR: the creator waits #
           ELSE
             IF nedges = ecap THEN
               REF [] INT b1 = HEAP [1 : 2 * ecap] INT, b2 = HEAP [1 : 2 * ecap] INT;
@@ -580,10 +634,11 @@ DEF
             FI
       END;
     COMMENT the pure text tn has a frozen environment; decided at the first question, the text around it first. The
-      text is marked as asked before anything else: a unit of a DPAR that is itself a pure routine text lies, for
-      the effects pass, in itself (the node is the body and the text; the program is refused with E-IR-5), and
-      without the mark this routine called itself for ever on a stack without a limit (876 GiB in three minutes,
-      and the session with it, twice) COMMENT
+      text is marked as asked before anything else: a unit of a DPAR that was itself a pure routine text lay, for
+      the effects pass, in itself (the node was the body and the text; until M2e the program was refused with
+      E-IR-5), and without the mark this routine called itself for ever on a stack without a limit (876 GiB in
+      three minutes, and the session with it, twice).  The effects pass walks such a unit as the text alone now; the
+      mark stays for any other way a node may come to lie in itself COMMENT
     PROC frozen = (INT tn) BOOL:
       BEGIN IF frz_state[tn] = 0 THEN
               frz_state[tn] := 1;
@@ -644,6 +699,7 @@ DEF
                 IF x = r AND slot_of_decl[d] /= 0 THEN found := x; slot := slot_of_decl[d]
                 ELIF cont_unit[x] = su THEN found := x; slot := exp_index[d]
                 ELIF (stack_unit_of[x] = 0 | FALSE | imp_index (stack_unit_of[x], d) /= 0) THEN found := x; slot := imp_index (stack_unit_of[x], d)
+                ELIF (mc_text_of[x] = 0 | FALSE | mc_slot (mc_text_of[x], 1, d) /= 0) THEN found := x; slot := mc_slot (mc_text_of[x], 1, d)   # (M2e) #
                 ELSE x := parent OF routines[x]
                 FI
               OD;
@@ -868,20 +924,294 @@ DEF
     PROC bound_value = (INT u) INT:   # the value of bound unit u for the actual declarer being elaborated #
       IF bounds_md = 0 THEN unit (u)
       ELIF NOT bound_routine[u] THEN forget_bounds (u); unit (u)
-      ELIF foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (inside a body, of a mode declared outside it: refused by the effects pass) #
       ELSE INT r = bound_thunk (u, bounds_md); INT home = parent OF routines[r];
            INT x := cur; WHILE (x = 0 | FALSE | x /= home) DO x := parent OF routines[x] OD;
+           COMMENT (M2e) inside a unit of a DPAR or the body of a DPAR FOR, of a mode declared outside it, the routine is on the
+             static chain (the creator waits for the body), and for a mode of a module on the stack the continuation that
+             holds it is (the walk below goes through the body's routine to its creator); inside an ASYNC body or a pure
+             text neither is, and the effects pass has refused the program (E-EFF-4).  That case is looked at last: before
+             the round of the review it came first and gave a mode of a module on the stack a bound of 0 in a body COMMENT
            IF (x = 0 AND any_stack | stack_unit[unit_of_node[u]] | FALSE) THEN
-             COMMENT (M2c-2) the routine of this bound is a child of the routine of its module, which is elaborated at every
-               invocation: where the mode is applied outside the module's text there is no way to that routine (it
-               would have to be handed to the accessor with the module's declarations: not built) COMMENT
-             error (bounds_at, "E-MOD-14", "a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is elaborated as a routine of its module (it declares, loops or holds a routine text), and the module is invoked anew wherever it is accessed: not implemented; apply the mode inside the module");
-             emit (io_skip, int_mode, 0, 0, 0, u)
+             COMMENT (M2c-2, M2e) the routine of this bound is a child of the routine of its module, which is elaborated at every
+               invocation: where the mode is applied outside the module's text, the module has handed the routine's
+               value to the continuation of the clause that invoked it (`bexp_first`, above).  In the text of another
+               module on the stack it is not at hand: it would be an import of that module COMMENT
+             INT su = unit_of_node[u]; INT k = bexp_index (su, u);
+             INT y := cur; INT found := 0, slot := 0;
+             WHILE y /= 0 AND found = 0 DO
+               IF cont_unit[y] = su THEN found := y; slot := (k = 0 | 0 | exp_count[su] + k)
+               ELIF (mc_text_of[y] = 0 | FALSE | mc_slot (mc_text_of[y], 2, u) /= 0) THEN found := y; slot := mc_slot (mc_text_of[y], 2, u)   # (M2e) #
+               ELSE y := parent OF routines[y]
+               FI
+             OD;
+             IF (found = 0 OR slot = 0) AND foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (refused: E-EFF-4) #
+             ELIF found = 0 OR slot = 0 THEN
+               error (bounds_at, "E-MOD-14", "a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is elaborated as a routine of its module (it declares, loops or holds a routine text), and here, in the text of another module that is invoked anew wherever it is accessed, that routine is not at hand: not implemented; apply the mode in the clause that accesses its module");
+               emit (io_skip, int_mode, 0, 0, 0, u)
+             ELSE INT v = emit (io_ld, proc_int_mode, depth_to (found), slot, 0, u);
+                  emit (io_deproc, int_mode, v, 0, 0, u)
+             FI
+           ELIF x = 0 AND foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (refused by the effects pass: E-EFF-4) #
            ELSE INT made = emit (io_closure, proc_int_mode, r, 0, 4 * depth_to (home) + 2, u);
                 emit (io_deproc, int_mode, made, 0, 0, u)
            FI
       FI;
 
+    COMMENT (M2e) the bounds that modules on the stack hand on (`bexp_first`, above): every actual declarer outside a module's
+      text that reaches a mode declared in its outermost range with a bound that is a routine of its own COMMENT
+    IF any_stack THEN
+      [1 : nn] BOOL md_busy; FOR q TO nn DO md_busy[q] := FALSE OD;
+      PROC holds_text = (INT m, INT w) BOOL:   # the text of module m holds what stands in module w (w is m or declared inside it) #
+        BEGIN INT x := w; WHILE x /= 0 AND x /= m DO x := (x > UPB outer_module | 0 | outer_module[x]) OD; x = m END;
+      PROC add_bexp = (INT m, INT u, INT md) VOID:
+        BEGIN BOOL known := FALSE; FOR k TO n_bexp DO IF bexp_unit[k] = u THEN known := TRUE FI OD;
+              IF NOT known THEN
+                IF n_bexp = bcap THEN
+                  REF [] INT b1 = HEAP [1 : 2 * bcap] INT, b2 = HEAP [1 : 2 * bcap] INT, b3 = HEAP [1 : 2 * bcap] INT;
+                  FOR k TO n_bexp DO b1[k] := bexp_unit[k]; b2[k] := bexp_md[k]; b3[k] := bexp_mod[k] OD;
+                  bexp_unit := b1; bexp_md := b2; bexp_mod := b3; bcap *:= 2
+                FI;
+                n_bexp +:= 1; bexp_unit[n_bexp] := u; bexp_md[n_bexp] := md; bexp_mod[n_bexp] := m
+              FI
+        END;
+      PROC own_bounds = (INT dn, INT m, INT md) VOID:   # dn: a declarer inside mode declaration md of module m: its routine bounds #
+        IF dn /= 0 THEN
+          INT k = kind OF nodes[dn];
+          IF k = nk_d_row THEN
+            INT ch := first OF nodes[dn];
+            WHILE ch /= 0 DO
+              IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO IF bound_routine[u] THEN add_bexp (m, u, md) FI; u := next OF nodes[u] OD
+              ELSE own_bounds (ch, m, md)
+              FI;
+              ch := next OF nodes[ch]
+            OD
+          ELIF k = nk_d_struct THEN
+            INT f := first OF nodes[dn];
+            WHILE f /= 0 DO own_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), m, md); f := next OF nodes[f] OD
+          FI
+        FI;
+      PROC reach_modes = (INT dn, INT w) VOID:   # dn: a declarer applied in the text of module w; the modes it names, and theirs #
+        IF dn /= 0 THEN
+          INT k = kind OF nodes[dn];
+          IF k = nk_d_indicant THEN
+            INT mi = mode_of_node[dn]; INT md = (mi > 0 | decl OF modes[mi] | 0);
+            IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT md_busy[md] | FALSE) THEN
+              md_busy[md] := TRUE;
+              INT m = unit_of_node[md];
+              IF (m = 0 | FALSE | stack_unit[m] AND env_of_node[md] = unit_body[m] AND NOT holds_text (m, w)) THEN own_bounds (first OF nodes[md], m, md) FI;
+              reach_modes (first OF nodes[md], w);
+              md_busy[md] := FALSE
+            FI
+          ELIF k = nk_d_row THEN
+            INT ch := first OF nodes[dn]; WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN reach_modes (ch, w) FI; ch := next OF nodes[ch] OD
+          ELIF k = nk_d_struct THEN
+            INT f := first OF nodes[dn];
+            WHILE f /= 0 DO reach_modes ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), w); f := next OF nodes[f] OD
+          FI
+        FI;
+      FOR q TO nn DO IF kind OF nodes[q] = nk_d_indicant THEN reach_modes (q, unit_of_node[q]) FI OD;
+      IF n_bexp > 0 THEN
+        IF proc_int_mode = 0 THEN [1 : 0] INT none; proc_int_mode := intern_proc (t, none, int_mode, FALSE) FI;
+        [1 : n_bexp] INT su, sd, sm; INT placed := 0;
+        FOR m TO nm DO
+          bexp_first[m] := placed + 1;
+          FOR k TO n_bexp DO IF bexp_mod[k] = m THEN placed +:= 1; su[placed] := bexp_unit[k]; sd[placed] := bexp_md[k]; sm[placed] := m FI OD;
+          bexp_count[m] := placed + 1 - bexp_first[m]
+        OD;
+        FOR k TO placed DO bexp_unit[k] := su[k]; bexp_md[k] := sd[k]; bexp_mod[k] := sm[k] OD
+      FI
+    FI;
+    COMMENT (M2e) the routine texts over what the modules of an access clause declare (`mc_clause`, above), and what each of
+      them applies of those modules: before any routine is lowered, since a continuation's mode depends on it COMMENT
+    IF any_stack OR any_invoking THEN
+      PROC module_of_decl = (INT d) INT:   # the module whose outermost range declares d, 0: none (as `stack_decl`, static or not) #
+        IF d <= 0 THEN 0
+        ELSE INT dn = node OF decls[d]; INT dk = kind OF decls[d];
+             INT u = (dn <= 0 | 0 |: dk = dk_module | (unit_of_node[dn] = 0 | 0 | outer_module[unit_of_node[dn]]) | unit_of_node[dn]);
+             IF u <= 0 OR u > nm THEN 0
+             ELIF dk /= dk_identity AND dk /= dk_variable AND dk /= dk_operator AND dk /= dk_module THEN 0
+             ELSE (env_of_node[dn] = unit_body[u] | u | 0)
+             FI
+        FI;
+      COMMENT (M2e; the review's C1, C2) which routine texts over what the modules of a clause declare take those values with
+        them: those that may outlive the enclosed clause (kept by the module, stored where the clause does not see
+        its end, given to a future).  A text that is only called while the clause runs stays the routine over the
+        frames around it, as before: called where it stands, handed to a known routine whose parameter is only
+        called, kept by a variable of the enclosed clause that is only called (with every such text captured, one
+        handed in a hot loop to a routine that only calls it was 12 to 44 times slower with the optimiser, which no
+        longer put it in place).  A pure text: X40's rule (`escapes`).  A text inside a body (a unit of a DPAR, the
+        body of a DPAR FOR) is the body's: what it applies of the modules the body holds as values (the review's F6).
+        One pass over the applied identifiers says for every declaration whether it is used as a value (`use_of`
+        1; 0: only called or assigned to; a parameter handed on, an application in another body: a value), and one
+        over what is handed to known routines settles the rest: linear in the nodes, also where nothing is a
+        candidate (`text_is_value` once looked at every node for every declared text) COMMENT
+      PROC callee_text = (INT call) INT:   # the routine text a call calls for certain (its primary an identifier declared with it), else 0 #
+        BEGIN INT prim = first OF nodes[call]; INT d = (prim = 0 | 0 |: kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
+              INT dn = (d > 0 | node OF decls[d] | 0);
+              INT u = (dn <= 0 | 0 |: kind OF nodes[dn] /= nk_identity_decl | 0 | first OF nodes[dn]);
+              (u = 0 | 0 |: kind OF nodes[u] = nk_routine_text | u | 0)
+        END;
+      PROC param_decl = (INT u, INT j) INT:   # the declaration of the jth parameter of the routine text u, else 0 #
+        BEGIN INT ch := first OF nodes[u]; INT k := 0; INT found := 0;
+              WHILE ch /= 0 AND found = 0 DO
+                IF kind OF nodes[ch] = nk_param THEN k +:= 1; IF k = j THEN found := decl_of_node[ch] FI FI;
+                ch := next OF nodes[ch]
+              OD;
+              found
+        END;
+      PROC arg_place = (INT call, INT v) INT:   # v is the jth actual parameter of the call: j, else 0 #
+        BEGIN INT ch := next OF nodes[first OF nodes[call]]; INT j := 0; INT found := 0;
+              WHILE ch /= 0 AND found = 0 DO j +:= 1; IF ch = v THEN found := j FI; ch := next OF nodes[ch] OD;
+              found
+        END;
+      PROC called_here = (INT v) BOOL:   # v is called where it stands: the primary of a call (a name of it dereferenced first), or deprocedured #
+        BEGIN INT up = parent_of[v]; INT sc = step_count[v];
+              INT s1 = (sc > 0 | steps[step_first[v]] | 0), s2 = (sc > 1 | steps[step_first[v] + 1] | 0);
+              BOOL primary = (up = 0 | FALSE |: kind OF nodes[up] /= nk_apply | FALSE | first OF nodes[up] = v AND apply_kind[up] = 1);
+              (primary | sc = 0 OR (sc = 1 AND s1 = cs_deref) | FALSE) OR s1 = cs_deproc OR (s1 = cs_deref AND s2 = cs_deproc)
+        END;
+      PROC handed_to = (INT v) INT:   # v is an actual parameter of a call of a known routine, as it is: that parameter's declaration, else 0 #
+        BEGIN INT up = parent_of[v];
+              IF (up = 0 | TRUE |: kind OF nodes[up] /= nk_apply | TRUE | apply_kind[up] /= 1 OR first OF nodes[up] = v) THEN 0
+              ELIF step_count[v] /= 0 THEN 0
+              ELSE INT u = callee_text (up); (u = 0 | 0 | param_decl (u, arg_place (up, v)))
+              FI
+        END;
+      PROC assigned_to = (INT v) INT:   # v is the source, as it is, of an assignation to a variable or of its declaration: the variable, else 0 #
+        BEGIN INT up = parent_of[v];
+              IF (up = 0 | TRUE | step_count[v] /= 0) THEN 0
+              ELIF kind OF nodes[up] = nk_assign THEN
+                INT dst = first OF nodes[up];
+                (dst = v | 0 |: next OF nodes[dst] /= v | 0 |: kind OF nodes[dst] = nk_identifier | binding[dst] | 0)
+              ELIF kind OF nodes[up] = nk_variable_decl THEN (first OF nodes[up] = v | decl_of_node[up] | 0)
+              ELSE 0
+              FI
+        END;
+      [1 : ndecls + 1] INT use_of; FOR d TO ndecls + 1 DO use_of[d] := 0 OD;
+      INT hcap := 64; REF [] INT hand_from := HEAP [1 : hcap] INT, hand_param := HEAP [1 : hcap] INT; INT nhand := 0;
+      FOR q TO nn DO
+        IF (kind OF nodes[q] = nk_identifier | (binding[q] > 0 | use_of[binding[q]] = 0 | FALSE) | FALSE) THEN
+          INT d = binding[q]; INT dn = node OF decls[d]; INT up = parent_of[q];
+          IF (dn <= 0 | TRUE | body_of_node[q] /= body_of_node[dn]) THEN use_of[d] := 1   # applied in another body: a value there #
+          ELIF called_here (q) THEN SKIP
+          ELIF (up = 0 | FALSE |: kind OF nodes[up] /= nk_assign | FALSE | first OF nodes[up] = q) THEN SKIP   # assigned to #
+          ELSE INT to = handed_to (q);
+               IF to = 0 OR kind OF nodes[dn] = nk_param THEN use_of[d] := 1   # (a parameter handed on: a value) #
+               ELSE IF nhand = hcap THEN
+                      REF [] INT b1 = HEAP [1 : 2 * hcap] INT, b2 = HEAP [1 : 2 * hcap] INT;
+                      FOR e TO nhand DO b1[e] := hand_from[e]; b2[e] := hand_param[e] OD;
+                      hand_from := b1; hand_param := b2; hcap *:= 2
+                    FI;
+                    nhand +:= 1; hand_from[nhand] := d; hand_param[nhand] := to
+               FI
+          FI
+        FI
+      OD;
+      FOR e TO nhand DO IF use_of[hand_param[e]] /= 0 THEN use_of[hand_from[e]] := 1 FI OD;
+      PROC inside = (INT x, INT an) BOOL: BEGIN INT y := x; WHILE y /= 0 AND y /= an DO y := parent_of[y] OD; y = an END;
+      PROC outlives = (INT tn, INT an) BOOL:   # the value of text tn may outlive the enclosed clause of the access clause an #
+        IF body_kind[tn] = body_pure THEN escapes[tn]
+        ELIF own_decl_of (tn) /= 0 THEN use_of[decl_of_node[own_decl_of (tn)]] /= 0
+        ELIF called_here (tn) THEN FALSE
+        ELIF handed_to (tn) /= 0 THEN use_of[handed_to (tn)] /= 0
+        ELSE INT k = assigned_to (tn); INT kn = (k > 0 | node OF decls[k] | 0);
+             IF kn <= 0 THEN TRUE
+             ELIF kind OF nodes[kn] /= nk_variable_decl THEN TRUE
+             ELIF aux OF nodes[kn] = gen_heap THEN TRUE
+             ELSE NOT inside (kn, an) OR use_of[k] /= 0
+             FI
+        FI;
+      [1 : nn] BOOL busy; FOR q TO nn DO busy[q] := FALSE OD;
+      FOR tn TO nn DO
+        INT ae = (kind OF nodes[tn] = nk_routine_text AND scope_kind_of[tn] = sc_exact | scope_env_of[tn] | 0);
+        COMMENT (only a clause on the stack: laid out for the run, the modules of a clause have one age (LB 3.6.2.c), the
+          clause's, which a text of the clause has whatever it applies; a text there that took the newest module's frame
+          age instead was 1.10 and 1.18 times the build before natively against 1.04 and 1.00, and nothing could tell the
+          two apart since the review's F1) COMMENT
+        INT an = (ae <= 0 | 0 |: kind OF nodes[ae] /= nk_access | 0 |: invokes[ae] = 0 OR body_of_node[tn] /= 0 | 0
+                  |: NOT (any_stack | invokes_on_stack (invokes, stack_unit, ae) | FALSE) | 0 |: outlives (tn, ae) | ae | 0);
+        INT q = (an > 0 | invokes[an] | 0);
+        IF q /= 0 THEN
+          INT before = n_mc; INT newest := 0;
+          PROC pos = (INT u) INT: BEGIN INT p := 0; FOR i TO invokes[q] DO IF invokes[q + i] = u AND u /= 0 THEN p := i FI OD; p END;
+          PROC add = (INT k, INT what, INT i) VOID:
+            BEGIN BOOL known := FALSE; FOR j FROM before + 1 TO n_mc DO IF mc_kind[j] = k AND mc_what[j] = what THEN known := TRUE FI OD;
+                  IF NOT known THEN
+                    IF n_mc = mccap THEN
+                      REF [] INT b1 = HEAP [1 : 2 * mccap] INT, b2 = HEAP [1 : 2 * mccap] INT, b3 = HEAP [1 : 2 * mccap] INT;
+                      FOR j TO n_mc DO b1[j] := mc_kind[j]; b2[j] := mc_what[j]; b3[j] := mc_mod[j] OD;
+                      mc_kind := b1; mc_what := b2; mc_mod := b3; mccap *:= 2
+                    FI;
+                    n_mc +:= 1; mc_kind[n_mc] := k; mc_what[n_mc] := what; mc_mod[n_mc] := invokes[q + i];
+                    IF i > newest THEN newest := i FI
+                  FI
+            END;
+          PROC bounds_of_mode = (INT dn) VOID:   # dn: a declarer; the bounds of the clause's modules that are routines, through the modes it names #
+            IF dn /= 0 THEN
+              INT k = kind OF nodes[dn];
+              IF k = nk_d_indicant THEN
+                INT mi = mode_of_node[dn]; INT md = (mi > 0 | decl OF modes[mi] | 0);
+                IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT busy[md] | FALSE) THEN
+                  busy[md] := TRUE; INT i = pos (unit_of_node[md]);
+                  IF i /= 0 THEN
+                    INT m = invokes[q + i];
+                    FOR j FROM bexp_first[m] TO bexp_first[m] + bexp_count[m] - 1 DO IF bexp_md[j] = md THEN add (2, bexp_unit[j], i) FI OD
+                  FI;
+                  bounds_of_mode (first OF nodes[md]); busy[md] := FALSE
+                FI
+              ELIF k = nk_d_row THEN
+                INT ch := first OF nodes[dn];
+                WHILE ch /= 0 DO
+                  IF kind OF nodes[ch] /= nk_d_bound THEN bounds_of_mode (ch)
+                  ELSE COMMENT (the review's F2) a bound that is no routine of its own is elaborated where the mode is applied
+                         (RR 4.6.2.a): what it applies of the modules the text applies, and takes along COMMENT
+                       INT b := first OF nodes[ch]; WHILE b /= 0 DO IF NOT bound_routine[b] THEN look (b) FI; b := next OF nodes[b] OD
+                  FI;
+                  ch := next OF nodes[ch]
+                OD
+              ELIF k = nk_d_struct THEN
+                INT f := first OF nodes[dn];
+                WHILE f /= 0 DO bounds_of_mode ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+              FI
+            FI;
+          PROC look = (INT x) VOID:
+            BEGIN INT k = kind OF nodes[x];
+                  INT d = (k = nk_identifier OR k = nk_jump | binding[x] |: operator_of[x] > 0 | operator_of[x] | 0);
+                  INT i = pos (module_of_decl (d)); IF i /= 0 THEN add (1, d, i) FI;
+                  IF k = nk_access THEN
+                    # an access clause inside hands on, where it stands, what the modules it invokes take, and publicized module values #
+                    INT qx = invokes[x];
+                    IF qx /= 0 THEN
+                      FOR w TO invokes[qx] DO
+                        INT mw = invokes[qx + w]; BOOL own_too := FALSE;
+                        FOR jw TO n_imp DO
+                          IF imp_unit[jw] = mw THEN
+                            INT di = imp_decl[jw]; INT iw = pos (module_of_decl (di));
+                            own_too := FALSE; FOR v TO invokes[qx] DO IF invokes[qx + v] = module_of_decl (di) THEN own_too := TRUE FI OD;
+                            IF iw /= 0 AND NOT own_too THEN add (1, di, iw) FI
+                          FI
+                        OD;
+                        IF mod_decl[mw] /= 0 THEN INT ip = pos (module_of_decl (mod_decl[mw])); IF ip /= 0 THEN add (1, mod_decl[mw], ip) FI FI
+                      OD
+                    FI
+                  ELIF k = nk_d_indicant THEN bounds_of_mode (x)
+                  FI;
+                  INT ch := first OF nodes[x]; WHILE ch /= 0 DO look (ch); ch := next OF nodes[ch] OD
+            END;
+          look (tn);
+          IF newest = 0 THEN n_mc := before
+          ELSE
+            mc_clause[tn] := an; mc_newest[tn] := newest;
+            # the age of every module of the clause it applies, for the texts it makes in its turn #
+            FOR i TO invokes[q] DO
+              BOOL applied := FALSE; FOR j FROM before + 1 TO n_mc DO IF mc_mod[j] = invokes[q + i] THEN applied := TRUE FI OD;
+              IF applied THEN add (3, invokes[q + i], i); needs_age[invokes[q + i]] := TRUE FI
+            OD;
+            mc_first[tn] := before + 1; mc_count[tn] := n_mc - before
+          FI
+        FI
+      OD
+    FI;
     # ---- bounds of an actual declarer, elaborated once per declarer node ---- #
     [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;   # mode declarations whose bounds are being collected #
     PROC bounds_of = (INT declarer, REF INT first, REF INT count) VOID:
@@ -1008,15 +1338,19 @@ DEF
       end. A pure text that is never a value (X40) is a routine text like any other. COMMENT
     PROC owner_of_env = (INT e) INT:   # the routine whose frame holds environ e: a routine text's or a future's own, or the one a clause was lowered in #
       (e = 0 | 0 |: kind OF nodes[e] = nk_routine_text | routine_of_node[e] |: kind OF nodes[e] = nk_async | routine_of_node[first OF nodes[e]] | routine_of_env[e]);
-    PROC frame_environ = (INT e) BOOL:   # an environ that is its routine's frame (an access clause that invokes on the stack: the last continuation's, M2c-2) #
-      kind OF nodes[e] = nk_routine_text OR kind OF nodes[e] = nk_async OR kind OF nodes[e] = nk_access;
+    COMMENT an environ that is its routine's frame: an access clause that invokes on the stack (the last continuation's, M2c-2),
+      the outermost range of a static module that is invoked (M2e); a static access clause keeps its age in a slot COMMENT
+    PROC frame_environ = (INT e) BOOL:
+      kind OF nodes[e] = nk_routine_text OR kind OF nodes[e] = nk_async OR static_range[e]
+      OR (kind OF nodes[e] = nk_access | (any_stack | invokes_on_stack (invokes, stack_unit, e) | FALSE) | FALSE);
     PROC home_of_text = (INT e) INT:
       BEGIN INT target = owner_of_env (e); INT x := cur; BOOL found := FALSE;
             WHILE NOT found DO
               INT k = kind OF routines[x]; INT p = parent OF routines[x];
               IF x = target OR k = rk_program OR k = rk_module OR p = 0 THEN found := TRUE
+              ELIF (k = rk_dpar_unit | text_unit_of[node OF routines[x]] = x | FALSE) THEN x := p   # (M2e) the task of a unit that is a routine text captured nothing: the creator waits #
               ELIF k = rk_async OR k = rk_dpar_unit OR k = rk_dpar_for_body OR k = rk_capture THEN found := TRUE
-              ELIF k = rk_fmt_unit AND e /= 0 THEN found := TRUE
+              # (M2e) a unit of a format is no stop: it captures nothing, and its frame is gone when the transput has returned #
               ELSE x := p
               FI
             OD;
@@ -1052,12 +1386,58 @@ DEF
             ELSE age_value (n, e)
             FI
       END;
+    COMMENT (M2e) what text n applies of a module of its clause, as the code being lowered reaches it: a parameter of a
+      continuation of that module, or a slot of the capture routine of a text around (kind 2 a bound, 3 an age) COMMENT
+    PROC reach_item = (INT n, INT k, INT what, INT u, INT mode) INT:
+      BEGIN INT x := cur; INT found := 0, slot := 0;
+            WHILE x /= 0 AND found = 0 DO
+              IF cont_unit[x] = u THEN
+                found := x;
+                slot := (k = 2 | (bexp_index (u, what) = 0 | 0 | exp_count[u] + bexp_index (u, what)) |: needs_age[u] | exp_count[u] + bexp_count[u] + 1 | 0)
+              ELIF (mc_text_of[x] = 0 | FALSE | mc_slot (mc_text_of[x], k, what) /= 0) THEN found := x; slot := mc_slot (mc_text_of[x], k, what)
+              ELSE x := parent OF routines[x]
+              FI
+            OD;
+            IF found = 0 OR slot = 0 THEN
+              IF NOT refused_before THEN error (n, "E-IR-7", "a value of a module that is invoked on the stack is not at hand here") FI;
+              emit (io_skip, mode, 0, 0, 0, n)
+            ELSE emit (io_ld, mode, depth_to (found), slot, 0, n)
+            FI
+      END;
+    COMMENT (M2e) the scope of a text over what the modules of its clause declare: the age of the newest invocation among the
+      modules whose declarations it applies (LB 3.6.2.a), not that of the place it stands in, which the module on the stack
+      hands its continuation COMMENT
+    PROC mc_age_value = (INT n) INT:
+      BEGIN INT u = invokes[invokes[mc_clause[n]] + mc_newest[n]]; reach_item (n, 3, u, u, int_mode) END;
+    COMMENT (M2e) such a text on the stack, no pure text: the child of a capture routine whose parent is the routine the clause
+      stands in, its slots what the text applies of the modules, as the continuations have them.  Its frame is made
+      where the text is elaborated; the text reaches what is older than the clause through that routine COMMENT
+    PROC modcap_text = (INT n) INT:
+      BEGIN IF mc_routine[n] = 0 THEN
+              INT home = cont_home[mc_clause[n]];
+              INT cr = new_routine (rk_capture, 0, n, 0, home);
+              depth_of_routine[cr] := depth_of_routine[home] + 1; first OF routines[cr] := 1; nslots OF routines[cr] := mc_count[n];
+              mc_routine[n] := cr; mc_text_of[cr] := n
+            FI;
+            INT cr = mc_routine[n];
+            INT r = (routine_of_node[n] /= 0 | routine_of_node[n] | define_routine_in (cr, rk_routine, 0, n, own_routine_mode (n)));
+            VOID (depth_to (parent OF routines[cr]));   # (a text lowered where the clause's routine is not around: reported there) #
+            [1 : mc_count[n] + 1] INT vals; vals[1] := mc_age_value (n);
+            FOR j TO mc_count[n] DO
+              INT at = mc_first[n] + j - 1; INT k = mc_kind[at], what = mc_what[at];
+              vals[j + 1] := (k = 1 | slot_load (n, what, handed_mode (what))
+                              |: k = 2 | reach_item (n, 2, what, mc_mod[at], proc_int_mode)
+                              | reach_item (n, 3, what, mc_mod[at], int_mode))
+            OD;
+            INT f = nx + 1; FOR q TO UPB vals DO VOID (push_extra (vals[q])) OD;
+            emit (io_capture, apriori[n], r, f, UPB vals, n)
+      END;
     # a pure text with a frozen environment (X35): the scope, then the values of the capture routine's slots, as this context sees them #
     PROC frozen_text = (INT n) INT:
       BEGIN INT key = frz_key[n]; INT cr = capture_routine (key); INT r = text_routine (n);
             VOID (depth_to (parent OF routines[cr]));   # (a text lowered a second time, in a place that unit does not enclose, is reported there) #
             INT ctx = (foreign_body /= 0 | foreign_body | body_of_node[n]);
-            [1 : frz_count[key] + 1] INT vals; vals[1] := scope_value (n);
+            [1 : frz_count[key] + 1] INT vals; vals[1] := (mc_clause[n] /= 0 | mc_age_value (n) | scope_value (n));   # (M2e) #
             FOR j TO frz_count[key] DO
               INT at = frz_first[key] + j - 1;
               vals[j + 1] := (frz_decl[at] < 0 | age_value (n, -frz_decl[at]) | value_in (ctx, n, frz_decl[at], frz_mode[at]))
@@ -1065,7 +1445,11 @@ DEF
             INT f = nx + 1; FOR q TO UPB vals DO VOID (push_extra (vals[q])) OD;
             emit (io_capture, apriori[n], r, f, UPB vals, n)
       END;
-    PROC lower_routine_text = (INT n) INT: ((body_kind[n] = body_pure | frozen (n) | FALSE) | frozen_text (n) | closure_text (n));
+    PROC lower_routine_text = (INT n) INT:
+      IF (mc_clause[n] /= 0 | body_kind[n] /= body_pure | FALSE) THEN modcap_text (n)   # (M2e) over what modules on the stack declare #
+      ELIF (body_kind[n] = body_pure | frozen (n) | FALSE) THEN frozen_text (n)
+      ELSE closure_text (n)
+      FI;
     PROC closure_text = (INT n) INT:
       BEGIN INT sk = scope_kind_of[n]; BOOL settled = sk = sc_primal OR sk = sc_exact;   # (anything else: as it stands here) #
             INT e = (sk = sc_exact | scope_env_of[n] | 0);
@@ -1081,6 +1465,7 @@ DEF
               IF age_slot[e] /= 0 THEN age := emit (io_ld, int_mode, up, age_slot[e], 0, n) ELIF up = 0 AND env_local_flag[e] THEN how := 1 FI
             ELIF (owned OR e = 0 | FALSE | kind OF routines[home] = rk_capture) THEN age := age_value (n, e)   # (X35) inside a frozen text, for an environ outside it #
             FI;
+            IF mc_clause[n] /= 0 THEN age := mc_age_value (n); how := 0 FI;   # (M2e) the newest invocation it applies #
             emit (io_closure, apriori[n], r, age, 4 * up + how, n)
       END;
     PROC lower_selection = (INT n) INT:
@@ -1172,9 +1557,16 @@ DEF
               error (n, "E-IR-7", "an access clause that invokes for the run does not stand in the routine of the program")
             FI;
             INT count = (q = 0 | 0 |: invokes[q + invokes[q] + 1] /= inv_fine | 0 | invokes[q]);
+            COMMENT (M2e; LB 3.6.2.c, p. 34) the modules one access clause invokes for the run, those its heads invoke included,
+              have the same scope: every one after the first takes the age of the first's frame (`age_from`, read by the
+              three engines in the module's prologue), so that a routine or a name of one may be kept by another.  On the
+              stack the order stays: each invocation lives in the frames of the continuation before it (spec/modules.md
+              11) COMMENT
+            INT leader := 0;
             FOR i TO count DO
               INT u = invokes[q + i]; INT r = module_routine[u];
               IF r /= 0 THEN
+                IF leader = 0 THEN leader := r ELSE age_from OF routines[r] := leader FI;
                 INT up = (parent OF routines[r] = 0 | depth_of_routine[cur] | depth_to (parent OF routines[r]));   # (no unit before it: no link) #
                 INT made = emit (io_closure, proc_void_mode, r, 0, 4 * up + 2, n);
                 VOID (emit (io_deproc, void_mode, made, 0, 0, n));
@@ -1184,7 +1576,21 @@ DEF
                 FI
               FI
             OD;
+            COMMENT (M2e) the clause is the environ of the invocations it made (Companion M 3.4 (5)), without a bracket.  What
+              needs its age (a text over what the modules declare) gets the age of the module invoked last, which every
+              invocation of the clause has or is older than, and the enclosed clause is newer than: a text over the
+              modules' declarations is then as old as the module's own routines and names, and may be kept in a
+              variable of the module (a fresh age here made it newer than them all) COMMENT
+            INT outer_env_slot = cur_env_slot;
+            routine_of_env[n] := cur;
+            IF wants_age[n] THEN
+              IF age_slot[n] = 0 OR routine_of_env[n] /= cur THEN age_slot[n] := new_slot FI;
+              INT newest = (count = 0 | 0 | module_routine[invokes[q + count]]);
+              INT age = (newest = 0 | emit (io_env, int_mode, 1, 0, 0, n) | emit (io_env, int_mode, 2, depth_to (newest), 0, n));
+              VOID (emit (io_st, 0, 0, age_slot[n], age, n)); cur_env_slot := age_slot[n]
+            FI;
             INT v = (last = 0 | 0 | unit (last));
+            cur_env_slot := outer_env_slot;
             FOR i FROM count BY -1 TO 1 DO
               INT u = invokes[q + i]; INT r = module_routine[u];
               IF (r = 0 | FALSE | postlude_routine[u] /= 0) THEN
@@ -1193,6 +1599,7 @@ DEF
                 VOID (emit (io_deproc, void_mode, post, 0, 0, n))
               FI
             OD;
+            IF (checks[n] OVER chk_clause) MOD 2 = 1 AND v /= 0 THEN yield_check (n, v) FI;   # (M2e: Companion M 3.4 (5)) #
             v
       END;
     PROC lower_assert = (INT n) INT: BEGIN INT v = unit (first OF nodes[n]); VOID (emit (io_assert, 0, v, 0, 0, n)); 0 END;
@@ -1440,7 +1847,7 @@ DEF
     COMMENT close = FALSE leaves the clause's environ open: the WHILE part's range encloses the DO part (RR 3.5.1),
       so the loop closes it after the body COMMENT
     PROC serial_clause = (INT n, BOOL close) INT:
-      BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n]; BOOL local = env_local_flag[n];
+      BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n]; BOOL local = env_local_flag[n] AND NOT static_range[n];   # (M2e: no bracket, the frame's environ) #
             BOOL yields_value = m /= 0 AND kind (m) /= mk_void;
             # several yields need a temporary and an end label #
             INT nyields := 0; BOOL completers := FALSE; INT e := first OF nd;
@@ -1451,6 +1858,7 @@ DEF
               VOID (emit (io_enter, 0, (slot_range_first[n] > 0 | slot_range_first[n] | 0), slot_range_count[n], 0, n)); env_depth +:= 1;
               cur_env_slot := 0; routine_of_env[n] := cur;
               IF wants_age[n] THEN keep_age (n, FALSE) FI
+            ELIF static_range[n] THEN routine_of_env[n] := cur
             ELIF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n]
             FI;
             COMMENT (M2c-2) a clause with a label in a routine that is not the program's: what is pending there depends on
@@ -1641,13 +2049,11 @@ DEF
             ELIF coll = coll_dpar THEN
               [1 : siblings (first OF nd)] INT tasks; INT nt := 0; INT c := first OF nd;
               WHILE c /= 0 DO
-                # (the unit's routine and the text's would be one: until a text holds its own values, X35, such a unit is
-                  refused here; it ran to 0 on the reference engine and died on the compiled ones) #
-                IF kind OF nodes[c] = nk_routine_text THEN
-                  error (c, "E-IR-5", "a unit of a DPAR that is itself a routine text is not implemented: write a clause that declares the routine and yields it")
+                # (M2e) a unit that is itself a routine text: a task of its own that makes the value, without captures #
+                IF kind OF nodes[c] = nk_routine_text THEN tasks[nt +:= 1] := emit (io_spawn, 0, text_unit_routine (c), nx + 1, 0, c)
+                ELSE INT r = body_routine (c, rk_dpar_unit, 0); INT f := 0, cnt := 0; capture_args (c, f, cnt);
+                     tasks[nt +:= 1] := emit (io_spawn, 0, r, f, cnt, c)
                 FI;
-                INT r = body_routine (c, rk_dpar_unit, 0); INT f := 0, cnt := 0; capture_args (c, f, cnt);
-                tasks[nt +:= 1] := emit (io_spawn, 0, r, f, cnt, c);
                 c := next OF nodes[c]
               OD;
               INT f = nx + 1; FOR q TO nt DO VOID (push_extra (tasks[q])) OD;
@@ -1783,6 +2189,16 @@ DEF
             INT f3 = nx + 1; VOID (push_extra (text)); VOID (push_extra (ints_row)); VOID (push_extra (formats_row));
             emit (io_display, apriori[n], f3, 3, 0, n)
       END;
+    COMMENT (M2e) the task of a unit of a DPAR that is itself a routine text: a routine of its own (`text_unit_of`, above), a
+      child of the creator; it has no parameters, makes the routine value over the creator's frame (the creator waits
+      for its units) and yields it COMMENT
+    PROC text_unit_routine = (INT c) INT:
+      BEGIN IF text_unit_of[c] = 0 THEN
+              INT r = new_routine (rk_dpar_unit, 0, c, mode_of_unit[c], cur); depth_of_routine[r] := depth_of_routine[cur] + 1;
+              queue (r); text_unit_of[c] := r
+            FI;
+            text_unit_of[c]
+      END;
     # a deterministic body becomes a routine whose parameters are its captures (the control value first for DPAR FOR) #
     PROC body_routine = (INT bn, INT rk, INT loop_decl) INT:
       IF routine_of_node[bn] /= 0 THEN routine_of_node[bn]
@@ -1862,10 +2278,16 @@ DEF
               mark_prelude (r, n, TRUE);   # (X138) #
               VOID (serial_clause (n, FALSE));
               mark_prelude (r, n, FALSE);
-              [1 : exp_count[u] + 1] INT vals;
+              INT nexp = exp_count[u] + bexp_count[u] + (needs_age[u] | 1 | 0);
+              [1 : nexp + 1] INT vals;
               FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN vals[exp_index[d]] := slot_load (n, d, handed_mode (d)) FI OD;
+              FOR j TO bexp_count[u] DO   # (M2e) the routines of the bounds it hands on, over this invocation #
+                INT k = bexp_first[u] + j - 1; INT br = bound_thunk (bexp_unit[k], bexp_md[k]);
+                vals[exp_count[u] + j] := emit (io_closure, proc_int_mode, br, 0, 4 * depth_to (parent OF routines[br]) + 2, n)
+              OD;
+              IF needs_age[u] THEN vals[nexp] := emit (io_env, int_mode, 0, 0, 0, n) FI;   # (M2e) the age of this invocation: its prelude's environ #
               INT cont = emit (io_ld, cont_mode (u), 0, np, 0, n);
-              INT f = nx + 1; FOR j TO exp_count[u] DO VOID (push_extra (vals[j])) OD;
+              INT f = nx + 1; FOR j TO nexp DO VOID (push_extra (vals[j])) OD;
               COMMENT the postlude is pending while the continuation runs (for a jump to fin).  The list is the
                 prelude's, a row of the primal scope; the routine noted there is of this activation and is given
                 the primal scope for it: it is taken off before the activation ends, or cut off at the label a
@@ -1873,7 +2295,7 @@ DEF
               IF postlude_routine[u] /= 0 AND postludes_used THEN
                 prelude_call (n, pending_decl, proc_proc_void_mode, emit (io_closure, proc_void_mode, postlude_routine[u], 0, 2, n))
               FI;
-              VOID (emit (io_call, void_mode, cont, f, exp_count[u], n));
+              VOID (emit (io_call, void_mode, cont, f, nexp, n));
               IF postlude_routine[u] /= 0 THEN
                 IF postludes_used THEN prelude_call (n, taken_decl, proc_void_mode, 0) FI;
                 INT post = emit (io_closure, proc_void_mode, postlude_routine[u], 0, 0, n);
@@ -1884,7 +2306,7 @@ DEF
             ELIF k = rk_routine AND cont_access[r] /= 0 THEN
               # (M2c-2) a continuation: the exports of its module are its parameters; it invokes the next module, or is the enclosed clause #
               INT an = cont_access[r]; INT q = invokes[an]; INT u = cont_unit[r];
-              np := exp_count[u]; FOR i TO np DO VOID (new_slot) OD; nparams OF routines[r] := np;
+              np := exp_count[u] + bexp_count[u] + (needs_age[u] | 1 | 0); FOR i TO np DO VOID (new_slot) OD; nparams OF routines[r] := np;
               IF cont_index[r] < invokes[q] THEN invoke_stack (an, cont_index[r] + 1)
               ELIF n /= an THEN
                 (kind OF nodes[n] = nk_access | prepare_slots (n) | prepare_slots_body (n)); routine_of_env[an] := cur;
@@ -1922,6 +2344,10 @@ DEF
               INT v = unit (body); VOID (emit (io_ret, 0, v, 0, 0, n))
             ELIF k = rk_fmt_unit THEN   # a unit of a format text: parameterless, its value the yield #
               nparams OF routines[r] := 0; IF kind OF nodes[n] /= nk_routine_text THEN prepare_slots (n) FI;   # (a text's slots are its own routine's) #
+              INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
+            ELIF k = rk_dpar_unit AND text_unit_of[n] = r THEN
+              # (M2e) the task of a unit that is a routine text: the routine value, made here over the creator's frame #
+              nparams OF routines[r] := 0;
               INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
             ELIF k = rk_dpar_unit OR k = rk_async OR k = rk_dpar_for_body THEN
               cur_body := n;

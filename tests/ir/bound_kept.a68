@@ -1,0 +1,6 @@
+COMMENT bound_kept - the same module as bound_handed.a68, its mode applied only in its own text (through own): the
+  continuation takes the routines the module exports and nothing for the bound (M2e) COMMENT
+BEGIN
+  PROC inside = INT: ACCESS Wide (grow; own);
+  print ((whole (inside, 0), newline))
+END

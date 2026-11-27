@@ -1,0 +1,8 @@
+COMMENT static_one_scope - the modules one access clause invokes have one scope (LB 3.6.2.c, p. 34; Companion M 3.4
+  (5)): a routine of the second, kept in a variable of the first and called by the first's postlude when the second
+  has been revoked.  The storage of both is laid out for the run, and each takes the age of the first's frame.  On
+  the stack the same program is F-scope (fail_stack_one_scope.a68, spec/modules.md section 11) COMMENT
+ACCESS Holdall, Giver BEGIN
+  kept := give;
+  print ((whole (kept (2), 0), newline))
+END

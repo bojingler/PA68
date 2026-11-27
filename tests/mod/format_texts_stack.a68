@@ -1,0 +1,18 @@
+COMMENT format_texts_stack - format_texts.a68 with the module elaborated at every invocation (the access clause in a
+  routine): the texts take what they apply of the module with them, and the module's postlude calls the one it
+  keeps after the enclosed clause has ended COMMENT
+BEGIN
+  PROC churn = (INT d) INT: BEGIN [1 : 64] INT pad; FOR i TO 64 DO pad[i] := 900 + d OD; (d = 0 | pad[64] | churn (d - 1)) END;
+  PROC use = (INT k) VOID:
+    ACCESS Tracer BEGIN
+      printf (($ n (PROC set = INT: (handler := (INT j) VOID: count +:= j + k; 1); set) d l $, 7));
+      fire (4);
+      PROC (INT) VOID keep := (INT j) VOID: SKIP;
+      FORMAT g = $ n ((keep := (INT j) VOID: count +:= 1000 * j; 1)) d l $;
+      printf ((g, 3));
+      INT c = churn (8);
+      keep (2);
+      print ((whole (count, 0), " ", whole (c, 0), newline))
+    END;
+  use (10); use (20)
+END

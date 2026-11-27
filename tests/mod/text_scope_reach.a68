@@ -1,0 +1,15 @@
+COMMENT text_scope_reach - routine texts over what a module on the stack declares, kept by the module and called by its
+  postlude after the enclosed clause has ended (M2e), that reach the module's declarations otherwise than by an
+  identifier: an operator of the module; an access clause inside the text that invokes a module whose text takes the
+  module's operator from its invoker; a format inside the text over the module's variable; an access clause inside the
+  text that invokes a module the module publicizes.  Each takes what it reaches by value COMMENT
+BEGIN
+  PROC a = VOID: ACCESS Opmod (handler := (INT j) VOID: VOID (BUMP j); handler (1));
+  a;
+  PROC b = VOID: ACCESS Opmod (handler := (INT j) VOID: (INT x = ACCESS User (twice (j)); print ((whole (x, 0), newline))); handler (2));
+  b;
+  PROC c = VOID: ACCESS Opmod (handler := (INT j) VOID: printf (($"seen "g(0), " "n(count MOD 3 + 1)d, l$, j, j)); handler (7));
+  c;
+  PROC d = VOID: ACCESS Shelf (put := (INT j) VOID: ACCESS Slot (v +:= j; print ((whole (v, 0), newline))); put (1));
+  d
+END

@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/static_scope.a68 and the tests beside it: a variable, a routine over it, a routine over nothing
+  of the module, a routine variable of the module.  Accessed once, around or in the program, its storage is laid out
+  for the run, and what it declares has the scope of its invocation all the same (Companion M 3.4 (5); M2e) COMMENT
+MODULE Purse =
+DEF
+  PUB INT coins := 3;
+  PUB PROC spend = (INT k) INT: coins -:= k;
+  PUB PROC double = (INT k) INT: 2 * k;
+  PUB PROC (INT) INT hook := double;
+  SKIP
+FED

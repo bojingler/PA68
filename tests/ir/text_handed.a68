@@ -1,0 +1,21 @@
+COMMENT text_handed - which routine texts over what a module on the stack declares take it with them (hooked.a68; the
+  review's C1).  Handed to a known routine that only calls its parameter, kept by a variable of the enclosed clause
+  that is only called: no capture, the closure over the continuation's frame as before M2e.  Handed along routines
+  of which the last keeps it in the module's variable (a parameter handed on counts as a value; the routines are
+  declared in the order that a single look along the hand-overs would get wrong): a capture.  A run does not show
+  the decision (a closure over a frame that has ended reads stale values), this dump does COMMENT
+BEGIN
+  PROC apply = (PROC (INT) INT f, INT x) INT: f (x);
+  PROC use = (INT k) VOID:
+    ACCESS Hooked BEGIN
+      INT a = apply ((INT j) INT: count + j, 1);
+      PROC (INT) INT local := (INT j) INT: j;
+      local := (INT j) INT: count + 2 * j;
+      PROC hand1 = (PROC (INT) VOID g1) VOID: hand2 (g1);
+      PROC hand2 = (PROC (INT) VOID g2) VOID: store (g2);
+      PROC store = (PROC (INT) VOID f) VOID: handler := f;
+      hand1 ((INT j) VOID: count +:= j);
+      fire (a + local (2))
+    END;
+  use (10)
+END

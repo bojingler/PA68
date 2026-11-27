@@ -39,7 +39,9 @@ Type names (`sK`) are local to a unit; separately compiled units agree by layout
 ABI fixes from the field sequence, and runtime functions are named structurally (below).
 
 **Environ ages.** `pa_env_counter` counts environs as they are entered; larger is newer and 0
-is primal (the heap and the preludes). The counter is per worker thread; a task starts with its creator's count, so its
+is primal (the heap and the units of the standard environment; the frame of a module that an
+access clause invokes takes a fresh age where it is invoked, Companion M 3.4 (5), and a module
+behind another of the same clause that one's age, LB 3.6.2.c: the routine's `age_from`). The counter is per worker thread; a task starts with its creator's count, so its
 environs are newer than everything it captured, and a worker's ages stay monotone (R0). A name carries the age of the environ its storage
 belongs to, a routine value the age of its necessary environ (RR 7.2.2.c: a block, the environ of a loop's control, a conformity
 alternative, a clause of labels, a routine's own environ, none when it needs nothing local; inside the body of a task, a PAR unit

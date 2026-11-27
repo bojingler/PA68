@@ -64,14 +64,17 @@ and in a recursion the brackets lie inside one another. What a module declares b
 name or a routine of it cannot be yielded out of the access clause (`F-scope`). The cheap form is still the
 access clause around the program: its modules are elaborated once, their storage is laid out for the run and
 their routines are called directly, where a module that is invoked anywhere else hands its declarations to
-the clause at every invocation. What the implementation cannot do yet: an access clause that invokes and stands in the text
-of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; write an access clause
-around that, or a routine with the clause and call it there), and a mode of such a module whose bound
-declares, loops or holds a routine text, applied outside the module. Between two invocations the run watches
+the clause at every invocation. Either way what a module declares has the scope of the invocation, and the
+module's names and routines do not leave the clause (`F-scope`). What the implementation cannot do yet: an
+access clause that invokes and stands in the text of a constituent of a parallel clause, or directly in a format
+text or a bound (`E-MOD-14`; write an access clause around that, or a routine with the clause and call it there;
+in a format text or a bound a routine text, a loop or a label between is enough), and a mode of a module whose
+bound declares, loops or holds a routine text, applied in the text of another module that is invoked anew
+wherever it is accessed. Between two invocations the run watches
 the lifetimes: a routine or a name of a module invoked later (the second of one access clause; a module
-that accesses another) cannot be kept by a variable of the one invoked before it (`F-scope`). And a routine
-text that you write in the access clause and hand to the module itself has the lifetime of your clause, also
-when it applies nothing but what the module declares.
+that accesses another) cannot be kept by a variable of the one invoked before it (`F-scope`). A routine text
+that you write in the access clause and hand to the module itself has the lifetime of the newest invocation whose
+declarations it applies, when it applies nothing else of your clause: the module may keep it for its postlude.
 A module need not be a file. `MODULE Counter = DEF INT n := 0; PUB PROC bump = INT: n +:= 1 FED` may stand
 among the declarations of any range: in the program, in a routine, in a loop, in the prelude of another
 module. It is seen in that range (also before its text), hides a module of the same name from a file, and

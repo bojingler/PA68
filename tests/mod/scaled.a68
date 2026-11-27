@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/text_scope.a68: a value, and a variable of a pure routine mode that its postlude calls COMMENT
+MODULE Scaled =
+DEF
+  PUB INT base = 7;
+  PUB PURE PROC (INT) INT scale := (INT k) INT: k;
+  SKIP
+POSTLUDE
+  print (("scaled ", whole (scale (3), 0), newline))
+FED

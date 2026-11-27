@@ -2,9 +2,7 @@ invoke_refused.a68:8:23: error E-MOD-14: the access clause would invoke module O
 invoke_refused.a68:9:16: error E-MOD-14: the access clause would invoke module ORDERC inside a format text: not implemented; access the module around that
 invoke_refused.a68:10:8: error E-MOD-14: the access clause would invoke module ORDERC inside a bound of a declarer: not implemented; access the module around that
 invoke_refused.a68:11:41: error E-MOD-14: the access clause would invoke module ORDERC inside a task or a constituent of a parallel clause: not implemented; access the module around that
-invoke_refused.a68:12:30: error E-MOD-14: the access clause would invoke module ORDERC inside a format text: not implemented; access the module around that
-invoke_refused.a68:13:22: error E-MOD-14: the access clause would invoke module ORDERC inside a bound of a declarer: not implemented; access the module around that
-invoke_refused.a68:14:30: error E-EFF-9: the access clause invokes module ORDERC inside ASYNC: access the module outside it
-invoke_refused.a68:15:27: error E-EFF-9: the access clause invokes module ORDERC inside DPAR: access the module outside it
-invoke_refused.a68:16:39: error E-EFF-9: the access clause invokes module ORDERC inside DPAR FOR: access the module outside it
-invoke_refused.a68:17:36: error E-EFF-9: the access clause invokes module ORDERC inside a pure routine text: access the module outside it
+invoke_refused.a68:12:30: error E-EFF-9: the access clause invokes module ORDERC inside ASYNC: access the module outside it
+invoke_refused.a68:13:27: error E-EFF-9: the access clause invokes module ORDERC inside DPAR: access the module outside it
+invoke_refused.a68:14:39: error E-EFF-9: the access clause invokes module ORDERC inside DPAR FOR: access the module outside it
+invoke_refused.a68:15:36: error E-EFF-9: the access clause invokes module ORDERC inside a pure routine text: access the module outside it

@@ -1,0 +1,11 @@
+PURE PROC sq = (INT x) INT: x * x + 1
+[] INT r = DPAR FOR i TO 3 DO sq (i) OD
+r[1] + r[2] + r[3]
+[] PURE PROC (INT) INT us = DPAR ((INT x) INT: x + 1, (INT x) INT: sq (x))
+us[1] (1) + us[2] (2)
+INT n = 4
+MODE Row = [1 : (INT k = n + 1; k)] INT
+[] INT sizes = DPAR FOR i TO 2 DO Row c; UPB c + i OD
+sizes[1] + sizes[2]
+PROC make = (INT k) INT: (PURE PROC add = (INT x) INT: x + k; [] INT q = DPAR (add (1), add (2)); q[1] + q[2])
+make (10)

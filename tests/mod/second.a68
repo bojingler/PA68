@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/text_scope.a68 and the tests beside it: invoked behind Hooked by one access clause, so
+  newer than it; a routine variable of its own that its postlude calls COMMENT
+MODULE Second =
+DEF
+  PUB INT extra := 1000;
+  PUB PROC (INT) VOID other := (INT k) VOID: SKIP;
+  SKIP
+POSTLUDE
+  other (5);
+  print (("extra ", whole (extra, 0), newline))
+FED

@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/fail_static_heap.a68: a value and nothing else, so that its routine makes no name, no
+  routine value and no bracket of its own (Companion M 3.4 (5): its invocation has an age all the same; M2e) COMMENT
+MODULE Limits =
+DEF
+  PUB INT limit = 5;
+  SKIP
+FED

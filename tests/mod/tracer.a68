@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/format_texts.a68 and format_texts_stack.a68: a count and a routine variable of its own,
+  which its accessor sets in the units of formats and its postlude calls COMMENT
+MODULE Tracer =
+DEF
+  PUB INT count := 0;
+  PUB PROC (INT) VOID handler := (INT k) VOID: SKIP;
+  PUB PROC fire = (INT k) VOID: handler (k);
+  SKIP
+POSTLUDE
+  handler (100);
+  print (("tracer count ", whole (count, 0), newline))
+FED

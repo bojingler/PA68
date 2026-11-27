@@ -1,1 +1,0 @@
-fail_unit_text.a68:4:36: error E-IR-5: a unit of a DPAR that is itself a routine text is not implemented: write a clause that declares the routine and yields it

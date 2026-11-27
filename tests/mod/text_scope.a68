@@ -1,0 +1,20 @@
+COMMENT text_scope - a routine text over what the modules of its access clause declare, standing in the clause's
+  enclosed clause, has the scope of the newest invocation whose declarations it applies (LB 3.6.2.a, Companion M 3.4
+  (5); M2e), not that of the place it stands in.  So it may be kept in a variable of that module, and the module's
+  postlude may call it after the enclosed clause has ended: the modules here are invoked in routines, on the stack,
+  and such a text takes what it applies of them by value (a frame of its own) instead of reaching through the
+  frames of the clause.  Over a variable and a parameter of the routine around; over one of two modules of the clause;
+  made inside a routine of the clause; a pure text (frozen); a text that applies a mode whose bound is a routine of
+  the module.  Until M2e each of these was F-scope where it was kept (fail_text_scope_newer.a68 is what still is) COMMENT
+BEGIN
+  PROC use = (INT k) VOID: ACCESS Hooked (handler := (INT j) VOID: count +:= j + k; fire (1));
+  use (10); use (20);
+  PROC two = VOID: ACCESS Hooked, Second (handler := (INT j) VOID: count +:= 2 * j; other := (INT j) VOID: extra +:= j + count; fire (3));
+  two;
+  PROC nest = VOID: ACCESS Hooked (PROC set = VOID: handler := (INT j) VOID: count +:= j * 3; set; fire (2));
+  nest;
+  PROC pure_kept = VOID: ACCESS Scaled (scale := (INT k) INT: k * base);
+  pure_kept;
+  PROC sized = VOID: ACCESS Sized (probe := (INT j) INT: (Cells c; j + UPB c));
+  sized
+END

@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/stack_bound_refused.a68: it accesses Wide, and its own text applies Wide's mode Pair, whose
+  bound is a routine of Wide (tests/mod/wide.a68) COMMENT
+MODULE Wider = ACCESS Wide
+DEF
+  PUB PROC twice = INT: (Pair p; 2 * UPB p);
+  SKIP
+FED

@@ -152,6 +152,17 @@ DEF
     [] INT invokes = invokes OF facts;
     [] BOOL stack_unit = stack OF facts;
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
+    COMMENT (M2e) Companion M 3.4 (5) for a module whose storage is laid out for the run as well: every module that an access
+      clause invokes (`invoked_mod`, on the stack or static) has the environ of its invocation, newer than the environ
+      of the clause and older than the clause's enclosed clause.  Its outermost range is an environ (`unit_env`), and
+      what it declares is, seen from inside the clause that invokes it, of the clause's environ; the static form keeps
+      its storage for the run all the same (the lowering gives its frame the age of the invocation) COMMENT
+    BOOL invoking = by_access OF facts;
+    [1 : UPB stack_unit + 1] BOOL invoked_mod; FOR u TO UPB stack_unit + 1 DO invoked_mod[u] := (u <= UPB stack_unit | stack_unit[u] | FALSE) OD;
+    IF invoking THEN
+      FOR n TO nn DO INT q = invokes[n]; IF q /= 0 THEN FOR i TO invokes[q] DO invoked_mod[invokes[q + i]] := TRUE OD FI OD
+    FI;
+    BOOL any_invoked := FALSE; FOR u TO UPB stack_unit DO IF invoked_mod[u] THEN any_invoked := TRUE FI OD;
     COMMENT (M2d) `unit_of_node`: the module whose text a node stands in, by the index of `module_nodes`: the innermost
       module declared in a range around the node, else the unit.  `named`: the module a module call names COMMENT
     [] INT module_def = module_def OF facts; [] INT named = named OF facts;
@@ -162,7 +173,7 @@ DEF
     PROC holds = (INT a, INT b) BOOL:   # (a and b: modules, never 0) #
       BEGIN INT m := outer_module[b]; WHILE m /= 0 AND m /= a DO m := outer_module[m] OD; m = a END;
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
-    IF any_stack THEN
+    IF any_invoked THEN
       FOR u TO UPB scope_units DO
         FOR q FROM node_base OF scope_units[u] + 1 TO node_base OF scope_units[u] + node_count OF scope_units[u] DO unit_of_node[q] := u OD
       OD;
@@ -180,9 +191,9 @@ DEF
       the module's routine): where x stands it is not newer than the environ of x's module, and may be older COMMENT
     PROC seen = (INT x, INT e, REF BOOL taken) INT:
       BEGIN taken := FALSE;
-            IF NOT any_stack OR e = 0 OR x = 0 THEN e
+            IF NOT any_invoked OR e = 0 OR x = 0 THEN e
             ELSE INT ue = unit_of_node[e], ux = unit_of_node[x];
-                 IF (ue = 0 OR ue = ux | TRUE | NOT stack_unit[ue]) THEN e
+                 IF (ue = 0 OR ue = ux | TRUE | NOT invoked_mod[ue]) THEN e
                  ELIF holds (ue, ux) THEN e
                  ELSE INT found := 0; INT c := (is_env[x] | x | env_of_node[x]);
                       WHILE c /= 0 AND found = 0 DO
@@ -190,6 +201,13 @@ DEF
                         c := env_parent[c]
                       OD;
                       IF found /= 0 THEN found
+                      ELIF (ux = 0 OR ux > UPB stack_unit OR ue > UPB stack_unit | FALSE | NOT stack_unit[ux] AND NOT stack_unit[ue]) THEN
+                        COMMENT (M2e) a module whose storage is laid out for the run, in whose text a declaration of another such
+                          module is applied: the head of the text (or a module it accesses) has invoked that module before
+                          this one, so the declaration is of an older environ than this module's prelude (LB 3.4: the modules
+                          of the head first).  It is the declaration's own environ: nothing is handed on as a parameter, and a
+                          routine text over it alone is the declaring module's (its frame, its age), as LB gives it COMMENT
+                        e
                       ELIF (ux = 0 | FALSE | unit_env[ux] /= 0) THEN taken := TRUE; unit_env[ux]
                       ELSE e
                       FI
@@ -357,6 +375,9 @@ DEF
           FI
         ELIF (k = nk_access | invokes_on_stack (invokes, stack_unit, n) | FALSE) THEN
           establish (n, env, TRUE); place_children (n, n)   # (M2c-2) the invocations and, inside them, the enclosed clause #
+        ELIF (k = nk_access AND invoking | invokes[n] /= 0 | FALSE) THEN
+          # (M2e) a static access clause that invokes: the environ of its invocations, without a bracket of its own #
+          establish (n, env, FALSE); place_children (n, n)
         ELIF k = nk_module_def THEN
           COMMENT (M2d) a module declared in a range (a packet's module is placed with the units, below): its prelude is the
             environ of an invocation, established in the environ of the declaration, which the module's text
@@ -527,7 +548,8 @@ DEF
           WHILE ch /= 0 DO
             IF kind OF nodes[ch] = nk_d_bound THEN
               INT u := first OF nodes[ch];
-              WHILE u /= 0 DO IF bound_routine[u] THEN depend_env (env_of_node[bounds_md]) ELSE depend_tree (u) FI; u := next OF nodes[u] OD
+              # (M2e: the environ of the mode declaration as the applying declarer sees it: an access clause for a module on the stack) #
+              WHILE u /= 0 DO IF bound_routine[u] THEN depend_env (seen_from (seen_at, env_of_node[bounds_md])) ELSE depend_tree (u) FI; u := next OF nodes[u] OD
             ELSE depend_bounds (ch)
             FI;
             ch := next OF nodes[ch]
@@ -561,7 +583,7 @@ DEF
 
     PROC need = (INT n, INT bit) VOID: IF (checks[n] OVER bit) MOD 2 = 0 THEN checks[n] +:= bit FI;   # (OR is not defined on INT) #
     PROC set = (INT n, INT k, INT e) VOID:
-      IF any_stack THEN BOOL taken := FALSE; senv[n] := seen (n, e, taken); skind[n] := (taken AND k = sc_exact | sc_atleast | k)
+      IF any_invoked THEN BOOL taken := FALSE; senv[n] := seen (n, e, taken); skind[n] := (taken AND k = sc_exact | sc_atleast | k)
       ELSE skind[n] := k; senv[n] := e
       FI;
     PROC copy = (INT n, INT from) VOID: (skind[n] := skind[from]; senv[n] := senv[from]);
@@ -950,8 +972,8 @@ DEF
                env_of_node[c] := 0; INT ch := first OF nodes[c];
                WHILE ch /= 0 DO
                  IF kind OF nodes[ch] /= nk_serial THEN place (ch, 0)
-                 ELIF NOT stack_unit[u] THEN env_of_node[ch] := 0; place_children (ch, 0)
-                 ELIF unit_env[u] = 0 THEN   # (M2c-2) the prelude: the environ of an invocation #
+                 ELIF NOT invoked_mod[u] THEN env_of_node[ch] := 0; place_children (ch, 0)
+                 ELIF unit_env[u] = 0 THEN   # (M2c-2, M2e) the prelude: the environ of an invocation, on the stack or static #
                    env_of_node[ch] := 0; establish (ch, 0, TRUE); unit_env[u] := ch; place_children (ch, ch)
                  ELSE place (ch, unit_env[u])   # the postlude, elaborated in the environ of that invocation #
                  FI;

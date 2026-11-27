@@ -1,0 +1,2 @@
+fail_dpar_text_unit_refused.a68:6:35: error E-EFF-6: the result of DPAR, [] PROC (INT) INT, is not shareable
+fail_dpar_text_unit_refused.a68:7:57: error E-PURE-1: free identifier n of mode REF INT applied in a pure routine text

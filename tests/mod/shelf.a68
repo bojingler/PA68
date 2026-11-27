@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/text_scope_reach.a68: it publicizes a module of its own, and a routine variable that its
+  postlude calls (M2e) COMMENT
+MODULE Shelf =
+DEF
+  PUB MODULE Slot = DEF PUB INT v := 3; SKIP FED;
+  PUB PROC (INT) VOID put := (INT k) VOID: SKIP;
+  SKIP
+POSTLUDE
+  put (4)
+FED

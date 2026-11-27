@@ -1,0 +1,9 @@
+COMMENT a module of tests/mod/stack_bound_bodies.a68: modes whose bounds are routines of the module (one declares, one
+  loops) over a value of the module, which a deterministic body may apply COMMENT
+MODULE Fixed =
+DEF
+  INT side = 2;
+  PUB MODE Pair = [1 : (INT k = side; k * 2)] INT;
+  PUB MODE Loop = [1 : (INT s := 0; FOR i TO side DO s +:= i OD; s * 2)] INT;
+  SKIP
+FED

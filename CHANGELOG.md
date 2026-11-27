@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **X151**: the files of the system layer. The compiled engines read a descriptor through a reader of the system layer
+- **M2e**: modules on the stack and bodies in the lowering.  A module whose storage is laid out for the run has the
+  scope of its invocation (Companion M 3.4 (5)): a name of it yielded out of the access clause is `F-scope`; the
+  modules one clause invokes (its heads' included) share one age (LB 3.6.2.c), on the stack each stays newer than
+  the one before (spec/modules.md 11).  A routine text over what the modules of its access clause declare has the
+  scope of the newest invocation it applies where it may outlive the clause, and on the stack takes what it applies
+  by value, so a module may keep it for its postlude; a mode of a module on the stack whose bound is a routine is
+  handed to the clause that invokes it; `E-MOD-14` goes for an access clause in a format text or a bound behind a
+  loop, a routine text, a label or a module's prelude.  A routine text in a format's unit is the child of the routine
+  that owns what it applies (it faulted when kept: an old defect).  Bodies: a pure text that a unit of a `DPAR` or a
+  `DPAR FOR` body only calls is no value (not frozen); such a body calls the routine bound of a mode declared outside
+  it (`E-EFF-4` stays for `ASYNC` and pure texts); a unit of a `DPAR` that is itself a routine text yields the
+  routine (`E-IR-5` is retired), one deprocedured there is a body.
+- **X151** `969010a`: the files of the system layer. The compiled engines read a descriptor through a reader of the system layer
   (`pa68_sys_get`) that takes what is there when it is asked: a line from a named pipe, or from the standard input
   given by its name, is there when its newline is (every engine read such a pipe at its end only); it keeps a window of
   64 KiB, not the file (61 MB read by lines held 195 MB natively, now 19); an answer is its call's alone; the readers of

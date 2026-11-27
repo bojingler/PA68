@@ -496,7 +496,12 @@ DEF
     PROC frame_for = (INT r, REF Frame link) REF Frame:
       IF kind OF routines[r] /= rk_module THEN new_frame (r, link)
       ELIF module_frame[r] IS REF Frame (NIL) THEN new_frame (r, link)
-      ELSE module_frame[r]
+      ELSE # (M2e) a module that an access clause invokes takes the age of its invocation (Companion M 3.4 (5)) #
+           IF mode OF routines[r] = 0 THEN SKIP
+           ELIF age_from OF routines[r] = 0 THEN env OF module_frame[r] := new_env
+           ELSE env OF module_frame[r] := env OF module_frame[age_from OF routines[r]]   # behind another module of its access clause: one scope (LB 3.6.2.c) #
+           FI;
+           module_frame[r]
       FI;
     PROC push_act = (REF Task task, INT r, REF Frame frame, INT caller_instr) VOID:
       BEGIN IF depth OF task = UPB stack OF task THEN

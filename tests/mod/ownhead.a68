@@ -1,0 +1,11 @@
+COMMENT a module of tests/mod/static_head_own.a68: as byhead.a68, but the text kept in Ledger's routine variable
+  applies a variable of this module.  Where the storage of both is laid out for the run they have one scope (LB
+  3.6.2.c), and the text may be kept there COMMENT
+MODULE Ownhead =
+ACCESS Ledger
+DEF
+  INT mine := 0;
+  on_add := (INT j) VOID: mine +:= j;
+  PUB PROC push_own = (INT k) VOID: add (k);
+  SKIP
+FED

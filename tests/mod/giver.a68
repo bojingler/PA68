@@ -1,0 +1,7 @@
+COMMENT a module of tests/mod/static_one_scope.a68 and fail_stack_one_scope.a68: a variable and a routine over it COMMENT
+MODULE Giver =
+DEF
+  PUB INT base := 40;
+  PUB PROC give = (INT k) INT: base + k;
+  SKIP
+FED

@@ -1,0 +1,8 @@
+COMMENT text_scope_static - the same where the modules' storage is laid out for the run (one access clause around the
+  program invokes both): a routine text over what the first of two modules declares is as old as that module, and is
+  kept in its variable; one over both is as old as the second.  Both postludes call them COMMENT
+ACCESS Hooked, Second BEGIN
+  handler := (INT j) VOID: count +:= j;
+  other := (INT j) VOID: extra +:= j + count;
+  fire (4)
+END

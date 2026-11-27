@@ -1,0 +1,6 @@
+COMMENT static_head_own - as static_head.a68, but the routine text that the accessing module keeps in the other
+  module's routine variable applies a variable of the accessing module.  The modules one access clause invokes, those
+  its heads invoke included, have one scope where their storage is laid out for the run (LB 3.6.2.c, p. 34): the
+  text may be kept there (ownhead.a68, ledger.a68).  Ledger's postlude calls it when Ownhead has been revoked; its
+  storage stays.  The first derivation of M2e made this F-scope COMMENT
+ACCESS Ownhead (push_own (5); print (("done", newline)))

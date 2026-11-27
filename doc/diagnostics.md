@@ -200,7 +200,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 | `E-EFF-1` | a captured identifier used as a name inside a body (inside it, it is a value: rule C2), or a variable applied in a bound of a mode declared outside the body | coercion, effects | `tests/effects/modbody.a68` |
 | `E-EFF-2` | transput inside a body: a call of a transput routine, a value of a transput mode (`FILE`, `CHANNEL`), a format | effects | `tests/effects/rejected.a68` |
 | `E-EFF-3` | a `SEMA` value or operation inside a body | effects | `tests/effects/rejected.a68` |
-| `E-EFF-4` | a call inside a body of what is no pure routine: a routine not of a `PURE PROC` mode, a routine of the standard environment outside the deterministic primitive set, a variable of the standard environment, a hole onto C that is not marked `PURE`, a bound of a mode declared outside the body (it is elaborated as a call) | effects | `tests/effects/boundscall.a68` |
+| `E-EFF-4` | a call inside a body of what is no pure routine: a routine not of a `PURE PROC` mode, a routine of the standard environment outside the deterministic primitive set, a variable of the standard environment, a hole onto C that is not marked `PURE`, a bound of a mode declared outside the body that is elaborated as a routine (it declares, loops, generates locally or holds a routine text) where the body, or a body between it and the declaration, is an `ASYNC` clause or a pure routine text (a unit of a `DPAR` and the body of a `DPAR FOR` call such a bound over their creator's frame, which waits for them) | effects | `tests/effects/boundscall.a68` |
 | `E-EFF-5` | a `PAR` clause inside a body | effects | `tests/effects/rejected.a68` |
 | `E-EFF-6` | the result of a `DPAR`, a `DPAR FOR` or an `ASYNC` is not shareable | effects | `tests/effects/rejected.a68` |
 | `E-EFF-7` | a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided (Foundation §5.5) | coercion | `tests/effects/rejected.a68` |
@@ -230,7 +230,7 @@ The module facility is Lindsey and Boom's (spec/modules.md, Companion M); its se
 | `E-MOD-11` | a program with no particular program, or with more than one. Not checked: a particular program given with `--prelude` beside the program is taken, and only the program the command line names as its operand is elaborated | never issued | — |
 | `E-MOD-12` | a module indication declared twice: by two packets of a program, or twice in one range | identification, link | `tests/mod/declared_twice.a68` |
 | `E-MOD-13` | the pragmat `PR stop: revoke PR` in a packet that is not the particular program (Companion M §3.4 (8)) | effects | `tests/mod/stray_pragmat.a68` |
-| `E-MOD-14` | an access clause that invokes a module where the implementation cannot yet let it (the message says why: in a parallel constituent, a format text or a bound; a bound of a mode of a module on the stack applied outside it); no rule of the facility | effects, lowering | `tests/mod/invoke_refused.a68` |
+| `E-MOD-14` | an access clause that invokes a module where the implementation cannot yet let it (the message says why: in the text of a parallel constituent; directly in a format text or a bound, with no routine text, loop or label between; a bound of a mode of a module on the stack that is elaborated as a routine, applied in the text of another module on the stack); no rule of the facility | effects, lowering | `tests/mod/invoke_refused.a68` |
 | `E-MOD-15` | a module declared in a range where no access clause invokes (an input of a session, a module compiled for itself); no rule of the facility | effects | `tests/repl/localmod.in` |
 | `E-MOD-16` | a unit that defines `STANDARD`, `GA68` or `JIT` given otherwise than with `--standard`, the program included | link | `tests/mod/fail_given_standard.a68` |
 | `E-MOD-17` | a unit given with `--standard` that defines none of `STANDARD`, `GA68`, `JIT` | link | `tests/mod/fail_standard_given.a68` |
@@ -259,9 +259,10 @@ spec/foreign_interface.md section 10 lists the codes; a hole is `NEST C "symbol"
 ## The intermediate representation (`E-IR`)
 
 Most of these are faults of the compiler: a program that draws one where the front end said nothing has met a
-defect, and the line is worth a report. `E-IR-5` and `E-IR-6` are refusals of what is not built. Behind an error of
-the front end the lowering says `E-IR-2`, `E-IR-7` and `E-IR-8` no more (they would be consequences); `E-IR-3` it
-still says there (`print (p (1 : 2))` draws `E-MODE-123` and then "cannot lower trimmer").
+defect, and the line is worth a report. `E-IR-6` is a refusal of what is not built (`E-IR-5` was one until it was
+built, and is retired). Behind an error of the front end the lowering says `E-IR-2`, `E-IR-7` and `E-IR-8` no more
+(they would be consequences); `E-IR-3` it still says there (`print (p (1 : 2))` draws `E-MODE-123` and then "cannot
+lower trimmer").
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
@@ -269,7 +270,7 @@ still says there (`print (p (1 : 2))` draws `E-MODE-123` and then "cannot lower 
 | `E-IR-2` | an identifier whose declaration has no place yet where the lowering applies it (a fault) | lowering | — |
 | `E-IR-3` | a node the lowering cannot lower: a fault, or a consequence of an error before | lowering | — |
 | `E-IR-4` | a routine reaches a declaration outside its necessary environ: a dependency the scope pass missed (a fault) | lowering | — |
-| `E-IR-5` | a unit of a `DPAR` that is itself a routine text: not implemented (write a clause that declares the routine and yields it) | lowering | `tests/run/fail_unit_text.a68` |
+| `E-IR-5` | a unit of a `DPAR` that is itself a routine text: was not implemented. Retired by M2e (2026-11-27): such a unit yields the routine its text makes, as any other unit (`tests/run/dpar_text_units.a68`) | retired | — |
 | `E-IR-6` | a module with a postlude, where the standard prelude given has not the routines for the postludes pending (`rt/prelude/modules.a68`) | lowering | — |
 | `E-IR-7` | a declaration of a module on the stack that is not at hand where it is applied, a module invoked on the stack without its routine, or an access clause that invokes for the run outside the program's routine (faults) | lowering | — |
 | `E-IR-8` | an identifier whose mark of elaboration (an application before its declaration, D80) is tested before its clause is lowered (a fault) | lowering | — |

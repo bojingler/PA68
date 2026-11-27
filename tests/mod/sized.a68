@@ -1,0 +1,13 @@
+COMMENT a module of tests/mod/text_scope.a68: a mode whose bound declares (a routine of the module, X42) over a variable
+  of the module, and a routine variable that the postlude calls after it has changed the variable COMMENT
+MODULE Sized =
+DEF
+  INT width := 2;
+  PUB MODE Cells = [1 : (INT k = width; k + 1)] INT;
+  PUB PROC (INT) INT probe := (INT j) INT: j;
+  PUB PROC widen = VOID: width +:= 1;
+  SKIP
+POSTLUDE
+  widen;
+  print (("cells ", whole (probe (10), 0), newline))
+FED

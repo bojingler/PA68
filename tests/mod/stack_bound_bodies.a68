@@ -1,0 +1,20 @@
+COMMENT stack_bound_bodies - modes of a module elaborated at every invocation, with bounds that are routines of the module
+  (fixed.a68), applied in the units of a DPAR and the bodies of a DPAR FOR inside the clause that invokes it; and a
+  mode of a module declared in a range (on the stack too) with such a bound.  The bound's routine is the one the
+  module hands the clause's continuation, which a body reaches through its creator, who waits (the review's F3: the
+  bound was 0).  A bound over a variable of the module is refused in a body (E-EFF-1, rule C2) COMMENT
+BEGIN
+  PROC units = INT: ACCESS Fixed ([] INT r = DPAR ((Pair p; UPB p), (Pair q; 10 * UPB q)); r[1] + r[2]);
+  print ((whole (units, 0), newline));
+  PROC turns = VOID: ACCESS Fixed ([] INT r = DPAR FOR i TO 3 DO Pair p; UPB p + i OD; print ((whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), newline)));
+  turns;
+  PROC loops = INT: ACCESS Fixed ([] INT r = DPAR ((Loop l; UPB l), 0); r[1]);
+  print ((whole (loops, 0), newline));
+  INT base = 4;
+  MODULE Local = DEF PUB MODE Row = [1 : (INT k = base; k + 1)] INT; SKIP FED;
+  ACCESS Local BEGIN
+    [] INT a = DPAR ((Row x; UPB x), 0);
+    [] INT b = DPAR FOR i TO 2 DO Row y; UPB y + i - 1 OD;
+    print ((whole (a[1], 0), " ", whole (b[1], 0), " ", whole (b[2], 0), newline))
+  END
+END
