@@ -159,7 +159,8 @@ github.com. Its tests compare the grammar with this compiler's lexer (`test/lexe
 
 MIT, see `LICENSE`. One file holds data that is not ours: the tables of `rt/lib/chartables.a68` are generated
 from the Unicode Character Database and are used under the Unicode License V3, whose notice is
-`rt/lib/UNICODE-LICENSE.txt`.
+`rt/lib/UNICODE-LICENSE.txt`. The tools of the bootstrap stage contain GCC's run-time libraries (libga68 and parts
+of libgcc), linked statically under the GCC Runtime Library Exception: the end of `LICENSE` says what that means.
 
  *"A great improvement on its successors."*
  *- Tony Hoare on ALGOL 60*

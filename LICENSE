@@ -19,3 +19,24 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+GCC's run-time libraries in the tools
+
+The tools of the bootstrap stage (the programs in `bin/` of an installation or
+of a binary package) are compiled by GCC, and they contain, linked statically,
+GCC's run-time library for Algol 68 (libga68) and parts of libgcc. These
+libraries are licensed under the GNU General Public License, version 3, with
+the GCC Runtime Library Exception, version 3.1:
+
+    https://www.gnu.org/licenses/gcc-exception-3.1.html
+
+The exception permits a program to be combined with these libraries and
+conveyed under terms of one's choice where every part of it was compiled by
+GCC, alone or with other GPL-compatible software, or by a compiler that is not
+based on GCC. The tools are such programs: they are compiled from the sources
+of this repository by GNU Algol 68 (`ga68`), the C compiler and, for the
+system layer, the Rust compiler, and they are conveyed under the MIT License
+above. The sources of the libraries are part of GCC (https://gcc.gnu.org).
+Programs that PA/68 compiles contain no part of libga68.
