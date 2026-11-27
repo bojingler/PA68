@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **X149**: an input of a session that is an expression shows its warnings. It is compiled first wrapped in `print`,
+- **X149** `0057949`: an input of a session that is an expression shows its warnings. It is compiled first wrapped in `print`,
   quietly, and where that compilation is the one that runs nothing it found was shown (a conformity clause that
   misses a constituent, an application before its declaration: no warning of any kind). Now the warnings of the
   wrapped text are shown where it compiles; where it does not, the plain compilation says everything, as before.
