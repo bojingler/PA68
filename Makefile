@@ -617,7 +617,7 @@ install: all
 > install -m 644 skills/README.md $(PREFIX)/share/pa68/skills/
 > install -m 644 skills/pa68/SKILL.md $(PREFIX)/share/pa68/skills/pa68/
 > install -m 644 $(wildcard skills/pa68/reference/*.md) $(PREFIX)/share/pa68/skills/pa68/reference/
-> install -m 644 README.md LICENSE CHANGELOG.md ROADMAP.md $(PREFIX)/share/doc/pa68/
+> install -m 644 README.md LICENSE THIRD-PARTY-NOTICES CHANGELOG.md ROADMAP.md $(PREFIX)/share/doc/pa68/
 > install -m 644 $(wildcard doc/*.md) $(PREFIX)/share/doc/pa68/doc/
 > install -m 644 $(wildcard spec/*.md) $(PREFIX)/share/doc/pa68/spec/
 .PHONY: print-modules print-standard

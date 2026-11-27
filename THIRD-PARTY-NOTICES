@@ -1,0 +1,132 @@
+Third-party notices for PA/68
+
+PA/68 is licensed under the MIT License (LICENSE). This file names the work of
+others that its sources, its builds and the programs it compiles contain, the
+terms under which each is used, and the notices those terms ask to go with
+copies. `make install` puts it beside LICENSE (share/doc/pa68).
+
+===============================================================================
+1. The Unicode Character Database
+===============================================================================
+
+The character tables of the library (rt/lib/chartables.a68, generated from the
+Unicode Character Database) and the Unicode tables of Rust's core library
+(section 3) are used under the Unicode License V3. Its notice is
+rt/lib/UNICODE-LICENSE.txt in the sources and
+share/pa68/lib/UNICODE-LICENSE.txt in an installation.
+
+===============================================================================
+2. GCC's run-time libraries
+===============================================================================
+
+The tools of the bootstrap stage (bin/ of an installation or of a binary
+package) are compiled by GCC and contain, linked statically, GCC's run-time
+library for Algol 68 (libga68) and parts of libgcc. These libraries are
+licensed under the GNU General Public License, version 3, with the GCC Runtime
+Library Exception, version 3.1:
+
+    https://www.gnu.org/licenses/gcc-exception-3.1.html
+
+The exception permits a program to be combined with these libraries and
+conveyed under terms of one's choice where every part of it was compiled by
+GCC, alone or with other GPL-compatible software, or by a compiler that is not
+based on GCC. The tools are such programs: they are compiled from the sources
+of this repository by GNU Algol 68 (ga68), the C compiler and, for the system
+layer, the Rust compiler, and they are conveyed under the MIT License. The
+exception asks for no notice; this one is given so that the label MIT on a
+binary package is not misread. The sources of the libraries are part of GCC
+(https://gcc.gnu.org). Programs that PA/68 compiles contain no part of libga68.
+
+The tools also contain the start-up code of the GNU C Library, whose licence
+gives unlimited permission to link it with other programs and to distribute
+those programs without any restriction coming from its use.
+
+===============================================================================
+3. Rust's standard library
+===============================================================================
+
+The system layer of the runtime is written in Rust. Its archive
+(lib/pa68/libpa68sys.a), the session tool pa68i, which links it, and every
+program that PA/68 compiles contain parts of Rust's standard library and of
+the crates it is built from. Whoever passes such a program on passes these
+parts on with it, and with them the notices of this section.
+
+Every part offers the MIT License, alone or as one of several licences, and
+PA/68 uses each under it. The MIT License asks that the copyright notice and
+the permission notice be included in all copies or substantial portions of
+the software. The parts, as built with Rust 1.99.1, and their copyright
+notices:
+
+  The Rust standard library (std, core, alloc, panic_abort, unwind,
+  std_detect): MIT OR Apache-2.0
+      Copyright (c) The Rust Project Contributors
+      Copyright (c) 2014 Alex Crichton (its backtrace library)
+      Copyright (c) 2019 The Crossbeam Project Developers (std::sync::mpmc)
+  compiler_builtins: MIT AND Apache-2.0 WITH LLVM-exception
+      Copyright (c) 2009-2016 by the contributors listed in CREDITS.TXT of
+      LLVM's compiler-rt
+      (https://github.com/llvm/llvm-project/blob/main/compiler-rt/CREDITS.TXT)
+    and the parts of the libm crate that it bundles: MIT
+      Copyright (c) 2018 Jorge Aparicio
+      Copyright © 2005-2020 Rich Felker, et al. (musl libc)
+      Copyright (c) 2021-2022 Alexei Sibidanov (CORE-MATH, cbrt)
+  addr2line: Apache-2.0 OR MIT
+      Copyright (c) 2016-2018 The gimli Developers
+  adler2: 0BSD OR MIT OR Apache-2.0
+      (its MIT licence names no holder)
+  cfg-if: MIT OR Apache-2.0
+      Copyright (c) 2014 Alex Crichton
+  gimli: MIT OR Apache-2.0
+      Copyright (c) 2015 The Rust Project Developers
+  hashbrown: MIT OR Apache-2.0
+      Copyright (c) 2016 Amanieu d'Antras
+  libc: MIT OR Apache-2.0
+      Copyright (c) The Rust Project Developers
+  memchr: Unlicense OR MIT
+      Copyright (c) 2015 Andrew Gallant
+  miniz_oxide: MIT OR Zlib OR Apache-2.0
+      Copyright 2013-2014 RAD Game Tools and Valve Software
+      Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+      Copyright (c) 2017 Frommi
+      Copyright (c) 2017-2024 oyvindln
+  object: Apache-2.0 OR MIT
+      Copyright (c) 2015 The Gimli Developers
+  rustc-demangle: MIT OR Apache-2.0
+      Copyright (c) 2014 Alex Crichton
+
+The permission notice of the MIT License, the same for each of them:
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+compiler_builtins is also under the Apache License 2.0 with the LLVM
+exception, and so are the routines of LLVM's compiler-rt that it compiles from
+C: the exception lets portions embedded in compiled form be redistributed
+without the notices of the Apache License. One routine of the bundled libm
+(cbrtf) is derived from FreeBSD's and carries this notice:
+
+    Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+    Developed at SunPro, a Sun Microsystems, Inc. business.
+    Permission to use, copy, modify, and distribute this
+    software is freely granted, provided that this notice
+    is preserved.
+
+Rust's own account of these licences is the file COPYRIGHT-library.html of a
+Rust toolchain (share/doc/rust).

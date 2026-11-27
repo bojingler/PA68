@@ -57,7 +57,8 @@ def main():
         same = [("share/pa68/prelude/standard.a68", "rt/prelude/standard.a68"), ("share/pa68/prelude/ga68compat.a68", "rt/prelude/ga68compat.a68"),
                 ("share/pa68/lib/texts.a68", "rt/lib/texts.a68"), ("share/pa68/lib/UNICODE-LICENSE.txt", "rt/lib/UNICODE-LICENSE.txt"),
                 ("share/pa68/skills/pa68/SKILL.md", "skills/pa68/SKILL.md"), ("share/pa68/skills/pa68/reference/traps.md", "skills/pa68/reference/traps.md"),
-                ("share/doc/pa68/README.md", "README.md"), ("share/doc/pa68/LICENSE", "LICENSE"), ("share/doc/pa68/doc/options.md", "doc/options.md"),
+                ("share/doc/pa68/README.md", "README.md"), ("share/doc/pa68/LICENSE", "LICENSE"),
+                ("share/doc/pa68/THIRD-PARTY-NOTICES", "THIRD-PARTY-NOTICES"), ("share/doc/pa68/doc/options.md", "doc/options.md"),
                 ("share/doc/pa68/spec/modules.md", "spec/modules.md")]
         for there, here in same:
             path = os.path.join(moved, there)
