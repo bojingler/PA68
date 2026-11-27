@@ -783,16 +783,17 @@
           FI
     END;
   # a sign and digits in the radix to an integer: TRUE when it is in range #
+  # (X148) a sign and digits of a radix to a LONG INT: TRUE where it is one; the digits are taken on the negative side,
+    where the least LONG INT lies (it has no positive counterpart) #
   PROC pa68_string_to_int = (STRING s, INT radix, REF LONG INT i) BOOL:
-    BEGIN LONG INT lr = LENG radix; BOOL safe := TRUE; LONG INT n := LENG 0;
-          LONG INT m = long_max_int OVER lr; LONG INT m1 = long_max_int - m * lr;
+    BEGIN LONG INT lr = LENG radix; LONG INT least = - long_max_int - LENG 1; BOOL safe := TRUE; LONG INT n := LENG 0;
           FOR k FROM 2 TO UPB s WHILE safe DO
             LONG INT dig = LENG pa68_char_dig (s[k]);
-            safe := n < m OR (n = m AND dig <= m1);
-            IF safe THEN n := n * lr + dig FI
+            safe := n >= (least + dig) OVER lr;
+            IF safe THEN n := n * lr - dig FI
           OD;
-          IF safe THEN i := ((UPB s >= 1 | s[1] = "-" | FALSE) | -n | n) FI;
-          safe
+          BOOL neg = (UPB s >= 1 | s[1] = "-" | FALSE);
+          IF NOT safe THEN FALSE ELIF neg THEN i := n; TRUE ELIF n < - long_max_int THEN FALSE ELSE i := - n; TRUE FI
     END;
   COMMENT A sign, digits, a point and an exponent to a real number of a format (its significand bits, its smallest
     normal exponent, its largest value): TRUE when it is in range.  The Report's string to l real (RR 10.3.2.2.c)
@@ -1167,7 +1168,10 @@
             BEGIN LONG INT v; incomp := NOT pa68_string_to_int (s, 10, v);
                   IF NOT incomp THEN
                     CASE y IN
-                      (REF SHORT SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN SHORTEN v, (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN v, (REF SHORT INT ii): ii := SHORTEN SHORTEN v, (REF INT ii): ii := SHORTEN v,
+                      (REF SHORT SHORT SHORT INT ii): (pa68_holds (v, LENG LENG LENG LENG short_short_short_max_int) | ii := SHORTEN SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
+                      (REF SHORT SHORT INT ii): (pa68_holds (v, LENG LENG LENG short_short_max_int) | ii := SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
+                      (REF SHORT INT ii): (pa68_holds (v, LENG LENG short_max_int) | ii := SHORTEN SHORTEN v | incomp := TRUE),
+                      (REF INT ii): (pa68_holds (v, LENG max_int) | ii := SHORTEN v | incomp := TRUE),
                       (REF LONG INT ii): ii := v, (REF LONG LONG INT ii): ii := LENG v
                     OUT incomp := TRUE
                     ESAC

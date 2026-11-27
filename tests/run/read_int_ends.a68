@@ -1,0 +1,21 @@
+COMMENT read_int_ends - an integer of every size read where its range ends: the least and the greatest value of
+  the size are read (the least one has no positive counterpart: it was refused, and a LONG INT beyond the range of
+  INT could not be read at all), one beyond either end is a value error on every engine (it was wrapped by the
+  native engine and an overflow of the reference engine's SHORTEN; X148) COMMENT
+BEGIN
+  INT refused := 0;
+  on_value_error (stand_in, (REF FILE f) BOOL: BEGIN refused +:= 1; TRUE END);
+  SHORT SHORT SHORT INT v1;
+  FOR k TO 4 DO INT before = refused; read (v1); print (("SHORT SHORT SHORT INT: ", (refused > before | "refused" | whole (v1, 0)), new_line)) OD;
+  SHORT SHORT INT v2;
+  FOR k TO 4 DO INT before = refused; read (v2); print (("SHORT SHORT INT: ", (refused > before | "refused" | whole (v2, 0)), new_line)) OD;
+  SHORT INT v3;
+  FOR k TO 4 DO INT before = refused; read (v3); print (("SHORT INT: ", (refused > before | "refused" | whole (v3, 0)), new_line)) OD;
+  INT v4;
+  FOR k TO 4 DO INT before = refused; read (v4); print (("INT: ", (refused > before | "refused" | whole (v4, 0)), new_line)) OD;
+  LONG INT v5;
+  FOR k TO 4 DO INT before = refused; read (v5); print (("LONG INT: ", (refused > before | "refused" | whole (v5, 0)), new_line)) OD;
+  LONG LONG INT v6;
+  FOR k TO 4 DO INT before = refused; read (v6); print (("LONG LONG INT: ", (refused > before | "refused" | whole (v6, 0)), new_line)) OD;
+  print (("refused: ", whole (refused, 0), new_line))
+END

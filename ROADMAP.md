@@ -356,8 +356,7 @@ before the repository is public: until then the number and the commit are all th
   `tests/tools/lengths-check.py` knows two forms, `UPB x - LWB x` and a whole row trimmed: a length or a trim
   worked out another way is found by the tests of such rows only, and the compiler's own sources (17 such
   differences, all of rows the compiler makes from one on) are not read by it. Met on the
-  way and left: `read` does not take the text of the least integer; a format with a replicator of 2^61 frames
-  allocates without an end.
+  way and left: a format with a replicator of 2^61 frames allocates without an end.
 - Found while reworking the queue, not done: the chunks of a loop are not split again when its
   iterations turn out uneven after the measuring; a cancelled task that is running, in place, a
   future created outside the cancelled part ends only when that future does.

@@ -727,6 +727,9 @@ DEF
     END;
   PROC pa68_opened = (REF FILE f) BOOL:   # whether f is open (X126: a routine of a list may have closed it) #
     BEGIN INT h = pa68_file_handle (f); (h < 1 OR h > pa68_nviews | FALSE | opened OF file OF pa68_views[h]) END;
+  # (X148) whether v is an integer of the size whose greatest value is given (two's complement: its least is one below
+    the negative greatest) #
+  PROC pa68_holds = (LONG INT v, LONG INT greatest) BOOL: v >= - greatest - LENG 1 AND v <= greatest;
   PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file (pa68_view written out: every transput asks it) #
     BEGIN INT h = pa68_file_handle (f);
           IF h < 1 OR h > pa68_nviews THEN pa68_transput_error ("the file is not open"); pa68_files[1]
@@ -1463,14 +1466,18 @@ DEF
                   IF peek ("eE\") THEN k_empty := TRUE; keep ("e"); read_num FI
             END;
           # conversions of the text kept: TRUE when it denotes a value in range #
-          PROC to_int = (INT from, REF INT i) BOOL:   # (a sign at the place `from`, digits behind it) #
-            BEGIN BOOL neg = text[from] = "-"; INT v := 0; BOOL safe := TRUE;
-                  FOR q FROM from + 1 TO kept DO
-                    INT d = ABS text[q] - ABS "0";
-                    IF v > (max_int - d) OVER 10 THEN safe := FALSE ELSE v := v * 10 + d FI
+          # (a sign at the place `from`, digits behind it) TRUE where the value is an integer of the size whose greatest
+            value is given: the digits are taken on the negative side, where the size's least value lies (it has no
+            positive counterpart; X148) #
+          PROC to_long = (INT from, LONG INT greatest, REF LONG INT i) BOOL:
+            BEGIN BOOL neg = text[from] = "-"; LONG INT least = - greatest - LENG 1; LONG INT v := LENG 0; BOOL safe := TRUE;
+                  FOR q FROM from + 1 TO kept WHILE safe DO
+                    LONG INT d = LENG (ABS text[q] - ABS "0");
+                    IF v < (least + d) OVER LENG 10 THEN safe := FALSE ELSE v := v * LENG 10 - d FI
                   OD;
-                  IF safe THEN i := (neg | -v | v) FI; safe
+                  IF NOT safe THEN FALSE ELIF neg THEN i := v; TRUE ELIF v < - greatest THEN FALSE ELSE i := - v; TRUE FI
             END;
+          PROC to_int = (INT from, REF INT i) BOOL: BEGIN LONG INT v; (to_long (from, LENG max_int, v) | i := SHORTEN v; TRUE | FALSE) END;
           # (the value is the correctly rounded one of the format asked for: its significand bits, its smallest normal
             exponent and its largest value; the text is a sign, digits, a point, and e with a sign and digits) #
           PROC to_real = (INT bits, INT emin, LONG REAL largest, REF LONG REAL x) BOOL:
@@ -1484,7 +1491,7 @@ DEF
                   ok
             END;
           # a value is read into the text and converted #
-          PROC int_read = (REF INT v) BOOL: BEGIN kept := 0; read_num; to_int (1, v) END;
+          PROC long_read = (LONG INT greatest, REF LONG INT v) BOOL: BEGIN kept := 0; read_num; to_long (1, greatest, v) END;
           PROC real_read = (INT bits, INT emin, LONG REAL largest, REF LONG REAL v) BOOL: BEGIN kept := 0; read_real; to_real (bits, emin, largest, v) END;
           PROC real_read_d = (REF REAL x) BOOL:   # a REAL #
             BEGIN LONG REAL v; (real_read (53, -1022, LENG max_real, v) | x := SHORTEN v; TRUE | FALSE) END;
@@ -1496,11 +1503,12 @@ DEF
             k_empty := TRUE; incomp := FALSE;
             CASE x[j] IN
               (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END,
-              (REF SHORT SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END, (REF SHORT SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
-              (REF SHORT INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := SHORTEN v ELSE incomp := TRUE FI END,
-              (REF INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := v ELSE incomp := TRUE FI END,
-              (REF LONG INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := LENG v ELSE incomp := TRUE FI END,
-              (REF LONG LONG INT ii): BEGIN skip_initial_spaces; INT v; IF int_read (v) THEN ii := LENG LENG v ELSE incomp := TRUE FI END,
+              (REF SHORT SHORT SHORT INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (LENG LENG LENG LENG short_short_short_max_int, v) THEN ii := SHORTEN SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
+              (REF SHORT SHORT INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (LENG LENG LENG short_short_max_int, v) THEN ii := SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
+              (REF SHORT INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (LENG LENG short_max_int, v) THEN ii := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
+              (REF INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (LENG max_int, v) THEN ii := SHORTEN v ELSE incomp := TRUE FI END,
+              (REF LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (long_max_int, v) THEN ii := v ELSE incomp := TRUE FI END,
+              (REF LONG LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (SHORTEN long_long_max_int, v) THEN ii := LENG v ELSE incomp := TRUE FI END,
               (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
               (REF SHORT REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (24, -126, LENG LENG short_max_real, v) THEN rr := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
               (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := v ELSE incomp := TRUE FI END,
@@ -2330,16 +2338,17 @@ DEF
           FI
     END;
   # a sign and digits in the radix to an integer: TRUE when it is in range #
+  # (X148) a sign and digits of a radix to a LONG INT: TRUE where it is one; the digits are taken on the negative side,
+    where the least LONG INT lies (it has no positive counterpart) #
   PROC pa68_string_to_int = (STRING s, INT radix, REF LONG INT i) BOOL:
-    BEGIN LONG INT lr = LENG radix; BOOL safe := TRUE; LONG INT n := LENG 0;
-          LONG INT m = long_max_int OVER lr; LONG INT m1 = long_max_int - m * lr;
+    BEGIN LONG INT lr = LENG radix; LONG INT least = - long_max_int - LENG 1; BOOL safe := TRUE; LONG INT n := LENG 0;
           FOR k FROM 2 TO UPB s WHILE safe DO
             LONG INT dig = LENG pa68_char_dig (s[k]);
-            safe := n < m OR (n = m AND dig <= m1);
-            IF safe THEN n := n * lr + dig FI
+            safe := n >= (least + dig) OVER lr;
+            IF safe THEN n := n * lr - dig FI
           OD;
-          IF safe THEN i := ((UPB s >= 1 | s[1] = "-" | FALSE) | -n | n) FI;
-          safe
+          BOOL neg = (UPB s >= 1 | s[1] = "-" | FALSE);
+          IF NOT safe THEN FALSE ELIF neg THEN i := n; TRUE ELIF n < - long_max_int THEN FALSE ELSE i := - n; TRUE FI
     END;
   COMMENT A sign, digits, a point and an exponent to a real number of a format (its significand bits, its smallest
     normal exponent, its largest value): TRUE when it is in range.  The Report's string to l real (RR 10.3.2.2.c)
@@ -2714,7 +2723,10 @@ DEF
             BEGIN LONG INT v; incomp := NOT pa68_string_to_int (s, 10, v);
                   IF NOT incomp THEN
                     CASE y IN
-                      (REF SHORT SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN SHORTEN v, (REF SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN v, (REF SHORT INT ii): ii := SHORTEN SHORTEN v, (REF INT ii): ii := SHORTEN v,
+                      (REF SHORT SHORT SHORT INT ii): (pa68_holds (v, LENG LENG LENG LENG short_short_short_max_int) | ii := SHORTEN SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
+                      (REF SHORT SHORT INT ii): (pa68_holds (v, LENG LENG LENG short_short_max_int) | ii := SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
+                      (REF SHORT INT ii): (pa68_holds (v, LENG LENG short_max_int) | ii := SHORTEN SHORTEN v | incomp := TRUE),
+                      (REF INT ii): (pa68_holds (v, LENG max_int) | ii := SHORTEN v | incomp := TRUE),
                       (REF LONG INT ii): ii := v, (REF LONG LONG INT ii): ii := LENG v
                     OUT incomp := TRUE
                     ESAC

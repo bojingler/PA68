@@ -1,0 +1,21 @@
+COMMENT read_int_ends_f - an integer of every size read under a picture where its range ends: the least and the
+  greatest value of the size are read (the least LONG INT was refused), one beyond either end is a value error on
+  every engine (a SHORT one was wrapped by the native engine and an overflow of the reference engine's SHORTEN; X148).
+  Every value has as many digits as the size's least one, a blank or a minus in the place of the sign COMMENT
+BEGIN
+  INT refused := 0;
+  on_value_error (stand_in, (REF FILE f) BOOL: BEGIN refused +:= 1; TRUE END);
+  SHORT SHORT SHORT INT v1;
+  FOR k TO 4 DO INT before = refused; readf (($-3dl$, v1)); print (("SHORT SHORT SHORT INT: ", (refused > before | "refused" | whole (v1, 0)), new_line)) OD;
+  SHORT SHORT INT v2;
+  FOR k TO 4 DO INT before = refused; readf (($-5dl$, v2)); print (("SHORT SHORT INT: ", (refused > before | "refused" | whole (v2, 0)), new_line)) OD;
+  SHORT INT v3;
+  FOR k TO 4 DO INT before = refused; readf (($-10dl$, v3)); print (("SHORT INT: ", (refused > before | "refused" | whole (v3, 0)), new_line)) OD;
+  INT v4;
+  FOR k TO 4 DO INT before = refused; readf (($-19dl$, v4)); print (("INT: ", (refused > before | "refused" | whole (v4, 0)), new_line)) OD;
+  LONG INT v5;
+  FOR k TO 4 DO INT before = refused; readf (($-39dl$, v5)); print (("LONG INT: ", (refused > before | "refused" | whole (v5, 0)), new_line)) OD;
+  LONG LONG INT v6;
+  FOR k TO 4 DO INT before = refused; readf (($-39dl$, v6)); print (("LONG LONG INT: ", (refused > before | "refused" | whole (v6, 0)), new_line)) OD;
+  print (("refused: ", whole (refused, 0), new_line))
+END

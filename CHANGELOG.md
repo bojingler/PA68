@@ -7,16 +7,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **X147**: the number of the work behind Alpha is `0.2.0-dev` (`pa68_version`): by the rule of the roadmap's
+- **X148**: an integer of every size is read at both ends of its range, formatless and under a picture: the least
+  value of a size (which has no positive counterpart) is read, a `LONG INT` or `LONG LONG INT` beyond the range of
+  `INT` is read formatless (every integer was read as an `INT` there), and a value that the size cannot hold is the
+  value error on every engine (a `SHORT` one, and an `INT` under a picture, was wrapped natively and an overflow
+  of the reference engine's `SHORTEN`). The digits are taken on the negative side (`to_long` of `get`,
+  `pa68_string_to_int`), the size is asked before a value is shortened (`pa68_holds`). Tests: `read_int_ends` and
+  `read_int_ends_f` read the least and greatest value of each of the six sizes and one beyond either end.
+- **X147** `67e2891`: the number of the work behind Alpha is `0.2.0-dev` (`pa68_version`): by the rule of the roadmap's
   paragraph on version numbers the second number rises with everything that changes what the tools accept, and
   `flush` (X145) is such a change, so the next release below `1.0.0` is `0.2.0`.
-- **X146**: a write beyond the system's limit on the size of a file is a refusal the program is told of (D73), not
+- **X146** `decffd0`: a write beyond the system's limit on the size of a file is a refusal the program is told of (D73), not
   its end by the signal that comes with it: under a plain `ulimit -f` a program of PA/68 ended at such a write with
   status 153 and no word, a compiler that PA/68 built among them. The system layer holds the signal back around its
   own writes where the size of a file is limited (asked once a process), as the tools of the bootstrap stage do: the
   write fails with "File too large" and the program fails with `F-transput` (the compiler that PA/68 built says
   `cannot write`). `fullout-check.py` and `cannotwrite-check.py` try it with the signal in force.
-- **X145**: `flush (f)`, an extension of the prelude (D77): what a program has written to a file goes where the file's
+- **X145** `a9371ef`: `flush (f)`, an extension of the prelude (D77): what a program has written to a file goes where the file's
   text goes, as at its close, and the file stays open. For a stream the lines that the system layer holds back for
   it (X76) and its unfinished line, which is then not stepped back into; for a string's book the text handed to the
   string; for a book on the stand back channel its text written to its file. A write the system refuses fails at
