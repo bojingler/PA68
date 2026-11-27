@@ -41,7 +41,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   before its declaration, X140; the formats and event routines kept beyond their environs, X123 and X132; the
   standard environment's switch, X134), `make nightly` is the standing gate (X137; clean on the commit this one is
   made from), the tools install into a prefix (X135) and answer `--version`, and the skill for writing PA/68 is
-  published with them (X133). No tag and no package: the repository is not public yet.
+  published with them (X133). Tagged `v0.1.0` (2026-11-27), with a release on GitHub prepared as a draft: the notes
+  and a package of `make install` for x86-64 GNU/Linux.
 - **X140** `b18e7c3`: an application elaborated before its declaration (D80, Alpha change III). The Report leaves its yield
   undefined (RR 4.8.2.b: the value accessed, if any), and the engines read zero for values, failed with a nil
   dereference for variables, and for routines failed on the reference engine and through C but ran natively and

@@ -39,8 +39,11 @@ answers `--version` with its name, that number and the release of the Foundation
 implements, which is a number of its own (`make check-version`). A number that ends in `-dev` is the state
 of development towards that release (now `0.2.0-dev`: since Alpha the tools accept more, X145): such a build is
 identified by its commit. A release
-is made only from a commit that has passed the whole matrix. No release is packaged, and none is tagged,
-before the repository is public: until then the number and the commit are all there is.
+is made only from a commit that has passed the whole matrix, and is tagged `vX.Y.Z` on the commit that carries
+its number. Alpha 0.1.0 is tagged `v0.1.0` (1183acb), and its release on GitHub is prepared as a draft (the
+owner's request of 2026-11-27, which lifts the rule that nothing is tagged before the repository is public): the
+notes and a package of `make install` for x86-64 GNU/Linux, built from the tag in a fresh build that passed the
+whole check. Publishing it, and making the repository public, are the owner's steps.
 
 ## Next
 
