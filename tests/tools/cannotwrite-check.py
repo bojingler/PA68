@@ -61,7 +61,9 @@ of a program that the reference interpreter runs is no tool's (no engine checks 
 
 A tool that PA/68 built (stage 1) writes its standard output through the runtime, which holds the lines of a
 descriptor that is no terminal: since X121 the end of its run is told that the system refused them and the tool
-fails with F-transput and the status 1, as every program does (tests/tools/fullout-check.py --stage1)."""
+fails with F-transput and the status 1, as every program does (tests/tools/fullout-check.py --stage1); and since
+X146 its runtime holds back the signal of a file that may not grow, as the tools of the bootstrap stage do, so the
+compiler that PA/68 built says `cannot write` with the signal in force too (it ended by the signal, status 153)."""
 import argparse, os, resource, signal, sys, tempfile
 import limited
 from limited import run_limited
@@ -110,7 +112,8 @@ def main():
                 p = run(cmd + [out]); q = run([os.path.join(s0, "pa68c")] + args + prelude + [plain, "-o", ref]); tried += 2
                 if p.returncode != 0 or q.returncode != 0 or not size(out) or open(out, "rb").read() != open(ref, "rb").read():
                     bad.append("%s, where the text can be written: status %s (the compiler of the bootstrap stage: %s), %s bytes for its %s %s" % (what, p.returncode, q.returncode, size(out), size(ref), p.stderr.strip()[-160:]))
-                ways = ([("a device that takes nothing", "/dev/full", None)] if full else []) + [("a file may have sixteen bytes, the signal ignored", os.path.join(tmp, "limited1"), limit_of(16, True))]
+                ways = ([("a device that takes nothing", "/dev/full", None)] if full else []) + [("a file may have sixteen bytes, the signal ignored", os.path.join(tmp, "limited1"), limit_of(16, True)),
+                                                                                                 ("a file may have sixteen bytes, the signal in force", os.path.join(tmp, "limited2"), limit_of(16, False))]   # (X146: the runtime holds the signal back too)
                 for way, target, limit in ways:
                     p = run(cmd + [target], limit); tried += 1
                     if p.returncode != 2 or "cannot write " + target not in p.stderr:

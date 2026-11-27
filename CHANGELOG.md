@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
+- **X146**: a write beyond the system's limit on the size of a file is a refusal the program is told of (D73), not
+  its end by the signal that comes with it: under a plain `ulimit -f` a program of PA/68 ended at such a write with
+  status 153 and no word, a compiler that PA/68 built among them. The system layer holds the signal back around its
+  own writes where the size of a file is limited (asked once a process), as the tools of the bootstrap stage do: the
+  write fails with "File too large" and the program fails with `F-transput` (the compiler that PA/68 built says
+  `cannot write`). `fullout-check.py` and `cannotwrite-check.py` try it with the signal in force.
 - **X145**: `flush (f)`, an extension of the prelude (D77): what a program has written to a file goes where the file's
   text goes, as at its close, and the file stays open. For a stream the lines that the system layer holds back for
   it (X76) and its unfinished line, which is then not stepped back into; for a string's book the text handed to the

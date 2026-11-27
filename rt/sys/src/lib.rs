@@ -115,15 +115,56 @@ fn identity(fd: i32) -> (u64, u64) {
     r
 }
 
+/// (X146, D73) Whether the system limits the size of a file (asked once a process).  A write beyond the limit comes
+/// with the signal SIGXFSZ, whose default ends the program without a word (status 153 from a shell): where there
+/// is a limit, the system layer holds the signal back around its own writes, so that the write fails with its error
+/// (EFBIG, "File too large") and the program is told (F-transput), as the tools of the bootstrap stage do
+/// (src/sysio/wholefile.c).  The numbers are x86-64 Linux's, the one system the runtime is built for.
+static SIZE_LIMITED: AtomicI32 = AtomicI32::new(0);   // 0: not asked yet, 1: limited, 2: not
+fn size_limited() -> bool {
+    let k = SIZE_LIMITED.load(Ordering::Relaxed);
+    if k != 0 { return k == 1; }
+    #[repr(C)] struct Rlimit { cur: u64, max: u64 }
+    extern "C" { fn getrlimit(resource: i32, r: *mut Rlimit) -> i32; }
+    let mut r = Rlimit { cur: u64::MAX, max: u64::MAX };
+    let limited = unsafe { getrlimit(1, &mut r) } == 0 && r.cur != u64::MAX;   // RLIMIT_FSIZE; RLIM_INFINITY
+    SIZE_LIMITED.store(if limited { 1 } else { 2 }, Ordering::Relaxed);
+    limited
+}
+
+/// Runs a write with SIGXFSZ held back where the size of a file is limited; the signal that came with a write the
+/// limit refused has been answered by that write's error and is taken away, unless the thread held the signal back
+/// itself before (then what is pending stays for it).
+fn not_grown<T>(write: impl FnOnce() -> T) -> T {
+    if !size_limited() { return write(); }
+    #[repr(C)] struct SigSet { bits: [u64; 16] }
+    #[repr(C)] struct Timespec { s: i64, ns: i64 }
+    extern "C" {
+        fn sigemptyset(s: *mut SigSet) -> i32; fn sigaddset(s: *mut SigSet, n: i32) -> i32; fn sigismember(s: *const SigSet, n: i32) -> i32;
+        fn pthread_sigmask(how: i32, s: *const SigSet, old: *mut SigSet) -> i32;
+        fn sigtimedwait(s: *const SigSet, info: *mut u8, t: *const Timespec) -> i32;
+    }
+    const SIGXFSZ: i32 = 25; const SIG_BLOCK: i32 = 0; const SIG_SETMASK: i32 = 2;
+    let mut grown = SigSet { bits: [0; 16] }; let mut before = SigSet { bits: [0; 16] };
+    unsafe { sigemptyset(&mut grown); sigaddset(&mut grown, SIGXFSZ); pthread_sigmask(SIG_BLOCK, &grown, &mut before); }
+    let r = write();
+    let at_once = Timespec { s: 0, ns: 0 };
+    unsafe {
+        if sigismember(&before, SIGXFSZ) == 0 { while sigtimedwait(&grown, std::ptr::null_mut(), &at_once) > 0 {} }
+        pthread_sigmask(SIG_SETMASK, &before, std::ptr::null_mut());
+    }
+    r
+}
+
 /// Writes bytes to the descriptor itself.
 fn put(fd: i32, s: &[u8]) -> std::io::Result<()> {
     if s.is_empty() { return Ok(()); }
     IN_OUTPUT.with(|f| f.set(true));
-    let r = match fd {
+    let r = not_grown(|| match fd {
         1 => { let mut o = std::io::stdout(); o.write_all(s).and_then(|_| o.flush()) }   // (X121) its own buffer's error too
         2 => std::io::stderr().write_all(s),
         _ => { let mut f = unsafe { File::from_raw_fd(fd) }; let r = f.write_all(s); let _ = f.into_raw_fd(); r }
-    };
+    });
     IN_OUTPUT.with(|f| f.set(false));
     r
 }

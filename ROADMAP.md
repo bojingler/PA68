@@ -451,11 +451,8 @@ before the repository is public: until then the number and the commit are all th
   standard prelude, compiled again in every compilation (a program of one line costs what the prelude costs); a
   prelude kept in a compiled form is a design of its own, and the owner's. A collector or an arena for the tools
   of the bootstrap stage would be the bootstrap compiler's library's affair, not ours.
-- Met by X99 and its review, all old, the same before and behind it, each with its program. (a) The runtime of
-  PA/68 takes the signal of a
-  file that may not grow: under a plain `ulimit -f` a program of PA/68 ends by it at the write, a compiler that
-  PA/68 built among them (`ulimit -f 100; stage1/pa68c --native ... -o out.s`: status 153, no word; the tools of
-  the bootstrap stage hold the signal back while they write and say `cannot write out.s`). (b) A
+- Met by X99 and its review, all old, the same before and behind it, each with its program. (a) Done (X146: the
+  signal of a file that may not grow is held back around the runtime's writes). (b) A
   user's unit in a file whose name begins with `input ` and whose
   module begins with `SESSION`, given with `--prelude`, is taken for an input of a session by every tool: it is
   elaborated though nothing accesses it, and what it does not publicize is seen; and a program in a file named

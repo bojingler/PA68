@@ -548,7 +548,9 @@ descriptor is closed either way.
 When the output cannot be written (X121, decision D73: "A program whose output cannot be written because of a
 "disk full error" shall receive this exact error"): a write that the system refuses is the program's failure
 `F-transput` with the system's own text, status 1, on every engine and for every error a write can have ("No space
-left on device" for a device without space). Where it is told depends on where the text was held:
+left on device" for a device without space, "File too large" where the system limits the size of a file: the
+signal that comes with such a write, which would end the program without a word, is held back around the runtime's
+writes, X146, as around the bootstrap stage's). Where it is told depends on where the text was held:
 
 - at the write itself, where the engine writes at once: the reference interpreter of the bootstrap stage writes
   every line of the standard output at its end, the compiled engines a block of 64 KiB of held lines; the prelude
@@ -570,8 +572,9 @@ of a session nothing is told (a refusal is kept for the descriptor's next write;
 cannot be written ends at its own first prompt, X111). The tools that PA/68 builds are programs like any other: on a
 full standard output they end with status 1 and the line above, where the tools of the bootstrap stage say
 `cannot write the standard output` and end with 2. `tests/tools/fullout-check.py` runs thirteen programs with the
-standard output on a device without space and once more into a file, and one that writes nothing, on every engine
-and at stage 1;
+standard output on a device without space and once more into a file, one of them a third time into a file that
+may not grow beyond sixteen bytes with the signal in force, and one that writes nothing, on every engine and at
+stage 1;
 `tests/run/fail_book_full.a68` and `fail_stream_full.a68` hold a book and a file on such a device,
 `tests/run/device_full.a68` the POSIX layer's files, a refusal told at the close among them.
 

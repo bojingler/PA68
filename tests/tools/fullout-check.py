@@ -42,12 +42,16 @@ the standard error:
   nothing  writes nothing                       status 0 and nothing on the standard error
 
 and each but the last once more with its standard output in a file: the status it has there (0, `fails` 1) and the
-whole text, no F-transput.  The runs go side by side (--jobs, 16 by default), each in a directory of its own; the
+whole text, no F-transput.  And `long` a third time into a file that may not grow beyond sixteen bytes, with the
+signal that the system sends with such a write in force, as a shell has it under a plain `ulimit -f` (X146): status
+1 and `F-transput: the standard output cannot be written: File too large`, not the end by the signal (on the compiled
+engines the program is compiled first and runs alone under the limit; not on the interactive engine, which compiles
+in the process that runs the program).  The runs go side by side (--jobs, 16 by default), each in a directory of its own; the
 findings are told in the order of the engines and the programs.  On every engine of the bootstrap stage: the reference interpreter, natively (also with
 the optimiser), through C, the interactive engine.  With --stage1 DIR (make check-fp-stage1): the interpreter that
 PA/68 built (its own output goes through its runtime, which holds the lines and fails at its end), and a tool that
 PA/68 built, DIR/pa68lex, whose dump has no other way of telling a full standard output (it ended with 0 until X121)."""
-import argparse, os, sys, tempfile
+import argparse, os, resource, signal, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 import limited
 from limited import run_limited
@@ -77,6 +81,11 @@ PROGRAMS = {   # name: (text, the lines in a file, the status there)
 NOTHING = 'BEGIN SKIP END\n'
 WANT = "F-transput: the standard output cannot be written: No space left on device"
 AFTER = "after the lines"
+BIG = "F-transput: the standard output cannot be written: File too large"
+def sixteen():
+    """for the program alone: no file grows beyond sixteen bytes, and the signal of such a write in force (X146)"""
+    resource.setrlimit(resource.RLIMIT_FSIZE, (16, 16)); resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    signal.signal(signal.SIGXFSZ, signal.SIG_DFL)
 
 def stops(name, kind):
     """whether the program goes no further than the refused write (its line on the standard error never comes)"""
@@ -110,15 +119,16 @@ def main():
         for name, text in [(n, t[0]) for n, t in PROGRAMS.items()] + [("nothing", NOTHING)]:
             progs[name] = os.path.join(tmp, name + ".a68")
             with open(progs[name], "w") as f: f.write(text)
-        def run(cmd, out, here=None):
+        def run(cmd, out, here=None, limit=None):
             """the command with its standard output the file out (a path), its standard input nothing (the shell puts
             the output there: the tool's own pipe is the standard error's alone then), in the directory here (its
             TMPDIR too; the scratch directory where none is given)"""
             here = here or tmp
             shell = ["sh", "-c", 'exec "$0" "$@" > "$FULLOUT_TO" < /dev/null'] + cmd
-            p = run_limited(shell, 300, cwd=here, env=dict(env, FULLOUT_TO=out, TMPDIR=here))
+            kw = dict(preexec_fn=limit) if limit else {}
+            p = run_limited(shell, 300, cwd=here, env=dict(env, FULLOUT_TO=out, TMPDIR=here), **kw)
             if limited.tool_crashed(p.stderr, p.returncode if isinstance(p.returncode, int) else None):
-                limited.flake(os.path.basename(cmd[0]), p.stderr); p = run_limited(shell, 300, cwd=here, env=dict(env, FULLOUT_TO=out, TMPDIR=here))
+                limited.flake(os.path.basename(cmd[0]), p.stderr); p = run_limited(shell, 300, cwd=here, env=dict(env, FULLOUT_TO=out, TMPDIR=here), **kw)
             return p
         if a.stage1:
             s1 = os.path.abspath(a.stage1)
@@ -150,7 +160,25 @@ def main():
             if p.returncode != want_status or len(lines) != want_lines or "F-transput" in p.stderr:
                 found.append("%s, %s, the standard output a file: status %s (%d expected), %d lines of %d, %r"
                              % (what, name, p.returncode, want_status, len(lines), want_lines, p.stderr.strip()[-160:]))
+            if name == "long" and (kind != "c" or what in makers):   # (X146) a file that may not grow beyond sixteen bytes, the signal in force
+                target = cmd + [progs[name]]
+                if what in makers:   # (the limit is the program's alone: a wrapper that compiles would write its files under it)
+                    exe = os.path.join(here, "long.exe")
+                    q = run_limited(makers[what] + [progs[name], "-o", exe], 600, cwd=here, env=dict(env, TMPDIR=here))
+                    if q.returncode != 0:
+                        found.append("%s, %s: not compiled for the run under a limit (status %s)" % (what, name, q.returncode)); return 2, found
+                    target = [exe]
+                p = run(target, os.path.join(here, "small.txt"), here, limit=sixteen)
+                if p.returncode != 1 or BIG not in p.stderr:
+                    found.append("%s, %s, the standard output a file that may not grow beyond sixteen bytes, the signal in force: status %s and %r (status 1 and `%s` are expected)"
+                                 % (what, name, p.returncode, p.stderr.strip()[-200:], BIG))
+                return 3, found
             return 2, found
+        # (X146) the compiled engines' programs that run under a limit are made first; the interactive engine compiles
+        # in the process that runs the program, so a limit cannot be the program's alone there, and it is not tried so
+        makers = {} if a.stage1 else {"the native engine": [os.path.join(s0, "pa68nc")] + flags,
+                                       "the native engine with the optimiser": [os.path.join(s0, "pa68nc"), "--opt"] + flags,
+                                       "the C path": [os.path.join(s0, "pa68cc")] + flags}
         jobs = [(what, cmd, kind, name) for what, cmd, kind in engines for name in list(PROGRAMS) + ["nothing"]]
         with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
             for n, found in pool.map(case, jobs):   # (in the order of the jobs)
@@ -165,7 +193,7 @@ def main():
                 bad.append("the lexer that PA/68 built, its dump into a file: status %s, %d bytes" % (p.returncode, os.path.getsize(out)))
     for b in bad: print("FULLOUT FAIL " + b)
     limited.report_flakes()
-    print("fullout: %d runs of %s with the standard output a device without space and a file, %d findings"
+    print("fullout: %d runs of %s with the standard output a device without space, a file and a file that may not grow, %d findings"
           % (tried, "the interpreter and a tool that PA/68 built" if a.stage1 else "the engines of the bootstrap stage", len(bad)))
     sys.exit(1 if bad else 0)
 
