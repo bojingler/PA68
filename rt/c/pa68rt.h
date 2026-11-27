@@ -64,6 +64,7 @@ extern int pa_x_end_output(int status);            /* (X121, D73) the end of a r
 extern int32_t pa68_out_held;            /* (X76) descriptors that hold finished lines back: written out before a call of a C function */
 extern _Atomic int pa_calls_beside;      /* (X82) functions that may wait and run beside the program on helper threads (rt/c/pa68par.c): no row is lent to a parallel loop meanwhile */
 extern void pa68_sys_flush_done(void);
+extern int32_t pa68_sys_flush_fd(int32_t fd);   /* (X145) flush: the held lines and fd's unfinished line written out; 0, or -1 and the error */
 extern int64_t pa68_sys_back(int32_t fd, int64_t n);
 extern void pa68_sys_before_read(int32_t fd);
 extern int32_t pa68_sys_open(const uint8_t *path, size_t len, int32_t mode);
@@ -634,6 +635,7 @@ static void pa_fd_closed(int32_t fd) { for (int i = 0; i < pa_nopen_fds; i++) if
 static pa_int pa_h_fopen(pa_row1 path, pa_bits flags) { size_t n; uint8_t *b = pa_bytes_of_string(path, &n); (void)flags; int32_t fd = pa68_sys_open(b, n, 0); if (fd < 0) pa_posix_errno = pa68_sys_errno(); else pa_fd_opened(fd); return fd; }
 static pa_int pa_h_fcreate(pa_row1 path, pa_bits mode) { size_t n; uint8_t *b = pa_bytes_of_string(path, &n); (void)mode; int32_t fd = pa68_sys_open(b, n, 1); if (fd < 0) pa_posix_errno = pa68_sys_errno(); else pa_fd_opened(fd); return fd; }
 static pa_int pa_h_fclose(pa_int fd) { if (fd < 3 || !pa_fd_is_open((int32_t)fd)) { pa_posix_errno = 9; return -1; } pa_fdbuf_drop((int32_t)fd); pa_fd_closed((int32_t)fd); int32_t r = pa68_sys_close((int32_t)fd); if (r < 0) pa_posix_errno = pa68_sys_errno(); return r; }
+static pa_int pa_h_fflush(pa_int fd) { int32_t r = pa68_sys_flush_fd((int32_t)fd); if (r < 0) pa_posix_errno = pa68_sys_errno(); return r; }
 static pa_int pa_h_fsize(pa_int fd) { if (fd >= 3 && !pa_fd_is_open((int32_t)fd)) { pa_posix_errno = 9; return -1; } int64_t r = pa68_sys_size((int32_t)fd); if (r < 0) pa_posix_errno = fd < 0 ? 9 : pa68_sys_errno(); return r; }
 static pa_int pa_h_lseek(pa_int fd, pa_int off, pa_int whence) {
   if (fd < 0) { pa_posix_errno = 9; return -1; }

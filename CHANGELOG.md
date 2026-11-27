@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **Alpha**: release `0.1.0` (`pa68_version` in `src/sysio/sysio.a68`), the first numbered state: what the tools accept
+- **X145**: `flush (f)`, an extension of the prelude (D77): what a program has written to a file goes where the file's
+  text goes, as at its close, and the file stays open. For a stream the lines that the system layer holds back for
+  it (X76) and its unfinished line, which is then not stepped back into; for a string's book the text handed to the
+  string; for a book on the stand back channel its text written to its file. A write the system refuses fails at
+  the flush (D73). One hole, `fflush`, on the three engines (`pa68_sys_flush_fd` of the system layer). Tests: the
+  run tests `flush_book`, `fail_flush_backspace`, `fail_flush_backspace_out`, `fail_flush_closed` and
+  `fail_flush_full`, and a case of `writes-check.py` in which an unfinished line comes while the program sleeps in a
+  C function.
+- **Alpha** `1183acb`: release `0.1.0` (`pa68_version` in `src/sysio/sysio.a68`), the first numbered state: what the tools accept
   is sound as far as we know (module soundness, X136 and X138; foreign soundness, X139; an application elaborated
   before its declaration, X140; the formats and event routines kept beyond their environs, X123 and X132; the
   standard environment's switch, X134), `make nightly` is the standing gate (X137; clean on the commit this one is

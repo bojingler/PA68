@@ -546,6 +546,7 @@ DEF
     hole_grp1 ("event storage", 200);
     hole_grp1 ("event alive", 201);
     hole_grp1 ("scope error", 202);
+    hole_grp1 ("fflush", 203);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -1035,7 +1036,9 @@ DEF
               ("pa_h_event_base(" + a1 + ")"),
               ("pa_h_event_storage(" + a1 + ")"),
               ("pa_h_event_alive(" + a1 + ", " + a2 + ", " + a3 + ")"),
-              ("pa_fail_string(" + q ("scope") + ", " + nd + ", " + a1 + ")")
+              ("pa_fail_string(" + q ("scope") + ", " + nd + ", " + a1 + ")"),
+              # (X145, D77) flush #
+              ("pa_h_fflush(" + a1 + ")")
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;

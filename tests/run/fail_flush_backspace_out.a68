@@ -1,0 +1,10 @@
+COMMENT fail_flush_backspace_out - the unfinished line of the standard output that flush has written out is not stepped
+  back into (X145): every engine writes it out there (the reference interpreter its own line, the compiled engines
+  the system layer's), and the backspace behind it fails COMMENT
+BEGIN
+  print ("abc"); backspace (stand_out); print (("d", new_line));
+  print ("efg");
+  flush (stand_out);
+  backspace (stand_out);
+  print (("not reached", new_line))
+END

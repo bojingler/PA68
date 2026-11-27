@@ -101,6 +101,8 @@ DEF
   # The output of a program that the reference interpreter runs: 0, or the system's error number of a write that it
     refused (X121, D73: the program receives the error) #
   PUB PROC write_program_stdout = (STRING s) INT: put_descriptor_text (1, s, HEAP [1 : 0] CHAR, 0);
+  # (X145) the program's standard output as far as it is written, given to the system: 0, or the error number #
+  PUB PROC flush_program_stdout = INT: flush_descriptor (1);
   PUB PROC write_stderr = (STRING s) VOID: VOID (fputs (stderr, s));
 
   # Command line: element 1 is the program name. #

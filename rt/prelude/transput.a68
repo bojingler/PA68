@@ -17,6 +17,7 @@
   PROC pa68_fopen = (STRING path, BITS flags) INT: NEST PA68 "fopen",
        pa68_fcreate = (STRING path, BITS mode) INT: NEST PA68 "fcreate",
        pa68_fclose = (INT fd) INT: NEST PA68 "fclose",
+       pa68_fflush = (INT fd) INT: NEST PA68 "fflush",
        pa68_fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
        pa68_fputc = (INT fd, CHAR c) CHAR: NEST PA68 "fputc",
        pa68_fback = (INT fd, INT n) INT: NEST PA68 "fback",
@@ -445,6 +446,21 @@
   PUB PROC close = (REF FILE f) VOID: pa68_unlink (f, TRUE),
            lock = (REF FILE f) VOID: pa68_unlink (f, TRUE),
            scratch = (REF FILE f) VOID: pa68_unlink (f, FALSE);
+  COMMENT flush, an extension of PA/68 (D77, X145; the Report has no such routine): what the program has written to f
+    goes where the file's text goes, as at its close, and the file stays open with its position and moods. A stream
+    that is written: the lines the system layer holds back and the unfinished line, which is then not stepped back
+    into; a string's book: its text handed to the string; a book on the stand back channel: written to the file its
+    identification names (and again at its close). A stream that is read, the standard error and a book of fixed
+    size have nothing to give. A write the system refuses fails here (D73) COMMENT
+  PUB PROC flush = (REF FILE f) VOID:
+    BEGIN REF Pa68File r = pa68_rec (f);
+          CASE kind OF r IN
+            (pa68_fflush (fd OF r) /= 0 | pa68_unwritten (r)),
+            SKIP,
+            BEGIN (written OF r | pa68_hand_over (r)); (written OF r AND pa68_named_book (r) | pa68_write_book (r)) END,
+            SKIP   # (the rows are the text) #
+          ESAC
+    END;
 
   # ---- position enquiries and layout (RR 10.3.1.5, 10.3.1.6) ---- #
   PUB PROC char_number = (REF FILE f) INT: c OF cpos OF pa68_rec (f),

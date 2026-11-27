@@ -87,6 +87,9 @@ DEF
           INT failed = SHORTEN c_write (LENG (refused = 0 | fd | -1));   # (the block is given back either way) #
           (refused /= 0 | refused | failed)
     END;
+  # (X145) what the program has written to fd and the host holds, given to the system: nothing here, every text is
+    written as a whole where it is put; 0 #
+  PUB PROC flush_descriptor = (INT fd) INT: 0;
 
   # (X134) the text of bytes in UTF-8; the empty string where they are no UTF-8 (a byte that begins nothing, a sequence
     cut short, too long a form, a surrogate, a number beyond the last character) #

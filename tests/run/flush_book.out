@@ -1,0 +1,15 @@
+before the flush: []
+behind the flush: [first
+second]
+written on, not flushed: [first
+second]
+behind the close: [first
+second and more]
+the string before the flush: []
+the string behind the flush: [abc]
+the string behind a newline: [abcdef
+]
+the string behind a second flush: [abcdef
+ghi]
+out and on
+the end

@@ -1,771 +1,692 @@
-routine 1937 program at 14:1: 0 parameters, 94 slots, parent 1869
-  39835: closure PROC VOID routine 1869 link 2 scope primal
-  39836: deproc VOID %39835
-  39837: enter
-  39838: const INT 1
-  39839: const INT 6
-  39840: loc REF [] INT (%39838 %39839)
-  39841: st [0:1] %39840
-  39842: const INT 6
-  39843: const INT 1
-  39844: st [0:2] %39843
-  39845: const INT 1
-  39846: label L2165
-  39847: ld INT [0:2]
-  39848: loop-test BOOL %39847 %39845 %39842
-  39849: brfalse %39848 L2166
-  39850: ld INT [0:2]
-  39851: slice REF INT %39840 [%1 %39850]
-  39852: assign REF INT %39851 %39850
-  39853: void %39852
-  39854: loop-more BOOL %39850 %39845 %39842
-  39855: brfalse %39854 L2166
-  39856: loop-step INT %39850 %39845
-  39857: st [0:2] %39856
-  39858: br L2165
-  39859: label L2166
-  39860: closure PURE PROC ([] INT) INT routine 1938 scope primal
-  39861: st [0:3] %39860
-  39862: const INT 3
-  39863: st [0:4] %39862
-  39864: closure PURE PROC (INT) INT routine 1939 scope current
-  39865: loc REF PURE PROC (INT) INT
-  39866: assign REF PURE PROC (INT) INT %39865 %39864
-  39867: closure PURE PROC (INT) INT routine 1940 scope primal
-  39868: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1941 scope primal
-  39869: st [0:8] %39868
-  39870: const INT 1
-  39871: const INT 1
-  39872: const INT 6
-  39873: deref [] INT %39840 lent
-  39874: dpar-for [] INT routine 1943 (%39870 %39871 %39872 %39864 %39873)
-  39875: spawn routine 1944 (%39864)
-  39876: spawn routine 1945 (%39864)
-  39877: dpar [] INT (%39875 %39876)
-  39878: const INT 1
-  39879: const INT 1
-  39880: const INT 3
-  39881: dpar-for [] INT routine 1946 (%39878 %39879 %39880 %39860 %39864)
-  39882: const INT 1
-  39883: const INT 1
-  39884: const INT 6
-  39885: deref PURE PROC (INT) INT %39865
-  39886: deref [] INT %39840 lent
-  39887: dpar-for [] INT routine 1947 (%39882 %39883 %39884 %39885 %39886)
-  39888: const INT 1
-  39889: const INT 1
-  39890: const INT 6
-  39891: deref [] INT %39840 lent
-  39892: dpar-for [] INT routine 1948 (%39888 %39889 %39890 %39867 %39891)
-  39893: async FUT INT routine 1949 (%39864)
-  39894: deref [] INT %39840 lent
-  39895: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1958 scope primal
-  39896: call [] INT %39895 (%39894 %39864)
-  39897: deref [] INT %39840 lent
-  39898: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1959 scope primal
-  39899: call [] INT %39898 (%39897 %39864)
-  39900: deref [] INT %39840 lent
-  39901: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1959 scope primal
-  39902: call [] INT %39901 (%39900 %39864)
-  39903: deref [] INT %39840
-  39904: closure PURE PROC (INT) INT routine 1950 scope primal
-  39905: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1960 scope primal
-  39906: call [] INT %39905 (%39903 %39904)
-  39907: deref [] INT %39840 lent
-  39908: deref PURE PROC (INT) INT %39865
-  39909: call [] INT %39868 (%39907 %39908)
-  39910: deref [] INT %39840 lent
-  39911: call [] INT %39868 (%39910 %39867)
-  39912: deref [] INT %39840 lent
-  39913: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 1961 scope primal
-  39914: call INT %39913 (%39912 %39864)
-  39915: closure PROC (INT) INT routine 1951 scope current
-  39916: const INT 0
-  39917: st [0:33] %39916
-  39918: lwb INT %39874
-  39919: upb INT %39874
-  39920: st [0:30] %39918
-  39921: const INT 1
-  39922: label L3023
-  39923: ld INT [0:30]
-  39924: loop-test BOOL %39923 %39921 %39919
-  39925: brfalse %39924 L3024
-  39926: ld INT [0:30]
-  39927: slice INT %39874 [%1 %39926]
-  39928: ld INT [0:33]
-  39929: hole INT int plus (%39928 %39927)
-  39930: st [0:33] %39929
-  39931: loop-more BOOL %39926 %39921 %39919
-  39932: brfalse %39931 L3024
-  39933: loop-step INT %39926 %39921
-  39934: st [0:30] %39933
-  39935: br L3023
-  39936: label L3024
-  39937: ld INT [0:33]
-  39938: const INT 0
-  39939: st [0:39] %39938
-  39940: lwb INT %39877
-  39941: upb INT %39877
-  39942: st [0:36] %39940
-  39943: const INT 1
-  39944: label L3025
-  39945: ld INT [0:36]
-  39946: loop-test BOOL %39945 %39943 %39941
-  39947: brfalse %39946 L3026
-  39948: ld INT [0:36]
-  39949: slice INT %39877 [%1 %39948]
-  39950: ld INT [0:39]
-  39951: hole INT int plus (%39950 %39949)
-  39952: st [0:39] %39951
-  39953: loop-more BOOL %39948 %39943 %39941
-  39954: brfalse %39953 L3026
-  39955: loop-step INT %39948 %39943
-  39956: st [0:36] %39955
-  39957: br L3025
-  39958: label L3026
-  39959: ld INT [0:39]
-  39960: hole INT int plus (%39937 %39959)
-  39961: const INT 0
-  39962: st [0:45] %39961
-  39963: lwb INT %39881
-  39964: upb INT %39881
-  39965: st [0:42] %39963
-  39966: const INT 1
-  39967: label L3027
-  39968: ld INT [0:42]
-  39969: loop-test BOOL %39968 %39966 %39964
-  39970: brfalse %39969 L3028
-  39971: ld INT [0:42]
-  39972: slice INT %39881 [%1 %39971]
-  39973: ld INT [0:45]
-  39974: hole INT int plus (%39973 %39972)
-  39975: st [0:45] %39974
-  39976: loop-more BOOL %39971 %39966 %39964
-  39977: brfalse %39976 L3028
-  39978: loop-step INT %39971 %39966
-  39979: st [0:42] %39978
-  39980: br L3027
-  39981: label L3028
-  39982: ld INT [0:45]
-  39983: hole INT int plus (%39960 %39982)
-  39984: const INT 0
-  39985: st [0:51] %39984
-  39986: lwb INT %39887
-  39987: upb INT %39887
-  39988: st [0:48] %39986
-  39989: const INT 1
-  39990: label L3029
-  39991: ld INT [0:48]
-  39992: loop-test BOOL %39991 %39989 %39987
-  39993: brfalse %39992 L3030
-  39994: ld INT [0:48]
-  39995: slice INT %39887 [%1 %39994]
-  39996: ld INT [0:51]
-  39997: hole INT int plus (%39996 %39995)
-  39998: st [0:51] %39997
-  39999: loop-more BOOL %39994 %39989 %39987
-  40000: brfalse %39999 L3030
-  40001: loop-step INT %39994 %39989
-  40002: st [0:48] %40001
-  40003: br L3029
-  40004: label L3030
-  40005: ld INT [0:51]
-  40006: hole INT int plus (%39983 %40005)
-  40007: const INT 0
-  40008: st [0:57] %40007
-  40009: lwb INT %39892
-  40010: upb INT %39892
-  40011: st [0:54] %40009
-  40012: const INT 1
-  40013: label L3031
-  40014: ld INT [0:54]
-  40015: loop-test BOOL %40014 %40012 %40010
-  40016: brfalse %40015 L3032
-  40017: ld INT [0:54]
-  40018: slice INT %39892 [%1 %40017]
-  40019: ld INT [0:57]
-  40020: hole INT int plus (%40019 %40018)
-  40021: st [0:57] %40020
-  40022: loop-more BOOL %40017 %40012 %40010
-  40023: brfalse %40022 L3032
-  40024: loop-step INT %40017 %40012
-  40025: st [0:54] %40024
-  40026: br L3031
-  40027: label L3032
-  40028: ld INT [0:57]
-  40029: hole INT int plus (%40006 %40028)
-  40030: await INT %39893
-  40031: hole INT int plus (%40029 %40030)
-  40032: const INT 0
-  40033: st [0:63] %40032
-  40034: lwb INT %39896
-  40035: upb INT %39896
-  40036: st [0:60] %40034
-  40037: const INT 1
-  40038: label L3033
-  40039: ld INT [0:60]
-  40040: loop-test BOOL %40039 %40037 %40035
-  40041: brfalse %40040 L3034
-  40042: ld INT [0:60]
-  40043: slice INT %39896 [%1 %40042]
-  40044: ld INT [0:63]
-  40045: hole INT int plus (%40044 %40043)
-  40046: st [0:63] %40045
-  40047: loop-more BOOL %40042 %40037 %40035
-  40048: brfalse %40047 L3034
-  40049: loop-step INT %40042 %40037
-  40050: st [0:60] %40049
-  40051: br L3033
-  40052: label L3034
-  40053: ld INT [0:63]
-  40054: const INT 0
-  40055: st [0:69] %40054
-  40056: lwb INT %39899
-  40057: upb INT %39899
-  40058: st [0:66] %40056
-  40059: const INT 1
-  40060: label L3035
-  40061: ld INT [0:66]
-  40062: loop-test BOOL %40061 %40059 %40057
-  40063: brfalse %40062 L3036
-  40064: ld INT [0:66]
-  40065: slice INT %39899 [%1 %40064]
-  40066: ld INT [0:69]
-  40067: hole INT int plus (%40066 %40065)
-  40068: st [0:69] %40067
-  40069: loop-more BOOL %40064 %40059 %40057
-  40070: brfalse %40069 L3036
-  40071: loop-step INT %40064 %40059
-  40072: st [0:66] %40071
-  40073: br L3035
-  40074: label L3036
-  40075: ld INT [0:69]
-  40076: hole INT int plus (%40053 %40075)
-  40077: const INT 0
-  40078: st [0:75] %40077
-  40079: lwb INT %39902
-  40080: upb INT %39902
-  40081: st [0:72] %40079
-  40082: const INT 1
-  40083: label L3037
-  40084: ld INT [0:72]
-  40085: loop-test BOOL %40084 %40082 %40080
-  40086: brfalse %40085 L3038
-  40087: ld INT [0:72]
-  40088: slice INT %39902 [%1 %40087]
-  40089: ld INT [0:75]
-  40090: hole INT int plus (%40089 %40088)
-  40091: st [0:75] %40090
-  40092: loop-more BOOL %40087 %40082 %40080
-  40093: brfalse %40092 L3038
-  40094: loop-step INT %40087 %40082
-  40095: st [0:72] %40094
-  40096: br L3037
-  40097: label L3038
-  40098: ld INT [0:75]
-  40099: hole INT int plus (%40076 %40098)
-  40100: const INT 0
-  40101: st [0:81] %40100
-  40102: lwb INT %39906
-  40103: upb INT %39906
-  40104: st [0:78] %40102
-  40105: const INT 1
-  40106: label L3039
-  40107: ld INT [0:78]
-  40108: loop-test BOOL %40107 %40105 %40103
-  40109: brfalse %40108 L3040
-  40110: ld INT [0:78]
-  40111: slice INT %39906 [%1 %40110]
-  40112: ld INT [0:81]
-  40113: hole INT int plus (%40112 %40111)
-  40114: st [0:81] %40113
-  40115: loop-more BOOL %40110 %40105 %40103
-  40116: brfalse %40115 L3040
-  40117: loop-step INT %40110 %40105
-  40118: st [0:78] %40117
-  40119: br L3039
-  40120: label L3040
-  40121: ld INT [0:81]
-  40122: hole INT int plus (%40099 %40121)
-  40123: const INT 0
-  40124: st [0:87] %40123
-  40125: lwb INT %39909
-  40126: upb INT %39909
-  40127: st [0:84] %40125
-  40128: const INT 1
-  40129: label L3041
-  40130: ld INT [0:84]
-  40131: loop-test BOOL %40130 %40128 %40126
-  40132: brfalse %40131 L3042
-  40133: ld INT [0:84]
-  40134: slice INT %39909 [%1 %40133]
-  40135: ld INT [0:87]
-  40136: hole INT int plus (%40135 %40134)
-  40137: st [0:87] %40136
-  40138: loop-more BOOL %40133 %40128 %40126
-  40139: brfalse %40138 L3042
-  40140: loop-step INT %40133 %40128
-  40141: st [0:84] %40140
-  40142: br L3041
-  40143: label L3042
-  40144: ld INT [0:87]
-  40145: hole INT int plus (%40122 %40144)
-  40146: const INT 0
-  40147: st [0:93] %40146
-  40148: lwb INT %39911
-  40149: upb INT %39911
-  40150: st [0:90] %40148
-  40151: const INT 1
-  40152: label L3043
-  40153: ld INT [0:90]
-  40154: loop-test BOOL %40153 %40151 %40149
-  40155: brfalse %40154 L3044
-  40156: ld INT [0:90]
-  40157: slice INT %39911 [%1 %40156]
-  40158: ld INT [0:93]
-  40159: hole INT int plus (%40158 %40157)
-  40160: st [0:93] %40159
-  40161: loop-more BOOL %40156 %40151 %40149
-  40162: brfalse %40161 L3044
-  40163: loop-step INT %40156 %40151
-  40164: st [0:90] %40163
-  40165: br L3043
-  40166: label L3044
-  40167: ld INT [0:93]
-  40168: hole INT int plus (%40145 %40167)
-  40169: const INT 10
-  40170: call INT %39915 (%40169)
-  40171: hole INT int plus (%40168 %40170)
-  40172: hole INT int plus (%40171 %39914)
-  40173: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %40031
+routine 1939 program at 14:1: 0 parameters, 94 slots, parent 1871
+  39909: closure PROC VOID routine 1871 link 2 scope primal
+  39910: deproc VOID %39909
+  39911: enter
+  39912: const INT 1
+  39913: const INT 6
+  39914: loc REF [] INT (%39912 %39913)
+  39915: st [0:1] %39914
+  39916: const INT 6
+  39917: const INT 1
+  39918: st [0:2] %39917
+  39919: const INT 1
+  39920: label L2176
+  39921: ld INT [0:2]
+  39922: loop-test BOOL %39921 %39919 %39916
+  39923: brfalse %39922 L2177
+  39924: ld INT [0:2]
+  39925: slice REF INT %39914 [%1 %39924]
+  39926: assign REF INT %39925 %39924
+  39927: void %39926
+  39928: loop-more BOOL %39924 %39919 %39916
+  39929: brfalse %39928 L2177
+  39930: loop-step INT %39924 %39919
+  39931: st [0:2] %39930
+  39932: br L2176
+  39933: label L2177
+  39934: closure PURE PROC ([] INT) INT routine 1940 scope primal
+  39935: st [0:3] %39934
+  39936: const INT 3
+  39937: st [0:4] %39936
+  39938: closure PURE PROC (INT) INT routine 1941 scope current
+  39939: loc REF PURE PROC (INT) INT
+  39940: assign REF PURE PROC (INT) INT %39939 %39938
+  39941: closure PURE PROC (INT) INT routine 1942 scope primal
+  39942: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1943 scope primal
+  39943: st [0:8] %39942
+  39944: const INT 1
+  39945: const INT 1
+  39946: const INT 6
+  39947: deref [] INT %39914 lent
+  39948: dpar-for [] INT routine 1945 (%39944 %39945 %39946 %39938 %39947)
+  39949: spawn routine 1946 (%39938)
+  39950: spawn routine 1947 (%39938)
+  39951: dpar [] INT (%39949 %39950)
+  39952: const INT 1
+  39953: const INT 1
+  39954: const INT 3
+  39955: dpar-for [] INT routine 1948 (%39952 %39953 %39954 %39934 %39938)
+  39956: const INT 1
+  39957: const INT 1
+  39958: const INT 6
+  39959: deref PURE PROC (INT) INT %39939
+  39960: deref [] INT %39914 lent
+  39961: dpar-for [] INT routine 1949 (%39956 %39957 %39958 %39959 %39960)
+  39962: const INT 1
+  39963: const INT 1
+  39964: const INT 6
+  39965: deref [] INT %39914 lent
+  39966: dpar-for [] INT routine 1950 (%39962 %39963 %39964 %39941 %39965)
+  39967: async FUT INT routine 1951 (%39938)
+  39968: deref [] INT %39914 lent
+  39969: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1960 scope primal
+  39970: call [] INT %39969 (%39968 %39938)
+  39971: deref [] INT %39914 lent
+  39972: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1961 scope primal
+  39973: call [] INT %39972 (%39971 %39938)
+  39974: deref [] INT %39914 lent
+  39975: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1961 scope primal
+  39976: call [] INT %39975 (%39974 %39938)
+  39977: deref [] INT %39914
+  39978: closure PURE PROC (INT) INT routine 1952 scope primal
+  39979: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 1962 scope primal
+  39980: call [] INT %39979 (%39977 %39978)
+  39981: deref [] INT %39914 lent
+  39982: deref PURE PROC (INT) INT %39939
+  39983: call [] INT %39942 (%39981 %39982)
+  39984: deref [] INT %39914 lent
+  39985: call [] INT %39942 (%39984 %39941)
+  39986: deref [] INT %39914 lent
+  39987: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 1963 scope primal
+  39988: call INT %39987 (%39986 %39938)
+  39989: closure PROC (INT) INT routine 1953 scope current
+  39990: const INT 0
+  39991: st [0:33] %39990
+  39992: lwb INT %39948
+  39993: upb INT %39948
+  39994: st [0:30] %39992
+  39995: const INT 1
+  39996: label L3036
+  39997: ld INT [0:30]
+  39998: loop-test BOOL %39997 %39995 %39993
+  39999: brfalse %39998 L3037
+  40000: ld INT [0:30]
+  40001: slice INT %39948 [%1 %40000]
+  40002: ld INT [0:33]
+  40003: hole INT int plus (%40002 %40001)
+  40004: st [0:33] %40003
+  40005: loop-more BOOL %40000 %39995 %39993
+  40006: brfalse %40005 L3037
+  40007: loop-step INT %40000 %39995
+  40008: st [0:30] %40007
+  40009: br L3036
+  40010: label L3037
+  40011: ld INT [0:33]
+  40012: const INT 0
+  40013: st [0:39] %40012
+  40014: lwb INT %39951
+  40015: upb INT %39951
+  40016: st [0:36] %40014
+  40017: const INT 1
+  40018: label L3038
+  40019: ld INT [0:36]
+  40020: loop-test BOOL %40019 %40017 %40015
+  40021: brfalse %40020 L3039
+  40022: ld INT [0:36]
+  40023: slice INT %39951 [%1 %40022]
+  40024: ld INT [0:39]
+  40025: hole INT int plus (%40024 %40023)
+  40026: st [0:39] %40025
+  40027: loop-more BOOL %40022 %40017 %40015
+  40028: brfalse %40027 L3039
+  40029: loop-step INT %40022 %40017
+  40030: st [0:36] %40029
+  40031: br L3038
+  40032: label L3039
+  40033: ld INT [0:39]
+  40034: hole INT int plus (%40011 %40033)
+  40035: const INT 0
+  40036: st [0:45] %40035
+  40037: lwb INT %39955
+  40038: upb INT %39955
+  40039: st [0:42] %40037
+  40040: const INT 1
+  40041: label L3040
+  40042: ld INT [0:42]
+  40043: loop-test BOOL %40042 %40040 %40038
+  40044: brfalse %40043 L3041
+  40045: ld INT [0:42]
+  40046: slice INT %39955 [%1 %40045]
+  40047: ld INT [0:45]
+  40048: hole INT int plus (%40047 %40046)
+  40049: st [0:45] %40048
+  40050: loop-more BOOL %40045 %40040 %40038
+  40051: brfalse %40050 L3041
+  40052: loop-step INT %40045 %40040
+  40053: st [0:42] %40052
+  40054: br L3040
+  40055: label L3041
+  40056: ld INT [0:45]
+  40057: hole INT int plus (%40034 %40056)
+  40058: const INT 0
+  40059: st [0:51] %40058
+  40060: lwb INT %39961
+  40061: upb INT %39961
+  40062: st [0:48] %40060
+  40063: const INT 1
+  40064: label L3042
+  40065: ld INT [0:48]
+  40066: loop-test BOOL %40065 %40063 %40061
+  40067: brfalse %40066 L3043
+  40068: ld INT [0:48]
+  40069: slice INT %39961 [%1 %40068]
+  40070: ld INT [0:51]
+  40071: hole INT int plus (%40070 %40069)
+  40072: st [0:51] %40071
+  40073: loop-more BOOL %40068 %40063 %40061
+  40074: brfalse %40073 L3043
+  40075: loop-step INT %40068 %40063
+  40076: st [0:48] %40075
+  40077: br L3042
+  40078: label L3043
+  40079: ld INT [0:51]
+  40080: hole INT int plus (%40057 %40079)
+  40081: const INT 0
+  40082: st [0:57] %40081
+  40083: lwb INT %39966
+  40084: upb INT %39966
+  40085: st [0:54] %40083
+  40086: const INT 1
+  40087: label L3044
+  40088: ld INT [0:54]
+  40089: loop-test BOOL %40088 %40086 %40084
+  40090: brfalse %40089 L3045
+  40091: ld INT [0:54]
+  40092: slice INT %39966 [%1 %40091]
+  40093: ld INT [0:57]
+  40094: hole INT int plus (%40093 %40092)
+  40095: st [0:57] %40094
+  40096: loop-more BOOL %40091 %40086 %40084
+  40097: brfalse %40096 L3045
+  40098: loop-step INT %40091 %40086
+  40099: st [0:54] %40098
+  40100: br L3044
+  40101: label L3045
+  40102: ld INT [0:57]
+  40103: hole INT int plus (%40080 %40102)
+  40104: await INT %39967
+  40105: hole INT int plus (%40103 %40104)
+  40106: const INT 0
+  40107: st [0:63] %40106
+  40108: lwb INT %39970
+  40109: upb INT %39970
+  40110: st [0:60] %40108
+  40111: const INT 1
+  40112: label L3046
+  40113: ld INT [0:60]
+  40114: loop-test BOOL %40113 %40111 %40109
+  40115: brfalse %40114 L3047
+  40116: ld INT [0:60]
+  40117: slice INT %39970 [%1 %40116]
+  40118: ld INT [0:63]
+  40119: hole INT int plus (%40118 %40117)
+  40120: st [0:63] %40119
+  40121: loop-more BOOL %40116 %40111 %40109
+  40122: brfalse %40121 L3047
+  40123: loop-step INT %40116 %40111
+  40124: st [0:60] %40123
+  40125: br L3046
+  40126: label L3047
+  40127: ld INT [0:63]
+  40128: const INT 0
+  40129: st [0:69] %40128
+  40130: lwb INT %39973
+  40131: upb INT %39973
+  40132: st [0:66] %40130
+  40133: const INT 1
+  40134: label L3048
+  40135: ld INT [0:66]
+  40136: loop-test BOOL %40135 %40133 %40131
+  40137: brfalse %40136 L3049
+  40138: ld INT [0:66]
+  40139: slice INT %39973 [%1 %40138]
+  40140: ld INT [0:69]
+  40141: hole INT int plus (%40140 %40139)
+  40142: st [0:69] %40141
+  40143: loop-more BOOL %40138 %40133 %40131
+  40144: brfalse %40143 L3049
+  40145: loop-step INT %40138 %40133
+  40146: st [0:66] %40145
+  40147: br L3048
+  40148: label L3049
+  40149: ld INT [0:69]
+  40150: hole INT int plus (%40127 %40149)
+  40151: const INT 0
+  40152: st [0:75] %40151
+  40153: lwb INT %39976
+  40154: upb INT %39976
+  40155: st [0:72] %40153
+  40156: const INT 1
+  40157: label L3050
+  40158: ld INT [0:72]
+  40159: loop-test BOOL %40158 %40156 %40154
+  40160: brfalse %40159 L3051
+  40161: ld INT [0:72]
+  40162: slice INT %39976 [%1 %40161]
+  40163: ld INT [0:75]
+  40164: hole INT int plus (%40163 %40162)
+  40165: st [0:75] %40164
+  40166: loop-more BOOL %40161 %40156 %40154
+  40167: brfalse %40166 L3051
+  40168: loop-step INT %40161 %40156
+  40169: st [0:72] %40168
+  40170: br L3050
+  40171: label L3051
+  40172: ld INT [0:75]
+  40173: hole INT int plus (%40150 %40172)
   40174: const INT 0
-  40175: hole FLEX [] CHAR whole (%40173 %40174)
-  40176: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40175
-  40177: const CHAR  
-  40178: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40177
-  40179: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %40172
-  40180: const INT 0
-  40181: hole FLEX [] CHAR whole (%40179 %40180)
-  40182: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40181
-  40183: ld PROC (REF FILE) VOID [2:1311]
-  40184: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40183
-  40185: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) (%40176 %40178 %40182 %40184)
-  40186: ld REF FILE [2:1222]
-  40187: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)) VOID [2:1336]
-  40188: call VOID %40187 (%40186 %40185)
-  40189: leave
-  40190: ret
-routine 1938 routine total at 17:21: 1 parameters, 6 slots, parent 1937, PURE PROC ([] INT) INT
-  40191: const INT 0
-  40192: st [0:6] %40191
-  40193: ld [] INT [0:1]
-  40194: lwb INT %40193
-  40195: upb INT %40193
-  40196: st [0:3] %40194
-  40197: const INT 1
-  40198: label L2167
-  40199: ld INT [0:3]
-  40200: loop-test BOOL %40199 %40197 %40195
-  40201: brfalse %40200 L2168
-  40202: ld [] INT [0:1]
-  40203: ld INT [0:3]
-  40204: slice INT %40202 [%1 %40203]
-  40205: ld INT [0:6]
-  40206: hole INT int plus (%40205 %40204)
-  40207: st [0:6] %40206
-  40208: loop-more BOOL %40203 %40197 %40195
-  40209: brfalse %40208 L2168
-  40210: loop-step INT %40203 %40197
-  40211: st [0:3] %40210
-  40212: br L2167
-  40213: label L2168
-  40214: ld INT [0:6]
-  40215: ret %40214
-routine 1939 routine plusk at 19:22: 1 parameters, 1 slots, parent 1937, PURE PROC (INT) INT
-  40216: ld INT [0:1]
-  40217: ld INT [1:4]
-  40218: hole INT int plus (%40216 %40217)
-  40219: ret %40218
-routine 1940 routine long at 21:20: 1 parameters, 1 slots, parent 1937, PURE PROC (INT) INT
-  40220: ld INT [0:1]
-  40221: const INT 2
-  40222: hole INT int times (%40220 %40221)
-  40223: const INT 3
-  40224: hole INT int times (%40220 %40223)
-  40225: hole INT int plus (%40222 %40224)
-  40226: const INT 4
-  40227: hole INT int times (%40220 %40226)
-  40228: hole INT int plus (%40225 %40227)
-  40229: const INT 5
-  40230: hole INT int times (%40220 %40229)
-  40231: hole INT int plus (%40228 %40230)
-  40232: const INT 6
-  40233: hole INT int times (%40220 %40232)
-  40234: hole INT int plus (%40231 %40233)
-  40235: const INT 7
-  40236: hole INT int times (%40220 %40235)
-  40237: hole INT int plus (%40234 %40236)
-  40238: const INT 8
-  40239: hole INT int times (%40220 %40238)
-  40240: hole INT int plus (%40237 %40239)
-  40241: const INT 9
-  40242: hole INT int times (%40220 %40241)
-  40243: hole INT int plus (%40240 %40242)
-  40244: const INT 10
-  40245: hole INT int times (%40220 %40244)
-  40246: hole INT int plus (%40243 %40245)
-  40247: const INT 11
-  40248: hole INT int times (%40220 %40247)
-  40249: hole INT int plus (%40246 %40248)
-  40250: const INT 12
-  40251: hole INT int times (%40220 %40250)
-  40252: hole INT int plus (%40249 %40251)
-  40253: const INT 13
-  40254: hole INT int times (%40220 %40253)
-  40255: hole INT int plus (%40252 %40254)
-  40256: const INT 14
-  40257: hole INT int times (%40220 %40256)
-  40258: hole INT int plus (%40255 %40257)
-  40259: const INT 15
-  40260: hole INT int times (%40220 %40259)
-  40261: hole INT int plus (%40258 %40260)
-  40262: const INT 16
-  40263: hole INT int times (%40220 %40262)
-  40264: hole INT int plus (%40261 %40263)
-  40265: const INT 17
-  40266: hole INT int times (%40220 %40265)
-  40267: hole INT int plus (%40264 %40266)
-  40268: ret %40267
-routine 1941 routine mapped at 23:22: 2 parameters, 2 slots, parent 1937, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
-  40269: ld [] INT [0:1]
-  40270: lwb INT %40269
+  40175: st [0:81] %40174
+  40176: lwb INT %39980
+  40177: upb INT %39980
+  40178: st [0:78] %40176
+  40179: const INT 1
+  40180: label L3052
+  40181: ld INT [0:78]
+  40182: loop-test BOOL %40181 %40179 %40177
+  40183: brfalse %40182 L3053
+  40184: ld INT [0:78]
+  40185: slice INT %39980 [%1 %40184]
+  40186: ld INT [0:81]
+  40187: hole INT int plus (%40186 %40185)
+  40188: st [0:81] %40187
+  40189: loop-more BOOL %40184 %40179 %40177
+  40190: brfalse %40189 L3053
+  40191: loop-step INT %40184 %40179
+  40192: st [0:78] %40191
+  40193: br L3052
+  40194: label L3053
+  40195: ld INT [0:81]
+  40196: hole INT int plus (%40173 %40195)
+  40197: const INT 0
+  40198: st [0:87] %40197
+  40199: lwb INT %39983
+  40200: upb INT %39983
+  40201: st [0:84] %40199
+  40202: const INT 1
+  40203: label L3054
+  40204: ld INT [0:84]
+  40205: loop-test BOOL %40204 %40202 %40200
+  40206: brfalse %40205 L3055
+  40207: ld INT [0:84]
+  40208: slice INT %39983 [%1 %40207]
+  40209: ld INT [0:87]
+  40210: hole INT int plus (%40209 %40208)
+  40211: st [0:87] %40210
+  40212: loop-more BOOL %40207 %40202 %40200
+  40213: brfalse %40212 L3055
+  40214: loop-step INT %40207 %40202
+  40215: st [0:84] %40214
+  40216: br L3054
+  40217: label L3055
+  40218: ld INT [0:87]
+  40219: hole INT int plus (%40196 %40218)
+  40220: const INT 0
+  40221: st [0:93] %40220
+  40222: lwb INT %39985
+  40223: upb INT %39985
+  40224: st [0:90] %40222
+  40225: const INT 1
+  40226: label L3056
+  40227: ld INT [0:90]
+  40228: loop-test BOOL %40227 %40225 %40223
+  40229: brfalse %40228 L3057
+  40230: ld INT [0:90]
+  40231: slice INT %39985 [%1 %40230]
+  40232: ld INT [0:93]
+  40233: hole INT int plus (%40232 %40231)
+  40234: st [0:93] %40233
+  40235: loop-more BOOL %40230 %40225 %40223
+  40236: brfalse %40235 L3057
+  40237: loop-step INT %40230 %40225
+  40238: st [0:90] %40237
+  40239: br L3056
+  40240: label L3057
+  40241: ld INT [0:93]
+  40242: hole INT int plus (%40219 %40241)
+  40243: const INT 10
+  40244: call INT %39989 (%40243)
+  40245: hole INT int plus (%40242 %40244)
+  40246: hole INT int plus (%40245 %39988)
+  40247: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %40105
+  40248: const INT 0
+  40249: hole FLEX [] CHAR whole (%40247 %40248)
+  40250: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40249
+  40251: const CHAR  
+  40252: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40251
+  40253: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %40246
+  40254: const INT 0
+  40255: hole FLEX [] CHAR whole (%40253 %40254)
+  40256: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40255
+  40257: ld PROC (REF FILE) VOID [2:1313]
+  40258: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) %40257
+  40259: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID) (%40250 %40252 %40256 %40258)
+  40260: ld REF FILE [2:1223]
+  40261: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID)) VOID [2:1338]
+  40262: call VOID %40261 (%40260 %40259)
+  40263: leave
+  40264: ret
+routine 1940 routine total at 17:21: 1 parameters, 6 slots, parent 1939, PURE PROC ([] INT) INT
+  40265: const INT 0
+  40266: st [0:6] %40265
+  40267: ld [] INT [0:1]
+  40268: lwb INT %40267
+  40269: upb INT %40267
+  40270: st [0:3] %40268
   40271: const INT 1
-  40272: upb INT %40269
-  40273: ld PURE PROC (INT) INT [0:2]
-  40274: dpar-for [] INT routine 1952 (%40270 %40271 %40272 %40273 %40269)
-  40275: ret %40274
-routine 1942 routine beside at 24:22: 2 parameters, 8 slots, parent 1937, PURE PROC ([] INT, PURE PROC (INT) INT) INT
-  40276: const INT 1
-  40277: ld PURE PROC (INT) INT [0:2]
-  40278: call INT %40277 (%40276)
-  40279: ld [] INT [0:1]
-  40280: lwb INT %40279
-  40281: const INT 1
-  40282: upb INT %40279
-  40283: dpar-for [] INT routine 1953 (%40280 %40281 %40282 %40279)
-  40284: const INT 0
-  40285: st [0:8] %40284
-  40286: lwb INT %40283
-  40287: upb INT %40283
-  40288: st [0:5] %40286
-  40289: const INT 1
-  40290: label L3045
-  40291: ld INT [0:5]
-  40292: loop-test BOOL %40291 %40289 %40287
-  40293: brfalse %40292 L3046
-  40294: ld INT [0:5]
-  40295: slice INT %40283 [%1 %40294]
-  40296: ld INT [0:8]
-  40297: hole INT int plus (%40296 %40295)
-  40298: st [0:8] %40297
-  40299: loop-more BOOL %40294 %40289 %40287
-  40300: brfalse %40299 L3046
-  40301: loop-step INT %40294 %40289
-  40302: st [0:5] %40301
-  40303: br L3045
-  40304: label L3046
-  40305: ld INT [0:8]
-  40306: hole INT int plus (%40278 %40305)
-  40307: ret %40306
-routine 1943 dpar-for-body at 26:39: 7 parameters, 8 slots, parent 1937, INT
-  40308: label L2169
-  40309: ld INT [0:4]
-  40310: ld INT [0:5]
-  40311: const INT 1
-  40312: loop-test BOOL %40309 %40311 %40310
-  40313: brfalse %40312 L2170
-  40314: task-index %40309
-  40315: ld [] INT [0:3]
-  40316: ld INT [0:1]
-  40317: slice INT %40315 [%1 %40316]
-  40318: ld INT [1:4]
-  40319: hole INT int plus (%40317 %40318)
-  40320: ld INT [0:7]
-  40321: ld INT [0:4]
-  40322: elem-put INT %40320 %40321 %40319
-  40323: ld INT [0:6]
-  40324: loop-step INT %40316 %40323
-  40325: st [0:1] %40324
-  40326: const INT 1
-  40327: loop-step INT %40321 %40326
-  40328: st [0:4] %40327
-  40329: br L2169
-  40330: label L2170
-  40331: ret
-routine 1944 dpar-unit at 27:34: 1 parameters, 2 slots, parent 1937, INT
-  40332: const INT 1
-  40333: ld INT [1:4]
-  40334: hole INT int plus (%40332 %40333)
-  40335: ret %40334
-routine 1945 dpar-unit at 27:46: 1 parameters, 2 slots, parent 1937, INT
-  40336: const INT 2
-  40337: ld INT [1:4]
-  40338: hole INT int plus (%40336 %40337)
-  40339: ret %40338
-routine 1946 dpar-for-body at 28:39: 7 parameters, 13 slots, parent 1937, INT
-  40340: label L2171
-  40341: ld INT [0:4]
-  40342: ld INT [0:5]
-  40343: const INT 1
-  40344: loop-test BOOL %40341 %40343 %40342
-  40345: brfalse %40344 L2172
-  40346: task-index %40341
-  40347: const INT 1
-  40348: const INT 1
-  40349: ld INT [0:1]
-  40350: ld PURE PROC (INT) INT [0:3]
-  40351: dpar-for [] INT routine 1954 (%40347 %40348 %40349 %40350)
-  40352: const INT 0
-  40353: st [0:13] %40352
-  40354: lwb INT %40351
-  40355: upb INT %40351
-  40356: st [0:10] %40354
-  40357: const INT 1
-  40358: label L3047
-  40359: ld INT [0:10]
-  40360: loop-test BOOL %40359 %40357 %40355
-  40361: brfalse %40360 L3048
-  40362: ld INT [0:10]
-  40363: slice INT %40351 [%1 %40362]
-  40364: ld INT [0:13]
-  40365: hole INT int plus (%40364 %40363)
-  40366: st [0:13] %40365
-  40367: loop-more BOOL %40362 %40357 %40355
-  40368: brfalse %40367 L3048
-  40369: loop-step INT %40362 %40357
-  40370: st [0:10] %40369
-  40371: br L3047
-  40372: label L3048
-  40373: ld INT [0:13]
-  40374: ld INT [0:7]
-  40375: ld INT [0:4]
-  40376: elem-put INT %40374 %40375 %40373
-  40377: ld INT [0:6]
-  40378: loop-step INT %40349 %40377
-  40379: st [0:1] %40378
-  40380: const INT 1
-  40381: loop-step INT %40375 %40380
-  40382: st [0:4] %40381
-  40383: br L2171
-  40384: label L2172
-  40385: ret
-routine 1947 dpar-for-body at 30:43: 7 parameters, 7 slots, parent 1937, INT
-  40386: label L2173
-  40387: ld INT [0:4]
-  40388: ld INT [0:5]
-  40389: const INT 1
-  40390: loop-test BOOL %40387 %40389 %40388
-  40391: brfalse %40390 L2174
-  40392: task-index %40387
-  40393: ld [] INT [0:3]
-  40394: ld INT [0:1]
-  40395: slice INT %40393 [%1 %40394]
-  40396: ld PURE PROC (INT) INT [0:2]
-  40397: call INT %40396 (%40395)
-  40398: ld INT [0:7]
-  40399: ld INT [0:4]
-  40400: elem-put INT %40398 %40399 %40397
-  40401: ld INT [0:6]
-  40402: loop-step INT %40394 %40401
-  40403: st [0:1] %40402
-  40404: const INT 1
-  40405: loop-step INT %40399 %40404
-  40406: st [0:4] %40405
-  40407: br L2173
-  40408: label L2174
-  40409: ret
-routine 1948 dpar-for-body at 31:39: 7 parameters, 7 slots, parent 1937, INT
-  40410: label L2175
-  40411: ld INT [0:4]
-  40412: ld INT [0:5]
-  40413: const INT 1
-  40414: loop-test BOOL %40411 %40413 %40412
-  40415: brfalse %40414 L2176
-  40416: task-index %40411
-  40417: ld [] INT [0:3]
-  40418: ld INT [0:1]
-  40419: slice INT %40417 [%1 %40418]
-  40420: ld PURE PROC (INT) INT [0:2]
-  40421: call INT %40420 (%40419)
-  40422: ld INT [0:7]
-  40423: ld INT [0:4]
-  40424: elem-put INT %40422 %40423 %40421
-  40425: ld INT [0:6]
-  40426: loop-step INT %40418 %40425
-  40427: st [0:1] %40426
-  40428: const INT 1
-  40429: loop-step INT %40423 %40428
-  40430: st [0:4] %40429
-  40431: br L2175
-  40432: label L2176
-  40433: ret
-routine 1949 async at 32:29: 1 parameters, 1 slots, parent 1937, INT
-  40434: const INT 7
-  40435: ld PURE PROC (INT) INT [0:1]
-  40436: call INT %40435 (%40434)
-  40437: ret %40436
-routine 1950 routine at 37:29: 1 parameters, 1 slots, parent 1937, PURE PROC (INT) INT
-  40438: ld INT [0:1]
-  40439: hole INT int times (%40438 %40438)
-  40440: ret %40439
-routine 1951 routine frozen at 41:17: 1 parameters, 14 slots, parent 1937, PROC (INT) INT
-  40441: enter
-  40442: env INT frame 0
-  40443: ld INT [0:1]
-  40444: capture PURE PROC (INT) INT routine 1956 (%40442 %40443)
-  40445: const INT 1
-  40446: const INT 1
-  40447: const INT 6
-  40448: ld REF [] INT [1:1]
-  40449: deref [] INT %40448 lent
-  40450: dpar-for [] INT routine 1957 (%40445 %40446 %40447 %40444 %40449)
-  40451: const INT 0
-  40452: st [0:8] %40451
-  40453: lwb INT %40450
-  40454: upb INT %40450
-  40455: st [0:5] %40453
-  40456: const INT 1
-  40457: label L3049
-  40458: ld INT [0:5]
-  40459: loop-test BOOL %40458 %40456 %40454
-  40460: brfalse %40459 L3050
-  40461: ld INT [0:5]
-  40462: slice INT %40450 [%1 %40461]
-  40463: ld INT [0:8]
-  40464: hole INT int plus (%40463 %40462)
-  40465: st [0:8] %40464
-  40466: loop-more BOOL %40461 %40456 %40454
-  40467: brfalse %40466 L3050
-  40468: loop-step INT %40461 %40456
-  40469: st [0:5] %40468
-  40470: br L3049
-  40471: label L3050
-  40472: ld INT [0:8]
-  40473: ld REF [] INT [1:1]
-  40474: deref [] INT %40473 lent
-  40475: ld PURE PROC ([] INT, PURE PROC (INT) INT) [] INT [1:8]
-  40476: call [] INT %40475 (%40474 %40444)
-  40477: const INT 0
-  40478: st [0:14] %40477
-  40479: lwb INT %40476
-  40480: upb INT %40476
-  40481: st [0:11] %40479
-  40482: const INT 1
-  40483: label L3051
-  40484: ld INT [0:11]
-  40485: loop-test BOOL %40484 %40482 %40480
-  40486: brfalse %40485 L3052
-  40487: ld INT [0:11]
-  40488: slice INT %40476 [%1 %40487]
-  40489: ld INT [0:14]
-  40490: hole INT int plus (%40489 %40488)
-  40491: st [0:14] %40490
-  40492: loop-more BOOL %40487 %40482 %40480
-  40493: brfalse %40492 L3052
-  40494: loop-step INT %40487 %40482
-  40495: st [0:11] %40494
-  40496: br L3051
-  40497: label L3052
-  40498: ld INT [0:14]
-  40499: hole INT int plus (%40472 %40498)
-  40500: leave
-  40501: ret %40499
-routine 1952 dpar-for-body at 23:98: 7 parameters, 7 slots, parent 1941, INT
-  40502: label L2177
-  40503: ld INT [0:4]
-  40504: ld INT [0:5]
-  40505: const INT 1
-  40506: loop-test BOOL %40503 %40505 %40504
-  40507: brfalse %40506 L2178
-  40508: task-index %40503
-  40509: ld [] INT [0:3]
-  40510: ld INT [0:1]
-  40511: slice INT %40509 [%1 %40510]
-  40512: ld PURE PROC (INT) INT [0:2]
-  40513: call INT %40512 (%40511)
-  40514: ld INT [0:7]
-  40515: ld INT [0:4]
-  40516: elem-put INT %40514 %40515 %40513
-  40517: ld INT [0:6]
-  40518: loop-step INT %40510 %40517
-  40519: st [0:1] %40518
+  40272: label L2178
+  40273: ld INT [0:3]
+  40274: loop-test BOOL %40273 %40271 %40269
+  40275: brfalse %40274 L2179
+  40276: ld [] INT [0:1]
+  40277: ld INT [0:3]
+  40278: slice INT %40276 [%1 %40277]
+  40279: ld INT [0:6]
+  40280: hole INT int plus (%40279 %40278)
+  40281: st [0:6] %40280
+  40282: loop-more BOOL %40277 %40271 %40269
+  40283: brfalse %40282 L2179
+  40284: loop-step INT %40277 %40271
+  40285: st [0:3] %40284
+  40286: br L2178
+  40287: label L2179
+  40288: ld INT [0:6]
+  40289: ret %40288
+routine 1941 routine plusk at 19:22: 1 parameters, 1 slots, parent 1939, PURE PROC (INT) INT
+  40290: ld INT [0:1]
+  40291: ld INT [1:4]
+  40292: hole INT int plus (%40290 %40291)
+  40293: ret %40292
+routine 1942 routine long at 21:20: 1 parameters, 1 slots, parent 1939, PURE PROC (INT) INT
+  40294: ld INT [0:1]
+  40295: const INT 2
+  40296: hole INT int times (%40294 %40295)
+  40297: const INT 3
+  40298: hole INT int times (%40294 %40297)
+  40299: hole INT int plus (%40296 %40298)
+  40300: const INT 4
+  40301: hole INT int times (%40294 %40300)
+  40302: hole INT int plus (%40299 %40301)
+  40303: const INT 5
+  40304: hole INT int times (%40294 %40303)
+  40305: hole INT int plus (%40302 %40304)
+  40306: const INT 6
+  40307: hole INT int times (%40294 %40306)
+  40308: hole INT int plus (%40305 %40307)
+  40309: const INT 7
+  40310: hole INT int times (%40294 %40309)
+  40311: hole INT int plus (%40308 %40310)
+  40312: const INT 8
+  40313: hole INT int times (%40294 %40312)
+  40314: hole INT int plus (%40311 %40313)
+  40315: const INT 9
+  40316: hole INT int times (%40294 %40315)
+  40317: hole INT int plus (%40314 %40316)
+  40318: const INT 10
+  40319: hole INT int times (%40294 %40318)
+  40320: hole INT int plus (%40317 %40319)
+  40321: const INT 11
+  40322: hole INT int times (%40294 %40321)
+  40323: hole INT int plus (%40320 %40322)
+  40324: const INT 12
+  40325: hole INT int times (%40294 %40324)
+  40326: hole INT int plus (%40323 %40325)
+  40327: const INT 13
+  40328: hole INT int times (%40294 %40327)
+  40329: hole INT int plus (%40326 %40328)
+  40330: const INT 14
+  40331: hole INT int times (%40294 %40330)
+  40332: hole INT int plus (%40329 %40331)
+  40333: const INT 15
+  40334: hole INT int times (%40294 %40333)
+  40335: hole INT int plus (%40332 %40334)
+  40336: const INT 16
+  40337: hole INT int times (%40294 %40336)
+  40338: hole INT int plus (%40335 %40337)
+  40339: const INT 17
+  40340: hole INT int times (%40294 %40339)
+  40341: hole INT int plus (%40338 %40340)
+  40342: ret %40341
+routine 1943 routine mapped at 23:22: 2 parameters, 2 slots, parent 1939, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
+  40343: ld [] INT [0:1]
+  40344: lwb INT %40343
+  40345: const INT 1
+  40346: upb INT %40343
+  40347: ld PURE PROC (INT) INT [0:2]
+  40348: dpar-for [] INT routine 1954 (%40344 %40345 %40346 %40347 %40343)
+  40349: ret %40348
+routine 1944 routine beside at 24:22: 2 parameters, 8 slots, parent 1939, PURE PROC ([] INT, PURE PROC (INT) INT) INT
+  40350: const INT 1
+  40351: ld PURE PROC (INT) INT [0:2]
+  40352: call INT %40351 (%40350)
+  40353: ld [] INT [0:1]
+  40354: lwb INT %40353
+  40355: const INT 1
+  40356: upb INT %40353
+  40357: dpar-for [] INT routine 1955 (%40354 %40355 %40356 %40353)
+  40358: const INT 0
+  40359: st [0:8] %40358
+  40360: lwb INT %40357
+  40361: upb INT %40357
+  40362: st [0:5] %40360
+  40363: const INT 1
+  40364: label L3058
+  40365: ld INT [0:5]
+  40366: loop-test BOOL %40365 %40363 %40361
+  40367: brfalse %40366 L3059
+  40368: ld INT [0:5]
+  40369: slice INT %40357 [%1 %40368]
+  40370: ld INT [0:8]
+  40371: hole INT int plus (%40370 %40369)
+  40372: st [0:8] %40371
+  40373: loop-more BOOL %40368 %40363 %40361
+  40374: brfalse %40373 L3059
+  40375: loop-step INT %40368 %40363
+  40376: st [0:5] %40375
+  40377: br L3058
+  40378: label L3059
+  40379: ld INT [0:8]
+  40380: hole INT int plus (%40352 %40379)
+  40381: ret %40380
+routine 1945 dpar-for-body at 26:39: 7 parameters, 8 slots, parent 1939, INT
+  40382: label L2180
+  40383: ld INT [0:4]
+  40384: ld INT [0:5]
+  40385: const INT 1
+  40386: loop-test BOOL %40383 %40385 %40384
+  40387: brfalse %40386 L2181
+  40388: task-index %40383
+  40389: ld [] INT [0:3]
+  40390: ld INT [0:1]
+  40391: slice INT %40389 [%1 %40390]
+  40392: ld INT [1:4]
+  40393: hole INT int plus (%40391 %40392)
+  40394: ld INT [0:7]
+  40395: ld INT [0:4]
+  40396: elem-put INT %40394 %40395 %40393
+  40397: ld INT [0:6]
+  40398: loop-step INT %40390 %40397
+  40399: st [0:1] %40398
+  40400: const INT 1
+  40401: loop-step INT %40395 %40400
+  40402: st [0:4] %40401
+  40403: br L2180
+  40404: label L2181
+  40405: ret
+routine 1946 dpar-unit at 27:34: 1 parameters, 2 slots, parent 1939, INT
+  40406: const INT 1
+  40407: ld INT [1:4]
+  40408: hole INT int plus (%40406 %40407)
+  40409: ret %40408
+routine 1947 dpar-unit at 27:46: 1 parameters, 2 slots, parent 1939, INT
+  40410: const INT 2
+  40411: ld INT [1:4]
+  40412: hole INT int plus (%40410 %40411)
+  40413: ret %40412
+routine 1948 dpar-for-body at 28:39: 7 parameters, 13 slots, parent 1939, INT
+  40414: label L2182
+  40415: ld INT [0:4]
+  40416: ld INT [0:5]
+  40417: const INT 1
+  40418: loop-test BOOL %40415 %40417 %40416
+  40419: brfalse %40418 L2183
+  40420: task-index %40415
+  40421: const INT 1
+  40422: const INT 1
+  40423: ld INT [0:1]
+  40424: ld PURE PROC (INT) INT [0:3]
+  40425: dpar-for [] INT routine 1956 (%40421 %40422 %40423 %40424)
+  40426: const INT 0
+  40427: st [0:13] %40426
+  40428: lwb INT %40425
+  40429: upb INT %40425
+  40430: st [0:10] %40428
+  40431: const INT 1
+  40432: label L3060
+  40433: ld INT [0:10]
+  40434: loop-test BOOL %40433 %40431 %40429
+  40435: brfalse %40434 L3061
+  40436: ld INT [0:10]
+  40437: slice INT %40425 [%1 %40436]
+  40438: ld INT [0:13]
+  40439: hole INT int plus (%40438 %40437)
+  40440: st [0:13] %40439
+  40441: loop-more BOOL %40436 %40431 %40429
+  40442: brfalse %40441 L3061
+  40443: loop-step INT %40436 %40431
+  40444: st [0:10] %40443
+  40445: br L3060
+  40446: label L3061
+  40447: ld INT [0:13]
+  40448: ld INT [0:7]
+  40449: ld INT [0:4]
+  40450: elem-put INT %40448 %40449 %40447
+  40451: ld INT [0:6]
+  40452: loop-step INT %40423 %40451
+  40453: st [0:1] %40452
+  40454: const INT 1
+  40455: loop-step INT %40449 %40454
+  40456: st [0:4] %40455
+  40457: br L2182
+  40458: label L2183
+  40459: ret
+routine 1949 dpar-for-body at 30:43: 7 parameters, 7 slots, parent 1939, INT
+  40460: label L2184
+  40461: ld INT [0:4]
+  40462: ld INT [0:5]
+  40463: const INT 1
+  40464: loop-test BOOL %40461 %40463 %40462
+  40465: brfalse %40464 L2185
+  40466: task-index %40461
+  40467: ld [] INT [0:3]
+  40468: ld INT [0:1]
+  40469: slice INT %40467 [%1 %40468]
+  40470: ld PURE PROC (INT) INT [0:2]
+  40471: call INT %40470 (%40469)
+  40472: ld INT [0:7]
+  40473: ld INT [0:4]
+  40474: elem-put INT %40472 %40473 %40471
+  40475: ld INT [0:6]
+  40476: loop-step INT %40468 %40475
+  40477: st [0:1] %40476
+  40478: const INT 1
+  40479: loop-step INT %40473 %40478
+  40480: st [0:4] %40479
+  40481: br L2184
+  40482: label L2185
+  40483: ret
+routine 1950 dpar-for-body at 31:39: 7 parameters, 7 slots, parent 1939, INT
+  40484: label L2186
+  40485: ld INT [0:4]
+  40486: ld INT [0:5]
+  40487: const INT 1
+  40488: loop-test BOOL %40485 %40487 %40486
+  40489: brfalse %40488 L2187
+  40490: task-index %40485
+  40491: ld [] INT [0:3]
+  40492: ld INT [0:1]
+  40493: slice INT %40491 [%1 %40492]
+  40494: ld PURE PROC (INT) INT [0:2]
+  40495: call INT %40494 (%40493)
+  40496: ld INT [0:7]
+  40497: ld INT [0:4]
+  40498: elem-put INT %40496 %40497 %40495
+  40499: ld INT [0:6]
+  40500: loop-step INT %40492 %40499
+  40501: st [0:1] %40500
+  40502: const INT 1
+  40503: loop-step INT %40497 %40502
+  40504: st [0:4] %40503
+  40505: br L2186
+  40506: label L2187
+  40507: ret
+routine 1951 async at 32:29: 1 parameters, 1 slots, parent 1939, INT
+  40508: const INT 7
+  40509: ld PURE PROC (INT) INT [0:1]
+  40510: call INT %40509 (%40508)
+  40511: ret %40510
+routine 1952 routine at 37:29: 1 parameters, 1 slots, parent 1939, PURE PROC (INT) INT
+  40512: ld INT [0:1]
+  40513: hole INT int times (%40512 %40512)
+  40514: ret %40513
+routine 1953 routine frozen at 41:17: 1 parameters, 14 slots, parent 1939, PROC (INT) INT
+  40515: enter
+  40516: env INT frame 0
+  40517: ld INT [0:1]
+  40518: capture PURE PROC (INT) INT routine 1958 (%40516 %40517)
+  40519: const INT 1
   40520: const INT 1
-  40521: loop-step INT %40515 %40520
-  40522: st [0:4] %40521
-  40523: br L2177
-  40524: label L2178
-  40525: ret
-routine 1953 dpar-for-body at 24:110: 6 parameters, 6 slots, parent 1942, INT
-  40526: label L2179
-  40527: ld INT [0:3]
-  40528: ld INT [0:4]
-  40529: const INT 1
-  40530: loop-test BOOL %40527 %40529 %40528
-  40531: brfalse %40530 L2180
-  40532: task-index %40527
-  40533: ld [] INT [0:2]
-  40534: ld INT [0:1]
-  40535: slice INT %40533 [%1 %40534]
-  40536: const INT 2
-  40537: hole INT int times (%40535 %40536)
-  40538: ld INT [0:6]
-  40539: ld INT [0:3]
-  40540: elem-put INT %40538 %40539 %40537
-  40541: ld INT [0:5]
-  40542: loop-step INT %40534 %40541
-  40543: st [0:1] %40542
-  40544: const INT 1
-  40545: loop-step INT %40539 %40544
-  40546: st [0:3] %40545
-  40547: br L2179
-  40548: label L2180
-  40549: ret
-routine 1954 dpar-for-body at 28:65: 6 parameters, 7 slots, parent 1946, INT
-  40550: label L2181
-  40551: ld INT [0:3]
-  40552: ld INT [0:4]
-  40553: const INT 1
-  40554: loop-test BOOL %40551 %40553 %40552
-  40555: brfalse %40554 L2182
-  40556: task-index %40551
-  40557: ld INT [0:1]
-  40558: ld INT [2:4]
-  40559: hole INT int plus (%40557 %40558)
-  40560: ld INT [0:6]
-  40561: ld INT [0:3]
-  40562: elem-put INT %40560 %40561 %40559
-  40563: ld INT [0:5]
-  40564: loop-step INT %40557 %40563
-  40565: st [0:1] %40564
-  40566: const INT 1
-  40567: loop-step INT %40561 %40566
-  40568: st [0:3] %40567
-  40569: br L2181
-  40570: label L2182
-  40571: ret
-routine 1955 capture at 42:30: 0 parameters, 1 slots, parent 1937
-routine 1956 routine plusm at 42:30: 1 parameters, 1 slots, parent 1955, PURE PROC (INT) INT
-  40572: ld INT [0:1]
-  40573: ld INT [1:1]
-  40574: hole INT int plus (%40572 %40573)
-  40575: ret %40574
-routine 1957 dpar-for-body at 43:37: 7 parameters, 7 slots, parent 1951, INT
-  40576: label L2183
+  40521: const INT 6
+  40522: ld REF [] INT [1:1]
+  40523: deref [] INT %40522 lent
+  40524: dpar-for [] INT routine 1959 (%40519 %40520 %40521 %40518 %40523)
+  40525: const INT 0
+  40526: st [0:8] %40525
+  40527: lwb INT %40524
+  40528: upb INT %40524
+  40529: st [0:5] %40527
+  40530: const INT 1
+  40531: label L3062
+  40532: ld INT [0:5]
+  40533: loop-test BOOL %40532 %40530 %40528
+  40534: brfalse %40533 L3063
+  40535: ld INT [0:5]
+  40536: slice INT %40524 [%1 %40535]
+  40537: ld INT [0:8]
+  40538: hole INT int plus (%40537 %40536)
+  40539: st [0:8] %40538
+  40540: loop-more BOOL %40535 %40530 %40528
+  40541: brfalse %40540 L3063
+  40542: loop-step INT %40535 %40530
+  40543: st [0:5] %40542
+  40544: br L3062
+  40545: label L3063
+  40546: ld INT [0:8]
+  40547: ld REF [] INT [1:1]
+  40548: deref [] INT %40547 lent
+  40549: ld PURE PROC ([] INT, PURE PROC (INT) INT) [] INT [1:8]
+  40550: call [] INT %40549 (%40548 %40518)
+  40551: const INT 0
+  40552: st [0:14] %40551
+  40553: lwb INT %40550
+  40554: upb INT %40550
+  40555: st [0:11] %40553
+  40556: const INT 1
+  40557: label L3064
+  40558: ld INT [0:11]
+  40559: loop-test BOOL %40558 %40556 %40554
+  40560: brfalse %40559 L3065
+  40561: ld INT [0:11]
+  40562: slice INT %40550 [%1 %40561]
+  40563: ld INT [0:14]
+  40564: hole INT int plus (%40563 %40562)
+  40565: st [0:14] %40564
+  40566: loop-more BOOL %40561 %40556 %40554
+  40567: brfalse %40566 L3065
+  40568: loop-step INT %40561 %40556
+  40569: st [0:11] %40568
+  40570: br L3064
+  40571: label L3065
+  40572: ld INT [0:14]
+  40573: hole INT int plus (%40546 %40572)
+  40574: leave
+  40575: ret %40573
+routine 1954 dpar-for-body at 23:98: 7 parameters, 7 slots, parent 1943, INT
+  40576: label L2188
   40577: ld INT [0:4]
   40578: ld INT [0:5]
   40579: const INT 1
   40580: loop-test BOOL %40577 %40579 %40578
-  40581: brfalse %40580 L2184
+  40581: brfalse %40580 L2189
   40582: task-index %40577
   40583: ld [] INT [0:3]
   40584: ld INT [0:1]
@@ -781,164 +702,243 @@ routine 1957 dpar-for-body at 43:37: 7 parameters, 7 slots, parent 1951, INT
   40594: const INT 1
   40595: loop-step INT %40589 %40594
   40596: st [0:4] %40595
-  40597: br L2183
-  40598: label L2184
+  40597: br L2188
+  40598: label L2189
   40599: ret
-routine 1958 routine copied from 26:27: 2 parameters, 2 slots, parent 1937, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
-  40600: ld [] INT [0:1]
-  40601: lwb INT %40600
-  40602: const INT 1
-  40603: upb INT %40600
-  40604: ld PURE PROC (INT) INT [0:2]
-  40605: dpar-for [] INT routine 1962 (%40601 %40602 %40603 %40604 %40600)
-  40606: lwb INT %40600
-  40607: slice [] INT %40605 [%2 %0 %0 %40606]
-  40608: ret %40607
-routine 1959 routine copied from 23:22: 2 parameters, 2 slots, parent 1937, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
-  40609: ld [] INT [0:1]
-  40610: lwb INT %40609
-  40611: const INT 1
-  40612: upb INT %40609
-  40613: ld PURE PROC (INT) INT [0:2]
-  40614: dpar-for [] INT routine 1963 (%40610 %40611 %40612 %40613 %40609)
-  40615: ret %40614
-routine 1960 routine copied from 23:22: 2 parameters, 2 slots, parent 1937, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
-  40616: ld [] INT [0:1]
-  40617: lwb INT %40616
+routine 1955 dpar-for-body at 24:110: 6 parameters, 6 slots, parent 1944, INT
+  40600: label L2190
+  40601: ld INT [0:3]
+  40602: ld INT [0:4]
+  40603: const INT 1
+  40604: loop-test BOOL %40601 %40603 %40602
+  40605: brfalse %40604 L2191
+  40606: task-index %40601
+  40607: ld [] INT [0:2]
+  40608: ld INT [0:1]
+  40609: slice INT %40607 [%1 %40608]
+  40610: const INT 2
+  40611: hole INT int times (%40609 %40610)
+  40612: ld INT [0:6]
+  40613: ld INT [0:3]
+  40614: elem-put INT %40612 %40613 %40611
+  40615: ld INT [0:5]
+  40616: loop-step INT %40608 %40615
+  40617: st [0:1] %40616
   40618: const INT 1
-  40619: upb INT %40616
-  40620: ld PURE PROC (INT) INT [0:2]
-  40621: dpar-for [] INT routine 1964 (%40617 %40618 %40619 %40620 %40616)
-  40622: ret %40621
-routine 1961 routine copied from 24:22: 2 parameters, 8 slots, parent 1937, PURE PROC ([] INT, PURE PROC (INT) INT) INT
-  40623: const INT 1
-  40624: ld INT [1:4]
-  40625: hole INT int plus (%40623 %40624)
-  40626: ld [] INT [0:1]
-  40627: lwb INT %40626
-  40628: const INT 1
-  40629: upb INT %40626
-  40630: dpar-for [] INT routine 1965 (%40627 %40628 %40629 %40626)
-  40631: const INT 0
-  40632: st [0:8] %40631
-  40633: lwb INT %40630
-  40634: upb INT %40630
-  40635: st [0:5] %40633
-  40636: const INT 1
-  40637: label L3053
-  40638: ld INT [0:5]
-  40639: loop-test BOOL %40638 %40636 %40634
-  40640: brfalse %40639 L3054
-  40641: ld INT [0:5]
-  40642: slice INT %40630 [%1 %40641]
-  40643: ld INT [0:8]
-  40644: hole INT int plus (%40643 %40642)
-  40645: st [0:8] %40644
-  40646: loop-more BOOL %40641 %40636 %40634
-  40647: brfalse %40646 L3054
-  40648: loop-step INT %40641 %40636
-  40649: st [0:5] %40648
-  40650: br L3053
-  40651: label L3054
-  40652: ld INT [0:8]
-  40653: hole INT int plus (%40625 %40652)
-  40654: ret %40653
-routine 1962 dpar-for-body copied from 26:111: 7 parameters, 7 slots, parent 1958, INT
-  40655: label L3055
-  40656: ld INT [0:4]
-  40657: ld INT [0:5]
-  40658: const INT 1
-  40659: loop-test BOOL %40656 %40658 %40657
-  40660: brfalse %40659 L3056
-  40661: task-index %40656
-  40662: ld [] INT [0:3]
-  40663: ld INT [0:1]
-  40664: slice INT %40662 [%1 %40663]
-  40665: ld INT [2:4]
-  40666: hole INT int plus (%40664 %40665)
-  40667: ld INT [0:7]
-  40668: ld INT [0:4]
-  40669: elem-put INT %40667 %40668 %40666
-  40670: ld INT [0:6]
-  40671: loop-step INT %40663 %40670
-  40672: st [0:1] %40671
-  40673: const INT 1
-  40674: loop-step INT %40668 %40673
-  40675: st [0:4] %40674
-  40676: br L3055
-  40677: label L3056
-  40678: ret
-routine 1963 dpar-for-body copied from 23:98: 7 parameters, 7 slots, parent 1959, INT
-  40679: label L3057
-  40680: ld INT [0:4]
-  40681: ld INT [0:5]
-  40682: const INT 1
-  40683: loop-test BOOL %40680 %40682 %40681
-  40684: brfalse %40683 L3058
-  40685: task-index %40680
-  40686: ld [] INT [0:3]
-  40687: ld INT [0:1]
-  40688: slice INT %40686 [%1 %40687]
-  40689: ld INT [2:4]
-  40690: hole INT int plus (%40688 %40689)
-  40691: ld INT [0:7]
-  40692: ld INT [0:4]
-  40693: elem-put INT %40691 %40692 %40690
-  40694: ld INT [0:6]
-  40695: loop-step INT %40687 %40694
-  40696: st [0:1] %40695
+  40619: loop-step INT %40613 %40618
+  40620: st [0:3] %40619
+  40621: br L2190
+  40622: label L2191
+  40623: ret
+routine 1956 dpar-for-body at 28:65: 6 parameters, 7 slots, parent 1948, INT
+  40624: label L2192
+  40625: ld INT [0:3]
+  40626: ld INT [0:4]
+  40627: const INT 1
+  40628: loop-test BOOL %40625 %40627 %40626
+  40629: brfalse %40628 L2193
+  40630: task-index %40625
+  40631: ld INT [0:1]
+  40632: ld INT [2:4]
+  40633: hole INT int plus (%40631 %40632)
+  40634: ld INT [0:6]
+  40635: ld INT [0:3]
+  40636: elem-put INT %40634 %40635 %40633
+  40637: ld INT [0:5]
+  40638: loop-step INT %40631 %40637
+  40639: st [0:1] %40638
+  40640: const INT 1
+  40641: loop-step INT %40635 %40640
+  40642: st [0:3] %40641
+  40643: br L2192
+  40644: label L2193
+  40645: ret
+routine 1957 capture at 42:30: 0 parameters, 1 slots, parent 1939
+routine 1958 routine plusm at 42:30: 1 parameters, 1 slots, parent 1957, PURE PROC (INT) INT
+  40646: ld INT [0:1]
+  40647: ld INT [1:1]
+  40648: hole INT int plus (%40646 %40647)
+  40649: ret %40648
+routine 1959 dpar-for-body at 43:37: 7 parameters, 7 slots, parent 1953, INT
+  40650: label L2194
+  40651: ld INT [0:4]
+  40652: ld INT [0:5]
+  40653: const INT 1
+  40654: loop-test BOOL %40651 %40653 %40652
+  40655: brfalse %40654 L2195
+  40656: task-index %40651
+  40657: ld [] INT [0:3]
+  40658: ld INT [0:1]
+  40659: slice INT %40657 [%1 %40658]
+  40660: ld PURE PROC (INT) INT [0:2]
+  40661: call INT %40660 (%40659)
+  40662: ld INT [0:7]
+  40663: ld INT [0:4]
+  40664: elem-put INT %40662 %40663 %40661
+  40665: ld INT [0:6]
+  40666: loop-step INT %40658 %40665
+  40667: st [0:1] %40666
+  40668: const INT 1
+  40669: loop-step INT %40663 %40668
+  40670: st [0:4] %40669
+  40671: br L2194
+  40672: label L2195
+  40673: ret
+routine 1960 routine copied from 26:27: 2 parameters, 2 slots, parent 1939, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
+  40674: ld [] INT [0:1]
+  40675: lwb INT %40674
+  40676: const INT 1
+  40677: upb INT %40674
+  40678: ld PURE PROC (INT) INT [0:2]
+  40679: dpar-for [] INT routine 1964 (%40675 %40676 %40677 %40678 %40674)
+  40680: lwb INT %40674
+  40681: slice [] INT %40679 [%2 %0 %0 %40680]
+  40682: ret %40681
+routine 1961 routine copied from 23:22: 2 parameters, 2 slots, parent 1939, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
+  40683: ld [] INT [0:1]
+  40684: lwb INT %40683
+  40685: const INT 1
+  40686: upb INT %40683
+  40687: ld PURE PROC (INT) INT [0:2]
+  40688: dpar-for [] INT routine 1965 (%40684 %40685 %40686 %40687 %40683)
+  40689: ret %40688
+routine 1962 routine copied from 23:22: 2 parameters, 2 slots, parent 1939, PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
+  40690: ld [] INT [0:1]
+  40691: lwb INT %40690
+  40692: const INT 1
+  40693: upb INT %40690
+  40694: ld PURE PROC (INT) INT [0:2]
+  40695: dpar-for [] INT routine 1966 (%40691 %40692 %40693 %40694 %40690)
+  40696: ret %40695
+routine 1963 routine copied from 24:22: 2 parameters, 8 slots, parent 1939, PURE PROC ([] INT, PURE PROC (INT) INT) INT
   40697: const INT 1
-  40698: loop-step INT %40692 %40697
-  40699: st [0:4] %40698
-  40700: br L3057
-  40701: label L3058
-  40702: ret
-routine 1964 dpar-for-body copied from 23:98: 7 parameters, 7 slots, parent 1960, INT
-  40703: label L3059
-  40704: ld INT [0:4]
-  40705: ld INT [0:5]
-  40706: const INT 1
-  40707: loop-test BOOL %40704 %40706 %40705
-  40708: brfalse %40707 L3060
-  40709: task-index %40704
-  40710: ld [] INT [0:3]
-  40711: ld INT [0:1]
-  40712: slice INT %40710 [%1 %40711]
-  40713: hole INT int times (%40712 %40712)
-  40714: ld INT [0:7]
-  40715: ld INT [0:4]
-  40716: elem-put INT %40714 %40715 %40713
-  40717: ld INT [0:6]
-  40718: loop-step INT %40711 %40717
-  40719: st [0:1] %40718
-  40720: const INT 1
-  40721: loop-step INT %40715 %40720
-  40722: st [0:4] %40721
-  40723: br L3059
-  40724: label L3060
-  40725: ret
-routine 1965 dpar-for-body copied from 24:110: 6 parameters, 6 slots, parent 1961, INT
-  40726: label L3061
-  40727: ld INT [0:3]
-  40728: ld INT [0:4]
-  40729: const INT 1
-  40730: loop-test BOOL %40727 %40729 %40728
-  40731: brfalse %40730 L3062
-  40732: task-index %40727
-  40733: ld [] INT [0:2]
-  40734: ld INT [0:1]
-  40735: slice INT %40733 [%1 %40734]
-  40736: const INT 2
-  40737: hole INT int times (%40735 %40736)
-  40738: ld INT [0:6]
-  40739: ld INT [0:3]
-  40740: elem-put INT %40738 %40739 %40737
-  40741: ld INT [0:5]
-  40742: loop-step INT %40734 %40741
-  40743: st [0:1] %40742
-  40744: const INT 1
-  40745: loop-step INT %40739 %40744
-  40746: st [0:3] %40745
-  40747: br L3061
-  40748: label L3062
-  40749: ret
+  40698: ld INT [1:4]
+  40699: hole INT int plus (%40697 %40698)
+  40700: ld [] INT [0:1]
+  40701: lwb INT %40700
+  40702: const INT 1
+  40703: upb INT %40700
+  40704: dpar-for [] INT routine 1967 (%40701 %40702 %40703 %40700)
+  40705: const INT 0
+  40706: st [0:8] %40705
+  40707: lwb INT %40704
+  40708: upb INT %40704
+  40709: st [0:5] %40707
+  40710: const INT 1
+  40711: label L3066
+  40712: ld INT [0:5]
+  40713: loop-test BOOL %40712 %40710 %40708
+  40714: brfalse %40713 L3067
+  40715: ld INT [0:5]
+  40716: slice INT %40704 [%1 %40715]
+  40717: ld INT [0:8]
+  40718: hole INT int plus (%40717 %40716)
+  40719: st [0:8] %40718
+  40720: loop-more BOOL %40715 %40710 %40708
+  40721: brfalse %40720 L3067
+  40722: loop-step INT %40715 %40710
+  40723: st [0:5] %40722
+  40724: br L3066
+  40725: label L3067
+  40726: ld INT [0:8]
+  40727: hole INT int plus (%40699 %40726)
+  40728: ret %40727
+routine 1964 dpar-for-body copied from 26:111: 7 parameters, 7 slots, parent 1960, INT
+  40729: label L3068
+  40730: ld INT [0:4]
+  40731: ld INT [0:5]
+  40732: const INT 1
+  40733: loop-test BOOL %40730 %40732 %40731
+  40734: brfalse %40733 L3069
+  40735: task-index %40730
+  40736: ld [] INT [0:3]
+  40737: ld INT [0:1]
+  40738: slice INT %40736 [%1 %40737]
+  40739: ld INT [2:4]
+  40740: hole INT int plus (%40738 %40739)
+  40741: ld INT [0:7]
+  40742: ld INT [0:4]
+  40743: elem-put INT %40741 %40742 %40740
+  40744: ld INT [0:6]
+  40745: loop-step INT %40737 %40744
+  40746: st [0:1] %40745
+  40747: const INT 1
+  40748: loop-step INT %40742 %40747
+  40749: st [0:4] %40748
+  40750: br L3068
+  40751: label L3069
+  40752: ret
+routine 1965 dpar-for-body copied from 23:98: 7 parameters, 7 slots, parent 1961, INT
+  40753: label L3070
+  40754: ld INT [0:4]
+  40755: ld INT [0:5]
+  40756: const INT 1
+  40757: loop-test BOOL %40754 %40756 %40755
+  40758: brfalse %40757 L3071
+  40759: task-index %40754
+  40760: ld [] INT [0:3]
+  40761: ld INT [0:1]
+  40762: slice INT %40760 [%1 %40761]
+  40763: ld INT [2:4]
+  40764: hole INT int plus (%40762 %40763)
+  40765: ld INT [0:7]
+  40766: ld INT [0:4]
+  40767: elem-put INT %40765 %40766 %40764
+  40768: ld INT [0:6]
+  40769: loop-step INT %40761 %40768
+  40770: st [0:1] %40769
+  40771: const INT 1
+  40772: loop-step INT %40766 %40771
+  40773: st [0:4] %40772
+  40774: br L3070
+  40775: label L3071
+  40776: ret
+routine 1966 dpar-for-body copied from 23:98: 7 parameters, 7 slots, parent 1962, INT
+  40777: label L3072
+  40778: ld INT [0:4]
+  40779: ld INT [0:5]
+  40780: const INT 1
+  40781: loop-test BOOL %40778 %40780 %40779
+  40782: brfalse %40781 L3073
+  40783: task-index %40778
+  40784: ld [] INT [0:3]
+  40785: ld INT [0:1]
+  40786: slice INT %40784 [%1 %40785]
+  40787: hole INT int times (%40786 %40786)
+  40788: ld INT [0:7]
+  40789: ld INT [0:4]
+  40790: elem-put INT %40788 %40789 %40787
+  40791: ld INT [0:6]
+  40792: loop-step INT %40785 %40791
+  40793: st [0:1] %40792
+  40794: const INT 1
+  40795: loop-step INT %40789 %40794
+  40796: st [0:4] %40795
+  40797: br L3072
+  40798: label L3073
+  40799: ret
+routine 1967 dpar-for-body copied from 24:110: 6 parameters, 6 slots, parent 1963, INT
+  40800: label L3074
+  40801: ld INT [0:3]
+  40802: ld INT [0:4]
+  40803: const INT 1
+  40804: loop-test BOOL %40801 %40803 %40802
+  40805: brfalse %40804 L3075
+  40806: task-index %40801
+  40807: ld [] INT [0:2]
+  40808: ld INT [0:1]
+  40809: slice INT %40807 [%1 %40808]
+  40810: const INT 2
+  40811: hole INT int times (%40809 %40810)
+  40812: ld INT [0:6]
+  40813: ld INT [0:3]
+  40814: elem-put INT %40812 %40813 %40811
+  40815: ld INT [0:5]
+  40816: loop-step INT %40808 %40815
+  40817: st [0:1] %40816
+  40818: const INT 1
+  40819: loop-step INT %40813 %40818
+  40820: st [0:3] %40819
+  40821: br L3074
+  40822: label L3075
+  40823: ret

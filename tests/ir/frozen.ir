@@ -1,169 +1,169 @@
-routine 1869 program at 5:1: 0 parameters, 4 slots, parent 1
-  34354: enter
-  34355: const INT 5
-  34356: st [0:1] %34355
-  34357: closure PURE PROC (INT) INT routine 1870 scope current
-  34358: st [0:2] %34357
-  34359: closure PROC (PURE PROC (INT) INT, INT) INT routine 1871 scope primal
-  34360: st [0:3] %34359
-  34361: closure PROC (INT) INT routine 1872 scope current
-  34362: st [0:4] %34361
-  34363: const INT 2
-  34364: ld PROC (INT) INT [0:4]
-  34365: call INT %34364 (%34363)
-  34366: void %34365
-  34367: leave
-  34368: ret
-routine 1870 routine outer at 7:21: 1 parameters, 1 slots, parent 1869, PURE PROC (INT) INT
-  34369: ld INT [0:1]
-  34370: ld INT [1:1]
-  34371: hole INT int plus (%34369 %34370)
-  34372: ret %34371
-routine 1871 routine apply at 8:16: 2 parameters, 2 slots, parent 1869, PROC (PURE PROC (INT) INT, INT) INT
-  34373: ld INT [0:2]
-  34374: ld PURE PROC (INT) INT [0:1]
-  34375: call INT %34374 (%34373)
-  34376: ret %34375
-routine 1872 routine work at 9:15: 1 parameters, 8 slots, parent 1869, PROC (INT) INT
-  34377: enter
-  34378: ld INT [0:1]
-  34379: const INT 2
-  34380: hole INT int times (%34378 %34379)
-  34381: st [0:2] %34380
-  34382: closure PURE PROC (INT) INT routine 1873 scope current
-  34383: st [0:3] %34382
-  34384: env INT current
-  34385: ld INT [0:2]
-  34386: capture PURE PROC (INT) INT routine 1875 (%34384 %34385)
-  34387: st [0:4] %34386
-  34388: closure PURE PROC (INT) INT routine 1876 scope current
-  34389: st [0:5] %34388
-  34390: closure PURE PROC (INT) INT routine 1877 scope current
-  34391: st [0:6] %34390
-  34392: env INT current
-  34393: ld INT [0:1]
-  34394: env INT current
-  34395: capture PURE PROC (INT) INT routine 1879 (%34392 %34393 %34394)
-  34396: st [0:7] %34395
-  34397: env INT current
-  34398: ld INT [0:1]
-  34399: env INT current
-  34400: capture PURE PROC (INT) INT routine 1880 (%34397 %34398 %34399)
-  34401: st [0:8] %34400
-  34402: const INT 1
-  34403: ld PURE PROC (INT) INT [0:3]
-  34404: call INT %34403 (%34402)
-  34405: ld INT [0:1]
-  34406: const INT 3
-  34407: hole INT int plus (%34405 %34406)
-  34408: ld PURE PROC (INT) INT [0:5]
-  34409: call INT %34408 (%34407)
-  34410: hole INT int plus (%34404 %34409)
-  34411: ld INT [0:1]
-  34412: ld PURE PROC (INT) INT [1:2]
-  34413: call INT %34412 (%34411)
-  34414: hole INT int plus (%34410 %34413)
-  34415: ld PURE PROC (INT) INT [0:4]
-  34416: const INT 9
-  34417: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
-  34418: call INT %34417 (%34415 %34416)
-  34419: hole INT int plus (%34414 %34418)
-  34420: ld PURE PROC (INT) INT [0:8]
-  34421: ld INT [0:1]
-  34422: const INT 2
-  34423: hole INT int plus (%34421 %34422)
-  34424: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
-  34425: call INT %34424 (%34420 %34423)
-  34426: hole INT int plus (%34419 %34425)
-  34427: leave
-  34428: ret %34426
-routine 1873 routine f at 11:25: 1 parameters, 1 slots, parent 1872, PURE PROC (INT) INT
-  34429: ld INT [0:1]
-  34430: ld INT [1:2]
-  34431: hole INT int plus (%34429 %34430)
-  34432: ld INT [2:1]
-  34433: hole INT int plus (%34431 %34432)
-  34434: ret %34433
-routine 1874 capture at 12:28: 0 parameters, 1 slots, parent 1869
-routine 1875 routine held at 12:28: 1 parameters, 1 slots, parent 1874, PURE PROC (INT) INT
-  34435: ld INT [0:1]
-  34436: ld INT [1:1]
-  34437: hole INT int minus (%34435 %34436)
-  34438: ret %34437
-routine 1876 routine down at 14:20: 1 parameters, 2 slots, parent 1872, PURE PROC (INT) INT
-  34439: ld INT [0:1]
-  34440: ld INT [1:1]
-  34441: hole BOOL int le (%34439 %34440)
-  34442: brfalse %34441 L1788
-  34443: ld INT [0:1]
-  34444: st [0:2] %34443
-  34445: br L1787
-  34446: label L1788
-  34447: ld INT [0:1]
-  34448: const INT 2
-  34449: hole INT int minus (%34447 %34448)
-  34450: ld PURE PROC (INT) INT [1:6]
-  34451: call INT %34450 (%34449)
-  34452: st [0:2] %34451
-  34453: label L1787
-  34454: ld INT [0:2]
-  34455: ret %34454
-routine 1877 routine up at 15:18: 1 parameters, 2 slots, parent 1872, PURE PROC (INT) INT
-  34456: ld INT [0:1]
-  34457: ld INT [1:1]
-  34458: hole BOOL int le (%34456 %34457)
-  34459: brfalse %34458 L1790
-  34460: ld INT [1:1]
-  34461: st [0:2] %34460
-  34462: br L1789
-  34463: label L1790
-  34464: ld INT [0:1]
-  34465: const INT 1
-  34466: hole INT int plus (%34464 %34465)
-  34467: ld PURE PROC (INT) INT [1:5]
-  34468: call INT %34467 (%34466)
-  34469: st [0:2] %34468
-  34470: label L1789
-  34471: ld INT [0:2]
-  34472: ret %34471
-routine 1878 capture at 16:11: 0 parameters, 2 slots, parent 1869
-routine 1879 routine ping at 17:20: 1 parameters, 2 slots, parent 1878, PURE PROC (INT) INT
-  34473: ld INT [0:1]
-  34474: ld INT [1:1]
-  34475: hole BOOL int le (%34473 %34474)
-  34476: brfalse %34475 L1792
-  34477: ld INT [0:1]
-  34478: st [0:2] %34477
-  34479: br L1791
-  34480: label L1792
-  34481: ld INT [0:1]
-  34482: const INT 1
-  34483: hole INT int minus (%34481 %34482)
-  34484: ld INT [1:2]
-  34485: closure PURE PROC (INT) INT routine 1880 link 1 scope %34484
-  34486: call INT %34485 (%34483)
-  34487: st [0:2] %34486
-  34488: label L1791
-  34489: ld INT [0:2]
-  34490: ret %34489
-routine 1880 routine pong at 18:20: 1 parameters, 2 slots, parent 1878, PURE PROC (INT) INT
-  34491: ld INT [0:1]
-  34492: ld INT [1:1]
-  34493: hole BOOL int le (%34491 %34492)
-  34494: brfalse %34493 L1794
-  34495: ld INT [1:1]
-  34496: ld INT [2:1]
-  34497: hole INT int plus (%34495 %34496)
-  34498: st [0:2] %34497
-  34499: br L1793
-  34500: label L1794
-  34501: ld INT [0:1]
-  34502: const INT 1
-  34503: hole INT int minus (%34501 %34502)
-  34504: ld INT [1:2]
-  34505: closure PURE PROC (INT) INT routine 1879 link 1 scope %34504
-  34506: call INT %34505 (%34503)
-  34507: st [0:2] %34506
-  34508: label L1793
-  34509: ld INT [0:2]
-  34510: ret %34509
+routine 1871 program at 5:1: 0 parameters, 4 slots, parent 1
+  34421: enter
+  34422: const INT 5
+  34423: st [0:1] %34422
+  34424: closure PURE PROC (INT) INT routine 1872 scope current
+  34425: st [0:2] %34424
+  34426: closure PROC (PURE PROC (INT) INT, INT) INT routine 1873 scope primal
+  34427: st [0:3] %34426
+  34428: closure PROC (INT) INT routine 1874 scope current
+  34429: st [0:4] %34428
+  34430: const INT 2
+  34431: ld PROC (INT) INT [0:4]
+  34432: call INT %34431 (%34430)
+  34433: void %34432
+  34434: leave
+  34435: ret
+routine 1872 routine outer at 7:21: 1 parameters, 1 slots, parent 1871, PURE PROC (INT) INT
+  34436: ld INT [0:1]
+  34437: ld INT [1:1]
+  34438: hole INT int plus (%34436 %34437)
+  34439: ret %34438
+routine 1873 routine apply at 8:16: 2 parameters, 2 slots, parent 1871, PROC (PURE PROC (INT) INT, INT) INT
+  34440: ld INT [0:2]
+  34441: ld PURE PROC (INT) INT [0:1]
+  34442: call INT %34441 (%34440)
+  34443: ret %34442
+routine 1874 routine work at 9:15: 1 parameters, 8 slots, parent 1871, PROC (INT) INT
+  34444: enter
+  34445: ld INT [0:1]
+  34446: const INT 2
+  34447: hole INT int times (%34445 %34446)
+  34448: st [0:2] %34447
+  34449: closure PURE PROC (INT) INT routine 1875 scope current
+  34450: st [0:3] %34449
+  34451: env INT current
+  34452: ld INT [0:2]
+  34453: capture PURE PROC (INT) INT routine 1877 (%34451 %34452)
+  34454: st [0:4] %34453
+  34455: closure PURE PROC (INT) INT routine 1878 scope current
+  34456: st [0:5] %34455
+  34457: closure PURE PROC (INT) INT routine 1879 scope current
+  34458: st [0:6] %34457
+  34459: env INT current
+  34460: ld INT [0:1]
+  34461: env INT current
+  34462: capture PURE PROC (INT) INT routine 1881 (%34459 %34460 %34461)
+  34463: st [0:7] %34462
+  34464: env INT current
+  34465: ld INT [0:1]
+  34466: env INT current
+  34467: capture PURE PROC (INT) INT routine 1882 (%34464 %34465 %34466)
+  34468: st [0:8] %34467
+  34469: const INT 1
+  34470: ld PURE PROC (INT) INT [0:3]
+  34471: call INT %34470 (%34469)
+  34472: ld INT [0:1]
+  34473: const INT 3
+  34474: hole INT int plus (%34472 %34473)
+  34475: ld PURE PROC (INT) INT [0:5]
+  34476: call INT %34475 (%34474)
+  34477: hole INT int plus (%34471 %34476)
+  34478: ld INT [0:1]
+  34479: ld PURE PROC (INT) INT [1:2]
+  34480: call INT %34479 (%34478)
+  34481: hole INT int plus (%34477 %34480)
+  34482: ld PURE PROC (INT) INT [0:4]
+  34483: const INT 9
+  34484: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
+  34485: call INT %34484 (%34482 %34483)
+  34486: hole INT int plus (%34481 %34485)
+  34487: ld PURE PROC (INT) INT [0:8]
+  34488: ld INT [0:1]
+  34489: const INT 2
+  34490: hole INT int plus (%34488 %34489)
+  34491: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
+  34492: call INT %34491 (%34487 %34490)
+  34493: hole INT int plus (%34486 %34492)
+  34494: leave
+  34495: ret %34493
+routine 1875 routine f at 11:25: 1 parameters, 1 slots, parent 1874, PURE PROC (INT) INT
+  34496: ld INT [0:1]
+  34497: ld INT [1:2]
+  34498: hole INT int plus (%34496 %34497)
+  34499: ld INT [2:1]
+  34500: hole INT int plus (%34498 %34499)
+  34501: ret %34500
+routine 1876 capture at 12:28: 0 parameters, 1 slots, parent 1871
+routine 1877 routine held at 12:28: 1 parameters, 1 slots, parent 1876, PURE PROC (INT) INT
+  34502: ld INT [0:1]
+  34503: ld INT [1:1]
+  34504: hole INT int minus (%34502 %34503)
+  34505: ret %34504
+routine 1878 routine down at 14:20: 1 parameters, 2 slots, parent 1874, PURE PROC (INT) INT
+  34506: ld INT [0:1]
+  34507: ld INT [1:1]
+  34508: hole BOOL int le (%34506 %34507)
+  34509: brfalse %34508 L1799
+  34510: ld INT [0:1]
+  34511: st [0:2] %34510
+  34512: br L1798
+  34513: label L1799
+  34514: ld INT [0:1]
+  34515: const INT 2
+  34516: hole INT int minus (%34514 %34515)
+  34517: ld PURE PROC (INT) INT [1:6]
+  34518: call INT %34517 (%34516)
+  34519: st [0:2] %34518
+  34520: label L1798
+  34521: ld INT [0:2]
+  34522: ret %34521
+routine 1879 routine up at 15:18: 1 parameters, 2 slots, parent 1874, PURE PROC (INT) INT
+  34523: ld INT [0:1]
+  34524: ld INT [1:1]
+  34525: hole BOOL int le (%34523 %34524)
+  34526: brfalse %34525 L1801
+  34527: ld INT [1:1]
+  34528: st [0:2] %34527
+  34529: br L1800
+  34530: label L1801
+  34531: ld INT [0:1]
+  34532: const INT 1
+  34533: hole INT int plus (%34531 %34532)
+  34534: ld PURE PROC (INT) INT [1:5]
+  34535: call INT %34534 (%34533)
+  34536: st [0:2] %34535
+  34537: label L1800
+  34538: ld INT [0:2]
+  34539: ret %34538
+routine 1880 capture at 16:11: 0 parameters, 2 slots, parent 1871
+routine 1881 routine ping at 17:20: 1 parameters, 2 slots, parent 1880, PURE PROC (INT) INT
+  34540: ld INT [0:1]
+  34541: ld INT [1:1]
+  34542: hole BOOL int le (%34540 %34541)
+  34543: brfalse %34542 L1803
+  34544: ld INT [0:1]
+  34545: st [0:2] %34544
+  34546: br L1802
+  34547: label L1803
+  34548: ld INT [0:1]
+  34549: const INT 1
+  34550: hole INT int minus (%34548 %34549)
+  34551: ld INT [1:2]
+  34552: closure PURE PROC (INT) INT routine 1882 link 1 scope %34551
+  34553: call INT %34552 (%34550)
+  34554: st [0:2] %34553
+  34555: label L1802
+  34556: ld INT [0:2]
+  34557: ret %34556
+routine 1882 routine pong at 18:20: 1 parameters, 2 slots, parent 1880, PURE PROC (INT) INT
+  34558: ld INT [0:1]
+  34559: ld INT [1:1]
+  34560: hole BOOL int le (%34558 %34559)
+  34561: brfalse %34560 L1805
+  34562: ld INT [1:1]
+  34563: ld INT [2:1]
+  34564: hole INT int plus (%34562 %34563)
+  34565: st [0:2] %34564
+  34566: br L1804
+  34567: label L1805
+  34568: ld INT [0:1]
+  34569: const INT 1
+  34570: hole INT int minus (%34568 %34569)
+  34571: ld INT [1:2]
+  34572: closure PURE PROC (INT) INT routine 1881 link 1 scope %34571
+  34573: call INT %34572 (%34570)
+  34574: st [0:2] %34573
+  34575: label L1804
+  34576: ld INT [0:2]
+  34577: ret %34576

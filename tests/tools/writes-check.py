@@ -22,6 +22,8 @@ compiled (--compiler) and looked at from outside:
 5. A program writes a line to one pipe of this tool and then more to a second descriptor (a pipe; a terminal)
    than that takes while nobody reads it: the tool reads the second when the line has come.  The line goes out
    before the program waits in a write.
+6. A program writes an unfinished line to the standard output, flushes it (flush, D77, X145) and sleeps in a C
+   function (whose call writes out only finished lines): the line comes while it sleeps.
 Usage: writes-check.py --compiler "PA68NC [options]" --shim LIB [--lines N] [--max N]"""
 import argparse, os, pty, select, subprocess, sys, tempfile
 from limited import run_limited
@@ -58,6 +60,14 @@ END
 FILLS = """BEGIN
   VOID (fputs (41, "ping" + REPR 10));
   FOR i TO %d DO VOID (fputs (42, whole (i, 0) + REPR 10)) OD
+END
+"""
+FLUSHES = """BEGIN
+  PROC (INT32) INT32 c_usleep = NEST C "usleep";
+  print ("ping");
+  flush (stand_out);
+  VOID (c_usleep (SHORT 2000000));
+  print (("done", new_line))
 END
 """
 WAITS = """BEGIN
@@ -171,8 +181,16 @@ def main():
             elif child.returncode != 0 or got.replace(b"\r\n", b"\n") != want: bad.append(f"a line, then much to a {kind}: status {child.returncode}, {len(got)} bytes for {len(want)} {err[:160]!r}")
         filled("pipe")
         filled("terminal")
+        # (X145, D77) an unfinished line that flush writes out comes while the program sleeps
+        flushes = compiled("flushes", FLUSHES)
+        child = subprocess.Popen([flushes], env=dict(plain, TMPDIR=d), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        ready, _, _ = select.select([child.stdout.fileno()], [], [], 1.0)
+        first = os.read(child.stdout.fileno(), 100) if ready else b""
+        out, err = child.communicate(timeout=60)
+        if first != b"ping": bad.append(f"a flushed line: it has not come while the program sleeps ({first!r})")
+        elif child.returncode != 0 or first + out != b"pingdone\n": bad.append(f"a flushed line: status {child.returncode}, {first + out!r} {err[:160]!r}")
     for b in bad: print("WRITES FAIL " + b)
-    print(f"writes: {a.lines} lines: {piped} writes into a pipe, {asked} with PA68_OUT_LINES=1, {shown} on a terminal, {both} for two files; descriptors by turns; a line before a wait; {len(bad)} failures")
+    print(f"writes: {a.lines} lines: {piped} writes into a pipe, {asked} with PA68_OUT_LINES=1, {shown} on a terminal, {both} for two files; descriptors by turns; a line before a wait; a flushed line; {len(bad)} failures")
     sys.exit(1 if bad else 0)
 
 main()

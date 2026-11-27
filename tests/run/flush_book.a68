@@ -1,0 +1,40 @@
+COMMENT flush_book - flush (an extension of PA/68, D77, X145) gives what a program has written to a file to the place
+  the file's text goes, and the file stays open: a book on the stand back channel is in its file before its close,
+  and again, longer, behind it; a string's book hands its text to the string, the unfinished line too; the standard
+  output and the standard input have nothing to show here (the first goes out in any case where a program reads
+  it, the second is read) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  STRING path = dir + "/pa68-flush-back.txt";
+  PROC shown = (STRING what) VOID:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          STRING text = (fd < 0 | "(no file)" | fgets (fd, 100));
+          (fd >= 0 | VOID (fclose (fd)));
+          print ((what, ": [", text, "]", new_line))
+    END;
+  FILE b; establish (b, path, stand_back_channel, 1, 10, 80);
+  put (b, "first"); new_line (b); put (b, "second");
+  shown ("before the flush");
+  flush (b);
+  shown ("behind the flush");
+  put (b, " and more");
+  shown ("written on, not flushed");
+  close (b);
+  shown ("behind the close");
+  STRING s := "";
+  FILE h; associate (h, s);
+  put (h, "abc");
+  print (("the string before the flush: [", s, "]", new_line));
+  flush (h);
+  print (("the string behind the flush: [", s, "]", new_line));
+  put (h, "def"); new_line (h); put (h, "ghi");
+  print (("the string behind a newline: [", s, "]", new_line));
+  flush (h);
+  print (("the string behind a second flush: [", s, "]", new_line));
+  close (h);
+  print ("out");
+  flush (stand_out);
+  print ((" and on", new_line));
+  flush (stand_in);
+  print (("the end", new_line))
+END

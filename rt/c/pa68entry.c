@@ -158,6 +158,7 @@ void pa_x_fd_closed(int32_t fd) { pa_fd_closed(fd); }
 pa_int pa_x_h_fopen(pa_row1 path, pa_bits flags) { return pa_h_fopen(path, flags); }
 pa_int pa_x_h_fcreate(pa_row1 path, pa_bits mode) { return pa_h_fcreate(path, mode); }
 pa_int pa_x_h_fclose(pa_int fd) { return pa_h_fclose(fd); }
+pa_int pa_x_h_fflush(pa_int fd) { return pa_h_fflush(fd); }
 pa_int pa_x_h_fsize(pa_int fd) { return pa_h_fsize(fd); }
 pa_int pa_x_h_lseek(pa_int fd, pa_int off, pa_int whence) { return pa_h_lseek(fd, off, whence); }
 pa_int pa_x_h_fputs(pa_int fd, pa_row1 s) { return pa_h_fputs(fd, s); }

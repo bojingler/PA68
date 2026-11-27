@@ -2116,6 +2116,7 @@ DEF
     hole_grp (("blocking begin", "blocking end"), 179);
     hole_grp1 ("platform item", 180);
     hole_grp (("event base", "event storage", "event alive"), 181);
+    hole_grp1 ("fflush", 182);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -2711,6 +2712,19 @@ DEF
       BEGIN r := LENG create_for_writing (string_of (a1)) END;
     PROC hole_fclose = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_close (k) FI END;
+    COMMENT (X145, D77) flush of a stream that is written (the prelude asks for no other): the standard output's line
+      written out (its refusal told here, X121), or the book of a descriptor written to its file and its lines frozen
+      (not stepped back into, as on the compiled engines); 0, or -1 with the error number COMMENT
+    PROC hole_fflush = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      IF int_of (a1) = LENG 1 THEN
+        flush_line; INT host = flush_program_stdout; (host /= 0 AND out_refused = 0 | out_refused := host);
+        (out_refused /= 0 | posix_errno := out_refused; out_refused := 0; r := LENG (-1) | r := LENG 0)
+      ELSE INT k = file_of (a1);
+           IF k = 0 THEN posix_errno := 9; r := LENG (-1)   { (no index for a descriptor that is not open; the prelude asks for open ones only) }
+           ELSE freeze (k); INT failed = write_book (book OF files[k]);
+                (failed = 0 | r := LENG 0 | posix_errno := failed; r := LENG (-1))
+           FI
+      FI;
     PROC hole_fsize = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := LENG file_size (k) FI END;
     PROC hole_lseek = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -2879,7 +2893,7 @@ DEF
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 181] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 182] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN
@@ -3228,6 +3242,7 @@ DEF
     hole_op[179] := hole_blocking_begin;
     hole_op[180] := hole_platform_item;
     hole_op[181] := hole_event_base;
+    hole_op[182] := hole_fflush;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

@@ -1,0 +1,9 @@
+COMMENT fail_flush_full - a write that the system refuses at a flush fails at the flush (D73, D77, X145): the compiled
+  engines hold the line, the reference engine the book, and both give it to the device at the flush COMMENT
+BEGIN
+  FILE f; establish (f, "/dev/full", stand_out_channel, 1, 100, 100);
+  put (f, "a line for nobody"); new_line (f);
+  print (("written", new_line));
+  flush (f);
+  print (("not reached", new_line))
+END

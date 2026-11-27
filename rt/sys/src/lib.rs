@@ -325,6 +325,23 @@ pub extern "C" fn pa68_sys_flush(fd: i32) {
     if fd == 1 { IN_OUTPUT.with(|f| f.set(true)); let _ = std::io::stdout().flush(); IN_OUTPUT.with(|f| f.set(false)); }
 }
 
+/// (X145, D77) `flush` of the prelude: writes out the finished lines that `fd` holds back and its unfinished line
+/// (`write_out`, which flushes the C library's buffer of the standard output too), which is then not stepped back into (the lines of other descriptors of the same file were written out before
+/// this one's were taken, X76); answers 0, or -1 with the error number set where the system refused a write of
+/// `fd`'s text, now or earlier without the program being told (X121: the refusal is told once).
+#[no_mangle]
+pub extern "C" fn pa68_sys_flush_fd(fd: i32) -> i32 {
+    let mut ls = lines();
+    let mut refused = 0;
+    if let Some(l) = ls.iter_mut().find(|l| l.fd == fd) {
+        if holds(l) { let r = write_out(l); note(l, r); }
+        refused = l.refused; l.refused = 0;
+    }
+    count_pending(&ls);
+    drop(ls);
+    if refused != 0 { set_errno(&std::io::Error::from_raw_os_error(refused)); -1 } else { 0 }
+}
+
 /// Ends the program from a signal handler (the machine stack is exhausted: rt/c/pa68par.c) with a message and a
 /// status. What the standard output still holds is written first, unless this thread was inside an output call
 /// when the signal came. Nothing else of an orderly end is done: the thread may hold any lock of the runtime.

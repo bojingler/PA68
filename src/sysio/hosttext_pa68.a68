@@ -52,6 +52,10 @@ DEF
     BEGIN INT put = fputs (fd, (head = "" | text[1 : n] | head + text[1 : n]));   # 0: nothing written #
           (put = 0 AND ELEMS head + n > 0 | errno | 0)
     END;
+  # (X145) what the program has written to fd and the runtime holds, given to the system: the standard output by the
+    prelude's flush (stand_out is descriptor 1 of the same runtime), whose refusal is this tool's own failure F-transput,
+    as every refusal of its output is; 0 #
+  PUB PROC flush_descriptor = (INT fd) INT: BEGIN (fd = 1 | flush (stand_out)); 0 END;
 
   # (X103) the file of that name removed: whether it is.  The C library takes the name as its bytes in UTF-8 with
     a null byte behind them (and keeps its error number for itself: the runtime's errno is not the C library's). #

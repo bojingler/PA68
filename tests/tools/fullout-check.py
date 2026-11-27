@@ -31,6 +31,8 @@ the standard error:
   same     a file made on the same device, a    the same at the end: a write to another descriptor of the same file
            line by puts, a line into the file,  writes the standard output's held lines first, the system refuses them
            the file closed                      there (the file's own close says so to the program, which ignores it)
+  flush    a text without a new line, flush,    the refusal at the flush (X145): the text is written there, the
+           a line on the standard error         system refuses it, and the line on the standard error never comes
   stops    a parallel clause: one constituent   the same: the end of the run that a stop makes while a function is
            in a C function that may wait, the   out (the native engine, the interactive engine), or at the write
            other prints a line and stops
@@ -67,6 +69,7 @@ PROGRAMS = {   # name: (text, the lines in a file, the status there)
     "exit": ('BEGIN puts ("a line" + REPR 10); puts ("another" + REPR 10); posix_exit (0) END\n', 2, 0),
     "same": ('BEGIN\n  INT f = fcreate ("/dev/full", 8r644);\n  puts ("a line" + REPR 10);\n  INT n = fputs (f, "x" + REPR 10);\n'
              '  VOID (fclose (f))\nEND\n', 1, 0),
+    "flush": ('BEGIN\n  print ("a text");\n  flush (stand_out);\n  VOID (fputs (stderr, "after the lines" + REPR 10))\nEND\n', 1, 0),
     "stops": ('BEGIN\n  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";\n'
               '  PAR (VOID (c_usleep (SHORT 16r30000)), (print (("a line", new_line)); stop))\nEND\n', 1, 0),
     "fails": ('BEGIN\n  [1 : 2] INT a; INT i := 3;\n  print ("a text");\n  a[i] := 1\nEND\n', 1, 1),
@@ -77,7 +80,7 @@ AFTER = "after the lines"
 
 def stops(name, kind):
     """whether the program goes no further than the refused write (its line on the standard error never comes)"""
-    return {"line": kind == "s0i", "long": True, "read": True, "call": True, "prompt": kind != "s1i", "stderr": True}.get(name, False)
+    return {"line": kind == "s0i", "long": True, "read": True, "call": True, "prompt": kind != "s1i", "stderr": True, "flush": True}.get(name, False)
 
 def judge(name, kind, p):
     """what is wrong with the run of the program with its standard output a device without space, or None"""

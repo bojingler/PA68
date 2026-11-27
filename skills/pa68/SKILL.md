@@ -397,4 +397,4 @@ So:
   on time and storage.
 - A compiled program writes its standard output into a file or a pipe in blocks (on a terminal by lines):
   `PA68_OUT_LINES=1` writes every line as it ends, for a peer that waits for lines. The program itself can tell
-  nothing of it.
+  nothing of it; `flush (f)` (an extension of PA/68) writes out what `f` holds when the program wants it seen.

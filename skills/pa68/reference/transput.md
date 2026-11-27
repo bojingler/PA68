@@ -213,7 +213,9 @@ END
   it. A format's `k` and `y` are the same two moves.
 - A compiled program writes finished lines into a file or a pipe in blocks, on a terminal as they end; a line it
   wrote is there before it reads anything, calls a C function or writes to the standard error. A peer that reads
-  the program's output line by line sets `PA68_OUT_LINES=1`; a program need not care.
+  the program's output line by line sets `PA68_OUT_LINES=1`; a program need not care. Where it wants a line seen
+  at a moment of its own (a progress line without its newline), `flush (stand_out)`, an extension of PA/68, writes
+  out what the file holds, the unfinished line too, which then cannot be stepped back into.
 
 ```algol68 program
 BEGIN

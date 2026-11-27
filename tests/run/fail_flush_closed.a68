@@ -1,0 +1,9 @@
+COMMENT fail_flush_closed - flush of a file that is not open fails as every routine of the transput does (X145) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-flush-closed.txt";
+  FILE f; establish (f, path, stand_out_channel, 1, 100, 100);
+  put (f, "abc"); close (f);
+  print (("closed", new_line));
+  flush (f);
+  print (("not reached", new_line))
+END

@@ -524,7 +524,15 @@ program itself can tell is as it was, because what is held back is written out
 
 What changes is when another process sees the output: into a pipe it comes in blocks, as a C program's does, and
 a program that is killed leaves up to 64 KiB unwritten. `PA68_OUT_LINES=1` in the environment (anything but `0`)
-makes a program write every line as it ends, whatever the output is. One more thing moves: where the system
+makes a program write every line as it ends, whatever the output is. A program that wants what it wrote seen at a
+moment of its own calls `flush (f)`, an extension of PA/68 (D77, X145; C's `fflush`): what it has written to `f`
+goes where the file's text goes, as at `close (f)`, and the file stays open with its position and moods. For a
+stream that is written that is the lines the system layer holds back for `f` and its unfinished line, which is then
+not stepped back into (`backspace` behind it fails, as behind a reader that has been shown the line); for a
+string's book the text handed to the string, the unfinished line too; for a book on the stand back channel its
+text written to the file its identification names (and again at its close). A stream that is read, the standard
+error and a book of fixed size have nothing to give, and a write the system refuses fails at the flush. The
+reference interpreter writes the standard output's line and a written book's text to its file there. One more thing moves: where the system
 refuses a write to a descriptor that is open for writing (a device that is full), the write that fills the
 block says so, or the next write, the `close` or the end of the run (X121, below); a write to a descriptor that is
 not open for writing fails at once, as it did.
@@ -561,7 +569,7 @@ on is not failed again at its end (`puts` answers nothing, so its refusals are t
 of a session nothing is told (a refusal is kept for the descriptor's next write; a session whose standard output
 cannot be written ends at its own first prompt, X111). The tools that PA/68 builds are programs like any other: on a
 full standard output they end with status 1 and the line above, where the tools of the bootstrap stage say
-`cannot write the standard output` and end with 2. `tests/tools/fullout-check.py` runs twelve programs with the
+`cannot write the standard output` and end with 2. `tests/tools/fullout-check.py` runs thirteen programs with the
 standard output on a device without space and once more into a file, and one that writes nothing, on every engine
 and at stage 1;
 `tests/run/fail_book_full.a68` and `fail_stream_full.a68` hold a book and a file on such a device,

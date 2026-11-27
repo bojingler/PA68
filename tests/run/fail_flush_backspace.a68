@@ -1,0 +1,11 @@
+COMMENT fail_flush_backspace - a line that flush has written out unfinished is not stepped back into (as a line that a
+  reader of the file has been shown, manifest 12; D77, X145): the backspace behind it fails COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-flush-back-step.txt";
+  FILE f; establish (f, path, stand_out_channel, 1, 100, 100);
+  put (f, "abc"); backspace (f); put (f, "d");
+  print (("stepped back before the flush", new_line));
+  flush (f);
+  backspace (f);
+  print (("not reached", new_line))
+END

@@ -134,6 +134,7 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `close` | `(REF FILE f) VOID` | ineligible | transput |
 | `lock` | `(REF FILE f) VOID` | ineligible | transput |
 | `scratch` | `(REF FILE f) VOID` | ineligible | transput |
+| `flush` | `(REF FILE f) VOID` | ineligible | transput |
 | `char_number` | `(REF FILE f) INT` | ineligible | transput |
 | `line_number` | `(REF FILE f) INT` | ineligible | transput |
 | `page_number` | `(REF FILE f) INT` | ineligible | transput |
@@ -1694,4 +1695,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1641 declarations: 1561 eligible, 80 ineligible.
+1642 declarations: 1561 eligible, 81 ineligible.

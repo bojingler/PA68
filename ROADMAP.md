@@ -89,11 +89,8 @@ before the repository is public: until then the number and the commit are all th
   and a line that a stream fetches is made three times (the bytes, the characters, the line held): a
   hole that reads into the row of the line would leave nothing. The limb loops of the runtime core take three nanoseconds a
   limb as the C backend compiles them, which is what the 2 ms of a `LONG REAL` near 1e4900 are made of.
-- What X76 leaves. A program cannot ask for its lines to be written out itself: `PA68_OUT_LINES=1` holds for the
-  whole run, and the prelude has no routine for it (the Report has none; a C program has `fflush`). Decided (D77):
-  a routine of the prelude that writes out the held lines of a file, an extension, with the change of the system
-  layer's files (its name and exact effect are that change's design). Met there:
-  `fopen` of the GNU layer opens a file for reading whatever its flags say (`fcreate` is the way to write one).
+- What X76 leaves. `fopen` of the GNU layer opens a file for reading whatever its flags say (`fcreate` is the way to
+  write one).
 - What the formats series left (X130 to X132; its review, 2026-11-22). A routine text inside the unit of a format
   is made over the frame of the unit's routine whatever it needs (`home_of_text` in the lowering stops at a format
   unit): a replicator that writes under a format of its own (`n (printf ($ n (w) d $); 1)`, `w` of the program)
