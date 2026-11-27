@@ -1,0 +1,6 @@
+(UNION (INT, REAL) u = 7; CASE u IN (INT i): i * 6 ESAC)
+INT k = 2
+k + (UNION (INT, REAL) v = 2.5; CASE v IN (INT i): i ESAC)
+UNION (INT, REAL) w = 1; CASE w IN (INT i): print ((i, new_line)) ESAC
+PRIO TWICE = 7; OP TWICE = (INT a, b) INT: a * b
+(UNION (INT, REAL) v = 3; CASE v IN (INT i): i ESAC) TWICE 2

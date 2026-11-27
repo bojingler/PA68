@@ -376,8 +376,7 @@ before the repository is public: until then the number and the commit are all th
   takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
 - What X140 (D80) leaves of an application before its declaration. The failure names the place, not the identifier
-  (the class's text is one for all). An input of a session that is an expression is compiled quietly first and shows
-  no warning of any kind (old: every warning).
+  (the class's text is one for all).
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
   costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it

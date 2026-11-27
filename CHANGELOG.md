@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
+- **X149**: an input of a session that is an expression shows its warnings. It is compiled first wrapped in `print`,
+  quietly, and where that compilation is the one that runs nothing it found was shown (a conformity clause that
+  misses a constituent, an application before its declaration: no warning of any kind). Now the warnings of the
+  wrapped text are shown where it compiles; where it does not, the plain compilation says everything, as before.
+  `tests/repl/warn_expr` on both session engines.
 - **X148** `24a589a`: an integer of every size is read at both ends of its range, formatless and under a picture: the least
   value of a size (which has no positive counterpart) is read, a `LONG INT` or `LONG LONG INT` beyond the range of
   `INT` is read formatless (every integer was read as an `INT` there), and a value that the size cannot hold is the

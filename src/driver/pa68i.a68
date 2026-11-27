@@ -127,9 +127,10 @@ BEGIN
       INT un = (tok OF d > 0 | unit_of_token (units OF p, tok OF d) | 0);
       IF severity OF d = severity_error OR un = 0 OR un > kept_units THEN write_stderr (format_diagnostic (units OF p, d) + newline_char) FI
     OD;
-  { ---- one compilation of the session with a candidate input: diagnostics shown unless quiet ---- }
+  { ---- one compilation of the session with a candidate input: the diagnostics shown as `shown` says ---- }
+  INT every_diagnostic = 0, no_diagnostic = 1, warnings_when_it_compiles = 2;
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
-  PROC compile = (STRING candidate, INT shift, BOOL quiet) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
+  PROC compile = (STRING candidate, INT shift, INT shown) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
     BEGIN BOOL with_candidate = candidate /= ""; INT n = np + accepted + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
           [1 : n] BOOL std_flags; FOR q TO n DO std_flags[q] := (q <= np | standard_units[q] | FALSE) OD;
@@ -149,7 +150,13 @@ BEGIN
           IrUnit u = lower (p, t, id, c, sc, e);
           [] DIAGNOSTIC faults = verify (u, t);
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
-          IF NOT quiet THEN
+          { (X149) the wrapped text of an expression is tried quietly; where it compiles it is what runs, and its warnings
+            are the input's (the input begins on a line of its own in it, so their places are the user's).  The reports
+            are made only where there is something to say: report_new takes the program as a value, which the bootstrap
+            compiler copies whole at every call (64 MB for three inputs where they were made for nothing) }
+          INT said = UPB diagnostics OF p + nd OF t + UPB diagnostics OF id + UPB diagnostics OF c + UPB diagnostics OF e
+                     + UPB diagnostics OF sc + UPB diagnostics OF u;
+          IF shown = every_diagnostic OR (shown = warnings_when_it_compiles AND errors = 0 AND said > 0) THEN
             report_new (p, diagnostics OF p); report_new (p, (diags OF t)[1 : nd OF t]); report_new (p, diagnostics OF id); report_new (p, diagnostics OF c);
             report_new (p, diagnostics OF e); report_new (p, diagnostics OF sc); report_new (p, diagnostics OF u);
             { (what the verifier says behind an error of the front end is a consequence of it: DRIVER, report_faults_alone) }
@@ -206,7 +213,7 @@ BEGIN
     BEGIN STRING joined := (file /= "" | file | "pa68i"); FOR q TO UPB program_args DO joined +:= null_char + program_args[q] OD; VOID (jit_args (joined)) END;
     attempt := -1;   { the first attempt is attempt 0 }
     IF file = "" THEN
-      Compiled base = compile ("", 0, FALSE);
+      Compiled base = compile ("", 0, every_diagnostic);
       IF NOT ok OF base THEN terminate (2) FI;
       IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2) FI;
       kept_units := UPB units OF (p OF base) - 1
@@ -218,18 +225,18 @@ BEGIN
           BOOL expression = show AND looks_like_expression (plain);
           BOOL ran := FALSE; INT status := 0; INT first_unit = kept_units + 1; INT units_now := 0;
           IF expression THEN   { shown through print when its mode allows: the wrapped text is tried first, quietly }
-            Compiled shown = compile (shown_text (accepted + 1, input), -2, TRUE);
+            Compiled shown = compile (shown_text (accepted + 1, input), -2, warnings_when_it_compiles);
             IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown) FI
           FI;
           IF NOT ran THEN
-            Compiled first = compile (plain, -1, FALSE);
+            Compiled first = compile (plain, -1, every_diagnostic);
             IF ok OF first THEN
               { an input that is one unit only to the session: it begins with an operator or a mode that an earlier input declared,
                 which the parse of the input alone took for something else.  The session's own compilation says what it is, and
                 the input is shown like any other unit }
               BOOL late = (show AND NOT expression | (expr_node OF first /= 0 | NOT is_void (t OF first, expr_mode OF first) | FALSE) | FALSE);
               IF late THEN
-                Compiled shown = compile (shown_text (accepted + 1, input), -2, TRUE);
+                Compiled shown = compile (shown_text (accepted + 1, input), -2, no_diagnostic);   { (the plain compilation has said its warnings) }
                 IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown) FI
               FI;
               IF NOT ran THEN
@@ -248,7 +255,7 @@ BEGIN
     END;
   IF file /= "" THEN   { the file as the program unit: a program run on the engine }
     program_text := read_or_die (file, 2); program_name := file;
-    Compiled whole = compile ("", 0, FALSE);
+    Compiled whole = compile ("", 0, every_diagnostic);
     [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
     # (a program that does not compile ends with status 3, as on the other engines: it was 1 here until a test with a
       compile-time error was run by every engine, X34) #

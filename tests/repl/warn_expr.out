@@ -1,0 +1,9 @@
+> input 1:1:27: warning W-conformity: the conformity clause names no alternative for REAL and has no OUT part: it yields an undefined value there
+                 +42
+> > input 3:1:33: warning W-conformity: the conformity clause names no alternative for REAL and has no OUT part: it yields an undefined value there
+                  +2
+> input 4:1:26: warning W-conformity: the conformity clause names no alternative for REAL and has no OUT part: it does nothing there
+                  +1
+> > input 6:1:27: warning W-conformity: the conformity clause names no alternative for REAL and has no OUT part: it yields an undefined value there
+                  +6
+> 
