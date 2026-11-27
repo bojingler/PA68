@@ -65,15 +65,41 @@ whole check. Publishing it, and making the repository public, are the owner's st
   X100 left) and an `F-undefined-value` that names the identifier. Then the nightly on the last of them and the
   release. The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until
   then). Separate compilation with interface files is 0.3.0; towards Beta 1 the conditions are the table's.
-- Before Beta 1 (the owner's request of 2026-11-27, D87): a third generator, `VEC`, beside `LOC` and `HEAP`, for the
-  seamless use of the libraries of graphics processors. Where no such library is attached to the runtime (by a
-  switch of the command line; CUDA and OpenCL first), `VEC` is `HEAP`. Where one is, the values it generates live
-  in memory that the device and the program share, and what is computed on them may run on the device. A layer
-  between the runtime and the libraries says what each device computes exactly as the engines do and what it does
-  not (the precision of `LONG` and `LONG LONG` values, the correctly rounded elementary functions, `FP80`,
-  128-bit integers), and does that part elsewhere. Beside it, vector instructions (SSE, AVX2, AVX-512) for
-  arithmetic on rows wherever they lie: on the heap, on the stack, in the shared memory of a device. The concept is
-  in work (`plan/vec/`); its slices, their order and the release that brings them follow from it.
+- Before Beta 1 (the owner's requests and answers of 2026-11-27, D87 to D90): a third generator, `VEC`, beside `LOC` and
+  `HEAP`, for the seamless use of the libraries of graphics processors, and vector instructions for arithmetic on
+  rows. Decided:
+  - `VEC` yields a name with the scope of a heap name and means what `HEAP` means; only the plain parts of what it
+    generates (values that hold no name, row descriptor or routine) may lie in memory a device reaches. Without a
+    library attached (`pa68c --vec`, `PA68_VEC` at run time; CUDA and OpenCL first) it is `HEAP` and nothing is
+    loaded. `VEC` becomes a reserved word of the extended profile, beside a Report profile for every tool (`--report`),
+    so that programs that name a mode `VEC` are read in that profile.
+  - Seamless means that a program's values (bit for bit), failures and output never depend on what is attached: a
+    device computes only what it computes exactly as the engines do (the rest is done on the processor), orders are
+    the language's and the library's, a capability is used only after it is verified. A failure of the language in an
+    element a device computes is the program's, as on the processor; a library, a device or a driver that fails is the
+    layer's, and the computation is done on the processor (`PA68_VEC_VERBOSE=1` says so). The one exception: a device
+    lost while it held the only copy of values in shared memory ends the program with `F-resource-exhaustion`.
+  - `VEC` storage lies in memory the device and the program share where a device verifies it, with a scheduler of
+    shared memory (one device, then several: prefetch, eviction, computations cut to what fits, copies of values that
+    are only read). Where a block lies is the scheduler's decision at run time, from the device facts measured at
+    attach (a tool `pa68devices`, kept per device and driver) and from what the compiler hands it of each `VEC`
+    generator; never from a size fixed by the compiler. The memory a program may take of a device is a switch
+    (`--vec-memory`, by default the free memory at attach less a tenth or 1 GiB, the larger). A site's history is kept
+    for the run only.
+  - What runs on a device: the library's operations on whole rows and the bodies of pure `DPAR FOR` loops, where a row
+    lies in `VEC` storage and the measured costs say it pays; device texts are PTX and OpenCL C written at run time, so
+    an executable carries no vendor's binary. `LONG REAL` stays on the processor before Beta 1; the reference
+    interpreter never uses a device.
+  - Vector instructions on the processor come first: kernels of the runtime chosen by the processor's features at run
+    time, packed loops in the native emitter, both giving the bits of the scalar code (reductions over the library's
+    trees).
+  - The changes and their releases: 0.3.0 (with separate compilation): the Report profile's switch; `VEC` as `HEAP` in
+    the front end and every engine, with its allocation sites numbered. 0.4.0: the runtime's vector kernels; packed
+    loops in the native emitter; the layer with simulated devices, `pa68devices` and `--vec-memory`. 0.5.0: the OpenCL
+    and the CUDA backends, the scheduler for one device. 0.6.0: the device emitters, the precision of every mode on
+    devices, several devices and their scheduler; then Beta 1. After 1.0.0: HIP, Level Zero, Metal. Ports to Windows
+    (where configurations with several devices are to be tested) and to macOS are earmarks, prepared in the concept
+    and not scheduled.
 - What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
   program run for every row, where it disagreed with a document the row says what the run does. The manifest
   against the engines, each a decision for the owner (the document or the implementation): every engine elaborates
