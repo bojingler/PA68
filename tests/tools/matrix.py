@@ -9,12 +9,14 @@ optimiser, the worker counts and the oracles. Every step's output goes to OUT/<d
 OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
 and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
-The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi and fuzz-mod are targets themselves)."""
+The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi, fuzz-mod and fuzz-modlife are targets
+themselves)."""
 import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 # no memory watch: this tool starts whole checks, and the tools of a check watch the programs they start (limited.py)
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
-                                    r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*")]
+                                    r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*",
+                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*")]   # (V12: the generators of module programs and the rerun check)
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1"]
 
@@ -120,6 +122,8 @@ def main():
     steps += [("fuzz-ffi", make + ["fuzz-ffi", "SEED=%d" % (seed + 3), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-ffi")])]
     # generated programs with modules against their model (tests/tools/mod-gen.py)
     steps += [("fuzz-mod", make + ["fuzz-mod", "SEED=%d" % (seed + 4), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-mod")])]
+    # (V12) every lifetime program of modules (tests/tools/mod-life.py: a set of 1484, not drawn) on six engines
+    steps += [("fuzz-modlife", make + ["fuzz-modlife", "SEED=%d" % (seed + 5), "COUNT=0", "FUZZ_OUT=" + os.path.join(logdir, "fuzz-modlife")])]
     only = set(a.only.split(",")) if a.only else None; skip = set(a.skip.split(",")) if a.skip else set()
     steps = [(n, c) for n, c in steps if (only is None or n in only) and n not in skip]
     rows = []; failed = []

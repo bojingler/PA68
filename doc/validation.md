@@ -17,6 +17,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-workers` | the parallel programs on both compiled engines under 1, 4 and 128 workers, and under the collector's stress mode |
 | `check-par`, `fuzz-par` | generated programs of nested parallel clauses: the reference interpreter against the compiled engines, whose runtime has the same discipline written a second time (below) |
 | `check-modgen`, `fuzz-mod` | generated programs with modules declared in ranges and in packets: every engine, the reference interpreter too, against a model of the facility that says what each program prints (below) |
+| `check-modlife`, `fuzz-modlife` | lifetimes of what modules declare: what may leave an access clause and the range that declares the module, on every engine, against the rule of the reviews of M2c-2 and M2d-1 (a leak ends with `F-scope` everywhere, a plain value comes out; below) |
 | `fuzz-trims` | generated trims and revised lower bounds of rows of one to three dimensions, with and without elements, at the ends of the integers: every engine against a model in exact integers (`tests/tools/trims-gen.py`; the table of `check-limits` is drawn by quota from the same generator) |
 | `check-mcts` | the MC ALGOL 68 Test Set, where the workspace has the file: every program on three engines against a table of outcomes and output hashes (below) |
 | `check-fp`, `check-fp-stage1` | the determinism suite: bitwise results of arithmetic, functions, conversions and reductions across the engines (§10.9), also on the stage-1 interpreter, whose frames for an instruction and for a hole are bounded there from its native text (`tests/tools/interpframes-check.py`; `doc/native.md`, "What a frame costs") |
@@ -45,8 +46,12 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   fixes what the program leaves there (a line `== NAME` for a file, its text behind it): what a program put into a
   file it never closes is seen nowhere else. A session transcript has such a directory too (`repl-check.py`).
 - A tool that dies on itself is no result of the program: the first-stage compiler on its own runtime check, the C
-  compiler on an internal error (`limited.tool_crashed`). Every harness runs the tool once more and prints a line
-  `FLAKE`; a validation's scan counts such lines, so one is looked at and not lost.
+  compiler on an internal error, the system's assembler refusing the text the C compiler wrote (a temporary file
+  `ccXXXXXX.s`; once for the MC Test Set's numr10 through C, beside a defects run; never the native engine's own
+  text, which is named after the program) (`limited.tool_crashed`). Every harness runs the tool once more and prints a
+  line `FLAKE`; a validation's scan counts such lines, so one is looked at and not lost. `tests/tools/flake-check.py`
+  (in `check-limits`) puts a `cc` of its own first on the path: refused once, the harness passes and runs it again;
+  refused always, it fails; the native engine's text refused, it fails and runs nothing again (V12).
 - Every program run has a time limit, and the limit ends the whole process group (`tests/tools/limited.py` for the
   tools that run one program at a time): a program that does not end is a failure of that program.
 - The whole check is two halves that may run side by side (`make check-one` and `make check-two` at once;
@@ -387,7 +392,11 @@ strings, `T`/`F`); the alternatives of a case clause are enclosed clauses, as th
 
 Profiles: `report` (Genie and the PA/68 engines), `ga68` (output through `puts`, no reals: GNU Algol 68 has no Report
 transput and its `REAL` is binary32), `pa68` (adds `LONG INT`, `BITS` and the elementary functions: the PA/68 engines
-among themselves). `a68gen.py --seed N [--profile P] [--size N]` prints one program.
+among themselves). `a68gen.py --seed N [--profile P] [--size N]` prints one program. The `ga68` profile makes no
+routine that yields a routine text (X137): GNU Algol 68 makes such a text a nested function behind a trampoline on its
+maker's stack, and its executables died by a signal (with the generator before X137, 2 of the 30 programs of seed 7,
+each with such a maker; reduced and with the routine declared directly, they run). With it, none of 1290 programs of
+eight seeds, at sizes 12 and 20, faults (V12).
 
 The harness runs programs `seed * 1000 + k` for `k` below the count on every engine given (`--engine NAME=COMMAND`,
 with environment settings in front: `env PA68_WORKERS=4 ...`), on Genie (`--a68g PATH`) and on GNU Algol 68
@@ -491,6 +500,21 @@ module declarations in enquiry clauses, modes and operators that a module public
 accesses a packet module of its own name, cycles and everything else that must be refused, sessions, deterministic
 bodies, semaphores. The tests of `tests/mod` have those.
 
+Two programs in five (V12) have shapes the first generator did not make, made by a second random stream in place of
+a statement or an expression the first stream made, with names, clause numbers and module numbers of their own, so
+that a program without them is the text it was: module declarations in the enquiry clauses of conditional, brief and
+case clauses and in the WHILE parts of loops, whose parts are given an access clause of such a module (RR 3.4.1, 3.5.1:
+the parts lie in the enquiry's range, the DO part in the WHILE part's, the FROM part outside) and whose FROM part
+accesses a module of an indication that the WHILE part declares again; and routines of the packets whose texts
+access the packet itself (Companion M 3.5), called where the first stream called another routine of the packet. Of
+every program the tool writes the texts that must be refused, and the reference interpreter must refuse each with
+its code: a head of a module that calls a module of its range whose head is given a call of it (`E-MOD-8`; a head
+that calls its own module closes no cycle, 3.4 (3)), a mode indication, an operator or a priority declared where an
+access clause names a module of that bold word (`E-MOD-19`), a publicized identifier added to one of two modules of
+one revelation (`E-MOD-3`), and an identifier that the enclosed clause of an access clause does not see (`E-ID-2`,
+of four kinds: not publicized, publicized by a module a head calls without `PUB`, of a module inside an accessed one,
+of a module not accessed; the review of M2d-1 wrote them as `gen_neg.py`).
+
 A candidate that the model cannot finish is left out and the next one drawn: one beyond the model's count of
 steps, and one whose interpretation goes deeper than the interpreter the model runs in (a routine that calls
 itself through access clauses takes four or five frames a step). The second came before the first for program
@@ -502,7 +526,11 @@ The second kind (`--kind publicized`; the generator, renderer and model are `tes
 module publicizes. A module declares modules in its prelude, to four levels, most of them publicized (`PUB
 MODULE`), many under an indication that a module of a range around or another publicized module has too. Modules
 publicize identifiers and modes: structures of two fields in one order or the other, so that a mode taken from the
-wrong module shows in a value. Heads call siblings, the module around and publicized modules, with and without
+wrong module shows in a value. In half the programs (V12, a second random stream as in the first kind) modules
+publicize an operator with its priority under a bold word of their own, serial clauses declare an operator and a
+priority of such a word, which a revelation inside hides, and formulas `(x OP l + r)` apply them, so that the value
+shows which declaration and which priority were taken (the parser needs the priority before it can parse: that is
+the identification of the tokens). Heads call siblings, the module around and publicized modules, with and without
 `PUB`; access clauses call what is seen where they stand, in one revelation or a chain of two, around a closed
 clause, a loop or a choice, also textually before the declaration. A program has one or two packets of its own,
 found by their names; every second program is given them. Where a program has a publicized module of an
@@ -513,14 +541,50 @@ is written once more with `PUB` before that declaration, which the reference int
 `E-MOD-7`: nothing is publicized there (X118; the build before X116 takes all 60 such texts of the check). This
 generator
 and its model were written by the independent review of M2d-2 for that slice's defects; with the loops standing
-bare it also meets the old defect that X72 corrected, in three programs of 240.
+bare it also meets the old defect that X72 corrected, in three programs of 240. Since V12 a program is also written
+with a clash in one revelation (an identifier, a mode, a module or an operator publicized by both modules: `E-MOD-3`),
+with the priority of an operator that a formula applies through a revelation not publicized (`E-SYN-30`), and with a
+cycle of two heads of one frame (`E-MOD-8`).
 
 `make check-modgen` runs 60 programs of each kind, a validation 120 of each. What the tool reaches by itself was
 measured with the 60 programs of the check against the defects planted for the module slices whose places are
-still in the sources: of the 35 planted for publicized modules (M2d-2) both kinds together reach 27 (the first
-kind alone 14), of the 39 planted for M2d-1 and its review 24 (the first kind alone 19). What is
-left needs what neither kind makes: module declarations in enquiry clauses, operators that a module publicizes,
-cycles, clashes and the other texts that must be refused, sessions, deterministic bodies, semaphores.
+still in the sources (V12, the generator alone as the judge, seed 1: 60 programs of each kind with their texts that must
+be refused, and 240 lifetime programs, below): 96 of 142, where the generators before V12 reach 70, and none that
+those reach is missed; two more are told by the build itself. By slice: of M2d-1 and its review 34 of 40 (before, 24),
+of M2d-2 31 of 35 (27), of M2c-2 21 of 42 (18), of X116 2 of 5 (1), of X136 8 of 12 (none), of X138 none of 8. The
+texts that must be refused tell 61 of them, 16 of those alone. What is left needs what the generators do not make: a
+jump into the prelude of a module that is done (X138), a module and a mode of one word revealed by two modules of one
+revelation, a packet whose text begins with a pragmat, modes whose bounds a module on the stack hands on, semaphores
+among constituents that invoke (the strands of the postludes), the refusals `E-MOD-14` and `E-IR-7`, sessions, `JIT`
+and `GA68` accessed, a cost (the indicants of the skeleton taken at every step: `tests/mod/many_calls.a68`), and
+decisions of the scope pass that no output shows. Two (a module inside a module that takes by parameter, a module
+nothing invokes kept static) were told by one program of sixty in an earlier form of the shapes and are not now:
+shapes that rare are not counted on.
+
+## Lifetimes of what modules declare (`tests/tools/mod-life.py`)
+
+What a module declares lives as long as the invocation that made it (Companion M 3.4 (5)): the slices that put modules
+on the stack (M2c-2) and into ranges (M2d-1) were reviewed with programs that take each such thing out of an access
+clause in every way the reviewers thought of, and the tool holds those programs as the reviews wrote them (the tables
+and the routines that write them are theirs, taken by `plan/scratch/v12/make_modlife.py` in the workspace; two
+expectations were corrected: `fixed (0.5, 0, 2)` is `.50`, and three programs that store the name of the program's
+variable into a heap name are leaks by D63). Two sets, each a cross product of what is taken with how: `ranges`, a
+module declared in a range, 34 things (names, routines that apply them, texts that hold them, formats, rows of
+routines, local names; routines that apply only what the range declares; values that need nothing) by 30 ways
+(declarations, routines, choices, structures, parameters, variables, stores through routines, nested access clauses,
+loops, other modules, recursion; out of the range by blocks, routines, loops, the heap, other modules), 1018
+programs; `stack`, packet modules on the stack written beside each program, 466 programs (what belongs to an
+invocation, plain values, values older than the invocation, by twelve ways). The judge is the reviews': a program
+`leak_*` ends with status 1 and `F-scope` on every engine and never writes the line it would write with the value;
+a program `plain_*` ends with status 0 on every engine with the reference interpreter's output, in which its wanted
+line stands; no engine may die.
+
+`make check-modlife` runs 60 of the 1484 programs (chosen by the seed) on the reference interpreter, both compiled
+engines, the optimised native one and the interactive engine; `make fuzz-modlife SEED=n COUNT=n` others (`COUNT=0`
+every one, as the nightly does, also with the optimiser through C and under the collector's stress mode). On the
+build before V12 every one of the 1484 passes on those seven configurations. Of the 142 planted defects of the module
+slices, 240 of the programs tell 26, three of them alone (a module on the stack whose range is taken for the run's, a
+yield of an access clause that is not checked or not judged).
 
 ## Generated programs of parallel clauses (`tests/tools/par-gen.py`)
 

@@ -22,7 +22,8 @@ natively, `make stage1-c check-fixpoint-c` through C).
 Four engines run the same typed IR (`doc/ir.md`) and agree on every test program and corpus, and with Algol 68 Genie and
 GNU Algol 68 on generated programs (`make check`, `make fuzz`, generated calls of C functions against C itself by `make fuzz-ffi`,
 generated parallel clauses by `make fuzz-par`, generated programs with modules against a model of the facility by
-`make fuzz-mod`, generated trims of rows against a model by `make fuzz-trims`, the whole matrix with a report by
+`make fuzz-mod`, lifetimes of what modules declare by `make fuzz-modlife`,
+generated trims of rows against a model by `make fuzz-trims`, the whole matrix with a report by
 `make nightly`; `doc/validation.md`). Where the
 workspace has D. Grune's Revised MC ALGOL 68 Test Set (1979; available through <https://www.algol68.org>, not included
 here), `make check` runs its 190 programs against a

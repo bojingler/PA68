@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
+- **V12**: the generators of the checks. `tests/tools/mod-gen.py` makes, in two programs of five and by a second random
+  stream that leaves the other programs as they were, module declarations in enquiry clauses and WHILE parts (whose
+  parts and FROM part access them), routines of packets that access their own packet, and in the second kind
+  operators with priorities that modules publicize; of every program it writes texts that must be refused (cycles
+  `E-MOD-8`, clashes `E-MOD-3`, a module hidden by a mode, an operator or a priority `E-MOD-19`, an identifier not seen
+  `E-ID-2`, a priority not publicized `E-SYN-30`). Against the 142 planted defects of the module slices the generators
+  reach 96, those before reached 70.
+  `tests/tools/mod-life.py` holds the 1484 lifetime programs of the reviews of M2c-2 and M2d-1 with their judge
+  (`check-modlife`, `fuzz-modlife`, every one in the nightly). A harness runs a tool once more where the system's assembler refused the C compiler's text
+  (`flake-check.py` in `check-limits`). The GNU profile has had no shape GNU's executables fault on since X137 (none
+  of 1290 programs).
 - **X152**: a catalogue of the diagnostic codes, `doc/diagnostics.md`: every code a tool says (185 rows: 171 issued, 13
   never issued, 1 retired), its meaning, the pass or the engine that says it, a test that shows it, the statuses of
   the failures. `make check-codes` (`tests/tools/codes-check.py`, in the first half of the check, a text check of a

@@ -30,10 +30,14 @@ def tool_crashed(err, status=None):
     """whether the lines a tool wrote on standard error show that the tool itself died: the stage-0 tool (built by ga68)
     on its own runtime check, or the C compiler on an internal error.  The system's cc1 ended twice on 2026-11-13 with
     '*** stack smashing detected ***' ('during RTL pass: cmpelim') on texts it compiled without it before and after
-    (six and twelve reruns); the wrappers give status 3 where the compilation failed"""
+    (six and twelve reruns); the wrappers give status 3 where the compilation failed.  (V12) And the system's assembler on
+    the text the C compiler wrote, which lies in a temporary file ccXXXXXX.s: it refused that text once for the MC Test
+    Set's numr10 through C in a whole check beside a defects run (2026-11-16), and the same check alone passed; the native
+    engine's own assembly text is named after the program, so a refusal of what our emitter wrote is not taken for this"""
     if isinstance(err, bytes): err = err.decode(errors="replace")
     err = err or ""
     if re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err): return True
+    if re.search(r"(^|/)cc[A-Za-z0-9]{6}\.s: Assembler messages:", err, re.M): return True
     return status == 3 and "stack smashing detected" in err
 def flake(what, err):
     if isinstance(err, bytes): err = err.decode(errors="replace")

@@ -5,7 +5,12 @@ A program declares modules in its ranges (in the program, in routines, loops, th
 enclosed clauses of access clauses), with heads that call modules of the same range, of the ranges around and of
 packets, and accesses them wherever it likes: in routines that call themselves, in loops, in the texts of modules, in
 the constituents of parallel clauses, textually before the declaration.  Modules have variables, constants, strings,
-routines, preludes that print and postludes; texts jump out of access clauses, to `fin` and to `stop`.
+routines, preludes that print and postludes; texts jump out of access clauses, to `fin` and to `stop`.  (V12) Two
+programs in five also declare modules in the enquiry clauses of conditional, brief and case clauses and in the WHILE
+parts of loops, whose parts (the DO part) access them and whose FROM part accesses a module of the indication that the
+WHILE part hides; and call routines of the packets whose texts access the packet itself.  These shapes are made with a
+second random stream in place of a statement or an expression the first stream made, with names and numbers of their
+own: a program without them keeps the text it had before them.
 
 Every program is a tree, and what it prints is worked out here, by an interpreter of that tree that follows Companion
 M (spec/modules.md), never by an engine:
@@ -24,7 +29,7 @@ seed's programs in seconds (a candidate whose model recursed deeper than the int
 Program k of a seed is made with the options of its place in a round of three: none; `parjump` (parallel clauses stand
 in the program's own flow only, and their constituents may jump out of the clause, to `fin` or `stop`, and call every
 routine); `genpk,parjump` (one to three packet modules of the program's own, with modules in their preludes).  --opts
-gives every program the same options instead (also: nopar, nojump, nopacket, nohide, nohead, nonest, nostr).
+gives every program the same options instead (also: nopar, nojump, nopacket, nohide, nohead, nonest, nostr, noenq, noself).
 A disagreement leaves its program, its packet modules and what the model expects in DIR (a temporary directory unless
 given, removed when nothing disagreed).
 
@@ -36,8 +41,12 @@ Where a program has a publicized module of a unique indication that is called th
 with that PUB taken out is given to the reference interpreter as well, which must refuse it (E-MOD-2 for a module
 of that declaration); and (X118) where a program declares a module in a block of its own text, outside every module,
 the program with PUB before that declaration, which the reference interpreter must refuse with E-MOD-7 (nothing is
-publicized there)."""
-import argparse, os, random, shutil, sys, tempfile, threading
+publicized there).  (V12) And of the programs of both kinds the texts that ranges_mutants and modpub.mutants make,
+each of which the reference interpreter must refuse with its code: a cycle of heads (E-MOD-8), a mode indication, an
+operator or a priority that hides a module (E-MOD-19), two modules of one revelation that publicize one word (E-MOD-3),
+an identifier the enclosed clause of an access clause does not see (E-ID-2, the review of M2d-1), an operator whose
+priority is not publicized (E-SYN-30)."""
+import argparse, os, random, re, shutil, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from limited import run_limited
 import limited
@@ -66,6 +75,10 @@ def packet_modules():
                      ("mproc", True, "pabump", "pak", ("inc", ("var", "pan"), ("bin", "+", ("var", "pak"), ("const", 1))), True),
                      ("mstmt", ("print", "+Pka", ("const", 0)))],
               pvars=["pan"], pconsts=[], pprocs=[("pabump", True)], pstrs=[])
+    # (V12) a routine of the packet whose text accesses the packet itself (Companion M 3.5, the last sentence: no cycle for
+    #  the finder, and the invocation is shared); not among pprocs, so the main draws do not see it: calls of pabump are
+    #  turned into calls of it by the second stream
+    pka.items.append(("mproc", True, "paself", "pas", self_access("Pka", ("mvar", "Pka", "pan"), "pas"), True)); pka.selfprocs = ["paself"]
     pkb = Mod(id="Pkb", name="Pkb", packet=True, wild=False, head=[(False, "Pka")], post=[("print", "-Pkb", ("var", "pbt"))],
               items=[("mint", True, "pbt", ("const", 100)),
                      ("mproc", True, "pbadd", "pbk", ("inc", ("var", "pbt"), ("mcall", "Pka", "pabump", ("var", "pbk"))), True),
@@ -76,6 +89,11 @@ def packet_modules():
                      ("mstmt", ("print", "+Pkc", ("const", 0)))],
               pvars=[], pconsts=[], pprocs=[("pctwice", True)], pstrs=[])
     return {"Pka": pka, "Pkb": pkb, "Pkc": pkc}
+
+def self_access(m, value, k):
+    """(V12) the body of a routine of module m that accesses m itself: ACCESS m BEGIN (value + k) END"""
+    b = dict(bid=-1, ints=[], strs=[], procs=[], mods=[], stmts=[], labels={}, y=("bin", "+", value, ("var", k)))
+    return ("access", [m], [m], ("closed", b), dict(mvis=[], own=[]))
 
 class End(Exception): pass
 class Budget(Exception): pass
@@ -90,6 +108,11 @@ class Ctx:
 class Gen:
     def __init__(self, seed, opts=()):
         self.r = random.Random(seed); self.k = 0; self.shapes = {}; self.blocks = 0; self.size = 0; self.opts = set(opts)
+        # (V12) the second stream: what the shapes of V12 decide and make.  A statement or an expression that the main stream
+        #  has made may be replaced by one of a new shape made with this stream and with names, numbers and modules of its own
+        #  (aside); so a program in which nothing was replaced keeps its text, and the main stream's draws never move
+        self.r2 = random.Random(seed * 7919 + 17); self.aside_at = [100000, 100000, 1000]; self.replaced = 0
+        self.v12 = self.r2.random() < 0.4   # (two programs in five have such shapes: the others keep their text)
         self.decl = dict(packet_modules()) if "nopacket" not in self.opts else {}
         self.nmods = 0; self.genpk = []
         if "genpk" in self.opts: self.gen_packets(seed)
@@ -113,9 +136,25 @@ class Gen:
                 self.note("generated packet module: its head calls a packet module" + (" with PUB" if pub else ""))
             self.decl[name] = m; self.genpk.append(m)
             self.module_text(m, c.but(mods=dict(c.mods), clean_only=not m.wild))
+            # (V12) a routine whose text accesses the packet itself, made of what is drawn (no draw): calls of the packet's
+            #  routines may become calls of it (the second stream)
+            mine = (m.pvars + m.pconsts)[:1]
+            m.items.append(("mproc", True, name.lower() + "self", "pqs", self_access(name, ("mvar", name, mine[0]) if mine else ("const", 1), "pqs"), True))
+            m.selfprocs = [name.lower() + "self"]
             c.mods[name] = name
             self.note("generated packet module" + (" with a module in its prelude" if any(it[0] == "mmod" for it in m.items) else ""))
     def name(self, p): self.k += 1; return f"{p}{self.k}"
+    def aside(self, make):
+        """(V12) make () with the second stream and with names, clause numbers and module numbers of its own: what it makes
+        moves no draw of the main stream and no name or number of what the main stream makes after it (inside, it is make ())"""
+        if self.r is self.r2: return make()
+        self.replaced += 1
+        saved = (self.r, self.k, self.blocks, self.nmods, self.size)
+        self.r = self.r2; self.k, self.blocks, self.nmods = self.aside_at
+        try: return make()
+        finally:
+            self.aside_at = [self.k, self.blocks, self.nmods]
+            self.r, self.k, self.blocks, self.nmods, self.size = saved
     def note(self, s): self.shapes[s] = self.shapes.get(s, 0) + 1
     def pick(self, pairs):
         tot = sum(w for w, _ in pairs); x = self.r.uniform(0, tot)
@@ -180,14 +219,22 @@ class Gen:
         if k == "leaf": return self.leaf(c)
         if k == "bin": return ("bin", self.r.choice("+-"), self.expr(c, d - 1), self.expr(c, d - 1))
         if k == "access": return self.access(c, d, place, True)
-        if k == "cond": return ("cond", self.cmp(c, d - 1), self.expr(c, d - 1, "alternative"), self.expr(c, d - 1, "alternative"))
-        if k == "case": return ("case", self.expr(c, d - 1), [self.expr(c, d - 1, "alternative") for _ in range(2)], self.expr(c, d - 1, "alternative"))
+        if k == "cond":
+            e = ("cond", self.cmp(c, d - 1), self.expr(c, d - 1, "alternative"), self.expr(c, d - 1, "alternative"))
+            return self.aside(lambda: self.enquiry_value(c, d, "brief")) if self.enquiry_ok(c, d) else e
+        if k == "case":
+            e = ("case", self.expr(c, d - 1), [self.expr(c, d - 1, "alternative") for _ in range(2)], self.expr(c, d - 1, "alternative"))
+            return self.aside(lambda: self.enquiry_value(c, d, "case")) if self.enquiry_ok(c, d) else e
         if k == "block": return ("enc", ("closed", self.block(c, d - 1, True, "closed clause as an operand")))
         if k == "call":
             x = self.r.choice(calls)
             if x[0] == "call": return ("call", x[1], self.expr(c, d - 1, "parameter"))
             self.note("call of a routine of a module" + (" of a range" if not self.decl[x[1]].packet else " of a packet"))
-            return ("mcall", x[1], x[2], self.expr(c, d - 1, "parameter"))
+            arg = self.expr(c, d - 1, "parameter")
+            mine = getattr(self.decl[x[1]], "selfprocs", [])
+            if mine and self.v12 and "noself" not in self.opts and self.r2.random() < 0.35:   # (V12) a routine of the packet that accesses the packet itself
+                self.note("call of a routine of a packet whose text accesses the packet itself"); self.replaced += 1; return ("mcall", x[1], mine[0], arg)
+            return ("mcall", x[1], x[2], arg)
         if k == "rec":
             if c.in_module is not None: self.note("the text of a module calls the routine around its declaration (recursion)")
             return ("rec", c.selfp[0], c.selfp[1], self.expr(c, d - 1, "alternative"))
@@ -196,8 +243,9 @@ class Gen:
             return ("inc", t, self.expr(c, d - 1))
     def cmp(self, c, d): return ("cmp", self.r.choice(["<", ">", "=", "/="]), self.expr(c, d), self.expr(c, d))
 
-    def access(self, c, d, place, value):
+    def access(self, c, d, place, value, only=None):
         names = sorted(c.mods)
+        if only is not None: names = [n for n in names if c.mods[n] in only]   # (V12: an access clause that names one of these modules)
         if c.clean_only: names = [n for n in names if not self.decl[c.mods[n]].wild]
         # a module whose head needs a module the text of which is being elaborated would read what is not declared yet
         names = [n for n in names if c.mods[n] in c.own or not (self.closure(c.mods[n]) & (c.own - c.late_ok))]
@@ -277,10 +325,13 @@ class Gen:
         if k == "access":
             x = self.access(c, d, "statement", self.r.random() < 0.5)
             return x if x[0] == "skip" else ("expr", x)
-        if k == "if": return ("if", self.cmp(c, d - 1), self.block(c, d - 1, False, "branch"), self.block(c, d - 1, False, "branch") if self.r.random() < 0.5 else None)
+        if k == "if":
+            s = ("if", self.cmp(c, d - 1), self.block(c, d - 1, False, "branch"), self.block(c, d - 1, False, "branch") if self.r.random() < 0.5 else None)
+            return self.aside(lambda: self.enquiry_if(c, d)) if self.enquiry_ok(c, d) else s
         if k == "for":
             ix = self.name("ix")
-            return ("for", ix, self.expr(c.but(in_loop=True), d - 1), self.block(c.but(ro=c.ro + [ix], in_loop=True), d - 1, False, "loop body"))
+            s = ("for", ix, self.expr(c.but(in_loop=True), d - 1), self.block(c.but(ro=c.ro + [ix], in_loop=True), d - 1, False, "loop body"))
+            return self.aside(lambda: self.while_loop(c, d)) if self.enquiry_ok(c, d) else s
         if k == "block": return ("blockstmt", self.block(c, d - 1, False, "closed clause"))
         if k == "expr": return ("expr", self.expr(c, d, "statement"))
         if k == "par":
@@ -295,8 +346,51 @@ class Gen:
         if k == "fin": self.note("jump to fin"); return ("fin",)
         if k == "stop": self.note("jump to stop"); return ("stop",)
 
+    # ---- (V12) modules declared in enquiry clauses and WHILE parts (RR 3.4.1, 3.5.1: the parts of a choice clause lie in the
+    #      range of its enquiry clause, the DO part of a loop in that of its WHILE part; the FROM part lies outside).  Each is
+    #      made aside (the second stream) in place of what the main stream made, and its parts name a module of the enquiry
+    def enquiry_ok(self, c, d):
+        """whether a choice clause or a loop that the main stream made may become one of these, and the second stream's draw"""
+        if not self.v12 or "noenq" in self.opts or c.in_par or d <= 0 or self.size >= 180: return False
+        return self.r2.random() < (0.1 if self.r is self.r2 else 0.25)
+    def hiders(self, c, names=None):
+        """an indication of a module of the ranges around (or of these) that a module of the enquiry is to hide, or none"""
+        pool = sorted(n for n in (c.mods if names is None else names) if n in LOCAL_NAMES or n in ("Pka", "Pkb", "Pkc"))
+        return [self.r.choice(pool)] if pool and self.r.random() < 0.7 else []
+    def forced(self, c, mods, d, value):
+        """an access clause that names a module of mods: one of those the enquiry clause or the WHILE part declares"""
+        x = self.access(c, max(d, 1), "a part that lies in the range of an enquiry", value, only={q.id for q in mods})
+        if x[0] == "access": self.note("access clause in a part of the module of its enquiry clause or WHILE part")
+        return x
+    def enquiry_if(self, c, d):
+        def parts(cf, mods):
+            tail = lambda ct: ("print", self.name("T"), self.forced(ct, mods, d - 1, True))
+            return {"then": self.block(cf, d - 1, False, "branch", tail=tail), "else": self.block(cf, d - 1, False, "branch")}
+        b = self.block(c, d, False, "enquiry clause", enq=dict(kind="if", parts=parts, prefer=self.hiders(c)))
+        self.note("enquiry clause of a conditional clause" + (" that declares modules" if b["mods"] else ""))
+        return ("ifq", b)
+    def enquiry_value(self, c, d, kind):
+        def parts(cf, mods):
+            first = self.forced(cf, mods, d - 1, True)
+            if kind == "brief": return {"then": first, "else": self.expr(cf, d - 1, "alternative")}
+            return {"in": [first, self.expr(cf, d - 1, "alternative")], "out": self.expr(cf, d - 1, "alternative")}
+        b = self.block(c, d, kind == "case", "enquiry clause", enq=dict(kind=kind, parts=parts, prefer=self.hiders(c)))
+        self.note(("enquiry clause of a brief conditional clause" if kind == "brief" else "enquiry clause of a case clause") + (" that declares modules" if b["mods"] else ""))
+        return ("condq" if kind == "brief" else "caseq", b)
+    def while_loop(self, c, d):
+        ix = self.name("ix"); cl = c.but(in_loop=True)
+        fr = self.access(cl, 1, "FROM part of a loop", True)
+        names = fr[2] if fr[0] == "access" else []
+        def parts(cf, mods):
+            tail = lambda ct: ("print", self.name("T"), self.forced(ct, mods, d - 1, True))
+            return {"do": self.block(cf.but(in_loop=True), d - 1, False, "loop body", tail=tail)}
+        b = self.block(cl.but(ro=c.ro + [ix]), d, False, "WHILE part", enq=dict(kind="while", parts=parts, prefer=self.hiders(c, names)))
+        self.note("WHILE part" + (" that declares modules" if b["mods"] else ""))
+        if names and any(q.name in names for q in b["mods"]): self.note("FROM part that accesses a module of an indication that the WHILE part declares too")
+        return ("whileq", ix, fr, self.r.randint(1, 3), b)
+
     # ---- modules
-    def module_sigs(self, c, count, where):
+    def module_sigs(self, c, count, where, prefer=()):
         """the modules a range declares: indications, heads (no cycles: a head calls what is before it in a hidden order,
         or what the ranges around declare), the names of what they declare.  Returns the modules in dependence order."""
         mods = []; scope = dict(c.mods); taken = set()
@@ -305,7 +399,8 @@ class Gen:
             if "nohide" not in self.opts and "nopacket" not in self.opts: pool += [n for n in ("Pka", "Pkb", "Pkc") if n not in taken] if self.r.random() < 0.25 else []
             if "nohide" in self.opts: pool = [n for n in pool if n not in c.mods]
             if not pool: break
-            n = self.r.choice(pool); taken.add(n)
+            want = [x for x in prefer if x not in taken]   # (V12: indications that hide those of a range around, for the shapes of the second stream)
+            n = want[0] if want else self.r.choice(pool); taken.add(n)
             self.nmods += 1
             m = Mod(id=self.nmods, name=n, packet=False, wild=(not c.clean_only and not c.in_par and "nojump" not in self.opts and self.r.random() < 0.2), head=[], items=[], post=[], pvars=[], pconsts=[], pprocs=[], pstrs=[], where=where)
             mods.append(m); self.decl[m.id] = m
@@ -326,6 +421,8 @@ class Gen:
                 dh = self.decl[h]
                 self.note("head: calls a module " + ("of a packet" if dh.packet else "of the same range" if h in [q.id for q in mods] else "of a range around") + (" with PUB" if pub else ""))
         for m in mods:
+            if self.v12 and "noself" not in self.opts and self.r2.random() < 0.15:   # (V12, the second stream)
+                m.selfhead = self.r2.random() < 0.5; self.replaced += 1; self.note("the head of a module of a range calls the module itself" + (" with PUB" if m.selfhead else ""))
             if c.mods.get(m.name) is not None:
                 self.note("module of a range hides " + ("a packet module" if self.decl[c.mods[m.name]].packet else "a module of a range around") + " of its indication")
             self.note("module declared " + where + (" (wild: its prelude may jump)" if m.wild else ""))
@@ -410,18 +507,24 @@ class Gen:
             if m.wild and self.r.random() < 0.15: m.post.append(("fin",)); self.note("postlude that jumps to fin")
         if nested: self.note("module with a module in its prelude")
 
-    def block(self, c, d, value, where):
-        """a serial clause: INT declarations, routines, module declarations among the statements, statements, the yield"""
+    def block(self, c, d, value, where, enq=None, tail=None):
+        """a serial clause: INT declarations, routines, module declarations among the statements, statements, the yield.
+        (V12) enq: the serial clause is the enquiry clause of a choice clause or the WHILE part of a loop, a dict with "kind"
+        (if, brief, case, while), "parts" (a routine of the final context and the modules declared here that makes the parts,
+        which lie in this range: RR 3.4.1, 3.5.1) and "prefer" (indications the modules take first, to hide those of the
+        ranges around); such a clause declares modules where it can, has no labels of its own, and ends in a comparison
+        (case: in the integral yield).  tail: a routine of the final context that makes a last statement"""
         self.blocks += 1; bid = self.blocks
         nstm = self.pick([(2, 1), (4, 2), (3, 3), (1, 4)]) if d > 0 else 1
         # the modules of this range
         mods = []; scope = dict(c.mods)
         can = d > 0 and not c.in_par and self.size < 200
-        if can and self.r.random() < (0.55 if c.mdepth == 0 else 0.2):
+        if can and (enq is not None or self.r.random() < (0.55 if c.mdepth == 0 else 0.2)):
             if c.in_module is not None and c.mrd >= 2: self.note("a module declared in a routine inside a routine of a module")
             place = ("in a constituent of a parallel clause" if c.in_par else "in a routine" if c.in_routine and c.in_module is None else "in a routine of a module" if c.in_routine else
                      "in the text of a module (a clause there)" if c.in_module is not None else "in a loop body" if c.in_loop else "in the program")
-            mods, scope = self.module_sigs(c, self.pick([(5, 1), (3, 2), (1, 3)]), place + (", " + where if where in ("enclosed clause of an access clause", "branch") else ""))
+            mods, scope = self.module_sigs(c, self.pick([(5, 1), (3, 2), (1, 3)]), place + (", " + where if where in ("enclosed clause of an access clause", "branch", "enquiry clause", "WHILE part") else ""),
+                                           prefer=enq["prefer"] if enq is not None else ())
         mine = {q.name for q in mods}
         c0 = c.but(mods={n: x for n, x in c.mods.items() if n not in mine})
         ints = []; vars_ = list(c.vars); consts_ = list(c.consts)
@@ -434,7 +537,7 @@ class Gen:
         if "nostr" not in self.opts and self.r.random() < 0.3:
             v = self.name("sv"); strs.append((v, self.expr(c0.but(vars=list(vars_), consts=list(consts_)), d - 1))); strs_.append(v)
         labels = list(c.labels); my_labels = []
-        if not c.in_par and not c.clean_only and d > 0 and "nojump" not in self.opts and self.r.random() < 0.4:
+        if enq is None and not c.in_par and not c.clean_only and d > 0 and "nojump" not in self.opts and self.r.random() < 0.4:
             for _ in range(self.pick([(3, 1), (1, 2)])):
                 at = self.r.randint(0, nstm - 1 if not value else nstm)
                 lb = self.name("lb"); ct = self.name("ct"); ints.append(("int", ct, ("const", 0)))
@@ -462,9 +565,15 @@ class Gen:
         stmts = []
         for i in range(nstm):
             stmts.append(self.stmt(cb.but(before_decl={**cb.before_decl, **{q.id: q.at > i for q in mods}}), d))
-        y = self.expr(cb.but(before_decl={**cb.before_decl, **{q.id: False for q in mods}}), d - 1, "yield") if value else None
+        cf = cb.but(before_decl={**cb.before_decl, **{q.id: False for q in mods}})
+        if tail is not None: stmts.append(tail(cf))
+        y = self.expr(cf, d - 1, "yield") if value else None
         if len(mods) > 1 and len({q.at for q in mods}) < len(mods): self.note("joined module definitions")
-        return dict(bid=bid, ints=ints, strs=strs, procs=pdecls, mods=mods, stmts=stmts, labels={i: [l[0] for l in my_labels if l[3] == i] for i in set(l[3] for l in my_labels)}, y=y)
+        b = dict(bid=bid, ints=ints, strs=strs, procs=pdecls, mods=mods, stmts=stmts, labels={i: [l[0] for l in my_labels if l[3] == i] for i in set(l[3] for l in my_labels)}, y=y)
+        if enq is not None:
+            if enq["kind"] != "case": b["cond"] = self.cmp(cf, max(d - 1, 0))
+            b["enq"] = enq["kind"]; b["parts"] = enq["parts"](cf, mods)
+        return b
 
     def program(self):
         c = Ctx(vars=[], ro=[], consts=[], strs=[], procs=[], selfp=None, mods={n: n for n in self.decl if self.decl[n].packet}, mvis=frozenset(), nest=frozenset(), own=frozenset(), labels=[], in_par=False, clean_only=False,
@@ -494,6 +603,8 @@ class Render:
         if k == "access": return f"ACCESS {', '.join(e[2])} {self.enc(e[3])}"
         if k == "cond": return f"({self.cmp(e[1])} | {self.expr(e[2])} | {self.expr(e[3])})"
         if k == "case": return f"CASE 1 + ABS ({self.expr(e[1])}) MOD 3 IN {', '.join(self.expr(x) for x in e[2])} OUT {self.expr(e[3])} ESAC"
+        if k == "condq": return f"({self.block(e[1])} | {self.expr(e[1]['parts']['then'])} | {self.expr(e[1]['parts']['else'])})"
+        if k == "caseq": return f"CASE {self.block(e[1])} IN {', '.join(self.expr(x) for x in e[1]['parts']['in'])} OUT {self.expr(e[1]['parts']['out'])} ESAC"
         if k == "enc": return self.enc(e[1])
         if k == "call": return f"{e[1]} (ABS ({self.expr(e[2])}) MOD 3)"
         if k == "mcall": return f"{e[2]} (ABS ({self.expr(e[3])}) MOD 3)"
@@ -522,6 +633,8 @@ class Render:
         if k == "blockstmt": return "BEGIN " + self.block(s[1]) + " END"
         if k == "if": return f"IF {self.cmp(s[1])} THEN {self.block(s[2])}" + (f" ELSE {self.block(s[3])}" if s[3] else "") + " FI"
         if k == "for": return f"FOR {s[1]} TO ABS ({self.expr(s[2])}) MOD 4 DO {self.block(s[3])} OD"
+        if k == "ifq": return f"IF {self.block(s[1])} THEN {self.block(s[1]['parts']['then'])} ELSE {self.block(s[1]['parts']['else'])} FI"
+        if k == "whileq": return f"FOR {s[1]} FROM ABS ({self.expr(s[2])}) MOD 2 TO {s[3]} WHILE {self.block(s[4])} DO {self.block(s[4]['parts']['do'])} OD"
         if k == "par": return "PAR (" + ", ".join("(" + self.stmt(x) + ")" for x in s[1]) + ")"
         if k == "goto": return f"IF {s[3]} < 1 THEN {s[3]} +:= 1; GOTO {s[1]} FI"
         if k == "fin": return "GOTO fin"
@@ -529,7 +642,8 @@ class Render:
         raise Exception(k)
     def mdef(self, m):
         head = ""
-        if m.head: head = "ACCESS " + ", ".join(("PUB " if pub else "") + self.decl[h].name for pub, h in m.head) + " "
+        calls = list(m.head) + ([(m.selfhead, m.id)] if getattr(m, "selfhead", None) is not None else [])   # (V12: a call of the module itself last)
+        if calls: head = "ACCESS " + ", ".join(("PUB " if pub else "") + self.decl[h].name for pub, h in calls) + " "
         parts = []
         for it in m.items:
             k = it[0]
@@ -543,7 +657,7 @@ class Render:
         if m.post: text += "\nPOSTLUDE\n" + ";\n".join(self.stmt(s) for s in m.post)
         return text + "\nFED"
     def block(self, b):
-        parts = []
+        parts = list(b.get("extra", []))   # (V12: a declaration a text that must be refused puts first)
         for d in b["ints"]: parts.append(f"INT {d[1]} := {self.expr(d[2])}" if d[0] == "int" else f"INT {d[1]} = {self.expr(d[2])}")
         for v, e in b["strs"]: parts.append(f'STRING {v} := "s" + whole ({self.expr(e)}, 0)')
         for p, kp, body, clean in b["procs"]: parts.append(f"PROC {p} = (INT {kp}) INT: {self.expr(body)}")
@@ -555,7 +669,9 @@ class Render:
             mods_at(i)
             parts.append("".join(l + ": " for l in b["labels"].get(i, [])) + self.stmt(s))
         mods_at(n)
-        if b["y"] is not None: parts.append("".join(l + ": " for l in b["labels"].get(n, [])) + self.expr(b["y"]))
+        if b.get("cond") is not None: parts.append(self.cmp(b["cond"]))   # (V12: an enquiry clause, a WHILE part)
+        elif b.get("enq") == "case": parts.append(f"1 + ABS ({self.expr(b['y'])}) MOD 3")
+        elif b["y"] is not None: parts.append("".join(l + ": " for l in b["labels"].get(n, [])) + self.expr(b["y"]))
         elif any(q.at == n for q in b["mods"]): parts.append("SKIP")
         return ";\n".join(parts)
     def program(self, p):
@@ -563,6 +679,131 @@ class Render:
         text = "BEGIN " + self.block(body) + " END"
         if outer: text = "ACCESS " + ", ".join(outer[1]) + " " + text
         return ("PR stop: revoke PR\n" if revoke else "") + text + "\n"
+
+# ---------------------------------------------------------------- (V12) texts that must be refused, made of a program
+def sites(p):
+    """what the program's own text holds: its access clauses with the serial clause they stand in directly (None in the
+    prelude or postlude of a module, and for the second call of a chain ACCESS A ACCESS B, whose call lies in the
+    revelation of the first), and the modules it declares with the range that declares them"""
+    accs, mods, clauses = [], [], []; seen = set(); chained = set()
+    def walk(x, blk, rng):
+        if isinstance(x, Mod):
+            if id(x) in seen: return
+            seen.add(id(x)); mods.append((x, rng))
+            for it in x.items: walk(it, None, ("module", id(x)))
+            for st in x.post: walk(st, None, None)
+        elif isinstance(x, dict):
+            if "stmts" in x:
+                blk = x; clauses.append(x)
+                for q in x["mods"]: walk(q, x, ("clause", id(x)))
+            for key, v in x.items():
+                if key != "mods": walk(v, blk, rng)
+        elif isinstance(x, (tuple, list)):
+            if isinstance(x, tuple) and len(x) == 5 and x[0] == "access" and isinstance(x[4], dict): accs.append((x, None if id(x) in chained else blk))
+            if isinstance(x, tuple) and len(x) == 2 and x[0] == "accessenc": chained.add(id(x[1]))
+            for y in x: walk(y, blk, rng)
+    walk(p, None, None)
+    return accs, mods, clauses
+
+def ranges_mutants(g, p, seed):
+    """texts of the program that must be refused, each with the code the reference interpreter must give (V12):
+      cycle.a68   a module of a range whose head calls a module of its range, which is given a call of it in its head
+                  (E-MOD-8; a head that calls its own module closes no cycle: there the module is invoked, 3.4 (3));
+      hidden.a68  a mode indication, an operator or a priority of a module's indication declared in the serial clause
+                  where an access clause names the module, which that hides (E-MOD-19; not a module that a module
+                  publicizes: the revelation that brings it may lie inside that serial clause, and then it is the nearer);
+      clash.a68   two modules of one revelation that both publicize an identifier: PUB INT x = 0 added to one (E-MOD-3);
+      twice.a68   a mode indication, an operator or a priority of a module's indication in the serial clause that
+                  declares the module (E-SYN-39; hidden.a68 must not draw it);
+      standard.a68  an access clause that names STANDARD (E-MOD-18: the standard environment is no module);
+      pubpacket/  the program with its packets, PUB before the module of one it finds (E-MOD-7);
+      unseen.a68  (the review of M2d-1, its gen_neg.py) into the enclosed clause of an access clause one declaration that
+                  applies an identifier which is not seen there: one an accessed module does not publicize (private), one
+                  a module publicizes that an accessed module calls in its head without PUB (nopub), one of a module
+                  declared inside an accessed module (inner), one of a module the clause does not access (other)
+                  (E-ID-2 for that identifier).
+    Each is drawn with its own stream, so the program and the other texts are as they were"""
+    import copy
+    r = random.Random(seed * 31 + 5); out = []
+    def again(): return copy.deepcopy((p, g.decl))
+    accs, mods, clauses = sites(p)
+    # a cycle
+    pairs = [(m, h) for m, rng in mods for _, h in m.head if isinstance(h, int) and rng is not None and any(q is g.decl[h] and qr == rng for q, qr in mods)]
+    if pairs:
+        m, h = r.choice(pairs); p2, d2 = again(); d2[h].head.append((False, m.id))
+        out.append(("cycle.a68", Render(d2).program(p2), "E-MOD-8", f"the head of module {d2[m.id].name} calls {d2[h].name} of its range, whose head is given a call of it"))
+    # a mode indication, an operator or a priority that hides a module
+    cands = [(i, n) for i, (e, blk) in enumerate(accs) if blk is not None for m, n in zip(e[1], e[2]) if n not in {q.name for q in blk["mods"]} and not getattr(g.decl[m], "pub", False)]
+    if cands:
+        i, n = r.choice(cands); p2, d2 = again(); blk = sites(p2)[0][i][1]
+        decl = r.choice([f"MODE {n} = INT", f"PRIO {n} = 5", f"OP {n} = (INT a) INT: a"])
+        blk["extra"] = [decl]
+        out.append(("hidden.a68", Render(d2).program(p2), ["E-MOD-19", "!E-SYN-39"], f"{decl} stands in the serial clause of an access clause of module {n}"))
+    # the standard environment named in an access clause
+    if accs:
+        i = r.randrange(len(accs)); p2, d2 = again(); e2 = sites(p2)[0][i][0]; j = r.randrange(len(e2[2])); was = e2[2][j]; e2[2][j] = "STANDARD"
+        out.append(("standard.a68", Render(d2).program(p2), "E-MOD-18", f"an access clause names STANDARD where it named {was}"))
+    # PUB before the module of a packet that the program finds by its name
+    text = Render(g.decl).program(p)
+    fixed = packet_modules(); every = list(fixed.values()) + g.genpk
+    reached = {k for e, blk in accs for k in e[1] if isinstance(k, str)} | {h for m, rng in mods for _, h in m.head if isinstance(h, str)}
+    if p[2]: reached |= {k for k in p[2][0] if isinstance(k, str)}
+    for _ in every:
+        for m in every:
+            if m.name in reached: reached |= {h for _, h in m.head if isinstance(h, str)}   # (a packet's head calls others: found too)
+    pks = [m for m in every if m.name in reached]
+    if pks:
+        m = r.choice(pks); files = {"pubpacket/prog.a68": text}
+        for q in every:
+            files["pubpacket/" + q.name.lower() + ".a68"] = ("PUB " if q is m else "") + "MODULE " + Render(g.decl if q in g.genpk else fixed).mdef(q) + "\n"
+        out.append(("pubpacket/prog.a68", files, ["E-MOD-7: PUB before the module of a packet", "!E-MOD-7: PUB outside the prelude"],
+                    f"PUB stands before the module of the packet {m.name} (told once, by the link: X116)"))
+    # a module and a mode indication, an operator or a priority of one bold word in one serial clause
+    cands = [(i, q.name) for i, b in enumerate(clauses) for q in b["mods"]]
+    if cands:
+        i, n = r.choice(cands); p2, d2 = again(); blk = sites(p2)[2][i]
+        decl = r.choice([f"MODE {n} = INT", f"PRIO {n} = 5", f"OP {n} = (INT a) INT: a"])
+        blk["extra"] = [decl]
+        out.append(("twice.a68", Render(d2).program(p2), "E-SYN-39", f"{decl} stands in the serial clause that declares module {n}"))
+    # two modules of one revelation that publicize an identifier
+    own = {id(m) for m, rng in mods}
+    def pubs(m): return m.pvars + m.pconsts + [x for x, _ in m.pprocs] + m.pstrs
+    cands = [(i, a, b) for i, (e, blk) in enumerate(accs) for a in e[1] for b in e[1]
+             if a != b and id(g.decl[b]) in own and pubs(g.decl[a])]
+    if cands:
+        i, a, b = r.choice(cands); x = r.choice(pubs(g.decl[a])); p2, d2 = again()
+        d2[b].items.append(("mident", True, x, ("const", 0)))
+        out.append(("clash.a68", Render(d2).program(p2), "E-MOD-3", f"PUB INT {x} = 0 is added to module {d2[b].name}, which a revelation reveals with {d2[a].name}, which publicizes {x}"))
+    # an identifier that the enclosed clause of an access clause does not see
+    def closure(m, acc):
+        for _, h in g.decl[m].head:
+            if h not in acc: acc.add(h); closure(h, acc)
+        return acc
+    def nested(m, acc):
+        for it in g.decl[m].items:
+            if it[0] == "mmod": acc.add(it[1].id); nested(it[1].id, acc)
+        return acc
+    cands = []
+    for i, (e, blk) in enumerate(accs):
+        if e[3][0] != "closed": continue
+        mvis, own_, named = set(e[4]["mvis"]), set(e[4]["own"]), set(e[1])
+        heads = set(); inner = set()
+        for q in named: closure(q, heads)
+        for q in mvis | named: nested(q, inner)
+        for key in sorted(g.decl, key=str):
+            m = g.decl[key]
+            if key in own_: continue
+            ids = [(it[2], it[0] == "mstr", it[1]) for it in m.items if it[0] in ("mint", "mident", "mstr")]
+            if key in named: cands += [(i, "private", x, st) for x, st, pub in ids if not pub]
+            elif key not in mvis:
+                kind = "nopub" if key in heads else "inner" if key in inner else "other"
+                cands += [(i, kind, x, st) for x, st, pub in ids if pub]
+    if cands:
+        kind = r.choice(sorted({c[1] for c in cands})); i, kind, x, st = r.choice([c for c in cands if c[1] == kind])
+        p2, d2 = again(); e2 = sites(p2)[0][i][0]
+        e2[3][1]["ints"].append(("ident", "unseen1", ("raw", ("UPB " if st else "") + x)))
+        out.append(("unseen.a68", Render(d2).program(p2), f"E-ID-2: identifier {x} is not declared", f"INT unseen1 = {x} stands in the enclosed clause of an access clause, which does not see it ({kind})"))
+    return out
 
 def write_packets(d):
     os.makedirs(d, exist_ok=True); pk = packet_modules(); r = Render(pk)
@@ -685,6 +926,7 @@ class Model:
             v = self.expr(e[2], a); d, n = self.lvalue(e[1], a); d[n] += v; return d[n]
         if k == "access": return self.access(e, a)
         if k == "cond": return self.expr(e[2], a) if self.cmp(e[1], a) else self.expr(e[3], a)
+        if k in ("condq", "caseq"): return self.block(e[1], a)
         if k == "case":
             s = 1 + abs(self.expr(e[1], a)) % 3
             return self.expr(e[2][s - 1], a) if s <= len(e[2]) else self.expr(e[3], a)
@@ -728,11 +970,23 @@ class Model:
             try:
                 while pc < n:
                     self.stmt(stmts[pc], a); pc += 1
+                if "enq" in b: return self.enquiry(b, a)
                 return self.expr(b["y"], a) if b["y"] is not None else None
             except Jump as j:
                 if j.act is not a: raise
                 self.note("jump arrived at its label")
                 pc = [i for i, ls in b["labels"].items() if j.label in ls][0]
+    def enquiry(self, b, a):
+        """(V12) the end of an enquiry clause or a WHILE part and the parts, which lie in its range: in its activation a"""
+        k = b["enq"]; parts = b["parts"]
+        if k == "case":
+            v = 1 + abs(self.expr(b["y"], a)) % 3
+            self.note("case clause of an enquiry that declares modules"); return self.expr(parts["in"][v - 1] if v <= len(parts["in"]) else parts["out"], a)
+        c = self.cmp(b["cond"], a)
+        if k == "if": self.block(parts["then"] if c else parts["else"], a); return None
+        if k == "brief": return self.expr(parts["then"] if c else parts["else"], a)
+        if c: self.note("DO part elaborated in the range of its WHILE part"); self.block(parts["do"], a)
+        return c
     def stmt(self, s, a):
         self.tick(); k = s[0]
         if k == "print": v = self.expr(s[2], a); self.out(f"{s[1]} {v}")
@@ -748,6 +1002,12 @@ class Model:
         elif k == "if":
             if self.cmp(s[1], a): self.block(s[2], a)
             elif s[3]: self.block(s[3], a)
+        elif k == "ifq": self.block(s[1], a)
+        elif k == "whileq":
+            f = abs(self.expr(s[2], a)) % 2
+            for i in range(f, s[3] + 1):
+                a2 = Act(a, a.env, a.nest); a2.vars[s[1]] = i
+                if not self.block(s[4], a2): break
         elif k == "for":
             t = abs(self.expr(s[2], a)) % 4
             for i in range(1, t + 1):
@@ -782,7 +1042,7 @@ def make2(seed, opts=()):
             UNINIT[0] += 1; continue   # (a program that reads what is not yet declared: left out; counted)
         if len(m.lines) < 3: continue
         if not m.stats.get("invocation of a module of a range"): continue
-        g.note("programs")
+        g.note("programs"); g.attempt = attempt
         return p, g, out, m.stats
     raise Exception("no program for seed %d" % seed)
 
@@ -791,6 +1051,12 @@ def make(seed, opts=()):
     return Render(g.decl).program(p), out, g.shapes, stats
 
 ROUND = [[], ["parjump"], ["genpk", "parjump"]]
+
+def guarded(make):
+    """(V12) the texts that must be refused, or none where copying or writing them goes deeper than this interpreter does
+    (V10: a recursion that ends the tool ends the lane of a validation)"""
+    try: return make()
+    except RecursionError: return []
 
 def main():
     ap = argparse.ArgumentParser()
@@ -812,6 +1078,7 @@ def main():
             write_packets(d)
             for m in g.genpk:
                 open(os.path.join(d, m.name.lower() + ".a68"), "w").write("COMMENT a packet module of this program's own (tests/tools/mod-gen.py) COMMENT\nMODULE " + Render(g.decl).mdef(m) + "\n")
+            more = guarded(lambda: ranges_mutants(g, p, a.seed * 1000 + k))   # (V12)
         else:
             g, p, expect, mo = modpub.make(a.seed * 1000 + k, [o for o in (a.opts or "").split(",") if o])
             text = modpub.Render().program(p); st = mo.stats; noted = g.shapes
@@ -822,10 +1089,15 @@ def main():
             if mu is not None: open(os.path.join(d, "refused.a68"), "w").write(mu[0]); refused = mu[1]
             mp = modpub.misplaced(g, p)   # (X118: drawn behind the first mutant, so that one is as it was)
             if mp is not None: open(os.path.join(d, "misplaced.a68"), "w").write(mp); refused = (refused or []) + ["(misplaced)"]
+            more = guarded(lambda: modpub.mutants(g, p, a.seed * 1000 + k))   # (V12: drawn behind the others, with their own stream)
+        for f, t, code, what in more:
+            for name, body in (t.items() if isinstance(t, dict) else [(f, t)]):   # (a text with packets of its own: a directory)
+                os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True); open(os.path.join(d, name), "w").write(body)
+        more = [(f, code, what) for f, t, code, what in more]
         open(os.path.join(d, "prog.a68"), "w").write(text); open(os.path.join(d, "prog.expect"), "w").write(expect)
         for key, v in noted.items(): shapes[key] = shapes.get(key, 0) + v
         for key, v in st.items(): stats[key] = stats.get(key, 0) + v
-        made.append((k, d, expect, flags, refused))
+        made.append((k, d, expect, flags, refused, more))
     if a.model_only:   # (the generator and its model on the programs of a seed, no engine: a candidate that ends the tool shows here in seconds)
         if not a.out: shutil.rmtree(out, ignore_errors=True)
         print(f"mod-gen: {a.count} programs from seed {a.seed} made and their model run ({a.kind}), no engine asked")
@@ -840,7 +1112,7 @@ def main():
         return p.returncode, p.stdout, p.stderr
 
     def one(item):
-        k, d, expect, flags, refused = item
+        k, d, expect, flags, refused, more = item
         res = [run(k, d, tool, more + flags, "prog.a68") for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]]
         good = all(r == (0, expect, "") for r in res)
         accepted = None   # (the text that must be refused: what the reference interpreter said of it, where it did not refuse it so)
@@ -851,12 +1123,24 @@ def main():
         if accepted is None and refused is not None and "(misplaced)" in refused:   # (X118)
             status, _, err = run(k, d, "pa68run", flags, "misplaced.a68")
             if status != 3 or "IR fault" in err or "E-IR-" in err or "E-MOD-7: PUB outside the prelude of a module" not in err: accepted = (status, err, "misplaced.a68")
-        if good and accepted is None: shutil.rmtree(d, ignore_errors=True)
-        return k, good, res, expect, refused, accepted
+        taken = []   # (V12: the texts that must be refused with a code, which the reference interpreter did not refuse so)
+        for f, code, what in more:
+            status, _, err = run(k, os.path.join(d, os.path.dirname(f)), "pa68run", flags, os.path.basename(f))
+            codes = code if isinstance(code, list) else [code]   # (every one must come)
+            if status != 3 or "IR fault" in err or "E-IR-" in err or not all(bool(re.search("error " + re.escape(c.lstrip("!")) + r"\b", err)) != c.startswith("!") for c in codes):
+                taken.append((f, code, what, status, err))   # (a code with ! must not come)
+        if good and accepted is None and not taken: shutil.rmtree(d, ignore_errors=True)
+        return k, good, res, expect, refused, accepted, more, taken
 
-    bad = texts = misplaced = unrefused = 0
+    bad = texts = misplaced = unrefused = 0; mores = {}; untold = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
-        for k, good, res, expect, refused, accepted in ex.map(one, made):
+        for k, good, res, expect, refused, accepted, more, taken in ex.map(one, made):
+            for f, code, what in more:
+                key = (code[0] if isinstance(code, list) else code).split(":")[0]; mores[key] = mores.get(key, 0) + 1
+            for f, code, what, status, err in taken:
+                untold += 1
+                print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/{f}): {what}, and the reference interpreter does not refuse the text with {code}: "
+                      f"status {status}: {err[:200]!r}", flush=True)
             if not good:
                 bad += 1
                 print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/prog.a68; the model: {len(expect.splitlines())} lines in prog.expect):\n" +
@@ -880,13 +1164,14 @@ def main():
               f"({count(shapes, 'module declared')} modules declared in ranges, {stats.get('invocation of a module of a range', 0)} invocations of them and "
               f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, "
               f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
-              f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses)")
+              f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses, {sum(v for key, v in shapes.items() if key.startswith('enquiry clause of') and key.endswith('declares modules'))} enquiry clauses and {shapes.get('WHILE part that declares modules', 0)} WHILE parts that declare modules); "
+              f"{sum(mores.values())} texts that must be refused ({', '.join(f'{v} {c}' for c, v in sorted(mores.items()))}), {untold} not refused")
     else:
         print(f"mod-gen: {a.count} programs with publicized modules from seed {a.seed} on {', '.join(['e1'] + engines)}: {bad} with a disagreement "
               f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {shapes.get('call.publicized', 0)} calls of them through revelations, "
               f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
-              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses); {texts + misplaced} texts that must be refused ({misplaced} with PUB where nothing is publicized), {unrefused} not refused")
-    sys.exit(1 if bad or unrefused else 0)
+              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused")
+    sys.exit(1 if bad or unrefused or untold else 0)
 
 def first_difference(expect, got):
     e = expect.splitlines(); g = got.splitlines()

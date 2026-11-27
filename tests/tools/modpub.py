@@ -24,8 +24,16 @@ Operands are taken left to right.
 `mutant (g, p)` gives a program once more with PUB taken from a publicized module of a unique indication that is
 called through a revelation: a text that must be refused (E-MOD-2 for a module of that declaration).
 
+(V12) In half the programs modules publicize operators with their priorities as well, each under a bold word of its own
+(PUB PRIO Mx... = p; PUB OP Mx... = (INT a, INT b) INT: a * k + b), and serial clauses declare an operator and priority
+of such a word, which a revelation inside hides; formulas (x OP l + r) apply them, so that the value shows which
+declaration and which priority were taken (the model follows the ranges as for modes).  All of it is made by a second
+random stream, so a program without it keeps its text.  `mutants (g, p, seed)` gives the texts of a program that must be
+refused with their codes: clashes in one revelation (E-MOD-3), an operator whose priority is not publicized (E-SYN-30),
+a cycle of heads (E-MOD-8).
+
 Options (mod-gen.py --opts): nopk (no packet modules), noearly (no access before the declaration), nohide (every
-indication of its own), nohead (no heads)."""
+indication of its own), nohead (no heads), noop (no operators)."""
 import random, sys
 sys.setrecursionlimit(20000)
 
@@ -48,7 +56,7 @@ class Mod:
         return out
 
 class SF:
-    def __init__(s, kind): s.kind = kind; s.ids = {}; s.modes = {}; s.mods = {}
+    def __init__(s, kind): s.kind = kind; s.ids = {}; s.modes = {}; s.mods = {}; s.ops = {}
 
 class Ctx:
     def __init__(s, **kw): s.__dict__.update(kw)
@@ -58,7 +66,40 @@ class Gen:
     def __init__(s, seed, opts=()):
         s.r = random.Random(seed); s.seed = seed; s.opts = set(opts); s.k = 0; s.uid = 0; s.seqn = 0
         s.shapes = {}; s.calls = []; s.all = []; s.acc_budget = 16
+        # (V12) the second stream: operators with priorities that modules publicize (and that serial clauses declare under
+        #  their bold words, which a revelation hides), applied in formulas whose value shows the priority and the
+        #  declaration taken.  Every decision about them is this stream's, so a program without them keeps its text
+        s.r2 = random.Random(seed * 7919 + 23); s.v12 = "noop" not in s.opts and s.r2.random() < 0.5; s.replaced = 0
+        s.opuses = []; s.reveals = []; s.siblings = []; s.blockops = set(); s.hidable = []
     def note(s, x): s.shapes[x] = s.shapes.get(x, 0) + 1
+    def opname(s, uid):
+        t = ""; n = uid
+        while True:
+            t = chr(97 + n % 26) + t; n //= 26
+            if n == 0: return "Mx" + t
+    def give_op(s, m):
+        """(V12) an operator of module m with its priority (its own bold word: no two modules of a revelation clash), most of
+        them publicized, with the priority publicized with it"""
+        m.ops = []
+        if s.v12 and s.r2.random() < 0.5:
+            m.ops.append((s.opname(m.uid), s.r2.choice([2, 3, 7, 8]), s.r2.randint(2, 9), s.r2.random() < 0.85)); s.replaced += 1
+            m.sframe.ops[m.ops[0][0]] = (m.ops[0][1], m.ops[0][2], m.uid)
+    def op_items(s, ops):
+        return [x for (n, prio, k, pub) in ops for x in (("prio", pub, n, prio), ("op", pub, n, k, prio))]
+    def vis_ops(s, c):
+        out = {}
+        for f in reversed(c.chain):
+            for n, v in f.ops.items():
+                if n not in out: out[n] = (v, f.kind == "rev")
+        return out
+    def opwrap(s, c, x):
+        """(V12) a leaf that the main stream made, or a formula (x OP l + r) of a visible operator in which it stands"""
+        if not s.v12: return x
+        ops = s.vis_ops(c)
+        if not ops or s.r2.random() >= 0.2: return x
+        n = s.r2.choice(sorted(ops)); (prio, k, uid), via = ops[n]
+        s.opuses.append((n, uid, via and uid not in c.inside)); s.note("op.applied" + (".revealed" if via else "")); s.replaced += 1
+        return ("opf", n, x, ("const", s.r2.randint(0, 9)), ("const", s.r2.randint(0, 9)))
     def idn(s, p): s.k += 1; return f"{p}{s.k}"
     def uname(s):
         s.k += 1; n = s.k; t = ""
@@ -110,6 +151,8 @@ class Gen:
                     for x in ms:
                         if x.name in f.mods and f.mods[x.name] is not x: ok[0] = False
                         f.mods[x.name] = x
+            for (n, prio, k, pub) in getattr(m, "ops", []):
+                if pub: f.ops[n] = (prio, k, m.uid)   # (V12: a bold word of the module's own, no clash)
             for (pub, _, h) in m.head:
                 if pub: add(h)
         for m in decls: add(m)
@@ -148,6 +191,7 @@ class Gen:
                     if n not in dn: dn.add(n); m.modes.append((n, s.r.randint(0, 1), s.r.random() < 0.75))
                 m.sframe = SF("own")
                 for (n, fl, pub) in m.modes: m.sframe.modes[n] = (fl, m.uid)
+                s.give_op(m)
                 if depth < 3:
                     ng = s.r.choice([0, 1, 1, 2] if depth < 2 else [0, 0, 1])
                     m.groups = s.make_groups(m.sframe, depth + 1, m, ng, set())
@@ -184,6 +228,7 @@ class Gen:
                     if s.rev_frame([m]) is None: m.head = head; s.note("avoided.clash-with-own"); continue
                     head = new
                     s.note("head." + ("publicized" if via else "parent" if x is parent else "sibling" if w in (2, 7) else "outer") + (".PUB" if head[-1][0] else ""))
+                    if w in (2, 7): s.siblings.append((m, x))   # (V12: a module whose head calls a module of its frame: a cycle to be made of it)
                     if w in (2, 7) and not x.pub and m.pub: s.note("head.private-sibling-of-publicized")
                     if w in (2, 7) and x.pub and m.pub: s.note("head.publicized-sibling-of-publicized")
                     if via: s.calls.append((x.uid, x.parent is not None and x.parent.uid not in c.inside))   # (from outside the text of the module that publicizes it)
@@ -197,7 +242,7 @@ class Gen:
         c = Ctx(chain=m.chain + [m.hframe, m.sframe], inside=frozenset(m.inside), cur=m, place="prelude", rec=None)
         priv = [("priv", s.r.choice(["var", "const", "proc"])) for _ in range(s.r.randint(0, 2))]
         slots = [("g", gi) for gi in range(len(m.groups))] + [("pub", i) for i in range(len(m.pubids))] + priv + [("stmt",)] * s.r.randint(1, 3)
-        m.items = s.range_items(c, m.sframe, m.groups, slots, m, 2)
+        m.items = s.op_items(getattr(m, "ops", [])) + s.range_items(c, m.sframe, m.groups, slots, m, 2)
         cp = c.but(place="postlude")
         if s.r.random() < 0.6:
             m.post = [("print", "-" + m.name, s.expr(cp, 1))]
@@ -243,20 +288,26 @@ class Gen:
             if n not in frame.modes: s.uid += 1; frame.modes[n] = (s.r.randint(0, 1), -s.uid)
         ng = s.r.choice([2, 2, 3]) if top else (s.r.choice([0, 0, 0, 1]) if d > 0 else 0)
         groups = s.make_groups(frame, 0 if top else 2, None, ng, set(), c.cur)
+        bops = []
+        if s.v12 and s.r2.random() < 0.2:
+            names = sorted({n for m in s.all for (n, _, _, _) in getattr(m, "ops", [])})
+            if names:
+                n = s.r2.choice(names); bops = [(n, s.r2.choice([2, 3, 7, 8]), s.r2.randint(2, 9), True)]
+                s.uid += 1; frame.ops[n] = (bops[0][1], bops[0][2], -s.uid); s.blockops.add(n); s.note("op.declared-by-a-serial-clause"); s.replaced += 1
         s.decide_heads(cb, groups, frame, None)
         slots = [("g", gi) for gi in range(len(groups))] + [("priv", s.r.choice(["var", "const", "proc"])) for _ in range(s.r.randint(0, 3 if top else 1))]
         slots += [("stmt",)] * (s.r.randint(3, 6) if top else s.r.randint(0, 2))
-        items = s.range_items(cb, frame, groups, slots, None, d)
+        items = s.op_items(bops) + s.range_items(cb, frame, groups, slots, None, d)
         final = s.expr(cb, d) if value else None
         if not value and (not items or items[-1][0] != "stmt"): items.append(("stmt", s.stmt(cb, 0)))
-        return ("block", items, final, [m for (_, g) in groups for m in g], dict(frame.modes))
+        return ("block", items, final, [m for (_, g) in groups for m in g], dict(frame.modes), dict(frame.ops))
     def leaf(s, c):
         ids = s.vis_ids(c, ("var", "const"))
         if ids and s.r.random() < 0.7: return ("id", s.r.choice(ids[-8:]) if s.r.random() < 0.7 else s.r.choice(ids))
         return ("const", s.r.randint(0, 9))
     def expr(s, c, d):
         r = s.r.random()
-        if d <= 0 or r < 0.2: return s.leaf(c)
+        if d <= 0 or r < 0.2: return s.opwrap(c, s.leaf(c))
         if r < 0.36: return ("bin", s.r.choice("++-"), s.expr(c, d - 1), s.expr(c, d - 1))
         if r < 0.52:
             ps = s.vis_ids(c, ("proc",)); rs = s.vis_ids(c, ("rproc",))
@@ -300,15 +351,23 @@ class Gen:
                 if not via and x.early and not x.declared: s.note("call.before-declaration")
                 if s.hidden_count(c1, n) > 1: s.note("call.hides" + (".by-publicized" if via else ".by-own"))
                 if x.packet: s.note("call.packet")
-            revs.append([n for (n, _, _) in pick]); c1 = c1.but(chain=c1.chain + [f])
+            revs.append([n for (n, _, _) in pick]); c1 = c1.but(chain=c1.chain + [f]); s.reveals.append([x for (_, x, _) in pick])
         if not revs: return None
         s.acc_budget -= 1
+        before = set(s.vis_ops(c))
         k = s.r.random()
         if k < 0.6: enc = ("blk", s.block(c1, d - 1, value)); s.note("enc.closed")
         elif k < 0.8 and not value: enc = ("loop", s.r.randint(1, 3), s.block(c1, d - 1, False)); s.note("enc.loop")
         elif k < 0.8: enc = ("blk", s.block(c1, d - 1, value)); s.note("enc.closed")
         else: enc = ("cond", s.expr(c1, 1), s.block(c1, d - 1, value), s.block(c1, d - 1, value)); s.note("enc.choice")
-        return ("acc", revs, enc)
+        acc = ("acc", revs, enc)
+        # (V12) an access clause of one revelation whose module publicizes an operator that is not seen around the clause: a
+        #  text that hides the module (hidden.a68) and applies the operator in the enclosed clause finds the formula no formula
+        if len(revs) == 1 and enc[0] == "blk":
+            for (n, x, via) in pick:
+                rest = s.rev_frame([y for (_, y, _) in pick if y is not x])   # (what the other modules of the revelation reveal: not the operator)
+                if x.ops and x.ops[0][3] and x.ops[0][0] not in before and rest is not None and x.ops[0][0] not in rest.ops: s.hidable.append((acc, n, x.ops[0][0]))
+        return acc
     def stmt(s, c, d):
         r = s.r.random()
         if d <= 0 or r < 0.35: return ("print", s.idn("t"), s.expr(c, d))
@@ -330,6 +389,7 @@ class Gen:
                 if s.r.random() < 0.5: m.modes.append((s.r.choice(DNAMES), s.r.randint(0, 1), True))
                 m.sframe = SF("own")
                 for (n, fl, pub) in m.modes: m.sframe.modes[n] = (fl, m.uid)
+                s.give_op(m)
                 m.groups = s.make_groups(m.sframe, 1, m, s.r.choice([1, 1, 2]), set())
                 s.seqn += 1; m.seq = s.seqn; m.chain = [g]; m.inside = frozenset({m.uid})
                 if s.packets and s.r.random() < 0.6:
@@ -350,7 +410,10 @@ class Gen:
         return (around, s.block(c, 3, False, top=True))
 
 class Render:
-    def __init__(s, depub=None, pubify=None): s.depub = depub; s.pubify = pubify   # (pubify: the module whose group gets a PUB it may not have: X118)
+    def __init__(s, depub=None, pubify=None, extra=None, prio_private=None, head_more=None, wrap=None):
+        s.depub = depub; s.pubify = pubify   # (pubify: the module whose group gets a PUB it may not have: X118)
+        s.extra = extra or {}; s.prio_private = prio_private; s.head_more = head_more or {}   # (V12: what the texts that must be refused change)
+        s.wrap = wrap or {}
     def expr(s, e):
         k = e[0]
         if k == "const": return str(e[1])
@@ -360,9 +423,11 @@ class Render:
         if k == "self": return f"{e[1]} ({e[2]} - 1)"
         if k == "inc": return f"({e[1]} +:= {s.expr(e[2])})"
         if k == "pair": return f"({e[1]} zz = ({s.expr(e[2])}, {s.expr(e[3])}); a OF zz * 3 + b OF zz)"
+        if k == "opf": return f"({s.expr(e[2])} {e[1]} {s.expr(e[3])} + {s.expr(e[4])})"
         if k == "acc": return s.acc(e)
         raise ValueError(k)
     def acc(s, e):
+        if id(e) in s.wrap: w = s.wrap.pop(id(e)); text = s.acc(e); s.wrap[id(e)] = w; return f"BEGIN {w}; {text} END"   # (V12: hidden.a68)
         t = " ".join("ACCESS " + ", ".join(r) for r in e[1]); enc = e[2]
         if enc[0] == "blk": return f"{t} {s.block(enc[1])}"
         if enc[0] == "loop": return f"{t} TO {enc[1]} DO {s.block(enc[2], False)} OD"
@@ -376,12 +441,16 @@ class Render:
         if k == "acc": return s.acc(x)
         raise ValueError(k)
     def mdef(s, m):
-        h = ("ACCESS " + ", ".join(("PUB " if p else "") + n for (p, n, _) in m.head) + " ") if m.head else ""
-        t = f"{m.name} = {h}DEF " + ";\n ".join(s.item(i, True) for i in m.items)
+        head = [(p, n) for (p, n, _) in m.head] + s.head_more.get(m.uid, [])
+        h = ("ACCESS " + ", ".join(("PUB " if p else "") + n for (p, n) in head) + " ") if head else ""
+        t = f"{m.name} = {h}DEF " + ";\n ".join([s.item(i, True, m) for i in m.items] + s.extra.get(m.uid, []))
         if m.post: t += "\n POSTLUDE " + "; ".join(s.stmt(x) for x in m.post)
         return t + " FED"
-    def item(s, i, inmod):
+    def item(s, i, inmod, m=None):
         k = i[0]
+        if k == "raw": return i[1]   # (V12: a declaration a text that must be refused puts first)
+        if k == "prio": return ("PUB " if inmod and i[1] and not (m is not None and m.uid == s.prio_private) else "") + f"PRIO {i[2]} = {i[3]}"
+        if k == "op": return ("PUB " if inmod and i[1] else "") + f"OP {i[2]} = (INT a, INT b) INT: a * {i[3]} + b"
         if k == "mods":
             pub = (i[1] and not any(m.uid == s.depub for m in i[2])) or any(m.uid == s.pubify for m in i[2])
             return ("PUB " if pub else "") + "MODULE " + ",\n   ".join(s.mdef(m) for m in i[2])
@@ -408,7 +477,7 @@ class Render:
 # ---------------------------------------------------------------------------------------------------------- the model
 class Budget(Exception): pass
 class Fr:
-    def __init__(s, parent): s.parent = parent; s.vars = {}; s.modes = {}; s.mods = {}; s.invoked = {}
+    def __init__(s, parent): s.parent = parent; s.vars = {}; s.modes = {}; s.mods = {}; s.invoked = {}; s.ops = {}
 class Inv:
     def __init__(s, m): s.m = m; s.frame = None; s.heads = []
 
@@ -448,6 +517,8 @@ class Model:
                 for x in ms:
                     if x.name in fr.mods and (fr.mods[x.name][0] is not x or fr.mods[x.name][1] is not inv.frame): raise KeyError("clash module " + x.name)
                     fr.mods[x.name] = (x, inv.frame)
+        for (n, prio, k, pub) in getattr(m, "ops", []):
+            if pub: fr.ops[n] = (prio, k)
         for (pub, hinv) in inv.heads:
             if pub: s.reveal(fr, hinv, seen)
     def mark(s, fr, inv):
@@ -494,8 +565,10 @@ class Model:
             elif k == "var": fr.vars[i[2]] = ["var", s.expr(i[3], fr)]
             elif k == "const": fr.vars[i[2]] = ["const", s.expr(i[3], fr)]
             elif k == "proc": fr.vars[i[2]] = ["proc", i, fr]
+            elif k == "op": fr.ops[i[2]] = (i[4], i[3])   # (V12: priority, factor)
     def block(s, b, env):
         fr = Fr(env); s.items(b[1], fr, b[3], b[4])
+        if len(b) > 5: s.stats["op.blocks"] = s.stats.get("op.blocks", 0) + len(b[5])
         return s.expr(b[2], fr) if b[2] is not None else None
     def expr(s, e, env):
         s.tick(); k = e[0]
@@ -511,6 +584,10 @@ class Model:
             return s.expr(b, fr)
         if k == "inc":
             v = s.expr(e[2], env); cell = s.find(env, "vars", e[1]); cell[1] = s.val(cell[1] + v); return cell[1]
+        if k == "opf":
+            prio, f = s.find(env, "ops", e[1]); x = s.expr(e[2], env); y = s.expr(e[3], env); z = s.expr(e[4], env)
+            s.stats["op.formulas"] = s.stats.get("op.formulas", 0) + 1
+            return s.val((x * f + y) + z if prio > 6 else x * f + (y + z))
         if k == "pair":
             fl = s.find(env, "modes", e[1])[0]; x = s.expr(e[2], env); y = s.expr(e[3], env)
             return s.val(x * 3 + y if fl == 0 else y * 3 + x)
@@ -542,6 +619,7 @@ def make(seed, opts=()):
         try: exp = mo.run(g, p)
         except (Budget, RecursionError): continue   # (a recursion deeper than this interpreter goes is beyond the budget too: it came before the steps ran out)
         if mo.stats.get("invoked publicized", 0) < 2 or len(mo.lines) < 3: continue
+        g.attempt = attempt
         return g, p, exp, mo
     raise SystemExit(f"no program for seed {seed}")
 
@@ -556,6 +634,81 @@ def mutant(g, p):
     m = g.r.choice(cand); text = Render(depub=m.uid).program(p)
     assert text != Render().program(p), "the mutant does not differ"
     return text, [x.name for (pb, ms) in m.parent.groups if any(y is m for y in ms) for x in ms]
+
+def mutants(g, p, seed):
+    """(V12) texts of the program that must be refused, each with the code the reference interpreter must give; drawn with a
+    stream of their own, so the program and the other texts are as they were:
+      clash.a68     a module of the program's own text that one revelation reveals with another module is given a
+                    publicized declaration of what the other publicizes: an identifier, a mode, a module or an operator of
+                    that word (E-MOD-3);
+      noprio.a68    a module whose operator is applied through a revelation outside its text publicizes the operator and
+                    not its priority: the accessor's formula has no priority for it (E-SYN-30; not where a serial clause
+                    declares one, nor a module of a packet, whose file is the program's);
+      cycle.a68     a module whose head calls a module of its frame is called in that one's head (E-MOD-8);
+      hidden.a68    an access clause of one revelation put in a closed clause that declares a mode indication of the word of
+                    a module it calls, its enclosed clause given a formula of that module's operator (E-MOD-19, and a syntax
+                    error: the formula is no formula where the module is hidden, X136)"""
+    import copy
+    r = random.Random(seed * 31 + 7); out = []
+    def own(m): return not m.path()[0].packet
+    cands = [(a, b) for rev in g.reveals for a in rev for b in rev if a is not b and own(b)]
+    rev_of = {(id(a), id(b)): rev for rev in g.reveals for a in rev for b in rev}
+    if cands:
+        a, b = r.choice(cands); what = []
+        if a.pubids: k, n = r.choice(a.pubids); what.append((f"PUB INT {n} = 0", f"identifier {n}"))
+        for (n, fl, pub) in a.modes:
+            if pub: what.append((f"PUB MODE {n} = STRUCT (INT a, INT b)", f"mode {n}"))
+        for (pub, ms) in a.groups:
+            if pub:
+                for x in ms:
+                    if x.name not in {m.name for m in rev_of[(id(a), id(b))]}:   # (a module of that word in b may change which module a call of the revelation names)
+                        what.append((f"PUB MODULE {x.name} = DEF PUB INT zz = 0 FED", f"module {x.name}"))
+        for (n, prio, k, pub) in getattr(a, "ops", []):
+            if pub: what.append((f"PUB OP {n} = (INT a, INT b) INT: a + b", f"operator {n}"))
+        if what:
+            t, w = r.choice(what)
+            out.append(("clash.a68", Render(extra={b.uid: [t]}).program(p), "E-MOD-3", f"{t} is added to module {b.name}, which a revelation reveals with {a.name}, which publicizes the {w}"))
+    mine = {m.uid for m in g.all if own(m)}   # (not a packet's module: the packets' files are written as they are)
+    uses = sorted({(n, uid) for (n, uid, outside) in g.opuses if outside and n not in g.blockops and uid in mine})
+    if uses:
+        n, uid = r.choice(uses)
+        out.append(("noprio.a68", Render(prio_private=uid).program(p), "E-SYN-30", f"the priority of operator {n} is not publicized, and a formula applies it through a revelation"))
+    accs = sites(p); cands = []
+    for acc, n, op in g.hidable:
+        if op in g.blockops: continue   # (a serial clause declares an operator of that word: the formula may take that one)
+        at = [i for i, (e, blk, pk) in enumerate(accs) if e is acc and not pk]
+        if at: cands.append((at[0], n, op))
+    if cands:
+        i, n, op = r.choice(cands); p2 = copy.deepcopy(p); e2 = sites(p2)[i][0]
+        e2[2][1][1].insert(0, ("raw", f"INT zzop = 1 {op} 2 + 3"))
+        # (the mode in a closed clause of its own around the access clause: hidden_in_revelation.a68 in plan/scratch/v12/t shows
+        #  that X136's form of the tokens does not hide a module that a revelation brings from the bold words of that
+        #  revelation's own enclosed clause: E-MODE-127 there, not the syntax error; a defect of the diagnostics only)
+        out.append(("hidden.a68", Render(wrap={id(e2): f"MODE {n} = INT"}).program(p2), ["E-MOD-19", "E-SYN-"],
+                    f"BEGIN MODE {n} = INT; ACCESS {n} ... END, the enclosed clause given a formula of {n}'s operator {op}"))
+    pairs = [(m, x) for (m, x) in g.siblings if own(x)]
+    if pairs:
+        m, x = r.choice(pairs)
+        out.append(("cycle.a68", Render(head_more={x.uid: [(r.random() < 0.5, m.name)]}).program(p), "E-MOD-8", f"the head of {m.name} calls {x.name} of its frame, whose head is given a call of it"))
+    return out
+
+def sites(p):
+    """(V12) the access clauses of the tree, in the order of a walk, each with the serial clause it stands in directly (a
+    block; None in a module's prelude or postlude, and in the text of a packet) and whether it stands in a packet's text"""
+    out = []; seen = set()
+    def walk(x, blk, pk):
+        if isinstance(x, Mod):
+            if id(x) in seen: return
+            seen.add(id(x)); pk = pk or x.packet
+            for it in x.items or []: walk(it, None, pk)
+            for st in x.post: walk(st, None, pk)
+        elif isinstance(x, tuple) and x and x[0] == "block":
+            for y in x[1:]: walk(y, x, pk)
+        elif isinstance(x, (tuple, list)):
+            if isinstance(x, tuple) and x and x[0] == "acc": out.append((x, None if pk else blk, pk))   # (a packet's text: its file is written as it is)
+            for y in x: walk(y, blk, pk)
+    walk(p, None, False)
+    return out
 
 def misplaced(g, p):
     """(X118) the program p of g with PUB before the declaration of a module that a block of the program's own text

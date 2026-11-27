@@ -17,8 +17,9 @@ import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
 def tool_crashed(err):
-    """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error: not the program's result"""
-    return bool(re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err))
+    """the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error, or the system's assembler
+    refused gcc's text (limited.tool_crashed has the cases): not the program's result"""
+    return limited.tool_crashed(err)
 from concurrent.futures import ThreadPoolExecutor
 
 def main():

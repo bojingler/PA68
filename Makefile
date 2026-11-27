@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -475,6 +475,14 @@ check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
 fuzz-mod: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mod-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 32 --out $(FUZZ_OUT)/mod
 > python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 32 --out $(FUZZ_OUT)/modpub
+# (V12) lifetimes of what modules declare (tests/tools/mod-life.py, the generators of the reviews of M2c-2 and M2d-1): what
+# may leave an access clause and the range that declares the module, crossed with the ways out; a leak ends with F-scope on
+# every engine, a plain value comes out the same everywhere.  1484 programs; the check takes 60 of them, make fuzz-modlife
+# SEED=n COUNT=n others (COUNT=0: every one)
+check-modlife: runtime $(S0)/pa68run $(S0)/pa68jrun
+> python3 tests/tools/mod-life.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
+fuzz-modlife: runtime $(S0)/pa68run $(S0)/pa68jrun
+> python3 tests/tools/mod-life.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4,e3stress --jobs 32 --out $(FUZZ_OUT)/modlife
 # the MC ALGOL 68 Test Set (D. Grune, version 3.1; 190 programs), where the workspace has it beside the prerequisite cache: every
 # program on the reference engine and both compiled ones against the table tests/mcts/expect.txt (outcome, hash of the output,
 # engines known to differ).  The file is available through https://www.algol68.org and is not part of the repository: nothing is checked
@@ -692,7 +700,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -797,6 +805,9 @@ check-limits: stage0 runtime
 > python3 tests/tools/limited.py --self-test
 # (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)
 > python3 tests/tools/matrix.py --self-test
+# (V12) a harness runs a tool once more where the system's assembler refused the C compiler's text, as where the tool died on
+# itself, and never where the native engine's own text is refused (a `cc` that refuses first on the PATH)
+> python3 tests/tools/flake-check.py --build $(S0) --prereq $(PREREQ)
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
 > $(RT)/exhaust_test 2> $(RT)/exhaust_test.err; st=$$?; if [ $$st = 71 ] && grep -q "F-resource-exhaustion: out of memory" $(RT)/exhaust_test.err; then echo "limits: memory refused to the system layer: the failure resource exhaustion"; \
 >   else echo "LIMITS FAIL memory refused to the system layer: status $$st"; cat $(RT)/exhaust_test.err; exit 1; fi

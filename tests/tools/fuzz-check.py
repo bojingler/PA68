@@ -64,8 +64,9 @@ class Engines:
 flakes = []
 def tool_crashed(err):
     """as in run-check.py: the stage-0 tool (built by ga68) died on its own runtime check, or gcc on an internal error (seen
-    once in a whole check, 2026-11-13: 'during RTL pass: cmpelim', and never again for the same text)"""
-    return bool(re.search(r"/gen/[a-z0-9_]+\.a68:\d+: runtime error:|internal compiler error|during RTL pass:", err))
+    once in a whole check, 2026-11-13: 'during RTL pass: cmpelim', and never again for the same text), or the system's
+    assembler refused gcc's text (limited.tool_crashed has the cases)"""
+    return limited.tool_crashed(err)
 
 def verdict(results):
     """'agree', 'invalid' (every engine failed) or 'DISAGREE'; the key compared is (stdout, exit status is zero)"""
