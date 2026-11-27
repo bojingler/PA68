@@ -47,11 +47,23 @@ whole check. Publishing it, and making the repository public, are the owner's st
 
 ## Next
 
-- Alpha 0.1.0 is reached (2026-11-27; `CHANGELOG.md` has the changes that closed it). What they left is in the items
-  below: the scope rule of Companion M 3.4 (5) for a module laid out for the run (conformance, not soundness: the
-  module paragraph), a function marked BLOCKING that writes into a row value it was given (the foreign paragraph),
-  and what X140 left of an application before its declaration. Towards Beta 1 the conditions are the table's; the
-  order of the changes is to be set.
+- Alpha 0.1.0 is reached (2026-11-27; `CHANGELOG.md` has the changes that closed it). Release 0.2.0 closes the
+  limits that 0.1.0 names and writes the language's scope down (the owner's word of 2026-11-27, D86). Its changes,
+  each a set of items on common sources, verified on its tree and again on the repository: (1) the generators of the
+  checks (module programs with enquiry clauses, operators that modules publicize and refusals; the generator of
+  lifetimes from the reviews of M2c-2 and M2d-1; the GNU profile without the shapes GNU's own executables fault on; a
+  harness that runs a tool again where the system's assembler refused its C compiler's text); (2) modules on the
+  stack and bodies in the lowering (the scope rule of Companion M 3.4 (5) for a module laid out for the run, a
+  routine text over what a module on the stack declares, a mode of such a module whose bound is a routine, `E-MOD-14`
+  where the reviews' programs ran; a pure text in a unit of a `DPAR`, `E-EFF-4` of X42, `E-IR-5`), with a review
+  before its validation; (3) the files of the system layer (a reader that keeps what it read ahead when another
+  descriptor makes the file anew, a pipe opened by name read at its end only, the GNU layer's `fopen` flags, a line
+  that a stream fetches made three times); (4) a conformance statement drafted from `spec/manifest.md` section 12 and
+  the items below, and a catalogue of the diagnostic codes that a check holds to the tools; (5) behind (2), the
+  foreign interface's lowering (a function marked BLOCKING that writes into a row value that is a denotation, what
+  X100 left) and an `F-undefined-value` that names the identifier. Then the nightly on the last of them and the
+  release. The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until
+  then). Separate compilation with interface files is 0.3.0; towards Beta 1 the conditions are the table's.
 - The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 left: an access clause that invokes in the text of a constituent of a parallel clause, of a format text or of a bound (`E-MOD-14`; in a format text and a bound, behind a loop, a routine text or a label, the review's programs ran, so those refusals can go with tests of their own); the scope of §3.4 (5) for a module whose storage is laid out for the run: an access clause in the program's outermost range that invokes a packet module once yields the name of the module's variable out of the clause, which §3.4 (5) makes `F-scope`, and every engine runs it (`BEGIN REF INT r = ACCESS COUNTER (count); r := 5 END`, COUNTER a packet that declares `PUB INT count`; the storage lives for the run, so this is conformance, not soundness); a mode of a module on the stack whose bound is a routine of its own, applied outside the module; a routine text over what a module on the stack declares has the scope of the place it stands in, not of the declaring invocation (it should take what it applies by value, as a pure text that is a value does). The generator of lifetime programs that the reviews of M2c-2 and M2d-1 wrote (what may leave an access clause and the declaring range, with a judge of the outcomes) is to follow the generators of module programs into the repository (`tests/tools/mod-gen.py`, both kinds), and those are to learn module declarations in enquiry clauses, operators that modules publicize, and more of what must be refused (cycles, clashes; `PUB` where nothing is publicized is one of the texts of the second kind since X118). What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces.
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
