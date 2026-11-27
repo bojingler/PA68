@@ -13,7 +13,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   second) holds it to the tree both ways: what the sources can write, what the goldens show, what the documents and
   the check tools name, which pass writes a code, and the statuses of the runtimes and of `doc/options.md`, which
   lacked the 72 of `F-deadlock`. What it found (a code with two meanings, two told at the wrong place, 45 issued
-  codes no test shows) is in the roadmap.
+  codes no test shows) is in the roadmap. And a conformance statement, `spec/conformance.md`: every construct of the
+  Foundation Specification, the Report, Companion M and Companion F as specified (72 rows), as the manifest
+  chooses (34), implemented otherwise (14), not built (22) or excluded (3), and where a program meets it,
+  each row tried on the four engines when it was written. Where a run disagreed with a document the row says what
+  the run does (the order of a call, a real division by zero, unknown pragmats, `SKIP` as a future, which
+  faults): the roadmap has them.
 - **X149** `0057949`: an input of a session that is an expression shows its warnings. It is compiled first wrapped in `print`,
   quietly, and where that compilation is the one that runs nothing it found was shown (a conformity clause that
   misses a constituent, an application before its declaration: no warning of any kind). Now the warnings of the

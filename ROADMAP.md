@@ -59,8 +59,8 @@ whole check. Publishing it, and making the repository public, are the owner's st
   before its validation; (3) the files of the system layer (a reader that keeps what it read ahead when another
   descriptor makes the file anew, a pipe opened by name read at its end only, the GNU layer's `fopen` flags, a line
   that a stream fetches made three times); (4) a conformance statement drafted from `spec/manifest.md` section 12 and
-  the items below (the catalogue of the diagnostic codes is `doc/diagnostics.md`, held to the tools by
-  `make check-codes`: X152, and the item below); (5) behind (2), the
+  the items below (X152: the statement is `spec/conformance.md`, the catalogue of the diagnostic codes
+  `doc/diagnostics.md`, held to the tools by `make check-codes`; what both found is the item below); (5) behind (2), the
   foreign interface's lowering (a function marked BLOCKING that writes into a row value that is a denotation, what
   X100 left) and an `F-undefined-value` that names the identifier. Then the nightly on the last of them and the
   release. The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until
@@ -74,6 +74,21 @@ whole check. Publishing it, and making the repository public, are the owner's st
   128-bit integers), and does that part elsewhere. Beside it, vector instructions (SSE, AVX2, AVX-512) for
   arithmetic on rows wherever they lie: on the heap, on the stack, in the shared memory of a device. The concept is
   in work (`plan/vec/`); its slices, their order and the release that brings them follow from it.
+- What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
+  program run for every row, where it disagreed with a document the row says what the run does. A soundness
+  defect: `SKIP` in a `FUT` position and a `FUT` variable never assigned are no completed futures (Foundation
+  §2.13.6), and `AWAIT` of them ends a compiled program, and the run of the interactive engine, by a segmentation
+  fault (the reference interpreter: `F-implementation`, "AWAIT of a value that is not a future"). The manifest
+  against the engines, each a decision for the owner (the document or the implementation): every engine elaborates
+  the actual parameters of a call before its primary, where manifest 6 selects the primary first (S4, part of the
+  compatibility contract); a real division by zero is `F-division-by-zero`, manifest 7 says `real exception`; an
+  unknown pragmat is passed over, manifest 4.4 says diagnosed; POINT stropping is taken by `pa68lex --point` only.
+  A malformed UTF-8 sequence in a source is refused, but the tools of the bootstrap stage decode it with the bytes
+  behind it (the text beyond ASCII is decoded by the bootstrap compiler's library, X98), so the message may be about
+  a string or a comment that is not closed (`# \xff #`), not about the sequence.
+  Not checked though Companion M names codes for them: a label or a completer in a module's prelude, a declaration
+  in its postlude (`E-MOD-6`), a particular program given with `--prelude` beside the program (`E-MOD-11`: taken
+  and not elaborated).
 - What the catalogue of the diagnostic codes found (X152, `doc/diagnostics.md`), none of it repaired there.
   `E-MODE-113` has two meanings: no alternative of a balance coerces to a meek or firm position's mode
   (`src/sema/coerce.a68`, `coerce_balance`) and "the mode of a declaration depends on itself" (`mode_of_decl`),

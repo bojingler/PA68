@@ -1,0 +1,261 @@
+# Conformance Statement — Parallel ALGOL-68 (“PA/68”)
+
+## Companion document C, Draft 1 (2026-11-27)
+
+**Status:** Draft for release 0.2.0, true of the implementation it is released with; it becomes final, and the
+diagnostic codes frozen, at Beta 1 (`ROADMAP.md`, the table of releases). It says, construct by construct, what of the
+Foundation Specification (Release 1.3.1), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
+of Companion F (`spec/foreign_interface.md`) the implementation does: implemented, or excluded by name with the reason
+and the place where a program meets the exclusion. It restates nothing: the specification says what a construct means,
+`spec/manifest.md` what PA/68 chooses where the Report leaves the choice, `doc/diagnostics.md` what each code means.
+Every sentence here that says something works or fails was tried on the four engines (`pa68run`, `pa68nrun`,
+`pa68crun`, `pa68jrun`) when this draft was written; where a test of the repository holds the claim, the row names it,
+and the whole check (`make check`) runs it on every change.
+
+### Reading conventions
+
+* “Foundation §n” is the Foundation Specification, “RR” the Revised Report in the edition of Foundation §0.2, “M §n”
+  Companion M, “F §n” Companion F, “manifest n” a section of `spec/manifest.md`, “Dn” a decision of the owner.
+* The column “Status” has five words. **yes**: implemented as specified. **chosen**: implemented; the Report or the
+  specification leaves the choice, and the manifest states PA/68's. **otherwise**: implemented, and not as the
+  specification says; the row says how, and why. **not built**: not implemented; the row says what a program meets
+  instead, and the roadmap has the item. **excluded**: not to be provided, by a decision of the owner or of the
+  specification itself (an optional facility).
+* "Every engine" means the reference interpreter, the compiled engines (natively and through C) and the interactive
+  engine. The reference interpreter of the first stage, built by GNU Algol 68, has limits of its host that the
+  others do not have; section 11 lists them.
+
+---
+
+## 1. Representation (RR 9, manifest 3, 4; Foundation §1.1)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| UPPER stropping, bold words of letters and digits folded to capitals (D24) | yes | every program |
+| POINT stropping | not built | the compiler and the engines refuse `.BEGIN` (`E-LEX-100`); only the lexer's dump takes it (`pa68lex --point`). manifest 4.2 says it is accepted by option: it is so for that tool only |
+| RES stropping | not built | reserved words in small letters are refused (manifest 4.2: provisional) |
+| SUPPER stropping (GNU Algol 68's) | chosen | with `--supper`, a compatibility regime for texts written for GNU Algol 68, in no profile of PA/68 |
+| comments `# #`, `¢ ¢`, `CO CO`, `COMMENT COMMENT`, `{ }` (nesting), `NOTE ETON` with `--gnu` | yes | `tests/lex/conventions.a68` |
+| pragmats `PR PR`, `PRAGMAT PRAGMAT` | otherwise | four are read (`check`, `link`, `real exceptions`, `stop: revoke`; `doc/options.md`), any other is passed over without a word. manifest 4.4 says an unknown pragmat is diagnosed: it is not |
+| tags with blanks and underscores in them (`rec db query` is `recdbquery`) | yes | manifest 4.3 |
+| worthy characters, the cent sign and `⏨` | yes | an unworthy one is `E-LEX-100` |
+| UTF-8 sources; a malformed sequence refused (manifest 3.3) | yes | refused, status 3; the message is about what the decoder made of the bytes: an unworthy character (code 65533), or a string or a comment that is not closed where the decoder took the bytes behind a malformed one with it (`# \xff #`) |
+| string breaks `''`, `'n`, `'t`, `'r`, `'f`, `'(u0041)` | chosen | manifest 3.4; a wrong one is `E-LEX-105` |
+| Markdown units (`.a68.md`, D25) | chosen | the fenced blocks are the program (manifest 4.8; `tests/run/*.a68.md`) |
+
+## 2. Modes (RR 2.1.3, 4.6, 4.7, 7; Foundation §2.1 to §2.3; manifest 2)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| `INT`, `REAL`, `BOOL`, `CHAR`, `BITS`, `BYTES`, `STRING`, `COMPL`, `SEMA`, `FILE`, `CHANNEL`, `FORMAT` | yes | |
+| the sizes: integers and bits of 8, 16, 32, 64, 128 bits, `LONG LONG` as `LONG`; reals FP4, FP8, binary32, binary64, FP80; `BYTES` of 8 to 128 characters (D29) | chosen | manifest 2; the enquiries of manifest 2.4 have those values. The first-stage reference interpreter computes `LONG REAL` in binary64 (section 11) |
+| `REF`, `PROC`, `STRUCT`, `UNION`, rows of one or more dimensions, `FLEX` | yes | manifest 10 names 32 dimensions as the limit; rows of seven run on every engine (manifest 12 still says six for the C backend) |
+| recursive modes, well formed by RR 7.4 and not by "a cycle through `REF` or `PROC`" (Foundation §2.3) | yes | `MODE A = REF A` and `MODE P = PROC P` are `E-MODE-2`; `MODE Q = PROC (REF Q) REF Q` is taken |
+| equivalence of modes (RR 7.3) | yes | |
+| deflexing of values, all the way down (RR 4.7.1) | yes | since X128; `tests/run/deflex_unions.a68` |
+| deflexing of a formal declarer inside a routine mode or a union (RR 4.6.1.b) | otherwise | kept as written: `PROC (STRING) INT` and `PROC ([] CHAR) INT` are two modes, a routine of the one is no value of the other (`E-MODE-110`); `UNION ([] STRING, INT)` and `UNION ([] [] CHAR, INT)` likewise. Algol 68 Genie agrees. ROADMAP |
+| a mode declaration with an actual declarer (RR 4.2.1.b) | otherwise | a formal one is taken as well (`MODE Bag = STRUCT ([] INT items)`): every variable of the mode then holds an empty row in that field, which takes no other (`F-bounds` at the first assignation). ROADMAP |
+| a union of one mode, an incestuous union (RR 4.6.1.s, 4.7.1.f) | yes | `E-MODE-103`, `E-MODE-138` |
+| two operators of one range whose operands are unions that are firmly related (RR 7.1.1.k, l) | not built | `OP F = (UNION (INT, BOOL) a) INT` beside `OP F = (UNION (INT, CHAR) a) INT` is taken; Algol 68 Genie takes it too. ROADMAP |
+| transient names of the parts of a flexible row (RR 2.1.3.6.c; Foundation §2.2) | yes | kept, such a name is `E-MODE-145` |
+| a flexible name takes rows of other bounds; a name that is not flexible does not | yes | `F-bounds` for the second |
+
+## 3. Clauses, declarations and units (RR 3, 4, 5, 8; Foundation §2.4 to §2.12)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| serial clauses with labels and completers (`EXIT`) | yes | a declaration behind a label of the same clause is `E-SYN-35` (RR 3.2.1.b) |
+| a semicolon before the closing symbol of a clause (not produced by RR 3.2.1.b) | otherwise | taken as if it were not there and told (`W-separator`, D65); an empty clause and a comma, a label or `EXIT` with no unit behind are `E-SYN-41` |
+| collateral clauses; parallel clauses (`PAR`) | yes | section 6 |
+| conditional, case and conformity clauses, with `ELIF`, `OUSE`, `OUT` and their brief forms | yes | a conformity clause without `OUT` that names no alternative for a constituent is told (`W-conformity`) |
+| loops with `FOR`, `FROM`, `BY`, `TO`, `WHILE`; the loop's environ elaborated once (RR 3.5.2) | yes | |
+| mode, priority, identity, variable, operation and routine declarations | yes | `E-SYN-39`, `E-SYN-40`, `E-SYN-43` for the forms the Report does not produce |
+| the bounds of a mode declaration elaborated where the mode is applied, in an environ around the declaration's (RR 4.6.2) | yes | `tests/run/mode_bounds.a68` |
+| assignations, identity relations (`IS`, `ISNT`, `:=:`), generators (`LOC`, `HEAP`), selections, slices, trims, revised lower bounds (`@`), calls, formulas, routine texts, jumps, casts | yes | |
+| hips: `SKIP`, `NIL`, jumps in strong positions only (Foundation §2.5) | yes | `SKIP` where no unit stands is `E-SYN-45`, a hip where no strong position gives a mode `E-MODE-111`, `NIL` where a value is wanted `E-MODE-134` |
+| displays and vacuums in strong positions only, of two units at least (Foundation §2.8) | yes | `E-MODE-118`, `E-MODE-128`, `E-MODE-129` |
+| denotations of every size | yes | one its mode cannot hold is `E-MODE-139` |
+| the coercions: deproceduring, dereferencing, uniting, widening, rowing, voiding (RR 6); balancing | yes | `E-MODE-110`, `E-MODE-112`, `E-MODE-113` |
+| identification (RR 7.2), an outer operator hidden by a firmly related one of an inner range (RR 7.2.1.a) | yes | `tests/run/fail_hidden_operator.a68` |
+| the scope of a routine is its necessary environ (Foundation §2.10) | yes | a routine text that needs nothing of a block leaves it |
+| scope conditions checked statically where they can be and at run time otherwise (Foundation §2.10, §2.11) | yes | `F-scope`; told before the run where the scope pass sees it (`W-scope`) |
+| the scope of a heap name: older than the outermost range of the program (RR 5.2.3.2.a, D63) | chosen | a routine over the outermost range assigned to a heap name is `F-scope` (manifest 7) |
+| the environ of the actual parameters of a call and the operands of a formula (RR 5.4.3.2.a, 5.4.2.2) | chosen | a name that a local generator makes there is local to it: `INT v = (LOC INT := 0) +:= 1` is `F-scope` (manifest 7) |
+
+## 4. The standard environment (RR 10; Foundation §3.8, §9)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| the environment enquiries, the standard characters (`flip`, `flop`, `errorchar`, `null character`, `blank`) | chosen | manifest 2.4, 3.2 |
+| the operators of every size: arithmetic, `BITS`, `BYTES` (`bytes pack`, `ELEM`), `COMPL`, strings, `LWB`, `UPB`, `ELEMS` | yes | `ABS` of a word with its first bit set is the negative integer of that pattern (D27), `ROUND` of a half goes away from zero (D26) |
+| integral arithmetic beyond its size | chosen | wraps (D27); `--check=overflow` makes it `F-integral-overflow`, which the reference interpreter and the interactive engine check by default and the compiled engines do not (`doc/options.md`) |
+| the mathematical functions of every format, `pi` | chosen | one implementation per format, the same bits on every engine (manifest 9, `doc/floating.md`) |
+| `random`, `next random`, `last random` (RR 10.2.3.12.k, 10.5.1) | yes | |
+| `L random` of the other sizes | otherwise | there, as generators of the engines, not as `L next random (last random)` |
+| `L next random` of the sizes other than `REAL` | not built | not declared: `long next random` is `E-ID-2`. ROADMAP |
+| `SEMA`, `LEVEL`, `UP`, `DOWN` (RR 10.2.4) | yes | a semaphore nobody gave a level is `F-nil-dereference` |
+| `whole`, `fixed`, `float`, `char in string`; conversions correctly rounded (manifest 9) | yes | `fixed` and `float` are held to the Report's text in rational arithmetic, the reading of reals to a correctly rounded conversion (`make check-lib`: `tests/tools/realwrite-check.py`, `realread-check.py`) |
+| formatless, formatted and binary transput; `print`, `read`, `put`, `get`, `printf`, `readf`, `putf`, `getf`, `putbin`, `getbin` | yes | `tests/transput`; the syntax of a format text is checked (`E-SYN-46` to `E-SYN-50`) |
+| files and channels: `open`, `establish`, `create`, `associate`, `close`, `lock`, `scratch`, the standard channels and files, `make term` | yes | files on the stand back channel lie in the file their identification names (`tests/transput/books.a68`) |
+| `associate` with the Report's rows of characters and with the name of a string (D64) | chosen | `tests/transput/associate.a68`; the string receives the text at every new line and at `close` |
+| the pages that `establish` is given | otherwise | the size bounds lines and characters, not pages: a program writes behind its last page. The Report's reading waits for the owner (ROADMAP) |
+| `backspace`, `set char number` on an output stream | chosen | the position steps back in the line being written, not behind what has been written out (`F-transput` there; manifest 12, `doc/transput.md`) |
+| the length of a line of an output stream | chosen | no end: a line of an output stream goes on (`doc/transput.md`); three programs of the MC Test Set that write until the line ends are not run (section 12) |
+| events: `on logical file end`, `on physical file end`, `on page end`, `on line end`, `on format end`, `on value error`, `on char error` | yes | |
+| an event routine whose environ has ended, called by the file (D74) | chosen | `F-scope` where the file calls it |
+| a `FILE` value and its event routines (D75) | yes | a copy of a `FILE` has event routines of its own and shares the position with the original |
+| a routine of a format whose environ has ended, called by the file (D76) | chosen | `F-scope` where the file calls it; a routine whose own environ lives is called (`tests/run/fail_format_scope_block.a68`, `format_scope_own.a68`) |
+| a write the system refuses (D73) | chosen | `F-transput` with the system's text, status 1 |
+| `flush` (D77) | yes | an extension of the prelude: what a file holds goes where its text goes, and the file stays open |
+| program structure: the particular prelude and postlude, the label `stop`, one user task, an empty system task list (RR 10.1, 10.4, 10.5; Foundation §4.9) | chosen | |
+| the library prelude for extension libraries (Foundation §9.4) | otherwise | the libraries are modules found by name (`rt/lib`, `doc/libraries.md`): `ROWS`, `PARALLEL`, `RANDOM`, `TEXTS`, `CHARS`, `ENCODINGS`, `CTEXTS` |
+| the purity classification of the standard environment (Foundation §9.3) | yes | `doc/purity.md`; `random` inside a deterministic body is `E-EFF-4` |
+
+## 5. Choices and undefined situations (Foundation §0.4, §0.7; manifest 6, 7, 10)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| S1, S2, S3, S5 to S9: the selected orders of manifest 6 (collateral units, displays, operands, destination before source, `FROM` `BY` `TO` once, bounds, identity relations, declarations) | chosen | as the manifest says |
+| S4: the order of the primary and the actual parameters of a call | otherwise | every engine, with and without the optimiser, elaborates the actual parameters first, in source order, and then the primary (a primary that is deprocedured or that is a closed clause included); manifest 6 says the primary first. The Report permits either; the manifest's selection is part of the compatibility contract, so one of the two must change (ROADMAP) |
+| a subscript or a trim outside its row; a row of other bounds assigned to a name that is not flexible | chosen | `F-bounds` (the `bounds` check; `--check=no-bounds` drops it in compiled code, D28) |
+| integral division by zero | chosen | `F-division-by-zero` |
+| real division by zero, real overflow, an invalid real operation | chosen | under the `real` check (the default, D37): a real or complex division by zero is `F-division-by-zero`, an overflow or an invalid operation `F-real-exception`; manifest 7 puts the division under `real exception`. `PR real exceptions ieee PR` or `--check=no-real`: the IEEE 754 values propagate |
+| dereferencing `NIL` | chosen | `F-nil-dereference` |
+| an undefined value where it is detected: `REPR` of what is no character, a call of an undefined routine, an application before its declaration is elaborated (D80) | chosen | `F-undefined-value`; the last also told before the run where the compiler sees it (`W-before`) |
+| every task halted at `DOWN` (Foundation §4.3) | chosen | `F-deadlock`, status 72 |
+| a zero step of a `DPAR FOR` | chosen | `F-loop-step` |
+| the stack or the memory exhausted, a row beyond the address space | chosen | `F-resource-exhaustion`, status 71, on the compiled engines and the interactive engine (section 11 for the reference interpreter) |
+| a dimension with more than `max int` elements, a trim whose upper bound is no integer | chosen | `F-implementation`, status 70 (manifest 10); a row without elements has any bounds (`[max int : - max int]`) |
+| `assert` of a false condition | chosen | `F-assertion`, always checked |
+| storage that a program reads before it writes it | chosen | the zero pattern of its mode on every engine (D16: a character is a blank, a row has no elements) |
+| a nesting of brackets deeper than 4096 levels | chosen | `E-SYN-1` |
+
+## 6. Report concurrency (Foundation §4)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| parallel clauses with concurrent progress (Foundation §4.2) | chosen | the constituents are fibers of one thread that change only at `DOWN`, at a parallel clause of their own and at their end (`doc/cabi.md`); litmus L2 prints 42 |
+| a jump out of a parallel clause ends its other constituents (Foundation §4.3) | yes | |
+| a failure in a constituent is a program failure | yes | |
+| the memory model SC-IA with the inseparable actions I1 to I6 (Foundation §4.4.2, §4.4.3) | yes | the constituents are fibers of one thread (the row above), so every execution is an interleaving of whole actions |
+| the relaxed memory model (Foundation §4.4.5) | excluded | optional; not provided: `--memory-model=relaxed` is an unknown switch (status 2), `PR memory model relaxed PR` is passed over |
+| a call of a C function marked `BLOCKING` in a constituent (F §5.3) | yes | the other constituents go on while it waits (F §12) |
+
+## 7. The deterministic extensions (Foundation §1.6, §1.7, §2.13, §5, §6, §8)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| the Report profile and the extended profile, a unit's profile recorded and its pragmat (Foundation §0.3, §1.7; manifest 5) | not built | one profile: every unit is read with the extensions' words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE` reserved, so a Report program that declares one of them is refused (a syntax error), also with `PR profile report PR`, which is passed over. `E-LEX-1` and `E-MOD-5` are never issued |
+| `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | `MODE F = FUT F` is `E-MODE-2`, `FUT REF INT` `E-MODE-1`, `FUT VOID` `E-EFF-8` (both told at the first line of the standard prelude, not at the declarer: `doc/diagnostics.md`) |
+| relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
+| the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; `E-MODE-5` is never issued |
+| operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
+| the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own (D66): the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is retired (manifest 12) |
+| `SKIP` in a `FUT` position, the initial content of a `FUT` variable: a completed future (Foundation §2.13.6) | not built | `AWAIT` of such a value ends a compiled program by a segmentation fault, the interactive engine's run likewise, and the reference interpreter with `F-implementation` ("AWAIT of a value that is not a future"): a defect, ROADMAP |
+| transput of a value with `FUT` or `PURE PROC` in its mode (Foundation §2.13.7) | yes | `E-MODE-4` |
+| the scope of a future: the newest scope among what it captures; its result checked when it is published (Foundation §2.13.8) | yes | `F-scope`; a routine made inside the body over a value the body holds is `F-scope` as the result (D69) |
+| `DPAR` (Foundation §5.5): a row or a structure by the mode required, children by index | yes | in a void position `E-EFF-7` |
+| `DPAR FOR` (Foundation §5.6): a row `[1 : n]` | yes | without `TO` `E-SYN-36`, with `WHILE` `E-SYN-37`, a zero step `F-loop-step` |
+| `ASYNC`, `FUT`, `AWAIT` (Foundation §5.8, §5.9) | yes | captures at initiation; `AWAIT` twice yields one value |
+| `SNAPSHOT`, the capture rules C1 to C6 and the explicit capture list (Foundation §5.3) | yes | `E-CAP-1` to `E-CAP-5`, `E-EFF-1` |
+| the static prohibition list (Foundation §5.3.4) | yes | `E-CAP-1` to `E-CAP-5`, `E-EFF-1` to `E-EFF-8` (`tests/effects/rejected.a68`) |
+| the least failing index decides, later children may be cancelled (Foundation §5.11.2) | yes | the failure names its task path (`main/DPAR@...[1]`) |
+| propagation through `AWAIT` (Foundation §5.11.3) | yes | a note `propagated through AWAIT` behind the failure |
+| the deterministic primitive set (Foundation §5.12.1) | yes | a routine outside it in a body is `E-EFF-4`, an operator `E-CAP-4` |
+| the floating-point policy (Foundation §5.12.3; manifest 9) | yes | no contraction, no reassociation; the same bits on every engine (`make check-fp`) |
+| the pure routine text: permitted dependencies, closure creation, recursive groups (Foundation §6.2) | yes | `E-PURE-1` to `E-PURE-3`; a pure routine holds the values it was made with; a group is one defining list |
+| `PURE OP` | yes | |
+| optional dynamic isolation (Foundation §5.14) | excluded | optional; not provided: `F-isolation` is never issued |
+| the cancellation of a future that nothing can reach (Foundation §8.6 b) | not built | nothing stops such a future before the end of the run; a program can tell only by the time it takes |
+| shutdown: running and pending futures cancelled, their failures dropped (Foundation §8.9) | yes | a failure of a future nobody awaited is dropped without a word, also with several workers |
+| the abandoned failures listed under `PA68_DIAGNOSTICS=verbose` (O-3.5) | not built | `W-abandoned-failure` is never issued |
+| logical task paths and failure reports (Foundation §8.8; O-3) | yes | `FILE:LINE:COLUMN: error F-...: ... in task main/DPAR FOR@...[2]` |
+| imported interfaces: qualified modes, readiness, trust (Foundation §6.3) | not built | there are no interface files: a compilation reads the texts of its modules (section 8) |
+
+## 8. Modules (Companion M; Foundation §4.10)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| module declarations in packets and in any range, joined definitions, preludes and postludes (M §3.1 to §3.3) | yes | |
+| invocation by access clauses and revocation behind them, also in routines and loops, with storage of its own every time (M §3.4) | yes | an access clause in a routine invokes at every call |
+| `fin`, and `PR stop: revoke PR` in the particular program (M §3.4 (8), D70) | chosen | a jump to `stop` elaborates no postlude, one to `fin` does, and so does `stop` where the program has the pragmat |
+| `PUB`, revelations, `PUB MODULE`, `ACCESS PUB` (M §3.2, §3.5, §4.1, §4.2) | yes | `PUB` where nothing can be publicized is `E-MOD-7`; two revealed declarations that are not independent `E-MOD-3` |
+| modules found by their names (M §6; spec/modules.md 10) | chosen | `name.a68` beside the program, in a directory of `-I`, in the installation's library, and in the other directories `doc/options.md` names; none found is `E-MOD-2` |
+| the requirement of M §3.4 (5) for a module elaborated at every invocation | yes | `F-scope` |
+| the requirement of M §3.4 (5) for a module whose storage is laid out for the run | not built | `REF INT r = ACCESS Counter (count)` in the program's outermost range runs, where the requirement makes it `F-scope`. ROADMAP |
+| an access clause that invokes in a constituent of a parallel clause, in a format text or in a bound | not built | `E-MOD-14` (an access clause around, or a routine that holds the clause, is the way out) |
+| a module declared in a range of an input of a session, or of a module compiled for itself | not built | `E-MOD-15` |
+| a label or a completer in a module's prelude, a declaration or a label in its postlude (`E-MOD-6`) | not built | taken without a word |
+| a program with no particular program or with more than one (`E-MOD-11`) | not built | a particular program given with `--prelude` beside the program is taken and not elaborated |
+| selective import and renaming (M §4.3, §4.4) | not built | `ACCESS M [x]` is a syntax error; `E-MOD-4` is never issued |
+| profiles across modules (M §4.5) | not built | section 7, the first row |
+| interfaces, digests, trust, imposed interfaces, the module map (M §5, §6.2) | not built | `E-MOD-9`, `E-MOD-10` never issued; separate compilation is the work of release 0.3.0 |
+| the words of the facility reserved only where the facility is enabled (M §1.3) | otherwise | reserved in every unit: `MODE DEF = INT` is refused; `E-MOD-1` is never issued |
+| holes for ALGOL 68 text, stuffing packets, definition module packets, `EGG` (M §6.4, D71) | excluded | `EGG` is an ordinary bold word |
+| an access clause naming the standard environment | otherwise | `ACCESS STANDARD` is `E-MOD-18`: its declarations are seen everywhere |
+| a module hidden by a mode, an operator or a priority of a range around the access clause | yes | `E-MOD-19` |
+
+## 9. The foreign interface (Companion F)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| C functions as routines (`NEST C "name"`), scalars, structures, names and rows of one dimension as parameters, on every engine (F §2, §3) | yes | `tests/run/foreign.a68`; a mode with no C type is `E-FFI-2` |
+| C objects (`NEST C "optind"`, `NEST C "&optind"`) and `FOREIGN` (F §2.1, §4.3) | yes | `tests/ffi/objects.a68` |
+| the marks `PURE` and `BLOCKING` (F §5.2, §5.3) | yes | `E-FFI-4` to `E-FFI-6`, `E-FFI-11`, `E-FFI-12`; a function marked `PURE` is called in deterministic bodies on the programmer's word |
+| link pragmats (F §7) | yes | `PR link "m" PR`; a malformed one is `E-FFI-10` |
+| the padding a C function sees is zero (D72); what it writes into a value it was given is lost (D83) | chosen | `tests/ffi/padding.a68`, `tests/ffi/written.a68` |
+| intrinsics (`NEST PA68`) outside the units of the standard environment | yes | `E-FFI-8` |
+| an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
+| routines as parameters of a C function (callbacks, F §4.4) | not built | `E-FFI-2` |
+| variadic C functions | not built | no mapping: a hole's mode fixes the number of parameters |
+| more than six integral and eight real arguments in registers and thirty-two words beyond them in the reference interpreter | not built | a failure of class `implementation` there (F §12); the compiled engines take any number |
+
+## 10. The tools and the observability companion (spec/observability.md)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| diagnostics as `FILE:LINE:COLUMN: error CODE: MESSAGE`, codes per family (O-2.1, O-2.4) | yes | `doc/diagnostics.md`, held to the sources by `make check-codes` |
+| the statuses 0 to 3 and 70 to 72 (O-3.4) | otherwise | as `doc/options.md` has them, with two differences: the tools that dump a pass end with 1 where a text is refused (O-3.4 gives 3), and the drivers count a fault of the compiler's verifier among the errors of the text, so the compiler ends with 3 (O-3.4 gives 70; `src/driver`) |
+| the check set: `bounds`, `overflow`, `real` (O-4.1) | otherwise | those three names (`--check`, `PR check LIST PR`); the scope, nil, undefined-value and assertion checks of O-4.1 are always on and have no names (D78: `--check=nil` is refused); there is no isolation check (section 7) |
+| the standard environment given with an option of its own (D79) | chosen | `--standard`; a unit of the standard environment given with `--prelude` is `E-MOD-16` |
+| diagnostics as JSON (`--diagnostics=json`), `-Werror`, `PA68_DIAGNOSTICS`, recording and replay (`--pa68-record`, `PA68_REPLAY`) | not built | the switches are unknown (status 2), the variables are not read (a failure is a line of text under `PA68_DIAGNOSTICS=json`); `E-RT-1` is never issued |
+| the interactive engine (Foundation §7.4) | yes | `pa68i`, interpreting or compiled (`--native`): an input is one declaration or one unit, the value of a unit is shown (`doc/repl.md`) |
+| separate compilation, interface files (Foundation §4.10, §6.3; M §5) | not built | a compilation reads the texts of all its modules; release 0.3.0 |
+
+## 11. Limits of single engines
+
+| Limit | Engine | Where a program meets it |
+|---|---|---|
+| `LONG REAL` and `LONG COMPL` in binary64, and the long double of a C function rounded to it | the reference interpreter of the first stage | manifest 12; from the second stage on the format is FP80, as in the compiled engines |
+| bounds, subscripts and numbers of elements in 32 bits | the reference interpreter of the first stage | `F-implementation` beyond them (manifest 10); a row `[max int : - max int]` among them |
+| the memory exhausted ends the interpreter with its host's abort ("Virtual memory exhausted"), not with `F-resource-exhaustion` | the reference interpreter of the first stage | manifest 10 |
+| what a run allocates is kept until it ends | the reference interpreter of the first stage | a long program runs out of memory there first: the MC Test Set's `oper05`, `simp06` and `smio10` are not run there (`tests/mcts/expect.txt`) |
+
+## 12. The MC ALGOL 68 Test Set
+
+Grune's Revised MC ALGOL 68 Test Set (version 3.1, 190 programs; through https://www.algol68.org) is run by `make check-mcts`
+on three engines against `tests/mcts/expect.txt`, where the workspace has the file: 118 programs run with an output
+judged right, 42 are refused, 26 fail at run time and 4 are not run. Every outcome there has its reason in the table:
+the failures are the Report's undefined situations with PA/68's classes (section 5), among them two programs that
+assign a routine over the outermost range to a heap name (D63) and two that keep a name generated in an operand or a
+bound (manifest 7); the programs not run are one that runs until the machine gives up and three that write until the
+line of the standard output ends (section 4). Four marks name an engine that does something else today, each a limit
+of section 11 (`oper05`, `simp06`, `smio10`, `stow08`).
+
+## 13. What a probe found where the documents said otherwise
+
+Writing this draft, a program was run for every row. Where the run and a document disagreed, the row says what the run
+does, and these are the disagreements, for the documents or the implementation to follow (ROADMAP):
+
+* the order of a call (manifest 6, S4): the actual parameters are elaborated before the primary;
+* a real division by zero is `F-division-by-zero`, not `F-real-exception` (manifest 7);
+* an unknown pragmat is passed over, not diagnosed (manifest 4.4);
+* POINT stropping is taken by the lexer's dump only (manifest 4.2);
+* a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the
+  message may be about a string or a comment that is not closed (manifest 3.3);
+* rows of seven dimensions run through C (manifest 12 says six);
+* `SKIP` in a `FUT` position and the initial content of a `FUT` variable are no completed futures: `AWAIT` of them
+  faults (Foundation §2.13.6), the only row of this statement where a program is not refused, does not fail with a
+  code and does not run as specified;
+* `E-MODE-1`, `E-EFF-8` and `F-loop-step` have no test in the repository, although manifest 12 counts the codes of
+  Foundation §10.3.1 among those that have theirs (`doc/diagnostics.md` lists the codes no test shows).

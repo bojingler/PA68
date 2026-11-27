@@ -544,4 +544,8 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 | RR 3.2.1.b a semicolon before the closing symbol of a clause | not produced by the syntax | accepted, told as `W-separator` and taken as if it were not there (decision D65): Algol 68 Genie and GNU Algol 68 take it silently, and valid programs of both their test suites have it (`tests/run/separator.a68`). A comma, a label or `EXIT` with no unit behind it, and an empty clause, are errors |
 
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
-corpora (`make check`).
+corpora (`make check`), but for what `spec/conformance.md` lists in its section 13, where a program run for the
+conformance statement disagreed with this manifest: the order of a call (§6, S4), the class of a real division by
+zero (§7), unknown pragmats (§4.4), POINT stropping (§4.2), profiles (§5), and the dimensions of rows in the C
+backend (the table above). The conformance statement says, construct by construct, what of the Foundation, the
+Report and the companions is implemented.
