@@ -232,7 +232,8 @@ COMMENT` and `{ … }`; a comment ends at the next occurrence of its own opening
 does not nest, except that `{ … }` nests and skips string denotations inside it. A bold
 comment symbol closes a comment only when it is a bold word of the regime (`co` in UPPER
 stropping is a tag). Pragmat forms: `PR … PR`, `PRAGMAT … PRAGMAT`. Unknown pragmats are
-diagnosed, not ignored.
+diagnosed, not ignored: by the warning `W-pragmat`, and passed over (decision D96; `doc/options.md`
+names the four that are read).
 
 4.5 **Denotations.** Real denotations have the forms of RR 8.1.2 with exponent marks `e`,
 `E`, `\` or `⏨`; a point requires a following digit (`.5` is a denotation, `5.` is not).
@@ -271,7 +272,8 @@ recognised **(provisional)**; literate programs keep such texts on one line.
 the tool is given `--report` (`doc/options.md`), in the extended profile otherwise. Only the program has
 a profile: the units of the standard environment, the modules given with `--prelude` and the modules
 found (`spec/modules.md` §6) are PA/68 texts of the extended profile. The pragmat
-`PR profile report PR` or `PR profile extended PR` is passed over **(provisional)**.
+`PR profile report PR` or `PR profile extended PR` is passed over with the warning `W-pragmat`, which
+names `--report` **(provisional)**.
 
 5.2 In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`,
 `PURE` and `VEC` are reserved (Foundation §1.7, `spec/vec.md`), and those of the module facility, `MODULE`, `DEF`, `FED`,
@@ -565,6 +567,6 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`), but for what `spec/conformance.md` lists in its section 13, where a program run for the
 conformance statement disagreed with this manifest: the class of a real division by
-zero (§7), unknown pragmats (§4.4), and the dimensions of rows in the C
+zero (§7), and the dimensions of rows in the C
 backend (the table above). The conformance statement says, construct by construct, what of the Foundation, the
 Report and the companions is implemented.

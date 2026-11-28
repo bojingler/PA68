@@ -36,7 +36,7 @@ and the whole check (`make check`) runs it on every change.
 | RES stropping | not built | reserved words in small letters are refused (manifest 4.2: provisional) |
 | SUPPER stropping (GNU Algol 68's) | chosen | with `--supper`, a compatibility regime for texts written for GNU Algol 68, in no profile of PA/68 |
 | comments `# #`, `¢ ¢`, `CO CO`, `COMMENT COMMENT`, `{ }` (nesting), `NOTE ETON` with `--gnu` | yes | `tests/lex/conventions.a68` |
-| pragmats `PR PR`, `PRAGMAT PRAGMAT` | otherwise | four are read (`check`, `link`, `real exceptions`, `stop: revoke`; `doc/options.md`), any other is passed over without a word. manifest 4.4 says an unknown pragmat is diagnosed: it is not |
+| pragmats `PR PR`, `PRAGMAT PRAGMAT` | yes | four are read (`check`, `link`, `real exceptions`, `stop: revoke`; `doc/options.md`), any other is passed over and told by `W-pragmat` (manifest 4.4, D96; `tests/run/pragmat_unknown.a68`, X162) |
 | tags with blanks and underscores in them (`rec db query` is `recdbquery`) | yes | manifest 4.3 |
 | worthy characters, the cent sign and `⏨` | yes | an unworthy one is `E-LEX-100` |
 | UTF-8 sources; a malformed sequence refused (manifest 3.3) | yes | refused, status 3; the message is about what the decoder made of the bytes: an unworthy character (code 65533), or a string or a comment that is not closed where the decoder took the bytes behind a malformed one with it (`# \xff #`) |
@@ -147,7 +147,7 @@ and the whole check (`make check`) runs it on every change.
 
 | Construct | Status | Where a program meets it |
 |---|---|---|
-| the Report profile and the extended profile, a unit's profile recorded and its pragmat (Foundation §0.3, §1.7; manifest 5) | otherwise | the command line chooses (D88): with `--report` every tool reads the program with neither the extensions' words nor the module facility's reserved, and the compiler records the profile at the head of its text (`tests/run/report_profile.a68`, X155); without it a Report program that declares such a word is refused (a syntax error). Only the program has a profile, `PR profile ... PR` is passed over, a session of `pa68i` refuses the switch. `E-LEX-1` and `E-MOD-5` are never issued: a program of the Report profile accesses no module |
+| the Report profile and the extended profile, a unit's profile recorded and its pragmat (Foundation §0.3, §1.7; manifest 5) | otherwise | the command line chooses (D88): with `--report` every tool reads the program with neither the extensions' words nor the module facility's reserved, and the compiler records the profile at the head of its text (`tests/run/report_profile.a68`, X155); without it a Report program that declares such a word is refused (a syntax error). Only the program has a profile, `PR profile ... PR` is passed over (`W-pragmat`), a session of `pa68i` refuses the switch. `E-LEX-1` and `E-MOD-5` are never issued: a program of the Report profile accesses no module |
 | the vector generator `VEC` (`spec/vec.md` §2 to §4, §9; decisions D87 to D90) | yes | with no library of devices attached, which is every run until the layer of devices is built: `VEC` is `HEAP` on every engine, a VEC name has the heap's scope (`tests/run/vec.a68`, `fail_vec_scope.a68`), `W-vec` where no part of the value could lie with a device; its declaration as a mode indication is `E-SYN-53`. The libraries, the devices and their scheduler (§5 to §8) are not built (`ROADMAP.md`) |
 | `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | `MODE F = FUT F` is `E-MODE-2`, `FUT REF INT` `E-MODE-1`, `FUT VOID` `E-EFF-8` (both told at the first line of the standard prelude, not at the declarer: `doc/diagnostics.md`) |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
@@ -256,7 +256,6 @@ Writing this draft, a program was run for every row. Where the run and a documen
 does, and these are the disagreements, for the documents or the implementation to follow (ROADMAP):
 
 * a real division by zero is `F-division-by-zero`, not `F-real-exception` (manifest 7);
-* an unknown pragmat is passed over, not diagnosed (manifest 4.4);
 * a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the
   message may be about a string or a comment that is not closed (manifest 3.3);
 * rows of seven dimensions run through C (manifest 12 says six);

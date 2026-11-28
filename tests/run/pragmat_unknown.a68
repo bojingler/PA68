@@ -1,0 +1,12 @@
+COMMENT An unknown pragmat is told by a warning and passed over (X162, decision D96; spec/manifest.md 4.4): the four that
+  the tools read draw none, a pragmat of the profile names the switch, and the program runs COMMENT
+PR profile report PR
+BEGIN
+  PR check bounds PR
+  PR real exceptions trap PR
+  PR stop: revoke PR
+  PR page PR
+  PRAGMAT optimise everything PRAGMAT
+  INT k = 6 * 7;
+  print ((whole (k, 0), new_line))
+END

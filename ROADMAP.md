@@ -112,8 +112,7 @@ to take part; `main` takes changes through pull requests).
 - What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
   program run for every row, where it disagreed with a document the row says what the run does. The manifest
   against the engines, each a decision for the owner (the document or the implementation): a real division by zero
-  is `F-division-by-zero`, manifest 7 says `real exception`; an
-  unknown pragmat is passed over, manifest 4.4 says diagnosed.
+  is `F-division-by-zero`, manifest 7 says `real exception`.
   A malformed UTF-8 sequence in a source is refused, but the tools of the bootstrap stage decode it with the bytes
   behind it (the text beyond ASCII is decoded by the bootstrap compiler's library, X98), so the message may be about
   a string or a comment that is not closed (`# \xff #`), not about the sequence.

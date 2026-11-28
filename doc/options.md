@@ -120,7 +120,8 @@ The three tools of the bootstrap base read their arguments themselves:
   head of its text (`/* pa68 profile: report */` or `# pa68 profile: report`, behind the lines of the link
   pragmats); a text without the line is of the extended profile. A session of `pa68i` reads its inputs as modules
   of the session and refuses the switch (status 2); with a FILE (`pa68jrun`) the file is read in the profile. The
-  pragmat `PR profile ... PR` is passed over: the command line chooses the profile (decision D88).
+  pragmat `PR profile ... PR` is passed over with a warning (`W-pragmat`): the command line chooses the profile
+  (decision D88).
 - `--point` reads the program in POINT stropping (`spec/manifest.md` 4.2; X163, decision D97): a bold word is written
   behind a point (`.BEGIN`, `.INT`, `.CO`), a tag in either case (`Count` is `count`). Only the program is read so,
   as with `--supper`; the two are stroppings of their own and are refused together (status 2). A session of `pa68i`
@@ -275,7 +276,8 @@ write FILE: FILE.pa68new is in the way`, 2). The directory of the source must ta
 
 ## Switches in the program's text
 
-Four pragmats are read; any other pragmat is passed over.
+Four pragmats are read; any other pragmat is passed over and told by the warning `W-pragmat` (X162, decision D96), so
+that a program written for another implementation still compiles.
 
 | Pragmat | Effect |
 |---|---|

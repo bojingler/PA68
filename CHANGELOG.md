@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
+- **X162**: an unknown pragmat is told (decision D96, manifest 4.4). The tools read four pragmats (`check`, `link`,
+  `real exceptions`, `stop: revoke`); any other was passed over without a word, and is now passed over with the
+  warning `W-pragmat`, so that a program written for another implementation still compiles (the MC Test Set's
+  `PR page PR` among them); for `PR profile ... PR` the warning names `--report`.
 - **X161**: the primary of a call before its actual parameters (decision D94, manifest 6 S4). Every engine elaborated the
   parameters first; now the lowering puts the primary first, so a routine variable that a parameter assigns, a call or
   a clause as the primary, a deprocedured identifier and a slice's subscript come before the parameters' effects, and

@@ -1,0 +1,3 @@
+pragmat_unknown.a68:3:1: warning W-pragmat: a profile pragmat is passed over: the command line chooses the profile (--report reads the program in the Report profile)
+pragmat_unknown.a68:8:3: warning W-pragmat: a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link "name" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR)
+pragmat_unknown.a68:9:3: warning W-pragmat: a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link "name" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR)

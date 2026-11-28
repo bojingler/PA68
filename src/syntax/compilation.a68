@@ -495,20 +495,21 @@ DEF
           ELSE ""
           FI
     END;
+  # the text of a pragmat with runs of layout reduced to one blank, trimmed #
+  PUB PROC pragmat_words = (STRING s) STRING:
+    BEGIN STRING o := ""; BOOL blank := TRUE;
+          FOR i FROM LWB s TO UPB s DO
+            CHAR c = s[i];
+            IF c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13 THEN (NOT blank | o +:= " "); blank := TRUE
+            ELSE o +:= c; blank := FALSE FI
+          OD;
+          (UPB o > 0 AND blank | o[1 : UPB o - 1] | o)
+    END;
   # PR real exceptions ieee PR selects IEEE propagation for the program, PR real exceptions trap PR the failure (manifest 9, D37) #
   PUB PROC apply_pragmats = ([] Node nodes, [] STRING symbols, REF CheckSet set) VOID:   # (the rows it reads, not the program: X99) #
-    BEGIN PROC words_of = (STRING s) STRING:   # the text with runs of layout reduced to one blank, trimmed #
-            BEGIN STRING o := ""; BOOL blank := TRUE;
-                  FOR i TO UPB s DO
-                    CHAR c = s[i];
-                    IF c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13 THEN (NOT blank | o +:= " "); blank := TRUE
-                    ELSE o +:= c; blank := FALSE FI
-                  OD;
-                  (UPB o > 0 AND blank | o[1 : UPB o - 1] | o)
-            END;
-          FOR n TO UPB nodes DO
+    BEGIN FOR n TO UPB nodes DO
             IF kind OF nodes[n] = nk_pragmat THEN
-              STRING text = words_of (symbols[sym OF nodes[n]]);
+              STRING text = pragmat_words (symbols[sym OF nodes[n]]);
               IF text = "real exceptions ieee" THEN real OF set := FALSE ELIF text = "real exceptions trap" THEN real OF set := TRUE FI;
               STRING list = check_pragmat (symbols[sym OF nodes[n]]);   # (a list refused here is E-SYN-52 of the coercion pass) #
               IF list /= "" THEN VOID (parse_checks (list, set)) FI
@@ -541,6 +542,15 @@ DEF
           ELSE ""
           FI
     END;
+  COMMENT (X162, D96; manifest 4.4) a pragmat that the tools read: a check, a link, a real exceptions or a stop pragmat
+    (one of them written wrongly is read, and told by its own code).  The coercion pass tells any other by W-pragmat;
+    profile_pragmat says whether it is PR profile ... PR, whose warning names the switch of the profile COMMENT
+  PUB PROC known_pragmat = (STRING text) BOOL:
+    BEGIN STRING w = pragmat_words (text);
+          check_pragmat (text) /= "" OR link_pragmat (text) /= "" OR stop_pragmat (text) OR w = "real exceptions ieee" OR w = "real exceptions trap"
+    END;
+  PUB PROC profile_pragmat = (STRING text) BOOL:
+    BEGIN STRING w = pragmat_words (text); (UPB w >= 8 | w[1 : 8] = "profile " | w = "profile") END;
   # the libraries the units of a program name in link pragmats, each once, in the order of their first pragmat #
   PUB PROC link_libraries = ([] Node nodes, [] STRING symbols) [] STRING:
     BEGIN FLEX [1 : 0] STRING names;

@@ -44,6 +44,7 @@ fail_foreign.a68:57:3: error E-FFI-10: a link pragmat names one library in quote
 fail_foreign.a68:58:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
 fail_foreign.a68:59:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
 fail_foreign.a68:60:3: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)
+fail_foreign.a68:61:3: warning W-pragmat: a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link "name" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR)
 fail_foreign.a68:47:55: error E-EFF-4: a hole onto C inside a pure routine text: a C function is no deterministic routine
 fail_foreign.a68:48:59: error E-EFF-4: a hole onto C inside DPAR FOR: a C function is no deterministic routine
 fail_foreign.a68:49:41: error E-EFF-4: a hole onto C inside ASYNC: a C function is no deterministic routine
