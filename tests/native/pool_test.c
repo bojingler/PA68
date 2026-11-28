@@ -23,6 +23,8 @@
 #include <stdatomic.h>
 #include <signal.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <time.h>
 #include "pa68rt.h"
 static const char *pa_pos(int64_t node) { static __thread char b[32]; snprintf(b, sizeof b, "h:%lld", (long long)node); return b; }
 static const char *hook_pos(int64_t node) { return pa_pos(node); }
@@ -268,6 +270,115 @@ static void check_order(void) {
   pa_ds_top = (char *)h;
 }
 
+/* ---- (X160) a task that is cancelled while it runs, in place, a future created outside the cancelled part: the task
+   cannot end before the future does, and the future must not end with it, since others may await it.  The run of the
+   future is given up and the future put back; whoever awaits it next runs it again.  Built here: a DPAR of two units,
+   every worker but one kept busy by a future R and by blockers; the first unit (run by the main thread at its join)
+   releases one blocker, whose worker can only take the second unit; that unit says it is about to await, R makes the
+   future P then (on R's worker, which stays busy: nobody can start P), and the unit awaits P, which is pending, and runs
+   it in place.  The first unit fails a moment after P has started, which cancels the second.  P's run in place is
+   long; in mode 0 it is a loop, in mode 1 a DPAR of two long units (what the run made must be cancelled with it), in
+   mode 2 an await of a long future Q that R makes then and a second released blocker runs, started before P awaits it
+   (P sleeps there: a run asleep is given up by whoever fixes the outcome).  The failure must reach the main thread within a second of the first
+   unit's failure, before the run in place has ended (with the pool before X160 it came only after it), P's body must
+   have started again since (a short run), and the main thread's await must then yield P's value.  Nothing in a PA/68
+   program can see where P ran */
+#define IP_LONG 3000000000LL
+static _Atomic int ip_release, ip_started, ip_u2_waiting, ip_inplace, ip_long_done, ip_p_starts, ip_r_go, ip_r_started, ip_mode, ip_want_q, ip_awaiting_q, ip_q_started;
+static _Atomic uintptr_t ip_u2_thread;
+static _Atomic(pa_fut *) ip_p, ip_q;
+static _Atomic int64_t ip_failed_at;
+static int64_t ip_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; }
+static void ip_spin(int64_t n) { volatile uint64_t x = 1; for (int64_t i = 0; i < n; i++) { x = x * 31 + (uint64_t)i; poll(); } }
+static void ip_value(pa_fut *t, int64_t v) { int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = v; t->value = slot; }
+static void ip_blocker(pa_fut *t) {
+  int k = (int)(intptr_t)t->args; atomic_fetch_add(&ip_started, 1);
+  while (atomic_load(&ip_release) < k) ip_spin(1000);
+  ip_value(t, 1);
+}
+static void ip_half(pa_task *t) { ip_spin(IP_LONG / 2); *(int64_t *)t->value = 1; }
+static void ip_qbody(pa_fut *t) { atomic_store(&ip_q_started, 1); while (!atomic_load(&ip_r_go)) ip_spin(1000); ip_value(t, 5); }
+static void ip_pbody(pa_fut *t) {
+  atomic_fetch_add(&ip_p_starts, 1);
+  int inplace = atomic_load(&ip_u2_waiting) && (uintptr_t)pthread_self() == atomic_load(&ip_u2_thread) && atomic_load(&ip_p_starts) == 1;
+  if (inplace) atomic_store(&ip_inplace, 1);
+  if (!inplace) ip_spin(1000);   /* (elsewhere, and once given up, short) */
+  else if (ip_mode == 0) ip_spin(IP_LONG);
+  else if (ip_mode == 1) {
+    int64_t r[2]; pa_group *g = pa_x_group_begin("DPAR", 28, 2);
+    pa_x_spawn(g, ip_half, NULL, NULL, 1, &r[0], 28); pa_x_spawn(g, ip_half, NULL, NULL, 2, &r[1], 28);
+    pa_x_group_join(g);
+  } else {
+    atomic_store(&ip_want_q, 1);
+    for (int64_t k = 0; !atomic_load(&ip_q_started); k++) { if (k > 4000000) die("check_inplace: nobody started Q", 0); ip_spin(100); }   /* (Q runs elsewhere: P sleeps at its await) */
+    atomic_store(&ip_awaiting_q, 1);
+    pa_x_await(atomic_load(&ip_q), 29);
+  }
+  if (inplace) atomic_store(&ip_long_done, 1);   /* (the run in place came to its end: it was not given up) */
+  ip_value(t, 42);
+}
+static void ip_rbody(pa_fut *t) {
+  pa_fut **h = (pa_fut **)pa_ds_alloc(2 * sizeof *h); h[0] = h[1] = NULL;   /* (on R's data stack: R holds P and Q while it runs) */
+  atomic_store(&ip_r_started, 1);
+  while (!atomic_load(&ip_r_go)) {
+    if (!h[0] && atomic_load(&ip_u2_waiting)) { h[0] = pa_x_async(ip_pbody, NULL, NULL, 0, 21); atomic_store(&ip_p, h[0]); }
+    if (!h[1] && atomic_load(&ip_want_q)) { h[1] = pa_x_async(ip_qbody, NULL, NULL, 0, 21); atomic_store(&ip_q, h[1]); atomic_store(&ip_release, 2); }
+    ip_spin(1000);
+  }
+  ip_value(t, 2);
+}
+static void ip_u1(pa_task *t) {
+  atomic_store(&ip_release, 1);
+  for (int64_t k = 0; k < 4000000 && !atomic_load(&ip_inplace) && atomic_load(&ip_p_starts) == 0; k++) ip_spin(100);
+  if (ip_mode == 2) for (int64_t k = 0; k < 4000000 && !atomic_load(&ip_awaiting_q); k++) ip_spin(100);
+  ip_spin(2000000);
+  atomic_store(&ip_failed_at, ip_now());
+  pa_x_raise_text(77, "pool_test: the first unit fails\n");
+}
+static void ip_u2(pa_task *t) {
+  atomic_store(&ip_u2_thread, (uintptr_t)pthread_self()); atomic_store(&ip_u2_waiting, 1);
+  for (int64_t k = 0; atomic_load(&ip_p) == NULL; k++) { if (k > 4000000) die("check_inplace: R did not make P", 0); ip_spin(100); }
+  pa_x_await(atomic_load(&ip_p), 22);
+  *(int64_t *)t->value = 3;
+}
+static void check_inplace(int workers, int mode) {
+  if (workers < (mode == 2 ? 4 : 3)) return;
+  int reached = 0; char *ds0 = pa_ds_top;
+  for (int attempt = 0; attempt < 20 && !reached; attempt++) {   /* (on a loaded machine at 128 workers the case is missed now and then: one run in some hundred missed it five times) */
+    ip_release = ip_started = ip_u2_waiting = ip_inplace = ip_long_done = ip_p_starts = ip_r_go = ip_r_started = ip_want_q = ip_awaiting_q = ip_q_started = 0;
+    ip_mode = mode; ip_u2_thread = 0; ip_p = ip_q = NULL; ip_failed_at = 0;
+    pa_fut **h = (pa_fut **)pa_ds_alloc((size_t)(workers + 1) * sizeof *h);   /* R, P, the blockers: held where the collector looks */
+    for (int i = 0; i <= workers; i++) h[i] = NULL;
+    h[0] = pa_x_async(ip_rbody, NULL, NULL, 0, 20);
+    for (int64_t k = 0; !atomic_load(&ip_r_started); k++) { if (k > 400000000) die("check_inplace: R never ran", 0); poll(); }
+    for (int b = 0; b < workers - 2; b++) h[2 + b] = pa_x_async(ip_blocker, NULL, (void *)(intptr_t)(b == 0 ? 1 : b == 1 && mode == 2 ? 2 : 3), 0, 23);   /* (the first is released by the first unit, the second, in mode 2, by R for Q) */
+    int64_t k = 0; while (atomic_load(&ip_started) < workers - 2 && k++ < 400000000) poll();
+    int all_busy = atomic_load(&ip_started) == workers - 2;
+    int64_t results[2]; volatile int failed = 0, done_at_failure = -1; volatile int64_t delay = 0;
+    if (all_busy) {
+      if (setjmp(pa_stop_jb) == 0) {
+        pa_group *g = pa_x_group_begin("DPAR", 24, 2);
+        pa_x_spawn(g, ip_u1, NULL, NULL, 1, &results[0], 24); pa_x_spawn(g, ip_u2, NULL, NULL, 2, &results[1], 24);
+        pa_x_group_join(g);
+      } else { failed = 1; done_at_failure = atomic_load(&ip_long_done); delay = ip_now() - atomic_load(&ip_failed_at); }
+      if (!failed) die("check_inplace: the DPAR whose first unit fails did not fail", 0);
+    }
+    h[1] = atomic_load(&ip_p);
+    atomic_store(&ip_release, 3); atomic_store(&ip_r_go, 1);
+    if (h[1]) { pa_x_await(h[1], 25); if (*(int64_t *)h[1]->value != 42) die("check_inplace: the future given up yielded a wrong value", 0); }
+    for (int b = 0; b < workers - 2; b++) pa_x_await(h[2 + b], 26);
+    pa_x_await(h[0], 27);
+    if (all_busy && atomic_load(&ip_inplace)) {
+      reached = 1;
+      if (done_at_failure != 0 || delay > 1000000000) die("check_inplace: a cancelled task that ran a future in place ended only when the future did", (uint64_t)mode);
+      if (atomic_load(&ip_p_starts) < 2) die("check_inplace: the future whose run was given up was not run again", (uint64_t)mode);
+    }
+    pa_ds_top = ds0;
+  }
+  if (!reached) die("check_inplace: the case was not built in 20 attempts", (uint64_t)mode);
+  printf("check_inplace %d: reached\n", mode);
+}
+
 int main(int argc, char **argv) {
   uint64_t seed = argc > 1 ? strtoull(argv[1], NULL, 0) : 1; long rounds = argc > 2 ? atol(argv[2]) : 1000;
   if (argc > 3) max_depth = atoi(argv[3]);
@@ -279,6 +390,7 @@ int main(int argc, char **argv) {
   pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin();
   if (getenv("PA68_WORKERS") && atoi(getenv("PA68_WORKERS")) != 1 && !getenv("HARNESS_NO_ORDER")) check_order();   /* (one worker runs a future at its await) */
   int devnull = open("/dev/null", O_WRONLY); int saved_err = dup(2); dup2(devnull, 2);   /* the failures' texts */
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_INPLACE")) for (int mode = 0; mode < 3; mode++) check_inplace(atoi(getenv("PA68_WORKERS")), mode);
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;
   char *ds0 = pa_ds_top;

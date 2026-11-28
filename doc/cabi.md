@@ -559,10 +559,24 @@ arguments and calls it:
   the units it had spawned: those joins count it as running while they drop a unit, and the user task of
   a session goes back to its host from there. A cancelled task that is looking for work at an await
   stops looking (at a join it waits for its units all the same). A walk up the tree stops where an earlier walk found
-  nothing and no outcome has been fixed since. One case is left: a cancelled task that is
-  running, in place, a future created outside the cancelled part ends when that future does, since
-  others may await it. A poll raised for a cancellation alone
-  collects nothing (`pa68_gc_due` says whether a collection is due).
+  nothing and no outcome has been fixed since. A cancelled task that is running, in place, a future
+  created outside the cancelled part (a pending future it awaited) cannot end before that future does,
+  and the future cannot end with it, since others may await it: that run of the future is given up
+  (X160). A future counts the runs of its body and a task notes the run of its creator it was made in,
+  so what the run made is cancelled with it for good; the future unwinds at its next cancellation
+  point and is put back, pending and queued again, for whoever awaits it next, which runs the body
+  from its start (a body is an isolated computation: nothing it did is seen). The mark is set under
+  the pool's lock and only while the future runs, and its end decides under the same lock whether it
+  is put back, so an outcome once published is never given up. Before, the task ended only when the
+  future did, and a future that never ends held the cancelled task, and the join above it, for good.
+  A program meets the case seldom, as the pool takes its tasks: an idle worker takes the oldest task of
+  any queue (D60), so a future made before the part that is cancelled is taken before that part could
+  find it pending. It is met where the future is made while the part waits for its maker, behind an older
+  future that the maker's worker takes when it ends (`tests/gc/given_back.a68`, at five workers); the
+  pool's test harness builds it in three shapes (`check_inplace` in `tests/native/pool_test.c`).
+  A poll raised for a cancellation alone collects nothing (`pa68_gc_due` says whether a collection is
+  due; in the collector's stress mode one is due after an allocation: every poll collected while a
+  cancellation was outstanding, and a program of a tenth of a second took minutes).
 - `DPAR FOR`: `pa_x_dpar_for(&args)` with `pa_dpar_for_args` (thunk, frame, record, from, by, count, the
   row's element storage, element size, node); the runtime cuts the iterations into chunks, each chunk a
   task. The loop's body is compiled as a chunk routine: its parameters are the control value, the captured
@@ -674,7 +688,7 @@ pairs stores first and loads second on both sides (queue the task, then look for
 the sleep, then look at the queues once more), so one side sees the other and no wake-up is lost.
 `PA68_POOL_VERBOSE=1` reports at the program's end how many tasks were run by the worker that queued them,
 by idle workers and by workers blocked above them, how often workers slept, how many groups were left
-before their join, and how many other workers are still at work at the end; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
+before their join, how many other workers are still at work at the end, and how many runs of futures were given back; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
 drives the pool with random trees of groups, loops and futures whose outcomes it computes apart. The
 workers are not bound to cores: the scheduler balances between programs, and a bound worker cannot follow
 (measured: 16 programs of four workers at once took 6.4 s with the workers bound to the first four cores,

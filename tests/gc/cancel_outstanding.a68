@@ -1,0 +1,26 @@
+COMMENT a cancellation outstanding while the user task computes, under the collector's stress mode (X160): every round
+  leaves a future behind whose DPAR fails at its first unit while the others await a future the user task awaits too
+  and would then compute for minutes; the user task computes meanwhile in a loop that allocates nothing.  While the
+  outcome of a group is fixed and its cancelled units have not stopped, the pool keeps the poll flag raised; in the
+  stress mode every poll collected then, and 120 rounds of a hundredth of a second each took minutes at four workers
+  (the fifth review of the pool).  A collection is due after an allocation, not at every poll.  The value is the user
+  task's: w (k, n) is a hash of k and n COMMENT
+BEGIN
+  INT q = 1000000007;
+  PURE PROC w = (INT i, n) INT: BEGIN INT s := i; FOR k TO n DO s := (s * 31 + k) MOD q OD; s END;
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  [] INT a = (1, 2, 3);
+  PURE PROC failing = (INT k, FUT INT shared) INT:
+    BEGIN [] INT r = DPAR (a[spin (30000) - spin (30000) + k + 3], AWAIT shared + spin (300000000000), AWAIT shared + spin (300000000000));
+          r[1]
+    END;
+  INT acc := 0;
+  FOR round TO 120 DO
+    INT k = round;
+    FUT INT shared = ASYNC (w (k, 150000));
+    FUT INT lost = ASYNC (failing (k, shared));
+    INT own = w (k, 2000000 + 700 * (k MOD 37));
+    acc := (acc * 3 + own + AWAIT shared) MOD q
+  OD;
+  print (("rounds ", whole (acc, 0), new_line))
+END

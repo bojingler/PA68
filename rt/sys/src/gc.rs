@@ -831,10 +831,14 @@ pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mu
 }
 
 /// Whether a collection is due by the allowance (or stress mode): the runtime asks at a poll it raised for a cancellation.
+/// In stress mode a collection is due after an allocation, not at every poll: while a cancellation was outstanding (the
+/// runtime keeps `pa_gc_pending` raised for it) every poll of every loop collected, and a program of a tenth of a second
+/// took minutes (X160; the fifth review of the pool).  Once there are worker threads an allocation from a thread's cache
+/// is charged when the cache is refilled, as the flag is raised then.
 #[no_mangle]
 pub extern "C" fn pa68_gc_due() -> i32 {
     let g = gc();
-    (g.mode == Mode::Stress || (g.mode != Mode::Off && g.allocated_since >= g.threshold)) as i32
+    ((g.mode == Mode::Stress && g.allocated_since > 0) || (g.mode != Mode::Off && g.allocated_since >= g.threshold)) as i32
 }
 
 /// The usable bytes of the live block whose user address is exactly `p` (its class size less the header), 0 for any other

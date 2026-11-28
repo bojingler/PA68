@@ -4,7 +4,8 @@
 queued them, by idle workers and by workers blocked above them, and a sleep at a join or an await; "left": a group whose
 creator ended before its join; "whole" and "cut": a DPAR FOR run to its end by its creator, and one cut into chunks;
 "futidle": a future started by an idle worker before its awaiter came for it; "settled": no other worker still runs a
-task at the program's end, which is not repeated when it fails); the status
+task at the program's end, which is not repeated when it fails; "givenback": a future run in place whose awaiter
+stopped, put back pending (X160)); the status
 and output must be as usual (FILE.out). What the threads do is the system's
 to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
 Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] FILE..."""
@@ -17,7 +18,9 @@ REPORT = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued; run by thei
 PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "below": "run by a worker blocked above them",
          "sleep": "sleeps at a join or an await", "left": "groups left before their join",
          "whole": "loops run to their end by the worker that created them", "cut": "loops cut into chunks",
-         "futidle": "futures started by an idle worker"}
+         "futidle": "futures started by an idle worker", "givenback": "runs given back"}
+# the counts behind the first part of the line, each read where the report has it
+COUNTS = {"givenback": re.compile(r"; runs given back (\d+)")}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():
@@ -46,10 +49,14 @@ def main():
                 line = m.group(0)
                 if workers != a.workers: problems.append(f"{workers} workers, not {a.workers}")
                 seen = {"own": own, "idle": idle, "below": below, "sleep": sleeps_blocked, "left": left, "whole": loops - cut, "cut": cut, "futidle": futidle}
+                for k, rx in COUNTS.items():
+                    c = rx.search(proc.stderr)
+                    if c: seen[k] = int(c.group(1))
                 if queued == 0: missed.append("tasks queued")
                 needs = a.need.split(",")
+                problems += [f"the report has no count for {k}" for k in needs if k in COUNTS and k not in seen]
                 if "settled" in needs and at_work > 0: problems.append(f"{at_work} workers still at work at the end")
-                missed += [PATHS[k] for k in needs if k != "settled" and seen[k] == 0]
+                missed += [PATHS[k] for k in needs if k != "settled" and seen.get(k, 0) == 0]
             if problems or not missed: break   # wrong values are not retried; a path not taken is
         if problems or missed:
             bad += 1; print(f"POOL FAIL {path}: " + "; ".join(problems + [f"never in {a.attempts} runs: {x}" for x in missed]))

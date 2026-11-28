@@ -439,14 +439,11 @@ to take part; `main` takes changes through pull requests).
   differences, all of rows the compiler makes from one on) are not read by it. Met on the
   way and left: a format with a replicator of 2^61 frames allocates without an end.
 - Found while reworking the queue, not done: the chunks of a loop are not split again when its
-  iterations turn out uneven after the measuring; a cancelled task that is running, in place, a
-  future created outside the cancelled part ends only when that future does.
+  iterations turn out uneven after the measuring.
 - Futures that nothing can reach any more (8.6 b): a queued future is a root today, so a program
   that drops futures unawaited has them run all the same, and since idle workers take the oldest
   task of a queue they run before younger children (the fifth review of the pool: 2.2 s against
-  0.9 s on its program). The collector could drop such entries and stop such tasks. Also from
-  that review: under the collector's stress mode a cancellation that stays outstanding makes every
-  poll collect (a test mode, minutes where a tenth of a second does).
+  0.9 s on its program). The collector could drop such entries and stop such tasks.
 - Earmarked by the owner (2026-11-11): a compactor for the heap, when it comes. The collector does not move
   blocks today (`rt/sys/src/gc.rs`); a compactor works deep in the runtime with the world stopped, and what it
   moves is memory by the megabyte, so it should profit from what X13 found for the long copy (slabs, several

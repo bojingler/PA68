@@ -49,7 +49,10 @@ typedef struct pa_task {
   int64_t tasknum, worker;      /* 168, 176: the index in the group's task table; the worker running it (-1: none) */
   int64_t doomed;               /* 184: cancelled with its group (5.11.2 step 3): it and whatever lies below it end at their next poll */
   int64_t seq;                  /* 192: when its worker queued it, by that worker's count (an idle worker takes the older of a child and a future) */
+  int32_t runs, given_up;       /* 200, 204: (X160) a future: how often its body was started; the runs up to given_up are given up (their awaiter ran them in place and stopped) */
+  int32_t of_run, flags;        /* 208, 212: (X160) the run of its creator it was made in (a future's runs are told apart); PA_TASK_INPLACE */
 } pa_task;
+enum { PA_TASK_INPLACE = 1 };   /* (X160) a future run by its awaiter in place */
 typedef pa_task pa_fut;
 typedef struct pa_group pa_group;
 enum { PA_FUT_PENDING = 0, PA_FUT_RUNNING = 1, PA_FUT_VALUE = 2, PA_FUT_FAILED = 3 };

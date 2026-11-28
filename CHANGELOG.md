@@ -5,9 +5,18 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-29
+
+- **X160**: two leftovers of the pool's reworks. A task that is cancelled while it runs, in place, a future created
+  outside the cancelled part gives that run of the future up: what the run made is cancelled with it, the future
+  unwinds at its next cancellation point and is put back, pending, for whoever awaits it next (the task ended only
+  when the future did, never where the future does not end). Under the collector's stress mode a collection is due
+  after an allocation, not at every poll while a cancellation is outstanding (a program of the pool's fifth review:
+  four minutes, now under a second at four workers).
+
 ## 2026-11-28
 
-- **X157**: what the catalogue of the diagnostic codes found, settled before the codes are frozen. `E-MODE-113` has
+- **X157** `b4b0eaf`: what the catalogue of the diagnostic codes found, settled before the codes are frozen. `E-MODE-113` has
   one meaning (a balance in a meek or firm position), `E-MODE-146` the other (a declaration without a declarer whose
   mode depends on itself, which a program reaches); `E-MODE-1` and `E-EFF-8` are told at the declarer; `E-SYN-27`
   says when the word is an operator; `E-MODE-119` and `E-IR-3` are no longer said behind an error of the front end.
@@ -15,26 +24,26 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   and the neutralizer end with 3 for a refused text and 2 for a file they cannot read or write. Every code that a
   program can reach has a test (twenty programs, two lines of the Makefile); eight guards no program reaches are
   marked so in the catalogue. Manifest 7 says that a real or complex division by zero is `division by zero` (D95).
-- **X162**: an unknown pragmat is told (decision D96, manifest 4.4). The tools read four pragmats (`check`, `link`,
+- **X162** `6c90402`: an unknown pragmat is told (decision D96, manifest 4.4). The tools read four pragmats (`check`, `link`,
   `real exceptions`, `stop: revoke`); any other was passed over without a word, and is now passed over with the
   warning `W-pragmat`, so that a program written for another implementation still compiles (the MC Test Set's
   `PR page PR` among them); for `PR profile ... PR` the warning names `--report`.
-- **X161**: the primary of a call before its actual parameters (decision D94, manifest 6 S4). Every engine elaborated the
+- **X161** `4abe7dc`: the primary of a call before its actual parameters (decision D94, manifest 6 S4). Every engine elaborated the
   parameters first; now the lowering puts the primary first, so a routine variable that a parameter assigns, a call or
   a clause as the primary, a deprocedured identifier and a slice's subscript come before the parameters' effects, and
   an identifier applied before its declaration fails before them, with and without the optimiser. A call of a
   declared routine, whose place cannot be told, keeps its text; a call loop costs the same.
-- **X156**: `VEC` as `HEAP` (decisions D87 to D90, `spec/vec.md`). `VEC` is a reserved word of the extended profile and
+- **X156** `41805f3`: `VEC` as `HEAP` (decisions D87 to D90, `spec/vec.md`). `VEC` is a reserved word of the extended profile and
   a generator wherever `HEAP` is one, with the heap's scope and meaning on every engine; the compiler numbers a unit's
   vector generators as their sites (`pa68ir` shows `vec site k`) for the layer of devices to come. `W-vec` says where
   no part of the value could lie with a device. A reserved word of the extensions declared as a mode, an operator or
   a priority is `E-SYN-53`, a word of the module facility `E-MOD-1` (it was `E-SYN-14` with a cascade), both naming
   `--report`. The neutralizer writes `HEAP` for GNU Algol 68. Tests that named a mode `Vec` name it `Arr`.
-- **X163**: POINT stropping for every tool (decision D97). `--point` reads the program with its bold words behind a
+- **X163** `075b06b`: POINT stropping for every tool (decision D97). `--point` reads the program with its bold words behind a
   point (`.BEGIN`) and its tags in either case, beside `--report`, on every tool (the lexer's dump alone took it);
   `pa68neutralize --point` writes such a text in upper stropping for GNU Algol 68. `--point` with `--supper` is
   refused, a session refuses `--point` as it refuses `--report`.
-- **X155**: the Report profile. Every tool takes `--report` and reads the program in the Report profile (Foundation
+- **X155** `892d6d9`: the Report profile. Every tool takes `--report` and reads the program in the Report profile (Foundation
   §0.3, decision D88): no bold word is reserved beyond the Report's, so the words of the extensions and of the module
   facility may be declared as mode indications and operators (the units of the standard environment and the modules
   given or found are read as before). The compiler records the profile at the head of its text; a session refuses the
@@ -71,112 +80,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-27
 
-- **M2e** `b1a1daa`: modules on the stack and bodies in the lowering.  A module whose storage is laid out for the run has the
-  scope of its invocation (Companion M 3.4 (5)): a name of it yielded out of the access clause is `F-scope`; the
-  modules one clause invokes (its heads' included) share one age (LB 3.6.2.c), on the stack each stays newer than
-  the one before (spec/modules.md 11).  A routine text over what the modules of its access clause declare has the
-  scope of the newest invocation it applies where it may outlive the clause, and on the stack takes what it applies
-  by value, so a module may keep it for its postlude; a mode of a module on the stack whose bound is a routine is
-  handed to the clause that invokes it; `E-MOD-14` goes for an access clause in a format text or a bound behind a
-  loop, a routine text, a label or a module's prelude.  A routine text in a format's unit is the child of the routine
-  that owns what it applies (it faulted when kept: an old defect).  Bodies: a pure text that a unit of a `DPAR` or a
-  `DPAR FOR` body only calls is no value (not frozen); such a body calls the routine bound of a mode declared outside
-  it (`E-EFF-4` stays for `ASYNC` and pure texts); a unit of a `DPAR` that is itself a routine text yields the
-  routine (`E-IR-5` is retired), one deprocedured there is a body.
-- **X151** `969010a`: the files of the system layer. The compiled engines read a descriptor through a reader of the system layer
-  (`pa68_sys_get`) that takes what is there when it is asked: a line from a named pipe, or from the standard input
-  given by its name, is there when its newline is (every engine read such a pipe at its end only); it keeps a window of
-  64 KiB, not the file (61 MB read by lines held 195 MB natively, now 19); an answer is its call's alone; the readers of
-  one pipe share one window; what a reader holds ahead is given up where the program writes those bytes or makes the
-  file anew (it gave the old bytes). A read that may wait, and the open of a named pipe, is a wait of the runtime.
-  Bytes that are no UTF-8 are read by maximal subparts on every way of reading (a byte that began nothing took three
-  more, a continuation byte alone made a null character). The reference interpreter's descriptors are its host's (no
-  books: one file under two names, `/dev/zero`, named pipes written through, bytes for places and sizes, the system's
-  limit). The GNU layer's `fopen` takes its flags with GNU Algol 68's values and meaning, where it opened every file for
-  reading alone; a seek before the start is refused; the standard output's file and `/dev/stdin` keep MC28's and X76's
-  rules. Tests: `files_anew`, `files_flags`, `files_devices`, `tests/native/reader_test.c`, `tests/tools/pipes-check.py`.
-- **X154** `4cfc5f1`: a future that nobody gave a computation is a completed one (Foundation §2.13.6): `SKIP` in a `FUT` position
-  and the initial content of a `FUT` name (a variable, `LOC`, `HEAP`, a field, an element) gave `AWAIT` a task record
-  that is not there, a segmentation fault natively, through C and in the interactive engine, and `F-implementation`
-  on the reference interpreter. `AWAIT` of such a future now yields at once the value `SKIP` gives its mode, the zero
-  pattern of D16, on every engine (the native emitter through `pa_await_value_d`, the C emitter in place, the
-  runtime's await and the reference interpreter's). `tests/run/future_skip.a68`: every shape, twice, voided, in a
-  future, a `DPAR FOR` and a pure routine, inside a value whose scope the run checks; `tests/repl/future_skip`
-  declares one in an input and awaits it in the next, on both sessions.
-- **V12** `ccdb82e`: the generators of the checks. `tests/tools/mod-gen.py` makes, in two programs of five and by a second random
-  stream that leaves the other programs as they were, module declarations in enquiry clauses and WHILE parts (whose
-  parts and FROM part access them), routines of packets that access their own packet, and in the second kind
-  operators with priorities that modules publicize; of every program it writes texts that must be refused (cycles
-  `E-MOD-8`, clashes `E-MOD-3`, a module hidden by a mode, an operator or a priority `E-MOD-19`, an identifier not seen
-  `E-ID-2`, a priority not publicized `E-SYN-30`). Against the 142 planted defects of the module slices the generators
-  reach 96, those before reached 70.
-  `tests/tools/mod-life.py` holds the 1484 lifetime programs of the reviews of M2c-2 and M2d-1 with their judge
-  (`check-modlife`, `fuzz-modlife`, every one in the nightly). A harness runs a tool once more where the system's assembler refused the C compiler's text
-  (`flake-check.py` in `check-limits`). The GNU profile has had no shape GNU's executables fault on since X137 (none
-  of 1290 programs).
-- **X152** `9858e3f`: a catalogue of the diagnostic codes, `doc/diagnostics.md`: every code a tool says (185 rows: 171 issued, 13
-  never issued, 1 retired), its meaning, the pass or the engine that says it, a test that shows it, the statuses of
-  the failures. `make check-codes` (`tests/tools/codes-check.py`, in the first half of the check, a text check of a
-  second) holds it to the tree both ways: what the sources can write, what the goldens show, what the documents and
-  the check tools name, which pass writes a code, and the statuses of the runtimes and of `doc/options.md`, which
-  lacked the 72 of `F-deadlock`. What it found (a code with two meanings, two told at the wrong place, 45 issued
-  codes no test shows) is in the roadmap. And a conformance statement, `spec/conformance.md`: every construct of the
-  Foundation Specification, the Report, Companion M and Companion F as specified (72 rows), as the manifest
-  chooses (34), implemented otherwise (14), not built (22) or excluded (3), and where a program meets it,
-  each row tried on the four engines when it was written. Where a run disagreed with a document the row says what
-  the run does (the order of a call, a real division by zero, unknown pragmats, `SKIP` as a future, which
-  faults): the roadmap has them.
-- **X149** `0057949`: an input of a session that is an expression shows its warnings. It is compiled first wrapped in `print`,
-  quietly, and where that compilation is the one that runs nothing it found was shown (a conformity clause that
-  misses a constituent, an application before its declaration: no warning of any kind). Now the warnings of the
-  wrapped text are shown where it compiles; where it does not, the plain compilation says everything, as before.
-  `tests/repl/warn_expr` on both session engines.
-- **X148** `24a589a`: an integer of every size is read at both ends of its range, formatless and under a picture: the least
-  value of a size (which has no positive counterpart) is read, a `LONG INT` or `LONG LONG INT` beyond the range of
-  `INT` is read formatless (every integer was read as an `INT` there), and a value that the size cannot hold is the
-  value error on every engine (a `SHORT` one, and an `INT` under a picture, was wrapped natively and an overflow
-  of the reference engine's `SHORTEN`). The digits are taken on the negative side (`to_long` of `get`,
-  `pa68_string_to_int`), the size is asked before a value is shortened (`pa68_holds`). Tests: `read_int_ends` and
-  `read_int_ends_f` read the least and greatest value of each of the six sizes and one beyond either end.
-- **X147** `67e2891`: the number of the work behind Alpha is `0.2.0-dev` (`pa68_version`): by the rule of the roadmap's
-  paragraph on version numbers the second number rises with everything that changes what the tools accept, and
-  `flush` (X145) is such a change, so the next release below `1.0.0` is `0.2.0`.
-- **X146** `decffd0`: a write beyond the system's limit on the size of a file is a refusal the program is told of (D73), not
-  its end by the signal that comes with it: under a plain `ulimit -f` a program of PA/68 ended at such a write with
-  status 153 and no word, a compiler that PA/68 built among them. The system layer holds the signal back around its
-  own writes where the size of a file is limited (asked once a process), as the tools of the bootstrap stage do: the
-  write fails with "File too large" and the program fails with `F-transput` (the compiler that PA/68 built says
-  `cannot write`). `fullout-check.py` and `cannotwrite-check.py` try it with the signal in force.
-- **X145** `a9371ef`: `flush (f)`, an extension of the prelude (D77): what a program has written to a file goes where the file's
-  text goes, as at its close, and the file stays open. For a stream the lines that the system layer holds back for
-  it (X76) and its unfinished line, which is then not stepped back into; for a string's book the text handed to the
-  string; for a book on the stand back channel its text written to its file. A write the system refuses fails at
-  the flush (D73). One hole, `fflush`, on the three engines (`pa68_sys_flush_fd` of the system layer). Tests: the
-  run tests `flush_book`, `fail_flush_backspace`, `fail_flush_backspace_out`, `fail_flush_closed` and
-  `fail_flush_full`, and a case of `writes-check.py` in which an unfinished line comes while the program sleeps in a
-  C function.
-- **Alpha** `1183acb`: release `0.1.0` (`pa68_version` in `src/sysio/sysio.a68`), the first numbered state: what the tools accept
-  is sound as far as we know (module soundness, X136 and X138; foreign soundness, X139; an application elaborated
-  before its declaration, X140; the formats and event routines kept beyond their environs, X123 and X132; the
-  standard environment's switch, X134), `make nightly` is the standing gate (X137; clean on the commit this one is
-  made from), the tools install into a prefix (X135) and answer `--version`, and the skill for writing PA/68 is
-  published with them (X133). Tagged `v0.1.0` (2026-11-27), with a release on GitHub prepared as a draft: the notes
-  and a package of `make install` for x86-64 GNU/Linux. Behind the tag, `THIRD-PARTY-NOTICES` (installed beside
-  `LICENSE`) names what builds contain of others' work: GCC's run-time libraries in the tools of the bootstrap stage,
-  under the GCC Runtime Library Exception 3.1, and Rust's standard library in the runtime's system layer and so in
-  every program PA/68 compiles, under the MIT License, with its notices.
-- **X140** `b18e7c3`: an application elaborated before its declaration (D80, Alpha change III). The Report leaves its yield
-  undefined (RR 4.8.2.b: the value accessed, if any), and the engines read zero for values, failed with a nil
-  dereference for variables, and for routines failed on the reference engine and through C but ran natively and
-  in the session (an operator alike). The effects pass finds the applications that may come first: candidates by the
-  text (before the declaration in its serial clause, or in its own source), followed through the routines, operators
-  and modules that phrases before the declaration mention, and the declarations a jump passes over. Where a phrase
-  reaches one through calls the compiler warns (`W-before`); every declaration with such an application gets a mark
-  that the lowering sets where its clause begins and behind the declaration, and the application tests it:
-  `F-undefined-value` at that place on every engine, with and without `--opt`, in a loop's later turn too. A routine
-  stored or handed on before a declaration that it applies is tested without a warning; mutual recursion and
-  routines called after the declarations are not tested at all. The compiler's own sources draw no warning and no
-  test (the interpreter fills its dispatch rows where the run begins).
+- **M2e** `b1a1daa`: modules on the stack and bodies in the lowering
+- **X151** `969010a`: the files of the system layer: the reader, named pipes, fopen
+- **X154** `4cfc5f1`: a future that SKIP or a generator gives is a completed one
+- **V12** `ccdb82e`: the generators of the checks
+- **X152** `9858e3f`: a conformance statement, true of main
+- **X149** `0057949`: an input of a session that is an expression shows its warnings
+- **X148** `24a589a`: integers read at the ends of every size
+- **X147** `67e2891`: the work behind Alpha is 0.2.0-dev
+- **X146** `decffd0`: a write beyond the size limit of a file is a refusal
+- **X145** `a9371ef`: flush, a routine that writes out what a file holds (D77)
+- **Alpha** `1183acb`: release 0.1.0
+- **X140** `b18e7c3`: an application before its declaration fails at the application
 
 ## 2026-11-23
 
