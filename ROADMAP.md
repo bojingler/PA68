@@ -22,7 +22,8 @@ The milestones reached and every slice that has landed are in `CHANGELOG.md`.
 
 ## Releases and version numbers
 
-The project has reached Alpha, `0.1.0` (2026-11-27). From here to a first release it passes two more stages, each
+The project has reached Alpha, `0.1.0` (2026-11-27), and released `0.2.0` (2026-11-28).
+From here to a first release it passes two more stages, each
 with the conditions that close it (decided 2026-11-11):
 
 | Stage | Means | Reached when |
@@ -37,34 +38,24 @@ changes what a program means or what the tools accept, the third with correction
 once, in `src/sysio/sysio.a68` (`pa68_version`; `make version` prints it), and every tool and wrapper
 answers `--version` with its name, that number and the release of the Foundation Specification it
 implements, which is a number of its own (`make check-version`). A number that ends in `-dev` is the state
-of development towards that release (now `0.2.0-dev`: since Alpha the tools accept more, X145): such a build is
-identified by its commit. A release
+of development towards that release (none now: main carries `0.2.0`; the first change behind it that changes what
+the tools accept makes it `0.3.0-dev`): such a build is identified by its commit. A release
 is made only from a commit that has passed the whole matrix, and is tagged `vX.Y.Z` on the commit that carries
 its number. Alpha 0.1.0 is tagged `v0.1.0` (1183acb), and its release on GitHub is prepared as a draft (the
 owner's request of 2026-11-27, which lifts the rule that nothing is tagged before the repository is public): the
 notes and a package of `make install` for x86-64 GNU/Linux, built from the tag in a fresh build that passed the
-whole check. Publishing it, and making the repository public, are the owner's steps.
+whole check. Release 0.2.0 is tagged `v0.2.0` on the commit that carries its number and prepared the same way.
+Publishing them, and making the repository public, are the owner's steps.
 
 ## Next
 
-- Alpha 0.1.0 is reached (2026-11-27; `CHANGELOG.md` has the changes that closed it). Release 0.2.0 closes the
-  limits that 0.1.0 names and writes the language's scope down (the owner's word of 2026-11-27, D86). Its changes,
-  each a set of items on common sources, verified on its tree and again on the repository: (1) the generators of the
-  checks (module programs with enquiry clauses, operators that modules publicize and refusals; the generator of
-  lifetimes from the reviews of M2c-2 and M2d-1; the GNU profile without the shapes GNU's own executables fault on; a
-  harness that runs a tool again where the system's assembler refused its C compiler's text); (2) modules on the
-  stack and bodies in the lowering (the scope rule of Companion M 3.4 (5) for a module laid out for the run, a
-  routine text over what a module on the stack declares, a mode of such a module whose bound is a routine, `E-MOD-14`
-  where the reviews' programs ran; a pure text in a unit of a `DPAR`, `E-EFF-4` of X42, `E-IR-5`), with a review
-  before its validation; (3) the files of the system layer (a reader that keeps what it read ahead when another
-  descriptor makes the file anew, a pipe opened by name read at its end only, the GNU layer's `fopen` flags, a line
-  that a stream fetches made three times); (4) a conformance statement drafted from `spec/manifest.md` section 12 and
-  the items below (X152: the statement is `spec/conformance.md`, the catalogue of the diagnostic codes
-  `doc/diagnostics.md`, held to the tools by `make check-codes`; what both found is the item below); (5) behind (2), the
-  foreign interface's lowering (a function marked BLOCKING that writes into a row value that is a denotation, what
-  X100 left) and an `F-undefined-value` that names the identifier. Then the nightly on the last of them and the
-  release. The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until
-  then). Separate compilation with interface files is 0.3.0; towards Beta 1 the conditions are the table's.
+- Release 0.2.0 is made (2026-11-28; `CHANGELOG.md` has its changes): the generators of the checks (V12), modules on
+  the stack and bodies in the lowering (M2e), the files of the system layer (X151), the conformance statement and the
+  catalogue of the diagnostic codes (X152), a future that nobody gave a computation (X154), the foreign interface's
+  lowering and a failure that names what was applied before its declaration (X153). Next is 0.3.0: separate
+  compilation with interface files, and the first step of `VEC` (the Report profile's switch, `VEC` as `HEAP` in the
+  front end and every engine; the item below). The pages that `establish` is given wait for the owner's reading
+  (`spec/manifest.md` names them until then). Towards Beta 1 the conditions are the table's.
 - Before Beta 1 (the owner's requests and answers of 2026-11-27, D87 to D90): a third generator, `VEC`, beside `LOC` and
   `HEAP`, for the seamless use of the libraries of graphics processors, and vector instructions for arithmetic on
   rows. Decided:

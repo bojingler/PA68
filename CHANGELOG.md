@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
+- **0.2.0**: release `0.2.0` (`pa68_version` in `src/sysio/sysio.a68`): the changes V12, M2e, X151, X152, X154 and
+  X153 below, which close the limits that `0.1.0` named and write the language's scope down (`spec/conformance.md`).
+  Made from a commit that passed the whole matrix (`make nightly`); this commit changes the number and the documents
+  only. Tagged `v0.2.0`; the release on GitHub is prepared as a draft.
 - **X153** `3a92bce`: the foreign interface's lowering, and a failure that names the identifier.  A C function marked `BLOCKING`
   that writes into a row value it was given faulted natively where the value was a denotation: the hole `blocking
   begin` now makes the copies of the call's row values before its own call, and `blocking end` gives them back behind
