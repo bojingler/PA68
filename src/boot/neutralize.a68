@@ -13,11 +13,13 @@ DEF
   PUB MODE NEUTRALIZED = STRUCT (STRING text, FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   COMMENT report: the text is in the Report profile (X155), whose words of the extensions and the modules are bold
-    tags: folded and kept, nothing to lower COMMENT
-  PUB PROC neutralize = ([] CHAR source, BOOL markdown, BOOL report) NEUTRALIZED:
+    tags: folded and kept, nothing to lower.  point: the text is in POINT stropping (X163), which is written in upper
+    stropping: a bold word without its point (the point becomes a blank behind the word), a tag in small letters, a
+    comment as blanks (its delimiters are bold words of the regime) COMMENT
+  PUB PROC neutralize = ([] CHAR source, BOOL markdown, BOOL report, BOOL point) NEUTRALIZED:
   BEGIN
     [] CHAR src = source[@1]; INT n = UPB src;
-    LEXRESULT r = lex (src, (regime_upper, NOT report, NOT report, FALSE, markdown));
+    LEXRESULT r = lex (src, ((point | regime_point | regime_upper), NOT report, NOT report, FALSE, markdown));
     BOOL literate = markdown OR markdown_source ("", src);   # prose between tokens becomes blanks #
     [] TOKEN toks = tokens OF r;
     INT ntok = UPB toks;                       # the last token is eof #
@@ -69,7 +71,10 @@ DEF
             FOR q FROM m + 1 TO e - s + 1 DO put (" ") OD
       END;
     # the text between two tokens: comments and blanks, or in a Markdown document also prose #
-    PROC put_between = (INT a, INT b) VOID: (literate | put_blanks (a, b) | put_range (a, b));
+    PROC put_between = (INT a, INT b) VOID: (literate OR point | put_blanks (a, b) | put_range (a, b));
+    # (X163) a tag of a point text in small letters (upper stropping reads a capital as the start of a bold word) #
+    PROC put_tag = (INT s, INT e) VOID:
+      FOR q FROM s TO e DO CHAR c = src[q]; put ((point AND c >= "A" AND c <= "Z" | REPR (ABS c + 32) | c)) OD;
 
     PROC tok_start = (INT k) INT: start OF toks[k];
     PROC tok_end = (INT k) INT: start OF toks[k] + length OF toks[k] - 1;
@@ -93,8 +98,12 @@ DEF
                 put_blanks (s, e); cursor := e + 1; k +:= 1
               ELIF kind = tk_pragmat THEN
                 put ("#"); put_blanks (s + 1, e - 1); put ("#"); cursor := e + 1; k +:= 1
+              ELIF point AND bold_kind (kind) THEN   # (X163) .begin is BEGIN and a blank #
+                put_folded (s + 1, e); put (" "); cursor := e + 1; k +:= 1
               ELIF bold_kind (kind) AND needs_folding (s, e) THEN
                 put_folded (s, e); cursor := e + 1; k +:= 1
+              ELIF kind = tk_tag THEN
+                put_tag (s, e); cursor := e + 1; k +:= 1
               ELSE
                 put_range (s, e); cursor := e + 1; k +:= 1
               FI
@@ -175,9 +184,9 @@ DEF
                 INT first_kw = (kw[1] /= 0 | kw[1] |: kw[2] /= 0 | kw[2] | kw[3]);
                 put_text ("BEGIN");
                 # display features between DPAR, FOR, the identifier and the first keyword #
-                put_range (tok_end (k) + 1, tok_start (k + 1) - 1);
-                put_range (tok_end (k + 1) + 1, tok_start (id_tok) - 1);
-                put_range (tok_end (id_tok) + 1, tok_start (first_kw) - 1);
+                put_between (tok_end (k) + 1, tok_start (k + 1) - 1);
+                put_between (tok_end (k + 1) + 1, tok_start (id_tok) - 1);
+                put_between (tok_end (id_tok) + 1, tok_start (first_kw) - 1);
                 put_text (" INT pa68 dpar from = ("); emit_part (1, "1");
                 put_text ("), pa68 dpar by = ("); emit_part (2, "1");
                 put_text ("), pa68 dpar to = ("); emit_part (3, "0");
@@ -186,7 +195,7 @@ DEF
                 put_text (" INT pa68 dpar n = (pa68 dpar raw > 0 | pa68 dpar raw | 0); [1 : pa68 dpar n] ");
                 rewrite_span (tok_start (decl_a), tok_end (decl_b), decl_a, decl_b);
                 put_text (" pa68 dpar r; FOR pa68 dpar k TO pa68 dpar n DO INT ");
-                put_range (tok_start (id_tok), tok_end (id_tok));
+                put_tag (tok_start (id_tok), tok_end (id_tok));
                 put_text (" = pa68 dpar from + (pa68 dpar k - 1) * pa68 dpar by; pa68 dpar r[pa68 dpar k] := (");
                 rewrite_span (tok_end (kw[4]) + 1, tok_start (od_tok) - 1, kw[4] + 1, od_tok - 1);
                 put_text (") OD; pa68 dpar r END");

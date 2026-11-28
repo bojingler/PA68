@@ -1,0 +1,13 @@
+.COMMENT POINT stropping for every tool (X163, D97; spec/manifest.md 4.2): bold words behind a point, tags in either case
+  (Count is count), the comment forms of the regime; the same program as in upper stropping .COMMENT
+.BEGIN
+  .MODE .Pair = .STRUCT (.INT left, right);
+  .PROC Twice = (.INT n) .INT: 2 * n;   .CO a routine .CO
+  .INT Count := 3;
+  .Pair p = (Count, Twice (count));
+  .IF left .OF p < right .OF p .THEN print ((whole (left .OF p + right .OF p, 0), new_line)) .FI;
+  # a comment of the Report #
+  .REF .INT r = .HEAP .INT := 40;
+  r +:= 2;
+  print ((whole (r, 0), new_line))
+.END

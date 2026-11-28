@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
+- **X163**: POINT stropping for every tool (decision D97). `--point` reads the program with its bold words behind a
+  point (`.BEGIN`) and its tags in either case, beside `--report`, on every tool (the lexer's dump alone took it);
+  `pa68neutralize --point` writes such a text in upper stropping for GNU Algol 68. `--point` with `--supper` is
+  refused, a session refuses `--point` as it refuses `--report`.
 - **X155**: the Report profile. Every tool takes `--report` and reads the program in the Report profile (Foundation
   §0.3, decision D88): no bold word is reserved beyond the Report's, so the words of the extensions and of the module
   facility may be declared as mode indications and operators (the units of the standard environment and the modules

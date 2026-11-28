@@ -40,6 +40,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--gnu` | x | x | x | x | x | x | x | x | x | x | |
 | `--supper` | x | x | x | x | x | x | x | x | x | x | |
 | `--report` | x | x | x | x | x | x | x | x | x | x | x |
+| `--point` | x | x | x | x | x | x | x | x | x | x | x |
 | `-o FILE` | x | | | | | | | | | | |
 | `--native` | x | | x | | | | | | | | |
 | `--target=TRIPLE` | x | | | | | | | | | | |
@@ -65,7 +66,7 @@ The three tools of the bootstrap base read their arguments themselves:
 | `--roundtrip` | x | | |
 | `--gnu` | x | | |
 | `--supper` | x | | |
-| `--point` | x | | |
+| `--point` | x | x | x |
 | `--extended` | x | | |
 | `--no-modules` | x | | |
 | `--report` | x | x | x |
@@ -120,8 +121,13 @@ The three tools of the bootstrap base read their arguments themselves:
   pragmats); a text without the line is of the extended profile. A session of `pa68i` reads its inputs as modules
   of the session and refuses the switch (status 2); with a FILE (`pa68jrun`) the file is read in the profile. The
   pragmat `PR profile ... PR` is passed over: the command line chooses the profile (decision D88).
-- `pa68lex` alone also has `--point` (point stropping), `--extended` and `--no-modules`, which set what the
-  lexer reserves; the other tools reserve the extensions and the module words unless `--report` is given.
+- `--point` reads the program in POINT stropping (`spec/manifest.md` 4.2; X163, decision D97): a bold word is written
+  behind a point (`.BEGIN`, `.INT`, `.CO`), a tag in either case (`Count` is `count`). Only the program is read so,
+  as with `--supper`; the two are stroppings of their own and are refused together (status 2). A session of `pa68i`
+  refuses it, as it refuses `--report`; `pa68neutralize --point` writes the text in upper stropping for GNU Algol 68
+  (a bold word without its point and a blank behind it, a tag in small letters, the comments as blanks).
+- `pa68lex` alone also has `--extended` and `--no-modules`, which set what the lexer reserves; the other tools
+  reserve the extensions and the module words unless `--report` is given.
 
 ## What is written
 

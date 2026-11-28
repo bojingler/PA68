@@ -1,0 +1,7 @@
+.COMMENT POINT stropping for the neutralizer (X163): written in upper stropping for GNU Algol 68, a bold word without
+  its point, a tag in small letters, the comments as blanks .COMMENT
+.BEGIN
+  .INT Total := 0;
+  .FOR i .TO 4 .DO total +:= i .OD;   .CO ten .CO
+  puts (whole (Total, 0) + "'n")
+.END

@@ -32,7 +32,7 @@ and the whole check (`make check`) runs it on every change.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | UPPER stropping, bold words of letters and digits folded to capitals (D24) | yes | every program |
-| POINT stropping | not built | the compiler and the engines refuse `.BEGIN` (`E-LEX-100`); only the lexer's dump takes it (`pa68lex --point`). manifest 4.2 says it is accepted by option: it is so for that tool only |
+| POINT stropping | yes | every tool reads the program in it with `--point` (manifest 4.2, D97; `tests/run/point.a68`, X163); without the switch `.BEGIN` is refused (`E-LEX-100`) |
 | RES stropping | not built | reserved words in small letters are refused (manifest 4.2: provisional) |
 | SUPPER stropping (GNU Algol 68's) | chosen | with `--supper`, a compatibility regime for texts written for GNU Algol 68, in no profile of PA/68 |
 | comments `# #`, `¢ ¢`, `CO CO`, `COMMENT COMMENT`, `{ }` (nesting), `NOTE ETON` with `--gnu` | yes | `tests/lex/conventions.a68` |
@@ -257,7 +257,6 @@ does, and these are the disagreements, for the documents or the implementation t
 * the order of a call (manifest 6, S4): the actual parameters are elaborated before the primary;
 * a real division by zero is `F-division-by-zero`, not `F-real-exception` (manifest 7);
 * an unknown pragmat is passed over, not diagnosed (manifest 4.4);
-* POINT stropping is taken by the lexer's dump only (manifest 4.2);
 * a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the
   message may be about a string or a comment that is not closed (manifest 3.3);
 * rows of seven dimensions run through C (manifest 12 says six);

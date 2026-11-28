@@ -128,7 +128,9 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
 
 The neutralizer is `pa68neutralize input.a68 [-o output.a68]` (module `NEUTRALIZE`,
 `src/boot/neutralize.a68`); with `--report` it reads a text of the Report profile, whose words of the extensions
-and of the modules are bold tags, folded and kept (X155). It is column preserving: deleted tokens become blanks of the same
+and of the modules are bold tags, folded and kept (X155), and with `--point` a text in POINT stropping, which it
+writes in upper stropping: a bold word without its point and a blank behind it, a tag in small letters, the
+comments as blanks (X163). It is column preserving: deleted tokens become blanks of the same
 length, pragmats become comments of the same length, and a `DPAR FOR` expansion keeps every
 newline of the original header and body, so ga68 diagnostics point into the PA/68 source.
 The Makefile compiles the bootstrap base (`HOSTTEXT`, `SYSIO`, `LEXER`, `NEUTRALIZE`, the drivers

@@ -209,8 +209,9 @@ identity is its letters and digits folded to upper case (decision D24: `Node`, `
 and `LEXRESULT` are one indicant, `Begin` is `BEGIN`). Tags begin with a lower-case letter.
 The house convention writes reserved words, standard indicants and operators in capitals,
 declared type names capitalised, and tags in lower case with digits and underscores
-(`max_value`). POINT stropping (`.BEGIN`) is accepted by option; in POINT stropping tags may
-use either case and are folded to lower case. The GNU "SUPPER" regime (lower-case reserved words, including the
+(`max_value`). POINT stropping (`.BEGIN`) is accepted by option: every tool reads the program so
+with `--point` (decision D97; the units given and the modules found are read in UPPER stropping);
+in POINT stropping tags may use either case and are folded to lower case. The GNU "SUPPER" regime (lower-case reserved words, including the
 standard-prelude mode indications `STRING`, `COMPL`, `BITS`, `BYTES`, `SEMA`, `FILE`,
 `CHANNEL`, `FORMAT`; bold tags with an initial capital) is accepted as a compatibility regime
 for ga68 sources only; it is not part of either PA/68 profile. RES stropping is not
@@ -563,6 +564,6 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`), but for what `spec/conformance.md` lists in its section 13, where a program run for the
 conformance statement disagreed with this manifest: the order of a call (§6, S4), the class of a real division by
-zero (§7), unknown pragmats (§4.4), POINT stropping (§4.2), and the dimensions of rows in the C
+zero (§7), unknown pragmats (§4.4), and the dimensions of rows in the C
 backend (the table above). The conformance statement says, construct by construct, what of the Foundation, the
 Report and the companions is implemented.

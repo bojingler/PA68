@@ -5,7 +5,7 @@ The overview of the switches (doc/options.md, X92) against the drivers, both way
 
   1. which tool takes which switch: the two tables of the document whose first column is headed "Switch" against the
      option tables of src/driver (an entry `("--name", opt_flag | opt_value | opt_prefix, ...)` of a tool that reads
-     its arguments through parse_options, which also gives it -I, -L, --report, --version and --help; a comparison
+     its arguments through parse_options, which also gives it -I, -L, --report, --point, --version and --help; a comparison
      `= "--name"` or `= "-o"` in a tool of the bootstrap base, which answers --version and --help through
      answer_version and answer_help; a lone -- ends the switches everywhere and is none);
   2. the names of the checks (parse_checks in src/syntax/compilation.a68) against the table headed "Check";
@@ -53,7 +53,7 @@ def main():
         if not f.startswith("pa68") or not f.endswith(".a68"): continue
         s = read("src/driver/" + f); tool = f[:-4]
         if "parse_options (" in s:
-            takes[tool] = set(re.findall(r'\("(-{1,2}[a-z-]+=?)", opt_(?:flag|value|prefix)', s)) | {"-I", "-L", "--report", "--version", "--help"}
+            takes[tool] = set(re.findall(r'\("(-{1,2}[a-z-]+=?)", opt_(?:flag|value|prefix)', s)) | {"-I", "-L", "--report", "--point", "--version", "--help"}
         else:
             takes[tool] = (set(re.findall(r'= "(-{1,2}[a-z-]+)"', s)) - {"--"}) | ({"--version"} if "answer_version (" in s else set()) \
                           | ({"--help"} if "answer_help (" in s else set())
@@ -214,6 +214,15 @@ def main():
         if not refused(p, "--report reads a program FILE"): bad.append("pa68i --report without a FILE: status %s, %r (refused, status 2)" % (p.returncode, p.stderr[:160]))
         p = ask("pa68i", "--report", "--standard", prelude, "probe.a68")
         if p.returncode != 0 or p.stdout != "42\n": bad.append("pa68i --report probe.a68: status %s, %r %r" % (p.returncode, p.stdout[:40], p.stderr[:120]))
+        # (X163) POINT stropping: a session refuses it, a program FILE is read in it; --point with --supper is refused
+        open(os.path.join(scratch, "point.a68"), "w").write(".BEGIN print ((whole (6 * 7, 0), newline)) .END\n")
+        p = ask("pa68i", "--point", "--standard", prelude)
+        if not refused(p, "--point reads a program FILE"): bad.append("pa68i --point without a FILE: status %s, %r (refused, status 2)" % (p.returncode, p.stderr[:160]))
+        for tool in ("pa68run", "pa68i"):
+            p = ask(tool, "--point", "--standard", prelude, "point.a68")
+            if p.returncode != 0 or p.stdout != "42\n": bad.append("%s --point point.a68: status %s, %r %r" % (tool, p.returncode, p.stdout[:40], p.stderr[:120]))
+        p = ask("pa68c", "--point", "--supper", "--standard", prelude, "point.a68", "-o", "point.c")
+        if not refused(p, "--point and --supper are two stroppings"): bad.append("pa68c --point --supper: status %s, %r (refused, status 2)" % (p.returncode, p.stderr[:160]))
         p = ask("pa68lex", "--count", "--version")
         if p.returncode != 0 or not p.stdout.startswith("pa68lex (PA/68) "): bad.append("pa68lex --count --version: status %s, %r" % (p.returncode, p.stdout[:60]))
     finally:

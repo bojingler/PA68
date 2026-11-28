@@ -114,7 +114,7 @@ to take part; `main` takes changes through pull requests).
   against the engines, each a decision for the owner (the document or the implementation): every engine elaborates
   the actual parameters of a call before its primary, where manifest 6 selects the primary first (S4, part of the
   compatibility contract); a real division by zero is `F-division-by-zero`, manifest 7 says `real exception`; an
-  unknown pragmat is passed over, manifest 4.4 says diagnosed; POINT stropping is taken by `pa68lex --point` only.
+  unknown pragmat is passed over, manifest 4.4 says diagnosed.
   A malformed UTF-8 sequence in a source is refused, but the tools of the bootstrap stage decode it with the bytes
   behind it (the text beyond ASCII is decoded by the bootstrap compiler's library, X98), so the message may be about
   a string or a comment that is not closed (`# \xff #`), not about the sequence.
